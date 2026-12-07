@@ -5,6 +5,7 @@ import { useAtlasBalance } from "../../api/atlas-balance";
 import { Skeleton } from "../../components/page";
 import { dollars } from "../../lib/dollars";
 import { whenOf } from "../../lib/time";
+import { useMinute } from "../../lib/use-now";
 import { Button } from "../../components/ui/button";
 import { Group, NOTE, Row, ROWS, VALUE } from "./settings-parts";
 
@@ -25,9 +26,8 @@ const SIGNS: Readonly<Record<BalanceEntryKind, string>> = {
 export function AtlasBalanceSection() {
   const read = useAtlasBalance();
   const balance = read.data;
+  const now = useMinute();
   if (balance === null) return null;
-  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
-  const now = new Date();
   return (
     <>
       <Group title="Atlas balance" anchor="atlas-balance">

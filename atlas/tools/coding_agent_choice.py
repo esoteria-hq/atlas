@@ -4,6 +4,7 @@
 import json
 from dataclasses import dataclass
 
+from atlas import files_computer
 from atlas.coding_agent_kinds import (
     ATLAS,
     CLOUD_COMPUTER,
@@ -30,7 +31,8 @@ ASK_WHERE: dict[UsersAgent, str] = {
         "Before the user's Claude Code takes its first job, ask the user in a short message where"
         " it should run, then launch again with `where`. On Atlas's cloud computer, it works with"
         " their Claude API key, which they give through the private form for keys, never in the"
-        " chat. On their Mac, it works under their own sign-in there, the only place a Claude Pro"
+        " chat. On their {computer}, it works under their own sign-in there, the only place a"
+        " Claude Pro"
         " or Max subscription works. Their answer is remembered for later jobs."
     ),
     "codex": (
@@ -38,13 +40,13 @@ ASK_WHERE: dict[UsersAgent, str] = {
         " should run, then launch again with `where`. On Atlas's cloud computer, they sign in to"
         " Codex there once with their ChatGPT account (a link and a one-time code they open on any"
         " device), kept there for later jobs, or give an OpenAI API key through the private form"
-        " for keys, never in the chat. On their Mac, it works under their own sign-in there. Their"
-        " answer is remembered for later jobs."
+        " for keys, never in the chat. On their {computer}, it works under their own sign-in"
+        " there. Their answer is remembered for later jobs."
     ),
 }
 _PLACE_WORDS: dict[Place, str] = {
     "cloud_computer": "; the user's {agent} runs on the cloud computer",
-    "mac": "; the user's {agent} runs on their Mac",
+    "mac": "; the user's {agent} runs on their {computer}",
 }
 _NO_KEY = (
     "The user's Claude API key isn't saved, so their Claude Code can't sign in on the cloud"
@@ -115,7 +117,8 @@ def chosen(args: JsonObject, context: ToolContext) -> Chosen | str:
         )
     runs = named or choices.place(own) or (None if cloud_computer_configured() else MAC)
     if runs is None:
-        return json.dumps({"needs": "where", "message": ASK_WHERE[own]}, ensure_ascii=False)
+        asked = ASK_WHERE[own].format(computer=files_computer.coding_computer())
+        return json.dumps({"needs": "where", "message": asked}, ensure_ascii=False)
     kind = KINDS[own]
     if (
         runs == CLOUD_COMPUTER
@@ -169,7 +172,7 @@ def choose(args: JsonObject, context: ToolContext) -> str:
     kept = coding_agent_choices.read(context.database)
     default = _default(kept)
     runs_on = "".join(
-        _PLACE_WORDS[at].format(agent=KINDS[each].name)
+        _PLACE_WORDS[at].format(agent=KINDS[each].name, computer=files_computer.coding_computer())
         for each in USERS
         if (at := kept.place(each)) is not None and each in (default, agent)
     )

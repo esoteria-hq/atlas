@@ -29,7 +29,6 @@ class SiteHolds:
         folder = data / "site-holds"
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         self._file = folder / "holds.json"
-        _carry_hold_over(data, self._file)
         self._held: dict[str, str] = (
             json.loads(self._file.read_text()) if self._file.exists() else {}
         )
@@ -113,15 +112,6 @@ class SiteHolds:
 
 def _site(url: str) -> str | None:
     return page_origin(url) or None
-
-
-def _carry_hold_over(data: Path, holds: Path) -> None:
-    old = data / "site-accounts"
-    if not old.is_dir() or old.is_symlink():
-        return
-    kept = old / "human-holds.json"
-    if kept.is_file() and not kept.is_symlink() and not holds.exists():
-        _save(holds, json.loads(kept.read_text()))
 
 
 def _save(path: Path, value: object) -> None:

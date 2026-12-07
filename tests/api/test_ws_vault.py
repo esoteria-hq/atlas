@@ -3,6 +3,7 @@
 import base64
 from collections.abc import Iterator
 from contextlib import closing
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -12,6 +13,7 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.store.db import connect
 from tests.api.rpc import Rpc, RpcError
 from tests.api.saved_passwords import saved_password
+from tests.fakes.clock import MovableClock
 
 type Json = dict[str, Any]
 
@@ -87,7 +89,10 @@ def test_the_database_never_holds_a_vault_detail_in_plain_text(rpc: Rpc) -> None
         assert value.encode("utf-16-le") not in stored, value
 
 
-def test_without_its_key_the_vault_is_unavailable(rpc: Rpc) -> None:
+def test_without_its_key_the_vault_is_unavailable(
+    rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("ATLAS_VAULT_KEY")
     for method, params in (
         ("vault.list", {}),
         ("vault.save", {"kind": "contact", "details": HOME}),
@@ -171,8 +176,11 @@ def test_a_login_needs_a_site_a_username_and_a_password(rpc: Rpc) -> None:
 
 
 @pytest.mark.usefixtures("vault_key")
-def test_an_entry_that_wont_open_is_listed_unreadable_and_can_be_removed(rpc: Rpc) -> None:
+def test_an_entry_that_wont_open_is_listed_unreadable_and_can_be_removed(
+    rpc: Rpc, clock: MovableClock
+) -> None:
     home = rpc.call("vault.save", {"kind": "contact", "details": HOME})
+    clock.now += timedelta(minutes=1)
     acme = rpc.call("vault.save_login", {"login": LOGIN})
     with closing(connect()) as database:
         database.execute("UPDATE vault_entries SET sealed=x'00' WHERE id=?", (acme["id"],))

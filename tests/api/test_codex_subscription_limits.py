@@ -1,4 +1,5 @@
-"""Work on the user's ChatGPT subscription when their plan reaches its Codex usage limit."""
+"""Work on the user's ChatGPT subscription when their plan reaches its Codex usage limit
+(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
 
 import time
 from datetime import timedelta

@@ -74,7 +74,7 @@ function cardsOf(items: readonly Need[], now: boolean): string[] {
 }
 
 export function NeedsOutside() {
-  const { items, loaded } = useNeeds();
+  const { items, bothListsRead } = useNeeds();
   const summary = summaryOf(items);
   const sent = useRef("");
   const cards = useRef<ApprovalCard[]>([]);
@@ -83,7 +83,7 @@ export function NeedsOutside() {
   });
   useEffect(() => {
     const said = JSON.stringify(summary);
-    if (!loaded || said === sent.current) return;
+    if (!bothListsRead || said === sent.current) return;
     sent.current = said;
     window.atlas.alerts.publishNeeds?.(summary);
   });

@@ -55,6 +55,8 @@ def test_the_list_holds_chat_sessions_most_recently_active_first(
                 "preview": "How is Acme doing?",
                 "last_activity_at": datetime(2026, 10, 10, 9, 30, tzinfo=UTC).timestamp(),
                 "last_reply_at": datetime(2026, 10, 10, 9, 30, tzinfo=UTC).timestamp(),
+                "area": None,
+                "starter": None,
             },
             {
                 "id": globex,
@@ -62,6 +64,8 @@ def test_the_list_holds_chat_sessions_most_recently_active_first(
                 "preview": "And Globex?",
                 "last_activity_at": datetime(2026, 10, 9, 16, 0, tzinfo=UTC).timestamp(),
                 "last_reply_at": datetime(2026, 10, 9, 16, 0, tzinfo=UTC).timestamp(),
+                "area": None,
+                "starter": None,
             },
         ]
     }

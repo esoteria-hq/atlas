@@ -8,6 +8,7 @@ import { toast, toastWithUndo } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { dayKeyOf } from "../../lib/time";
 import { useChatStores } from "../session";
+import { useNow } from "../../lib/use-now";
 import { lower } from "../../lib/words";
 import { reminderWhen } from "./reminder-words";
 import { waitsForAtlas } from "../rolodex";
@@ -113,8 +114,7 @@ export function ReminderSheet({
   const [what, setWhat] = useState(() => unsent.get(kept.what));
   const [day, setDay] = useState(() => unsent.get(kept.day) || nextWorkday(new Date()));
   const [busy, setBusy] = useState(false);
-  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
-  const today = dayKeyOf(new Date());
+  const today = dayKeyOf(useNow(60_000));
   const go = async () => {
     if (busy || !day || day < today) return;
     setBusy(true);

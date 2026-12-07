@@ -1,6 +1,7 @@
 """Forgetting a handle: it goes however it is written, someone Left out by it stays Left out
 however the user wrote it, and forgetting it again changes nothing more."""
 
+import datetime
 import sqlite3
 import subprocess
 
@@ -10,6 +11,8 @@ from atlas.store.rolodex_forget import forget
 from atlas.store.rolodex_forgotten import only_left_out
 from atlas.store.rolodex_pages import Change, listed, read, write
 from atlas.store.rolodex_people import left_out_of
+
+TODAY = datetime.date(2026, 10, 23)
 
 LEFT_OUT = "left_out: {by: them, source: sms, why: replied STOP}\n"
 
@@ -34,7 +37,7 @@ def test_a_phone_goes_however_it_is_written() -> None:
     tom = _person('"+1 (415) 555-0123", tom@northwind.com', "\n- Mobile +1 (415) 555-0123.\n")
     write([Change("people/tom-reed.md", tom)], by="atlas", why="reading")
 
-    forget(lines=["+1 415 555 0123"], pages=[], why="the user asked")
+    forget(lines=["+1 415 555 0123"], pages=[], why="the user asked", today=TODAY)
 
     page = read("people/tom-reed.md")
     assert page is not None and page.top is not None
@@ -50,7 +53,7 @@ def test_someone_left_out_by_a_phone_stays_left_out_when_it_is_forgotten_as_writ
         why="r",
     )
 
-    assert forget(lines=["+1 (415) 555-0123"], pages=[], why="the user asked") == 1
+    assert forget(lines=["+1 (415) 555-0123"], pages=[], why="the user asked", today=TODAY) == 1
 
     assert left_out_of(["+14155550123"])["+14155550123"].by == "them"
 
@@ -58,11 +61,11 @@ def test_someone_left_out_by_a_phone_stays_left_out_when_it_is_forgotten_as_writ
 def test_forgetting_the_same_left_out_address_again_changes_nothing_more() -> None:
     tom = _person("tom@northwind.com", extra=LEFT_OUT)
     write([Change("people/tom-reed.md", tom)], by="atlas", why="reading")
-    forget(lines=["tom@northwind.com"], pages=[], why="the user asked")
+    forget(lines=["tom@northwind.com"], pages=[], why="the user asked", today=TODAY)
     after_one = sorted((page.path, page.name) for page in listed())
 
     for _ in range(2):
-        forget(lines=["tom@northwind.com"], pages=[], why="the user asked")
+        forget(lines=["tom@northwind.com"], pages=[], why="the user asked", today=TODAY)
 
     assert sorted((page.path, page.name) for page in listed()) == after_one
     (record,) = [page for page in listed() if page.path != "people/tom-reed.md"]

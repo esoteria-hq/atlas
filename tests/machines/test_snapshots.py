@@ -15,9 +15,14 @@ ROOT = Caller(profile=None)
 DAY = 24 * 3600.0
 
 
+def utc(month: int, day: int, hour: int) -> float:
+    """That hour of 2026, UTC, in epoch seconds."""
+    return float(calendar.timegm((2026, month, day, hour, 0, 0)))
+
+
 class Clock:
     def __init__(self) -> None:
-        self.now = float(calendar.timegm((2026, 10, 1, 9, 0, 0)))
+        self.now = utc(10, 1, 9)
 
     def __call__(self) -> float:
         return self.now
@@ -244,25 +249,21 @@ async def test_older_than_a_day_only_the_newest_completed_snapshot_of_each_day_i
     broker: Broker, fleet: PretendFleet, clock: Clock
 ) -> None:
     await awake(broker, fleet)
-    start = clock.now
-    kept = [
-        start - 3 * DAY + 3600,
-        start - 40 * 3600,
-        start - 20 * 3600,
-        start - 19 * 3600,
-        start - 3600,
-    ]
-    fleet.take_snapshot("alice", "i-old", start - 3 * DAY - 3600)
-    fleet.take_snapshot("alice", "i-old", kept[0])
-    fleet.take_snapshot("alice", "i-old", start - 3 * DAY + 2 * 3600, state="error")
-    fleet.take_snapshot("alice", "i-old", kept[1])
-    fleet.take_snapshot("alice", "i-old", start - 30 * 3600)
-    for at in kept[2:]:
+    assert clock.now == utc(10, 1, 9)
+    older_than_their_days_newest = [utc(9, 28, 8), utc(9, 30, 3)]
+    their_days_newest = [utc(9, 28, 10), utc(9, 29, 17)]
+    within_a_day = [utc(9, 30, 13), utc(9, 30, 14), utc(10, 1, 8)]
+    for at in sorted([*older_than_their_days_newest, *their_days_newest, *within_a_day]):
         fleet.take_snapshot("alice", "i-old", at)
+    fleet.take_snapshot("alice", "i-old", utc(9, 28, 11), state="error")
 
     await minutes_pass(broker, clock, 15)
 
-    assert [taken.taken_at for taken in fleet.snapshots] == [*kept, clock.now]
+    assert [taken.taken_at for taken in fleet.snapshots] == [
+        *their_days_newest,
+        *within_a_day,
+        clock.now,
+    ]
 
 
 async def test_a_woken_machine_whose_sleep_snapshot_failed_is_snapshotted_soon(

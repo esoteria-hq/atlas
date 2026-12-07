@@ -9,7 +9,7 @@ const repeat = (element: Element) =>
   fireEvent.keyDown(element, { key: "Enter", code: "Enter", repeat: true });
 const fresh = (element: Element) => fireEvent.keyDown(element, { key: "Enter", code: "Enter" });
 
-it("G1: the chat box alone, with no window guard, sends nothing on six repeats and once on a fresh Return", () => {
+it("the chat box alone, with no window guard, sends nothing on six repeats and once on a fresh Return", () => {
   const submitted = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
   render(
     <form aria-label="Chat" onSubmit={submitted}>
@@ -24,7 +24,7 @@ it("G1: the chat box alone, with no window guard, sends nothing on six repeats a
   expect(submitted).toHaveBeenCalledTimes(1);
 });
 
-describe("G2: the window's guard on a marked box with no check of its own", () => {
+describe("the window's guard on a marked box with no check of its own", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);

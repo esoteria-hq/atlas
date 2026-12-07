@@ -40,7 +40,7 @@ describe("coverLines", () => {
     ).toEqual(["Plan", "Grow the list", "Quote", "Last"]);
   });
 
-  it("shows a sheet's cells, never the reader's `Sheet:` label (M-17)", () => {
+  it("shows a sheet's cells, never the reader's `Sheet:` label", () => {
     expect(coverLines("Sheet: Sheet", "sheet")).toEqual([]);
     expect(coverLines('Sheet: Leads\nName,Title\n"Shah, Priya",VP Operations', "sheet")).toEqual([
       "Name, Title",
@@ -144,7 +144,7 @@ describe("a cover", () => {
   });
 });
 
-describe("a cover whose read Atlas never answered (ESO-188)", () => {
+describe("a cover whose read Atlas never answered", () => {
   function failingFirst(failure: () => Error, times: number, text: string) {
     const { sources: base } = fakeSources({}, false, { f1: text });
     const reads: string[] = [];
@@ -222,7 +222,7 @@ describe("a cover whose read Atlas never answered (ESO-188)", () => {
   });
 });
 
-describe("a cover's glyph, the kind's own from the app's icon set (V-R27, V-R28)", () => {
+describe("a cover's glyph, the kind's own from the app's icon set", () => {
   const TABLE = [
     ["document", "doc"],
     ["sheet", "grid"],
@@ -263,7 +263,7 @@ describe("a cover's glyph, the kind's own from the app's icon set (V-R27, V-R28)
   });
 });
 
-describe("PieceTile's head comment (M-26)", () => {
+describe("PieceTile's head comment", () => {
   it("names neither 40 px nor 28 px", () => {
     const source = readFileSync(
       join(__dirname, "..", "..", "src", "renderer", "app", "make", "PieceTile.tsx"),
@@ -298,7 +298,7 @@ describe("a cover whose text is empty (N-6: the empty inset found on the preview
         );
       });
 
-  it("draws a sheet with only the reader's label as its kind's glyph, with no inset (M-17)", async () => {
+  it("draws a sheet with only the reader's label as its kind's glyph, with no inset", async () => {
     const { sources, asked } = fakeSources({}, false, { f1: "Sheet: Sheet\n" });
     const { container } = draw(
       <PieceTile
@@ -330,7 +330,7 @@ describe("a cover whose text is empty (N-6: the empty inset found on the preview
 const holdsAll = (el: Element | null, constant: string) =>
   !!el && constant.split(" ").every((one) => el.classList.contains(one));
 
-describe("a cover's waiting room is its inset, empty and still (M-22a)", () => {
+describe("a cover's waiting room is its inset, empty and still", () => {
   const deck = () => (
     <PieceTile piece={pieceOf("Launch.pptx")} now={NOW} showSize={false} onOpen={() => {}} />
   );
@@ -364,7 +364,7 @@ describe("a cover's waiting room is its inset, empty and still (M-22a)", () => {
   });
 });
 
-describe("a cover while its read is unanswered (M-21)", () => {
+describe("a cover while its read is unanswered", () => {
   const deck = () => (
     <PieceTile piece={pieceOf("Launch.pptx")} now={NOW} showSize={false} onOpen={() => {}} />
   );

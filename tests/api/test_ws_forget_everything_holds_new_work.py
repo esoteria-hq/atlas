@@ -1,4 +1,5 @@
-"""Atlas starts no new work while Forget everything runs, and carries on once it's done."""
+"""Atlas starts no new work while Forget everything runs, and carries on once it's done
+(docs/adr/2026-11-09-forget-everything-holds-new-work.md)."""
 
 import asyncio
 import threading

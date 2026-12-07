@@ -112,6 +112,8 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
+export const isIconName = (name: string): name is IconName => Object.hasOwn(PATHS, name);
+
 const SIZES = { xs: 13, s: 16, m: 18, l: 22, xl: 28 } as const;
 
 export type IconSize = keyof typeof SIZES;
@@ -130,7 +132,7 @@ export function Icon({
 }
 
 /**
- * An icon's drawing: a family's own drawing and stroke where it has them, else old Atlas's. A plain
+ * An icon's drawing: a family's own drawing and stroke where it has them, else this file's. A plain
  * function, so a family's icon is one component render as `Icon` is. */
 export function drawIcon({
   name,

@@ -34,7 +34,7 @@ async def _connector_status(
     agent: Agent, accounts: Accounts, tool: str, args: JsonObject, context: ToolContext
 ) -> str:
     lines = context.devices if isinstance(context.devices, Devices) else None
-    inventory = source_handlers.describe(context.database, lines)
+    inventory = source_handlers.describe(context.database, lines, context.clock().timestamp())
     provider = args.get("server_id")
     return json.dumps(
         {

@@ -15,13 +15,18 @@ const MAC_MINI: AtlasPlace = {
   thisComputerToo: true,
 };
 
+/** Main's side: the Atlas set up here, when there is one, is put back once; after that none is
+ * set aside. */
 function fakeWhere(place: AtlasPlace, connected: Connected = { ok: true }) {
+  let setAside = place.on === "another-computer" && place.thisComputerToo;
   return {
     place: vi.fn(async () => place),
     connect: vi.fn(async (_code: string) => connected),
-    switchToThisComputer: vi.fn(async (): Promise<"switched" | "none-here"> =>
-      place.on === "another-computer" && place.thisComputerToo ? "switched" : "none-here",
-    ),
+    switchToThisComputer: vi.fn(async (): Promise<"switched" | "none-here"> => {
+      const was = setAside;
+      setAside = false;
+      return was ? "switched" : "none-here";
+    }),
   } satisfies NonNullable<AtlasBridge["whereAtlasRuns"]>;
 }
 
@@ -120,6 +125,28 @@ describe("Settings › Where Atlas runs", () => {
 
     expect(where.switchToThisComputer).toHaveBeenCalledTimes(1);
     await eventually(() => expect(reopen).toHaveBeenCalledTimes(1));
+  });
+
+  it("pressed again after Atlas failed to open again, Use this Mac only tries opening again", async () => {
+    const { user, where, reopen, selfHosting } = await openWhere(MAC_MINI);
+    reopen.mockRejectedValueOnce(new Error("relaunch failed"));
+    const use = () =>
+      user.click(
+        within(section("Run Atlas on this Mac instead")).getByRole("button", {
+          name: "Use this Mac",
+        }),
+      );
+
+    await use();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Atlas couldn't open again by itself. Quit Atlas and open it again.",
+    );
+    await use();
+
+    await eventually(() => expect(reopen).toHaveBeenCalledTimes(2));
+    expect(where.switchToThisComputer).toHaveBeenCalledTimes(1);
+    expect(selfHosting.runs).toBe(0);
+    expect(screen.queryByRole("heading", { name: "Setting up Atlas on this Mac" })).toBeNull();
   });
 
   it("with no Atlas set up here, Use this Mac sets one up", async () => {

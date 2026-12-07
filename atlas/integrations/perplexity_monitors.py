@@ -196,6 +196,7 @@ class WebMonitors:
         params: dict[str, Any] | None = None,
         guarded: bool = True,
     ) -> dict[str, Any]:
+        # Perplexity's 429 (too soon) did nothing, so the request is sent again after its wait.
         for tried in range(1, _TOO_SOON_TRIES + 1):
             try:
                 return await self._send_once(

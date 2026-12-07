@@ -2,7 +2,6 @@
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import type { McpAppCard, McpAppPage } from "../../src/contract/generated";
-import { TEARDOWN_MS } from "../../src/renderer/app/views/view-keeper";
 import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
 import { engineDoes, openSessionPage } from "./open-session";
@@ -51,9 +50,8 @@ async function fullOnAView({ waiting = false }: { waiting?: boolean } = {}) {
 const lights = () =>
   [...document.querySelectorAll(".dotlight")].filter((each) => !each.closest("[hidden]"));
 
-afterEach(async () => {
+afterEach(() => {
   cleanup();
-  await new Promise((done) => setTimeout(done, TEARDOWN_MS + 50));
   document.querySelectorAll("[data-view-parking]").forEach((each) => each.remove());
 });
 

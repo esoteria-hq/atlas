@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import type { McpAppCard, McpAppPage } from "../../src/contract/generated";
-import { TEARDOWN_MS } from "../../src/renderer/app/views/view-keeper";
 import {
   ASK_IN_THE_CHAT_OPENING,
   DID_NOT_ANSWER_ENDING,
@@ -71,10 +70,9 @@ async function viewInTheChat() {
   return { engine, opened, run, frame, posted, says, click, box };
 }
 
-afterEach(async () => {
+afterEach(() => {
   Reflect.deleteProperty(navigator, "userActivation");
   cleanup();
-  await new Promise((done) => setTimeout(done, TEARDOWN_MS + 50));
   document.querySelectorAll("[data-view-parking]").forEach((each) => each.remove());
 });
 
@@ -108,7 +106,7 @@ it("says a refused change under the view in the engine's words; Ask Atlas fills 
 });
 
 it("puts the words a view offers after a click in the empty box, unsent, under its line", async () => {
-  const { says, click, box, posted } = await viewInTheChat();
+  const { engine, says, click, box, posted } = await viewInTheChat();
   await says({
     id: 3,
     method: "ui/message",
@@ -141,6 +139,8 @@ it("puts the words a view offers after a click in the empty box, unsent, under i
   await says({ id: 8, method: "ui/message", params: { content: [{ type: "image", data: "" }] } });
   expect(posted.find((each) => each["id"] === 6)).toHaveProperty("error");
   expect(posted.find((each) => each["id"] === 8)).toHaveProperty("error");
+  await engineDoes(() => undefined);
+  expect(engine.calls.filter((method) => method === "prompt.submit")).toHaveLength(1);
 });
 
 it("drops the view's line once its words leave the box, so the user's own next words wear none", async () => {
@@ -180,7 +180,7 @@ it("answers a shared context as unsupported while the engine cannot pass it on",
   expect(posted.find((each) => each["id"] === 9)).toMatchObject({ error: { code: -32601 } });
 });
 
-it("draws what a view shared as one removable chip, from a fixture (views ask 32, not yet on the list)", async () => {
+it("draws what a view shared as one removable chip, from a fixture", async () => {
   const { render } = await import("@testing-library/react");
   const { ViewChip } = await import("../../src/renderer/app/views/ViewChip");
   let removed = 0;

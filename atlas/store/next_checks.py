@@ -26,7 +26,7 @@ from atlas.store.observations import Observation
 
 SOURCE = "atlas.check"
 _REASON_CHARS = 300
-_SHARE = 4
+_PLACES_PER_CHECK = 4
 _FIRST_RETRY = 900
 _LONGEST_RETRY = 86400
 _ENDED = "The inherited goal horizon has ended."
@@ -45,7 +45,7 @@ def due(database: sqlite3.Connection, now: float) -> list[open_items.Item]:
 
 
 def room(database: sqlite3.Connection) -> int:
-    share = max(1, config.execution_policy().active_tasks // _SHARE)
+    share = max(1, config.execution_policy().active_tasks // _PLACES_PER_CHECK)
     going = database.execute(
         "SELECT COUNT(*) FROM tasks t JOIN execution_cards c ON c.task_id=t.id "
         f"WHERE c.origin_kind='check' AND t.status IN {TASKS.sql('going')}"
@@ -71,6 +71,11 @@ def observation(item: open_items.Item, now: float) -> Observation:
         },
         "check",
     )
+
+
+def next_firing_after(check_at: float) -> float:
+    """The first check time that fires again: a check time fires once (`observation`)."""
+    return check_at + 1
 
 
 def current(database: sqlite3.Connection, found: Observation) -> bool:
@@ -190,7 +195,7 @@ def completed(database: sqlite3.Connection, task_id: str, now: float) -> None:
     checks raised goes."""
     _rearm(database, task_id, now, failed=False)
     if (item := _item_of(database, task_id)) is not None:
-        stuck_cards.withdraw(database, STUCK + item.id)
+        stuck_cards.release(database, STUCK + item.id)
 
 
 def failed(database: sqlite3.Connection, task_id: str, now: float) -> bool:

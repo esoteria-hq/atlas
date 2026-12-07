@@ -246,6 +246,7 @@ class RfbClientFilter:
         self._may_send_input = may_send_input
         self._on_input = on_input
         self._buffer = bytearray()
+        # With -SecurityTypes None: a 12-byte version, a 1-byte security choice, 1-byte ClientInit.
         self._handshake_left = 12 + 1 + 1
 
     def feed(self, chunk: bytes) -> bytes:
@@ -254,6 +255,7 @@ class RfbClientFilter:
         if self._handshake_left:
             take = min(self._handshake_left, len(self._buffer))
             head = bytes(self._buffer[:take])
+            # ClientInit's shared flag forced on, so the server never drops the other viewers.
             if take and take == self._handshake_left:
                 head = head[:-1] + b"\x01"
             passed += head

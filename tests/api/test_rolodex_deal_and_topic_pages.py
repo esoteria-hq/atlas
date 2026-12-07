@@ -1,5 +1,7 @@
-"""Deal pages and Topic pages over /ws as the app reads them."""
+"""Deal pages and Topic pages over /ws as the app reads them
+(docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md)."""
 
+import datetime
 from typing import Any
 
 import pytest
@@ -7,6 +9,8 @@ import pytest
 from atlas.store.rolodex_pages import Change, write
 from atlas.store.rolodex_people import update_deal
 from tests.api.rpc import Rpc
+
+TODAY = datetime.date(2026, 10, 23)
 
 type Json = dict[str, Any]
 
@@ -111,7 +115,14 @@ def test_deals_and_topics_each_have_a_list_of_their_own(rpc: Rpc) -> None:
     )
     assert (deal["company"], deal["company_name"]) == ("companies/northwind.md", "Northwind")
     assert deal["deal"] == _deal()
-    assert deal["open_deal"] == {"amount": 30000.0, "currency": "USD"}
+    assert deal["open_deal"] == {
+        "name": "Northwind pilot",
+        "amount": 30000.0,
+        "currency": "USD",
+        "stage": "negotiating",
+        "close": "2026-12-15",
+        "last_touch": None,
+    }
     assert (deal["shown_on"], deal["tab"]) == (["deals"], None)
     assert (topic["path"], topic["kind"], topic["shown_on"]) == (
         "topics/series-a-fundraise.md",
@@ -128,7 +139,7 @@ def test_deals_and_topics_each_have_a_list_of_their_own(rpc: Rpc) -> None:
 
 
 def test_a_deal_page_reads_its_stage_from_its_companys_entry(rpc: Rpc) -> None:
-    update_deal("companies/northwind.md#Northwind pilot", why="the CRM", stage="won")
+    update_deal("companies/northwind.md#Northwind pilot", why="the CRM", stage="won", today=TODAY)
 
     page = rpc.call("rolodex.page", {"path": "deals/northwind-pilot.md"})["page"]
 

@@ -33,12 +33,14 @@ def repeats(database: sqlite3.Connection, card: Card) -> Repeated | None:
 
 def _same_reply(dismissed: Card, card: Card) -> bool:
     answered_then, answered_now = _answering(dismissed), _answering(card)
+    unread_then_blocks_nothing = answered_then is None
+    unread_now_shows_no_newer_email = answered_now is None
     return (
         dismissed.connection_id == card.connection_id
         and dismissed.payload.get("thread_id") == card.payload.get("thread_id")
         and _people(dismissed) == _people(card)
-        and answered_then is not None
-        and answered_now in {None, answered_then}
+        and not unread_then_blocks_nothing
+        and (unread_now_shows_no_newer_email or answered_now == answered_then)
     )
 
 
@@ -52,6 +54,7 @@ def _people(card: Card) -> frozenset[str]:
 
 
 def _answering(card: Card) -> str | None:
+    """None when the reply's thread couldn't be read."""
     replying_to = card.payload.get("replying_to")
     if not isinstance(replying_to, dict):
         return None

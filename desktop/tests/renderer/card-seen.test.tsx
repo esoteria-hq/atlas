@@ -1,6 +1,6 @@
 // Seen: Needs you and Home tell the engine which cards were on screen, a row or an open
 // card at least half in view for a second while the window has focus, each card once, gathered
-// into one `card.seen` (.scratch/proactivity-lessons/spec.md, The Cards log).
+// into one `card.seen`.
 import { act, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -46,6 +46,8 @@ const EMAIL: ApprovalCard = {
   proposed_at: NOW,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 const RENEWAL: ApprovalCard = {
   ...EMAIL,

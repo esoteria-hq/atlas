@@ -21,6 +21,7 @@ const summary = (d: WireDocument): DocSummary => ({
   startsAt: d.starts_at ?? undefined,
   ...(d.file_id ? { file: d.file_id } : {}),
   ...(d.session_id ? { session: d.session_id } : {}),
+  ...(d.area ? { area: d.area } : {}),
   ...(d.skill_id ? { skillId: d.skill_id } : {}),
   ...(d.routine_id ? { routine: { id: d.routine_id, name: d.made_in ?? "" } } : {}),
   ...(d.sources?.length

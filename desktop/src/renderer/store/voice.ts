@@ -162,7 +162,7 @@ export type MovedBy = "user" | "window";
 export const $inView = atom<{ card: string; by: MovedBy } | null>(null);
 
 /** What a spoken decide carries: how its card was lit, and the confirm it answers; nothing for a
- * pressed one or on an engine without the rule. */
+ * pressed one or on a card with no first-three rule. */
 export const spokenOf = (heard: Heard): SpokenDecide | undefined =>
   heard.lit && !heard.pressed
     ? {
@@ -172,7 +172,7 @@ export const spokenOf = (heard: Heard): SpokenDecide | undefined =>
       }
     : undefined;
 
-/** How a lit card was lit (Q-R3), read as the words land: by its arrival (drawn open and lit as
+/** How a lit card was lit, read as the words land: by its arrival (drawn open and lit as
  * the page first showed), by the user moving the light to it (a row opened, a notice, "next", a
  * click on its body, Tab or an arrow), or null: lit only because it is the newest showing (a
  * chat's newest waiting card the user never aimed at), which a spoken yes or dismiss can't act on.
@@ -187,8 +187,8 @@ export function litBy(
 }
 
 /** Whether a spoken yes or dismiss can act on a card lit so, which is also whether the card
- * invites one: not on a card lit by arrival before its engine holds the first-three count (N6),
- * nor, once it does, on one lit only as the newest. */
+ * invites one: a card with no first-three rule, unless lit by arrival; one with the rule (every
+ * approval card), unless lit only as the newest. */
 export const takesSpokenYes = (lit: LitBy | null, rule: SpokenRule): boolean =>
   rule === "absent" ? lit !== "arrival" : lit !== null;
 

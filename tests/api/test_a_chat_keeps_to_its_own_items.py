@@ -1,5 +1,6 @@
 """A chat reads which open items it opened and which another chat opened, and never turns another
-chat's item into its own."""
+chat's item into its own
+(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 import json
 from typing import Any

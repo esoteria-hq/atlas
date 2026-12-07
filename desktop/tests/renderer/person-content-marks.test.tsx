@@ -56,7 +56,7 @@ const inContent = (words: string) =>
     element.textContent?.includes(words),
   );
 
-it("R133: marks Person's content, and leaves Atlas's own words unmarked", async () => {
+it("marks Person's content, and leaves Atlas's own words unmarked", async () => {
   const { user } = await openPriya();
   const bar = screen.getByRole("button", { name: /^On this page/ });
   expect([...bar.querySelectorAll("[data-content]")].map((element) => element.textContent)).toEqual(
@@ -76,7 +76,7 @@ it("R133: marks Person's content, and leaves Atlas's own words unmarked", async 
   for (const { heading } of SECTIONS) expect(marked(heading)).toBe(true);
 });
 
-it("R132: a fold head's focus box hugs its words; it takes no raise", async () => {
+it("a fold head's focus box hugs its words; it takes no raise", async () => {
   await openPriya();
   const head = screen.getByRole("button", { name: "About them" });
   expect(head).toHaveClass("inline-flex", "w-fit");
@@ -84,7 +84,7 @@ it("R132: a fold head's focus box hugs its words; it takes no raise", async () =
   expect(head.className).not.toMatch(/raise/);
 });
 
-it("R132: Settings' sections show the outline and their fill, never the raise", async () => {
+it("Settings' sections show the outline and their fill, never the raise", async () => {
   const { user } = await openMainWindow();
   await railTo(user, "Settings");
   const sections = within(await screen.findByRole("navigation", { name: "Settings" }));

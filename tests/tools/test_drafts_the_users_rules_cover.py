@@ -16,8 +16,8 @@ from atlas.store.auto_review_rules import add_rule
 from atlas.store.requested_actions import Allowed
 from atlas.tools.action_decision.decision import Review
 from atlas.tools.action_decision.when_a_card_is_made import at_once
-from atlas.tools.auto_review_calls import DispatchedCall
 from atlas.tools.registry import JsonObject, ToolContext
+from atlas.tools.tool_context import DispatchedCall
 from tests.fakes.scripted_reviewer import ScriptedReviewer, allow
 
 NOW = 1791532800.0

@@ -1,4 +1,4 @@
-"""Heard, not yet kept over /ws."""
+"""Heard, not yet kept over /ws (docs/adr/2026-10-30-who-may-change-memory.md)."""
 
 import json
 from datetime import UTC
@@ -17,7 +17,7 @@ from tests.api.rpc import Rpc, RpcError
 from tests.api.test_gmail_reply_withdraws_its_card import gmail_tells_atlas, until, watching_gmail
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation, woken_by
 from tests.fakes.google_data import Mail
 
 PROMOTED = "Promoted to VP of Sales."
@@ -45,10 +45,13 @@ def dana_says_im_promoted(
     watching_gmail(rpc, browser, google, model)
     write_entries(home, "USER.md", "Account executive at Acme")
     save = {"action": "write", "section": "Notes", "fact": PROMOTED}
+    asked = woken_by(DANAS_WORDS)
     for call in [first] if first else []:
-        model.reply(call)
-    model.reply(ToolCall("UpdateMemory", save if words is None else {**save, "words": words}))
-    model.reply("Dana congratulated the user; nothing needs doing.")
+        model.reply(call, when=asked)
+    model.reply(
+        ToolCall("UpdateMemory", save if words is None else {**save, "words": words}), when=asked
+    )
+    model.reply("Dana congratulated the user; nothing needs doing.", when=asked)
     google.mailbox("rep@acme.com").add(
         Mail(
             "promotion",
@@ -141,7 +144,7 @@ def test_keep_puts_the_heard_line_in_its_file_still_attributed_to_who_said_it(
     assert (line["text"], line["file"], line["source"]) == (
         PROMOTED,
         "about",
-        {"kind": "kept", "title": None, "to": None, "channel": None},
+        {"kind": "kept", "title": None, "to": None, "channel": None, "computer": None},
     )
     assert line["said"] == DANAS_WORDS
     [change] = [c for c in log.read() or [] if c.learning == heard["key"]]

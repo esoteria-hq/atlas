@@ -1,5 +1,6 @@
 // A PDF's pages, each a canvas with its text selectable over it, drawn only near the view.
 import {
+  AnnotationMode,
   getDocument,
   GlobalWorkerOptions,
   type PDFDocumentProxy,
@@ -208,6 +209,8 @@ function Page({
         viewport,
         transform: [density, 0, 0, density, 0, 0],
         background: "white",
+        // Annotations as paint: no form fields, and no link that acts.
+        annotationMode: AnnotationMode.ENABLE,
       });
       await render.promise;
       if (!live) return;

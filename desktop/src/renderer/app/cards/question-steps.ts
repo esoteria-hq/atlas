@@ -47,9 +47,7 @@ export function useSteps({
   const several = questions.length > 1;
   const last = step === questions.length - 1;
   const question = questions.at(step);
-  const pendingAt = (index: number) =>
-    pendingOf(picks, drafts, index) ||
-    (!several && questions[index]?.presentation === "question" ? (answers[index] ?? "") : "");
+  const pendingAt = (index: number) => pendingOf(picks, drafts, index);
   const send = ({
     settled,
     by = "pressed",
@@ -78,10 +76,6 @@ export function useSteps({
       return;
     }
     setDrafts((current) => Object.assign([...current], { [index]: "" }));
-    if (!several && questions[index]?.presentation === "question") {
-      setAnswers([option]);
-      return;
-    }
     settleAt({ index, said: option, by });
   };
   const pick = (option: string) => pickAt({ index: step, option });

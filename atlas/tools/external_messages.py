@@ -7,7 +7,7 @@ from atlas.approvals import text_files
 from atlas.approvals.approvals import MAX_ATTACHED
 from atlas.connections import file_sources, slack_shares
 from atlas.tool_names import DIRECT_SEND_ON, DRAFT_EXTERNAL_MESSAGE, PLATFORM
-from atlas.tools import missing_app, slack_send, step_words, tool_effects
+from atlas.tools import declarations, missing_app, slack_send, step_words
 from atlas.tools.call_targets import CallAction
 from atlas.tools.email_send import EMAIL_FIELDS, propose_email
 from atlas.tools.imessage import TEXT_FIELDS, propose_text
@@ -73,7 +73,7 @@ class _AsItsSend:
 
 
 def _replies_in(args: JsonObject, found: object) -> str | None:
-    replies_in = {"email": tool_effects.replies_in, "slack": slack_send.replies_in}.get(
+    replies_in = {"email": declarations.replies_in, "slack": slack_send.replies_in}.get(
         str(args.get(PLATFORM))
     )
     return replies_in(args, found) if replies_in else None

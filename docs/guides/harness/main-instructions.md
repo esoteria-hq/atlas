@@ -4,8 +4,7 @@ The main instructions' modules, the prompt version as a fingerprint, "the user" 
 
 The main instructions (`prompt.py`, their words in `prompt_text.py`, the proactive runs'
 surfaces in `run_surface_text.py`, and sends, Auto Review rules and what to do after a block in
-`sending_prompt.py`, from
-`.scratch/instructions-rewrite/design/part1.json`) carry no version label: their version is a
+`sending_prompt.py`) carry no version label: their version is a
 fingerprint (`prompt_fingerprint.fingerprint`, sixteen hex digits over the syntax of every module in
 `prompt_fingerprint.SOURCES`, docstrings, comments and layout left out, and every registered tool's
 declared description and parameters), never bumped by hand. A module a source imports from is a
@@ -71,11 +70,9 @@ conservative.
   `evals/chat-next-steps`), or first discovery's role (`discovery_prompt.ROLE`). No other run
   reads the main instructions, so they have no other surface section (`prompt._surface` gives any
   other none): Running a routine, a routine's firing, Looking into a change, an item's live cards
-  and Doing rounds are read on the chat's and the Coordinator's prompts (`docs/guides/harness/prompts.md`;
-  .scratch/unused-prompt-sections/spec.md). A Subagent reads its type's prompt,
+  and Doing rounds are read on the chat's and the Coordinator's prompts (`docs/guides/harness/prompts.md`). A Subagent reads its type's prompt,
   whose assignment is its context tier (`build_system_prompt(kind=, surface=)`: the run's kind,
-  `run_kind.RunKind`, says which prompt it reads where the surface doesn't, never a tool name;
-  .scratch/run-kinds/spec.md). A section or
+  `run_kind.RunKind`, says which prompt it reads where the surface doesn't, never a tool name). A section or
   sentence that names a tool comes only with it (memory, UpdateOpenItems, the Rolodex with `SearchRolodex` and the user's word
   on a page with `UpdateRolodex`,
   TodoWrite, Task, routine (the user's conversations: set up routines after reading

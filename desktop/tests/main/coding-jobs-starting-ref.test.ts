@@ -2,7 +2,15 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { BRANCH, git, mac, START, stopRunners, until } from "./coding-jobs-mac";
+import {
+  BRANCH,
+  git,
+  testComputer,
+  STANDS_IN_FOR_A_MAC,
+  START,
+  stopRunners,
+  until,
+} from "./coding-jobs-mac";
 
 afterEach(stopRunners);
 
@@ -17,12 +25,12 @@ function released(scratch: string, github: string): string {
   return git(seed, "rev-parse", "HEAD");
 }
 
-describe(
+describe.runIf(STANDS_IN_FOR_A_MAC)(
   "where a coding job in a cloned Repository starts on this Mac",
   { timeout: 30_000 },
   () => {
     it("starts from the branch its start names and opens its pull request into it", async () => {
-      const { scratch, github, runner, ended } = mac("commit");
+      const { scratch, github, runner, ended } = testComputer("commit");
       const release = released(scratch, github);
 
       await runner.handlers["coding.start"]({ ...START, starting_ref: "release" });
@@ -37,7 +45,7 @@ describe(
     });
 
     it("starts from a tag the Repository has and opens its pull request into its default branch", async () => {
-      const { scratch, github, runner, ended } = mac("commit");
+      const { scratch, github, runner, ended } = testComputer("commit");
       const release = released(scratch, github);
 
       await runner.handlers["coding.start"]({ ...START, starting_ref: "v1.0" });
@@ -51,7 +59,7 @@ describe(
     });
 
     it("fails before its coding agent runs when the Repository has no such ref, saying so", async () => {
-      const { scratch, github, runner, ended } = mac("commit");
+      const { scratch, github, runner, ended } = testComputer("commit");
 
       await runner.handlers["coding.start"]({ ...START, starting_ref: "nope" });
       await until(() => ended.length === 1);

@@ -88,7 +88,7 @@ with `formal/chat_cards/flow/`'s config and view (`flow/README.md`). Each action
 | `UserAnswers` | "Did this go through?": `action_reviews.resolve`, then `chat_wakes.after_did_it_go` |
 | `LooksFirst`, `Tries` | `checked_sends.before_trying`: an email tried before is looked for once its last try can no longer land; found, `cards.finish("sent")`; else the try goes (`checked_tries.tried`) |
 | `NothingToTry` | `action_reviews.check` refusing a card whose task Forget everything deleted |
-| `ProviderAnswers` | the provider's answer: `carrying.finish` (`returned_cards.turn_back`, `cards.wait_again`), `cards.finish` fenced on `sending`, then `_execute`'s `_wake(done)` (not for unknown) |
+| `ProviderAnswers` | the provider's answer: `card_endings.finish` (`returned_cards.turn_back`, `cards.wait_again`), `cards.finish` fenced on `sending`, then `_execute`'s `_wake(done)` (not for unknown) |
 | `LooksForIt` | `_execute`'s `_look_again` (`checked_sends.settle_by_looking`, `cards.settle_unknown`), then `_wake(looked)` |
 | `RecoversIt` | at start, `ApprovalDesk.carry_on`'s `_recover_send`: the same look, then `_wake(looked)` |
 | `Lands`, `NeverLands` | a try in the air lands at the provider, or `checked_sends.LANDS_WITHIN` passes |

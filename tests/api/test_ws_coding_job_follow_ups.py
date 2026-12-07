@@ -171,6 +171,8 @@ def test_dump_writes_the_transcript_and_a_finished_jobs_is_written_already(
     dumped = output(fake_openai, "dump")
     assert dumped["path"] == path
     assert "Read" in dumped["message"] and "Shell" not in dumped["message"]
+    # How to read it is the cloud computer's own: SearchFiles reaches it, its last line the end.
+    assert "SearchFiles" in dumped["message"] and "negative offset" in dumped["message"]
     said = fake_cloud_computer.content(path)
     assert said is not None
     assert json.loads(said.decode().splitlines()[0])["text"].startswith(FIX)

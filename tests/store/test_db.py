@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from atlas.harness.wall_clock import utc_now
 from atlas.store.db import connect, migrate, open_database, transaction
 from tests.waits import HANG_GUARD
 
@@ -269,7 +270,7 @@ def test_removing_dollar_limits_preserves_existing_tasks_steps_and_costs(tmp_pat
         assert tasks.start_step(database, parent, "read", "WebSearch", '{"query":"Acme"}')
         tasks.complete_step(database, parent, "read", '{"summary":"Found pricing"}')
         token = allowances.execution_allowance.set(
-            allowances.ExecutionAllowance(database, child.id)
+            allowances.ExecutionAllowance(database, child.id, utc_now)
         )
         try:
             allowances.settle(allowances.reserve(10), 6)

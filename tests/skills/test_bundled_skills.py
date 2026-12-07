@@ -92,13 +92,34 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
     }
 
 
-GUIDE_VERSIONS = "0bbc3d49563acb322a93140ea4eb3484d6ec5ad73c1adf57e3e8b3898348accb"
+# Every using-* package's version, including using-github's review and persistent CLI-login rules
+# and using-hosted-mcp-design's media recipes from proto-bot (no campaign route names a hosted
+# design connector). Campaigns pin the version of their providers' guides
+# (`campaign_skills.versions`), so a changed guide makes each running campaign report that its
+# workflow changed: change a guide only on purpose, then update this (the tool names
+# in them are the names now; their descriptions came to say when to load
+# them, evals/skill_picking; using-github lost its can't-do line for merging, and
+# sends code work to a coding job and a quick read to source-control; its checkout and push are
+# only for the user's explicit ask; 44 hosted apps' guides took the plain names and short lines
+# Connectors shows; using-business-address says the
+# user changes the address in chat since Settings doesn't show it, a guide no campaign
+# pins; using-github's and using-hosted-mcp-design's SOURCE.json kept only neutral facts, five
+# hosted apps' guides linked their vendor's GitHub organisation, AirOps took the id `airops`, and
+# the guides called a vendor's own skills and workflows that instead of "recovered", and the hosted
+# apps' guides stopped pointing at a private evidence file, before the repository went public;
+# using-google says Atlas may see only the files it made in Drive,
+# docs/adr/2026-12-04-google-drive-is-the-files-atlas-makes-and-atlas-leaves-google-chat.md).
+GUIDE_VERSIONS = "cb4801460e8d08e8ed428fd8f62b8e0d9d0bfd9b191bd49673c2ba9dd3bff9d9"
 
 
 def test_no_connector_guide_package_changed() -> None:
     versions = sorted(f"{skill.name} {skill.version}" for skill in _guides())
 
-    assert hashlib.sha256("\n".join(versions).encode()).hexdigest() == GUIDE_VERSIONS
+    assert hashlib.sha256("\n".join(versions).encode()).hexdigest() == GUIDE_VERSIONS, (
+        "a connector guide changed: each running campaign that pins it (campaign_skills.versions)"
+        " will report that its workflow changed. Change a guide only on purpose, then update"
+        " GUIDE_VERSIONS"
+    )
 
 
 def test_a_new_deck_follows_the_slides_workflow_with_the_user() -> None:

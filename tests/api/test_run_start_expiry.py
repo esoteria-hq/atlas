@@ -1,6 +1,7 @@
 """The start of a run of Atlas's own work goes 7 days after the run ended, its texts with it
 unless another run or call names them; one that failed or was flagged stays as long as its work,
-and the user's chats keep every start."""
+and the user's chats keep every start
+(docs/adr/2026-11-05-atlas-own-finished-work-goes-after-30-days.md)."""
 
 import sqlite3
 import uuid

@@ -128,6 +128,7 @@ function moveKeepingFocus() {
         focused !== document.activeElement &&
         node.contains(focused)
       )
+        // jsdom then tells the part focus came, which Chromium's moveBefore doesn't.
         focused.focus({ preventScroll: true });
     },
   });

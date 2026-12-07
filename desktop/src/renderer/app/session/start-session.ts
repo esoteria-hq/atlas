@@ -1,29 +1,31 @@
 // Starting a session from outside the Session page: Home's ask box, ⌘K and background asks.
 import { useDayAsk } from "../../api/starters";
 import type { OnScreen } from "../../../contract/generated";
-import { type EngineClient, reason } from "../../api";
+import { ASKED_AGAIN_MS, type EngineClient, reason } from "../../api";
 import { useEngine } from "../../api/engine-context";
 import { submitOnce } from "../../store/sent-once";
 import { toast } from "../../components/toast";
 import { attempt } from "../../lib/attempt";
-import type { Chat } from "../../store/chat";
+import type { Chat, StartedFrom } from "../../store/chat";
 import { type Navigator, useNavigator } from "../../store/nav";
 import type { SessionList } from "../../store/sessions";
 import { useChatStores } from "./chat-context";
 
-/** Asks in a new session and opens it, Back returning; while Atlas is out of reach nothing is sent,
- * a toast says why, and false keeps the words. */
+/** Asks Atlas `text` in a new session and opens the Session page on it, Back returning to the
+ * page the user was on. While Atlas can't be reached nothing is sent, a toast says why, and false
+ * keeps the words where the user typed them. `onScreen` goes with words said over the window;
+ * `from`, the area page the chat is started from, goes with the session. */
 export function startSession(
   chat: Chat,
   navigator: Navigator,
   text: string,
-  onScreen?: OnScreen,
+  { onScreen, from }: { onScreen?: OnScreen; from?: StartedFrom } = {},
 ): boolean {
   if (chat.$chat.get().connection !== "open") {
     toast("Atlas hasn't answered yet, so it can't answer yet. Ask again when it's back.");
     return false;
   }
-  chat.startNew();
+  chat.startNew(from);
   if (!chat.send(text, { onScreen })) return false;
   navigator.go("session");
   return true;
@@ -84,8 +86,6 @@ export function useDayPhrase() {
     },
   };
 }
-
-const ASKED_AGAIN_MS = 5_000;
 
 /** Asks in a chat of its own without leaving the page; false, with a toast and nothing sent, while
  * Atlas can't be reached. */

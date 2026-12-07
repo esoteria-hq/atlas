@@ -23,13 +23,19 @@ class ContactsFindParams(BaseModel):
 class MacContactPhone(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # As the contact card writes it.
-    number: str
-    # Sent by older desktops (the number by the Mac's region) and not read: the engine reads a
-    # number in the user's region (`atlas.tools.mac_contacts.listed`). Kept so they still fit.
-    e164: str | None = Field(default=None, exclude_if=_unset)
-    # The card's label for it: mobile, work, home.
-    label: str | None = Field(default=None, exclude_if=_unset)
+    number: str = Field(description="As the contact card writes it.")
+    e164: str | None = Field(
+        default=None,
+        exclude_if=_unset,
+        description=(
+            "Sent by older desktops (the number by the Mac's region) and not read: the "
+            "engine reads a number in the user's region "
+            "(`atlas.tools.mac_contacts.listed`). Kept so they still fit."
+        ),
+    )
+    label: str | None = Field(
+        default=None, exclude_if=_unset, description="The card's label for it: mobile, work, home."
+    )
 
 
 class MacContact(BaseModel):
@@ -45,5 +51,4 @@ class ContactsFindResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     contacts: list[MacContact]
-    # How many matched, past the limit too.
-    total: int
+    total: int = Field(description="How many matched, past the limit too.")

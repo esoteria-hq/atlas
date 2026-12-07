@@ -1,4 +1,5 @@
-"""A chat keeps what the user tells it where it belongs."""
+"""A chat keeps what the user tells it where it belongs
+(docs/adr/2026-11-04-a-lasting-change-is-the-users-own-skill.md)."""
 
 from pathlib import Path
 

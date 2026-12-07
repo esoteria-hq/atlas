@@ -20,7 +20,6 @@ import {
   holding,
   NOW,
   must,
-  started,
 } from "./board-fixtures";
 import {
   CoverFace,
@@ -96,7 +95,7 @@ describe("a list tile", () => {
     expect(document.querySelector("[data-cover-glyph]")).toBeNull();
   });
 
-  it("is Make's cover, with no empty peek and no count, once its read answers with no rows (E-3, M-21)", async () => {
+  it("is Make's cover, with no empty peek and no count, once its read answers with no rows", async () => {
     const { sources, asked } = fakeSources({ "sheet-1": [] });
     const { container } = draw(<ListTile piece={piece()} now={NOW} onOpen={() => {}} />, {
       sources,
@@ -112,7 +111,7 @@ describe("a list tile", () => {
 const holdsAll = (el: Element | null, constant: string) =>
   !!el && constant.split(" ").every((one) => el.classList.contains(one));
 
-describe("a list tile's waiting room is the peek's inset, empty and still (M-22b)", () => {
+describe("a list tile's waiting room is the peek's inset, empty and still", () => {
   it("draws the title, the meta row's room empty, then the inset with nothing in it", async () => {
     const held = holding("fileSheets");
     const { container } = draw(<ListTile piece={piece()} now={NOW} onOpen={() => {}} />, {
@@ -154,7 +153,7 @@ describe("a list tile's waiting room is the peek's inset, empty and still (M-22b
   });
 });
 
-describe("a list tile while its read is unanswered (M-21)", () => {
+describe("a list tile while its read is unanswered", () => {
   it("is its title over an empty room, then its peek and count, and never its glyph", async () => {
     const held = holding("fileSheets");
     const glyph = everDrawn(document.body, "[data-cover-glyph]");
@@ -217,16 +216,20 @@ describe("a list tile while its read is unanswered (M-21)", () => {
   });
 });
 
-describe("a .csv (live run F1, S-27 (3))", () => {
-  const face = file("csv-1", "Contoso finance team.csv", "chat-c1", { kind: "text" });
+describe("a .csv", () => {
+  // The engine keeps a .csv as text: Make's gallery leaves it out, the board makes its piece.
+  const face = file("csv-1", "Contoso finance team.csv", "chat-c1", {
+    kind: "text",
+    area: "sales",
+  });
   const csv = { id: "csv-1", kind: "sheet" as const, versions: [face], made: null, at: 0 };
 
   it("published in a campaign's chat, is in Lists on Sales and not in Reads", () => {
     const shelves = boardShelves(
       emptyReads("sales", {
         campaigns: [campaign("c1")],
-        files: [file("xlsx", "Leads.xlsx", "chat-c1"), face],
-        documents: [doc("csv-doc", { session: "chat-c1", file: "csv-1" })],
+        files: [file("xlsx", "Leads.xlsx", "chat-c1", { area: "sales" }), face],
+        documents: [doc("csv-doc", { session: "chat-c1", area: "sales", file: "csv-1" })],
       }),
     );
     expect(shelves.lists.map((p) => [p.id, p.kind]).sort()).toEqual([
@@ -280,10 +283,12 @@ describe("a .csv (live run F1, S-27 (3))", () => {
   });
 
   it("on Finance, is one List tile in Made, with or without a document row", () => {
-    for (const documents of [[], [doc("cash-doc", { session: "chat-f", file: "cash" })]]) {
+    for (const documents of [
+      [],
+      [doc("cash-doc", { session: "chat-f", area: "finance", file: "cash" })],
+    ]) {
       const reads = emptyReads("finance", {
-        started: [started("s", "finance", "chat-f")],
-        files: [file("cash", "Cash by week.csv", "chat-f", { kind: "text" })],
+        files: [file("cash", "Cash by week.csv", "chat-f", { area: "finance", kind: "text" })],
         documents,
       });
       const shelves = boardShelves(reads);
@@ -303,15 +308,14 @@ describe("a .csv (live run F1, S-27 (3))", () => {
     const user = userEvent.setup();
     for (const [documents, to] of [
       [
-        [doc("cash-doc", { session: "chat-f", file: "cash" })],
+        [doc("cash-doc", { session: "chat-f", area: "finance", file: "cash" })],
         { section: "documents", id: "cash-doc" },
       ],
       [[], { section: "session", id: "chat-f" }],
     ] as const) {
       const navigator = createNavigator();
       const reads = emptyReads("finance", {
-        started: [started("s", "finance", "chat-f")],
-        files: [file("cash", "Cash by week.csv", "chat-f", { kind: "text" })],
+        files: [file("cash", "Cash by week.csv", "chat-f", { area: "finance", kind: "text" })],
         documents,
       });
       const { unmount } = draw(
@@ -330,7 +334,7 @@ describe("a .csv (live run F1, S-27 (3))", () => {
   });
 });
 
-describe("a read tile (E-3)", () => {
+describe("a read tile", () => {
   it("is Make's cover when the document has no lines of its own", () => {
     const { container } = draw(
       <ReadTile doc={doc("d1", { line: "", points: [] })} now={NOW} onOpen={() => {}} />,
