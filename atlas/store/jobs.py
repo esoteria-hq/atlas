@@ -175,7 +175,7 @@ def record_success(
             " last_error = NULL WHERE id = ?",
             (claim.job_id,),
         )
-        stuck_cards.withdraw(database, "job:" + claim.job_id)
+        stuck_cards.release(database, "job:" + claim.job_id)
     return True
 
 

@@ -82,7 +82,11 @@ def _sending(database: sqlite3.Connection, task: tasks.Task) -> list[Card]:
 def _funding(database: sqlite3.Connection, card: Card) -> Funding:
     sends: Mapping[str, Any] = card.payload["sending"]
     people = max(
-        (int(line["most"]) for line in card.payload["lines"] if line["step"] in _PEOPLE),
+        (
+            int(line["most"])
+            for line in card.payload["lines"]
+            if line["step"] in _STEPS_THAT_ADD_RECIPIENTS
+        ),
         default=0,
     )
     who, emails, days = str(card.payload["who"]), int(sends["emails"]), int(sends["over_days"])
@@ -100,7 +104,7 @@ def _funding(database: sqlite3.Connection, card: Card) -> Funding:
     return Funding(card.id, who, "", connection, emails, days, people, addresses)
 
 
-_PEOPLE = frozenset({"people", "work_emails", "phones", "research_and_writing"})
+_STEPS_THAT_ADD_RECIPIENTS = frozenset({"people", "work_emails", "phones", "research_and_writing"})
 
 
 def funding(database: sqlite3.Connection, campaign: Campaign) -> Funding | None:
