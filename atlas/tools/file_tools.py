@@ -31,7 +31,7 @@ from atlas.integrations.cloud_computer_files import (
 from atlas.store import saved_results, task_sources, tasks
 from atlas.store.notepad import path as page_path
 from atlas.store.published_files import normal_path
-from atlas.store.saved_results import BadPattern, Hit, NotSaved
+from atlas.store.saved_results import SAVED, BadPattern, Hit, NotSaved, saved_name, saved_path
 from atlas.tools import folders, notepad_files, step_words
 from atlas.tools.arguments import count, exact_text, flag, text, whole_number
 from atlas.tools.cloud_computer_asks import STOPPED, Stopped, ask_cloud_computer
@@ -56,7 +56,6 @@ from atlas.tools.registry import (
     register,
     tool_error,
 )
-from atlas.tools.saved import SAVED, saved_name, saved_path
 from atlas.tools.untrusted import FROM_OTHERS, FROM_THE_NOTEPAD
 from atlas.tools.wording import counted
 
@@ -712,6 +711,7 @@ register(
     step=Step(("read", "a file on the cloud computer"), about=step_words.read_file),
     status="reading",
     effects=Effects(may_run_on_users_computer=True),
+    from_others=True,
 )
 register(
     "SearchFiles",
@@ -724,6 +724,7 @@ register(
         about=step_words.on_the_notepad("search", "what it noted"),
     ),
     status="reading",
+    from_others=True,
 )
 register(
     "WriteFile",
@@ -748,6 +749,7 @@ register(
     ),
     effects=Effects(acts=_outside_the_notepad),
     in_a_run=InARun(progress=True),
+    from_others=True,
 )
 register(
     "DeleteFile",

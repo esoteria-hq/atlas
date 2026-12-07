@@ -75,6 +75,7 @@ register(
     generate,
     namespace="atlas",
     step=Step(("make", "your brief"), about=step_words.brief),
+    from_others=True,
 )
 register(
     "ReadBrief",
@@ -113,6 +114,7 @@ register(
     namespace="atlas",
     step=("read", "a brief"),
     status="reading",
+    from_others=True,
 )
 
 
@@ -165,6 +167,7 @@ register(
     namespace="atlas",
     step=("read", "the meeting's transcript"),
     status="reading",
+    from_others=True,
 )
 
 

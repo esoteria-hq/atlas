@@ -1,4 +1,5 @@
-"""Sending a message while a scripted model call is held."""
+"""Sending a message while a scripted model call is held
+(docs/adr/2026-11-04-a-message-sent-while-atlas-works-waits-for-the-step.md)."""
 
 import threading
 

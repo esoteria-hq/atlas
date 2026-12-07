@@ -11,13 +11,14 @@ from atlas.store import jobs
 from atlas.store.db import transaction
 from atlas.store.forgetting import Phase, Step
 from atlas.store.question_steps import SEND_TO_USER
+from atlas.store.sessions import shown
 
 JOB = "memory.upkeep"
 FORGOTTEN_DURING = "Forget everything ran during it"
 
 type Where = Literal["chat", "compose", "card_discussion"]
 
-_SHOWN = "((m.active = 1 OR m.compacted = 1) AND m.summary = 0)"
+_SHOWN = shown("m")
 # What Atlas said to the user (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 _SAID_BY_ATLAS = (
     "((m.role = 'assistant' AND m.tool_calls IS NULL AND m.content <> ''"

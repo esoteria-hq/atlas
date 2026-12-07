@@ -12,6 +12,7 @@ import pytest
 
 from atlas import config, paths
 from tests.api.cloud_computers import name_cloud_computer
+from tests.api.loop_passes import cloud_upkeep_passes, engine_acted
 from tests.api.picked_repository import commit
 from tests.api.picked_repository import fake_providers as fake_providers
 from tests.api.picked_repository import github as github
@@ -98,6 +99,7 @@ def test_a_message_listing_the_job_shows_its_card_which_follows_the_job_to_its_e
         "title": "Fix the login",
         "agent": "Atlas's coding agent",
         "where": "cloud_computer",
+        "computer": None,
         "project": "acme/private",
         "state": "starting",
         "branch": None,
@@ -466,8 +468,12 @@ def test_a_job_allowed_on_its_card_is_followed_and_its_end_wakes_the_chat(
 
 
 def test_the_chats_stop_ends_its_job_allowed_on_a_card_on_the_cloud_computer(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    upkeep = cloud_upkeep_passes(monkeypatch)
     session, job_id = _allowed_on_its_card(fake_openai, rpc)
     requests = len(fake_openai.requests)
 
@@ -475,7 +481,8 @@ def test_the_chats_stop_ends_its_job_allowed_on_a_card_on_the_cloud_computer(
 
     assert fake_cloud_computer.coding_jobs[job_id]["state"] == "stopped"
     assert _listed(rpc, session)["state"] == "stopped"
-    time.sleep(1)
+    upkeep.wait()
+    engine_acted(fake_openai)
     assert len(fake_openai.requests) == requests
 
 

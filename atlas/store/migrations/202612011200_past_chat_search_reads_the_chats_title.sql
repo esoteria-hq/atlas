@@ -1,11 +1,10 @@
 -- messages_fts reads each message together with its chat's title, so the model's SearchPastChats
--- finds "yes, send it at 40% off" by its chat's "Acme renewal pricing" (ESO-515). The index stays
+-- finds "yes, send it at 40% off" by its chat's "Acme renewal pricing". The index stays
 -- external-content over messages_fts_src, whose title is the session's title now. FTS5 deletes an
 -- external-content row by the words it was indexed with, so the index never holds a title other
--- than the session's current one: a rename re-indexes the chat's messages, and a deleted
--- session's messages are re-indexed with no title before its delete cascades to them (in the
--- cascade the session row is already gone). The chat list's own search (chat_messages_fts) is
--- left as it is.
+-- than the session's current one: a rename re-indexes the chat's messages, and a deleted session's
+-- messages are re-indexed with no title before its delete cascades to them (in the cascade the
+-- session row is already gone). The chat list's own search (chat_messages_fts) is left as it is.
 
 DROP TRIGGER messages_fts_insert;
 DROP TRIGGER messages_fts_delete;

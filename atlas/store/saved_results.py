@@ -29,6 +29,7 @@ STORED_CHARS = 4_000_000
 PATTERN_SECONDS = 2.0
 MOST_HITS = 1_000
 _NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,80}")
+SAVED = "saved/"
 
 
 class NotSaved(Exception): ...
@@ -54,6 +55,18 @@ class Hit:
     name: str
     first: int
     last: int
+
+
+def saved_path(name: str) -> str:
+    """The path a saved result shows as: `saved/<name>.txt`."""
+    return f"{SAVED}{name}.txt"
+
+
+def saved_name(path: str) -> str | None:
+    """The saved result a path names (`saved/<name>.txt` or `saved/<name>`); None for another."""
+    if not path.startswith(SAVED):
+        return None
+    return path.removeprefix(SAVED).removesuffix(".txt")
 
 
 def save(

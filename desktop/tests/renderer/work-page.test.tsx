@@ -7,6 +7,7 @@ import { atlasWork } from "./fake-atlas-work";
 import type { FakeEngine } from "./fake-engine";
 import { accountSentences } from "../../src/renderer/app/work/work-words";
 import { engineWith, open, quiet } from "./work-fixtures";
+import { wireRecord } from "./fake-trail-engine";
 import { railTo } from "./open-main-window";
 import { must } from "./board-fixtures";
 
@@ -21,7 +22,14 @@ vi.mock("../../src/renderer/app/work/board", async (importOriginal) => ({
     ) : null,
   useBoardReads: () => ({ pages: [], meetings: null, now: 0, files: [] }),
   boardHolds: () => board.holds,
-  boardShelves: () => ({ money: board.money ? [{}] : [], moneyApps: [], channels: [] }),
+  boardShelves: () => ({
+    money: board.money ? [{}] : [],
+    moneyApps: [],
+    channels: [],
+    underWay: [],
+    today: [],
+    routines: [],
+  }),
 }));
 vi.mock("../../src/renderer/app/work/use-area", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/renderer/app/work/use-area")>();
@@ -50,7 +58,9 @@ afterEach(() => {
 
 const main = () => screen.getByRole("main");
 const labels = () =>
-  [...main().querySelectorAll("[data-section-label]")].map((label) => label.textContent ?? "");
+  [...main().querySelectorAll("[data-section-label]")].map((label) =>
+    (label.textContent ?? "").replace(/[·\d\s]+$/, ""),
+  );
 const box = () => main().querySelector<HTMLTextAreaElement>("[data-area-box]");
 
 function stuck(engine: FakeEngine, ids: readonly string[]) {
@@ -65,6 +75,8 @@ function stuck(engine: FakeEngine, ids: readonly string[]) {
         stuck_reason: "HubSpot no longer accepts Atlas's sign-in.",
         stuck_fix: "connect",
         stuck_connector: "hubspot",
+        // Stopped on HubSpot, which the engine places in Sales.
+        area: "sales",
       },
       { status: "waiting", wait_reason: "connect" },
     );
@@ -73,7 +85,10 @@ function stuck(engine: FakeEngine, ids: readonly string[]) {
 it("on day one says it has nothing yet, holds focus in the box and shows Start something", async () => {
   await open(engineWith(), "Sales");
   expect(await within(main()).findByText("Atlas has nothing to show here yet.")).toBeVisible();
+  // With nothing noticed there is no Atlas noticed to head: Tune stands beside the title.
+  await within(main()).findByRole("button", { name: "Tune" });
   await waitFor(() => expect(labels()).toEqual(["Start something"]));
+  expect(main().textContent).not.toContain("Atlas noticed");
   await waitFor(() => expect(document.activeElement).toBe(box()));
   expect(box()).toHaveAttribute("placeholder", "Ask about a deal, a buyer or who to reach");
   expect(main().querySelectorAll("[data-ask-cue]")).toHaveLength(1);
@@ -93,13 +108,7 @@ it("draws its parts in the order of A-R1: box, Needs you, Atlas noticed, Start s
   engine.work.suggestions = [quiet("deals-gone-cold", "Acme pilot has gone quiet.")];
   await open(engine, "Sales");
   await within(main()).findByRole("button", { name: "Acme pilot has gone quiet." });
-  await waitFor(() =>
-    expect(labels().map((one) => one.replace(/[·\d\s]+$/, ""))).toEqual([
-      "Needs you",
-      "Atlas noticed",
-      "Start something",
-    ]),
-  );
+  await waitFor(() => expect(labels()).toEqual(["Needs you", "Atlas noticed", "Start something"]));
   const form = box()?.closest("form");
   const needs = within(main()).getByText("Needs you");
   expect(form?.compareDocumentPosition(needs)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
@@ -185,12 +194,91 @@ it("says nothing is here only beside an empty board, and gives the box no focus 
   expect(document.activeElement).not.toBe(box());
 });
 
-it("draws Start something above the board, so the starts are seen on arrival (ESO-170)", async () => {
+it("draws the work on the left and Start something at the head of the right column, seen on arrival", async () => {
   board.holds = true;
-  await open(engineWith(), "Finance");
+  const engine = engineWith();
+  stuck(engine, ["a"]);
+  await open(engine, "Sales");
   const stub = await within(main()).findByText("A read");
-  const starts = within(main()).getByText("Start something");
-  expect(starts.compareDocumentPosition(stub)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  const work = must(main().querySelector("[data-area-work]"));
+  const side = must(main().querySelector("[data-area-side]"));
+  expect(work.contains(stub)).toBe(true);
+  await waitFor(() => expect(work).toHaveTextContent("Needs you"));
+  expect(side.querySelector("[data-section-label]")).toHaveTextContent(/^Start something/);
+  expect(work.compareDocumentPosition(side)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  // Two columns where both fit; where they don't, the right one wraps under the left, never a
+  // sideways scroll: the left grows first and both may shrink to nothing.
+  expect(work.parentElement).toHaveClass("flex", "flex-wrap");
+  expect(work).toHaveClass("min-w-0", "flex-[999_1_520px]");
+  expect(side).toHaveClass("min-w-0", "flex-[1_1_300px]");
+  // The starts are offered once: no line of them under the box.
+  expect(main().querySelectorAll("[data-start-gallery]")).toHaveLength(1);
+  expect(within(main()).queryByRole("button", { name: /^All \d+$/ })).toBeNull();
+});
+
+it("on day one draws Start something across the page under the work, as a grid the arrows walk", async () => {
+  const { user } = await open(engineWith(), "Sales");
+  await waitFor(() => expect(document.activeElement).toBe(box()));
+  const gallery = must(main().querySelector<HTMLElement>("[data-start-gallery]"));
+  // No right column: the starts take a row of their own under the work, the page's whole width.
+  expect(main().querySelector("[data-area-side]")).toBeNull();
+  const wide = must(main().querySelector("[data-area-wide]"));
+  expect(wide.contains(gallery)).toBe(true);
+  expect(wide).toHaveClass("grow", "basis-full");
+  expect(must(main().querySelector("[data-area-work]")).compareDocumentPosition(wide)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  const list = within(gallery).getByRole("list", { name: "What Atlas does here" });
+  expect(list).toHaveClass("grid");
+  const [first, second] = within(list).getAllByRole("button");
+  must(first).focus();
+  await user.keyboard("{ArrowRight}");
+  expect(document.activeElement).toBe(second);
+});
+
+it("draws no dot light on the page, and a need opened in place carries Work's own marker", async () => {
+  const engine = engineWith();
+  stuck(engine, ["a"]);
+  const { user } = await open(engine, "Sales");
+  const row = await within(main()).findByRole("button", { name: /HubSpot stopped a/ });
+  await user.click(row);
+  await waitFor(() => expect(main().querySelector("[data-work-lit]")).not.toBeNull());
+  expect(main().querySelector(".dotlight, .dotlight-held, .dotlight-working")).toBeNull();
+});
+
+it("never says there is nothing here above what Atlas noticed", async () => {
+  const engine = engineWith();
+  engine.work.suggestions = [quiet("deals-gone-cold", "Acme pilot has gone quiet.")];
+  await open(engine, "Sales");
+  await within(main()).findByRole("button", { name: "Acme pilot has gone quiet." });
+  expect(within(main()).queryByText("Atlas has nothing to show here yet.")).toBeNull();
+  // No sentence and no money: the whole account line is not drawn.
+  expect(main().querySelector("[data-area-account]")).toBeNull();
+});
+
+it("never says there is nothing here above Done", async () => {
+  const engine = engineWith();
+  // Done a month ago: nothing this week for the account to say.
+  engine.trail.records = [
+    wireRecord({
+      id: "a1",
+      kind: "did",
+      at: Date.now() / 1000 - 30 * 86_400,
+      text: "Sent the recap",
+      area: "sales",
+    }),
+  ];
+  await open(engine, "Sales");
+  await waitFor(() => expect(labels()).toContain("Done"));
+  expect(within(main()).queryByText("Atlas has nothing to show here yet.")).toBeNull();
+  expect(main().querySelector("[data-area-account]")).toBeNull();
+});
+
+it("draws the account's words with no orb beside them: Work's pages wear no dots", async () => {
+  await open(engineWith(), "Sales");
+  const account = await within(main()).findByText("Atlas has nothing to show here yet.");
+  expect(account.closest("[data-area-account]")).not.toBeNull();
+  expect(main().querySelector("canvas")).toBeNull();
 });
 
 it("says nothing is here once, beside an empty board", async () => {
@@ -236,13 +324,11 @@ it("asks the engine for none of the methods it does not offer yet (S24)", async 
   await open(engine, "Sales");
   await within(main()).findByText("Atlas has nothing to show here yet.");
   for (const method of [
-    "can.list",
     "can.suggestions",
     "area.list",
     "area.brief.get",
     "list.list",
     "open_item.list",
-    "finance.picture",
   ])
     expect(engine.calls).not.toContain(method);
   expect(main().querySelector("[role='alert']")).toBeNull();
@@ -267,7 +353,7 @@ it("keeps the account's money on a page with no Money shelf", async () => {
   expect(main().querySelector("[data-area-money]")).toHaveTextContent("Grow");
 });
 
-describe("a press that fills the box brings the box into view (DESIGN-ROUND-START-TILES 7.7, Ruling A)", () => {
+describe("a press that fills the box brings the box into view", () => {
   afterEach(() => {
     brought.watch = null;
     vi.unstubAllGlobals();
@@ -357,29 +443,5 @@ describe("a press that fills the box brings the box into view (DESIGN-ROUND-STAR
     await user.click(within(main()).getByRole("button", { name: "Will you hit the quarter" }));
     await new Promise((done) => setTimeout(done, 50));
     expect(columns()).toEqual([]);
-  });
-});
-
-describe("All N under the box shows the gallery (DESIGN-ROUND-START-TILES 8.3 H4)", () => {
-  afterEach(() => {
-    brought.watch = null;
-  });
-
-  it("by the pointer, rests focus on the keys' list without the browser's jump, then brings the gallery into view (S-72 ruling 1)", async () => {
-    const engine = engineWith();
-    stuck(engine, ["s-1"]);
-    const { user } = await open(engine, "Sales");
-    const all = await within(main()).findByRole("button", { name: /^All \d+$/ });
-    const asked: { element: HTMLElement; smooth: boolean }[] = [];
-    brought.watch = (element, smooth) => asked.push({ element, smooth });
-    const first = must(main().querySelector<HTMLElement>("[data-start-gallery] [data-roving]"));
-    const list = must(first.closest("ul"));
-    const focus = vi.spyOn(list, "focus");
-    await user.click(all);
-    await waitFor(() => expect(document.activeElement).toBe(list));
-    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
-    const gallery = asked.filter(({ element }) => element.matches("[data-start-gallery]"));
-    expect(gallery).toHaveLength(1);
-    expect(gallery[0]?.smooth).toBe(true);
   });
 });

@@ -19,7 +19,7 @@ from tests.api.event_routine_cases import event_routine, warm
 from tests.api.loop_passes import notifications_of
 from tests.api.rpc import Json, Rpc
 from tests.fakes.clock import MovableClock
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall, task_note
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, in_task, task_note
 from tests.fakes.fake_slack import FakeSlack
 from tests.waits import until
 
@@ -98,7 +98,9 @@ def test_a_timed_run_waits_for_a_reconnect_told_once_and_carries_on_by_itself(
     assert (told["stuck_fix"], told["stuck_connector"]) == ("connect", "hubspot")
     assert notifications_of(told["id"]) == 1
 
-    fake_openai.reply("Two deals went quiet this week: Acme pilot and Globex renewal.")
+    fake_openai.reply(
+        "Two deals went quiet this week: Acme pilot and Globex renewal.", when=in_task(task_id)
+    )
     with closing(db.connect()) as database:
         connect(
             database,

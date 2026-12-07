@@ -9,10 +9,12 @@ import hashlib
 import os
 import shutil
 import sys
+from collections.abc import Generator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date
 from functools import cache
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from atlas import install_git
 
@@ -85,6 +87,30 @@ def atlas_home() -> Path:
     """The profile's home: $ATLAS_HOME when set, otherwise ~/.atlas."""
     override = os.environ.get("ATLAS_HOME")
     return Path(override) if override else Path.home() / ".atlas"
+
+
+@contextmanager
+def profile_at(home: Path | str) -> Generator[None]:
+    """The process's profile is the one at `home` while the block runs; ATLAS_HOME is put back
+    after, unset if it was."""
+    before = os.environ.get("ATLAS_HOME")
+    os.environ["ATLAS_HOME"] = str(home)
+    try:
+        yield
+    finally:
+        if before is None:
+            os.environ.pop("ATLAS_HOME", None)
+        else:
+            os.environ["ATLAS_HOME"] = before
+
+
+def users_program(name: str, places: tuple[str, ...]) -> Path | None:
+    """The user's own program `name` (their Claude Code, their Codex): on the engine's PATH, else
+    the first of `places` (`~` their home folder) that runs; None when it isn't installed."""
+    if found := shutil.which(name):
+        return Path(found)
+    expanded = (Path(place).expanduser() for place in places)
+    return next((at for at in expanded if at.is_file() and os.access(at, os.X_OK)), None)
 
 
 def checkout() -> Path:
@@ -421,6 +447,20 @@ def skills_dir() -> Path:
 
 def skills_state_file() -> Path:
     return skills_dir() / ".disabled.json"
+
+
+def external_skills_dir(written: str) -> Path:
+    """A skill folder config.yaml's `skills: external_dirs:` names: under the user's home folder
+    for `~`, as written when absolute, else in the profile's home."""
+    named = Path(written).expanduser()
+    return named if named.is_absolute() else atlas_home() / named
+
+
+def checkout_skill_dirs(checkout: str) -> tuple[str, ...]:
+    """Where a GitHub checkout at `checkout` on the cloud computer keeps skills: `skills/`,
+    Atlas's `.atlas/skills/` and `.agents/skills/`."""
+    folder = PurePosixPath(checkout)
+    return tuple(str(folder / below) for below in ("skills", ".atlas/skills", ".agents/skills"))
 
 
 def bundled_skills_dir() -> Path:

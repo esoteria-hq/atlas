@@ -208,6 +208,7 @@ export async function askGrant(ports: GrantPorts, key: GrantKey): Promise<GrantS
       await clearStale(ports, key, was);
       const asked = ports.helper.grants(key).catch(() => null);
       if (was !== "granted") {
+        // macOS's prompt can hold the helper until it's answered, so the ask is never awaited.
         await Promise.race([asked, ports.wait(LISTED_AFTER_MS)]);
         await openGrantSettings(ports, key);
       }

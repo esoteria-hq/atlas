@@ -308,7 +308,14 @@ describe("the sheet's grammar (P7)", () => {
       {
         kind: "questions" as const,
         lead: "",
-        questions: [{ question: "Which?", options: ["A", "B"], answer_kind: "choice" as const }],
+        questions: [
+          {
+            question: "Which?",
+            options: ["A", "B"],
+            answer_kind: "choice" as const,
+            presentation: "question" as const,
+          },
+        ],
         line: null,
       },
     ]) {
@@ -397,7 +404,14 @@ describe("the sheet's grammar (P7)", () => {
     capsule.view({
       kind: "questions",
       lead: "",
-      questions: [{ question: "Which?", options: ["A", "B"], answer_kind: "choice" as const }],
+      questions: [
+        {
+          question: "Which?",
+          options: ["A", "B"],
+          answer_kind: "choice" as const,
+          presentation: "question",
+        },
+      ],
       line: null,
     });
     expect(mainKeys()[0]).toHaveTextContent("Answer");
@@ -510,7 +524,14 @@ describe("one voice (P14)", () => {
         {
           kind: "questions",
           lead: "",
-          questions: [{ question: "Which deck?", options: ["A"], answer_kind: "choice" as const }],
+          questions: [
+            {
+              question: "Which deck?",
+              options: ["A"],
+              answer_kind: "choice" as const,
+              presentation: "question",
+            },
+          ],
           line: null,
         },
         "Atlas asks: Which deck?",

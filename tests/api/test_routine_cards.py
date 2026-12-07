@@ -13,7 +13,7 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, prompt_sent
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 
 def test_execution_card_survives_routine_removal(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
@@ -143,13 +143,11 @@ def test_execution_answers_are_scoped_to_the_current_question(
 
 
 def wait_for_card(rpc: Rpc, task_id: str, status: str) -> Json:
-    deadline = time.monotonic() + HANG_GUARD
-    while True:
-        card = rpc.call("execution.get", {"task_id": task_id})["card"]
-        if card["task"]["status"] == status and not deciding():
-            return card
-        assert time.monotonic() < deadline, card
-        time.sleep(0.02)
+    def card_reached_status() -> Json | None:
+        card: Json = rpc.call("execution.get", {"task_id": task_id})["card"]
+        return card if card["task"]["status"] == status and not deciding() else None
+
+    return until(card_reached_status)
 
 
 @pytest.mark.parametrize(
@@ -338,11 +336,7 @@ def test_routine_sends_with_standing_authority_from_the_account_its_instruction_
     task_id = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
     wait_for_card(rpc, task_id, "waiting")
     assert fake_google.sent("maya@example.com") == []
-    deadline = time.monotonic() + HANG_GUARD
-    while not rpc.call("approval.list")["cards"]:
-        assert time.monotonic() < deadline
-        time.sleep(0.05)
-    [review] = rpc.call("approval.list")["cards"]
+    [review] = until(lambda: rpc.call("approval.list")["cards"])
     assert review["account"] == "maya@example.com"
     fake_openai.reply("Sent from Maya after review.")
     rpc.call("approval.decide", {"approval_id": review["id"], "decision": "approve"})

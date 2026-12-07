@@ -58,10 +58,10 @@ export const PILL: Record<CodingJobState, CardState> = {
 
 const WAITING = "Waiting for another coding job to finish. It starts on its own.";
 
-const WHERE: Record<CodingJobPlace, string> = {
-  cloud_computer: "On the cloud computer",
-  mac: "On your Mac",
-};
+/** Where the job runs: the cloud computer, or the user's own computer by its platform's word (a
+ * Mac when the engine names none). */
+const whereSaid = (card: CodingJobCard) =>
+  card.where === "cloud_computer" ? "On the cloud computer" : `On your ${card.computer ?? "Mac"}`;
 
 const PULL_REQUEST: Record<CodingJobPullRequestState, { word: string; ink: string }> = {
   draft: { word: "Draft", ink: "text-ink-3" },
@@ -104,7 +104,7 @@ export function CodingJobCardInChat({ card }: { card: CodingJobCard }) {
       />
       <div className="flex flex-col gap-1">
         <CardHeading>{card.title}</CardHeading>
-        <CardSub>{WHERE[card.where]}</CardSub>
+        <CardSub>{whereSaid(card)}</CardSub>
         {card.state === "waiting" && <CardSub>{WAITING}</CardSub>}
       </div>
       <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-meta">

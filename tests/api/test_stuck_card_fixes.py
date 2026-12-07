@@ -21,7 +21,7 @@ from tests.api.test_ws_hubspot_connections import MAYA, connect_hubspot
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_hubspot import FakeHubSpot
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall, task_note
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, in_task
 from tests.waits import HANG_GUARD, until
 
 
@@ -300,10 +300,7 @@ def test_connecting_keeps_the_card_stuck_and_says_why_when_its_work_cant_carry_o
         assert time.monotonic() < deadline, seen
         time.sleep(0.02)
     assert "HubSpot is connected" in seen["stuck_reason"]
-    fake_openai.reply(
-        "Finished the review with HubSpot.",
-        when=lambda body: f'"task_id": "{card["id"]}"' in task_note(body),
-    )
+    fake_openai.reply("Finished the review with HubSpot.", when=in_task(card["id"]))
     assert rpc.call("task.continue", {"task_id": card["id"]})["accepted"] is True
     assert wait_for_card(rpc, card["id"], "completed")["stuck_reason"] is None
 

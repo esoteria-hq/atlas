@@ -1,4 +1,5 @@
-"""Forget everything's stop of the engine's loops (`BackgroundLoops.paused`)."""
+"""Forget everything's stop of the engine's loops (`BackgroundLoops.paused`)
+(docs/adr/2026-11-09-forget-everything-holds-new-work.md)."""
 
 import asyncio
 

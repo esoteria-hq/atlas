@@ -7,7 +7,6 @@ from datetime import timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas.api import github_routines
 from tests.api.github_routine_cases import (
     BABYSIT,
     INSTRUCTION,
@@ -28,6 +27,7 @@ from tests.api.github_routine_cases import named as named
 from tests.api.github_routine_cases import picked as picked
 from tests.api.github_routine_cases import route as route
 from tests.api.github_routine_cases import route_broker as route_broker
+from tests.api.loop_passes import Passes
 from tests.api.routine_tool_calls import creates
 from tests.api.rpc import Rpc
 from tests.api.test_github_events import (
@@ -37,7 +37,7 @@ from tests.api.test_instant_sources import eventually
 from tests.api.test_routine_tool import results
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
-from tests.waits import quiet_for
+from tests.waits import until
 
 
 @pytest.mark.parametrize(
@@ -189,7 +189,9 @@ def test_a_babysitting_routine_deleted_after_its_close_and_restored_stays(
     route: str,
     clock: MovableClock,
     close: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    looks = Passes(monkeypatch, "atlas.api.github_routines.look")
     held = None
     if close == "failed":
         routine, _ = failed_close(fake_openai, rpc, browser, route, clock)
@@ -208,7 +210,8 @@ def test_a_babysitting_routine_deleted_after_its_close_and_restored_stays(
     if held is not None:
         held.release()
 
-    assert quiet_for(
-        github_routines.LOOK_EVERY * 3,
-        lambda: [r["id"] for r in listed(rpc)] != [routine["id"]],
+    until(
+        lambda: not any(t["status"] in {"ready", "running"} for t in rpc.call("task.list")["tasks"])
     )
+    looks.wait()
+    assert [r["id"] for r in listed(rpc)] == [routine["id"]]

@@ -1,12 +1,19 @@
 // Not now and Dismiss on every card.
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { setAsideWords } from "../../src/shared/card-outcome";
 import { FakeEngine } from "./fake-engine";
 import { atlasWork } from "./fake-atlas-work";
 import { PRICING_DRAFT, reviewingCard } from "./fake-execution-reviews";
-import { openCard, openMainWindow, railTo, searchTo, shownCard } from "./open-main-window";
+import {
+  openCard,
+  openMainWindow,
+  railTo,
+  searchTo,
+  shownCard,
+  undoRunsOut,
+} from "./open-main-window";
 import { engineDoes, openSessionPage } from "./open-session";
 
 afterEach(() => vi.useRealTimers());
@@ -110,12 +117,12 @@ it("a spoken “not now” sets the lit card aside and “dismiss it” dismisse
     kind: "acted",
     notice: "Setting it aside.",
   });
-  await act(() => vi.advanceTimersByTimeAsync(5_100));
+  await undoRunsOut();
   expect(await say("dismiss it")).toMatchObject({
     kind: "acted",
     notice: "Dismissing it.",
   });
-  await act(() => vi.advanceTimersByTimeAsync(5_100));
+  await undoRunsOut();
 
   await waitFor(() =>
     expect(engine.decisions.map(({ decision, by }) => [decision, by])).toEqual([
@@ -184,6 +191,7 @@ it("a question card outside a chat has Not now, which sets it aside until the mo
           question: "Which region should Atlas look in?",
           options: ["Europe"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });
@@ -230,6 +238,7 @@ it.each([
             question: "Which region should Atlas look in?",
             options: ["Europe"],
             answer_kind: "choice" as const,
+            presentation: "question",
           },
         ],
       });
@@ -426,6 +435,7 @@ it("a question card's set-aside toast has Undo, which brings the same question b
           question: "Which region should Atlas look in?",
           options: ["Europe"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });

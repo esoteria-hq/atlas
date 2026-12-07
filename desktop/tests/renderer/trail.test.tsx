@@ -428,7 +428,7 @@ describe("What Atlas did", () => {
     ).toBeInTheDocument();
   });
 
-  it("the sidebar's What Atlas did opens the page itself, with no side panel (issue 76)", async () => {
+  it("the sidebar's What Atlas did opens the page itself, with no side panel", async () => {
     const documents = new FakeDocuments([], NOW);
     const { user } = await openMainWindow({
       sources: { ...documents.sources, ...new FakeTrail(RECORDS, NOW).sources },

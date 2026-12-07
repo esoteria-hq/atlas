@@ -199,6 +199,8 @@ export const QUOTE_CARD: ApprovalCard = {
   proposed_at: Date.UTC(2026, 9, 9, 15, 0) / 1000,
   click_only: true,
   yes_word: "Pay and start",
+  place: "approvals",
+  category: "answer",
 };
 
 export const RECEIPT: QuoteReceipt = {

@@ -1,6 +1,6 @@
--- Prospect lists: people Atlas found for the rep to reach, one row each with what was learned
--- about them (.scratch/campaign-connectors/spec.md, Prospect lists). Rows aren't Rolodex people.
--- Times are Unix seconds (REAL); JSON columns hold UTF-8 JSON text.
+-- Prospect lists: people Atlas found for the rep to reach, one row each with what was learned about
+-- them. Rows aren't Rolodex people. Times are Unix seconds (REAL); JSON columns hold UTF-8 JSON
+-- text.
 
 CREATE TABLE prospect_lists (
     -- A short random string, pl_ then hex.

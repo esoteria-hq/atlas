@@ -3,7 +3,6 @@ that card, also when the answer finishes after the cloud computer's fill."""
 
 import base64
 import json
-import threading
 from collections.abc import Iterator
 from typing import Any
 
@@ -15,7 +14,7 @@ from tests.api.rpc import Rpc
 from tests.api.tool_runs import script_browser_step
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation
-from tests.waits import HANG_GUARD, quiet_for, until
+from tests.waits import quiet_for, until
 
 type Json = dict[str, Any]
 
@@ -56,11 +55,8 @@ def vault_and_computer(
 @pytest.fixture
 def fill_held(fake_cloud_computer: FakeCloudComputer) -> Iterator[Hold]:
     hold = fake_cloud_computer.private_fill_hold = Hold()
-    safety = threading.Timer(HANG_GUARD, hold.release)
-    safety.start()
     yield hold
     hold.release()
-    safety.cancel()
 
 
 def _signing_in(body: Json) -> bool:

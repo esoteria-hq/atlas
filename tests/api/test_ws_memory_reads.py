@@ -167,6 +167,7 @@ def test_what_a_chat_saved_is_recently_learned_with_the_chat_it_came_from(
         "title": "Acme renewal",
         "to": None,
         "channel": None,
+        "computer": None,
     }
     assert learned[0]["reader"] is None
     assert learned[0]["at"] >= learned[1]["at"]
@@ -177,6 +178,7 @@ def test_what_a_chat_saved_is_recently_learned_with_the_chat_it_came_from(
         "title": "Acme renewal",
         "to": None,
         "channel": None,
+        "computer": None,
     }
     assert business["at"] is not None
 
@@ -272,7 +274,13 @@ def test_a_line_carried_into_the_new_sections_keeps_where_it_came_from(
         {
             "text": "Short replies.",
             "shown": "Short replies.",
-            "source": {"kind": "told", "title": None, "to": None, "channel": None},
+            "source": {
+                "kind": "told",
+                "title": None,
+                "to": None,
+                "channel": None,
+                "computer": None,
+            },
             "at": files["preferences"][0]["at"],
         }
     ]

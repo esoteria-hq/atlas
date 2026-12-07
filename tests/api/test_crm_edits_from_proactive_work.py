@@ -1,5 +1,6 @@
 """A CRM edit goes straight through from a routine and from work Atlas started itself, as from
-chat, and shows in What Atlas did on what let it go."""
+chat, and shows in What Atlas did on what let it go
+(docs/adr/2026-10-15-atlas-edits-crm-records-without-a-card.md)."""
 
 from contextlib import closing
 from typing import Any

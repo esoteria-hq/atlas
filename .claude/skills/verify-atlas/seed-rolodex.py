@@ -1,9 +1,9 @@
 """Write seed-contacts.csv into a run's Rolodex as the pages a reading would have written: one per
 person and one per company with its deals, a deal page for the Acme pilot and a topic page for the
-SOC 2 reviews Sam and Marcus share, through the engine's own page writer, so the Rolodex, a
-person's page, a company's, a deal's and a topic's and every card's worth show without the model.
-Run by
-`atlas-verify.mjs seed` with ATLAS_HOME set to the run's home."""
+SOC 2 reviews Sam and Marcus share, through the engine's own page writer, each added to the page
+another seed wrote there first, so the Rolodex, a person's page, a company's, a deal's and a
+topic's and every card's worth show without the model. Run by `atlas-verify.mjs seed` with
+ATLAS_HOME set to the run's home."""
 
 import csv
 import datetime
@@ -12,10 +12,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from seeded_pages import added  # beside this file, on the script's path
+
 from atlas import config
 from atlas.store import rolodex_log, rolodex_uploads
 from atlas.store.rolodex_pages import Change, write
-from atlas.store.rolodex_people import with_top_block
 
 # Writes test data, so only into the profile ATLAS_HOME names: never the developer's own
 # ~/.atlas, where atlas.paths falls back when ATLAS_HOME is unset (it once seeded 19 cards there).
@@ -103,21 +104,15 @@ def pages(rows: list[dict[str, str]], today: datetime.date) -> list[Change]:
             "updated": today,
         }
         body = f"\n# {row['Name']}\n\n{row['Title']} at [[companies/{company}]].\n"
-        changes.append(Change(f"people/{person}.md", with_top_block(fields, body)))
+        changes.append(added(f"people/{person}.md", fields, body))
     for deal in companies["acme"]["deals"]:
         if deal["name"] == PILOT["deal"]:
             deal["page"] = "deals/acme-pilot"
     for company, fields in companies.items():
         body = f"\n# {fields['name']}\n"
-        changes.append(Change(f"companies/{company}.md", with_top_block(fields, body)))
-    changes.append(
-        Change("deals/acme-pilot.md", with_top_block(PILOT | {"updated": today}, PILOT_STORY))
-    )
-    changes.append(
-        Change(
-            "topics/soc-2-reviews.md", with_top_block(REVIEWS | {"updated": today}, REVIEWS_STORY)
-        )
-    )
+        changes.append(added(f"companies/{company}.md", fields, body))
+    changes.append(added("deals/acme-pilot.md", PILOT | {"updated": today}, PILOT_STORY))
+    changes.append(added("topics/soc-2-reviews.md", REVIEWS | {"updated": today}, REVIEWS_STORY))
     return changes
 
 
@@ -133,7 +128,7 @@ def main() -> None:
     )
     # The file is kept as a drop on Connectors keeps it, and log.md says it was read, as the reading
     # that wrote these pages logs it (`upload | <id> read`): the file is not left waiting for a
-    # reading, which needs the model, so a keyless run asks no model on arrival (FIX-SPEC-R5 R72).
+    # reading, which needs the model, so a keyless run asks no model on arrival.
     now = datetime.datetime.now(config.rep_timezone() or datetime.UTC)
     kept = rolodex_uploads.save(
         CONTACTS.name,

@@ -1,4 +1,6 @@
-// Each area's board: its shelves in its own order, nothing drawn when empty, and `useBoardHolds`.
+// Each area's board: its shelves in its own order, less those the page draws elsewhere (`Under way`
+// over the board; the day, the apps and the routines in its right column); an area with nothing on
+// its board draws nothing, and `useBoardHolds` says whether any tile is drawn.
 import { describe, expect, it } from "vitest";
 import {
   boardHolds,
@@ -12,6 +14,7 @@ import type { AreaId } from "../../src/renderer/app/work/areas";
 import { connector } from "./work-fixtures";
 import {
   campaign,
+  chat as areaChat,
   doc,
   draw,
   emptyReads,
@@ -19,22 +22,25 @@ import {
   meeting,
   page,
   shelvesDrawn,
-  started,
 } from "./board-fixtures";
 
 const ON = (id: string, shelf: string) => connector(id, id, shelf);
 
 function fullReads(areaId: AreaId): BoardReads {
   const chat = `chat-${areaId}`;
+  const here = { area: areaId };
   return emptyReads(areaId, {
-    started: [started("s1", areaId, chat), started("s2", areaId, `${chat}-2`)],
+    chats: [areaChat(chat), areaChat(`${chat}-2`)],
     working: new Set([chat]),
     campaigns: [campaign("c1")],
     files: [
-      file("sheet", "Leads.xlsx", areaId === "sales" ? "chat-c1" : chat),
-      file("deck", "Pitch.pptx", areaId === "sales" ? "chat-c1" : `${chat}-2`),
+      file("sheet", "Leads.xlsx", areaId === "sales" ? "chat-c1" : chat, here),
+      file("deck", "Pitch.pptx", areaId === "sales" ? "chat-c1" : `${chat}-2`, here),
     ],
-    documents: [doc("d1", { session: chat }), doc("brief", { kind: "pre", forDate: "2026-11-13" })],
+    documents: [
+      doc("d1", { session: chat, ...here }),
+      doc("brief", { kind: "pre", forDate: "2026-11-13" }),
+    ],
     pages: [
       page("people/dana-ortiz.md", { waiting_on_user: true }),
       page("companies/wingtip.md", { tab: "vendors" }),
@@ -49,10 +55,10 @@ function fullReads(areaId: AreaId): BoardReads {
 }
 
 const ORDER: Record<string, string[]> = {
-  sales: ["today", "underWay", "campaigns", "lists", "people", "made", "reads"],
-  marketing: ["underWay", "made", "reads", "channels"],
-  finance: ["underWay", "money", "moneyApps", "made", "reads"],
-  operations: ["underWay", "today", "vendors", "made", "reads"],
+  sales: ["campaigns", "lists", "people", "made", "reads"],
+  marketing: ["made", "reads"],
+  finance: ["money", "made", "reads"],
+  operations: ["vendors", "made", "reads"],
 };
 
 describe("the board's shelves", () => {
@@ -113,8 +119,8 @@ describe("Sales' Reads (S-23)", () => {
   it("comes last on Sales when it holds something", () => {
     const reads = emptyReads("sales", {
       campaigns: [campaign("c1")],
-      files: [file("deck", "Pitch.pptx", "chat-c1")],
-      documents: [doc("call", { session: "chat-c1" })],
+      files: [file("deck", "Pitch.pptx", "chat-c1", { area: "sales" })],
+      documents: [doc("call", { session: "chat-c1", area: "sales" })],
     });
     const { container } = draw(
       <BoardView reads={reads} shelves={boardShelves(reads)} offline={false} arrived={new Set()} />,
@@ -142,8 +148,7 @@ describe("useBoardHolds (A-R23)", () => {
     expect(
       boardHolds(
         emptyReads("marketing", {
-          started: [started("s1", "marketing", "chat-m")],
-          documents: [doc("d1", { session: "chat-m" })],
+          documents: [doc("d1", { session: "chat-m", area: "marketing" })],
         }),
       ),
     ).toBe(true);
@@ -162,7 +167,7 @@ describe("tile shapes (E-1)", () => {
     );
     const cell = (kind: string) =>
       container.querySelector(`[data-board-tile=${kind}] [data-tile-cell]`);
-    for (const kind of ["running", "meeting", "person"]) expect(cell(kind)).toHaveClass("h-32");
+    expect(cell("person")).toHaveClass("h-32");
     expect(cell("read")).toHaveClass("aspect-[4/3]");
     expect(cell("read")).not.toHaveClass("h-32");
   });
@@ -178,14 +183,6 @@ describe("Marketing's Channels (A-R38)", () => {
       ],
     });
     expect(boardShelves(reads).channels.map((a) => a.id)).toEqual(["instantly", "lemlist"]);
-    const { container } = draw(
-      <BoardView reads={reads} shelves={boardShelves(reads)} offline={false} arrived={new Set()} />,
-    );
-    const tiles = container.querySelectorAll("[data-shelf=channels] [data-board-tile]");
-    expect([...tiles].map((t) => t.getAttribute("data-board-tile"))).toEqual([
-      "connect",
-      "connect",
-    ]);
   });
 
   it("draws only the connected ones once one is connected", () => {

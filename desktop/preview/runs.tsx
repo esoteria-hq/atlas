@@ -1,7 +1,7 @@
-// A routine's run marks (Fable 2026-11-13), for Fable's look before the live session: a run that
-// found something with money (Grow), one that found something without money, a run waiting on the
-// user, and a quiet one, each drawn by the real RunMark beside a row's words, as a routine's sheet
-// lists its runs. `bun run preview`, then /preview/runs.html. Demo data only.
+// A routine's run marks (Fable 2026-11-13), for Fable's look before the live session: runs that
+// found something, a run waiting on the user, and a quiet one, each drawn by the real RunMark
+// beside a row's words, as a routine's sheet lists its runs. `bun run preview`, then
+// /preview/runs.html. Demo data only.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/renderer/app/main-window.css";
@@ -9,14 +9,12 @@ import { RunMark, type RunState } from "../src/renderer/app/routines/RunMark";
 
 const ROWS: {
   state: RunState;
-  book?: "grow" | "save";
   at: string;
   outcome: string;
   line: string;
 }[] = [
   {
     state: "found",
-    book: "grow",
     at: "Today 9:02 am",
     outcome: "Found 1",
     line: "Contoso's EU team wants the same plan: about $14,000 more a year.",
@@ -43,7 +41,7 @@ function Runs() {
         {ROWS.map((row) => (
           <li key={row.at} className="px-4 py-3">
             <div className="grid grid-cols-[14px_minmax(0,1fr)] items-start gap-x-3 text-left">
-              <RunMark state={row.state} book={row.book} />
+              <RunMark state={row.state} />
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="text-meta">
                   <b className="font-medium text-ink">{row.at}</b>

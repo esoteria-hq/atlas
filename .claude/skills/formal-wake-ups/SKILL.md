@@ -31,7 +31,7 @@ The properties, in the user's words:
   on; it is never stopped because of the check it set or cleared itself.
 - **RetryGoesFirst**: a run waiting on a busy model's retry keeps its item until the model answers
   it: work parked behind it never starts first, even once the retry is due and the run waits
-  ready, unless that work carries on a retry too (ESO-204, the ADR's "A busy model's retry holds
+  ready, unless that work carries on a retry too (the ADR's "A busy model's retry holds
   until the model answers it").
 - **NothingWaitsInACircle**: of two pieces of work waiting to be picked up, never does each hold
   the other.
@@ -63,7 +63,7 @@ the engine. Their breaks in `breaks.json` put the old code back.
    checks back as it starts (`comebacks.hand_back_left`, from the rows `leaving` marked). Test:
    `tests/api/test_a_deleted_chats_check_survives_a_restart.py`.
 
-A fourth, found in code review (ESO-238), is the second's sibling: `_set_by_its_own_work` let a
+A fourth, found in code review, is the second's sibling: `_set_by_its_own_work` let a
 row through only for a Next check its work moved, never one it cleared, so a check's run that left
 its item waiting for news and then waited was stopped as it carried on. The model's runs could
 only move a check or close the item, so it never cleared one. `RunWritesItem(t, NoCheck)` now

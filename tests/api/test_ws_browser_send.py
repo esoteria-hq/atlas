@@ -15,7 +15,7 @@ from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, task_note
 from tests.fakes.reviewer import allowed, hold_what_reaches_people, review
 from tests.fakes.side_calls import is_side_call
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 # A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
@@ -319,15 +319,17 @@ def _cancelled_unknown(
 
 def _cards_until(rpc: Rpc, last: str) -> list[Json]:
     cards: list[Json] = []
-    deadline = time.monotonic() + HANG_GUARD
-    while (not cards or cards[-1]["status"] != last) and time.monotonic() < deadline:
-        cards += [
+
+    def last_card_heard() -> bool:
+        cards.extend(
             event["payload"]["card"]
             for event in rpc.received()
             if event["type"] == "approval.update"
             and event["payload"]["card"]["kind"] == "browser.send"
-        ]
-        time.sleep(0.05)
+        )
+        return bool(cards) and cards[-1]["status"] == last
+
+    until(last_card_heard)
     return cards
 
 

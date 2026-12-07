@@ -41,7 +41,7 @@ describe("the kind menu", () => {
   });
 });
 
-describe("the Tool kind (FIX-SPEC-CODING-1 C1-R1; RULINGS-V1-V2 N-5)", () => {
+describe("the Tool kind", () => {
   it("is listed after Canvas and before the coming kinds, only where its skill is offered", () => {
     expect(words(kindsFor(null, true, true))).toEqual([
       "Anything",

@@ -61,7 +61,6 @@ async def read(
         or accepted is None
         or not isinstance(resource, str)
         or not isinstance(item, str)
-        or (accepted.product == "chat" and not item.startswith(resource + "/messages/"))
         or (
             accepted.product == "drive"
             and resource != google_event_bindings.WHOLE_DRIVE

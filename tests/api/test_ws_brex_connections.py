@@ -3,13 +3,13 @@ for with PKCE and only the scopes Atlas's Brex actions need, the sign-in's retur
 signed in through Brex's MCP server, one connection per Brex user; Brex on the Finance shelf,
 gone from it and refused when the profile switches Brex off; removing it signs Atlas out there."""
 
-import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
 
+from atlas.integrations.tokens import read_private
 from tests.api.finance_chat import connect_brex, query, start, switch_finance
 from tests.api.rpc import Rpc, RpcError
 from tests.fakes.fake_brex import (
@@ -90,7 +90,7 @@ def test_coming_back_from_brex_connects_the_rep_as_their_brex_user(
         "notice": None,
         "connected_by": None,
     }
-    stored = json.loads((isolated_home / "credentials" / f"{connection['id']}.json").read_text())
+    stored = read_private(isolated_home / "credentials" / f"{connection['id']}.json")
     assert (stored["access_token"], stored["refresh_token"]) == ("brex-access-1", "brex-refresh-1")
     assert stored["expires_at"] == NOW + TOKEN_LIFE.total_seconds()
 

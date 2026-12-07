@@ -122,34 +122,45 @@ def test_two_connections_opening_a_new_vault_at_once_both_take_the_first_ones_ke
         assert vault.sealing_key(later) == other_first[0]
 
 
+def _opens_with(monkeypatch: pytest.MonkeyPatch, key: str) -> bool:
+    monkeypatch.setenv("ATLAS_VAULT_KEY", key)
+    return vault.available()
+
+
 def test_only_a_key_that_opens_the_vault_leaves_its_entries_readable(
-    database: sqlite3.Connection,
+    database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert vault.opens(OTHER_KEY, database) is True
+    assert _opens_with(monkeypatch, OTHER_KEY) is True
+    monkeypatch.setenv("ATLAS_VAULT_KEY", KEY)
     vault.save_contact(database, HOME, now=NOW)
 
-    assert vault.opens(KEY, database) is True
-    assert vault.opens(OTHER_KEY, database) is False
-    assert vault.opens("not a key", database) is False
+    assert _opens_with(monkeypatch, KEY) is True
+    assert _opens_with(monkeypatch, OTHER_KEY) is False
+    assert _opens_with(monkeypatch, "not a key") is False
 
 
-def test_a_saved_secret_alone_keeps_the_vaults_key(database: sqlite3.Connection) -> None:
+def test_a_saved_secret_alone_keeps_the_vaults_key(
+    database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
     cloud_secrets.save(database, "STRIPE_KEY", SecretStr("sk_test_1"), now=NOW)
 
-    assert vault.opens(KEY, database) is True
-    assert vault.opens(OTHER_KEY, database) is False
+    assert _opens_with(monkeypatch, KEY) is True
+    assert _opens_with(monkeypatch, OTHER_KEY) is False
 
 
-def test_a_claude_sign_in_token_alone_keeps_the_vaults_key(database: sqlite3.Connection) -> None:
+def test_a_claude_sign_in_token_alone_keeps_the_vaults_key(
+    database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
     model_keys.choose_subscription(database, "claude", now=NOW)
 
-    assert vault.opens(OTHER_KEY, database) is True, "nothing is sealed without a token"
+    assert _opens_with(monkeypatch, OTHER_KEY) is True, "nothing is sealed without a token"
+    monkeypatch.setenv("ATLAS_VAULT_KEY", KEY)
     model_keys.choose_subscription(
         database, "claude", SecretStr("sk-ant-oat01-a-setup-token"), now=NOW
     )
 
-    assert vault.opens(KEY, database) is True
-    assert vault.opens(OTHER_KEY, database) is False
+    assert _opens_with(monkeypatch, KEY) is True
+    assert _opens_with(monkeypatch, OTHER_KEY) is False
 
 
 def test_whether_the_vault_is_available_is_answered_while_the_engine_holds_the_write_lock(

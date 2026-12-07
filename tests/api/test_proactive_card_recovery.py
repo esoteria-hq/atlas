@@ -22,7 +22,7 @@ from tests.api.test_ws_linear import linear as linear
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, prompt_sent
 from tests.fakes.reviewer import hold_what_reaches_people
 from tests.fakes.side_calls import is_coordinator_call
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 
 @pytest.fixture(autouse=True)
@@ -277,10 +277,7 @@ def test_try_again_on_a_source_repair_rereads_access_before_resuming_the_same_ca
         raw = json.loads(body())
         raw["webhookTimestamp"] += 1
         assert post(browser, json.dumps(raw).encode(), delivery="queued").status_code == 200
-        deadline = time.monotonic() + HANG_GUARD
-        while not received("linear.issue", 2):
-            assert time.monotonic() < deadline
-            time.sleep(0.02)
+        until(lambda: received("linear.issue", 2))
         linear.denied = True
     finally:
         hold.release()
@@ -289,13 +286,14 @@ def test_try_again_on_a_source_repair_rereads_access_before_resuming_the_same_ca
     assert card["stuck_fix"] == "try_again"
     before = card["task"]["updated_at"]
     assert rpc.call("task.continue", {"task_id": card["id"]})["accepted"]
-    deadline = time.monotonic() + HANG_GUARD
-    while True:
+
+    def stuck_again() -> Json | None:
         current = rpc.call("execution.get", {"task_id": card["id"]})["card"]
-        if current["task"]["updated_at"] > before and current["stuck_reason"]:
-            break
-        assert time.monotonic() < deadline
-        time.sleep(0.02)
+        return (
+            current if current["task"]["updated_at"] > before and current["stuck_reason"] else None
+        )
+
+    current = until(stuck_again)
     assert "cannot be read" in current["stuck_reason"]
     assert len(fake_openai.requests) == 1
     linear.denied = False

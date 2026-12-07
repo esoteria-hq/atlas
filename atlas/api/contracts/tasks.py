@@ -10,8 +10,10 @@ from atlas.api.contracts.compose import AskedQuestion
 from atlas.api.contracts.computer import HumanControlRequest
 from atlas.api.contracts.message_files import MessageFileView
 from atlas.api.contracts.request_keys import Keyed
+from atlas.work_areas import WorkArea
 
 type TaskState = Literal["ready", "running", "waiting", "completed", "failed", "stopped"]
+type TaskStepStatus = Literal["started", "completed", "uncertain"]
 
 
 class TaskStepView(BaseModel):
@@ -22,15 +24,18 @@ class TaskStepView(BaseModel):
     # once it ran ("Checked your calendar"); `atlas.tools.step_words`.
     doing: str
     did: str
-    status: Literal["started", "completed", "uncertain"]
+    status: TaskStepStatus
     summary: str
+
+
+type TaskTodoStatus = Literal["pending", "in_progress", "blocked", "completed", "cancelled"]
 
 
 class TaskTodoItemView(BaseModel):
     model_config = ConfigDict(extra="forbid", from_attributes=True)
     id: str
     text: str
-    status: Literal["pending", "in_progress", "blocked", "completed", "cancelled"]
+    status: TaskTodoStatus
     note: str = ""
 
 
@@ -62,6 +67,8 @@ class TaskView(BaseModel):
     steps: list[TaskStepView] = Field(default_factory=list[TaskStepView])
     id: str
     session_id: str
+    # The work area of the chat it works in, a Subagent's its chat's; null for none.
+    area: WorkArea | None = None
     instruction: str
     parent_id: str | None
     # A Subagent's type and the short title its parent gave it; a root task has neither.
@@ -135,11 +142,14 @@ class TaskContinueResult(BaseModel):
     accepted: bool
 
 
+type TaskResolveOutcome = Literal["completed", "failed"]
+
+
 class TaskResolveParams(Keyed):
     model_config = ConfigDict(extra="forbid")
     task_id: str
     call_id: str
-    outcome: Literal["completed", "failed"]
+    outcome: TaskResolveOutcome
     receipt: str = Field(min_length=1, max_length=4000)
 
 

@@ -207,4 +207,5 @@ register(
     status="prospecting",
     effects=Effects(makes_card=True, acts=True),
     row=("Research people", "spends"),
+    from_others=True,
 )
