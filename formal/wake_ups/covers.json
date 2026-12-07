@@ -1,5 +1,5 @@
 {
-  "sync": "c5b01f5be00231f8e446422cbc58a9fc104b5fd0",
+  "sync": "d3f93197b035571c8c7804681025a4f80b034665",
   "skill": "formal-wake-ups",
   "covers": {
     "atlas/proactive/next_check_wakes.py": {
@@ -63,7 +63,7 @@
       "enqueue": "1757ccde819a9d94"
     },
     "atlas/proactive/events.py": {
-      "enqueue": "78bb6f9fca3372e1"
+      "enqueue": "0cfef4030ffd13f1"
     },
     "atlas/store/observations.py": {
       "receive": "04d637d17ec85fda",
@@ -75,7 +75,7 @@
       "_decide": "182b0137f0ccbe4c"
     },
     "atlas/api/round_wake_ups.py": {
-      "start": "2e14c1387f1f65f8",
+      "start": "4958a3ddfe1690a6",
       "_refused": "3cf09c8c5abe39d7"
     },
     "atlas/store/round_wake_ups.py": {
