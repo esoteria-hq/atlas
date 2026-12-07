@@ -24,6 +24,8 @@ internal static class AppCommands
         "app-move", "app-scroll", "app-key", "app-type", "app-set-value", "app-action", "app-wait",
     ];
     private static readonly HashSet<string> NeverWaitOnAnApp = ["app-list", "app-resolve", "app-wait"];
+    /// Only the helper's one-at-a-time loop reads and writes it.
+    private static readonly Dictionary<int, Thread> Unfinished = new();
     private const int LongestWait = 3000;
     private const int LongestText = 20000;
 
@@ -34,14 +36,24 @@ internal static class AppCommands
     public static JsonObject Handle(string cmd, JsonObject request)
     {
         var deadline = Deadline.Start();
-        return NeverWaitOnAnApp.Contains(cmd)
-            ? Reply(cmd, request, deadline)
-            : Bounded(() => Reply(cmd, request, deadline), deadline);
+        if (NeverWaitOnAnApp.Contains(cmd)) return Reply(cmd, request, deadline);
+        int pid;
+        // Answered bad_request before any app is looked up.
+        try { pid = new Fields(request).Int("pid", 1, int.MaxValue); }
+        catch (Refusal) { return Reply(cmd, request, deadline); }
+        return Bounded(pid, () => Reply(cmd, request, deadline), deadline);
     }
 
     /// UI Automation calls and PrintWindow wait on the app's thread with no timeout of their own.
-    private static JsonObject Bounded(Func<JsonObject> work, Deadline deadline)
+    /// An app keeps at most one worker the helper stopped waiting for: until it returns, the app's
+    /// next requests are refused rather than given another thread to block.
+    private static JsonObject Bounded(int pid, Func<JsonObject> work, Deadline deadline)
     {
+        if (Unfinished.TryGetValue(pid, out var earlier))
+        {
+            if (earlier.IsAlive) return Failure("automation_failed");
+            Unfinished.Remove(pid);
+        }
         JsonObject? reply = null;
         ExceptionDispatchInfo? thrown = null;
         var worker = new Thread(() =>
@@ -50,7 +62,12 @@ internal static class AppCommands
             catch (Exception error) { thrown = ExceptionDispatchInfo.Capture(error); }
         }) { IsBackground = true };
         worker.Start();
-        if (!worker.Join(deadline.WorkerWait)) return Failure("automation_failed");
+        if (!worker.Join(deadline.WorkerWait))
+        {
+            deadline.Abandon();
+            Unfinished[pid] = worker;
+            return Failure("automation_failed");
+        }
         thrown?.Throw();
         return reply!;
     }

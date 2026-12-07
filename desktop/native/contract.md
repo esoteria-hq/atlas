@@ -127,9 +127,12 @@ enabled?: false, focused?: true, selected?: true, frame?, actions?}`: `id` is wh
   that answered with something else. A UI Automation call (a lookup, a property, a pattern, the
   hit test's walk) and `PrintWindow` take no timeout and wait on an app that stops answering, so
   every request with a `pid` runs on a thread of its own: unfinished 0.25 s after its 3 s, it is
-  `automation_failed` and the helper takes up the next request. A call that returns after that
-  acts on nothing: no message, pattern, value or posted input reaches the app, and the snapshot
-  and the field later `app-type` and `app-key` use stay as they were.
+  `automation_failed` and the helper takes up the next request. Until that thread returns, every
+  request to the same app is `automation_failed` at once, so an app that never answers again holds
+  one thread. The thread starts nothing new after its 3 s: a pattern call or message that began
+  before then can still land, but no later one, no value and no posted input reaches the app, and
+  the snapshot and the field later `app-type` and `app-key` use stay as they were. `app-state`'s
+  walk stops 0.5 s before the 3 s run out (`truncated`), so a large window still answers in time.
 - `app-scroll`: `amount` steps, each a tenth of the scroll area's visible size. The scroll area
   at the aim (or holding it) has its scroll bar moved (`ax`), else its page actions run, a page
   per 10 steps (`ax`), else a scroll wheel of 3 lines a step is posted (`events`).
@@ -690,9 +693,10 @@ On Windows, `conformance/windows_app_driving.py` (run by `run.py`) does the same
 activating at the bottom of the z-order and shows the long text's first visible line in a label, so
 scrolling is read from the app itself. Posted keys and clicks land after the reply, so their effects
 are read back for up to 2 s. A second window of the fixture's, on a thread of its own, stops
-answering for 6 s on cue: an `app-screenshot`, an `app-state` and an `app-click` on it each answer
-`automation_failed` by about 3.25 s, the request after each answers at once, the snapshot taken
-before the stalled `app-state` still works, and the stalled click never lands. It also checks
+answering for 4.5 s on cue: an `app-screenshot`, an `app-state` and an `app-click` on it each answer
+`automation_failed` by about 3.25 s, the app's next request answers `automation_failed` at once and
+answers normally once the window does, the snapshot taken before the stalled `app-state` still
+works, and the stalled click never lands. It also checks
 `modifiers_unsupported`, and through
 `conformance/windows_app_launch.py` launches and closes Notepad with `app-resolve`, by the name the Start menu shows (checking that `app-resolve` and `app-list`
 name it so) and by its executable. It launches Calculator by `calc.exe`, brings it to the front,

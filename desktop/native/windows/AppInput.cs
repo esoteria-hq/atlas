@@ -67,7 +67,7 @@ internal static class AppInput
     {
         AppTarget.App(pid);
         var field = (aim is null ? null : Element(pid, aim))
-            ?? (Used.TryGetValue(pid, out var used) && Alive(used) ? used : null)
+            ?? (LastUsed(pid) is { } used && Alive(used) ? used : null)
             ?? (AppWindow.Frontmost(pid) is { } window ? AppState.Focused(pid, window) : null)
             ?? throw new Refusal("no_focused_field");
         if (field.Current.IsPassword) throw new Refusal("secure_field");
@@ -125,10 +125,12 @@ internal static class AppInput
         return AppCommands.Via("ax");
     }
 
-    public static void RememberUsed(int pid, AutomationElement element, Deadline deadline)
+    public static void RememberUsed(int pid, AutomationElement element, Deadline deadline) =>
+        deadline.Keep(() => Used[pid] = element);
+
+    private static AutomationElement? LastUsed(int pid)
     {
-        deadline.BeforeActing();
-        Used[pid] = element;
+        lock (Deadline.Memory) return Used.GetValueOrDefault(pid);
     }
 
     public static AutomationElement? Element(int pid, Aim aim) =>
@@ -138,7 +140,7 @@ internal static class AppInput
     /// used, else the control its thread keeps focus in, else its frontmost window.
     public static IntPtr KeyWindow(int pid)
     {
-        if (Used.TryGetValue(pid, out var used) && Alive(used) && OwnWindow(used) is { } own) return own;
+        if (LastUsed(pid) is { } used && Alive(used) && OwnWindow(used) is { } own) return own;
         var window = AppWindow.Resolve(pid, null);
         var focus = window.FocusedHandle();
         return focus != IntPtr.Zero ? focus : window.Handle;

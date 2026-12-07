@@ -209,18 +209,44 @@ internal static class AppWin32
 }
 
 /// One app-* request's time for its waits on the app, as desktop/native/contract.md sets it.
-internal readonly record struct Deadline(long At)
+internal sealed class Deadline(long at)
 {
     private const int RequestMs = 3_000;
     private const int LateRefusalMs = 250;
 
+    /// Guards what the helper keeps for each app between requests: its latest snapshot and the
+    /// field its last click, press or app-type used. A worker the helper stopped waiting for can
+    /// write it while a request to another app reads it.
+    public static readonly Lock Memory = new();
+
+    private bool abandoned;
+
     public static Deadline Start() => new(Environment.TickCount64 + RequestMs);
 
-    public long Remaining => At - Environment.TickCount64;
+    public long At => at;
+
+    public long Remaining => at - Environment.TickCount64;
 
     public TimeSpan WorkerWait => TimeSpan.FromMilliseconds(Math.Max(0, Remaining) + LateRefusalMs);
 
     public uint LeftOrFail() => Remaining is > 0 and var left ? (uint)left : throw new Refusal("automation_failed");
 
     public void BeforeActing() => LeftOrFail();
+
+    /// The helper answered `automation_failed` without waiting for the request's worker.
+    public void Abandon()
+    {
+        lock (Memory) abandoned = true;
+    }
+
+    /// The check and the write are one step, so a worker the helper has answered for keeps nothing.
+    public void Keep(Action write)
+    {
+        lock (Memory)
+        {
+            if (abandoned) throw new Refusal("automation_failed");
+            BeforeActing();
+            write();
+        }
+    }
 }
