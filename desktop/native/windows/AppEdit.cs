@@ -1,5 +1,4 @@
 // Native EDIT writes and selections without the UIA value provider's implicit focus changes.
-using System.Diagnostics;
 using System.Text;
 using System.Windows.Automation;
 using System.Windows.Automation.Text;
@@ -7,7 +6,6 @@ using ScreenPoint = System.Windows.Point;
 
 internal static class AppEdit
 {
-    private const uint TimeoutMs = 500;
     private const int PasswordStyle = 0x20;
     private const int ReadOnlyStyle = 0x800;
 
@@ -22,32 +20,30 @@ internal static class AppEdit
         return handle;
     }
 
-    public static string Read(int pid, IntPtr handle)
+    public static string Read(int pid, IntPtr handle, Deadline deadline)
     {
         Owns(pid, handle);
-        if (Send(handle, 0x000E, 0, 0) is not { } length || length < 0 || length > 1_000_000)
-            throw new Refusal("not_confirmed");
-        var text = ReadText(pid, handle, (int)length + 2, TimeoutMs);
-        return text is not null && text.Length == length ? text : throw new Refusal("not_confirmed");
+        var length = AppWin32.Ask(handle, 0x000E, 0, 0, deadline);
+        if (length < 0 || length > 1_000_000) throw new Refusal("not_confirmed");
+        var text = ReadText(pid, handle, (int)length + 2, deadline.LeftOrFail()) ?? throw new Refusal("automation_failed");
+        return text.Length == length ? text : throw new Refusal("not_confirmed");
     }
 
-    /// Send once even when delivery times out; only a complete, bounded readback proves success.
-    public static bool Write(int pid, IntPtr handle, string text, bool replaceSelection, string expected)
+    public static bool Write(int pid, IntPtr handle, string text, bool replaceSelection, string expected, Deadline deadline)
     {
         Owns(pid, handle);
         if ((AppWin32.GetWindowLong(handle, AppWin32.GWL_STYLE) & ReadOnlyStyle) != 0) return false;
         var message = replaceSelection ? AppWin32.EM_REPLACESEL : AppWin32.WM_SETTEXT;
         AppWin32.SendTextTimeout(handle, message, replaceSelection ? 1 : 0, text,
-            AppWin32.SMTO_ABORTIFHUNG, TimeoutMs, out _);
-        var elapsed = Stopwatch.StartNew();
-        do
+            AppWin32.SMTO_ABORTIFHUNG, deadline.LeftOrFail(), out _);
+        var answered = false;
+        for (long left; (left = deadline.Remaining) > 0; Thread.Sleep(10))
         {
-            var left = (uint)Math.Max(1, Math.Ceiling(AppWin32.BusyAppAnswerMs - elapsed.Elapsed.TotalMilliseconds));
-            if (ReadText(pid, handle, expected.Length + 2, left) == expected) return true;
-            if (elapsed.Elapsed.TotalMilliseconds >= AppWin32.BusyAppAnswerMs) break;
-            Thread.Sleep(10);
-        } while (elapsed.Elapsed.TotalMilliseconds < AppWin32.BusyAppAnswerMs);
-        throw new Refusal("not_confirmed");
+            if (ReadText(pid, handle, expected.Length + 2, (uint)left) is not { } now) continue;
+            if (now == expected) return true;
+            answered = true;
+        }
+        throw new Refusal(answered ? "not_confirmed" : "automation_failed");
     }
 
     private static string? ReadText(int pid, IntPtr handle, int capacity, uint timeout)
@@ -59,7 +55,7 @@ internal static class AppEdit
     }
 
     /// Point/word/line ranges are read-only; only EM_SETSEL changes the app, never its focus.
-    public static bool Select(int pid, AutomationElement field, ScreenPoint from, ScreenPoint? to, int clicks)
+    public static bool Select(int pid, AutomationElement field, ScreenPoint from, ScreenPoint? to, int clicks, Deadline deadline)
     {
         if (Handle(pid, field) is not { } handle) return false;
         if (field.Current.IsPassword) throw new Refusal("secure_field");
@@ -78,10 +74,9 @@ internal static class AppEdit
         if (clicks == 2)
             while (end > start && char.IsWhiteSpace(value[end - 1])) end--;
         Owns(pid, handle);
-        if (Send(handle, AppWin32.EM_SETSEL, start, end) is null
-            || Send(handle, AppWin32.EM_GETSEL, 0, 0) is not { } selected
-            || (selected & 0xFFFF) != Math.Min(start, end)
-            || ((selected >> 16) & 0xFFFF) != Math.Max(start, end))
+        AppWin32.Ask(handle, AppWin32.EM_SETSEL, start, end, deadline);
+        var selected = AppWin32.Ask(handle, AppWin32.EM_GETSEL, 0, 0, deadline);
+        if ((selected & 0xFFFF) != Math.Min(start, end) || ((selected >> 16) & 0xFFFF) != Math.Max(start, end))
             throw new Refusal("not_confirmed");
         return true;
     }
@@ -112,8 +107,4 @@ internal static class AppEdit
         if ((AppWin32.GetWindowLong(handle, AppWin32.GWL_STYLE) & PasswordStyle) != 0)
             throw new Refusal("secure_field");
     }
-
-    private static long? Send(IntPtr handle, uint message, int start, int end) =>
-        AppWin32.SendMessageTimeout(handle, message, start, end, AppWin32.SMTO_ABORTIFHUNG, TimeoutMs,
-            out var result) == IntPtr.Zero ? null : (long)result;
 }

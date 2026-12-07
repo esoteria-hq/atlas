@@ -41,6 +41,8 @@ AX_PRESS = {"ok": True, "via": "ax_press"}
 UNICODE_TEXT = "a\u2014\u00e9\u00fc\u5317\u4eac\U0001f600"
 # subprocess.CREATE_NO_WINDOW, which Python defines on Windows alone.
 CREATE_NO_WINDOW = 0x08000000
+# The time an app-* request's waits on the app share, as ../contract.md sets it.
+REQUEST_SECONDS = 3
 
 
 def lines_of(stream: IO[bytes]) -> queue.Queue[bytes]:
@@ -286,6 +288,7 @@ def drive(session: Session, report: Report, pid: int) -> None:
     text_selection(session, report, pid, target)
     clicks(session, report, pid, target)
     slow_clicks(session, report, pid, target)
+    patient_typing(session, report, pid, target)
     values_and_scrolling(session, report, pid, target)
     horizontal_scroll(session, report, pid, target)
     picture(session, report, target)
@@ -500,9 +503,6 @@ def slow_presses(state: dict[str, Any]) -> int:
 
 
 def slow_clicks(session: Session, report: Report, pid: int, target: dict[str, Any]) -> None:
-    """The desktop stops a helper whose request takes 5 s, so repeated presses of a button whose
-    every press takes 1.8 s share one 2 s wait: the first is confirmed, the second goes out with
-    what is left and can't be, and the third is never sent."""
     state = session.ask({"cmd": "app-state", "pid": pid})
     slow = find(state, "Button", title="Slow")
     aimed = {"snapshot": state.get("snapshot"), "element": slow.get("id")}
@@ -517,10 +517,34 @@ def slow_clicks(session: Session, report: Report, pid: int, target: dict[str, An
     time.sleep(2)
     presses = slow_presses(session.ask({"cmd": "app-state", "pid": pid}))
     report.check(
-        "app-click 3 times on a button slower than the helper's 2 s wait answers not_confirmed "
-        "at that wait, with two presses in",
-        clicked == {"ok": False, "error": "not_confirmed"} and 1.5 <= seconds < 4 and presses == 2,
+        "app-click 3 times on a button slower than the request's 3 s answers automation_failed "
+        "by then, with two presses in",
+        clicked == {"ok": False, "error": "automation_failed"}
+        and REQUEST_SECONDS - 0.5 <= seconds < REQUEST_SECONDS + 1
+        and presses == 2,
         {"reply": clicked, "seconds": round(seconds, 2), "presses": presses},
+    )
+
+
+def patient_typing(session: Session, report: Report, pid: int, target: dict[str, Any]) -> None:
+    state = session.ask({"cmd": "app-state", "pid": pid})
+    aimed = {
+        "snapshot": state.get("snapshot"),
+        "element": find(state, "Edit", title="Patient").get("id"),
+    }
+    began = time.monotonic()
+    typed = session.ask({"cmd": "app-type", **target, **aimed, "text": "late"})
+    seconds = time.monotonic() - began
+    value = eventually(
+        lambda: value_of(session, pid, "Edit", title="Patient"), lambda v: v == "late"
+    )
+    report.check(
+        "app-type into a field slow to answer each message answers automation_failed within 4 s, "
+        "and the text still lands",
+        typed == {"ok": False, "error": "automation_failed"}
+        and seconds < REQUEST_SECONDS + 1
+        and value == "late",
+        {"reply": typed, "seconds": round(seconds, 2), "value": value},
     )
 
 

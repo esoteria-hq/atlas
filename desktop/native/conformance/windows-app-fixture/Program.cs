@@ -1,4 +1,4 @@
-// A throwaway app for the Windows app-* conformance checks: a field, a password, a button, a slow button, a long text, behind every other window.
+// A throwaway app for the Windows app-* conformance checks: a field, a password, a button, a slow button, a slow field, a long text, behind every other window.
 // It never activates, so the checks drive an app in the background as Atlas does; it prints "ready"
 // once its window is up and quits when stdin closes.
 using System.Drawing;
@@ -42,6 +42,10 @@ internal sealed class Fixture : Form
         var button = new Button { Text = "Count", Bounds = new Rectangle(340, 18, 100, 28) };
         button.Click += (_, _) => label.Text = $"Pressed {++presses}";
         var slow = new Button { Text = "Slow", Bounds = new Rectangle(20, 390, 100, 28) };
+        var patient = new PatientEdit(() => Volatile.Read(ref request))
+        {
+            AccessibleName = "Patient", Bounds = new Rectangle(340, 392, 280, 24),
+        };
         slow.Click += (_, _) =>
         {
             Thread.Sleep(1800);
@@ -72,7 +76,7 @@ internal sealed class Fixture : Form
             left.Text = $"Left position {GetScrollPos(text.Handle, 0)}";
         };
         watch.Start();
-        Controls.AddRange([field, secret, button, label, top, text, readOnly, disabledButton, left, slow, slowLabel]);
+        Controls.AddRange([field, secret, button, label, top, text, readOnly, disabledButton, left, slow, slowLabel, patient]);
     }
 
     protected override bool ShowWithoutActivation => true;
@@ -98,7 +102,7 @@ internal sealed class Fixture : Form
         }) { IsBackground = true }.Start();
     }
 
-    // The first press answers late: the helper must wait for a slow app, not call it unconfirmed.
+    // The first press answers 1.2 s late: a slow app's press is still confirmed inside the request's 3 s.
     protected override void WndProc(ref Message message)
     {
         if (message.Msg == 0x0111 && !pressDelayed && ((long)message.WParam >> 16 & 0xFFFF) == 0
@@ -127,9 +131,8 @@ internal sealed class Fixture : Form
     private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int width, int height, uint flags);
 }
 
-// The first native insertion completes after the helper's send timeout: confirmation must read
-// the original effect, never send the insertion again. The first replacement keeps the readback
-// waiting longer still: the helper must wait for a slow app's answer, not call it unconfirmed.
+// The first native insertion answers 650 ms late and the first replacement 1.2 s late: a slow
+// app's write is still confirmed inside the request's 3 s.
 internal sealed class DelayedEdit : TextBox
 {
     private bool delayed;
@@ -149,4 +152,26 @@ internal sealed class DelayedEdit : TextBox
         }
         base.WndProc(ref message);
     }
+}
+
+internal sealed class PatientEdit(Func<string> request) : TextBox
+{
+    private const int GetText = 0x000D, GetTextLength = 0x000E, GetSelection = 0x00B0, SetSelection = 0x00B1,
+        ReplaceSelection = 0x00C2;
+    private const int EachMessageMs = 450, ReadbackMs = 1900;
+    private bool inserted;
+
+    protected override void WndProc(ref Message message)
+    {
+        if (InSendMessage() && request().EndsWith(": app-type"))
+        {
+            if (message.Msg == ReplaceSelection) inserted = true;
+            if (message.Msg is GetText or GetTextLength or GetSelection or SetSelection or ReplaceSelection)
+                Thread.Sleep(message.Msg == GetText && inserted ? ReadbackMs : EachMessageMs);
+        }
+        base.WndProc(ref message);
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool InSendMessage();
 }

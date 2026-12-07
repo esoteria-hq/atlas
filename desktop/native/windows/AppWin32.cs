@@ -42,9 +42,6 @@ internal static class AppWin32
     public const uint EM_SETSEL = 0x00B1;
     public const uint SMTO_NORMAL = 0x0000;
     public const uint SMTO_ABORTIFHUNG = 0x0002;
-    /// How long a busy app gets to answer an EDIT write's readback, or all of one request's Button
-    /// presses: well inside the desktop's 5 s per request.
-    public const uint BusyAppAnswerMs = 2_000;
     public const uint CWP_SKIPINVISIBLE = 0x0001;
     public const uint CWP_SKIPTRANSPARENT = 0x0004;
     public const uint MAPVK_VK_TO_VSC = 0;
@@ -201,6 +198,24 @@ internal static class AppWin32
     public static int Cloaked(IntPtr window) =>
         DwmGetWindowAttributeInt(window, DWMWA_CLOAKED, out var cloaked, sizeof(int)) == 0 ? cloaked : 0;
 
+    /// An app that doesn't answer in time may still act on the message, as a Button opening a dialog does.
+    public static long Ask(IntPtr window, uint message, IntPtr wParam, IntPtr lParam, Deadline deadline) =>
+        SendMessageTimeout(window, message, wParam, lParam, SMTO_ABORTIFHUNG, deadline.LeftOrFail(), out var result) != IntPtr.Zero
+            ? (long)result
+            : throw new Refusal("automation_failed");
+
     /// Two 16-bit halves packed the way window messages carry a point or a wheel delta.
     public static IntPtr Pack(int low, int high) => (IntPtr)unchecked((int)(((uint)high << 16) | ((uint)low & 0xFFFF)));
+}
+
+/// One app-* request's time for its waits on the app, as desktop/native/contract.md sets it.
+internal readonly record struct Deadline(long At)
+{
+    private const int RequestMs = 3_000;
+
+    public static Deadline Start() => new(Environment.TickCount64 + RequestMs);
+
+    public long Remaining => At - Environment.TickCount64;
+
+    public uint LeftOrFail() => Remaining is > 0 and var left ? (uint)left : throw new Refusal("automation_failed");
 }
