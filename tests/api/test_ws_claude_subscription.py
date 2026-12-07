@@ -420,3 +420,24 @@ def test_atlas_s_own_claude_on_an_api_key_says_sign_in_again_from_settings(
     assert refused.value.message == claude_subscription.SIGN_IN_WORDS["atlas-api-account"]
     assert "Use a different account" in refused.value.message
     assert "/login" not in refused.value.message
+
+
+def test_the_account_for_atlas_alone_with_claude_code_gone_says_install_it_and_sign_in_in_settings(
+    rpc: Rpc, fake_claude: FakeClaude, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Running `claude` to sign in would sign in the user's terminal, not Atlas's own folder."""
+    _atlas_s_own_folder()
+    _checked(fake_claude)
+    _use(rpc, sign_in="atlas")
+    (tmp_path / "bin" / "claude").unlink()
+    monkeypatch.setattr(claude_subscription, "INSTALL_PLACES", ())
+
+    events = rpc.submit(rpc.call("session.create")["session_id"], "Who is Dana?")
+    with pytest.raises(RpcError) as refused:
+        _use(rpc, sign_in="atlas")
+
+    said = claude_subscription.SIGN_IN_WORDS["atlas-not-installed"]
+    assert events[-1]["payload"]["error"] == said
+    assert refused.value.message == said
+    assert "Use a different account" in said
+    assert "`claude`" not in said

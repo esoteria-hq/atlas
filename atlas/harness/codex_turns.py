@@ -193,7 +193,8 @@ class _Turn:
                             "turn/interrupt", {"threadId": self._thread, "turnId": self._turn}
                         )
         except OSError:
-            ending = self._failed(codex_subscription.NOT_INSTALLED, "your_key")
+            said = codex_subscription.not_installed(sign_in)
+            ending = self._failed(said, "your_key")
         except CodexBroke as broke:
             logger.warning("the Codex thread failed: %s", broke)
             ending = self._failed(NOT_FINISHED, "other")

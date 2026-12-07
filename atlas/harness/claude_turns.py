@@ -55,7 +55,6 @@ from atlas.harness import (
 from atlas.harness.after_step import hands_over
 from atlas.harness.call_so_far import SoFar, safe_call
 from atlas.harness.claude_history import ATLAS_TOOLS, first_message
-from atlas.harness.claude_subscription import NOT_INSTALLED
 from atlas.harness.compose_instructions import declared_kind
 from atlas.harness.control import CallCancelled
 from atlas.harness.corrections import take_corrections
@@ -256,7 +255,7 @@ class _Turn:
                         if not asked.answer.done():
                             asked.answer.set_result(_NOT_ANSWERED)
         except CLINotFoundError:
-            ending = self._failed(NOT_INSTALLED, "your_key")
+            ending = self._failed(claude_subscription.not_installed(self._sign_in), "your_key")
         except ClaudeSDKError as error:
             logger.warning("the Claude session failed: %s", type(error).__name__)
             ending = self._failed(NOT_FINISHED, "other")

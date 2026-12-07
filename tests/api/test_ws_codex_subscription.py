@@ -349,3 +349,23 @@ def test_atlas_s_own_codex_on_an_api_key_says_sign_in_again_from_settings(
     events = rpc.submit(session, "Who is Dana?")
 
     assert events[-1]["payload"]["error"] == codex_subscription.SIGN_IN_WORDS["atlas-api-account"]
+
+
+def test_the_account_for_atlas_alone_with_codex_gone_says_install_it_and_sign_in_in_settings(
+    rpc: Rpc, fake_codex: FakeCodex, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`codex login` would sign in the user's terminal, not Atlas's own folder."""
+    _signed_in_for_atlas_alone(fake_codex)
+    _use(rpc, sign_in="atlas")
+    (tmp_path / "bin" / "codex").unlink()
+    monkeypatch.setattr(codex_subscription, "INSTALL_PLACES", ())
+
+    events = rpc.submit(rpc.call("session.create")["session_id"], "Who is Dana?")
+    with pytest.raises(RpcError) as refused:
+        _use(rpc, sign_in="atlas")
+
+    said = codex_subscription.SIGN_IN_WORDS["atlas-not-installed"]
+    assert events[-1]["payload"]["error"] == said
+    assert refused.value.message == said
+    assert "Use a different account" in said
+    assert "codex login" not in said

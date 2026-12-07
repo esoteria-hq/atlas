@@ -42,10 +42,17 @@ NOT_INSTALLED = (
     f" (`{INSTALL}`) and run `codex login` once to sign in, or choose another"
     " in Settings › Model."
 )
+# Signing in with `codex login` would sign in the user's terminal, not Atlas's own folder.
+ATLAS_NOT_INSTALLED = (
+    "Atlas can't use the ChatGPT account you signed in to for Atlas alone: Codex isn't on this"
+    f" computer. Install it again (`{INSTALL}`), then in Settings › Model choose Use a different"
+    " account and sign in."
+)
 
 type SignIn = Literal[
     "signed-in",
     "not-installed",
+    "atlas-not-installed",
     "not-signed-in",
     "atlas-signed-out",
     "api-account",
@@ -61,6 +68,7 @@ SIGN_IN_WORDS: dict[SignIn, str] = {
         "Codex isn't signed in. Run `codex login` once on this computer and sign in with ChatGPT,"
         f" then try again. On a server, run `{SIGN_IN}`."
     ),
+    "atlas-not-installed": ATLAS_NOT_INSTALLED,
     "atlas-signed-out": subscription_choice.ATLAS_SIGNED_OUT["chatgpt"],
     "api-account": (
         "Codex here is signed in with an API key, not a ChatGPT plan. Run `codex logout`, then"
@@ -106,6 +114,12 @@ def signed_in_with(database: sqlite3.Connection | None) -> SignInFolder:
     return "atlas" if on_atlas else "program"
 
 
+def not_installed(sign_in: SignInFolder) -> str:
+    """What the user reads when Codex isn't installed, signing in from the folder `sign_in`
+    names: for Atlas's own, to sign in again from Settings, never with `codex login`."""
+    return ATLAS_NOT_INSTALLED if sign_in == "atlas" else NOT_INSTALLED
+
+
 def users_codex() -> Path | None:
     """The user's own Codex program: `codex` on the engine's PATH, else where its installers put
     it; None when it isn't installed. Atlas never bundles one."""
@@ -127,7 +141,7 @@ async def check(sign_in: SignInFolder) -> Checked:
     logged."""
     codex = users_codex()
     if codex is None:
-        return Checked("not-installed")
+        return Checked("atlas-not-installed" if sign_in == "atlas" else "not-installed")
     if subscription_choice.atlas_folder_gone("chatgpt", sign_in):
         return Checked("atlas-signed-out")
     folder = work_folder()
@@ -139,7 +153,7 @@ async def check(sign_in: SignInFolder) -> Checked:
             account, plan, version = opened.account, opened.plan, opened.version
             email = opened.email
     except OSError:
-        return Checked("not-installed")
+        return Checked("atlas-not-installed" if sign_in == "atlas" else "not-installed")
     except (CodexBroke, TimeoutError) as broke:
         logger.warning("the Codex sign-in check broke: %s", broke)
         return Checked("unreached")
@@ -179,7 +193,7 @@ async def program(sign_in: SignInFolder) -> Found:
     match checked.found:
         case "signed-in" if checked.account is not None:
             return checked.account
-        case "not-installed":
+        case "not-installed" | "atlas-not-installed":
             return "missing"
         case _:
             return "signed-out"
@@ -192,7 +206,8 @@ async def turns(
     saying Codex isn't installed."""
     codex = users_codex()
     if codex is None:
-        yield MessageComplete("error", "", NOT_INSTALLED, reason="your_key")
+        said = not_installed(signed_in_with(run.connection))
+        yield MessageComplete("error", "", said, reason="your_key")
         return
     from atlas.harness.codex_turns import codex_turns
 
@@ -213,9 +228,10 @@ async def once(
     """The call's reply from Codex (`codex_once`), `body` its Responses API call, signed in from
     the folder `database`'s Settings chose. Raises YourKeyNeeded, saying what to install, when
     Codex isn't installed, and ModelError when Codex doesn't answer."""
+    sign_in = signed_in_with(database)
     codex = users_codex()
     if codex is None:
-        raise YourKeyNeeded(NOT_INSTALLED, cause="Codex is not installed")
+        raise YourKeyNeeded(not_installed(sign_in), cause="Codex is not installed")
     from atlas.harness import codex_once
 
-    return await codex_once.reply(request, body, codex, signed_in_with(database))
+    return await codex_once.reply(request, body, codex, sign_in)

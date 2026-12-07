@@ -54,8 +54,9 @@ found out only by asking.
   (`subscription_choice.atlas_folder_gone`): Claude Code started on it would make it afresh, open
   to other programs, and on a Mac sign in again from the Keychain entry it keeps for that folder.
   Choosing the account for Atlas alone when its folder isn't there is refused the same way. Atlas's
-  folder signed in with an API key, not the plan, has its own words too. None of them sends the
-  user to run `claude`, its /login, `codex login` or `codex logout`, which would sign their
+  folder signed in with an API key, not the plan, has its own words too, and so has its program
+  uninstalled: install it again, then sign in with Use a different account. None of them sends
+  the user to run `claude`, its /login, `codex login` or `codex logout`, which would sign their
   terminal in or out.
 
 ## Considered options

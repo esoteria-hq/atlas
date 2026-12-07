@@ -45,7 +45,7 @@ export function PrivacyTab() {
 function DataDoors() {
   const offline = useOffline();
   const [asking, setAsking] = useState(false);
-  const { busy, exportAll, forgetAll } = useExportAndForget(() => setAsking(false));
+  const { busy, left, exportAll, forgetAll, keep } = useExportAndForget(() => setAsking(false));
   return (
     <Row
       title="Export or forget everything"
@@ -82,7 +82,10 @@ function DataDoors() {
           going="Forgetting"
           busy={busy !== null}
           offline={offline}
-          onKeep={() => setAsking(false)}
+          onKeep={() => {
+            keep();
+            setAsking(false);
+          }}
           onGo={() => void forgetAll()}
         >
           <p className="m-0 text-body">
@@ -94,6 +97,11 @@ function DataDoors() {
             alone, so Atlas never writes to them. Your mail, calendar, files, meeting write-ups and
             connected tools are untouched. Export first if you want a copy.
           </p>
+          {left && (
+            <p role="alert" className="m-0 text-body">
+              {left}
+            </p>
+          )}
           {offline && <OffNote waits="Forgetting waits" />}
         </Confirm>
       )}
@@ -114,6 +122,7 @@ function useExportAndForget(forgotten: () => void) {
   const queries = useQueryClient();
   const { sessions } = useChatStores();
   const [busy, setBusy] = useState<"export" | "forget" | null>(null);
+  const [left, setLeft] = useState<string | null>(null);
   const exportAll = async () => {
     setBusy("export");
     const name = `atlas-export-${dayKeyOf(new Date())}.json`;
@@ -123,6 +132,7 @@ function useExportAndForget(forgotten: () => void) {
   };
   const forgetAll = async () => {
     setBusy("forget");
+    setLeft(null);
     const done = await attempt(
       sources.forgetEverything().then((r) => {
         forgotten();
@@ -137,15 +147,15 @@ function useExportAndForget(forgotten: () => void) {
         );
       }),
     );
-    if (!done.ok) toast(notForgotten(done.error));
+    if (!done.ok) setLeft(notForgotten(done.error));
     setBusy(null);
   };
-  return { busy, exportAll, forgetAll };
+  return { busy, left, exportAll, forgetAll, keep: () => setLeft(null) };
 }
 
 /**
- * A Forget everything that didn't answer; pressing again finishes it
- * (docs/adr/2026-11-09-one-request-key-per-user-intent.md).
+ * A Forget everything that didn't answer, said in its dialog, which stays open; pressing again
+ * finishes it (docs/adr/2026-11-09-one-request-key-per-user-intent.md).
  */
 function notForgotten(error: unknown): string {
   if (error instanceof NotSentError || error instanceof ForgetNotAsked) return NOTHING_DELETED;

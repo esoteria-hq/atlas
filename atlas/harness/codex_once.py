@@ -49,9 +49,8 @@ async def reply(
                 raise YourKeyNeeded(words, cause=f"Codex is signed in as {opened.account}")
             model, text, usage = await _turn(opened, request, body, schema, sign_in)
     except OSError as gone:
-        raise YourKeyNeeded(
-            codex_subscription.NOT_INSTALLED, cause="Codex is not installed"
-        ) from gone
+        said = codex_subscription.not_installed(sign_in)
+        raise YourKeyNeeded(said, cause="Codex is not installed") from gone
     except CodexBroke as broke:
         logger.warning("a call on Codex failed: %s", broke)
         raise ModelError(NOT_FINISHED) from broke

@@ -283,3 +283,24 @@ def test_a_call_on_the_account_for_atlas_alone_whose_folder_is_gone_starts_no_cl
     assert str(failed.value) == claude_subscription.SIGN_IN_WORDS["atlas-signed-out"]
     assert fake_claude.calls == []
     assert not paths.plan_sign_in_dir("claude").exists()
+
+
+def test_a_call_on_the_account_for_atlas_alone_with_its_program_gone_says_sign_in_in_settings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    paths.plan_sign_in_dir("claude").mkdir(parents=True, mode=0o700)
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    monkeypatch.setattr(claude_subscription, "INSTALL_PLACES", ())
+    request = ModelRequest(
+        "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title", runs_own=False
+    )
+
+    with closing(connect()) as database:
+        model_keys.choose_subscription(database, "claude", sign_in="atlas", now=time.time())
+        transport = OpenAITransport(
+            None, model=config.language_model().model, profile="dana", database=database
+        )
+        with pytest.raises(ModelNotSetUp) as failed:
+            asyncio.run(transport.reply(request))
+
+    assert str(failed.value) == claude_subscription.SIGN_IN_WORDS["atlas-not-installed"]

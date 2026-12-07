@@ -20,7 +20,7 @@ from claude_agent_sdk import (
 from atlas import paths
 from atlas.harness import claude_subscription, claude_turns
 from atlas.harness.claude_history import one_shot
-from atlas.harness.claude_subscription import NOT_INSTALLED, ClaudeSignIn
+from atlas.harness.claude_subscription import ClaudeSignIn
 from atlas.harness.model_errors import ModelError, YourKeyNeeded
 from atlas.harness.openai_transport import ModelReply, ModelRequest
 from atlas.store.sessions import JsonObject, ToolCall
@@ -61,7 +61,8 @@ async def reply(
                     case _:
                         pass
     except CLINotFoundError as gone:
-        raise YourKeyNeeded(NOT_INSTALLED, cause="Claude Code is not installed") from gone
+        said = claude_subscription.not_installed(sign_in)
+        raise YourKeyNeeded(said, cause="Claude Code is not installed") from gone
     except ClaudeSDKError as failed:
         logger.warning("a call on Claude failed: %s", type(failed).__name__)
         raise ModelError(claude_turns.NOT_FINISHED) from failed

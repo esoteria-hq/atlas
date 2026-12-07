@@ -41,6 +41,12 @@ NOT_INSTALLED = (
     "Atlas can't use your Claude subscription: Claude Code isn't on this computer. Install it and"
     " run `claude` once to sign in, or choose another in Settings › Model."
 )
+# Signing in with `claude` would sign in the user's terminal, not Atlas's own folder.
+ATLAS_NOT_INSTALLED = (
+    "Atlas can't use the Claude account you signed in to for Atlas alone: Claude Code isn't on"
+    " this computer. Install it again, then in Settings › Model choose Use a different account"
+    " and sign in."
+)
 # Starting Claude Code to read its sign-in takes about a second; a slow machine gets far longer.
 _STATUS_SECONDS = 20.0
 # The engine was installed without its `claude` extra, the Agent SDK a turn runs through.
@@ -56,6 +62,7 @@ type SignIn = Literal[
     "signed-in",
     "no-agent-sdk",
     "not-installed",
+    "atlas-not-installed",
     "not-signed-in",
     "atlas-signed-out",
     "token-refused",
@@ -77,6 +84,7 @@ SIGN_IN_WORDS: dict[SignIn, str] = {
         " Claude plan, then try again. On a server, run `claude setup-token` and paste the token"
         " it gives below."
     ),
+    "atlas-not-installed": ATLAS_NOT_INSTALLED,
     "atlas-signed-out": subscription_choice.ATLAS_SIGNED_OUT["claude"],
     "token-refused": (
         "Claude didn't take that token. Run `claude setup-token` again and paste the whole token"
@@ -170,7 +178,7 @@ async def check(sign_in: ClaudeSignIn) -> SignIn:
         return "no-agent-sdk"
     claude = users_claude()
     if claude is None:
-        return "not-installed"
+        return "atlas-not-installed" if sign_in == "atlas" else "not-installed"
     if subscription_choice.atlas_folder_gone("claude", sign_in):
         return "atlas-signed-out"
     # Imported only here: the Agent SDK is an optional extra the server never installs.
@@ -190,7 +198,8 @@ async def turns(
         return
     claude = users_claude()
     if claude is None:
-        yield MessageComplete("error", "", NOT_INSTALLED, reason="your_key")
+        said = not_installed(signed_in_with(run.connection))
+        yield MessageComplete("error", "", said, reason="your_key")
         return
     # Imported only here: the Agent SDK is an optional extra the server never installs.
     from atlas.harness.claude_turns import claude_turns
@@ -216,16 +225,22 @@ async def once(
     answer."""
     if importlib.util.find_spec("claude_agent_sdk") is None:
         raise YourKeyNeeded(NO_AGENT_SDK, cause="the engine's claude extra is not installed")
+    sign_in = "program" if database is None else signed_in_with(database)
     claude = users_claude()
     if claude is None:
-        raise YourKeyNeeded(NOT_INSTALLED, cause="Claude Code is not installed")
+        raise YourKeyNeeded(not_installed(sign_in), cause="Claude Code is not installed")
     from atlas.harness import claude_once
 
-    sign_in = "program" if database is None else signed_in_with(database)
     if subscription_choice.atlas_folder_gone("claude", sign_in):
         words = SIGN_IN_WORDS["atlas-signed-out"]
         raise YourKeyNeeded(words, cause="Atlas's own Claude Code folder is gone")
     return await claude_once.reply(request, body, claude, sign_in)
+
+
+def not_installed(sign_in: ClaudeSignIn) -> str:
+    """What the user reads when Claude Code isn't installed, signed in as `sign_in` says: for
+    Atlas's own folder, to sign in again from Settings, never with `claude`."""
+    return ATLAS_NOT_INSTALLED if sign_in == "atlas" else NOT_INSTALLED
 
 
 def users_claude() -> Path | None:
