@@ -3,11 +3,17 @@
 import json
 import time
 from collections.abc import Callable
+from contextlib import closing
 from datetime import timedelta
 from typing import Any
 
 import pytest
 
+from atlas.memory.store import MemoryStore
+from atlas.store import tasks
+from atlas.store.db import connect
+from atlas.tools.registry import ToolContext
+from atlas.tools.users_chat import user_is_there
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.loop_passes import engine_acted, engine_passes
 from tests.api.rpc import Rpc
@@ -325,6 +331,31 @@ def test_the_cards_sign_in_starts_only_when_the_user_acts_on_it(
     paths = [r.path for r in fake_cloud_computer.requests]
     opened = [i for i, r in enumerate(fake_cloud_computer.requests) if r.body.get("url") == SIGN_IN]
     assert opened and paths.index("/browser/fill-private/preflight") > opened[0]
+
+
+def _user_is_there(card_id: str) -> bool:
+    with closing(connect()) as database:
+        work = tasks.find(database, card_id)
+        assert work is not None
+        context = ToolContext(work.session_id, MemoryStore(), database, trigger="event", task=work)
+        return user_is_there(context)
+
+
+def test_the_user_is_at_the_cards_sign_in_once_they_press_continue(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    routine = _routine(rpc)
+    _signed_out_run(fake_openai, "left")
+    _asks_for_the_login(fake_openai)
+    task_id = rpc.call("routine.run", {"routine_id": routine})["task_id"]
+    _until(lambda: _status(rpc, task_id) == "completed", "the routine run finishing")
+    card = _card_needing_the_user(rpc)
+    assert not _user_is_there(card["id"])
+
+    _open_the_card(rpc)
+    _until(lambda: _waiting_form(rpc), "the login card's Secure Form")
+
+    assert _user_is_there(card["id"])
 
 
 def _dismiss(rpc: Rpc, card_id: str) -> None:

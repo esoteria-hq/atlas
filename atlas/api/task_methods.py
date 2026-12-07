@@ -210,9 +210,7 @@ async def continue_task(
     with transaction(connection.database):
         accepted = tasks.continue_task(connection.database, params.task_id, now=now)
         if accepted and task.wait_reason == waits.LOGIN_CARD:
-            task_directions.add_authority(
-                connection.database, task.id, login_cards.CONTINUED, now=now
-            )
+            login_cards.mark_continued(connection.database, task.id, now=now)
         if accepted and task.wait_reason == waits.CHECK_IN:
             task_directions.add_authority(connection.database, task.id, KEEP_GOING, now=now)
             add_message(
