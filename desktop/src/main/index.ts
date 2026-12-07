@@ -50,7 +50,7 @@ import { mainWindowEdge } from "../preload/edges/main-window";
 import { keysEdge } from "../preload/edges/keys";
 import { answerAccount } from "./account";
 import { answerConnection, readConnection } from "./connection";
-import { startDeviceLine } from "./device";
+import { NO_DEVICE_LINE, startDeviceLine } from "./device";
 import { type Glances, type MoveEvent, answerGlanceHolds, startGlances } from "./glances";
 import type { AccountsLine } from "./glances/app-accounts";
 import type { GlanceLine } from "./glances/outbox";
@@ -211,7 +211,6 @@ function startAtlas(): void {
     startup.watch(mainWindow);
     answerClipboard(mainWindow, clipboard);
     const started: { helper?: Helper; glances?: Glances } = {};
-    // Held until quit: Electron collects a tray nothing references, and its icon vanishes.
     const deviceLine = startDeviceLine({
       helper: {
         request: (request) =>
@@ -222,11 +221,11 @@ function startAtlas(): void {
       glancesSwitched: (on) => started.glances?.switched(on),
     }).catch((error: unknown) => {
       console.error(`[device] the device line didn't start: ${String(error)}`);
-      return null;
+      return NO_DEVICE_LINE;
     });
     let deviceBusy: () => boolean = () => true;
     void deviceLine.then((line) => {
-      deviceBusy = line ? line.busy : () => false;
+      deviceBusy = line.busy;
     });
     let keysBusy = () => true;
     const updates = startUpdates(
@@ -237,7 +236,7 @@ function startAtlas(): void {
     selfHosting.updateEngine(() => keysBusy() || deviceBusy());
     const keys = startKeys({
       signIn,
-      onUse: () => void deviceLine.then((line) => line?.active()),
+      onUse: () => void deviceLine.then((line) => line.active()),
       moved: (event) => started.glances?.moved(event),
     });
     started.helper = keys.helper;
@@ -305,6 +304,7 @@ function startAtlas(): void {
       needs: needs.menu,
       debugReport,
     };
+    // Held until quit: Electron collects a tray nothing references, and its icon vanishes.
     const tray = createTray(trayPorts);
     const menuPorts: AppMenuPorts = {
       open: showMainPage,
@@ -349,7 +349,7 @@ function startAtlas(): void {
       flushSpeech();
       keys.stop();
       updates.stop();
-      void deviceLine.then((line) => line?.stop());
+      void deviceLine.then((line) => line.stop());
       tray.destroy();
     });
     app.on("activate", showMainWindow);

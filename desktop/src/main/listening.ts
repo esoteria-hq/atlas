@@ -53,6 +53,11 @@ export type OpenVoice<Take extends VoiceTake = VoiceTake> = (
   handlers: VoiceHandlers,
 ) => Take;
 
+/** How a press ended: its words went on to its key's `heard`; it showed a view of its own; or it
+ * ended `quiet` over what stands under it, which comes back saying `line` when there is one. */
+export type PressEnd =
+  { kind: "heard" } | { kind: "shown" } | { kind: "quiet"; line: string | null };
+
 export interface EscapePort {
   arm(onEscape: () => void): void;
   disarm(): void;
@@ -76,12 +81,10 @@ export interface ListeningPorts<Take extends VoiceTake> {
   capsule: CapsulePort;
   openVoice: OpenVoice<Take>;
   escape: EscapePort;
-  /** The press is over, however it ended: the gesture forgets any latch. `quiet`: it ended with no
-   * words and showed nothing of its own, so what stood under it may come back. */
-  onTakeEnded: (quiet: boolean, line?: string) => void;
-  /** Something stood under this press (an answer, a card, questions): a press that ends without
-   * words then shows nothing and says nothing but its cancel tone. */
-  stood?(): boolean;
+  /** The press is over, however it ended: the gesture forgets any latch. */
+  onTakeEnded: (end: PressEnd) => void;
+  /** An answer, a card or questions stand under this press (Compose's follow-up). */
+  somethingStandsUnder?(): boolean;
   newPressId: () => string;
   /** The key let go, before the last words are in: the capsule's next view. `heard`: the best words
    * heard so far (the last partial). */
@@ -146,12 +149,15 @@ export function noticeView(text: string, act?: NoticeAct): CapsuleView {
   return act ? { kind: "notice", text, act } : { kind: "notice", text };
 }
 
-const actFor = (text: string): NoticeAct | undefined =>
-  text === NOTICES.micFailed
-    ? NOTICE_ACTS.micFailed
-    : text === NOTICES.silentMic
-      ? NOTICE_ACTS.silentMic
-      : undefined;
+const noticeOf = (text: string): CapsuleView =>
+  noticeView(
+    text,
+    text === NOTICES.micFailed
+      ? NOTICE_ACTS.micFailed
+      : text === NOTICES.silentMic
+        ? NOTICE_ACTS.silentMic
+        : undefined,
+  );
 
 // Measured on a Mac: a muted input reads 0 for nine chunks in ten, a quiet room about 0.04.
 const SILENT_RMS = 0.0005;
@@ -191,8 +197,6 @@ interface Press<Voice> {
   silentChunks: number;
   started: boolean;
   teach?: boolean;
-  quiet?: boolean;
-  quietLine?: string;
   voice?: Voice;
   closing?: Promise<boolean>;
   micClosed?: (drained: boolean) => void;
@@ -243,7 +247,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
   }
 
   private heardNoSpeech(): void {
-    if (this.ports.stood?.()) {
+    if (this.ports.somethingStandsUnder?.()) {
       this.cancel();
       return;
     }
@@ -317,11 +321,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       : (this.ports.refusal?.() ?? null);
     if (refusal) {
       this.ports.capsule.cue("error");
-      if (!refusal.act && this.ports.stood?.()) {
-        press.quiet = true;
-        press.quietLine = refusal.text;
-      } else this.ports.capsule.show(noticeView(refusal.text, refusal.act));
-      this.end();
+      this.settle(noticeView(refusal.text, refusal.act));
       return;
     }
     press.app = app;
@@ -395,16 +395,15 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     if (!text.trim()) {
       this.ports.heardNothing?.(voice);
       this.ports.capsule.cue("cancel");
-      if (!silentTake(press) && this.ports.stood?.()) press.quiet = true;
-      else this.notice(silentTake(press) ? NOTICES.silentMic : NOTICES.empty);
-      this.end();
+      const silent = silentTake(press);
+      this.settle(noticeOf(silent ? NOTICES.silentMic : NOTICES.empty), { nothingSaid: !silent });
       return;
     }
     if (press.teach) this.ports.teach?.count();
     try {
       await this.ports.heard(text, press.app, voice);
     } finally {
-      if (this.press === press) this.end();
+      if (this.press === press) this.end({ kind: "heard" });
     }
   }
 
@@ -432,7 +431,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       void this.recover({ press, notice });
       return;
     }
-    this.drop(noticeView(notice, actFor(notice)));
+    this.drop(noticeOf(notice));
   }
 
   private async recover({ press, notice }: { press: Press<Voice>; notice: string }): Promise<void> {
@@ -443,8 +442,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     if (this.press !== press) return;
     const audio = drained && !press.micFailed ? press.audio?.release() : undefined;
     this.ports.capsule.cue("error");
-    this.notice(notice);
-    this.end();
+    this.settle(noticeOf(notice));
     if (!this.press) this.ports.interrupted?.({ text: press.heard, app: press.app, notice, audio });
   }
 
@@ -457,19 +455,20 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     else if (view.kind === "notice") this.ports.capsule.cue("error");
     else if (press.voice) this.ports.capsule.cue("cancel");
     press.voice?.cancel();
-    if (view.kind === "hidden" && this.ports.stood?.()) press.quiet = true;
-    else if (view.kind === "notice" && !view.act && !view.caps && this.ports.stood?.()) {
-      press.quiet = true;
-      press.quietLine = view.text;
-    } else
-      this.ports.capsule.show(
-        view.kind === "hidden" && !press.voice ? { kind: "hidden", closing: false } : view,
-      );
-    this.end();
+    this.settle(view.kind === "hidden" && !press.voice ? { kind: "hidden", closing: false } : view);
   }
 
-  private notice(text: string): void {
-    this.ports.capsule.show(noticeView(text, actFor(text)));
+  /** Ends the press on `view`, unless something stands under it: then a press that said nothing
+   * (`nothingSaid`, a hidden view by default) or whose notice has no key to fix it ends quiet,
+   * that notice its line. */
+  private settle(view: CapsuleView, { nothingSaid = view.kind === "hidden" } = {}): void {
+    if (this.ports.somethingStandsUnder?.()) {
+      if (nothingSaid) return this.end({ kind: "quiet", line: null });
+      if (view.kind === "notice" && !view.act && !view.caps)
+        return this.end({ kind: "quiet", line: view.text });
+    }
+    this.ports.capsule.show(view);
+    this.end({ kind: "shown" });
   }
 
   private stopTimers(press: Press<Voice>): void {
@@ -478,11 +477,9 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     clearTimeout(press.capTimer);
   }
 
-  private end(): void {
-    const quiet = this.press?.quiet === true;
-    const line = this.press?.quietLine;
+  private end(end: PressEnd): void {
     if (this.press) this.stopTimers(this.press);
     this.press = undefined;
-    this.ports.onTakeEnded(quiet, line);
+    this.ports.onTakeEnded(end);
   }
 }

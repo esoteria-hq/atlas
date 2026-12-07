@@ -1,12 +1,13 @@
 // Everything one command started, found and stopped when its run ends.
 import { execFile } from "node:child_process";
+import { errorCode } from "../../shared/narrow";
 
 export async function stopFamily(root: number): Promise<void> {
   // Found before any is stopped: a child whose parent is stopped first loses its place in the tree.
   const family = await descendants(root);
-  kill(-root);
-  kill(root);
-  for (const pid of family) kill(pid);
+  sigkill(-root);
+  sigkill(root);
+  for (const pid of family) sigkill(pid);
 }
 
 async function descendants(root: number): Promise<number[]> {
@@ -41,10 +42,13 @@ function ps(args: string[]): Promise<string> {
   });
 }
 
-function kill(pid: number): void {
+/** Kills `target` (a process, or a process group as its negative id) at once. One already gone
+ * (ESRCH) is nothing to do; any other refusal is logged, and the caller goes on. */
+export function sigkill(target: number): void {
   try {
-    process.kill(pid, "SIGKILL");
-  } catch {
-    // Already gone.
+    process.kill(target, "SIGKILL");
+  } catch (error) {
+    const code = errorCode(error);
+    if (code !== "ESRCH") console.warn(`[processes] ${target} wasn't killed: ${String(code)}`);
   }
 }

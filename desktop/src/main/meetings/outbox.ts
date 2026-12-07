@@ -123,6 +123,12 @@ const profile = (connection: Connection) =>
     .update("\0")
     .update(connection.token)
     .digest("hex");
+/** A recorder that stopped without Atlas (a quit, a crash) may still be finishing its audio file;
+ * one changed this recently isn't recovered yet. */
+const STILL_WRITTEN_MS = 30_000;
+const stillBeingWritten = (audio: { mtimeMs: number }): boolean =>
+  Date.now() - audio.mtimeMs < STILL_WRITTEN_MS;
+
 export class MeetingOutbox {
   private replaying: Promise<void> | null = null;
   private recovering: Promise<void> | null = null;
@@ -192,7 +198,7 @@ export class MeetingOutbox {
           throw new Error("The interrupted take's details are unreadable.");
         if (this.active.has(live.recording_id)) continue;
         const info = await stat(this.audio(live.recording_id));
-        if (Date.now() - info.mtimeMs < 30_000) continue;
+        if (stillBeingWritten(info)) continue;
         await this.finish(live, live.ended_at ?? info.mtime.toISOString(), {
           ended_by: "external",
         });

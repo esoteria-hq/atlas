@@ -1,7 +1,10 @@
 // A coding job's folder on this Mac cleared away.
+import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { clearDoneSideCopies } from "../../src/main/coding-jobs/clear-away";
+import { keptFrom } from "../../src/main/coding-jobs/turn";
 import { DeviceRefused } from "../../src/main/device/asks";
 import {
   BRANCH,
@@ -234,6 +237,33 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
 
       expect(existsSync(join(home, "Atlas", "coding-jobs", JOB, "repo", ".git"))).toBe(true);
       expect(worktrees(join(home, PROJECT))).toHaveLength(2);
+    });
+
+    it("stays when a follow-up starts the job while its branch is being judged", async () => {
+      const { home, project, side } = await finished("commit", "none");
+      git(project, "merge", "--quiet", "--ff-only", BRANCH);
+      const jobs = join(home, "Atlas", "coding-jobs");
+      const record = (jobId: string) => join(jobs, jobId, "job.json");
+      let followedUp = false;
+
+      await clearDoneSideCopies({
+        jobs,
+        read: (jobId) => keptFrom(readFileSync(record(jobId), "utf8")),
+        keep: (kept) => writeFileSync(record(kept.job_id), JSON.stringify(kept)),
+        working: () => followedUp,
+        run: (command, cwd) => {
+          followedUp = true;
+          return new Promise((resolve) => {
+            execFile("/bin/sh", ["-c", command], { cwd }, (error, stdout, stderr) =>
+              resolve({ code: error ? Number(error.code ?? 1) : 0, output: stdout + stderr }),
+            );
+          });
+        },
+        temp: (jobId) => join(home, "temp", jobId),
+      });
+
+      expect(existsSync(join(side, "fixed.txt"))).toBe(true);
+      expect(worktrees(project)).toHaveLength(2);
     });
 
     it("judges the branch the project holds, never one the job pointed its side copy at", async () => {

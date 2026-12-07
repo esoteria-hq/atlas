@@ -22,8 +22,6 @@ import type { Capture } from "./context";
 import type { DraftedCard } from "./drafted-card";
 import type { ReadingClock } from "./reading-clock";
 
-export const KEY_STOPS_WORK = false;
-
 /** How long the key pressed while Atlas works shows `busy` before the Status line comes back. */
 export const STILL_MS = 2_600;
 
@@ -92,13 +90,12 @@ export function sayFailed(
 /** The words heard, before the press reaches Atlas: the orb thinks, with no line. */
 export const THINKING = { kind: "working", going: false, line: null } as const;
 
-/** Whether the capsule shows what it heard once, on release, until the first Status line. */
-export const HEARD_LINE = true;
-/** The heard line stays at least this long before a Status line replaces it. */
+/** The words heard, shown once on release, stay at least this long before a Status line replaces
+ * them. */
 export const HEARD_MS = 600;
 
 export const thinking = (heard: string | null | undefined) =>
-  HEARD_LINE && heard?.trim() ? { ...THINKING, heard: heard.trim() } : THINKING;
+  heard?.trim() ? { ...THINKING, heard: heard.trim() } : THINKING;
 
 /** The press ended before its words did anything (Esc, or the capsule closed). */
 export const STOPPED: PressOutcome = { went: "nothing", notice: null };

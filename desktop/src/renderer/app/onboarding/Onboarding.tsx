@@ -25,7 +25,7 @@ import { type GrantRow, neededProgress, onboardingRows, readyToGoOn } from "./gr
 import { onboardingStep } from "./steps";
 import { after } from "../../lib/timers";
 
-const WELCOME_TOAST_MS = 400;
+const TOAST_AFTER_HOME_DRAWS_MS = 400;
 
 const SERVER_ANSWERED_BADLY = "Atlas's server answered badly. Give it a moment and try again.";
 
@@ -57,7 +57,7 @@ export function Onboarding() {
           onTheWeb() || onLinux()
             ? "Welcome in. Ask Atlas anything here."
             : `Welcome in. ${talkKey()} in any app and ask about what's on your screen.`;
-        after(WELCOME_TOAST_MS, () => toast(hold));
+        after(TOAST_AFTER_HOME_DRAWS_MS, () => toast(hold));
       },
       () => {
         setFinishing(false);

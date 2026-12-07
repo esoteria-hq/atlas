@@ -22,6 +22,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
+  type RefObject,
   use,
   useEffect,
   useId,
@@ -545,6 +546,53 @@ function CardSayWords({ say }: { say: readonly Sayable[] }) {
   );
 }
 
+/** The say hint's gap between its parts (`gap-x-1.5`), the foot's between its left and its keys
+ * (`gap-x-4`), and the left's between its parts (`gap-3`), in px. */
+const HINT_GAP_PX = 6;
+const FOOT_GAP_PX = 16;
+const LEFT_GAP_PX = 12;
+
+/** Whether the foot `row`'s say hint takes a line of its own: when its words up to the first quoted
+ * phrase don't fit beside the keys and the left's other parts. Measured as the row resizes. */
+function useSayOnItsOwnLine(
+  row: RefObject<HTMLDivElement | null>,
+  {
+    printing,
+    said,
+    menu,
+    details,
+  }: { printing: boolean; said: number; menu: ReactNode; details: boolean },
+): boolean {
+  const [ownLine, setOwnLine] = useState(false);
+  useLayoutEffect(() => {
+    const line = row.current;
+    if (!printing || !line) return;
+    const measure = () => {
+      // No layout (jsdom): beside the keys.
+      if (line.clientWidth === 0) return setOwnLine(false);
+      const hint = line.parentElement?.querySelector<HTMLElement>("[data-card-say]");
+      const keys = line.lastElementChild;
+      const left = line.firstElementChild;
+      if (!hint || !keys || !left) return;
+      const width = (part: Element) => part.getBoundingClientRect().width;
+      const all = [...hint.children];
+      const upTo = all.findIndex((part) => part.textContent?.includes("“"));
+      const lead = all.slice(0, upTo + 1);
+      const first = lead.reduce((sum, part) => sum + width(part), HINT_GAP_PX * (lead.length - 1));
+      const parts = [...left.children].filter((part) => !part.hasAttribute("data-say-slot"));
+      const fixed = parts.reduce((sum, part) => sum + width(part), 0);
+      const room =
+        line.clientWidth - width(keys) - FOOT_GAP_PX - fixed - LEFT_GAP_PX * parts.length;
+      setOwnLine(first > room);
+    };
+    measure();
+    const seen = new ResizeObserver(measure);
+    seen.observe(line);
+    return () => seen.disconnect();
+  }, [row, printing, said, menu, details]);
+  return printing && ownLine;
+}
+
 /** The card's keys on the right and its "always"-type choices in a menu on the left; while lit, its
  * words beside the keys (`CardSayWords`). */
 export function CardFoot({
@@ -575,33 +623,8 @@ export function CardFoot({
       ? (say ?? [])
       : words.map((w) => ({ words: w, run: () => undefined }));
   const row = useRef<HTMLDivElement>(null);
-  const [ownLine, setOwnLine] = useState(false);
   const printing = lit && printed.length > 0;
-  useLayoutEffect(() => {
-    const line = row.current;
-    if (!printing || !line) return setOwnLine(false);
-    const measure = () => {
-      // No layout (jsdom): beside the keys.
-      if (line.clientWidth === 0) return setOwnLine(false);
-      const hint = line.parentElement?.querySelector<HTMLElement>("[data-card-say]");
-      const keys = line.lastElementChild;
-      const left = line.firstElementChild;
-      if (!hint || !keys || !left) return;
-      const width = (part: Element) => part.getBoundingClientRect().width;
-      const all = [...hint.children];
-      const upTo = all.findIndex((part) => part.textContent?.includes("“"));
-      const lead = all.slice(0, upTo + 1);
-      const first = lead.reduce((sum, part) => sum + width(part), 6 * (lead.length - 1));
-      const parts = [...left.children].filter((part) => !part.hasAttribute("data-say-slot"));
-      const fixed = parts.reduce((sum, part) => sum + width(part), 0);
-      const room = line.clientWidth - width(keys) - 16 - fixed - 12 * parts.length;
-      setOwnLine(first > room);
-    };
-    measure();
-    const seen = new ResizeObserver(measure);
-    seen.observe(line);
-    return () => seen.disconnect();
-  }, [printing, printed.length, menu, details]);
+  const ownLine = useSayOnItsOwnLine(row, { printing, said: printed.length, menu, details });
   const hintLine = (
     <div
       data-say-slot=""

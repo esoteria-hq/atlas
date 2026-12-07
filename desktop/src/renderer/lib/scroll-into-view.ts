@@ -99,7 +99,7 @@ export function arrowIntoView(row: HTMLElement, aheads: readonly HTMLElement[] =
         : Math.max(least, Math.min(want, highest));
     if (lowest <= least && least <= highest) to = toward;
   }
-  if (to !== from) moveTo(pane, to, false);
+  if (to !== from) jumpTo(pane, to);
 }
 
 /** The longest a smooth move may last; the browser's own smooth scroll took up to 431 ms. */
@@ -153,12 +153,23 @@ function glide(pane: HTMLElement, top: number, ends: number): void {
   stop = nextFrame(step);
 }
 
-function moveTo(pane: HTMLElement, top: number, smooth: boolean): void {
+function stopGlide(pane: HTMLElement): Glide | undefined {
   const running = glides.get(pane);
   running?.stop();
   glides.delete(pane);
+  return running;
+}
+
+function jumpTo(pane: HTMLElement, top: number): void {
+  stopGlide(pane);
+  place(pane, top);
+}
+
+/** Glides the pane to `top`; a glide already running turns to it and keeps its end time. */
+function glideTo(pane: HTMLElement, top: number): void {
+  const running = stopGlide(pane);
   const now = typeof performance === "object" ? performance.now() : 0;
-  if (!smooth || prefersReducedMotion()) {
+  if (prefersReducedMotion()) {
     place(pane, top);
     return;
   }
@@ -183,7 +194,8 @@ export function bringIntoView(
   const target = scrollTarget(element, foot);
   const pane = scrollerOf(element);
   if (target === null || !pane) return;
-  moveTo(pane, target, smooth);
+  if (smooth) glideTo(pane, target);
+  else jumpTo(pane, target);
 }
 
 /** Where a chat's pane stands as it arrives: the lit card's heading and main key in view, nearest
@@ -223,7 +235,7 @@ export function bringLitOnArrival(lit: HTMLElement): void {
     },
     pinnedOver(pane, lit) + UNDER_LABEL_PX,
   );
-  if (to !== pane.scrollTop) moveTo(pane, to, false);
+  if (to !== pane.scrollTop) jumpTo(pane, to);
 }
 
 export function wholeInView(element: HTMLElement): boolean {

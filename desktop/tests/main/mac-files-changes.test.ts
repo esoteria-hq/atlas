@@ -196,6 +196,23 @@ describe("what is never changed", () => {
   );
 
   it.skipIf(ON_WINDOWS)(
+    "where passwords are kept, refused before it is looked for, so a refusal never says whether it exists",
+    async () => {
+      const mac = aMac();
+      mac.put("~/Work/.env", "TOKEN=1");
+      mkdirSync(mac.at("~/Other"));
+
+      const [there, notThere] = await Promise.all([
+        mac.refusal("files.change", change({ action: "trash", path: "~/Work/.env" })),
+        mac.refusal("files.change", change({ action: "trash", path: "~/Other/.env" })),
+      ]);
+
+      expect(there.code).toBe("off_limits");
+      expect([notThere.code, notThere.message]).toEqual([there.code, there.message]);
+    },
+  );
+
+  it.skipIf(ON_WINDOWS)(
     "anything inside a connected Obsidian vault, which Obsidian's own tools change",
     async () => {
       const mac = aMac();

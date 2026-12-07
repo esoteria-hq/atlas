@@ -9,6 +9,7 @@ import type {
   MacCodingAgent,
   MacReplyMode,
 } from "../../contract/generated";
+import { isRecord, readJson } from "../../shared/narrow";
 import type { Identity } from "./box";
 import type { OpenCodeServer, PromptFile } from "./opencode";
 import type { Line, Outcome, Shown } from "./programs";
@@ -71,6 +72,13 @@ export interface Kept {
   named?: string[];
   end: CodingJobOnTheMac | null;
   told: boolean;
+}
+
+/** The job record a `job.json` holds, given its text; null when it holds none. */
+export function keptFrom(text: string): Kept | null {
+  const kept = readJson(text);
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- written only by the jobs' `keep`
+  return isRecord(kept) ? (kept as unknown as Kept) : null;
 }
 
 /** What Atlas last pushed of `branch` for the job: whether it did, the commit its next push

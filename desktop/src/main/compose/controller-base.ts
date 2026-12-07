@@ -34,7 +34,15 @@ export abstract class ComposeBase {
     this.ports.atlasWindow.pressing?.(false);
   }
 
-  protected bringBack(stood: Shown, cameForward = false, line?: string): void {
+  protected bringBack({
+    stood,
+    cameForward,
+    line,
+  }: {
+    stood: Shown;
+    cameForward: boolean;
+    line: string | null;
+  }): void {
     if (
       stood.kind === "answer" &&
       stood.card?.view.waiting &&

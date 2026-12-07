@@ -1,6 +1,7 @@
 // What a coding job on this Mac left running outside its process group: a process that left the
 // group and lost its parent, told apart by working in the job's folders with launchd as its parent.
 import { execFile, execFileSync } from "node:child_process";
+import { sigkill } from "../mac-commands/family";
 
 /** Ends every stray of the job whose folders are really at `folders`. */
 export async function stopStrays(folders: readonly string[]): Promise<void> {
@@ -8,7 +9,7 @@ export async function stopStrays(folders: readonly string[]): Promise<void> {
     output("/usr/sbin/lsof", ["-a", "-d", "cwd", "-F", "pn"]),
     output("/bin/ps", ["-axo", "pid=,ppid="]),
   ]);
-  for (const pid of straysOf(folders, workingIn, parents)) kill(pid);
+  for (const pid of straysOf(folders, workingIn, parents)) sigkill(pid);
 }
 
 /** The same before returning, for Atlas quitting. */
@@ -31,7 +32,7 @@ export function stopStraysNow(folders: readonly string[]): void {
   };
   const workingIn = now("/usr/sbin/lsof", ["-a", "-d", "cwd", "-F", "pn"]);
   const parents = now("/bin/ps", ["-axo", "pid=,ppid="]);
-  for (const pid of straysOf(folders, workingIn, parents)) kill(pid);
+  for (const pid of straysOf(folders, workingIn, parents)) sigkill(pid);
 }
 
 function straysOf(folders: readonly string[], workingIn: string, parents: string): number[] {
@@ -65,12 +66,4 @@ function output(program: string, args: string[]): Promise<string> {
       resolve(stdout ?? ""),
     );
   });
-}
-
-function kill(pid: number): void {
-  try {
-    process.kill(pid, "SIGKILL");
-  } catch {
-    // Already gone.
-  }
 }

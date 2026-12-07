@@ -24,6 +24,7 @@ import { reopenAppImage } from "./appimage";
 import { signInThroughBrowser } from "./browser-sign-in";
 import { type SignInRelay, signInRelay } from "./sign-in-relay";
 import { forgetToken, readConnection, saveConnection, signInServer } from "./connection";
+import type { StartedDeviceLine } from "./device";
 import { computerName } from "./device/this-device";
 
 const CHECK_TIMEOUT_MS = 5_000;
@@ -303,7 +304,7 @@ export function answerSignOut({
   updates,
   forget,
 }: {
-  deviceLine: Promise<{ stop(): void } | null>;
+  deviceLine: Promise<Pick<StartedDeviceLine, "stop">>;
   updates: { state(): { phase: string }; installOnItsOwn(): Promise<string | null> };
   /** Deletes what this computer kept of the user signing out that could reach the next user's
    * server: the desktop's log and crash reports not yet sent. */
@@ -312,7 +313,7 @@ export function answerSignOut({
   answer(signInEdge, {
     signOut: async () => {
       await signOutHere(readConnection());
-      (await deviceLine)?.stop();
+      (await deviceLine).stop();
       forgetToken();
       await forget();
     },
