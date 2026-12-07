@@ -59,9 +59,9 @@ describe("Settings › Search", () => {
     expect(screen.queryByRole("dialog", { name: "Exa key" })).toBeNull();
     expect(await card(section, "Exa").findByText("In use")).toBeVisible();
     expect(engine.webSearch.saved.get("exa")).toBe(EXA_KEY);
-    expect(
-      card(section, "DuckDuckGo").getByRole("button", { name: "Use DuckDuckGo" }),
-    ).toBeVisible();
+    const free = card(section, "DuckDuckGo");
+    expect(free.getByRole("button", { name: "Use DuckDuckGo" })).toBeVisible();
+    expect(free.queryByRole("button", { name: /Remove/ })).toBeNull();
   });
 
   it("says why a key was refused, in the sheet, and keeps nothing", async () => {

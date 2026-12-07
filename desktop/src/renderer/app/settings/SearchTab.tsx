@@ -78,7 +78,11 @@ export function SearchTab() {
                   onUse={() => void use(provider)}
                   onSetup={() => setSheet(provider)}
                   onTest={provider.id === "free" ? undefined : () => test(provider)}
-                  onRemove={() => void remove(provider).catch((error) => toast(reason(error)))}
+                  onRemove={
+                    provider.id === "free"
+                      ? undefined
+                      : () => void remove(provider).catch((error) => toast(reason(error)))
+                  }
                 />
               ))}
             </ProviderList>

@@ -31,14 +31,14 @@ export const WEB_PROVIDERS: Omit<WebProviderView, "key_from">[] = [
     id: "tavily",
     name: "Tavily",
     does: ["search", "pages"],
-    about: "Search and page reading built for AI agents. 1,000 free credits a month.",
+    about: "Built for AI agents. 1,000 free credits a month.",
     keys_page: "https://app.tavily.com",
   },
   {
     id: "perplexity",
     name: "Perplexity",
     does: ["search"],
-    about: "Fast, well-dated search results. Search only: pages are read the free way.",
+    about: "Fast, well-dated results. Pages are read the free way.",
     keys_page: "https://console.perplexity.ai",
   },
   {
@@ -52,7 +52,7 @@ export const WEB_PROVIDERS: Omit<WebProviderView, "key_from">[] = [
     id: "brave",
     name: "Brave Search",
     does: ["search"],
-    about: "Brave's own independent index. Search only: pages are read the free way.",
+    about: "Brave's own independent index. Pages are read the free way.",
     keys_page: "https://api-dashboard.search.brave.com",
   },
   {
