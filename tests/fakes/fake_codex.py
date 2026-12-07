@@ -40,6 +40,8 @@ from tests.fakes.holds import Hold
 
 MODEL = "gpt-6.2-sol"
 VERSION = "0.172.0"
+# What OpenAI says of a sign-in it no longer takes.
+SIGNED_OUT = "Your access token could not be refreshed. Please log out and sign in again."
 # What Codex says at the plan's usage limit.
 AT_ITS_LIMIT = (
     "You've hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro) or try again at"
@@ -151,6 +153,9 @@ class FakeCodex:
     # Who it is signed in as when started on Atlas's own sign-in folder (its CODEX_HOME): an email
     # and a ChatGPT plan, or nobody (None).
     for_atlas: tuple[str, str] | None = None
+    # Signed out once started: every turn ends `unauthorized`, as when OpenAI no longer takes the
+    # sign-in Codex read at its start.
+    signed_out_mid_turn: bool = False
     version: str = VERSION
     # While the plan is at its usage limit: when it resets (Unix seconds), and the turns it
     # holds back (None: every one).
@@ -246,7 +251,9 @@ class _Server:
                 self._started.prompt = params["input"][0]["text"]
                 self._started.output_schema = params.get("outputSchema")
                 self._reply(asked, {"turn": {"id": "turn-1", "status": "inProgress"}})
-                if (resets_at := self._fake.limited(self._started)) is not None:
+                if self._fake.signed_out_mid_turn:
+                    self._failed({"message": SIGNED_OUT, "codexErrorInfo": "unauthorized"})
+                elif (resets_at := self._fake.limited(self._started)) is not None:
                     self._at_its_limit(resets_at)
                 elif self._started.tools:
                     steps = self._fake.taken(self._started)
@@ -297,11 +304,13 @@ class _Server:
         return await answer
 
     def _at_its_limit(self, resets_at: float) -> None:
-        ids = {"threadId": "thread-1", "turnId": "turn-1"}
         window = {"usedPercent": 100, "windowDurationMins": 300, "resetsAt": int(resets_at)}
         limits = {"primary": window, "secondary": None, "planType": self._fake.plan}
         self._tell("account/rateLimits/updated", {"rateLimits": limits})
-        error = {"message": AT_ITS_LIMIT, "codexErrorInfo": "usageLimitExceeded"}
+        self._failed({"message": AT_ITS_LIMIT, "codexErrorInfo": "usageLimitExceeded"})
+
+    def _failed(self, error: Json) -> None:
+        ids = {"threadId": "thread-1", "turnId": "turn-1"}
         self._tell("error", {**ids, "error": error, "willRetry": False})
         turn: Json = {"id": "turn-1", "status": "failed", "error": error, "items": []}
         self._tell("turn/completed", {"threadId": "thread-1", "turn": turn})

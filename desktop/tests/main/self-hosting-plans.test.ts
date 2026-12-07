@@ -38,6 +38,7 @@ case "$1 $2" in
     exit 1 ;;
   "auth login")
     printf '%s' "$CLAUDE_CONFIG_DIR" > "$here/signed-in-folder"
+    printf '%s' "$CLAUDE_SECURESTORAGE_CONFIG_DIR" > "$here/signed-in-keychain"
     printf 'Opening browser to sign in…\\nIf the browser didn'"'"'t open, visit:\\nhttps://claude.ai/oauth/authorize?code=true&state=s1\\nPaste code here if prompted > '
     while [ ! -f "$here/browser-done" ]; do sleep 0.05; done
     printf 'claude.ai' > "$here/claude-signed-in"
@@ -84,6 +85,7 @@ if (\`\${verb} \${noun}\` === "auth status") {
   process.exitCode = loggedIn ? 0 : 1;
 } else if (\`\${verb} \${noun}\` === "auth login") {
   writeFileSync(join(here, "signed-in-folder"), process.env.CLAUDE_CONFIG_DIR ?? "");
+  writeFileSync(join(here, "signed-in-keychain"), process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR ?? "");
   process.stdout.write("Opening browser to sign in…\\nIf the browser didn't open, visit:\\nhttps://claude.ai/oauth/authorize?code=true&state=s1\\nPaste code here if prompted > ");
   const waiting = setInterval(() => {
     if (!existsSync(join(here, "browser-done"))) return;
@@ -283,6 +285,8 @@ describe("signing a program in to the plan", () => {
       placeProgram(bin, command);
       const plans = programs(at);
       const atlasFolder = join(at, ".atlas", "plans", name);
+      // Made before by an older Atlas, open to anyone on the computer.
+      mkdirSync(join(at, ".atlas", "plans"), { recursive: true, mode: 0o755 });
 
       const signing = plans.signIn(name, "atlas");
       await vi.waitFor(() => expect(existsSync(join(bin, "signed-in-folder"))).toBe(true));
@@ -290,12 +294,18 @@ describe("signing a program in to the plan", () => {
 
       expect(await signing).toBe("done");
       expect(readFileSync(join(bin, "signed-in-folder"), "utf8")).toBe(atlasFolder);
-      if (!WINDOWS) expect(statSync(atlasFolder).mode & 0o777).toBe(0o700);
+      if (name === "claude")
+        expect(readFileSync(join(bin, "signed-in-keychain"), "utf8")).toBe(atlasFolder);
+      if (!WINDOWS) {
+        expect(statSync(atlasFolder).mode & 0o777).toBe(0o700);
+        expect(statSync(join(at, ".atlas", "plans")).mode & 0o777).toBe(0o700);
+      }
 
       const own = plans.signIn(name);
       writeFileSync(join(bin, "browser-done"), "");
       expect(await own).toBe("done");
       expect(readFileSync(join(bin, "signed-in-folder"), "utf8")).toBe("");
+      if (name === "claude") expect(readFileSync(join(bin, "signed-in-keychain"), "utf8")).toBe("");
     },
   );
 

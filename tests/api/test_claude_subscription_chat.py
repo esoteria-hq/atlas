@@ -319,6 +319,8 @@ def test_claude_code_gets_no_key_of_the_engines(
     monkeypatch.setenv("LANG", "en_US.UTF-8")
     monkeypatch.setenv("HTTPS_PROXY", "http://proxy.corp:3128")
     monkeypatch.setenv("NODE_EXTRA_CA_CERTS", "/etc/corp-ca.pem")
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", "/home/sam/.claude-work")
+    monkeypatch.setenv("CLAUDE_SECURESTORAGE_CONFIG_DIR", "/home/sam/.claude-work")
     fake_claude.turn(Step(_said(ANSWER)))
 
     rpc.submit(rpc.call("session.create")["session_id"], "Who is Dana?")
@@ -339,6 +341,9 @@ def test_claude_code_gets_no_key_of_the_engines(
         "http://proxy.corp:3128",
         "/etc/corp-ca.pem",
     ), "behind a company proxy, Claude Code reaches Anthropic only through it"
+    assert sees["CLAUDE_SECURESTORAGE_CONFIG_DIR"] == sees["CLAUDE_CONFIG_DIR"], (
+        "the Keychain entry Claude Code reads is the one its own sign-in names"
+    )
 
 
 def test_with_no_claude_code_installed_the_turn_never_starts(

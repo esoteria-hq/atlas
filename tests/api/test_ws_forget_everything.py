@@ -16,9 +16,10 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.request_keys import UNKNOWN
 from atlas.harness import claude_subscription, codex_subscription
 from atlas.memory import heard, learnings
-from atlas.store import db, forget_everything, forget_hold, routines
+from atlas.store import db, forget_everything, forget_hold, model_keys, routines
 from atlas.store.db import connect
 from atlas.store.frozen_prompts import frozen_system_prompt
+from atlas.store.model_keys import SignIn
 from atlas.store.sessions import find_session
 from tests.api.rpc import Rpc, RpcError
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
@@ -301,48 +302,121 @@ def test_forget_everything_answers_other_requests_while_it_waits_on_the_disk(
     assert answered_on_the_disk
 
 
-def test_forget_everything_signs_out_the_plan_accounts_for_atlas_alone_and_deletes_their_folders(
-    rpc: Rpc, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The programs sign out from Atlas's own folders, never from the user's own sign-in, then the
-    folders go (docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md)."""
+def _plan_programs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, failing: str | None = None
+) -> Path:
+    """Stand-ins for the user's own `claude` and `codex` on the engine's PATH, each noting what it
+    was started to do and in which folder; `failing` names one whose every run exits 1. Returns
+    the file of notes."""
     folder = tmp_path / "bin"
-    folder.mkdir()
+    folder.mkdir(parents=True)
     monkeypatch.setenv("PATH", f"{folder}:/usr/bin:/bin")
     for module in (claude_subscription, codex_subscription):
         monkeypatch.setattr(module, "INSTALL_PLACES", ())
     started = tmp_path / "started"
     for program, folder_variable in (("claude", "CLAUDE_CONFIG_DIR"), ("codex", "CODEX_HOME")):
+        ends = 1 if program == failing else 0
         stand_in = folder / program
         stand_in.write_text(
-            f'#!/bin/sh\necho "{program} $* in ${folder_variable}" >> "{started}"\n',
+            f'#!/bin/sh\necho "{program} $* in ${folder_variable}" >> "{started}"\nexit {ends}\n',
             encoding="utf-8",
         )
         stand_in.chmod(0o755)
+    return started
+
+
+def _signed_in_for_atlas_alone() -> None:
     for name in ("claude", "chatgpt"):
         paths.plan_sign_in_dir(name).mkdir(parents=True, mode=0o700)
         (paths.plan_sign_in_dir(name) / "signed-in").write_text("yes", encoding="utf-8")
+    with closing(connect()) as database:
+        model_keys.choose_subscription(database, "claude", sign_in="atlas", now=time.time())
+
+
+def _sign_in() -> SignIn | None:
+    with closing(connect()) as database:
+        chosen = model_keys.subscription(database)
+    return chosen.sign_in if chosen else None
+
+
+def test_forget_everything_signs_out_the_plan_accounts_for_atlas_alone_and_deletes_their_folders(
+    rpc: Rpc, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The programs sign out from Atlas's own folders, never from the user's own sign-in, then the
+    folders go, and the chats no longer run on the account for Atlas alone
+    (docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md)."""
+    started = _plan_programs(tmp_path, monkeypatch)
+    _signed_in_for_atlas_alone()
 
     rpc.call("rep.forget")
 
-    assert not (paths.atlas_home() / "plans").exists()
+    assert not paths.plans_dir().exists()
     assert sorted(started.read_text(encoding="utf-8").splitlines()) == [
         f"claude auth logout in {paths.plan_sign_in_dir('claude')}",
         f"codex logout in {paths.plan_sign_in_dir('chatgpt')}",
     ]
+    assert _sign_in() == "program"
+
+
+@pytest.mark.parametrize("claude", ["fails", "missing"])
+def test_a_plan_account_for_atlas_alone_not_signed_out_stays_to_sign_out_next_time(
+    rpc: Rpc, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, claude: str
+) -> None:
+    """On a Mac Claude Code keeps the login in the Keychain, named for the folder, so deleting the
+    folder alone would leave the account signed in: Forget everything keeps it, says it isn't
+    finished, and signs it out when run again."""
+    _plan_programs(tmp_path, monkeypatch, failing="claude")
+    if claude == "missing":
+        (tmp_path / "bin" / "claude").unlink()
+    _signed_in_for_atlas_alone()
+
+    with pytest.raises(RpcError) as unfinished:
+        rpc.call("rep.forget", {"request_key": "forget-left-signed-in"})
+
+    assert unfinished.value.code == RpcErrorCode.INTERNAL_ERROR
+    assert (paths.plan_sign_in_dir("claude") / "signed-in").exists()
+    assert not paths.plan_sign_in_dir("chatgpt").exists()
+    assert _sign_in() == "program", "no chat runs on the account Atlas was told to forget"
+
+    again = _plan_programs(tmp_path / "again", monkeypatch)
+    rpc.call("rep.forget", {"request_key": "forget-signed-out"})
+
+    assert not paths.plans_dir().exists()
+    assert again.read_text(encoding="utf-8").splitlines() == [
+        f"claude auth logout in {paths.plan_sign_in_dir('claude')}"
+    ]
+
+
+def test_a_plan_folder_that_wont_delete_leaves_it_not_finished_and_every_later_step_runs(
+    rpc: Rpc, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _plan_programs(tmp_path, monkeypatch)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir(mode=0o700)
+    # A folder shutil.rmtree refuses: a link to one.
+    paths.plans_dir().symlink_to(elsewhere, target_is_directory=True)
+    for name in ("claude", "chatgpt"):
+        paths.plan_sign_in_dir(name).mkdir(mode=0o700)
+    wiped: list[bool] = []
+
+    def off_the_disk() -> None:
+        wiped.append(True)
+        forget_everything.off_the_disk()
+
+    monkeypatch.setattr("atlas.api.forgetting.off_the_disk", off_the_disk)
+
+    with pytest.raises(RpcError) as unfinished:
+        rpc.call("rep.forget")
+
+    assert unfinished.value.code == RpcErrorCode.INTERNAL_ERROR
+    assert wiped == [True]
+    assert list(elsewhere.iterdir()) == [], "both signed out, their folders went"
 
 
 def test_forget_everything_with_no_plan_account_for_atlas_alone_starts_neither_program(
     rpc: Rpc, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    folder = tmp_path / "bin"
-    folder.mkdir()
-    monkeypatch.setenv("PATH", f"{folder}:/usr/bin:/bin")
-    started = tmp_path / "started"
-    for program in ("claude", "codex"):
-        stand_in = folder / program
-        stand_in.write_text(f'#!/bin/sh\necho "{program} $*" >> "{started}"\n', encoding="utf-8")
-        stand_in.chmod(0o755)
+    started = _plan_programs(tmp_path, monkeypatch)
 
     rpc.call("rep.forget")
 

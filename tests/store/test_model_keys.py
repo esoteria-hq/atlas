@@ -280,3 +280,28 @@ def test_saving_a_key_switches_the_chats_back_from_chatgpt_too(
     model_keys.save(database, "anthropic", "claude-sonnet-5-5", CLAUDE, now=NOW + 5)
 
     assert model_keys.subscription(database) is None
+
+
+# How the release before this column chose a subscription, word for word: it never names it.
+_THE_RELEASE_BEFORES_CHOICE = (
+    "INSERT INTO model_subscription (id, name, chosen_at, token, version)"
+    " VALUES (1, ?, ?, ?, ?)"
+    " ON CONFLICT (id) DO UPDATE SET name = excluded.name,"
+    " chosen_at = excluded.chosen_at, version = excluded.version,"
+    " token = CASE WHEN model_subscription.name = excluded.name"
+    " THEN coalesce(excluded.token, model_subscription.token) ELSE excluded.token END"
+)
+
+
+def test_the_release_before_still_saves_a_token_over_an_account_for_atlas_alone(
+    database: sqlite3.Connection,
+) -> None:
+    """Rolled back, the release before must still run on the migrated database: a token it saves
+    over an account for Atlas alone signs Claude in, as it does there."""
+    model_keys.choose_subscription(database, "claude", sign_in="atlas", now=NOW)
+
+    database.execute(_THE_RELEASE_BEFORES_CHOICE, ("claude", NOW + 5, b"sealed", None))
+
+    assert model_keys.subscription(database) == model_keys.Subscription(
+        "claude", NOW + 5, sign_in="token"
+    )

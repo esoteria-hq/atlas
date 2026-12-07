@@ -386,12 +386,18 @@ def codex_dir() -> Path:
     return atlas_home() / "codex"
 
 
+def plans_dir() -> Path:
+    """plans/: the plans' programs signed in to accounts for Atlas alone, one folder each
+    (`plan_sign_in_dir`). The programs write their logins there, never Atlas, so it isn't in
+    credentials/; it is the profile's alone (0700), as credentials/ is."""
+    return atlas_home() / "plans"
+
+
 def plan_sign_in_dir(name: Literal["claude", "chatgpt"]) -> Path:
     """plans/<name>/: the user's own Claude Code (its CLAUDE_CONFIG_DIR) or Codex (its CODEX_HOME)
     signed in to an account for Atlas alone, so the one their terminal uses stays as it is. The
-    program writes it, never Atlas, so it isn't in credentials/; the desktop names it by the same
-    rule (`desktop/src/main/self-hosting/plan-programs.ts`)."""
-    return atlas_home() / "plans" / name
+    desktop names it by the same rule (`desktop/src/main/self-hosting/plan-programs.ts`)."""
+    return plans_dir() / name
 
 
 # The server's layout, outside any profile (docs/adr/2026-10-09-profiles-listen-on-unix-sockets.md).

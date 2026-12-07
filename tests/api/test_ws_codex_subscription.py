@@ -280,7 +280,7 @@ def test_a_sign_in_just_for_atlas_runs_every_turn_from_atlas_s_own_codex_folder(
     rpc: Rpc, fake_codex: FakeCodex
 ) -> None:
     atlas_folder = str(paths.plan_sign_in_dir("chatgpt"))
-    fake_codex.for_atlas = ("sam@example.com", "plus")
+    _signed_in_for_atlas_alone(fake_codex)
 
     shown = _use(rpc, sign_in="atlas")
 
@@ -296,6 +296,12 @@ def test_a_sign_in_just_for_atlas_runs_every_turn_from_atlas_s_own_codex_folder(
     assert "CODEX_HOME" not in fake_codex.started[-1].env
 
 
+def _signed_in_for_atlas_alone(fake: FakeCodex) -> None:
+    """As the app's sign-in for Atlas alone leaves it: Atlas's own folder, Codex signed in there."""
+    paths.plan_sign_in_dir("chatgpt").mkdir(parents=True, mode=0o700)
+    fake.for_atlas = ("sam@example.com", "plus")
+
+
 def test_atlas_s_own_codex_signed_out_says_sign_in_again_from_settings(
     rpc: Rpc, fake_codex: FakeCodex
 ) -> None:
@@ -304,3 +310,18 @@ def test_atlas_s_own_codex_signed_out_says_sign_in_again_from_settings(
 
     assert "Use a different account" in refused.value.message
     assert "codex login" not in refused.value.message
+    assert fake_codex.started == [], "with no folder of its own yet, Codex isn't started"
+    assert not paths.plans_dir().exists(), "only a sign-in makes Atlas's own folder"
+
+
+def test_atlas_s_own_codex_signed_out_mid_chat_says_sign_in_again_from_settings(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    _signed_in_for_atlas_alone(fake_codex)
+    _use(rpc, sign_in="atlas")
+    fake_codex.signed_out_mid_turn = True
+
+    said = _chat(rpc, fake_codex)
+
+    assert codex_subscription.SIGN_IN_WORDS["atlas-signed-out"] in said
+    assert "codex login" not in said

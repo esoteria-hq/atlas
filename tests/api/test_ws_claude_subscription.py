@@ -311,8 +311,12 @@ def test_a_sign_in_just_for_atlas_runs_every_turn_from_atlas_s_own_folder(
     assert _subscription(shown)["sign_in"] == "atlas"
     [check] = fake_claude.calls
     assert check.options.env["CLAUDE_CONFIG_DIR"] == atlas_folder
+    assert check.options.env["CLAUDE_SECURESTORAGE_CONFIG_DIR"] == atlas_folder, (
+        "Claude Code names its Keychain entry for this folder, never the terminal's"
+    )
     assert ON_CLAUDE in _chat(rpc, fake_claude)
     assert fake_claude.sessions[0].options.env["CLAUDE_CONFIG_DIR"] == atlas_folder
+    assert fake_claude.sessions[0].options.env["CLAUDE_SECURESTORAGE_CONFIG_DIR"] == atlas_folder
 
     _checked(fake_claude)
     assert _subscription(_use(rpc))["sign_in"] == "atlas", "checking again keeps Atlas's own"
@@ -323,6 +327,20 @@ def test_a_sign_in_just_for_atlas_runs_every_turn_from_atlas_s_own_folder(
     assert "CLAUDE_CONFIG_DIR" not in fake_claude.calls[-1].options.env, (
         "Claude Code's own sign-in is the folder the engine's environment names"
     )
+
+
+def test_the_account_for_atlas_alone_signed_out_mid_chat_says_sign_in_again_from_settings(
+    rpc: Rpc, fake_claude: FakeClaude
+) -> None:
+    _checked(fake_claude)
+    _use(rpc, sign_in="atlas")
+    fake_claude.signed_in = False
+
+    session = rpc.call("session.create")["session_id"]
+    said = json.dumps([event["payload"] for event in rpc.submit(session, "Who is Dana?")])
+
+    assert claude_subscription.SIGN_IN_WORDS["atlas-signed-out"] in said
+    assert "Run `claude`" not in said
 
 
 def test_a_sign_in_just_for_atlas_replaces_a_pasted_token(

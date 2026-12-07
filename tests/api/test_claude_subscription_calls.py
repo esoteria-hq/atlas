@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from atlas import config
-from atlas.harness import auto_review
+from atlas.harness import auto_review, claude_subscription
 from atlas.harness.auto_review import (
     Excerpt,
     ProposedAction,
@@ -243,3 +243,22 @@ def test_a_review_claude_cant_answer_becomes_a_card(rpc: Rpc, fake_claude: FakeC
     [card] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
     assert card["status"] == "pending"
     assert rpc.call("routine.list")["routines"] == []
+
+
+def test_a_call_on_the_account_for_atlas_alone_signed_out_says_sign_in_again_from_settings(
+    fake_claude: FakeClaude,
+) -> None:
+    fake_claude.signed_in = False
+    request = ModelRequest(
+        "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title", runs_own=False
+    )
+
+    with closing(connect()) as database:
+        model_keys.choose_subscription(database, "claude", sign_in="atlas", now=time.time())
+        transport = OpenAITransport(
+            None, model=config.language_model().model, profile="dana", database=database
+        )
+        with pytest.raises(ModelNotSetUp) as failed:
+            asyncio.run(transport.reply(request))
+
+    assert str(failed.value) == claude_subscription.SIGN_IN_WORDS["atlas-signed-out"]
