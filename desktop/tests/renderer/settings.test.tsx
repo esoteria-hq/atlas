@@ -410,6 +410,18 @@ describe("Settings", () => {
     );
   });
 
+  it("with the gateway out of reach, Sign out says what it says for a computer Esoteria signs in", async () => {
+    const gateway = new FakeAccount(null);
+    gateway.accountFails = true;
+    const { user } = await openSettings(undefined, { bridge: { account: gateway.bridge } });
+    await toTab(user, "Account");
+    await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
+    const drawer = screen.getByRole("dialog", { name: "Sign out of Atlas?" });
+    expect(drawer).toHaveTextContent(
+      "Atlas stops working on this computer until Esoteria signs it back in. Your other computers stay signed in, and your data stays.",
+    );
+  });
+
   it("the account menu's account line opens Account", async () => {
     const { user } = await openMainWindow({ sources: new FakeSettings().sources });
     await user.click(

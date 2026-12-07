@@ -51,12 +51,21 @@ describe("the rep's Account", () => {
     );
   });
 
-  it("is null where there's no gateway to answer, or no server set up", async () => {
+  it("is null where there's no gateway to answer (the engine's 404), or no server set up", async () => {
     vi.stubGlobal("fetch", answering(404));
     expect(await readAccount(SERVER)).toBeNull();
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
-    expect(await readAccount(SERVER)).toBeNull();
     expect(await readAccount(null)).toBeNull();
+  });
+
+  it("fails where the gateway is out of reach or its answer can't be read, so no window takes it for no gateway", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
+    await expect(readAccount(SERVER)).rejects.toThrow();
+    for (const status of [401, 500, 502]) {
+      vi.stubGlobal("fetch", answering(status));
+      await expect(readAccount(SERVER)).rejects.toThrow();
+    }
+    vi.stubGlobal("fetch", answering(200, { email: "priya@acme.com" }));
+    await expect(readAccount(SERVER)).rejects.toThrow();
   });
 });
 
