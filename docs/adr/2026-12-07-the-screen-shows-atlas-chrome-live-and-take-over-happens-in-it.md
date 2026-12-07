@@ -96,7 +96,8 @@ list. This reverses two choices above.
   between Atlas's steps: the follower changes it only while no browser request of the task's is
   under way (`OwnedBrowser.requests`), holding the task's mutex so a request that starts meanwhile
   waits before it acts (`Browsers.between_steps`). Once the last viewer leaves, Atlas's own layout
-  comes back the same way, or after 60 s at the latest. A layout change between steps can't
+  comes back the same way, or after 60 s at the latest; a viewer arriving before then keeps the
+  pane's layout and the picture, and a task with no Chrome has nothing to wait for. A layout change between steps can't
   mislead a pixel click: an observation binds the page's width and height, so one taken before the
   change is refused ("Use LocatePageTarget again") and Atlas looks again
   (`docs/adr/2026-10-12-browser-pixel-clicks-use-fresh-task-observations.md`). Numbered clicks
@@ -105,19 +106,26 @@ list. This reverses two choices above.
 - **A viewer opens a closed Chrome.** A viewer arriving while the task's Chrome is closed starts it
   headless on its last page and form, as a browser request would, but holding nothing: watching
   keeps it for the ordinary 10 idle minutes and it closes as an idle one does. Not for a deleted
-  task, one with no page yet, or when the room limit is reached; then the pane says it is closed,
+  task, one with no page yet, when the room limit is reached, while another task waits in the
+  display queue, or while memory runs low; then the pane says it is closed,
   on the pane's own colour. This reverses "a viewer never starts one" (The socket follows Chrome),
   so that the pane a user opens after Atlas answered shows the page.
-- **Two more messages.** To the viewer, `page` (0x04, the shown tab's `url` and `title`, on connect
-  and on change), for the bar's address. From the viewer, `nav` (0x46, `action` back, forward,
-  reload or go, and `url`, at most 8,192 UTF-16 units, empty but for go), let through only while
-  the user holds the task like other input. `go` opens only http or https with a host and no name
-  or password in it; anything else is dropped.
+- **Three more messages.** To the viewer, `page` (0x04, the shown tab's `url` and `title`, on
+  connect and on change, each with private fills' values hidden and cut to 8,192 UTF-16 units),
+  for the bar's address. From the viewer, `nav` (0x46, `action` back, forward, reload or go, and
+  `url`, at most 8,192 UTF-16 units, empty but for go), let through only while the user holds the
+  task like other input. `go` opens only http or https with a host and no name or password in it,
+  that the browsing proxy would carry as for a page Atlas opens (its host resolved, never this
+  computer, its network unless allowed, or a cloud's metadata address); anything else is answered
+  `go_refused` (0x05, its `url`) and the page stays.
 - **The pane.** Under the header, back, forward, reload and the address (host, then the path
   dimmed), dimmed and inert while Atlas holds the task; the page fills the pane to its foot on the
   pane's own colour; the foot says "Click the page to take over" or "Atlas waits until you hand
-  back", with "Open in a window" (Show Atlas's browser before) at its end. While a task of the
-  chat runs and its Chrome isn't up yet, the page area says "Opening Atlas's browser…".
+  back", with "Open in a window" (Show Atlas's browser before) at its end. While Atlas is
+  browsing right now (the chat's entry lit) and its Chrome isn't up yet, the page area says
+  "Opening Atlas's browser…", never once Chrome can't start; with no page the foot offers no
+  click. An address the bar won't open says "Atlas's browser can't open that address" and keeps
+  what was typed.
 
 ## Considered options
 
