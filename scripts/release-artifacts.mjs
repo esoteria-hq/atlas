@@ -10,10 +10,10 @@ export function artifactNames({ version, commit, platform, arch }) {
 }
 
 /** electron-builder's publish settings: the feed under the HTTPS `base` that this platform and chip's
- * builds update from (`ATLAS_DESKTOP_UPDATE_URL`), which a release must have; none for a smoke
- * build. */
+ * builds update from (`ATLAS_DESKTOP_UPDATE_URL`), which a release must have. A smoke build has one
+ * only when given: verify-atlas drives its update through the debugging port a release refuses. */
 export function updateFeed({ base, release, platform, arch }) {
-  if (!release) return null;
+  if (!release && !base) return null;
   const url = base ? new URL(base) : null;
   if (!url || url.protocol !== "https:" || url.username || url.password || url.search || url.hash)
     throw new Error("ATLAS_DESKTOP_UPDATE_URL must be an HTTPS feed base without credentials or query.");

@@ -148,7 +148,7 @@ Repository/environment variables:
 
 | Variable | Meaning |
 |---|---|
-| `ATLAS_DESKTOP_UPDATE_URL` | Public HTTPS base, such as `https://downloads.example.com/atlas`; no credentials/query |
+| `ATLAS_DESKTOP_UPDATE_URL` | Public HTTPS base, such as `https://downloads.example.com/atlas`; no credentials/query. A smoke build takes one only when given (verify-atlas's update run) |
 | `ATLAS_WINDOWS_PUBLISHER` | Exact certificate publisher expected by the Windows updater; set only with Windows signing settings |
 | `ATLAS_WINDOWS_SIGNING_ENDPOINT`, `_ACCOUNT`, `_PROFILE` | Azure Trusted Signing's endpoint, account and certificate profile, when Windows signs that way |
 | `DESKTOP_PUBLISH_ROLE` | AWS OIDC role limited to the release bucket/prefix |
