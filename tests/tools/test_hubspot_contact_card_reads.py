@@ -106,59 +106,7 @@ async def make_pending_contact(
             review_required=True,
         )
         entered = {"app": "hubspot", "connection": selected.id}
-
-        async def read(call_id: str, action: str, arguments: JsonObject) -> JsonObject:
-            args = {**entered, "action": action, "arguments": arguments}
-            assert tasks.start_step(database, task, call_id, "RunAppAction", json.dumps(args))
-            output = await apps_api_call(args, replace(context, tool_call_id=call_id))
-            tasks.complete_step(database, task, call_id, output)
-            result: JsonObject = json.loads(output)
-            assert "error" not in result, result
-            return result
-
-        if reads in {"known", "partial"}:
-            firm = await read(
-                "read-company",
-                _COMPANY,
-                {"parameters": {"companyId": "210001", "properties": ["name"]}},
-            )
-            assert firm["response"]["properties"]["name"] == "Paper Kite"
-            if reads == "known":
-                pilot = await read(
-                    "read-deal",
-                    _DEAL,
-                    {
-                        "body": {
-                            "after": "0",
-                            "filterGroups": [],
-                            "limit": 5,
-                            "properties": ["dealname"],
-                            "sorts": [],
-                        }
-                    },
-                )
-                assert (
-                    pilot["response"]["results"][0]["properties"]["dealname"] == "Paper Kite pilot"
-                )
-        elif reads != "missing":
-            unrelated = {
-                "id": "210001",
-                "name": "Unrelated label",
-                "properties": {"name": "Unrelated company", "dealname": "Unrelated deal"},
-            }
-            observed = {
-                "source": {
-                    "provider": "attio" if reads == "other_provider" else "hubspot",
-                    "connection_id": "other-hubspot" if reads == "other_account" else selected.id,
-                    "account": "other@demo.example" if reads == "other_account" else user.email,
-                    "action": _DEAL if reads == "other_type" else _COMPANY,
-                    "observed_at": clock().isoformat(),
-                },
-                "response": {"results": [unrelated]} if reads == "other_type" else unrelated,
-            }
-            assert tasks.start_step(database, task, "read-other", "RunAppAction", "{}")
-            tasks.complete_step(database, task, "read-other", json.dumps(observed))
-
+        await _complete_reads(context, selected, reads)
         proposal = {**entered, "action": _CREATE, "arguments": {"body": _CONTACT}}
         original = deepcopy(proposal)
         requests = len(hubspot.requests)
@@ -175,6 +123,69 @@ async def make_pending_contact(
     finally:
         await providers.aclose()
         tasks.finish(database, task, "completed", now=now)
+
+
+async def _complete_reads(
+    context: ToolContext, selected: connections.Connection, reads: Reads
+) -> None:
+    task = context.task
+    assert task is not None
+    database = context.database
+
+    async def read(call_id: str, action: str, arguments: JsonObject) -> JsonObject:
+        args = {
+            "app": "hubspot",
+            "connection": selected.id,
+            "action": action,
+            "arguments": arguments,
+        }
+        assert tasks.start_step(database, task, call_id, "RunAppAction", json.dumps(args))
+        output = await apps_api_call(args, replace(context, tool_call_id=call_id))
+        tasks.complete_step(database, task, call_id, output)
+        result: JsonObject = json.loads(output)
+        assert "error" not in result, result
+        return result
+
+    if reads in {"known", "partial"}:
+        firm = await read(
+            "read-company",
+            _COMPANY,
+            {"parameters": {"companyId": "210001", "properties": ["name"]}},
+        )
+        assert firm["response"]["properties"]["name"] == "Paper Kite"
+        if reads == "known":
+            pilot = await read(
+                "read-deal",
+                _DEAL,
+                {
+                    "body": {
+                        "after": "0",
+                        "filterGroups": [],
+                        "limit": 5,
+                        "properties": ["dealname"],
+                        "sorts": [],
+                    }
+                },
+            )
+            assert pilot["response"]["results"][0]["properties"]["dealname"] == "Paper Kite pilot"
+    elif reads != "missing":
+        unrelated = {
+            "id": "210001",
+            "name": "Unrelated label",
+            "properties": {"name": "Unrelated company", "dealname": "Unrelated deal"},
+        }
+        observed = {
+            "source": {
+                "provider": "attio" if reads == "other_provider" else "hubspot",
+                "connection_id": "other-hubspot" if reads == "other_account" else selected.id,
+                "account": "other@demo.example" if reads == "other_account" else selected.address,
+                "action": _DEAL if reads == "other_type" else _COMPANY,
+                "observed_at": context.clock().isoformat(),
+            },
+            "response": {"results": [unrelated]} if reads == "other_type" else unrelated,
+        }
+        assert tasks.start_step(database, task, "read-other", "RunAppAction", "{}")
+        tasks.complete_step(database, task, "read-other", json.dumps(observed))
 
 
 @pytest.mark.anyio
