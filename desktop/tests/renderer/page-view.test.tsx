@@ -434,7 +434,7 @@ describe("the page view", () => {
     ]);
   });
 
-  it("says it closed when the socket drops or sends what isn't a page message, never on disconnect", async () => {
+  it("clears itself away and says it closed when the socket drops or sends what isn't a page message, never on disconnect", async () => {
     const first = await opened();
     let closed = 0;
     first.view.onClosed(() => closed++);
@@ -445,6 +445,7 @@ describe("the page view", () => {
     second.view.onClosed(() => closed++);
     second.socket.close();
     expect(closed).toBe(2);
+    expect(second.target.querySelector("canvas, textarea")).toBeNull();
 
     const third = await opened();
     third.view.onClosed(() => closed++);

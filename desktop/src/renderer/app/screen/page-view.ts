@@ -32,6 +32,8 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
   const clipped: Clipped[] = [];
   let viewOnly = true;
   let leaving = false;
+  const listening = new AbortController();
+  const { signal } = listening;
   /** The frame on screen, which a press is aimed at. */
   let shown: number | null = null;
   let pressed = false;
@@ -113,8 +115,19 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
     }
     if (message) heard(message);
   });
+  const leave = () => {
+    leaving = true;
+    delete target.dataset.keysPass;
+    listening.abort();
+    sizes.disconnect();
+    socket.close();
+    canvas.remove();
+    field.remove();
+  };
   socket.addEventListener("close", () => {
-    if (!leaving) closed.forEach((listener) => listener());
+    if (leaving) return;
+    leave();
+    closed.forEach((listener) => listener());
   });
 
   const aim = (event: MouseEvent, clamp = false) => {
@@ -140,8 +153,6 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
     if (way && kept.length < value.length)
       clipped.forEach((listener) => listener(way, kept.length, value.length));
   };
-  const listening = new AbortController();
-  const { signal } = listening;
   canvas.addEventListener(
     "mousedown",
     (event) => {
@@ -239,15 +250,7 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
         delete target.dataset.keysPass;
       } else target.dataset.keysPass = "";
     },
-    disconnect: () => {
-      leaving = true;
-      delete target.dataset.keysPass;
-      listening.abort();
-      sizes.disconnect();
-      socket.close();
-      canvas.remove();
-      field.remove();
-    },
+    disconnect: leave,
     onClosed: (listener) => closed.push(listener),
     onStatus: (listener) => statuses.push(listener),
     onClipped: (listener) => clipped.push(listener),
