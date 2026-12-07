@@ -55,6 +55,7 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
         1,
         "the reader of one speech stream",
     ),
+    # docs/adr/2026-12-07-atlas-hears-the-user-on-their-own-computer-by-default.md
     ("atlas/voice/local_stt.py", "LocalStream.__init__"): (
         1,
         "the listener of one speech stream, ended with it",
