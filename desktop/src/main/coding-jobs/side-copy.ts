@@ -151,6 +151,56 @@ export function clearLinks({ common, admin }: Pick<SideCopy, "common" | "admin">
   }
 }
 
+/** How old a ref lock that appeared during a job's turn is before Atlas takes it for one the job
+ * left: git holds one only while it writes a ref, and waits at most a second for another git's
+ * (`core.packedRefsTimeout`), so a lock older than this is no git's at work. */
+const LEFT_LOCK_MS = 5_000;
+
+/** Notes the ref locks in the project's git folder as a job's turn starts; what it returns, run
+ * once nothing of the job runs, removes each lock the turn left: `packed-refs.lock` or a branch's
+ * or tag's in `refs`, which would keep the user's git from packing refs, deleting a branch or
+ * committing on it. A lock there before the turn is the user's git's and stays; one that appeared
+ * during it is removed once it is `LEFT_LOCK_MS` old and unchanged. */
+export function locksLeft(common: string): () => Promise<void> {
+  const before = refLocks(common);
+  return async () => {
+    const made = [...refLocks(common)].filter(([place, at]) => before.get(place)?.id !== at.id);
+    const youngest = Math.max(0, ...made.map(([, at]) => at.mtimeMs));
+    const wait = Math.min(LEFT_LOCK_MS, youngest + LEFT_LOCK_MS - Date.now());
+    if (made.length > 0 && wait > 0) await new Promise((done) => setTimeout(done, wait));
+    for (const [place, at] of made) {
+      if (lockAt(place)?.id === at.id) rmSync(place, { force: true });
+    }
+  };
+}
+
+interface Lock {
+  /** The file's inode and when it was last written: another lock at the same place differs. */
+  id: string;
+  mtimeMs: number;
+}
+
+function refLocks(common: string): Map<string, Lock> {
+  const found = new Map<string, Lock>();
+  const add = (place: string) => {
+    const lock = lockAt(place);
+    if (lock) found.set(place, lock);
+    else if (lstatOrNull(place)?.isDirectory()) {
+      for (const name of realLook.names(place)) add(join(place, name));
+    }
+  };
+  add(join(common, "packed-refs.lock"));
+  add(join(common, "refs"));
+  return found;
+}
+
+function lockAt(place: string): Lock | null {
+  const found = lstatOrNull(place);
+  return found?.isFile() && place.endsWith(".lock")
+    ? { id: `${found.ino}:${found.mtimeMs}`, mtimeMs: found.mtimeMs }
+    : null;
+}
+
 /** The branches checked out now in every worktree of the project but the side copy (`admin`):
  * the user's checkout's, named in the git folder's own HEAD, and each other worktree's. */
 function checkedOutElsewhere(common: string, admin: string | null): string[] {

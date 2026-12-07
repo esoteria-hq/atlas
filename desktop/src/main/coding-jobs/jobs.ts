@@ -78,7 +78,14 @@ import { clearDoneSideCopies, removeJob } from "./clear-away";
 import { endedOn } from "./ended-on";
 import { readPullRequest } from "./pull-request";
 import { makeRepository } from "./clone";
-import { chooseSideCopy, clearLinks, makeSideCopy, projectGit, publishSideCopy } from "./side-copy";
+import {
+  chooseSideCopy,
+  clearLinks,
+  locksLeft,
+  makeSideCopy,
+  projectGit,
+  publishSideCopy,
+} from "./side-copy";
 import { fromRepository, newest, openCodeEntries } from "./transcript";
 import {
   type Ask,
@@ -456,6 +463,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       });
     }
     for (let ask = first; ;) {
+      const clearLocks = kept.project ? locksLeft(kept.project.common) : null;
       const outcome =
         kept.agent === "atlas"
           ? await served(turns, kept, state, binary, take(kept, ask))
@@ -463,6 +471,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       // What its turn left working outside its process group ends with the turn.
       await strays?.stop(placesOf(kept.job_id));
       if (kept.project) clearLinks(kept.project);
+      await clearLocks?.();
       kept.branch = await endedOn(run, kept, folderOf(kept.job_id));
       const commits = await commitsOf(kept, kept.branch);
       const ended = state.halted === null ? outcome : { ...outcome, ...HALTS[state.halted] };
