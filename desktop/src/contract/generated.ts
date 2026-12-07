@@ -13047,6 +13047,83 @@ export interface VoiceMemoAudioResult {
   media_type: string;
 }
 
+// atlas.api.contracts.web_search: Settings › Search on the wire: where Atlas searches the web and
+// reads pages (`web_search.get`), the user's pick (`.choose`), and the key they bring to a cloud
+// provider, Tested before it is kept (`.save_key`), Tested again (`.test_key`) and removed
+// (`.remove_key`). A key crosses the wire only into the engine, on the user's own save; no answer
+// ever holds one (`atlas.web_providers`, `atlas.provider_keys`).
+
+export type WebProviderId = "free" | "tavily" | "perplexity" | "exa" | "brave" | "firecrawl";
+
+export type WebProviderDoes = "search" | "pages";
+
+export type WebKeyFrom = "key_file" | "environment";
+
+/**
+ * A provider Settings › Search lists: what it does (search, reading pages, or both), one
+ * sentence about it, where its keys are made (None: the free one), and where its key is read
+ * from (None: no key).
+ */
+export interface WebProviderView {
+  id: WebProviderId;
+  name: string;
+  does: WebProviderDoes[];
+  about: string;
+  keys_page: string | null;
+  key_from: WebKeyFrom | null;
+}
+
+/**
+ * Every provider, the one the user picked (None: none yet), and the one each search goes to
+ * now: the pick when it has its key, else the free one (or, on a server with its own Tavily
+ * key, Tavily). `browser` says whether Atlas's Chrome is there for the free search and for the
+ * pages only a browser gets.
+ */
+export interface WebSearchView {
+  providers: WebProviderView[];
+  picked: WebProviderId | null;
+  in_use: WebProviderId | null;
+  browser: boolean;
+}
+
+/** What a key's Test found, in a sentence for the user, and Settings › Search after it. */
+export interface WebKeyCheckView {
+  works: boolean;
+  said: string;
+  search: WebSearchView;
+}
+
+export type WebSearchGetParams = Record<string, never>;
+
+/**
+ * Search with `provider` from the next search on. Refused (invalid params) for a cloud
+ * provider with no key.
+ */
+export interface WebSearchChooseParams {
+  request_key?: string | null;
+  provider: WebProviderId;
+}
+
+/**
+ * The key the user pasted for `provider`, Tested with it before it is kept; kept, it is
+ * picked. The engine trims it and says plainly when it can't be a key.
+ */
+export interface WebSearchSaveKeyParams {
+  request_key?: string | null;
+  provider: WebProviderId;
+  key: string;
+}
+
+export interface WebSearchTestKeyParams {
+  request_key?: string | null;
+  provider: WebProviderId;
+}
+
+export interface WebSearchRemoveKeyParams {
+  request_key?: string | null;
+  provider: WebProviderId;
+}
+
 // atlas.api.contracts.webhooks: User-owned custom webhook configuration and bounded signed delivery
 // contracts.
 
@@ -14524,6 +14601,32 @@ export interface RpcMethods {
    * are left unspoken. Refused (invalid params) for a call that sent no memo.
    */
   "voice_memo.segments": { params: VoiceMemoParams; result: VoiceMemoSegmentsResult };
+  /**
+   * Search with the provider named from the next search on. Refused (invalid params) for a cloud
+   * provider with no key.
+   */
+  "web_search.choose": { params: WebSearchChooseParams; result: WebSearchView };
+  /**
+   * Every web search provider, what each does, where its key is read from, the user's pick and the
+   * one searches go to now. Never a key.
+   */
+  "web_search.get": { params: WebSearchGetParams; result: WebSearchView };
+  /**
+   * Forget the provider's key from the key file; searches it was picked for go the free way. A key
+   * the engine's environment holds stays.
+   */
+  "web_search.remove_key": { params: WebSearchRemoveKeyParams; result: WebSearchView };
+  /**
+   * Test the user's key with its provider in one cheap request, then keep it in the key file and
+   * pick that provider. A key the provider refuses is said in its words and nothing is kept.
+   * Refused (invalid params) when what was pasted can't be a key, or for the free search.
+   */
+  "web_search.save_key": { params: WebSearchSaveKeyParams; result: WebKeyCheckView };
+  /**
+   * Test the provider's saved key again, in one cheap request, timed. Refused (invalid params) when
+   * it has none.
+   */
+  "web_search.test_key": { params: WebSearchTestKeyParams; result: WebKeyCheckView };
   /** Configure a protected webhook and return its secret once. */
   "webhook.create": { params: WebhookCreateParams; result: WebhookSetupResult };
   /** Read non-secret verified delivery history. */

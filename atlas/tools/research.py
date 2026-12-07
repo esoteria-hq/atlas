@@ -62,23 +62,23 @@ type _ReadPage = WebPage | web_in_the_browser.ReadPage | plain_pages.Read | plai
 
 
 @dataclass(frozen=True)
-class _OwnKey:
+class OwnKey:
     """A search on the user's own key, with the provider they picked in Settings › Search."""
 
     provider: WebProvider
     key: str
 
 
-type _Route = Literal["server", "free"] | _OwnKey
+type Route = Literal["server", "free"] | OwnKey
 
 
-def _route() -> _Route | None:
+def route() -> Route | None:
     """Where this profile's web search goes: the provider the user picked, on their own key; the
     free search in Atlas's Chrome; or the server's Tavily key (a hosted Atlas, or one that picked
     nothing). None when it has none of them."""
     picked = web_providers.chosen()
     if picked is not None and self_hosted() and (key := web_providers.key(picked)) is not None:
-        return _OwnKey(picked, key)
+        return OwnKey(picked, key)
     if picked == web_providers.FREE and _has_atlas_chrome():
         return "free"
     if web_search_configured():
@@ -91,7 +91,7 @@ def _has_atlas_chrome() -> bool:
 
 
 def _offered() -> bool:
-    return _route() is not None
+    return route() is not None
 
 
 async def web_search(args: JsonObject, context: ToolContext) -> str:
@@ -101,15 +101,15 @@ async def web_search(args: JsonObject, context: ToolContext) -> str:
     time_range = text(args, "time_range")
     if time_range is not None and time_range not in _TIME_RANGES:
         return tool_error(f"time_range is one of {', '.join(_TIME_RANGES)}.")
-    route = _route()
+    via = route()
     limit = count(args, "max_results", _RESULTS, at_most=_MOST_RESULTS)
-    if route == "free":
+    if via == "free":
         return await _search_in_the_browser(query, time_range, args, context)
-    if isinstance(route, _OwnKey):
+    if isinstance(via, OwnKey):
         try:
             evidence = await search_providers.search(
-                route.provider,
-                route.key,
+                via.provider,
+                via.key,
                 query,
                 limit=limit,
                 time_range=time_range,
@@ -119,7 +119,7 @@ async def web_search(args: JsonObject, context: ToolContext) -> str:
             if not _has_atlas_chrome():
                 return tool_error(str(error))
             logger.warning(
-                "%s's search failed, so the free search answers: %s", route.provider.name, error
+                "%s's search failed, so the free search answers: %s", via.provider.name, error
             )
             return await _search_in_the_browser(
                 query,
@@ -130,7 +130,7 @@ async def web_search(args: JsonObject, context: ToolContext) -> str:
             )
         return _search_answer(query, evidence, args, context, pictures=False)
     web = context.web
-    if route is None or web is None:
+    if via is None or web is None:
         return tool_error(_NOT_SET_UP)
     try:
         evidence = await web.search_evidence(
@@ -236,11 +236,11 @@ async def web_fetch(args: JsonObject, context: ToolContext) -> str:
     if secret := [url for url in urls if carries_a_secret(url)]:
         return tool_error(secret_refusal(secret[0]))
     chars = max(_LEAST_PAGE_CHARS, count(args, "max_chars", PAGE_CHARS, at_most=_MOST_PAGE_CHARS))
-    route = _route()
-    if route == "free" or isinstance(route, _OwnKey):
-        return _pages_read(await _read_own_way(route, urls, context), chars, context, "")
+    via = route()
+    if via == "free" or isinstance(via, OwnKey):
+        return _pages_read(await _read_own_way(via, urls, context), chars, context, "")
     web = context.web
-    if route is None or web is None:
+    if via is None or web is None:
         return tool_error(_NOT_SET_UP)
     try:
         pages = await web.extract(urls, fresh=flag(args, "fresh"))
@@ -255,18 +255,16 @@ async def web_fetch(args: JsonObject, context: ToolContext) -> str:
 
 
 async def _read_own_way(
-    route: Literal["free"] | _OwnKey, urls: list[str], context: ToolContext
+    via: Literal["free"] | OwnKey, urls: list[str], context: ToolContext
 ) -> list[_ReadPage]:
     """Each page, in the order asked: by the picked provider when it reads pages, else (or when it
     couldn't) with a plain request, else in Atlas's Chrome."""
     read: list[_ReadPage | None] = [None] * len(urls)
-    if isinstance(route, _OwnKey) and "pages" in route.provider.does:
+    if isinstance(via, OwnKey) and "pages" in via.provider.does:
         try:
-            pages = await search_providers.read(
-                route.provider, route.key, urls, now=context.clock()
-            )
+            pages = await search_providers.read(via.provider, via.key, urls, now=context.clock())
         except WebError as error:
-            logger.warning("%s couldn't read pages: %s", route.provider.name, error)
+            logger.warning("%s couldn't read pages: %s", via.provider.name, error)
         else:
             read = [page if page.text is not None else None for page in pages]
     left = [url for url, page in zip(urls, read, strict=True) if page is None]
