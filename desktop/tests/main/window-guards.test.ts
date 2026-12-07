@@ -36,6 +36,11 @@ type HeadersHandler = (
   details: { url: string; resourceType: string; responseHeaders: Record<string, string[]> },
   callback: (response: { responseHeaders?: Record<string, string[]> }) => void,
 ) => void;
+type SocketRequest = { url: string; resourceType: string; frame?: { url: string } | null };
+type BeforeRequest = (
+  details: SocketRequest,
+  callback: (response: { cancel?: boolean }) => void,
+) => void;
 type CheckHandler = (
   contents: unknown,
   permission: string,
@@ -50,6 +55,7 @@ function aNewPage() {
     request: null as RequestHandler | null,
     check: null as CheckHandler | null,
     headers: null as HeadersHandler | null,
+    before: null as { urls: string[]; handler: BeforeRequest } | null,
   };
   const contents = {
     setWindowOpenHandler: (handler: OpenHandler) => {
@@ -68,6 +74,9 @@ function aNewPage() {
       webRequest: {
         onHeadersReceived: (handler: HeadersHandler) => {
           page.headers = handler;
+        },
+        onBeforeRequest: (filter: { urls: string[] }, handler: BeforeRequest) => {
+          page.before = { urls: filter.urls, handler };
         },
       },
     },
@@ -251,5 +260,49 @@ describe("the sockets Atlas's page may open", () => {
 
     expect(addedPolicy(page, "atlas-page://view-1/", "subFrame")).toBeUndefined();
     expect(addedPolicy(page, OUTSIDE, "mainFrame")).toBeUndefined();
+  });
+});
+
+describe("a socket Atlas's page opens", () => {
+  /** Whether main lets the socket to `url`, asked from a frame showing `from`, through. */
+  function opens(page: Awaited<ReturnType<typeof guarded>>, url: string, from = APP_PAGE) {
+    const watched = page.before?.urls ?? [];
+    if (!watched.some((pattern) => url.startsWith(pattern.slice(0, pattern.indexOf("*")))))
+      return true;
+    let cancelled: boolean | undefined;
+    page.before?.handler({ url, resourceType: "webSocket", frame: { url: from } }, (response) => {
+      cancelled = response.cancel;
+    });
+    if (cancelled === undefined) throw new Error("main never answered the socket's request");
+    return !cancelled;
+  }
+
+  it("reaches an engine at an IPv6 address and this computer, and no other host", async () => {
+    const page = await guarded();
+    server = "http://[::1]:8700";
+
+    expect(opens(page, "ws://[::1]:8700/ws")).toBe(true);
+    expect(opens(page, "ws://127.0.0.1:5173/")).toBe(true);
+    expect(opens(page, "ws://localhost:5173/")).toBe(true);
+    expect(opens(page, "ws://attacker.example/listen")).toBe(false);
+    expect(opens(page, "wss://attacker.example/listen")).toBe(false);
+    expect(opens(page, "ws://[2001:db8::7]:8700/ws")).toBe(false);
+    expect(opens(page, "ws://[::1]:9000/ws")).toBe(false);
+  });
+
+  it("reaches only the engine client.json names now, at its own scheme", async () => {
+    const page = await guarded();
+
+    expect(opens(page, "wss://atlas.example/ws")).toBe(true);
+    expect(opens(page, "ws://atlas.example/ws")).toBe(false);
+    server = "https://[2001:db8::7]";
+    expect(opens(page, "wss://[2001:db8::7]/ws")).toBe(true);
+    expect(opens(page, "wss://atlas.example/ws")).toBe(false);
+  });
+
+  it("from any other page goes as that page's own policy says", async () => {
+    const page = await guarded();
+
+    expect(opens(page, "wss://tools.example/live", "atlas-page://view-1/")).toBe(true);
   });
 });
