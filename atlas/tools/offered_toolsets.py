@@ -5,15 +5,14 @@ from collections.abc import Iterator, MutableMapping
 from atlas.browser_state import cloud_computer_tools
 from atlas.store.run_kind import kind_of
 
-# The registry and toolsets import this module, so these rules read the tools' declarations and
-# the Subagents' tools when they are asked.
-from atlas.tools import registry, toolsets
+# Toolsets imports this module, so these rules read the Subagents' tools when they are asked.
+from atlas.tools import declarations, toolsets
 
 
 def waits_on_the_user() -> frozenset[str]:
     """The tools a call of which may end the run waiting on the user, for an answer or a sign-in
     (they declare `waits_on`), asked once the tools have registered."""
-    return registry.tools_where(lambda tool: tool.waits_on is not None)
+    return declarations.tools_where(lambda tool: tool.waits_on is not None)
 
 
 def never_asks() -> frozenset[str]:

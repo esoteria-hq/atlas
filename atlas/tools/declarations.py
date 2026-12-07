@@ -294,6 +294,13 @@ type WaitsOnFor = WaitsOn | Callable[[JsonObject], WaitsOn | None]
 type StatusFor = StatusKind | Callable[[JsonObject], StatusKind]
 
 
+class Undeclared(Enum):
+    """An argument of `register` a tool left out, where None is a declaration of its own."""
+
+    ROW = "undeclared"
+    NEEDS = "needs undeclared"
+
+
 @dataclass(frozen=True)
 class Declaration:
     """Everything a tool declares where it registers (`register`); readers ask `declaration`."""
@@ -303,7 +310,10 @@ class Declaration:
     handler: Handler
     check_fn: CheckFn | None
     ends_run: EndsRun
-    needs: Needs | None
+    needs: Needs | None | Literal[Undeclared.NEEDS]
+    """What it can't work without (`register`): None when it works with nothing connected, though
+    its code reaches an account or a Mac when there is one; `Undeclared.NEEDS` when it didn't
+    say."""
     card: Declared | None
     device: Literal["cloud computer"] | None
     namespace: Namespace
@@ -320,9 +330,6 @@ class Declaration:
     target: AccountTarget | None = None
     for_others: JsonObject | None = None
     hands_on: tuple[str, ...] = ()
-    needs_nothing: bool = False
-    """It said `needs=None` where it registers: it works with nothing connected, though its code
-    reaches an account or a Mac when there is one."""
     # Whether its results hold words others wrote; None leaves it to its namespace (`from_others`).
     from_others: bool | None = None
 
@@ -337,13 +344,6 @@ _SENDS_NO_DRAFTS_SKIP = frozenset(
 
 # The argument names that are always a file handed on: a tool taking one declares it `hands_on`.
 _ATTACHMENT_SLOTS = ("attachments", "file_attachments")
-
-
-class _Undeclared(Enum):
-    """An argument of `register` a tool left out, where None is a declaration of its own."""
-
-    ROW = "undeclared"
-    NEEDS = "needs undeclared"
 
 
 class DeclarationRefused(ValueError):
@@ -383,7 +383,7 @@ def register(
     *,
     ends_run: EndsRun = False,
     waits_on: WaitsOnFor | None = None,
-    needs: Needs | None | Literal[_Undeclared.NEEDS] = _Undeclared.NEEDS,
+    needs: Needs | None | Literal[Undeclared.NEEDS] = Undeclared.NEEDS,
     card: Declared | None = None,
     device: Literal["cloud computer"] | None = None,
     in_toolset: Callable[[str], JsonObject] | None = None,
@@ -394,7 +394,7 @@ def register(
     status: StatusFor | None = None,
     effects: Effects = ONLY_READS,
     in_a_run: InARun = COUNTED_AS_A_REPORT,
-    row: Row | None | Literal[_Undeclared.ROW] = _Undeclared.ROW,
+    row: Row | None | Literal[Undeclared.ROW] = Undeclared.ROW,
     drafts: Drafts | None = None,
     screen: OnTheScreen | None = None,
     target: AccountTarget | None = None,
@@ -414,7 +414,8 @@ def register(
     `waits_on` is what the task then waits on, for a tool whose call ends the run on the user:
     their answer or a sign-in (`WaitsOn`), or a function of the call's arguments.
     `needs` is the connection or Mac it can't work without, None when it needs neither:
-    discovery checks it, and the handler still refuses for itself when nothing serves it.
+    discovery checks it, and the handler still refuses for itself when nothing serves it. Left
+    out, unlike None, it says nothing, which a tool reaching an account or a Mac may not do.
     `card` is how a write the user reviews reads on its `tool.action` card (`action_cards`).
     `device` identifies a tool that always executes on the cloud computer, for scope checks.
     `spends_credits` marks a tool a call of which can cost money or credits (a paid research read,
@@ -453,7 +454,7 @@ def register(
         handler,
         check_fn,
         ends_run,
-        None if needs is _Undeclared.NEEDS else needs,
+        needs,
         card,
         device,
         namespace,
@@ -464,16 +465,15 @@ def register(
         effects,
         waits_on,
         in_a_run,
-        None if row is _Undeclared.ROW else row,
+        None if row is Undeclared.ROW else row,
         drafts,
         screen,
         target,
         for_others,
         hands_on,
-        needs is None,
         from_others,
     )
-    _check(name, declared, row_declared=row is not _Undeclared.ROW)
+    _check(name, declared, row_declared=row is not Undeclared.ROW)
     _keep(name, declared, inspect.currentframe())
 
 
@@ -584,14 +584,22 @@ def unregister(name: str) -> None:
     _REGISTERED_IN.pop(name, None)
 
 
+def registered_in(name: str) -> str | None:
+    """The file that registered the tool named `name`, from the repository's root; None for no
+    such tool (`declared_now`)."""
+    return _REGISTERED_IN.get(name)
+
+
 def registered_names() -> frozenset[str]:
     """Every registered tool's name, configured or not."""
     return frozenset(_TOOLS)
 
 
 def needs_of(name: str) -> Needs | None:
-    """What the tool named `name` can't work without, as it was registered; None for neither."""
-    return tool.needs if (tool := declaration(name)) else None
+    """What the tool named `name` can't work without, as it was registered; None for neither, or
+    when it didn't say."""
+    tool = declaration(name)
+    return None if tool is None or tool.needs is Undeclared.NEEDS else tool.needs
 
 
 def spends_credits(name: str) -> bool:

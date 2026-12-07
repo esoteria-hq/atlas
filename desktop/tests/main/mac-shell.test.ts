@@ -1,8 +1,8 @@
 // Commands that may change this computer, run as the user.
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { DeviceRefused } from "../../src/main/device/asks";
 import { macShell, type MacShell, shellOf, stopTree } from "../../src/main/mac-commands/shell";
 
@@ -51,9 +51,36 @@ function shell(): MacShell {
 /** What a command printed, its lines ended as on a Mac. */
 const printed = (output: string) => output.replaceAll("\r\n", "\n");
 
+// A busy runner's first PowerShell can take over 15 s to start, so no test's limit pays for it.
+beforeAll(async () => {
+  if (!WINDOWS) return;
+  const first = await shell().handlers["commands.shell"]({
+    command: `${say.folder}; ${say.user}; ${say.madeAndRead}; ${say.text("ready")}`,
+    seconds: 80,
+    background: false,
+    cwd: null,
+  });
+  if (first.exit_code !== 0 || !printed(first.output).includes("ready")) {
+    throw new Error(
+      `PowerShell's first start failed (exit code ${first.exit_code}, timed out ${first.timed_out}). It printed:\n${first.output}`,
+    );
+  }
+}, 90_000);
+
 afterEach(() => {
   for (const each of shells.splice(0)) each.stopAll();
 });
+
+function pidWritten(file: string): Promise<number> {
+  return vi.waitFor(
+    () => {
+      const pid = existsSync(file) ? Number(readFileSync(file, "utf8")) : 0;
+      if (!(pid > 0)) throw new Error(`No process id in ${file} after 5 s.`);
+      return pid;
+    },
+    { timeout: 5_000 },
+  );
+}
 
 async function aliveAfterAMoment(pid: number): Promise<boolean> {
   for (let tries = 0; tries < 20; tries += 1) {
@@ -167,14 +194,13 @@ describe("commands that change the computer", { timeout: 20_000 }, () => {
       cwd: null,
     });
     await handlers["commands.shell"]({
-      command: `${say.pidTo(join(folder, "back"))}; ${say.wait(30)}`,
+      command: `${say.pidTo(join(folder, "back"))}; ${say.text("started")}; ${say.wait(30)}`,
       seconds: 5,
       background: true,
       cwd: null,
     });
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const fore = Number(readFileSync(join(folder, "fore"), "utf8"));
-    const back = Number(readFileSync(join(folder, "back"), "utf8"));
+    const fore = await pidWritten(join(folder, "fore"));
+    const back = await pidWritten(join(folder, "back"));
 
     stopAll();
 

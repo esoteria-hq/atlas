@@ -296,7 +296,8 @@ depth = 0
 broken_contract_guidance = """\
 Fix: break the cycle, never by importing inside a function. Move what the lower module needs from \
 the other down into it or into a module both import (as approval_authority holds waiting_card \
-for site_sends), or type it by a Protocol (as github.GitHubLine stands for a Reach)."""
+for site_sends), or type it by a Protocol (as github.GitHubLine stands for a Reach). Why: \
+docs/adr/2026-12-07-tool-declarations-and-the-approval-packages-hold-no-import-cycle.md"""
 
 [[tool.importlinter.contracts]]
 name = "Only the CLI imports the API"
@@ -357,7 +358,8 @@ forbidden_modules = ["atlas.tools.registry"]
 broken_contract_guidance = """\
 Fix: move the shape declarations needs down into declarations (as Effects and InARun are), or into a \
 module that reads no tool's declaration (as tool_context holds Auto Review's ReviewedCall), so \
-declarations reaches neither the registry nor a tool."""
+declarations reaches neither the registry nor a tool. Why: \
+docs/adr/2026-12-07-tool-declarations-and-the-approval-packages-hold-no-import-cycle.md"""
 
 [[tool.importlinter.contracts]]
 name = "A run's services reach its tools as ports: the context and its ports import no client"
@@ -375,14 +377,14 @@ type = "forbidden"
 source_modules = [
     "atlas.tools.acts", "atlas.tools.tool_effects", "atlas.tools.run_counts",
     "atlas.tools.auto_review_calls", "atlas.tools.step_words", "atlas.tools.action_decision.floor",
+    "atlas.tools.action_decision.edits", "atlas.tools.action_decision.sends",
 ]
 forbidden_modules = ["atlas.tools.registry"]
-# toolsets reaches the registry through offered_toolsets, which the prompt's fingerprint pins.
-allow_indirect_imports = true
 broken_contract_guidance = """\
 Fix: import the lookup from atlas.tools.declarations (effects, in_a_run, declaration, \
 registered_names, tools_where): the registry imports these modules at its top, so one importing \
-the registry back reads it half loaded."""
+the registry back reads it half loaded. Why: \
+docs/adr/2026-12-07-tool-declarations-and-the-approval-packages-hold-no-import-cycle.md"""
 
 [[tool.importlinter.contracts]]
 name = "The memory store is a leaf: it reads only paths"
