@@ -646,3 +646,16 @@ it.each(["letter keys", "spoken options"])(
       ]);
   },
 );
+
+it("reads the chat's answered questions again when Atlas answers after a drop", async () => {
+  const engine = new FakeEngine();
+  await openAcme(engine);
+  const reads = () =>
+    engine.paramsSent("task.answered").filter(({ session_id }) => session_id === "acme").length;
+  await waitFor(() => expect(reads()).toBe(1));
+
+  await engineDoes(() => engine.drop());
+  await engineDoes(() => window.dispatchEvent(new Event("online")));
+
+  await waitFor(() => expect(reads()).toBeGreaterThan(1));
+});

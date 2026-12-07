@@ -1,7 +1,7 @@
 // Onboarding (docs/adr/2026-11-05-onboarding-connects-nothing.md).
 import { focusManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { GrantKey } from "../../src/preload/bridge";
 import type { AtlasSources } from "../../src/renderer/api/sources";
 import { composeKeyName, dictateKeyName } from "../../src/renderer/lib/platform";
@@ -48,6 +48,20 @@ describe("onboarding", () => {
     expect(screen.queryByRole("button", { name: /mail and calendar/ })).toBeNull();
     expect(screen.queryByText(/mail/i)).toBeNull();
     expect(openSignIn).not.toHaveBeenCalled();
+  });
+
+  it("draws Let Atlas in as its first frame: the rail and Home never show before it", async () => {
+    let railSeen = false;
+    const watch = new MutationObserver(() => {
+      railSeen ||= document.querySelector('nav[aria-label="Atlas"]') !== null;
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    onTestFinished(() => watch.disconnect());
+
+    await firstLaunch();
+
+    expect(await heading("Let Atlas in on this Mac.")).toBeInTheDocument();
+    expect(railSeen).toBe(false);
   });
 
   it("Let Atlas in asks for the four that talking to Atlas needs, ticks each once allowed, and Open Atlas lands on Home for good", async () => {

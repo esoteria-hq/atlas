@@ -74,9 +74,9 @@ def seed_a_day_with_dana_and_sam(database: sqlite3.Connection) -> None:
     a_draft(database, DANA_HANDLE, "Email Dana Kim: Terms")
     a_draft(database, SAM_HANDLE, "Email Sam Lee: Keys")
     keel = a_meeting(database, "Keel kickoff", NOW - timedelta(days=1), DANA_HANDLE)
-    a_brief(database, "post", keel, "Post-meeting brief: Keel kickoff", "Dana wants terms.")
+    a_brief(database, "post", keel, "Keel kickoff", "Dana wants terms.")
     globex = a_meeting(database, "Globex kickoff", NOW - timedelta(days=1), SAM_HANDLE)
-    a_brief(database, "post", globex, "Post-meeting brief: Globex kickoff", "Sam wants keys.")
+    a_brief(database, "post", globex, "Globex kickoff", "Sam wants keys.")
 
 
 def test_a_subject_page_s_day_holds_only_what_touches_its_subject(
@@ -118,7 +118,7 @@ def test_what_atlas_prepared_for_a_meeting_is_in_its_ground_as_prepared(
 ) -> None:
     seed_a_day_with_dana_and_sam(database)
     meeting_id = a_meeting(database, "Keel pricing", NOW + timedelta(hours=1), DANA_HANDLE)
-    a_brief(database, "pre", meeting_id, "Pre-meeting brief: Keel pricing", "Dana signs.")
+    a_brief(database, "pre", meeting_id, "Keel pricing", "Dana signs.")
 
     found = ground(database, PageSubject(kind="meeting", id=meeting_id))
 

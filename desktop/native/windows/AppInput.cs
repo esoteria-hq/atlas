@@ -34,15 +34,16 @@ internal static class AppInput
             aimed = (window, point);
             target = Hit(window, point);
         }
+        var deadline = Environment.TickCount64 + AppWin32.BusyAppAnswerMs;
         if (clicks > 1 && button == AppMouseButton.Left && target is not null
             && target.Current.ControlType == ControlType.Button)
         {
             for (var count = 0; count < clicks; count++)
-                if (Press(pid, target, button) is null) throw new Refusal("input_failed");
+                if (Press(pid, target, button, deadline) is null) throw new Refusal("input_failed");
             Used[pid] = target;
             return AppCommands.Via("ax_press");
         }
-        if (clicks == 1 && target is not null && Press(pid, target, button) is { } pressed)
+        if (clicks == 1 && target is not null && Press(pid, target, button, deadline) is { } pressed)
         {
             Used[pid] = pressed;
             return AppCommands.Via("ax_press");
@@ -115,7 +116,7 @@ internal static class AppInput
         var element = Element(pid, aim) ?? throw Fields.Bad;
         var action = AppAction.Named(name) ?? throw new Refusal("action_unsupported");
         bool performed;
-        try { performed = action.TryPerform(pid, element); }
+        try { performed = action.TryPerform(pid, element, Environment.TickCount64 + AppWin32.BusyAppAnswerMs); }
         catch (InvalidOperationException) { throw new Refusal("action_failed"); }
         if (!performed) throw new Refusal("action_unsupported");
         if (action.Name == "Invoke") Used[pid] = element;
@@ -170,7 +171,7 @@ internal static class AppInput
         return current;
     }
 
-    private static AutomationElement? Press(int pid, AutomationElement element, AppMouseButton button)
+    private static AutomationElement? Press(int pid, AutomationElement element, AppMouseButton button, long deadline)
     {
         if (button != AppMouseButton.Left || Editable(element)) return null;
         foreach (var each in Lineage(element))
@@ -179,7 +180,7 @@ internal static class AppInput
             {
                 try
                 {
-                    if (press.TryPerform(pid, each)) return each;
+                    if (press.TryPerform(pid, each, deadline)) return each;
                 }
                 catch (InvalidOperationException) { } // disabled, or the provider refused: try the next
             }

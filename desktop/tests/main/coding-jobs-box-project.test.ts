@@ -320,6 +320,27 @@ describe.runIf(process.platform === "darwin")(
       expect(existsSync(join(folder, "state", "stolen"))).toBe(false);
     });
 
+    it("makes no lock of the user's staged work or settings, but takes a ref's, which gc's reflog expiry takes of every worktree's HEAD", () => {
+      const blocking = [
+        join(common, "index.lock"),
+        join(common, "config.lock"),
+        join(common, "shallow.lock"),
+        join(common, "shallow"),
+        join(theirAdmin, "index.lock"),
+      ];
+      const tries = blocking.map((path) => [path, boxed(`: > '${path}'`).status] as const);
+      const taken = [
+        join(common, "packed-refs.lock"),
+        join(common, "HEAD.lock"),
+        join(theirAdmin, "HEAD.lock"),
+        join(admin, "index.lock"),
+      ].map((path) => [path, boxed(`: > '${path}' && rm '${path}'`).status] as const);
+
+      for (const [path, status] of tries) expect(status, path).not.toBe(0);
+      for (const path of blocking) expect(existsSync(path), path).toBe(false);
+      for (const [path, status] of taken) expect(status, path).toBe(0);
+    });
+
     it("writes nothing in the user's checkout, their uncommitted work kept", () => {
       const tries = [
         `echo changed > '${join(project, "login.py")}'`,

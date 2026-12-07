@@ -55,7 +55,7 @@ class OwnedBrowser:
     requests: int = 0
     session_id: str | None = None
     frozen: bool = False
-    frost: asyncio.Lock = field(default_factory=asyncio.Lock)
+    freeze_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     shown: bool = False
     form_waits_until: float = 0.0
 
@@ -293,9 +293,9 @@ class Browsers:
             return
         now = self._clock()
         for entry in list(self._owned.values()):
-            if entry.frozen or entry.frost.locked() or not self._idle(entry, now):
+            if entry.frozen or entry.freeze_lock.locked() or not self._idle(entry, now):
                 continue
-            async with entry.frost:
+            async with entry.freeze_lock:
                 if not entry.frozen and self._idle(entry, now) and self.may_freeze():
                     await entry.browser.set_pages_state("frozen")
                     entry.frozen = True
@@ -414,7 +414,7 @@ class Browsers:
         )
 
     async def _thaw(self, entry: OwnedBrowser) -> None:
-        async with entry.frost:
+        async with entry.freeze_lock:
             if entry.frozen and entry.browser.running:
                 await entry.browser.set_pages_state("active")
                 entry.frozen = False

@@ -11,8 +11,9 @@ export const NEWEST_TURNS = 20;
 export const OLDER_TURNS = 100;
 
 const CHAT_PAGE = "chat-page";
+export const ANSWERED_QUESTIONS = "answered-questions";
 /** The kept reads of one chat, each keyed by the chat after its first word. */
-const CHAT_READS: readonly unknown[] = [CHAT_PAGE, "durable-tasks", "answered-questions"];
+const CHAT_READS: readonly unknown[] = [CHAT_PAGE, "durable-tasks", ANSWERED_QUESTIONS];
 /**
  * How many chats' pages the window keeps, newest first; older ones let go, here and in the page
  * copy.

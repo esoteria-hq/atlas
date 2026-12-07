@@ -53,7 +53,7 @@ _HINTED = frozenset({"google", "microsoft"})
 logger = logging.getLogger(__name__)
 
 CALLBACK_PATH = sign_in_return.PATH
-_LINK_SECONDS = 600.0
+_SIGN_IN_LINK_SECONDS = 600.0
 # What Google answers when a Workspace admin hasn't allowed Atlas, and where they allow it.
 _WORKSPACE_BLOCKS = frozenset({"admin_policy_enforced", "org_internal", "disallowed_useragent"})
 _WORKSPACE_ADMIN = "https://admin.google.com/ac/owl/list?tab=configuredApps"
@@ -534,7 +534,7 @@ class SignIns:
         return Page(200, "Not connected", text)
 
     def _forget_expired(self) -> None:
-        oldest = self._now() - _LINK_SECONDS
+        oldest = self._now() - _SIGN_IN_LINK_SECONDS
         for state in [state for state, flow in self._flows.items() if flow.started_at < oldest]:
             del self._flows[state]
 

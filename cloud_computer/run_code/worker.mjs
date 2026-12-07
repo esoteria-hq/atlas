@@ -55,7 +55,7 @@ class TookOver extends Error {
     this.code = "took_over";
   }
 }
-async function stillOurs(doing = "running the script", typed = "", tell = "") {
+async function stopUnlessStillOurs(doing = "running the script", typed = "", tell = "") {
   if ((await ask({ ask: "still" })).took_over)
     throw new TookOver(
       `The user took over while Atlas was ${doing}${typed}, so it stopped there: read the page ` +
@@ -186,7 +186,7 @@ async function typeLikeAPerson(text, { lineBreaksAsText = false } = {}) {
   const still = async (typed) => {
     const count = ` (${typed} of ${characters.length} characters typed)`;
     const told = ` Tell the user ${typed} of ${characters.length} characters went in.`;
-    await stillOurs("typing", count, told);
+    await stopUnlessStillOurs("typing", count, told);
     if (!(await field.evaluate(holdsFocus)))
       throw new Refused(
         `The focus left the field while typing (${typed} of ${characters.length} characters ` +
@@ -262,7 +262,7 @@ async function clickTarget(locator, options, action) {
       await glideTo(box.x + box.width / 2, box.y + box.height / 2);
       await mayPress(await target.evaluate(clickLabels), "Clicking that");
     }
-    await stillOurs("clicking");
+    await stopUnlessStillOurs("clicking");
     await action(target, bounded);
   } finally {
     await target.dispose();
@@ -320,7 +320,7 @@ const LOCATOR = {
     const target = await l.elementHandle(limited(options));
     try {
       if (!text || !(await target.evaluate(TYPED_IN))) {
-        await stillOurs("pressing keys");
+        await stopUnlessStillOurs("pressing keys");
         await target.fill(text, limited(options));
         return;
       }
@@ -332,7 +332,7 @@ const LOCATOR = {
   },
   async clear(l, options) {
     await notCredential(l, "Typing into");
-    await stillOurs("pressing keys");
+    await stopUnlessStillOurs("pressing keys");
     await l.clear(limited(options));
   },
   async press(l, key, options) {
@@ -342,21 +342,21 @@ const LOCATOR = {
       const kind = await keyKind(String(key));
       await target.focus();
       await checkFocused(kind, `Pressing ${key}`);
-      await stillOurs("pressing keys");
+      await stopUnlessStillOurs("pressing keys");
       await target.press(String(key), limited(options));
     } finally {
       await target.dispose();
     }
   },
   async selectOption(l, values, options) {
-    await stillOurs("choosing an option");
+    await stopUnlessStillOurs("choosing an option");
     await l.selectOption(values, limited(options));
   },
   async dragTo(l, other, options) {
     await l.scrollIntoViewIfNeeded(limited(options));
     const box = await l.boundingBox(limited(options));
     if (box) await glideTo(box.x + box.width / 2, box.y + box.height / 2);
-    await stillOurs("dragging");
+    await stopUnlessStillOurs("dragging");
     await l.dragTo(other, limited(options));
   },
 };
@@ -380,12 +380,12 @@ for (const typing of ["pressSequentially", "type"])
 const KEYBOARD = {
   async press(key, options) {
     await checkFocused(await keyKind(String(key)), `Pressing ${key}`);
-    await stillOurs("pressing keys");
+    await stopUnlessStillOurs("pressing keys");
     await page.keyboard.press(String(key), options);
   },
   async down(key) {
     await checkFocused(await keyKind(String(key)), `Pressing ${key}`);
-    await stillOurs("pressing keys");
+    await stopUnlessStillOurs("pressing keys");
     await page.keyboard.down(String(key));
   },
   async up(key) { await page.keyboard.up(String(key)); },
@@ -395,7 +395,7 @@ const KEYBOARD = {
   },
   async insertText(text) {
     await checkFocused("other", "Typing that");
-    await stillOurs("pressing keys");
+    await stopUnlessStillOurs("pressing keys");
     await page.keyboard.insertText(String(text));
   },
 };
@@ -427,7 +427,7 @@ async function clickAt(x, y, press) {
     await there.dispose();
   }
   await pointAt(x, y);
-  await stillOurs("clicking");
+  await stopUnlessStillOurs("clicking");
   await press();
 }
 const MOUSE = {

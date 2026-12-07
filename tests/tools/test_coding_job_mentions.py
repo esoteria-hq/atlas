@@ -161,3 +161,46 @@ def test_the_job_in_a_turn_woken_by_the_jobs_end_goes_with_its_card() -> None:
         sent = _send(context, "The job is done: all 15 tests pass.")
 
         assert sent == {"sent": True, "coding_jobs": [JOB]}
+
+
+def _a_second_job(database: sqlite3.Connection) -> str:
+    first = coding_jobs.find(database, JOB)
+    assert first is not None
+    other = Job(
+        "job-0a1b2c3d4e5f60718293a4b5",
+        first.task_id,
+        "atlas",
+        CLOUD_COMPUTER,
+        "",
+        "Lint",
+        None,
+        3.0,
+        None,
+    )
+    coding_jobs.started(database, other, give_up_at=3600.0)
+    return other.job_id
+
+
+def test_the_job_whose_end_a_tool_results_news_told_goes_with_its_card_and_no_other() -> None:
+    with closing(connect()) as database:
+        context = _chat_with_a_job(database)
+        other = _a_second_job(database)
+        coding_jobs.observed(database, JOB, Result("done", summary="15 tests pass."), now=5.0)
+        _next_turn(database, "Keep going on the counter.")
+        step = ToolCall("call-read", "ReadFile", "{}")
+        sessions.add_message(database, "s-1", Message("assistant", "", tool_calls=[step]), now=11.0)
+        read = sessions.add_message(
+            database,
+            "s-1",
+            Message("tool", "{}", tool_call_id="call-read", tool_name="ReadFile"),
+            now=11.0,
+        )
+        job = coding_jobs.find(database, JOB)
+        assert job is not None
+        for line in coding_job_news.take(database, job.task_id):
+            sessions.add_note(database, read, StoredNote(news=line), now=11.0)
+
+        sent = _send(context, "The job is done: all 15 tests pass.")
+
+        assert sent == {"sent": True, "coding_jobs": [JOB]}
+        assert other not in json.dumps(sent)
