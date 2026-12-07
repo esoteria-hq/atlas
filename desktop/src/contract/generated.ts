@@ -2545,6 +2545,11 @@ export interface BrowserHealthResult {
   why: string | null;
   fix: string | null;
   command: string | null;
+  /**
+   * Where Atlas browses, before any chat asks: atlas_chrome, its own Chrome on the user's computer;
+   * none, no browser at all; left out for its cloud computer, as an engine from before this field
+   * leaves it out too.
+   */
   browser?: BrowserPlace;
 }
 
@@ -3504,6 +3509,10 @@ export interface ComputerUpdatePayload {
   route: BrowsingRoute;
   held_by: HeldBy;
   lifecycle: ComputerLifecycle;
+  /**
+   * Where Atlas browses: atlas_chrome, its own Chrome on the user's computer; none, no browser at
+   * all, so no Screen; left out for its cloud computer.
+   */
   browser?: BrowserPlace;
 }
 
@@ -3638,6 +3647,10 @@ export interface ScreenStateResult {
   shown?: boolean;
   card_waiting: boolean;
   ask: string | null;
+  /**
+   * Where Atlas browses: atlas_chrome, its own Chrome on the user's computer; none, no browser at
+   * all, so no Screen; left out for its cloud computer.
+   */
   browser?: BrowserPlace;
 }
 

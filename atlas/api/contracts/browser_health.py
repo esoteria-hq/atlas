@@ -19,4 +19,10 @@ class BrowserHealthResult(BaseModel):
     why: str | None
     fix: str | None
     command: str | None
-    browser: BrowserPlace = Field(default="cloud_computer", exclude_if=on_the_cloud_computer)
+    browser: BrowserPlace = Field(
+        default="cloud_computer",
+        exclude_if=on_the_cloud_computer,
+        description="Where Atlas browses, before any chat asks: atlas_chrome, its own Chrome on "
+        "the user's computer; none, no browser at all; left out for its cloud computer, as an "
+        "engine from before this field leaves it out too.",
+    )
