@@ -2,7 +2,6 @@
 own day."""
 
 import time
-from collections.abc import Callable
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,6 +17,7 @@ from atlas.harness.coordinator_prompt import ROUND_OPENING
 from atlas.store.db import connect
 from tests.api.fake_mac import mac_on_the_line
 from tests.api.google_accounts import connect_google
+from tests.api.loop_passes import engine_acted
 from tests.api.memory_calls import write_entries
 from tests.api.open_item_cards import an_open_item
 from tests.api.rpc import Rpc
@@ -26,7 +26,7 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, prompt_sent
 from tests.fakes.side_calls import is_coordinator_call
 from tests.outside_words import outside_words
-from tests.waits import HANG_GUARD
+from tests.waits import until
 
 
 @pytest.fixture(autouse=True)
@@ -62,41 +62,30 @@ def openings(fake: FakeOpenAI) -> list[str]:
     ]
 
 
-def wait_until(holds: Callable[[], bool]) -> None:
-    deadline = time.monotonic() + HANG_GUARD
-    while not holds():
-        assert time.monotonic() < deadline
-        time.sleep(0.02)
-
-
 def wait_rounds(fake: FakeOpenAI, count: int) -> list[str]:
-    wait_until(lambda: len(openings(fake)) >= count)
+    until(lambda: len(openings(fake)) >= count)
     return openings(fake)
-
-
-def quiet() -> None:
-    time.sleep(0.7)
 
 
 def test_rounds_run_hourly_through_the_reps_own_day_and_follow_them_abroad(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
     config.save_rep_timezone("America/New_York")
-    quiet()
+    engine_acted(fake_openai)
     assert openings(fake_openai) == []
 
     fake_openai.reply("Nothing needs the user.")
     clock.now = at(12)
     wait_rounds(fake_openai, 1)
     clock.now = at(12, 40)
-    quiet()
+    engine_acted(fake_openai)
     assert len(openings(fake_openai)) == 1
 
     fake_openai.reply("Nothing needs the user.")
     clock.now = at(13)
     wait_rounds(fake_openai, 2)
     config.save_rep_timezone("Europe/London")
-    quiet()
+    engine_acted(fake_openai)
     assert len(openings(fake_openai)) == 2
 
     fake_openai.reply("Nothing needs the user.")
@@ -104,9 +93,9 @@ def test_rounds_run_hourly_through_the_reps_own_day_and_follow_them_abroad(
     opening = wait_rounds(fake_openai, 3)[2]
     assert "Not a message from the user" in opening.split("\n")[0]
     clock.now = at(19)
-    quiet()
+    engine_acted(fake_openai)
     clock.now = at(23, 30)
-    quiet()
+    engine_acted(fake_openai)
     assert len(openings(fake_openai)) == 3
 
 
@@ -120,7 +109,7 @@ def test_a_round_atlas_could_not_do_is_not_replayed(
     clock.now = at(15, 20)
 
     wait_rounds(fake_openai, 1)
-    quiet()
+    engine_acted(fake_openai)
     assert len(openings(fake_openai)) == 1
 
 
@@ -134,7 +123,7 @@ def test_a_round_still_at_work_holds_back_the_next(
     hold.wait_reached()
     try:
         clock.now = at(10, 5)
-        quiet()
+        engine_acted(fake_openai)
         assert len(openings(fake_openai)) == 1
         fake_openai.reply("Nothing needs the user.")
     finally:
@@ -165,9 +154,9 @@ def test_a_round_waiting_on_its_subagent_holds_back_the_next(
     clock.now = at(9)
     child.wait_reached()
     try:
-        wait_until(lambda: any(t["status"] == "waiting" for t in rpc.call("task.list")["tasks"]))
+        until(lambda: any(t["status"] == "waiting" for t in rpc.call("task.list")["tasks"]))
         clock.now = at(10, 5)
-        quiet()
+        engine_acted(fake_openai)
         assert len(openings(fake_openai)) == 1
         fake_openai.reply("The Subagent found Acme's reply.")
         fake_openai.reply("Nothing needs the user.")
@@ -184,7 +173,7 @@ def test_a_round_left_waiting_on_the_user_doesnt_hold_back_the_next(
     fake_openai.reply("Nothing needs the user.")
     clock.now = at(9)
     wait_rounds(fake_openai, 1)
-    wait_until(lambda: not _running(rpc))
+    until(lambda: not _running(rpc))
     with closing(connect()) as database, database:
         database.execute(
             "UPDATE tasks SET status='waiting',wait_reason='sign-in' "
@@ -206,13 +195,13 @@ def test_the_first_round_of_the_day_waits_for_the_morning_brief(
     hold = Hold()
     fake_openai.reply(hold, "# Your morning\nThe Acme renewal call is at 11.")
     clock.now = at(8, 5)
-    quiet()
+    engine_acted(fake_openai)
     assert openings(fake_openai) == []
 
     clock.now = at(8, 30)
     hold.wait_reached()
     try:
-        quiet()
+        engine_acted(fake_openai)
         assert openings(fake_openai) == []
         fake_openai.reply("Nothing beyond the brief.")
     finally:
@@ -234,7 +223,7 @@ def test_a_morning_brief_that_never_settles_holds_the_first_round_only_through_i
     hold.wait_reached()
     try:
         clock.now = at(10, 25)
-        quiet()
+        engine_acted(fake_openai)
         assert openings(fake_openai) == []
         fake_openai.reply("Nothing needs the user.")
 
@@ -301,7 +290,7 @@ def test_the_last_rounds_note_reaches_the_next_round(
 
     clock.now = at(9)
     wait_rounds(fake_openai, 1)
-    wait_until(lambda: len(fake_openai.requests) >= 1 and not _running(rpc))
+    until(lambda: len(fake_openai.requests) >= 1 and not _running(rpc))
     clock.now = at(10)
     second = wait_rounds(fake_openai, 2)[1]
 
@@ -340,7 +329,7 @@ def test_a_round_brings_no_card_of_its_own_so_cannot_send(
 
     clock.now = at(9)
     wait_rounds(fake_openai, 1)
-    wait_until(lambda: len(fake_openai.requests) >= 2 and not _running(rpc))
+    until(lambda: len(fake_openai.requests) >= 2 and not _running(rpc))
 
     outputs = [
         part["output"]
@@ -363,7 +352,7 @@ def test_switching_proactivity_off_stops_rounds(
 
     clock.now = at(9)
 
-    quiet()
+    engine_acted(fake_openai)
     assert openings(fake_openai) == []
 
 
@@ -450,14 +439,14 @@ def test_a_due_round_starts_before_the_coordinator_takes_the_reports_that_waited
     try:
         fake_openai.reply("Three more quiet deals.")
         later = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
-        wait_until(
+        until(
             lambda: (
                 rpc.call("execution.get", {"task_id": later})["card"]["task"]["status"]
                 == "completed"
             )
         )
         clock.now = at(9)
-        quiet()
+        engine_acted(fake_openai)
         fake_openai.reply(rounding, "Nothing needs the user.")
     finally:
         deciding.release()
@@ -465,11 +454,11 @@ def test_a_due_round_starts_before_the_coordinator_takes_the_reports_that_waited
     wait_rounds(fake_openai, 1)
     rounding.wait_reached()
     try:
-        quiet()
+        engine_acted(fake_openai)
         assert sum(map(is_coordinator_call, fake_openai.side_requests)) == 1
     finally:
         rounding.release()
-    wait_until(lambda: sum(map(is_coordinator_call, fake_openai.side_requests)) >= 2)
+    until(lambda: sum(map(is_coordinator_call, fake_openai.side_requests)) >= 2)
 
 
 def test_no_round_starts_while_the_coordinator_decides_and_no_decision_during_a_round(
@@ -491,7 +480,7 @@ def test_no_round_starts_while_the_coordinator_decides_and_no_decision_during_a_
     deciding.wait_reached()
     try:
         clock.now = at(9)
-        quiet()
+        engine_acted(fake_openai)
         assert openings(fake_openai) == []
         rounding = Hold()
         fake_openai.reply(rounding, "Nothing needs the user.")
@@ -502,12 +491,12 @@ def test_no_round_starts_while_the_coordinator_decides_and_no_decision_during_a_
     try:
         fake_openai.reply("Three more quiet deals.")
         rpc.call("routine.run", {"routine_id": routine["id"]})
-        quiet()
-        quiet()
+        engine_acted(fake_openai)
+        engine_acted(fake_openai)
         assert sum(map(is_coordinator_call, fake_openai.side_requests)) == 1
     finally:
         rounding.release()
-    wait_until(lambda: sum(map(is_coordinator_call, fake_openai.side_requests)) >= 2)
+    until(lambda: sum(map(is_coordinator_call, fake_openai.side_requests)) >= 2)
 
 
 def test_a_round_with_nothing_to_go_over_makes_no_model_call(

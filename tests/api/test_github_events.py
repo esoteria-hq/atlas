@@ -25,7 +25,7 @@ from tests.api.test_ws_coding_job_on_the_mac import done, ended, launched_always
 from tests.api.test_ws_coding_jobs import RELAY, coding_agent, output
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_github import FakeGitHub
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall, task_note
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, task_note, woken_by
 from tests.fakes.fake_route_broker import FakeRouteBroker
 
 type Json = dict[str, Any]
@@ -410,7 +410,9 @@ MAC_PR = 12
 
 @contextmanager
 def _mac_on_line(client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI) -> Generator[FakeMac]:
-    fake_openai.reply("The user's Mac is on line; nothing to do.")
+    fake_openai.reply(
+        "The user's Mac is on line; nothing to do.", when=woken_by("What changed: device.ready")
+    )
     with mac_on_the_line(client, "mac_commands") as mac:
         eventually(
             lambda: [
