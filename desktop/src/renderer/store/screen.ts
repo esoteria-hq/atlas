@@ -461,12 +461,9 @@ async function takeOver(core: ScreenCore, asked: boolean, step?: AskedStep) {
   if ($screen.get().opening) return;
   aim(core, step);
   const revision = ++core.revision;
-  const opened = ++core.opens;
   const now = $screen.get();
   showScreen(core, now.paneSessionId);
-  const opening = now.browser === "atlas_chrome";
-  core.openingIn = opening ? now.sessionId : null;
-  $screen.set({ ...$screen.get(), available: true, problem: null, opening });
+  $screen.set({ ...$screen.get(), available: true, problem: null });
   try {
     const result = await engine
       .once("screen.take_over", {
@@ -485,8 +482,6 @@ async function takeOver(core: ScreenCore, asked: boolean, step?: AskedStep) {
   } catch (error) {
     if (revision !== core.revision) return;
     $screen.set({ ...$screen.get(), problem: reason(error) });
-  } finally {
-    doneOpening(core, opened);
   }
 }
 

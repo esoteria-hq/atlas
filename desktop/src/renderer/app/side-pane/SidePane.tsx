@@ -34,7 +34,7 @@ import { isWebPage } from "../files/SealedPage";
 import { SharePanel } from "../files/SharePanel";
 import { $sharingNext } from "../../store/sharing";
 import { PaneDivider } from "./PaneDivider";
-import { placeWords, ScreenBody, ScreenTeaching, waitsForRep } from "../screen";
+import { placeWords, ScreenBody, ScreenTeaching, ShowWindowKey, waitsForRep } from "../screen";
 import { useChatStores } from "../session/chat-context";
 
 const paneWidth = (px: number): CSSProperties & { "--pane-width": string } => ({
@@ -311,28 +311,17 @@ function ScreenKeys() {
           Hand back
         </Button>
       ) : (
-        <>
-          {words.show && (
-            <Button
-              variant="quiet"
-              size="sm"
-              disabled={state.opening}
-              onClick={() => void screen.showBrowser()}
-            >
-              {words.show}
-            </Button>
-          )}
-          <Button
-            variant="yes"
-            size="sm"
-            disabled={state.opening}
-            onClick={() => void screen.takeOver(asked)}
-          >
-            <Icon name="hand" size="xs" />
-            {words.takeOver}
-          </Button>
-        </>
+        <Button
+          variant="yes"
+          size="sm"
+          disabled={state.opening}
+          onClick={() => void screen.takeOver(asked)}
+        >
+          <Icon name="hand" size="xs" />
+          {words.takeOver}
+        </Button>
       )}
+      <ShowWindowKey screen={screen} />
       <ScreenTeaching engine={engine} screen={screen} />
     </>
   );

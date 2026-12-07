@@ -8,7 +8,7 @@ import { after } from "../../lib/timers";
 import { cn } from "../../lib/utils";
 import { useScreenStore } from "../../store/screen";
 import { SCREEN_ITEM, useSidePane } from "../../store/side-pane";
-import { drawsScreen, placeWords, stageDetail, stageWords } from "../screen";
+import { isCloudComputer, placeWords, stageDetail, stageWords } from "../screen";
 
 /** How long the entry stays lit after Atlas leaves the computer. */
 export const LIT_AFTER_MS = 2_500;
@@ -33,7 +33,7 @@ export function CloudComputerEntry({
   if (lit && !litHere) setLitHere(true);
   const used = litHere || (screen.available && screen.paneSessionId === sessionId) || usedInChat;
   if (!used || screen.browser === null || screen.browser === "none") return null;
-  const staged = drawsScreen(screen);
+  const staged = isCloudComputer(screen);
   const name = placeWords(screen.browser).name;
   const busy = `Atlas is using ${staged ? "its cloud computer" : "its browser"} right now`;
   const stage = staged ? stageWords(screen.lifecycle) : null;

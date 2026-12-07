@@ -19,7 +19,11 @@ type ScreenMethod = Extract<
 export function screenHandlers(engine: FakeEngine): { [M in ScreenMethod]: Handler<M> } {
   return {
     "screen.take_over": (params, { answer }) => {
-      engine.screenControl.push({ asked: "take_over", session: params.session_id ?? null });
+      engine.screenControl.push({
+        asked: "take_over",
+        session: params.session_id ?? null,
+        ...(params.window ? { window: true } : {}),
+      });
       if (params.session_id) engine.screenHeld.set(params.session_id, params.task_id ?? null);
       if (params.session_id)
         engine.publish(params.session_id, "computer.update", {

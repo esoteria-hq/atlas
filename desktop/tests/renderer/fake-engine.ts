@@ -221,6 +221,8 @@ export class FakeEngine extends FakeWorkEngine {
     asked: "show" | "take_over" | "hand_back";
     session: string | null;
     continued?: boolean;
+    /** Show Atlas's Chrome: the take over opens its window too. */
+    window?: true;
   }[] = [];
   readonly publishedFiles = this.cloud.publishedFiles;
   readonly homeProjects = this.cloud.homeProjects;

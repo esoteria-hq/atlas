@@ -137,18 +137,23 @@ export const stageDetail = (screen: ScreenState): string | null =>
 
 export interface PlaceWords {
   name: string;
-  /** The key that shows the browser for the user to watch, Atlas keeping it; null where the
-   * Screen draws it. */
-  show: string | null;
   takeOver: string;
   atlasHolds: string | null;
   watching: string | null;
-  /** While Show or Take over waits for the browser's window to open; null where the Screen draws
-   * it. */
+  /** While Show waits for the browser's window to open; null where there is no window. */
   opening: string | null;
   userHolds: string;
+  /** Held in a window Show opened, which Take over kept; null where there is no window. */
+  heldInWindow: string | null;
   signIn: string;
   signInHint: string;
+  /** The key that opens the place's browser in a window of its own for the user to watch, Atlas
+   * keeping it (#258's Show); null where there is none. */
+  showWindow: string | null;
+  /** The key on a hand-over card, after its step ended, that opens the Screen. */
+  open: string;
+  /** Said under the last picture while no browser runs for the task. */
+  closed: string | null;
 }
 
 const NO_BROWSER = "Atlas has no browser on this computer.";
@@ -156,50 +161,73 @@ const NO_BROWSER = "Atlas has no browser on this computer.";
 const PLACES: Record<BrowserPlace, PlaceWords> = {
   cloud_computer: {
     name: "Cloud computer",
-    show: null,
     takeOver: "Take over",
     atlasHolds: null,
     watching: null,
     opening: null,
     userHolds: "You're in control. Atlas waits until you hand back.",
+    heldInWindow: null,
     signIn:
       "Atlas needs you to sign in on the cloud computer. Take over, sign in, then hand it back and Atlas carries on.",
     signInHint: "Take over to sign in, then explicitly Hand back.",
+    showWindow: null,
+    open: "Open computer",
+    closed: null,
   },
   atlas_chrome: {
     name: "Atlas's browser",
-    show: "Show Atlas's browser",
     takeOver: "Take over",
-    atlasHolds: "Atlas's browser runs hidden on this computer.",
+    atlasHolds: null,
     watching:
       "Atlas's browser is open in its own window for you to watch, and Atlas keeps working in it. To click or type there yourself, press Take over first. The window closes once Atlas is done with it.",
     opening: "Opening Atlas's browser…",
-    userHolds:
+    userHolds: "You have Atlas's browser. Atlas waits until you press Hand back.",
+    heldInWindow:
       "You have Atlas's browser, in its own window. Atlas waits until you press Hand back.",
     signIn:
-      "Atlas needs you to sign in. Press Take over, sign in in the window that opens, then press Hand back so Atlas goes on.",
-    signInHint: "Press Take over to open Atlas's browser and sign in, then press Hand back.",
+      "Atlas needs you to sign in. Press Take over, sign in in Atlas's browser beside the chat, then press Hand back so Atlas goes on.",
+    signInHint: "Press Take over to sign in in Atlas's browser, then press Hand back.",
+    showWindow: "Show Atlas's browser",
+    open: "Open Atlas's browser",
+    closed: "Atlas's browser is closed. It opens again when Atlas browses.",
   },
   none: {
     name: "No browser",
-    show: null,
     takeOver: "Take over",
     atlasHolds: NO_BROWSER,
     watching: null,
     opening: null,
     userHolds: NO_BROWSER,
+    heldInWindow: null,
     signIn: "Atlas needs you to sign in, but it has no browser on this computer.",
     signInHint: NO_BROWSER,
+    showWindow: null,
+    open: "Open computer",
+    closed: null,
   },
 };
 
 export const placeWords = (browser: BrowserPlace | null): PlaceWords => PLACES[browser ?? UNSAID];
 
-export const drawsScreen = (screen: Pick<ScreenState, "browser">): boolean =>
+/** A cloud computer's whole desktop (noVNC), or Atlas's Chrome's page (page frames). */
+export type Picture = "desktop" | "page";
+
+const PICTURES: Record<BrowserPlace, Picture | null> = {
+  cloud_computer: "desktop",
+  atlas_chrome: "page",
+  none: null,
+};
+
+/** What the Screen draws where Atlas browses, if anything. */
+export const pictureOf = (screen: Pick<ScreenState, "browser">): Picture | null =>
+  PICTURES[screen.browser];
+
+/** Teaching, the route line and the cloud computer's title are a cloud computer's alone. */
+export const isCloudComputer = (screen: Pick<ScreenState, "browser">): boolean =>
   screen.browser === "cloud_computer";
 
 export function routeWords(screen: ScreenState): string | null {
-  if (!drawsScreen(screen)) return null;
+  if (!isCloudComputer(screen)) return null;
   if (!screen.available || screen.lifecycle !== "ready") return null;
   return screen.route === "mac" ? "Browsing from your Mac's connection" : "Browsing from the cloud";
 }

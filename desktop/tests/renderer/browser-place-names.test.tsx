@@ -114,7 +114,7 @@ describe("a sign-in's stuck card says the place's own words", () => {
     ],
     [
       "atlas_chrome",
-      "Atlas needs you to sign in. Press Take over, sign in in the window that opens, then press Hand back so Atlas goes on.",
+      "Atlas needs you to sign in. Press Take over, sign in in Atlas's browser beside the chat, then press Hand back so Atlas goes on.",
       "Take over",
     ],
     ["none", "Atlas needs you to sign in, but it has no browser on this computer.", "Take over"],

@@ -2,6 +2,8 @@
 import type { Clipped, ScreenView, ViewStatus } from "../../src/renderer/app/screen/screen-view";
 
 export interface Drawn {
+  /** Which view drew it: noVNC's for a cloud computer's desktop, or the page view's. */
+  picture: "desktop" | "page";
   url: string;
   protocols: string[];
   /** The stream drops, as when the cloud computer goes away. */
@@ -17,33 +19,41 @@ export interface Drawn {
 /** Every view drawn since the test began, oldest first. */
 export const drawn: Drawn[] = [];
 
-export function openScreenView(_target: HTMLElement, url: string, protocols: string[]): ScreenView {
-  const view: Drawn = {
-    url,
-    protocols,
-    closed: () => undefined,
-    status: () => undefined,
-    clipped: () => undefined,
-    disconnected: false,
-    viewOnly: true,
-  };
-  drawn.push(view);
-  return {
-    canvas: null,
-    setViewOnly: (viewOnly) => {
-      view.viewOnly = viewOnly;
-    },
-    disconnect: () => {
-      view.disconnected = true;
-    },
-    onClosed: (listener) => {
-      view.closed = listener;
-    },
-    onStatus: (listener) => {
-      view.status = listener;
-    },
-    onClipped: (listener) => {
-      view.clipped = listener;
-    },
+function drawing(picture: Drawn["picture"]) {
+  return (_target: HTMLElement, url: string, protocols: string[]): ScreenView => {
+    const view: Drawn = {
+      picture,
+      url,
+      protocols,
+      closed: () => undefined,
+      status: () => undefined,
+      clipped: () => undefined,
+      disconnected: false,
+      viewOnly: true,
+    };
+    drawn.push(view);
+    return {
+      canvas: null,
+      setViewOnly: (viewOnly) => {
+        view.viewOnly = viewOnly;
+      },
+      disconnect: () => {
+        view.disconnected = true;
+      },
+      onClosed: (listener) => {
+        view.closed = listener;
+      },
+      onStatus: (listener) => {
+        view.status = listener;
+      },
+      onClipped: (listener) => {
+        view.clipped = listener;
+      },
+    };
   };
 }
+
+export const openScreenView = drawing("desktop");
+
+/** Stands in for page-view.ts (dom-setup.ts mocks it with this). */
+export const openPageView = drawing("page");

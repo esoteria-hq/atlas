@@ -1,14 +1,17 @@
-// Drawing a cloud computer's screen into an element through the engine's /screen socket and noVNC.
+// Drawing where Atlas browses into an element through the engine's /screen socket: a cloud
+// computer's desktop with noVNC, or Atlas's Chrome's page with the page view.
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { type EngineClient, reason } from "../../api";
 import type { Screen } from "../../store/screen";
 import type { openScreenView, ScreenView } from "./screen-view";
+import type { Picture } from "./screen-words";
 import { attempt } from "../../lib/attempt";
 import { oneTimer } from "../../lib/timers";
 
 const RECONNECT_MS = 2_000;
 
-const loadScreenView = () => import("./screen-view");
+const loadView = (picture: Picture) =>
+  picture === "page" ? import("./page-view") : import("./screen-view");
 
 interface Opened {
   socket: Awaited<ReturnType<EngineClient["screenSocket"]>>;
@@ -18,6 +21,7 @@ interface Opened {
 async function openStream(
   engine: EngineClient,
   { sessionId, taskId }: { sessionId: string | null; taskId: string | null },
+  picture: Picture,
   draw: (opened: Opened) => void,
 ) {
   const { ticket } = await engine.request("screen.open", {
@@ -26,18 +30,18 @@ async function openStream(
     task_id: taskId,
   });
   const socket = await engine.screenSocket(ticket);
-  const { openScreenView } = await loadScreenView();
+  const { openScreenView } = await loadView(picture);
   draw({ socket, openScreenView });
 }
 
-/** `onView` must be stable across renders. Returns why it couldn't draw, until it does, and the
- * view drawing now. */
+/** Draws `picture` (nothing while null). `onView` must be stable across renders. Returns why it
+ * couldn't draw, until it does, and the view drawing now. */
 export function useScreenStream(
   engine: EngineClient,
   screen: Screen,
   of: { sessionId: string | null; taskId: string | null },
   target: RefObject<HTMLDivElement | null>,
-  active: boolean,
+  picture: Picture | null,
   { shared, onView }: { shared: boolean; onView?: (view: ScreenView) => void },
 ): { problem: string | null; view: RefObject<ScreenView | null> } {
   const view = useRef<ScreenView | null>(null);
@@ -45,7 +49,7 @@ export function useScreenStream(
   const { sessionId, taskId } = of;
 
   useEffect(() => {
-    if (!active) return;
+    if (!picture) return;
     let stopped = false;
     let drawn: ScreenView | null = null;
     const retry = oneTimer();
@@ -67,7 +71,7 @@ export function useScreenStream(
         }
         setProblem(null);
       };
-      const done = await attempt(openStream(engine, { sessionId, taskId }, show));
+      const done = await attempt(openStream(engine, { sessionId, taskId }, picture, show));
       if (done.ok || stopped) return;
       setProblem(reason(done.error));
       again();
@@ -80,6 +84,6 @@ export function useScreenStream(
       view.current = null;
       if (screen.$drawing.get() === mine) screen.$drawing.set(null);
     };
-  }, [engine, screen, target, active, sessionId, taskId, shared, onView]);
+  }, [engine, screen, target, picture, sessionId, taskId, shared, onView]);
   return { problem, view };
 }

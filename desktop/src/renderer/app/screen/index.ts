@@ -1,14 +1,15 @@
 // The Screen: the user's cloud computer live, in the side pane or beside a page's task.
-export { ScreenBody, ScreenPane, ScreenTeaching } from "./ScreenPane";
+export { ScreenBody, ScreenPane, ScreenTeaching, ShowWindowKey } from "./ScreenPane";
 export { ScreenPreview } from "./ScreenPreview";
 export {
   type Ask,
   askIn,
   cloudComputerUse,
   controlWords,
-  drawsScreen,
+  isCloudComputer,
   helpsOnCloudComputer,
   onCloudComputer,
+  pictureOf,
   type PlaceWords,
   placeWords,
   routeWords,

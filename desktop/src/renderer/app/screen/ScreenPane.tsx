@@ -11,7 +11,9 @@ import { useScreenStream } from "./screen-stream";
 import type { ScreenView } from "./screen-view";
 import {
   clipWords,
-  drawsScreen,
+  isCloudComputer,
+  type Picture,
+  pictureOf,
   type PlaceWords,
   placeWords,
   routeWords,
@@ -32,8 +34,25 @@ export function ScreenTeaching({ engine, screen }: { engine: EngineClient; scree
   const state = useStore(screen.$screen);
   const sessionId = state.sessionId;
   const started = useTeachingStarted(screen);
-  return sessionId && drawsScreen(state) ? (
+  return sessionId && isCloudComputer(state) ? (
     <TeachingButton key={sessionId} engine={engine} sessionId={sessionId} onStart={started} />
+  ) : null;
+}
+
+/** Show Atlas's browser (#258): its window opens for the user to watch, Atlas keeping it. */
+export function ShowWindowKey({ screen }: { screen: Screen }) {
+  const state = useStore(screen.$screen);
+  const words = placeWords(state.browser);
+  return words.showWindow && state.holder !== "user" ? (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      disabled={state.opening}
+      onClick={() => void screen.showBrowser()}
+    >
+      {words.showWindow}
+    </Button>
   ) : null;
 }
 
@@ -41,15 +60,17 @@ function useScreenDrawing(
   engine: EngineClient,
   screen: Screen,
   target: RefObject<HTMLDivElement | null>,
-  active: boolean,
-): { trouble: string | null; clipNote: string | null } {
+  picture: Picture | null,
+): { trouble: string | null; note: string | null } {
   const state = useStore(screen.$screen);
   const [clipNote, setClipNote] = useState<string | null>(null);
+  const [closed, setClosed] = useState(false);
   const onView = (view: ScreenView) => {
     view.setViewOnly(screen.$screen.get().holder !== "user");
     view.onClipped((way, typed, whole) => setClipNote(clipWords(way, typed, whole)));
+    view.onStatus((status) => setClosed(status.chrome === "closed"));
   };
-  const { problem, view } = useScreenStream(engine, screen, state, target, active, {
+  const { problem, view } = useScreenStream(engine, screen, state, target, picture, {
     shared: true,
     onView,
   });
@@ -62,7 +83,8 @@ function useScreenDrawing(
   if (trouble && clipNote) setClipNote(null);
 
   useEffect(() => view.current?.setViewOnly(state.holder !== "user"), [view, state.holder]);
-  return { trouble, clipNote: trouble ? null : clipNote };
+  const closedNote = closed ? placeWords(state.browser).closed : null;
+  return { trouble, note: trouble ? null : (clipNote ?? closedNote) };
 }
 
 export function ScreenBody({
@@ -76,10 +98,10 @@ export function ScreenBody({
 }) {
   const state = useStore(screen.$screen);
   const target = useRef<HTMLDivElement>(null);
-  const draws = drawsScreen(state);
-  const { trouble, clipNote } = useScreenDrawing(engine, screen, target, draws);
+  const picture = pictureOf(state);
+  const { trouble, note } = useScreenDrawing(engine, screen, target, picture);
   const words = placeWords(state.browser);
-  if (!draws)
+  if (!picture)
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         <p
@@ -90,7 +112,7 @@ export function ScreenBody({
         </p>
       </div>
     );
-  const foot = trouble ?? clipNote ?? (state.holder === "user" ? words.userHolds : null);
+  const foot = trouble ?? note ?? (state.holder === "user" ? words.userHolds : null);
   const route = routeWords(state);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -122,10 +144,20 @@ export function ScreenBody({
 export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: Screen }) {
   const state = useStore(screen.$screen);
   const target = useRef<HTMLDivElement>(null);
-  const draws = drawsScreen(state);
-  const { trouble, clipNote } = useScreenDrawing(engine, screen, target, state.showing && draws);
+  const picture = pictureOf(state);
+  const { trouble, note } = useScreenDrawing(
+    engine,
+    screen,
+    target,
+    state.showing ? picture : null,
+  );
   const words = placeWords(state.browser);
-  const status = draws ? (trouble ?? clipNote ?? state.text) : hiddenLine(state, words, trouble);
+  const status =
+    picture === "page"
+      ? (trouble ?? note ?? watchLine(state, words) ?? state.text)
+      : picture
+        ? (trouble ?? note ?? state.text)
+        : hiddenLine(state, words, trouble);
   const tasks = useTasks({ sessionId: state.sessionId }).data?.tasks ?? [];
   const waiting = tasks.some(
     (t) =>
@@ -154,7 +186,7 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
       <header className="screen-head">
         <div className="min-w-0">
           <p className="screen-title">
-            {state.pageTitle ?? (draws ? "The cloud computer" : words.name)}
+            {state.pageTitle ?? (isCloudComputer(state) ? "The cloud computer" : words.name)}
           </p>
           {state.pageUrl && <p className="screen-url">{state.pageUrl}</p>}
         </div>
@@ -165,33 +197,22 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
               Hand back
             </Button>
           ) : (
-            <>
-              {words.show && (
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={state.opening}
-                  onClick={() => void screen.showBrowser()}
-                >
-                  {words.show}
-                </Button>
-              )}
-              <Button
-                type="button"
-                size="sm"
-                disabled={state.opening}
-                onClick={() => void screen.takeOver(waiting)}
-              >
-                {words.takeOver}
-              </Button>
-            </>
+            <Button
+              type="button"
+              size="sm"
+              disabled={state.opening}
+              onClick={() => void screen.takeOver(waiting)}
+            >
+              {words.takeOver}
+            </Button>
           )}
+          <ShowWindowKey screen={screen} />
           <Button type="button" variant="ghost" size="sm" onClick={screen.close}>
             Close
           </Button>
         </div>
       </header>
-      {draws && <div ref={target} className="screen-view" data-holder={state.holder} />}
+      {picture && <div ref={target} className="screen-view" data-holder={state.holder} />}
       {status && (
         <p className="screen-status" role="status">
           {status}
@@ -202,13 +223,15 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
   );
 }
 
-function hiddenLine(
-  { holder, watching, opening }: Pick<ScreenState, "holder" | "watching" | "opening">,
-  words: PlaceWords,
-  trouble: string | null,
-) {
-  if (trouble) return trouble;
+type Watched = Pick<ScreenState, "holder" | "watching" | "opening">;
+
+/** #258's lines for a window shown to watch: Opening while it opens, then watching. */
+function watchLine({ holder, watching, opening }: Watched, words: PlaceWords) {
   if (opening && words.opening) return words.opening;
   if (holder === "user") return words.userHolds;
-  return (watching && words.watching) || words.atlasHolds;
+  return (watching && words.watching) || null;
+}
+
+function hiddenLine(state: Watched, words: PlaceWords, trouble: string | null) {
+  return trouble ?? watchLine(state, words) ?? words.atlasHolds;
 }
