@@ -3,7 +3,7 @@ reached with the user's own key, which the key file (or the engine's environment
 provider's name (`provider_keys`). config.yaml's `image_model:` names one of `CHOICES` by its id;
 Settings › Image lists them in order. A new one is one `ImageModel` here and its provider's request
 in `integrations.image_providers`
-(docs/adr/2026-11-02-atlas-makes-pictures-with-openais-image-model.md)."""
+(docs/adr/2026-12-07-the-user-picks-who-makes-atlass-pictures.md)."""
 
 import logging
 from dataclasses import dataclass
@@ -19,7 +19,7 @@ type Ratio = Literal["1:1", "4:3", "3:4", "16:9", "9:16"]
 RATIOS: tuple[Ratio, ...] = ("1:1", "4:3", "3:4", "16:9", "9:16")
 
 # The companies the user may bring a key to for pictures, by the id Atlas knows each by.
-type ProviderId = Literal["openai"]
+type ProviderId = Literal["openai", "gemini", "xai", "bfl", "openrouter"]
 
 
 @dataclass(frozen=True)
@@ -52,14 +52,27 @@ class TokenPrice:
         return float(total / _PER_MILLION)
 
 
-type Price = TokenPrice
+@dataclass(frozen=True)
+class PicturePrice:
+    """A list price in USD for one picture of about a megapixel, and for each reference picture
+    it is made from."""
+
+    picture: Decimal
+    reference: Decimal = Decimal(0)
+
+    def cost(self, references: int) -> float:
+        return float(self.picture + references * self.reference)
+
+
+type Price = TokenPrice | PicturePrice
 
 
 @dataclass(frozen=True)
 class ImageModel:
     """One of `provider`'s models, `model` being the provider's own id for it, at its list
-    `price` (`read` is the date it was read). `references` is the most pictures one call makes
-    a picture from (0: none); `cannot` says in the user's words what it can't do, for its card."""
+    `price` (`read` is the date it was read); each makes every one of `RATIOS`. `references` is
+    the most pictures one call makes a picture from. `cannot` says in the user's words what it
+    can't do or asks first, for its card."""
 
     id: str
     name: str
@@ -68,7 +81,6 @@ class ImageModel:
     price: Price
     read: str
     references: int
-    ratios: tuple[Ratio, ...] = RATIOS
     cannot: str = ""
 
     @property
@@ -77,6 +89,14 @@ class ImageModel:
 
 
 OPENAI = ImageProvider("openai", "OpenAI", "OPENAI_API_KEY", "https://platform.openai.com/api-keys")
+GEMINI = ImageProvider(
+    "gemini", "Google Gemini", "GEMINI_API_KEY", "https://aistudio.google.com/apikey"
+)
+XAI = ImageProvider("xai", "xAI", "XAI_API_KEY", "https://console.x.ai")
+BFL = ImageProvider("bfl", "Black Forest Labs", "BFL_API_KEY", "https://dashboard.bfl.ai")
+OPENROUTER = ImageProvider(
+    "openrouter", "OpenRouter", "OPENROUTER_API_KEY", "https://openrouter.ai/settings/keys"
+)
 
 # developers.openai.com/api/docs/pricing. A model has no text output rate listed; any output
 # token is billed here at the picture rate.
@@ -86,11 +106,70 @@ GPT_IMAGE_2 = ImageModel(
     OPENAI,
     "gpt-image-2",
     TokenPrice(Decimal("5.00"), Decimal("8.00"), Decimal("30.00")),
-    read="2026-11-02",
+    read="2026-12-07",
     references=16,
+    cannot="OpenAI may ask you to verify your organization before it makes pictures.",
+)
+# aistudio.google.com/docs/pricing: $0.0336 a 1K picture; a reference of about 1,032 tokens at
+# $1.50 per 1M input tokens is about $0.0016.
+NANO_BANANA = ImageModel(
+    "gemini-nano-banana-2.1",
+    "Nano Banana 2.1",
+    GEMINI,
+    "gemini-nano-banana-2.1",
+    PicturePrice(Decimal("0.0336"), Decimal("0.0016")),
+    read="2026-12-07",
+    references=14,
+    cannot="Needs billing turned on in Google's AI Studio. Every picture carries Google's "
+    "SynthID watermark.",
+)
+# docs.grok.com/developers/pricing and the 2026-11-02 migration notice: $0.04 a 1K picture at low
+# quality, $0.01 more for each picture it is made from.
+GROK_IMAGINE = ImageModel(
+    "xai-grok-imagine-image-2.0",
+    "Grok Imagine 2.0",
+    XAI,
+    "grok-imagine-image-2.0",
+    PicturePrice(Decimal("0.04"), Decimal("0.01")),
+    read="2026-12-07",
+    references=5,
+    cannot="Makes JPEG pictures, from at most 5 reference pictures.",
+)
+# bfl.ai/pricing: $0.03 a 1 MP picture in quality mode, the same made from references (half price
+# 2026-12-03 to 12-17, then a quarter off to 12-31; each call's answer says its own cost).
+FLUX_3_1 = ImageModel(
+    "bfl-flux-3.1-image",
+    "FLUX 3.1",
+    BFL,
+    "flux-3.1-image",
+    PicturePrice(Decimal("0.03")),
+    read="2026-12-07",
+    references=10,
+    cannot="Needs prepaid credits on your Black Forest Labs account.",
+)
+# openrouter.ai/api/v1/images/models: Google's model at Google's price; each answer says what
+# OpenRouter charged.
+OPENROUTER_NANO_BANANA = ImageModel(
+    "openrouter-gemini-nano-banana-2.1",
+    "Nano Banana 2.1",
+    OPENROUTER,
+    "google/gemini-nano-banana-2.1",
+    PicturePrice(Decimal("0.0336"), Decimal("0.0016")),
+    read="2026-12-07",
+    references=14,
+    cannot="Needs credits on your OpenRouter account.",
 )
 
-CHOICES: tuple[ImageModel, ...] = (GPT_IMAGE_2,)
+CHOICES: tuple[ImageModel, ...] = (
+    GPT_IMAGE_2,
+    NANO_BANANA,
+    GROK_IMAGINE,
+    FLUX_3_1,
+    OPENROUTER_NANO_BANANA,
+)
+PROVIDERS: tuple[ImageProvider, ...] = tuple(model.provider for model in CHOICES)
+# The most reference pictures any of them makes a picture from.
+MOST_REFERENCES = max(model.references for model in CHOICES)
 # The one used where config.yaml chooses none but its key is there, as before Settings › Image.
 UNCHOSEN: ImageModel = GPT_IMAGE_2
 
@@ -98,6 +177,11 @@ UNCHOSEN: ImageModel = GPT_IMAGE_2
 def choice(model_id: str) -> ImageModel | None:
     """The model `model_id` names among `CHOICES`; None for an id Atlas doesn't know."""
     return next((model for model in CHOICES if model.id == model_id), None)
+
+
+def provider(provider_id: str) -> ImageProvider | None:
+    """The provider `provider_id` names among `PROVIDERS`; None for one Atlas doesn't know."""
+    return next((each for each in PROVIDERS if each.id == provider_id), None)
 
 
 def chosen() -> ImageModel | None:
@@ -109,6 +193,11 @@ def chosen() -> ImageModel | None:
     if model is None:
         logger.warning("image_model %r is no model Atlas knows", named)
     return model
+
+
+def choose(model: ImageModel) -> None:
+    """Make pictures with `model` from now on."""
+    config.save_value("image_model", model.id)
 
 
 def in_use() -> ImageModel | None:
