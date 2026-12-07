@@ -11,6 +11,7 @@ import type {
 import { WAIT_MEANINGS } from "../../contract/generated";
 import type { CardPart } from "../store/chat";
 import { stuckParts, useApprovals, waitingParts } from "../store/approvals";
+import { useToday } from "../lib/use-now";
 import { useOutOfReachSince, useReachNow } from "../store/reach";
 import { $whyDismissed, leavingNeed } from "../store/dismiss-reasons";
 import { lostAppOf } from "../app/approvals/lost-app";
@@ -90,7 +91,7 @@ const startOfToday = (now: Date) =>
   new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000;
 
 /** A waiting card's group: drafted today, or earlier. */
-export function yesWhen(card: Pick<ApprovalCard, "proposed_at">, now = new Date()): NeedWhen {
+export function yesWhen(card: Pick<ApprovalCard, "proposed_at">, now: Date): NeedWhen {
   return card.proposed_at >= startOfToday(now) ? "today" : "whenever";
 }
 
@@ -152,7 +153,7 @@ export function needsOf({
   works,
   connectors = [],
   customs = [],
-  now = new Date(),
+  now,
   connectorsReadAt = now.getTime() / 1000,
   customsReadAt = connectorsReadAt,
   leaving = null,
@@ -164,7 +165,7 @@ export function needsOf({
   connectors?: readonly Connector[];
   /** The custom connections, which hold a card through one of them the same way. */
   customs?: readonly McpConnectionView[];
-  now?: Date;
+  now: Date;
   /** When `connectors` were read, in seconds: a returned card says its app is back only from a
    * read made after it came back. */
   connectorsReadAt?: number;
@@ -307,6 +308,7 @@ export function useNeeds(): {
   const connectors = connectorsRead.data?.connectors;
   const customsRead = useCustomMcp();
   const customs = customsRead.data?.connections;
+  const today = useToday();
   // On its own line: read inside the list's making, React's compiler couldn't keep the list between
   // draws.
   const asked = useStore($whyDismissed);
@@ -317,6 +319,7 @@ export function useNeeds(): {
     works: read.data?.cards ?? [],
     connectors,
     customs,
+    now: today,
     connectorsReadAt: connectorsRead.dataUpdatedAt / 1000,
     customsReadAt: customsRead.dataUpdatedAt / 1000,
     leaving,

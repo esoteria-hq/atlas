@@ -5,7 +5,7 @@ import { useAtlasBalance } from "../../api/atlas-balance";
 import { Skeleton } from "../../components/page";
 import { dollars } from "../../lib/dollars";
 import { whenOf } from "../../lib/time";
-import { useNow } from "../../lib/use-now";
+import { useMinute } from "../../lib/use-now";
 import { Button } from "../../components/ui/button";
 import { Group, NOTE, Row, ROWS, VALUE } from "./settings-parts";
 
@@ -26,7 +26,7 @@ const SIGNS: Readonly<Record<BalanceEntryKind, string>> = {
 export function AtlasBalanceSection() {
   const read = useAtlasBalance();
   const balance = read.data;
-  const now = new Date(useNow(60_000));
+  const now = useMinute();
   if (balance === null) return null;
   return (
     <>

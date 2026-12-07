@@ -108,7 +108,7 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
           />
         </PageHead>
       }
-      line={<PageLine read={read} short={short} remind={remind} onFix={fix} />}
+      line={<PageLine read={read} short={short} remind={remind} now={now} onFix={fix} />}
     >
       {!page ? (
         read.isError ? null : (
@@ -288,16 +288,17 @@ function PageLine({
   read,
   short,
   remind,
+  now,
   onFix,
 }: {
   read: ReturnType<typeof useRolodexPage>;
   short: string;
   remind: ReturnType<typeof useReminder>;
+  now: number;
   onFix: () => void;
 }) {
   const navigator = useNavigator();
   const background = useBackground();
-  const now = useNow(60_000);
   const zone = useRepZone();
   const page = read.data ?? null;
   const meeting = useMeetingWith(page, now);

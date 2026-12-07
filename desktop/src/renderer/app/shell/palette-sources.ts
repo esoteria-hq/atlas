@@ -23,7 +23,7 @@ import {
   useEveryAreaStarts,
   useStartStarter,
 } from "../work";
-import { useNow } from "../../lib/use-now";
+import { useMinute } from "../../lib/use-now";
 import { EVERY_PAGE } from "./nav";
 import type { PaletteRow } from "./palette-rows";
 
@@ -120,7 +120,7 @@ function usePeopleRows(typed: string): PaletteRow[] {
 const PEOPLE_FOUND = 20;
 
 function useMeetingRows(): PaletteRow[] {
-  const [from, to] = dayWindow(new Date(useNow(60_000)));
+  const [from, to] = dayWindow(useMinute());
   const meetings = useMeetings(from, to).data?.meetings ?? [];
   return meetings.map((m) => ({
     key: `meeting:${m.id}`,

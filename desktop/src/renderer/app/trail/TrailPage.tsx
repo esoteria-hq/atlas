@@ -40,7 +40,7 @@ import {
   troubleSaid,
 } from "./trail-words";
 import { after } from "../../lib/timers";
-import { useNow } from "../../lib/use-now";
+import { useMinute } from "../../lib/use-now";
 import { FinancialLine } from "../approvals";
 
 const SAY_MATCHES_MS = 400;
@@ -71,9 +71,10 @@ export function TrailPage() {
         : []
       : null;
   const asked = !openFile && nav.id ? nav.id : null;
-  const shown = records.filter((record) => inTab(record, tab) && matches(record, find));
+  const now = useMinute();
+  const shown = records.filter((record) => inTab(record, tab, now) && matches(record, find));
   useSeenOnLeaving(shown);
-  useWholeMonth(trail, tab !== "all");
+  useWholeMonth(trail, tab !== "all", now);
   const links = useLinks();
   const { open, openRun, closeRun, closeFile, receipt, closeReceipt } = useOpening(tab, records);
   const receiptOf = receipt
@@ -447,10 +448,9 @@ function Earlier({ trail, offline }: { trail: ReturnType<typeof useTrail>; offli
   );
 }
 
-function useWholeMonth(trail: ReturnType<typeof useTrail>, door: boolean) {
+function useWholeMonth(trail: ReturnType<typeof useTrail>, door: boolean, now: Date) {
   const pages = trail.data?.pages;
   const oldest = pages?.at(-1)?.records.at(-1)?.at;
-  const now = new Date(useNow(60_000));
   const month = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   const more =
     door && trail.hasNextPage && !trail.isFetching && !!oldest && Date.parse(oldest) >= month;

@@ -3,12 +3,13 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setPressUndoMs, undoHeard } from "../../src/renderer/store/voice";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import type { MainWindowPage } from "../../src/preload/bridge";
 import { FakeEngine } from "./fake-engine";
 import { atlasWork } from "./fake-atlas-work";
 import { moreItems, openCard, openMainWindow, pickMore, railTo, rowOf } from "./open-main-window";
+import { wait } from "./open-session";
 import {
   NOW,
   INVITE,
@@ -664,5 +665,25 @@ describe("the keyboard on Needs you (Apple HIG)", () => {
 
     const email = await screen.findByRole("region", { name: EMAIL.summary });
     await waitFor(() => expect(email.contains(document.activeElement)).toBe(true));
+  });
+});
+
+describe("the day a card was drafted", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("moves a card drafted today to Whenever once midnight passes, the page left open", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 9, 14, 23, 59, 30));
+    const drafted = new Date(2026, 9, 14, 23, 40).getTime() / 1000;
+    await openApprovals([{ ...EMAIL, proposed_at: drafted }]);
+    const group = (label: string) => screen.queryByRole("region", { name: label });
+    expect(within(group("Today") as HTMLElement).getByText(EMAIL.summary)).toBeInTheDocument();
+
+    await wait(60_000);
+
+    expect(group("Today")).toBeNull();
+    expect(within(group("Whenever") as HTMLElement).getByText(EMAIL.summary)).toBeInTheDocument();
   });
 });

@@ -13,12 +13,12 @@ import { useConnectorsStore } from "../../store/connectors";
 import { useRovingList } from "../../components/use-roving-list";
 import { bringIntoView } from "../../lib/scroll-into-view";
 import { cn } from "../../lib/utils";
+import { useMinute } from "../../lib/use-now";
 import { CATALOG_GRID, ConnectorMark, OFFLINE, StatusWords } from "./connector-parts";
 import { customLost } from "../../api/custom-mcp";
 import { cardStatus, connectedLine, customStatus, readWhen } from "./connector-words";
 import { notesCheck } from "./mcp-notes-check";
 import { useDisconnect } from "./use-disconnect";
-import { useNow } from "../../lib/use-now";
 
 /**
  * A connected card's key; a custom connection's is marked apart so it never meets a built-in app's.
@@ -52,7 +52,7 @@ export function ConnectedList({
 }) {
   const held = useStore(useConnectorsStore().$held);
   const { undo } = useDisconnect();
-  const now = new Date(useNow(60_000));
+  const now = useMinute();
   const { ref, onKeyDown, onFocus } = useRovingList<HTMLDivElement>({
     fromRest: true,
     columns: true,

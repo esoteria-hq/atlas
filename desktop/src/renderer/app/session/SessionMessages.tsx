@@ -17,6 +17,7 @@ import { Button } from "../../components/ui/button";
 import { isLong } from "../../components/long-list";
 import { scrollerOf } from "../../lib/scroll-into-view";
 import { whenOf } from "../../lib/time";
+import { useMinute } from "../../lib/use-now";
 import { READ_COLUMN } from "../../components/page";
 import { cn } from "../../lib/utils";
 import type { RateRequest } from "../../store/chat-rating";
@@ -161,7 +162,7 @@ export function SessionMessages({
       {first && !hasOlder && (
         <p className="m-0 self-center text-[max(10px,0.6875rem)] tracking-[0.04em] text-ink-3">
           <span className="sr-only">You asked </span>
-          {askedWhen(first.sentAt)}
+          <AskedWhen at={first.sentAt} />
         </p>
       )}
     </>
@@ -299,8 +300,8 @@ function ratingOf(
   return { value: reply.rating, set: (rating) => onRate({ replyId: reply.id, askedId, rating }) };
 }
 
-function askedWhen(sentAt: number): string {
-  const when = whenOf(sentAt);
+function AskedWhen({ at }: { at: number }) {
+  const when = whenOf(at, useMinute());
   return when.charAt(0).toUpperCase() + when.slice(1);
 }
 

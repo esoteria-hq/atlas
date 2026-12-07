@@ -10,6 +10,7 @@ import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { cap } from "../../lib/words";
+import { useMinute } from "../../lib/use-now";
 import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
 import { ConnectFlow, useLanded, useSignInWait } from "./ConsentSheet";
@@ -26,7 +27,6 @@ import { allowed, ALWAYS_ASKS, HELD_FOR, OPENS, statusOf } from "./connector-wor
 import { ConfirmDisconnect, ManagePanel } from "./manage-panel";
 import { SourceMonitoring } from "./SourceMonitoring";
 import { useDisconnect } from "./use-disconnect";
-import { useNow } from "../../lib/use-now";
 import { GitHubRepositories } from "../settings";
 
 const WHEN_BACK = "Atlas hasn't answered yet.";
@@ -48,7 +48,7 @@ export function ManageSheet({
   const landed = useLanded(onClose);
   const products = allowed(c);
   const lost = needsYou(c);
-  const now = new Date(useNow(60_000));
+  const now = useMinute();
   const facts: Fact[] = [
     ["check", "Status", statusOf(c, offline, now)],
     ...(c.status === "on" && c.note ? [["info", "Note", c.note] as const] : []),
