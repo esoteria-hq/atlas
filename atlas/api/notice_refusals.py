@@ -1,7 +1,5 @@
 """A receiver's refusal of a notice, kept for Admins (`store.notices`) and logged, never with the
-notice's content, then answered as the receiver always answered it. One past the hour's most kept
-on its route is neither kept nor logged, only counted: the count is said before the route's next
-line."""
+notice's content, then answered as the receiver always answered it."""
 
 import logging
 import sqlite3
@@ -16,8 +14,6 @@ from atlas.store import notices
 
 logger = logging.getLogger(__name__)
 
-# How many refusals each provider's route had past the hour's most, since its last line; its
-# unknown routes, which share one cap, under None.
 _dropped: Counter[tuple[str, str | None]] = Counter()
 
 
@@ -67,14 +63,12 @@ def note(
             dropped,
             provider,
             "unknown routes" if unknown else named,
-            notices.MOST_AN_HOUR,
+            notices.MOST_KEPT_AN_HOUR_ON_A_ROUTE,
         )
     logger.warning("%s notice refused on %s: %s %s", provider, named, reason, detail)
 
 
 def in_logs(route: str) -> str:
-    """A route as a log line names it. A route is the address anyone can post to: its first four
-    characters tell routes apart."""
     return f"route {route[:4]}…"
 
 

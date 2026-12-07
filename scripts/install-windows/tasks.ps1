@@ -116,8 +116,6 @@ function Add-ServiceLog([string]$Name) {
   if (Test-Path $file) { Add-Log ((Get-Content $file -Tail 30) -join "`n") }
 }
 
-# Up once /health answers: 200 with the token EngineClient holds, or 401 once the user signed out
-# (the profile has no token); any answer without one.
 function Wait-Engine {
   $token = ""
   if ($script:EngineClient) { $token = Get-ClientField "token" $script:EngineClient }

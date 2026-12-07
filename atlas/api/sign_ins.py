@@ -640,5 +640,5 @@ def add_sign_in_routes(app: FastAPI, sign_ins: SignIns) -> None:
             Returned(code, state, error, error_description, admin_consent, company)
         )
         return HTMLResponse(
-            page.html(), status_code=page.status, headers=sign_in_return.PAGE_HEADERS
+            page.html(), status_code=page.status, headers=sign_in_return.LOCKED_DOWN_PAGE_HEADERS
         )

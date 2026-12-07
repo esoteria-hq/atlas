@@ -30,8 +30,7 @@ import { answer } from "./answer";
 const TIMEOUT_MS = 10_000;
 
 /** The Account; null with no server set up or a server with no gateway in front (the engine's
- * 404). A gateway out of reach, or any other answer, rejects, so nothing takes it for no
- * gateway. */
+ * 404). A gateway out of reach, or any other answer, rejects. */
 export async function readAccount(server: Connection | null): Promise<AccountView | null> {
   if (!server) return null;
   const response = await fetch(`${server.serverUrl}/account`, {
@@ -176,9 +175,8 @@ export function signOutDevice(server: Connection | null, deviceId: string): Prom
 }
 
 /** This computer's own Device, ended at the gateway as it signs out, or, on an engine no gateway
- * fronts, the engine's token. A desktop key never expires, so a server out of reach fails the
- * sign-out, nothing changed, and so does one with no sign-out to answer (404): its key would keep
- * working. A key the server no longer takes has nothing left to end. */
+ * fronts, the engine's token. A server out of reach fails the sign-out, nothing changed, and so
+ * does one with no sign-out to answer (404). A key the server no longer takes (401) resolves. */
 export async function signOutHere(server: Connection | null): Promise<void> {
   if (!server) return;
   const response = await fetch(`${server.serverUrl}/account/sign-out`, {

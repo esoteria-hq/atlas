@@ -119,7 +119,9 @@ def add_admin_link_routes(app: FastAPI, admin_links: AdminLinks) -> None:
         opens = await admin_links.open(token)
         if isinstance(opens, Page):
             return HTMLResponse(
-                opens.html(), status_code=opens.status, headers=sign_in_return.PAGE_HEADERS
+                opens.html(),
+                status_code=opens.status,
+                headers=sign_in_return.LOCKED_DOWN_PAGE_HEADERS,
             )
         return RedirectResponse(opens, status_code=303)
 

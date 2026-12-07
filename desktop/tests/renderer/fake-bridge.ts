@@ -147,7 +147,6 @@ export class FakeAccount {
   inviteFails = false;
   /** The Plan's read fails, likewise. */
   planFails = false;
-  /** The Account's read fails, likewise: a gateway in front, out of reach. */
   accountFails = false;
   /** How many times the user asked for their invite's phone page by email. */
   invitesEmailed = 0;

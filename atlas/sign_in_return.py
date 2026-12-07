@@ -158,9 +158,7 @@ class Page:
         )
 
 
-# How a browser may hold a `Page`, which can show a one-time link: it runs nothing on it, frames
-# it nowhere, reads it only as HTML, keeps no copy and sends no address on from it.
-PAGE_HEADERS = {
+LOCKED_DOWN_PAGE_HEADERS = {
     "Content-Security-Policy": "; ".join(
         (
             "default-src 'none'",

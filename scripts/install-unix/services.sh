@@ -232,8 +232,6 @@ engine_log_tail() {
   fi
 }
 
-# Up once /health answers: 200 with the token engine_client holds, or 401 once the user signed
-# out (the profile has no token); any answer without one.
 wait_for_engine() {
   token=""
   [ -n "$engine_client" ] && token=$(client_field token "$engine_client")

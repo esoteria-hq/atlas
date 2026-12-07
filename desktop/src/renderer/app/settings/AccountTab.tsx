@@ -324,8 +324,6 @@ function SignOut() {
   const account = useAccountView();
   const selfHosted = useSelfHosted();
   const computer = useEngineComputer();
-  // With no gateway answering for the Account, the engine's sign-out ends the one key every
-  // computer `atlas connect` set up shares.
   const everyComputer = selfHosted || (account.isSuccess && account.data === null);
   const [asking, setAsking] = useState(false);
   const [leaving, setLeaving] = useState(false);

@@ -44,7 +44,6 @@ export type SetUp =
       readonly phase: "failed";
       readonly code: number | null;
       readonly reason?: CantRunHere;
-      /** A packaged app that doesn't say which commit it was built from, so nothing ran. */
       readonly unstamped?: true;
     };
 

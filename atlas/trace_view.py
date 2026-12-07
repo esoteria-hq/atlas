@@ -80,8 +80,6 @@ def outline(database: sqlite3.Connection, run: runs.Run) -> str:
 
 
 def outlined(database: sqlite3.Connection, run: runs.Run) -> dict[str, Any]:
-    """`outline` as JSON: the run, each call's timings, usage, error and the tools it called by
-    name, and each tool call's name, timings and whether it worked."""
     return {
         "run": asdict(_wordless(run)),
         "calls": [
@@ -122,8 +120,6 @@ def outlined(database: sqlite3.Connection, run: runs.Run) -> dict[str, Any]:
 
 
 def _wordless(run: runs.Run) -> runs.Run:
-    """`run` without its detail and outcome reason, which can carry what Atlas said (a quiet
-    run's reason is its result)."""
     return replace(run, detail=None, outcome_reason=None)
 
 

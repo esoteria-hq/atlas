@@ -1,7 +1,6 @@
 """The notices apps send Atlas's receivers: each one refused before anything was read,
-kept 7 days with its provider, route and reason and never its content, at most `MOST_AN_HOUR` an
-hour on each route, since anyone can post one; and when each provider's last notice was taken,
-for the alarm that one went silent."""
+kept 7 days with its provider, route and reason and never its content; and when
+each provider's last notice was taken, for the alarm that one went silent."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -9,12 +8,7 @@ from dataclasses import dataclass
 from atlas.store.db import transaction
 
 KEEP_DAYS = 7
-# The most refusals kept in any hour on one route: a refused notice needs no token, so a flood of
-# them would otherwise fill the profile's disk. Each route has its own, so a flood to one hides no
-# refusal on another.
-MOST_AN_HOUR = 100
-# A receiver's answer to a route the profile never made: a sender can make up a new one for every
-# notice, so a provider's unknown routes share one hour's cap.
+MOST_KEPT_AN_HOUR_ON_A_ROUTE = 100
 UNKNOWN_ROUTE = 404
 
 
@@ -38,9 +32,9 @@ def refused(
     detail: str = "",
     now: float,
 ) -> bool:
-    """Keep a refusal, unless the last hour already kept `MOST_AN_HOUR` on its route (any unknown
-    route of its provider's, for an `UNKNOWN_ROUTE`); whether it was kept. The oldest past 7 days
-    go as it is kept."""
+    """Keep a refusal, unless the last hour already kept `MOST_KEPT_AN_HOUR_ON_A_ROUTE` on its
+    route (any unknown route of its provider's, for an `UNKNOWN_ROUTE`); whether it was kept. The
+    oldest past 7 days go as it is kept."""
     on_its_route = (
         ("status = ?", UNKNOWN_ROUTE)
         if status == UNKNOWN_ROUTE
@@ -52,7 +46,7 @@ def refused(
             f" AND {on_its_route[0]}",
             (now - 3600, provider, *on_its_route[1:]),
         ).fetchone()
-        if this_hour >= MOST_AN_HOUR:
+        if this_hour >= MOST_KEPT_AN_HOUR_ON_A_ROUTE:
             return False
         database.execute(
             "INSERT INTO rejected_notices (provider, route, reason, detail, status, received_at)"

@@ -116,12 +116,12 @@ def test_refused_notices_past_the_cap_are_counted_in_one_line_when_the_hour_is_o
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     with closing(connect()) as database, caplog.at_level(logging.WARNING):
-        for at in range(notices.MOST_AN_HOUR + 30):
+        for at in range(notices.MOST_KEPT_AN_HOUR_ON_A_ROUTE + 30):
             note(database, "slack", "f" * 32, "unknown binding", status=404, now=at)
         note(database, "slack", "f" * 32, "unknown binding", status=404, now=4000)
 
     said = [r.getMessage() for r in caplog.records if r.name == "atlas.api.notice_refusals"]
-    assert len(said) == notices.MOST_AN_HOUR + 2, said[-3:]
+    assert len(said) == notices.MOST_KEPT_AN_HOUR_ON_A_ROUTE + 2, said[-3:]
     assert said[-2] == (
         "30 more refused slack notices on unknown routes were dropped, past the 100 an hour kept"
     ), said[-2]
@@ -132,7 +132,7 @@ def test_routes_sharing_their_first_four_characters_count_their_dropped_refusals
 ) -> None:
     flooded, other = "abcd" + "1" * 28, "abcd" + "2" * 28
     with closing(connect()) as database, caplog.at_level(logging.WARNING):
-        for at in range(notices.MOST_AN_HOUR + 30):
+        for at in range(notices.MOST_KEPT_AN_HOUR_ON_A_ROUTE + 30):
             note(database, "slack", flooded, "bad signature", status=401, now=at)
         note(database, "slack", other, "bad signature", status=401, now=200)
         note(database, "slack", flooded, "bad signature", status=401, now=4000)
