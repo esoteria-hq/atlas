@@ -167,7 +167,6 @@ CHOICES: tuple[ImageModel, ...] = (
     FLUX_3_1,
     OPENROUTER_NANO_BANANA,
 )
-PROVIDERS: tuple[ImageProvider, ...] = tuple(model.provider for model in CHOICES)
 # The most reference pictures any of them makes a picture from.
 MOST_REFERENCES = max(model.references for model in CHOICES)
 # The one used where config.yaml chooses none but its key is there, as before Settings › Image.
@@ -179,9 +178,9 @@ def choice(model_id: str) -> ImageModel | None:
     return next((model for model in CHOICES if model.id == model_id), None)
 
 
-def provider(provider_id: str) -> ImageProvider | None:
-    """The provider `provider_id` names among `PROVIDERS`; None for one Atlas doesn't know."""
-    return next((each for each in PROVIDERS if each.id == provider_id), None)
+def of_provider(provider_id: ProviderId) -> ImageModel:
+    """The model Atlas makes pictures with at the provider `provider_id` names."""
+    return next(model for model in CHOICES if model.provider.id == provider_id)
 
 
 def chosen() -> ImageModel | None:
@@ -198,6 +197,12 @@ def chosen() -> ImageModel | None:
 def choose(model: ImageModel) -> None:
     """Make pictures with `model` from now on."""
     config.save_value("image_model", model.id)
+
+
+def forget() -> None:
+    """Choose no model: pictures go back to `UNCHOSEN` while its key is there."""
+    if config.setting("image_model") is not None:
+        config.save_line("image_model", "null")
 
 
 def in_use() -> ImageModel | None:
