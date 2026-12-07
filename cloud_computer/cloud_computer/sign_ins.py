@@ -144,23 +144,31 @@ class SignIns:
         async with self._writing:
             now = time.time()
             changed = False
-            for key, (cookie, seen) in changes.cookies.items():
+            for key, change in changes.cookies.items():
                 entry = self._cookies.get(key)
-                if entry is not None and _revision(entry) != seen:
+                if entry is not None and _revision(entry) != change.revision:
                     written.newer_cookies[key] = CookieAt(entry.get("cookie"), _revision(entry))
                     continue
                 self._revision += 1
-                stored = {"cookie": cookie, "changed": now} if cookie else {"signed_out": now}
+                stored = (
+                    {"cookie": change.cookie, "changed": now}
+                    if change.cookie
+                    else {"signed_out": now}
+                )
                 self._cookies[key] = stored | {"revision": self._revision}
                 written.cookie_revisions[key] = self._revision
                 changed = True
-            for origin, (items, seen) in changes.origins.items():
+            for origin, change in changes.origins.items():
                 entry = self._origins.get(origin)
-                if entry is not None and _revision(entry) != seen:
+                if entry is not None and _revision(entry) != change.revision:
                     written.newer_origins[origin] = ItemsAt(dict(entry["items"]), _revision(entry))
                     continue
                 self._revision += 1
-                self._origins[origin] = {"items": items, "changed": now, "revision": self._revision}
+                self._origins[origin] = {
+                    "items": change.items,
+                    "changed": now,
+                    "revision": self._revision,
+                }
                 written.origin_revisions[origin] = self._revision
                 changed = True
             for key, seen in changes.held.items():

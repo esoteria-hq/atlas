@@ -49,8 +49,9 @@ _RESOURCES = {
     "Other",
 }
 _STAY_OPEN_OR_UNANSWERED = {"WebSocket", "EventSource", "Media", "Ping", "CSPViolationReport"}
-_CHANGE_ONLY_LOOKS = {"Image", "Font", "TextTrack", "Prefetch", "Manifest"}
-_SETTLING_IGNORES = _STAY_OPEN_OR_UNANSWERED | _CHANGE_ONLY_LOOKS
+_CHANGE_ONLY_LOOKS = {"Image", "Font", "TextTrack"}
+_NOT_FOR_THIS_PAGE_NOW = {"Prefetch", "Manifest"}
+_SETTLING_IGNORES = _STAY_OPEN_OR_UNANSWERED | _CHANGE_ONLY_LOOKS | _NOT_FOR_THIS_PAGE_NOW
 _CLASSES = {
     "Error",
     "TypeError",

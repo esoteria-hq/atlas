@@ -222,13 +222,13 @@ class BrowserSignIns:
         for origin, revision in written.origin_revisions.items():
             self._origin_revisions[origin] = revision
             self._origins[origin] = sent[origin].items
-        for origin, (items, revision) in written.newer_origins.items():
-            self._origin_revisions[origin] = revision
+        for origin, newer in written.newer_origins.items():
+            self._origin_revisions[origin] = newer.revision
             self._origins[origin] = sent[origin].items
             with contextlib.suppress(Exception):
                 page = await session.get_or_create_cdp_session()
-                await _put_local_storage(session, page.session_id, origin, items)
-                self._origins[origin] = items
+                await _put_local_storage(session, page.session_id, origin, newer.items)
+                self._origins[origin] = newer.items
 
     def _navigated(self, event: Any, through: str | None) -> None:
         frame = event.get("frame", {})

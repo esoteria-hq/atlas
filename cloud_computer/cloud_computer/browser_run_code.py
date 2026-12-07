@@ -32,7 +32,7 @@ SECONDS = 30
 MOST_BYTES = 256 * 1024
 STDIO_BYTES = 64 * 1024
 _LINE_BYTES = 2 * MOST_BYTES
-WORKER_KILLED_AFTER = SECONDS + 5
+WORKER_KILLED_AFTER_SECONDS = SECONDS + 5
 _SEND = (
     "{doing} would press {label}, which sends or changes something for someone else: stop the "
     "script before it and press that one with ClickElement, so it goes through its card."
@@ -128,7 +128,7 @@ async def run_code(cdp_url: str, target: str, code: str, ours: Callable[[], bool
         limit=_LINE_BYTES,
     )
     try:
-        async with asyncio.timeout(WORKER_KILLED_AFTER):
+        async with asyncio.timeout(WORKER_KILLED_AFTER_SECONDS):
             return await _until_taken_over(_converse(process, call, ours), ours)
     except _TooLong:
         return Ran(

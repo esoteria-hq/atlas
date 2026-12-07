@@ -141,7 +141,10 @@ FOCUSED = (
 
 
 _DEADLINE: ContextVar[float | None] = ContextVar("browser_action_deadline", default=None)
-_RETRIES_SHARE_OF_TIME_LEFT = 0.5
+# One wait inside a browser action (settling, or a privacy check's retries) takes at most this
+# share of the time left, so the action and its other check still fit and the page is refused in
+# words, not a timeout.
+ONE_WAIT_SHARE_OF_TIME_LEFT = 0.5
 
 
 @asynccontextmanager
@@ -180,8 +183,7 @@ async def refuse_filled_credentials(
         async with asyncio.timeout(give_up_after):
             stop = _retrying_stops_at(give_up_after)
             own = held.owned(target_id) if held and admit_own_fills else frozenset[int]()
-            checked = await _checked_frames(page, strict_shadow=strict_shadow, stop=stop, own=own)
-            own_seen = checked.own_seen
+            own_seen = await _check_frames(page, strict_shadow=strict_shadow, stop=stop, own=own)
             if held and not own_seen:
                 shown = await _shows(page, held.secrets(target_id))
     except TimeoutError as error:
@@ -237,7 +239,7 @@ def _retrying_stops_at(give_up_after: float) -> float:
     time_left = give_up_after
     if (deadline := _DEADLINE.get()) is not None:
         time_left = min(time_left, max(deadline - now, 0))
-    return now + time_left * _RETRIES_SHARE_OF_TIME_LEFT
+    return now + time_left * ONE_WAIT_SHARE_OF_TIME_LEFT
 
 
 async def _shows(page: TargetPage, values: list[str]) -> bool:
@@ -264,9 +266,9 @@ async def _shows(page: TargetPage, values: list[str]) -> bool:
     return answer["result"].get("value") != "no"
 
 
-async def _checked_frames(
+async def _check_frames(
     page: TargetPage, *, strict_shadow: bool, stop: float, own: frozenset[int]
-) -> _FrameChecks:
+) -> bool:
     attempt = 0
     while True:
         try:
@@ -281,7 +283,7 @@ async def _checked_frames(
                 )
                 await check.inspect(session_id)
                 await check.verify()
-            return check
+            return check.own_seen
         except (_ProtectedInput, _UncheckedSurface):
             raise
         except Exception as error:
