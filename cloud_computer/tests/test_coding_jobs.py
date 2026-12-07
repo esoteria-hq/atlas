@@ -271,6 +271,34 @@ def test_the_screenshots_its_summary_names_come_back_with_the_job(
     assert ignored == "atlas-artifacts/header.png"
 
 
+def test_the_screenshots_earlier_turns_named_stay_with_the_job_once_each_until_they_are_gone(
+    service: TestClient, repository: Path
+) -> None:
+    (repository / "atlas-artifacts").mkdir()
+    (repository / "atlas-artifacts" / "unnamed.png").write_bytes(b"\x89PNG old")
+
+    def turn(text: str) -> list[str]:
+        follow_up = {**OWNER, "job_id": "job-15", "text": text, "model_relay": RELAY}
+        assert service.post("/coding/reply", json=follow_up).status_code == 200
+        return shots(_ended(service, "job-15"))
+
+    def shots(job: dict[str, Any]) -> list[str]:
+        assert job["state"] == "done", job["error"]
+        return [each["path"].rsplit("/", 1)[-1] for each in job["artifacts"]]
+
+    assert _start(service, "job-15", "Fix the header\nSHOT header.png").status_code == 200
+    first = shots(_ended(service, "job-15"))
+    second = turn("Fix the footer\nSHOT footer.png")
+    third = turn("Fix the header again\nSHOT header.png")
+    (repository / "atlas-artifacts" / "footer.png").unlink()
+    fourth = turn("Tidy up")
+
+    assert first == ["header.png"]
+    assert second == ["header.png", "footer.png"]
+    assert third == ["header.png", "footer.png"]
+    assert fourth == ["header.png"]
+
+
 @pytest.mark.parametrize("lease", ["held", "lapsed", "stopped", "later"])
 def test_a_jobs_work_and_artifacts_are_read_by_its_owner_whatever_its_tasks_lease(
     service: TestClient, repository: Path, lease: str, monkeypatch: pytest.MonkeyPatch
