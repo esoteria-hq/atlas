@@ -342,7 +342,9 @@ def test_the_control_read_says_whether_the_window_is_open(
     close_the_window: Callable[[Path, str], None],
 ) -> None:
     def shown() -> bool:
-        return bool(service.get("/screen/control", params={"task_id": "here"}).json()["shown"])
+        return bool(
+            service.get("/screen/control", params={"task_id": "here"}).json().get("shown", False)
+        )
 
     with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
         assert navigate(service, f"{pages}/pricing.html").status_code == 200

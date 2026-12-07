@@ -7179,7 +7179,7 @@
     },
     "ScreenControl": {
       "additionalProperties": false,
-      "description": "Who holds the task's mouse and keyboard, and on the user's own computer whether its Chrome\nis shown in a window now: false once the user closed it.",
+      "description": "Who holds the task's mouse and keyboard, and on the user's own computer whether its Chrome\nis shown in a window now: left out once the user closed it, and always on a cloud computer.",
       "properties": {
         "epoch": {
           "title": "Epoch",
