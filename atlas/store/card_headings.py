@@ -16,11 +16,21 @@ _MACHINE = re.compile(
 )
 _DOLLARS = re.compile(r"\$\s?(?P<digits>\d[\d,]*(?:\.\d+)?)\s?(?P<scale>[kKmMbB])?\b")
 _FIGURE = re.compile(
-    r"(?P<sign>\$|\bUSD\s?)?(?<![\w.:])(?P<digits>\d[\d,]*(?:\.\d+)?)"
+    r"(?P<sign>\$|\bUSD\s?)?(?<![\w.:])(?P<digits>\d+(?:,\d{3})*(?:\.\d+)?)"
     r"\s?(?P<scale>[kKmMbB](?![a-zA-Z]))?"
-    r"(?P<word>\s?(?:dollars|USD)\b)?(?![\d:])"
+    r"(?P<word>\s?(?i:dollars|usd)\b)?(?![\w:])"
 )
 _SCALE = {"k": 1_000, "m": 1_000_000, "b": 1_000_000_000}
+_DATE = re.compile(
+    r"\b(?:\d{1,2}(?:st|nd|rd|th)?\s)?(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may"
+    r"|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?"
+    r"(?:\s\d{1,2}(?:st|nd|rd|th)?,?)?\s\d{4}\b"
+    r"|\b\d{4}[-/]\d{1,2}[-/]\d{1,2}|\b\d{1,2}/\d{1,2}/\d{4}\b",
+    re.IGNORECASE,
+)
+_ID = re.compile(
+    r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\b[a-z][a-z0-9]*-\d+|#\d+", re.IGNORECASE
+)
 
 
 def source_of(summary: str, payload: object, chat: str) -> str:
@@ -95,7 +105,7 @@ def _amount(found: re.Match[str]) -> tuple[float, float]:
 
 def _figures(source: str) -> list[float]:
     figures: list[float] = []
-    for found in _FIGURE.finditer(source):
+    for found in _FIGURE.finditer(_ID.sub(" ", _DATE.sub(" ", source))):
         digits = found.group("digits")
         money = found.group("sign") or found.group("scale") or found.group("word") or "," in digits
         value = float(digits.replace(",", ""))
