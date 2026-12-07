@@ -3,7 +3,7 @@
 import json
 import sqlite3
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal, cast
 
 from atlas import browsing_place, config
@@ -16,6 +16,9 @@ from atlas.tool_names import old_names
 
 LEASE = 60
 """Seconds a running task stays its owner's; each pass of the engine renews it."""
+
+_HIGHEST_EPOCH = 2**31 - 1
+"""The highest epoch the cloud computer's wire takes."""
 
 
 @dataclass(frozen=True)
@@ -399,6 +402,13 @@ def stop(
         coding_jobs.drop(database, ids, now=now)
         for each in ids:
             queue_revocation(database, each)
+            if (stopping := find(database, each)) and (
+                owner := borrowed_browser(database, stopping)
+            ):
+                database.execute(
+                    "INSERT OR IGNORE INTO task_revocations VALUES (?,?,?,?)",
+                    (owner.id, owner.epoch, owner.session_id, owner.trigger),
+                )
             database.execute(
                 "UPDATE execution_cards SET deliver_at=NULL WHERE task_id=? AND visible=0", (each,)
             )
@@ -733,11 +743,13 @@ def family_sessions(database: sqlite3.Connection, task: Task) -> list[str]:
 
 
 def browser_owner(database: sqlite3.Connection, task: Task) -> Task:
-    """The task whose browser and Screen `task` uses now. A computerUse Subagent drives its
-    parent's (docs/adr/2026-10-30-computeruse-drives-its-parents-browser.md). On Atlas's Chrome a
-    chat's message carries on in the one its previous message used, while that one's owner
-    completed (docs/adr/2026-12-07-a-chats-next-message-carries-on-in-its-chrome.md). Any other
-    uses its own."""
+    """The task whose browser and Screen `task` uses now, at the epoch `task` browses there. A
+    computerUse Subagent drives its parent's
+    (docs/adr/2026-10-30-computeruse-drives-its-parents-browser.md). On Atlas's Chrome a chat's
+    message carries on in the one its previous message used, while that one's owner completed, at
+    the sum of the epochs of the messages since the owner, its own last
+    (docs/adr/2026-12-07-a-chats-next-message-carries-on-in-its-chrome.md). Any other uses its
+    own."""
     if task.subagent_type == "computerUse" and task.parent_id:
         parent = find(database, task.parent_id)
         if parent is not None:
@@ -745,16 +757,31 @@ def browser_owner(database: sqlite3.Connection, task: Task) -> Task:
     if task.parent_id is not None or browsing_place.where_atlas_browses() != "atlas_chrome":
         return task
     messages = database.execute(
-        "SELECT id,status FROM tasks WHERE session_id=? AND parent_id IS NULL "
+        "SELECT id,status,epoch FROM tasks WHERE session_id=? AND parent_id IS NULL "
         "AND rowid<=(SELECT rowid FROM tasks WHERE id=?) ORDER BY rowid",
         (task.session_id, task.id),
     ).fetchall()
-    owner, owner_status, previous_status = task.id, None, None
-    for message_id, status in messages:
-        if owner_status != "completed" or previous_status not in TASKS.group("finished"):
-            owner, owner_status = message_id, status
+    owner, owner_status, previous_status, browsing = task.id, None, None, 0
+    for message_id, status, epoch in messages:
+        if (
+            owner_status != "completed"
+            or previous_status not in TASKS.group("finished")
+            or browsing + epoch > _HIGHEST_EPOCH
+        ):
+            owner, owner_status, browsing = message_id, status, 0
+        browsing += epoch
         previous_status = status
-    return task if owner == task.id else find(database, owner) or task
+    found = find(database, owner) if owner != task.id else None
+    return replace(found, epoch=browsing) if found else task
+
+
+def borrowed_browser(database: sqlite3.Connection, task: Task) -> Task | None:
+    """The owner of the earlier message's Chrome the chat's message `task` carries on in, at the
+    epoch `task` browses there; None when `task` browses in its own. Stopping `task` stops that
+    owner at that epoch too, so the work in flight there is fenced and the next message, claiming
+    above it, still browses there."""
+    owner = browser_owner(database, task) if task.parent_id is None else task
+    return owner if owner.id != task.id else None
 
 
 def root(database: sqlite3.Connection, task: Task) -> Task:
