@@ -637,7 +637,6 @@ def _notion(name: str, field: dict[str, object]) -> str:
         (json.dumps({"properties": {"recurringrevenueamount": "36000"}}), "$36k"),
         (json.dumps({"properties": {"dealvalue": "25000"}}), "$25k"),
         (json.dumps({"fields": [{"name": "Contract value", "value": "64000"}]}), "$64k"),
-        (json.dumps({"series": [{"name": "Jan", "value": 48000}]}), "$48k"),
         (json.dumps({"object": "invoice", "amount_due": 249900, "currency": "usd"}), "$2,499"),
     ],
 )
@@ -652,6 +651,10 @@ def test_an_amount_in_a_connectors_own_json_shape_vouches(result: str, figure: s
         (json.dumps({"total": 1250, "results": []}), "$1,250"),
         (json.dumps({"total_users": 4800, "plan": "Enterprise"}), "$4,800"),
         (json.dumps({"fields": [{"name": "Employees", "value": "4800"}]}), "$4,800"),
+        (json.dumps({"name": "Globex", "value": 48000, "id": 1}), "$48k"),
+        (json.dumps({"name": "Headcount", "value": 48000}), "$48k"),
+        (json.dumps({"series": [{"name": "Jan", "value": 48000}]}), "$48k"),
+        (json.dumps({"rows": [{"metricValues": [{"value": "48213"}]}]}), "$48,213"),
         (json.dumps({"properties": {"accountnumbervalue": "48213"}}), "$48k"),
         (json.dumps({"object": "invoice", "amount_due": 249900, "currency": "usd"}), "$249,900"),
     ],

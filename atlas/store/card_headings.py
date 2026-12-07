@@ -450,8 +450,9 @@ def _fields(named: dict[str, Any], key: str, money: _Money) -> list[tuple[str, o
         return [(key, written)]
     if key and isinstance(kind, str) and kind != "type" and kind in named:
         return [(key, named[kind])]
-    if isinstance(name, str) and "value" in named and named.keys() <= _PAIR:
-        return [(f"value ({name})", named["value"])]
+    paired = named.get("value")
+    if isinstance(paired, str | int | float) and named.keys() <= _PAIR:
+        return [(name if isinstance(name, str) else "", paired)]
     listed = not money.cents and any(isinstance(field, list) for field in named.values())
     fields: list[tuple[str, object]] = []
     for name, field in named.items():
