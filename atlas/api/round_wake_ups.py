@@ -19,6 +19,7 @@ from atlas.store import (
     tasks,
 )
 from atlas.store.db import transaction
+from atlas.tools import round_wake_up
 from atlas.tools.registry import JsonObject, ToolContext, tool_error
 
 
@@ -26,7 +27,7 @@ class _QueueFull(Exception): ...
 
 
 def start(agent: Agent, args: JsonObject, context: ToolContext) -> str:
-    """Start the Wake-up `args` asks for (`open_item`, `why`, `sources`) and answer started
+    """Start the Wake-up `args` asks for (`open_item`, `why`, `sources`, `area`) and answer started
     (saying it waits when other work runs on its Open item or record, which it starts after) or
     refused."""
     database = context.database
@@ -47,9 +48,15 @@ def start(agent: Agent, args: JsonObject, context: ToolContext) -> str:
     if refused or item is None:
         return tool_error(refused or "")
     area = args.get("area")
-    if area is not None and not (isinstance(area, str) and area in heartbeat_file.NAMES):
+    if area is None:
         return tool_error(
-            f"{area!r} is not a work area: name one of {', '.join(heartbeat_file.NAMES)}."
+            "Name the area whose Tune check found this, or none for any other finding."
+        )
+    if area == round_wake_up.NO_AREA:
+        area = None
+    elif not (isinstance(area, str) and area in heartbeat_file.NAMES):
+        return tool_error(
+            f"{area!r} is not a work area: name one of {', '.join(heartbeat_file.NAMES)}, or none."
         )
     if area is not None and area not in {check.area for check in heartbeat_file.kept()}:
         return tool_error(

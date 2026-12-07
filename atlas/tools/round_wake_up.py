@@ -3,6 +3,8 @@
 from atlas.store import heartbeat_file
 from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
 
+NO_AREA = "none"
+
 SCHEMA: JsonObject = {
     "description": (
         "Start a Wake-up for an Open item that needs work now: a full run that takes a fresh "
@@ -60,15 +62,15 @@ SCHEMA: JsonObject = {
             },
             "area": {
                 "type": "string",
-                "enum": list(heartbeat_file.NAMES),
+                "enum": [*heartbeat_file.NAMES, NO_AREA],
                 "description": (
-                    "When a work area's check found this (a standing check your first message "
-                    'lists as "their Marketing area\'s check"), that area, so what the Wake-up '
-                    "brings shows on the area's page. Leave it out for any other finding."
+                    "Required. The work area whose check found this (a standing check your first "
+                    'message lists as "their Marketing area\'s check" is "marketing"), so what '
+                    "the Wake-up brings shows on that area's page; none for any other finding."
                 ),
             },
         },
-        "required": ["open_item", "why"],
+        "required": ["open_item", "why", "area"],
         "additionalProperties": False,
     },
 }

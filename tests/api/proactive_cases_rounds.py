@@ -191,7 +191,8 @@ def round_call(made: RoundCall, ids: Mapping[str, str]) -> ToolCall:
     item = ids.get(made.item, made.item)
     if isinstance(made, Start):
         return ToolCall(
-            "StartWakeUp", {"open_item": item, "why": made.why, "sources": list(made.sources)}
+            "StartWakeUp",
+            {"open_item": item, "why": made.why, "sources": list(made.sources), "area": "none"},
         )
     when: object = {
         "now": "now",
