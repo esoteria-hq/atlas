@@ -5,7 +5,7 @@ import datetime
 import inspect
 import sqlite3
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from atlas.store import (
     answered_requests,
@@ -23,6 +23,7 @@ from atlas.store import (
     linear_events,
     memory_upkeep,
     messaging_events,
+    model_keys,
     observations,
     open_item_checks,
     page_asks,
@@ -79,6 +80,7 @@ DECLARED: tuple[Declaration, ...] = (
     *traces.FORGETTING,
     *memory_upkeep.FORGETTING,
     *answered_requests.FORGETTING,
+    *model_keys.FORGETTING,
 )
 
 
@@ -88,6 +90,8 @@ class Forgot:
     """How many of the user's own sessions went."""
     kept_left_out: int
     """How many Left out people the Rolodex kept by their handles alone."""
+    not_finished: list[str] = field(default_factory=list[str])
+    """What a step left to finish when Forget everything runs again, in the user's words."""
 
 
 async def forget_everything(
@@ -111,7 +115,11 @@ async def forget_everything(
             outcome = step.run(forgetting)
             if inspect.isawaitable(outcome):
                 await outcome
-    return Forgot(sessions=counted, kept_left_out=forgetting.kept_left_out)
+    return Forgot(
+        sessions=counted,
+        kept_left_out=forgetting.kept_left_out,
+        not_finished=forgetting.not_finished,
+    )
 
 
 class LeftOnDisk(Exception): ...

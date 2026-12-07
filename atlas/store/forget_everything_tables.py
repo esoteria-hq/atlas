@@ -172,6 +172,10 @@ TABLES: dict[str, Fate] = {
         "finished routine runs", keeps="each change's occurrence, so it never joins twice"
     ),
     "routine_memory": Scrubbed("routine memory", keeps="each routine's scope"),
+    "model_subscription": Scrubbed(
+        "the sign-in for Atlas alone",
+        keeps="the plan chosen and a token pasted for it: the user's to change in Settings",
+    ),
     "routine_progress": Forgotten("routine memory"),
     "page_asks": Forgotten("page asks"),
     "write_up_verdicts": Forgotten("the user's words beside Atlas's work"),
@@ -429,7 +433,6 @@ TABLES: dict[str, Fate] = {
     **_all(
         _CREDENTIALS,
         "cloud_secrets",
-        "model_subscription",
         "own_model_key",
         "passkeys",
         "vault_entries",

@@ -95,6 +95,16 @@ _FAILURES: dict[str, tuple[str, RunFailure]] = {
 }
 
 
+def failure(error: str | None, sign_in: claude_subscription.ClaudeSignIn) -> tuple[str, RunFailure]:
+    """What the user reads when Claude's turn failed as its `error` says, signed in as `sign_in`
+    says, and whose it is to fix: signed out of Atlas's own folder, to sign in again from
+    Settings, never with `claude`, which signs in the user's terminal."""
+    said, why = _FAILURES.get(error or "", (NOT_FINISHED, "other"))
+    if said == NOT_SIGNED_IN and sign_in == "atlas":
+        return claude_subscription.SIGN_IN_WORDS["atlas-signed-out"], why
+    return said, why
+
+
 class ClaudeClient(Protocol):
     """What the runner needs of the SDK's `ClaudeSDKClient`: a session it opens and closes, the
     first message sent, and the messages of the turn that answers it."""
@@ -210,6 +220,10 @@ class _Turn:
         self._usage: dict[str, Usage] = {}
         self._recorded: set[str] = set()
         self._error: str | None = None
+        # How every session of the turn signs in, which its failure's words follow.
+        self._sign_in: claude_subscription.ClaudeSignIn = claude_subscription.signed_in_with(
+            run.connection
+        )
         self._resets_at: float | None = None
         self._ended = False
 
@@ -422,7 +436,7 @@ class _Turn:
             logger.info("Claude's plan is at its usage limit until %s", self._resets_at)
             return [self._end(waiting)]
         if failed or self._error is not None:
-            said, why = _FAILURES.get(self._error or "", (NOT_FINISHED, "other"))
+            said, why = failure(self._error, self._sign_in)
             logger.warning(
                 "Claude's turn failed: %s %s", result.subtype if result else "", self._error
             )
@@ -525,9 +539,7 @@ class _Turn:
             can_use_tool=self._may_use,
             hooks={"PreToolUse": [HookMatcher(hooks=[self._pre_tool_use])]},
             max_turns=self._step_cap,
-            env=claude_subscription.environment(
-                claude_subscription.signed_in_with(self._run.connection)
-            ),
+            env=claude_subscription.environment(self._sign_in),
             extra_args={"no-session-persistence": None},
             cwd=paths.atlas_home(),
             cli_path=self._claude,

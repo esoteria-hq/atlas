@@ -337,10 +337,9 @@ def test_the_account_for_atlas_alone_signed_out_mid_chat_says_sign_in_again_from
     fake_claude.signed_in = False
 
     session = rpc.call("session.create")["session_id"]
-    said = json.dumps([event["payload"] for event in rpc.submit(session, "Who is Dana?")])
+    events = rpc.submit(session, "Who is Dana?")
 
-    assert claude_subscription.SIGN_IN_WORDS["atlas-signed-out"] in said
-    assert "Run `claude`" not in said
+    assert events[-1]["payload"]["error"] == claude_subscription.SIGN_IN_WORDS["atlas-signed-out"]
 
 
 def test_a_sign_in_just_for_atlas_replaces_a_pasted_token(

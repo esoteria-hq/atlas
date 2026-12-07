@@ -97,8 +97,10 @@ One history format and three transports (the Responses API's, the Messages API's
   installed (`users_claude`: the PATH, else where Claude Code's installers put it; never the
   SDK's bundled copy), else the turn ends on plain words (`NO_AGENT_SDK`, `NOT_INSTALLED`).
   A token from `claude setup-token` pasted in Settings reaches the child as
-  `CLAUDE_CODE_OAUTH_TOKEN`, and an account for Atlas alone as `CLAUDE_CONFIG_DIR` set to
-  `paths.plan_sign_in_dir` (`claude_subscription.signed_in_with`). Choosing it runs
+  `CLAUDE_CODE_OAUTH_TOKEN`, and an account for Atlas alone as `CLAUDE_CONFIG_DIR` and
+  `CLAUDE_SECURESTORAGE_CONFIG_DIR` (the folder a Mac's Keychain entry is named for) both set to
+  `paths.plan_sign_in_dir` (`claude_subscription.signed_in_with`); signed out there, a turn or a
+  call says to sign in again from Settings (`claude_turns.failure`). Choosing it runs
   `claude_subscription.check` first: the smallest real turn on the user's Claude Code
   (`claude_sign_in.signed_in`: no tools, one word, `haiku`), read for `authentication_failed`
   (signed out, or a token refused; the init's `apiKeySource` is `none` either way) and for an

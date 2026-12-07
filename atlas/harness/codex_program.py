@@ -155,7 +155,7 @@ class Opened:
 def environment(sign_in: SignInFolder = "program") -> dict[str, str]:
     """The environment the user's Codex starts with: `_CODEX_SEES` of the engine's, and on a PC
     Windows's own folders, nothing else; for Atlas's own sign-in, its folder as Codex's own
-    (`paths.plan_sign_in_dir`), made if it isn't yet."""
+    (`paths.plan_sign_in_dir`), which only the app's sign-in makes."""
     sees = _CODEX_SEES.union(paths.windows_own())
     own = {
         name: value
@@ -163,9 +163,7 @@ def environment(sign_in: SignInFolder = "program") -> dict[str, str]:
         if name in sees or name.startswith(_CODEX_SEES_ALL_OF)
     }
     if sign_in == "atlas":
-        folder = paths.plan_sign_in_dir("chatgpt")
-        folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-        own["CODEX_HOME"] = str(folder)
+        own["CODEX_HOME"] = str(paths.plan_sign_in_dir("chatgpt"))
     return own
 
 

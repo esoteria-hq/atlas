@@ -55,10 +55,7 @@ SIGN_IN_WORDS: dict[SignIn, str] = {
         "Codex isn't signed in. Run `codex login` once on this computer and sign in with ChatGPT,"
         f" then try again. On a server, run `{SIGN_IN}`."
     ),
-    "atlas-signed-out": (
-        "The ChatGPT account you signed in to for Atlas alone is signed out. In Settings › Model,"
-        " choose Use a different account and sign in again."
-    ),
+    "atlas-signed-out": subscription_choice.ATLAS_SIGNED_OUT["chatgpt"],
     "api-account": (
         "Codex here is signed in with an API key, not a ChatGPT plan. Run `codex logout`, then"
         " `codex login` and sign in with ChatGPT, then try again."
@@ -124,6 +121,8 @@ async def check(sign_in: SignInFolder) -> Checked:
     codex = users_codex()
     if codex is None:
         return Checked("not-installed")
+    if atlas_folder_gone(sign_in):
+        return Checked("atlas-signed-out")
     folder = work_folder()
     try:
         async with (
@@ -154,16 +153,18 @@ async def check(sign_in: SignInFolder) -> Checked:
             return Checked("not-signed-in", version)
 
 
-async def sign_out_for_atlas() -> None:
-    """Codex signed out of Atlas's own folder, as Forget everything does; the login the user's
-    terminal uses stays."""
-    codex = users_codex()
-    if codex is not None:
-        await subscription_choice.sign_out(
-            [str(codex), "logout"],
-            codex_program.environment("atlas"),
-            paths.plan_sign_in_dir("chatgpt"),
-        )
+async def sign_out_for_atlas() -> bool:
+    """Whether Codex signed out of Atlas's own folder, as Forget everything does; the login the
+    user's terminal uses stays."""
+    return await subscription_choice.sign_out(
+        users_codex(), ["logout"], codex_program.environment("atlas")
+    )
+
+
+def atlas_folder_gone(sign_in: SignInFolder) -> bool:
+    """Whether Codex would sign in from Atlas's own folder, which no sign-in has made yet or Forget
+    everything deleted: it is signed out there, with nothing started."""
+    return sign_in == "atlas" and not paths.plan_sign_in_dir("chatgpt").is_dir()
 
 
 async def program(sign_in: SignInFolder) -> Found:
@@ -171,8 +172,6 @@ async def program(sign_in: SignInFolder) -> Found:
     `sign_in` names, and as whom, as `check` finds it: an API key's sign-in, or a Codex that
     doesn't answer, is not. Atlas's own folder not made yet is signed out, with nothing
     started."""
-    if sign_in == "atlas" and not paths.plan_sign_in_dir("chatgpt").is_dir():
-        return "missing" if users_codex() is None else "signed-out"
     checked = await check(sign_in)
     match checked.found:
         case "signed-in" if checked.account is not None:

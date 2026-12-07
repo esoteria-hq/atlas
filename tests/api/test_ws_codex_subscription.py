@@ -321,7 +321,7 @@ def test_atlas_s_own_codex_signed_out_mid_chat_says_sign_in_again_from_settings(
     _use(rpc, sign_in="atlas")
     fake_codex.signed_out_mid_turn = True
 
-    said = _chat(rpc, fake_codex)
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Who is Dana?")
 
-    assert codex_subscription.SIGN_IN_WORDS["atlas-signed-out"] in said
-    assert "codex login" not in said
+    assert events[-1]["payload"]["error"] == codex_subscription.SIGN_IN_WORDS["atlas-signed-out"]

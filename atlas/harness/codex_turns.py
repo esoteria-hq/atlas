@@ -76,6 +76,15 @@ FAILURES: dict[str, tuple[str, RunFailure]] = {
 AT_THE_PLANS_LIMIT = frozenset({"usageLimitExceeded", "rateLimitExceeded"})
 
 
+def failure(kind: str | None, sign_in: SignInFolder) -> tuple[str, RunFailure]:
+    """What the user reads when Codex's turn failed as `kind` (`error_kind`) says, signed in from
+    the folder `sign_in` names, and whose it is to fix."""
+    said, why = FAILURES.get(kind or "", (NOT_FINISHED, "other"))
+    if said == NOT_SIGNED_IN and sign_in == "atlas":
+        return codex_subscription.SIGN_IN_WORDS["atlas-signed-out"], why
+    return said, why
+
+
 def refused_words(account: codex_program.Account, sign_in: SignInFolder) -> str | None:
     """What the user reads when Codex isn't signed in with ChatGPT from the folder `sign_in`
     names, which nothing runs on: an API key would bill an account instead of the plan; None when
@@ -153,6 +162,7 @@ class _Turn:
         self._model = codex_program.model()
         self._usage: list[Usage] = []
         self._error: str | None = None
+        self._sign_in: SignInFolder = "program"
         self._resets_at: float | None = None
         self._completed = False
         self._ended = False
@@ -162,8 +172,11 @@ class _Turn:
         goes on in a fresh thread (the user sent a message while Codex worked)."""
         body = self._run.transport.responses_body(request)
         ending: MessageComplete | None = None
+        sign_in = self._sign_in = codex_subscription.signed_in_with(self._run.connection)
+        if codex_subscription.atlas_folder_gone(sign_in):
+            yield self._failed(codex_subscription.SIGN_IN_WORDS["atlas-signed-out"], "your_key")
+            return
         folder = codex_subscription.work_folder()
-        sign_in = codex_subscription.signed_in_with(self._run.connection)
         try:
             async with codex_program.opened(self._codex, Path(folder.name), sign_in) as codex:
                 ending = self._refused(codex, sign_in)
@@ -378,14 +391,14 @@ class _Turn:
         self._record_left()
         status = turn.get("status")
         if status != "completed":
-            failure = turn.get("error")
-            kind = error_kind(cast(JsonObject, failure)) if isinstance(failure, dict) else None
+            error = turn.get("error")
+            kind = error_kind(cast(JsonObject, error)) if isinstance(error, dict) else None
             if (kind or self._error) in AT_THE_PLANS_LIMIT and (
                 waiting := plan_limit.waits(self._run, self.total, self._resets_at)
             ):
                 logger.info("ChatGPT's plan is at its Codex usage limit until %s", self._resets_at)
                 return [self._end(waiting)]
-            said, why = FAILURES.get(kind or self._error or "", (NOT_FINISHED, "other"))
+            said, why = failure(kind or self._error, self._sign_in)
             logger.warning("Codex's turn failed: %s %s", status, kind or self._error)
             return [self._failed(said, why)]
         if self._run.control.has_corrections and not self._run.control.stop_requested:

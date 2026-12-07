@@ -52,8 +52,9 @@ class NotForgotten(RuntimeError):
 
 
 class NotFinished(RuntimeError):
-    """Forget everything forgot every row but left their old bytes on the disk; the message says
-    so for the user. Running it again finishes it."""
+    """Forget everything forgot every row but left their old bytes on the disk, or a step left
+    something to finish (`Forgetting.not_finished`); the message says so for the user. Running it
+    again finishes it."""
 
 
 async def forget(engine: Engine) -> RepForgetResult:
@@ -63,7 +64,8 @@ async def forget(engine: Engine) -> RepForgetResult:
     the disk. No new work starts while it runs, and every background loop of `engine` is stopped
     until it ends. Running it again ends the same. Raises NotForgotten when another Forget
     everything holds the profile, the loops wouldn't stop or the memory can't be read;
-    NotFinished when the forgotten bytes couldn't come off the disk."""
+    NotFinished when the forgotten bytes couldn't come off the disk or a step left something to
+    finish."""
     with ExitStack() as held:
         await asyncio.to_thread(held.enter_context, holding())
         return await forget_held(engine, next_tester=False)
@@ -125,6 +127,11 @@ async def _forget(engine: Engine, *, next_tester: bool) -> RepForgetResult:
             "Atlas forgot everything, but couldn't yet wipe the old copies off this computer's "
             "disk. Run Forget everything again to finish."
         ) from error
+    if forgot.not_finished:
+        raise NotFinished(
+            f"Atlas forgot everything else, but {' '.join(forgot.not_finished)} Run Forget"
+            " everything again to finish."
+        )
     return RepForgetResult(
         sessions=forgot.sessions, memory=held or voice, kept_left_out=forgot.kept_left_out
     )

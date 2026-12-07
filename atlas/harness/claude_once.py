@@ -67,7 +67,7 @@ async def reply(
         raise ModelError(claude_turns.NOT_FINISHED) from failed
     finally:
         folder.cleanup()
-    return _replied(request, result, error, model, answer)
+    return _replied(request, result, error, model, answer, sign_in)
 
 
 def _replied(
@@ -76,6 +76,7 @@ def _replied(
     error: str | None,
     model: str,
     answer: str | None,
+    sign_in: ClaudeSignIn,
 ) -> ModelReply:
     if result is None or result.is_error or error is not None:
         logger.warning(
@@ -84,7 +85,7 @@ def _replied(
             result.subtype if result else "no result",
             error,
         )
-        raise _failure(result, error)
+        raise _failure(result, error, sign_in)
     usage = claude_turns.usage_of(result.usage or {})
     if request.output is None and answer is None:
         return ModelReply(model, result.result or "", usage=usage)
@@ -97,13 +98,14 @@ def _replied(
     return ModelReply(model, "", tool_calls=[call], usage=usage)
 
 
-def _failure(result: ResultMessage | None, error: str | None) -> ModelError:
-    if error == "authentication_failed":
-        return YourKeyNeeded(claude_turns.NOT_SIGNED_IN, cause="Claude Code is not signed in")
-    if error in ("billing_error", "rate_limit"):
-        return ModelError(claude_turns.AT_ITS_LIMIT, status=_BUSY)
+def _failure(result: ResultMessage | None, error: str | None, sign_in: ClaudeSignIn) -> ModelError:
+    said, why = claude_turns.failure(error, sign_in)
+    if why == "your_key":
+        return YourKeyNeeded(said, cause="Claude Code is not signed in")
+    if why == "model_busy":
+        return ModelError(said, status=_BUSY)
     status = result.api_error_status if result else None
-    return ModelError(claude_turns.NOT_FINISHED, status=status)
+    return ModelError(said, status=status)
 
 
 def _answer_tool(request: ModelRequest) -> str | None:

@@ -27,6 +27,7 @@ from atlas.model_providers import (
     server_address,
 )
 from atlas.store.db import transaction
+from atlas.store.forgetting import Forgetting, Phase, Step
 from atlas.store.vault import sealing_key
 
 type PlanKey = RunsOn
@@ -299,10 +300,9 @@ def choose_subscription(
     with a folder, and VaultUnavailable."""
     if token is not None and name != "claude":
         raise KeyRefused("Only a Claude subscription takes a sign-in token.")
-    if token is not None and sign_in is not None:
-        raise KeyRefused("A pasted token signs Claude in on its own: choose one or the other.")
+    token = checked_sign_in(token, sign_in)
     version = version if name == "chatgpt" else None
-    plain = checked_token(token).get_secret_value() if token is not None else None
+    plain = token.get_secret_value() if token is not None else None
     sealed = _sealed_token(sealing_key(database), plain) if plain is not None else None
     # Keep how this subscription signed in before unless the user said how now.
     keep = token is None and sign_in is None
@@ -324,6 +324,27 @@ def choose_subscription(
     chosen = subscription(database)
     assert chosen is not None
     return chosen
+
+
+def checked_sign_in(token: SecretStr | None, sign_in: SignInFolder | None) -> SecretStr | None:
+    """The token checked (`checked_token`), None with none. Raises KeyRefused for one given with a
+    folder too: a pasted token signs Claude in on its own."""
+    if token is None:
+        return None
+    if sign_in is not None:
+        raise KeyRefused("A pasted token signs Claude in on its own: choose one or the other.")
+    return checked_token(token)
+
+
+def forget_sign_in_for_atlas(forgetting: Forgetting) -> None:
+    """Forget everything takes the choice of an account for Atlas alone, whose sign-in it signs
+    out (`harness.plan_sign_outs`), so no chat runs on it again: the plan's program signs in from
+    its own folder, as when chosen with neither a token nor a folder."""
+    with transaction(forgetting.database):
+        forgetting.database.execute("UPDATE model_subscription SET atlas_sign_in = 0")
+
+
+FORGETTING = (Step("the sign-in for Atlas alone", Phase.AFTER_EVERY_RUN, forget_sign_in_for_atlas),)
 
 
 def checked_token(token: SecretStr) -> SecretStr:

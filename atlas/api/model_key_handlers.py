@@ -223,9 +223,7 @@ async def _use_claude(
 ) -> ModelKeyView:
     database = connection.database
     try:
-        if params.token and params.sign_in:
-            raise KeyRefused("A pasted token signs Claude in on its own: choose one or the other.")
-        token = model_keys.checked_token(params.token) if params.token else None
+        token = model_keys.checked_sign_in(params.token, params.sign_in)
     except KeyRefused as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
     sign_in = token or params.sign_in or claude_subscription.signed_in_with(database)

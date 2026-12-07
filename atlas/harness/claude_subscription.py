@@ -76,10 +76,7 @@ SIGN_IN_WORDS: dict[SignIn, str] = {
         " Claude plan, then try again. On a server, run `claude setup-token` and paste the token"
         " it gives below."
     ),
-    "atlas-signed-out": (
-        "The Claude account you signed in to for Atlas alone is signed out. In Settings › Model,"
-        " choose Use a different account and sign in again."
-    ),
+    "atlas-signed-out": subscription_choice.ATLAS_SIGNED_OUT["claude"],
     "token-refused": (
         "Claude didn't take that token. Run `claude setup-token` again and paste the whole token"
         " it gives."
@@ -115,6 +112,8 @@ _CLAUDE_SEES = frozenset(
         "TERM",
         "LANG",
         "CLAUDE_CONFIG_DIR",
+        # The folder Claude Code names its Keychain entry for on a Mac; empty, its own default's.
+        "CLAUDE_SECURESTORAGE_CONFIG_DIR",
         "CLAUDE_CODE_OAUTH_TOKEN",
         "CLAUDE_CODE_ENTRYPOINT",
         # Behind a company proxy or certificate, Claude Code reaches Anthropic only through them.
@@ -275,16 +274,13 @@ async def program(sign_in: ClaudeSignIn) -> Found:
     return PlanAccount(email if isinstance(email, str) and email else None, plan_words(status))
 
 
-async def sign_out_for_atlas() -> None:
-    """Claude Code signed out of Atlas's own folder, as Forget everything does; the login the
-    user's terminal uses stays."""
-    claude = users_claude()
-    if claude is not None:
-        await subscription_choice.sign_out(
-            [str(claude), "auth", "logout"],
-            _own_environment("atlas"),
-            paths.plan_sign_in_dir("claude"),
-        )
+async def sign_out_for_atlas() -> bool:
+    """Whether Claude Code signed out of Atlas's own folder, as Forget everything does: on a Mac
+    it deletes the Keychain entry it named for that folder too. The login the user's terminal uses
+    stays."""
+    return await subscription_choice.sign_out(
+        users_claude(), ["auth", "logout"], _own_environment("atlas")
+    )
 
 
 # How `claude auth status` names a sign-in to a Claude plan: its own, or CLAUDE_CODE_OAUTH_TOKEN's.
@@ -316,8 +312,15 @@ def _signed(sign_in: ClaudeSignIn) -> dict[str, str]:
         case SecretStr():
             return {"CLAUDE_CODE_OAUTH_TOKEN": sign_in.get_secret_value()}
         case "atlas":
+            # On a Mac Claude Code keeps its login in the Keychain, in an entry named for
+            # CLAUDE_SECURESTORAGE_CONFIG_DIR when set: empty or the engine's own, it would be the
+            # terminal's (read in Claude Code 2.1.335's code).
             folder = str(paths.plan_sign_in_dir("claude"))
-            return {"CLAUDE_CONFIG_DIR": folder, "CLAUDE_CODE_OAUTH_TOKEN": ""}
+            return {
+                "CLAUDE_CONFIG_DIR": folder,
+                "CLAUDE_SECURESTORAGE_CONFIG_DIR": folder,
+                "CLAUDE_CODE_OAUTH_TOKEN": "",
+            }
         case "program":
             return {}
 

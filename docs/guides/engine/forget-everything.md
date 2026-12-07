@@ -91,4 +91,14 @@ What Forget everything clears and keeps, each table's fate, and the hold that ke
   file through `published_files.delete`, the Docs (the user's own too), Canvases and read stamps
   left naming none, and the drafts Atlas saved and invites it sent. What stays is the one list in
   `store.forget_for_next_tester`'s first lines. Running it again ends the same
-  (`tests/api/test_forget_everything_command.py`). The command signs nobody out.
+  (`tests/api/test_forget_everything_command.py`). The command signs nobody out of Atlas or the
+  user's apps. Both ways sign the plans' programs out of the accounts signed in for Atlas alone
+  (`harness.plan_sign_outs`: `claude auth logout`, `codex logout`, each on its folder under
+  `plans/`), delete `plans/`, and take that choice off the subscription row
+  (`store.model_keys.forget_sign_in_for_atlas`), so the chats run on the program's own sign-in;
+  the logins the user's terminal uses stay. A sign-out that fails or can't start (the program
+  gone) keeps its folder, since on a Mac Claude Code keeps the login in a Keychain entry named for
+  it, and a folder that won't delete stays too; either ends Forget everything not finished
+  (`Forgetting.not_finished`, raised as `NotFinished` after the steps after it and the disk wipe
+  have run), and running it again signs out and deletes what is left
+  (docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md).

@@ -62,19 +62,31 @@ The Settings page and its sections, the Vault's contact details and the Account'
   can't do on it, with Remove; No key yet on the
   Own-key plan, and where no gateway names a Plan and the key file has none, saying to add a key or
   choose a subscription; Your key was refused, in the engine's words; Your Claude
-  subscription or Your ChatGPT subscription, saying the chats and Atlas's work run on the plan and
-  what only a key does (looking at pictures, coding jobs, reruns) and, for ChatGPT, a
+  subscription or Your ChatGPT subscription, saying the chats and Atlas's work run on the plan,
+  named with the account its program says it is signed in to ("Claude Max 20x on
+  dana@example.com", `model_key.programs`; the one for Atlas alone when that is chosen; ", signed
+  in with your token" for a pasted one, which names none), and what only a key does (looking at pictures, coding jobs, reruns) and, for ChatGPT, a
   Codex version Atlas wasn't checked with, with Stop using unless config.yaml chose it,
   `model_key.leave_subscription`), with Remove
   key at its right end once a key is saved (`model_key.remove`); then Claude subscription, shown
   where no gateway names a Plan (the engine is the user's own) or once it is chosen: Use my Claude
   subscription with Use it (Check again once chosen, "Checking Claude Code…" while it checks,
-  `model_key.use_subscription`), and Sign-in token, a masked box for a token from `claude
+  `model_key.use_subscription`), saying the account Claude Code on the engine's computer is
+  signed in to when it names one; An account for Atlas alone (`PlanAccount.tsx`), only where the
+  engine runs on this computer: the account signed in for Atlas alone when there is one, with Use
+  it while the chats run elsewhere, and Use a different account, which runs Claude Code's own
+  sign-in into Atlas's own folder (`window.atlas.selfHosting.signInPlan` with `atlas`, the
+  profile's `plans/claude/`), "Finish in the browser window that opened." with Open again and Stop
+  while it goes, then runs the chats on it (`sign_in: atlas`); it says Claude Code in the user's
+  terminal stays signed in as it is, and a sign-in that didn't finish says to try again
+  (docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md); and Sign-in token, a masked box for a token from `claude
   setup-token` on a server, emptied as it goes; what's missing shows under the box in the engine's
   words, each command in backticks set as code; a note says its chats count toward the plan's
   limits; then ChatGPT subscription, shown the same way: Use my ChatGPT subscription with Use it
-  ("Checking Codex…", `model_key.use_subscription` named `chatgpt`), no token box, what's missing
-  in the engine's words (install Codex, run `codex login`, signed in with an API key). Choosing one
+  ("Checking Codex…", `model_key.use_subscription` named `chatgpt`), An account for Atlas alone
+  as for Claude (Codex's sign-in into `plans/chatgpt/`), no token box, what's missing in the
+  engine's words (install Codex, run `codex login`, signed in with an API key; signed out of the
+  account for Atlas alone, sign in again with Use a different account). Choosing one
   subscription leaves the other. Saving a key switches the chats back from a subscription. Then
   Your own key (Change your
   key once one is saved), a row each for Provider,

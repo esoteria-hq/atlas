@@ -45,37 +45,56 @@ def state(found: Found) -> Program:
     return "signed-in" if isinstance(found, PlanAccount) else found
 
 
-async def sign_out(argv: list[str], environment: Mapping[str, str], folder: Path) -> None:
-    """Runs a program's own sign-out in its `folder` for Atlas alone; one that fails or hangs is
-    logged and left, since Forget everything deletes the folder next."""
+async def sign_out(program: Path | None, argv: list[str], environment: Mapping[str, str]) -> bool:
+    """Whether the plan's `program`, started with `argv` from the folder its `environment` names
+    for Atlas alone, signed out: False when it isn't installed, didn't start, failed or hung, each
+    logged."""
+    if program is None:
+        logger.warning("a plan's program isn't installed to sign out of Atlas's own folder")
+        return False
     try:
-        program = await asyncio.create_subprocess_exec(
+        started = await asyncio.create_subprocess_exec(
+            program,
             *argv,
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.DEVNULL,
             env=dict(environment),
-            cwd=folder,
+            cwd=Path.home(),
         )
     except OSError as error:
-        logger.warning("%s's sign-out didn't start: %s", Path(argv[0]).name, error)
-        return
+        logger.warning("%s's sign-out didn't start: %s", program.name, error)
+        return False
     try:
         async with asyncio.timeout(_SIGN_OUT_SECONDS):
-            ended = await program.wait()
+            ended = await started.wait()
     except TimeoutError:
-        program.kill()
-        await program.wait()
-        logger.warning("%s's sign-out didn't end in time", Path(argv[0]).name)
-        return
+        started.kill()
+        await started.wait()
+        logger.warning("%s's sign-out didn't end in time", program.name)
+        return False
     if ended != 0:
-        logger.warning("%s's sign-out ended with %s", Path(argv[0]).name, ended)
+        logger.warning("%s's sign-out ended with %s", program.name, ended)
+    return ended == 0
 
 
 # The model choices in the profile's config.yaml that run chat turns on a subscription.
 IN_CONFIG: dict[str, SubscriptionName] = {
     "claude-subscription": "claude",
     "chatgpt-subscription": "chatgpt",
+}
+
+# A plan's program signed out of Atlas's own folder (`paths.plan_sign_in_dir`): signing in again
+# goes through Settings, never the program's own sign-in, which would sign in the user's terminal.
+ATLAS_SIGNED_OUT: dict[SubscriptionName, str] = {
+    "claude": (
+        "The Claude account you signed in to for Atlas alone is signed out. In Settings › Model,"
+        " choose Use a different account and sign in again."
+    ),
+    "chatgpt": (
+        "The ChatGPT account you signed in to for Atlas alone is signed out. In Settings › Model,"
+        " choose Use a different account and sign in again."
+    ),
 }
 
 NEEDS_A_KEY: dict[SubscriptionName, str] = {
