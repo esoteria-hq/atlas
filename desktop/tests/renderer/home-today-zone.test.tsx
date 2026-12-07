@@ -1,6 +1,6 @@
 // Home's two Today lists on the user's own clock, not this computer's.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import type { Meeting } from "../../src/renderer/api/meetings";
 import { routineRun } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
@@ -100,5 +100,29 @@ describe("Home's Today in the user's time zone", () => {
     expect(
       await screen.findByRole("button", { name: "10:00 pm Acme renewal review" }),
     ).toBeInTheDocument();
+  });
+
+  it("keeps a Finding the user read today read when their time zone is read after the cards", async () => {
+    const engine = new FakeEngine();
+    routineRun(engine, "contoso-run", "Weekly prospects", {
+      title: "Contoso is ready to expand to the EU team",
+      communication: "Ana Silva wrote that Contoso's EU team wants the same plan.",
+      scheduled_at: minutesAgo(30),
+    });
+    localStorage.setItem(
+      "atlas.home.found-today",
+      JSON.stringify({ day: "2026-12-06", found: {}, read: ["contoso-run"], gone: [] }),
+    );
+    const late = () =>
+      new Promise<{ name: string; from: null }>((resolve) =>
+        setTimeout(() => resolve({ name: "Pacific/Honolulu", from: null }), 500),
+      );
+    await openMainWindow({ engine, served: { meetings: "engine" }, sources: { timeZone: late } });
+
+    const row = () => screen.getByRole("button", { name: /^Contoso is ready/ });
+    await waitFor(() => expect(row()).toHaveTextContent("7:30 pm"), { timeout: 3000 });
+    expect(row()).toBe(
+      screen.getByRole("button", { name: "Contoso is ready to expand to the EU team" }),
+    );
   });
 });
