@@ -190,6 +190,19 @@ def test_serve_refuses_a_vault_key_that_isnt_one_and_leaves_its_words_for_the_ap
     assert (isolated_home / "engine-cant-start.txt").read_text() == said
 
 
+def test_a_vault_key_that_isnt_one_is_refused_where_the_profile_folder_isnt_made_yet(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    home = tmp_path / "not-made-yet"
+    monkeypatch.setenv("ATLAS_HOME", str(home))
+    monkeypatch.setenv("ATLAS_VAULT_KEY", "not-a-key")
+
+    said = _refused("serve", "--port", "0")
+
+    assert said.startswith("The Vault key isn't valid."), said
+    assert not home.exists()
+
+
 def test_worker_refuses_a_vault_key_that_isnt_one_in_one_line(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
