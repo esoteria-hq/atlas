@@ -4,29 +4,44 @@ back, forward, reload and address while the user holds the page; and a viewer op
 Chrome on its last page
 (docs/adr/2026-12-07-the-screen-shows-atlas-chrome-live-and-take-over-happens-in-it.md)."""
 
+import asyncio
+import json
 import logging
 import threading
 import time
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
-from cloud_computer.page_screen_frames import Nav, PageShown, Status, View
+from cloud_computer.browsers import Browsers
+from cloud_computer.page_screen_frames import (
+    MAX_URL,
+    GoRefused,
+    Nav,
+    PageFrame,
+    PageShown,
+    Status,
+    View,
+)
 from tests.conftest import local_proxy
 from tests.test_atlas_chrome_screen import (
     LAYOUT,
+    Watching,
     field_becomes,
     hand_back,
     layout_becomes,
+    paint_of,
     pictured_at,
     take_over,
     watching,
 )
 from tests.test_atlas_chrome_window_form import closed_by_the_idle_check, type_in
 from tests.test_idle_browsers_close import MINUTE, Checks, Machine, closed, task
+from tests.test_private_fill import OWNER, fill, opened
 from tests.test_this_computer import TASK, navigate, on_this_computer
 from tests.test_this_computer_gives_memory_back import on_this_computer as with_runs_ending
-from tests.test_this_computer_window import in_the_page
+from tests.test_this_computer_window import chrome_is_running, in_the_page
 
 LOOKER = {**TASK, "epoch": 1}
 
@@ -197,3 +212,204 @@ def test_a_viewer_leaving_as_the_layout_changes_still_gives_atlas_its_own(
             time.sleep(0.05 * attempt)
 
         layout_becomes(data_dir, "here", str(atlas_layout))
+
+
+def test_a_pane_closed_and_opened_again_during_an_atlas_step_shows_the_page_at_once(
+    data_dir: Path, pages: str
+) -> None:
+    with on_this_computer(data_dir, proxy=local_proxy()) as service:
+        assert navigate(service, f"{pages}/painted.html?paint=green").status_code == 200
+        atlas_layout = in_the_page(data_dir, "here", LAYOUT)
+        step = threading.Thread(
+            target=lambda: service.post(
+                "/browser/wait", json={**TASK, "text": "Never on this page", "timeout": 10}
+            )
+        )
+        with watching(service) as viewer:
+            layout_becomes(data_dir, "here", "900x600@1")
+            step.start()
+            time.sleep(1)
+
+        with watching(service) as viewer:
+            viewer.until(PageFrame, lambda frame: paint_of(frame) == "green", seconds=3)
+            assert step.is_alive(), "Atlas's step ended before the pane showed the page."
+            step.join()
+            for _ in range(10):
+                assert in_the_page(data_dir, "here", LAYOUT, visible=True) == "900x600@1"
+                time.sleep(0.1)
+
+        layout_becomes(data_dir, "here", str(atlas_layout))
+
+
+def test_with_no_chrome_for_the_task_nothing_waits_for_a_gap_between_atlas_steps(
+    tmp_path: Path,
+) -> None:
+    browsers = Browsers(
+        tmp_path,
+        headless=True,
+        chrome=None,
+        give_up_after=1.0,
+        wait_for_turn=1.0,
+        holder_quiet_after=1.0,
+        parked_for=1.0,
+    )
+
+    async def between_steps() -> bool:
+        async with browsers.between_steps("never-opened") as free:
+            return free
+
+    assert asyncio.run(between_steps())
+
+
+def test_the_bar_hides_what_a_private_fill_typed(data_dir: Path, pages: str) -> None:
+    number = "4242424242424242"
+    with on_this_computer(data_dir, proxy=local_proxy()) as service:
+        opened(service, f"{pages}/private-card.html")
+        receipt = fill(
+            service,
+            pages,
+            {
+                "id": "number",
+                "kind": "card_number",
+                "target": {"label": "Card number"},
+                "value": number,
+            },
+        )
+        assert receipt["fields"][0]["status"] == "filled", json.dumps(receipt)
+        with watching(service, OWNER["task_id"]) as viewer:
+            in_the_page(
+                data_dir,
+                OWNER["task_id"],
+                f"document.title = 'Paying with {number}';"
+                f" history.replaceState(null, '', '?card={number}')",
+                visible=True,
+            )
+            shown = viewer.until(
+                PageShown, lambda page: "card=" in page.url and "Paying" in page.title
+            )
+
+    assert shown == PageShown(f"{pages}/private-card.html?card=[hidden]", "Paying with [hidden]")
+
+
+def test_an_address_too_long_for_the_pane_is_cut_short_and_every_viewer_still_sees_the_page(
+    data_dir: Path, pages: str
+) -> None:
+    green = f"{pages}/painted.html?paint=green"
+    with on_this_computer(data_dir, proxy=local_proxy()) as service:
+        assert navigate(service, green).status_code == 200
+        with watching(service) as viewer:
+            viewer.painted("green")
+            in_the_page(
+                data_dir,
+                "here",
+                "history.replaceState(null, '', location.href + '&' + 'a'.repeat(1100000))",
+                visible=True,
+            )
+            long = viewer.until(PageShown, lambda page: "&aaa" in page.url)
+        with watching(service) as again:
+            again.until(PageShown, lambda page: page == long)
+            again.painted("green")
+
+    assert long.url == (green + "&" + "a" * MAX_URL)[:MAX_URL]
+
+
+def stays_closed(viewer: Watching, data_dir: Path, task_id: str) -> None:
+    assert viewer.until(Status) == Status(chrome="closed", window=False)
+    deadline = time.monotonic() + 2
+    while time.monotonic() < deadline:
+        assert not chrome_is_running(data_dir, task_id), "A Chrome opened for the viewer."
+        time.sleep(0.2)
+
+
+def browsed_then_closed(
+    service: TestClient, checks: Checks, data_dir: Path, pages: str, asker: dict[str, object]
+) -> None:
+    page = service.post("/browser/navigate", json={**asker, "url": f"{pages}/painted.html"})
+    assert page.status_code == 200, page.text
+    closed_by_the_idle_check(service, checks, data_dir, asker)
+
+
+def test_no_chrome_opens_for_a_viewer_while_memory_runs_low(data_dir: Path, pages: str) -> None:
+    done, machine, checks = task("done"), Machine(), Checks()
+    with with_runs_ending(data_dir, machine, checks) as service:
+        browsed_then_closed(service, checks, data_dir, pages, done)
+        machine.low = True
+
+        with watching(service, "done") as viewer:
+            stays_closed(viewer, data_dir, "done")
+
+
+def test_no_chrome_opens_for_a_viewer_ahead_of_a_task_waiting_for_one(
+    data_dir: Path, pages: str
+) -> None:
+    done, queued, machine, checks = task("done"), task("queued"), Machine(), Checks()
+    busy = {**task("busy"), "epoch": 1}
+    with with_runs_ending(data_dir, machine, checks, browser_limit=1) as service:
+        browsed_then_closed(service, checks, data_dir, pages, done)
+        assert service.post("/tasks/claim", json=busy).status_code == 200
+        assert navigate(service, f"{pages}/painted.html", busy).status_code == 200
+        refused = navigate(service, f"{pages}/painted.html", queued)
+        assert refused.status_code == 423, refused.text
+        assert service.post("/tasks/delete", json=busy).status_code == 200
+
+        with watching(service, "done") as viewer:
+            stays_closed(viewer, data_dir, "done")
+
+
+def test_no_chrome_opens_for_a_viewer_when_every_chrome_is_in_use(
+    data_dir: Path, pages: str
+) -> None:
+    done, machine, checks = task("done"), Machine(), Checks()
+    with with_runs_ending(data_dir, machine, checks, browser_limit=1) as service:
+        browsed_then_closed(service, checks, data_dir, pages, done)
+        assert navigate(service, f"{pages}/painted.html", task("other")).status_code == 200
+
+        with watching(service, "done") as viewer:
+            stays_closed(viewer, data_dir, "done")
+
+
+def test_no_chrome_opens_for_a_viewer_of_a_deleted_task(data_dir: Path, pages: str) -> None:
+    done, machine, checks = task("done"), Machine(), Checks()
+    with with_runs_ending(data_dir, machine, checks) as service:
+        browsed_then_closed(service, checks, data_dir, pages, done)
+        assert service.post("/tasks/delete", json={**done, "epoch": 1}).status_code == 200
+
+        with (
+            watching(service, "done") as viewer,
+            pytest.raises(AssertionError, match="closed the Screen"),
+        ):
+            viewer.until(Status)
+        time.sleep(1)
+        assert not chrome_is_running(data_dir, "done")
+
+
+def test_no_chrome_opens_for_a_viewer_of_a_task_with_no_page_yet(data_dir: Path) -> None:
+    with (
+        with_runs_ending(data_dir, Machine(), Checks()) as service,
+        watching(service, "fresh") as viewer,
+    ):
+        stays_closed(viewer, data_dir, "fresh")
+
+
+@pytest.mark.parametrize("address", ["loopback", "http://10.0.0.1/", "http://169.254.169.254/"])
+def test_the_bar_refuses_an_address_atlas_doesnt_open_and_the_page_stays(
+    data_dir: Path, pages: str, address: str
+) -> None:
+    url = f"{pages}/painted.html?paint=blue" if address == "loopback" else address
+    with on_this_computer(data_dir) as service, watching(service) as viewer:
+        take_over(service)
+        viewer.until(Status, lambda status: status.chrome == "live")
+        shown = viewer.until(PageShown)
+        in_the_page(
+            data_dir,
+            "here",
+            "document.body.innerHTML = '<input id=field>'; field.value = 'Dana'",
+            visible=True,
+        )
+
+        viewer.send(Nav("go", url))
+
+        assert viewer.until(GoRefused) == GoRefused(url)
+        address_stays(data_dir, shown.url, 1.5)
+        field_becomes(data_dir, "here", "Dana")
+        hand_back(service)
