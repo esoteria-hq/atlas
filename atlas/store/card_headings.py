@@ -29,6 +29,15 @@ _FIGURE = re.compile(
     r"[^\S\n]?(?P<scale>[kKmMbB](?![a-zA-Z]))?"
     r"(?P<word>[^\S\n]?(?i:dollars|usd)\b)?(?![\w:])"
 )
+_CODES = (
+    r"EUR|GBP|JPY|CAD|AUD|NZD|CHF|INR|CNY|RMB|SEK|NOK|DKK|PLN|MXN|BRL|ZAR|SGD|HKD|KRW|ILS|AED|SAR"
+    r"|TRY|RUB"
+)
+_CURRENCY_BEFORE = re.compile(rf"(?:[€£¥₹₩₽₺₪₫฿₦₱₴]|(?<![A-Za-z])(?:{_CODES}))[^\S\n]?\Z")
+_CURRENCY_AFTER = re.compile(
+    rf"[^\S\n]?(?:(?:{_CODES})\b|(?i:euros?|pounds?|sterling|yen|rupees?|francs?|yuan)\b)"
+)
+_DOLLARS_ELSEWHERE = re.compile(r"(?<![A-Za-z])(?!USD?\Z)[A-Z]{1,3}\Z")
 _SCALE = {"k": 1_000, "m": 1_000_000, "b": 1_000_000_000}
 _DATE = re.compile(
     r"\b(?:\d{1,2}(?:st|nd|rd|th)?\s)?(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may"
@@ -272,6 +281,8 @@ def _figures_in(source: str, named: list[tuple[float, float]]) -> list[float]:
             continue
         money = found.group("sign") or found.group("word")
         reach = max(0, found.start() - _LABEL_REACH)
+        if _in_another_currency(found, text, reach):
+            continue
         if not money and (
             _COUNTED.match(text, found.end()) or _COUNT_LABEL.search(text, reach, found.start())
         ):
@@ -281,6 +292,18 @@ def _figures_in(source: str, named: list[tuple[float, float]]) -> list[float]:
         if money or grouped or (value >= 1000 and _labelled(found, text)):
             figures.append(value)
     return figures
+
+
+def _in_another_currency(found: re.Match[str], text: str, reach: int) -> bool:
+    start = found.start()
+    return bool(
+        _CURRENCY_BEFORE.search(text, reach, start)
+        or _CURRENCY_AFTER.match(text, found.end())
+        or (
+            (found.group("sign") or "").startswith("$")
+            and _DOLLARS_ELSEWHERE.search(text, reach, start)
+        )
+    )
 
 
 @functools.lru_cache(maxsize=2)

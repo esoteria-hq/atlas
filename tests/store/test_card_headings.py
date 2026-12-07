@@ -544,6 +544,27 @@ def test_a_counts_grouped_number_is_not_money(source: str, invented: str, figure
     assert unwritten_dollars(f"Globex is worth {figure}", source) == []
 
 
+@pytest.mark.parametrize(
+    "source",
+    [
+        "We can renew at €48,000 per year.",
+        "We can renew at € 48k per year.",
+        "We can renew at 48,000 EUR per year.",
+        "Renewal: EUR 48000",
+        "Renewal at £48k.",
+        "Renewal at 48,000 pounds.",
+        "Renewal at CA$48,000.",
+        "Renewal at A$ 48,000.",
+        "Price: ¥48,000",
+        json.dumps({"deal": {"amount": 48000, "currency": "EUR"}}),
+        json.dumps({"Amount": 48000, "CurrencyIsoCode": "GBP"}, indent=1),
+    ],
+)
+def test_an_amount_in_another_currency_never_vouches_for_dollars(source: str) -> None:
+    assert unwritten_dollars("A $48k renewal", source) == ["$48k"]
+    assert unwritten_dollars("A $48k renewal", f"{source}\nGlobex: US$48,000") == []
+
+
 MAIL = {"messages": [{"from": "sam@globex.com", "body": "Hi Sam,\n48k works for us.\nLee"}]}
 PATHS = {"files": [{"path": "D:\\backups\\n48213.zip"}]}
 
