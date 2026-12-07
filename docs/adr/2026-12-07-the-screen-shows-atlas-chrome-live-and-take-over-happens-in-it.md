@@ -1,0 +1,83 @@
+# The Screen shows Atlas's Chrome live, and Take over happens in it
+
+Status: accepted (2026-12-07).
+
+A self-hosted user saw no picture of Atlas's Chrome in the chat's Screen
+(`docs/adr/2026-11-30-a-self-hosted-atlas-browses-in-its-own-chrome-on-the-users-computer.md`).
+Take over restarted the task's Chrome in a window of its own, which lost what Atlas had typed into
+a form, and failed where there is no screen (a server, Docker). Now the Screen shows the page in
+front of the task's Atlas's Chrome live, through the same ticket and `/screen` socket a cloud
+computer's Screen uses, and the user takes it over there. Show Atlas's Chrome still opens the real
+window, for what a picture can't show.
+
+## Decision
+
+- **The service owns the picture, behind the existing seams.** On the user's own computer the
+  service screencasts the task's page (Chrome's `Page.startScreencast`) and sends Atlas's own page
+  messages on `WS /screen`; the engine relays them as bytes, as it relays a cloud computer's
+  screen, and never looks inside. `screen.open` and the relay stop refusing Atlas's Chrome. The
+  renderer never speaks Chrome's protocol (`docs/adr/2026-10-10-the-screen-draws-in-the-main-window.md`):
+  it paints pictures and sends what the user does.
+- **One binary layout both ways.** Every message is one WebSocket binary message: a kind byte, a
+  big-endian 32-bit header length (1 byte to 1 MiB), a UTF-8 JSON object, then a body (a frame's
+  JPEG, empty otherwise). To the viewer: `frame` (0x01, `seq` and a JPEG in the page's own shape),
+  `status` (0x02, `chrome` live or closed and `window`, on connect and on change), `copied` (0x03,
+  the selection). From the viewer: `view` (0x41, the pane's CSS size, pixel ratio and whose keys,
+  Mac or PC), `pointer` (0x42, 0 to 1 on frame `seq`'s picture), `key` (0x43, as the DOM saw it),
+  `text` (0x44, composed or pasted, up to 262,144 UTF-16 units) and `copy` (0x45, `cut`). Modifier
+  bits: alt 1, ctrl 2, meta 4, shift 8. A kind a side doesn't know is skipped, since the app and a
+  service on another computer can be a version apart; a known kind with a bad header is refused
+  (the service closes 4400, the desktop reconnects). The service lets every kind but `view` through
+  only while the user holds the task. One codec a side, `page_screen_frames.py` and
+  `page-frames.ts`, both held to `cloud_computer/tests/page_screen_frames.json`, as the Mac route's
+  tunnel frames are.
+- **Which tab.** While Atlas holds the task, the pane shows Atlas's own tab, so a tab Atlas
+  switches to or a popup its click opened moves the pane. While the user holds it, the tab they are
+  in, which follows a page opened from it (a popup, `target=_blank`) and goes back to its opener
+  when that closes. Hand back puts Atlas on the tab the pane showed last, before Atlas hears it.
+- **The socket follows Chrome.** A task's Chrome is replaced often (shown, hidden, restarted,
+  closed when idle). The socket outlives each one; with none running it says `closed` and keeps the
+  last picture, and frames start again when Atlas next browses. The desktop reconnects only when
+  the connection drops. A ticket on this computer doesn't need a running Chrome.
+- **Watching keeps no Chrome alive.** The socket never holds the task's browser, so a run's end
+  still closes Chrome (`docs/adr/2026-12-01-atlas-chrome-gives-its-memory-back-when-its-work-ends.md`)
+  and a crashed Chrome still restarts. What keeps Chrome is what kept it before, the user holding
+  the task, and a held task is never closed to make room for another.
+- **Layout.** Watching changes nothing about Atlas's page. While the user holds it in the pane,
+  the tab is laid out at the pane's size (at least 768 wide, scaled below that, pixel ratio at most
+  2), so text reads as in a browser that size; that comes off before Hand back answers.
+- **Take over is the pane taking input.** Nothing restarts, so a form keeps what Atlas typed, and
+  no screen is needed. Show Atlas's Chrome is the same take over with `window: true`: it opens the
+  task's Chrome in a window (409 with no screen, taking nothing), with the streamed tab in front,
+  and Hand back closes it. A click on a view-only picture is never passed to the page: it takes
+  over unless Atlas is browsing right now, when the pane says to press Take over.
+- **Copy, paste and keys.** The app's own copy and cut (its shortcut and its Edit menu) become
+  `copy` while the user holds; the service reads the selection (never a password field's, held
+  private-fill values hidden) and the app writes it to the clipboard. Paste and input-method text
+  go as `text`. One service rule swaps Command and Control when the user's keys and Chrome's
+  computer differ, since the app on a Mac may watch Atlas on a Linux server.
+
+## Considered options
+
+- **Chrome's protocol to the renderer, the renderer driving the screencast.** The desktop would
+  learn sessions and acknowledgements, and the engine would forward an endpoint that can run code
+  in Atlas's pages, which the Screen's ADR rules out.
+- **A socket and RPC of its own beside `/screen`.** A second ticket path, relay and reconnect in
+  every layer for the same job; the place the desktop already knows says which picture it gets.
+- **The socket holding the task's browser, as a cloud computer's does.** It would keep Chrome open
+  for as long as a chat's pane is open and block a crashed Chrome's restart.
+- **Reconnect on every Chrome change.** Each run's end and each Show would blank the pane; the
+  service already knows when Chrome changes.
+- **A fixed, smaller viewport for every task.** It would change what Atlas sees in every task to
+  suit a viewer.
+
+## Consequences
+
+- **Text is small while watching** a 1920-wide page in a side pane; it reads at the pane's size
+  once the user takes over.
+- **What a screencast can't show needs the window**: native select lists, autofill, permission
+  prompts, file pickers. Show Atlas's Chrome is for those, and needs a screen.
+- **A run's end blanks the picture to its last frame** while the pane stays open, and says that
+  Chrome is closed until Atlas browses again.
+- **A field a private fill typed shows in the pictures**, as on a cloud computer's Screen; only
+  copied text hides it.
