@@ -147,12 +147,19 @@ def press_on(viewer: Watching, data_dir: Path, task_id: str, element: str) -> No
         visible=True,
     )
     x, y, shape = cast(list[float], json.loads(str(where)))
+    frame = pictured_at(viewer, shape)
+    for action in ("down", "up"):
+        viewer.send(Pointer(frame.seq, x, y, action, "left", 1, 0, 0, 0))
+
+
+def pictured_at(viewer: Watching, shape: float) -> PageFrame:
+    """The picture the viewer sees once it shows the page at `shape`, its width over its
+    height."""
     deadline = time.monotonic() + 10
     while (frame := viewer.latest) is None or abs(_shape_of(frame) - shape) > 0.02:
         assert time.monotonic() < deadline, "No picture showed the page as it is laid out."
         time.sleep(0.05)
-    for action in ("down", "up"):
-        viewer.send(Pointer(frame.seq, x, y, action, "left", 1, 0, 0, 0))
+    return frame
 
 
 def _shape_of(frame: PageFrame) -> float:
@@ -469,6 +476,21 @@ def test_the_page_is_laid_out_at_the_panes_size_while_held_and_atlas_gets_its_ow
             assert in_the_page(data_dir, "here", LAYOUT) == atlas_layout
             assert service.post("/browser/snapshot", json=TASK).status_code == 200
             assert in_the_page(data_dir, "here", LAYOUT) == atlas_layout
+
+
+def test_every_take_over_and_hand_back_pictures_the_unchanging_page_at_its_new_layout(
+    data_dir: Path, pages: str
+) -> None:
+    with on_this_computer(data_dir, proxy=local_proxy()) as service:
+        assert navigate(service, f"{pages}/painted.html").status_code == 200
+        with watching(service) as viewer:
+            viewer.painted("red")
+            # Chrome missed a new layout's picture about once in 400 layouts.
+            for _ in range(40):
+                take_over(service)
+                pictured_at(viewer, PANE.width / PANE.height)
+                hand_back(service)
+                pictured_at(viewer, 1920 / 1080)
 
 
 def test_a_popup_the_user_opens_shows_and_atlas_carries_on_in_the_tab_they_left(
