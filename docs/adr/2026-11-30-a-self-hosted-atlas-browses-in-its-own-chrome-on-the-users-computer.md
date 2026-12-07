@@ -85,7 +85,9 @@ DuckDuckGo's and Brave's bot walls and their results. Where a cloud computer is 
 - **Web search without a key goes through the browser.** With a Tavily key, WebSearch and WebFetch
   use Tavily as before. Without one, on Atlas's Chrome, WebSearch reads DuckDuckGo's HTML results
   page and WebFetch opens the page and reads it as Markdown. A cloud computer's profile is
-  offered them with the key alone, as it always was.
+  offered them with the key alone, as it always was. (Amended 2026-12-07: WebFetch tries a plain
+  request first, and the user can pick a search provider of their own;
+  `2026-12-07-a-self-hosted-atlas-picks-its-web-search-and-reads-pages-plainly-first.md`.)
 - **The installer sets it up as a second service** (launchd `ai.esoteria.atlas.chrome`, systemd
   `atlas-chrome.service`) before the engine starts. A rerun keeps its profile and key; only
   `--uninstall --remove-data` deletes them. `--no-browser` leaves it out.
