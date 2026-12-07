@@ -239,6 +239,25 @@ def test_a_profile_that_already_exists_is_left_alone(tmp_path: Path) -> None:
     assert not any(line.startswith("atlas setup") for line in linux.log())
 
 
+def test_an_update_after_sign_out_finishes_and_says_how_to_sign_back_in(tmp_path: Path) -> None:
+    linux = computer(tmp_path)
+    linux.atlas_home.mkdir()
+    signed_out = json.dumps(
+        {"server_url": "http://127.0.0.1:8700", "token": "signed-out-token", "self_hosted": True}
+    )
+    (linux.atlas_home / "client.json").write_text(signed_out)
+    (linux.atlas_home / "keys.env").write_text(
+        "ATLAS_VAULT_KEY=" + base64.urlsafe_b64encode(bytes(32)).decode() + "\n"
+    )
+
+    updated = linux.install("--from", str(linux.source))
+
+    assert updated.returncode == 0, updated.stdout + updated.stderr
+    assert "signed out" in updated.stdout and "atlas setup" in updated.stdout, updated.stdout
+    assert (linux.atlas_home / "client.json").read_text() == signed_out
+    assert not (linux.atlas_home / "token.sha256").exists()
+
+
 def test_a_profile_with_a_token_and_no_client_file_keeps_its_token(tmp_path: Path) -> None:
     linux = computer(tmp_path)
     linux.atlas_home.mkdir()
