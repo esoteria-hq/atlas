@@ -116,7 +116,6 @@ def test_a_jobs_end_has_atlas_say_how_the_push_went_by_its_own_push_never_the_jo
 def test_a_start_that_says_no_pull_request_will_open_has_atlas_tell_the_user_as_it_starts(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    # The start said it, and Atlas's "Started" left it out (run 2026-12-06-08-34-04-1440914).
     signed_out = (
         "GitHub's command-line tool (gh) isn't signed in on this computer, so unless the user"
         " signs in with `gh auth login` before the job ends, Atlas pushes its branch but opens no"
