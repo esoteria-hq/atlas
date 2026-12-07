@@ -40,7 +40,13 @@ export type SetUp =
   | { readonly phase: "idle" }
   | { readonly phase: "running"; readonly step: string | null; readonly downloaded?: number }
   | { readonly phase: "done"; readonly browser?: NoBrowser }
-  | { readonly phase: "failed"; readonly code: number | null; readonly reason?: CantRunHere };
+  | {
+      readonly phase: "failed";
+      readonly code: number | null;
+      readonly reason?: CantRunHere;
+      /** A packaged app that doesn't say which commit it was built from, so nothing ran. */
+      readonly unstamped?: true;
+    };
 
 /** A plan the user already pays for, which Atlas reaches through their own program on this
  * computer: Claude through Claude Code, ChatGPT through Codex.
@@ -65,4 +71,9 @@ export type EngineUpdate =
   | { readonly phase: "none" }
   | { readonly phase: "waiting"; readonly to: string }
   | { readonly phase: "running"; readonly to: string; readonly step: string | null }
-  | { readonly phase: "failed"; readonly to: string; readonly code: number | null };
+  | {
+      readonly phase: "failed";
+      readonly to: string;
+      readonly code: number | null;
+      readonly unstamped?: true;
+    };

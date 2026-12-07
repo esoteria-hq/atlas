@@ -90,7 +90,7 @@ export function answerSelfHosting(): SelfHosting {
     environment,
     apps: readEsoteriaApps(esoteriaAppsFile()),
     ...(app.isPackaged
-      ? { releaseCommit: installedStamp()?.commit }
+      ? { releaseCommit: installedStamp()?.commit ?? null }
       : { from: process.env["ATLAS_INSTALL_FROM"] }),
     log,
   });
