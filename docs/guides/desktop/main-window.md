@@ -154,8 +154,11 @@ user only walked past.
   address, `window.atlas.reach.cantStart`) and the window shows its words in an ink banner named
   "Atlas didn't start" over every page (`Banners.tsx` `CantStartLine`), asked again each time the
   reach moves and every 5 s while Atlas can't be reached, so an engine started again while the
-  window stays Offline shows its new words or takes them away. A 402 is signed in with a Plan that stops Atlas (`shared/sign-in-verdict.ts` reads
-  its reason for main and the web bridge alike): no-plan, setting-up, full or locked opens the Plan
+  window stays Offline shows its new words or takes them away. Words older than the moment the
+  window last reached Atlas (the file's modified time against `useOutOfReachSince`) stay hidden:
+  a hand-run engine's, left while the window reached the service's engine. A 402 is signed in
+  with a Plan that stops Atlas (`shared/sign-in-verdict.ts` reads its reason for main and the web
+  bridge alike): no-plan, setting-up, full or locked opens the Plan
   takeover (`app/access/PlanScreen.tsx`), checked again every 5 s so paying or the build moves the
   window on by itself. No plan shows Start your Atlas: the orb, the price `/account/plan` reads
   from Stripe and what a Plan gives (each line ticked), and Continue to payment

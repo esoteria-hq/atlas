@@ -13,7 +13,7 @@ import { Icon, type IconName } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";
-import { useReach } from "../../store/reach";
+import { useOutOfReachSince, useReach } from "../../store/reach";
 import { forgetUnsent } from "../../store/unsent";
 import { useMacAppLineDismissed } from "../../store/dismissed-lines";
 import { landingPlace } from "../onboarding/landing";
@@ -37,9 +37,11 @@ const CANT_START_EVERY = 5_000;
  * Vault key, main/engine-cant-start.ts): its words, over every page, while Atlas can't be reached,
  * since they say what fixes it and Reconnecting doesn't. Asked again as the reach moves and every
  * few seconds while out, since an engine started again while the window stays Offline may leave
- * new words or take them away, and never kept for a later drop. */
+ * new words or take them away, and never kept for a later drop. Words left before the window last
+ * reached Atlas aren't this drop's: a hand-run engine's, beside the one the window reaches. */
 function CantStartLine() {
   const reach = useStore(useReach().$reach);
+  const lastReached = useOutOfReachSince();
   const out = reach === "checking" || reach === "reconnecting" || reach === "offline";
   const note = useQuery({
     queryKey: ["engine-cant-start", reach],
@@ -48,7 +50,7 @@ function CantStartLine() {
     refetchInterval: CANT_START_EVERY,
     gcTime: 0,
   }).data;
-  if (!out || !note) return null;
+  if (!out || !note || (lastReached !== null && note.at < lastReached)) return null;
   return (
     <Banner name="Atlas didn't start" icon="alert">
       {note.said}
