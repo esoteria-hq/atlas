@@ -17,10 +17,12 @@ import time
 from datetime import timedelta
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from atlas import config, files_computer
 from tests.api.fake_mac import FakeMac, mac_on_the_line
+from tests.api.loop_passes import cloud_upkeep_passes, engine_acted
 from tests.api.own_coding_agents import switch_on
 from tests.api.picked_repository import fake_providers as fake_providers
 from tests.api.picked_repository import github as github
@@ -312,8 +314,9 @@ def test_stop_reaches_the_job_on_the_mac_and_nothing_is_told(
 
 
 def test_the_chats_stop_ends_a_job_allowed_on_its_card_and_nothing_is_told(
-    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    upkeep = cloud_upkeep_passes(monkeypatch)
     with mac_on_the_line(client, "mac_commands") as mac:
         session = ask(
             fake_openai, rpc, ON_THE_MAC, "Fix the login loop on my Mac", "It needs your yes."
@@ -336,7 +339,8 @@ def test_the_chats_stop_ends_a_job_allowed_on_its_card_and_nothing_is_told(
         assert rpc.answer(asked)["status"] == "interrupted"
 
         assert mac.asks_nothing_for(1.5), mac.strays
-    time.sleep(1)
+    upkeep.wait()
+    engine_acted(fake_openai)
     assert len(fake_openai.requests) == requests
     [job] = rpc.call("coding_job.list", {"session_id": session})["cards"]
     assert job["state"] == "stopped"
@@ -739,8 +743,14 @@ def test_a_job_end_from_another_device_is_not_taken(
 
 
 def test_a_jobs_token_on_the_mac_is_renewed_while_its_mac_is_on_the_line(
-    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, browser: TestClient, clock: MovableClock
+    client: TestClient,
+    rpc: Rpc,
+    fake_openai: FakeOpenAI,
+    browser: TestClient,
+    clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    upkeep = cloud_upkeep_passes(monkeypatch)
     with mac_on_the_line(client, "mac_commands") as mac:
         _, _, start = launched_always(client, rpc, fake_openai, mac)
         token = start["relay"]["token"]
@@ -751,5 +761,5 @@ def test_a_jobs_token_on_the_mac_is_renewed_while_its_mac_is_on_the_line(
         assert relay_status(browser, token) == 200
 
     clock.now += timedelta(minutes=16)
-    time.sleep(1.5)
+    upkeep.wait()
     assert relay_status(browser, token) == 401

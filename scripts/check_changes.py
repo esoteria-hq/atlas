@@ -11,8 +11,9 @@ code, or a comment making an excuse or telling history with no record of why it 
 (`workaround_comments`), changes a prompt's words without recording them in its sources file
 (`prompt_sources`), edits or deletes a migration the base holds, loosens an enforced boundary
 without an ADR (`boundary_moves`), says a phrase `glossary_words.json` avoids (`glossary_words`),
-points into the gitignored `.scratch/` (`scratch_links`), or adds a desktop comment line past 100
-characters (`comment_width`). It also fails a change that raises the total of
+points into the gitignored `.scratch/` (`scratch_links`), adds a desktop comment line past 100
+characters (`comment_width`), or adds a test's own deadline loop beside `tests/waits.py`'s `until`
+(`hand_rolled_waits`). It also fails a change that raises the total of
 desktop/page-effects.json or leaves a line there for a file that is gone, so page code's effects
 only go down. The base is where this branch left `origin/main` (CI's PR checkout, fetched two deep,
 uses the merge commit's first parent); uncommitted and untracked files count as changes.
@@ -31,6 +32,7 @@ from typing import cast
 import boundary_moves
 import comment_width
 import glossary_words
+import hand_rolled_waits
 import prompt_sources
 import scratch_links
 import suppressions
@@ -328,6 +330,7 @@ def problems(root: Path, base: str | None = None) -> list[str] | None:
         + glossary_words.problems(root, added)
         + scratch_links.problems(added)
         + comment_width.problems(added)
+        + hand_rolled_waits.problems(root, added)
         + suppressions.problems(root, code)
         + workaround_comments.problems(root, code)
         + prompt_sources.problems(root, added, changed | set(added))
