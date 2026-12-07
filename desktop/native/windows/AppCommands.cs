@@ -23,9 +23,6 @@ internal static class AppCommands
         "app-list", "app-resolve", "app-state", "app-screenshot", "app-click", "app-drag",
         "app-move", "app-scroll", "app-key", "app-type", "app-set-value", "app-action", "app-wait",
     ];
-    /// The worker of each app's request the helper stopped waiting for, by the app's pid and start
-    /// time, so a later app given the same pid isn't held back. Only the helper's one-at-a-time loop
-    /// reads and writes it.
     private static readonly Dictionary<(int Pid, DateTime? Started), Thread> Abandoned = new();
     private const int LongestWait = 3000;
     private const int LongestText = 20000;
@@ -65,10 +62,7 @@ internal static class AppCommands
         });
     }
 
-    /// UI Automation calls and PrintWindow wait on the app's thread with no timeout of their own, so
-    /// the work runs on a worker of its own. An app keeps at most one worker the helper stopped
-    /// waiting for: until it returns, the app's next requests are `app_not_responding`, with nothing
-    /// done, rather than given another thread to block.
+    /// UI Automation calls and PrintWindow wait on the app's thread with no timeout of their own.
     private static JsonObject Bounded((int Pid, DateTime? Started) app, Func<JsonObject> work, Deadline deadline)
     {
         foreach (var returned in Abandoned.Where(each => !each.Value.IsAlive).Select(each => each.Key).ToList())
@@ -82,7 +76,7 @@ internal static class AppCommands
             catch (Exception error) { thrown = ExceptionDispatchInfo.Capture(error); }
         }) { IsBackground = true };
         worker.Start();
-        if (!worker.Join(deadline.WorkerWait) && AppMemory.Abandon(deadline))
+        if (!worker.Join(deadline.WorkerWait) && deadline.Writes.TryAbandon())
         {
             Abandoned[app] = worker;
             return Failure("automation_failed");
@@ -122,7 +116,6 @@ internal static class AppCommands
             Thread.Sleep(Math.Max(1, (int)Math.Ceiling(milliseconds - elapsed.Elapsed.TotalMilliseconds)));
     }
 
-    /// The command's own fields, all read before the app is looked up, and the work that answers it.
     private static Func<JsonObject> Parse(string cmd, int pid, Fields fields, Deadline deadline)
     {
         var window = fields.OptionalLong("window");

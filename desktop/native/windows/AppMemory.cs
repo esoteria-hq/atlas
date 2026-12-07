@@ -1,9 +1,4 @@
 // What the helper keeps of each app between app-* requests: its latest snapshot and the element its last click, press or app-type used.
-//
-// A request's worker the helper stopped waiting for can still write here while a request to
-// another app reads, so one lock guards both maps. A worker keeps something only while the helper
-// still waits for it, and once it has, the helper waits for its reply: a request is never answered
-// `automation_failed` after changing what later requests act on.
 using System.Windows.Automation;
 
 internal static class AppMemory
@@ -12,11 +7,10 @@ internal static class AppMemory
     private static readonly Dictionary<int, (string Token, List<AutomationElement> Elements)> Snapshots = new();
     private static readonly Dictionary<int, AutomationElement> Used = new();
 
-    /// The app's new latest `app-state`; the token later requests name it by.
     public static string SaveSnapshot(int pid, List<AutomationElement> elements, Deadline request)
     {
         var token = Guid.NewGuid().ToString("N")[..8];
-        Keep(request, () =>
+        request.Writes.Keep(() =>
         {
             foreach (var gone in Snapshots.Keys.Where(key => !Running(key)).ToList()) Snapshots.Remove(gone);
             Snapshots[pid] = (token, elements);
@@ -39,38 +33,41 @@ internal static class AppMemory
     }
 
     public static void RememberUsed(int pid, AutomationElement element, Deadline request) =>
-        Keep(request, () => Used[pid] = element);
+        request.Writes.Keep(() => Used[pid] = element);
 
     public static AutomationElement? LastUsed(int pid)
     {
         lock (Guard) return Used.GetValueOrDefault(pid);
     }
 
-    /// Whether the helper may answer the request `automation_failed` without its worker: false once
-    /// the worker has kept something, as then only its reply is left to build.
-    public static bool Abandon(Deadline request)
-    {
-        lock (Guard)
-        {
-            if (request.Kept) return false;
-            request.Abandoned = true;
-            return true;
-        }
-    }
-
-    private static void Keep(Deadline request, Action write)
-    {
-        lock (Guard)
-        {
-            if (request.Abandoned) throw new Refusal("automation_failed");
-            request.Kept = true;
-            write();
-        }
-    }
-
     private static bool Running(int pid)
     {
         try { return !System.Diagnostics.Process.GetProcessById(pid).HasExited; }
         catch { return false; }
+    }
+
+    internal sealed class Writes
+    {
+        private bool kept, abandoned;
+
+        public bool TryAbandon()
+        {
+            lock (Guard)
+            {
+                if (kept) return false;
+                abandoned = true;
+                return true;
+            }
+        }
+
+        public void Keep(Action write)
+        {
+            lock (Guard)
+            {
+                if (abandoned) throw new Refusal("automation_failed");
+                kept = true;
+                write();
+            }
+        }
     }
 }

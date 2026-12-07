@@ -47,7 +47,6 @@ CREATE_NO_WINDOW = 0x08000000
 REQUEST_SECONDS = 3
 # Past the helper's 3.25 s, under the 5 s after which Windows draws a ghost window over a hung one.
 STALL_SECONDS = 4.5
-# Long enough to leave app-state's walk no time, short enough that its request still answers.
 SHORT_STALL_SECONDS = 2.6
 AUTOMATION_FAILED = {"ok": False, "error": "automation_failed"}
 NOT_RESPONDING = {"ok": False, "error": "app_not_responding"}
@@ -596,7 +595,6 @@ def answered_in_time(result: dict[str, Any]) -> bool:
 
 @contextlib.contextmanager
 def another_copy(exe: str) -> Generator[int]:
-    """A second fixture process, a different app to the helper; its pid while inside the block."""
     process = subprocess.Popen([exe], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     try:
         lines = lines_of(cast(IO[bytes], process.stdout))

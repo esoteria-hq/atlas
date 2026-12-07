@@ -216,8 +216,7 @@ internal sealed class Deadline(long at)
 
     public static Deadline Start() => new(Environment.TickCount64 + RequestMs);
 
-    /// Read and written only under AppMemory's lock.
-    public bool Kept, Abandoned;
+    public readonly AppMemory.Writes Writes = new();
 
     public long Remaining => at - Environment.TickCount64;
 

@@ -14,9 +14,7 @@ internal static class AppState
     private const int MaxDepth = 40;
     private const int MaxText = 200;
     private const int WalkMs = 2_000;
-    /// What the walk leaves of the request's 3 s, for a call into the app that began just before
-    /// its end.
-    private const int AfterWalkMs = 500;
+    private const int WalkEndsBeforeDeadlineMs = 500;
     /// Control types drawn only to group others: left out unless they carry text or an action.
     private static readonly HashSet<ControlType> Layout = [ControlType.Pane, ControlType.Group, ControlType.Custom];
     private static readonly TreeWalker Walker = TreeWalker.ControlViewWalker;
@@ -40,7 +38,7 @@ internal static class AppState
         AutomationElement root;
         try { root = AutomationElement.FromHandle(window.Handle).GetUpdatedCache(Request); }
         catch (ElementNotAvailableException) { throw new Refusal(windowId is null ? "no_window" : "window_not_found"); }
-        var walk = new Walk(window, menus, Environment.TickCount64 + Math.Min(WalkMs, deadline.Remaining - AfterWalkMs));
+        var walk = new Walk(window, menus, Environment.TickCount64 + Math.Min(WalkMs, deadline.Remaining - WalkEndsBeforeDeadlineMs));
         walk.Visit(root, null, 0);
         reply["snapshot"] = AppMemory.SaveSnapshot(pid, walk.Handles, deadline);
         reply["elements"] = walk.Listed;
@@ -101,8 +99,6 @@ internal static class AppState
             }
             catch (ElementNotAvailableException) { return; }
             if (depth >= MaxDepth) return;
-            // Each child is another call into the app; the element in hand, the window itself at
-            // the least, is listed however late.
             if (Environment.TickCount64 >= endsAt)
             {
                 Truncated = true;
