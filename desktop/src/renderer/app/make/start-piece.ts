@@ -64,7 +64,9 @@ async function make(
   ask: PieceAsk & { text: string },
 ): Promise<void> {
   const id = key.value;
-  const previous = queries.getQueryData(madeHereQuery().queryKey)?.find((one) => one.id === ask.after);
+  const previous = queries
+    .getQueryData(madeHereQuery().queryKey)
+    ?.find((one) => one.id === ask.after);
   const made = {
     id,
     session: null,

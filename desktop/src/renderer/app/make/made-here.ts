@@ -49,7 +49,10 @@ export const markFailed = (queries: QueryClient, id: string, why: string) =>
   change(queries, (all) => all.map((one) => (one.id === id ? { ...one, failed: why } : one)));
 
 export function replaceMade(queries: QueryClient, previous: string, made: MadeHere) {
-  change(queries, (all) => [made, ...all.filter((one) => one.id !== previous && one.id !== made.id)]);
+  change(queries, (all) => [
+    made,
+    ...all.filter((one) => one.id !== previous && one.id !== made.id),
+  ]);
   keepNow(MADE_HERE_KEY);
 }
 
