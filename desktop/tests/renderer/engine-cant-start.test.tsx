@@ -1,7 +1,8 @@
 // Atlas on this computer that stopped as it started (an engine without the Vault key its
 // profile's sealed sign-ins need, atlas/vault_key_needed.py) says why above every page while Atlas
 // can't be reached, in the words it left, so the user reads the fix rather than only Reconnecting.
-// Once Atlas answers again the words go.
+// Once Atlas answers again the words go, and words left before the window last reached Atlas (a
+// hand-run engine's, beside the one the window reaches) never speak for a later drop.
 import { act, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -66,6 +67,25 @@ it("words left after the window settled offline show, and change, without Atlas'
   engineStart.cantStart = { said: SAID, at: Date.now() };
   await wait(6_000);
   expect(why()).toHaveTextContent(SAID);
+
+  engineStart.cantStart = { said: NOT_A_KEY, at: Date.now() };
+  await wait(6_000);
+  expect(why()).toHaveTextContent(NOT_A_KEY);
+});
+
+it("words left while the window still reached Atlas stay hidden when it drops, and later ones show", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const engine = new FakeEngine();
+  await openMainWindow({ engine });
+  engineStart.cantStart = { said: SAID, at: Date.now() };
+  await wait(1_000);
+
+  signIn.verdict = "unreachable";
+  engine.refusing = true;
+  await act(async () => engine.drop());
+  await wait(21_000);
+  expect(screen.getByRole("status", { name: "Offline" })).toBeInTheDocument();
+  expect(why()).not.toBeInTheDocument();
 
   engineStart.cantStart = { said: NOT_A_KEY, at: Date.now() };
   await wait(6_000);
