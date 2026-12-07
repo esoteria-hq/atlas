@@ -193,22 +193,15 @@ def ended(
         logger.exception("Could not finish tracing call %s", begun.id)
 
 
-def redirected(database: sqlite3.Connection) -> None:
-    """Record that the user's correction cut short the model call the run the code is in made
-    last: its newest own call, when that ended cut."""
-    running = runs.current.get()
-    if running is None:
-        return
+def redirected(database: sqlite3.Connection, call_id: str) -> None:
+    """Record that the user's correction cut short the traced call `call_id`, when it ended cut."""
     try:
         with transaction(database):
             database.execute(
-                "UPDATE trace_calls SET redirected = 1 WHERE id = (SELECT id FROM trace_calls"
-                " WHERE run_id = ? AND runs_own ORDER BY started_at DESC, rowid DESC LIMIT 1)"
-                " AND status = 'cut'",
-                (running.id,),
+                "UPDATE trace_calls SET redirected = 1 WHERE id = ? AND status = 'cut'", (call_id,)
             )
     except sqlite3.Error:
-        logger.exception("Could not record the correction that cut short a call of %s", running.id)
+        logger.exception("Could not record the correction that cut short call %s", call_id)
 
 
 def settle_interrupted(database: sqlite3.Connection) -> None:

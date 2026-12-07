@@ -152,8 +152,22 @@ class ReasoningThought:
     text: str
 
 
+@dataclass(frozen=True)
+class CallTraced:
+    """The call is traced as `call_id` (`store.traces`), which a correction that cuts it short
+    names."""
+
+    call_id: str
+
+
 type StreamPart = (
-    TextDelta | ReasoningStarted | ReasoningThought | ReasoningDone | ToolCallDone | ModelReply
+    CallTraced
+    | TextDelta
+    | ReasoningStarted
+    | ReasoningThought
+    | ReasoningDone
+    | ToolCallDone
+    | ModelReply
 )
 
 
@@ -312,12 +326,7 @@ class OpenAITransport:
             api = self._api
             logger.error("no model key on the server: %s is missing for %s", api.key_name, api.name)
             raise no_key(self._database, api)
-        tokens = input_tokens(request)
-        if tokens > self.usable_tokens(request.answer_tokens, REASONING_HEADROOM_TOKENS):
-            raise InputTooLarge(
-                "This input is too large for Atlas's model request budget. "
-                "Provide a smaller instruction or move source material into readable parts."
-            )
+        tokens = self._fitting(request)
         body = self.responses_body(request)
         policy = config.execution_policy()
         limits = self._limits(policy)
@@ -334,6 +343,8 @@ class OpenAITransport:
         try:
             traced = self._begun(body, request)
             sent = True
+            if traced is not None:
+                yield CallTraced(traced.id)
             async with asyncio.timeout_at(begin_by := limits.begin_by()):
                 events = await self._client.responses.create(**body, stream=True, timeout=read)
             watch = watched(events, limits, begin_by=begin_by, on_event=heard)
@@ -427,6 +438,16 @@ class OpenAITransport:
             )
         except allowances.AllowanceExceeded as error:
             raise ModelError(str(error)) from error
+
+    def _fitting(self, request: ModelRequest) -> int:
+        """The input tokens `request` sends; InputTooLarge past what a call may carry."""
+        tokens = input_tokens(request)
+        if tokens > self.usable_tokens(request.answer_tokens, REASONING_HEADROOM_TOKENS):
+            raise InputTooLarge(
+                "This input is too large for Atlas's model request budget. "
+                "Provide a smaller instruction or move source material into readable parts."
+            )
+        return tokens
 
     def _limits(self, policy: config.ExecutionPolicy) -> Limits:
         return Limits.of(

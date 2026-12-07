@@ -443,7 +443,7 @@ async def _reply_events(
         if call.reply is None:
             for event in [
                 *(stopped_calls.cut_short(run, call) if shown else []),
-                *await take_corrections(run),
+                *await take_corrections(run, cut=call.call_id),
             ]:
                 yield event
             return
@@ -640,7 +640,7 @@ async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | C
             )
         )
     )
-    for taken in await take_corrections(run):
+    for taken in await take_corrections(run, cut=None):
         yield taken
     conversation_notes.write(run, grace)
     if grace and run.tool_context.task:

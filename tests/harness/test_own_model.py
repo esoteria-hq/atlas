@@ -15,6 +15,7 @@ from atlas.harness import own_model
 from atlas.harness.messages_transport import messages_request
 from atlas.harness.model_errors import YourKeyNeeded
 from atlas.harness.openai_transport import (
+    CallTraced,
     ModelError,
     ModelNotSetUp,
     ModelReply,
@@ -116,6 +117,26 @@ async def test_a_call_goes_to_anthropic_on_the_users_key_and_model_never_the_ser
         {"type": "thinking", "thinking": "Checking the calendar", "signature": "sig-1"}
     ]
     assert fake_openai.requests == []
+
+
+@pytest.mark.parametrize(
+    ("name", "model", "key"),
+    [("anthropic", "claude-sonnet-5-5", CLAUDE_KEY), ("openai", "gpt-6-luna", OPENAI_KEY)],
+)
+async def test_a_call_on_the_users_key_names_the_call_it_traced_first_and_in_its_reply(
+    database: sqlite3.Connection, providers: FakeProviders, name: str, model: str, key: str
+) -> None:
+    users_openai = FakeOpenAI()
+    providers.openai = users_openai
+    model_keys.save(database, name, model, SecretStr(key), now=NOW)
+    providers.reply("Acme.")
+    users_openai.reply("Acme.")
+
+    parts = await _parts(_atlas(FakeOpenAI(), database), _request())
+
+    [(traced,)] = database.execute("SELECT id FROM trace_calls").fetchall()
+    assert parts[0] == CallTraced(traced)
+    assert isinstance(parts[-1], ModelReply) and parts[-1].call_id == traced
 
 
 async def test_openrouter_takes_the_key_as_a_bearer_and_the_model_it_routes_to(

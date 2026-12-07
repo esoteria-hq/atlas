@@ -13,6 +13,7 @@ import httpx
 
 from atlas.harness.model_call_limits import Heard
 from atlas.harness.openai_transport import (
+    CallTraced,
     ModelError,
     ModelNotSetUp,
     ModelReply,
@@ -85,6 +86,8 @@ class GeminiTransport(OpenAITransport):
                 now=started,
                 runs_own=request.runs_own,
             )
+            if traced is not None:
+                yield CallTraced(traced.id)
             taken = self._clock()
             actual = None
             async with client() as http:

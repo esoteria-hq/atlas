@@ -27,6 +27,7 @@ from atlas.harness.model_errors import (
 )
 from atlas.harness.openai_transport import (
     REASONING_HEADROOM_TOKENS,
+    CallTraced,
     ModelReply,
     ModelRequest,
     ReasoningDone,
@@ -265,6 +266,8 @@ class MessagesTransport:
         first_token: float | None = None
         ending: traces.CallStatus = "cut"
         try:
+            if traced is not None:
+                yield CallTraced(traced.id)
             async with self._client.messages.stream(**sent) as events:
                 async for event in _watched(events, limits, heard):
                     if first_token is None:
