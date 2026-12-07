@@ -128,7 +128,8 @@ user only walked past.
   main told Atlas answers on its own socket, the window's dials at once, and every read that
   failed reads again when the window's socket opens. While its socket isn't open, the window asks
   main's sign-in check (`api/sign-in.ts` → `main/sign-in.ts`, the server's `/health` with the
-  token), because a refused token looks like a dead socket. 401, 403 or the gateway's wrong-token 429, or no client.json at all ("Sign in to
+  token), because a refused token looks like a dead socket. A 401 (the key refused), or with no
+  socket open a 403 or the gateway's wrong-token 429, or no client.json at all ("Sign in to
   Atlas"), opens the Signed out takeover (`app/access/SignedOut.tsx`): Sign in signs this computer
   in through the user's browser (`window.atlas.signIn.start`, `main/browser-sign-in.ts`: a loopback
   address on 127.0.0.1 while it waits, PKCE, the gateway's `/desktop/authorize` and

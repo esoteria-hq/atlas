@@ -1,7 +1,13 @@
 // How far Atlas is out of reach: one state kept by main from every socket and sign-in check, which
 // the tray and the window's banner both read.
 import type { ConnectionState } from "./chat-socket";
-import { isPlanVerdict, PLAN_WORDS, type PlanVerdict, type SignInVerdict } from "./sign-in-verdict";
+import {
+  type CheckAnswer,
+  isPlanVerdict,
+  PLAN_WORDS,
+  type PlanVerdict,
+  type SignInVerdict,
+} from "./sign-in-verdict";
 
 export const OFFLINE_AFTER_MS = 20_000;
 
@@ -92,7 +98,7 @@ export function windowReach(atlas: Reach, own: ConnectionState): Reach {
  * `onChange` listeners each time it changes, the 20 s mark included. */
 export class AtlasReach {
   private readonly sockets = new Map<SocketName, ConnectionState>();
-  private lastVerdict: SignInVerdict | null = null;
+  private lastAnswer: CheckAnswer | null = null;
   private everOpen = false;
   private answeredAt = Date.now();
   private current: Reach = "unknown";
@@ -106,7 +112,7 @@ export class AtlasReach {
 
   /** The last word on this computer's sign-in: a check's, or `signed-in` when a socket opened. */
   get verdict(): SignInVerdict | null {
-    return this.lastVerdict;
+    return this.lastAnswer?.verdict ?? null;
   }
 
   onChange(listener: (reach: Reach) => void): () => void {
@@ -122,23 +128,23 @@ export class AtlasReach {
     if (wasOpen && !this.anyOpen()) this.answeredAt = Date.now();
     if (state === "open") {
       this.everOpen = true;
-      this.hear("signed-in");
+      this.hear({ verdict: "signed-in", keyRefused: false });
     } else this.settle();
   }
 
-  hear(verdict: SignInVerdict): void {
+  hear(answer: CheckAnswer): void {
     this.asked += 1;
-    this.lastVerdict = verdict;
-    if (verdict !== "unreachable") this.answeredAt = Date.now();
+    this.lastAnswer = answer;
+    if (answer.verdict !== "unreachable") this.answeredAt = Date.now();
     this.settle();
   }
 
   /** Ask `ask` for a verdict; heard unless a socket opened or another verdict came meanwhile. */
-  async check(ask: () => Promise<SignInVerdict>): Promise<SignInVerdict> {
+  async check(ask: () => Promise<CheckAnswer>): Promise<SignInVerdict> {
     const mine = ++this.asked;
-    const verdict = await ask();
-    if (mine === this.asked) this.hear(verdict);
-    return verdict;
+    const answer = await ask();
+    if (mine === this.asked) this.hear(answer);
+    return answer.verdict;
   }
 
   private anyOpen(): boolean {
@@ -150,7 +156,7 @@ export class AtlasReach {
     this.offlineAt = null;
     const reach = this.now();
     if (reach === "reconnecting" || reach === "checking") {
-      if (this.lastVerdict === "unreachable") {
+      if (this.verdict === "unreachable") {
         const left = this.answeredAt + OFFLINE_AFTER_MS - Date.now();
         this.offlineAt = setTimeout(() => this.settle(), left);
       }
@@ -163,10 +169,10 @@ export class AtlasReach {
   /** A refused key is signed out even while a socket it opened earlier still looks open: a
    * socket opening is heard as `signed-in` and replaces the verdict. */
   private now(): Reach {
-    const verdict = this.lastVerdict;
-    if (verdict === "signed-out") return verdict;
+    const verdict = this.verdict;
+    if (this.lastAnswer?.keyRefused) return "signed-out";
     if (this.anyOpen()) return "open";
-    if (verdict === "not-set-up") return verdict;
+    if (verdict === "signed-out" || verdict === "not-set-up") return verdict;
     if (verdict && isPlanVerdict(verdict)) return verdict;
     if ([...this.sockets.values()].includes("not-set-up")) return "not-set-up";
     const unanswered = Date.now() - this.answeredAt;

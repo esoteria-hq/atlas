@@ -18,6 +18,18 @@ export function isPlanVerdict(verdict: string): verdict is PlanVerdict {
   return (PLAN_VERDICTS as readonly string[]).includes(verdict);
 }
 
+/** A health check's verdict, and whether the server refused the key itself (401): the one
+ * refusal that outweighs a socket still open on that key. A 403 or the gateway's wrong-token 429
+ * can answer while the key still works, so it signs out only a computer with no socket open. */
+export interface CheckAnswer {
+  readonly verdict: SignInVerdict;
+  readonly keyRefused: boolean;
+}
+
+export async function checkAnswerOf(response: Response): Promise<CheckAnswer> {
+  return { verdict: await verdictOf(response), keyRefused: response.status === 401 };
+}
+
 export async function verdictOf(response: Response): Promise<SignInVerdict> {
   if (REFUSED.has(response.status)) return "signed-out";
   if (response.status === 402) {

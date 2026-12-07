@@ -271,7 +271,11 @@ export function fakeBridge(options: FakeBridgeOptions): AtlasBridge {
       report: (state) => main.socket("window", state),
     },
     signIn: {
-      check: () => main.check(async () => options.checked()),
+      check: () =>
+        main.check(async () => {
+          const verdict = options.checked();
+          return { verdict, keyRefused: verdict === "signed-out" };
+        }),
       start: options.signInStart ?? (async () => "cancelled"),
       cancel: async () => undefined,
       signOut: async () => undefined,
