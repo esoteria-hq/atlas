@@ -64,7 +64,8 @@ import { isLong, KeepsPlace, listKey } from "../../components/long-list";
 import { longerThanShown } from "./letter-lines";
 import { NeedsLong } from "./NeedsLong";
 
-const FOCUS_WAIT_MS = 1000;
+/** How long a row or card the list drew keeps trying to take focus. */
+export const FOCUS_WAIT_MS = 1000;
 
 type FocusWanted = {
   key: string;
@@ -96,7 +97,8 @@ function focusLost(): boolean {
   return !active || active === document.body || active.tagName === "MAIN" || !active.isConnected;
 }
 
-const CLOSE_MS = 150;
+/** How long an open card takes to close before the list draws its row. */
+export const CLOSE_MS = 150;
 
 export const KIND_ICON: Record<NeedKind, IconName> = {
   yes: "yes",

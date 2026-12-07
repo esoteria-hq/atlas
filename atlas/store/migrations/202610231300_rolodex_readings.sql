@@ -1,7 +1,7 @@
 -- The Rolodex's readings (atlas/store/rolodex_readings.py): each run Atlas started to read the
--- user's sources into the Rolodex's pages, by kind and the user's day it began on, so a night
--- reads once and each kind's spending is summed. And a run's own spending cap, which only the
--- Rolodex's readings set (.scratch/rolodex-wiki/spec.md, Guardrails code keeps, 6).
+-- user's sources into the Rolodex's pages, by kind and the user's day it began on, so a night reads
+-- once and each kind's spending is summed. And a run's own spending cap, which only the Rolodex's
+-- readings set.
 ALTER TABLE tasks ADD COLUMN spend_cap_usd REAL CHECK (spend_cap_usd IS NULL OR spend_cap_usd >= 0);
 CREATE TABLE rolodex_readings (
     id TEXT PRIMARY KEY,

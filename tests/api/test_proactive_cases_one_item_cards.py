@@ -1,4 +1,5 @@
-"""Proof suite, a card's work and a run on its Open item."""
+"""Proof suite, a card's work and a run on its Open item
+(docs/adr/2026-11-15-one-run-per-open-item.md)."""
 
 import json
 import time

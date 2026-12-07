@@ -6,7 +6,7 @@ Read the document and its structure before editing. Use SearchGoogleMethods for 
 
 ## Drive
 
-Search accessible files, preserve file IDs, inspect mime type and parent folders, then read or modify the exact target. Separate content edits, moves and sharing; account grants may differ.
+In Google Drive, Atlas may see only the files it made, and then a search finds only those (its results say so). For a Doc, Sheet or Slides file the user means that a search doesn't find, ask for its link, then read it with ReadConnectedFile or edit it through the Docs, Sheets or Slides methods; for any other file of theirs, ask them to send it in the chat. Preserve file IDs, inspect mime type and parent folders, then read or modify the exact target. Separate content edits, moves and sharing; account grants may differ.
 
 ## Sheets
 

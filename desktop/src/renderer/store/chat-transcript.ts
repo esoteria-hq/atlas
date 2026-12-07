@@ -14,6 +14,7 @@ import type {
   RunStatus,
   SentFileView,
   SentMessageType,
+  SessionCreateParams,
   ToolWaitingPayload,
 } from "../../contract/generated";
 import type { ConnectionState } from "../api";
@@ -198,6 +199,15 @@ export interface ChatState {
    * reach, or a reload after a drop too long to replay was cut off): it may be out of date, and
    * reads again once the connection is back. */
   refreshWhenBack: boolean;
+  /** Where a fresh chat was started from, which its first message tells Atlas as it opens the
+   * session; null for a chat started anywhere else, and once the session is open. */
+  startedFrom: StartedFrom | null;
+}
+
+/** An area page, and the start that began the chat there (its skill's id), or null. */
+export interface StartedFrom {
+  area: NonNullable<SessionCreateParams["area"]>;
+  starter: string | null;
 }
 
 /** What the user reads for each way a reply, or opening a session, can fail. */
@@ -268,6 +278,7 @@ export function createTranscript(connection: ConnectionState) {
     opening: false,
     older: null,
     refreshWhenBack: false,
+    startedFrom: null,
   });
   const update = updater($chat);
   let ids = 0;

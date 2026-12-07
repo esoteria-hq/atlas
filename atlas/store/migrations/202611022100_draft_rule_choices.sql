@@ -1,6 +1,5 @@
 -- A draft card's Allow these recipients, chosen with the user's Send: the rule it carries, kept
--- until that send settles, then added to Allow automatically or dropped
--- (.scratch/card-parity/issues/07-draft-card.md).
+-- until that send settles, then added to Allow automatically or dropped.
 CREATE TABLE draft_rule_choices (
     card_id TEXT PRIMARY KEY REFERENCES approvals(id) ON DELETE CASCADE,
     rule TEXT NOT NULL,

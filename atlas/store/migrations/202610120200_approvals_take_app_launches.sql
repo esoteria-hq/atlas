@@ -1,10 +1,10 @@
 -- Approval cards may start a campaign or sequence in an app of the apps table, or add people to one
--- that is sending (`app.launch`: Hunter's Start-Sequence, .scratch/more-apps/spec.md), whose
--- people get its emails at once. SQLite can't change a CHECK in place, so the table is rebuilt
--- naming every kind every earlier rebuild named; every column and row is kept with its rowid,
--- which orders a session's cards made at the same moment
--- (docs/adr/2026-10-11-provider-rebuilds-preserve-every-provider.md). Migrations run with foreign
--- keys off, so the rows that name a card (requested actions, researches) stay as they are.
+-- that is sending (`app.launch`: Hunter's Start-Sequence), whose people get its emails at once.
+-- SQLite can't change a CHECK in place, so the table is rebuilt naming every kind every earlier
+-- rebuild named; every column and row is kept with its rowid, which orders a session's cards made
+-- at the same moment (docs/adr/2026-10-11-provider-rebuilds-preserve-every-provider.md). Migrations
+-- run with foreign keys off, so the rows that name a card (requested actions, researches) stay as
+-- they are.
 
 CREATE TABLE approvals_rebuilt (
     id TEXT PRIMARY KEY,

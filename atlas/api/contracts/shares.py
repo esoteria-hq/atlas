@@ -1,4 +1,4 @@
-"""Shares of the user's files and Canvases (.scratch/files-and-documents/issues/20 and 21)."""
+"""Shares of the user's files and Canvases."""
 
 from typing import Literal
 
@@ -26,13 +26,16 @@ class ShareCreateParams(Keyed, ShareTarget):
     expires_in_days: int | None = Field(default=None, ge=1, le=MOST_DAYS)
 
 
+type ShareKind = Literal["people", "link"]
+
+
 class ShareView(BaseModel):
     """One share: with whom (`people`) or as a link, its address, and when it ends (None: when the
     user revokes it)."""
 
     model_config = ConfigDict(extra="forbid")
     id: str
-    kind: Literal["people", "link"]
+    kind: ShareKind
     people: list[str]
     url: str
     created_at: float

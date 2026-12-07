@@ -1,5 +1,5 @@
--- An Open item names whose job it is: the user, someone else (them), Atlas, or nobody (none).
--- "me" meant the user, but Atlas read it as itself (.scratch/open-item-owner/spec.md).
+-- An Open item names whose job it is: the user, someone else (them), Atlas, or nobody (none). "me"
+-- meant the user, but Atlas read it as itself.
 CREATE TABLE open_items_new (
  id TEXT PRIMARY KEY,
  goal_key TEXT NOT NULL,

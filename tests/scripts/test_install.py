@@ -1,23 +1,20 @@
-"""scripts/install.sh installs a Self-hosted Atlas from a pasted line, on a test computer of
-stand-ins (install_harness.py)."""
+"""scripts/install.sh installs a Self-hosted Atlas from a pasted line: its code, its profile, the
+engine's service, the `atlas` command a terminal finds, an update and an uninstall, on a test
+computer of stand-ins (install_harness.py) whose services' files are read for what they would
+start. Atlas's Chrome's part is test_install_chrome.py, the Vault key's
+test_install_vault_key.py."""
 
 import base64
 import json
 import os
 import plistlib
 import shlex
-import stat
 import subprocess
-from contextlib import closing
 from pathlib import Path
-from typing import cast
 
 import pytest
-from pydantic import SecretStr
 
 from atlas.harness import codex_program
-from atlas.store import model_keys
-from atlas.store.db import connect
 from tests.scripts.install_harness import (
     MAC_LABEL,
     Computer,
@@ -141,6 +138,7 @@ def test_a_profile_that_already_exists_is_left_alone(tmp_path: Path) -> None:
         ),
         "token.sha256": "kept hash\n",
         "atlas.db": "the user's work",
+        "keys.env": "ATLAS_VAULT_KEY=" + base64.urlsafe_b64encode(bytes(32)).decode() + "\n",
     }
     for name, body in kept.items():
         (linux.atlas_home / name).write_text(body)
@@ -150,118 +148,6 @@ def test_a_profile_that_already_exists_is_left_alone(tmp_path: Path) -> None:
     assert installed.returncode == 0, installed.stdout + installed.stderr
     assert {name: (linux.atlas_home / name).read_text() for name in kept} == kept
     assert not any(line.startswith("atlas setup") for line in linux.log())
-
-
-def test_a_first_install_makes_the_vault_key_the_linux_engine_is_given(tmp_path: Path) -> None:
-    linux = computer(tmp_path)
-
-    assert linux.install("--from", str(linux.source)).returncode == 0
-
-    [key] = linux.vault_keys()
-    assert len(base64.urlsafe_b64decode(key)) == 32
-    assert stat.S_IMODE(linux.keys.stat().st_mode) == 0o600
-    assert unit_lines(linux)["EnvironmentFile"] == [str(linux.keys)]
-
-
-def launch_agent(mac: Computer) -> dict[str, object]:
-    plist = mac.home / "Library" / "LaunchAgents" / f"{MAC_LABEL}.plist"
-    return plistlib.loads(plist.read_bytes())
-
-
-def start_as_launchd_does(mac: Computer) -> tuple[int, list[str]]:
-    said = mac.home / "engine-said"
-    mac.atlas.write_text(
-        '#!/bin/sh\nprintf "%s\\n%s\\n%s\\n" "$$" "${ATLAS_VAULT_KEY:-}" "$*" > "$SAID"\n'
-    )
-    agent = launch_agent(mac)
-    environment = cast(dict[str, str], agent["EnvironmentVariables"])
-    started = subprocess.Popen(
-        cast(list[str], agent["ProgramArguments"]),
-        env={**environment, "SAID": str(said)},
-        cwd=cast(str, agent["WorkingDirectory"]),
-    )
-    assert started.wait(timeout=HANG_GUARD) == 0
-    return started.pid, said.read_text().splitlines()
-
-
-def test_a_first_install_on_a_mac_gives_the_engine_the_vault_key_from_the_key_file(
-    tmp_path: Path,
-) -> None:
-    mac = computer(tmp_path, "Darwin")
-
-    assert mac.install("--from", str(mac.source), "--no-app").returncode == 0
-
-    [key] = mac.vault_keys()
-    assert stat.S_IMODE(mac.keys.stat().st_mode) == 0o600
-    plist = mac.home / "Library" / "LaunchAgents" / f"{MAC_LABEL}.plist"
-    assert "ATLAS_VAULT_KEY" not in plist.read_text()
-    assert key not in plist.read_text()
-    launcher, (engine, given, arguments) = start_as_launchd_does(mac)
-    assert given == key
-    assert int(engine) == launcher
-    assert arguments == "serve --host 127.0.0.1 --port 8700"
-
-
-@pytest.mark.parametrize("os_name", ["Linux", "Darwin"])
-def test_running_it_again_keeps_the_vault_key_byte_for_byte(tmp_path: Path, os_name: str) -> None:
-    machine = computer(tmp_path, os_name)
-    assert machine.install("--from", str(machine.source), "--no-app").returncode == 0
-    made = machine.keys.read_bytes()
-    commit(machine.source, "second")
-
-    assert machine.install("--no-app").returncode == 0
-
-    assert machine.keys.read_bytes() == made
-    if os_name == "Darwin":
-        _, (_, given, _) = start_as_launchd_does(machine)
-        assert [given] == machine.vault_keys()
-
-
-def test_an_existing_profiles_vault_key_is_untouched(tmp_path: Path) -> None:
-    linux = computer(tmp_path)
-    linux.atlas_home.mkdir()
-    kept = (
-        "TAVILY_API_KEY=the-users-own\nATLAS_VAULT_KEY="
-        + base64.urlsafe_b64encode(bytes(range(32))).decode()
-        + "\n"
-    )
-    linux.keys.write_text(kept)
-    (linux.atlas_home / "token.sha256").write_text("kept hash\n")
-
-    assert linux.install("--from", str(linux.source)).returncode == 0
-
-    assert linux.keys.read_text() == kept
-
-
-def test_an_existing_profile_with_no_vault_key_gets_one_and_keeps_its_other_keys(
-    tmp_path: Path,
-) -> None:
-    linux = computer(tmp_path)
-    linux.atlas_home.mkdir()
-    linux.keys.write_text("TAVILY_API_KEY=the-users-own")
-
-    assert linux.install("--from", str(linux.source)).returncode == 0
-
-    assert linux.keys.read_text().splitlines()[0] == "TAVILY_API_KEY=the-users-own"
-    [key] = linux.vault_keys()
-    assert len(base64.urlsafe_b64decode(key)) == 32
-
-
-def test_the_vault_key_it_makes_seals_and_opens_the_users_model_key(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    linux = computer(tmp_path)
-    assert linux.install("--from", str(linux.source)).returncode == 0
-    [key] = linux.vault_keys()
-    monkeypatch.setenv("ATLAS_VAULT_KEY", key)
-    made_up = SecretStr("sk-a-made-up-key-for-the-vault-0123456789")
-
-    with closing(connect()) as database:
-        model_keys.save(database, "openai", "gpt-6-luna", made_up, now=1_800_000_000.0)
-        opened = model_keys.opened(database)
-
-    assert opened is not None
-    assert opened.key.get_secret_value() == made_up.get_secret_value()
 
 
 def test_a_profile_with_a_token_and_no_client_file_keeps_its_token(tmp_path: Path) -> None:

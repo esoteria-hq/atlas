@@ -2,6 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { SourceState } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
+import { ReadFailed } from "../../components/page";
 
 const states: Record<SourceState, string> = {
   needs_setup: "Needs setup",
@@ -17,11 +18,18 @@ export function SourceMonitoring({ connectionId }: { connectionId: string }) {
   const read = useQuery({
     queryKey: ["source-health"],
     queryFn: () => engine.request("source.list", {}),
-    refetchInterval: 15000,
+    refetchInterval: (query) => (query.state.status === "error" ? false : 15000),
   });
   const sources =
     read.data?.connections.filter((source) => source.connection_id === connectionId) ?? [];
-  if (read.isError) return <p role="status">Monitoring status could not be read.</p>;
+  if (read.isError)
+    return (
+      <ReadFailed
+        what="the monitoring"
+        onRetry={() => void read.refetch()}
+        busy={read.isFetching}
+      />
+    );
   if (!sources.length) return null;
   return (
     <section aria-label="Monitoring" className="flex flex-col gap-2 text-meta">

@@ -26,7 +26,8 @@ import { NeedsList } from "../needs/NeedsList";
 import { focusFree } from "../shell/keep-place";
 import { useScreenMeta } from "../shell/screen-meta";
 import { ActionUpdates } from "./ActionUpdates";
-import { SetAsideCards } from "./SetAsideCards";
+import { SetAsideCards, useSetAside } from "./SetAsideCards";
+import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { after, every } from "../../lib/timers";
 import { useRovingList } from "../../components/use-roving-list";
 
@@ -39,10 +40,16 @@ export function ApprovalsPage() {
   const works = read.data?.cards ?? [];
   const { items, shown, bothListsRead, failed, failingSince } = useNeeds();
   const modelOff = useModelOff();
+  // R144 (D-c3) as R147 restates it: the cards have never been read, so the page says so, and what
+  // it still holds is drawn under it. Once they have been read, a failed refresh prints nothing
+  // until no read has succeeded for 5 s, and then only that it may be out of date in the title row.
   const readFailed = failed;
   const failingLong = useStaleSince(failingSince);
   const offline = useShownReach() === "offline";
-  const stale = failingLong && !offline;
+  // The cards set aside are read on their own timer; theirs failing on and on says it too.
+  const setAside = useSetAside();
+  const setAsideOutOfDate = useOutOfDate([setAside]);
+  const stale = (failingLong || setAsideOutOfDate) && !offline;
   const drawn = bothListsRead || (readFailed && items.length > 0);
   const [t1] = useState(() => variant("needs"));
   const opened = works.find((work) => work.id === selected && !needingCardsOf(work).length);
@@ -58,13 +65,10 @@ export function ApprovalsPage() {
     <Page
       title="Needs you"
       measure="read"
-      right={
-        stale ? (
-          <p role="status" data-stale="" className="m-0 text-meta text-ink-3">
-            This may be out of date.
-          </p>
-        ) : undefined
-      }
+      right={stale ? <OutOfDateNote /> : undefined}
+      // Nothing is said and no row is drawn until both reads are in (R92): on a large profile the
+      // approval list answers seconds after the work list, and a page drawn from one of them says
+      // a count and hides a held card that are both untrue.
       line={
         t1 === "b" || !bothListsRead ? undefined : (
           <NeedsLine items={items} headOnly={t1 === "d" && needCounts(items).stops > 0} />
@@ -106,7 +110,7 @@ export function ApprovalsPage() {
         )}
       </section>
       <ActionUpdates recentOnly />
-      <SetAsideCards />
+      <SetAsideCards read={setAside} />
       <DoneToday />
     </Page>
   );
@@ -137,6 +141,9 @@ function pickedBy(items: readonly Need[], work: string | null, card: string | nu
   return keys.find((key) => items.some((need) => need.key === key)) ?? null;
 }
 
+/** How long a card a notice opened is looked for, to take focus once drawn. */
+export const OPENED_LOOK_MS = 10_000;
+
 function useOpenedCard(card: string | null, visit: number) {
   useEffect(() => {
     if (!card) return;
@@ -152,7 +159,7 @@ function useOpenedCard(card: string | null, visit: number) {
       found?.scrollIntoView?.({ block: "nearest" });
       sheet.focus({ preventScroll: true });
     });
-    const giveUp = after(10_000, look);
+    const giveUp = after(OPENED_LOOK_MS, look);
     return () => {
       look();
       giveUp();

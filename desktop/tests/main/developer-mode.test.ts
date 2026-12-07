@@ -15,8 +15,17 @@ vi.mock("electron", () => ({
   ipcMain: { on: () => undefined },
 }));
 
+/** bash, which a PC has as Git Bash: Git's own, beside the git on PATH, rather than whatever else
+ * answers to `bash` there (WSL's). */
+function bash(): string {
+  if (process.platform !== "win32") return "bash";
+  const core = execFileSync("git", ["--exec-path"], { encoding: "utf8" }).trim();
+  return join(core, "..", "..", "..", "bin", "bash.exe");
+}
+
+/** Runs the script as a team member would, with only `env` set besides PATH. */
 function run(env: Record<string, string>, ...args: string[]): string {
-  return execFileSync("bash", [SCRIPT, ...args], {
+  return execFileSync(bash(), [SCRIPT, ...args], {
     env: { PATH: process.env["PATH"] ?? "", ...env },
     encoding: "utf8",
   });
@@ -57,16 +66,20 @@ describe("the developer file", () => {
 
   it("goes in the installed app's own folder for this computer otherwise", () => {
     const home = folder();
+    const appData = join(home, "AppData", "Roaming");
     const expected =
       process.platform === "darwin"
         ? join(home, "Library", "Application Support", "atlas-desktop")
-        : join(home, ".config", "atlas-desktop");
-    run({ HOME: home }, "on");
+        : process.platform === "win32"
+          ? join(appData, "atlas-desktop")
+          : join(home, ".config", "atlas-desktop");
+    const env = { HOME: home, APPDATA: appData };
+    run(env, "on");
     expect(existsSync(join(expected, "developer"))).toBe(true);
-    expect(run({ HOME: home }, "status")).toContain("on");
-    run({ HOME: home }, "off");
+    expect(run(env, "status")).toContain("on");
+    run(env, "off");
     expect(existsSync(join(expected, "developer"))).toBe(false);
-    expect(run({ HOME: home }, "status")).toContain("off");
+    expect(run(env, "status")).toContain("off");
   });
 
   it("refuses anything but on, off or status", () => {

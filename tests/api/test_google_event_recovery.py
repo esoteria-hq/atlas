@@ -14,7 +14,6 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.google_data import DriveFile
 from tests.fakes.side_calls import is_coordinator_call
-from tests.waits import HANG_GUARD
 
 
 @pytest.fixture
@@ -64,43 +63,3 @@ def test_two_selected_drive_files_each_keep_their_own_current_resource_identity(
     assert {card["title"] for card in cards} == {"Proposal A ready", "Proposal B ready"}
     assert all(finished(rpc, card["id"])["task"]["status"] == "completed" for card in cards)
     assert all(task["status"] == "completed" for task in rpc.call("task.list")["tasks"])
-
-
-def chat(name: str, text: str, created: str) -> dict[str, str]:
-    return {"name": "spaces/deal/messages/" + name, "text": text, "createTime": created}
-
-
-def answer_chat(
-    google: FakeGoogle, *messages: dict[str, str], more: bool = False, cursor: str = ""
-) -> None:
-    google.answer_page(
-        "GET",
-        "chat.googleapis.com",
-        "/v1/spaces/deal/messages",
-        cursor,
-        {"messages": list(messages), **({"nextPageToken": "more"} if more else {})},
-    )
-    for message in messages:
-        google.answer("GET", "chat.googleapis.com", "/v1/" + message["name"], dict(message))
-
-
-def chat_state(rpc: Rpc) -> str:
-    return next(row for row in rpc.call("source.list")["connections"] if row["product"] == "Chat")[
-        "state"
-    ]
-
-
-def wait_until(predicate: Any) -> None:
-    import time
-
-    deadline = time.monotonic() + HANG_GUARD
-    while not predicate():
-        assert time.monotonic() < deadline
-        time.sleep(0.02)
-
-
-def read_message(google: FakeGoogle, name: str) -> bool:
-    return any(
-        call.url.path == "/v1/spaces/deal/messages/" + name
-        for call in google.calls("chat.googleapis.com")
-    )

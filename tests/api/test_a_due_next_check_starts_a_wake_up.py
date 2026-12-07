@@ -1,4 +1,5 @@
-"""An Open item's Next check is its one timer."""
+"""An Open item's Next check is its one timer
+(docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md)."""
 
 import time
 from collections.abc import Callable

@@ -1,5 +1,6 @@
 """A waiting card's editable fields rewritten as the user asked in words, by one strict-JSON side
-call.
+call. The answer is only words for the card: the caller checks a revision as an edit, and nothing
+is sent.
 
 See docs/adr/2026-10-13-a-spoken-approve-sends-everyday-cards-only.md."""
 

@@ -78,6 +78,7 @@ def add_routes(app: FastAPI, database: sqlite3.Connection, clock: Callable[[], d
         expected = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
         if not hmac.compare_digest(expected, request.headers.get("x-hub-signature-256", "")):
             return refused("bad signature", 401, "Invalid signature.")
+        # GitHub never redelivers on its own, so every signed delivery is answered 200, used or not.
         event = request.headers.get("x-github-event", "")
         if event not in _KEPT:
             return unused("a kind of change Atlas doesn't follow", event[:60])
@@ -162,15 +163,11 @@ def _receipt(
         ((n, job) for n, job in jobs if job), (numbers[0] if numbers else None, None)
     )
     head = _head(event, body)
-    news = None
-    if job_id is not None:
-        what = _what(database, event, action, body, job_id, head)
-        job = coding_jobs.find(database, job_id)
-        if what is not None and job is not None:
-            news = (
-                f"[GitHub, on the pull request of coding job “{job.title}” (job_id {job_id},"
-                f" {full_name}#{number}): {what}]"
-            )
+    told = (
+        news(database, job_id, f"{full_name}#{number}", event, action, body, head)
+        if job_id is not None
+        else None
+    )
     return github_events.Receipt(
         connection_id,
         delivery,
@@ -181,8 +178,31 @@ def _receipt(
         number,
         head,
         raw.decode(errors="replace"),
-        job_id if news else None,
-        news,
+        job_id if told else None,
+        told,
+    )
+
+
+def news(
+    database: sqlite3.Connection,
+    job_id: str,
+    where: str,
+    event: str,
+    action: str,
+    body: Json,
+    head: str | None,
+) -> str | None:
+    """What the run of the coding job whose pull request `where` (owner/name#number) is hears of
+    the event, in a delivery's words (`body`, as GitHub sends `event`); None when it brings the run
+    nothing. The webhook's deliveries and the reads through the user's Mac
+    (`mac_pull_requests`) say it alike."""
+    what = _what(database, event, action, body, job_id, head)
+    job = coding_jobs.find(database, job_id)
+    if what is None or job is None:
+        return None
+    return (
+        f"[GitHub, on the pull request of coding job “{job.title}” (job_id {job_id}, {where}):"
+        f" {what}]"
     )
 
 

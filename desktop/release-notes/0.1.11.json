@@ -1,0 +1,32 @@
+{
+  "new": [
+    {
+      "name": "A simpler first launch",
+      "sentence": "Welcome has one Get started key, and Atlas sets itself up on your computer."
+    },
+    {
+      "name": "Mail and calendar in one click",
+      "sentence": "Connect Google, Microsoft and Slack in one click, and Linear and GitHub too."
+    },
+    {
+      "name": "Atlas on another computer",
+      "sentence": "Run Atlas on a Mac mini, Linux box or Windows PC and use it from your laptop."
+    },
+    {
+      "name": "Coding in your own projects",
+      "sentence": "Coding jobs work in your own project folders, on a Mac or in the Linux app."
+    },
+    {
+      "name": "Any model your provider offers",
+      "sentence": "Pick any model your key can use, and your own model server answers far faster."
+    }
+  ],
+  "fixed": [
+    "Saved sign-ins are encrypted on disk, with the key in your Mac's Keychain.",
+    "Updates download only what changed, not the whole app.",
+    "Microsoft admin approvals say what happened and when to connect again.",
+    "Home, End and the Page keys scroll a chat after you click in it.",
+    "Settings › Model no longer offers a model the provider refused to run."
+  ],
+  "more_fixes": 18
+}

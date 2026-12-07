@@ -1,8 +1,7 @@
 -- A card can ask to use an app on the user's Mac (`mac_app.use`, "Let Atlas use Numbers on your
--- Mac?", .scratch/card-parity/issues/13-mac-app-permission.md); the apps the user always allows
--- are kept in `mac_app_grants`. SQLite can't change a CHECK constraint in place, so the table is
--- rebuilt as the migration before rebuilt it, every column, CHECK value, row, index and trigger
--- kept.
+-- Mac?"); the apps the user always allows are kept in `mac_app_grants`. SQLite can't change a CHECK
+-- constraint in place, so the table is rebuilt as the migration before rebuilt it, every column,
+-- CHECK value, row, index and trigger kept.
 CREATE TABLE approvals_rebuilt (
     id TEXT PRIMARY KEY,
     session_id TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,

@@ -1,4 +1,4 @@
-"""Payloads about the rep's cloud computer: what it is doing for a session."""
+"""Payloads about the user's cloud computer: what it is doing for a session."""
 
 from typing import Literal
 
@@ -121,12 +121,15 @@ class ScreenOpenResult(BaseModel):
 
 
 class ScreenTakeOverParams(Keyed):
-    """The rep takes the cloud computer's mouse and keyboard on the Screen, in `session_id`."""
+    """The user takes the cloud computer's mouse and keyboard on the Screen, in `session_id`."""
 
     model_config = ConfigDict(extra="forbid")
 
     session_id: str | None = None
     task_id: str | None = None
+
+
+type ScreenStepEnding = Literal["done", "skipped", "closed"]
 
 
 class ScreenHandBackParams(Keyed):
@@ -139,7 +142,7 @@ class ScreenHandBackParams(Keyed):
     continue_session: bool = False
     # How the user gave it back: `done` (I'm done), `skipped` (they
     # didn't do the step) or `closed` (they closed the screen without handing back).
-    ending: Literal["done", "skipped", "closed"] = "done"
+    ending: ScreenStepEnding = "done"
     # The step that this hand back ends, as its card names it (a chat's `browser_ask_user` call
     # id, a helper job's task id, or a website card the user chose to send themselves, the
     # chat's hand-over `screen.state` names): its ending is kept for `screen.endings`. Whatever
@@ -156,7 +159,7 @@ class ScreenEndingsParams(BaseModel):
 class ScreenEnding(BaseModel):
     model_config = ConfigDict(extra="forbid")
     ask: str
-    ending: Literal["done", "skipped", "closed"]
+    ending: ScreenStepEnding
 
 
 class ScreenEndingsResult(BaseModel):
@@ -175,6 +178,9 @@ class ScreenStateParams(BaseModel):
     session_id: str
 
 
+type ScreenHolder = Literal["atlas", "rep"]
+
+
 class ScreenStateResult(BaseModel):
     """A chat's Screen now, for a window that opens the chat again or reconnects.
 
@@ -190,7 +196,7 @@ class ScreenStateResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     computer: ComputerUpdatePayload | None
-    holder: Literal["atlas", "rep"]
+    holder: ScreenHolder
     task_id: str | None
     card_waiting: bool
     ask: str | None
@@ -202,7 +208,7 @@ class ScreenControlResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    holder: Literal["atlas", "rep"]
+    holder: ScreenHolder
     message_id: int | None = None
     task_id: str | None = None
     continuation: ScreenContinuation = "not_requested"

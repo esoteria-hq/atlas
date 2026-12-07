@@ -52,13 +52,13 @@ has none. It is lit
 exactly while the engine says a step on the cloud computer runs (`status_line.set`'s
 `on_cloud_computer`, kept on the reply as `onCloudComputer`, and `inflight.on_cloud_computer`
 after a reload mid-run): Atlas's own screen step or a hand-off to a computerUse helper, whatever
-words Atlas set on the Status line (`isComputerUseActive`, from the agent's running
-computerUse helpers, not its status words) and for 2.5 s after (`computer-active-hold`), its description then
+words Atlas set on the Status line (`cloudComputerUse`, from the agent's running
+computerUse helpers, not its status words) and for 2.5 s after (`LIT_AFTER_MS`), its description then
 "Atlas is using its cloud computer right now"; once lit, the chat counts as having used the
 computer, so the entry shows from a chat's first message. A
 click opens the Screen, or hides it while shown (`aria-expanded`); it only watches. The reply
 draws no compact status card for Atlas's own browsing or a helper's: the only cloud computer card
-in a chat is an ask (`.scratch/card-parity/issues/09-take-over-card.md`): the
+in a chat is an ask: the
 newest reply's `RequestTakeOver`, carried by `screen.requested` and its history part in quiet runs,
 is a `CardFrame` (`app/session/CloudComputerCard.tsx`) once the computer's state is known, with
 "Cloud computer" and the time on its top line, its title by `HumanControlPurpose`
@@ -151,7 +151,7 @@ Cloud-computer lifecycle events include sleeping, recovering and updating. These
 machine readiness independently of private Take over: a ready event never silently hands control
 back to Atlas. Passive Screen reconnect reads broker status without waking EC2. A new connection
 uses a fresh ticket; held/failed recovery has meaningful copy before any work resumes. See the
-EC2 hibernation ADR and `.scratch/ec2-hibernation/spec.md`.
+EC2 hibernation ADR.
 
 Screen human-step wording follows the typed request purpose. Take over retains its selected
 task; explicit Hand back asks the engine to resume only that task's eligible human wait, including

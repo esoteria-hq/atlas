@@ -1,4 +1,4 @@
-// Home's "Holding Atlas's work up": only the asks that pass the escalation gate, three at most.
+// Home's "Stopping Atlas": only the asks that pass the escalation gate, three at most.
 import { needCounts, useNeeds } from "../../api/needs";
 import { SayHint } from "../../components/say";
 import { useShortWindow } from "../../lib/use-window-height";
