@@ -148,7 +148,7 @@ function AreaPage({ area }: { area: Area }) {
   const ordered = starts.ordered;
   const choices = ordered.filter((one) => one.canRun && !one.whole);
   const firstRun = useConnectFirstRun();
-  const needsDrawn = needsRead.loaded && view.needs.length > 0;
+  const needsDrawn = needsRead.bothListsRead && view.needs.length > 0;
   const sentences = view.counted
     ? accountSentences({
         stopped: view.stopped.length,
@@ -284,7 +284,7 @@ function AreaPage({ area }: { area: Area }) {
         className="flex flex-wrap items-start gap-8"
       >
         <div data-area-work="" className="flex min-w-0 flex-[999_1_520px] flex-col gap-8">
-          {!needsRead.loaded ? (
+          {!needsRead.bothListsRead ? (
             <div className={CARD_WIDTH}>
               <Skeleton rows={3} height={54} />
             </div>
