@@ -21,9 +21,8 @@ def give_heading(context: "ToolContext", heading: object) -> None:
         message.content
         for message in sessions.active_messages(context.database, context.session_id)
     )
-    summaries = "\n".join(card.summary for card in made)
-    source = card_headings.source_of(summaries, [card.payload for card in made], chat)
     for card in made:
+        source = card_headings.source_of(card.summary, card.payload, chat)
         other = card_headings.other_money(card.payload)
         if kept := card_headings.checked(heading, source, other_currency=other):
             approvals.set_heading(context.database, card.id, kept)

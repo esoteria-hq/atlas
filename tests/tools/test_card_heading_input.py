@@ -1,8 +1,11 @@
 """Every tool that makes a card the user decides takes its heading, and in Atlas's own work its
-quiet, and only those do."""
+quiet, and only those do. The heading goes on each card the call made whose own sources write
+its dollar figures."""
 
 import json
 import re
+import sqlite3
+import uuid
 from contextlib import closing
 from pathlib import Path
 
@@ -10,8 +13,11 @@ import pytest
 
 import atlas.tools
 from atlas.memory.store import MemoryStore
+from atlas.store import sessions
+from atlas.store.approvals import create_card, find_card
 from atlas.store.db import connect
 from atlas.tools.card_arrival import quiet_offered
+from atlas.tools.card_headings import give_heading
 from atlas.tools.registry import (
     Effects,
     JsonObject,
@@ -25,6 +31,7 @@ from atlas.tools.registry import (
 from atlas.tools.tool_effects import makes_cards
 from atlas.tools.toolsets import TOOLSETS
 
+NOW = 1791532800.0
 _PROPOSES = re.compile(r"approvals\.propose(?:_on_device|_browser_send)?\(")
 
 
@@ -143,3 +150,34 @@ async def test_quiet_never_reaches_the_tool_and_is_refused_outside_atlas_own_wor
     assert "only for a card of work Atlas started itself" in refused.output
     assert ran.ok
     assert given == [{"method": "x"}]
+
+
+def test_a_heading_naming_one_cards_figure_is_kept_only_on_that_card(
+    database_in_memory: sqlite3.Connection,
+) -> None:
+    database, session = database_in_memory, uuid.uuid4().hex
+    sessions.create_session(database, session, source="chat", model="gpt-6-luna", now=NOW)
+    asked = sessions.Message("user", "Renew Globex and book Initech's kickoff")
+    sessions.add_message(database, session, asked, now=NOW)
+    renewal, kickoff = (
+        create_card(
+            database,
+            session_id=session,
+            tool_call_id="c1",
+            connection_id=None,
+            account="rep@acme.com",
+            kind="email.send",
+            payload=payload,
+            summary=summary,
+            now=NOW,
+        )
+        for summary, payload in [
+            ("Email to dana@globex.com: Renewal", {"body": "Renewal at $48,000 as agreed."}),
+            ("Email to ana@initech.com: Kickoff", {"body": "Shall we start Monday?"}),
+        ]
+    )
+
+    give_heading(ToolContext(session, MemoryStore(), database, tool_call_id="c1"), "Renew at $48k")
+
+    headings = [find_card(database, card.id) for card in (renewal, kickoff)]
+    assert [card.heading if card else None for card in headings] == ["Renew at $48k", None]

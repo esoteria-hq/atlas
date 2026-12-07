@@ -155,36 +155,45 @@ _GLUED_NOT_MONEY = re.compile(
 )
 
 
-def source_of(summary: str, payload: object, chat: str) -> str:
-    """What a card came from as words, where a dollar figure its heading names must be written:
-    its summary, the words in its payload (never its numbers, which may be cents, credits or
-    counts), and the chat it was made in."""
-    return "\n".join([summary, *_words(payload), chat])
+Source = str | tuple[str, ...]
+"""Everything a card came from as words, where a dollar figure it names must be written: one
+text, or several read apart (a card's own words and the chat it was made in, which every card of
+a call shares and is laid out once)."""
+
+
+def source_of(summary: str, payload: object, chat: str) -> Source:
+    """What a card came from: its summary, the words in its payload (never its numbers, which
+    may be cents, credits or counts), and the chat it was made in."""
+    return "\n".join([summary, *_words(payload)]), chat
 
 
 def other_money(payload: object) -> bool:
-    if isinstance(payload, dict):
-        named = cast(dict[str, Any], payload)
-        currency = named.get("currency")
-        if isinstance(currency, str) and currency.strip().upper() not in ("", "USD"):
-            return True
-        return any(other_money(value) for value in named.values())
-    if isinstance(payload, list):
-        return any(other_money(value) for value in cast(list[Any], payload))
+    for value in _values(payload):
+        if isinstance(value, dict):
+            currency = cast(dict[str, Any], value).get("currency")
+            if isinstance(currency, str) and currency.strip().upper() not in ("", "USD"):
+                return True
     return False
 
 
-def _words(value: object) -> list[str]:
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, dict):
-        return [w for item in cast(dict[str, Any], value).values() for w in _words(item)]
-    if isinstance(value, list):
-        return [w for item in cast(list[Any], value) for w in _words(item)]
-    return []
+def _words(payload: object) -> list[str]:
+    return [value for value in _values(payload) if isinstance(value, str)]
 
 
-def checked(heading: object, source: str, *, other_currency: bool = False) -> str | None:
+def _values(payload: object) -> list[object]:
+    found: list[object] = []
+    waiting = [payload]
+    while waiting:
+        value = waiting.pop()
+        found.append(value)
+        if isinstance(value, dict):
+            waiting += reversed(cast(dict[str, Any], value).values())
+        elif isinstance(value, list):
+            waiting += reversed(cast(list[Any], value))
+    return found
+
+
+def checked(heading: object, source: Source, *, other_currency: bool = False) -> str | None:
     """`heading` tidied for the card, or None when it can't be kept. `source` is everything the
     card came from as words (`source_of`), where any dollar figure the heading names must be
     written; `other_currency` refuses any dollar figure, the card's money being in another."""
@@ -195,7 +204,7 @@ def checked(heading: object, source: str, *, other_currency: bool = False) -> st
         return None
 
 
-def _checked(heading: object, source: str, other_currency: bool) -> str | None:
+def _checked(heading: object, source: Source, other_currency: bool) -> str | None:
     if not isinstance(heading, str):
         return None
     line = " ".join(_DASH.sub(", ", _MARKS.sub("", heading)).split())
@@ -212,7 +221,7 @@ def _checked(heading: object, source: str, other_currency: bool) -> str | None:
     return line[:1].upper() + line[1:]
 
 
-def unwritten_dollars(text: str, source: str) -> list[str]:
+def unwritten_dollars(text: str, source: Source) -> list[str]:
     """Each dollar figure `text` names, as written, that `source` writes nowhere as money.
 
     A number in `source` is money only with a sign of it: $ or USD, a k/m/b scale, grouping
@@ -242,7 +251,12 @@ def _amount(found: re.Match[str]) -> tuple[float, float]:
     return value, step / 2 if scale else 0.5
 
 
-def _figures(source: str, named: list[tuple[float, float]]) -> list[float]:
+def _figures(source: Source, named: list[tuple[float, float]]) -> list[float]:
+    parts = (source,) if isinstance(source, str) else source
+    return [figure for part in parts for figure in _figures_in(part, named)]
+
+
+def _figures_in(source: str, named: list[tuple[float, float]]) -> list[float]:
     text, cells = _read(source)
     figures = [cell for cell in cells if any(_same(amount, cell) for amount in named)]
     for found in _FIGURE.finditer(text):
