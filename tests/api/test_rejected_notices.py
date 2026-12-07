@@ -142,3 +142,18 @@ def test_routes_sharing_their_first_four_characters_count_their_dropped_refusals
     assert said[-3] == "slack notice refused on route abcd…: bad signature ", said[-4:]
     assert said[-2] == dropped, "the count goes before the flooded route's next line"
     assert said.count(dropped) == 1
+
+
+def test_signed_notices_atlas_does_not_use_never_crowd_out_a_refusal_on_their_route(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    route, unused = "a" * 32, "a kind of change Atlas doesn't follow"
+    with closing(connect()) as database, caplog.at_level(logging.WARNING):
+        for at in range(notices.MOST_KEPT_AN_HOUR_ON_A_ROUTE + 30):
+            note(database, "github", route, unused, status=200, now=at)
+        note(database, "github", route, "bad signature", status=401, now=200)
+
+    assert [each.reason for each in kept() if each.status == 401] == ["bad signature"]
+    assert len([each for each in kept() if each.status == 200]) == 100
+    said = [r.getMessage() for r in caplog.records if r.name == "atlas.api.notice_refusals"]
+    assert said[-1] == "github notice refused on route aaaa…: bad signature ", said[-3:]

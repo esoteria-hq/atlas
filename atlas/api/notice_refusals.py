@@ -14,7 +14,7 @@ from atlas.store import notices
 
 logger = logging.getLogger(__name__)
 
-_dropped: Counter[tuple[str, str | None]] = Counter()
+_dropped: Counter[tuple[str, str | None, bool]] = Counter()
 
 
 def refuse(
@@ -53,14 +53,16 @@ def note(
         kept = True
     named = in_logs(route)
     unknown = status == notices.UNKNOWN_ROUTE
-    capped = (provider, None if unknown else route)
+    unused = status == notices.UNUSED
+    capped = (provider, None if unknown else route, unused)
     if not kept:
         _dropped[capped] += 1
         return
     if dropped := _dropped.pop(capped, 0):
         logger.warning(
-            "%d more refused %s notices on %s were dropped, past the %d an hour kept",
+            "%d more %s %s notices on %s were dropped, past the %d an hour kept",
             dropped,
+            "unused" if unused else "refused",
             provider,
             "unknown routes" if unknown else named,
             notices.MOST_KEPT_AN_HOUR_ON_A_ROUTE,

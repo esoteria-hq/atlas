@@ -10,6 +10,8 @@ from atlas.store.db import transaction
 KEEP_DAYS = 7
 MOST_KEPT_AN_HOUR_ON_A_ROUTE = 100
 UNKNOWN_ROUTE = 404
+# A signed notice Atlas had no use for, answered 200 so its sender doesn't retry.
+UNUSED = 200
 
 
 @dataclass(frozen=True)
@@ -32,19 +34,16 @@ def refused(
     detail: str = "",
     now: float,
 ) -> bool:
-    """Keep a refusal, unless the last hour already kept `MOST_KEPT_AN_HOUR_ON_A_ROUTE` on its
-    route (any unknown route of its provider's, for an `UNKNOWN_ROUTE`); whether it was kept. The
-    oldest past 7 days go as it is kept."""
-    on_its_route = (
-        ("status = ?", UNKNOWN_ROUTE)
-        if status == UNKNOWN_ROUTE
-        else ("route = ? AND status != ?", route[:200], UNKNOWN_ROUTE)
-    )
+    """Keep a refusal, unless the last hour already kept `MOST_KEPT_AN_HOUR_ON_A_ROUTE` like it
+    on its route: any unknown route of its provider's for an `UNKNOWN_ROUTE`, and `UNUSED` notices
+    apart from refusals, so a flood of them hides none; whether it was kept. The oldest past 7
+    days go as it is kept."""
+    alike, values = _alike(route, status)
     with transaction(database):
         (this_hour,) = database.execute(
             f"SELECT count(*) FROM rejected_notices WHERE received_at > ? AND provider = ?"
-            f" AND {on_its_route[0]}",
-            (now - 3600, provider, *on_its_route[1:]),
+            f" AND {alike}",
+            (now - 3600, provider, *values),
         ).fetchone()
         if this_hour >= MOST_KEPT_AN_HOUR_ON_A_ROUTE:
             return False
@@ -57,6 +56,14 @@ def refused(
             "DELETE FROM rejected_notices WHERE received_at < ?", (now - KEEP_DAYS * 86400,)
         )
     return True
+
+
+def _alike(route: str, status: int) -> tuple[str, tuple[str | int, ...]]:
+    if status == UNKNOWN_ROUTE:
+        return "status = ?", (UNKNOWN_ROUTE,)
+    if status == UNUSED:
+        return "route = ? AND status = ?", (route[:200], UNUSED)
+    return "route = ? AND status NOT IN (?, ?)", (route[:200], UNKNOWN_ROUTE, UNUSED)
 
 
 def taken(database: sqlite3.Connection, provider: str, *, now: float) -> None:
