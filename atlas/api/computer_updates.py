@@ -30,9 +30,9 @@ _ATLAS_CHROME_TEXT: dict[ComputerState, str] = {
 
 
 def browser_place() -> BrowserPlace:
-    """Where Atlas's browser is, for the desktop's Screen: Atlas's Chrome on the user's own
-    computer when the engine browses there, else the cloud computer."""
-    return "atlas_chrome" if where_atlas_browses() == "atlas_chrome" else "cloud_computer"
+    """Where Atlas's browser is, for the desktop: its cloud computer, Atlas's Chrome on the user's
+    own computer, or none."""
+    return where_atlas_browses()
 
 
 def computer_update(update: ComputerUpdate) -> ComputerUpdatePayload:

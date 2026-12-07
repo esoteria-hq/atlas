@@ -2530,21 +2530,23 @@ export interface BringingUndoParams {
   change_id: string;
 }
 
-// atlas.api.contracts.browser_health: browser.health: why Atlas can't browse on this computer, for
-// the health line: a Self-hosted Atlas whose own Chrome can't start (atlas/browsing_place.py's
-// `chrome_cant_start`).
+// atlas.api.contracts.browser_health: browser.health: where Atlas browses, and why it can't on this
+// computer, for the health line: a Self-hosted Atlas whose own Chrome can't start
+// (atlas/browsing_place.py's `chrome_cant_start`).
 
 export type BrowserHealthParams = Record<string, never>;
 
 /**
  * `why` Atlas's Chrome can't start and `fix`, what the user does about it, in their words,
  * with `command`, the one to run for it: Atlas's install command unless another fixes it. All
- * null while nothing says it can't.
+ * null while nothing says it can't. `browser` is where Atlas browses, for what only a cloud
+ * computer uses, such as browsing through the user's Mac.
  */
 export interface BrowserHealthResult {
   why: string | null;
   fix: string | null;
   command: string | null;
+  browser?: BrowserPlace;
 }
 
 // atlas.api.contracts.calendar_offers: Find a time's "Offer these times" and a meeting's "Send the
@@ -3462,7 +3464,7 @@ export type ComputerState = ComputerLifecycle | "waiting_for_turn" | "rep_has_co
 
 export type BrowsingRoute = "cloud" | "mac";
 
-export type BrowserPlace = "cloud_computer" | "atlas_chrome";
+export type BrowserPlace = "cloud_computer" | "atlas_chrome" | "none";
 
 export type HumanControlPurpose = "sign-in" | "verification" | "manual";
 
