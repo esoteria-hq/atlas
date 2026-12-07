@@ -128,14 +128,20 @@ Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` o
   `2026-12-07-17-10-55-600891` and `2026-12-07-17-15-39-659045` (both fields empty). After:
   runs `2026-12-07-17-25-36-912030` and `2026-12-07-17-28-21-948640` (11 Chrome processes, then
   none, then both values read back).
-- Again on the branch rebased onto the names change: before, run `2026-12-07-18-48-34-2266650`
-  (no picture, `Atlas's Chrome runs hidden on this computer.`); after, run
-  `2026-12-07-18-41-32-2181917` (watch, take over by a press, typing, paste, copy, Hand back,
-  Atlas read all three back; then the ask, a typed number read back), run
-  `2026-12-07-18-44-54-2231218` (Show keeps the form, typing in
-  the window, the pane live after Hand back, the next message reads both fields, another chat on
-  about:blank) and run `2026-12-07-18-46-58-2251207` (the closed Screen: 11 Chrome processes, then
-  none, both values read back).
+- Closed window: with Atlas's form open in a window from `Show Atlas's browser`, the user closes it
+  (`xdotool windowactivate`, then `ctrl+shift+w`). Within 6 s the pane says `Atlas's browser is
+  closed. It opens again when Atlas browses.` with `Take over`, `rpc screen.state` reads `held_by`
+  `atlas`, and no Chrome runs on that task's profile then or 30 s later.
+- Again on the branch rebased onto #251 as it builds on #227, a web step opening no pane, so each
+  case opened it from the chat's `Atlas's browser` entry. Before, on #251's head, run
+  `2026-12-07-20-24-31-3608110`: no picture, `Atlas's browser runs hidden on this computer.`
+  After, run `2026-12-07-20-26-20-3648932` (the pane draws the page live; a press takes over;
+  typing, paste and copy reach the page; after Hand back Atlas read all three back; then the
+  ask: the card's Take over opened the pane, a typed number was read back), run
+  `2026-12-07-20-45-10-4013080` (Show keeps the form, typing in the window, the pane live after
+  Hand back with the window open, the next message reads both fields, another chat on
+  about:blank, then the closed window above) and run `2026-12-07-20-49-17-4092097` (the closed
+  Screen: 11 Chrome processes, then none, both values read back).
 - Rerun: have Atlas open `https://httpbin.org/cookies/set?atlas_proof=kept`, take a digest of
   `atlas-chrome/sign-ins/` and `credentials/atlas-chrome.key` (never their contents), run the
   installed `scripts/install.sh --no-app --machine` with the run's `ATLAS_HOME`, and the digests
