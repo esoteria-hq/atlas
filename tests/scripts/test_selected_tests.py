@@ -497,7 +497,7 @@ def test_a_shard_lists_each_folders_files_together_its_own_before_its_subfolders
         "tests/test_mid.py": 20.0,
         "tests/api/test_quick.py": 1.0,
     }
-    times |= {f"tests/test_{n}.py": 100.0 for n in range(30)}
+    times |= {f"tests/test_{n}.py": 100.0 for n in range(2 * SHARDS)}
 
     [shard] = plan(frozenset(list(times)[:3]), times)
 
