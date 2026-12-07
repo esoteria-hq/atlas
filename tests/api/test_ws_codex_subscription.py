@@ -9,7 +9,7 @@ from typing import Any, cast
 
 import pytest
 
-from atlas import config
+from atlas import config, paths
 from atlas.harness import (
     claude_turns,
     codex_app_server,
@@ -90,7 +90,7 @@ def test_choosing_it_with_codex_signed_in_with_chatgpt_runs_the_chats_on_it(
     assert _subscription(shown) == {
         "name": "chatgpt",
         "since": _subscription(shown)["since"],
-        "token": False,
+        "sign_in": "program",
         "in_config": False,
         "note": None,
     }
@@ -270,7 +270,102 @@ def test_chosen_in_config_yaml_settings_shows_it_and_cant_stop_it(
     assert shown["subscription"] == {
         "name": "chatgpt",
         "since": None,
-        "token": False,
+        "sign_in": "program",
         "in_config": True,
         "note": None,
     }
+
+
+def test_a_sign_in_just_for_atlas_runs_every_turn_from_atlas_s_own_codex_folder(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    atlas_folder = str(paths.plan_sign_in_dir("chatgpt"))
+    _signed_in_for_atlas_alone(fake_codex)
+
+    shown = _use(rpc, sign_in="atlas")
+
+    assert _subscription(shown)["sign_in"] == "atlas"
+    [check] = fake_codex.started
+    assert check.env["CODEX_HOME"] == atlas_folder
+    assert ON_CODEX in _chat(rpc, fake_codex)
+    assert fake_codex.runs[0].env["CODEX_HOME"] == atlas_folder
+
+    back = _use(rpc, sign_in="program")
+
+    assert _subscription(back)["sign_in"] == "program"
+    assert "CODEX_HOME" not in fake_codex.started[-1].env
+
+
+def _signed_in_for_atlas_alone(fake: FakeCodex) -> None:
+    """As the app's sign-in for Atlas alone leaves it: Atlas's own folder, Codex signed in there."""
+    paths.plan_sign_in_dir("chatgpt").mkdir(parents=True, mode=0o700, exist_ok=True)
+    fake.for_atlas = ("sam@example.com", "plus")
+
+
+def test_atlas_s_own_codex_signed_out_says_sign_in_again_from_settings(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    with pytest.raises(RpcError) as refused:
+        _use(rpc, sign_in="atlas")
+
+    assert "Use a different account" in refused.value.message
+    assert "codex login" not in refused.value.message
+    assert fake_codex.started == [], "with no folder of its own yet, Codex isn't started"
+    assert not paths.plans_dir().exists(), "only a sign-in makes Atlas's own folder"
+
+
+def test_atlas_s_own_codex_signed_out_mid_chat_says_sign_in_again_from_settings(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    _signed_in_for_atlas_alone(fake_codex)
+    _use(rpc, sign_in="atlas")
+    fake_codex.signed_out_mid_turn = True
+
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Who is Dana?")
+
+    assert events[-1]["payload"]["error"] == codex_subscription.SIGN_IN_WORDS["atlas-signed-out"]
+
+
+def test_atlas_s_own_codex_on_an_api_key_says_sign_in_again_from_settings(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    """`codex logout` and `codex login` would sign the user's terminal out and in again, not
+    Atlas's own folder."""
+    _signed_in_for_atlas_alone(fake_codex)
+    fake_codex.for_atlas = "apiKey"
+
+    with pytest.raises(RpcError) as refused:
+        _use(rpc, sign_in="atlas")
+
+    assert refused.value.message == codex_subscription.SIGN_IN_WORDS["atlas-api-account"]
+    assert "Use a different account" in refused.value.message
+    assert "codex" not in refused.value.message
+
+    _signed_in_for_atlas_alone(fake_codex)
+    _use(rpc, sign_in="atlas")
+    fake_codex.for_atlas = "apiKey"
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Who is Dana?")
+
+    assert events[-1]["payload"]["error"] == codex_subscription.SIGN_IN_WORDS["atlas-api-account"]
+
+
+def test_the_account_for_atlas_alone_with_codex_gone_says_install_it_and_sign_in_in_settings(
+    rpc: Rpc, fake_codex: FakeCodex, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`codex login` would sign in the user's terminal, not Atlas's own folder."""
+    _signed_in_for_atlas_alone(fake_codex)
+    _use(rpc, sign_in="atlas")
+    (tmp_path / "bin" / "codex").unlink()
+    monkeypatch.setattr(codex_subscription, "INSTALL_PLACES", ())
+
+    events = rpc.submit(rpc.call("session.create")["session_id"], "Who is Dana?")
+    with pytest.raises(RpcError) as refused:
+        _use(rpc, sign_in="atlas")
+
+    said = codex_subscription.SIGN_IN_WORDS["atlas-not-installed"]
+    assert events[-1]["payload"]["error"] == said
+    assert refused.value.message == said
+    assert "Use a different account" in said
+    assert "codex login" not in said

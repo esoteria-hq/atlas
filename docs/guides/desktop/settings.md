@@ -62,19 +62,33 @@ The Settings page and its sections, the Vault's contact details and the Account'
   can't do on it, with Remove; No key yet on the
   Own-key plan, and where no gateway names a Plan and the key file has none, saying to add a key or
   choose a subscription; Your key was refused, in the engine's words; Your Claude
-  subscription or Your ChatGPT subscription, saying the chats and Atlas's work run on the plan and
-  what only a key does (looking at pictures, coding jobs, reruns) and, for ChatGPT, a
+  subscription or Your ChatGPT subscription, saying the chats and Atlas's work run on the plan,
+  named with the account its program says it is signed in to ("Claude Max 20x on
+  dana@example.com", `model_key.programs`; the one for Atlas alone when that is chosen; ", signed
+  in with your token" for a pasted one, which names none), and what only a key does (looking at pictures, coding jobs, reruns) and, for ChatGPT, a
   Codex version Atlas wasn't checked with, with Stop using unless config.yaml chose it,
   `model_key.leave_subscription`), with Remove
   key at its right end once a key is saved (`model_key.remove`); then Claude subscription, shown
   where no gateway names a Plan (the engine is the user's own) or once it is chosen: Use my Claude
   subscription with Use it (Check again once chosen, "Checking Claude Code…" while it checks,
-  `model_key.use_subscription`), and Sign-in token, a masked box for a token from `claude
+  `model_key.use_subscription`), saying the account Claude Code on the engine's computer is
+  signed in to when it names one; An account for Atlas alone (`PlanAccount.tsx`), only where the
+  engine runs on this computer: the account signed in for Atlas alone when there is one, with Use
+  it while the chats run elsewhere, and Use a different account, which runs Claude Code's own
+  sign-in into Atlas's own folder (`window.atlas.selfHosting.signInPlan` with `atlas`, the
+  profile's `plans/claude/`), "Finish in the browser window that opened." with Open again and Stop
+  while it goes, then runs the chats on it (`sign_in: atlas`); it says Claude Code in the user's
+  terminal stays signed in as it is, and a sign-in that didn't finish says to try again
+  (docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md); and Sign-in token, a masked box for a token from `claude
   setup-token` on a server, emptied as it goes; what's missing shows under the box in the engine's
   words, each command in backticks set as code; a note says its chats count toward the plan's
   limits; then ChatGPT subscription, shown the same way: Use my ChatGPT subscription with Use it
-  ("Checking Codex…", `model_key.use_subscription` named `chatgpt`), no token box, what's missing
-  in the engine's words (install Codex, run `codex login`, signed in with an API key). Choosing one
+  ("Checking Codex…", `model_key.use_subscription` named `chatgpt`), An account for Atlas alone
+  as for Claude (Codex's sign-in into `plans/chatgpt/`), no token box, what's missing in the
+  engine's words (install Codex, run `codex login`, signed in with an API key; signed out of the
+  account for Atlas alone, or signed in there with an API key, sign in again with Use a different
+  account). Forget everything drops a plan chosen on an account for Atlas alone: the chats then
+  run on the user's own key or Atlas's AI, and with neither Runs on asks which AI to use. Choosing one
   subscription leaves the other. Saving a key switches the chats back from a subscription. Then
   Your own key (Change your
   key once one is saved), a row each for Provider,
@@ -111,7 +125,7 @@ The Settings page and its sections, the Vault's contact details and the Account'
   "Getting ready", "Ready to send", "Ending" or "Ended", and "Ends November 9, 2026" (moved on once
   the user renews them; "Ended November 9, 2026" past an end unrenewed), the soonest first; hidden
   while there are none); Devices, "Where you're signed in to Atlas", lists the Account's sign-ins as the gateway answers them (`window.atlas.account`, `main/account.ts`: `GET /account` with this computer's key, null without a gateway), each under the computer on the device line it is (`rep.get`'s `signed_in_as`) or as a browser, then the computers on the key they were set up with (no sign-out of their own); each other sign-in has its own Sign out behind its confirm (the gateway ends the sign-in, then `rep.forget_device` forgets the computer); Sign out of Atlas, in the warn red, has main end this computer's sign-in at the gateway first (a gateway out of reach fails it, nothing changed: a desktop key never expires), then stop its device line and drop its key, then the engine forgets it and Atlas reopens on Signed out; Delete my account, a small link beside it where the gateway answers. The time zone isn't shown (it follows the computer's clock), and the business address is set in chat, where Atlas asks for it on a campaign's first quote and takes a new one the user gives (`SaveBusinessAddress`; the engine keeps `rep.business_address`). The morning brief's switch and time are on Routines, on the Morning brief's own row (`app/routines/MorningBrief.tsx`). Updates. An Atlas that keeps no settings <!-- allow-word: rep -->
-  (`settings()` null) offers none of the controls that would only fail, nor does the engine's `morningBrief: null`; Privacy's Export and Forget everything are the engine's `rep.export` (saved to Downloads as JSON) and `rep.forget`, which the window waits for however long it runs (`ANSWERED_WHEN_DONE` in `shared/engine-client.ts`: thousands of chats outlast the usual 30 s, and the engine finishes either way), its dialog saying `Forgetting` meanwhile; a failure says nothing was deleted only when Atlas was never asked or the engine says nothing changed (its reason first), and otherwise that some or all of it may be gone and to press again to finish (which answer means which: `docs/adr/2026-11-09-one-request-key-per-user-intent.md`, its 2026-11-19 amendment). Letting the Glances go failing after the engine forgot still says what it forgot. The account menu's account line opens Account. The update
+  (`settings()` null) offers none of the controls that would only fail, nor does the engine's `morningBrief: null`; Privacy's Export and Forget everything are the engine's `rep.export` (saved to Downloads as JSON) and `rep.forget`, which the window waits for however long it runs (`ANSWERED_WHEN_DONE` in `shared/engine-client.ts`: thousands of chats outlast the usual 30 s, and the engine finishes either way), its dialog saying `Forgetting` meanwhile; a failure stays in that dialog, under its words, until it is pressed again or closed, and says nothing was deleted only when Atlas was never asked or the engine says nothing changed (its reason first), shows the engine's words as they are when it ended not finished (`NOT_FINISHED`: what is left and why, such as Claude Code gone before it could sign out of the account for Atlas alone), and otherwise that some or all of it may be gone and to press again to finish (which answer means which: `docs/adr/2026-11-09-one-request-key-per-user-intent.md`, its 2026-11-19 amendment). Letting the Glances go failing after the engine forgot still says what it forgot. The account menu's account line opens Account. The update
   state comes from main through the bridge (`window.atlas.updates`), held once per window
   (`store/update.ts`, read through `app/shell/use-update.ts`): a newer build is a card above the
   account row (`app/shell/UpdateCard.tsx`, which card shows decided in `update-foot.ts`): Getting

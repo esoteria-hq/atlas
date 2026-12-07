@@ -21,6 +21,9 @@ from atlas.harness import codex_program, subscription_choice
 from atlas.harness.codex_app_server import CodexBroke
 from atlas.harness.events import MessageComplete, RunEvent
 from atlas.harness.model_errors import YourKeyNeeded
+from atlas.harness.subscription_choice import Found, NotSignedOut, PlanAccount
+from atlas.store import model_keys
+from atlas.store.model_keys import SignInFolder
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
@@ -39,8 +42,23 @@ NOT_INSTALLED = (
     f" (`{INSTALL}`) and run `codex login` once to sign in, or choose another"
     " in Settings › Model."
 )
+# Signing in with `codex login` would sign in the user's terminal, not Atlas's own folder.
+ATLAS_NOT_INSTALLED = (
+    "Atlas can't use the ChatGPT account you signed in to for Atlas alone: Codex isn't on this"
+    f" computer. Install it again (`{INSTALL}`), then in Settings › Model choose Use a different"
+    " account and sign in."
+)
 
-type SignIn = Literal["signed-in", "not-installed", "not-signed-in", "api-account", "unreached"]
+type SignIn = Literal[
+    "signed-in",
+    "not-installed",
+    "atlas-not-installed",
+    "not-signed-in",
+    "atlas-signed-out",
+    "api-account",
+    "atlas-api-account",
+    "unreached",
+]
 SIGN_IN_WORDS: dict[SignIn, str] = {
     "not-installed": (
         f"Atlas can't find Codex on this computer. Install Codex (`{INSTALL}`), run"
@@ -50,10 +68,13 @@ SIGN_IN_WORDS: dict[SignIn, str] = {
         "Codex isn't signed in. Run `codex login` once on this computer and sign in with ChatGPT,"
         f" then try again. On a server, run `{SIGN_IN}`."
     ),
+    "atlas-not-installed": ATLAS_NOT_INSTALLED,
+    "atlas-signed-out": subscription_choice.ATLAS_SIGNED_OUT["chatgpt"],
     "api-account": (
         "Codex here is signed in with an API key, not a ChatGPT plan. Run `codex logout`, then"
         " `codex login` and sign in with ChatGPT, then try again."
     ),
+    "atlas-api-account": subscription_choice.ATLAS_ON_AN_API_KEY["chatgpt"],
     "unreached": "Atlas couldn't reach Codex to check. Try again in a moment.",
 }
 
@@ -71,16 +92,32 @@ _WAIT_SECONDS = 30.0
 
 @dataclass(frozen=True)
 class Checked:
-    """What the check found, and the version of the Codex it found, when it said."""
+    """What the check found, the version of the Codex it found, when it said, and once signed in
+    the account and plan it names."""
 
     found: SignIn
     version: str | None = None
+    account: PlanAccount | None = None
 
 
 def chosen(database: sqlite3.Connection | None) -> bool:
     """Whether the profile's chats run on the user's ChatGPT subscription: chosen in Settings ›
     Model, or by config.yaml's `model: chatgpt-subscription` (`subscription_choice`)."""
     return subscription_choice.chosen(database) == "chatgpt"
+
+
+def signed_in_with(database: sqlite3.Connection | None) -> SignInFolder:
+    """The folder Codex signs in from for the ChatGPT subscription chosen in Settings › Model:
+    Atlas's own, or Codex's own, as with config.yaml's line and no choice made."""
+    chosen = model_keys.subscription(database) if database is not None else None
+    on_atlas = chosen is not None and chosen.name == "chatgpt" and chosen.sign_in == "atlas"
+    return "atlas" if on_atlas else "program"
+
+
+def not_installed(sign_in: SignInFolder) -> str:
+    """What the user reads when Codex isn't installed, signing in from the folder `sign_in`
+    names: for Atlas's own, to sign in again from Settings, never with `codex login`."""
+    return ATLAS_NOT_INSTALLED if sign_in == "atlas" else NOT_INSTALLED
 
 
 def users_codex() -> Path | None:
@@ -97,21 +134,26 @@ def work_folder() -> tempfile.TemporaryDirectory[str]:
     return tempfile.TemporaryDirectory(prefix="session-", dir=home)
 
 
-async def check() -> Checked:
-    """Whether the user's own Codex can run their chats on a ChatGPT plan: installed, then started
-    and asked who it is signed in as. No turn runs; Atlas never reads Codex's login."""
+async def check(sign_in: SignInFolder) -> Checked:
+    """Whether the user's own Codex can run their chats on a ChatGPT plan, signed in from the
+    folder `sign_in` names: installed, then started and asked who it is signed in as. No turn
+    runs; Atlas never reads Codex's login, only what Codex says of it. The email is never
+    logged."""
     codex = users_codex()
     if codex is None:
-        return Checked("not-installed")
+        return Checked("atlas-not-installed" if sign_in == "atlas" else "not-installed")
+    if subscription_choice.atlas_folder_gone("chatgpt", sign_in):
+        return Checked("atlas-signed-out")
     folder = work_folder()
     try:
         async with (
             asyncio.timeout(_WAIT_SECONDS),
-            codex_program.opened(codex, Path(folder.name)) as opened,
+            codex_program.opened(codex, Path(folder.name), sign_in) as opened,
         ):
             account, plan, version = opened.account, opened.plan, opened.version
+            email = opened.email
     except OSError:
-        return Checked("not-installed")
+        return Checked("atlas-not-installed" if sign_in == "atlas" else "not-installed")
     except (CodexBroke, TimeoutError) as broke:
         logger.warning("the Codex sign-in check broke: %s", broke)
         return Checked("unreached")
@@ -122,20 +164,36 @@ async def check() -> Checked:
         logger.warning("%s", note)
     match account:
         case "chatgpt":
-            return Checked("signed-in", version)
+            named = PlanAccount(email, codex_program.plan_words(plan))
+            return Checked("signed-in", version, named)
+        case "api-key" if sign_in == "atlas":
+            return Checked("atlas-api-account", version)
         case "api-key":
             return Checked("api-account", version)
+        case "signed-out" if sign_in == "atlas":
+            return Checked("atlas-signed-out", version)
         case "signed-out":
             return Checked("not-signed-in", version)
 
 
-async def program() -> subscription_choice.Program:
-    """Whether the user's own Codex is installed and signed in with ChatGPT, as `check` finds it:
-    an API key's sign-in, or a Codex that doesn't answer, is not."""
-    match (await check()).found:
-        case "signed-in":
-            return "signed-in"
-        case "not-installed":
+async def sign_out_for_atlas() -> NotSignedOut | None:
+    """Why Codex didn't sign out of Atlas's own folder, as Forget everything has it do; None when
+    it did. The login the user's terminal uses stays."""
+    return await subscription_choice.sign_out(
+        users_codex(), ["logout"], codex_program.environment("atlas")
+    )
+
+
+async def program(sign_in: SignInFolder) -> Found:
+    """Whether the user's own Codex is installed and signed in with ChatGPT from the folder
+    `sign_in` names, and as whom, as `check` finds it: an API key's sign-in, or a Codex that
+    doesn't answer, is not. Atlas's own folder not made yet is signed out, with nothing
+    started."""
+    checked = await check(sign_in)
+    match checked.found:
+        case "signed-in" if checked.account is not None:
+            return checked.account
+        case "not-installed" | "atlas-not-installed":
             return "missing"
         case _:
             return "signed-out"
@@ -148,7 +206,8 @@ async def turns(
     saying Codex isn't installed."""
     codex = users_codex()
     if codex is None:
-        yield MessageComplete("error", "", NOT_INSTALLED, reason="your_key")
+        said = not_installed(signed_in_with(run.connection))
+        yield MessageComplete("error", "", said, reason="your_key")
         return
     from atlas.harness.codex_turns import codex_turns
 
@@ -163,13 +222,16 @@ def serves(request: "ModelRequest", database: sqlite3.Connection | None) -> bool
     return chosen(database) and subscription_choice.plan_answers(request)
 
 
-async def once(request: "ModelRequest", body: dict[str, object]) -> "ModelReply":
-    """The call's reply from Codex (`codex_once`), `body` its Responses API call. Raises
-    YourKeyNeeded, saying what to install, when Codex isn't installed, and ModelError when Codex
-    doesn't answer."""
+async def once(
+    request: "ModelRequest", body: dict[str, object], database: sqlite3.Connection | None
+) -> "ModelReply":
+    """The call's reply from Codex (`codex_once`), `body` its Responses API call, signed in from
+    the folder `database`'s Settings chose. Raises YourKeyNeeded, saying what to install, when
+    Codex isn't installed, and ModelError when Codex doesn't answer."""
+    sign_in = signed_in_with(database)
     codex = users_codex()
     if codex is None:
-        raise YourKeyNeeded(NOT_INSTALLED, cause="Codex is not installed")
+        raise YourKeyNeeded(not_installed(sign_in), cause="Codex is not installed")
     from atlas.harness import codex_once
 
-    return await codex_once.reply(request, body, codex)
+    return await codex_once.reply(request, body, codex, sign_in)

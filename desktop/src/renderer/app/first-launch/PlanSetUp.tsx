@@ -1,5 +1,6 @@
 // Setting up a Claude or ChatGPT plan whose program is missing or signed out
-// (docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md).
+// (docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md), or signing it in
+// to an account for Atlas alone (docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md).
 import type { ReactNode } from "react";
 import { selfHosting } from "../../api/self-hosting";
 import { Icon } from "../../components/icon";
@@ -7,7 +8,7 @@ import { Orb } from "../../components/orb/Orb";
 import { TakeoverFoot, TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
-import type { PlanName, PlanProgram } from "../../../shared/self-hosting";
+import type { PlanName, PlanProgram, SignInFolder } from "../../../shared/self-hosting";
 import { Commands } from "../settings";
 
 export type Stage = "installing" | "install-failed" | "signing-in" | "sign-in-failed" | "ready";
@@ -52,6 +53,8 @@ export type RowAt = "done" | "now" | "later" | "failed";
 export function PlanSetUp({
   name,
   stage,
+  folder,
+  account,
   using,
   problem,
   onBack,
@@ -60,6 +63,10 @@ export function PlanSetUp({
 }: {
   name: PlanName;
   stage: Stage;
+  /** Where the program signs in: its own folder, or Atlas's, for an account for Atlas alone. */
+  folder: SignInFolder;
+  /** The account the sign-in landed on, as the program says it, once it is known. */
+  account: string | null;
   using: boolean;
   problem: string | null;
   onBack: () => void;
@@ -94,7 +101,9 @@ export function PlanSetUp({
           Setting up your {words.plan} plan
         </h1>
         <p className="m-0 max-w-[56ch] text-body text-ink-2">
-          {words.reaches} Atlas never sees your password.
+          {folder === "atlas"
+            ? `${words.reaches} Atlas never sees your password. The account you sign in to now is for Atlas alone: ${words.program} in your terminal stays signed in as it is.`
+            : `${words.reaches} Atlas never sees your password.`}
         </p>
       </div>
       <ol
@@ -124,7 +133,9 @@ export function PlanSetUp({
               ? "Finish in the browser window that opened."
               : signInAt === "failed"
                 ? "The sign-in didn't finish."
-                : undefined
+                : signInAt === "done"
+                  ? (account ?? undefined)
+                  : undefined
           }
         >
           {signInAt === "now" && (

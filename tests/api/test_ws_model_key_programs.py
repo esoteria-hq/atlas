@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 from pydantic import SecretStr
 
+from atlas import paths
 from atlas.harness import (
     claude_subscription,
     codex_app_server,
@@ -27,6 +28,15 @@ from tests.api.rpc import Rpc
 from tests.fakes.fake_codex import FakeCodex
 
 SIGNED_IN = {"loggedIn": True, "authMethod": "claude.ai", "apiProvider": "firstParty"}
+# What Claude Code 2.1.335 says of its own sign-in to a Claude plan, its configDirectory and
+# organisation left out.
+ON_MAX = {
+    **SIGNED_IN,
+    "email": "dana@example.com",
+    "subscriptionType": "max",
+    "planTier": "max_20x",
+}
+ON_PRO = {**SIGNED_IN, "email": "sam@example.com", "subscriptionType": "pro"}
 # What Claude Code 2.1.332 says when CLAUDE_CODE_OAUTH_TOKEN signs it in, as with the token
 # `claude setup-token` gives.
 SIGNED_IN_BY_TOKEN = {"loggedIn": True, "authMethod": "oauth_token", "apiProvider": "firstParty"}
@@ -63,19 +73,27 @@ def _claude_says(
     status: Mapping[str, object],
     seen: Path | None = None,
     with_token: Mapping[str, object] | None = None,
+    for_atlas: Mapping[str, object] | None = None,
 ) -> None:
-    """Claude Code on the PATH, answering `claude auth status --json` with `status`, or with
-    `with_token` when started with CLAUDE_CODE_OAUTH_TOKEN; it writes what it was started with to
-    `seen`."""
+    """Claude Code on the PATH, answering `claude auth status --json` with `status`, with
+    `with_token` when started with CLAUDE_CODE_OAUTH_TOKEN, or with `for_atlas` when started on
+    Atlas's own sign-in folder; it writes what it was started with to `seen`."""
     keep = f'env > "{seen}"\n' if seen else ""
     by_token = (
         f"[ -n \"$CLAUDE_CODE_OAUTH_TOKEN\" ] && echo '{json.dumps(with_token)}' && exit 0\n"
         if with_token
         else ""
     )
+    atlas_folder = paths.plan_sign_in_dir("claude")
+    in_atlas = (
+        f"[ \"$CLAUDE_CONFIG_DIR\" = '{atlas_folder}' ] && echo '{json.dumps(for_atlas)}'"
+        " && exit 0\n"
+        if for_atlas
+        else ""
+    )
     program = folder / "claude"
     program.write_text(
-        f"#!/bin/sh\n{keep}[ \"$*\" = 'auth status --json' ] || exit 2\n{by_token}"
+        f"#!/bin/sh\n{keep}[ \"$*\" = 'auth status --json' ] || exit 2\n{by_token}{in_atlas}"
         f"echo '{json.dumps(status)}'\n",
         encoding="utf-8",
     )
@@ -119,6 +137,8 @@ def test_neither_installed_on_linux_says_missing_with_the_pinned_installs_there(
 
     assert found["claude"] == {
         "state": "missing",
+        "account": None,
+        "atlas": None,
         "install": (
             '(f=$(mktemp) || exit; curl -fsSL -o "$f"'
             " https://downloads.claude.ai/claude-code-releases/2.1.332/linux-x64/claude"
@@ -130,6 +150,8 @@ def test_neither_installed_on_linux_says_missing_with_the_pinned_installs_there(
     }
     assert found["chatgpt"] == {
         "state": "missing",
+        "account": None,
+        "atlas": None,
         "install": (
             '(f=$(mktemp) || exit; curl -fsSL -o "$f" https://chatgpt.com/codex/install.sh'
             f' && sh "$f" --release {codex_program.KNOWN_GOOD}; s=$?; rm -f "$f"; exit $s)'
@@ -269,3 +291,84 @@ def test_claude_codes_status_sees_none_of_the_engines_keys(
     started_with = seen.read_text(encoding="utf-8")
     assert "a-secret-value-12345" not in started_with
     assert f"PATH={bin_folder}:" in started_with
+
+
+def test_claude_codes_status_reads_the_keychain_entry_a_chats_turn_reads(
+    rpc: Rpc,
+    bin_folder: Path,
+    fake_codex: FakeCodex,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Set empty, the folder Claude Code names its Keychain entry for is its default one, as the
+    Agent SDK starts a chat's turn with it; left out, the entry would be the one named for
+    CLAUDE_CONFIG_DIR, and Settings would name another account than the chats run on."""
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", "/home/sam/.claude-work")
+    monkeypatch.setenv("CLAUDE_SECURESTORAGE_CONFIG_DIR", "")
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "")
+    seen = tmp_path / "seen"
+    _claude_says(bin_folder, SIGNED_IN, seen)
+
+    assert _programs(rpc)["claude"]["state"] == "signed-in"
+
+    started_with = seen.read_text(encoding="utf-8").splitlines()
+    assert "CLAUDE_SECURESTORAGE_CONFIG_DIR=" in started_with
+    assert not [line for line in started_with if line.startswith("CLAUDE_CODE_OAUTH_TOKEN=")], (
+        "an empty token would be no sign-in at all"
+    )
+
+
+def test_each_plan_names_the_account_and_plan_its_program_is_signed_in_to(
+    rpc: Rpc, bin_folder: Path, fake_codex: FakeCodex
+) -> None:
+    _claude_says(bin_folder, ON_MAX)
+    _codex_installed(bin_folder)
+    fake_codex.plan, fake_codex.email = "plus", "sam@example.com"
+
+    found = _programs(rpc)
+
+    assert found["claude"]["account"] == {"email": "dana@example.com", "plan": "Claude Max 20x"}
+    assert found["chatgpt"]["account"] == {"email": "sam@example.com", "plan": "ChatGPT Plus"}
+    assert found["claude"]["atlas"] is None, "no sign-in just for Atlas yet"
+    assert found["chatgpt"]["atlas"] is None
+
+
+def test_signed_out_or_missing_names_no_account(
+    rpc: Rpc, bin_folder: Path, fake_codex: FakeCodex
+) -> None:
+    _claude_says(bin_folder, {"loggedIn": False})
+
+    found = _programs(rpc)
+
+    assert (found["claude"]["account"], found["chatgpt"]["account"]) == (None, None)
+
+
+def test_a_pasted_token_is_signed_in_to_an_account_claude_doesnt_name(
+    rpc: Rpc, bin_folder: Path, fake_codex: FakeCodex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
+    _claude_says(bin_folder, ON_MAX, with_token=SIGNED_IN_BY_TOKEN)
+    with closing(connect()) as database:
+        model_keys.choose_subscription(database, "claude", SecretStr(TOKEN), now=time.time())
+
+    assert _programs(rpc)["claude"]["account"] == {"email": None, "plan": None}
+
+
+def test_a_sign_in_just_for_atlas_is_asked_from_atlas_s_own_folder(
+    rpc: Rpc, bin_folder: Path, fake_codex: FakeCodex
+) -> None:
+    _claude_says(bin_folder, ON_MAX, for_atlas=ON_PRO)
+    _codex_installed(bin_folder)
+    paths.plan_sign_in_dir("claude").mkdir(parents=True)
+    paths.plan_sign_in_dir("chatgpt").mkdir(parents=True)
+    fake_codex.email = "dana@example.com"
+    fake_codex.for_atlas = ("sam@example.com", "pro")
+
+    found = _programs(rpc)
+
+    assert found["claude"]["account"] == {"email": "dana@example.com", "plan": "Claude Max 20x"}
+    assert found["claude"]["atlas"] == {"email": "sam@example.com", "plan": "Claude Pro"}
+    assert found["chatgpt"]["account"] == {"email": "dana@example.com", "plan": "ChatGPT Pro"}
+    assert found["chatgpt"]["atlas"] == {"email": "sam@example.com", "plan": "ChatGPT Pro"}
+    homes = sorted(started.env.get("CODEX_HOME", "") for started in fake_codex.started)
+    assert homes == ["", str(paths.plan_sign_in_dir("chatgpt"))]

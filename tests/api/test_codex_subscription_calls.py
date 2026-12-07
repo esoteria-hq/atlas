@@ -11,8 +11,8 @@ from typing import Any
 
 import pytest
 
-from atlas import config
-from atlas.harness import auto_review, codex_program
+from atlas import config, paths
+from atlas.harness import auto_review, codex_program, codex_subscription
 from atlas.harness.auto_review import (
     ANSWER_TOOL,
     Excerpt,
@@ -291,3 +291,45 @@ def test_a_codex_atlas_wasnt_checked_with_says_to_report_trouble_with_a_debug_re
     assert "Help › Save a debug report…" in note
     assert "tell us" not in note
     assert codex_program.version_note(codex_program.KNOWN_GOOD) is None
+
+
+def test_a_call_on_the_account_for_atlas_alone_signed_out_says_sign_in_again_from_settings(
+    fake_codex: FakeCodex,
+) -> None:
+    paths.plan_sign_in_dir("chatgpt").mkdir(parents=True, mode=0o700)
+    fake_codex.for_atlas = ("sam@example.com", "plus")
+    fake_codex.signed_out_mid_turn = True
+    request = ModelRequest(
+        "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title", runs_own=False
+    )
+
+    with closing(connect()) as database:
+        model_keys.choose_subscription(database, "chatgpt", sign_in="atlas", now=time.time())
+        transport = OpenAITransport(
+            None, model=config.language_model().model, profile="dana", database=database
+        )
+        with pytest.raises(ModelNotSetUp) as failed:
+            asyncio.run(transport.reply(request))
+
+    assert str(failed.value) == codex_subscription.SIGN_IN_WORDS["atlas-signed-out"]
+
+
+def test_a_call_on_the_account_for_atlas_alone_with_its_program_gone_says_sign_in_in_settings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    paths.plan_sign_in_dir("chatgpt").mkdir(parents=True, mode=0o700)
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    monkeypatch.setattr(codex_subscription, "INSTALL_PLACES", ())
+    request = ModelRequest(
+        "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title", runs_own=False
+    )
+
+    with closing(connect()) as database:
+        model_keys.choose_subscription(database, "chatgpt", sign_in="atlas", now=time.time())
+        transport = OpenAITransport(
+            None, model=config.language_model().model, profile="dana", database=database
+        )
+        with pytest.raises(ModelNotSetUp) as failed:
+            asyncio.run(transport.reply(request))
+
+    assert str(failed.value) == codex_subscription.SIGN_IN_WORDS["atlas-not-installed"]

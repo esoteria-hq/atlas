@@ -15,6 +15,7 @@ from contextvars import ContextVar
 from datetime import date
 from functools import cache
 from pathlib import Path, PurePosixPath
+from typing import Literal
 
 from atlas import install_git
 
@@ -383,6 +384,28 @@ def codex_dir() -> Path:
     """codex/: a folder for each of the user's own Codex programs a chat on their ChatGPT
     subscription starts, gone when it ends (`harness.codex_subscription.work_folder`)."""
     return atlas_home() / "codex"
+
+
+def plans_dir() -> Path:
+    """plans/: the plans' programs signed in to accounts for Atlas alone, one folder each
+    (`plan_sign_in_dir`). The programs write their logins there, never Atlas, so it isn't in
+    credentials/. The desktop's sign-in makes it and each folder the profile's alone (0700); the
+    engine never makes them, and starts no program on a folder that isn't there."""
+    return atlas_home() / "plans"
+
+
+def plan_sign_in_dir(name: Literal["claude", "chatgpt"]) -> Path:
+    """plans/<name>/: the user's own Claude Code (its CLAUDE_CONFIG_DIR) or Codex (its CODEX_HOME)
+    signed in to an account for Atlas alone, so the one their terminal uses stays as it is. The
+    desktop names it by the same rule (`desktop/src/main/self-hosting/plan-programs.ts`)."""
+    return plans_dir() / name
+
+
+def plan_sign_out_due(name: Literal["claude", "chatgpt"]) -> Path:
+    """plans/<name>.sign-out-due: Forget everything kept `plan_sign_in_dir(name)` because its
+    program didn't sign out, so nothing starts the program there until a sign-in for Atlas alone
+    or Forget everything run again."""
+    return plans_dir() / f"{name}.sign-out-due"
 
 
 # The server's layout, outside any profile (docs/adr/2026-10-09-profiles-listen-on-unix-sockets.md).

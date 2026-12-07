@@ -14,6 +14,7 @@ from typing import Literal, cast
 from atlas import config, paths
 from atlas.harness import codex_app_server
 from atlas.harness.codex_app_server import Connection
+from atlas.store.model_keys import SignInFolder
 from atlas.store.sessions import JsonObject
 
 logger = logging.getLogger(__name__)
@@ -147,18 +148,42 @@ class Opened:
     work: Path
     account: Account
     plan: str | None
+    email: str | None
     version: str | None
 
 
-def environment() -> dict[str, str]:
+def environment(sign_in: SignInFolder = "program") -> dict[str, str]:
     """The environment the user's Codex starts with: `_CODEX_SEES` of the engine's, and on a PC
-    Windows's own folders, nothing else."""
+    Windows's own folders, nothing else; for Atlas's own sign-in, its folder as Codex's own
+    (`paths.plan_sign_in_dir`), which only the app's sign-in makes."""
     sees = _CODEX_SEES.union(paths.windows_own())
-    return {
+    own = {
         name: value
         for name, value in os.environ.items()
         if name in sees or name.startswith(_CODEX_SEES_ALL_OF)
     }
+    if sign_in == "atlas":
+        own["CODEX_HOME"] = str(paths.plan_sign_in_dir("chatgpt"))
+    return own
+
+
+# ChatGPT's plans as OpenAI sells them, by Codex's `planType`.
+_PLANS = {
+    "free": "ChatGPT Free",
+    "go": "ChatGPT Go",
+    "plus": "ChatGPT Plus",
+    "pro": "ChatGPT Pro",
+    "team": "ChatGPT Business",
+    "business": "ChatGPT Business",
+    "enterprise": "ChatGPT Enterprise",
+    "edu": "ChatGPT Edu",
+}
+
+
+def plan_words(plan: str | None) -> str | None:
+    """The ChatGPT plan Codex names, as OpenAI sells it ("ChatGPT Plus"); None for one Atlas
+    doesn't know."""
+    return _PLANS.get(plan) if plan else None
 
 
 def model() -> str:
@@ -225,14 +250,15 @@ async def start_thread(
 
 
 @asynccontextmanager
-async def opened(codex: Path, folder: Path) -> AsyncGenerator[Opened]:
+async def opened(codex: Path, folder: Path, sign_in: SignInFolder) -> AsyncGenerator[Opened]:
     """The user's Codex started with its own tools off, its work folder an empty one in `folder`,
-    and asked who it is signed in as; ended on leaving. Raises OSError when it can't be started and
-    CodexBroke when it ends or refuses before it answers."""
+    signed in from the folder `sign_in` names, and asked who it is signed in as; ended on leaving.
+    Raises OSError when it can't be started and CodexBroke when it ends or refuses before it
+    answers."""
     work = folder / "work"
     work.mkdir(exist_ok=True)
     argv = arguments(codex, write_models(folder))
-    server = await codex_app_server.start(argv, environment(), work)
+    server = await codex_app_server.start(argv, environment(sign_in), work)
     connection = Connection(server)
     try:
         hello = await connection.request(
@@ -244,26 +270,31 @@ async def opened(codex: Path, folder: Path) -> AsyncGenerator[Opened]:
         )
         await connection.notify("initialized")
         found = await connection.request("account/read", {})
-        account, plan = _account(found.get("account"))
-        yield Opened(connection, work, account, plan, _version(hello.get("userAgent")))
+        account, plan, email = _account(found.get("account"))
+        version = _version(hello.get("userAgent"))
+        yield Opened(connection, work, account, plan, email, version)
     finally:
         with suppress(OSError):
             await server.close()
 
 
-def _account(found: object) -> tuple[Account, str | None]:
+def _account(found: object) -> tuple[Account, str | None, str | None]:
     if not isinstance(found, dict):
-        return "signed-out", None
+        return "signed-out", None, None
     account = cast(JsonObject, found)
     match account.get("type"):
         case "chatgpt":
-            plan = account.get("planType")
-            return "chatgpt", str(plan) if isinstance(plan, str) else None
+            plan, email = account.get("planType"), account.get("email")
+            return (
+                "chatgpt",
+                plan if isinstance(plan, str) else None,
+                email if isinstance(email, str) and email else None,
+            )
         case "apiKey":
-            return "api-key", None
+            return "api-key", None, None
         case other:
             logger.info("Codex is signed in to %s, not ChatGPT", other)
-            return "api-key", None
+            return "api-key", None, None
 
 
 def _version(user_agent: object) -> str | None:

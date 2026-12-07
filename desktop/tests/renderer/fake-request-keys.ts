@@ -83,7 +83,10 @@ export class FakeRequestKeys {
       return refuse(RPC_ERROR_CODES.INVALID_PARAMS, "Atlas turned this down before it restarted.");
     if (key !== null) this.going.add(key);
     const kept = (answer: First) => {
-      const broke = "error" in answer && answer.error.code === RPC_ERROR_CODES.INTERNAL_ERROR;
+      const broke =
+        "error" in answer &&
+        (answer.error.code === RPC_ERROR_CODES.INTERNAL_ERROR ||
+          answer.error.code === RPC_ERROR_CODES.NOT_FINISHED);
       if (key !== null && runsAgain && broke) this.before.set(key, "unknown");
       else if (key !== null) {
         if (!this.first.has(key)) this.first.set(key, answer);

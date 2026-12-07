@@ -17,7 +17,7 @@ from pydantic import SecretStr
 
 from atlas import paths
 from atlas.harness import claude_subscription
-from atlas.harness.claude_subscription import SignIn
+from atlas.harness.claude_subscription import ClaudeSignIn, SignIn
 from atlas.harness.claude_turns import open_session
 
 logger = logging.getLogger(__name__)
@@ -31,9 +31,9 @@ _ON_AN_API_KEY = frozenset({"/login managed key", "ANTHROPIC_API_KEY", "apiKeyHe
 _SIGNED_IN_AT_A_LIMIT = frozenset({"rate_limit", "billing_error"})
 
 
-async def signed_in(claude: Path, token: SecretStr | None) -> SignIn:
-    """One turn on `claude`, the user's own Claude Code, signed in with `token` when one is given,
-    else with its own sign-in: whether it ran on a Claude plan, and what kept it from it."""
+async def signed_in(claude: Path, sign_in: ClaudeSignIn) -> SignIn:
+    """One turn on `claude`, the user's own Claude Code, signed in as `sign_in` says: whether it
+    ran on a Claude plan, and what kept it from it."""
     options = ClaudeAgentOptions(
         system_prompt=INSTRUCTIONS,
         tools=[],
@@ -41,7 +41,7 @@ async def signed_in(claude: Path, token: SecretStr | None) -> SignIn:
         setting_sources=[],
         max_turns=1,
         model=_MODEL,
-        env=claude_subscription.environment(token),
+        env=claude_subscription.environment(sign_in),
         extra_args={"no-session-persistence": None},
         cwd=paths.atlas_home(),
         cli_path=claude,
@@ -70,9 +70,15 @@ async def signed_in(claude: Path, token: SecretStr | None) -> SignIn:
     logger.info("Claude sign-in check: apiKeySource=%s error=%s", source, error)
     # Signed out, Claude Code answers authentication_failed while its init still reports `none`.
     if error == "authentication_failed":
-        return "token-refused" if token else "not-signed-in"
+        match sign_in:
+            case SecretStr():
+                return "token-refused"
+            case "atlas":
+                return "atlas-signed-out"
+            case "program":
+                return "not-signed-in"
     if source in _ON_AN_API_KEY:
-        return "api-account"
+        return "atlas-api-account" if sign_in == "atlas" else "api-account"
     if failed and error not in _SIGNED_IN_AT_A_LIMIT:
         return "unreached"
     return "signed-in"

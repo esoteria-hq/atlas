@@ -37,7 +37,7 @@ const stepOf = (name: string) => screen.getByRole("listitem", { name });
 
 /** The app opened on Atlas on the Mac mini, which has no AI yet and Claude Code there as `claude`
  * says; on this computer both plans' programs are installed and signed in. */
-async function openedElsewhere(claude: "missing" | "signed-out" = "missing") {
+async function openedElsewhere(claude: "missing" | "signed-out" | "signed-in" = "missing") {
   const here = new FakeSelfHosting();
   here.plans.claude = "signed-in";
   here.plans.chatgpt = "signed-in";
@@ -62,6 +62,17 @@ async function openedElsewhere(claude: "missing" | "signed-out" = "missing") {
 }
 
 describe("Which AI with Atlas on another computer", () => {
+  it("names the account that computer's Claude Code is signed in to, and signs in nothing here", async () => {
+    await openedElsewhere("signed-in");
+
+    expect(
+      await within(rowOf("My Claude plan")).findByText(
+        "Claude Max 20x on dana@example.com, through Claude Code on Mac mini.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Use a different account" })).toBeNull();
+  });
+
   it("says what is on that computer, as its engine finds it, not what is on this one", async () => {
     await openedElsewhere();
 
@@ -153,7 +164,13 @@ describe("Which AI with Atlas on another computer", () => {
     } as never;
     const client = new QueryClient();
     const asksNothing = {} as EngineClient;
-    const missing = { state: "missing", install: "install it", sign_in: "sign it in" } as const;
+    const missing = {
+      state: "missing",
+      account: null,
+      atlas: null,
+      install: "install it",
+      sign_in: "sign it in",
+    } as const;
     client.setQueryData(programsQuery(asksNothing).queryKey, { claude: missing, chatgpt: missing });
     render(
       <QueryClientProvider client={client}>

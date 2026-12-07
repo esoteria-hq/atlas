@@ -49,12 +49,12 @@ from atlas.harness import (
     early_wake,
     plan_limit,
     stopped_calls,
+    subscription_choice,
     task_endings,
 )
 from atlas.harness.after_step import hands_over
 from atlas.harness.call_so_far import SoFar, safe_call
 from atlas.harness.claude_history import ATLAS_TOOLS, first_message
-from atlas.harness.claude_subscription import NOT_INSTALLED
 from atlas.harness.compose_instructions import declared_kind
 from atlas.harness.control import CallCancelled
 from atlas.harness.corrections import take_corrections
@@ -93,6 +93,12 @@ _FAILURES: dict[str, tuple[str, RunFailure]] = {
     "billing_error": (AT_ITS_LIMIT, "model_busy"),
     "rate_limit": (AT_ITS_LIMIT, "model_busy"),
 }
+
+
+def failure(error: str | None, sign_in: claude_subscription.ClaudeSignIn) -> tuple[str, RunFailure]:
+    """What the user reads when Claude's turn failed as its `error` says, signed in as `sign_in`
+    says, and whose it is to fix (`subscription_choice.failure`)."""
+    return subscription_choice.failure("claude", _FAILURES, error, sign_in, NOT_FINISHED)
 
 
 class ClaudeClient(Protocol):
@@ -210,12 +216,19 @@ class _Turn:
         self._usage: dict[str, Usage] = {}
         self._recorded: set[str] = set()
         self._error: str | None = None
+        # How every session of the turn signs in, which its failure's words follow.
+        self._sign_in: claude_subscription.ClaudeSignIn = claude_subscription.signed_in_with(
+            run.connection
+        )
         self._resets_at: float | None = None
         self._ended = False
 
     async def events(self, request: ModelRequest) -> AsyncGenerator[RunEvent]:
         """The session's events, ending with the run's MessageComplete, or with none when the run
         goes on in a fresh session (the user sent a message while Claude worked)."""
+        if subscription_choice.atlas_folder_gone("claude", self._sign_in):
+            yield self._failed(claude_subscription.SIGN_IN_WORDS["atlas-signed-out"], "your_key")
+            return
         body = self._run.transport.responses_body(request)
         # Closing a generator inside the SDK's client would tear its task group down from the wrong
         # frame.
@@ -242,7 +255,7 @@ class _Turn:
                         if not asked.answer.done():
                             asked.answer.set_result(_NOT_ANSWERED)
         except CLINotFoundError:
-            ending = self._failed(NOT_INSTALLED, "your_key")
+            ending = self._failed(claude_subscription.not_installed(self._sign_in), "your_key")
         except ClaudeSDKError as error:
             logger.warning("the Claude session failed: %s", type(error).__name__)
             ending = self._failed(NOT_FINISHED, "other")
@@ -422,7 +435,7 @@ class _Turn:
             logger.info("Claude's plan is at its usage limit until %s", self._resets_at)
             return [self._end(waiting)]
         if failed or self._error is not None:
-            said, why = _FAILURES.get(self._error or "", (NOT_FINISHED, "other"))
+            said, why = failure(self._error, self._sign_in)
             logger.warning(
                 "Claude's turn failed: %s %s", result.subtype if result else "", self._error
             )
@@ -525,9 +538,7 @@ class _Turn:
             can_use_tool=self._may_use,
             hooks={"PreToolUse": [HookMatcher(hooks=[self._pre_tool_use])]},
             max_turns=self._step_cap,
-            env=claude_subscription.environment(
-                claude_subscription.sign_in_token(self._run.connection)
-            ),
+            env=claude_subscription.environment(self._sign_in),
             extra_args={"no-session-persistence": None},
             cwd=paths.atlas_home(),
             cli_path=self._claude,

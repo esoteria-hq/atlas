@@ -20,6 +20,7 @@ from atlas.api.contracts.routines import RoutineActionParams
 from atlas.api.live_sessions import LiveSessions
 from atlas.api.task_cleanup import forget_session
 from atlas.connections.reach import Using
+from atlas.harness import plan_sign_outs
 from atlas.memory import forget as memory_forget
 from atlas.memory import your_voice
 from atlas.proactive.schedules import clock_zone
@@ -51,8 +52,9 @@ class NotForgotten(RuntimeError):
 
 
 class NotFinished(RuntimeError):
-    """Forget everything forgot every row but left their old bytes on the disk; the message says
-    so for the user. Running it again finishes it."""
+    """Forget everything forgot every row but left their old bytes on the disk, or a step left
+    something to finish (`Forgetting.not_finished`); the message says so for the user. Running it
+    again finishes it."""
 
 
 async def forget(engine: Engine) -> RepForgetResult:
@@ -62,7 +64,8 @@ async def forget(engine: Engine) -> RepForgetResult:
     the disk. No new work starts while it runs, and every background loop of `engine` is stopped
     until it ends. Running it again ends the same. Raises NotForgotten when another Forget
     everything holds the profile, the loops wouldn't stop or the memory can't be read;
-    NotFinished when the forgotten bytes couldn't come off the disk."""
+    NotFinished when the forgotten bytes couldn't come off the disk or a step left something to
+    finish."""
     with ExitStack() as held:
         await asyncio.to_thread(held.enter_context, holding())
         return await forget_held(engine, next_tester=False)
@@ -111,18 +114,42 @@ async def _forget(engine: Engine, *, next_tester: bool) -> RepForgetResult:
         now=now,
         today=datetime.fromtimestamp(now, ZoneInfo(clock_zone(None))).date(),
         profile=config.profile_name(),
-        also=forget_for_next_tester.FORGETTING if next_tester else (),
+        also=(
+            *plan_sign_outs.FORGETTING,
+            *(forget_for_next_tester.FORGETTING if next_tester else ()),
+        ),
     )
     engine.agent.rebuild_prompts()
+    left: LeftOnDisk | None = None
     try:
         await asyncio.to_thread(off_the_disk)
     except LeftOnDisk as error:
+        left = error
+    if forgot.not_finished or left is not None:
         raise NotFinished(
-            "Atlas forgot everything, but couldn't yet wipe the old copies off this computer's "
-            "disk. Run Forget everything again to finish."
-        ) from error
+            _not_finished(forgot.not_finished, left_on_disk=left is not None)
+        ) from left
     return RepForgetResult(
         sessions=forgot.sessions, memory=held or voice, kept_left_out=forgot.kept_left_out
+    )
+
+
+def _not_finished(steps: list[str], *, left_on_disk: bool) -> str:
+    """What Forget everything left, in the user's words: each step's own (`not_finished`), and
+    the old copies still on the disk."""
+    if not steps:
+        return (
+            "Atlas forgot everything, but couldn't yet wipe the old copies off this computer's"
+            " disk. Run Forget everything again to finish."
+        )
+    disk = (
+        " Atlas also couldn't yet wipe the old copies off this computer's disk."
+        if left_on_disk
+        else ""
+    )
+    return (
+        f"Atlas forgot everything else. {' '.join(steps)}{disk} Run Forget everything again to"
+        " finish."
     )
 
 

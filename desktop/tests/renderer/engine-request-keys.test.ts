@@ -177,25 +177,36 @@ it("lets the key go once a lost request turns out to have been refused", async (
 });
 
 const BROKE = { code: RPC_ERROR_CODES.INTERNAL_ERROR, message: "Atlas hit an internal error." };
+const NOT_FINISHED = {
+  code: RPC_ERROR_CODES.NOT_FINISHED,
+  message:
+    "Atlas forgot everything, but couldn't yet wipe the old copies off this computer's disk. Run Forget everything again to finish.",
+};
 
-it("keeps Forget everything's key when it broke partway, so pressing again finishes it", async () => {
-  let readAgain = 0;
-  client.onLanded(() => (readAgain += 1));
-  const forget = engine.handlers["rep.forget"];
-  engine.handlers["rep.forget"] = (_, { refuse }) => {
-    engine.handlers["rep.forget"] = forget;
-    refuse(BROKE);
-  };
-  const broke = await client.once("rep.forget", {}).catch((error: unknown) => error);
+it.each([
+  ["broke partway", BROKE],
+  ["ended not finished", NOT_FINISHED],
+])(
+  "keeps Forget everything's key when it %s, so pressing again finishes it",
+  async (_, failure) => {
+    let readAgain = 0;
+    client.onLanded(() => (readAgain += 1));
+    const forget = engine.handlers["rep.forget"];
+    engine.handlers["rep.forget"] = (_, { refuse }) => {
+      engine.handlers["rep.forget"] = forget;
+      refuse(failure);
+    };
+    const broke = await client.once("rep.forget", {}).catch((error: unknown) => error);
 
-  const finished = await client.once("rep.forget", {});
+    const finished = await client.once("rep.forget", {});
 
-  expect(broke).toEqual(new EngineError(BROKE.code, BROKE.message));
-  expect(readAgain).toBe(1);
-  expect(finished).toMatchObject({ memory: expect.any(Boolean) });
-  const [first, second] = keysOf("rep.forget");
-  expect(second).toBe(first);
-});
+    expect(broke).toEqual(new EngineError(failure.code, failure.message));
+    expect(readAgain).toBe(1);
+    expect(finished).toMatchObject({ memory: expect.any(Boolean) });
+    const [first, second] = keysOf("rep.forget");
+    expect(second).toBe(first);
+  },
+);
 
 it("lets any other request's key go when it broke, so pressing again is a new intent", async () => {
   const save = engine.handlers["routine.save"];

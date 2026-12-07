@@ -26,7 +26,7 @@ function onClaude(engine: FakeEngine): void {
     subscription: {
       name: "claude",
       since: 1_791_550_000,
-      token: false,
+      sign_in: "program",
       in_config: false,
       note: null,
     },

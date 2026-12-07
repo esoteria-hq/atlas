@@ -1,7 +1,10 @@
 // A first launch on a Mac that can run Atlas itself
-// (docs/adr/2026-12-05-welcome-has-one-key-and-onboarding-offers-the-mail.md).
+// (docs/adr/2026-12-05-welcome-has-one-key-and-onboarding-offers-the-mail.md), and a plan named by
+// the account its program is signed in to, or signed in to one for Atlas alone
+// (docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md).
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import type { RpcMethods } from "../../src/contract/generated";
 import type { ServerConnection } from "../../src/preload/bridge";
 import type { SetUp } from "../../src/shared/self-hosting";
 import { eventually } from "./eventually";
@@ -53,6 +56,12 @@ const tell = (fake: FakeSelfHosting, state: SetUp) =>
   });
 
 const rowOf = (name: string) => screen.getByRole("listitem", { name });
+const uses = (engine: FakeEngine) =>
+  engine.requests.flatMap((request) =>
+    request.method === "model_key.use_subscription"
+      ? [request.params as RpcMethods["model_key.use_subscription"]["params"]]
+      : [],
+  );
 const checklist = () =>
   within(screen.getByRole("list", { name: "Setting up" }))
     .getAllByRole("listitem")
@@ -383,7 +392,7 @@ describe("a first launch on Linux", () => {
 
     expect(
       await within(rowOf("My Claude plan")).findByText(
-        "Claude Code is signed in on this computer.",
+        "Claude Max 20x on dana@example.com, through Claude Code on this computer.",
       ),
     ).toBeVisible();
     expect(
@@ -406,7 +415,9 @@ describe("Which AI on Windows, with the engine on this PC (WSL or Docker)", () =
     await openedOnThisMac(new FakeSelfHosting(), "win32");
 
     expect(
-      await within(rowOf("My Claude plan")).findByText("Claude Code is signed in on this PC."),
+      await within(rowOf("My Claude plan")).findByText(
+        "Claude Max 20x on dana@example.com, through Claude Code on this PC.",
+      ),
     ).toBeVisible();
     expect(
       within(rowOf("My own model")).getByText(
@@ -426,7 +437,9 @@ describe("Which AI should Atlas use?", () => {
     expect(await heading("Which AI should Atlas use?")).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Let Atlas in on this Mac." })).toBeNull();
     expect(
-      await within(rowOf("My Claude plan")).findByText("Claude Code is signed in on this Mac."),
+      await within(rowOf("My Claude plan")).findByText(
+        "Claude Max 20x on dana@example.com, through Claude Code on this Mac.",
+      ),
     ).toBeVisible();
     expect(
       await within(rowOf("My ChatGPT plan")).findByText(
@@ -482,6 +495,56 @@ describe("Which AI should Atlas use?", () => {
 
     expect(await heading("Let Atlas in on this Mac.")).toBeVisible();
     expect(engine.modelKey.view.use).toBe("claude-subscription");
+    expect(uses(engine)).toEqual([{ name: "claude", sign_in: "program" }]);
+  });
+
+  it("Use a different account signs Claude Code in for Atlas alone, its own sign-in left as it was", async () => {
+    const { user, fake, engine } = await openedOnThisMac();
+
+    await user.click(
+      await within(rowOf("My Claude plan")).findByRole("button", {
+        name: "Use a different account",
+      }),
+    );
+
+    expect(await heading("Setting up your Claude plan")).toBeVisible();
+    expect(
+      screen.getByText(
+        "Atlas reaches your Claude plan through Claude Code, Claude's own app. Atlas never sees your password. The account you sign in to now is for Atlas alone: Claude Code in your terminal stays signed in as it is.",
+      ),
+    ).toBeVisible();
+    expect(await screen.findByText("Finish in the browser window that opened.")).toBeVisible();
+    expect(fake.signIns).toEqual([["claude", "atlas"]]);
+    const use = screen.getByRole("button", { name: "Use my Claude plan" });
+    expect(use).toBeDisabled();
+
+    engine.modelKey.claudeForAtlas = { email: "sam@example.com", plan: "Claude Pro" };
+    await act(async () => fake.signInEnds("claude"));
+    expect(await screen.findByText("Claude Pro on sam@example.com")).toBeVisible();
+    expect(use).toBeEnabled();
+    await user.click(use);
+
+    expect(await heading("Let Atlas in on this Mac.")).toBeVisible();
+    expect(uses(engine)).toEqual([{ name: "claude", sign_in: "atlas" }]);
+    expect(fake.plans.claude).toBe("signed-in");
+  });
+
+  it("a sign-in for Atlas alone that didn't finish says so, and Try again starts it again", async () => {
+    const { user, fake } = await openedOnThisMac();
+    await user.click(
+      await within(rowOf("My Claude plan")).findByRole("button", {
+        name: "Use a different account",
+      }),
+    );
+
+    await act(async () => fake.signInEnds("claude"));
+
+    expect(await screen.findByText("The sign-in didn't finish.")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(fake.signIns).toEqual([
+      ["claude", "atlas"],
+      ["claude", "atlas"],
+    ]);
   });
 
   it("a plan the engine won't take says why, in its words", async () => {
@@ -647,7 +710,7 @@ describe("Setting up your ChatGPT plan", () => {
     await act(async () => fake.installed("chatgpt"));
 
     expect(await screen.findByText("Finish in the browser window that opened.")).toBeVisible();
-    expect(fake.signInsStarted).toEqual(["chatgpt"]);
+    expect(fake.signIns).toEqual([["chatgpt", "program"]]);
   });
 });
 

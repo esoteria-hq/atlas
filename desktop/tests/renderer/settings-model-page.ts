@@ -5,6 +5,7 @@ import type { UserEvent } from "@testing-library/user-event";
 import type { RpcMethods } from "../../src/contract/generated";
 import type { ServerConnection } from "../../src/preload/bridge";
 import { FakeEngine } from "./fake-engine";
+import type { FakeSelfHosting } from "./fake-self-hosting";
 import { openMainWindow, railTo } from "./open-main-window";
 
 export const CLAUDE_KEY = "sk-ant-api03-the-users-own-key";
@@ -12,6 +13,14 @@ export const saves = (engine: FakeEngine) =>
   engine.requests.flatMap((request) =>
     request.method === "model_key.save"
       ? [request.params as RpcMethods["model_key.save"]["params"]]
+      : [],
+  );
+
+/** The subscriptions chosen, as sent. */
+export const uses = (engine: FakeEngine) =>
+  engine.requests.flatMap((request) =>
+    request.method === "model_key.use_subscription"
+      ? [request.params as RpcMethods["model_key.use_subscription"]["params"]]
       : [],
   );
 
@@ -49,9 +58,16 @@ export const ELSEWHERE: ServerConnection = {
 
 export async function openModel(
   engine = new FakeEngine(),
-  where: { server?: ServerConnection; platform?: string } = {},
+  {
+    selfHosting,
+    ...where
+  }: { server?: ServerConnection; platform?: string; selfHosting?: FakeSelfHosting } = {},
 ) {
-  const page = await openMainWindow({ engine, ...where });
+  const page = await openMainWindow({
+    engine,
+    ...where,
+    ...(selfHosting ? { bridge: { selfHosting: selfHosting.bridge } } : {}),
+  });
   await railTo(page.user, "Settings");
   await page.user.click(
     within(screen.getByRole("navigation", { name: "Settings" })).getByRole("button", {

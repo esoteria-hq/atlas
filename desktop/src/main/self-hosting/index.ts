@@ -97,6 +97,7 @@ export function answerSelfHosting(): SelfHosting {
   setUp.onChange((state) => sendToMainWindow(selfHostingEdge.part.onSetUp, state));
   const plans = planPrograms({
     home,
+    atlasHome: atlasHome(),
     root: "/",
     environment,
     install: (name, env) =>
@@ -152,7 +153,8 @@ export function answerSelfHosting(): SelfHosting {
       }),
     plan: (_event, name: unknown) => plans.check(planNamed(name)),
     installPlan: (_event, name: unknown) => plans.install(planNamed(name)),
-    signInPlan: (_event, name: unknown) => plans.signIn(planNamed(name)),
+    signInPlan: (_event, name: unknown, folder: unknown) =>
+      plans.signIn(planNamed(name), folder === "atlas" ? "atlas" : "program"),
     openPlanSignIn: (_event, name: unknown) => plans.openAgain(planNamed(name)),
     cancelPlanSignIn: (_event, name: unknown) => plans.cancel(planNamed(name)),
     engineUpdateNow: () => engine.state(),

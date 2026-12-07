@@ -1,11 +1,12 @@
 """The user's own model key on the wire: Settings › Model's methods (model_key.get, .models,
 .save, .remove), and the user's choice to run their chats on their own Claude or ChatGPT
 subscription instead (.use_subscription, .leave_subscription), and whether the program each
-subscription runs through is on the engine's computer (.programs). The key, and a sign-in token
-from `claude setup-token`, cross the wire only into the engine, on the user's own save; no answer
-ever holds either
+subscription runs through is on the engine's computer and which account it is signed in to
+(.programs). The key, and a sign-in token from `claude setup-token`, cross the wire only into the
+engine, on the user's own save; no answer ever holds either
 (docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md,
-docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md)."""
+docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md,
+docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md)."""
 
 from typing import Annotated, Literal
 
@@ -32,6 +33,11 @@ type ModelPlan = Literal["atlas-key", "own-key"]
 # The program a subscription runs through on the engine's computer: not installed, installed but
 # not signed in to the plan (a key's sign-in counts as not), or signed in to it.
 type ProgramState = Literal["missing", "signed-out", "signed-in"]
+# Where a plan's program signs in from: its own folder, the login the user's terminal uses too, or
+# Atlas's own folder for it, an account for Atlas alone.
+type SignInFolder = Literal["program", "atlas"]
+# How the chosen plan's program signs in: from a folder, or for Claude with a pasted token.
+type SignIn = Literal["program", "atlas", "token"]
 
 
 class ModelProviderView(BaseModel):
@@ -73,15 +79,16 @@ class ModelListView(BaseModel):
 
 class SubscriptionView(BaseModel):
     """The user's chats run on their `name` subscription: since when it was chosen in Settings
-    (None when only the profile's config.yaml chooses it, which Settings can't undo), whether a
-    pasted token from `claude setup-token` signs Claude in, and for ChatGPT what the user reads
-    when their Codex isn't the version Atlas was proven with. Never the token."""
+    (None when only the profile's config.yaml chooses it, which Settings can't undo), how its
+    program signs in (its own sign-in, the one it keeps for Atlas alone, or for Claude a pasted
+    token from `claude setup-token`), and for ChatGPT what the user reads when their Codex isn't
+    the version Atlas was proven with. Never the token."""
 
     model_config = ConfigDict(extra="forbid")
 
     name: SubscriptionName
     since: float | None
-    token: bool
+    sign_in: SignIn
     in_config: bool
     note: str | None
 
@@ -151,13 +158,16 @@ class ModelKeyUseSubscriptionParams(Keyed):
     """Run the user's chats on their `name` subscription once it is checked: Claude once their own
     Claude Code answers one small turn signed in, ChatGPT once their own Codex says it is signed in
     with ChatGPT. `token`, from `claude setup-token`, signs Claude in where nobody can run `claude`
-    (a server); None keeps the token pasted before, or Claude Code's own sign-in. ChatGPT takes
-    none."""
+    (a server); ChatGPT takes none. `sign_in` names the folder the program signs in from: its own,
+    the login the user's terminal uses too, or Atlas's own, which the program's own sign-in filled
+    for an account for Atlas alone (`paths.plan_sign_in_dir`); never with a token. With neither,
+    the subscription signs in as it did before, else from the program's own folder."""
 
     model_config = ConfigDict(extra="forbid")
 
     name: SubscriptionName
     token: Annotated[SecretStr, Field(min_length=1, max_length=8192)] | None = None
+    sign_in: SignInFolder | None = None
 
 
 class ModelKeyLeaveSubscriptionParams(Keyed):
@@ -168,14 +178,29 @@ class ModelKeyProgramsParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class PlanAccountView(BaseModel):
+    """Who a plan's program says it is signed in as: the account's email and the plan, in the
+    user's words ("Claude Max 20x", "ChatGPT Plus"), each None when the program doesn't say, as a
+    pasted Claude token names neither. Never a token."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: str | None
+    plan: str | None
+
+
 class SubscriptionProgramView(BaseModel):
-    """A subscription's program on the engine's computer, as the program itself says, and the
-    commands the user runs there: the one that installs it, and the one that signs it in with no
-    browser on that computer."""
+    """A subscription's program on the engine's computer, as the program itself says: whether it
+    is installed and signed in, and as whom, from its own sign-in (`account`, or the pasted token
+    when the subscription signs in with one) and from the one it keeps for Atlas alone (`atlas`,
+    None until the user signs in to one); and the commands the user runs there: the one that
+    installs it, and the one that signs it in with no browser on that computer."""
 
     model_config = ConfigDict(extra="forbid")
 
     state: ProgramState
+    account: PlanAccountView | None
+    atlas: PlanAccountView | None
     install: str
     sign_in: str
 

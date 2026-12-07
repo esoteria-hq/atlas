@@ -6,7 +6,7 @@ from __future__ import annotations
 import datetime
 import sqlite3
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import IntEnum
 from typing import Protocol
 
@@ -52,6 +52,9 @@ class Forgetting:
     """The profile's name, which a job's Trace is named by in Langfuse."""
     kept_left_out: int = 0
     """How many Left out people the Rolodex kept by their handles alone; its step sets it."""
+    not_finished: list[str] = field(default_factory=list[str])
+    """What a step left to finish when Forget everything runs again, in the user's words; the
+    steps after it still run."""
 
 
 @dataclass(frozen=True)

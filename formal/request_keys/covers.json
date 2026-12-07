@@ -1,9 +1,9 @@
 {
-  "sync": "abe0ac9b2d81d21da49be9bbad780d3e96f08a0b",
+  "sync": "f325ff9d0c599862a5401a260a5fc60e59a42a30",
   "skill": "formal-chat-socket",
   "covers": {
     "atlas/api/request_keys.py": {
-      "answer_once": "0938027e27d83cd3",
+      "answer_once": "04bd2c93772e6d62",
       "status": "68f666790ff7e0c5",
       "_repeated": "7481d9c28df4726e",
       "_runs_again": "177c82b622a44008",
@@ -17,7 +17,7 @@
       "RequestKeys.landed": "6d2870eba8b983a0"
     },
     "desktop/src/shared/engine-client.ts": {
-      "EngineClient.command": "b9a83b07ee108211",
+      "EngineClient.command": "d6d4463ceb2887b4",
       "EngineClient.askLost": "445f230cd10ac972"
     },
     "desktop/src/shared/first-open.ts": {

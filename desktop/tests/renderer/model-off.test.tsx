@@ -101,7 +101,7 @@ describe("one flag", () => {
     engine.modelKey.view = {
       ...engine.modelKey.view,
       use: "claude-subscription",
-      subscription: { name: "claude", since: 1, token: false, in_config: false, note: null },
+      subscription: { name: "claude", since: 1, sign_in: "program", in_config: false, note: null },
     };
     engine.modelProblem = {
       problem:
