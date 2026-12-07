@@ -58,7 +58,8 @@ UPKEEP_EVERY = 10.0
 class TaskRecovery:
     """Ready work taken up a pass at a time (`take_up_ready`, the pass's last step), with the work
     it is preparing (reading its source first), which `close` stops; and the cloud computer's
-    upkeep (`cloud_upkeep`), which renews what is running and preparing."""
+    upkeep (`cloud_upkeep`), which renews what is running and preparing and the browsers they
+    use (`tasks.browser_owner`)."""
 
     def __init__(
         self,
@@ -304,7 +305,13 @@ async def _upkeep(
     whole = whole_cloud_computer(computer)
     await coding_job_stops.send(database, computer, devices, clock().timestamp())
     if computer:
-        await computer.renew_tasks(frozenset([*agent.running_task_ids, *preparing]))
+        running = [*agent.running_task_ids, *preparing]
+        browsing = [
+            tasks.browser_owner(database, task).id
+            for each in running
+            if (task := tasks.find(database, each))
+        ]
+        await computer.renew_tasks(frozenset([*running, *browsing]))
         usage = await computer.runtime_usage()
         if usage:
             now = clock().timestamp()

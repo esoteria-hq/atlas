@@ -242,7 +242,7 @@ def _handed_back(
         return result
     result.continuation = "not_waiting"
     with transaction(database):
-        current = tasks.find(database, task.id) if task else None
+        current = _handed_back_to(database, task) if task else None
         if (
             current
             and current.status == "waiting"
@@ -318,6 +318,15 @@ def _open_ask(database: sqlite3.Connection, task: tasks.Task | None) -> str | No
         return task.id
     call = screen_hand_overs.asked(database, task.id, TAKE_OVER_NAMES)
     return call.call_id if call else None
+
+
+def _handed_back_to(database: sqlite3.Connection, task: tasks.Task) -> tasks.Task | None:
+    """The task that may wait on this Hand back: the chat's newest message when `task` is only
+    the Chrome it browses in (the pane names the browser's task), else `task` as it is now."""
+    newest = tasks.current(database, task.session_id)
+    if newest and newest.id != task.id and tasks.browser_owner(database, newest).id == task.id:
+        return newest
+    return tasks.find(database, task.id)
 
 
 def _user_holds(

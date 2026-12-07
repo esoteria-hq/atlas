@@ -6,7 +6,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any, Literal, cast
 
-from atlas import config
+from atlas import browsing_place, config
 from atlas.store import execution_cards, routine_memory, routine_states, stuck_cards, waits
 from atlas.store.approvals import proposed_by
 from atlas.store.db import transaction
@@ -733,13 +733,28 @@ def family_sessions(database: sqlite3.Connection, task: Task) -> list[str]:
 
 
 def browser_owner(database: sqlite3.Connection, task: Task) -> Task:
-    """The task whose cloud browser and Screen `task` uses now: a computerUse Subagent drives its
-    parent's (docs/adr/2026-10-30-computeruse-drives-its-parents-browser.md); any other, its own."""
+    """The task whose browser and Screen `task` uses now. A computerUse Subagent drives its
+    parent's (docs/adr/2026-10-30-computeruse-drives-its-parents-browser.md). On Atlas's Chrome a
+    chat's message carries on in the one its previous message used, while that one's owner
+    completed (docs/adr/2026-12-07-a-chats-next-message-carries-on-in-its-chrome.md). Any other
+    uses its own."""
     if task.subagent_type == "computerUse" and task.parent_id:
         parent = find(database, task.parent_id)
         if parent is not None:
-            return parent
-    return task
+            return browser_owner(database, parent)
+    if task.parent_id is not None or browsing_place.where_atlas_browses() != "atlas_chrome":
+        return task
+    messages = database.execute(
+        "SELECT id,status FROM tasks WHERE session_id=? AND parent_id IS NULL "
+        "AND rowid<=(SELECT rowid FROM tasks WHERE id=?) ORDER BY rowid",
+        (task.session_id, task.id),
+    ).fetchall()
+    owner, owner_status, previous_status = task.id, None, None
+    for message_id, status in messages:
+        if owner_status != "completed" or previous_status not in TASKS.group("finished"):
+            owner, owner_status = message_id, status
+        previous_status = status
+    return task if owner == task.id else find(database, owner) or task
 
 
 def root(database: sqlite3.Connection, task: Task) -> Task:
