@@ -41,6 +41,8 @@ AX_PRESS = {"ok": True, "via": "ax_press"}
 UNICODE_TEXT = "a\u2014\u00e9\u00fc\u5317\u4eac\U0001f600"
 # subprocess.CREATE_NO_WINDOW, which Python defines on Windows alone.
 CREATE_NO_WINDOW = 0x08000000
+# The time an app-* request's waits on the app share, as ../contract.md sets it.
+REQUEST_SECONDS = 3
 
 
 def lines_of(stream: IO[bytes]) -> queue.Queue[bytes]:
@@ -501,10 +503,6 @@ def slow_presses(state: dict[str, Any]) -> int:
 
 
 def slow_clicks(session: Session, report: Report, pid: int, target: dict[str, Any]) -> None:
-    """The desktop stops a helper whose request takes 5 s, so a request's waits on the app share
-    3 s: of three presses of a button whose every press takes 1.8 s, the first is answered, the
-    second goes out with what is left and isn't answered in time, and the third is never sent. A
-    press not answered in time may yet land, as one whose button opens a dialog does."""
     state = session.ask({"cmd": "app-state", "pid": pid})
     slow = find(state, "Button", title="Slow")
     aimed = {"snapshot": state.get("snapshot"), "element": slow.get("id")}
@@ -522,16 +520,13 @@ def slow_clicks(session: Session, report: Report, pid: int, target: dict[str, An
         "app-click 3 times on a button slower than the request's 3 s answers automation_failed "
         "by then, with two presses in",
         clicked == {"ok": False, "error": "automation_failed"}
-        and 2.5 <= seconds < 4
+        and REQUEST_SECONDS - 0.5 <= seconds < REQUEST_SECONDS + 1
         and presses == 2,
         {"reply": clicked, "seconds": round(seconds, 2), "presses": presses},
     )
 
 
 def patient_typing(session: Session, report: Report, pid: int, target: dict[str, Any]) -> None:
-    """An insertion reads the field, its selection, writes, reads back and moves the caret: in a
-    field slow to answer each of those, they share the request's 3 s, so it answers well inside
-    the desktop's 5 s, as automation_failed, since the app may yet take the text."""
     state = session.ask({"cmd": "app-state", "pid": pid})
     aimed = {
         "snapshot": state.get("snapshot"),
@@ -546,7 +541,9 @@ def patient_typing(session: Session, report: Report, pid: int, target: dict[str,
     report.check(
         "app-type into a field slow to answer each message answers automation_failed within 4 s, "
         "and the text still lands",
-        typed == {"ok": False, "error": "automation_failed"} and seconds < 4 and value == "late",
+        typed == {"ok": False, "error": "automation_failed"}
+        and seconds < REQUEST_SECONDS + 1
+        and value == "late",
         {"reply": typed, "seconds": round(seconds, 2), "value": value},
     )
 

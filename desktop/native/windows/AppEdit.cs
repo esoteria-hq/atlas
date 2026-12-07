@@ -25,20 +25,17 @@ internal static class AppEdit
         Owns(pid, handle);
         var length = AppWin32.Ask(handle, 0x000E, 0, 0, deadline);
         if (length < 0 || length > 1_000_000) throw new Refusal("not_confirmed");
-        var text = ReadText(pid, handle, (int)length + 2, deadline.Left()) ?? throw new Refusal("automation_failed");
+        var text = ReadText(pid, handle, (int)length + 2, deadline.LeftOrFail()) ?? throw new Refusal("automation_failed");
         return text.Length == length ? text : throw new Refusal("not_confirmed");
     }
 
-    /// Sends once even when delivery times out; only a readback proves success. One that answers
-    /// something else is `not_confirmed`; none answering by the deadline is `automation_failed`,
-    /// as the app may still take it.
     public static bool Write(int pid, IntPtr handle, string text, bool replaceSelection, string expected, Deadline deadline)
     {
         Owns(pid, handle);
         if ((AppWin32.GetWindowLong(handle, AppWin32.GWL_STYLE) & ReadOnlyStyle) != 0) return false;
         var message = replaceSelection ? AppWin32.EM_REPLACESEL : AppWin32.WM_SETTEXT;
         AppWin32.SendTextTimeout(handle, message, replaceSelection ? 1 : 0, text,
-            AppWin32.SMTO_ABORTIFHUNG, deadline.Left(), out _);
+            AppWin32.SMTO_ABORTIFHUNG, deadline.LeftOrFail(), out _);
         var answered = false;
         for (long left; (left = deadline.Remaining) > 0; Thread.Sleep(10))
         {

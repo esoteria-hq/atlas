@@ -9,8 +9,6 @@ using System.Windows.Automation.Text;
 
 internal static class AppText
 {
-    /// `not_insertable` for a field with no writable value, `not_confirmed` when the value read
-    /// back isn't the one written, `automation_failed` when the app doesn't answer in time.
     public static void Insert(int pid, AutomationElement field, string text, Deadline deadline)
     {
         if (field.Current.IsPassword) throw new Refusal("secure_field");
@@ -33,7 +31,6 @@ internal static class AppText
             catch (InvalidOperationException) { throw new Refusal("not_insertable"); }
         }
         if (native is null && value.Current.Value != after) throw new Refusal("not_confirmed");
-        // The text is in: moving the caret after it is only tidying, so it takes what time is left.
         if (native is { } selected && deadline.Remaining is > 0 and var left)
             AppWin32.SendMessageTimeout(selected, AppWin32.EM_SETSEL, start + text.Length, start + text.Length,
                 AppWin32.SMTO_ABORTIFHUNG, (uint)left, out _);

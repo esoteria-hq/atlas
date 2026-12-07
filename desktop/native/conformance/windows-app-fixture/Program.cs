@@ -155,19 +155,20 @@ internal sealed class DelayedEdit : TextBox
     }
 }
 
-// During an app-type, answers each text or selection message another process sends only after a
-// while, and the readback after an insertion longest: every wait an insertion makes, each slow.
 internal sealed class PatientEdit(Func<string> request) : TextBox
 {
+    private const int GetText = 0x000D, GetTextLength = 0x000E, GetSelection = 0x00B0, SetSelection = 0x00B1,
+        ReplaceSelection = 0x00C2;
+    private const int EachMessageMs = 450, ReadbackMs = 1900;
     private bool inserted;
 
     protected override void WndProc(ref Message message)
     {
         if (InSendMessage() && request().EndsWith(": app-type"))
         {
-            if (message.Msg == 0x00C2) inserted = true;
-            if (message.Msg is 0x000D or 0x000E or 0x00B0 or 0x00B1 or 0x00C2)
-                Thread.Sleep(message.Msg == 0x000D && inserted ? 1900 : 450);
+            if (message.Msg == ReplaceSelection) inserted = true;
+            if (message.Msg is GetText or GetTextLength or GetSelection or SetSelection or ReplaceSelection)
+                Thread.Sleep(message.Msg == GetText && inserted ? ReadbackMs : EachMessageMs);
         }
         base.WndProc(ref message);
     }

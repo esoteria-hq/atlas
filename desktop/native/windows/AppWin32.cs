@@ -198,10 +198,9 @@ internal static class AppWin32
     public static int Cloaked(IntPtr window) =>
         DwmGetWindowAttributeInt(window, DWMWA_CLOAKED, out var cloaked, sizeof(int)) == 0 ? cloaked : 0;
 
-    /// The message's answer. An app that doesn't answer by the deadline is `automation_failed`:
-    /// it may still act on the message, as a Button whose handler opens a dialog does.
+    /// An app that doesn't answer in time may still act on the message, as a Button opening a dialog does.
     public static long Ask(IntPtr window, uint message, IntPtr wParam, IntPtr lParam, Deadline deadline) =>
-        SendMessageTimeout(window, message, wParam, lParam, SMTO_ABORTIFHUNG, deadline.Left(), out var result) != IntPtr.Zero
+        SendMessageTimeout(window, message, wParam, lParam, SMTO_ABORTIFHUNG, deadline.LeftOrFail(), out var result) != IntPtr.Zero
             ? (long)result
             : throw new Refusal("automation_failed");
 
@@ -209,8 +208,7 @@ internal static class AppWin32
     public static IntPtr Pack(int low, int high) => (IntPtr)unchecked((int)(((uint)high << 16) | ((uint)low & 0xFFFF)));
 }
 
-/// When one app-* request must have answered by, well inside the desktop's 5 s: every wait on the
-/// app's messages draws on what is left, whatever path the request takes.
+/// One app-* request's time for its waits on the app, as desktop/native/contract.md sets it.
 internal readonly record struct Deadline(long At)
 {
     private const int RequestMs = 3_000;
@@ -219,6 +217,5 @@ internal readonly record struct Deadline(long At)
 
     public long Remaining => At - Environment.TickCount64;
 
-    /// What is left for the next wait; with nothing left, nothing more is sent.
-    public uint Left() => Remaining is > 0 and var left ? (uint)left : throw new Refusal("automation_failed");
+    public uint LeftOrFail() => Remaining is > 0 and var left ? (uint)left : throw new Refusal("automation_failed");
 }
