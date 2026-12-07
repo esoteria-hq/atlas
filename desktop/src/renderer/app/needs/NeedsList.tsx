@@ -241,7 +241,15 @@ export function NeedsList({
     lighted.current = true;
   });
   useEffect(() => lightAtRest(), [restingKey, elsewhere]);
-  useEffect(() => leave, []);
+  // A list taken away also stops its focus wait, so it never takes focus to a row another list
+  // draws.
+  useEffect(
+    () => () => {
+      leave();
+      focusNext.current = null;
+    },
+    [],
+  );
   const openCardId = open?.from === "approval" ? open.part.card.id : null;
   useEffect(() => {
     $openNeed.set(openCardId);
