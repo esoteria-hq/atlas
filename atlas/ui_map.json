@@ -22,7 +22,7 @@
         {"anchor": "rename-or-delete-chat", "label": "Rename", "path": "Sidebar › double-click or right-click a chat › Rename or Delete", "about": "Renames a chat or deletes it; the chat's row has no key of its own for this.", "controls": ["Rename", "Delete"], "confirm": "Delete this chat?", "source": "session/SessionMenu.tsx"},
         {"anchor": "what-atlas-did", "label": "What Atlas did", "path": "Sidebar › What Atlas did, or ⌥⌘I", "about": "Opens What Atlas did: everything Atlas read, wrote and did, newest first.", "link": "#atlas/trail", "source": "shell/nav.ts"},
         {"anchor": "connectors", "label": "Connectors", "path": "Sidebar › Connectors", "about": "The apps Atlas reaches, and what it may do in each.", "link": "#atlas/connectors", "source": "shell/nav.ts"},
-        {"anchor": "settings", "label": "Settings", "path": "Sidebar › Settings", "about": "A page per section, in this order: Account, Auto-review (what Atlas can do without asking), What Atlas brings you, Voice and keys, Billing, Invite, Language (the model Atlas thinks with), Vault, Privacy, This Mac (on a Mac), then Updates.", "self_hosted_about": "A page per section, in this order: Account, Auto-review (what Atlas can do without asking), What Atlas brings you, Voice and keys, Language (the model Atlas thinks with), Search (where Atlas searches the web and reads pages), Vault, Privacy, This Mac (on a Mac), then Updates.", "link": "#atlas/settings", "source": "shell/nav.ts"},
+        {"anchor": "settings", "label": "Settings", "path": "Sidebar › Settings", "about": "A page per section, in this order: Account, Auto-review (what Atlas can do without asking), What Atlas brings you, Voice and keys, Billing, Invite, Language (the model Atlas thinks with), Image (who makes Atlas's pictures), Vault, Privacy, This Mac (on a Mac), then Updates.", "self_hosted_about": "A page per section, in this order: Account, Auto-review (what Atlas can do without asking), What Atlas brings you, Voice and keys, Language (the model Atlas thinks with), Search (where Atlas searches the web and reads pages), Image (who makes Atlas's pictures), Vault, Privacy, This Mac (on a Mac), then Updates.", "link": "#atlas/settings", "source": "shell/nav.ts"},
         {"anchor": "fold", "label": "Collapse sidebar", "path": "Sidebar › Collapse sidebar (top)", "about": "Folds the sidebar to icons; Expand sidebar brings it back.", "controls": ["Collapse sidebar", "Expand sidebar"], "source": "shell/Rail.tsx"}
       ]
     },
@@ -221,6 +221,15 @@
       "link": "#atlas/settings/search",
       "rows": [
         {"anchor": "web-search", "label": "Web search", "path": "Settings › Search › Web search", "about": "Lists the free DuckDuckGo search and the five keyed cloud providers: Set up opens the provider's key sheet to save and test a key, Use switches to it, Test checks the saved key again, and Remove key forgets it.", "controls": ["Set up", "Use", "Test", "Remove key", "Save"], "link": "#atlas/settings/search", "source": ["settings/SearchTab.tsx", "settings/provider-card.tsx", "settings/key-sheet.tsx"], "is_the_page": true}
+      ]
+    },
+    {
+      "id": "settings/image",
+      "title": "Settings › Image",
+      "about": "Who makes the pictures Atlas makes when asked for one: OpenAI, Google Gemini, xAI, Black Forest Labs (FLUX) or OpenRouter, each on the user's own key, which the provider checks before Atlas keeps it, and which bills the user's account. Set up pastes a key (Test tries one first), Use moves the pictures to another provider set up, Remove key forgets it. With nobody set up, Atlas makes no pictures and says to pick one here.",
+      "link": "#atlas/settings/image",
+      "rows": [
+        {"anchor": "image-providers", "label": "With your key", "path": "Settings › Image › With your key", "about": "Each provider's card with its model, Set up or Use, Test and Remove key; the one making the pictures says In use.", "link": "#atlas/settings/image/image-providers", "source": "settings/ImageTab.tsx"}
       ]
     },
     {

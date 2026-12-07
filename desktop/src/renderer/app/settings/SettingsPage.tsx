@@ -15,6 +15,7 @@ import { AccountTab } from "./AccountTab";
 import { BillingTab } from "./BillingTab";
 import { BringingTab } from "./BringingTab";
 import { CodingTab } from "./CodingTab";
+import { ImageTab } from "./ImageTab";
 import { InviteTab } from "./InviteTab";
 import { LanguageTab } from "./LanguageTab";
 import { PrivacyTab } from "./PrivacyTab";
@@ -37,6 +38,7 @@ const PAGES: Readonly<Record<SettingsTab, () => ReactNode>> = {
   invite: () => <InviteTab />,
   model: () => <LanguageTab />,
   search: () => <SearchTab />,
+  image: () => <ImageTab />,
   coding: () => <CodingTab />,
   skills: () => <SkillsTab />,
   vault: () => <VaultTab />,
