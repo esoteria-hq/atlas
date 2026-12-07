@@ -99,7 +99,8 @@ class OutputSchema:
 @dataclass(frozen=True)
 class ModelRequest:
     """One call: the history as stored, the function tools the model may call (none: no
-    `tools` is sent), and the JSON its text must be (none: free text)."""
+    `tools` is sent), the JSON its text must be (none: free text), and whether it is a call of the
+    run's own (`runs_own`) or a side call."""
 
     instructions: str
     history: Sequence[Message]
@@ -110,7 +111,7 @@ class ModelRequest:
 
     picture: Picture | None = None
     cache_scope: str = field(kw_only=True)
-    runs_own: bool = field(default=False, kw_only=True)
+    runs_own: bool = field(kw_only=True)
     # An API with no way to forbid calls (Kimi's) gets a wrap-up call without its tools.
     calls_allowed: bool = field(default=True, kw_only=True)
     recorded_tool_outputs: Mapping[str, str] = field(default_factory=dict[str, str], kw_only=True)

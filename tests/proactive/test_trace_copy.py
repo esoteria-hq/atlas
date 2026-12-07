@@ -641,6 +641,7 @@ def test_a_job_run_its_worker_was_killed_during_still_reaches_langfuse_once(
                         "low",
                         100,
                         cache_scope="reading",
+                        runs_own=False,
                     )
                 )
             finally:

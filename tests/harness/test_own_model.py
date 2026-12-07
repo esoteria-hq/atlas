@@ -76,6 +76,7 @@ def _request(history: list[Message] | None = None) -> ModelRequest:
         100,
         tools=[{"type": "function", "name": "Calendar", "parameters": {"type": "object"}}],
         cache_scope="chat",
+        runs_own=False,
     )
 
 

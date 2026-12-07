@@ -144,6 +144,7 @@ async def _about(using: Using, model: SideModel, about: str, said: _Said) -> Ver
             _ANSWER_TOKENS,
             output=FORMAT,
             cache_scope="routine_about",
+            runs_own=False,
         )
     )
     record_usage(

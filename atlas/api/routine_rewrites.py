@@ -163,6 +163,7 @@ async def _written(
             _ANSWER_TOKENS,
             output=FORMAT,
             cache_scope="routine_rewrite",
+            runs_own=False,
         )
     )
     record_usage(

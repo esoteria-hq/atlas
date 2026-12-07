@@ -90,6 +90,7 @@ async def _written(
             _ANSWER_TOKENS,
             output=FORMAT,
             cache_scope="routine_description",
+            runs_own=False,
         )
     )
     record_usage(

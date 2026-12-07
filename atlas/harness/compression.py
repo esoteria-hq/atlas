@@ -414,6 +414,7 @@ class Compressor:
             self._effort,
             SUMMARY_ANSWER_TOKENS,
             cache_scope="compression_summary",
+            runs_own=False,
         )
         return await self._transport.reply(request)
 

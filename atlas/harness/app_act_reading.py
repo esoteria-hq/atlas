@@ -282,6 +282,7 @@ async def _ask(asking: Asking, words: str, shown: Shown) -> dict[str, object] | 
         _ANSWER_TOKENS,
         output=FORMAT,
         cache_scope="app_act_reading",
+        runs_own=False,
     )
     try:
         answer: object = json.loads((await ask(asking, request, "app_act_reading")).text)

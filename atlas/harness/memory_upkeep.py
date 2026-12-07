@@ -249,6 +249,7 @@ class MemoryUpkeep:
             _ANSWER_TOKENS,
             output=FORMAT,
             cache_scope="memory_upkeep",
+            runs_own=False,
         )
         reply = await self._transport.reply(request)
         record_usage(

@@ -104,6 +104,7 @@ def _request(history: list[Message] | None = None, **changed: Any) -> ModelReque
         100,
         tools=[CALENDAR],
         cache_scope="chat",
+        runs_own=False,
         reasoning_summary="auto",
     )
     return replace(request, **changed)

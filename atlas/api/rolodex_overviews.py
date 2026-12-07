@@ -280,6 +280,7 @@ async def _answer(
         _ANSWER_TOKENS,
         output=_format(headings),
         cache_scope="rolodex",
+        runs_own=False,
     )
     reply = await asyncio.wait_for(model.transport.reply(request), _WITHIN)
     record_usage(

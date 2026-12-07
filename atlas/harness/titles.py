@@ -209,7 +209,12 @@ class Titler:
 def title_request(words: str, effort: Effort) -> ModelRequest:
     """The title call for the user's words so far (at most `TITLE_INPUT_CHARS` of them)."""
     return ModelRequest(
-        TITLE_PROMPT, [Message("user", words)], effort, TITLE_ANSWER_TOKENS, cache_scope="title"
+        TITLE_PROMPT,
+        [Message("user", words)],
+        effort,
+        TITLE_ANSWER_TOKENS,
+        cache_scope="title",
+        runs_own=False,
     )
 
 

@@ -191,6 +191,7 @@ class SkillReview:
             _ANSWER_TOKENS,
             output=FORMAT,
             cache_scope="skill_review",
+            runs_own=False,
         )
         reply = await self._transport.reply(request)
         record_usage(

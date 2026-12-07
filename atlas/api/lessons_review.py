@@ -291,6 +291,7 @@ def request(
         _ANSWER_TOKENS,
         output=FORMAT,
         cache_scope="lessons_review",
+        runs_own=False,
     )
 
 
