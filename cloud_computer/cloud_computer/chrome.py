@@ -234,6 +234,7 @@ class Chrome:
         self._user_agent = user_agent
         self._proxy_flags = list(proxy_flags)
         self._process: asyncio.subprocess.Process | None = None
+        self._quit_watch: asyncio.Task[None] | None = None
         self._browser_socket = ""
         self.extensions: set[str] = set()
         self._leave_out = leave_out
@@ -245,6 +246,20 @@ class Chrome:
     def running(self) -> bool:
         """Report whether this owned process has exited; this does not test CDP readiness."""
         return self._process is not None and self._process.returncode is None
+
+    def when_quit(self, told: Callable[[], None]) -> None:
+        """Tell `told` once this started Chrome exits on its own, as it does on Linux and Windows
+        when the user closes its last window; never once `close` stops it."""
+        process = self._process
+        if process is None:
+            return
+
+        async def watch() -> None:
+            await process.wait()
+            if self._process is process:
+                told()
+
+        self._quit_watch = asyncio.get_running_loop().create_task(watch())
 
     @property
     def browser_socket(self) -> str:

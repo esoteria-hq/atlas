@@ -65,12 +65,12 @@ class ReadySession(BrowserSession):
         if told is None or manager is None or manager.get_all_page_targets():
             return await super()._cdp_create_new_page(url, background, new_window)
         self._window_closed = None
+        told()
         root = self._cdp_client_root
         assert root is not None
         made = await root.send.Target.createTarget(
             params={"url": url, "newWindow": True, "windowState": "minimized"}
         )
-        told()
         return made["targetId"]
 
     @property
