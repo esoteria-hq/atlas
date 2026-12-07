@@ -1,10 +1,11 @@
 """An engine on a profile that holds something sealed with the Vault key, ATLAS_VAULT_KEY (a
 sign-in in the credentials folder, `tokens.sealed_files`, or a row the Vault sealed,
 `vault.holds_sealed`, as the installers ask before making a key), stops as it starts when it has
-no key, or one that opens none of it: it would otherwise start and fail every sign-in, refresh and
-Vault use quietly, and seal what it kept with the wrong key. A profile with nothing sealed starts
-without one, as a fresh install does. An engine whose key isn't one (not 32 bytes in URL-safe
-base64) stops whatever the profile holds, as it could neither seal nor open anything.
+no key, or one that doesn't open the Vault (or, with nothing sealed in the Vault, none of the
+sign-ins): it would otherwise start and fail every sign-in, refresh and Vault use quietly, and seal
+what it kept with the wrong key. A profile with nothing sealed starts without one, as a fresh
+install does. An engine whose key isn't one (not 32 bytes in URL-safe base64) stops whatever the
+profile holds, as it could neither seal nor open anything.
 
 The engine (`api.app`, as `atlas serve` or any other process makes it) and `atlas worker` call
 `refuse_without_vault_key` first, before anything reads or refreshes a credential. It says why
@@ -30,7 +31,7 @@ KEYCHAIN_SERVICE = "ai.esoteria.atlas"
 
 def refuse_without_vault_key() -> None:
     """Exits with NO_VAULT_KEY when the profile holds something sealed and this engine has no
-    Vault key, or one that opens none of it, or when it has one that isn't a key."""
+    Vault key, or one that doesn't open it, or when it has one that isn't a key."""
     note = paths.engine_cant_start()
     said = _why_not()
     if said is None:
@@ -49,9 +50,9 @@ def _why_not() -> str | None:
     server_key = tokens.vault_key_bytes(key) if key else None
     if key and server_key is None:
         return _not_a_key()
-    opens = _a_sign_in_opens(server_key)
+    opens = _vault_opens(server_key)
     if opens is None:
-        opens = _vault_opens(server_key)
+        opens = _a_sign_in_opens(server_key)
     if opens is not False:
         return None
     return _another_key() if key else _no_key()
@@ -62,8 +63,9 @@ def _vault_opens(server_key: bytes | None) -> bool | None:
     check; None when it holds nothing sealed or its database can't be read: one a killed write
     left unfinished outside WAL (a hot journal, which only a connection that may write rolls back)
     or another process locks. The engine then starts and `db.connect` recovers it, as before this
-    check, and the check itself never writes, so a refusal leaves the profile as it was."""
-    database = paths.database()
+    check, and the check itself never writes (SQLite leaves only its empty log and index beside a
+    WAL database), so a refusal leaves the profile as it was."""
+    database = paths.database().absolute()
     if not database.exists():
         return None
     try:
@@ -77,8 +79,9 @@ def _vault_opens(server_key: bytes | None) -> bool | None:
 
 def _a_sign_in_opens(server_key: bytes | None) -> bool | None:
     """Whether the key opens one of the credentials folder's sealed sign-ins; None when it holds
-    none. One is enough: a file copied in under another name opens with no key, which says
-    nothing of the key."""
+    none. Asked only when the Vault holds nothing sealed: otherwise the Vault's own check decides.
+    One is enough: a file copied in under another name opens with no key, which says nothing of
+    the key."""
     sealed = tokens.sealed_files()
     if not sealed:
         return None

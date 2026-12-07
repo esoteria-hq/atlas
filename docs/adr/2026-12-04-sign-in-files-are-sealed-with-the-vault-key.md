@@ -79,7 +79,7 @@ FileVault.
   moved or renamed, whose Keychain item is named by its folder. A database it can't read stops it
   too.
 - An engine or worker started on a profile that holds anything sealed, with no `ATLAS_VAULT_KEY`
-  or one that opens none of it, refuses to start (exit 78), naming the profile and the key file
+  or one that doesn't open it, refuses to start (exit 78), naming the profile and the key file
   the key goes back in, and the app on that computer shows the same words (2026-12-06,
   `atlas/vault_key_needed.py`). In Docker the words stay in the container's volume, which the app
   doesn't read: there `docker logs atlas` shows them and the app shows only that Atlas is out of

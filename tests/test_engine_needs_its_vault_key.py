@@ -128,10 +128,12 @@ def _a_write_was_cut_short() -> None:
 
 
 def _profile(home: Path) -> dict[str, bytes]:
+    """The profile's files, less the empty log and index SQLite makes beside a WAL database for
+    anything that reads it."""
     return {
         str(path.relative_to(home)): path.read_bytes()
         for path in sorted(home.rglob("*"))
-        if path.is_file()
+        if path.is_file() and not path.name.endswith(("-wal", "-shm"))
     }
 
 
@@ -381,9 +383,37 @@ def test_serve_refuses_a_vault_key_another_profile_sealed_its_vault_with(
     assert said.startswith(f"The Vault key doesn't match: {isolated_home} was sealed"), said
 
 
-def test_a_sign_in_copied_in_under_another_name_never_stops_an_engine_with_its_key(
-    isolated_home: Path,
+def test_serve_refuses_a_key_one_stray_sign_in_opens_but_the_vault_doesnt(
+    monkeypatch: pytest.MonkeyPatch, isolated_home: Path
 ) -> None:
+    _a_vault_item_is_sealed()
+    _a_pasted_key_is_sealed()
+    monkeypatch.setenv("ATLAS_VAULT_KEY", ANOTHER_KEY)
+    save_key("conn-stray", "sealed-with-another-key")
+
+    said = _refused("serve", "--port", "0")
+
+    assert said.startswith(f"The Vault key doesn't match: {isolated_home} was sealed"), said
+
+
+def test_an_engine_with_its_key_starts_on_a_profile_named_from_the_folder_it_runs_in(
+    monkeypatch: pytest.MonkeyPatch, isolated_home: Path
+) -> None:
+    _a_vault_item_is_sealed()
+    monkeypatch.chdir(isolated_home.parent)
+    monkeypatch.setenv("ATLAS_HOME", isolated_home.name)
+
+    refuse_without_vault_key()
+
+    assert not (isolated_home / "engine-cant-start.txt").exists()
+
+
+@pytest.mark.parametrize("the_vault", ["holds nothing sealed", "holds an item"])
+def test_a_sign_in_copied_in_under_another_name_never_stops_an_engine_with_its_key(
+    isolated_home: Path, the_vault: str
+) -> None:
+    if the_vault == "holds an item":
+        _a_vault_item_is_sealed()
     _a_pasted_key_is_sealed()
     [sealed] = paths.credentials_dir().glob("*.json")
     (paths.credentials_dir() / "conn-copied.json").write_bytes(sealed.read_bytes())

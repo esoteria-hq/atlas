@@ -109,9 +109,9 @@
   `keys.env` (docs/adr/2026-12-04-sign-in-files-are-sealed-with-the-vault-key.md).
   An engine or worker whose profile holds anything sealed with the Vault key (a sealed file in
   `credentials/`, or what `vault.holds_sealed` reads) and that has no `ATLAS_VAULT_KEY`, or one
-  that opens none of it (no sealed sign-in opens with it, or the Vault's key check doesn't), won't
-  start, nor one whose `ATLAS_VAULT_KEY` isn't a 32-byte key in URL-safe base64, whatever the
-  profile holds: before it reads a credential (`atlas serve` before it even loads the engine's
+  that doesn't open it (the Vault's key check doesn't open with it, or, with nothing sealed in the
+  Vault, no sealed sign-in does), won't start, nor one whose `ATLAS_VAULT_KEY` isn't a 32-byte
+  key in URL-safe base64, whatever the profile holds: before it reads a credential (`atlas serve` before it even loads the engine's
   code) it prints one line naming the cause, the key file to put the key in (the profile's
   `keys.env`, or `/etc/atlas/keys.env` on the server) and how Atlas starts again there (in
   Atlas's image, which sets `ATLAS_IN_DOCKER`, from another container on the volume and
