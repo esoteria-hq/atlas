@@ -17,8 +17,7 @@ from atlas.tool_names import old_names
 LEASE = 60
 """Seconds a running task stays its owner's; each pass of the engine renews it."""
 
-_HIGHEST_EPOCH = 2**31 - 1
-"""The highest epoch the cloud computer's wire takes."""
+_HIGHEST_EPOCH = 2**31 - 1  # the highest the cloud computer's wire takes
 
 
 @dataclass(frozen=True)
@@ -763,11 +762,8 @@ def browser_owner(database: sqlite3.Connection, task: Task) -> Task:
     ).fetchall()
     owner, owner_status, previous_status, browsing = task.id, None, None, 0
     for message_id, status, epoch in messages:
-        if (
-            owner_status != "completed"
-            or previous_status not in TASKS.group("finished")
-            or browsing + epoch > _HIGHEST_EPOCH
-        ):
+        chained = owner_status == "completed" and previous_status in TASKS.group("finished")
+        if not chained or browsing + epoch > _HIGHEST_EPOCH:
             owner, owner_status, browsing = message_id, status, 0
         browsing += epoch
         previous_status = status
