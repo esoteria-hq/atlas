@@ -60,7 +60,7 @@ export function SettingUpHere() {
           </div>
         </div>
       ) : (
-        <SetUpChecklist label="Setting up" states={states} now={downloadedWords(setUp)} />
+        <SetUpChecklist label="Setting up" states={states} note={downloadedWords(setUp)} />
       )}
       {setUp.phase === "done" && setUp.browser && <NoBrowserYet browser={setUp.browser} />}
       <p className="m-0 max-w-[52ch] text-faint text-ink-3">

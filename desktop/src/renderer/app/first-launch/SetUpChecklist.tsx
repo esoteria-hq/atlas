@@ -8,11 +8,11 @@ import { type RowState, setUpRows } from "./set-up-words";
 export function SetUpChecklist({
   label,
   states,
-  now,
+  note,
 }: {
   label: string;
   states: RowState[];
-  now?: string | undefined;
+  note?: string | undefined;
 }) {
   return (
     <ol
@@ -39,10 +39,10 @@ export function SetUpChecklist({
           </span>
           {row}
           {states[at] === "done" && <span className="sr-only">, done</span>}
-          {states[at] === "now" && now && (
+          {states[at] === "now" && note && (
             <span className="ml-auto font-normal text-ink-3 tabular-nums">
               <span className="sr-only">, </span>
-              {now}
+              {note}
             </span>
           )}
         </li>

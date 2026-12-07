@@ -75,7 +75,7 @@ uv_env() {
 log_and_count_downloads() {
   sizes=""
   got=0
-  while IFS= read -r line; do
+  while IFS= read -r line || [ -n "$line" ]; do
     printf '%s\n' "$line" >>"$log"
     case "$line" in
       "Downloading "*" ("[0-9]*[KMG]"iB)")
@@ -105,7 +105,7 @@ EOF
 get_packages() {
   say_step packages "Installing Python and Atlas's packages (the first time takes a few minutes)"
   (cd "$code" && uv_env sync --locked --no-dev --extra claude --no-binary-package claude-agent-sdk \
-    </dev/null 2>&1) | log_and_count_downloads packages ||
+    --color never </dev/null 2>&1) | log_and_count_downloads packages ||
     fail 7 "couldn't install Atlas's packages."
   atlas="$code/.venv/bin/atlas"
   python="$code/.venv/bin/python"
