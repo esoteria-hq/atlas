@@ -97,7 +97,8 @@ One history format and three transports (the Responses API's, the Messages API's
   installed (`users_claude`: the PATH, else where Claude Code's installers put it; never the
   SDK's bundled copy), else the turn ends on plain words (`NO_AGENT_SDK`, `NOT_INSTALLED`).
   A token from `claude setup-token` pasted in Settings reaches the child as
-  `CLAUDE_CODE_OAUTH_TOKEN` (`claude_subscription.environment(sign_in_token)`). Choosing it runs
+  `CLAUDE_CODE_OAUTH_TOKEN`, and an account for Atlas alone as `CLAUDE_CONFIG_DIR` set to
+  `paths.plan_sign_in_dir` (`claude_subscription.signed_in_with`). Choosing it runs
   `claude_subscription.check` first: the smallest real turn on the user's Claude Code
   (`claude_sign_in.signed_in`: no tools, one word, `haiku`), read for `authentication_failed`
   (signed out, or a token refused; the init's `apiKeySource` is `none` either way) and for an

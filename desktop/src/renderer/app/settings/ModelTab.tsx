@@ -13,12 +13,13 @@
 // before it is kept, and never comes back: the section shows only the provider, the model and when
 // it was saved. A key typed stays in its box until Save keeps it, and goes when the provider
 // changes. Changing only the model leaves the key box empty to keep the saved key, which the
-// engine checks again (a server's only at the same address). On the own-key plan, no key (or a refused one) says plainly that Atlas waits for
-// one; where no gateway names a Plan, Atlas's AI is the key file's, and with none there Atlas waits
-// for a key or a subscription. Each subscription names the account its program is signed in to,
-// and offers An account for Atlas alone (`PlanAccount`). Remove key goes back to Atlas's AI (`model_key.remove`); choosing one subscription leaves
-// the other; saving a key, or Stop using, switches the chats back from a subscription
-// (`model_key.leave_subscription`).
+// engine checks again (a server's only at the same address). On the own-key plan, no key (or a
+// refused one) says plainly that Atlas waits for one; where no gateway names a Plan, Atlas's AI is
+// the key file's, and with none there Atlas waits for a key or a subscription. Each subscription
+// names the account its program is signed in to, and offers An account for Atlas alone
+// (`PlanAccount`). Remove key goes back to Atlas's AI (`model_key.remove`); choosing one
+// subscription leaves the other; saving a key, or Stop using, switches the chats back from a
+// subscription (`model_key.leave_subscription`).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, Fragment, useState } from "react";
 import type {
