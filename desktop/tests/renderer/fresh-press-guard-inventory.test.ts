@@ -90,7 +90,7 @@ describe("one fresh-press guard per page", () => {
   it("every multi-line field that acts on a plain Return is marked, or named with why not", () => {
     expect(
       multiLineReturnFields(FILES),
-      "a multi-line field that acts on a plain Return: mark it `data-acts-on-return` and list it " +
+      "a multi-line field that acts on a plain Return: spread `actsOnReturn` on it and list it " +
         "here as (marked), or list it unmarked with why a held Return can't act",
     ).toEqual([
       "renderer/app/approvals/BrowserCard.tsx", // Enter read on a one-line <input> only
@@ -104,8 +104,8 @@ describe("one fresh-press guard per page", () => {
   it("no element that is not a control acts on a plain Return unless it is marked", () => {
     expect(
       unmarkedReturnElements(FILES),
-      "these take focus and act on a plain Return but aren't marked: add `data-acts-on-return` " +
-        "to the element (components/fresh-press-guard.ts), or draw it as a Button",
+      "these take focus and act on a plain Return but aren't marked: spread `actsOnReturn` on " +
+        "the element (components/fresh-press-guard.ts), or draw it as a Button",
     ).toEqual([]);
   });
 
@@ -124,7 +124,7 @@ describe("one fresh-press guard per page", () => {
     };
     const marked: Source = {
       name: "renderer/app/x/Marked.tsx",
-      text: 'export const M = () => <div tabIndex={0} data-acts-on-return="" onKeyDown={(e) => e.key === "Enter" && act()}>x</div>;\n',
+      text: 'export const M = () => <div tabIndex={0} {...actsOnReturn} onKeyDown={(e) => e.key === "Enter" && act()}>x</div>;\n',
     };
     const imported: Source = {
       name: "renderer/app/x/Row.tsx",
