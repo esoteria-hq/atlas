@@ -14,6 +14,7 @@ import json
 from typing import Literal, cast
 
 from atlas import home_paths
+from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.coding_agent_kinds import TAKES_CODING_JOBS
 from atlas.skills import catalog
 from atlas.store import (
@@ -44,7 +45,6 @@ from atlas.tools.action_decision.run_rules import brings_no_card, left_to_check
 from atlas.tools.action_decision.sends import direct_sends, reaches_people, skips_review
 from atlas.tools.auto_review_calls import (
     APP_TOOL,
-    AUTO_REVIEW_CARD,
     ReviewAnswer,
     ReviewedCall,
     only_looks,

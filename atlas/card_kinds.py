@@ -30,6 +30,8 @@ type CardKind = Literal[
     "lessons.offer",
 ]
 
+AUTO_REVIEW_CARD: CardKind = "auto_review.action"
+
 # How a chat card holds the turn (docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md): a
 # draft doesn't; a held action and a payment do; a rule's every press wakes Atlas.
 type Family = Literal["draft", "held_action", "payment", "rule", "atlas_own"]

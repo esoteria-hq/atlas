@@ -48,7 +48,6 @@ export function FileDetails({ section }: { section: MemorySection }) {
   return (
     <Page
       title="Everything Atlas knows"
-      icon="book"
       docked
       stats={stats}
       line={

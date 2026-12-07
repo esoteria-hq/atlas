@@ -7,6 +7,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, tzinfo
 
+from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.store import card_worth
 from atlas.store.auto_review_blocks import RETRIED_IN_ITS_RUN
 from atlas.store.card_recipients import KEEPS_WITH_ATLAS
@@ -28,13 +29,12 @@ UNION SELECT action_id FROM requested_actions WHERE task_id IN tree
 """
 
 
-AUTO_REVIEW = "auto_review.action"
 DECIDED = (
     f"a.status IN {APPROVALS.sql('send_ended')}"
     " AND NOT (a.kind = ? AND (json_extract(a.payload, '$.holds') IS NOT NULL"
     " OR json_extract(a.payload, '$.tool') IN (SELECT value FROM json_each(?))))"
 )
-DECIDED_PARAMS = (AUTO_REVIEW, json.dumps(sorted(RETRIED_IN_ITS_RUN)))
+DECIDED_PARAMS = (AUTO_REVIEW_CARD, json.dumps(sorted(RETRIED_IN_ITS_RUN)))
 ANSWERED = (
     f"a.status = 'sent' AND NOT {KEEPS_WITH_ATLAS}"
     " AND CASE WHEN EXISTS (SELECT 1 FROM financial_cards f"

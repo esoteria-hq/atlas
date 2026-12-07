@@ -1,4 +1,5 @@
-"""Append financial allocations, stage progress and signed adjustments without replay credit."""
+"""Append financial allocations, stage progress and signed adjustments without replay credit, and
+say what each benefit's goal and money in play come to."""
 
 import hashlib
 import json
@@ -9,7 +10,7 @@ from typing import Any, NamedTuple
 
 from atlas.source_refs import read_sources
 from atlas.store import financial_timing
-from atlas.store.financial_models import Assessment, Realization
+from atlas.store.financial_models import AmountInputs, Assessment, Realization
 from atlas.store.financial_numbers import minor_units_in, numbers_in
 from atlas.tool_names import current_name
 
@@ -154,6 +155,68 @@ def _monetary_passage(event: Realization) -> None:
         )
 
 
+class KeptGoal(NamedTuple):
+    """A benefit's goal as it stands: whether it is closed, and the status its finding keeps."""
+
+    closed: bool
+    status: str
+
+
+def kept_goal(database: sqlite3.Connection, outcome: str) -> KeptGoal | None:
+    """None for a benefit not yet kept."""
+    found = database.execute(
+        "SELECT closed,assessment FROM financial_outcomes WHERE id=?", (outcome,)
+    ).fetchone()
+    if found is None:
+        return None
+    return KeptGoal(bool(found[0]), Assessment.model_validate_json(found[1]).goal_status)
+
+
+class FindingWithGoal(NamedTuple):
+    """A finding with its goal worked out, and whether that goal is closed."""
+
+    finding: Assessment
+    closed: bool
+
+
+def with_goal(
+    database: sqlite3.Connection,
+    outcome: str,
+    finding: Assessment,
+    amount: AmountInputs | None,
+    kept: KeptGoal | None,
+) -> FindingWithGoal:
+    """`finding` as benefit `outcome` takes it: a closed goal stays closed, as it was settled,
+    unless the finding shows it reopened, and money realized in full achieves an open one. Raises
+    when `amount` is below the money realized."""
+    held = kept is not None and kept.closed and finding.reopen_evidence is None
+    if held and kept and finding.goal_status == "active":
+        finding = finding.model_copy(update={"goal_status": kept.status})
+    aggregate = amount.aggregate() if amount else None
+    credited = realized_within(
+        database,
+        outcome,
+        aggregate,
+        "A lower benefit needs an evidenced adjustment to recognized money.",
+    )
+    if aggregate and credited >= aggregate and finding.goal_status == "active":
+        finding = finding.model_copy(update={"goal_status": "achieved"})
+    return FindingWithGoal(finding, held or finding.goal_status != "active")
+
+
+def realized_within(
+    database: sqlite3.Connection, outcome: str, aggregate: int | None, refusal: str
+) -> int:
+    """The money realized on benefit `outcome`; raises `refusal` when `aggregate` is below it."""
+    credited: int = database.execute(
+        "SELECT COALESCE(SUM(amount_cents),0) FROM financial_ledger WHERE outcome_id=?",
+        (outcome,),
+    ).fetchone()[0]
+    if aggregate is not None and aggregate < credited:
+        raise ValueError(refusal)
+    return credited
+
+
 class InPlay(NamedTuple):
     """A benefit's money still in play, in its book and currency, in minor units."""
 
@@ -199,14 +262,13 @@ def in_play(database: sqlite3.Connection) -> dict[str, InPlay]:
     common = f"WITH RECURSIVE {_DRAFTED_WORK}, {_SET_ASIDE}, {_COUNTING} "
     rows = database.execute(
         f"{common}SELECT o.id,o.book,o.currency,o.aggregate_cents,"
-        "COALESCE((SELECT SUM(l.amount_cents) FROM financial_ledger l WHERE l.outcome_id=o.id),0),"
-        "COALESCE(json_extract(o.assessment,'$.goal_status'),'active') "
-        "FROM financial_outcomes o WHERE o.aggregate_cents IS NOT NULL AND "
+        "COALESCE((SELECT SUM(l.amount_cents) FROM financial_ledger l WHERE l.outcome_id=o.id),0) "
+        "FROM financial_outcomes o WHERE o.aggregate_cents IS NOT NULL AND o.closed=0 AND "
         "o.book!='answer' AND o.id IN (SELECT outcome FROM counting)"
     ).fetchall()
     found: dict[str, InPlay] = {}
-    for outcome, book, currency, amount, realized, goal_status in rows:
-        remaining = max(0, amount - realized) if goal_status == "active" else 0
+    for outcome, book, currency, amount, realized in rows:
+        remaining = max(0, amount - realized)
         if remaining:
             found[outcome] = InPlay(book, currency, remaining)
     return _once_per_work(found, database.execute(f"{common}{_WORK}").fetchall())

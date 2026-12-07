@@ -171,7 +171,7 @@ This replaces V2(d)'s numbered peer-update mechanism and requires the updated de
   commit with the decision, before its send starts; `lit` and `confirm_id` are no part of the
   decision's identity. `spoken_confirm` on a card is set while its next spoken yes will ask.
   A spoken approve or dismiss with no `lit`, as an older desktop sends it, is refused with
-  `NEEDS_A_CLICK` and changes nothing (`spoken_approval.SPOKEN_NEEDS_LIT`, on since V7b,
+  `NEEDS_A_CLICK` and changes nothing (since V7b,
   `docs/adr/2026-11-16-a-spoken-yes-needs-a-lit-card-and-first-three-confirmation.md`).
   A card that spends money or credits (`finance.buy`, `credits.spend`, `sales.quote`, a Finance
   change that moves money, an app or MCP call whose effect check read it as spending, a website
