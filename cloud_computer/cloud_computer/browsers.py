@@ -293,8 +293,8 @@ class Browsers:
 
     async def show(self, task_id: str | None) -> None:
         """On the user's own computer, for the user to watch or once they took the task over: its
-        Chrome starts again in a window, on the same profile and the page in front, once Atlas's
-        step under way ends. One already shown stays as it is."""
+        Chrome starts again in a window, on the same profile, the page in front and its form, once
+        Atlas's step under way ends. One already shown stays as it is."""
         if not self._shows_held:
             return
         async with self._between_steps(task_id) as entry:
@@ -307,18 +307,8 @@ class Browsers:
                 return
             if entry.shown and entry.browser.running and not entry.closed_by_the_user:
                 return
-            await entry.thawed_for_closing()
-            await self._close_on_its_page(entry, task_id)
-            entry.browser = self._browser(task_id, entry.display, self._place(), shown=True)
-            entry.shown, entry.frozen, entry.closed_by_the_user = True, False, False
+            await self._reopen(entry, task_id, shown=True)
             entry.used, entry.shown_with_no_run = self._clock(), not entry.turns.run_going()
-            try:
-                await self._start(entry.browser)
-                entry.browser.invalidate()
-            except BaseException:
-                await finish_cleanup(entry.browser.close())
-                entry.shown = False
-                raise
             self._hand_back_when_closed(entry.browser, task_id)
 
     async def hold(self, task_id: str | None, *, window: bool) -> None:
@@ -342,15 +332,7 @@ class Browsers:
             if entry.browser.running and not entry.closed_by_the_user:
                 await entry.wait_unfrozen()
                 return
-            await self._close_on_its_page(entry, task_id)
-            entry.browser = self._browser(task_id, entry.display, self._place())
-            entry.shown, entry.frozen, entry.closed_by_the_user = False, False, False
-            try:
-                await self._start(entry.browser)
-                entry.browser.invalidate()
-            except BaseException:
-                await finish_cleanup(entry.browser.close())
-                raise
+            await self._reopen(entry, task_id, shown=False)
 
     def _hand_back_when_closed(self, browser: Browser, task_id: str | None) -> None:
         handing_back = self.hand_back_on_close
@@ -392,13 +374,21 @@ class Browsers:
 
     async def hide(self, task_id: str | None) -> None:
         """On the user's own computer, as the user hands the task back or closes the window they
-        watched: its window closes, and the task's next browser request starts its Chrome
-        headless."""
+        watched: its window closes. Handed back with the window still open, its Chrome starts again
+        headless at once on the same page and form, so the Screen stays live; one that won't start,
+        a window the user closed and a Chrome that quit are left closed, for the task's next
+        browser request to start."""
         async with self._between_steps(task_id) as entry:
             if entry is None or not entry.shown:
                 return
+            entry.used = self._clock()
             try:
-                await self._close_on_its_page(entry, task_id)
+                if entry.closed_by_the_user or not entry.browser.running:
+                    await self._close_on_its_page(entry, task_id)
+                else:
+                    await self._reopen(entry, task_id, shown=False)
+            except Exception:  # noqa: BLE001 - the user's hand back stands; the next request retries
+                _LOG.warning("Atlas's Chrome didn't start again after hand back", exc_info=True)
             finally:
                 entry.shown = False
 
@@ -409,6 +399,27 @@ class Browsers:
         await finish_cleanup(entry.browser.close())
         if in_front.startswith(("http://", "https://")):
             checkpoint(page_note(self.root(task_id)), in_front)
+
+    async def _reopen(self, entry: OwnedBrowser, task_id: str | None, *, shown: bool) -> None:
+        """The task's Chrome starts again, in a window when `shown` and headless otherwise, on the
+        same profile and page, with what the forms of the tab in front held, less private fills'
+        values. Call holding the entry's mutex."""
+        await entry.thawed_for_closing()
+        form = await entry.browser.screen.form() if entry.browser.running else None
+        if form is not None:
+            form = form.without(self.held_fill_values())
+        await self._close_on_its_page(entry, task_id)
+        entry.browser = self._browser(task_id, entry.display, self._place(), shown=shown)
+        entry.shown, entry.frozen, entry.closed_by_the_user = shown, False, False
+        try:
+            await self._start(entry.browser)
+            entry.browser.invalidate()
+        except BaseException:
+            await finish_cleanup(entry.browser.close())
+            entry.shown = False
+            raise
+        if form is not None:
+            await entry.browser.screen.fill(form)
 
     async def freeze_idle(self) -> None:
         """Freeze the pages of each task browser nothing has used for `freeze_after` seconds: no

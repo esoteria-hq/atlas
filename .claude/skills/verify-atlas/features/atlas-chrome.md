@@ -60,8 +60,10 @@ key, WebSearch and WebFetch go through it.
   browser is closed. It opens again when Atlas browses.`
 - `chrome-show`: under the picture, `Dropdowns, autofill or file pickers? Show Atlas's browser`;
   pressed, it takes over and a visible Chrome window opens on the task's page alone, in front,
-  with no Chrome warning bar ("unsupported command-line flag") above it and its tabs in a blue
-  tab group named `Atlas`. `Hand back` closes it. The user closing the window hands back too: on
+  with what its form held and where it was scrolled, with no Chrome warning bar ("unsupported
+  command-line flag") above it and its tabs in a blue tab group named `Atlas`. `Hand back` with
+  the window open closes it, and the pane draws the page again at once, with what the user typed
+  in the window. The user closing the window hands back instead: on
   Linux and Windows that Chrome exits; on a Mac the driver opens a tab in a minimised window and
   the service closes that Chrome; either way no new window shows and no Chrome is left for the
   task (a Hand back with the closed ending).
@@ -139,8 +141,8 @@ Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` o
 - A container without `unzip` unpacks the fetched Chrome with Atlas's own Python.
 - "Search or ask" from a chat may open an earlier chat of the same title, whose `Good answer`
   button already shows: start each question with `New chat`.
-- Take over and Hand back restart Chrome on the same address, so a form Atlas filled shows empty
-  in the window.
+- Show and Hand back restart Chrome on the same address and carry the tab's form across, but
+  never a password, a file or a value a private fill typed: those fields show empty after either.
 
 On a Mac without the installer: `up`, `ATLAS_HOME=<run home> .venv/bin/atlas chrome set-up --port
 <free port>`, start `cloud_computer/.venv/bin/cloud-computer serve --this-computer --data-dir

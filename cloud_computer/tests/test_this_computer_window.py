@@ -159,6 +159,24 @@ def test_hand_back_from_the_window_starts_atlas_chrome_again_with_what_the_user_
         assert '"Name" = "Lee"' in again.json()["snapshot"], again.text
 
 
+def test_a_chrome_hand_back_started_again_closes_when_its_run_has_ended(
+    data_dir: Path, pages: str, recording_chrome: Path, a_screen: None
+) -> None:
+    done, checks = task("done"), Checks()
+    with with_runs_ending(data_dir, Machine(), checks, chrome=recording_chrome) as service:
+        opened = service.post("/browser/navigate", json={**done, "url": f"{pages}/form.html"})
+        assert opened.status_code == 200, opened.text
+        assert service.post("/browser/release", json=done).status_code == 200
+        shown = service.post("/screen/take-over", json={"task_id": "done", "window": True})
+        assert shown.status_code == 200, shown.text
+        assert service.post("/screen/hand-back", json={"task_id": "done"}).status_code == 200
+        assert chrome_is_running(data_dir, "done")
+
+        checks.run()
+
+        assert not chrome_is_running(data_dir, "done"), "Nothing watched it, yet it stayed open."
+
+
 def test_show_atlas_chrome_leaves_a_password_behind(
     data_dir: Path, pages: str, recording_chrome: Path, a_screen: None
 ) -> None:

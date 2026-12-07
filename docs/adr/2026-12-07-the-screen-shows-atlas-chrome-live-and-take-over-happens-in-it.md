@@ -50,9 +50,12 @@ window, for what a picture can't show.
   the tab is laid out at the pane's size (at least 768 wide, scaled below that, pixel ratio at most
   2), so text reads as in a browser that size; that comes off before Hand back answers.
 - **Take over is the pane taking input.** Nothing restarts, so a form keeps what Atlas typed, and
-  no screen is needed. Show Atlas's Chrome is the same take over with `window: true`: it opens the
-  task's Chrome in a window (409 with no screen, taking nothing), with the streamed tab in front,
-  and Hand back closes it. A click on a view-only picture is never passed to the page: it takes
+  no screen is needed. Show Atlas's Chrome is the same take over with `window: true`: it starts the
+  task's Chrome again in a window (409 with no screen, taking nothing), with the streamed tab in
+  front, and Hand back starts it headless again at once, so the pane stays live. Both restarts
+  carry the tab's form and scroll across in memory, read before Chrome closes and put back through
+  each field's own setter with `input` and `change`; a password, file or hidden field, and a value
+  a private fill typed, stay behind. A click on a view-only picture is never passed to the page: it takes
   over unless Atlas is browsing right now, when the pane says to press Take over.
 - **Copy, paste and keys.** The app's own copy and cut (its shortcut and its Edit menu) become
   `copy` while the user holds; the service reads the selection (never a password field's, held
