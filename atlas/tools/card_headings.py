@@ -8,8 +8,8 @@ if TYPE_CHECKING:
 
 
 def give_heading(context: "ToolContext", heading: object) -> None:
-    """The heading the model wrote for the cards this call made, each checked against what it came
-    from: its own fields and the chat. None: the call gave none."""
+    """The heading the model wrote for the cards this call made, checked against what they came
+    from: their fields and the chat. None: the call gave none."""
     from atlas.store import approvals, card_headings, sessions
 
     if heading is None:
@@ -21,8 +21,9 @@ def give_heading(context: "ToolContext", heading: object) -> None:
         message.content
         for message in sessions.active_messages(context.database, context.session_id)
     )
+    summaries = "\n".join(card.summary for card in made)
+    source = card_headings.source_of(summaries, [card.payload for card in made], chat)
     for card in made:
-        source = card_headings.source_of(card.summary, card.payload, chat)
         other = card_headings.other_money(card.payload)
         if kept := card_headings.checked(heading, source, other_currency=other):
             approvals.set_heading(context.database, card.id, kept)

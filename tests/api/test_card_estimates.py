@@ -4,14 +4,17 @@ arithmetic and sources), which never counts toward the Month line, What Atlas di
 routine's worth; work that reaches an open deal is worth that deal, so an estimate on it is
 refused."""
 
+import json
 import uuid
 from contextlib import closing
 
+import pytest
 from fastapi.testclient import TestClient
 
-from atlas.store import card_headings, sessions, tasks
+from atlas.store import card_headings, execution_cards, sessions, tasks
 from atlas.store.db import connect, transaction
 from atlas.tools import registry
+from atlas.tools.registry import JsonObject
 from tests.api.atlas_card_results import RESULT, settled
 from tests.api.rpc import Rpc
 from tests.api.test_atlas_card_contract import refusals, routine_run
@@ -19,7 +22,9 @@ from tests.api.test_ws_card_worth import ACCOUNT, pilot_value
 from tests.api.test_ws_card_worth import connected as connected
 from tests.api.test_ws_card_worth import pilot as pilot
 from tests.fakes.clock import MovableClock
+from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+from tests.fakes.google_data import Mail
 
 ESTIMATE = {
     "amount": 40000,
@@ -135,6 +140,79 @@ def test_an_estimates_arithmetic_uses_only_figures_the_work_read(
     [refused] = refusals(fake_openai)
     assert "dollar figure" in refused
     assert card["estimate"]["how"] == "40 seats × $1,000 a year"
+
+
+SIGNATURE = "Thanks,\nSam Lee\nGlobex Inc\n500 Howard St\nSan Francisco, CA 94105"
+
+
+@pytest.mark.parametrize(
+    ("body", "figure", "kept"),
+    [
+        (f"The renewal is on track.\n{SIGNATURE}", "$94k", False),
+        (f"**Budget:** 48000 for the renewal.\n{SIGNATURE}", "$48k", True),
+        ("Budget: 48000\nDebug dump:\n" + "[" * 1000 + "1" + "]" * 1000, "$48k", True),
+        ("Budget: 48000\nDebug dump:\n" + "[" * 1000 + "1" + "]" * 1000, "$94k", False),
+    ],
+)
+def test_a_figure_in_mail_the_work_read_vouches_only_where_the_mail_writes_it_as_money(
+    rpc: Rpc, fake_openai: FakeOpenAI, fake_google: FakeGoogle, body: str, figure: str, kept: bool
+) -> None:
+    fake_google.mailbox(ACCOUNT).add(Mail("t1", "Sam <sam@globex.com>", "Renewal", text=body))
+    said = {**RESULT, "text": f"Globex's renewal is worth {figure}."}
+    fake_openai.reply(ToolCall("ReadEmailThread", {"account": ACCOUNT, "thread_id": "t1"}))
+    fake_openai.reply(ToolCall("PublishResultCard", said))
+    fake_openai.reply(ToolCall("PublishResultCard", RESULT))
+    card = settled(rpc, routine_run(rpc))
+    assert "Renewal" in str(fake_openai.requests[1]["input"])
+    if kept:
+        assert refusals(fake_openai) == []
+        assert card["communication"] == said["text"]
+    else:
+        [refused] = refusals(fake_openai)
+        assert "dollar figure" in refused
+        assert card["communication"] == RESULT["text"]
+
+
+def _notion_amount(name: str) -> JsonObject:
+    amount = {"id": "%3DxY", "type": "number", "number": 48000}
+    page = {"object": "page", "id": "1f2e", "properties": {name: amount}}
+    return {"object": "list", "results": [page], "connection": "c1", "workspace": "Acme"}
+
+
+def _pretty_cut(answer: JsonObject) -> JsonObject:
+    return {"response_cut": json.dumps(answer, ensure_ascii=False, indent=1)[:-4], "note": "cut"}
+
+
+MAIL = {"messages": [{"from": "sam@globex.com", "body": "Hi Rowan,\n48k works for us.\nSam"}]}
+
+
+@pytest.mark.parametrize(
+    ("result", "figure", "kept"),
+    [
+        (_notion_amount("Amount"), "$48k", True),
+        (_notion_amount("Employees"), "$48k", False),
+        ({"value": [{"name": "Globex", "estimatedvalue": 48000}]}, "$48k", True),
+        ({"response": {"properties": {"annualrevenue": "48000"}}}, "$48k", True),
+        ({"response": {"total": 1250, "results": []}}, "$1,250", False),
+        (_pretty_cut(MAIL), "$48k", True),
+        ({"values": [["Deal", "Amount", "Notes"], ["Globex", "48000"]]}, "$48k", True),
+        ({"values": [["Region", "Q1", "Q2"], ["West", "48", "213"]]}, "$48,213", False),
+    ],
+)
+def test_a_figure_in_a_stored_tool_result_vouches_only_where_it_is_money(
+    rpc: Rpc, result: JsonObject, figure: str, kept: bool
+) -> None:
+    with closing(connect()) as database, transaction(database):
+        session = uuid.uuid4().hex
+        sessions.create_session(database, session, source="event", model="gpt", now=1.0)
+        sessions.add_message(database, session, sessions.Message("user", "Look"), now=1.0)
+        stored = sessions.Message(
+            "tool", json.dumps(result, ensure_ascii=False), tool_call_id="c1", tool_name="Read"
+        )
+        sessions.add_message(database, session, stored, now=2.0)
+        source = execution_cards.given_words(database, session)
+    said = f"Globex's renewal is worth {figure}."
+    assert card_headings.unwritten_dollars(said, source) == ([] if kept else [figure])
 
 
 def test_an_estimate_says_what_it_is_for_how_it_was_worked_out_and_where_from(

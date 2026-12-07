@@ -14,6 +14,17 @@ the one lie it can't carry. A refused or missing heading falls back to the line 
 (`atlas/api/plain_headings.py`), so no card is headless. The account it acts in shows under the
 heading only when the rep has more than one it could act in.
 
+A dollar figure is written in what the card came from only where that source writes it as
+money: with $ or USD, a k/m/b scale or grouping commas, after a money label or price word
+("Budget:", "the quote is", "paying"), before a money word ("48000 ARR"), or in a sheet's money
+column or row. A bare number never vouches, because mail, chats and tool results are full of ZIP
+codes, phone, order and ticket numbers, years and counts, and the model took them for a deal's
+worth. Tool results are read as their fields, a JSON key being its value's label, including
+pretty-printed and cut answers, Notion's typed properties, one-word CRM fields such as
+`estimatedvalue`, and Stripe's cents. The trade is a real amount written with no sign of money
+("closed Globex for 36000") refused; the model then leaves the figure out or names it as the
+source wrote it. The same rule checks the words of Atlas's own cards, questions and briefs.
+
 ## Considered Options
 
 - A separate model call per card after it is made, as old Atlas's face sweep: more uniform, but a

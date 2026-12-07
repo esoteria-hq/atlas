@@ -40,8 +40,8 @@ def card_words_problem(text: str, your_move: str, source: str) -> str | None:
             )
         if unwritten := card_headings.unwritten_dollars(words, source):
             return (
-                f"The card's {part} gives {', '.join(unwritten)}, which the report never writes; "
-                "use only its figures."
+                f"The card's {part} gives {', '.join(unwritten)}, which the report never writes "
+                "as money; use only figures it writes as an amount."
             )
     if _LAYOUT.search(text):
         return "The card's text is one to three sentences, with no headings or list marks."

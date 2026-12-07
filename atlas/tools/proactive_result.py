@@ -419,10 +419,12 @@ def _card_refusal(
     ]
     if estimate is not None:
         words += [estimate.basis, estimate.how, estimate.source]
-    if any(card_headings.unwritten_dollars(said, source) for said in words):
+    if card_headings.unwritten_dollars("\n".join(words), source):
         return (
-            "The text names a dollar figure no evidence in this work writes; state only "
-            "figures the sources show, and put Atlas's own guess of the worth in estimate."
+            "The text names a dollar figure no evidence in this work writes as money; state only "
+            "figures the sources write as an amount (with $, USD, a money label such as Amount "
+            "or Budget, or under a money column), and put Atlas's own guess of the worth in "
+            "estimate."
         )
     return None
 

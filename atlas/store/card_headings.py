@@ -160,7 +160,15 @@ def checked(heading: object, source: str, *, other_currency: bool = False) -> st
 
 
 def unwritten_dollars(text: str, source: str) -> list[str]:
-    """Each dollar figure `text` names, as written, that `source` writes nowhere."""
+    """Each dollar figure `text` names, as written, that `source` writes nowhere as money.
+
+    A number in `source` is money only with a sign of it: $ or USD, a k/m/b scale, grouping
+    commas, a money label or price word before it ("Budget:", "the quote is", "paying"), a money
+    word after it ("48000 ARR"), or a money column or row of a sheet. A bare number never is,
+    because what a card comes from is full of ZIP codes, phone, order and ticket numbers, years
+    and counts that read like amounts, and the model will pick one up as a deal's worth. JSON is
+    read field by field, a key being its value's label, so a count beside a list, a Notion
+    property's type or Stripe's cents reads as what it is; nested past any depth, as text."""
     named = [(found.group(0), _amount(found)) for found in _DOLLARS.finditer(text)]
     if not named:
         return []
