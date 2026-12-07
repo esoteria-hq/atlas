@@ -107,10 +107,14 @@ internal sealed class Fixture : Form
 }
 
 // The first native insertion completes after the helper's send timeout: confirmation must read
-// the original effect, never send the insertion again.
+// the original effect, never send the insertion again. The first whole value is taken at once,
+// then answers nothing for 1.2 s, as an app's first drawing of a script it hasn't drawn yet (the
+// non-ASCII text's CJK and emoji) took up to 1.1 s on CI's runners: confirmation must wait for
+// the app's answer.
 internal sealed class DelayedEdit : TextBox
 {
     private bool delayed;
+    private bool drawn;
 
     protected override void WndProc(ref Message message)
     {
@@ -120,5 +124,10 @@ internal sealed class DelayedEdit : TextBox
             Thread.Sleep(650);
         }
         base.WndProc(ref message);
+        if (message.Msg == 0x000C && !drawn)
+        {
+            drawn = true;
+            Thread.Sleep(1200);
+        }
     }
 }
