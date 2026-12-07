@@ -11,7 +11,8 @@ import { engineDoes, openSessionPage, sessionLog } from "./open-session";
 const PRICING = "https://acme.com/pricing";
 const HIDDEN = "Atlas's browser runs hidden on this computer.";
 const WATCHING =
-  "Atlas's browser is open in its own window for you to watch, and Atlas keeps working in it. To click or type there yourself, press Take over first.";
+  "Atlas's browser is open in its own window for you to watch, and Atlas keeps working in it. To click or type there yourself, press Take over first. The window closes once Atlas is done with it.";
+const OPENING = "Opening Atlas's browser…";
 const HELD = "You have Atlas's browser, in its own window. Atlas waits until you press Hand back.";
 const SHOW = "Show Atlas's browser";
 const TAKE_OVER = "Take over";
@@ -105,6 +106,78 @@ describe("the Screen beside the chat, with Atlas's Chrome", () => {
     expect(screen.getByRole("button", { name: TAKE_OVER })).toBeVisible();
     expect(drawn).toHaveLength(0);
     expect(ticketsAsked(engine)).toEqual([]);
+  });
+
+  it("a watched window the user closed: within a few seconds the pane says the browser runs hidden again", async () => {
+    const engine = new FakeEngine();
+    const { user, run } = await browsing(engine, "atlas_chrome");
+    await user.click(screen.getByRole("button", { name: "Atlas's browser" }));
+    await user.click(screen.getByRole("button", { name: SHOW }));
+    await waitFor(() => expect(within(sidePane()).getByText(WATCHING)).toBeVisible());
+
+    engine.windowsOpen.delete(run.sessionId);
+
+    await waitFor(() => expect(within(sidePane()).getByText(HIDDEN)).toBeVisible(), {
+      timeout: 4000,
+    });
+    expect(screen.getByRole("button", { name: SHOW })).toBeEnabled();
+  });
+
+  it.each([
+    ["screen.show" as const, SHOW, WATCHING],
+    ["screen.take_over" as const, TAKE_OVER, HELD],
+  ])(
+    "while %s waits for the window, the pane says it's opening and its keys wait",
+    async (method, key, after) => {
+      const engine = new FakeEngine();
+      const { user } = await browsing(engine, "atlas_chrome");
+      await user.click(screen.getByRole("button", { name: "Atlas's browser" }));
+      const answers = engine.handlers[method] as (...args: unknown[]) => void;
+      let answerNow: () => void = () => undefined;
+      (engine.handlers as Record<string, unknown>)[method] = (...args: unknown[]) => {
+        answerNow = () => answers(...args);
+      };
+
+      await user.click(screen.getByRole("button", { name: key }));
+
+      await waitFor(() => expect(within(sidePane()).getByText(OPENING)).toBeVisible());
+      expect(screen.getByRole("button", { name: SHOW })).toBeDisabled();
+      expect(screen.getByRole("button", { name: TAKE_OVER })).toBeDisabled();
+      await engineDoes(() => answerNow());
+      await waitFor(() => expect(within(sidePane()).getByText(after)).toBeVisible());
+      expect(within(sidePane()).queryByText(OPENING)).toBeNull();
+    },
+  );
+
+  it("a page update for another task while the window opens still lets the keys go once Show answers", async () => {
+    const engine = new FakeEngine();
+    const { user, run } = await browsing(engine, "atlas_chrome");
+    await user.click(screen.getByRole("button", { name: "Atlas's browser" }));
+    const answers = engine.handlers["screen.show"] as (...args: unknown[]) => void;
+    let answerNow: () => void = () => undefined;
+    (engine.handlers as Record<string, unknown>)["screen.show"] = (...args: unknown[]) => {
+      answerNow = () => answers(...args);
+    };
+    await user.click(screen.getByRole("button", { name: SHOW }));
+    await waitFor(() => expect(within(sidePane()).getByText(OPENING)).toBeVisible());
+
+    await engineDoes(() =>
+      engine.publish(run.sessionId, "computer.update", {
+        state: "ready",
+        text: "Using the browser",
+        page_title: "Acme pricing",
+        page_url: PRICING,
+        task_id: "another-task",
+        held_by: "atlas",
+        route: "cloud",
+        lifecycle: "ready",
+      }),
+    );
+    await engineDoes(() => answerNow());
+
+    await waitFor(() => expect(screen.getByRole("button", { name: SHOW })).toBeEnabled());
+    expect(screen.getByRole("button", { name: TAKE_OVER })).toBeEnabled();
+    expect(within(sidePane()).queryByText(OPENING)).toBeNull();
   });
 
   it("Take over gives the user Atlas's browser; held, it says to press Hand back, and Hand back gives it back", async () => {

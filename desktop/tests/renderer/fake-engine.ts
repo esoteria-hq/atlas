@@ -215,6 +215,8 @@ export class FakeEngine extends FakeWorkEngine {
   /** The sessions whose cloud computer the user holds (Take over until Hand back) with the task
    * they took it for: `screen.state`, beside the update `cloud.computerTold` keeps. */
   readonly screenHeld = new Map<string, string | null>();
+  /** The sessions whose Atlas's browser is open in its window for the user to watch. */
+  readonly windowsOpen = new Set<string>();
   readonly screenControl: {
     asked: "show" | "take_over" | "hand_back";
     session: string | null;

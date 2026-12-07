@@ -38,6 +38,7 @@ _ITS_ROUTES = (
     "/screen/show",
     "/screen/take-over",
     "/screen/hand-back",
+    "/screen/control",
 )
 
 
@@ -410,7 +411,7 @@ def test_a_take_over_whose_answer_was_lost_still_hands_the_browser_over_the_serv
     )
     [opened] = [r for r in fake_cloud_computer.requests if r.path == "/browser/navigate"]
     fake_cloud_computer.times_out_next("/screen/take-over")
-    fake_cloud_computer.controls.switch(opened.body["task_id"], "rep")
+    fake_cloud_computer.switches_as_the_engine_waits(opened.body["task_id"], "rep")
 
     taken = rpc.call("screen.take_over", {"session_id": session})
 
@@ -418,7 +419,7 @@ def test_a_take_over_whose_answer_was_lost_still_hands_the_browser_over_the_serv
     assert rpc.call("screen.state", {"session_id": session})["holder"] == "rep"
 
 
-def test_a_hand_over_left_held_by_the_user_on_disk_ends_once_atlas_chrome_says_atlas_holds_it(
+def test_a_hand_over_left_held_from_before_ends_once_atlas_chrome_says_atlas_holds_it(
     fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(screen_control, "CLOSED_WINDOW_LOOK_SECONDS", 0.05)
@@ -457,3 +458,22 @@ def test_chat_is_offered_the_computer_use_subagent_and_no_cloud_computer_tools(
 
     assert "ReadPageElements" in offered
     assert not offered & {"AwaitShell", "Computer", "CopyToCloudComputer", "ListDownloads"}
+
+
+def test_the_chats_screen_read_says_whether_atlass_browser_is_shown_in_its_window(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    fake_cloud_computer.page(PRICING, title="Acme pricing", snapshot="Plans and prices.")
+    session, _ = browse_heard(
+        fake_openai, rpc, "Open Acme's pricing", ToolCall("OpenUrl", {"url": PRICING})
+    )
+    [opened] = [r for r in fake_cloud_computer.requests if r.path == "/browser/navigate"]
+    assert "shown" not in rpc.call("screen.state", {"session_id": session})
+
+    rpc.call("screen.show", {"session_id": session})
+    shown = rpc.call("screen.state", {"session_id": session})
+    fake_cloud_computer.windows_open.discard(opened.body["task_id"])
+    closed = rpc.call("screen.state", {"session_id": session})
+
+    assert (shown["shown"], shown["holder"]) == (True, "atlas")
+    assert "shown" not in closed

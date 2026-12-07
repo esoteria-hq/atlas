@@ -165,6 +165,9 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
         # The picture (a JPEG, base64) `/browser/picture` answers of the page in front.
         self.picture = ""
         self.waits: list[float] = []
+        self._switch_on_wait: tuple[str, str] | None = None
+        # The tasks whose browser Atlas's Chrome shows in a window now (`/screen/show`).
+        self.windows_open: set[object] = set()
         self.demonstrations: dict[str, Json] = {}
         self._demonstrated: dict[str, Json] = {}
         # Where Stop publishes a recording; None: the recording came out empty.
@@ -277,8 +280,16 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
     async def wait(self, seconds: float) -> None:
         """How the engine waits before asking again for its turn."""
         self.waits.append(seconds)
+        if seconds and self._switch_on_wait is not None:
+            self.controls.switch(*self._switch_on_wait)
+            self._switch_on_wait = None
         if self.wait_hold is not None:
             await self.wait_hold.reach()
+
+    def switches_as_the_engine_waits(self, task_id: str, holder: str) -> None:
+        """`task_id`'s holder becomes `holder` the next time the engine waits a moment: a move
+        still under way after its answer was lost."""
+        self._switch_on_wait = (task_id, holder)
 
     def notice_next(self, notice: str) -> None:
         """The next page answered carries `notice`."""
@@ -422,7 +433,12 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
                 self.controls.switch(body.get("task_id"), taker)
                 return answer(200, self._control(body.get("task_id"))["control"])
             case "/screen/control" | "/screen/show":
-                return answer(200, self._control(body.get("task_id"))["control"])
+                task_id = body.get("task_id")
+                if path == "/screen/show":
+                    self.windows_open.add(task_id)
+                    return answer(200, self._control(task_id)["control"])
+                shown = {"shown": task_id in self.windows_open}
+                return answer(200, {**self._control(task_id)["control"], **shown})
             case "/screen/ticket":
                 if not self.has_screen:
                     return answer(503, {"error": "This cloud computer has no screen to show."})
