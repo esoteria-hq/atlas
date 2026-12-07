@@ -527,7 +527,7 @@ describe("deleting a session", () => {
     const before = engine.requests.length;
     await user.click(screen.getByRole("button", { name: "Delete chat" }));
     await waitFor(() => expect(group()).toBeNull());
-    await act(() => new Promise((landed) => setTimeout(landed, 50)));
+    await engineDoes(() => undefined);
 
     const after = engine.requests
       .slice(before)

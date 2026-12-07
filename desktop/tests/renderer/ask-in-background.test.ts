@@ -2,7 +2,7 @@
 // pressed again within a few seconds is the same press.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PromptSubmitParams } from "../../src/contract/generated";
-import { askInBackground } from "../../src/renderer/app/session/start-session";
+import { ASKED_AGAIN_MS, askInBackground } from "../../src/renderer/app/session/start-session";
 import type { SessionList } from "../../src/renderer/store/sessions";
 import { EngineClient } from "../../src/shared/engine-client";
 import { FakeEngine } from "./fake-engine";
@@ -44,7 +44,7 @@ it("makes one chat when the same ask is pressed twice within a few seconds, and 
 
   expect(chatsStarted()).toBe(1);
 
-  vi.useFakeTimers({ now: Date.now() + 5_001, toFake: ["Date"] });
+  vi.useFakeTimers({ now: Date.now() + ASKED_AGAIN_MS + 1, toFake: ["Date"] });
   expect(ask()).toBe(true);
   await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(3));
   expect(chatsStarted()).toBe(2);

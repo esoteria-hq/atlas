@@ -87,7 +87,7 @@ export function useDayPhrase() {
   };
 }
 
-const ASKED_AGAIN_MS = 5_000;
+export const ASKED_AGAIN_MS = 5_000;
 
 /** Asks in a chat of its own without leaving the page; false, with a toast and nothing sent, while
  * Atlas can't be reached. */
