@@ -16,7 +16,7 @@ _MACHINE = re.compile(
     r"\b(?:detected|generated|processed|pending|reminder|notification|fyi|approval|approve)\b",
     re.IGNORECASE,
 )
-_DOLLARS = re.compile(r"\$\s?(?P<digits>\d[\d,]*(?:\.\d+)?)\s?(?P<scale>[kKmMbB])?\b")
+_DOLLARS = re.compile(r"\$\s?(?P<digits>\d[\d,]*(?:\.\d+)?)(?:\s?(?P<scale>[kKmMbB]))?\b")
 _FIGURE = re.compile(
     r"(?P<sign>\$\s?|\bUSD\s?)?(?<![\w.])(?<![^\"]:)(?P<digits>\d+(?:,\d{3})*(?:\.\d+)?)"
     r"\s?(?P<scale>[kKmMbB](?![a-zA-Z]))?"
@@ -72,6 +72,11 @@ _YEAR_ENDS = re.compile(
     re.IGNORECASE,
 )
 _LABEL_REACH = 30
+_MONEY_HEADER = re.compile(
+    r"(?<![a-z0-9])(?:sales|expenses?|debits?|credits?|bookings?|contract|quotes?)(?![a-z]).*\Z",
+    re.IGNORECASE,
+)
+_CELL_NUMBER = re.compile(r"\(?-?\$?\s?\d[\d,]*(?:\.\d+)?\s?[kKmMbB]?\)?(?:\s?usd)?", re.I)
 _JSON = json.JSONDecoder()
 _JSON_LINE = re.compile(r"\s*(?=[\[{])")
 _OPENERS = re.compile(r"[\s\[{]*")
@@ -167,7 +172,8 @@ def _figures(source: str, named: list[tuple[float, float]]) -> list[float]:
         if not any(_same(amount, value) for amount in named):
             continue
         money = found.group("sign") or found.group("scale") or found.group("word")
-        if money or "," in found.group("digits") or (value >= 1000 and _labelled(found, text)):
+        grouped = "," in found.group("digits") and text[found.start("digits") - 1] != ","
+        if money or grouped or (value >= 1000 and _labelled(found, text)):
             figures.append(value)
     return figures
 
@@ -302,18 +308,25 @@ def _money_columns_labelled(text: str) -> str:
     for line in text.split("\n"):
         lines.append(line)
         cells = _cells(line)
-        if header and len(cells) == len(header):
-            lines += [f"{name}: {cell}" for name, cell in zip(header, cells, strict=True) if cell]
-        elif len(cells) > 1 and any(_names_money(cell) for cell in cells):
-            header = cells
+        if len(cells) < 2:
+            header = header if not line.strip() else []
+        elif not any(_CELL_NUMBER.fullmatch(cell) for cell in cells):
+            header = cells if any(_names_money(cell) for cell in cells) else header
         else:
-            header = []
+            money = [_names_money(name) for name in header]
+            by_row = _names_money(cells[0])
+            lines += [
+                f"amount: {cell}"
+                for column, cell in enumerate(cells)
+                if _CELL_NUMBER.fullmatch(cell)
+                and ((by_row and column) or (column < len(money) and money[column]))
+            ]
     return "\n".join(lines)
 
 
 def _cells(line: str) -> list[str]:
     row = line.strip()
-    if row.startswith("|"):
+    if "|" in row:
         return [cell.strip() for cell in row.strip("|").split("|")]
     if "\t" in row:
         return [cell.strip() for cell in row.split("\t")]
@@ -326,8 +339,10 @@ def _cells(line: str) -> list[str]:
 
 
 def _names_money(cell: str) -> bool:
-    label = _LABEL.search(cell + ":") if len(cell) <= _LABEL_REACH else None
-    return bool(label) and not _NOT_MONEY.search(cell)
+    if len(cell) > _LABEL_REACH:
+        return False
+    label = _LABEL.search(cell + ":") or _MONEY_HEADER.search(cell)
+    return bool(label) and not _NOT_MONEY.search(label.group(0))
 
 
 def _same(written: tuple[float, float], figure: float) -> bool:

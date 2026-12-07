@@ -373,6 +373,44 @@ def test_a_row_of_cells_from_a_sheet_reads_under_its_header() -> None:
 
 
 @pytest.mark.parametrize(
+    ("sheet", "figure"),
+    [
+        (json.dumps({"values": [["Deal", "Amount", "Notes"], ["Acme", "12500"]]}), "$12,500"),
+        ("Deal,Amount,\nAcme,12500,", "$12,500"),
+        ("Deal,Amount\n\nAcme,12500", "$12,500"),
+        ("Deal,Stage,Amount\nAcme,Won,\nGlobex,Open,12500", "$12,500"),
+        ("Item,Unit Price\nLaptop,1200", "$1,200"),
+        ("Plan\tSeat Price\nTeam\t1200", "$1,200"),
+        ("Part,Unit Cost\nPanel,1200", "$1,200"),
+        ("Month,Sales\nJan,48000", "$48k"),
+        ("Category,Expenses\nTravel,4800", "$4,800"),
+        ("Date,Description,Debit,Credit\n2026-11-03,AWS,4800,", "$4,800"),
+        ("Account,Bookings\nGlobex,48000", "$48k"),
+        ("Account,Net Revenue\nGlobex,48000", "$48k"),
+        ("Account,Contract\nGlobex,48000", "$48k"),
+        ("Account,Quote\nGlobex,18000", "$18k"),
+        ("Deal | Amount\n--- | ---\nAcme | 12500", "$12,500"),
+        ("Metric,Jan,Feb\nRevenue,12000,15000", "$15k"),
+    ],
+)
+def test_an_amount_in_a_sheet_as_people_and_apis_write_it_vouches(sheet: str, figure: str) -> None:
+    assert unwritten_dollars(f"Renewal worth {figure} is due", sheet) == []
+
+
+@pytest.mark.parametrize(
+    ("source", "invented"),
+    [
+        ("Sam Lee\nHead of Revenue, Globex\n2450 Mission St, San Francisco", "$2,450"),
+        ("Region,Q1,Q2\nWest,48,213", "$48,213"),
+        ("Account,Contract ID\nGlobex,48213", "$48k"),
+        ("Deal,Amount\nAcme,12500\nThanks,\nSam\n4821 Commerce Dr", "$4,821"),
+    ],
+)
+def test_a_line_that_only_looks_like_a_sheet_never_vouches(source: str, invented: str) -> None:
+    assert unwritten_dollars(f"Renewal worth {invented} is due", source) == [invented]
+
+
+@pytest.mark.parametrize(
     "sheet",
     ["Deal,Year,Amount\nAcme,2026,1200", "Account\tClose year\nAcme\t2026", "Deal year\t2026"],
 )
