@@ -327,7 +327,9 @@ function computerUpdated(
 function readState(core: ScreenCore, sessionId: string | null) {
   if (!sessionId) return;
   const { heard, revision } = core;
-  core.engine.request("screen.state", { session_id: sessionId }).then(
+  const { sessionId: following, taskId } = core.$screen.get();
+  const task = following === sessionId && taskId ? { task_id: taskId } : {};
+  core.engine.request("screen.state", { session_id: sessionId, ...task }).then(
     (read) => {
       const now = core.$screen.get();
       if (core.heard !== heard || core.revision !== revision || now.sessionId !== sessionId) return;
@@ -419,6 +421,7 @@ async function showBrowser(core: ScreenCore) {
       .once("screen.show", { session_id: now.sessionId, task_id: now.taskId })
       .then(answerOf);
     if (revision !== core.revision) return;
+    core.revision++;
     $screen.set({
       ...$screen.get(),
       holder: result.holder === "rep" ? "user" : "atlas",

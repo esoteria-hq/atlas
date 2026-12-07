@@ -378,7 +378,7 @@ async def state(connection: RpcConnection, params: ScreenStateParams) -> ScreenS
     )
     place = browser_place()
     held = (
-        await computer.holder(_screen_of(connection, selected_task(connection, session_id, None)))
+        await computer.holder(_screen_of(connection, _shown_task(connection, params)))
         if computer and place == "atlas_chrome"
         else None
     )
@@ -393,6 +393,13 @@ async def state(connection: RpcConnection, params: ScreenStateParams) -> ScreenS
         ),
         ask=handed.ask,
     )
+
+
+def _shown_task(connection: RpcConnection, params: ScreenStateParams) -> tasks.Task | None:
+    named = tasks.find(connection.database, params.task_id) if params.task_id else None
+    if named is not None and named.session_id == params.session_id:
+        return named
+    return tasks.current(connection.database, params.session_id)
 
 
 SCREEN_ANSWERS = (

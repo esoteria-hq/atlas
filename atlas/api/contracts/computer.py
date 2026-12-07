@@ -198,6 +198,11 @@ class ScreenEndingsResult(BaseModel):
 class ScreenStateParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
     session_id: str
+    task_id: str | None = Field(
+        default=None,
+        description="The task the pane shows, whose window `shown` is read for; the chat's current "
+        "task when left out or no longer the chat's.",
+    )
 
 
 type ScreenHolder = Literal["atlas", "rep"]

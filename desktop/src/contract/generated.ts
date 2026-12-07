@@ -3594,6 +3594,11 @@ export interface ScreenEndingsResult {
 
 export interface ScreenStateParams {
   session_id: string;
+  /**
+   * The task the pane shows, whose window `shown` is read for; the chat's current task when left
+   * out or no longer the chat's.
+   */
+  task_id?: string | null;
 }
 
 export type ScreenHolder = "atlas" | "rep";
