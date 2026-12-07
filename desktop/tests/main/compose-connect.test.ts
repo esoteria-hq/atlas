@@ -30,7 +30,7 @@ const connectCard: ConnectCard = {
   category_reason: "",
 };
 
-describe("the Connect card on a press (P20)", () => {
+describe("the Connect card on a press", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -65,7 +65,7 @@ describe("the Connect card on a press (P20)", () => {
   });
 });
 
-describe("the answer's visual, from the engine's field when it comes (P23)", () => {
+describe("the answer's visual, from the engine's field when it comes", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

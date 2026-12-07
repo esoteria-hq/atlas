@@ -203,7 +203,7 @@ describe("What Atlas did", () => {
     expect(row).toHaveAccessibleDescription(/Grow \$40,000/);
   });
 
-  it("a researched row with no figure ends in its time alone: no Answer on a row (N2), and no line under its title", async () => {
+  it("a researched row with no figure ends in its time alone: no Answer on a row, and no line under its title", async () => {
     const trail = new FakeTrail(
       [
         {
@@ -428,7 +428,7 @@ describe("What Atlas did", () => {
     ).toBeInTheDocument();
   });
 
-  it("the sidebar's What Atlas did opens the page itself, with no side panel (issue 76)", async () => {
+  it("the sidebar's What Atlas did opens the page itself, with no side panel", async () => {
     const documents = new FakeDocuments([], NOW);
     const { user } = await openMainWindow({
       sources: { ...documents.sources, ...new FakeTrail(RECORDS, NOW).sources },

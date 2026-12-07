@@ -233,7 +233,7 @@ describe("the page ask in a list's Atlas line", () => {
   });
 });
 
-describe("N1: the one example sentence on a list's Atlas line", () => {
+describe("the one example sentence on a list's Atlas line", () => {
   const documents = (n: number): DocumentsList => ({
     documents: DOCS.slice(0, n).map((doc) => ({ title: doc.title }) as DocSummary),
     today: "2026-10-09",

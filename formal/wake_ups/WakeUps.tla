@@ -566,7 +566,7 @@ NeverStoppedByItsOwnCheck == ~cutShort
 \* A run waiting on a busy model's retry keeps its item until the model answers it: work parked
 \* behind it never starts first, even once the retry is due and the run waits ready to carry on,
 \* unless that work carries on a retry too (docs/adr/2026-11-15-one-run-per-open-item.md, "A busy
-\* model's retry holds until the model answers it", ESO-204).
+\* model's retry holds until the model answers it").
 RetryGoesFirst == ~jumped
 
 \* Nothing waits in a circle: of two pieces of work each waiting to be picked up, never does each

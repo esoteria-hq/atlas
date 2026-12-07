@@ -11,8 +11,6 @@ from atlas.store import spoken_approvals
 from atlas.store.approvals import Card, LitBy
 from atlas.store.spoken_approvals import Challenge
 
-SPOKEN_NEEDS_LIT = True
-
 
 @dataclass(frozen=True)
 class Accepted:
@@ -37,8 +35,6 @@ def admit(
     """Must run inside the ordinary decision's transaction, with `card` holding validated
     effective edits. A challenge result must commit before the API refuses; an accepted result's
     writes commit or roll back with the card and receipt."""
-    if lit is None and not SPOKEN_NEEDS_LIT:
-        return Accepted()
     if lit is None or click_only(card.kind, card.payload):
         raise NeedsAClick()
     if lit == "drafted" and not spoken_approvals.drafted_in_latest_run(database, card):

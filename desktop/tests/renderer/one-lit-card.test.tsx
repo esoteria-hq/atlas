@@ -3,7 +3,6 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard, PromptSubmitParams } from "../../src/contract/generated";
 import type { MainWindowPage } from "../../src/preload/bridge";
-import type { RoutineSuggestion } from "../../src/renderer/api/routines";
 import {
   $actable,
   $arrived,
@@ -17,8 +16,7 @@ import {
   show,
 } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
-import { FakeRoutines } from "./fake-routines";
-import { openCard, openMainWindow, openOffer, railTo, rowOf } from "./open-main-window";
+import { openCard, openMainWindow, railTo, rowOf, undoRunsOut } from "./open-main-window";
 import { openFromRail } from "./open-session";
 import { brought } from "../../src/renderer/lib/scroll-into-view";
 
@@ -67,6 +65,8 @@ const EMAIL: ApprovalCard = {
   proposed_at: NOW,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 
 const OLDER: ApprovalCard = {
@@ -113,21 +113,6 @@ async function chatWithCards() {
   await screen.findByRole("region", { name: EMAIL.summary });
   await screen.findByRole("region", { name: OLDER.summary });
   return { ...page, engine };
-}
-
-const PIPELINE: RoutineSuggestion = {
-  id: "s-pipeline",
-  name: "Friday pipeline recap",
-  what: "recap the week's pipeline changes",
-  cadence: "every Friday at 5 pm",
-  evidence: "You wrote a pipeline recap the last three Fridays.",
-};
-async function routinesWithASuggestion() {
-  const routines = new FakeRoutines([], [PIPELINE]);
-  const page = await openMainWindow({ sources: routines.sources });
-  await railTo(page.user, "Routines");
-  await screen.findByRole("heading", { level: 1, name: "Routines" });
-  return { ...page, routines };
 }
 
 describe("one lit card on a screen", () => {
@@ -262,7 +247,7 @@ describe("the lit card in view", () => {
     await say("next");
 
     await say("not now");
-    await act(() => vi.advanceTimersByTimeAsync(5_100));
+    await undoRunsOut();
 
     await waitFor(() => expect(showingWords()).toEqual([EMAIL.summary]));
     expect(scrolls()).toEqual([
@@ -440,21 +425,6 @@ const submitted = (engine: FakeEngine) =>
   });
 
 describe("a change said to a card Atlas put forward", () => {
-  it("to a routine Atlas suggests: refused, and nothing else happens", async () => {
-    const { engine, say, routines, user } = await routinesWithASuggestion();
-    await openOffer(user, PIPELINE.name);
-    engine.reader.reads("make it every Tuesday", { verb: "revise", words: "every Tuesday" });
-
-    expect(await say("make it every Tuesday")).toMatchObject({
-      kind: "refused",
-      notice: "This one can't be changed here.",
-    });
-
-    expect(screen.queryByText(/Heard/)).toBeNull();
-    expect(submitted(engine)).toEqual([]);
-    expect(routines.calls).toEqual([]);
-  });
-
   it("to a promise from a meeting: refused, and so is putting it aside, which it doesn't offer", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { engine, say } = await meetingWithPromise();
@@ -469,7 +439,7 @@ describe("a change said to a card Atlas put forward", () => {
       notice: "This one can't be put aside here.",
     });
 
-    await act(() => vi.advanceTimersByTimeAsync(5_100));
+    await undoRunsOut();
     expect(screen.queryByText(/Heard/)).toBeNull();
     expect(screen.getByRole("button", { name: /^Ask Atlas to do it/ })).toBeInTheDocument();
     expect(submitted(engine)).toEqual([]);
@@ -492,6 +462,7 @@ async function meetingWithPromise() {
       briefs_enabled: true,
       write_up_state: "ready",
       write_up_id: "write-up",
+      brief_state: "absent",
     },
   ];
   engine.calendar.records.set("buyer", {
@@ -573,6 +544,7 @@ it("a chat with a draft and one question waiting lights only the draft, the card
           question: "Which contract should it quote?",
           options: ["2025 MSA", "2023 order form"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });
@@ -584,7 +556,7 @@ it("a chat with a draft and one question waiting lights only the draft, the card
   await waitFor(() => expect(showingWords()).toEqual([EMAIL.summary]));
 });
 
-describe("a row opened in place takes the light (R46)", () => {
+describe("a row opened in place takes the light", () => {
   it("moves the light off a card lit by arrival and off every card, until a card is picked again", () => {
     arrive("card-stopping", true);
     expect(litNow(["card-stopping"], ["card-stopping"])).toBe("card-stopping");
@@ -600,7 +572,7 @@ describe("a row opened in place takes the light (R46)", () => {
   });
 });
 
-describe("a spoken verb and the lit card it was said to (F1)", () => {
+describe("a spoken verb and the lit card it was said to", () => {
   it("the light moved while the words were read: refused, nothing decided", async () => {
     const { user, say, engine } = await approvalsWithThree();
     await user.click(screen.getByRole("button", { name: rowOf(OLDER.summary) }));
@@ -608,12 +580,15 @@ describe("a spoken verb and the lit card it was said to (F1)", () => {
     await waitFor(() => expect($target.get()).toBe(OLDER.id));
     const read = engine.handlers["compose.app_act"];
     let answer: () => void = () => undefined;
-    engine.handlers["compose.app_act"] = (params, exchange) => {
-      answer = () => read(params, exchange);
-    };
+    const asked = new Promise<void>((heard) => {
+      engine.handlers["compose.app_act"] = (params, exchange) => {
+        answer = () => read(params, exchange);
+        heard();
+      };
+    });
     const said = say("send it");
     await waitFor(() => expect(engine.reader.asked).toEqual([]));
-    await new Promise((done) => setTimeout(done, 50));
+    await asked;
     act(() => show(EMAIL.id));
     answer();
     const outcome = await said;
@@ -649,7 +624,7 @@ describe("a spoken verb and the lit card it was said to (F1)", () => {
   });
 });
 
-describe("an arrival card that takes no verbs, beside other waiting cards (F7)", () => {
+describe("an arrival card that takes no verbs, beside other waiting cards", () => {
   const FAILED: ApprovalCard = {
     ...OLDER,
     id: "card-failed",

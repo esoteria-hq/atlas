@@ -4,6 +4,7 @@ import { useStore } from "@nanostores/react";
 import { cn } from "../../lib/utils";
 import { nextFrame } from "../../lib/timers";
 import { READ_COLUMN } from "../../components/page";
+import { OutOfDateNote } from "../../components/out-of-date";
 import { useShownReach } from "../../store/reach";
 import { useEffect, useState } from "react";
 import type { CanvasSelection } from "../../../contract/generated";
@@ -196,14 +197,10 @@ export function SessionPage() {
               </div>
               {started && <span className="sr-only">You asked Atlas</span>}
             </header>
-            {state.refreshWhenBack && shownReach !== "offline" && (
-              <p
-                role="status"
-                aria-label="Out of date"
-                className={cn(READ_COLUMN, "m-0 pb-3 text-meta text-ink-3")}
-              >
-                This may be out of date.
-              </p>
+            {/* The out-of-date words, quiet, and never beside the top bar's offline line (a loss is said
+            once a page); it goes once the chat is read again, with no press. */}
+            {(state.refreshWhenBack || job.outOfDate) && shownReach !== "offline" && (
+              <OutOfDateNote className={cn(READ_COLUMN, "pb-3")} />
             )}
             <SessionMessages
               sessionId={state.sessionId}

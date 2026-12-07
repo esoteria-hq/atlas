@@ -1,4 +1,6 @@
-"""While Forget everything runs, none of the engine's own background work runs."""
+"""While Forget everything runs, none of the engine's own background work runs
+(docs/adr/2026-11-09-forget-everything-holds-new-work.md,
+docs/adr/2026-11-09-engine-services-declare-what-they-need.md)."""
 
 import asyncio
 import hashlib

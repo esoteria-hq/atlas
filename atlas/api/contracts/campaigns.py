@@ -3,6 +3,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.campaign_types import CampaignMode, Requirement
+from atlas.work_areas import WorkArea
 
 
 class CampaignSequenceStep(BaseModel):
@@ -72,6 +73,9 @@ class CampaignView(BaseModel):
     status: str
     origin_task_id: str
     session_id: str
+    area: WorkArea | None = Field(
+        default=None, description="The work area of the chat it was made in; null for none."
+    )
     plan: CampaignPlanView
     skill_versions: dict[str, str]
     progress: CampaignProgressView

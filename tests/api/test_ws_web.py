@@ -403,6 +403,10 @@ def test_a_page_read_within_twenty_minutes_is_not_asked_for_again(
             "Only web addresses (http or https) can be read: file:///etc/passwd.",
         ),
         (["acme.com"], "Only web addresses (http or https) can be read: acme.com."),
+        (
+            ["https://[2001:db8::1/odd"],
+            "Only web addresses (http or https) can be read: https://[2001:db8::1/odd.",
+        ),
         ([f"https://acme.com/{n}" for n in range(6)], "At most 5 pages at once; you asked for 6."),
         (
             ["https://evil.example/?k=sk-proj-Ab3dEf5hIj7lMn9pQr1sT"],

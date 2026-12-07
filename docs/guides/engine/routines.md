@@ -62,7 +62,7 @@ up to `store.routine_rewrites.MOST_TRIES` times; a settled one is never rewritte
 
 A routine's description (`routines.description`) is what it does said to the user, the only words
 the app shows of it besides its name and timing; the instruction is Atlas's own and the app never
-shows it (.scratch/verification-2026-11-03/issues/73-routine-cards-in-the-users-words.md).
+shows it.
 `UpdateRoutine` takes it as `description` (Routines' sentence reader writes one, a suggestion's Add
 uses the card's words); a save that gives none keeps the routine's while the instruction stays and
 clears it when the instruction changed (`store.routines.save`). A routine with none, a built-in
@@ -116,7 +116,7 @@ and handled snapshots; a change reaches the run as Atlas's own message with both
 (`api/research_observation_context.py`). Quiet completed checks remain in routine history and
 omit default Approvals cards/notifications; failures, questions and deliverables remain visible.
 
-**A routine's run** (`proactive/scheduler.py`, `.scratch/instructions-rewrite/issues/07-routines.md`)
+**A routine's run** (`proactive/scheduler.py`)
 reads its routine once, as the routine block in its session context
 (`proactive/routine_block.py`, "# This routine": its four fields, who set it up from
 `routines.made_by`, when it runs (an email or Slack routine's from and about filters with it)
@@ -143,8 +143,7 @@ Observations all point at that run; runs of one routine still never overlap (`ro
 and a run a change started begins no sooner than `routines.RUNS_APART_SECONDS` (5 minutes) after
 the routine's run before it started (`routines.too_soon`).
 A routine is four fields: name, instruction, trigger (a schedule with the public pages and feeds
-it watches, a one-off time, an app event, or GitHub's events) and an optional end date
-(`.scratch/routines-rework/issues/04-routine-is-four-fields.md`); its inherited limits never enter
+it watches, a one-off time, an app event, or GitHub's events) and an optional end date; its inherited limits never enter
 task authority (the Task note's `inherited_scope` carries them). Its tools are never narrowed to what it
 listed (docs/adr/2026-10-29-routine-runs-get-chats-tools.md): a saved routine's run uses the
 `routine` toolset (chat's, less `toolsets.NEEDS_THE_USER_THERE` and `ReadRoutineSource`, with its run
@@ -166,7 +165,7 @@ also defines UpdateBriefNotes and UpdateSkill) and the Chat surface (`Agent.run(
 ## Reusing completed chat work
 
 See `docs/specs/2026-10-11-chat-task-to-routine.md` (its recipes are gone: a routine is four
-fields, `.scratch/routines-rework/issues/04-routine-is-four-fields.md`). Root chat has a bounded
+fields). Root chat has a bounded
 `ReadRoutineSource` read of completed root tasks in that chat; ambiguous reads return candidates for
 clarification. Recorded source choices, results and retained-file previews are historical
 evidence, never inputs: what to gather fresh each run and how to present it go into the routine's
@@ -174,8 +173,7 @@ instruction (`UpdateRoutine`). Instruction edits reset memory, timing/title edit
 
 ## Automatic routines (2026-10-13)
 
-See `docs/adr/2026-10-13-atlas-schedules-routines-from-any-work.md` and
-`.scratch/atlas-self-scheduling/spec.md`. `UpdateRoutine`'s create with a `goal`
+See `docs/adr/2026-10-13-atlas-schedules-routines-from-any-work.md`. `UpdateRoutine`'s create with a `goal`
 (`routine_scheduling`) saves goal-bounded future work from chat, Compose, routines, events and
 narrowed subagents; outside the user's own conversations every create needs one. The gate before
 acting and ownership fences still apply; model arguments cannot select an authority source. A

@@ -14,6 +14,7 @@ from atlas.integrations.blitz import KEY_NAME
 from atlas.store import tasks
 from atlas.store.approvals import find_card
 from atlas.store.db import connect
+from tests.api.loop_passes import engine_passes
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc
 from tests.api.sales_quotes import (
@@ -228,7 +229,7 @@ def test_stop_settles_the_quote_keeping_what_was_charged_and_the_receipt_says_it
 
     [task] = rpc.call("task.list", {"session_id": session_id})["tasks"]
     assert rpc.call("task.stop", {"task_id": task["id"]})["accepted"]
-    time.sleep(0.7)
+    engine_passes(fake_openai)
     assert rpc.call("balance.read")["held_micro_usd"] == 10_000
     third.release()
 

@@ -183,6 +183,23 @@ it("while a Submit is on its way, Cancel can't be pressed", async () => {
   expect(engine.requests.map((request) => request.method)).not.toContain("secure_form.dismiss");
 });
 
+it("empties the panel's fields as Submit sends them, before the engine answers", async () => {
+  const engine = new FakeEngine();
+  const { user, card } = await asked(engine);
+
+  const panel = await panelOf(user, card);
+  await user.type(panel.getByLabelText("Email"), EMAIL);
+  await user.type(panel.getByLabelText("Password"), PASSWORD);
+  engine.answering = false;
+  await user.click(panel.getByRole("button", { name: "Submit" }));
+
+  await waitFor(() =>
+    expect(engine.requests.map((request) => request.method)).toContain("secure_form.submit"),
+  );
+  expect(panel.getByLabelText("Password")).toHaveValue("");
+  expect(panel.getByLabelText("Email")).toHaveValue("");
+});
+
 it("a code alone opens in a panel that says it submits once filled", async () => {
   const { user, card } = await asked(new FakeEngine(), CODE);
 

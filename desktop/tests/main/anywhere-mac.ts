@@ -130,7 +130,7 @@ export class TestMac {
 
   /**
    * Spotlight's free-text search, loosely: every word in a file's words or name, case and accents
-   * aside.
+   * aside. Spotlight answers in no date order and its index may lag: bounds are the Mac's look.
    */
   private spotlight(): AnywhereSpotlight {
     return {

@@ -16,7 +16,7 @@ function stringsOf(source: string): string[] {
 }
 
 describe("the sites' words", () => {
-  it("are C1-R7's, once each", () => {
+  it("are each said once", () => {
     const words = Object.values(SITE_WORDS).map((w) => (typeof w === "function" ? w(2) : w));
     expect(new Set(words).size).toBe(words.length);
     expect(SITE_WORDS.files(1)).toBe("1 file changed");

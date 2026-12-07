@@ -25,16 +25,20 @@ class McpAppCard(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
     session_id: str
-    # The step that called the tool, so the card sits under that reply.
-    tool_call_id: str
-    # How the connection is named ("Company CRM"), and the tool that answered.
-    server: str
+    tool_call_id: str = Field(
+        description="The step that called the tool, so the card sits under that reply."
+    )
+    server: str = Field(
+        description='How the connection is named ("Company CRM"), and the tool that answered.'
+    )
     tool: str
-    # The `McpAppPage` it shows.
-    page_id: str
-    # What the tool was called with, and its MCP CallToolResult as the server sent it, which the
-    # app is told as it starts.
-    tool_input: dict[str, JsonValue]
+    page_id: str = Field(description="The `McpAppPage` it shows.")
+    tool_input: dict[str, JsonValue] = Field(
+        description=(
+            "What the tool was called with, and its MCP CallToolResult as the server sent "
+            "it, which the app is told as it starts."
+        )
+    )
     tool_result: dict[str, JsonValue]
 
 
@@ -62,11 +66,19 @@ class McpAppListResult(BaseModel):
 class McpAppCallParams(Keyed):
     model_config = ConfigDict(extra="forbid")
     card_id: str
-    # A tool of the card's connection, by name, and its arguments, as the app asked.
-    name: str = Field(min_length=1, max_length=256)
+    name: str = Field(
+        min_length=1,
+        max_length=256,
+        description=(
+            "A tool of the card's connection, by name, and its arguments, as the app asked."
+        ),
+    )
     arguments: dict[str, JsonValue]
-    # The user clicked in the app just before it asked: without that, nothing runs.
-    user_activated: bool
+    user_activated: bool = Field(
+        description=(
+            "The user clicked in the app just before it asked: without that, nothing runs."
+        )
+    )
 
 
 class McpAppCallResult(BaseModel):

@@ -1,14 +1,20 @@
-"""What Atlas suggests the user ask on a page (.scratch/atlas-suggestions/spec.md,
-.scratch/personal-suggestions/spec.md): the page as it asks (`page.suggest`), with its subject when
-it is one thing, and each suggestion's icon, the few words said over the window and the whole
-question it asks; and what the user was shown and picked of them, by the place they were shown in
-(`suggestion.shown`, `suggestion.picked`)."""
+"""What Atlas suggests the user ask on a page: the page as it asks (`page.suggest`), with its
+subject when it is one thing, and each suggestion's icon, the few words said over the window and
+the whole question it asks; and what the user was shown and picked of them, by the place they were
+shown in (`suggestion.shown`, `suggestion.picked`)."""
 
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.request_keys import Keyed
+
+# The most lines a page sends for its suggestions, and the longest its title, a suggestion's label
+# and the ask it picked may be: the window cuts what it sends to these.
+MOST_PAGE_LINES = 80
+LONGEST_PAGE_TITLE = 300
+LONGEST_SUGGESTION_LABEL = 80
+LONGEST_SUGGESTION_ASK = 500
 
 # The page-ask icons a suggestion may lead with: the store's `ICONS` (tests/api/
 # test_page_suggestions.py holds the two to one list).
@@ -36,10 +42,12 @@ class _Wire(BaseModel):
 
 class PageSuggestion(_Wire):
     icon: SuggestionIcon
-    # At most 40 characters: the words said over the window, in quotes on the page.
-    label: str
-    # The whole question or request it asks.
-    ask: str
+    label: str = Field(
+        description=(
+            "At most 40 characters: the words said over the window, in quotes on the page."
+        )
+    )
+    ask: str = Field(description="The whole question or request it asks.")
 
 
 # What a page that is one thing is about: a meeting by its id, a Rolodex page by its path
@@ -56,13 +64,23 @@ class PageSubject(_Wire):
 class SuggestedPage(_Wire):
     """What the page is and what it shows, as its ask sends it for the answer's ground."""
 
-    # What the page is, in a word or two: "person", "brief", "meeting", "people list".
-    kind: str = Field(min_length=1, max_length=60)
-    title: str = Field(max_length=300)
-    # What the page shows, in order, each line once.
-    lines: list[str] = Field(max_length=80)
-    # The one thing the page is, which the engine looks up in its own store; none on a list.
-    subject: PageSubject | None = None
+    kind: str = Field(
+        min_length=1,
+        max_length=60,
+        description=(
+            'What the page is, in a word or two: "person", "brief", "meeting", "people list".'
+        ),
+    )
+    title: str = Field(max_length=LONGEST_PAGE_TITLE)
+    lines: list[str] = Field(
+        max_length=MOST_PAGE_LINES, description="What the page shows, in order, each line once."
+    )
+    subject: PageSubject | None = Field(
+        default=None,
+        description=(
+            "The one thing the page is, which the engine looks up in its own store; none on a list."
+        ),
+    )
 
 
 class PageSuggestParams(_Wire):
@@ -70,8 +88,9 @@ class PageSuggestParams(_Wire):
 
 
 class PageSuggestResult(_Wire):
-    # Up to three; none when nothing on the page earns a suggestion.
-    asks: list[PageSuggestion]
+    asks: list[PageSuggestion] = Field(
+        description="Up to three; none when nothing on the page earns a suggestion."
+    )
 
 
 class SuggestionPlace(_Wire):
@@ -84,7 +103,7 @@ class SuggestionPlace(_Wire):
 
 
 # A suggestion's label as shown: 40 characters (the store's `LABEL_CHARS`), with room to spare.
-type SuggestionLabel = Annotated[str, Field(min_length=1, max_length=80)]
+type SuggestionLabel = Annotated[str, Field(min_length=1, max_length=LONGEST_SUGGESTION_LABEL)]
 # How the user picked a suggestion: its key clicked, or its words said over the window.
 type SuggestionPickedBy = Literal["click", "voice"]
 
@@ -101,8 +120,11 @@ class SuggestionPickedParams(Keyed):
 
     place: SuggestionPlace
     label: SuggestionLabel
-    # The whole question or request it asked.
-    ask: str = Field(min_length=1, max_length=500)
+    ask: str = Field(
+        min_length=1,
+        max_length=LONGEST_SUGGESTION_ASK,
+        description="The whole question or request it asked.",
+    )
     how: SuggestionPickedBy
 
 

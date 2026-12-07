@@ -234,6 +234,14 @@ describe("the coding job card", () => {
     expect(card).not.toHaveTextContent(/OpenCode|job-1|coding-jobs/);
   });
 
+  it("names a job on the user's Linux computer as on their computer, never their Mac", async () => {
+    await launched({ jobs: [{ where: "mac", computer: "computer", state: "working" }] });
+    const card = await theCard();
+
+    expect(card).toHaveTextContent("On your computer");
+    expect(card).not.toHaveTextContent("Mac");
+  });
+
   it("shows the pictures the job saved as tiles that open full size, and its files as chips", async () => {
     const engine = new FakeEngine();
     engine.publishedFiles.set("f-shot", {

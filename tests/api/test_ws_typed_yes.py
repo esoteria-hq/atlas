@@ -2,7 +2,6 @@
 card is showing counts as pressing Send"), over /ws with a scripted reviewer."""
 
 import json
-import time
 from typing import Any
 
 import pytest
@@ -15,7 +14,7 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 from tests.fakes.google_data import Mail
 from tests.fakes.reviewer import allowed, review, reviewed
-from tests.waits import HANG_GUARD
+from tests.waits import until
 
 type Json = dict[str, Any]
 
@@ -68,12 +67,11 @@ def _output(fake_openai: FakeOpenAI, call_id: str) -> Json:
 
 
 def _settled(rpc: Rpc, card_id: str) -> Json:
-    end = time.monotonic() + HANG_GUARD
-    card = _card(rpc, card_id)
-    while card["status"] in ("pending", "sending") and time.monotonic() < end:
-        time.sleep(0.05)
+    def settled() -> Json | None:
         card = _card(rpc, card_id)
-    return card
+        return None if card["status"] in ("pending", "sending") else card
+
+    return until(settled)
 
 
 def _card(rpc: Rpc, card_id: str) -> Json:

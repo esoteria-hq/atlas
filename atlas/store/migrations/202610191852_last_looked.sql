@@ -1,5 +1,4 @@
--- When Atlas last looked at each product of each connection
--- (.scratch/proactive-rounds/issues/07-rounds-dont-redo-work.md): a round that went over it, or a
+-- When Atlas last looked at each product of each connection: a round that went over it, or a
 -- Wake-up that read it for one change, each kind keeping its latest look. A round opens with them.
 -- `connection_id` is a connection's id, or `device:<id>` for one of the Mac's apps.
 CREATE TABLE last_looked (

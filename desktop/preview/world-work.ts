@@ -18,14 +18,25 @@ const hoursAgo = (hours: number) => Date.now() / 1000 - hours * 3600;
 /** Atlas's questions on its own work and Dana's routines, by the task asking. */
 export const WORK_QUESTIONS: Record<string, AskedQuestion[]> = {
   "prospect-run": [
-    { question: "Which region?", options: ["North America", "Europe"], answer_kind: "choice" },
-    { question: "Which segment?", options: ["Enterprise", "Mid-market"], answer_kind: "choice" },
+    {
+      question: "Which region?",
+      options: ["North America", "Europe"],
+      answer_kind: "choice",
+      presentation: "question",
+    },
+    {
+      question: "Which segment?",
+      options: ["Enterprise", "Mid-market"],
+      answer_kind: "choice",
+      presentation: "question",
+    },
   ],
   "globex-terms": [
     {
       question: "Marcus asked for the revised terms. Which contract should the reply follow?",
       options: ["2025 MSA", "2023 order form"],
       answer_kind: "choice",
+      presentation: "question",
     },
   ],
 };
@@ -46,6 +57,7 @@ function work(
     files: [],
     followups: [],
     discussion: [],
+    category: "answer",
     ...card,
   };
   engine.executions.set(id, made);

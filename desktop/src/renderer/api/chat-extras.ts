@@ -1,6 +1,7 @@
 // Old Atlas's chat pieces the engine backs one by one, each hidden until the engine says it backs
 // it.
 import { useQuery } from "@tanstack/react-query";
+import { useOutOfDate } from "../components/out-of-date";
 import { kept } from "./page-copy";
 import { useSources } from "./sources";
 
@@ -26,9 +27,14 @@ export function useChatExtras(): ChatExtras {
   return useQuery({ queryKey: EXTRAS_KEY, queryFn: () => sources.chatExtras() }).data ?? NO_EXTRAS;
 }
 
-/** Read again every few seconds while shown, as a session's marks change on their own; kept, so
- * the rail says a chat waits on the user before Atlas answers. */
-export function useSessionMarks(): Record<string, SessionMark> | null {
+/** Read again every few seconds while shown: a session's marks change on their own, as the
+ * meeting page's state does. Kept in the page copy, so a new window's rail says a chat waits on
+ * the user before Atlas answers. */
+export function useSessionMarks(): {
+  marks: Record<string, SessionMark> | null;
+  /** The marks' reads have kept failing, so they may be out of date. */
+  outOfDate: boolean;
+} {
   const sources = useSources();
   const on = useChatExtras().marks;
   const read = useQuery({
@@ -38,5 +44,6 @@ export function useSessionMarks(): Record<string, SessionMark> | null {
     ...kept,
     refetchInterval: on ? MARKS_EVERY_MS : false,
   });
-  return on ? (read.data ?? {}) : null;
+  const outOfDate = useOutOfDate([read]);
+  return { marks: on ? (read.data ?? {}) : null, outOfDate: on && outOfDate };
 }

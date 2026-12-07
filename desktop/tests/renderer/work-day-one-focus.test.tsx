@@ -65,7 +65,7 @@ async function salesArrived(user: Awaited<ReturnType<typeof openMainWindow>>["us
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
 }
 
-it("T2: on day one opened from the rail, a late read leaves focus on a rail chat row, and Return opens that chat", async () => {
+it("on day one opened from the rail, a late read leaves focus on a rail chat row, and Return opens that chat", async () => {
   const engine = dayOne();
   const trail = hold(engine, "trail.list");
   const { user } = await openMainWindow({ engine });
@@ -81,7 +81,7 @@ it("T2: on day one opened from the rail, a late read leaves focus on a rail chat
   await returnOpensAcmeAndStartsNothing(engine, user);
 });
 
-it("T6: on day one opened from the rail, needs read late leave focus on a rail chat row, and Return opens that chat", async () => {
+it("on day one opened from the rail, needs read late leave focus on a rail chat row, and Return opens that chat", async () => {
   const engine = dayOne();
   const needs = hold(engine, "approval.list");
   const { user } = await openMainWindow({ engine });
@@ -117,7 +117,7 @@ function fakeMenu() {
   };
 }
 
-it("T5: coming back to day one having left a start, touching nothing, puts focus on that start, not in the box", async () => {
+it("coming back to day one having left a start, touching nothing, puts focus on that start, not in the box", async () => {
   const engine = dayOne();
   const { send, menu } = fakeMenu();
   const { user } = await openMainWindow({ engine, bridge: { menu } });

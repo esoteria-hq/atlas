@@ -421,6 +421,7 @@ it("a helper's question set aside comes back with the toast's Undo", async () =>
           question: "Which region should Atlas look in?",
           options: ["Europe"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });
@@ -462,6 +463,7 @@ it("a helper's question whose Undo the engine refuses says it couldn't come back
           question: "Which region should Atlas look in?",
           options: ["Europe"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });

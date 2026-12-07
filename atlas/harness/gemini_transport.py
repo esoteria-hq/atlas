@@ -147,6 +147,7 @@ class GeminiTransport(OpenAITransport):
 
 
 def _recorded(body: dict[str, Any], model: str, scope: str) -> dict[str, Any]:
+    """The call as its Trace keeps it; `scope` isn't sent, as Gemini takes no prompt cache key."""
     return {
         "model": model,
         "instructions": body["systemInstruction"]["parts"][0]["text"],

@@ -1,7 +1,7 @@
 // window.atlas reads what main answers at once as main says it, and another shape as nothing read.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AtlasBridge } from "../../src/preload/bridge";
-import { DEFAULT_KEYS, type KeyChoices, keptKeyChoices } from "../../src/shared/keys";
+import { defaultKeys, type KeyChoices, keptKeyChoices } from "../../src/shared/keys";
 
 const answers = new Map<string, unknown>();
 const invocations: { channel: string; args: unknown[] }[] = [];
@@ -74,7 +74,7 @@ it("the computer waking reaches the window as main hears it", async () => {
   expect(stop).toBeTypeOf("function");
 });
 
-it("main's second Escape inside a view reaches the window on views:out (S31)", async () => {
+it("main's second Escape inside a view reaches the window on views:out", async () => {
   const atlas = await bridge();
   let out = 0;
   const stop = atlas.views?.onOut(() => (out += 1));
@@ -85,7 +85,7 @@ it("main's second Escape inside a view reaches the window on views:out (S31)", a
   expect(stop).toBeTypeOf("function");
 });
 
-it("the window gives the menu its Go list on menu:set-go (S3)", async () => {
+it("the window gives the menu its Go list on menu:set-go", async () => {
   const atlas = await bridge();
   atlas.menu?.setGo([{ page: "sales", label: "Sales", key: "4" }]);
   expect(told.at(-1)).toEqual({
@@ -144,9 +144,9 @@ describe("what main answers at once", () => {
   });
 
   it("no keys from main, or keys in another shape, are the default keys", async () => {
-    expect((await bridge()).keys.now()).toEqual(DEFAULT_KEYS);
+    expect((await bridge()).keys.now()).toEqual(defaultKeys(process.platform));
     answers.set("atlas:keys-now", "fn");
-    expect((await bridge()).keys.now()).toEqual(DEFAULT_KEYS);
+    expect((await bridge()).keys.now()).toEqual(defaultKeys(process.platform));
   });
 
   it("the saved drafts with their attachments, as main read them", async () => {

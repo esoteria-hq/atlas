@@ -11,7 +11,7 @@ from contextlib import closing
 import httpx2
 import pytest
 
-from atlas.api import engine_work, routine_monitoring
+from atlas.api import routine_monitoring
 from atlas.store import routines, tasks
 from atlas.store.db import connect, transaction
 from tests.api.cloud_computers import name_cloud_computer
@@ -232,9 +232,10 @@ def test_a_reply_scripted_just_after_the_test_makes_a_run_due_waits_for_it(
     settle = fake_openai.settle
     assert isinstance(settle, Settle)
     until(lambda: settle.engine.ended)
-    monkeypatch.setattr(engine_work, "PASS_EVERY", 1.0)
+    pipeline = _saved_routine(rpc, "Pipeline", "Review the pipeline")
     fake_openai.reply("Reviewed the pipeline.")
-    _started_routine(rpc)
+    _ready_until_passes_after_scripting(monkeypatch, fake_openai, pipeline, passes=1)
+    rpc.call("routine.run", {"routine_id": pipeline})
 
     fake_openai.reply("Acme renews on Friday.")
 

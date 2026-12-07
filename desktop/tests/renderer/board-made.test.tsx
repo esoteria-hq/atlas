@@ -1,17 +1,23 @@
-// `Made`: a piece from a chat started on this area is drawn with Make's own tile; a sheet goes to
-// `Lists`.
+// `Made`: a piece the engine says is this area's is drawn with Make's own tile; one another area
+// holds is not; a sheet goes to `Lists`, never both; on Sales a campaign's chat counts as Sales'
+// when the engine names no area.
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { boardShelves, BoardView } from "../../src/renderer/app/work/board";
 import { createNavigator } from "../../src/renderer/store/nav";
-import { campaign, doc, draw, emptyReads, file, NOW, started } from "./board-fixtures";
+import { campaign, doc, draw, emptyReads, file, NOW } from "./board-fixtures";
+
+// A campaign's chat, which the engine places in Sales.
+const SALES = { area: "sales" as const };
 
 describe("Made", () => {
-  it("draws a piece from a chat started on this area, as Make's own tile", () => {
+  it("draws a piece the engine says is this area's, as Make's own tile", () => {
     const reads = emptyReads("marketing", {
-      started: [started("s", "marketing", "chat-m")],
-      files: [file("deck", "Launch deck.pptx", "chat-m"), file("other", "Plan.pptx", "chat-x")],
+      files: [
+        file("deck", "Launch deck.pptx", "chat-m", { area: "marketing" }),
+        file("other", "Plan.pptx", "chat-x", { area: "sales" }),
+      ],
     });
     const { container } = draw(
       <BoardView reads={reads} shelves={boardShelves(reads)} offline={false} arrived={new Set()} />,
@@ -20,30 +26,34 @@ describe("Made", () => {
     expect([...made].map((tile) => tile.getAttribute("data-piece"))).toEqual(["deck"]);
   });
 
-  it("leaves out a piece from another area's chat", () => {
-    const files = [file("deck", "Launch deck.pptx", "chat-m")];
+  it("leaves out a piece another area holds", () => {
+    const files = [file("deck", "Launch deck.pptx", "chat-m", { area: "marketing" })];
     const finance = emptyReads("finance", {
-      started: [started("s", "finance", "chat-f")],
       files,
     });
     expect(boardShelves(finance).made).toEqual([]);
   });
 
-  it("puts a sheet in Lists and never in Made; a campaign's chat is Sales'", () => {
+  it("puts a sheet in Lists and never in Made", () => {
     const reads = emptyReads("sales", {
       campaigns: [campaign("c1")],
-      files: [file("sheet", "Leads.xlsx", "chat-c1"), file("deck", "Pitch.pptx", "chat-c1")],
+      files: [
+        file("sheet", "Leads.xlsx", "chat-c1", SALES),
+        file("deck", "Pitch.pptx", "chat-c1", SALES),
+      ],
     });
     const shelves = boardShelves(reads);
     expect(shelves.lists.map((p) => p.id)).toEqual(["sheet"]);
     expect(shelves.made.map((p) => p.id)).toEqual(["deck"]);
   });
 
-  it("puts a sheet on Finance in Made as one List tile, with or without a row, never in Reads (S-23)", () => {
-    for (const documents of [[], [doc("cash-doc", { session: "chat-f", file: "cash" })]]) {
+  it("puts a sheet on Finance in Made as one List tile, with or without a row, never in Reads", () => {
+    for (const documents of [
+      [],
+      [doc("cash-doc", { session: "chat-f", area: "finance", file: "cash" })],
+    ]) {
       const reads = emptyReads("finance", {
-        started: [started("s", "finance", "chat-f")],
-        files: [file("cash", "Cash.xlsx", "chat-f")],
+        files: [file("cash", "Cash.xlsx", "chat-f", { area: "finance" })],
         documents,
       });
       const shelves = boardShelves(reads);
@@ -66,8 +76,7 @@ describe("Made", () => {
     const user = userEvent.setup();
     const navigator = createNavigator();
     const reads = emptyReads("marketing", {
-      started: [started("s", "marketing", "chat-m")],
-      files: [file("deck", "Launch deck.pptx", "chat-m")],
+      files: [file("deck", "Launch deck.pptx", "chat-m", { area: "marketing" })],
     });
     draw(
       <BoardView reads={reads} shelves={boardShelves(reads)} offline={false} arrived={new Set()} />,
@@ -76,13 +85,12 @@ describe("Made", () => {
     await user.click(screen.getByRole("button", { name: /^Launch deck.pptx/ }));
     expect(navigator.$nav.get()).toMatchObject({ section: "make", view: { piece: "deck" } });
   });
-  it("draws a written document with no document row in Made, once, as a cover (S-22)", () => {
+  it("draws a written document with no document row in Made, once, as a cover", () => {
     const reads = emptyReads("marketing", {
-      started: [started("s", "marketing", "chat-m")],
       files: [
-        file("pic", "Banner.png", "chat-m"),
-        file("plan", "Launch plan.doc.md", "chat-m"),
-        file("notes", "Call notes.md", "chat-m", { kind: "markdown" }),
+        file("pic", "Banner.png", "chat-m", { area: "marketing" }),
+        file("plan", "Launch plan.doc.md", "chat-m", { area: "marketing" }),
+        file("notes", "Call notes.md", "chat-m", { area: "marketing", kind: "markdown" }),
       ],
     });
     const shelves = boardShelves(reads);
@@ -93,19 +101,18 @@ describe("Made", () => {
 
   it("puts no id in two shelves", () => {
     const reads = emptyReads("marketing", {
-      started: [started("s", "marketing", "chat-m")],
       files: [
-        file("pic", "Banner.png", "chat-m"),
-        file("deck", "Launch deck.pptx", "chat-m"),
-        file("plan", "Launch plan.doc.md", "chat-m"),
-        file("brief", "Brief.doc.md", "chat-m"),
-        file("sheet", "Leads.xlsx", "chat-m"),
+        file("pic", "Banner.png", "chat-m", { area: "marketing" }),
+        file("deck", "Launch deck.pptx", "chat-m", { area: "marketing" }),
+        file("plan", "Launch plan.doc.md", "chat-m", { area: "marketing" }),
+        file("brief", "Brief.doc.md", "chat-m", { area: "marketing" }),
+        file("sheet", "Leads.xlsx", "chat-m", { area: "marketing" }),
       ],
       documents: [
-        doc("deck-doc", { session: "chat-m", file: "deck" }),
-        doc("plan-doc", { session: "chat-m", file: "plan" }),
-        doc("sheet-doc", { session: "chat-m", file: "sheet" }),
-        doc("loose", { session: "chat-m" }),
+        doc("deck-doc", { session: "chat-m", area: "marketing", file: "deck" }),
+        doc("plan-doc", { session: "chat-m", area: "marketing", file: "plan" }),
+        doc("sheet-doc", { session: "chat-m", area: "marketing", file: "sheet" }),
+        doc("loose", { session: "chat-m", area: "marketing" }),
       ],
     });
     const shelves = boardShelves(reads);
@@ -122,11 +129,10 @@ describe("Made", () => {
 
   it("shows a deck the engine also lists as a document once, in Made", () => {
     const reads = emptyReads("finance", {
-      started: [started("s", "finance", "chat-f")],
-      files: [file("deck", "Cash view.pptx", "chat-f")],
+      files: [file("deck", "Cash view.pptx", "chat-f", { area: "finance" })],
       documents: [
-        doc("deck-doc", { session: "chat-f", file: "deck" }),
-        doc("read", { session: "chat-f" }),
+        doc("deck-doc", { session: "chat-f", area: "finance", file: "deck" }),
+        doc("read", { session: "chat-f", area: "finance" }),
       ],
     });
     const shelves = boardShelves(reads);
@@ -137,16 +143,16 @@ describe("Made", () => {
   it("shows a campaign's sheet once, in Lists, even when it is listed as a document", () => {
     const reads = emptyReads("sales", {
       campaigns: [campaign("c1")],
-      files: [file("sheet", "Leads.xlsx", "chat-c1")],
-      documents: [doc("sheet-doc", { session: "chat-c1", file: "sheet" })],
+      files: [file("sheet", "Leads.xlsx", "chat-c1", SALES)],
+      documents: [doc("sheet-doc", { session: "chat-c1", file: "sheet", ...SALES })],
     });
     expect(boardShelves(reads).lists.map((p) => p.id)).toEqual(["sheet"]);
   });
 
-  it("draws a picture whose bytes cannot be read as Make's cover, never an empty cell (F3, E-3)", async () => {
+  it("draws a picture whose bytes cannot be read as Make's cover, never an empty cell", async () => {
     const reads = emptyReads("sales", {
       campaigns: [campaign("c1")],
-      files: [file("pic", "Globex renewal banner.png", "chat-c1")],
+      files: [file("pic", "Globex renewal banner.png", "chat-c1", SALES)],
     });
     const { container } = draw(
       <BoardView reads={reads} shelves={boardShelves(reads)} offline={false} arrived={new Set()} />,
@@ -157,13 +163,18 @@ describe("Made", () => {
     expect(container.querySelector("[data-shelf=made]")).toHaveTextContent("Globex renewal banner");
   });
 
-  it("puts pictures first, then the newest (A-R37)", () => {
+  it("puts pictures first, then the newest", () => {
     const reads = emptyReads("marketing", {
-      started: [started("s", "marketing", "chat-m")],
       files: [
-        file("deck-new", "Launch deck.pptx", "chat-m", { created_at: NOW / 1000 - 60 }),
-        file("pic-old", "Banner.png", "chat-m", { created_at: NOW / 1000 - 86_400 }),
-        file("pic-new", "Ad.png", "chat-m", { created_at: NOW / 1000 - 3_600 }),
+        file("deck-new", "Launch deck.pptx", "chat-m", {
+          area: "marketing",
+          created_at: NOW / 1000 - 60,
+        }),
+        file("pic-old", "Banner.png", "chat-m", {
+          area: "marketing",
+          created_at: NOW / 1000 - 86_400,
+        }),
+        file("pic-new", "Ad.png", "chat-m", { area: "marketing", created_at: NOW / 1000 - 3_600 }),
       ],
     });
     expect(boardShelves(reads).made.map((p) => p.id)).toEqual(["pic-new", "pic-old", "deck-new"]);

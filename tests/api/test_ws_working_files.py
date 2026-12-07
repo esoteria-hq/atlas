@@ -108,10 +108,12 @@ def test_a_file_the_user_sent_is_copied_into_the_uploads_folder(
     assert no_card(events)
 
 
+@pytest.mark.parametrize("in_words", [False, True], ids=["marked taken", "in words, as on 0.1.10"])
 def test_a_name_already_in_the_uploads_folder_gets_a_number(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer, in_words: bool
 ) -> None:
     name_cloud_computer()
+    fake_cloud_computer.taken_in_words = in_words
     fake_cloud_computer.file("~/uploads/prices.csv", b"last week's prices")
     session = rpc.call("session.create")["session_id"]
     prices = upload(rpc, session, "prices.csv", PRICES, "text/csv", chunk=16)

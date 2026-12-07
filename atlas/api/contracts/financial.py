@@ -1,8 +1,9 @@
 """Prepared-card financial assessments and the two canonical Home totals."""
 
-from typing import Literal
-
 from pydantic import BaseModel, ConfigDict, Field
+
+from atlas.api.contracts.worth import Book, ProductivityCategory, WorthTallyParams
+from atlas.work_areas import WorkArea
 
 
 class FinancialExplanation(BaseModel):
@@ -20,7 +21,7 @@ class FinancialExplanation(BaseModel):
 class FinancialRecognition(BaseModel):
     model_config = ConfigDict(extra="forbid")
     event_id: str
-    book: Literal["grow", "save"]
+    book: Book
     currency: str
     allocation: str
     coverage_start: float | None = None
@@ -38,7 +39,7 @@ class FinancialView(BaseModel):
     revision: int
     assessed_revision: int | None
     eligible: bool
-    category: Literal["grow", "save", "answer"] | None
+    category: ProductivityCategory | None
     amount_cents: int | None
     currency: str | None
     aggregate_cents: int | None = None
@@ -52,9 +53,15 @@ class FinancialView(BaseModel):
 
 class FinancialFigure(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    book: Literal["grow", "save"]
+    book: Book
     currency: str
     amount_cents: int
+
+
+class FinancialSummaryParams(WorthTallyParams):
+    """The month's money; with `area`, only the money of that work area's work."""
+
+    area: WorkArea | None = None
 
 
 class FinancialSummary(BaseModel):
@@ -74,7 +81,7 @@ class FinancialChangedPayload(BaseModel):
 class FinancialEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
-    category: Literal["grow", "save", "answer"]
+    category: ProductivityCategory
     currency: str | None
     amount_cents: int | None
     aggregate_cents: int | None

@@ -1,5 +1,6 @@
 """The 13 apps reached through their own MCP servers."""
 
+import json
 from datetime import timedelta
 from urllib.parse import urlsplit
 
@@ -7,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas import paths
+from atlas.integrations.tokens import read_private
 from tests.api.apollo_chat import run_tool
 from tests.api.app_sign_ins import connect_app, query, start
 from tests.api.rpc import Rpc, RpcError
@@ -108,7 +110,7 @@ def test_asana_signs_in_as_esoterias_app_registering_nothing_and_keeping_no_secr
     assert query(url)["client_id"] == client_id
     assert asana.registrations == []
     assert (exchange.form["client_id"], exchange.form["client_secret"]) == (client_id, secret)
-    kept = paths.sign_in_registration("asana").read_text()
+    kept = json.dumps(read_private(paths.sign_in_registration("asana")))
     assert client_id in kept and secret not in kept
     [connection] = rpc.call("connection.list")["connections"]
     assert connection["state"] == "connected"
@@ -186,7 +188,7 @@ def test_canva_signs_in_as_esoterias_app_and_keeps_each_refresh_token_it_is_give
     assert first.form["refresh_token"] != second.form["refresh_token"]
     assert (second.form["client_id"], second.form["client_secret"]) == (client_id, secret)
     assert [r["response"] for r in results] == [{"items": [{"title": "Acme pitch"}]}] * 2
-    assert secret not in paths.sign_in_registration("canva").read_text()
+    assert secret not in json.dumps(read_private(paths.sign_in_registration("canva")))
 
 
 def test_atlassians_tools_are_asked_for_by_name_rather_than_through_its_run_anything_tools(

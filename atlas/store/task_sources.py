@@ -95,7 +95,7 @@ def _reference(
     except OSError:
         logger.exception("couldn't save %s; retained in the database instead", label)
         return _retained(database, task, label, text, now=now, head=head, tail=tail)
-    path = f"saved/{saved.name}.txt"
+    path = saved_results.saved_path(saved.name)
     size = f"{len(text):,} characters, {len(saved.lines):,} lines"
     header = f"[Saved result: {label}; {path}; {size}."
     if not head:
@@ -148,13 +148,13 @@ def _retained(
             (source_id, task.id, label, text, now, sources_json(current_sources())),
         )
     header = f"[Saved result: {label}; source_id={source_id}; {len(text)} characters."
-    reading = f"Read with path saved/{source_id}.txt reads any part.]"
+    reading = f"Read with path {saved_results.saved_path(source_id)} reads any part.]"
     if not head:
         return f"{header} None of it is shown here; {reading}"
     return (
         f"{header} Only the start and the end are below; {reading}\n"
         + text[:head]
-        + f"\n[Middle left out; read it from saved/{source_id}.txt]\n"
+        + f"\n[Middle left out; read it from {saved_results.saved_path(source_id)}]\n"
         + (text[-tail:] if tail else "")
     )
 

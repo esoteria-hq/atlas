@@ -1,33 +1,49 @@
 // People in the Rolodex's words: days, going cold, due dates, money and names.
 import { preciseMoney } from "../../../shared/money";
+import { dayKeyIn, inSentence } from "../../lib/time";
 import type { Person } from "../../api/people";
 
 const DAY_MS = 86_400_000;
 export const QUIET_DAYS = 12;
 
-export function daysSince(iso: string | null | undefined, now: number): number | null {
-  const t = iso ? Date.parse(iso) : Number.NaN;
-  return Number.isFinite(t) ? Math.max(0, Math.floor((now - t) / DAY_MS)) : null;
+/** Days on the user's calendar from `day` (YYYY-MM-DD) to their day at `now`, as the engine counts
+ * them: in `zone`, the user's time zone, when given, else on this computer's clock; null for no
+ * day. */
+export function daysSince(
+  day: string | null | undefined,
+  now: number,
+  zone: string | null | undefined,
+): number | null {
+  const then = Date.parse(`${(day ?? "").slice(0, 10)}T00:00:00Z`);
+  if (!Number.isFinite(then)) return null;
+  const today = Date.parse(`${dayKeyIn(now, zone)}T00:00:00Z`);
+  return Math.max(0, (today - then) / DAY_MS);
 }
 
-export function dayLabel(iso: string | null | undefined, now: number): string {
-  if (!iso) return "";
-  const day = new Date(iso);
-  if (Number.isNaN(day.getTime())) return "";
-  const today = new Date(now);
-  const same = (a: Date, b: Date) =>
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate();
-  if (same(day, today)) return "Today";
-  if (same(day, new Date(now - DAY_MS))) return "Yesterday";
-  const md = day.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  return day.getFullYear() === today.getFullYear() ? md : `${md} ${day.getFullYear()}`;
+export function dayLabel(
+  day: string | null | undefined,
+  now: number,
+  zone: string | null | undefined,
+): string {
+  const key = (day ?? "").slice(0, 10);
+  const at = Date.parse(`${key}T12:00:00Z`);
+  if (Number.isNaN(at)) return "";
+  const today = dayKeyIn(now, zone);
+  if (key === today) return "Today";
+  if (daysSince(key, now, zone) === 1) return "Yesterday";
+  const md = new Date(at).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+  return key.slice(0, 4) === today.slice(0, 4) ? md : `${md} ${key.slice(0, 4)}`;
 }
-
-export function dayWord(iso: string | null | undefined, now: number): string {
-  const label = dayLabel(iso, now);
-  return label === "Today" || label === "Yesterday" ? label.toLowerCase() : label;
+export function dayWord(
+  day: string | null | undefined,
+  now: number,
+  zone: string | null | undefined,
+): string {
+  return inSentence(dayLabel(day, now, zone));
 }
 
 export function dueWords(day: string | null | undefined, now: number): string | null {

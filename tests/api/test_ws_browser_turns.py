@@ -12,7 +12,7 @@ from tests.api.tool_runs import Json, browse_heard, in_computer_use, run_tool, s
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, Hold, Part, ToolCall
 from tests.fakes.side_calls import is_side_call
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 
 @pytest.fixture(autouse=True)
@@ -150,13 +150,9 @@ def test_a_stopped_run_lets_go_of_the_browser_too(
 
     stop(rpc, session_id)
 
-    deadline = time.monotonic() + HANG_GUARD
-    while "/browser/release" not in [r.path for r in fake_cloud_computer.requests[before:]]:
-        assert time.monotonic() < deadline, "the stopped Subagent never let go of the browser"
-        time.sleep(0.05)
-    [release] = [r for r in fake_cloud_computer.requests[before:] if r.path == "/browser/release"][
-        :1
-    ]
+    [release, *_] = until(
+        lambda: [r for r in fake_cloud_computer.requests[before:] if r.path == "/browser/release"]
+    )
     assert release.body["session_id"] == session_id
 
 
@@ -173,7 +169,4 @@ def test_stop_ends_a_wait_for_the_browser(
     while not (said := chat_ended(events, session_id)):
         events += rpc.events_until_complete(session_id=session_id)
     assert said == ["interrupted"]
-    deadline = time.monotonic() + HANG_GUARD
-    while subagent(rpc)["status"] != "stopped":
-        assert time.monotonic() < deadline, subagent(rpc)
-        time.sleep(0.05)
+    until(lambda: subagent(rpc)["status"] == "stopped")

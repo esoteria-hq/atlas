@@ -48,6 +48,8 @@ const BUY: ApprovalCard = {
   proposed_at: 1_791_558_000,
   click_only: true,
   yes_word: "Buy",
+  place: "approvals",
+  category: "answer",
 };
 
 async function shown(card: ApprovalCard) {

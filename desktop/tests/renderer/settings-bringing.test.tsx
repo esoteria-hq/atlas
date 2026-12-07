@@ -1,5 +1,5 @@
 // Settings › What Atlas brings you.
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { FakeSettings } from "./fake-settings";
@@ -11,7 +11,7 @@ const ACME = "The user answers Acme's procurement mail the same day.";
 function seeded(): FakeEngine {
   const engine = new FakeEngine();
   Object.assign(engine.bringing.page, {
-    standing_checks: ["Watch for any charge over $100"],
+    standing_checks: [{ check: "Watch for any charge over $100", area: null }],
     preferences: ["You want nothing about newsletters."],
     lessons: [
       {
@@ -87,6 +87,41 @@ describe("Settings › What Atlas brings you", () => {
     expect(keysOf(engine, "bringing.set_level")).toHaveLength(1);
   });
 
+  it("takes one change at a time: a press while a change lands does nothing", async () => {
+    const engine = seeded();
+    const setLevel = engine.handlers["bringing.set_level"];
+    let land = () => {};
+    engine.handlers["bringing.set_level"] = (params, exchange) => {
+      land = () => setLevel(params, exchange);
+    };
+    const { user, section } = await openBringing(engine);
+    const quiet = within(section).getByRole("radio", { name: /^Quiet/ });
+    const eager = within(section).getByRole("radio", { name: /^Eager/ });
+    const removeCheck = within(part(section, "What Atlas watches for you")).getByRole("button", {
+      name: "Remove Watch for any charge over $100",
+    });
+    const sent = () =>
+      engine.requests.filter(
+        (request) => request.method.startsWith("bringing.") && request.method !== "bringing.read",
+      ).length;
+
+    await user.click(quiet);
+    await waitFor(() => expect(sent()).toBe(1));
+    await user.click(eager);
+    await user.click(removeCheck);
+    expect(sent()).toBe(1);
+
+    act(() => land());
+    await waitFor(() => expect(quiet).toHaveAttribute("aria-checked", "true"));
+    await user.click(removeCheck);
+    await waitFor(() =>
+      expect(engine.bringing.changes.map((change) => change.method)).toEqual([
+        "bringing.set_level",
+        "bringing.remove_check",
+      ]),
+    );
+  });
+
   it("saves the hours and the number together", async () => {
     const engine = seeded();
     const { user, section } = await openBringing(engine);
@@ -139,6 +174,36 @@ describe("Settings › What Atlas brings you", () => {
     ]);
     expect(keysOf(engine, "bringing.add_check")).toHaveLength(1);
     expect(keysOf(engine, "bringing.remove_check")).toHaveLength(1);
+  });
+
+  it("lists an area's check under its area, and Remove takes out that area's", async () => {
+    const engine = seeded();
+    engine.bringing.page.standing_checks.push({
+      check: "Watch Fieldline's pricing page",
+      area: "marketing",
+    });
+    const { user, section } = await openBringing(engine);
+    const checks = part(section, "What Atlas watches for you");
+
+    const row = (await within(checks).findByText("Watch Fieldline's pricing page")).closest("li");
+    expect(row).toHaveTextContent("Marketing");
+    const plain = within(checks).getByText("Watch for any charge over $100").closest("li");
+    expect(plain).not.toHaveTextContent("Marketing");
+    await user.click(
+      within(checks).getByRole("button", {
+        name: "Remove Watch Fieldline's pricing page, in Marketing",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(within(checks).queryByText("Watch Fieldline's pricing page")).toBeNull(),
+    );
+    expect(engine.bringing.changes).toEqual([
+      {
+        method: "bringing.remove_check",
+        params: { check: "Watch Fieldline's pricing page", area: "marketing" },
+      },
+    ]);
   });
 
   it("shows what Atlas noticed with its record, and Correct sends the user's words", async () => {

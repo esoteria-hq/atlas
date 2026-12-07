@@ -1,6 +1,11 @@
-"""A downloaded Atlas connecting Slack through Esoteria's desktop app built into it."""
+"""A downloaded Atlas connecting Slack through Esoteria's desktop app built into it: Connect alone
+on the Connectors list; Slack's page with the built-in client, PKCE and Atlas's user scopes,
+returning to Esoteria's https page, which sends the browser on to the engine's port the state
+carries; the exchange by the client ID and PKCE's verifier with no secret; a token that never
+expires, whose tools work; the user's own token taking over a workspace and Connect staying once
+it is removed; Esoteria's hosted client winning over the built-in one; and a sign-in the app
+relays from another computer sent on to the relay's port."""
 
-import json
 import re
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
@@ -16,6 +21,7 @@ from fastapi.testclient import TestClient
 from atlas.api.app import create_app
 from atlas.integrations.providers import Providers, providers_from_config
 from atlas.integrations.slack import SLACK_SCOPES
+from atlas.integrations.tokens import read_private
 from tests.api.rep_client import browser_beside, rep_client
 from tests.api.rpc import Rpc
 from tests.api.slack_cards import ESOTERIA, ROWAN, TEAM
@@ -28,7 +34,7 @@ from tests.fakes.key_file import hold_clients
 type Json = dict[str, Any]
 
 SOCKET = "ws://127.0.0.1:8700/ws"
-BOUNCE = "https://atlas.esoteria.ai/slack/return"
+BOUNCE = "https://esoteria.ai/api/slack/return"
 STATE = re.compile(r"v1\.[a-z][a-z0-9-]*\.[0-9a-f]{64}\.8700")
 
 
@@ -70,8 +76,8 @@ def _slack(rpc: Rpc) -> Json:
     return next(c for c in rpc.call("connector.list")["connectors"] if c["id"] == "slack")
 
 
-def _consent(rpc: Rpc) -> tuple[str, dict[str, str]]:
-    url: str = rpc.call("connection.start", {"provider": "slack"})["url"]
+def _consent(rpc: Rpc, **relayed: int) -> tuple[str, dict[str, str]]:
+    url: str = rpc.call("connection.start", {"provider": "slack", **relayed})["url"]
     parts = urlsplit(url)
     return f"{parts.scheme}://{parts.netloc}{parts.path}", dict(parse_qsl(parts.query))
 
@@ -137,7 +143,7 @@ def test_the_bounce_back_connects_by_the_client_id_and_verifier_with_no_secret(
         "rowan@example.com",
         "Esoteria",
     )
-    stored = json.loads((isolated_home / "credentials" / f"{connection['id']}.json").read_text())
+    stored = read_private(isolated_home / "credentials" / f"{connection['id']}.json")
     assert (stored["refresh_token"], stored["expires_at"]) == ("", None)
 
 
@@ -198,7 +204,7 @@ def test_the_users_own_token_takes_over_the_workspace_and_connect_stays_once_it_
     own_token = fake_slack.install(ESOTERIA, ROWAN)
 
     own = rpc.call("connector.own_app.connect", {"provider": "slack", "token": own_token})
-    stored = json.loads((isolated_home / "credentials" / f"{built['id']}.json").read_text())
+    stored = read_private(isolated_home / "credentials" / f"{built['id']}.json")
     rpc.call("connection.remove", {"connection_id": built["id"]})
     slack = _slack(rpc)
     _, again = _consent(rpc)
@@ -234,3 +240,14 @@ def test_with_no_built_in_app_slack_asks_for_the_users_own_token(
 
     assert slack["offered"] is False
     assert (slack["own_app"]["kind"], slack["own_app"]["built_in"]) == ("token", False)
+
+
+def test_a_sign_in_the_app_relays_has_esoterias_page_send_the_browser_to_the_relays_port(
+    engine: tuple[TestClient, Rpc],
+) -> None:
+    _, rpc = engine
+
+    _, consent = _consent(rpc, relay_port=53123)
+
+    assert consent["redirect_uri"] == BOUNCE
+    assert re.fullmatch(r"v1\.[a-z][a-z0-9-]*\.[0-9a-f]{64}\.53123", consent["state"])

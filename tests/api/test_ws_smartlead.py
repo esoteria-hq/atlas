@@ -14,6 +14,7 @@ from atlas.store.card_headings import action_words
 from tests.api.apollo_chat import run_tool
 from tests.api.rpc import Rpc
 from tests.api.slack_cards import card_of, decide, updates_until_settled
+from tests.credential_files import files_holding
 from tests.fakes.fake_mcp_vendor import VendorUser
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.fake_rest_vendor import ApiCall, FakeRestVendor
@@ -46,10 +47,6 @@ def add_key(rpc: Rpc, key: str) -> Json:
 def tile(rpc: Rpc) -> Json | None:
     connectors = rpc.call("connector.list")["connectors"]
     return next((c for c in connectors if c["id"] == "smartlead"), None)
-
-
-def files_holding(home: Path, secret: bytes) -> list[Path]:
-    return [path for path in home.rglob("*") if path.is_file() and secret in path.read_bytes()]
 
 
 def test_smartlead_is_switched_off_missing_from_the_page_and_its_key_refused_unsent(

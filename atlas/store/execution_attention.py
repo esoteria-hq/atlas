@@ -180,12 +180,16 @@ def _dismiss(
         execution_cards.came_or_went(database, task_id)
 
 
-def withdraw(database: sqlite3.Connection, task_id: str, now: float, reason: str) -> list[str]:
-    """Atlas withdraws the card for `reason`: its work stops first, then it is dismissed. Returns
-    the tasks the caller lets go, any whose draft still waits included
-    (docs/adr/2026-11-11-a-draft-ends-with-its-card-and-is-never-redone.md). ValueError, changing
-    nothing, when it can't be dismissed."""
+def withdraw(
+    database: sqlite3.Connection, task_id: str, now: float, reason: str
+) -> list[str] | None:
+    """Atlas withdraws the card for `reason`: its work stops first, so nothing holds it, then it is
+    dismissed. Returns the tasks the caller lets go, any whose draft still waits included
+    (docs/adr/2026-11-11-a-draft-ends-with-its-card-and-is-never-redone.md); None, changing
+    nothing, for a card no longer kept, which has nothing left to take off Home."""
     with transaction(database):
+        if _still_kept(database, task_id) is None:
+            return None
         stuck = [task_id] if stuck_cards.find(database, task_id) is not None else []
         unfinished = [
             work
@@ -196,7 +200,7 @@ def withdraw(database: sqlite3.Connection, task_id: str, now: float, reason: str
         for work in dict.fromkeys([*stuck, *unfinished]):
             stopped += tasks.stop(database, work, now=now, cancel_routines=False)
         stuck_cards.stopped(database, stopped, now)
-        dismiss(database, task_id, now, withdrawn_reason=reason)
+        _dismiss(database, task_id, now, reason)
     return list(dict.fromkeys([*stopped, *execution_cards.holding_drafts(database, task_id)]))
 
 
@@ -217,14 +221,8 @@ def bring_back(database: sqlite3.Connection, task_id: str, now: float) -> Brough
         database, card.open_item_id, besides=task_id, now=now
     ):
         raise ValueError("Its Open item already has a card: look there, or dismiss that one first.")
-    work = tasks.find(database, task_id)
-    ended = work is not None and work.status in TASKS.group("not_done")
     held = find(database, task_id)
-    if (
-        ended
-        and stuck_cards.find(database, task_id) is None
-        and not _withdrawn_saying(database, task_id)
-    ):
+    if _stopped_saying_nothing(database, task_id):
         if card.open_item_id is None:
             raise ValueError("Its work was stopped and nothing is open behind it: ask Atlas again.")
         with transaction(database):
@@ -340,6 +338,16 @@ def _came_again(database: sqlite3.Connection, task_id: str, now: float) -> None:
     database.execute("UPDATE execution_cards SET shown_at=? WHERE task_id=?", (now, task_id))
 
 
+def _stopped_saying_nothing(database: sqlite3.Connection, task_id: str) -> bool:
+    work = tasks.find(database, task_id)
+    return (
+        work is not None
+        and work.status in TASKS.group("not_done")
+        and stuck_cards.find(database, task_id) is None
+        and not _withdrawn_saying(database, task_id)
+    )
+
+
 def _withdrawn_saying(database: sqlite3.Connection, task_id: str) -> bool:
     dismissal = card_dismissals.find(database, task_id)
     card = execution_cards.find(database, task_id)
@@ -347,10 +355,15 @@ def _withdrawn_saying(database: sqlite3.Connection, task_id: str) -> bool:
 
 
 def _kept(database: sqlite3.Connection, task_id: str) -> execution_cards.Card:
-    card = execution_cards.find(database, task_id)
-    if card is None or tasks.find(database, task_id) is None:
+    card = _still_kept(database, task_id)
+    if card is None:
         raise ValueError("This card is no longer kept.")
     return card
+
+
+def _still_kept(database: sqlite3.Connection, task_id: str) -> execution_cards.Card | None:
+    card = execution_cards.find(database, task_id)
+    return card if card is not None and tasks.find(database, task_id) is not None else None
 
 
 _ASKING = frozenset(

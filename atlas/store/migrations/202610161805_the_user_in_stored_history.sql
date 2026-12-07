@@ -1,11 +1,10 @@
--- Stored history the model is sent again says "the user" where Atlas's own notes said "the rep"
--- (.scratch/instructions-rewrite/issues/05-conversation-messages.md): the steering marker around a
--- correction (atlas/harness/prompt_text.py STEER_MARKER_OPEN), a call a correction cut short
--- (atlas/harness/loop.py), compression's summary frame (atlas/harness/compression_text.py), the
--- routine confirmation note (atlas/api/routine_proposals.py), the files note
--- (atlas/api/message_files.py) and each message's time, accounts and cards lines
--- (atlas/harness/rep_time.py). Only the new words are read from here on; a summary stays marked by
--- its `summary` flag.
+-- Stored history the model is sent again says "the user" where Atlas's own notes said "the rep":
+-- the steering marker around a correction (atlas/harness/prompt_text.py STEER_MARKER_OPEN), a call
+-- a correction cut short (atlas/harness/loop.py), compression's summary frame
+-- (atlas/harness/compression_text.py), the routine confirmation note
+-- (atlas/api/routine_proposals.py), the files note (atlas/api/message_files.py) and each message's
+-- time, accounts and cards lines (atlas/harness/rep_time.py). Only the new words are read from here
+-- on; a summary stays marked by its `summary` flag.
 
 UPDATE messages
 SET api_content = replace(

@@ -299,6 +299,7 @@ export class FakeConnectionsEngine {
     | "connector.own_app.save"
     | "connector.own_app.remove"
     | "connector.own_app.connect"
+    | "connector.built_in.offer"
     | "research.feed_list"
     | "research.feed_add"
     | "research.feed_remove"
@@ -444,6 +445,8 @@ export class FakeConnectionsEngine {
         connection: structuredClone(existing ?? this.connectSlack(address, name, workspace)),
       });
     },
+    // Only main offers them, over its own socket; the window never does.
+    "connector.built_in.offer": (_, { answer }) => answer({ kept: [] }),
     "research.feed_list": (_, exchange) => {
       if (!this.publicResearch) return exchange.refuse(this.noPublicResearch("research.feed_list"));
       exchange.answer({
