@@ -4,7 +4,7 @@ that the run's calls before it weren't, and what it answered."""
 import json
 import sqlite3
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -61,8 +61,9 @@ def exported(database: sqlite3.Connection, run: runs.Run) -> dict[str, Any]:
 def outline(database: sqlite3.Connection, run: runs.Run) -> str:
     """The run's Trace without its words: its line, then each call's line and any error it
     answered, and each tool it called by name, how long that ran and whether it worked. Never
-    what a call was sent or answered, nor what a tool was given or gave back."""
-    lines = [run_line(run)]
+    what a call was sent or answered, nor what a tool was given or gave back, nor the run's own
+    words for why it waits or how it ended."""
+    lines = [run_line(_wordless(run))]
     tools_run = {tool.call_id: tool for tool in traces.tool_calls(database, run.id)}
     for number, call in enumerate(traces.calls(database, run.id), start=1):
         lines.append(_call_line(number, call, effort=None))
@@ -82,7 +83,7 @@ def outlined(database: sqlite3.Connection, run: runs.Run) -> dict[str, Any]:
     """`outline` as JSON: the run, each call's timings, usage, error and the tools it called by
     name, and each tool call's name, timings and whether it worked."""
     return {
-        "run": asdict(run),
+        "run": asdict(_wordless(run)),
         "calls": [
             {
                 "id": call.id,
@@ -118,6 +119,12 @@ def outlined(database: sqlite3.Connection, run: runs.Run) -> dict[str, Any]:
             for tool in traces.tool_calls(database, run.id)
         ],
     }
+
+
+def _wordless(run: runs.Run) -> runs.Run:
+    """`run` without its detail and outcome reason, which can carry what Atlas said (a quiet
+    run's reason is its result)."""
+    return replace(run, detail=None, outcome_reason=None)
 
 
 def size_line(held: traces.Size, outbox: trace_outbox.Health) -> str:
