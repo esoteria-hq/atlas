@@ -40,7 +40,7 @@ internal static class AppPointer
             if (button != AppMouseButton.Left || !field.Current.BoundingRectangle.Contains(end))
                 throw new Refusal("input_failed");
             AppEdit.Select(pid, field, start, end, 1, deadline);
-            AppInput.Use(pid, field, deadline);
+            AppInput.RememberUsed(pid, field, deadline);
             return AppCommands.Via("ax");
         }
         if (field?.Current.ControlType == ControlType.Button) throw new Refusal("input_failed");

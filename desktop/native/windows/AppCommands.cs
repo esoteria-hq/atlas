@@ -23,26 +23,23 @@ internal static class AppCommands
         "app-list", "app-resolve", "app-state", "app-screenshot", "app-click", "app-drag",
         "app-move", "app-scroll", "app-key", "app-type", "app-set-value", "app-action", "app-wait",
     ];
+    private static readonly HashSet<string> NeverWaitOnAnApp = ["app-list", "app-resolve", "app-wait"];
     private const int LongestWait = 3000;
     private const int LongestText = 20000;
 
     /// Every malformed field is `bad_request`, checked before the app is looked up. A UI Automation
     /// provider that throws where no step names why (it hung, or broke) is `automation_failed`, and
     /// so is an app that doesn't answer within the request's 3 s. The 3 s starts here, when the
-    /// helper's one-at-a-time loop takes the request up, not when main sent it. `app-list`,
-    /// `app-resolve` (its launch has its own 10 s) and `app-wait` wait on no app's thread and run
-    /// in the loop.
+    /// helper's one-at-a-time loop takes the request up, not when main sent it.
     public static JsonObject Handle(string cmd, JsonObject request)
     {
         var deadline = Deadline.Start();
-        return cmd is "app-list" or "app-resolve" or "app-wait"
+        return NeverWaitOnAnApp.Contains(cmd)
             ? Reply(cmd, request, deadline)
             : Bounded(() => Reply(cmd, request, deadline), deadline);
     }
 
-    /// A UI Automation call and PrintWindow wait on the app's thread with no timeout of their own,
-    /// so a request to an app runs on a thread of its own, which the loop stops waiting for once
-    /// the time is up; that thread acts on nothing after (`Deadline.BeforeActing`).
+    /// UI Automation calls and PrintWindow wait on the app's thread with no timeout of their own.
     private static JsonObject Bounded(Func<JsonObject> work, Deadline deadline)
     {
         JsonObject? reply = null;
@@ -53,7 +50,7 @@ internal static class AppCommands
             catch (Exception error) { thrown = ExceptionDispatchInfo.Capture(error); }
         }) { IsBackground = true };
         worker.Start();
-        if (!worker.Join(deadline.Answer)) return Failure("automation_failed");
+        if (!worker.Join(deadline.WorkerWait)) return Failure("automation_failed");
         thrown?.Throw();
         return reply!;
     }

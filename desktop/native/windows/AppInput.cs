@@ -39,12 +39,12 @@ internal static class AppInput
         {
             for (var count = 0; count < clicks; count++)
                 if (Press(pid, target, button, deadline) is null) throw new Refusal("input_failed");
-            Use(pid, target, deadline);
+            RememberUsed(pid, target, deadline);
             return AppCommands.Via("ax_press");
         }
         if (clicks == 1 && target is not null && Press(pid, target, button, deadline) is { } pressed)
         {
-            Use(pid, pressed, deadline);
+            RememberUsed(pid, pressed, deadline);
             return AppCommands.Via("ax_press");
         }
         var clickedWindow = aimed?.Window ?? AppWindow.Resolve(pid, id);
@@ -53,11 +53,11 @@ internal static class AppInput
         {
             if (button != AppMouseButton.Left) throw new Refusal("input_failed");
             AppEdit.Select(pid, target, clickedPoint, null, clicks, deadline);
-            Use(pid, target, deadline);
+            RememberUsed(pid, target, deadline);
             return AppCommands.Via("ax");
         }
         AppPointer.Click(clickedWindow, clickedPoint, button, clicks, deadline);
-        if (target is not null) Use(pid, target, deadline);
+        if (target is not null) RememberUsed(pid, target, deadline);
         return AppCommands.Via("events");
     }
 
@@ -72,7 +72,7 @@ internal static class AppInput
             ?? throw new Refusal("no_focused_field");
         if (field.Current.IsPassword) throw new Refusal("secure_field");
         AppText.Insert(pid, field, text, deadline);
-        Use(pid, field, deadline);
+        RememberUsed(pid, field, deadline);
         return AppCommands.Via("ax");
     }
 
@@ -121,12 +121,11 @@ internal static class AppInput
         try { performed = action.TryPerform(pid, element, deadline); }
         catch (InvalidOperationException) { throw new Refusal("action_failed"); }
         if (!performed) throw new Refusal("action_unsupported");
-        if (action.Name == "Invoke") Use(pid, element, deadline);
+        if (action.Name == "Invoke") RememberUsed(pid, element, deadline);
         return AppCommands.Via("ax");
     }
 
-    /// The element later app-type and app-key go to.
-    public static void Use(int pid, AutomationElement element, Deadline deadline)
+    public static void RememberUsed(int pid, AutomationElement element, Deadline deadline)
     {
         deadline.BeforeActing();
         Used[pid] = element;

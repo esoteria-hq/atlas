@@ -43,8 +43,9 @@ UNICODE_TEXT = "a\u2014\u00e9\u00fc\u5317\u4eac\U0001f600"
 CREATE_NO_WINDOW = 0x08000000
 # The time an app-* request's waits on the app share, as ../contract.md sets it.
 REQUEST_SECONDS = 3
-# How long the fixture's stuck window stops answering once stalled.
-STALL_SECONDS = 6
+# Main's wait for a helper reply before it restarts the helper (desktop/src/main/helper/client.ts).
+DESKTOP_WAIT_SECONDS = 5
+STALL_SECONDS = DESKTOP_WAIT_SECONDS + 1
 AUTOMATION_FAILED = {"ok": False, "error": "automation_failed"}
 
 
@@ -194,8 +195,7 @@ class fixture:
 
     def begin(self, label: str) -> None:
         """The fixture acknowledges the request label before the helper acts, so an activation
-        is attributed to the request that caused it without altering window behavior. `stuck`
-        and `stall` are acknowledged the same way once the fixture has done them."""
+        is attributed to the request that caused it without altering window behavior."""
         stream = cast(IO[bytes], self.process.stdin)
         stream.write((label + "\n").encode())
         stream.flush()
@@ -554,22 +554,24 @@ def patient_typing(session: Session, report: Report, pid: int, target: dict[str,
 
 
 def stalled(session: Session, request: dict[str, Any], then: dict[str, Any]) -> dict[str, Any]:
-    """The replies to `request` while the fixture's stuck window doesn't answer and to `then`
-    right after it, with their seconds; back once the window answers again."""
-    cast(fixture, session.watch).begin("stall")
+    cast(fixture, session.watch).begin(f"stall {STALL_SECONDS * 1000}")
     began = time.monotonic()
     reply = session.ask(request)
     seconds = time.monotonic() - began
     next_began = time.monotonic()
     next_reply = session.ask(then)
     next_seconds = time.monotonic() - next_began
-    time.sleep(max(0.0, began + STALL_SECONDS + 0.5 - time.monotonic()))
+    until_stuck_window_answers(began)
     return {
         "reply": reply,
         "seconds": round(seconds, 2),
         "next": {key: next_reply.get(key) for key in ("ok", "error")},
         "next_seconds": round(next_seconds, 2),
     }
+
+
+def until_stuck_window_answers(stalled_at: float) -> None:
+    time.sleep(max(0.0, stalled_at + STALL_SECONDS + 0.5 - time.monotonic()))
 
 
 def answered_in_time(result: dict[str, Any]) -> bool:

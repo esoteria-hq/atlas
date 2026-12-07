@@ -1,8 +1,8 @@
 // A throwaway app for the Windows app-* conformance checks: a field, a password, a button, a slow button, a slow field, a long text, behind every other window.
 // It never activates, so the checks drive an app in the background as Atlas does; it prints "ready"
 // once its window is up and quits when stdin closes. Each stdin line is a request's label, which it
-// echoes as "watch <line>", or `stuck` (open the stuck window) or `stall` (hang that window's
-// thread through the next request).
+// echoes as "watch <line>", or `stuck` (open a second window on a thread of its own) or
+// `stall <ms>` (that thread stops answering for <ms> from the next request).
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -29,7 +29,7 @@ internal sealed class Fixture : Form
     private bool pressDelayed;
     private string request = "startup";
     private Stuck? stuck;
-    private bool stall;
+    private int stallMs;
 
     public Fixture()
     {
@@ -98,11 +98,11 @@ internal sealed class Fixture : Form
                 BeginInvoke(new Action(() =>
                 {
                     if (line == "stuck") stuck = Stuck.Open();
-                    else if (line == "stall") stall = true;
+                    else if (line.StartsWith("stall ")) stallMs = int.Parse(line["stall ".Length..]);
                     else
                     {
-                        if (stall) stuck?.Stall();
-                        stall = false;
+                        if (stallMs > 0) stuck?.Stall(stallMs);
+                        stallMs = 0;
                         Volatile.Write(ref request, line);
                     }
                     Console.WriteLine($"watch {line}");
@@ -187,12 +187,8 @@ internal sealed class PatientEdit(Func<string> request) : TextBox
     private static extern bool InSendMessage();
 }
 
-// A window on a thread of its own that can stop answering for 6 s, past the desktop's 5 s, as a
-// hung app does: UI Automation and PrintWindow wait on that thread, while the main window, whose
-// thread reads the request labels, keeps answering.
 internal sealed class Stuck : Form
 {
-    private const int StallMs = 6000;
     private static readonly IntPtr Bottom = new(1);
     private const uint NoMoveSizeOrActivate = 0x0002 | 0x0001 | 0x0010;
     private int clicks;
@@ -208,7 +204,6 @@ internal sealed class Stuck : Form
         Controls.Add(label);
     }
 
-    /// Shown behind the main window, which stays the app's frontmost.
     public static Stuck Open()
     {
         Stuck? opened = null;
@@ -229,14 +224,13 @@ internal sealed class Stuck : Form
         return opened!;
     }
 
-    /// Returns once the window's thread has stopped answering.
-    public void Stall()
+    public void Stall(int milliseconds)
     {
         var asleep = new ManualResetEventSlim();
         BeginInvoke(new Action(() =>
         {
             asleep.Set();
-            Thread.Sleep(StallMs);
+            Thread.Sleep(milliseconds);
         }));
         asleep.Wait();
     }
