@@ -228,12 +228,25 @@ def test_a_labelled_year_with_the_next_line_still_vouches() -> None:
     assert unwritten_dollars("Renewal worth $2k is due", source) == []
 
 
+def test_the_first_year_of_a_range_is_not_a_label_for_the_second() -> None:
+    assert unwritten_dollars("Budget worth $2k", "Budget 2025-2026") == ["$2k"]
+
+
 @pytest.mark.parametrize(
     "source", ["see acme.com/orders/48213", "docs at app.acme.io/deals/48213/view"]
 )
 def test_a_number_in_a_web_address_without_a_scheme_is_not_money(source: str) -> None:
     assert unwritten_dollars("The $48k order shipped", source) == ["$48k"]
     assert unwritten_dollars("The $48k order shipped", f"{source}, amount: 48000") == []
+
+
+@pytest.mark.parametrize("link", ["https://acme.com/i/1", "www.acme.com/i/1", "acme.com/i/1"])
+def test_an_amount_after_a_web_address_in_compact_json_still_vouches(link: str) -> None:
+    compact = json.dumps({"link": link, "total": "12500"}, separators=(",", ":"))
+    source = json.dumps({"content": compact})
+
+    assert unwritten_dollars("Renewal worth $12,500", source) == []
+    assert unwritten_dollars("Renewal worth $13,500", source) == ["$13,500"]
 
 
 @pytest.mark.parametrize(
