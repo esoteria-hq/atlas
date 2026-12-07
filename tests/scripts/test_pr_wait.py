@@ -350,6 +350,87 @@ def test_a_pr_just_marked_ready_waits_for_its_ready_runs(
     assert capsys.readouterr().out == ""
 
 
+# PR 249's head 2bd24a7 during GitHub's Actions outage: marked ready at 19:42:16, it got its draft
+# runs (every job skipped) two minutes later, and its ready runs at 19:49:43.
+OUTAGE_READY_AT = "2026-12-07T19:42:16Z"
+OUTAGE_DRAFT_RUNS: list[Run] = [
+    (
+        "evidence",
+        47901002518,
+        "2026-12-07T19:31:55Z",
+        [("move-uploads", "SKIPPED", 146919792194), ("evidence", "SKIPPED", 146919925475)],
+    ),
+    (
+        "evidence",
+        47902723270,
+        "2026-12-07T19:44:26Z",
+        [("evidence", "SKIPPED", 146919688077), ("move-uploads", "SKIPPED", 146919688831)],
+    ),
+    (
+        "ci",
+        47902758950,
+        "2026-12-07T19:44:33Z",
+        [
+            ("python-static", "SKIPPED", 146919798093),
+            ("check", "SKIPPED", 146919799052),
+            ("python-tests (${{ matrix.name }})", "SKIPPED", 146919799335),
+            ("changes", "SKIPPED", 146919930648),
+        ],
+    ),
+    (
+        "windows-engine",
+        47902758877,
+        "2026-12-07T19:44:33Z",
+        [("engine", "SKIPPED", 146919794192), ("installer", "SKIPPED", 146919795481)],
+    ),
+]
+OUTAGE_READY_RUNS: list[Run] = [
+    (
+        "evidence",
+        47903929275,
+        "2026-12-07T19:49:43Z",
+        [("evidence", "SUCCESS", 146923675143), ("move-uploads", "SUCCESS", 146923822497)],
+    ),
+    (
+        "ci",
+        47903929770,
+        "2026-12-07T19:49:43Z",
+        [
+            ("changes", "SUCCESS", 146923679451),
+            ("python-tests (1/1 selected)", "SUCCESS", 146923890090),
+            ("python-static", "SUCCESS", 146923890192),
+            ("check", "SUCCESS", 146925818257),
+        ],
+    ),
+    (
+        "windows-engine",
+        47903929514,
+        "2026-12-07T19:49:43Z",
+        [
+            ("engine (windows-latest)", "SUCCESS", 146923676701),
+            ("installer", "SUCCESS", 146923677234),
+        ],
+    ),
+]
+
+
+def test_draft_runs_created_after_the_pr_was_marked_ready_wait_for_the_ready_runs(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def at(runs: list[Run]) -> dict[str, Any]:
+        pr = pull_request(runs)
+        pr["timelineItems"] = {"nodes": [{"createdAt": OUTAGE_READY_AT}]}
+        return pr
+
+    before = at(OUTAGE_DRAFT_RUNS)
+    after = at(OUTAGE_DRAFT_RUNS + OUTAGE_READY_RUNS)
+
+    assert watch_polls([before] * 3, "green", monkeypatch, tmp_path) is None
+    assert capsys.readouterr().out == ""
+    assert watch_polls([before] * 3 + [after] * 2, "green", monkeypatch, tmp_path) == 0
+    assert capsys.readouterr().out.startswith("#243 green on e1fd521: ")
+
+
 def test_a_required_check_skipped_in_a_run_still_going_waits(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
