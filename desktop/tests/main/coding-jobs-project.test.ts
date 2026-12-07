@@ -11,6 +11,7 @@ import {
   lstatSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   utimesSync,
@@ -541,6 +542,56 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
         expect(ended).toEqual([]);
       },
     );
+
+    it.each([
+      [
+        "its .git a link to a git folder elsewhere",
+        (home: string, folder: string) => {
+          const elsewhere = join(home, "kept", "tables.git");
+          mkdirSync(join(home, "kept"));
+          renameSync(join(folder, ".git"), elsewhere);
+          symlinkSync(elsewhere, join(folder, ".git"));
+        },
+      ],
+      [
+        "its config a link to a file elsewhere",
+        (home: string, folder: string) => {
+          const elsewhere = join(home, "kept-config");
+          renameSync(join(folder, ".git", "config"), elsewhere);
+          symlinkSync(elsewhere, join(folder, ".git", "config"));
+        },
+      ],
+    ])("refuses a project whose config names reftable, %s, in the same words", async (_, link) => {
+      const { home, runner, ended } = testComputer("commit", { project: "none" });
+      const folder = join(home, "code", "tables");
+      const asked = { ...IN_PROJECT, ...made(home, "code/tables", "project") };
+      claimsFormatOne(folder, "[extensions]\n\trefStorage = reftable\n");
+      link(home, folder);
+
+      const refused = await runner.handlers["coding.start"](asked).catch((error: unknown) => error);
+
+      expect(refused instanceof DeviceRefused && refused.message).toBe(
+        "~/code/tables keeps its branches in git's reftable format, where Atlas can't keep a coding job from moving the branches the user has checked out, so nothing started.",
+      );
+      expect(existsSync(join(home, "Atlas", "coding-jobs", JOB))).toBe(false);
+      expect(ended).toEqual([]);
+    });
+
+    it("refuses a project whose git settings it can't read, saying so", async () => {
+      const { home, runner, ended } = testComputer("commit", { project: "none" });
+      const folder = join(home, "code", "hidden");
+      const asked = { ...IN_PROJECT, ...made(home, "code/hidden", "project") };
+      rmSync(join(folder, ".git", "config"));
+      symlinkSync(join(home, "nowhere"), join(folder, ".git", "config"));
+
+      const refused = await runner.handlers["coding.start"](asked).catch((error: unknown) => error);
+
+      expect(refused instanceof DeviceRefused && refused.message).toBe(
+        "~/code/hidden keeps git settings Atlas can't read, so nothing started.",
+      );
+      expect(existsSync(join(home, "Atlas", "coding-jobs", JOB))).toBe(false);
+      expect(ended).toEqual([]);
+    });
 
     it("refuses a project git can't read with git's whole reason on one line", async () => {
       const { home, runner } = testComputer("commit", { project: "none" });
