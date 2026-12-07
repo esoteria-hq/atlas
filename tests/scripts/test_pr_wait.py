@@ -88,6 +88,8 @@ WORKFLOW_IDS = {
     "evidence": 436983553,
     "ci": 436983540,
     "windows-desktop": 441830269,
+    "windows-engine": 440737118,
+    "broken": 441900001,
 }
 
 
@@ -100,6 +102,12 @@ def head_commit(
             "status": "IN_PROGRESS"
             if run in running or any(conclusion is None for _, conclusion, _ in jobs)
             else "COMPLETED",
+            "conclusion": None
+            if run in running or any(conclusion is None for _, conclusion, _ in jobs)
+            else next(
+                (bad for bad in ("FAILURE", "CANCELLED") if any(c == bad for _, c, _ in jobs)),
+                "SUCCESS",
+            ),
             "workflowRun": {
                 "databaseId": run,
                 "createdAt": created,
@@ -113,6 +121,7 @@ def head_commit(
                         "name": job,
                         "status": "COMPLETED" if conclusion else "QUEUED",
                         "conclusion": conclusion,
+                        "completedAt": created if conclusion else None,
                         "title": None,
                         "detailsUrl": f"{RUNS}/{run}/job/{job_id}",
                     }
@@ -170,8 +179,12 @@ def pull_request(
     }
 
 
-def recorded_gh(pr: dict[str, Any]) -> Any:
+def recorded_gh(pr: dict[str, Any], attempts_started: dict[int, str] | None = None) -> Any:
     def gh(args: list[str], allow: tuple[int, ...] = (0,)) -> subprocess.CompletedProcess[str]:
+        runs = {
+            f"repos/{REPO}/actions/runs/{run}": started
+            for run, started in (attempts_started or {}).items()
+        }
         if args[:2] == ["api", "graphql"]:
             answer = {
                 "data": {"viewer": {"login": "rowanvholland"}, "repository": {"pullRequest": pr}}
@@ -179,6 +192,8 @@ def recorded_gh(pr: dict[str, Any]) -> Any:
             out = json.dumps(answer)
         elif args[:2] == ["api", f"repos/{REPO}/rules/branches/main"]:
             out = "check\nevidence\n"
+        elif args[0] == "api" and args[1] in runs and args[2:] == ["--jq", ".run_started_at"]:
+            out = runs[args[1]] + "\n"
         elif args[0] == "api" and "/compare/" in args[1]:
             out = "0\n"
         else:
@@ -198,9 +213,12 @@ def watch(
     running: frozenset[int] = frozenset(),
     statuses: list[dict[str, Any]] | None = None,
     polls: int = 3,
+    attempts_started: dict[int, str] | None = None,
 ) -> int | None:
     pr = pull_request(runs, draft=draft, running=running, statuses=statuses)
-    return watch_pr(pr, until, monkeypatch, tmp_path, polls=polls)
+    return watch_pr(
+        pr, until, monkeypatch, tmp_path, polls=polls, attempts_started=attempts_started
+    )
 
 
 def watch_pr(
@@ -210,12 +228,27 @@ def watch_pr(
     tmp_path: Path,
     *,
     polls: int = 3,
+    attempts_started: dict[int, str] | None = None,
 ) -> int | None:
+    return watch_polls(
+        [pr] * polls, until, monkeypatch, tmp_path, attempts_started=attempts_started
+    )
+
+
+def watch_polls(
+    polls: list[dict[str, Any]],
+    until: str,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    *,
+    attempts_started: dict[int, str] | None = None,
+) -> int | None:
+    """Poll once per recorded state of the PR, in order."""
     monkeypatch.setattr(pr_wait, "STATE_DIR", tmp_path)
-    monkeypatch.setattr(pr_wait, "gh", recorded_gh(pr))
     watcher = pr_wait.Watcher(REPO, 243, until, 5)
     try:
-        for _ in range(polls):
+        for pr in polls:
+            monkeypatch.setattr(pr_wait, "gh", recorded_gh(pr, attempts_started))
             watcher.poll()
     except SystemExit as stop:
         assert stop.code is None or isinstance(stop.code, int)
@@ -357,6 +390,145 @@ def test_a_required_check_that_ends_neutral_exits_1(
     assert capsys.readouterr().out.splitlines() == [
         f"#243 required check neutral: evidence {RUNS}/47868924310/job/146802719565; "
         "green needs it to pass"
+    ]
+
+
+# PR 230's head at 14:25:00. `python-tests (7/8)` failed, and `gh run rerun --failed` started the
+# ci run's second attempt at 14:24:42. Until that attempt creates its own `check` (14:32:00), the
+# latest `check` is the first attempt's failure.
+RERUN_STARTED = {47837615324: "2026-12-07T14:24:42Z"}
+RERUN_RUNS: list[Run] = [
+    (
+        "evidence",
+        47837615102,
+        "2026-12-07T14:04:46Z",
+        [("evidence", "SUCCESS", 146692583212), ("move-uploads", "SUCCESS", 146692682452)],
+    ),
+    (
+        "windows-engine",
+        47837615221,
+        "2026-12-07T14:04:46Z",
+        [
+            ("installer", "SUCCESS", 146692583972),
+            ("engine (windows-latest)", "SUCCESS", 146692585137),
+        ],
+    ),
+    (
+        "ci",
+        47837615324,
+        "2026-12-07T14:04:46Z",
+        [
+            ("changes", "SUCCESS", 146706271949),
+            ("python-static", "SUCCESS", 146706272985),
+            ("python-tests (7/8)", None, 146706276760),
+            ("check", "FAILURE", 146700324365),
+        ],
+    ),
+]
+
+
+def finished_at(pr: dict[str, Any], times: dict[str, str]) -> dict[str, Any]:
+    for suite in pr["commits"]["nodes"][0]["commit"]["checkSuites"]["nodes"]:
+        for job in suite["checkRuns"]["nodes"]:
+            job["completedAt"] = times.get(job["name"], job["completedAt"])
+    return pr
+
+
+def test_a_rerun_still_going_is_not_read_as_the_old_attempts_failure(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pr = finished_at(pull_request(RERUN_RUNS), {"check": "2026-12-07T14:16:22Z"})
+
+    assert watch_pr(pr, "green", monkeypatch, tmp_path, attempts_started=RERUN_STARTED) is None
+    assert capsys.readouterr().out == ""
+
+
+def test_a_job_failing_in_the_rerun_is_reported_at_once(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    runs = with_jobs(RERUN_RUNS, "ci", {"python-tests (7/8)": "FAILURE"})
+    pr = finished_at(
+        pull_request(runs, running=frozenset({47837615324})),
+        {"check": "2026-12-07T14:16:22Z", "python-tests (7/8)": "2026-12-07T14:31:59Z"},
+    )
+
+    assert (
+        watch_pr(pr, "green", monkeypatch, tmp_path, polls=1, attempts_started=RERUN_STARTED) == 1
+    )
+    assert capsys.readouterr().out.splitlines() == [
+        f"#243 check failed: python-tests (7/8) {RUNS}/47837615324/job/146706276760"
+    ]
+
+
+def test_a_rerun_of_a_cancelled_run_still_going_is_not_reported(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    runs = DRAFT_RUNS + with_jobs(READY_RUNS, "windows-desktop", {"tests": "CANCELLED"})
+    rerun = {47868924350: "2026-12-07T17:02:10Z"}
+    running = frozenset({47868924350})
+
+    assert (
+        watch(runs, "green", monkeypatch, tmp_path, running=running, attempts_started=rerun) is None
+    )
+    assert capsys.readouterr().out == ""
+
+
+def test_a_cancel_is_reported_while_other_checks_still_change(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cancelled = DRAFT_RUNS + with_jobs(READY_RUNS, "windows-desktop", {"tests": "CANCELLED"})
+    queued = {"python-tests (1/7 selected)": None, "check": None}
+    running = pull_request(with_jobs(cancelled, "ci", queued))
+    progressed = pull_request(with_jobs(cancelled, "ci", {"check": None}))
+
+    assert watch_polls([running, progressed], "green", monkeypatch, tmp_path) == 1
+    assert capsys.readouterr().out.splitlines() == [
+        f"#243 check cancelled: tests {RUNS}/47868924350/job/146802719165; "
+        f"rerun it: gh run rerun 47868924350 -R {REPO}"
+    ]
+
+
+def test_a_failed_lookup_of_the_required_checks_is_tried_again(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pr = pull_request(DRAFT_RUNS + with_jobs(READY_RUNS, "ci", {"check": "SKIPPED"}))
+    answer = recorded_gh(pr)
+    lookups: list[str] = []
+
+    def gh(args: list[str], allow: tuple[int, ...] = (0,)) -> subprocess.CompletedProcess[str]:
+        if args[1] == f"repos/{REPO}/rules/branches/main":
+            lookups.append(args[1])
+            if len(lookups) == 1:
+                raise pr_wait.GhError("gh: HTTP 502: Bad Gateway", transient=True)
+        return answer(args, allow)
+
+    monkeypatch.setattr(pr_wait, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(pr_wait, "gh", gh)
+    monkeypatch.setattr(pr_wait.time, "sleep", lambda seconds: None)
+
+    with pytest.raises(SystemExit) as stop:
+        pr_wait.Watcher(REPO, 243, "green", 5).run()
+
+    assert stop.value.code == 1
+    assert capsys.readouterr().out.splitlines() == [
+        f"#243 required check skipped: check {RUNS}/47868924446/job/146804841036; "
+        "green needs it to pass"
+    ]
+
+
+def test_a_finished_run_with_no_jobs_that_failed_exits_1(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    broken: Run = ("broken", 47868924999, "2026-12-07T16:38:18Z", [])
+    pr = pull_request(DRAFT_RUNS + READY_RUNS + [broken])
+    suites: list[dict[str, Any]] = pr["commits"]["nodes"][0]["commit"]["checkSuites"]["nodes"]
+    for suite in suites:
+        if suite["workflowRun"] and suite["workflowRun"]["databaseId"] == 47868924999:
+            suite["conclusion"] = "FAILURE"
+
+    assert watch_pr(pr, "green", monkeypatch, tmp_path) == 1
+    assert capsys.readouterr().out.splitlines() == [
+        f"#243 check failed: broken run {RUNS}/47868924999"
     ]
 
 
