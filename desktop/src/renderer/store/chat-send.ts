@@ -188,11 +188,11 @@ async function openedSession({ engine, transcript, session }: SendContext): Prom
   const open = transcript.$chat.get().sessionId;
   if (open) return open;
   const current = session.watch();
-  const left = new Error("Another session was opened.");
-  const session_id = await openedChat(engine, createdWith(transcript.$chat.get()), () => {
-    if (!current()) throw left;
-  });
-  if (!current()) throw left;
+  const stillHere = () => {
+    if (!current()) throw new Error("Another session was opened.");
+  };
+  const session_id = await openedChat(engine, createdWith(transcript.$chat.get()), stillHere);
+  stillHere();
   session.switchTo(session_id);
   return session_id;
 }

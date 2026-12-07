@@ -101,12 +101,12 @@ export async function openedChat(
   stillAsking: () => void = () => {},
 ): Promise<string> {
   const under = { under: new RequestKey(crypto.randomUUID()) };
-  const open = async () => (await engine.once("session.create", params, under)).session_id;
+  const create = async () => (await engine.once("session.create", params, under)).session_id;
   try {
-    return await open();
+    return await create();
   } catch (error) {
     if (!isConnectionFailure(error) || error instanceof NotSentError) throw error;
-    return answered(engine, open, stillAsking);
+    return answered(engine, create, stillAsking);
   }
 }
 
