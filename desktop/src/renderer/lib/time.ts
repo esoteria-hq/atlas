@@ -38,6 +38,32 @@ export function dayKeyIn(at: number | Date, zone: string | null | undefined): st
   return parts ? `${parts.year}-${parts.month}-${parts.day}` : dayKeyOf(at);
 }
 
+/** When the day `at` falls on began, on the clock of `zone`, else this computer's. */
+export function dayStartIn(at: number | Date, zone: string | null | undefined): number {
+  const [y = 0, m = 1, d = 1] = dayKeyIn(at, zone).split("-").map(Number);
+  const midnight = Date.UTC(y, m - 1, d);
+  const ahead = (t: number) => {
+    const p = zone && partsIn(t, zone, WALL);
+    if (!p) return null;
+    const n = (part: string) => Number(p[part]);
+    return Date.UTC(n("year"), n("month") - 1, n("day"), n("hour"), n("minute"), n("second")) - t;
+  };
+  const guess = ahead(midnight);
+  if (guess === null) return new Date(y, m - 1, d).getTime();
+  // Read the offset again at the first guess: a change of clocks overnight moves it.
+  return midnight - (ahead(midnight - guess) ?? guess);
+}
+
+const WALL: Intl.DateTimeFormatOptions = {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+};
+
 /** "today 9:58 am", "yesterday 4:10 pm", "Sep 18", or "Sep 18, 2025" in another year. */
 export function whenOf(at: number | Date, now: Date): string {
   const date = new Date(at);

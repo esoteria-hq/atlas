@@ -15,8 +15,9 @@ import { useDiscoveryVisibility } from "../../api/first-discovery";
 import { aboutWords } from "../../components/card-frame";
 import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { ReadFailed, Skeleton } from "../../components/page";
-import { clockOf, daysFrom, shortWhenOf } from "../../lib/time";
-import { useMinute, useNow } from "../../lib/use-now";
+import { clockIn, daysFrom } from "../../lib/time";
+import { useRepZone } from "../../api/settings";
+import { useNow } from "../../lib/use-now";
 import { bringOpenedIntoView } from "../shell/open-in-view";
 import { $comingBackTo } from "../shell/keep-place";
 import { useShorterThan } from "../../lib/use-window-height";
@@ -51,7 +52,8 @@ export function HomeOutput() {
   const navigator = useNavigator();
   const documents = useDocuments();
   const now = useNow(60_000);
-  const today = (at: number) => daysFrom(at, now) === 0;
+  const zone = useRepZone();
+  const today = (at: number) => daysFrom(at, now, zone) === 0;
   const cards = useExecutionCards();
   const unseen = useHomeResults();
   const todays = useTodayRecords();
@@ -62,7 +64,7 @@ export function HomeOutput() {
   const leaving = leavingFinding(useStore($whyDismissed));
   const findings = (
     cards.data
-      ? foundToday(cards.data.cards, resultsOf(cards.data.cards), new Date(now), leaving)
+      ? foundToday(cards.data.cards, resultsOf(cards.data.cards), zone, new Date(now), leaving)
       : []
   ).filter((work) => !work.status_card && today(work.scheduled_at * 1000));
   const asking = findings.some((work) => work.id === leaving?.id) ? 1 : 0;
@@ -161,7 +163,7 @@ export function HomeOutput() {
   const toggle = (key: string) => () => {
     if (opened !== key) {
       pickRow(key);
-      if (key.startsWith("found:")) readFinding(key.slice("found:".length));
+      if (key.startsWith("found:")) readFinding(key.slice("found:".length), zone);
       bringOpenedIntoView(() =>
         document.querySelector<HTMLElement>(`main [data-card="${CSS.escape(key)}"]`),
       );
@@ -235,19 +237,15 @@ function RowTime({ at }: { at: string }) {
 
 function Wrote({ doc, onOpen }: { doc: DocSummary; onOpen: () => void }) {
   const read = doc.readAt !== null;
+  const at = clockIn(new Date(doc.at), useRepZone());
   return (
     <HomeRow
       icon={docIcon(doc)}
       title={<span className={read ? titleLook(read) : undefined}>{headingOf(doc)}</span>}
       line={doc.line || undefined}
-      end={<RowTime at={clockOf(new Date(doc.at))} />}
+      end={<RowTime at={at} />}
       label={unreadName(headingOf(doc), !read)}
-      description={[
-        "Wrote",
-        doc.line ? kindName(doc) : null,
-        doc.line || topLine(doc),
-        clockOf(new Date(doc.at)),
-      ]
+      description={["Wrote", doc.line ? kindName(doc) : null, doc.line || topLine(doc), at]
         .filter(Boolean)
         .join(", ")}
       onOpen={onOpen}
@@ -275,6 +273,8 @@ function Did({
   onToggle: () => void;
 }) {
   const lit = useStore($target) === rowKey;
+  const zone = useRepZone();
+  const at = record.at ? clockIn(new Date(record.at), zone) : null;
   return (
     <HomeRow
       icon={iconOf(record)}
@@ -285,7 +285,7 @@ function Did({
       line={ownWordsMarked(byWords(record.by)) || undefined}
       end={
         <>
-          {record.at && <RowTime at={clockOf(new Date(record.at))} />}
+          {at && <RowTime at={at} />}
           <CategoryTag
             figureOnly={!open}
             financial={record.financial}
@@ -295,9 +295,7 @@ function Did({
       }
       label={newName(record.text, !!record.unseen)}
       expanded={open}
-      description={["Did", byWords(record.by), record.at ? clockOf(new Date(record.at)) : null]
-        .filter(Boolean)
-        .join(", ")}
+      description={["Did", byWords(record.by), at].filter(Boolean).join(", ")}
       onOpen={onToggle}
       listKey={rowKey}
       card={rowKey}
@@ -316,7 +314,7 @@ function Did({
 }
 
 function BriefRow({ brief, onRead }: { brief: DocSummary; onRead: () => void }) {
-  const at = clockOf(new Date(brief.at));
+  const at = clockIn(new Date(brief.at), useRepZone());
   return (
     <HomeRow
       icon={docIcon(brief)}
@@ -344,9 +342,10 @@ function Finding({
   onToggle: () => void;
 }) {
   const seen = useDiscoveryVisibility<HTMLSpanElement>(work.id);
-  const now = useMinute();
   const lit = useStore($target) === rowKey;
-  const read = findingRead(work.id) && !open;
+  const zone = useRepZone();
+  const read = findingRead(work.id, zone) && !open;
+  const at = clockIn(work.scheduled_at * 1000, zone);
   return (
     <HomeRow
       icon="eye"
@@ -357,15 +356,13 @@ function Finding({
       }
       end={
         <>
-          <RowTime at={shortWhenOf(work.scheduled_at * 1000, now)} />
+          <RowTime at={at} />
           <WorkCategoryTag work={work} figureOnly={!open} />
         </>
       }
       label={newName(work.title, !read)}
       expanded={open}
-      description={["Found", aboutWords(work), shortWhenOf(work.scheduled_at * 1000, now)]
-        .filter(Boolean)
-        .join(", ")}
+      description={["Found", aboutWords(work), at].filter(Boolean).join(", ")}
       onOpen={onToggle}
       listKey={rowKey}
       card={rowKey}
