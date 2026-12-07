@@ -1,6 +1,7 @@
 """The checks the page writer holds a page's own words to: every page carries its Uncertainties
 line, and a quote is found in the note it cites."""
 
+import datetime
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,8 @@ from atlas.store.rolodex_pages import (
     write,
 )
 from atlas.store.rolodex_people import link_crm
+
+TODAY = datetime.date(2026, 10, 23)
 
 TOP = (
     "---\nkind: person\nname: Priya Shah\nhandles: [priya@northwind.com]\n"
@@ -89,6 +92,7 @@ def test_a_page_from_before_the_rule_stays_readable_and_takes_code_changes() -> 
         "people/priya-shah.md",
         {"account": "hubspot:1", "record": "contact:9", "owner": "user"},
         why="CRM link",
+        today=TODAY,
     )
 
 

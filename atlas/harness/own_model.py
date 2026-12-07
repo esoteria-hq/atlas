@@ -240,6 +240,7 @@ def _transport(
         profile=profile,
         database=database,
         own=_route(chosen, base_url, budget, server),
+        clock=clock,
     )
     if chosen.wire == "responses":
         return shape
@@ -271,6 +272,7 @@ def _transport(
         budget=chosen.request_budget,
         database=database,
         name=chosen.shown,
+        clock=clock,
     )
 
 

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import sqlite3
-import time
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -75,7 +74,7 @@ if TYPE_CHECKING:
 
 
 async def list_trail(connection: RpcConnection, params: TrailListParams) -> TrailListResult:
-    return trail_answers(connection.database, [params])[0]
+    return trail_answers(connection.database, [params], now=connection.now())[0]
 
 
 @dataclass(frozen=True)
@@ -93,12 +92,12 @@ def trail_answers(
     database: sqlite3.Connection,
     asked: Sequence[TrailListParams],
     *,
+    now: float,
     every_page_of: Sequence[TrailListParams] = (),
 ) -> list[TrailListResult]:
     """Each of `asked` as trail.list answers it, then every page of each of `every_page_of` in
     turn (each page's `next` asked as the next one's `before`, as a reader of them all asks),
-    from one merge of the Trail. Marks nothing seen or shown."""
-    now = time.time()  # noqa: TID251 - written before the clock rule
+    from one merge of the Trail at `now`. Marks nothing seen or shown."""
     zone = config.rep_timezone() or UTC
     entries, unreadable = _everything(database, zone)
     today = datetime.fromtimestamp(now, zone).date()
@@ -168,7 +167,7 @@ def _answer(
 
 
 async def read_trail(connection: RpcConnection, params: TrailReadParams) -> TrailReadResult:
-    trail_seen.mark_seen(connection.database, params.ids, now=time.time())  # noqa: TID251 - written before the clock rule
+    trail_seen.mark_seen(connection.database, params.ids, now=connection.now())
     return TrailReadResult()
 
 
@@ -183,7 +182,7 @@ async def shown_results(connection: RpcConnection, params: TrailShownParams) -> 
             for record in params.ids
             if record.startswith(trail_cards.CARD)
         ],
-        time.time(),  # noqa: TID251 - written before the clock rule
+        connection.now(),
     )
     return TrailShownResult()
 
@@ -196,9 +195,7 @@ async def undo_record(connection: RpcConnection, params: TrailUndoParams) -> Tra
     if card is None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "That record isn't on What Atlas did.")
     try:
-        undone = skill_suggestions.undo(
-            connection.database, card, now=connection.accounts.clock().timestamp()
-        )
+        undone = skill_suggestions.undo(connection.database, card, now=connection.now())
     except ValueError as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
     return TrailUndoResult(undone=undone.undone, said=undone.said)
@@ -208,7 +205,7 @@ async def cards_seen(connection: RpcConnection, params: CardSeenParams) -> CardS
     card_seen.mark(
         connection.database,
         [(each.card_id, each.card) for each in params.cards],
-        now=connection.accounts.clock().timestamp(),
+        now=connection.now(),
     )
     return CardSeenResult()
 

@@ -8,6 +8,7 @@ import logging
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 from typing import Any, Literal, cast
 
 from atlas.config_proactivity import Bringing
@@ -176,6 +177,7 @@ def change_for_rep(
     *,
     source: log.Source | None,
     kept_out: KeptOut,
+    now: float,
     said: Said | None = None,
     then: Callable[[], None] | None = None,
     session_id: str | None = None,
@@ -183,8 +185,8 @@ def change_for_rep(
 ) -> None:
     """Make a change of the user's under the lock every writer takes: reread the file, apply
     `change`, refuse a line holding a threat or a service credential, that `kept_out` refuses or
-    that breaks the layout, keep the cap, write atomically and log it as `source`. `then` runs
-    once the file holds the change, still under the lock. Raises MemoryRefused, having written
+    that breaks the layout, keep the cap, write atomically and log it as `source` at `now`. `then`
+    runs once the file holds the change, still under the lock. Raises MemoryRefused, having written
     nothing."""
     path = path_of(target)
     with file_lock(snapshot_lock()):
@@ -225,7 +227,7 @@ def change_for_rep(
             learned: list[Learned] = []
             if changed != lines:
                 changed, learned = learnings.attach(target, lines, changed, outcome.logged, said)
-                changed, moved = _room_made(target, lines, changed)
+                changed, moved = _room_made(target, lines, changed, now)
                 if moved is None:
                     raise MemoryRefused("full")
                 if any(text not in {line.text for line in changed} for text in outcome.stays):
@@ -239,12 +241,13 @@ def change_for_rep(
             log.append(
                 target,
                 outcome.logged,
+                at=now,
                 session_id=session_id,
                 source=source,
                 learnings=ids,
                 level=level,
             )
-            log.append(target, _archived(moved or []), session_id=session_id)
+            log.append(target, _archived(moved or []), at=now, session_id=session_id)
             archive.reconcile(target, changed)
             if then is not None:
                 then()
@@ -277,16 +280,18 @@ def char_count(target: Target, lines: list[Line]) -> int:
 class MemoryStore:
     """The memory files as UpdateMemory changes them; one per run. Every write locks the file,
     rereads it, applies the change and replaces the file atomically, then logs it naming
-    `session_id`."""
+    `session_id` at `clock`'s time."""
 
     def __init__(
         self,
         *,
         session_id: str | None = None,
         said: Callable[[], Said | None] | None = None,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),  # noqa: TID251 - real time for evals and tests that build a store outside the engine, which passes its clock
     ) -> None:
         self._consolidation_failures = 0
         self._session_id = session_id
+        self._clock = clock
         self._said = said
         self._removed: Line | None = None
         self._removing: Line | None = None
@@ -501,7 +506,8 @@ class MemoryStore:
                     outcome.logged,
                     said,
                 )
-                lines, moved = _room_made(target, before, lines)
+                now = self._clock().timestamp()
+                lines, moved = _room_made(target, before, lines, now)
                 if moved is None:
                     return self._consolidation_failure(_too_long(target, lines))
                 _keep_learnings(learned)
@@ -509,9 +515,13 @@ class MemoryStore:
                 archive.prepare(target, lines, outcome.logged)
                 write_file(path, layout.render(target, lines))
                 log.append(
-                    target, outcome.logged, session_id=self._session_id, learnings=_ids(learned)
+                    target,
+                    outcome.logged,
+                    at=now,
+                    session_id=self._session_id,
+                    learnings=_ids(learned),
                 )
-                log.append(target, _archived(moved), session_id=self._session_id)
+                log.append(target, _archived(moved), at=now, session_id=self._session_id)
                 archive.reconcile(target, lines)
                 extra = {**outcome.extra, **_moved_extra(moved)}
                 return self._success(target, lines, outcome.message, **extra)
@@ -613,11 +623,11 @@ def _drift_copy(target: Target, raw: str) -> str:
 
 
 def _room_made(
-    target: Target, before: list[Line], after: list[Line]
+    target: Target, before: list[Line], after: list[Line], now: float
 ) -> tuple[list[Line], list[archive.Archived] | None]:
     if any(used(target, [line]) > CHAR_LIMITS[target] for line in after if line not in before):
         return after, None
-    kept, moved = archive.making_room(target, before, after)
+    kept, moved = archive.making_room(target, before, after, now=now)
     total = used(target, kept)
     if total > CHAR_LIMITS[target] and total > used(target, before):
         return after, None

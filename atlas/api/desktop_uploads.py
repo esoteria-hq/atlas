@@ -31,14 +31,14 @@ class Kept:
     empty: str
 
 
-async def keep_upload(request: Request, kept: Kept) -> tuple[str, int]:
+async def keep_upload(request: Request, kept: Kept, *, now: datetime) -> tuple[str, int]:
     """The request's body kept 0600 in `kept.folder` (made 0700, or made so again) as
-    `<id><suffix>`, its oldest beyond `kept.newest` deleted; returns the id and its size. Refuses
-    one past `max_bytes` (413) or empty (400), keeping nothing."""
+    `<id><suffix>`, its id starting with `now`, its oldest beyond `kept.newest` deleted; returns
+    the id and its size. Refuses one past `max_bytes` (413) or empty (400), keeping nothing."""
     version = request.headers.get(CLIENT_VERSION_HEADER, "")
     name = "-".join(
         (
-            datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ"),  # noqa: TID251 - written before the clock rule
+            now.astimezone(UTC).strftime("%Y%m%dT%H%M%S%fZ"),
             secrets.token_hex(4),
             version if _VERSION.fullmatch(version) else "unknown",
         )

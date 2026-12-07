@@ -47,8 +47,8 @@
       "_refresh": "63164129f6ab1d01"
     },
     "atlas/api/task_cleanup.py": {
-      "forget_session": "535f9f8e1a302869",
-      "delete_task": "0f688fb5416c7633"
+      "forget_session": "a0515f3c679e727a",
+      "delete_task": "363c368d4281db1b"
     },
     "atlas/api/task_admission.py": {
       "resume_with_message": "0b7d3e618d407348"

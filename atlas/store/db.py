@@ -170,7 +170,7 @@ def _migration_groups(folder: Path, pending: list[Path]) -> list[list[Path]]:
 
 
 def _apply(connection: sqlite3.Connection, migrations: list[Path]) -> None:
-    now = datetime.now(UTC).isoformat()  # noqa: TID251 - written before the clock rule
+    now = datetime.now(UTC).isoformat()  # noqa: TID251 - stamps an applied migration, nothing compares it
     try:
         # One executescript keeps a batch atomic; further calls would commit it implicitly.
         # It takes the write lock first: SQLite can't turn a read into a write after another writer.

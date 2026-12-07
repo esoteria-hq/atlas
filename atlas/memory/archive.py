@@ -5,7 +5,6 @@ still true and still findable (docs/adr/2026-10-31-a-full-memory-file-makes-room
 import hashlib
 import json
 import logging
-import time
 from collections.abc import Callable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
@@ -43,7 +42,7 @@ class Archived:
 
 
 def making_room(
-    target: Target, before: list[Line], after: list[Line]
+    target: Target, before: list[Line], after: list[Line], *, now: float
 ) -> tuple[list[Line], list[Archived]]:
     """`after` with the lines that leave to bring it within its limit, and those lines, when a
     save grows the file `before` was past the limit; `after` as it is otherwise (a change that
@@ -64,7 +63,6 @@ def making_room(
             break
         gone.add(index)
         kept = [line for i, line in enumerate(after) if i not in gone]
-    now = time.time()  # noqa: TID251 - written before the clock rule
     moved = [
         Archived(line, _place_in_section(after, i), now)
         for i, line in enumerate(after)
