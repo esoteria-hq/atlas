@@ -1,6 +1,6 @@
 // A piece being made: first in the grid the moment the make starts, until its file arrives or it
 // ends.
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useEngine } from "../../api/engine-context";
 import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
@@ -11,7 +11,7 @@ import { waitWords } from "../../lib/wait-words";
 import { useKeysWait } from "../../store/reach";
 import { jobWaitsOnUser, jobWorks, StatusLine, useTasks } from "../session";
 import { kindById, ratioFrame } from "./kinds";
-import type { MadeHere } from "./made-here";
+import { dismissMade, type MadeHere } from "./made-here";
 import { firstSentence, MAKE_WORDS } from "./make-words";
 import { TileCell } from "./PieceTile";
 
@@ -47,6 +47,7 @@ export function MakingTile({
   onTryAgain: (made: MadeHere) => void;
 }) {
   const navigator = useNavigator();
+  const queries = useQueryClient();
   const waits = useKeysWait();
   const tasks = useTasks({
     sessionId: made.session,
@@ -107,6 +108,14 @@ export function MakingTile({
                 onClick={() => onTryAgain(made)}
               >
                 {MAKE_WORDS.tryAgain}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                {...{ "data-roving": "" }}
+                onClick={() => dismissMade(queries, made.id)}
+              >
+                {MAKE_WORDS.dismiss}
               </Button>
             </span>
           </span>

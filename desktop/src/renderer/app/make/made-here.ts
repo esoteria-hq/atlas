@@ -1,7 +1,7 @@
 // What was made from Make's box, kept with the page copy so a piece's versions come back with the
 // window.
 import { type QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
-import { kept } from "../../api/page-copy";
+import { kept, keepNow } from "../../api/page-copy";
 import type { Ratio } from "./kinds";
 
 export interface MadeHere {
@@ -48,5 +48,12 @@ export const placeSession = (queries: QueryClient, id: string, session: string) 
 export const markFailed = (queries: QueryClient, id: string, why: string) =>
   change(queries, (all) => all.map((one) => (one.id === id ? { ...one, failed: why } : one)));
 
-export const forgetMade = (queries: QueryClient, ids: ReadonlySet<string>) =>
-  change(queries, (all) => all.filter((one) => !ids.has(one.id)));
+export function replaceMade(queries: QueryClient, previous: string, made: MadeHere) {
+  change(queries, (all) => [made, ...all.filter((one) => one.id !== previous && one.id !== made.id)]);
+  keepNow(MADE_HERE_KEY);
+}
+
+export function dismissMade(queries: QueryClient, id: string) {
+  change(queries, (all) => all.filter((one) => one.id !== id));
+  keepNow(MADE_HERE_KEY);
+}
