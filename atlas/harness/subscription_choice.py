@@ -45,9 +45,9 @@ def state(found: Found) -> Program:
     return "signed-in" if isinstance(found, PlanAccount) else found
 
 
-async def sign_out(argv: list[str], environment: Mapping[str, str]) -> None:
-    """Runs a program's own sign-out; one that fails or hangs is logged and left, since Forget
-    everything deletes its folder next."""
+async def sign_out(argv: list[str], environment: Mapping[str, str], folder: Path) -> None:
+    """Runs a program's own sign-out in its `folder` for Atlas alone; one that fails or hangs is
+    logged and left, since Forget everything deletes the folder next."""
     try:
         program = await asyncio.create_subprocess_exec(
             *argv,
@@ -55,7 +55,7 @@ async def sign_out(argv: list[str], environment: Mapping[str, str]) -> None:
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.DEVNULL,
             env=dict(environment),
-            cwd=Path.home(),
+            cwd=folder,
         )
     except OSError as error:
         logger.warning("%s's sign-out didn't start: %s", Path(argv[0]).name, error)

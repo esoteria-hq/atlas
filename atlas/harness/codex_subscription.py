@@ -160,7 +160,9 @@ async def sign_out_for_atlas() -> None:
     codex = users_codex()
     if codex is not None:
         await subscription_choice.sign_out(
-            [str(codex), "logout"], codex_program.environment("atlas")
+            [str(codex), "logout"],
+            codex_program.environment("atlas"),
+            paths.plan_sign_in_dir("chatgpt"),
         )
 
 

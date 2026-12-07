@@ -281,7 +281,9 @@ async def sign_out_for_atlas() -> None:
     claude = users_claude()
     if claude is not None:
         await subscription_choice.sign_out(
-            [str(claude), "auth", "logout"], _own_environment("atlas")
+            [str(claude), "auth", "logout"],
+            _own_environment("atlas"),
+            paths.plan_sign_in_dir("claude"),
         )
 
 
