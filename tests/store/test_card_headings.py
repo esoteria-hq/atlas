@@ -155,11 +155,37 @@ def test_a_number_in_a_web_address_is_not_money(source: str) -> None:
     ("source", "figure"),
     [
         ("see https://acme.com/orders?ids=48213,48214", "$48,214"),
-        ("see https://acme.com/a,b/48213", "$48k"),
+        ("see https://acme.com/orders#rows=1,48213", "$48k"),
     ],
 )
 def test_a_number_after_a_comma_in_a_web_address_is_not_money(source: str, figure: str) -> None:
     assert unwritten_dollars(f"Ship the order worth {figure}", source) == [figure]
+
+
+def test_an_amount_in_the_cell_after_a_link_still_vouches() -> None:
+    sheet = (
+        "Sheet: Pipeline\nDeal,Link,Amount\n"
+        "Acme,https://crm.acme.com/d/1,12500\nGlobex,https://crm.acme.com/d/2,48000"
+    )
+
+    for source in (sheet, json.dumps({"name": "Pipeline.xlsx", "text": sheet})):
+        assert unwritten_dollars("Renewals worth $12,500 and $48k", source) == []
+    assert unwritten_dollars("Renewal worth $950", "Link,Amount\nhttps://x.io/deal/77,$950") == []
+
+
+@pytest.mark.parametrize(
+    ("body", "figure"),
+    [
+        ("Details: https://acme.com/r/1\n$2,000 for the renewal", "$2,000"),
+        ("Hi Sam,\nTotal due: 2000\nThanks", "$2,000"),
+        ("Invoice 77\nAmount: 1999", "$1,999"),
+    ],
+)
+def test_an_amount_on_its_own_line_of_a_tool_result_still_vouches(body: str, figure: str) -> None:
+    source = json.dumps({"thread_id": "t1", "messages": [{"from": "sam@acme.com", "body": body}]})
+
+    assert unwritten_dollars(f"Renewal worth {figure} is due", source) == []
+    assert unwritten_dollars("Renewal worth $3k is due", source) == ["$3k"]
 
 
 def test_a_timestamp_is_not_money() -> None:
