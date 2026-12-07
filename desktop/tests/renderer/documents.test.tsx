@@ -2,7 +2,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeDocuments, type FakeDocument } from "./fake-documents";
-import { openMainWindow, settle } from "./open-main-window";
+import { openMainWindow, searchTo, settle } from "./open-main-window";
 
 const NOW = new Date(2026, 9, 9, 9, 30);
 
@@ -244,6 +244,47 @@ describe("the Documents page", () => {
     await user.click(screen.getByRole("button", { name: "Back" }));
 
     expect(await screen.findByRole("tab", { selected: true })).toHaveTextContent("From your chats");
+  });
+
+  it("Escape closes Share before leaving the document reader", async () => {
+    const fake = new FakeDocuments(
+      [...DOCS, { id: "notes", kind: "document", title: "Launch notes", file: "f-notes" }],
+      NOW,
+    );
+    const { user } = await openMainWindow({
+      sources: {
+        ...fake.sources,
+        file: async () => ({
+          id: "f-notes",
+          name: "notes.md",
+          kind: "markdown",
+          at: NOW.toISOString(),
+          retained: true,
+        }),
+        shares: async () => ({ shares: [], reachable: false }),
+      },
+    });
+    await searchTo(user, "Documents");
+    await user.click(await screen.findByRole("tab", { name: "From your chats 2" }));
+    await user.click(screen.getByRole("button", { name: /Launch notes/ }));
+    const documentReader = await reader("Launch notes");
+    const share = await within(documentReader).findByRole("button", { name: "Share" });
+    await user.click(share);
+    const panel = within(documentReader).getByRole("region", { name: "Sharing notes.md" });
+    const download = await within(panel).findByRole("button", { name: "Download" });
+    await user.tab();
+    expect(download).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+
+    expect(documentReader).toBeInTheDocument();
+    expect(panel).not.toBeInTheDocument();
+    expect(share).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+
+    expect(await screen.findByRole("tab", { selected: true })).toHaveTextContent("Everything");
+    expect(documentReader).not.toBeInTheDocument();
   });
 
   it("when Atlas can't read them it says so, and Try again reads again", async () => {
