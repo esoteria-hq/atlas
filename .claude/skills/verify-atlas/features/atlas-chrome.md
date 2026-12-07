@@ -71,8 +71,9 @@ key, WebSearch and WebFetch go through it.
 - `chrome-gives-back`: within a minute of a run letting go of the browser its task's Chrome
   closes (after 10 idle minutes instead while the Screen watches that task), any other after 10
   idle minutes, and a closed one's caches go with it, so an idle Atlas
-  runs no Chrome; the next web ask starts one with the saved sign-ins and the task's profile. A
-  page a Secure Form waits on keeps its Chrome until the form is filled.
+  runs no Chrome; the next web ask starts one with the saved sign-ins and the task's profile, on
+  its last page with what its form held. A page a Secure Form waits on keeps its Chrome until the
+  form is filled.
 - `chrome-gone`: a rerun once the service's Chrome is gone (Google Chrome removed) exits 10, stops and
   removes `atlas-chrome.service` and leaves `config.yaml` at `atlas_chrome: null`; the key and
   `atlas-chrome/` stay, and a rerun with Chrome back sets the service up again.
@@ -147,8 +148,9 @@ Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` o
 - A container without `unzip` unpacks the fetched Chrome with Atlas's own Python.
 - "Search or ask" from a chat may open an earlier chat of the same title, whose `Good answer`
   button already shows: start each question with `New chat`.
-- Show and Hand back restart Chrome on the same address and carry the tab's form across, but
-  never a password, a file or a value a private fill typed: those fields show empty after either.
+- Show, Hand back and the next web ask after `chrome-gives-back` closed Chrome restart it on the
+  same address and carry the tab's form across, but never a password, a file or a value a private
+  fill typed: those fields show empty after any of them.
 
 On a Mac without the installer: `up`, `ATLAS_HOME=<run home> .venv/bin/atlas chrome set-up --port
 <free port>`, start `cloud_computer/.venv/bin/cloud-computer serve --this-computer --data-dir
