@@ -11,6 +11,7 @@ from typing import Literal
 
 import pytest
 
+from atlas.api import approval_cards
 from atlas.api.approval_cards import ApprovalDesk
 from atlas.api.background_loops import BackgroundLoops
 from atlas.api.card_publications import CardPublications
@@ -24,11 +25,12 @@ from atlas.store.approvals import Card
 from atlas.store.db import connect
 from atlas.store.event_numbers import StoredEventNumbers
 from tests.fakes.clock import MovableClock
+from tests.waits import quiet_for, until
 
 pytestmark = pytest.mark.anyio
 
 NOW = datetime(2026, 11, 14, 9, 0, tzinfo=UTC)
-type Step = tuple[Literal["woke", "published"], str]
+type Step = tuple[Literal["woke", "published", "looked"], str]
 
 
 class _Heard(CardPublications):
@@ -44,6 +46,20 @@ class _Heard(CardPublications):
         assert card is not None
         self._steps.append(("published", card.status))
         super().update(card_id, retry=retry)
+
+
+@pytest.fixture
+def steps(monkeypatch: pytest.MonkeyPatch) -> list[Step]:
+    """What Atlas and the windows heard, and each look for whether a send went, in order."""
+    steps: list[Step] = []
+    look_for_sent = approval_cards.site_sends.look_for_sent
+
+    async def looked(card: Card, using: Using) -> bool:
+        steps.append(("looked", card.status))
+        return await look_for_sent(card, using)
+
+    monkeypatch.setattr(approval_cards.site_sends, "look_for_sent", looked)
+    return steps
 
 
 @pytest.fixture
@@ -92,50 +108,51 @@ def _card(database: sqlite3.Connection) -> Card:
     )
 
 
-async def _until_woken(steps: list[Step]) -> None:
-    for _ in range(200):
-        if any(step == "woke" for step, _ in steps):
-            return
-        await asyncio.sleep(0)
-    raise AssertionError(f"Atlas was never woken: {steps}")
+async def _once_quiet(steps: list[Step], count: int) -> list[Step]:
+    """The steps once `count` have come and nothing more follows."""
+    await asyncio.to_thread(until, lambda: len(steps) >= count)
+    assert await asyncio.to_thread(quiet_for, 0.5, lambda: len(steps) > count), steps
+    return steps
 
 
 async def test_a_deny_wakes_atlas_before_any_window_hears_the_card_denied(
-    database: sqlite3.Connection,
+    database: sqlite3.Connection, steps: list[Step]
 ) -> None:
-    steps: list[Step] = []
     desk = _desk(database, steps, "sent")
     card = _card(database)
 
     desk.decide(ApprovalDecideParams(approval_id=card.id, decision="dismiss", by="pressed"))
-    await _until_woken(steps)
-    await asyncio.sleep(0)
 
-    assert steps == [("woke", "dismissed"), ("published", "dismissed")]
+    assert await _once_quiet(steps, 2) == [("woke", "dismissed"), ("published", "dismissed")]
 
 
 async def test_an_allow_that_went_wakes_atlas_before_any_window_hears_it_went(
-    database: sqlite3.Connection,
+    database: sqlite3.Connection, steps: list[Step]
 ) -> None:
-    steps: list[Step] = []
     desk = _desk(database, steps, "sent")
     card = _card(database)
 
     desk.decide(ApprovalDecideParams(approval_id=card.id, decision="approve", by="pressed"))
-    await _until_woken(steps)
-    await asyncio.sleep(0)
 
-    assert steps == [("published", "sending"), ("woke", "sent"), ("published", "sent")]
+    assert await _once_quiet(steps, 4) == [
+        ("published", "sending"),
+        ("woke", "sent"),
+        ("published", "sent"),
+        ("looked", "sent"),
+    ]
 
 
 async def test_a_send_that_ended_unknown_shows_at_once_and_wakes_atlas_after_the_look(
-    database: sqlite3.Connection,
+    database: sqlite3.Connection, steps: list[Step]
 ) -> None:
-    steps: list[Step] = []
     desk = _desk(database, steps, "unknown")
     card = _card(database)
 
     desk.decide(ApprovalDecideParams(approval_id=card.id, decision="approve", by="pressed"))
-    await _until_woken(steps)
 
-    assert steps == [("published", "sending"), ("published", "unknown"), ("woke", "unknown")]
+    assert await _once_quiet(steps, 4) == [
+        ("published", "sending"),
+        ("published", "unknown"),
+        ("looked", "unknown"),
+        ("woke", "unknown"),
+    ]

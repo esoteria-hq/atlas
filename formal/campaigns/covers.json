@@ -1,5 +1,5 @@
 {
-  "sync": "cc1d1fec863b302c6935fc620e87d73f3ebc8ba5",
+  "sync": "5d934d6309c19dc4627e13774187dcd8720a7817",
   "skill": "formal-campaigns",
   "covers": {
     "atlas/store/campaign_lifecycles.py": {
@@ -56,8 +56,11 @@
     "atlas/api/approval_cards.py": {
       "ApprovalDesk.decide": "f36bff7af8dbf4de",
       "ApprovalDesk._try_again": "4d414ae1b46d38a0",
-      "ApprovalDesk._execute": "33c201989889f7e3",
-      "ApprovalDesk._carry_out": "ad618c6590aa5be9"
+      "ApprovalDesk._execute": "f88cc2c368d237dd",
+      "ApprovalDesk._carry_out": "ad618c6590aa5be9",
+      "ApprovalDesk._wake_then_publish": "bf4a79361fb15f20",
+      "ApprovalDesk._looked": "c1f04f485d0e686f",
+      "ApprovalDesk._publish_settled_rule": "25452d6aa0e16231"
     },
     "atlas/connections/reach.py": {
       "Reach.call": "34237dc428301145",

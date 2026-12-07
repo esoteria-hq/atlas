@@ -324,7 +324,8 @@ class CardCharge(BaseModel):
     # nothing, so its card shows no amount, total or way to pay; its yes still takes the passkey.
     cancels: bool = False
     # Why its yes would be refused, said before any press, so its card offers none: a website's
-    # Pay whose button and page name no one amount (`spend_approval.UNREAD`). Null when it can go.
+    # Pay whose button and page name no one amount (`spend_approval.NO_AMOUNT_SHOWN`). Null when
+    # it can go.
     refused: str | None = None
 
 

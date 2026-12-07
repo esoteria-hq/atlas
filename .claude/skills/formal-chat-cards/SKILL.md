@@ -80,7 +80,7 @@ with `formal/chat_cards/flow/`'s config and view (`flow/README.md`). Each action
 |---|---|
 | `UserSends` | `ApprovalDesk.decide` (Send, Allow once, Always allow): `approvals.approve`, `cards.start_sending` fenced on `pending`, `_execute` spawned |
 | `UserTypesSendIt` | `ApprovalDesk.typed_yes`, from the turn reading the user's "send it" |
-| `UserDenies` | `ApprovalDesk.dismiss` with `by`: Discard or Deny, then `_settled(card)` (the wake, then the publish) |
+| `UserDenies` | `ApprovalDesk.dismiss` with `by`: Discard or Deny, then `_wake_then_publish(card)` |
 | `UserEdits` | an edit to the waiting draft (`cards.revise`, `change_waiting`) |
 | `AtlasSetsItAside` | `ApprovalDesk.dismiss` with `by=None`: `chat_approvals.expire`, `withdraw_task`, a newer draft |
 | `BringBack` | `ApprovalDesk.bring_back`, `cards.undismiss` |
@@ -88,7 +88,7 @@ with `formal/chat_cards/flow/`'s config and view (`flow/README.md`). Each action
 | `UserAnswers` | "Did this go through?": `action_reviews.resolve`, then `chat_wakes.after_did_it_go` |
 | `LooksFirst`, `Tries` | `checked_sends.before_trying`: an email tried before is looked for once its last try can no longer land; found, `cards.finish("sent")`; else the try goes (`checked_tries.tried`) |
 | `NothingToTry` | `action_reviews.check` refusing a card whose task Forget everything deleted |
-| `ProviderAnswers` | the provider's answer: `carrying.finish` (`returned_cards.turn_back`, `cards.wait_again`), `cards.finish` fenced on `sending`, then `_execute`'s `_settled(done)`, its wake before its publish (not for unknown) |
+| `ProviderAnswers` | the provider's answer: `carrying.finish` (`returned_cards.turn_back`, `cards.wait_again`), `cards.finish` fenced on `sending`, then `_execute`'s `_wake_then_publish(done)`, its wake before its publish (not for unknown) |
 | `LooksForIt` | `_execute`'s `_look_again` (`checked_sends.settle_by_looking`, `cards.settle_unknown`), then `_looked(looked)`, which wakes |
 | `RecoversIt` | at start, `ApprovalDesk.carry_on`'s `_recover_send`: the same look, then the same `_looked(looked)` |
 | `Lands`, `NeverLands` | a try in the air lands at the provider, or `checked_sends.LANDS_WITHIN` passes |

@@ -1,6 +1,6 @@
 """A request's answer reaches the client before any event it caused: a window that sent a message
 knows its run started before the run's first words, and one that renamed a chat has its answer
-before the new title reaches every window."""
+before the new title reaches it."""
 
 from tests.api.rpc import Rpc
 from tests.fakes.fake_openai import FakeOpenAI

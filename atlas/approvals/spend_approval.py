@@ -28,7 +28,7 @@ NOT_SIGNED = "Your passkey didn't sign this purchase, so nothing was paid. Appro
 CHANGED = "This purchase changed since you approved it, so nothing was paid. Approve it again."
 ONLY_YOURS = "Only your Approve, with your passkey, pays for this."
 NOT_KNOWN = "Not known"
-UNREAD = "Atlas couldn't read how much this pays, so you can pay it on the page yourself."
+NO_AMOUNT_SHOWN = "Atlas couldn't read how much this pays, so you can pay it on the page yourself."
 
 MOVES_MONEY = frozenset({"refund", "subscription_cancel", "subscription_price_change"})
 
@@ -87,7 +87,7 @@ def charge_of(kind: CardKind, payload: JsonObject) -> Charge | None:
 def refusal(kind: CardKind, payload: JsonObject) -> str | None:
     """Why a yes is refused whoever presses it, for the card to say before any press; None when
     it can go."""
-    return UNREAD if _pays_no_amount_shown(kind, payload) else None
+    return NO_AMOUNT_SHOWN if _pays_no_amount_shown(kind, payload) else None
 
 
 def _pays_no_amount_shown(kind: CardKind, payload: JsonObject) -> bool:
@@ -126,7 +126,7 @@ def challenge(
     if charge is None:
         raise CardRefused("This card doesn't pay for anything.")
     if _pays_no_amount_shown(card.kind, payload):
-        raise CardRefused(UNREAD)
+        raise CardRefused(NO_AMOUNT_SHOWN)
     if passkeys.passkey_of(database, device_id) is None:
         raise NoPasskey()
     words = {
@@ -165,7 +165,7 @@ def check(
     if charge is None:
         return
     if _pays_no_amount_shown(card.kind, payload):
-        raise CardRefused(UNREAD)
+        raise CardRefused(NO_AMOUNT_SHOWN)
     if by != "pressed":
         raise CardRefused(ONLY_YOURS)
     if passkey is None:

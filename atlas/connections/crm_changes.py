@@ -223,7 +223,7 @@ def _changed_since_card(
     old = cast(dict[str, str], payload["old"])
     for field in _changed(payload):
         held = record.values.get(field, "")
-        if field in old and not same(field, held, old[field]) and (held or old[field]):
+        if not same(field, held, old[field]) and (held or old[field]):
             return field, held, old[field]
     return None
 

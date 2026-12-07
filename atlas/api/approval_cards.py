@@ -504,7 +504,7 @@ class ApprovalDesk:
                     database, card_id, "approval", heading, now=now, with_card=with_card
                 )
         loop = asyncio.get_running_loop()
-        loop.call_soon(self.published if by is None else self._settled, card)
+        loop.call_soon(self.published if by is None else self._wake_then_publish, card)
         loop.call_soon(self._in_background, self._release, card)
         return card
 
@@ -557,7 +557,7 @@ class ApprovalDesk:
                 self._looked(await self._look_again(done))
             else:
                 self._settle_rule(done)
-                self._settled(done)
+                self._wake_then_publish(done)
                 await self._look_again(done)
             if "crm.change" in (done.kind, inner.kind if inner else None):
                 self._rolodex_written()
@@ -580,14 +580,17 @@ class ApprovalDesk:
             await self._broke(card)
             self._ended_quietly(card)
 
-    def _settled(self, card: Card) -> None:
+    def _wake_then_publish(self, card: Card) -> None:
         self._wake(card)
         self.published(card)
 
     def _looked(self, card: Card) -> None:
+        self._publish_settled_rule(card)
+        self._wake(card)
+
+    def _publish_settled_rule(self, card: Card) -> None:
         if self._settle_rule(card):
             self.published(card)
-        self._wake(card)
 
     def _ended_quietly(self, card: Card) -> None:
         self.presses.settled(find_card(self._using.database, card.id) or card, wakes=False)
@@ -667,8 +670,7 @@ class ApprovalDesk:
             return
         self.published(done)
         after = await self._look_again(done)
-        if self._settle_rule(after):
-            self.published(after)
+        self._publish_settled_rule(after)
         if after.status != "unknown":
             return
         if parked_by := action_reviews.task_for(self._using.database, card.id):
