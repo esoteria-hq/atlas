@@ -63,6 +63,7 @@ class Scripted(Protocol):
     forget_hold: Hold | None
     brief_hold: Hold | None
     check_hold: Hold | None
+    rewrite_hold: Hold | None
     forget_refused: bool
 
 
@@ -121,15 +122,7 @@ def _routine_read(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]
 def _edit_waiting_email(_fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
     """A second client changes persisted content without delivering an event to this UI."""
     with closing(connect()) as database:
-        waiting = [
-            card
-            for card in approvals.waiting_cards(database)
-            if card.kind == "email.send"
-            and (not given.get("card_id") or card.id == given["card_id"])
-        ]
-        if len(waiting) != 1:
-            raise ValueError("Choose exactly one waiting email for the stale-screen fault.")
-        before = waiting[0]
+        before = held_rewrite.the_waiting_email(database, given)
         changed = approvals.revise(
             database,
             before.id,

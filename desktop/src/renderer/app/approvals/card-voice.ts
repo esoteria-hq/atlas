@@ -135,9 +135,11 @@ export function useCardVoice(
   const revise = reviseAsShown ? reviseOverEdits : null;
   const midChange = spokenYes && !refused && (edited || !!revision?.working);
   const unavailable = heard?.verb === "approve" && !!currentCard.review_problem;
-  const heardAt = heard?.reviewedCard?.content_revision ?? 1;
+  const heardRevision = heard?.reviewedCard?.content_revision ?? 1;
+  // The rewrite's answer can reach the card before the card's new version does.
   const outdated =
-    spokenYes && (heardAt < currentRevision || heardAt < (revision?.appliedRevision ?? 0));
+    spokenYes &&
+    (heardRevision < currentRevision || heardRevision < (revision?.appliedRevision ?? 0));
   useLayoutEffect(() => {
     if (unavailable || outdated) undoHeard(currentCard.id);
   }, [unavailable, outdated, currentCard.id]);
