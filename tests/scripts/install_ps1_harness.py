@@ -180,10 +180,17 @@ while listening.exists() and not (state.exists() and state.read_text() == "runni
     time.sleep(0.02)
 """,
     # Google Chrome where its installer puts it, or Chrome for Testing as this script unpacks it;
-    # each fails to start when CHROME_FAILS names it.
+    # each fails to start when CHROME_FAILS names it, and never finishes starting when
+    # CHROME_STICKS names it, or only on its first start when it names <kind>-once.
     "chrome": """
+import time
 kind = "testing" if "chrome-win64" in os.environ["STANDIN_SELF"] else "google"
 say(kind + " chrome " + " ".join(args))
+sticks = os.environ.get("CHROME_STICKS", "").split(",")
+said = Path(os.environ["LOG"]).read_text("utf-8").splitlines()
+starts = sum(line.startswith(kind + " chrome ") for line in said)
+if kind in sticks or (kind + "-once" in sticks and starts == 1):
+    time.sleep(float(os.environ["HANG_GUARD"]))
 if kind in os.environ.get("CHROME_FAILS", "").split(","):
     print("[1:2:1203/1.2:FATAL:sandbox_win.cc(1)] The sandbox couldn't start.", file=sys.stderr)
     sys.exit(1)
