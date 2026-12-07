@@ -1,11 +1,13 @@
 // The keyboard on Needs you.
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { CardFrame, CardMainKey } from "../../src/renderer/components/card-frame";
 import { $arrived, $unlit, litNow, show } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, rowOf } from "./open-main-window";
+import { wait } from "./open-session";
+import { CLOSE_MS, FOCUS_WAIT_MS } from "../../src/renderer/app/needs/NeedsList";
 
 const NOW = Date.UTC(2026, 9, 9, 15, 0) / 1000;
 
@@ -80,6 +82,10 @@ async function openNeedsYou() {
 
 const lit = () => document.querySelectorAll(".dotlight");
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("Needs you by keyboard", () => {
   it("enters at the open card, walks to a row, opens it lit, and Escape closes it to its row", async () => {
     const { user } = await openNeedsYou();
@@ -117,14 +123,15 @@ describe("Needs you by keyboard", () => {
     await user.keyboard("{ArrowDown}");
     const open = screen.getByRole("region", { name: INVITE.summary });
     expect(document.activeElement).toBe(open);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
 
     fireEvent.keyDown(open, { key: "Escape" });
     expect(open.closest("[data-need]")).toHaveClass("animate-close");
     const elsewhere = screen.getByRole("button", { name: /^Needs you/ });
     act(() => elsewhere.focus());
 
-    await waitFor(() => expect(screen.queryByRole("region", { name: INVITE.summary })).toBeNull());
-    await new Promise((done) => setTimeout(done, 300));
+    await wait(CLOSE_MS + FOCUS_WAIT_MS);
+    expect(screen.queryByRole("region", { name: INVITE.summary })).toBeNull();
     expect(document.activeElement).toBe(elsewhere);
   });
 

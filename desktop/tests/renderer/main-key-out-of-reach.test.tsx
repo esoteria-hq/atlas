@@ -4,9 +4,8 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { cardOf, openMainWindow, signIn } from "./open-main-window";
+import { wait } from "./open-session";
 import { decides, EMAIL } from "./spoken-cards";
-
-const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 afterEach(() => {
   vi.useRealTimers();
