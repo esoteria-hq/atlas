@@ -3,8 +3,9 @@
 A Self-hosted Atlas with no cloud computer browses in Atlas's Chrome: a Chrome of its own on the
 user's computer, hidden while it works, on a profile under the profile folder
 (`atlas-chrome/`), run by the installer as a second service (`atlas-chrome.service`, or launchd's
-`ai.esoteria.atlas.chrome`). The same browser tools, cards and Take over drive it; with no Tavily
-key, WebSearch and WebFetch go through it.
+`ai.esoteria.atlas.chrome`). The same browser tools, cards and Take over drive it; with no search
+key (Settings › Search left on DuckDuckGo), WebSearch goes through it, and WebFetch only for a page
+a plain request can't read.
 
 ## Sub-features
 
@@ -13,6 +14,11 @@ key, WebSearch and WebFetch go through it.
   this computer holds it (remembered as `chrome_port=` in the install's `settings`).
 - `chrome-search`: with no search key, WebSearch reads DuckDuckGo's results in Atlas's Chrome; the
   engine logs `a web search went through Atlas's Chrome: <n> results`.
+- `chrome-plain-pages`: with no search key, WebFetch reads a page with one plain request first
+  (named `Atlas/1.0`, within the site's robots.txt, public https hosts only), and opens it in
+  Atlas's Chrome only when it needs a browser; the engine logs `<url> needs a browser: <why>` for
+  each one that does, and the page's `provider` in the tool's answer is `a plain web request` or
+  `Atlas's Chrome`.
 - `chrome-card`: an input that sends a form waits on its website card, as on the cloud computer.
 - `chrome-show` (#258's watch-only window): at the foot's end the pane offers `Open in a window`
   (its reason, `For dropdowns, autofill or file pickers`, as its title and description), #258's
@@ -202,6 +208,8 @@ Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` o
   minutes on only the unreleased task's Chrome is left, eleven minutes on none. A new task opening
   `https://httpbin.org/cookies` reads `atlas_proof: kept`, and its Chrome goes a minute after its
   release.
+
+- Plain page reads (`chrome-plain-pages`, scripted, no installer): `infra/verify-linux/verify up --fixture productivity`, `fixture free-search` (`free_search.py`: the pretend cloud computer stands in for Atlas's Chrome, DuckDuckGo's results page and a synthetic Northwind pricing page the plain request reaches), `click button "Start a new chat" --exact`, ask `Search the web for Northwind's partner pricing`, and see `The team tier is $42 a seat a month from January.` The chat names `Atlas's browser` beside its title and nothing else: no pane, no `Awake`. `fixture evidence` shows the browser asked only `/browser/navigate` and `/browser/find` (the search), and the WebFetch answer's page names `a plain web request`; on the start branch the same chat also asks `/browser/navigate` and `/browser/read` for the page. Driven 2026-12-07, run `2026-12-07-10-02-56-35` (after) against `2026-12-07-09-55-05-35` (start branch), `free-search/answer.png`. Each `fixture free-search` queues one chat's answers: a second chat asked without it ends `Didn't finish`.
 
 ## Gotchas
 
