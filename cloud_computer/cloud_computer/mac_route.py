@@ -76,12 +76,17 @@ class MacRoute:
             case _:
                 stream = self._streams.get(frame.stream)
                 if stream is None:
-                    if frame.stream >= self._next:
+                    if not self._finished_here(frame.stream):
                         await self.send(Error(frame.stream, "protocol_error"))
                     return
                 if (reason := stream.heard(frame)) is not None:
                     self.forget(stream, ConnectionResetError(f"The Mac's stream broke: {reason}."))
                     await self.send(Error(stream.id, reason))
+
+    def _finished_here(self, stream: int) -> bool:
+        """A stream this end opened and has since finished: the Mac may have sent its frame
+        before it heard."""
+        return stream < self._next
 
     def end(self) -> None:
         """The tunnel is gone: every stream fails now, and every later open at once."""

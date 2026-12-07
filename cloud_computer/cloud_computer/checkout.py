@@ -95,8 +95,7 @@ async def pay(
             try:
                 refused = await _typed_card(card, chrome)
                 if refused is None and approach is not None:
-                    with contextlib.suppress(Exception):
-                        await approach()
+                    await approach()
                     await chrome.evaluate("() => ''")
             except LeftSite:
                 return CheckoutOutcome(outcome="take_over", detail=LEFT_SITE)

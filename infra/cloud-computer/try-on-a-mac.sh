@@ -213,9 +213,12 @@ snapshot_and_count_messages() {
   echo "${count:-0}"
 }
 
+turn_still_running() {
+  grep -qE 'button "(Stop|Stopping)"' ".verify/$RUN/evidence/try-on-a-mac/$1.aria.txt"
+}
+
 answered() {
-  [ "$(snapshot_and_count_messages "$1")" -ge $(($2 + 2)) ] \
-    && ! grep -qE 'button "(Stop|Stopping)"' ".verify/$RUN/evidence/try-on-a-mac/$1.aria.txt"
+  [ "$(snapshot_and_count_messages "$1")" -ge $(($2 + 2)) ] && ! turn_still_running "$1"
 }
 
 ask_atlas() {

@@ -25,6 +25,7 @@ def _one_at_a_time[**P, R](change: Callable[P, R]) -> Callable[P, R]:
 
 
 _CHANGING = threading.RLock()
+_CEILING = "ceiling-month"
 
 
 class Leases:
@@ -32,13 +33,14 @@ class Leases:
         self._folder = folder
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
 
-    def awake(self) -> None:
-        """The service starting: claims are taken again."""
-        (self._folder / "ceiling-month").unlink(missing_ok=True)
+    def lift_hour_ceiling(self) -> None:
+        """The service starting lifts the ceiling the last quiesce set, whether the broker
+        started the machine or the service restarted after a crash."""
+        (self._folder / _CEILING).unlink(missing_ok=True)
 
     @_one_at_a_time
     def quiesce(self) -> None:
-        (self._folder / "ceiling-month").write_text(time.strftime("%Y-%m", time.gmtime()))
+        (self._folder / _CEILING).write_text(time.strftime("%Y-%m", time.gmtime()))
         for file in self._folder.glob("*.json"):
             record = json.loads(file.read_text())
             record["stopped"] = True
@@ -47,7 +49,7 @@ class Leases:
             temporary.replace(file)
 
     def _available(self) -> None:
-        marker = self._folder / "ceiling-month"
+        marker = self._folder / _CEILING
         if marker.exists() and marker.read_text() == time.strftime("%Y-%m", time.gmtime()):
             raise RepTookOver("The computer hour allowance is exhausted. Its work is paused.")
 

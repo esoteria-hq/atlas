@@ -12,7 +12,7 @@ from typing import NoReturn
 import pytest
 from fastapi.testclient import TestClient
 
-from cloud_computer import terminal
+from cloud_computer import cli_logins, terminal
 from cloud_computer.files import FileRefusal
 from cloud_computer.terminal import LocalTerminal
 
@@ -219,6 +219,15 @@ def _opened(
 
     asyncio.run(open_it())
     return launched[0]
+
+
+@pytest.mark.parametrize(("app", "signed_in"), [("terminal", True), ("editor", False)])
+def test_of_a_task_naming_no_folder_only_the_native_terminal_sees_the_command_line_logins(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, app: str, signed_in: bool
+) -> None:
+    opened = _opened(tmp_path, monkeypatch, app, None, None)
+
+    assert (str(cli_logins.IN_SANDBOX) in opened) is signed_in
 
 
 def test_a_native_app_of_a_task_naming_its_folder_opens_in_the_home_folder(

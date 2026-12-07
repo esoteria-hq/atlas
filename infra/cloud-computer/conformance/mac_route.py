@@ -17,7 +17,6 @@ import time
 from collections.abc import Coroutine, Generator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 from cloud_computer.public_address import is_public
@@ -37,6 +36,7 @@ from cloud_computer.tunnel_frames import (
     decode,
     encode,
 )
+from hours import give_back_this_months_hours
 from run import ask, wait_for_service
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed
@@ -244,7 +244,7 @@ def route_becomes(key: str, route: str) -> None:
 
 
 def verify(key: str) -> None:
-    Path("/data/task-leases/ceiling-month").unlink(missing_ok=True)
+    give_back_this_months_hours()
     with site_on(SITE), loopback_address(STAND_IN_MAC), site_on(PRIVATE_SITE) as private:
         route_becomes(key, "cloud")
         assert seen_from(key) == SITE, "routing off, the site didn't see the direct path"

@@ -64,6 +64,16 @@ def test_a_held_value_is_hidden_as_a_web_address_and_grouped_digits_write_it() -
     )
 
 
+def test_a_held_value_shorter_than_four_characters_stays_in_the_text() -> None:
+    assert redact("Order 737 ships in 737 days", {CODE}) == "Order 737 ships in 737 days"
+
+
+def test_a_held_value_inside_a_longer_one_hides_the_longer_one_whole() -> None:
+    held = {"dana", "dana-pass-2031"}
+
+    assert redact("user dana, password dana-pass-2031", held) == f"user {HIDDEN}, password {HIDDEN}"
+
+
 @pytest.mark.parametrize(
     ("kind", "value", "button", "status"),
     [
