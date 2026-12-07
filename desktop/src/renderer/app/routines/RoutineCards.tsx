@@ -1,202 +1,26 @@
-// Routines as cards: the box that takes one sentence, the week's strip, and each routine's card.
-import { ComposeKeycaps } from "../../components/say";
-import { useComposeKey } from "../../lib/compose-key";
+// A routine of the user's as a row on Routines. What it does in the user's words is said to a
+// screen reader, never the instruction Atlas keeps for its runs.
 import { useStore } from "@nanostores/react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useConnectors } from "../../api/connectors";
 import { useEngine } from "../../api/engine-context";
 import { createScreen, type Screen } from "../../store/screen";
 import { createSidePane } from "../../store/side-pane";
 import { ScreenPane } from "../screen";
 import "../screen/screen.css";
-import { clockAt } from "../../../shared/clock-words";
 import { ENDED_WORDS, type Routine } from "../../api/routines";
-import { figure } from "../../api/worth";
-import { BOOK, BookMark } from "../../components/book-mark";
+import { figure, type Worth } from "../../api/worth";
+import { BookMark } from "../../components/book-mark";
 import { Icon } from "../../components/icon";
-import { SectionLabel } from "../../components/page";
-import { Orb } from "../../components/orb/Orb";
 import { Switch } from "../../components/ui/switch";
 import { Button } from "../../components/ui/button";
+import { ROVING_ROW } from "../../components/use-roving-list";
 import { cn } from "../../lib/utils";
-import { useSomethingLit } from "../../store/lit-card";
 import { cap } from "../../lib/words";
-import { howOften } from "./routine-words";
+import { howOften, runNowLabel } from "./routine-words";
+import { AreaTag, Tag } from "./RoutineRows";
 
-export function SayRoutine({ onSay }: { onSay: () => void }) {
-  const composeKey = useComposeKey();
-  const quiet = useSomethingLit();
-  return (
-    <button
-      data-raw="tile"
-      type="button"
-      onClick={onSay}
-      className="group flex min-h-[64px] w-full items-center gap-3.5 rounded-[16px] bg-paper-2 px-4 text-left shadow-(--shadow-ask) transition-shadow duration-200 hover:shadow-(--shadow-ask-lit)"
-    >
-      <Orb size={30} />
-      <span className="min-w-0 flex-1 truncate text-row leading-[1.55] text-ink">
-        Say a routine and Atlas sets it up
-      </span>
-      {composeKey && (
-        <span
-          aria-hidden={quiet || undefined}
-          className={cn(
-            "flex flex-none items-center gap-1 text-faint text-ink-3",
-            quiet && "invisible",
-          )}
-        >
-          <span className="mr-1 max-[640px]:hidden">{composeKey.how}</span>
-          <ComposeKeycaps />
-          <span className="mx-1.5 max-[640px]:hidden">and say it</span>
-        </span>
-      )}
-    </button>
-  );
-}
-
-interface Mark {
-  id: string;
-  routine: string;
-  name: string;
-  at: Date;
-  done: boolean;
-}
-
-const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-
-function daysOf(cadence: string): Set<number> | null {
-  const words = cadence.toLowerCase();
-  if (/\bevery (weekday|workday|business day)/.test(words)) return new Set([1, 2, 3, 4, 5]);
-  if (/\bevery (day|morning|evening|night)\b/.test(words)) return new Set([0, 1, 2, 3, 4, 5, 6]);
-  const named = WEEKDAYS.flatMap((day, i) => (words.includes(day) ? [i] : []));
-  return named.length ? new Set(named) : null;
-}
-
-function dayAfter(d: Date): Date {
-  const next = new Date(d);
-  next.setDate(next.getDate() + 1);
-  return next;
-}
-
-export const hasWeek = (rows: readonly Routine[], now: Date) => weekOf(rows, now).marks.length > 0;
-
-function weekOf(rows: readonly Routine[], now: Date) {
-  const monday = new Date(now);
-  monday.setHours(0, 0, 0, 0);
-  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-  const end = new Date(monday);
-  end.setDate(end.getDate() + 7);
-  const inWeek = (d: Date) => d >= monday && d < end;
-  const marks: Mark[] = [];
-  for (const r of rows.filter((r) => r.on)) {
-    for (const run of r.runs.slice(0, 3)) {
-      const at = new Date(run.at);
-      if (inWeek(at) && run.status === "ran")
-        marks.push({ id: `${r.id}-${run.at}`, routine: r.id, name: r.name, at, done: true });
-    }
-    if (r.next) {
-      const at = new Date(r.next);
-      if (inWeek(at))
-        marks.push({ id: `${r.id}-next`, routine: r.id, name: r.name, at, done: false });
-      const days = daysOf(r.cadence);
-      if (days) {
-        for (let d = dayAfter(at); inWeek(d); d = dayAfter(d)) {
-          if (days.has(d.getDay()))
-            marks.push({
-              id: `${r.id}-${d.toDateString()}`,
-              routine: r.id,
-              name: r.name,
-              at: d,
-              done: false,
-            });
-        }
-      }
-    }
-  }
-  return { monday, marks };
-}
-
-export function WeekStrip({
-  rows,
-  now,
-  onOpen,
-  bare = false,
-}: {
-  rows: readonly Routine[];
-  now: Date;
-  onOpen: (id: string) => void;
-  bare?: boolean;
-}) {
-  const { monday, marks } = weekOf(rows, now);
-  if (marks.length === 0) return null;
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(monday);
-    d.setDate(d.getDate() + i);
-    return d;
-  });
-  const times = (m: { at: Date; ats: readonly Date[] }) =>
-    m.ats.length <= 2 ? m.ats.map(clockAt).join(" and ") : `${clockAt(m.at)} ×${m.ats.length}`;
-  const strip = (
-    <ol className="m-0 grid list-none grid-cols-7 overflow-hidden rounded-[14px] p-0 shadow-(--shadow-line) max-[760px]:grid-cols-1">
-      {days.map((d) => {
-        const today = d.toDateString() === now.toDateString();
-        const sameDay = marks
-          .filter((m) => m.at.toDateString() === d.toDateString())
-          .sort((a, b) => a.at.getTime() - b.at.getTime());
-        const here = sameDay
-          .filter((m, i) => sameDay.findIndex((o) => o.name === m.name && o.done === m.done) === i)
-          .map((m) => ({
-            ...m,
-            ats: sameDay.filter((o) => o.name === m.name && o.done === m.done).map((o) => o.at),
-          }));
-        return (
-          <li
-            key={d.toISOString()}
-            className={cn(
-              "flex min-h-[72px] flex-col gap-1.5 border-l border-hair-2 p-2.5 first:border-l-0 max-[760px]:min-h-0 max-[760px]:border-t max-[760px]:border-l-0",
-              today && "bg-paper/70",
-            )}
-          >
-            <span className={cn("text-meta", today ? "font-medium text-ink" : "text-ink-3")}>
-              {d.toLocaleDateString("en-US", { weekday: "short" })} {d.getDate()}
-              {today && <span className="ml-1.5 font-normal text-ink-3">today</span>}
-            </span>
-            <span className="flex min-w-0 flex-col gap-1">
-              {here.map((m) => (
-                <button
-                  data-raw="row"
-                  key={m.id}
-                  type="button"
-                  onClick={() => onOpen(m.routine)}
-                  aria-label={`${m.name}, ${times(m)}${m.done ? "" : ", next"}`}
-                  className={cn(
-                    "flex min-w-0 flex-col rounded-[6px] px-1.5 py-1 text-left text-[11px] leading-tight tabular-nums transition-colors hover:bg-paper",
-                    m.done ? "text-ink-2" : "text-ink",
-                  )}
-                >
-                  <span className="truncate">{m.name}</span>
-                  <span className={m.done ? "text-ink-3" : "text-ink-3"}>
-                    {m.done ? "ran " : ""}
-                    {times(m)}
-                  </span>
-                </button>
-              ))}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
-  );
-  if (bare) return strip;
-  return (
-    <section aria-label="This week" className="flex flex-col gap-3">
-      <SectionLabel>This week</SectionLabel>
-      {strip}
-    </section>
-  );
-}
-
-export function RoutineCard({
+export function RoutineRow({
   r,
   last,
   next,
@@ -204,91 +28,103 @@ export function RoutineCard({
   onOpen,
   onSet,
   onFix,
+  onRun,
   menu,
-  raised = false,
 }: {
   r: Routine;
   last: string | null;
   next: string | null;
   fresh?: boolean;
-  onOpen?: () => void;
+  onOpen: () => void;
   onSet: (on: boolean) => void;
-  onFix?: (answer?: string) => void;
-  menu?: ReactNode;
-  raised?: boolean;
+  onFix: (answer?: string) => void;
+  onRun: () => void;
+  menu: ReactNode;
 }) {
-  const worth = r.on && r.worth?.length ? r.worth : null;
-  const oneBook = worth && worth.every((w) => w.book === worth[0]?.book) ? worth[0]?.book : null;
+  const said = useId();
+  const stuck = r.on ? r.stuck : null;
+  const ended = r.on || !r.ended ? null : ENDED_WORDS[r.ended];
+  const when = [
+    howOften(r),
+    r.on && !stuck && next ? `next ${next}` : null,
+    r.on ? null : (ended?.word ?? "off"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const lastLine = !r.on
+    ? (ended?.line ?? "Off: reads nothing until you switch it on")
+    : stuck
+      ? null
+      : last
+        ? cap(last)
+        : "Hasn't run yet";
   return (
-    <article
-      aria-label={r.name}
-      data-off={r.on ? undefined : ""}
+    <li
+      data-routine={r.id}
       className={cn(
-        "group/card flex flex-col gap-3 rounded-[16px] p-4",
-        raised
-          ? "raise"
-          : "bg-paper-2 shadow-(--shadow-line) transition-shadow duration-200 hover:shadow-(--shadow-card)",
+        "flex gap-3.5 border-t border-hair-2 px-sheet py-4 first:border-t-0",
+        stuck ? "items-start" : "items-center",
         fresh && "animate-flash",
       )}
     >
-      <div className="flex items-start gap-3">
-        <span className="grid size-9 flex-none place-items-center rounded-full bg-paper text-ink-2">
-          <Icon name={r.icon ?? "repeat"} size="s" />
-        </span>
-        <button
-          type="button"
-          onClick={onOpen}
-          disabled={!onOpen}
-          className="flex min-w-0 flex-1 flex-col text-left"
-        >
-          <b className={cn("truncate font-medium", r.on ? "text-ink" : "text-ink-3")}>{r.name}</b>
-          <span className="text-meta text-ink-3">
-            {howOften(r)}
-            {r.on && r.stuck ? " · stuck" : r.on && next ? ` · next ${next}` : ""}
-            {!r.on ? ` · ${r.ended ? ENDED_WORDS[r.ended].word : "off"}` : ""}
-          </span>
-          {r.running && <span className="working text-meta">Running now</span>}
-        </button>
-        {worth && (
-          <span
-            className="flex flex-none flex-col items-end leading-tight"
-            title={worth.map((w) => w.basis).join("; ")}
+      <Switch on={r.on} onFlip={() => onSet(!r.on)} label={r.name} />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          <button
+            data-raw="row"
+            type="button"
+            {...ROVING_ROW}
+            onClick={onOpen}
+            aria-describedby={said}
+            className={cn("min-w-0 text-left text-row font-medium", !r.on && "text-ink-3")}
           >
-            {worth.map((w) => (
-              <span
-                key={`${w.book} ${w.other?.currency ?? "USD"}`}
-                className="inline-flex items-center gap-1.5 text-[1.125rem] font-medium tabular-nums"
-              >
-                <BookMark book={w.book} />
-                {figure(w)}
-              </span>
-            ))}
-            <span className="text-faint text-ink-3">
-              {oneBook ? BOOK[oneBook].word.toLowerCase() : "in play"} this month
+            {r.name}
+          </button>
+          <AreaTag area={r.area} />
+          {stuck && <Tag warn>Stuck</Tag>}
+        </div>
+        <span id={said} className="flex flex-col gap-1">
+          <span className="sr-only">{r.does}</span>
+          <span className="text-meta text-ink-3">{when}</span>
+          {r.running ? (
+            <span className="working text-meta">Running now</span>
+          ) : (
+            lastLine && <span className="text-body text-ink-2">{lastLine}</span>
+          )}
+          {r.on && r.worth?.length ? (
+            <span className="text-meta text-ink-2">
+              Put <Figures worth={r.worth} /> in play this month
             </span>
-          </span>
-        )}
-        <Switch on={r.on} onFlip={() => onSet(!r.on)} label={r.name} />
-        {menu}
+          ) : null}
+        </span>
+        {stuck && <StuckLine stuck={stuck} onFix={onFix} />}
       </div>
-      {r.does && (
-        <p className={cn("m-0 line-clamp-2 text-meta", r.on ? "text-ink-2" : "text-ink-3")}>
-          {r.does}
-        </p>
+      {r.on && !stuck && (
+        <Button variant="ghost" size="icon" aria-label={runNowLabel(r.name)} onClick={onRun}>
+          <Icon name="play" size="s" />
+        </Button>
       )}
-      {r.on && r.stuck && <StuckLine stuck={r.stuck} onFix={onFix} />}
-      {(!r.on || !r.stuck) && (
-        <p className="m-0 mt-auto truncate border-t border-hair-2 pt-2.5 text-faint text-ink-3">
-          {!r.on
-            ? r.ended
-              ? ENDED_WORDS[r.ended].line
-              : "Off: reads nothing until you switch it on"
-            : last
-              ? cap(last)
-              : "Hasn't run yet"}
-        </p>
-      )}
-    </article>
+      {menu}
+    </li>
+  );
+}
+
+export function Figures({ worth }: { worth: readonly Worth[] }) {
+  return (
+    <span>
+      {worth.map((w, i) => (
+        <Fragment key={`${w.book} ${w.other?.currency ?? "USD"} ${i}`}>
+          {i > 0 && (worth.length === 2 ? " and " : i === worth.length - 1 ? ", and " : ", ")}
+          <span
+            title={w.basis || undefined}
+            className="inline-flex items-center gap-1 font-bold text-ink tabular-nums"
+          >
+            <BookMark book={w.book} />
+            {figure(w)}
+          </span>
+        </Fragment>
+      ))}
+    </span>
   );
 }
 
@@ -413,5 +249,3 @@ function TakenOver({
     </StuckRow>
   );
 }
-
-export const CARDS = "grid grid-cols-2 gap-3.5 max-[900px]:grid-cols-1";

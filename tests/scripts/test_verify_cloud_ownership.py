@@ -9,8 +9,8 @@ import socket
 import subprocess
 import sys
 import tempfile
-import time
 from contextlib import ExitStack
+from functools import partial
 from pathlib import Path
 
 import httpx
@@ -19,7 +19,7 @@ import pytest
 from atlas import paths
 from atlas.api.auth import save_token
 from atlas.paths import skill_admissions_file as home_skill_admissions
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 
 def _port() -> int:
@@ -28,23 +28,18 @@ def _port() -> int:
         return listener.getsockname()[1]
 
 
-def _healthy(process: subprocess.Popen[str], port: int) -> bool:
-    deadline = time.monotonic() + HANG_GUARD
-    while time.monotonic() < deadline:
-        if process.poll() is not None:
-            return False
-        try:
-            response = httpx.get(
-                f"http://127.0.0.1:{port}/health",
-                headers={"Authorization": "Bearer dev"},
-                timeout=HANG_GUARD,
-            )
-            if response.status_code == 200:
-                return True
-        except httpx.HTTPError:
-            pass
-        time.sleep(0.1)
-    return False
+def _ended_or_healthy(process: subprocess.Popen[str], port: int) -> bool:
+    if process.poll() is not None:
+        return True
+    try:
+        response = httpx.get(
+            f"http://127.0.0.1:{port}/health",
+            headers={"Authorization": "Bearer dev"},
+            timeout=HANG_GUARD,
+        )
+    except httpx.HTTPError:
+        return False
+    return response.status_code == 200
 
 
 def _profile(home: Path, migrated_database: Path, skill_admissions: Path) -> None:
@@ -133,12 +128,12 @@ def test_only_one_live_verification_profile_can_own_a_cloud_computer(
                 _profile(home, migrated_database, skill_admissions)
                 process, port = _start_engine(checkout, binding, home, log)
                 processes.append(process)
-                healthy = _healthy(process, port)
+                until(partial(_ended_or_healthy, process, port))
                 if attempt == 1:
-                    assert not healthy and process.poll() not in (None, 0)
+                    assert process.poll() not in (None, 0)
                     assert "already owned by another verification run" in log.read_text()
                 else:
-                    assert healthy, log.read_text()
+                    assert process.poll() is None, log.read_text()
         finally:
             for process in processes:
                 _stop_engine(process)

@@ -50,7 +50,7 @@ def test_a_new_sleep_in_an_engine_file_fails_naming_the_clocks_wait() -> None:
 def test_an_exemption_left_after_its_read_goes_is_flagged() -> None:
     findings = _lint(
         '"""A probe."""\n\n\ndef stamp(now: float) -> float:\n'
-        "    return now  # noqa: TID251 - written before the clock rule\n",
+        "    return now  # noqa: TID251 - a developer command, stamped with real time\n",
         "atlas/api/a_new_handler.py",
     )
 

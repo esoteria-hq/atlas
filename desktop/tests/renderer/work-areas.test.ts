@@ -1,6 +1,6 @@
 // The areas table.
 import { globSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { AREAS, areaById, areaLabel, DRAWN, startersFor } from "../../src/renderer/app/work/areas";
 import { connector } from "./work-fixtures";
@@ -14,7 +14,7 @@ const skill = (name: string, extra: { enabled?: boolean; problem?: string | null
 const ALL_SKILLS = AREAS.flatMap((area) => area.starters.map((s) => skill(s.skill)));
 
 describe("the areas table", () => {
-  it("holds five areas, all drawn, in table order (R208)", () => {
+  it("holds five areas, all drawn, in table order", () => {
     expect(AREAS.map((area) => area.id)).toEqual([
       "make",
       "sales",
@@ -63,7 +63,7 @@ describe("the areas table", () => {
     }
   });
 
-  it("marks exactly the seven that act in another app, and fails a row without the flag (S-6)", () => {
+  it("marks exactly the seven that act in another app, and fails a row without the flag", () => {
     const all = AREAS.flatMap((area) => area.starters);
     for (const starter of all) expect(typeof Reflect.get(starter, "acts")).toBe("boolean");
     expect(all.filter((s) => s.acts).map((s) => s.title)).toEqual([
@@ -105,9 +105,10 @@ describe("startersFor", () => {
   it("matches a starter to the engine's skill by name, never by its origin:path id", () => {
     const sales = areaById("sales");
     if (!sales) throw new Error("table");
-    const listed = startersFor(sales, [skill("sales-inbox")], []);
+    const listed = startersFor(sales.starters, [skill("sales-inbox")], []);
     expect(listed.map((s) => s.id)).toEqual(["sales-inbox"]);
-    const other = startersFor(sales, [{ ...skill("other"), id: "sales-inbox" }], []);
+    // A bare-id skill with another name is not this starter's.
+    const other = startersFor(sales.starters, [{ ...skill("other"), id: "sales-inbox" }], []);
     expect(other).toEqual([]);
   });
 
@@ -123,7 +124,8 @@ describe("startersFor", () => {
           ? { ...s, problem: "Missing file" }
           : s,
     );
-    const ids = startersFor(sales, skills, []).map((s) => s.id);
+    const ids = startersFor(sales.starters, skills, []).map((s) => s.id);
+    // Starters on one app are left out too: no connector is offered here.
     expect(ids).toEqual([
       "account-tiering",
       "stakeholder-map",
@@ -137,7 +139,7 @@ describe("startersFor", () => {
 
   it("marks one that needs a category with nothing connected, naming an app the profile can connect", () => {
     const quickbooks = connector("quickbooks", "QuickBooks", "finance", "off");
-    const matched = startersFor(finance, ALL_SKILLS, [quickbooks]).find(
+    const matched = startersFor(finance.starters, ALL_SKILLS, [quickbooks]).find(
       (s) => s.id === "business-finance",
     );
     expect(matched).toMatchObject({
@@ -148,7 +150,7 @@ describe("startersFor", () => {
   });
 
   it("names the category when no app of it can be connected", () => {
-    const listed = startersFor(finance, ALL_SKILLS, []);
+    const listed = startersFor(finance.starters, ALL_SKILLS, []);
     expect(listed.find((s) => s.id === "business-finance")).toMatchObject({
       canRun: false,
       needsName: "Finance",
@@ -157,7 +159,7 @@ describe("startersFor", () => {
 
   it("can run one whose category has a connected app", () => {
     const stripe = connector("stripe", "Stripe", "finance", "on");
-    const listed = startersFor(finance, ALL_SKILLS, [stripe]);
+    const listed = startersFor(finance.starters, ALL_SKILLS, [stripe]);
     expect(listed.find((s) => s.id === "business-finance")).toMatchObject({
       canRun: true,
       needsName: null,
@@ -165,16 +167,18 @@ describe("startersFor", () => {
   });
 
   it("waits on its one app, and lists nothing for an app the profile does not offer", () => {
-    expect(startersFor(finance, ALL_SKILLS, []).map((s) => s.id)).not.toContain(
+    expect(startersFor(finance.starters, ALL_SKILLS, []).map((s) => s.id)).not.toContain(
       "mercury-analyze-spend",
     );
     const off = connector("mercury", "Mercury", "finance", "off");
     expect(
-      startersFor(finance, ALL_SKILLS, [off]).find((s) => s.id === "mercury-analyze-spend"),
+      startersFor(finance.starters, ALL_SKILLS, [off]).find(
+        (s) => s.id === "mercury-analyze-spend",
+      ),
     ).toMatchObject({ canRun: false, needsName: "Mercury" });
     const on = connector("mercury", "Mercury", "finance", "on");
     expect(
-      startersFor(finance, ALL_SKILLS, [on]).find((s) => s.id === "mercury-analyze-spend"),
+      startersFor(finance.starters, ALL_SKILLS, [on]).find((s) => s.id === "mercury-analyze-spend"),
     ).toMatchObject({ canRun: true });
   });
 });
@@ -186,9 +190,9 @@ describe("area names come from the table alone", () => {
     "api/engine-connectors.ts",
   ];
   const RENDERER = join(__dirname, "..", "..", "src", "renderer");
-  const files = globSync("**/*.{ts,tsx}", { cwd: RENDERER }).filter(
-    (file) => !ALLOWED.includes(file) && !/\.test\.tsx?$/.test(file),
-  );
+  const files = globSync("**/*.{ts,tsx}", { cwd: RENDERER })
+    .map((file) => file.split(sep).join("/"))
+    .filter((file) => !ALLOWED.includes(file) && !/\.test\.tsx?$/.test(file));
 
   it("types no area label anywhere else in the renderer", () => {
     const found = files.filter((file) =>
@@ -200,7 +204,7 @@ describe("area names come from the table alone", () => {
   });
 });
 
-describe("a start's list key is its title (steward S-68, A-KEYS-7 ruling 1)", () => {
+describe("a start's list key is its title", () => {
   it.each(AREAS.filter((area) => area.starters.length > 0).map((area) => [area.id, area] as const))(
     "%s: no two starts in the table share a title",
     (_, area) => {
@@ -215,7 +219,7 @@ describe("a start's list key is its title (steward S-68, A-KEYS-7 ruling 1)", ()
       const apps = [...new Set(AREAS.flatMap((a) => a.starters.flatMap((s) => s.app ?? [])))].map(
         (id) => connector(id, id, "crm", "on"),
       );
-      const titles = startersFor(area, ALL_SKILLS, apps).map((s) => s.title);
+      const titles = startersFor(area.starters, ALL_SKILLS, apps).map((s) => s.title);
       expect(titles.length).toBe(area.starters.length);
       expect(new Set(titles).size).toBe(titles.length);
     },

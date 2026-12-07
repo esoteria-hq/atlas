@@ -13,6 +13,7 @@ import { findingRead, foundToday, readFinding } from "../../store/found-today";
 import type { ExecutionCard, SeenCard } from "../../../contract/generated";
 import { useDiscoveryVisibility } from "../../api/first-discovery";
 import { aboutWords } from "../../components/card-frame";
+import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { ReadFailed, Skeleton } from "../../components/page";
 import { clockOf, daysFrom, shortWhenOf } from "../../lib/time";
 import { bringOpenedIntoView } from "../shell/open-in-view";
@@ -55,7 +56,7 @@ export function HomeOutput() {
   const unseen = useHomeResults();
   const todays = useTodayRecords();
   const needs = useNeeds();
-  const holding = !needs.loaded || needCounts(needs.items).stops > 0;
+  const holding = !needs.bothListsRead || needCounts(needs.items).stops > 0;
   const low = useShorterThan(760);
   const lowest = useShorterThan(640);
   const leaving = leavingFinding(useStore($whyDismissed));
@@ -125,13 +126,14 @@ export function HomeOutput() {
     setAll(true);
   const rows = returning ? earlier.slice(0, SINCE_LAST) : all ? lines : lines.slice(0, shown);
   const settled =
-    needs.loaded &&
+    needs.bothListsRead &&
     [documents, cards, unseen, todays].every((read) => !read.isPending && !read.isFetching);
   useResultsShown(
     settled ? rows.flatMap((line) => (line.kind === "did" ? [line.record.id] : [])) : NONE,
   );
   const count = returning ? earlier.length : lines.length + (brief ? 1 : 0);
   const reads = [documents, cards, unseen, todays];
+  const outOfDate = useOutOfDate(reads);
   const loading = count === 0 && reads.some((read) => read.isPending);
   const failed = count === 0 && !loading && reads.some((read) => read.isError);
   const stands = count > 0 ? "some" : loading ? "reading" : failed ? "failed" : "empty";
@@ -222,6 +224,7 @@ export function HomeOutput() {
           )}
         </HomeRows>
       )}
+      {outOfDate && <OutOfDateNote />}
     </HomeSection>
   );
 }

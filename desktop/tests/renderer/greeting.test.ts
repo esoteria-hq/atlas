@@ -30,7 +30,7 @@ describe("Home's greeting", () => {
     expect(homeGreetings(at(13, 9), DANA)).toContain("Happy Tuesday, Dana.");
   });
 
-  it("R103: only the hour or the weekday, said plainly; every hour of every weekday has a line", () => {
+  it("only the hour or the weekday, said plainly; every hour of every weekday has a line", () => {
     const BORROWED =
       /Coffee|returns|Back at it|Hey there|how are you|What's new|on your mind|How was your day|night owl|Friday feeling|session|weekend|Greetings|How's it going|^Evening/;
     for (let date = 11; date <= 17; date++)

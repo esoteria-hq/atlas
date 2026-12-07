@@ -26,7 +26,7 @@ gets a 400, since those would act on Atlas's key. The call goes where a run's ca
 the default model as the engine started with it on the key file's key; on the user's Claude or
 ChatGPT subscription with no key it gets a 503 saying a coding job still needs an AI key
 (`subscription_choice.CODING_NEEDS_A_KEY`); a launch or follow-up of Atlas's coding agent asks
-the same first (`ToolContext.relay_refusal`, `coding_job_asks.without_a_model`), so there nothing
+the same first (`ToolContext.coding_wire`, `coding_job_asks.without_a_model`), so there nothing
 starts: no relay token, no ask to the Mac or the cloud computer. A job on the user's own
 Anthropic or OpenRouter key calls the relay's Messages door instead (`/v1/messages`, a Mac job
 only: the cloud computer's coding agent speaks the Responses API, and goes on the key file's key
@@ -113,12 +113,23 @@ the job's card in its chat (`api/coding_job_cards.py`). The user's Claude Code a
 second driver (`integrations/coding_agents.UsersCodingAgent`): no relay and no token (on a reply
 too), the user's command secrets with its start and follow-ups, its trouble told in words offering
 Atlas's coding agent (and, for Codex, its sign-in on the cloud computer,
-`tools/coding_agent_sign_in.py`); which
+`tools/coding_agent_sign_in.py`; on a Mac, the command that signs it in there, and the cloud
+computer only when the profile has one); which
 coding agent a job goes to, and where the user's own runs, is the user's word kept in
 `store/coding_agent_choices.py` (`tools/coding_agent_choice.py`).
 
 A job on the user's Mac (`where: mac`, any coding agent; `tools/coding_on_the_mac.py`,
-`docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md`) is the desktop app's: asked
+`docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md`) is the desktop app's, on a Mac
+or, since 2026-12-05, a Linux computer (the AppImage, which boxes it with bubblewrap,
+`docs/adr/2026-12-05-a-coding-job-on-linux-is-boxed-by-bubblewrap.md`; `where` stays `mac`, the
+stored word for a computer of the user's, and `coding_agent_kinds.TAKES_CODING_JOBS` names the
+platforms). A launch naming no computer goes to the one with Commands on the user used last of
+those that take a job (`computer_commands.chosen_computer`'s `preferring`), before a Windows PC
+used later; the gate and the card's hold pick it the same way. What the model reads names that
+computer: words written of a job's computer fill their `{computer}` with
+`files_computer.coding_computer`, "Linux computer" (or "Mac or Linux computer") by the platforms
+whose app has Commands on, the job's own platform in its brief; on a Mac it reads "Mac". The job
+card carries `computer` ("Mac" or "computer") for its "On your …". It is asked
 over the device line through Commands (`coding.start`, `.reply`, `.stop`, `.dump`), it runs in
 `~/Atlas/coding-jobs/<job id>` with the user's own GitHub sign-in, so the server pushes nothing,
 and it has a `coding_job_repositories` row only once its pull request is confirmed (below). Its row has `place` mac and the
@@ -133,12 +144,29 @@ job's does (`chat_wakes.coding_job_ends`, above). With GitHub to ask, the
 same pass reads the pull request each end names (`coding_jobs.mac_pull_requests_unchecked`,
 `pr_checked`) and keeps its Repository and number as the server's own are kept
 (`coding_job_github.opened_on_the_mac`): only a picked Repository, and only when GitHub says the
-pull request's head is the job's Work branch in it; GitHub not answering is tried again next pass.
-GitHub's news of it then reaches the job's run, which follows it up on the Mac. The card's Stop
-asks the Mac at once.
+pull request's head is the branch the job ended on (its Work branch unless it made or renamed
+another) in it; GitHub not answering is tried again next pass.
+GitHub's news of it then reaches the job's run, which follows it up on the Mac. A pull request it
+keeps no Repository for (one the user didn't pick, where the GitHub App isn't installed, or a
+Self-hosted Atlas with no GitHub connection) gets no webhook, so the same pass reads it through the
+job's Mac instead (`api/mac_pull_requests.py`, `store/mac_pull_request_reads.py`): while that Mac
+is on the line and the job isn't dropped, at most every three minutes (`READ_EVERY_S`; each read is
+two of the user's GitHub requests), it asks `coding.pull_request`, which the desktop answers with
+the user's own `gh` outside the job's box. Each comment, submitted review, comment on a line and
+failed check is kept once as a GitHub receipt with no connection (delivery id
+`mac:<job id>:<kind>:<GitHub's id>`), its news in the webhook's own words
+(`github_events.news`), and `github_event_wakes` tells it as it tells a webhook's. The first read of
+a pull request keeps with no news what was already there when the job ended: an item GitHub dates
+before the job's end (`coding_jobs.ended_at`, kept when the end is), less `SKEW_S` (two minutes,
+for GitHub's clock and the engine's), or with no time, or any item of a job ended before the end
+time was kept. What came after, a check that failed in the minutes before the first read, is told. A merged or closed pull request, or a
+job the Mac no longer has (`not_found`), is read no more, and the job's card shows how it stands; a
+Mac that doesn't answer, or whose `gh` can't read it now, is asked on a later pass. A job working
+again after a follow-up isn't read until it ends. The card's Stop asks the Mac at once.
 
 `CodingAgent`'s `projects` (`tools/coding_job_reads.py`) asks the Mac with Commands on that a job
-would go to (`coding_on_the_mac.the_mac`; a Windows computer is asked nothing) for the user's
+would go to (`coding_on_the_mac.the_mac`, a Mac or a Linux computer; a Windows computer is asked
+nothing) for the user's
 Project folders (`coding.projects`, a read), and gives the model each one's name, path, branch and
 the GitHub repository its origin names, labelled as others' words, saying when the walk was cut or
 macOS kept Atlas out of a folder.
@@ -158,8 +186,10 @@ card the project's name alone. The approval card has a Folder line. The desktop 
 and makes the side copy (`desktop/src/main/coding-jobs/side-copy.ts`), its box writes all of the
 project's git folder but its settings, hooks, `info/`, submodules' git folders, alternates, each
 worktree's pointer files and lock, the folders above those, the user's checkout's `HEAD` and
-`index` and other worktrees' (`box.ts`, `projectGitRules`), so any git command works there; the
-end's `not_pushed` says where the branch is when nothing opened a pull request, and
+`index` and other worktrees', each checked-out branch's ref and the folders above it, and
+`packed-refs` (`box.ts`, `projectGitRules`), so git works there as anywhere but rewriting
+`packed-refs` (deleting a packed branch or tag, `git pack-refs`, packing refs in `git gc`), as in
+a Linux box; the end's `not_pushed` says where the branch is when nothing opened a pull request, and
 `pushed_users_commits` how many of the user's own commits the branch's first push took to the
 origin, which the end's notice tells the model (`harness/coding_job_news.py`) and `get` shows
 (`tools/coding_job_views.py`). `CodingAgent` delete of a Mac job (`coding_job_asks.delete`)
@@ -181,7 +211,8 @@ a receipt. One on a coding job's pull request (`coding_job_repositories.with_pul
 its run news when CI failed (a failing check run, or a failing check suite with no check named
 yet), a review was submitted or a comment written, but not for the server's own push and pull
 request or a comment or review the App itself made (`performed_via_github_app`).
-`api/github_event_wakes.py`, each pass, gives the news to the job's task (woken from its
+A Mac job's pull request no webhook reaches is read through its Mac instead (above), its receipts
+going the same way. `api/github_event_wakes.py`, each pass, gives the news to the job's task (woken from its
 `coding-job` or `background-command` wait), or, once that task ended, to the chat's turn going on,
 or to a hidden turn of Atlas's own in the chat. A job a routine's run launched goes, once that run
 ended, to the routine's next run (`scheduler.enqueue` with `github:<delivery id>`, so the delivery
@@ -192,7 +223,8 @@ runs launched (`coding_jobs.launched_here`) and takes the job over, naming the e
 `harness/github_event_news.py` tells it, with the request to follow the same job up with `reply`
 without asking.
 
-Every receipt is also read for routines (`api/github_routines.py`, its own loop): a routine whose
+Every receipt is also read for routines (`api/github_routines.py`, its own loop; one the Mac read
+names no connection and matches none): a routine whose
 trigger is `github` (`GitHubTrigger`: one picked Repository, by its connection and id, which
 `UpdateRoutine` looks up when it saves; its events, `pr-opened` to `ci-failed`; and its
 filters `pr`, `user_allowlist`, `ci_branch`) starts a run for each delivery it matches, with the
@@ -307,6 +339,24 @@ of Atlas's coding agent can't read the skills folders above its job's folder eit
 (`skillsAbove`), the user's `~/.claude/skills` among them; the user's own coding agents keep
 theirs.
 
+**Files and network on the user's Linux computer.** A job runs inside the system's bubblewrap
+(`desktop/src/main/coding-jobs/linux-box.ts`, `linuxBoxArgs`;
+`docs/adr/2026-12-05-a-coding-job-on-linux-is-boxed-by-bubblewrap.md`), which can't hide a file by
+its name, so the box shows the system read-only and the home folder empty, then binds back only
+what the job needs: its folder read-only with `repo` and `state` writable, Atlas's coding agent's
+program, the PATH's folders in the home folder and the language managers' folders read-only, the
+build tools' caches (`CACHES`) writable, and the user's own coding agent's state (`AGENTS_OWN`)
+writable for that agent alone, never for Atlas's coding agent. Nothing off-limits is bound back,
+and a secret place just inside a folder that is gets hidden again. `/tmp`, `/var/tmp`, `/run`
+(the user's session, its SSH and GPG agents and D-Bus, and Docker's socket), `/media` and `/mnt`
+are throwaway folders, with the job's temporary folder and systemd-resolved's folder bound back.
+The network stays. A Project folder's git folder is a throwaway folder with `objects`, `refs` and
+`logs` bound back writable and the rest read-only (`projectGit`), so nothing git outside the box
+runs or follows can be written there; deleting a branch or tag, renaming a branch and `gc` fail in
+the box. A pid namespace holds everything the job starts, so its Stop needs no stray hunt
+(`job-box.ts`, `JobBox.holdsAll`). No bubblewrap, or one the system won't let make a box (`bubblewrap.ts`),
+refuses the job before anything is made, naming the install command for the user's Linux.
+
 **Secrets.** A saved secret reaches a job only by name: `secret_names` on the launch, for
 Atlas's coding agent alone, looked up in the Vault-sealed store (`tools/coding_job_launch.py`,
 `_named_secrets`; `store/cloud_secrets.py`) and sent with the start and each follow-up
@@ -343,7 +393,7 @@ a new project a private Repository on the user's account and pushes the job's wo
 (`made`, `published_as_new`). The code asks for `repo_name`, `visibility: private` and
 `confirm: true`; that the user named the Repository first is the model's instruction
 (`tools/coding_agent.py`), not a check. The token never leaves the server. On the Mac the app
-clones a picked Repository (`tools/coding_on_the_mac.py`, `_picked_repository`) and pushes with
+clones a picked Repository (`tools/coding_on_the_mac.py`, `_where_it_works`) and pushes with
 the user's own git and `gh` sign-in, outside the job's box, to that Repository or a Project
 folder's origin, and publishes no new project. It pushes the branch the job ended on (its Work
 branch unless the job made or renamed another), and none of the server's rules hold there: the

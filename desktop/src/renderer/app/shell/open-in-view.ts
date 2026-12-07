@@ -8,6 +8,7 @@ import {
 } from "../../lib/scroll-into-view";
 import { useEffect } from "react";
 import { after, type Cancel } from "../../lib/timers";
+import { LIT_CARD } from "../../components/lit-card";
 
 export { bringOpenedIntoView, SETTLE_MS };
 
@@ -28,9 +29,9 @@ export function useKeepOpenedInView(): void {
     let stop: Cancel = () => undefined;
     const settled = () => {
       const key = document.querySelector<HTMLElement>(
-        "main [data-need] [data-main-key], main .dotlight [data-main-key]",
+        `main [data-need] [data-main-key], main :is(${LIT_CARD}) [data-main-key]`,
       );
-      const card = key?.closest<HTMLElement>(".dotlight, [data-need]");
+      const card = key?.closest<HTMLElement>(`${LIT_CARD}, [data-need]`);
       const pane = card?.closest("main");
       if (!key || !card || !pane) return;
       const box = key.getBoundingClientRect();

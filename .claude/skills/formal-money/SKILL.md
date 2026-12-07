@@ -68,7 +68,7 @@ after each: the card's status, whether a payment was asked for (`asks`), what th
 | `JobGetsCard` | `_pay`: `link_spend.one_time_card` answers: failed with nothing charged, or `checkouts.pay` (`Ask`) |
 | `JobCutOff` | `Worker._run_held` cancels a run past thirty minutes |
 | `SiteClicks` | the cloud computer's `fill_and_pay` and `checkout.pay`: confirmed (charged), declined or take over (nothing charged), unknown (either) |
-| `EngineHears` | `checkouts._settled`, then `carrying.finish` or `link_purchases._finished` |
+| `EngineHears` | `checkouts._settled`, then `card_endings.finish` or `link_purchases._finished` |
 | `EngineGivesUp` | `checkouts.pay`'s `except NoAnswer`: unknown |
 | `AnswerLost` | an answer to a request nobody waits for any more |
 | `Restart` | the engine stops (every run in memory goes); at start `approvals.settle_interrupted` and `purchases.settle_left_paying` end a card left `sending` unknown |

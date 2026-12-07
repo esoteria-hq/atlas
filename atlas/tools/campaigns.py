@@ -5,7 +5,7 @@ from dataclasses import asdict, replace
 
 from atlas.campaign_types import Plan, Route, parse_plan
 from atlas.connections import crm_changes
-from atlas.store import campaigns, stackless_campaigns
+from atlas.store import campaigns, stackless_campaigns, work_area_rules
 from atlas.store.connections import find_connection
 from atlas.store.prospects import list_by_id
 from atlas.store.stackless_campaigns import Funding
@@ -55,6 +55,7 @@ async def campaign_plan(args: JsonObject, context: ToolContext) -> str:
                 context.instruction_revision,
                 now=context.clock().timestamp(),
             )
+            work_area_rules.campaign_made(context.database, saved.session_id)
             if funded is not None:
                 stackless_campaigns.fund(context.database, saved.id, funded.quote_id)
         else:
@@ -210,6 +211,7 @@ register(
         },
     },
     update_campaign,
+    needs=None,
     namespace="atlas",
     step=("update", "the campaign"),
     effects=Effects(scope_checked=True, acts=True, made_or_sent=True),

@@ -1,5 +1,6 @@
 """The Rolodex's folder: a git repo of markdown pages Atlas writes, and the only way into it."""
 
+import datetime
 import hashlib
 import os
 import re
@@ -95,10 +96,17 @@ class Refused(Exception):
         self.to_user = to_user
 
 
+def edit_day(now: float) -> datetime.date:
+    """The day `now` falls on in this computer's time zone, which dates an edited page's
+    `updated`."""
+    return datetime.datetime.fromtimestamp(now).date()
+
+
 def ensure_folder() -> Path:
     """The folder, made on first use with RULES.md, index.md and log.md as its first commit, and
     made so again when a stop left it without that commit."""
     folder = paths.rolodex_dir()
+    # A held copy is a git worktree, whose `.git` is a file naming the Rolodex's repo.
     if (folder / ".git").is_file() or any((folder / ".git" / ref).is_file() for ref in _STARTED):
         return folder
     with one_change_at_a_time():

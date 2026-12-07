@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Engine = typeof import("../../src/renderer/components/orb/atlas-orb.js");
 
+const FRAME_MS = 1000 / 60;
+const framesIn = (ms: number) => Math.ceil(ms / FRAME_MS);
+
 function fakeCanvas(side: number) {
   const frames: string[][] = [];
   let fill = "";
@@ -71,7 +74,7 @@ function fakeScreen() {
     asked,
     pending: () => waiting.size,
     frame() {
-      now += 1000 / 60;
+      now += FRAME_MS;
       const due = [...waiting.values()];
       waiting.clear();
       for (const callback of due) callback(now);
@@ -152,9 +155,9 @@ describe("settling", () => {
     screen.frames(60);
 
     orb.settle();
-    screen.frames(12);
+    screen.frames(framesIn(engine.SETTLE_MS) - 1);
     expect(screen.pending()).toBe(1);
-    screen.frames(8);
+    screen.frames(2);
     expect(screen.pending()).toBe(0);
 
     const still = drawn.frames.length;
@@ -191,9 +194,9 @@ describe("settling", () => {
     screen.frames(10);
     orb.setState("idle");
     orb.settle();
-    screen.frames(24);
+    screen.frames(framesIn(engine.SETTLE_MS) + 1);
     expect(screen.pending()).toBe(1);
-    screen.frames(24);
+    screen.frames(framesIn(engine.BLEND_MS) - framesIn(engine.SETTLE_MS) + 1);
     expect(screen.pending()).toBe(0);
   });
 });

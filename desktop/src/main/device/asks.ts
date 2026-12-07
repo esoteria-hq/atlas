@@ -83,6 +83,10 @@ export const CONNECTOR_OF: Record<DeviceMethod, DeviceConnector> = {
   "coding.transcript": "mac_commands",
   "coding.remove": "mac_commands",
   "coding.projects": "mac_commands",
+  // A read of a coding job's pull request with the user's own gh, for news GitHub sends no webhook
+  // of (a Repository the user didn't pick).
+  "coding.pull_request": "mac_commands",
+  "coding.artifact": "mac_commands",
   "apps.list": "mac_apps",
   "apps.resolve": "mac_apps",
   "apps.permissions": "mac_apps",

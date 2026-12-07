@@ -6,7 +6,7 @@ The user's saved contact details and website logins (`docs/specs/2026-10-29-clou
 Vault). `store/vault.py` keeps each entry in `vault_entries` sealed whole with AES-256-GCM
 under a key derived (HKDF) from `ATLAS_VAULT_KEY` in the key file (the server's
 `/etc/atlas/keys.env`; a Self-hosted Atlas's `keys.env` in its profile, which `scripts/install.sh`
-makes once) and the Vault's random id
+makes once, or on a Mac the login Keychain the launch agent reads it from) and the Vault's random id
 (`vault_key`), so an entry copied into another profile's Vault never opens there; each is bound to
 its id and kind; only the kind and times are columns. `vault_key` also holds a value sealed with the
 key: while the Vault holds entries, a key that doesn't open it raises `VaultUnavailable` for every
@@ -16,7 +16,11 @@ are sealed beside the Vault with its key (`sealing_key`) and count as entries fo
 cloud computer's Secrets (`store/cloud_secrets.py`), the user's Own model key and the sign-in
 token for their Claude subscription, when one was pasted (both `store/model_keys.py`, the token
 in `model_subscription`;
-`vault._SEALED_IN`). One entry that
+`vault._SEALED_IN`). The files in the profile's `credentials/` folder, the sign-ins' tokens and
+keys among them, are sealed under another key derived from `ATLAS_VAULT_KEY`, outside the
+database and the Vault's check (`integrations/tokens.py`,
+docs/adr/2026-12-04-sign-in-files-are-sealed-with-the-vault-key.md), so `holds_sealed` doesn't
+count them. One entry that
 won't open is left out of `entries` and named by `unreadable` (by `login` and the changes,
 `EntryUnreadable`, a `NoSuchEntry`), for the user to remove in Settings › Vault.
 The entries' shapes and the vault tools' arguments are `atlas/vault_entries.py`, a leaf the store,

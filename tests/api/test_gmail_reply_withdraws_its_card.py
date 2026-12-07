@@ -20,9 +20,9 @@ from tests.api.test_cards_belong_to_open_items import live
 from tests.api.test_news_joins_a_card import live_card
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, woken_by
 from tests.fakes.google_data import Mail
-from tests.waits import HANG_GUARD
+from tests.waits import until
 
 ROUTE = "e" * 32
 CALLBACK = "https://atlas.example/events/google/" + ROUTE
@@ -83,14 +83,6 @@ def gmail_tells_atlas(browser: TestClient, google: FakeGoogle, history: str, not
     assert browser.post("/events/google/" + ROUTE, json=payload, headers=headers).status_code == 202
 
 
-def until(check: Any) -> Any:
-    deadline = time.monotonic() + HANG_GUARD
-    while not (found := check()):
-        assert time.monotonic() < deadline
-        time.sleep(0.02)
-    return found
-
-
 def test_the_users_own_gmail_reply_withdraws_the_reply_card_and_the_card_says_why(
     rpc: Rpc,
     browser: TestClient,
@@ -100,8 +92,9 @@ def test_the_users_own_gmail_reply_withdraws_the_reply_card_and_the_card_says_wh
 ) -> None:
     watching_gmail(rpc, browser, fake_google, fake_openai)
     reply_card = {**RESULT, "title": "Dana wants pricing"}
-    fake_openai.reply(ToolCall("UpdateOpenItems", file_call(REPLY_OWED)))
-    fake_openai.reply(ToolCall("PublishResultCard", on_its_item(reply_card)))
+    asked = woken_by("Could you send me your pricing?")
+    fake_openai.reply(ToolCall("UpdateOpenItems", file_call(REPLY_OWED)), when=asked)
+    fake_openai.reply(ToolCall("PublishResultCard", on_its_item(reply_card)), when=asked)
     mailbox = fake_google.mailbox("rep@acme.com")
     mailbox.add(
         Mail(
@@ -123,17 +116,10 @@ def test_the_users_own_gmail_reply_withdraws_the_reply_card_and_the_card_says_wh
     item = added_item(fake_openai.requests[-1])
     assert live(item) == [card["id"]]
 
-    mailbox.add(
-        Mail(
-            "pricing-thread",
-            sender="Rep <rep@acme.com>",
-            subject="Re: Pricing",
-            text="Hi Dana, pricing attached.",
-            received=int(clock().timestamp() * 1000) + 60_000,
-            labels=("SENT",),
-        )
+    replied = woken_by("pricing attached")
+    fake_openai.reply(
+        ToolCall("UpdateOpenItems", file_call({"action": "search", "query": "Dana"})), when=replied
     )
-    fake_openai.reply(ToolCall("UpdateOpenItems", file_call({"action": "search", "query": "Dana"})))
     fake_openai.reply(
         ToolCall(
             "UpdateOpenItems",
@@ -145,9 +131,22 @@ def test_the_users_own_gmail_reply_withdraws_the_reply_card_and_the_card_says_wh
                     "reason": WHY,
                 }
             ),
+        ),
+        when=replied,
+    )
+    fake_openai.reply(
+        "The user replied to Dana themselves; the reply card is withdrawn.", when=replied
+    )
+    mailbox.add(
+        Mail(
+            "pricing-thread",
+            sender="Rep <rep@acme.com>",  # allow-word: rep - the account Atlas watches
+            subject="Re: Pricing",
+            text="Hi Dana, pricing attached.",
+            received=int(clock().timestamp() * 1000) + 60_000,
+            labels=("SENT",),
         )
     )
-    fake_openai.reply("The user replied to Dana themselves; the reply card is withdrawn.")
     gmail_tells_atlas(browser, fake_google, "4410925", "notice-2")
 
     until(lambda: rpc.call("execution.list")["cards"] == [])

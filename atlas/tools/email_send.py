@@ -27,6 +27,7 @@ from atlas.tools.arguments import recipients, text
 from atlas.tools.call_targets import NamedAccount
 from atlas.tools.chat_drafts import woken_on_send
 from atlas.tools.connected import acting, reach_from, reachable_from, using
+from atlas.tools.declarations import replies_in
 from atlas.tools.proposed_cards import ProposedCard, proposes
 from atlas.tools.registry import (
     Account,
@@ -38,7 +39,6 @@ from atlas.tools.registry import (
     register,
     tool_error,
 )
-from atlas.tools.tool_effects import replies_in
 
 NO_ADDRESS = (
     "This campaign's emails end with the user's business address, which Atlas no longer has, so"

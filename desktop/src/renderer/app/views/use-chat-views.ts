@@ -5,7 +5,6 @@ import { $viewsOff, viewsShown } from "../../store/views-off";
 import { answerOf, reason } from "../../api";
 import type { EngineClient } from "../../../shared/engine-client";
 import { DESKTOP_VERSION } from "../../../shared/client-version";
-import { isRecord } from "../../../shared/narrow";
 import type { McpAppCard } from "../../../contract/generated";
 import { type SidePane, viewItem } from "../../store/side-pane";
 import { CARD_MOST, type DisplayMode } from "./host-context";
@@ -20,7 +19,7 @@ export interface ChatViewsDeps {
 export function useChatViews(sessionId: string | null, deps: ChatViewsDeps): ViewKeeper {
   const [keeper] = useState(() => createViewKeeper(keeperDeps(deps)));
   useEffect(() => keeper.update(keeperDeps(deps)));
-  useEffect(() => onViewOut(), []);
+  useEffect(() => window.atlas.views?.onOut(comeOut), []);
   const off = useStore($viewsOff);
   const { pane } = deps;
   useEffect(() => {
@@ -67,16 +66,6 @@ function keeperDeps({ engine, pane, offer }: ChatViewsDeps): KeeperDeps {
       if (!fits) pane.offer(card.session_id, viewItem(card));
     },
   };
-}
-
-export function onViewOut(): () => void {
-  const views: unknown = Reflect.get(window.atlas, "views");
-  const listen = isRecord(views) ? views["onOut"] : undefined;
-  if (typeof listen !== "function") return () => undefined;
-  const stop: unknown = Reflect.apply(listen, views, [comeOut]);
-  return typeof stop === "function"
-    ? () => void Reflect.apply(stop, undefined, [])
-    : () => undefined;
 }
 
 export function comeOut(): void {

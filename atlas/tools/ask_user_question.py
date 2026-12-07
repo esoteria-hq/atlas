@@ -26,6 +26,7 @@ from atlas.store.question_steps import (
 from atlas.store.sessions import active_messages
 from atlas.tool_names import current_call
 from atlas.tools import card_arrival, useful_until
+from atlas.tools.declarations import Effects, cites_an_open_item
 from atlas.tools.registry import (
     ASK_USER_QUESTION,
     SEND_TO_USER,
@@ -36,7 +37,6 @@ from atlas.tools.registry import (
     register,
     tool_error,
 )
-from atlas.tools.tool_effects import Effects, cites_an_open_item
 from atlas.tools.untrusted import carries_a_secret
 
 SCHEMA: JsonObject = {

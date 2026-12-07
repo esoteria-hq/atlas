@@ -30,9 +30,10 @@ Sicko's edits are the only uncommitted diff, so reverting one can't touch anythi
 
    A `MUST KILL` on a surprise in our own code stays actionable, and its comment stays deleted
    unless it names its record. A kept comment survives only with proof that it is about something
-   we can't change, or that the ADR, issue or pull request it names exists. Look for suppressions in
-   scope it missed: one hiding a correctness or safety rule gets its symbol flagged `MUST KILL`,
-   and stays when it is in this repo's form.
+   we can't change, or that the ADR or spec it names is tracked by git (`git ls-files`), or the
+   issue or pull request it names is this repo's. A `.scratch/` note, a Linear id or a spec's code
+   is no record. Look for suppressions in scope it missed: one hiding a correctness or safety rule
+   gets its symbol flagged `MUST KILL`, and stays when it is in this repo's form.
    Before accepting a kill or a keep that rests on a bare `IMPORTANT` or `do not remove`, trace the
    symbol or read `.claude/skills/why/SKILL.md` and follow it on it. An unclear kill stays deleted; a keep that is refuted or
    still unclear is deleted. Reject a bad report once: revert its files with `git restore` and rerun

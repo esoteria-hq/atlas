@@ -17,6 +17,8 @@ from atlas.store.rolodex_forget import forget
 from atlas.store.rolodex_pages import Change, Refused, read, write
 from atlas.store.rolodex_people import crm_person, leave_out, left_out_of
 
+TODAY = datetime.date(2026, 10, 23)
+
 TOM = """---
 kind: person
 name: Tom Reed
@@ -179,7 +181,9 @@ def test_a_forgotten_person_who_asks_not_to_be_written_to_is_left_out_by_their_a
     _forget_tom(database)
     crm = {"account": "hubspot:1", "record": "contact:77", "owner": "user"}
     with pytest.raises(Refused, match="The user said to forget Tom Reed"):
-        crm_person("tom@northwind.com", name="Tom Reed", crm=crm, why="a campaign's contact")
+        crm_person(
+            "tom@northwind.com", name="Tom Reed", crm=crm, why="a campaign's contact", today=TODAY
+        )
 
     path = leave_out(
         "tom@northwind.com",
@@ -187,6 +191,7 @@ def test_a_forgotten_person_who_asks_not_to_be_written_to_is_left_out_by_their_a
         why="please take me off your list",
         source="campaign c-1 reply e-1",
         name="Tom Reed",
+        today=TODAY,
     )
     phone = leave_out(
         "+1 415 555 0101",
@@ -195,6 +200,7 @@ def test_a_forgotten_person_who_asks_not_to_be_written_to_is_left_out_by_their_a
         source="chat",
         name="Tom Reed",
         users_word="never call Tom",
+        today=TODAY,
     )
 
     left = left_out_of(["tom@northwind.com", "+14155550101"])
@@ -240,7 +246,12 @@ def test_a_page_at_a_new_address_cant_take_a_forgotten_persons_name_later(
     with pytest.raises(Refused, match="The user said to forget Tom Reed"):
         write([Change(page.path, gmail, page.version)], by="atlas", why="reading: named")
     path = leave_out(
-        "t.reed.example@me.com", by="them", why="unsubscribe", source="c-1", name="Tom Reed"
+        "t.reed.example@me.com",
+        by="them",
+        why="unsubscribe",
+        source="c-1",
+        name="Tom Reed",
+        today=TODAY,
     )
     record = read(path)
     assert record is not None
@@ -291,7 +302,7 @@ def test_the_trail_names_no_forgotten_person_and_counts_no_forget_as_atlas_s_upd
     connection_id = _kept(database)
     left_out = "left_out: {by: them, source: gm-3, why: asked to stop}\nupdated:"
     write([Change("people/tom-reed.md", TOM.replace("updated:", left_out))], by="atlas", why="r")
-    forget(lines=[], pages=["people/tom-reed.md"], why="the user asked")
+    forget(lines=[], pages=["people/tom-reed.md"], why="the user asked", today=TODAY)
     _forget_tom(database)
     assert trail_rolodex.page_updates(database, datetime.UTC) == []
 
@@ -302,7 +313,14 @@ def test_the_trail_names_no_forgotten_person_and_counts_no_forget_as_atlas_s_upd
     )
     database.commit()
     forgotten.mark(database, [forgotten.of_handle("t.reed.example@me.com")], now=3_000.0)
-    leave_out("t.reed.example@me.com", by="them", why="unsubscribe", source="c-1", name="Tom Reed")
+    leave_out(
+        "t.reed.example@me.com",
+        by="them",
+        why="unsubscribe",
+        source="c-1",
+        name="Tom Reed",
+        today=TODAY,
+    )
 
     texts = [entry.text for entry in trail_rolodex.page_updates(database, datetime.UTC)]
     assert texts and not any("Tom Reed" in text for text in texts)

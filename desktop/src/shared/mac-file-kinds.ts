@@ -1,6 +1,9 @@
 // What a file on the Mac is, for chat, by its name: the kinds the engine's MacFileKind names.
 import type { MacFileKind } from "../contract/generated";
 
+/** The most a Mac file card previews: past it, the user opens the file in its own app. */
+export const MOST_PREVIEWED = 25 * 1024 * 1024;
+
 const BY_EXTENSION: Record<string, MacFileKind> = {
   ".pdf": "pdf",
   ".doc": "document",

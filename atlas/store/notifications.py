@@ -10,8 +10,8 @@ A notice for a card Atlas brought unasked settles `SETTLE` before a Device may s
 second card about the same thing can join it first, and at most the day's limit of such cards
 ring (`may_ring`, the user's `writing_first.notifications_a_day`, else
 `proactivity.daily_notifications`) unless one has a stated urgent reason (`urgent`); past it a
-card arrives quietly on Home (.scratch/proactivity/spec.md), as does one Atlas chose to bring
-quietly, with its reason (`quiet`; .scratch/proactivity-lessons/spec.md). Outside the hours the
+card arrives quietly on Home, as does one Atlas chose to bring
+quietly, with its reason (`quiet`). Outside the hours the
 user lets Atlas write first (`writing_first.hours`), every notice Atlas raised without the user
 in the turn (`writes_first`: a card of work the user didn't ask for, a routine's and an Open item
 check's among them, or one Atlas posted by itself in a chat) waits until they open, urgent or
@@ -241,16 +241,12 @@ def _tell(
             now,
             int(unasked),
             int(writes_first),
-            now + settle_for() if unasked else 0,
+            now + SETTLE if unasked else 0,
         ),
     )
 
 
 SETTLE = 120.0
-
-
-def settle_for() -> float:
-    return SETTLE
 
 
 def may_ring(database: sqlite3.Connection, owner: str, now: float) -> bool:
@@ -466,7 +462,7 @@ def claim(
             " WHERE delivered=0 AND lease_until<=? "
             "AND (unasked=0 OR settlement_checked=1 OR ?<=0) AND NOT (writes_first=1 AND ?) "
             "ORDER BY created_at,id",
-            (now, settle_for(), held),
+            (now, SETTLE, held),
         ).fetchall()
         fields = ("id", "task_id", "session_id", "kind", "heading", "created_at")
         claimed: list[dict[str, object]] = []

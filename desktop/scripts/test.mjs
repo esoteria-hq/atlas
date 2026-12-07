@@ -12,8 +12,8 @@
 /* global console, process */
 import { Buffer } from "node:buffer";
 import { spawn } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
-import { availableParallelism } from "node:os";
+import { readdirSync, readFileSync, realpathSync } from "node:fs";
+import { availableParallelism, tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 
 const DESKTOP = join(import.meta.dirname, "..");
@@ -52,6 +52,15 @@ const shard = options.find((arg) => arg.startsWith("--shard="))?.slice(8);
 const passed = options.filter((arg) => !arg.startsWith("--seed=") && !arg.startsWith("--shard="));
 if (!passed.some((arg) => arg.startsWith("--timings")))
   passed.push("--timings=./tests/bun-durations.json");
+const WINDOWS = process.platform === "win32";
+// Windows starts a program several times slower than a Mac or Linux, slower again on a busy or
+// ARM runner, so a test there has 20 s, not 5.
+if (WINDOWS && !passed.some((arg) => arg.startsWith("--timeout"))) passed.push("--timeout=20000");
+// The temp folder by its long name: a runner's can be a short one (C:\Users\RUNNER~1), which every
+// real path the tests compare with it spells long.
+const env = WINDOWS
+  ? { ...process.env, TEMP: realpathSync.native(tmpdir()), TMP: realpathSync.native(tmpdir()) }
+  : process.env;
 
 /** Every test file under tests/, as a path from desktop/. */
 function testFiles(dir = "tests") {
@@ -103,7 +112,7 @@ function run(group, mine, workers) {
       ...passed,
       ...mine.map((file) => `./${file}`),
     ],
-    { cwd: DESKTOP, stdio: ["ignore", "pipe", "pipe"] },
+    { cwd: DESKTOP, env, stdio: ["ignore", "pipe", "pipe"] },
   );
   const said = [];
   child.stdout.on("data", (chunk) => said.push(chunk));

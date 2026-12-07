@@ -7,13 +7,14 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_only_esoteria_merge_candidates_cap_parallel_engine_shards() -> None:
+def test_a_merge_candidate_caps_its_engine_shards_only_beside_the_cloud_computer_suite() -> None:
     workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
     strategy = workflow["jobs"]["python-tests"]["strategy"]
 
     assert strategy["max-parallel"] == (
         "${{ github.event_name == 'merge_group' && "
-        "needs.changes.outputs.machine == 'atlas-ci' && 3 || 256 }}"
+        "needs.changes.outputs.machine == 'atlas-ci' && "
+        "needs.changes.outputs.cloud-computer == 'true' && 3 || 256 }}"
     )
     assert strategy["matrix"] == {
         "include": "${{ fromJSON(needs.changes.outputs.python-tests-shards) }}"

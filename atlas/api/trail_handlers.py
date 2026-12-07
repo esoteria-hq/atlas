@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import sqlite3
-import time
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -56,6 +55,7 @@ from atlas.memory import lessons, log
 from atlas.memory.addressing import as_you
 from atlas.store import (
     card_seen,
+    chat_areas,
     financial,
     how_much_moved,
     lessons_review,
@@ -67,13 +67,14 @@ from atlas.store import (
 from atlas.store.approvals import find_card
 from atlas.store.trail import By, Entry, Link
 from atlas.tools.step_words import shown_summary
+from atlas.work_areas import WorkArea
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
 
 async def list_trail(connection: RpcConnection, params: TrailListParams) -> TrailListResult:
-    return trail_answers(connection.database, [params])[0]
+    return trail_answers(connection.database, [params], now=connection.now())[0]
 
 
 @dataclass(frozen=True)
@@ -91,12 +92,12 @@ def trail_answers(
     database: sqlite3.Connection,
     asked: Sequence[TrailListParams],
     *,
+    now: float,
     every_page_of: Sequence[TrailListParams] = (),
 ) -> list[TrailListResult]:
     """Each of `asked` as trail.list answers it, then every page of each of `every_page_of` in
     turn (each page's `next` asked as the next one's `before`, as a reader of them all asks),
-    from one merge of the Trail. Marks nothing seen or shown."""
-    now = time.time()  # noqa: TID251 - written before the clock rule
+    from one merge of the Trail at `now`. Marks nothing seen or shown."""
     zone = config.rep_timezone() or UTC
     entries, unreadable = _everything(database, zone)
     today = datetime.fromtimestamp(now, zone).date()
@@ -145,6 +146,7 @@ def _answer(
     more = len(shown) > params.limit
     opens = _opens(database, page, now)
     figures = financial.views(database, [key for e in page if (key := _financial_key(e))])
+    areas = chat_areas.areas(database, (e.session_id for e in page if e.session_id))
     return TrailListResult(
         records=[
             _record(
@@ -152,6 +154,7 @@ def _answer(
                 seen=_seen(e, seen, now),
                 opens=opens.get(e.id),
                 financial_value=figures.get(_financial_key(e) or ""),
+                area=e.area or areas.get(e.session_id or ""),
             )
             for e in page
         ],
@@ -164,7 +167,7 @@ def _answer(
 
 
 async def read_trail(connection: RpcConnection, params: TrailReadParams) -> TrailReadResult:
-    trail_seen.mark_seen(connection.database, params.ids, now=time.time())  # noqa: TID251 - written before the clock rule
+    trail_seen.mark_seen(connection.database, params.ids, now=connection.now())
     return TrailReadResult()
 
 
@@ -179,7 +182,7 @@ async def shown_results(connection: RpcConnection, params: TrailShownParams) -> 
             for record in params.ids
             if record.startswith(trail_cards.CARD)
         ],
-        time.time(),  # noqa: TID251 - written before the clock rule
+        connection.now(),
     )
     return TrailShownResult()
 
@@ -192,9 +195,7 @@ async def undo_record(connection: RpcConnection, params: TrailUndoParams) -> Tra
     if card is None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "That record isn't on What Atlas did.")
     try:
-        undone = skill_suggestions.undo(
-            connection.database, card, now=connection.accounts.clock().timestamp()
-        )
+        undone = skill_suggestions.undo(connection.database, card, now=connection.now())
     except ValueError as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
     return TrailUndoResult(undone=undone.undone, said=undone.said)
@@ -204,7 +205,7 @@ async def cards_seen(connection: RpcConnection, params: CardSeenParams) -> CardS
     card_seen.mark(
         connection.database,
         [(each.card_id, each.card) for each in params.cards],
-        now=connection.accounts.clock().timestamp(),
+        now=connection.now(),
     )
     return CardSeenResult()
 
@@ -315,6 +316,7 @@ def _record(
     seen: bool,
     opens: TrailOpens | None,
     financial_value: dict[str, Any] | None,
+    area: WorkArea | None,
 ) -> TrailRecord:
     worth = entry.worth
     return TrailRecord(
@@ -354,6 +356,7 @@ def _record(
         covers=entry.covers,
         yes_word=entry.yes,
         undo=entry.undo,
+        area=area,
     )
 
 

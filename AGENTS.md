@@ -6,7 +6,9 @@ Make changes to Atlas in this repository. Use “user” for the person Atlas wo
 ## Use the shared paths
 
 Keep tools and approvals on the shared action decision path. Read behavior from the profile
-configuration, and secrets from its key file.
+configuration, and secrets from the engine's environment: the key file fills it, and on a Mac the
+login Keychain gives it the Vault key. Keep every file in the profile's credentials folder sealed
+(`write_private`).
 
 ## Verify the change
 

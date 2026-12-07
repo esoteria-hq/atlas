@@ -3,12 +3,13 @@
 // apps/desktop/src/renderer/paper/prompt.tsx).
 import type * as React from "react";
 import { cn } from "@renderer/lib/utils";
+import { actsOnReturn } from "../fresh-press-guard";
 
 export function PromptField({ className, onKeyDown, ...props }: React.ComponentProps<"textarea">) {
   return (
     <textarea
       rows={1}
-      data-acts-on-return=""
+      {...actsOnReturn}
       {...props}
       onKeyDown={(event) => {
         onKeyDown?.(event);

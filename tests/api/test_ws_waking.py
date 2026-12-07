@@ -1,7 +1,5 @@
 """A sleeping cloud computer wakes when Atlas's computerUse Subagent needs it."""
 
-import time
-
 import pytest
 
 from atlas.integrations.machine_broker import Waking
@@ -12,7 +10,7 @@ from tests.api.test_ws_browser_turns import updates
 from tests.api.tool_runs import Json, browse_heard, in_computer_use, subagent_steps, tool_output
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
-from tests.waits import HANG_GUARD
+from tests.waits import until
 
 STARTING = {
     "state": "starting",
@@ -168,8 +166,5 @@ def test_stop_ends_a_wait_for_the_cloud_computer_to_wake(
 
     rpc.call("session.interrupt", {"session_id": session_id})
 
-    deadline = time.monotonic() + HANG_GUARD
-    while any(t["status"] != "stopped" for t in rpc.call("task.list")["tasks"]):
-        assert time.monotonic() < deadline
-        time.sleep(0.05)
+    until(lambda: all(t["status"] == "stopped" for t in rpc.call("task.list")["tasks"]))
     assert fake_cloud_computer.paths() == []

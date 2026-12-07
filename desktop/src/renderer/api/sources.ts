@@ -65,11 +65,14 @@ import type {
   RoutineReading,
   RoutinesRead,
   RoutineSuggestion,
+  RoutineTemplate,
+  SuggestionChanges,
   RoutineToSave,
   RunAnswer,
+  Upcoming,
 } from "./routines";
 import type { ChatExtras, SessionMark } from "./chat-extras";
-import type { Device, Forgotten, AccountTimeZone, SettingsRead } from "./settings";
+import type { AccountTimeZone, BriefChanges, Device, Forgotten, SettingsRead } from "./settings";
 import type { TrailPage } from "./trail";
 import type { VaultSources } from "./engine-vault";
 import type { FeedbackSources } from "./feedback";
@@ -195,8 +198,11 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   rateWriteUp(recordId: string, verdict: "up" | "down" | null, note?: string): Promise<void>;
   /** This month's Grow and Save totals and answers; absent where nothing totals them. */
   tally?: () => Promise<Tally>;
-  financial?: () => Promise<import("../../contract/generated").FinancialSummary>;
-  /** The user's routines and the built-in ones, with this week's runs. */
+  /** The month's money (`financial.summary`); with an area, only that work area's. */
+  financial?: (
+    area?: import("./financial").WorkArea,
+  ) => Promise<import("../../contract/generated").FinancialSummary>;
+  /** The rep's routines and the built-in ones, with this week's runs. */
   routines(): Promise<RoutinesRead>;
   /** What one run said, whole, as its row says it once open: a run whose listed words are only
    * their start (`Run.cut`); absent where every run's words come whole. */
@@ -219,11 +225,27 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   saveRoutine(routine: RoutineToSave): Promise<string | null>;
   /** The routines Atlas suggests; none from an Atlas that suggests none. */
   routineSuggestions(): Promise<RoutineSuggestion[]>;
-  /** Makes a suggestion a routine of the user's own. */
-  addSuggestion(id: string): Promise<void>;
+  /** What runs in the user's next `days`, Atlas's own briefs included. */
+  upcomingRuns?(days: number): Promise<Upcoming>;
+  /** The routines to start from, with whether the apps each needs are connected. */
+  routineTemplates?(): Promise<RoutineTemplate[]>;
+  /** Makes a suggestion a routine of the user's own, as it was suggested or as they changed it
+   * first; a refusal is a RoutineRefusal in Atlas's words. */
+  addSuggestion(id: string, changed?: SuggestionChanges): Promise<void>;
   /** Atlas won't suggest it again for 30 days; `restoreSuggestion` is its Undo. */
   dismissSuggestion(id: string): Promise<void>;
   restoreSuggestion(id: string): Promise<void>;
+  /** A work area's starts (`can.list`), with what is pinned and when each came and was used. */
+  starts(
+    area: import("./financial").WorkArea,
+  ): Promise<import("../../contract/generated").CanListResult>;
+  /** Pins a start on its area's page, or unpins it; the area's starts as they now read. A fifth
+   * pin is refused. */
+  pinStart(
+    area: import("./financial").WorkArea,
+    id: string,
+    pinned: boolean,
+  ): Promise<import("../../contract/generated").CanListResult>;
   /** What Atlas keeps in mind: About you, and what it remembers. */
   memoryOverview(): Promise<MemoryOverview>;
   /** Changes a memory wherever Atlas keeps it; a refusal rejects with a `MemoryRefusal`. */
@@ -348,6 +370,8 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   settings(): Promise<SettingsRead | null>;
   setMorningBrief(on: boolean): Promise<void>;
   setMorningTime?(time: string): Promise<void>;
+  /** Sets when the meeting briefs come and which meetings get them. */
+  configureBriefs?(changes: BriefChanges): Promise<void>;
   /** The user's name, as every page says it. */
   renameRep(name: string): Promise<void>;
   /** The computers and phones signed in to the user's Atlas. */

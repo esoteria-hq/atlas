@@ -2,9 +2,7 @@
 // in one account, from one chat or piece of work, as one card.
 // Each card is a line, opened in place to read or
 // decide it on its own; one press of Send all (or Allow all) or Dismiss all decides every card
-// still waiting through `approval.decide_all`, which checks each as any yes is. Only a click:
-// there is no spoken "approve all" (NeedsLine.tsx), so the group offers no words to say and
-// stands for no card a spoken yes could land on; a line opened is its own card, lit as it opens.
+// still waiting through `approval.decide_all`, which checks each as any yes is.
 import { use, useEffect, useRef, useState } from "react";
 import { groupKeys, groupTitle, MOST_IN_A_PRESS } from "../../api/card-groups";
 import { useEngine } from "../../api/engine-context";

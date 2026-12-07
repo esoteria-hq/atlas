@@ -12,9 +12,11 @@ import {
   type RoutineToSave,
   type RunAnswer,
   SUGGESTIONS_KEY,
+  TEMPLATES_KEY,
+  UPCOMING_KEY,
 } from "../../api/routines";
 import { SETTINGS_KEY } from "../../api/settings";
-import { useSources } from "../../api/sources";
+import { type AtlasSources, useSources } from "../../api/sources";
 import { toast, toastWithUndo } from "../../components/toast";
 import { attempt } from "../../lib/attempt";
 import { useOffline } from "../../store/reach";
@@ -36,6 +38,8 @@ function useReread() {
     await Promise.all([
       queries.invalidateQueries({ queryKey: ROUTINES_KEY }),
       queries.invalidateQueries({ queryKey: SUGGESTIONS_KEY }),
+      queries.invalidateQueries({ queryKey: TEMPLATES_KEY }),
+      queries.invalidateQueries({ queryKey: UPCOMING_KEY }),
       queries.invalidateQueries({ queryKey: SETTINGS_KEY }),
     ]);
   };
@@ -169,13 +173,13 @@ export function useSaveRoutine(onSaved: (id: string) => void) {
   return async (routine: RoutineToSave): Promise<string | null> => {
     if (offline)
       return "Atlas hasn't answered yet, so nothing was saved. Try again when it's back.";
-    let refusal: string | null;
-    try {
-      refusal = await sources.saveRoutine(routine);
-    } catch {
-      return "Atlas couldn't save that routine just now. Try again.";
-    }
-    if (refusal) return refusal;
+    const saved = await attempt(
+      routine.suggestion
+        ? addChanged(sources, routine.suggestion, routine)
+        : sources.saveRoutine(routine),
+    );
+    if (!saved.ok) return "Atlas couldn't save that routine just now. Try again.";
+    if (saved.value) return saved.value;
     if (routine.id) {
       toast(`Saved ${routine.name}.`);
       onSaved(routine.id);
@@ -183,6 +187,26 @@ export function useSaveRoutine(onSaved: (id: string) => void) {
     await reread();
     return null;
   };
+}
+
+/** A suggestion added as the user changed it first; null once Atlas has it, else its refusal. */
+async function addChanged(
+  sources: AtlasSources,
+  id: string,
+  routine: RoutineToSave,
+): Promise<string | null> {
+  try {
+    await sources.addSuggestion(id, {
+      name: routine.name,
+      instruction: routine.task,
+      description: routine.description,
+      trigger: routine.trigger,
+    });
+    return null;
+  } catch (refused) {
+    if (refused instanceof RoutineRefusal) return refused.message;
+    throw refused;
+  }
 }
 
 export function useSuggestionMoves() {
@@ -230,6 +254,8 @@ export function useAnnounceAdded(
   own: readonly Routine[] | null,
   onUndo: (r: Routine) => void,
   fresh = true,
+  /** The user's time zone, whose clock the toast says the first run on. */
+  zone?: string | null,
 ): [string | null, (id: string | null) => void] {
   const [freshId, setFresh] = useState<string | null>(null);
   const seen = useRef<Set<string> | null>(null);
@@ -245,11 +271,11 @@ export function useAnnounceAdded(
     if (!added) return;
     // eslint-disable-next-line react-you-might-not-need-an-effect/no-derived-state -- the row's flash goes with the toast the arrival raises, both said once as the list changes
     setFresh(added.id);
-    const first = added.next ? ` Its first run is ${nextWhen(added.next, new Date())}.` : "";
+    const first = added.next ? ` Its first run is ${nextWhen(added.next, new Date(), zone)}.` : "";
     toastWithUndo(`Added ${added.name}.${first}`, {
       label: `Add ${added.name}`,
       run: () => undo.current(added),
     });
-  }, [own, fresh]);
+  }, [own, fresh, zone]);
   return [freshId, setFresh];
 }

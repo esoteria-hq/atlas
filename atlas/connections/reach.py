@@ -197,6 +197,10 @@ class Reach:
         return self.connection.settings
 
     @property
+    def scopes(self) -> tuple[str, ...]:
+        return self.connection.scopes
+
+    @property
     def http(self) -> httpx.AsyncClient:
         return self.provider.http
 
@@ -286,6 +290,7 @@ class Reach:
             self.connection.id,
             operation,
             minimum_units,
+            clock=self.using.clock,
         )
         try:
             result = await request()

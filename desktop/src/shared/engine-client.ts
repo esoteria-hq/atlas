@@ -102,7 +102,8 @@ const ANSWERED_WHEN_DONE: ReadonlySet<RpcMethod> = new Set<RpcMethod>([
 /** Methods the engine runs again under their key while their outcome is unknown
  * (docs/adr/2026-11-09-one-request-key-per-user-intent.md). */
 const RUNS_AGAIN: ReadonlySet<RpcMethod> = new Set(RUN_AGAIN_WHEN_UNKNOWN);
-const CHECK_DEADLINE_MS = 3_000;
+/** How long a check of the socket (`checkNow`) waits to hear anything before it dials again. */
+export const CHECK_DEADLINE_MS = 3_000;
 const LOST = "Lost the connection to Atlas.";
 
 interface Pending {
@@ -315,7 +316,7 @@ export class EngineClient {
    * same
    * key; once connected again the Client asks whether a lost one landed (`request.status`) instead
    * of
-   * sending it again. `repeatMs`: a press again that soon after its answer is the same intent.
+   * sending it again. `repeatMs`: a press again that soon after the first is the same intent.
    *
    * Done before a restart with its answer gone, it answers `ALREADY_DONE`; cut off by a restart, it
    * rejects `UNSURE`. Either way the key stays for its hold, so pressing again never runs it again.

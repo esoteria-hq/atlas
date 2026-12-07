@@ -1,13 +1,12 @@
 """Private channel tokens authenticate Calendar and Drive resource notifications."""
 
-import json
 from dataclasses import asdict, dataclass
 
 import httpx
 
 from atlas import paths
 from atlas.integrations.google_observation import CALENDAR, DRIVE, request
-from atlas.integrations.tokens import write_private
+from atlas.integrations.tokens import read_private, write_private
 from atlas.source_event_route import ROUTE
 
 
@@ -33,7 +32,7 @@ def load(channel_id: str) -> Channel | None:
     if not ROUTE.fullmatch(channel_id):
         return None
     try:
-        return Channel(**json.loads(_path(channel_id).read_text()))
+        return Channel(**read_private(_path(channel_id)))
     except (OSError, ValueError, TypeError):
         return None
 

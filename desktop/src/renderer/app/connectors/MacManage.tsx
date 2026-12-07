@@ -1,4 +1,6 @@
-// An app on this Mac's Manage panel: the built-in apps' panel with what a Mac app has.
+// An app on this Mac's Manage panel: the built-in apps' panel (`manage-panel.tsx`) with what a Mac
+// app has, each part said from its one state (`macAppState`). The same panel is its Connect from
+// Add an app.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { MacConnectorState } from "../../../preload/bridge";
@@ -14,7 +16,7 @@ import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { Switch } from "../../components/ui/switch";
-import { onMac } from "../../lib/platform";
+import { onMac, thisMacOrComputer } from "../../lib/platform";
 import { useNow } from "../../lib/use-now";
 import { cap } from "../../lib/words";
 import { useOffline } from "../../store/reach";
@@ -42,7 +44,10 @@ export function MacManage({
   onClose: () => void;
 }) {
   const queries = useQueryClient();
-  const { busy, problem, run } = useChange("Atlas couldn't change that on this Mac. Try again.");
+  const { busy, problem, run } = useChange(
+    `Atlas couldn't change that on ${thisMacOrComputer()}. Try again.`,
+  );
+  // The fix's System Settings page, once the user opened it from here.
   const [opened, setOpened] = useState(false);
   const offline = useOffline();
   const clock = useNow(60_000);
@@ -151,6 +156,8 @@ export function MacManage({
   );
 }
 
+/** The Status and macOS access rows in each state: `working` is what one that's on says, as every
+ * connector's drawer says it (`statusOf`); `refused` is what macOS hasn't allowed. */
 function rowWords(
   state: MacAppState,
   { working, refused }: { working: string; refused: string },
