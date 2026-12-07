@@ -5,7 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Meeting } from "../../src/renderer/api/meetings";
 import { FakeMeetings } from "./fake-meetings";
 import { FakeTrail, unfoldTrail } from "./fake-trail";
-import { openMainWindow, railTo, searchTo, settle, statuses } from "./open-main-window";
+import { setPressUndoMs } from "../../src/renderer/store/voice";
+import {
+  openMainWindow,
+  railTo,
+  searchTo,
+  settle,
+  statuses,
+  undoRunsOut,
+} from "./open-main-window";
 import {
   NOW,
   at,
@@ -175,6 +183,25 @@ describe("a meeting's page", () => {
     );
     await within(writeUp).findByText("Atlas is on it");
     expect(within(writeUp).getByText("Atlas is on it")).toBeInTheDocument();
+    expect(meetings.calls).toEqual(["tell rec-acme 0 Go ahead."]);
+  });
+
+  it("a promise handed to Atlas still files when the user leaves the page during its Undo", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(NOW);
+    const meetings = calendar();
+    const { user } = await openAcme(meetings);
+    setPressUndoMs(5_000);
+    await user.click(
+      within(panel("Write-up")).getByRole("button", {
+        name: "Ask Atlas to do it: Send the multi-year price in writing",
+      }),
+    );
+    expect(within(panel("Write-up")).getByRole("button", { name: "Undo" })).toBeInTheDocument();
+
+    await railTo(user, "Home");
+    expect(meetings.calls).toEqual([]);
+    await undoRunsOut();
     expect(meetings.calls).toEqual(["tell rec-acme 0 Go ahead."]);
   });
 
