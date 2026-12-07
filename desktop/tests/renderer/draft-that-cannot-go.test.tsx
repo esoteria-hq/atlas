@@ -105,7 +105,7 @@ describe("a draft whose connection is lost", () => {
   it.each([
     [true, "draws no Needs approval menu while Atlas is locked out"],
     [false, "draws its Needs approval menu with the connection on"],
-  ])("R96: a draft (lost %s) %s", async (lost) => {
+  ])("a draft (lost %s) %s", async (lost) => {
     const engine = slackRun({ lost });
     engine.cards.set(POST.id, { ...structuredClone(POST), draft_mode: "draft" });
     const { user } = await openMainWindow({ engine });

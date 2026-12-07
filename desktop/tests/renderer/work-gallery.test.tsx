@@ -35,7 +35,7 @@ const listed = (id: string, extra: Partial<ListedStarter> = {}): ListedStarter =
   ...extra,
 });
 
-describe("the gallery's order (A-R12)", () => {
+describe("the gallery's order", () => {
   it("puts pinned first, then new, then used newest first, then table order; needs-app last", () => {
     const starters = [
       listed("a"),

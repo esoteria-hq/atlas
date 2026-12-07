@@ -104,7 +104,7 @@ export function RailSessions({ folded }: { folded: boolean }) {
         </Button>
       </div>
       {outOfDate && <OutOfDateNote className="px-2.5 pb-1.5" />}
-      {/* R117: until the engine has answered, the list's place, never an empty list. */}
+      {/* Until the engine has answered, the list's place, never an empty list. */}
       {!list.loaded && rows.length === 0 && (
         <div aria-hidden="true" data-chats-reading="" className="flex flex-col gap-3 px-2.5 py-2">
           {["w-3/4", "w-1/2", "w-2/3"].map((width) => (

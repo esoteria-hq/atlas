@@ -13,7 +13,7 @@
 // closes, is Noticed's now) and the area pages add seven (the box's ArrowDown, Noticed's two,
 // WorkPage's four, its day-one box by the rule): 65 outside keep-place, keep-place's 7. Make's site
 // view adds one at the landing: its tile takes focus back a frame after the Escape that closed the
-// view: 66. The day key (10.18, Q30) moves the month's focus, one frame after its key, into
+// view: 66. The day key moves the month's focus, one frame after its key, into
 // `showFocus`, one out and none in (`showFocus`'s own `.focus(` is already counted): 65 outside
 // keep-place, keep-place's 7; and `showFocus` now has two callers, each named in `SHOWN_CALLS`. The
 // rail's fold key adds its own row, kept as the key moves on a fold: 66. The 14 `autoFocus` props

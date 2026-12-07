@@ -232,7 +232,7 @@ describe("the capsule's Compose views", () => {
     expect(capsule.pressed()).toEqual([{ kind: "decide", card: "card-1", decision: "approve" }]);
   });
 
-  it("a card the press did not draft invites nothing; its yes is a quiet key and a click (P-R197)", () => {
+  it("a card the press did not draft invites nothing; its yes is a quiet key and a click", () => {
     const capsule = openCapsule();
     capsule.view(drafted({ yes: "Send", asked: false }));
 
@@ -438,7 +438,7 @@ describe("the capsule", () => {
     expect(document.querySelectorAll(".capsule-line")).toHaveLength(1);
   });
 
-  it("a press on the window's empty glass is not the page's to hear (P-R206)", async () => {
+  it("a press on the window's empty glass is not the page's to hear", async () => {
     const capsule = openCapsule();
     capsule.view({ kind: "answer", text: "Thursday works.", insertable: true, line: null });
 
@@ -448,7 +448,7 @@ describe("the capsule", () => {
     expect(capsule.pressed()).toEqual([]);
   });
 
-  it("says when the pointer crosses between the glass and the sheet or the bar (P-R206)", () => {
+  it("says when the pointer crosses between the glass and the sheet or the bar", () => {
     const glass: boolean[] = [];
     const capsule = openCapsule();
     const forward = window.atlas.capsule.act;
@@ -466,7 +466,7 @@ describe("the capsule", () => {
     expect(glass).toEqual([false, true]);
   });
 
-  it("asks again where a still pointer is when what it draws changes (P-R206)", async () => {
+  it("asks again where a still pointer is when what it draws changes", async () => {
     const glass: boolean[] = [];
     const capsule = openCapsule();
     const forward = window.atlas.capsule.act;
@@ -484,7 +484,7 @@ describe("the capsule", () => {
     expect(hit).toHaveBeenCalled();
   });
 
-  it("reports the sheet's and the bar's boxes with its height (P-R206)", () => {
+  it("reports the sheet's and the bar's boxes with its height", () => {
     const solids: unknown[] = [];
     const capsule = openCapsule();
     const forward = window.atlas.capsule.act;

@@ -131,7 +131,7 @@ export function FigureTile({ figure, onOpen }: { figure: Figure; onOpen?: () => 
           </>
         ) : (
           <>
-            {/* One display step larger (V-R8); the figure's own text box is the drawn thing. */}
+            {/* One display step larger; the figure's own text box is the drawn thing. */}
             <span className="mt-auto truncate">
               <span
                 data-figure=""

@@ -22,9 +22,9 @@
 // 840x560 and fails on: a computed font family that is not Plus Jakarta Sans (code views may use mono); a
 // computed text or background colour outside the app's tokens; plum outside a working orb or a
 // working line; a Grow or Save colour on text that is not money; a coloured figure outside
-// `[data-figure-display]` (V-R16); `backdrop-filter` inside `main`; an em dash or emoji in a text
+// `[data-figure-display]`; `backdrop-filter` inside `main`; an em dash or emoji in a text
 // node; the text "Atlas" in the rail's head; a brand image drawn more than 1% off its file's
-// proportions, either way (S-40).
+// proportions, either way.
 //
 // Every rule was shown to see before it was trusted: one planted violation each, failing, then
 // passing once removed. Usage, from desktop/ or the repo root:
@@ -54,7 +54,7 @@ export const BRAND = new Set(
 
 // Files that hold colours outside the palette today, each pinned to its count: a provider's
 // mark keeps its owner's colours; the capsule and answer visuals are their own glass and chart
-// sets; main-window.css holds the app's tokens (V-R20). A new colour anywhere fails.
+// sets; main-window.css holds the app's tokens. A new colour anywhere fails.
 const COLOUR_AS_IS = new Map([
   ["renderer/components/provider-mark.tsx", 8],
   ["renderer/app/main-window.css", 7],
@@ -440,7 +440,7 @@ async function checkLive(urls) {
   }
 }
 
-/** Runs in the page (S-40): every brand image ([data-brand], the mark and the lockup) is drawn in
+/** Runs in the page: every brand image ([data-brand], the mark and the lockup) is drawn in
  * its own file's proportions. Each one's SVG is read for its viewBox; a drawn width-to-height more
  * than 1% off the file's fails, in either direction. */
 async function brandProportions() {

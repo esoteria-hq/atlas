@@ -309,7 +309,7 @@ describe("the Approvals page", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Needs you" })).toBeInTheDocument();
   });
 
-  it("the Dock's badge counts only what needs the user now: a yes from today doesn't, a stuck card does (C1)", async () => {
+  it("the Dock's badge counts only what needs the user now: a yes from today doesn't, a stuck card does", async () => {
     const badges: number[] = [];
     const engine = new FakeEngine();
     engine.cards.set(EMAIL.id, structuredClone(EMAIL));

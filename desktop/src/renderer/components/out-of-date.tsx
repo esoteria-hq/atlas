@@ -21,7 +21,7 @@ type Failing = { since: number; failures: number; last: number };
 
 /** Whether the view's reads, holding something read before, have failed for
  * `OUT_OF_DATE_AFTER_MS` and `OUT_OF_DATE_AFTER_FAILURES` times in a row; false again at the next
- * read that succeeds. Never while the top bar says Atlas can't be reached: it says it (R192). */
+ * read that succeeds. Never while the top bar says Atlas can't be reached: it says it. */
 export function useOutOfDate(reads: readonly FollowedRead[]): boolean {
   const failed = reads.filter((read) => read.isError && read.data !== undefined);
   const last = failed.length ? Math.max(...failed.map((read) => read.errorUpdatedAt)) : null;

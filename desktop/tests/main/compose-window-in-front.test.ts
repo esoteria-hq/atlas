@@ -24,7 +24,7 @@ const questions: AskedQuestion[] = [
   },
 ];
 
-describe("Atlas's window in front (P-R199)", () => {
+describe("Atlas's window in front", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -131,7 +131,7 @@ describe("Atlas's window in front (P-R199)", () => {
   });
 });
 
-describe("a card never arrives, or comes back, over Atlas's own window (REVIEW-1-3 F2)", () => {
+describe("a card never arrives, or comes back, over Atlas's own window", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

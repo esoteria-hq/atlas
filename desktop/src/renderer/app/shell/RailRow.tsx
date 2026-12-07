@@ -63,7 +63,7 @@ export function RailButton({
   needs?: number;
   badge?: Badge;
   /** A work area, or the Work row while the areas are hidden: Atlas is stopped on something
-   * there (S3), the pause mark at its end. */
+   * there, the pause mark at its end. */
   stopped?: boolean;
   end?: ReactNode;
   children: ReactNode;

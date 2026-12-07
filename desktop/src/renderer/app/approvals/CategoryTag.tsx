@@ -164,7 +164,7 @@ function shownFigure({ financial, worth, estimate, category }: CategoryOf): Show
 
 /** The figure a card's tag shows, as the value behind it: the researched one (its `assessment`
  * says how it was worked out), else the deal's, the user's own or Atlas's estimate (its `how` and
- * `source`); null for an Answer. What `FigureSource` reads under Details (R131). */
+ * `source`); null for an Answer. What `FigureSource` reads under Details. */
 export function shownValue(of: CategoryOf): { financial: FinancialView } | { worth: Worth } | null {
   const { financial, worth, estimate, category } = of;
   if (financial && hasFigure(financial)) return { financial };

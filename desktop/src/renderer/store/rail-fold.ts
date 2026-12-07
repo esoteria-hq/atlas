@@ -1,5 +1,5 @@
-// The rail's fold (old Atlas apps/desktop/src/renderer/paper/shell/rail-mini.ts, old Atlas
-// ADR-1992): it folds to icons on the user's press, and on its own at 1000px and below. The user's
+// The rail's fold (old Atlas apps/desktop/src/renderer/paper/shell/rail-mini.ts):
+// it folds to icons on the user's press, and on its own at 1000px and below. The user's
 // press is remembered per width, so the fold never fights a choice they made at that width. At
 // 760px and below the rail is a menu, which always shows its words. The work areas under the Work
 // row fold away by its chevron. Per-viewer conveniences, kept in localStorage; the one owner of

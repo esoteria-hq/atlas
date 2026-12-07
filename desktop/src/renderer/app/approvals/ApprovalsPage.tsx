@@ -40,7 +40,7 @@ export function ApprovalsPage() {
   const works = read.data?.cards ?? [];
   const { items, shown, bothListsRead, failed, failingSince } = useNeeds();
   const modelOff = useModelOff();
-  // R144 (D-c3) as R147 restates it: the cards have never been read, so the page says so, and what
+  // When the cards have never been read, the page says so, and what
   // it still holds is drawn under it. Once they have been read, a failed refresh prints nothing
   // until no read has succeeded for 5 s, and then only that it may be out of date in the title row.
   const readFailed = failed;
