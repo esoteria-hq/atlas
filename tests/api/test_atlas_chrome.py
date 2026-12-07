@@ -6,6 +6,7 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 
 from atlas.api import screen_control
 from atlas.integrations.cloud_computer import CloudComputer
@@ -13,7 +14,7 @@ from atlas.integrations.cloud_computer_types import Parked, ParkedField
 from atlas.store import screen_hand_overs
 from atlas.store.db import connect
 from tests.api.cloud_computers import name_atlas_chrome
-from tests.api.rpc import Rpc, RpcError
+from tests.api.rpc import Rpc
 from tests.api.test_ws_browser_hand_back import waiting_turn
 from tests.api.tool_runs import (
     browse,
@@ -36,10 +37,13 @@ _ITS_ROUTES = (
     "/parked/",
     "/tasks/",
     "/screen/show",
+    "/screen/ticket",
     "/screen/take-over",
     "/screen/hand-back",
     "/screen/control",
 )
+CHROME_CLOSED = bytes.fromhex("0200000022") + b'{"chrome":"closed","window":false}'
+COPY = bytes.fromhex("450000000d") + b'{"cut":false}'
 
 
 class _AtlasChrome(FakeCloudComputer):
@@ -440,15 +444,20 @@ def _looks_since(fake_cloud_computer: FakeCloudComputer, looked: int) -> int:
     return [r.path for r in fake_cloud_computer.requests[looked:]].count("/screen/control")
 
 
-def test_the_screen_isnt_streamed_from_atlas_chrome_and_feeds_say_they_need_a_cloud_computer(
-    rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+def test_the_screen_is_relayed_from_atlas_chrome_and_feeds_still_need_a_cloud_computer(
+    client: TestClient, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    with pytest.raises(RpcError) as refused:
-        rpc.call("screen.open")
+    ticket = rpc.call("screen.open")["ticket"]
+    fake_cloud_computer.screen.shows(CHROME_CLOSED)
 
-    assert "its own window" in refused.value.message
+    with client.websocket_connect(f"/screen?ticket={ticket}") as viewer:
+        assert viewer.receive_bytes() == CHROME_CLOSED
+        viewer.send_bytes(COPY)
+        fake_cloud_computer.screen.wait_for(COPY)
+
+    assert fake_cloud_computer.screen.opened_with == [ticket]
     assert rpc.call("research.feed_list")["available"] is False
-    assert fake_cloud_computer.requests == []
+    assert _not_its_routes(fake_cloud_computer) == []
 
 
 def test_show_atlas_chrome_takes_over_asking_for_the_window_and_take_over_asks_for_none(
