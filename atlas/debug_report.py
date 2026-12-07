@@ -40,11 +40,11 @@ TRACE_BYTES = 10 * 1000 * 1000
 MOST_RUNS = 500
 # Room kept for README.txt, written last since it names what the cap left out.
 _README_ROOM = 64 * 1024
-# The last part of an admin link, a share's address or an event route, each a secret; the log's
-# own `/connect/…` is none.
+# The last part of an admin link, a share's address or an event route, each a secret, as a path or
+# as a refused notice's log line named it; the log's own `/connect/…` or `route 3f9a…` is none.
 _SECRET_IN_A_PATH = re.compile(
-    f"({re.escape(ADMIN_LINK_PREFIX)}|{re.escape(SHARE_PREFIX)}|/events/(?:{'|'.join(PROVIDERS)})/)"
-    r"(?!…)[^\s/?#\"']+"
+    f"({re.escape(ADMIN_LINK_PREFIX)}|{re.escape(SHARE_PREFIX)}|/events/(?:{'|'.join(PROVIDERS)})/"
+    r"| notice refused on route )(?![^\s/?#\"':]*…)[^\s/?#\"':]+"
 )
 # A key file's value shorter than this is no secret worth masking (`export SHORT=1`).
 _SHORTEST_SECRET = 8
