@@ -257,9 +257,7 @@ class Fixture:
             "release-item-run": lambda _fixture, _given: self.release_item_run(),
             "read-private": lambda _fixture, _given: self.read_private(),
             "web-found": lambda _fixture, _given: self.web.switch_on(self.model),
-            "free-search": lambda _fixture, _given: free_search.switch_on(
-                self.model, self.pretend_computer()
-            ),
+            "free-search": lambda _fixture, _given: free_search.switch_on(self),
             **{name: partial(self.release, name) for name in card_tour.HOLDS},
             **{
                 name: lambda _fixture, _given, scenario=scenario: scenario(self)
