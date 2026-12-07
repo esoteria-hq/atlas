@@ -226,6 +226,8 @@ async def _use_claude(
         token = model_keys.checked_sign_in(params.token, params.sign_in)
     except KeyRefused as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    if params.sign_in == "atlas":
+        subscription_choice.signed_in_again("claude")
     sign_in = token or params.sign_in or claude_subscription.signed_in_with(database)
     match await claude_subscription.check(sign_in):
         case "signed-in":
@@ -253,6 +255,8 @@ async def _use_chatgpt(
 ) -> ModelKeyView:
     if params.token is not None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "Only a Claude subscription takes a token.")
+    if params.sign_in == "atlas":
+        subscription_choice.signed_in_again("chatgpt")
     sign_in = params.sign_in or codex_subscription.signed_in_with(connection.database)
     checked = await codex_subscription.check(sign_in)
     match checked.found:

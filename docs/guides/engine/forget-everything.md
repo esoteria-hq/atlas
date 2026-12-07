@@ -95,9 +95,12 @@ What Forget everything clears and keeps, each table's fate, and the hold that ke
   user's apps. Both ways sign the plans' programs out of the accounts signed in for Atlas alone
   (`harness.plan_sign_outs`: `claude auth logout`, `codex logout`, each on its folder under
   `plans/`), delete `plans/`, and drop a plan chosen on an account for Atlas alone
-  (`store.model_keys.forget_plan_for_atlas`), so Atlas asks again which AI to use rather than move
-  the chats to the account the user's terminal signs in to; a plan on the program's own sign-in
-  or a pasted token stays. The logins the user's terminal uses stay. A Claude Code sign-out that
+  (`store.model_keys.forget_plan_for_atlas`), so the chats run on the user's own key or Atlas's
+  AI, or with neither Settings asks which AI to use, rather than move to the account the user's
+  terminal signs in to; a plan on the program's own sign-in or a pasted token stays, and so does
+  one config.yaml names, still on Atlas's own folder, which then says to sign in again. A Claude
+  folder kept because its sign-out failed is marked (`paths.plan_sign_out_due`), so nothing starts
+  Claude Code there until it signs out or the user signs in again. The logins the user's terminal uses stay. A Claude Code sign-out that
   fails or can't start (Claude Code gone) keeps its folder, since on a Mac Claude Code keeps the
   login in a Keychain entry named for it; Codex keeps its whole login in its folder, so that goes
   even when `codex logout` fails. A folder that won't delete stays too. Either ends Forget

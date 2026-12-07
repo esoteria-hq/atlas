@@ -174,8 +174,8 @@ TABLES: dict[str, Fate] = {
     "routine_memory": Scrubbed("routine memory", keeps="each routine's scope"),
     "model_subscription": Thinned(
         "a plan on an account for Atlas alone",
-        keeps="a plan chosen on its program's own sign-in or a token pasted for it: the user's to"
-        " change in Settings",
+        keeps="a plan chosen on its program's own sign-in or a token pasted for it, the user's to"
+        " change in Settings, and one config.yaml names, Settings can't",
     ),
     "routine_progress": Forgotten("routine memory"),
     "page_asks": Forgotten("page asks"),

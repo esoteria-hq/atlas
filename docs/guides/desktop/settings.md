@@ -87,8 +87,8 @@ The Settings page and its sections, the Vault's contact details and the Account'
   as for Claude (Codex's sign-in into `plans/chatgpt/`), no token box, what's missing in the
   engine's words (install Codex, run `codex login`, signed in with an API key; signed out of the
   account for Atlas alone, or signed in there with an API key, sign in again with Use a different
-  account). Forget everything drops a plan chosen on an account for Atlas alone, so Settings then
-  asks which AI to use again. Choosing one
+  account). Forget everything drops a plan chosen on an account for Atlas alone: the chats then
+  run on the user's own key or Atlas's AI, and with neither Runs on asks which AI to use. Choosing one
   subscription leaves the other. Saving a key switches the chats back from a subscription. Then
   Your own key (Change your
   key once one is saved), a row each for Provider,

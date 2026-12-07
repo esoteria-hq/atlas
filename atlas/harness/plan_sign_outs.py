@@ -5,7 +5,8 @@ deletes their folders; the logins the user's terminal uses stay
 Claude's folder whose Claude Code didn't sign out stays, and Forget everything says why it isn't
 finished, so running it again signs it out: on a Mac Claude Code keeps the login in the Keychain,
 in an entry named for the folder, so deleting the folder alone would leave the account signed in.
-Codex keeps its whole login in its folder, so its folder goes even when it didn't sign out."""
+Until it signs out, nothing starts Claude Code there (`paths.plan_sign_out_due`). Codex keeps its
+whole login in its folder, so its folder goes even when it didn't sign out."""
 
 import asyncio
 import logging
@@ -58,6 +59,7 @@ async def forget(forgetting: Forgetting) -> None:
         why = await plan.sign_out()
         if why is not None and plan.login_elsewhere:
             kept = True
+            await asyncio.to_thread(paths.plan_sign_out_due(plan.name).touch)
             said = _WHY[why].format(program=plan.program)
             forgetting.not_finished.append(
                 f"{plan.program} didn't sign out of the {plan.plan} account you signed in to for"
@@ -68,12 +70,12 @@ async def forget(forgetting: Forgetting) -> None:
             logger.warning(
                 "%s didn't sign out (%s); its folder goes all the same", plan.program, why
             )
-        await _delete(folder, forgetting)
+        kept = not await _deleted(folder, forgetting) or kept
     if not kept:
-        await _delete(paths.plans_dir(), forgetting)
+        await _deleted(paths.plans_dir(), forgetting)
 
 
-async def _delete(folder: Path, forgetting: Forgetting) -> None:
+async def _deleted(folder: Path, forgetting: Forgetting) -> bool:
     try:
         await asyncio.to_thread(shutil.rmtree, folder)
     except FileNotFoundError:
@@ -83,6 +85,8 @@ async def _delete(folder: Path, forgetting: Forgetting) -> None:
         forgetting.not_finished.append(
             f"Atlas couldn't delete {folder}, where a plan's account for Atlas alone signed in."
         )
+        return False
+    return True
 
 
 FORGETTING = (Step("plan accounts for Atlas alone", Phase.AFTER_EVERY_RUN, forget),)

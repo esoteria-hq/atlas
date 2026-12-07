@@ -14,13 +14,15 @@ from starlette.testclient import TestClient
 from atlas import config, paths
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.request_keys import UNKNOWN
-from atlas.harness import claude_subscription, codex_subscription
+from atlas.harness import claude_sign_in, claude_subscription, codex_subscription
 from atlas.memory import heard, learnings
 from atlas.store import db, forget_everything, forget_hold, model_keys, routines
 from atlas.store.db import connect
 from atlas.store.frozen_prompts import frozen_system_prompt
+from atlas.store.model_keys import SubscriptionName
 from atlas.store.sessions import find_session
 from tests.api.rpc import Rpc, RpcError
+from tests.fakes.fake_claude import FakeClaude
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.store.a_users_work import fill
@@ -473,6 +475,74 @@ def test_a_plan_folder_that_wont_delete_leaves_it_not_finished_and_every_later_s
     assert f"Atlas couldn't delete {paths.plans_dir()}" in unfinished.value.message
     assert wiped == [True]
     assert list(elsewhere.iterdir()) == [], "both signed out, their folders went"
+
+
+@pytest.mark.parametrize("plan", ["claude", "chatgpt"])
+def test_a_plan_config_yaml_names_on_the_account_for_atlas_alone_never_moves_to_the_terminals(
+    rpc: Rpc,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+    plan: SubscriptionName,
+) -> None:
+    """config.yaml's `model:` line keeps the plan, which Settings can't undo, so the choice of
+    Atlas's own folder stays too: the next chat says to sign in again and starts no program,
+    rather than run on the account the user's terminal signs in to."""
+    fake = request.getfixturevalue("fake_claude" if plan == "claude" else "fake_codex")
+    started = _plan_programs(tmp_path / "plans", monkeypatch)
+    _signed_in_for_atlas_alone()
+    with closing(connect()) as database:
+        model_keys.choose_subscription(database, plan, sign_in="atlas", now=time.time())
+
+    rpc.call("rep.forget")
+    events = rpc.submit(rpc.call("session.create")["session_id"], "Who is Dana?")
+
+    words = (claude_subscription if plan == "claude" else codex_subscription).SIGN_IN_WORDS
+    assert events[-1]["payload"]["error"] == words["atlas-signed-out"]
+    assert fake.sessions == [] if plan == "claude" else fake.started == []
+    assert not paths.plans_dir().exists(), "only a sign-in makes Atlas's own folder again"
+    assert len(started.read_text(encoding="utf-8").splitlines()) == 2, "the two sign-outs alone"
+
+
+def test_a_plan_config_yaml_names_runs_on_no_account_for_atlas_alone_left_signed_in(
+    rpc: Rpc, fake_claude: FakeClaude, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Claude Code that didn't sign out keeps its folder, signed in to the account Atlas was told
+    to forget: until Forget everything finishes, no chat runs on it."""
+    _plan_programs(tmp_path / "plans", monkeypatch, failing="claude")
+    _signed_in_for_atlas_alone()
+
+    with pytest.raises(RpcError):
+        rpc.call("rep.forget")
+    events = rpc.submit(rpc.call("session.create")["session_id"], "Who is Dana?")
+
+    assert (paths.plan_sign_in_dir("claude") / "signed-in").exists()
+    assert events[-1]["payload"]["error"] == claude_subscription.SIGN_IN_WORDS["atlas-signed-out"]
+    assert fake_claude.sessions == []
+
+    fake_claude.answer("OK", when=lambda call: call.instructions == claude_sign_in.INSTRUCTIONS)
+    shown = rpc.call("model_key.use_subscription", {"name": "claude", "sign_in": "atlas"})
+
+    assert shown["subscription"]["sign_in"] == "atlas", "signed in again, it runs there again"
+
+
+def test_a_plan_folder_and_plans_that_wont_delete_say_so_once(
+    rpc: Rpc, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _plan_programs(tmp_path, monkeypatch)
+    _signed_in_for_atlas_alone()
+    held = paths.plan_sign_in_dir("chatgpt") / "held"
+    held.mkdir()
+    (held / "login").write_text("yes", encoding="utf-8")
+    held.chmod(0o500)
+    try:
+        with pytest.raises(RpcError) as unfinished:
+            rpc.call("rep.forget")
+    finally:
+        held.chmod(0o700)
+
+    assert unfinished.value.code == RpcErrorCode.NOT_FINISHED
+    assert unfinished.value.message.count("Atlas couldn't delete") == 1
 
 
 def test_forget_everything_with_no_plan_account_for_atlas_alone_starts_neither_program(

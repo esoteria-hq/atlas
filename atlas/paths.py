@@ -401,6 +401,13 @@ def plan_sign_in_dir(name: Literal["claude", "chatgpt"]) -> Path:
     return plans_dir() / name
 
 
+def plan_sign_out_due(name: Literal["claude", "chatgpt"]) -> Path:
+    """plans/<name>.sign-out-due: Forget everything kept `plan_sign_in_dir(name)` because its
+    program didn't sign out, so nothing starts the program there until a sign-in for Atlas alone
+    or Forget everything run again."""
+    return plans_dir() / f"{name}.sign-out-due"
+
+
 # The server's layout, outside any profile (docs/adr/2026-10-09-profiles-listen-on-unix-sockets.md).
 PROFILE_HOMES = Path("/srv/atlas/profiles")
 # The server-wide API keys (root, 0600) systemd gives each profile's services (`set-key`).

@@ -94,10 +94,16 @@ found out only by asking.
   unpublished, and Atlas would be reaching into the login it promises not to touch.
 - **Forget everything drops a plan chosen on an account for Atlas alone**, even one not yet signed
   out, so no chat runs on the account Atlas was told to forget, and none moves to the account the
-  user's terminal signs in to: Atlas asks again which AI to use. A plan chosen on the program's
-  own sign-in or on a pasted token stays, the user's to change in Settings. Moving the chats to
-  the terminal's account was the first choice, and was left because the user never chose that
-  account for Atlas. A default the developer may change (decided 2026-12-07).
+  user's terminal signs in to. The chats run on what else Atlas has, the user's own key or
+  Atlas's own AI, and with neither Settings › Model asks which AI to use. A plan chosen on the
+  program's own sign-in or on a pasted token stays, the user's to change in Settings. A plan
+  config.yaml's `model:` line names can't be dropped, since `subscription_choice.chosen` reads
+  that line first and Settings can't undo it, so its choice of Atlas's own folder stays: with the
+  folder gone, each chat says to sign in again and starts nothing. A Claude folder kept because
+  its sign-out failed is marked (`paths.plan_sign_out_due`), so nothing starts Claude Code there
+  until Forget everything signs it out or the user signs in again with Use a different account.
+  Moving the chats to the terminal's account was the first choice, and was left because the user
+  never chose that account for Atlas. A default the developer may change (decided 2026-12-07).
 - **Atlas never switches the terminal's own login.** It signs in only its own separate account;
   signing the user's terminal in as someone else stays with the user. A default the developer may
   change.

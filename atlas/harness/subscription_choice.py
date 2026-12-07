@@ -123,10 +123,20 @@ ATLAS_ON_AN_API_KEY: dict[SubscriptionName, str] = {
 
 def atlas_folder_gone(name: SubscriptionName, sign_in: SignInFolder | SecretStr) -> bool:
     """Whether the plan's program would sign in from Atlas's own folder, which no sign-in has made
-    yet or Forget everything deleted: it is signed out there, and nothing starts the program,
-    which would make the folder afresh, open to other programs, and on a Mac sign Claude Code in
-    again from the Keychain entry it keeps for that folder."""
-    return sign_in == "atlas" and not paths.plan_sign_in_dir(name).is_dir()
+    yet, Forget everything deleted, or Forget everything kept with its sign-out still due
+    (`paths.plan_sign_out_due`): it is signed out there, and nothing starts the program, which
+    would make the folder afresh, open to other programs, and on a Mac sign Claude Code in again
+    from the Keychain entry it keeps for that folder, or run on an account Atlas was told to
+    forget."""
+    return sign_in == "atlas" and (
+        not paths.plan_sign_in_dir(name).is_dir() or paths.plan_sign_out_due(name).exists()
+    )
+
+
+def signed_in_again(name: SubscriptionName) -> None:
+    """The user signed in for Atlas alone again (Use a different account), so a sign-out Forget
+    everything left due no longer keeps the program from Atlas's own folder."""
+    paths.plan_sign_out_due(name).unlink(missing_ok=True)
 
 
 def failure(

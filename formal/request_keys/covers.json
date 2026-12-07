@@ -1,9 +1,9 @@
 {
-  "sync": "cc20b8e85ddbbb0264704210c516fbde47e75c53",
+  "sync": "f325ff9d0c599862a5401a260a5fc60e59a42a30",
   "skill": "formal-chat-socket",
   "covers": {
     "atlas/api/request_keys.py": {
-      "answer_once": "5d3abb8f1f82e6b7",
+      "answer_once": "04bd2c93772e6d62",
       "status": "68f666790ff7e0c5",
       "_repeated": "7481d9c28df4726e",
       "_runs_again": "177c82b622a44008",

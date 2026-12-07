@@ -339,10 +339,15 @@ def checked_sign_in(token: SecretStr | None, sign_in: SignInFolder | None) -> Se
 def forget_plan_for_atlas(forgetting: Forgetting) -> None:
     """Forget everything takes a plan chosen on an account for Atlas alone, whose sign-in it signs
     out (`harness.plan_sign_outs`), so no chat runs on it again, and none moves to the account the
-    user's terminal signs in to: Atlas asks again which AI to use
+    user's terminal signs in to: the chats run on the user's own key or Atlas's AI, or Atlas asks
+    again which AI to use. One config.yaml's `model:` line names stays, Atlas's own folder still
+    chosen, which then says to sign in again
     (docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md)."""
+    in_config = str(config.setting("model")).removesuffix("-subscription")
     with transaction(forgetting.database):
-        forgetting.database.execute("DELETE FROM model_subscription WHERE atlas_sign_in = 1")
+        forgetting.database.execute(
+            "DELETE FROM model_subscription WHERE atlas_sign_in = 1 AND name != ?", (in_config,)
+        )
 
 
 FORGETTING = (
