@@ -9,6 +9,7 @@ from atlas.api.contracts.financial import FinancialFigure
 from atlas.api.contracts.request_keys import Keyed
 from atlas.api.contracts.tasks import TaskView
 from atlas.api.contracts.worth import MonthFigure
+from atlas.work_areas import WorkArea
 
 
 class RoutineSourceParams(BaseModel):
@@ -97,13 +98,16 @@ class FeedWatch(BaseModel):
     feed_id: str = Field(min_length=1, max_length=128)
 
 
+type HackerNewsTarget = Literal["story", "topic"]
+
+
 class HackerNewsWatch(BaseModel):
     """A Hacker News story (its id or link) or topic a schedule watches; a topic reads the newest
     stories indexed in the last `lookback_seconds`."""
 
     model_config = ConfigDict(extra="forbid")
     kind: Literal["hacker_news"]
-    story_or_topic: Literal["story", "topic"]
+    story_or_topic: HackerNewsTarget
     value: str = Field(min_length=1, max_length=1000)
     lookback_seconds: int = Field(default=86400, ge=900, le=604800)
     limit: int = Field(default=30, ge=1, le=50)
@@ -389,13 +393,16 @@ class RoutineScheduleParams(RoutineSaveParams):
         return value
 
 
+type RoutineStuckFix = Literal["connect", "take_over", "try_again", "answer"]
+
+
 class RoutineStuck(BaseModel):
     """Why a routine the user set up is stuck, and its one fix:
     `connector` names the app to reconnect for `connect`."""
 
     model_config = ConfigDict(extra="forbid")
     reason: str
-    fix: Literal["connect", "take_over", "try_again", "answer"]
+    fix: RoutineStuckFix
     connector: str | None = None
     # What it asks the user, for the fix `answer`; their answer goes to routine.fix.
     question: str | None = None
@@ -431,6 +438,9 @@ class RoutineView(BaseModel):
     cadence: str | None = None
     id: str
     name: str
+    # The work area its runs take: the suggestion's it was added from, the chat's it was made in,
+    # or the task's it finishes; null for none.
+    area: WorkArea | None = None
     instruction: str
     description: str | None = None
     trigger: RoutineTrigger | None
@@ -534,13 +544,18 @@ class RoutineActionResult(BaseModel):
     accepted: bool
 
 
+type RoutineRunStatus = Literal[
+    "started", "running", "attached", "off", "saturated", "deduplicated", "nothing"
+]
+
+
 class RoutineRunResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     # `nothing`: there is nothing for it to run on now (no meeting with outside guests in the
     # next 7 days for a pre-meeting brief, no recorded meeting for a write-up); `said` says so.
     # `attached`: the event joined the routine's run that waits to start (`task_id`), which
     # handles it with the rest.
-    status: Literal["started", "running", "attached", "off", "saturated", "deduplicated", "nothing"]
+    status: RoutineRunStatus
     task_id: str | None = None
     said: str | None = None
     # With `nothing`, the connector the run needs connected first (a provider id such as
@@ -581,6 +596,8 @@ class EventIngestParams(Keyed):
 
 class RoutineSuggestionsParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    # Only this work area's suggestions; every area's when null.
+    area: WorkArea | None = None
 
 
 class RoutineSuggestionSubject(BaseModel):
@@ -597,6 +614,8 @@ class RoutineSuggestionView(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     id: str
+    # The work area whose page offers it; the routine its Add saves runs in that area.
+    area: WorkArea
     name: str
     # What it does and when it runs, in the user's words.
     what: str
@@ -611,6 +630,13 @@ class RoutineSuggestionView(BaseModel):
     # What is at stake: the largest open deal with an amount behind the evidence, in its book and
     # currency; null when no deal is behind it (a colleague's one-on-one) or none has an amount.
     figure: FinancialFigure | None = None
+    # The instruction its Add saves, which Change it first opens the composer with; its five-field
+    # cron, run in the user's time zone; and its first run if added now (Unix seconds). All null
+    # for one that `turns_on` a built-in: brief settings hold that one's timing, and its personal
+    # skill its workflow.
+    instruction: str | None = None
+    schedule: str | None = None
+    next_at: float | None = None
 
 
 class RoutineSuggestionsResult(BaseModel):
@@ -618,9 +644,110 @@ class RoutineSuggestionsResult(BaseModel):
     suggestions: list[RoutineSuggestionView]
 
 
+class RoutineTemplatesParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class RoutineTemplateView(BaseModel):
+    """A routine to start from, as the composer's Templates and the page's Ideas list it."""
+
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    name: str
+    # When it runs and what you get, in under three lines.
+    description: str
+    # The sentence the composer opens with, when it runs said in front, and its five-field cron,
+    # run in the user's time zone.
+    instruction: str
+    schedule: str
+    # The apps its runs read or change: an app by its id, or email, calendar or crm for any app
+    # that holds those.
+    needs: list[str]
+    # Every app it needs is connected, as `routine.save` checks a routine's.
+    fits: bool
+    # The apps it uses in the user's words ("Calendar, Gmail"), each need by the connected app
+    # serving it, else by what it is ("CRM"); null when it needs no app.
+    uses: str | None = None
+    # Atlas's suggestion of the same work (of the same id, or Deals gone cold for Deals gone
+    # quiet), while its evidence holds.
+    suggestion: RoutineSuggestionView | None = None
+    # Atlas's own routine that does this work, by its id ("brief:pre" for Meeting prep): while it
+    # is on, the page leaves it out of its ideas.
+    done_by: str | None = None
+
+
+class RoutineTemplatesResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    templates: list[RoutineTemplateView]
+
+
 class RoutineSuggestionParams(Keyed):
     model_config = ConfigDict(extra="forbid")
     suggestion_id: str = Field(min_length=1, max_length=64)
+
+
+class RoutineSuggestionAddParams(RoutineSuggestionParams):
+    """A suggestion's Add, with the composer's draft when the user changed it first.
+
+    Each field left out is kept as the suggestion has it; its description only while its
+    instruction and trigger are. Refused for a suggestion that `turns_on` a built-in when any is
+    given."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    instruction: str | None = Field(default=None, min_length=1, max_length=6000)
+    description: str | None = Field(default=None, min_length=1, max_length=600)
+    trigger: RoutineTrigger | None = None
+
+
+class RoutineUpcomingParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # How many of the user's days, today first.
+    days: int = Field(default=7, ge=1, le=14)
+
+
+# A run of the user's own routine, Atlas's morning brief, or its brief before one meeting.
+type UpcomingRunKind = Literal["routine", "morning", "pre_meeting"]
+
+
+class UpcomingMeeting(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    title: str
+
+
+class UpcomingRun(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # Unix seconds: a scheduled routine's time, a brief's time to be written.
+    at: float
+    routine_id: str
+    # The routine's name, as Routines lists it.
+    name: str
+    kind: UpcomingRunKind
+    # The meeting a pre-meeting brief is for; null for every other run.
+    meeting: UpcomingMeeting | None = None
+
+
+class UpcomingDay(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # The user's local date, YYYY-MM-DD.
+    date: str
+    runs: list[UpcomingRun]
+    # The routines that run more often that day than `runs` lists (`routine_upcoming.RUNS_A_DAY`),
+    # by id: their first runs are listed, the rest left out.
+    more_of: list[str] = Field(default_factory=list[str])
+
+
+class RoutineUpcomingResult(BaseModel):
+    """What runs in the user's next days, earliest first, by the day it falls on in `timezone`:
+    each scheduled or one-off routine that is on, each morning brief, and each pre-meeting brief at
+    the time the brief loop writes it. A day with nothing to run is left out, and so is a routine
+    an app's event starts, which has no time until that event comes."""
+
+    model_config = ConfigDict(extra="forbid")
+    timezone: str
+    days: list[UpcomingDay]
+    # Pre-meeting briefs are on and the selected calendar couldn't be read, so none are listed.
+    calendar_unread: bool = False
 
 
 class RoutinesChangedPayload(BaseModel):

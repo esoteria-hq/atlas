@@ -70,7 +70,7 @@ from atlas.store.db import transaction
 from atlas.store.sessions import JsonObject, ToolCall, active_history, add_message
 from atlas.store.usage import Usage, record_usage
 from atlas.text_security import redact
-from atlas.tools.registry import skill_context_prompt
+from atlas.tools.registry import from_others, skill_context_prompt
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
@@ -489,6 +489,7 @@ class _Turn:
                 return tool_result(
                     redact(sent),
                     tool=message.tool_name,
+                    from_others=from_others(message.tool_name),
                     call_id=message.tool_call_id,
                     references=message.source_refs,
                 )

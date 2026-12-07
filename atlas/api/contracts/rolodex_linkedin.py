@@ -8,7 +8,7 @@ from atlas.api.contracts.request_keys import Keyed
 
 
 class RolodexUploadLinkedinParams(Keyed):
-    """LinkedIn's Connections.csv as the rep handed it in (the desktop takes it out of the zip):
+    """LinkedIn's Connections.csv as the user handed it in (the desktop takes it out of the zip):
     its file name and text, LinkedIn's notes and header first. A large file goes in parts, each
     with the header; every part after the first `continues` the file."""
 

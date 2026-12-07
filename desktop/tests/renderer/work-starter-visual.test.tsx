@@ -1,4 +1,7 @@
-// The start key: a 144 px chalk key, its glyph at 22 px, its title and sentence at its foot.
+// The start key: a row of the right column's list, its glyph at 22 px in a chalk seat, its title
+// and sentence, its subject or its app's 24 px seat at its right end; no peek of what it made, only
+// when; its sentence at rest, never waiting on hover or focus, and in its accessible description;
+// the pin key on focus as on hover.
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -64,21 +67,22 @@ afterEach(() => {
 });
 
 describe("a start key", () => {
-  it("is a 144 px chalk key with no resting shadow, its glyph at 22 px in ink, its words at the foot (7.5)", () => {
+  it("is a 52 px row, flat at rest, its glyph at 22 px in ink in a 34 px chalk seat, then its words (the Work redesign)", () => {
     const button = tile(starter());
-    expect(button).toHaveClass("h-36", "bg-paper");
-    expect(button).not.toHaveClass("min-h-[120px]");
-    expect(button.className).not.toMatch(/aspect-|shadow-\(--shadow-card\)|min-h-/);
+    // Was a 144 px chalk key in Make's grid; now a row of the right column's list, flat at rest.
+    expect(button).toHaveClass("min-h-13", "items-center");
+    expect(button).not.toHaveClass("h-36");
+    expect(button).not.toHaveClass("bg-paper");
+    expect(button.className).not.toMatch(/aspect-|shadow-\(--shadow-card\)/);
     const mark = button.querySelector("[data-kind-mark]");
     expect(mark).toHaveAttribute("data-kind-mark", "people");
     expect(mark).toHaveAttribute("aria-hidden", "true");
     expect(mark).toHaveClass("text-ink");
     expect(mark?.querySelector("svg")).toHaveAttribute("width", "22");
-    expect(mark?.closest("[data-key-top]")).toHaveClass("h-6");
+    expect(mark?.closest("[data-key-mark]")).toHaveClass("size-[34px]", "bg-paper");
     const words = button.querySelector("[data-key-words]");
-    expect(words).toHaveClass("mt-auto");
+    expect(words).toHaveClass("flex-1");
     expect(words?.querySelector("[data-start-line]")).not.toBeNull();
-    expect(button.querySelector(".h-\\[56px\\]")).toBeNull();
     expect(button).toHaveAccessibleDescription("“Find me …”");
   });
 
@@ -123,7 +127,6 @@ describe("a start key", () => {
     document.documentElement.dataset.keyboard = "";
     fireEvent.focus(button);
     expect(button).toHaveClass("raise", "active:shadow-(--shadow-edge)");
-    expect(button).not.toHaveClass("bg-paper");
     expect(button.className).toMatch(/duration-\(--dur-tap\)/);
     expect(button.className).toMatch(/ease-\(--ease-paper\)/);
     expect(button).toHaveClass("motion-reduce:transition-none");
@@ -234,14 +237,7 @@ describe("no type under 11 px in the areas or Make (M-12)", () => {
 });
 
 describe("what a start last made (V-R5)", () => {
-  const record = (session: string, starterId = "prospecting") => ({
-    id: session,
-    area: "sales" as const,
-    starterId,
-    words: "Find me CFOs",
-    session,
-    at: 1,
-  });
+  const record = (session: string, starter = "prospecting") => ({ id: session, starter });
   const doc = (session: string, at: string, line = "First line") => ({
     title: "A doc",
     line,
@@ -257,7 +253,7 @@ describe("what a start last made (V-R5)", () => {
     created_at: created,
   });
 
-  it("reads only the chats this starter opened here", () => {
+  it("reads only the chats started with this starter", () => {
     const started = [record("s1"), record("s2", "cold-outreach")];
     expect(lastMadeOf("prospecting", started, [doc("s2", "2026-11-12T10:00:00Z")], [])).toBeNull();
     expect(lastMadeOf("prospecting", started, [doc("s1", "2026-11-12T10:00:00Z")], [])).toEqual({
@@ -288,7 +284,7 @@ describe("what a start last made (V-R5)", () => {
     ).toBe("lines");
   });
 
-  it("is nothing with no start made here", () => {
+  it("is nothing with no chat started with it", () => {
     expect(lastMadeOf("prospecting", [], [doc("s1", "2026-11-12T10:00:00Z")], [])).toBeNull();
   });
 });
@@ -404,7 +400,7 @@ describe("a start's true subject (V-R5's table)", () => {
   });
 });
 
-describe("a start's line names its subject (ESO-168)", () => {
+describe("a start's line names its subject", () => {
   const inbox = starter({
     id: "sales-inbox",
     title: "Who to answer first",
@@ -564,7 +560,6 @@ describe("the walk's fixes (W-1 removed, W-2, W-3)", () => {
           isNew={() => false}
           loading={false}
           waits={false}
-          columns={4}
           onPin={() => undefined}
           onStart={() => undefined}
           onChoose={() => undefined}

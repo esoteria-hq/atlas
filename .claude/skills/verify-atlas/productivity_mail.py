@@ -55,7 +55,7 @@ def _logo_email(fixture: Mailboxes) -> dict[str, object]:
     return {"added": "an email with a logo inside its HTML on logo-thread", "rang": google.id}
 
 
-# ESO-384's page: more emails than one 30 s check reads when each Gmail read takes a second.
+# A page of more emails than one 30 s check reads when each Gmail read takes a second.
 SLOW_PAGE = 40
 
 
@@ -400,7 +400,7 @@ def _rings(_fixture: Mailboxes) -> None:
 
 def sent_quote(google: FakeGoogle) -> None:
     """The quote the user sent Priya, still unanswered: the email Atlas's own nudge answers
-    (`own-follow-up`, ESO-287)."""
+    (`own-follow-up`)."""
     google.mailbox(ADDRESS).add(
         Mail(
             "quote-thread",
@@ -437,11 +437,11 @@ SCENARIOS = {
     # A draft brought quietly: on Needs you, with no notice.
     "podcast-quiet": _podcast_quiet,
     "logo-email": _logo_email,
-    # A page of new mail too slow to read in one check (ESO-384).
+    # A page of new mail too slow to read in one check.
     "slow-mail-page": _slow_mail_page,
-    # Gmail bound to a push door no notice comes through (ESO-420).
+    # Gmail bound to a push door no notice comes through.
     "gmail-push": _gmail_push,
-    # An email nothing tells Atlas of, as on a Self-hosted Atlas (ESO-625).
+    # An email nothing tells Atlas of, as on a Self-hosted Atlas.
     "unannounced-email": _unannounced_email,
     # A reply on a thread whose newest message is the user's own note to nobody.
     "reply-after-own-note": _reply_after_own_note,

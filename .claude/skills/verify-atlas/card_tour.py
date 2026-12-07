@@ -555,8 +555,8 @@ def _chats(model: FakeOpenAI, address: str, issue: str) -> None:
                 "account": address,
                 "to": ["priya@acme.com"],
                 "subject": "Acme pilot: next steps",
-                "body": "Hi Priya,\n\nThe pilot plan is attached. Kickoff invite to follow."
-                "\n\nDana",
+                "body": "Hi Priya,\n\nThe pilot plan is in our shared Acme folder. Kickoff invite"
+                " to follow.\n\nDana",
             },
         ),
         ToolCall(
@@ -579,9 +579,8 @@ def _chats(model: FakeOpenAI, address: str, issue: str) -> None:
         ),
         when=moving,
     )
-    model.reply(
-        say("The email, the invite and the comment wait for your yes.", end_turn=True), when=moving
-    )
+    # The held comment's card is the whole ask: the turn ends with nothing said about the cards.
+    model.reply("", when=moving)
     # Each decision wakes the chat to say how it went, in whatever order the user decides.
     model.reply(say("Sent, booked and commented.", end_turn=True), when=moving)
     model.fallback_reply(say("That one's done.", end_turn=True), when=moving)

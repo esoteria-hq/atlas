@@ -2,7 +2,7 @@
 // once.
 import { cancelQuestionAnswers } from "./question-answers";
 import { toast } from "../components/toast";
-import type { CanvasSelection, OnScreen } from "../../contract/generated";
+import type { CanvasSelection, OnScreen, SessionCreateParams } from "../../contract/generated";
 import { answerOf, type EngineClient, EngineError, NotSentError, reason } from "../api";
 import { type MessageFile, type SentFiles, sendFiles } from "./chat-files";
 import { isGone, type OpenSession } from "./chat-session";
@@ -50,6 +50,13 @@ interface Replacement {
 
 const NEW_CHAT = { fresh: true } as const;
 
+/** What opening a fresh chat's session tells Atlas: the area page it was started from, if any. */
+const createdWith = ({ startedFrom }: ChatState): SessionCreateParams =>
+  startedFrom
+    ? { area: startedFrom.area, ...(startedFrom.starter && { starter: startedFrom.starter }) }
+    : {};
+
+/** Nothing stops the user from sending: connected, the session loaded, no run's reply streaming. */
 const canSend = ({ opening, connection, messages }: ChatState) =>
   !aReplyStreams(messages) && !opening && connection === "open";
 
@@ -124,7 +131,11 @@ async function submit(
   try {
     let sessionId = transcript.$chat.get().sessionId;
     if (!sessionId) {
-      sessionId = (await engine.once("session.create", {}, NEW_CHAT)).session_id;
+      sessionId = (
+        await engine.once("session.create", createdWith(transcript.$chat.get()), NEW_CHAT)
+      ).session_id;
+      // The user opened another chat meanwhile: the message still goes to the one made for it,
+      // and the window stays where they went.
       if (current()) {
         session.switchTo(sessionId);
         current = session.watch();
@@ -181,7 +192,11 @@ async function openedSession({ engine, transcript, session }: SendContext): Prom
   const open = transcript.$chat.get().sessionId;
   if (open) return open;
   const current = session.watch();
-  const { session_id } = await engine.once("session.create", {}, NEW_CHAT);
+  const { session_id } = await engine.once(
+    "session.create",
+    createdWith(transcript.$chat.get()),
+    NEW_CHAT,
+  );
   if (!current()) throw new Error("Another session was opened.");
   session.switchTo(session_id);
   return session_id;

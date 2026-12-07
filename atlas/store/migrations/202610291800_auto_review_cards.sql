@@ -1,7 +1,7 @@
 -- Approval cards take Auto Review cards (`auto_review.action`): an action Auto Review blocked that
 -- Atlas asked the user to approve, with the reviewer's reason, decided by Allow once, Always allow
--- or Deny (.scratch/approvals-auto-review/issues/04). The table is rebuilt as the migration before
--- rebuilt it, every column, CHECK value, row and trigger kept.
+-- or Deny. The table is rebuilt as the migration before rebuilt it, every column, CHECK value, row
+-- and trigger kept.
 --
 -- Each block and failed review is kept beside the Trace's record of the review (its `review_id`)
 -- with what the user did with its card, so how often a block is then allowed can be read.

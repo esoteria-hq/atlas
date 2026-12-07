@@ -1,4 +1,5 @@
-"""Merging a pull request through GitHub's own MCP server."""
+"""Merging a pull request through GitHub's own MCP server
+(docs/adr/2026-11-07-atlas-merges-a-pull-request-when-its-checks-pass.md)."""
 
 import json
 from contextlib import closing

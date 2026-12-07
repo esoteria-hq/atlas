@@ -11,6 +11,7 @@ from typing import cast
 import pytest
 from pydantic import BaseModel
 
+from atlas.api import financial as financial_api
 from atlas.api.financial import recover
 from atlas.api.live_sessions import LiveSessions
 from atlas.harness.agent import Agent
@@ -34,6 +35,7 @@ from atlas.store import (
 from atlas.store.db import connect
 from tests.store.test_financial import NOW, apply, finding, prepare, viewed
 from tests.store.work_origins import asked, saved_routine, woken
+from tests.waits import HANG_GUARD
 
 _SAID = "order-7 pays 800 USD; direct costs 50 USD."
 
@@ -299,7 +301,9 @@ class _NoClients:
         pass
 
 
-def test_an_unrelated_memory_rechecks_none_of_two_hundred_open_cards() -> None:
+def test_an_unrelated_memory_rechecks_none_of_two_hundred_open_cards(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     with closing(connect()) as database:
         keys = [prepare(database, order=f"order-{n}") for n in range(200)]
         fingerprint = memory_snapshot().revision
@@ -315,10 +319,20 @@ def test_an_unrelated_memory_rechecks_none_of_two_hundred_open_cards() -> None:
         async def engine_runs_a_while() -> None:
             clock = lambda: datetime.fromtimestamp(NOW, UTC)  # noqa: E731 - a one-line clock reads plainer as a lambda
             sessions = cast(LiveSessions, _NoClients())
+            two_passes = asyncio.Event()
+            passes = 0
+
+            def passed() -> None:
+                nonlocal passes
+                passes += 1
+                if passes == 2:
+                    two_passes.set()
+
+            monkeypatch.setattr(financial_api, "passed", passed)
             running = asyncio.ensure_future(
                 recover(cast(Agent, object()), database, clock, sessions)
             )
-            await asyncio.sleep(1.5)
+            await asyncio.wait_for(two_passes.wait(), HANG_GUARD)
             running.cancel()
             with suppress(asyncio.CancelledError):
                 await running

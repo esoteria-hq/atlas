@@ -6,15 +6,25 @@ import {
   useFromRest,
   useRovingList,
 } from "../../src/renderer/components/use-roving-list";
+import { WORK_LIT } from "../../src/renderer/components/lit-card";
 import { SearchField } from "../../src/renderer/components/ui/search-field";
 
-function Rows({ lit, columns = false }: { lit?: string; columns?: boolean }) {
+function Rows({
+  lit,
+  columns = false,
+  work = false,
+}: {
+  lit?: string;
+  columns?: boolean;
+  /** The lit card is a Work page's: marked, with no dot light. */
+  work?: boolean;
+}) {
   const walk = useRovingList<HTMLDivElement>({ fromRest: true, columns });
   return (
     <div ref={walk.ref} onKeyDown={walk.onKeyDown} onFocus={walk.onFocus}>
       {["One", "Two", "Three", "Four"].map((name) =>
         name === lit ? (
-          <div key={name} className="dotlight">
+          <div key={name} {...(work ? WORK_LIT : { className: "dotlight" })}>
             <section {...ROVING_ROW} aria-label={name} />
           </div>
         ) : (
@@ -42,6 +52,13 @@ describe("from rest", () => {
 
   it("enters at the lit card when it is one of the stops", () => {
     render(<Rows lit="Three" />);
+    press("ArrowDown");
+    expect(focused()).toBe(screen.getByRole("region", { name: "Three" }));
+  });
+
+  it("enters at a Work page's lit card, found by Work's marker with no dot light", () => {
+    render(<Rows lit="Three" work />);
+    expect(document.querySelector(".dotlight")).toBeNull();
     press("ArrowDown");
     expect(focused()).toBe(screen.getByRole("region", { name: "Three" }));
   });

@@ -49,6 +49,10 @@ function fib(n) {
   return p;
 }
 
+/** How long settle() eases the light to rest, and how long a new state blends in. */
+export const SETTLE_MS = 300;
+export const BLEND_MS = 700;
+
 export const ORB = {
   tilt: 0.36,
   restYaw: 0.6,
@@ -575,7 +579,7 @@ export function createAtlasOrb(canvas, opts = {}) {
       t += dt * k;
       st += dt;
       pst += dt;
-      fade = Math.min(1, fade + dt / 0.7);
+      fade = Math.min(1, fade + dt / (BLEND_MS / 1000));
     } else {
       st = 3;
       fade = 1;
@@ -776,7 +780,7 @@ export function createAtlasOrb(canvas, opts = {}) {
     stop();
   }
   /** Ease the light to rest over `ms`, then stop: for an orb the user is not looking at. */
-  function settle(ms = 300) {
+  function settle(ms = SETTLE_MS) {
     wanted = false;
     if (!running) return;
     if (!settling) settling = { from: performance.now(), ms };

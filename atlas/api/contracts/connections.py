@@ -119,6 +119,10 @@ class ConnectionStartParams(Keyed):
     login_hint: str | None = Field(
         default=None, max_length=254, pattern=r"^[^@\s&?#=]+@[^@\s&?#=]+$"
     )
+    # Where the app's sign-in relay listens on the user's computer, while Atlas runs on another: a
+    # sign-in through Esoteria's desktop app comes back to this port there in place of the
+    # engine's, and the app hands it on. Every other sign-in ignores it.
+    relay_port: int | None = Field(default=None, ge=1, le=65535)
 
 
 class DeviceCodeView(BaseModel):
@@ -155,7 +159,7 @@ class ConnectionInviteParams(Keyed):
 
 
 class ConnectionInviteResult(BaseModel):
-    """An admin link: the rep sends it to their finance admin, who opens it to sign in."""
+    """An admin link: the user sends it to their finance admin, who opens it to sign in."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -196,7 +200,7 @@ class CrmAccount(BaseModel):
 
 
 class ConnectionView(BaseModel):
-    """One of the rep's accounts Atlas is linked to, as Settings shows it. No token, ever."""
+    """One of the user's accounts Atlas is linked to, as Settings shows it. No token, ever."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -234,7 +238,7 @@ class ConnectionListParams(BaseModel):
 
 
 class SignInProblem(BaseModel):
-    """Why the rep's last sign-in didn't connect, in their words."""
+    """Why the user's last sign-in didn't connect, in their words."""
 
     model_config = ConfigDict(extra="forbid")
 

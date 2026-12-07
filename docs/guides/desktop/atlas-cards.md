@@ -2,7 +2,7 @@
 
 Atlas cards in full: the three rules, card groups, user-facing words, the layout, Home and chat, the keys, the tag, the state pill, the rule box, settled lines, the work behind Atlas cards, proactive work's cards and their money. Moved from `desktop/AGENTS.md`.
 
-**A spoken yes and the engine's first-three count** (V7, L5; FIX-SPEC-QUEUE Q4). The engine
+**A spoken yes and the engine's first-three count**. The engine
 holds the count and says it on the card as `spoken_confirm`, read in one place
 (`shared/spoken-rule.ts`: absent, passed, or an ask). Absent, the window keeps its rules: a card lit
 by arrival takes safe words only. Passed, a spoken yes or dismiss acts at once, on an arrival-lit
@@ -18,13 +18,13 @@ dismiss on it needs a click and nothing reaches the engine (`litBy`). A 4015 the
 it from the refusal's `data`, any other needs a click. The capsule says nothing for a question the
 window asks (`asked`).
 
-**A send that failed before a reconnect comes back as a reminder** (V18; FIX-SPEC-QUEUE Q3). The
+**A send that failed before a reconnect comes back as a reminder**. The
 engine returns the card to waiting marked `failed_before`, read in one place
 (`app/approvals/failed-before.ts`). The card says one line under its title, made from the engine's
 own word for a yes that did not go (`This didn't post. Slack is back.`), its second sentence
 dropped while the connection is gone or lost again. A held action says what it waits on instead
 (`Waiting until you reconnect Company CRM.`), then that its yes runs it (`Company CRM is back.
-Allow once now runs it.`), a custom connection's name read from the custom connections (ESO-536).
+Allow once now runs it.`), a custom connection's name read from the custom connections.
 Its main key is its yes key plus ` now`, and
 Needs you's row says the same line. It is an ordinary waiting card in every other way, and never
 drawn inside a card group.
@@ -83,7 +83,7 @@ exact request: a tool's call line by line, a raw request's method, URL and body,
 card's action and command); its body; a rule box (below); one grey warning line above the keys
 (`Warnings`, never red): on an approval card the engine's `risk` alone (`risksOf`; by what keeps
 it on the floor, `floor.kept_effect`; an Auto Review card's is the call it holds,
-`held_actions._call_risk`; a Mac app card has none), never why it always asks nor an "Auto Review held it" sentence; and its
+`held_policies._call_risk`; a Mac app card has none), never why it always asks nor an "Auto Review held it" sentence; and its
 keys (`CardFoot`, below). A card holding one action is titled by the engine as a question naming the app
 and the change ("Allow Atlas to update Acme pilot in HubSpot?", `plain_headings.py`
 `permission_title`), with no sub; a card that goes out under the user's name (email, Slack, text,
@@ -106,7 +106,7 @@ card's own (`approval.decide {decision: "not_now"}`), and on the asks of Atlas's
 did-it-go-through card, a Secure Form, a stuck card, a result) the work's (`execution.attention`,
 below). Every one is the same key, `NotNowKey` (`components/not-now-key.tsx`), its title saying
 when the card comes back. Three differences are kept on purpose: a chat's key card keeps Not now, which there tells
-Atlas to carry on without the app (`.scratch/card-parity/issues/12-api-key-card.md`; the Connect
+Atlas to carry on without the app (the Connect
 row has none, the user 2026-11-06); a website send's Send it myself shows only in
 the chat it is in, where the Screen is; and a Link purchase, which Link itself asks, has only
 Cancel in either place (`WaitingInLink`). Tests: `tests/renderer/card-places.test.tsx` (each kind
@@ -138,16 +138,14 @@ marked "· Estimate" for Atlas's estimate or "· You said" for the user's own. I
 opens nothing (the user, 2026-10-26: how Atlas worked a figure out is internal); the user sets
 their own figure by saying it ("it's worth 30k"). Receipts and routines still show `WorthLine` and
 `FinancialLine` with their How?. With no figure the tag is Answer, grey and never a key, a question
-card's and a "Did this go through?" card's on Needs you and Home included (issue 09 of
-home-today-output; their money research starts once the work's card shows, as any Atlas card's).
-Grow cobalt, Save oxblood, Answer the grey `--color-answer`. An approval card in a chat (`place`
-"chat") carries no tag, nor does a question or a check asked in a chat (`WorkCategoryTag` with no
-work behind it). The tag shows
-while the card waits; once the user has done their part the state pill stands in its place.
+card's and a "Did this go through?" card's on Needs you and Home included (their money research
+starts once the work's card shows, as any Atlas card's). Grow cobalt, Save oxblood, Answer the grey
+`--color-answer`. An approval card in a chat (`place` "chat") carries no tag, nor does a question or
+a check asked in a chat (`WorkCategoryTag` with no work behind it). The tag shows while the card
+waits; once the user has done their part the state pill stands in its place.
 
 **The state pill.** Once the user has done their part, the pill at the right of the top line says
-how the card stands (`CardStatePill`, `components/card-state.tsx`;
-`.scratch/home-today-output/issues/05-card-state-in-the-pill.md`), each state with its icon and its
+how the card stands (`CardStatePill`, `components/card-state.tsx`), each state with its icon and its
 word, never colour alone: working, grey with a clock ("Sending…", "Booking…", "Checking…",
 "Retrying in 12 s"; "Working…" while the engine says what it does instead); done, green
 (`--color-done`) with a tick ("Sent", "Booked", "Added rule", "Allowed once"); failed or paused, dark

@@ -47,6 +47,8 @@ const EMAIL: ApprovalCard = {
   proposed_at: NOW,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 
 const submitted = (engine: FakeEngine) =>
@@ -197,6 +199,8 @@ async function openBuyerCall() {
       end: new Date(2026, 9, 10, 10).toISOString(),
       attendees: ["buyer@example.com"],
       transcript_state: "ready",
+      brief_state: "absent",
+      write_up_state: "absent",
     },
   ];
   engine.calendar.reply = "They pushed back on the price.";

@@ -1,5 +1,6 @@
-// The Plan's takeovers, for when the Account's Plan stops Atlas
-// (docs/adr/2026-10-17-the-gateway-checks-plans-and-a-builder-makes-profiles.md).
+// The Plan (docs/adr/2026-10-17-the-gateway-checks-plans-and-a-builder-makes-profiles.md): signed
+// in, but the Account's Plan stops Atlas, so it takes the window as Signed out does. The window
+// moves on by itself when the server says Atlas works (see useReachChanges).
 import { useStore } from "@nanostores/react";
 import { useState } from "react";
 import { dayOf, usePlan } from "../../api/plan";
@@ -7,6 +8,7 @@ import { Icon, type IconName } from "../../components/icon";
 import { Orb } from "../../components/orb/Orb";
 import { TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
+import { computerWord } from "../../lib/platform";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { useReach } from "../../store/reach";
@@ -15,16 +17,20 @@ import { landingPlace } from "../onboarding";
 import { focusOnShow } from "../shell/keep-place";
 
 interface Words {
+  /** The tile over the title; none where Atlas's orb stands there (starting, setting up). */
   icon?: IconName;
   title: string;
   body: string;
+  /** Its one key, which opens the Plan's page (or, with `starts`, begins paying); none while
+   * Atlas is being built. */
   act?: string;
+  /** Start your Atlas: its key begins paying rather than opening the Plan's page. */
   starts?: boolean;
 }
 
-const GIVES = [
+const gives = () => [
   "Your own private Atlas, working through your mail, calendar and apps",
-  "Atlas in your browser and the Mac app",
+  `Atlas in your browser and the app on your ${computerWord()}`,
   "Nothing goes out unless you ask or your rules allow it",
 ];
 
@@ -61,8 +67,12 @@ function words(state: string, keptUntil: number | null, endedAt: number | null):
 
 type StepAt = "done" | "now";
 
+/** Setting up: a line that moves without claiming how far along it is, then where the user is.
+ * Nothing comes after it but Atlas: a computer that still has permissions to ask for shows
+ * onboarding while Atlas is built (`useReachChanges`). */
 function SettingUp({ paid }: { paid: boolean }) {
   const steps: [StepAt, string][] = [["now", "Building your private Atlas"]];
+  // A Free plan is built too, and a Plan not read yet says nothing about paying.
   if (paid) steps.unshift(["done", "Payment received"]);
   return (
     <>
@@ -114,7 +124,7 @@ function Price({ price }: { price: string }) {
         aria-label="What you get"
         className="m-0 flex list-none flex-col gap-1.5 p-0 text-meta text-ink-2"
       >
-        {GIVES.map((line) => (
+        {gives().map((line) => (
           <li key={line} className="flex items-start gap-2">
             <Icon name="check" size="s" className="mt-0.5 flex-none text-done" />
             {line}
@@ -132,9 +142,13 @@ export function PlanScreen() {
   const state = useStore(reach.$reach);
   const plan = usePlan().data;
   const [checking, setChecking] = useState(false);
+  // Its key takes focus as the screen shows, not each time it is drawn anew.
   const [firstKey] = useState(focusOnShow);
   const shown = words(state, plan?.kept_until ?? null, plan?.ended_at ?? null);
+  // Start your Atlas where this server takes no payment: no key to press. A price Stripe hasn't
+  // given yet (or a Plan still being read) keeps the key: the Plan's start says what it can.
   const unpriced = shown.starts && plan?.can_pay === false;
+  // Paying has a key of its own to lead; checking again is then a line under it.
   const pays = shown.starts && !unpriced;
 
   const check = async () => {

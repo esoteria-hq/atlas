@@ -1,7 +1,8 @@
 """The fake Google's edits of the Docs, Sheets and Slides files in its Drive: a Sheet's values
 written (`values.update`, `values.append`, `values:batchUpdate`) into its cells; a Doc read with its
 `revisionId` and edited by `batchUpdate` (`insertText` by position, `replaceAllText`); a Slides
-file's `batchUpdate` (`createSlide`, `replaceAllText`). A Docs or Slides batch naming a
+file read with its title and each slide's words (a paragraph of the file's `text` each) and its
+`batchUpdate` (`createSlide`, `replaceAllText`). A Docs or Slides batch naming a
 `writeControl.requiredRevisionId` other than the file's revision now is refused as Google refuses
 it, so an edit worked out before the user's own is never made; each edit made is the next revision.
 A file that isn't there, or isn't of the API's kind, is not found."""
@@ -55,8 +56,20 @@ def edit_answer(
 
 def _read(found: DriveFile) -> Json:
     if found.mime_type == GOOGLE_SLIDES:
-        slides = [{"objectId": f"slide-{n}"} for n in range(1, found.slides + 1)]
-        return {"presentationId": found.file_id, "revisionId": _revision(found), "slides": slides}
+        words = found.text.split("\n\n") if found.text else []
+        slides = [
+            {
+                "objectId": f"slide-{n}",
+                "pageElements": _shape(words[n - 1] if n <= len(words) else ""),
+            }
+            for n in range(1, max(found.slides, len(words)) + 1)
+        ]
+        return {
+            "presentationId": found.file_id,
+            "title": found.name,
+            "revisionId": _revision(found),
+            "slides": slides,
+        }
     content: list[Json] = []
     index = 1
     for line in found.text.split("\n"):
@@ -70,6 +83,14 @@ def _read(found: DriveFile) -> Json:
         "revisionId": _revision(found),
         "body": {"content": content},
     }
+
+
+def _shape(words: str) -> list[Json]:
+    """A slide's one text box holding `words`, as Slides gives it; none for no words."""
+    if not words:
+        return []
+    run = {"textRun": {"content": words + "\n"}}
+    return [{"objectId": "box", "shape": {"text": {"textElements": [run]}}}]
 
 
 def _apply(found: DriveFile, request: Json) -> bool:

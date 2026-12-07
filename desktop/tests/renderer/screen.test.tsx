@@ -27,6 +27,9 @@ async function browsing(engine: FakeEngine) {
       text: "Using the cloud computer",
       page_title: "Acme pricing",
       page_url: PRICING,
+      route: "cloud",
+      held_by: "atlas",
+      lifecycle: "ready",
     }),
   );
   return { user, run };
@@ -52,6 +55,9 @@ describe("the Screen", () => {
         state: "ready",
         text: "Using the cloud computer",
         task_id: "native-task",
+        route: "cloud",
+        held_by: "atlas",
+        lifecycle: "ready",
       }),
     );
 
@@ -66,6 +72,9 @@ describe("the Screen", () => {
         state: "ready",
         text: "Using the cloud computer",
         task_id: "native-task",
+        route: "cloud",
+        held_by: "atlas",
+        lifecycle: "ready",
       }),
     );
     expect(drawn).toHaveLength(2);
@@ -100,6 +109,9 @@ describe("the Screen", () => {
         text: "Using the cloud computer",
         page_title: "Acme customers",
         page_url: "https://acme.com/customers",
+        route: "cloud",
+        held_by: "atlas",
+        lifecycle: "ready",
       }),
     );
 
@@ -124,6 +136,9 @@ describe("the Screen", () => {
         text: "Starting the cloud computer…",
         page_title: null,
         page_url: null,
+        route: "cloud",
+        held_by: "atlas",
+        lifecycle: "starting",
       }),
     );
     expect(entry()).toHaveTextContent("Waking up…");
@@ -134,6 +149,9 @@ describe("the Screen", () => {
         text: outOfHours,
         page_title: null,
         page_url: null,
+        route: "cloud",
+        held_by: "atlas",
+        lifecycle: "out_of_hours",
       }),
     );
 
@@ -158,6 +176,8 @@ describe("the Screen", () => {
         text: turn,
         page_title: null,
         page_url: null,
+        route: "cloud",
+        held_by: "atlas",
       }),
     );
 
@@ -178,6 +198,8 @@ describe("the Screen", () => {
         state: "ready",
         text: "Using the cloud computer",
         route: "mac",
+        held_by: "atlas",
+        lifecycle: "ready",
       }),
     );
     expect(within(pane).getByText("Browsing from your Mac's connection")).toBeInTheDocument();
@@ -190,6 +212,8 @@ describe("the Screen", () => {
         state: "ready",
         text: "Using the cloud computer",
         route: "cloud",
+        held_by: "atlas",
+        lifecycle: "ready",
       }),
     );
     expect(within(pane).getByText("Browsing from the cloud")).toBeInTheDocument();
@@ -242,6 +266,9 @@ describe("the Screen", () => {
         text: "Getting your cloud computer ready…",
         page_title: null,
         page_url: null,
+        route: "cloud",
+        held_by: "user",
+        lifecycle: "recovering",
       }),
     );
     expect(screen.getByRole("complementary", { name: "Screen" })).toHaveTextContent(
@@ -253,6 +280,9 @@ describe("the Screen", () => {
         text: "Your computer resumed.",
         page_title: null,
         page_url: null,
+        route: "cloud",
+        held_by: "user",
+        lifecycle: "ready",
       }),
     );
     expect(view(0).viewOnly).toBe(false);
@@ -282,6 +312,8 @@ describe("the Screen", () => {
         page_title: null,
         page_url: null,
         held_by: "atlas",
+        route: "cloud",
+        lifecycle: "ready",
       }),
     );
 
@@ -305,6 +337,8 @@ describe("the Screen", () => {
         page_title: null,
         page_url: null,
         held_by: "user",
+        route: "cloud",
+        lifecycle: "ready",
       }),
     );
 
@@ -351,6 +385,9 @@ describe("the Screen", () => {
         text: "The cloud computer went to sleep.",
         page_title: null,
         page_url: null,
+        route: "cloud",
+        held_by: "atlas",
+        lifecycle: "sleeping",
       }),
     );
     expect(pane).toHaveTextContent("The cloud computer went to sleep.");
@@ -362,6 +399,9 @@ describe("the Screen", () => {
         text: "Your computer resumed.",
         page_title: null,
         page_url: null,
+        route: "cloud",
+        held_by: "atlas",
+        lifecycle: "ready",
       }),
     );
     expect(pane).not.toHaveTextContent("were pasted");
@@ -436,6 +476,9 @@ async function rosasChat(engine: FakeEngine, card = true) {
       page_title: "Rosa Lima",
       page_url: ROSA,
       task_id: "rosa-task",
+      route: "cloud",
+      held_by: "atlas",
+      lifecycle: "ready",
     });
     if (card) run.proposeCard("call-1", { ...REMOVAL, session_id: run.sessionId });
     run.complete(card ? "Removing Rosa waits on your card." : "Rosa's profile is open.");
@@ -474,6 +517,9 @@ describe("the Screen after a reload", () => {
       engine.publish(run.sessionId, "computer.update", {
         state: "ready",
         text: "Using the cloud computer",
+        route: "cloud",
+        held_by: "atlas",
+        lifecycle: "ready",
       }),
     );
 

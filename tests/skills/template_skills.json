@@ -1,5 +1,5 @@
 {
- "about": "Every skill of the 88 templates in scope (.scratch/template-skills/spec.md; the Engineering Lead, SWE, QA and Nightly Audit Engineer templates since coding-agents ticket 15, with two routines taken as skills: the Nightly Audit Engineer's and QA bot's post-merge one) and its decided outcome: imported under `name` (by `ticket`), merged into another skill (`note` says which), waiting for a capability, or left out. test_imported_skills.py holds the bundled skills to it for the tickets that have landed.",
+ "about": "Every skill of the 88 templates in scope (the Engineering Lead, SWE, QA and Nightly Audit Engineer templates among them, with two routines taken as skills: the Nightly Audit Engineer's and QA bot's post-merge one) and its decided outcome: imported under `name` (by `ticket`), merged into another skill (`note` says which), waiting for a capability, or left out. test_imported_skills.py holds the bundled skills to it for the tickets that have landed.",
  "skills": [
   {
    "template": "account-book",

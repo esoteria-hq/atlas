@@ -240,7 +240,7 @@ What Atlas is told of it follows the same checks: no prompt section says it (the
 using-guides (`skills/using-sales-quotes`,
 `using-atlas-lookups`, `using-business-address`, `using-atlas-mailboxes`) require its tools, and
 every other skill says it runs only where it is offered for this user.
-See `.scratch/stackless/spec.md` and
+See
 `docs/adr/2026-10-15-stackless-work-is-paid-from-an-atlas-balance-at-supplier-cost.md`.
 
 Unknown lookup outcomes never charge the user. `sales_quote_lookups.supplier_records` separately
@@ -250,7 +250,7 @@ A pending quote becomes stale on changes to either user price or supplier cost; 
 lines retain both listed prices separately from the supplier's simulated-order prices.
 Per-person lookups recheck current exclusions after any rate wait and before supplier dispatch.
 
-Full Blitz capability coverage is defined in `.scratch/blitz-capabilities/spec.md`. The pinned
+The pinned
 request catalogue (`integrations/catalogues/blitz.json`, 2026-10-16) exposes 19 operations
 through concrete data partner tools (`research_and_lookups.PARTNER_DATA`) in chat and children, alongside the four finders; the supplier's clock and changelog are not offered.
 `integrations.blitz_data` validates metering before charging through the existing quote claims;

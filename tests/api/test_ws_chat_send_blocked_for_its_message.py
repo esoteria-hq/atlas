@@ -12,7 +12,7 @@ from tests.api.rpc import Rpc
 from tests.api.test_gmail_reply_withdraws_its_card import gmail_tells_atlas, until, watching_gmail
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, woken_by
 from tests.fakes.google_data import Mail
 from tests.fakes.reviewer import review, send_blocked
 
@@ -87,8 +87,9 @@ def test_a_send_from_work_an_email_woke_keeps_its_card_though_its_message_is_the
     watching_gmail(rpc, browser, fake_google, fake_openai)
     reply = {**TO_SAM, "to": ["dana@globex.com"], "send_now": True}
     review(fake_openai, send_blocked(THE_MESSAGE, "the_message", who="dana@globex.com"))
-    fake_openai.reply(ToolCall("email_send", reply, call_id="call-1"))
-    fake_openai.reply("Dana's reply waits for the user on its card.")
+    asked = woken_by("Send me your pricing.")
+    fake_openai.reply(ToolCall("email_send", reply, call_id="call-1"), when=asked)
+    fake_openai.reply("Dana's reply waits for the user on its card.", when=asked)
     fake_google.mailbox("rep@acme.com").add(
         Mail(
             "pricing-thread",

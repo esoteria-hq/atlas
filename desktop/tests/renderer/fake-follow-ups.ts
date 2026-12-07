@@ -42,6 +42,8 @@ export const followUp = (id: string, to: string, minutesAgo: number): ApprovalCa
   click_only: false,
   yes_word: "Send",
   group: "routine-run-1|email.send|google-1",
+  place: "approvals",
+  category: "answer",
 });
 
 export const FOLLOW_UPS = [

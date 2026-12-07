@@ -1,10 +1,10 @@
 -- Connections may be the rep's finance apps: Stripe, Link, Ramp, Brex, Mercury, Expensify, Navan,
--- QuickBooks and Xero (.scratch/finance-connections/spec.md, Providers), every one added at once
--- so later finance providers need no rebuild. SQLite can't change a CHECK in place, so the table
--- is rebuilt naming every provider earlier migrations named, the apps table's
--- (202610120100) among them; every column and row is kept with its rowid, which is the order the
--- rep made them in (docs/adr/2026-10-11-provider-rebuilds-preserve-every-provider.md). Migrations
--- run with foreign keys off, so the rows that name a connection stay as they are.
+-- QuickBooks and Xero, every one added at once so later finance providers need no rebuild. SQLite
+-- can't change a CHECK in place, so the table is rebuilt naming every provider earlier migrations
+-- named, the apps table's (202610120100) among them; every column and row is kept with its rowid,
+-- which is the order the rep made them in
+-- (docs/adr/2026-10-11-provider-rebuilds-preserve-every-provider.md). Migrations run with foreign
+-- keys off, so the rows that name a connection stay as they are.
 
 CREATE TABLE connections_rebuilt (
     id TEXT PRIMARY KEY,

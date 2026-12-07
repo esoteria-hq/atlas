@@ -1,4 +1,4 @@
-"""`UpdateRoutine` in chat and Compose."""
+"""`UpdateRoutine` in chat and Compose (docs/adr/2026-10-29-routines-save-without-a-yes.md)."""
 
 import json
 from contextlib import closing

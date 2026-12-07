@@ -6,9 +6,7 @@ UpdateRoutine and the routine controls, routine memory, reusing a chat's work, b
 
 `routines.py` offers `UpdateRoutine` (old name `routine`; create, get, update, pause, resume,
 delete, and run, which only the user's own conversations may use) in chat, Compose, a card's
-discussion and every run of Atlas's own, and `ReadRoutineSource` in chat
-(.scratch/routines-rework/issues/06-runs-manage-routines.md). Its arguments
-(.scratch/atlas-harness-v2/spec.md, Routine tool): `prompt` (the routine's instruction;
+discussion and every run of Atlas's own, and `ReadRoutineSource` in chat. Its arguments: `prompt` (the routine's instruction;
 old argument `instruction`), `schedule` (a 5-field cron in the user's local time, or @hourly,
 @daily, @weekly or "@every 2h", kept as its cron, `schedules.cron_of`) or `trigger` (`type` event,
 an app event as the old `event` argument wrote it, which a trigger with no type is read as; or
@@ -31,7 +29,7 @@ the open Open items and Rolodex pages, at most 20 of each, whose words name it o
 the time and day it was to run (9am, 09:00, at 9; 27 Nov), matched in code
 (`api/reminder_items.py`; the pages are read off the event loop, `store/rolodex_mentions.py`). A
 recurring routine is matched by its name alone. Its message tells the model to write each one that
-counts on it so it says there is no reminder any more, or that it is paused (ESO-526).
+counts on it so it says there is no reminder any more, or that it is paused.
 
 ## Routine memory and monitoring
 
@@ -45,7 +43,7 @@ and handled snapshots. Quiet completed checks remain in routine history and omit
 Approvals cards/notifications; failures, questions and deliverables remain visible.
 
 Reusing completed chat work: see `docs/specs/2026-10-11-chat-task-to-routine.md` (its recipes are gone: a routine is four
-fields, `.scratch/routines-rework/issues/04-routine-is-four-fields.md`). Root chat has a bounded
+fields). Root chat has a bounded
 `ReadRoutineSource` read of completed root tasks in that chat; ambiguous reads return candidates for
 clarification. Recorded source choices, results and retained-file previews are historical
 evidence, never inputs: what to gather fresh each run and how to present it go into the routine's
@@ -72,8 +70,7 @@ is false, and a later call without it takes back a quiet the run set
 
 ## Automatic routines (2026-10-13)
 
-See `docs/adr/2026-10-13-atlas-schedules-routines-from-any-work.md` and
-`.scratch/atlas-self-scheduling/spec.md`. `UpdateRoutine` with a goal saves goal-bounded future
+See `docs/adr/2026-10-13-atlas-schedules-routines-from-any-work.md`. `UpdateRoutine` with a goal saves goal-bounded future
 work through the shared engine tool port from chat, Compose, routines, events and narrowed
 subagents. The gate before acting and ownership fences still apply; model arguments cannot select
 an authority source. A run moves its own goal's next check with `UpdateRoutine` update and ends it with

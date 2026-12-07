@@ -12,7 +12,13 @@ import pytest
 
 from atlas import config
 from atlas.api.live_sessions import LiveSessions
-from atlas.api.task_cleanup import Budget, forget_session, retry_cleanup, retry_revocations
+from atlas.api.task_cleanup import (
+    AT_ONCE,
+    Budget,
+    forget_session,
+    retry_cleanup,
+    retry_revocations,
+)
 from atlas.api.task_recovery import TaskRecovery
 from atlas.connections.reach import Using
 from atlas.harness.agent import Agent
@@ -468,6 +474,11 @@ def _owe_cleanups(database: sqlite3.Connection, count: int) -> None:
         )
 
 
+_A_LANE_MORE_JOINS_WITHIN = 50
+"""Turns of the event loop the first eight sends wait together before they go on: a ninth lane,
+started with the rest, reaches its send within them."""
+
+
 class _Awake:
     def __init__(self, clock: MovableClock, each: timedelta) -> None:
         self.clock, self.each = clock, each
@@ -475,6 +486,7 @@ class _Awake:
         self.stops = 0
         self.in_flight = 0
         self.most_at_once = 0
+        self.all_in = asyncio.Event()
         self.computer = CloudComputer(
             "http://cloud.test",
             "test-key",
@@ -487,8 +499,12 @@ class _Awake:
             return httpx.Response(200, json={})
         self.in_flight += 1
         self.most_at_once = max(self.most_at_once, self.in_flight)
+        if self.in_flight == AT_ONCE:
+            for _ in range(_A_LANE_MORE_JOINS_WITHIN):
+                await asyncio.sleep(0)
+            self.all_in.set()
         try:
-            await asyncio.sleep(0.001)
+            await asyncio.wait_for(self.all_in.wait(), HANG_GUARD)
         finally:
             self.in_flight -= 1
         self.clock.now += self.each

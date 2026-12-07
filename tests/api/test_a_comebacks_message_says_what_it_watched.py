@@ -1,4 +1,5 @@
-"""A reply a Comeback started says, in the chat's history, what Atlas came back for."""
+"""A reply a Comeback started says, in the chat's history, what Atlas came back for
+(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 import sqlite3
 from typing import Any
