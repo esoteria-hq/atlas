@@ -23,7 +23,7 @@ SKILL_BYTES = 8 * 1024 * 1024
 _MOST_SKILLS = 256
 
 _LEFT_TRIES = 3
-_MAC_FOLDERS = frozenset(
+_NAMES_THAT_SHADOW_MAC_PATHS = frozenset(
     {"Applications", "Desktop", "Documents", "Library", "Movies", "Music", "Pictures", "Public"}
 )
 
@@ -100,7 +100,11 @@ class MovingIn:
         order = {digest: number for number, digest in enumerate(tasks)}
         steps.sort(key=lambda step: order[Path(step.source).parent.name])
         projects: dict[str, str] = {}
-        taken = set(HOME_FOLDERS) | _MAC_FOLDERS | {entry.name for entry in _entries(self._home)}
+        taken = (
+            set(HOME_FOLDERS)
+            | _NAMES_THAT_SHADOW_MAC_PATHS
+            | {entry.name for entry in _entries(self._home)}
+        )
         for project in moves.projects:
             folder = self._data / "projects" / project.id
             if not _real_folder(folder):

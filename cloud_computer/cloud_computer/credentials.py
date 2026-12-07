@@ -141,6 +141,10 @@ FOCUSED = (
 
 
 _DEADLINE: ContextVar[float | None] = ContextVar("browser_action_deadline", default=None)
+# One wait inside a browser action (settling, or a privacy check's retries) takes at most this
+# share of the time left, so the action and its other check still fit and the page is refused in
+# words, not a timeout.
+ONE_WAIT_SHARE_OF_TIME_LEFT = 0.5
 
 
 @asynccontextmanager
@@ -177,12 +181,9 @@ async def refuse_filled_credentials(
     shown = False
     try:
         async with asyncio.timeout(give_up_after):
-            now = asyncio.get_running_loop().time()
-            stop = now + give_up_after / 2
-            if (deadline := _DEADLINE.get()) is not None:
-                stop = min(stop, now + max(deadline - now, 0) / 2)
+            stop = _retrying_stops_at(give_up_after)
             own = held.owned(target_id) if held and admit_own_fills else frozenset[int]()
-            own_seen = await _inspect_frames(page, strict_shadow=strict_shadow, stop=stop, own=own)
+            own_seen = await _check_frames(page, strict_shadow=strict_shadow, stop=stop, own=own)
             if held and not own_seen:
                 shown = await _shows(page, held.secrets(target_id))
     except TimeoutError as error:
@@ -233,6 +234,14 @@ async def refuse_filled_credentials(
         )
 
 
+def _retrying_stops_at(give_up_after: float) -> float:
+    now = asyncio.get_running_loop().time()
+    time_left = give_up_after
+    if (deadline := _DEADLINE.get()) is not None:
+        time_left = min(time_left, max(deadline - now, 0))
+    return now + time_left * ONE_WAIT_SHARE_OF_TIME_LEFT
+
+
 async def _shows(page: TargetPage, values: list[str]) -> bool:
     if not values:
         return False
@@ -257,7 +266,7 @@ async def _shows(page: TargetPage, values: list[str]) -> bool:
     return answer["result"].get("value") != "no"
 
 
-async def _inspect_frames(
+async def _check_frames(
     page: TargetPage, *, strict_shadow: bool, stop: float, own: frozenset[int]
 ) -> bool:
     attempt = 0

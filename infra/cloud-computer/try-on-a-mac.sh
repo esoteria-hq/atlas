@@ -206,7 +206,7 @@ record() { printf '%s\n' "$1" >>"$REPORT"; say "$1"; }
 fail() { record "FAILED: $1"; warn "$1"; warn "What happened so far is in $REPORT"; exit 1; }
 seconds_since() { echo $(($(date +%s) - $1)); }
 
-messages() {
+snapshot_and_count_messages() {
   "${V[@]}" snapshot "try-on-a-mac/$1" >/dev/null 2>&1 || true
   local count
   count=$(grep -cE '^ *- article' ".verify/$RUN/evidence/try-on-a-mac/$1.aria.txt" 2>/dev/null) || true
@@ -214,13 +214,13 @@ messages() {
 }
 
 answered() {
-  [ "$(messages "$1")" -ge $(($2 + 2)) ] \
+  [ "$(snapshot_and_count_messages "$1")" -ge $(($2 + 2)) ] \
     && ! grep -qE 'button "(Stop|Stopping)"' ".verify/$RUN/evidence/try-on-a-mac/$1.aria.txt"
 }
 
 ask_atlas() {
   local before
-  before=$(messages "$2-before")
+  before=$(snapshot_and_count_messages "$2-before")
   "${V[@]}" fill textbox "Message Atlas" "$1" >/dev/null
   "${V[@]}" click button Send --exact >/dev/null
   for _ in $(seq 1 36); do

@@ -48,18 +48,10 @@ _RESOURCES = {
     "Preflight",
     "Other",
 }
-_UNHELD = {
-    "WebSocket",
-    "EventSource",
-    "Media",
-    "Ping",
-    "Manifest",
-    "Image",
-    "Font",
-    "TextTrack",
-    "Prefetch",
-    "CSPViolationReport",
-}
+_STAY_OPEN_OR_UNANSWERED = {"WebSocket", "EventSource", "Media", "Ping", "CSPViolationReport"}
+_CHANGE_ONLY_LOOKS = {"Image", "Font", "TextTrack"}
+_NOT_FOR_THIS_PAGE_NOW = {"Prefetch", "Manifest"}
+_SETTLING_IGNORES = _STAY_OPEN_OR_UNANSWERED | _CHANGE_ONLY_LOOKS | _NOT_FOR_THIS_PAGE_NOW
 _CLASSES = {
     "Error",
     "TypeError",
@@ -182,7 +174,7 @@ class Diagnostics:
     def _register(self, client: CDPClient, source: str) -> None:
         def sent(info: RequestWillBeSentEvent, session_id: str | None = None) -> None:
             kind = info.get("type", "Other")
-            if session_id == source and kind not in _UNHELD and self._owned():
+            if session_id == source and kind not in _SETTLING_IGNORES and self._owned():
                 top = self._binding[1] if self._binding else None
                 document = kind == "Document" and info.get("frameId") == top
                 self._requests.started(info["requestId"], document=document)
