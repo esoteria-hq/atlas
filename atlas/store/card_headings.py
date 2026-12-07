@@ -147,10 +147,6 @@ def _amount(found: re.Match[str]) -> tuple[float, float]:
 
 
 def _figures(source: str, named: list[tuple[float, float]]) -> list[float]:
-    """The dollar amounts `source` writes that come to one of the `named` amounts: a figure with a
-    money mark, a k/M/B scale or thousands grouping, or a bare number of 1,000 or more that a money
-    label, a price word or a sheet's money column goes with. Any other bare number may be a phone,
-    a ZIP code, an order or a time."""
     read = _tables(_decoded(source))
     text = _YEAR_SPAN.sub(" ", _ID.sub(" ", _DATE.sub(" ", _WEB.sub(" ", read))))
     figures: list[float] = []
@@ -182,10 +178,6 @@ def _labelled(found: re.Match[str], text: str) -> bool:
 
 
 def _decoded(text: str) -> str:
-    """`text` with each line that holds JSON (a tool result) laid out a value a line,
-    `key: value`, so its escaped line breaks, slashes and quotes read as written and its keys as
-    labels; a cut-off line of JSON has its escapes read. A backslash anywhere else is only a
-    backslash."""
     return "\n".join(_line_decoded(line) for line in text.split("\n"))
 
 
@@ -225,8 +217,6 @@ def _laid_out(value: object, key: str = "", in_rows: bool = False) -> Iterator[s
 
 
 def _tables(text: str) -> str:
-    """`text` with each row under a header that names money followed by its cells as
-    `header: cell` lines, so a sheet's amount reads under its column's label."""
     lines: list[str] = []
     header: list[str] = []
     for line in text.split("\n"):
