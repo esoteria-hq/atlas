@@ -31,6 +31,8 @@ MAX_TEXT = 256 * 1024
 MAX_JPEG = 8 * 1024 * 1024
 MAX_SIDE = 16_384
 MAX_SCALE = 16
+MAX_URL = 8192
+"""The longest address, in UTF-16 units, a `nav` carries."""
 MAX_SEQ = 2**53 - 1
 """The largest integer a JSON number carries exactly to JavaScript."""
 MAX_COUNT = 2**31 - 1
@@ -42,6 +44,7 @@ Keys = Literal["mac", "pc"]
 PointerAction = Literal["down", "up", "move", "wheel"]
 Button = Literal["left", "middle", "right", "none"]
 KeyAction = Literal["down", "up"]
+NavAction = Literal["back", "forward", "reload", "go"]
 
 
 class FrameRefused(ValueError):
@@ -71,6 +74,14 @@ class Status:
 @dataclass(frozen=True, slots=True)
 class Copied:
     text: str
+
+
+@dataclass(frozen=True, slots=True)
+class PageShown:
+    """The address and title of the tab the viewer is shown, on connect and on change."""
+
+    url: str
+    title: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,8 +137,16 @@ class Copy:
     cut: bool
 
 
-type ToViewer = PageFrame | Status | Copied
-type FromViewer = View | Pointer | Key | Text | Copy
+@dataclass(frozen=True, slots=True)
+class Nav:
+    """The browser bar: back, forward, reload, or `go` to `url` (empty for the others)."""
+
+    action: NavAction
+    url: str
+
+
+type ToViewer = PageFrame | Status | Copied | PageShown
+type FromViewer = View | Pointer | Key | Text | Copy | Nav
 
 _HEAD = struct.Struct(">BI")
 _JPEG_START = b"\xff\xd8"
@@ -269,6 +288,11 @@ def _copied(header: dict[str, Any], body: bytes) -> Copied:
     return Copied(_string(header, "text", MAX_TEXT))
 
 
+def _page(header: dict[str, Any], body: bytes) -> PageShown:
+    _no_body(body)
+    return PageShown(_string(header, "url"), _string(header, "title"))
+
+
 def _view(header: dict[str, Any], body: bytes) -> View:
     _no_body(body)
     scale = _number(header, "scale", 0, MAX_SCALE)
@@ -320,10 +344,16 @@ def _copy(header: dict[str, Any], body: bytes) -> Copy:
     return Copy(_bool(header, "cut"))
 
 
+def _nav(header: dict[str, Any], body: bytes) -> Nav:
+    _no_body(body)
+    return Nav(_one_of(header, "action", get_args(NavAction)), _string(header, "url", MAX_URL))
+
+
 _TO_VIEWER: dict[int, Callable[[dict[str, Any], bytes], ToViewer]] = {
     0x01: _frame,
     0x02: _status,
     0x03: _copied,
+    0x04: _page,
 }
 _FROM_VIEWER: dict[int, Callable[[dict[str, Any], bytes], FromViewer]] = {
     0x41: _view,
@@ -331,6 +361,7 @@ _FROM_VIEWER: dict[int, Callable[[dict[str, Any], bytes], FromViewer]] = {
     0x43: _key,
     0x44: _text,
     0x45: _copy,
+    0x46: _nav,
 }
 _PARSERS: dict[int, Callable[[dict[str, Any], bytes], ToViewer | FromViewer]] = {
     **_TO_VIEWER,
@@ -340,9 +371,11 @@ _KIND_OF: dict[type, int] = {
     PageFrame: 0x01,
     Status: 0x02,
     Copied: 0x03,
+    PageShown: 0x04,
     View: 0x41,
     Pointer: 0x42,
     Key: 0x43,
     Text: 0x44,
     Copy: 0x45,
+    Nav: 0x46,
 }

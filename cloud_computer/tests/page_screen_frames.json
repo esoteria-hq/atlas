@@ -45,6 +45,24 @@
       "hex": "03 00000025 7b2274657874223a22536179205c2268695c225c6e5c746f6e5c753030303120e29c93227d"
     },
     {
+      "name": "the page in front: its address and title",
+      "message": {
+        "type": "page",
+        "url": "https://httpbin.org/forms/post",
+        "title": "Pizza order"
+      },
+      "hex": "04 0000003e 7b2275726c223a2268747470733a2f2f6874747062696e2e6f72672f666f726d732f706f7374222c227469746c65223a2250697a7a61206f72646572227d"
+    },
+    {
+      "name": "a page with no title yet",
+      "message": {
+        "type": "page",
+        "url": "about:blank",
+        "title": ""
+      },
+      "hex": "04 00000020 7b2275726c223a2261626f75743a626c616e6b222c227469746c65223a22227d"
+    },
+    {
       "name": "the pane's size and a Mac's keys",
       "message": {
         "type": "view",
@@ -157,6 +175,33 @@
         "cut": true
       },
       "hex": "45 0000000c 7b22637574223a747275657d"
+    },
+    {
+      "name": "back",
+      "message": {
+        "type": "nav",
+        "action": "back",
+        "url": ""
+      },
+      "hex": "46 0000001a 7b22616374696f6e223a226261636b222c2275726c223a22227d"
+    },
+    {
+      "name": "reload",
+      "message": {
+        "type": "nav",
+        "action": "reload",
+        "url": ""
+      },
+      "hex": "46 0000001c 7b22616374696f6e223a2272656c6f6164222c2275726c223a22227d"
+    },
+    {
+      "name": "an address the user typed",
+      "message": {
+        "type": "nav",
+        "action": "go",
+        "url": "https://example.com/a b?q=1"
+      },
+      "hex": "46 00000033 7b22616374696f6e223a22676f222c2275726c223a2268747470733a2f2f6578616d706c652e636f6d2f6120623f713d31227d"
     }
   ],
   "skipped": [
@@ -318,6 +363,38 @@
       "name": "a copy with a body",
       "way": "from_viewer",
       "hex": "45 0000000d 7b22637574223a66616c73657d 00"
+    },
+    {
+      "name": "a page with no title",
+      "way": "to_viewer",
+      "hex": "04 0000001e 7b2275726c223a2268747470733a2f2f6578616d706c652e636f6d2f227d"
+    },
+    {
+      "name": "a page with a body",
+      "way": "to_viewer",
+      "hex": "04 00000015 7b2275726c223a22222c227469746c65223a22227d 00"
+    },
+    {
+      "name": "a nav that's none of back, forward, reload or go",
+      "way": "from_viewer",
+      "hex": "46 0000001a 7b22616374696f6e223a22686f6d65222c2275726c223a22227d"
+    },
+    {
+      "name": "a nav missing url",
+      "way": "from_viewer",
+      "hex": "46 00000011 7b22616374696f6e223a226261636b227d"
+    },
+    {
+      "name": "a nav to an address past MAX_URL",
+      "way": "from_viewer",
+      "hex": [
+        "46 00002019 7b22616374696f6e223a22676f222c2275726c223a2268747470733a2f2f652e636f6d2f",
+        {
+          "repeat": "61",
+          "times": 8179
+        },
+        "227d"
+      ]
     }
   ],
   "unencodable": [
@@ -373,6 +450,14 @@
         "modifiers": 16,
         "repeat": false,
         "location": 0
+      }
+    },
+    {
+      "name": "a nav that's none of back, forward, reload or go",
+      "message": {
+        "type": "nav",
+        "action": "home",
+        "url": ""
       }
     }
   ]
