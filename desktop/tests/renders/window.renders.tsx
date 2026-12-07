@@ -4,8 +4,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "../renderer/fake-engine";
+import { entryOf, pageOf } from "../renderer/fake-rolodex-pages";
 import { openMainWindow } from "../renderer/open-main-window";
-import { messageBox } from "../renderer/open-session";
+import { messageBox, wait } from "../renderer/open-session";
 import { commitsSoFar, type RenderCount, startCounting, stopCounting } from "./render-counter";
 
 // Vitest runs from desktop/; jsdom gives this file no file: URL.
@@ -35,8 +36,7 @@ async function quiet(): Promise<void> {
   throw new Error("The window never stopped drawing");
 }
 
-async function quietWindow() {
-  const engine = new FakeEngine();
+async function quietWindow(engine = new FakeEngine()) {
   engine.pages.follows = ["cards", "documents"];
   await openMainWindow({ engine });
   await quiet();
@@ -122,4 +122,22 @@ it("a reply streaming in", async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
   });
+});
+
+it("a minute passing on a person's page", async () => {
+  const engine = new FakeEngine();
+  engine.rolodexPages.add(pageOf(entryOf({ path: "people/ana-lima.md", name: "Ana Lima" })));
+  await quietWindow(engine);
+  await press(rail().getByRole("button", { name: "Rolodex" }));
+  await quiet();
+  await press(screen.getByRole("button", { name: /Ana Lima/ }));
+  await quiet();
+
+  await count("a minute passing on a person's page", async () => {
+    for (let second = 0; second < 60; second++) await wait(1_000);
+  });
+  expect(
+    counted["a minute passing on a person's page"]?.commits,
+    "The person's page never redrew as the minute turned, so its times froze",
+  ).toBeGreaterThanOrEqual(1);
 });

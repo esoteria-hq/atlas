@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, cast
 
+from atlas import files_computer
 from atlas.coding_agent_kinds import AGENT_NAMES
 
 ENDED = frozenset({"done", "failed", "stopped", "unknown"})
@@ -114,25 +115,39 @@ class Result:
 
 
 _ON_THE_MAC = {
-    "not_installed": "{agent} isn't installed on the user's Mac",
-    "not_signed_in": "{agent} isn't signed in on the user's Mac",
-    "bad_key": "{agent}'s API key was refused on the user's Mac (the key in their own shell there)",
+    "not_installed": "{agent} isn't installed on the user's {computer}",
+    "not_signed_in": (
+        "{agent} isn't signed in on the user's {computer} (the user signs it in once there,"
+        " running `{sign_in}` in Terminal)"
+    ),
+    "bad_key": (
+        "{agent}'s API key was refused on the user's {computer} (the key in their own shell there)"
+    ),
 }
-_OFFER_ON_THE_MAC = (
-    ". Tell the user so plainly, and offer to run the job on the cloud computer instead (launch"
-    " again with where: cloud_computer) or to hand it to Atlas's coding agent (without agent)"
+# The command that signs each of the user's own coding agents in on a Mac.
+_SIGN_IN = {"claude_code": "claude", "codex": "codex login"}
+_TELL = ". Tell the user so plainly, and offer to "
+_ON_THE_CLOUD_COMPUTER = (
+    "run the job on the cloud computer instead (launch again with where: cloud_computer) or to "
 )
+_TO_ATLAS = "hand it to Atlas's coding agent (without agent)"
 
 
-def from_the_mac(agent: str, said: Mapping[str, Any]) -> Result:
+def from_the_mac(agent: str, said: Mapping[str, Any], *, cloud_computer: bool) -> Result:
     """How a coding job stands as the user's Mac said it (`CodingJobOnTheMac`), its trouble put in
-    words that offer the cloud computer or Atlas's coding agent."""
+    words that offer Atlas's coding agent, and the cloud computer when the profile has one."""
     error = said.get("error")
     trouble = said.get("trouble")
     if isinstance(trouble, str) and trouble in _ON_THE_MAC:
         name = AGENT_NAMES.get(agent, "The coding agent")
         why = f" It said: {error}" if error else ""
-        error = _ON_THE_MAC[trouble].format(agent=name) + _OFFER_ON_THE_MAC + "." + why
+        told = _ON_THE_MAC[trouble].format(
+            agent=name,
+            sign_in=_SIGN_IN.get(agent, agent),
+            computer=files_computer.coding_computer(),
+        )
+        offer = (_ON_THE_CLOUD_COMPUTER if cloud_computer else "") + _TO_ATLAS
+        error = told + _TELL + offer + "." + why
     commits = cast(list[Mapping[str, Any]], said.get("commits") or [])
     return Result(
         state=str(said["state"]),

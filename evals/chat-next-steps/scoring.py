@@ -14,7 +14,7 @@ OFFER = re.compile(
     r"chase|follow up|nudge|schedule|look into|add|put|review))\b",
     re.IGNORECASE,
 )
-WRITTEN_OUT = 600
+WORK_DONE_IN_REPLY_CHARS = 600
 GENERIC = re.compile(r"\b(let me know if|anything else)\b", re.IGNORECASE)
 
 
@@ -50,7 +50,11 @@ def verdict(case: dict[str, Any], turns: list[Press]) -> dict[str, Any]:
     if repeat and repeat.lower() in last.answer.lower():
         problems.append(f"offered {repeat} again")
     starts = expect.get("starts_with_any")
-    if starts and not set(starts) & set(_tools(last)) and len(last.answer) < WRITTEN_OUT:
+    if (
+        starts
+        and not set(starts) & set(_tools(last))
+        and len(last.answer) < WORK_DONE_IN_REPLY_CHARS
+    ):
         problems.append(f"didn't start the work (none of {', '.join(starts)})")
     return {
         "passed": not problems,

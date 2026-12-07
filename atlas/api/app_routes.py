@@ -68,10 +68,10 @@ def http_routes(
     loops: BackgroundLoops,
 ) -> None:
     app.get("/client/compatibility")(compatibility)
-    add_desktop_crash_routes(app)
+    add_desktop_crash_routes(app, using.clock)
     add_debug_report_routes(app, using.database, using.clock)
     app.get("/health")(_health(loops))
-    add_voice_routes(app, speech_to_text or deepgram_stt.from_config())
+    add_voice_routes(app, speech_to_text or deepgram_stt.from_config(), using.clock)
     add_recording_routes(app, recordings)
     add_device_routes(app, devices, heard=heard, coding_ended=mac_coding_jobs.ended_with(devices))
     add_sign_in_routes(app, sign_ins)

@@ -1,14 +1,16 @@
 // A coding job on one of the user's Project folders works in a side copy of it: a git worktree on
 // its Work branch, the user's checkout and git settings left as they were
 // (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
-import { existsSync, lstatSync, realpathSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import type { CodingJobOnTheMac, CodingStartParams } from "../../contract/generated";
 import { DeviceRefused } from "../device/asks";
 import { remoteOf } from "../project-folders/find";
 import type { ProjectGit } from "./box";
+import { realLook } from "./look";
 import { quoted } from "./programs";
-import { pushWorkBranch, type Pushed, type Run, type WorkBranch } from "./push";
+import { pushWorkBranch, type Pushed, type Run, type WorkBranch, withoutSignIns } from "./push";
+import { COMPUTER } from "../computer-word";
 
 /** git on the user's project, outside the box: no hook it holds runs, and no file system monitor
  * starts. */
@@ -52,7 +54,7 @@ export async function chooseSideCopy(
     new DeviceRefused("failed", `${asked} ${why}, so nothing started.`);
   const home = realpathSync(ports.home);
   const folder = realOrNull(resolve(home, asked.replace(/^~\/?/, "")));
-  if (folder === null || !statSync(folder).isDirectory()) throw refuse("isn't on this Mac");
+  if (folder === null || !statSync(folder).isDirectory()) throw refuse(`isn't on this ${COMPUTER}`);
   const shut = shutTo(ports, home);
   if (shut(folder)) throw refuse("is a folder Atlas never works in");
   if (lstatOrNull(join(folder, ".git")) === null) throw refuse("isn't a git project (no .git)");
@@ -119,7 +121,66 @@ export async function makeSideCopy(
 }
 
 export function projectGit(copy: SideCopy | undefined): ProjectGit | null {
-  return copy ? { checkout: copy.folder, common: copy.common, admin: copy.admin } : null;
+  if (!copy) return null;
+  const { folder, common, admin } = copy;
+  return { checkout: folder, common, admin, held: checkedOutElsewhere(common, admin) };
+}
+
+/** Removes every link, and every file that is neither a plain file nor a folder (a pipe, a socket),
+ * in the project's `refs` and `logs` and the side copy's own folder, following none: git outside
+ * a job's box, Atlas's or the user's, appends a reflog through a link, so one a job left there to
+ * a file of the user's (a shell's startup file) would write that file, and it would wait forever
+ * on a pipe left as a ref. Run with nothing of the job's running, before git outside reads the
+ * project after a turn and as Atlas starts again after quitting mid-turn. */
+export function clearLinks({ common, admin }: Pick<SideCopy, "common" | "admin">): void {
+  const clear = (place: string) => {
+    let found;
+    try {
+      found = lstatSync(place);
+    } catch {
+      return;
+    }
+    if (found.isDirectory()) {
+      for (const name of realLook.names(place)) clear(join(place, name));
+    } else if (!found.isFile()) {
+      rmSync(place, { force: true });
+    }
+  };
+  for (const place of [join(common, "refs"), join(common, "logs"), ...(admin ? [admin] : [])]) {
+    clear(place);
+  }
+}
+
+/** The branches checked out now in every worktree of the project but the side copy (`admin`):
+ * the user's checkout's, named in the git folder's own HEAD, and each other worktree's. */
+function checkedOutElsewhere(common: string, admin: string | null): string[] {
+  const worktrees = join(common, "worktrees");
+  const others = realLook
+    .names(worktrees)
+    .map((name) => join(worktrees, name))
+    .filter((place) => realOrNull(place) !== admin);
+  const branches = [common, ...others].flatMap((place) => {
+    const head = readOrNull(join(place, "HEAD"));
+    const branch = head && /^ref: refs\/heads\/(\S+)$/m.exec(head)?.[1];
+    return branch && !branch.split("/").some((step) => step === ".." || step === ".")
+      ? [branch]
+      : [];
+  });
+  return [...new Set(branches)];
+}
+
+function readOrNull(file: string): string | null {
+  try {
+    return readFileSync(file, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+/** Whether the project's origin is on GitHub, where its job's end opens a pull request. */
+export async function onGitHub(run: Run, copy: SideCopy): Promise<boolean> {
+  const origin = await run(`${GIT} config --get remote.origin.url`, copy.folder);
+  return origin.code === 0 && remoteOf(origin.output.trim()).kind === "github";
 }
 
 /** Pushes the branch the side copy ended on (`pushWorkBranch`) from the project's own git folder to
@@ -132,7 +193,7 @@ export async function publishSideCopy(
   work: Omit<WorkBranch, "repository" | "to">,
   summary: string,
 ): Promise<Pushed & Required<Pick<CodingJobOnTheMac, "pushed_users_commits">>> {
-  const inProject = `${work.branch} is in the project on this Mac.`;
+  const inProject = `${work.branch} is in the project on this ${COMPUTER}.`;
   const origin = await run(`${GIT} config --get remote.origin.url`, copy.folder);
   if (origin.code !== 0 || !origin.output.trim()) {
     return {
@@ -166,7 +227,7 @@ export async function publishSideCopy(
   const host = hostOf(origin.output.trim());
   return {
     ...counted,
-    not_pushed: `Atlas pushed ${work.branch} to the project's origin${host ? ` (${host})` : ""}, as it does at every job's end, but opened no pull request: Atlas opens pull requests only on GitHub. The branch is in the project ${copy.name} on this Mac too.`,
+    not_pushed: `Atlas pushed ${work.branch} to the project's origin${host ? ` (${host})` : ""}, as it does at every job's end, but opened no pull request: Atlas opens pull requests only on GitHub. The branch is in the project ${copy.name} on this ${COMPUTER} too.`,
   };
 }
 
@@ -209,7 +270,8 @@ export async function branchNamed(run: Run, folder: string, ref: string): Promis
 
 function hostOf(url: string): string | null {
   const found =
-    /^[a-z][a-z0-9+.-]*:\/\/(?:[^@/]*@)?([^/:]+)/i.exec(url) ?? /^(?:[^@/]+@)?([^/:]+):/.exec(url);
+    /^[a-z][a-z0-9+.-]*:\/\/([^/:?#]+)/i.exec(withoutSignIns(url)) ??
+    /^(?:[^@/]+@)?([^/:]+):/.exec(url);
   const host = found?.[1];
   return host && host !== "file" ? host : null;
 }

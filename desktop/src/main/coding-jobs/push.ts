@@ -8,6 +8,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CodingJobOnTheMac } from "../../contract/generated";
 import { quoted } from "./programs";
+import { COMPUTER } from "../computer-word";
 
 export type Run = (
   command: string,
@@ -57,8 +58,8 @@ export function collected(
       windowsHide: true,
     });
     let output = "";
-    child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
-    child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString()));
+    child.stdout.setEncoding("utf8").on("data", (text: string) => (output += text));
+    child.stderr.setEncoding("utf8").on("data", (text: string) => (output += text));
     child.on("error", (error) => resolve({ code: null, output: error.message }));
     child.on("close", (code) => resolve({ code, output }));
   });
@@ -160,14 +161,14 @@ async function pushFrom(
   if (signedIn.code !== 0) {
     return {
       pr_url: null,
-      not_pushed: `Atlas pushed ${work.branch} to ${pr.repo} with the user's GitHub sign-in on their Mac, but opened no pull request: GitHub's command-line tool (gh) isn't installed or signed in there. The user can open it from the branch on GitHub.`,
+      not_pushed: `Atlas pushed ${work.branch} to ${pr.repo} with the user's GitHub sign-in on their ${COMPUTER}, but opened no pull request: GitHub's command-line tool (gh) isn't installed or signed in there. The user can open it from the branch on GitHub.`,
       pushed: at,
     };
   }
   const body = join(copy, "pull-request.md");
   writeFileSync(
     body,
-    `${summary}${RUNS_IN_CI}\n\n---\nMade by a coding job Atlas ran on the user's Mac.\n`,
+    `${summary}${RUNS_IN_CI}\n\n---\nMade by a coding job Atlas ran on the user's ${COMPUTER}.\n`,
   );
   const into = pr.into ? ` --base ${quoted(pr.into)}` : "";
   const opened = await run(
@@ -185,7 +186,23 @@ async function pushFrom(
   return { pr_url: url, not_pushed: null, pushed: at };
 }
 
-/** What git said, without a sign-in an address in it carries (`https://name:token@host`). */
+/** A query's parameter that carries a sign-in, by its name (`private_token`, `access_key`,
+ * `X-Amz-Signature`, `password`). */
+const SIGN_IN_PARAMETER = /token|key|secret|pass|pwd|sig|auth|credential/i;
+
+/** What git said, without the sign-in an address in it carries: all of its host part up to the
+ * last `@` (`https://name:p@ss@host`, the password's own `@` with it), and each parameter of its
+ * query named as a sign-in. */
 export function withoutSignIns(said: string): string {
-  return said.replace(/(\b[a-z][a-z0-9+.-]*:\/\/)[^/@\s]+@/gi, "$1");
+  return said
+    .replace(/(\b[a-z][a-z0-9+.-]*:\/\/)[^/?#\s]*@/gi, "$1")
+    .replace(
+      /(\b[a-z][a-z0-9+.-]*:\/\/[^?#\s]*)\?([^#\s'"]*)/gi,
+      (_, address: string, query: string) => {
+        const kept = query
+          .split("&")
+          .filter((parameter) => !SIGN_IN_PARAMETER.test(parameter.split("=")[0] ?? ""));
+        return kept.length > 0 ? `${address}?${kept.join("&")}` : address;
+      },
+    );
 }

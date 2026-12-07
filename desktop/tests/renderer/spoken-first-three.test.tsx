@@ -89,7 +89,7 @@ function expectWaitingAsBefore(card: HTMLElement) {
   if (card.isConnected) expect(mainKey(card)).toHaveTextContent("Send");
 }
 
-describe("the engine's word on a spoken yes (Q-R12)", () => {
+describe("the engine's word on a spoken yes", () => {
   it("reads absent, passed or an ask, failing closed", () => {
     expect(spokenRuleOf(EMAIL)).toBe("absent");
     expect(spokenRuleOf(ruled(EMAIL, null))).toBe("passed");
@@ -107,7 +107,7 @@ describe("the engine's word on a spoken yes (Q-R12)", () => {
   });
 });
 
-describe("how the lit card was lit (Q-R3)", () => {
+describe("how the lit card was lit", () => {
   it("is arrival until the user moves the light to it, and neither for a card lit as the newest", () => {
     act(() => arrive(EMAIL.id, true));
     expect(litBy(EMAIL.id)).toBe("arrival");
@@ -173,7 +173,7 @@ describe("a card lit by arrival", () => {
   });
 });
 
-describe("every way out of the question (Q-R6)", () => {
+describe("every way out of the question", () => {
   async function asked() {
     const page = await arriveWith([ruled(EMAIL, ASKS), OLDER]);
     await page.say("send it");
@@ -473,7 +473,7 @@ describe("more of the rule's edges", () => {
   });
 });
 
-describe("one lit thing with a question open (Q4)", () => {
+describe("one lit thing with a question open", () => {
   const asks = (card: ApprovalCard): ApprovalCard =>
     ruled({ ...card, session_id: "friday-chat" }, ASKS);
   afterEach(() => $asking.set(null));

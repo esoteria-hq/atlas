@@ -31,8 +31,6 @@ In the Linux runner, on scripted providers (real engine and built app, no live-m
 6. `fixture model-fails '{"status":402,"words":"<words>"}'`, then `say "<words>"` with no
    `--over-app` (`sent: into a new chat`); the chat's task waits on `model`.
 
-`.scratch/v13/drive.sh <run>` runs steps 2 to 6.
-
 ## Gotchas
 
 - `model-fails` matches only a run's model call (one with tools): the said-words classifier and a

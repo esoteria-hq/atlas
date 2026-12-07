@@ -29,7 +29,9 @@ const update = (engine: FakeEngine, run: FakeRun, state: ComputerState, text: st
       text,
       page_title: state === "ready" ? "Acme partner portal" : null,
       page_url: state === "ready" ? "https://portal.acme-example.com/sign-in" : null,
-      ...(state === "ready" ? { held_by: "atlas" as const } : {}),
+      route: "cloud",
+      held_by: "atlas",
+      lifecycle: "ready",
     }),
   );
 
@@ -40,9 +42,9 @@ async function askedFor(prompt: string, reason: string, purpose?: string) {
   await update(engine, run, "ready", "Using the cloud computer");
   await engineDoes(() => run.toolComplete("nav", "OpenUrl", true, "Opened the page"));
   await engineDoes(() =>
-    run.toolStart("ask", "browser_ask_user", purpose ? { reason, purpose } : { reason }),
+    run.toolStart("ask", "RequestTakeOver", purpose ? { reason, purpose } : { reason }),
   );
-  await engineDoes(() => run.toolComplete("ask", "browser_ask_user", true, "Asked you"));
+  await engineDoes(() => run.toolComplete("ask", "RequestTakeOver", true, "Asked you"));
   await engineDoes(() => run.complete());
   return asked;
 }
@@ -166,6 +168,33 @@ describe("the cloud computer's ask", () => {
     await openMainWindow({ engine });
     await openFromRail("Sales Navigator");
 
+    const ask = await within(sessionLog()).findByRole("region", {
+      name: "Atlas needs you to sign in",
+    });
+    expect(keysOf(ask)).toEqual(["Skip", "I'm done", "Take over"]);
+  });
+
+  it("after a reload, its ask stays history until the engine says the computer's stage", async () => {
+    const { engine, run } = await askedFor("Open Sales Navigator", "Sign in to LinkedIn");
+    engine.title(run.sessionId, "Sales Navigator");
+    const held: (() => void)[] = [];
+    const readState = engine.handlers["screen.state"];
+    engine.handlers["screen.state"] = (params, exchange) =>
+      void held.push(() => readState(params, exchange));
+    const readEndings = engine.handlers["screen.endings"];
+    engine.handlers["screen.endings"] = (params, exchange) =>
+      void held.push(() => readEndings(params, exchange));
+
+    cleanup();
+    await openMainWindow({ engine });
+    await openFromRail("Sales Navigator");
+    await within(sessionLog()).findByText("Open Sales Navigator");
+    await waitFor(() => expect(held.length).toBeGreaterThan(0));
+
+    expect(
+      within(sessionLog()).queryByRole("region", { name: "Atlas needs you to sign in" }),
+    ).toBeNull();
+    await engineDoes(() => held.forEach((answer) => answer()));
     const ask = await within(sessionLog()).findByRole("region", {
       name: "Atlas needs you to sign in",
     });

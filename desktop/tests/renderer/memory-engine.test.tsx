@@ -5,6 +5,7 @@ import { eventually } from "./eventually";
 import { FakeEngine } from "./fake-engine";
 import { NO_MEMORY_FILES } from "./fake-memory-engine";
 import { openMainWindow, searchTo } from "./open-main-window";
+import { engineDoes } from "./open-session";
 
 const NOW = new Date(2026, 9, 9, 9, 30);
 const on = (day: number, hour = 9, minute = 0) =>
@@ -136,8 +137,8 @@ function engineThatKnows(): FakeEngine {
   return engine;
 }
 
-async function openKnows(engine: FakeEngine) {
-  const page = await openMainWindow({ engine });
+async function openKnows(engine: FakeEngine, platform?: string) {
+  const page = await openMainWindow({ engine, platform });
   await searchTo(page.user, "What Atlas knows");
   await screen.findByRole("heading", { level: 1, name: "What Atlas knows" });
   return page;
@@ -219,6 +220,35 @@ it("Recently learned says where each line came from, the chat or the routine, an
   expect(within(learned).getByText(/^a routine, 6:00 am/)).toBeInTheDocument();
 });
 
+it.each(["linux", "win32"])(
+  "on %s, a line from what the user wrote on their Mac names the Mac the engine says",
+  async (platform) => {
+    const engine = engineThatKnows();
+    const onTheMac = {
+      kind: "glance" as const,
+      title: "Dana Reyes",
+      channel: "WhatsApp",
+      computer: "Mac" as const,
+    };
+    const [, , business] = engine.whatAtlasKnows.overview.points;
+    if (business) business.source = onTheMac;
+    const [learned] = engine.whatAtlasKnows.files.learned?.lines ?? [];
+    if (learned) learned.source = onTheMac;
+    const { user } = await openKnows(engine, platform);
+
+    const remembered = await screen.findByRole("region", { name: "What Atlas remembers" });
+    expect(
+      within(remembered).getByText(
+        "what you wrote on your Mac in WhatsApp “Dana Reyes”, yesterday",
+      ),
+    ).toBeInTheDocument();
+    const recently = await openSection(user, "Recently learned");
+    expect(
+      within(recently).getByText(/^what you wrote on your Mac in WhatsApp “Dana Reyes”, 10:15 am/),
+    ).toBeInTheDocument();
+  },
+);
+
 it("names the parts the engine couldn't read, and reads the rest", async () => {
   const engine = engineThatKnows();
   engine.whatAtlasKnows.overview = {
@@ -250,6 +280,20 @@ it("an engine that can't read memory at all says so", async () => {
   await openKnows(engine);
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Atlas couldn't read Memory.");
+});
+
+it("reads Memory again once the window's own socket opens again", async () => {
+  const engine = engineThatKnows();
+  engine.whatAtlasKnows.failing = true;
+  await openKnows(engine);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Atlas couldn't read Memory.");
+  engine.whatAtlasKnows.failing = false;
+
+  await engineDoes(() => engine.drop());
+  await engineDoes(() => window.dispatchEvent(new Event("online")));
+
+  expect(await screen.findByRole("button", { name: /^Acme renews in May\./ })).toBeInTheDocument();
+  expect(screen.queryByText(/Atlas couldn't read Memory/)).toBeNull();
 });
 
 it("counts the lines Atlas keeps, not its log, and says the rep's own word plainly", async () => {

@@ -15,7 +15,7 @@ preview and the renderer's tests), which memoizes every component and hook, so c
 follows the rules `react-hooks` lints for. It caches a clock read in render (`new Date()`, which
 `react/purity` fails) as if time never moved, so a time that must move reads `useNow(ms)`
 (`lib/use-now.ts`, left out of the compiler). A component or hook the compiler can't compile is
-left out without a build error and redraws more, so `tests/react-compiler.test.ts` compiles every
+left out without a build error and redraws more, so `tests/react-compiler.ts` compiles every
 renderer file and fails each refusal, naming the fix: most are a `try … finally` or a `throw`
 inside a `try` in a handler, written instead as `await attempt(promise)` (`lib/attempt.ts`) with
 the cleanup after it. Hand-written `useMemo` and `useCallback` fail lint (`memos`); the compiler
@@ -32,7 +32,7 @@ A key that acts takes only a fresh press (`docs/adr/2026-11-12-a-key-that-acts-t
 `components/fresh-press-guard.ts`, put on the window by the main window, the capsule and a Canvas
 (`tests/renderer/fresh-press-guard-inventory.test.ts` holds that list), refuses before anything
 hears them a held Return's repeats on a control that acts (button, link, menu item, option,
-switch, checkbox), in a one-line field and in a field marked `data-acts-on-return` (PromptField,
+switch, checkbox), in a one-line field and in a field marked with its `actsOnReturn` (PromptField,
 the meeting write-up box, a draft's words); a held ⌘ or Ctrl+Return anywhere; a held Return's
 repeats landing elsewhere than where it went down; and a held Space's repeats on a control that
 acts, or a Space let go on a key it did not go down on. Everything else passes: a held Return or
@@ -40,7 +40,7 @@ Shift+Return types new lines in a text area or a document (Shift+Return in a mar
 held Space types, pages or moves a slider, other keys repeat, and the Screen taken over forwards
 every key on every platform (`screen-view.ts` marks it `data-keys-pass`;
 `tests/renderer/fresh-press-guard.test.tsx`, `screen-take-over-keys.test.tsx`). A new multi-line
-field that sends or acts on a plain Return carries `data-acts-on-return`, and so does anything else
+field that sends or acts on a plain Return spreads `actsOnReturn`, and so does anything else
 that takes focus and acts on a plain Return itself (the Connectors tile presses its key): the
 inventory reads a key handler through a name imported from another file too
 (`tests/renderer/return-reach.ts`), and fails on such an element unmarked.
@@ -52,7 +52,7 @@ Four lint rules hold the renderer's shape, each error naming the fix (`docs/adr/
 
 - **Effects:** an effect synchronises with something outside React; state derived from state is computed in render, and a read's answer comes through `useQuery`, not an effect that copies it into state (the you-might-not-need-an-effect plugin's state rules and `effect-reads`; each exception says why on its line).
 
-- **One look:** a `components/ui` control (Button, Chip, Keycap, Textarea) owns its look; a call site's `className` says only where it sits (width, margin, position, its flex or grid place, hidden), the list `LAYOUT_UTILITIES` in `eslint.config.mjs` (`ui-looks/layout-only`). A look several screens share becomes a variant or size on the component (and in `paper.css`) with a comment naming its job; a look one feature alone has is that feature's own component. Radii have names for their jobs: `rounded-sheet` (the page, a dialog, a list of rows), `rounded-inset` (what sits inside a card), `rounded-paper` and `rounded-paper-2`. A raw `<button>`, `<a>`, button `<input>`, `<textarea>` or any element with role button may carry layout, text, and a focus, press or state (`aria-*:`, `data-*:`) treatment; given a shape and a surface (rounded or padded, with a fill, edge, shadow or ring, at rest or on hover) it is Button or Textarea, or says what else it is with `data-raw` (`RAW_KINDS`: row, tab, chip, tile, word, editor, field) or a role such as tab or radio (`ui-looks/raw-control`). Named sizes: `text-lead` (the line under a page's title), `text-page-narrow`; spacing `sheet` (18px, the room inside a sheet's edge).
+- **One look:** a `components/ui` control (Button, Chip, Keycap, Textarea) owns its look; a call site's `className` says only where it sits (width, margin, position, its flex or grid place, hidden), the list `LAYOUT_UTILITIES` in `lint/ui-looks.mjs` (`ui-looks/layout-only`). A look several screens share becomes a variant or size on the component (and in `paper.css`) with a comment naming its job; a look one feature alone has is that feature's own component. Radii have names for their jobs: `rounded-sheet` (the page, a dialog, a list of rows), `rounded-inset` (what sits inside a card), `rounded-paper` and `rounded-paper-2`. A raw `<button>`, `<a>`, button `<input>`, `<textarea>` or any element with role button may carry layout, text, and a focus, press or state (`aria-*:`, `data-*:`) treatment; given a shape and a surface (rounded or padded, with a fill, edge, shadow or ring, at rest or on hover) it is Button or Textarea, or says what else it is with `data-raw` (`RAW_KINDS`: row, tab, chip, tile, word, editor, field) or a role such as tab or radio (`ui-looks/raw-control`). Named sizes: `text-lead` (the line under a page's title), `text-page-narrow`; spacing `sheet` (18px, the room inside a sheet's edge).
 
 In every desktop file, tests included, dates and numbers are written in a language the code names,
 never the computer's: US English (`Wed, Oct 15`, `1,000`) unless a place means another (`"en-GB"`
@@ -97,7 +97,7 @@ they had.
 
 Pages open with data, never grey lines, when the window has any
 (`docs/adr/2026-10-24-the-desktop-keeps-a-page-copy.md`). A page's first reads are written as
-`queryOptions` factories beside their hooks (`rolodexPagesQuery`, `meetingsQuery`…) and spread
+`queryOptions` factories beside their hooks (`rolodexListQuery`, `meetingsQuery`…) and spread
 `kept` (`api/page-copy.ts`): kept reads go into the page copy in IndexedDB, restored before the
 window's first frame, and are held for the window's life. Sign-out and a Forget empty the copy
 (`forgetPageCopy`, `emptyPageCopy`), which has main delete IndexedDB's files
@@ -109,11 +109,12 @@ until it names it again, neither when its page opens nor on its timer; an engine
 names none, and those reads keep their five seconds and timers. A naming reads again only what a
 page has asked for: a read restored from the copy that no page has asked for yet has no read to
 read it by (`readable`, `api/read-again.ts`), so it is marked stale and waits for its page. Followed: `cards`, `documents`,
-`connections`, `money`, `routines` (its 4 s / 5 min timer until followed), `rolodex`
-(`peopleQuery`, `rolodexPagesQuery` without words), `calendar` (`meetingsQuery` inside the current
-month; other months keep 30 s) and `trail` (`trailQuery` without words, `homeResultsQuery`); the
-engine also names `chats`, which the rail's session list (a nanostore, not a query) reads again
-on. Two stores keep their list in the copy as a query no page reads, written as it changes and
+`connections`, `money`, `routines` (its 4 s / 5 min timer until followed), `upcoming` (Routines'
+Coming up: the meetings Atlas keeps for the days ahead, the brief settings and the routines),
+`rolodex` (`peopleQuery`, `rolodexListQuery` without words), `calendar` (`meetingsQuery` inside
+the current month; other months keep 30 s) and `trail` (`trailQuery` without words,
+`homeResultsQuery`); the engine also names `chats`, which the rail's session list (a nanostore,
+not a query) reads again on. Two stores keep their list in the copy as a query no page reads, written as it changes and
 opened from until Atlas first answers: the cards (`approvalListQuery`) and the rail's chats
 (`chatListQuery`), which a deleted chat leaves at once, as a decided card leaves the cards
 (`keepNow` writes the shorter list at once, not a second on). Needs you says cards from the copy

@@ -1,6 +1,7 @@
 """What else the user says to forget stays forgotten, by the mark a forgotten person leaves
 (docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md)."""
 
+import datetime
 import logging
 import sqlite3
 
@@ -14,6 +15,8 @@ from atlas.store.rolodex_envelopes import Item
 from atlas.store.rolodex_history import history
 from atlas.store.rolodex_pages import Change, Refused, read, write
 from atlas.store.rolodex_people import leave_out, left_out_of
+
+TODAY = datetime.date(2026, 10, 23)
 
 ACME = """---
 kind: company
@@ -151,9 +154,23 @@ def test_an_opt_out_is_never_blocked_by_what_the_user_said_to_forget(
     forgotten.mark(database, [forgotten.of_words(LISBON), tom], now=3_000.0)
     why = "Replied: I'm moving to Lisbon, please stop writing."
 
-    leave_out("ana@x.com", by="them", why=why, source="campaign", name="Ana (moving to Lisbon)")
-    leave_out("tom@new.com", by="them", why="Unsubscribed.", source="campaign", name="Tom Reed")
-    leave_out("priya@northwind.com", by="them", why=why, source="campaign")
+    leave_out(
+        "ana@x.com",
+        by="them",
+        why=why,
+        source="campaign",
+        name="Ana (moving to Lisbon)",
+        today=TODAY,
+    )
+    leave_out(
+        "tom@new.com",
+        by="them",
+        why="Unsubscribed.",
+        source="campaign",
+        name="Tom Reed",
+        today=TODAY,
+    )
+    leave_out("priya@northwind.com", by="them", why=why, source="campaign", today=TODAY)
 
     left = left_out_of(["ana@x.com", "tom@new.com", "priya@northwind.com"])
     assert sorted(left) == ["ana@x.com", "priya@northwind.com", "tom@new.com"]

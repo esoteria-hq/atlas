@@ -207,7 +207,7 @@ afterEach(() => {
   delete document.documentElement.dataset.keyboard;
 });
 
-describe("a page you open starts at its top (R1, R2)", () => {
+describe("a page you open starts at its top", () => {
   it("opened by a rail key from a page scrolled to its end: scroll 0 before its first paint, before the focus call, and at rest", async () => {
     world.heights = [1316];
     const { page, go } = open("connectors");
@@ -276,7 +276,7 @@ describe("a page you open starts at its top (R1, R2)", () => {
   });
 });
 
-describe("a page you come back to returns to where you left it (R4, R5, R6)", () => {
+describe("a page you come back to returns to where you left it", () => {
   async function meetingWalk(
     walk: { go: (section: Section, id?: string) => void; $nav: WritableAtom<NavState> },
     how: "history" | "crumb",
@@ -385,7 +385,7 @@ describe("a page you come back to returns to where you left it (R4, R5, R6)", ()
     expect(page.scroll()).toBe(40);
   });
 
-  it("where the place given back is not whole at the scroll left, the least move makes it whole with 12 px clear (R6)", async () => {
+  it("where the place given back is not whole at the scroll left, the least move makes it whole with 12 px clear", async () => {
     world.headAt = 520;
     const walk = open("home");
     walk.go("calendar");
@@ -476,7 +476,7 @@ describe("a page you come back to returns to where you left it (R4, R5, R6)", ()
   );
 });
 
-describe("what already sets its own scroll keeps it (R3, R7)", () => {
+describe("what already sets its own scroll keeps it", () => {
   it("a page that scrolls itself as it arrives (a chat holding its end) rests where it put itself", async () => {
     world.heights = [1316];
     world.own = (main) => {
@@ -518,7 +518,7 @@ describe("what already sets its own scroll keeps it (R3, R7)", () => {
     expect(page.scroll()).toBe(450);
   });
 
-  it("the page already open, opened again by its rail key, keeps its scroll (R7: as today)", async () => {
+  it("the page already open, opened again by its rail key, keeps its scroll", async () => {
     const { page, go } = open("connectors");
     await frames();
     page.main.scrollTop = 600;
@@ -527,7 +527,7 @@ describe("what already sets its own scroll keeps it (R3, R7)", () => {
     expect(page.scroll()).toBe(600);
   });
 
-  it("a page whose own scroll call runs after R1's is left alone by later effects", async () => {
+  it("a page whose own scroll call runs after the page's first is left alone by later effects", async () => {
     world.heights = [1316];
     const { page, go } = open("connectors");
     await frames();

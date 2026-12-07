@@ -1,4 +1,5 @@
-"""Changing the user's money apps on a Finance card (`finance.write`)."""
+"""Changing the user's money apps on a Finance card (`finance.write`)
+(docs/adr/2026-10-12-every-finance-change-waits-for-a-finance-card.md)."""
 
 import json
 import time

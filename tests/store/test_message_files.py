@@ -38,6 +38,7 @@ def database() -> Iterator[sqlite3.Connection]:
         ("rates.tsv", "text/tab-separated-values", "text/tab-separated-values", "CSV"),
         ("engine.log", "", "text/plain", "Text"),
         ("notes.txt", "image/png", "text/plain", "Text"),
+        ("Pasted notes", "text/plain", "text/plain", "Text"),
         ("terms.pdf", "", "application/pdf", "PDF"),
         ("IMG_0042.HEIC", "image/heic", "image/heic", "Picture"),
         ("IMG_0043.heif", "", "image/heif", "Picture"),

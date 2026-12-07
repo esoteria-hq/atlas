@@ -8,7 +8,7 @@ import { KEEP_MS, MOST_KEPT, SETTLE_MS } from "../../src/renderer/app/files/kept
 import type { ArtifactView, PromptSubmitParams } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, searchTo } from "./open-main-window";
-import { messageBox, openFromRail } from "./open-session";
+import { engineDoes, messageBox, openFromRail, sessionLog } from "./open-session";
 
 const MODULE = 'const canvas_1 = require("atlas/canvas");';
 
@@ -85,6 +85,35 @@ it("follows a Canvas a routine rewrites while it is open", async () => {
   }
 });
 
+it("a Canvas that can't be read waits for Try again rather than a timer", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  focusManager.setFocused(true);
+  try {
+    const engine = engineWithACanvas();
+    const canvas = engine.handlers["canvas.get"];
+    engine.handlers["canvas.get"] = (_params, { refuse }) =>
+      refuse({ code: -32603, message: "Temporary read failure." });
+    const { user } = await openMainWindow({ engine });
+    await searchTo(user, "What Atlas did");
+    await user.click(await screen.findByRole("button", { name: /Q4 pipeline/ }));
+    const file = await screen.findByRole("article", { name: "Q4 pipeline.canvas.tsx" });
+    const failed = await within(file).findByRole("alert");
+    await waitFor(() => expect(failed).toHaveTextContent("Atlas couldn't read this Canvas."));
+    const asked = () => engine.calls.filter((method) => method === "canvas.get").length;
+    const before = asked();
+
+    await act(() => vi.advanceTimersByTimeAsync(FOLLOW_MS * 2 + 100));
+    expect(asked()).toBe(before);
+
+    engine.handlers["canvas.get"] = canvas;
+    await user.click(within(failed).getByRole("button", { name: "Try again" }));
+    expect(await within(file).findByTitle("Q4 pipeline")).toBeInTheDocument();
+  } finally {
+    focusManager.setFocused(undefined);
+    vi.useRealTimers();
+  }
+});
+
 const CANVAS_IN_ACME: ArtifactView = {
   id: "canvas-v1",
   task_id: "task-acme",
@@ -98,7 +127,7 @@ const CANVAS_IN_ACME: ArtifactView = {
   created_at: 1791696600,
 };
 
-async function canvasBesideAcme() {
+async function canvasBesideAcme(prepare: (engine: FakeEngine) => void = () => {}) {
   const engine = engineWithACanvas();
   engine.publishedFiles.set(CANVAS_IN_ACME.id, CANVAS_IN_ACME);
   engine.seed(
@@ -109,6 +138,7 @@ async function canvasBesideAcme() {
     ],
     "Acme",
   );
+  prepare(engine);
   const page = await openMainWindow({ engine });
   await openFromRail("Acme");
   await page.user.click(await screen.findByRole("button", { name: "Open preview" }));
@@ -187,6 +217,48 @@ it("puts the part the user points at on their next message", async () => {
     }),
   );
   expect(screen.queryByText(/About this part of the Canvas/)).not.toBeInTheDocument();
+});
+
+it("drops the part pointed at when the open chat is deleted elsewhere", async () => {
+  const { user, engine, frameSays } = await canvasBesideAcme();
+  await user.click(screen.getByRole("button", { name: "Point at a part" }));
+  frameSays({ kind: "selection", at: "14:9", block: "Bars", row: 0, text: "Acme $120,000" });
+  await screen.findByText(/About this part of the Canvas/);
+
+  engine.discard("acme");
+  await engineDoes(() => engine.drop());
+  await engineDoes(() => window.dispatchEvent(new Event("online")));
+  await screen.findByText("Atlas no longer has this session. Send again to start a new one.");
+  expect(screen.queryByText(/About this part of the Canvas/)).not.toBeInTheDocument();
+
+  await user.type(messageBox(), "Anything new?{Enter}");
+  await waitFor(() => expect(submitted(engine)).toHaveLength(1));
+  expect(submitted(engine)[0]?.canvas_selection).toBeUndefined();
+});
+
+it("never puts a part pointed at in one chat on another chat's message", async () => {
+  const { user, engine, frameSays } = await canvasBesideAcme((engine) =>
+    engine.seed(
+      "globex",
+      [
+        ["rep", "And Globex?"],
+        ["atlas", "Globex is quiet."],
+      ],
+      "Globex",
+    ),
+  );
+  await user.click(screen.getByRole("button", { name: "Point at a part" }));
+  frameSays({ kind: "selection", at: "14:9", block: "Bars", row: 0, text: "Acme $120,000" });
+  await screen.findByText(/About this part of the Canvas/);
+
+  await openFromRail("Globex");
+  await within(sessionLog()).findByText("Globex is quiet.");
+  expect(screen.queryByText(/About this part of the Canvas/)).toBeNull();
+  await user.type(messageBox(), "Anything new?{Enter}");
+
+  await waitFor(() => expect(submitted(engine)).toHaveLength(1));
+  expect(submitted(engine)[0]).toMatchObject({ session_id: "globex", text: "Anything new?" });
+  expect(submitted(engine)[0]?.canvas_selection).toBeUndefined();
 });
 
 it("cuts a pick's words to the 300 characters the kit sends", async () => {
@@ -411,8 +483,9 @@ it("shows a Canvas's outline until its frame has drawn", async () => {
   ).not.toBeInTheDocument();
 });
 
-it("hears nothing from a frame that isn't the Canvas's", async () => {
-  const { engine } = await canvasBesideAcme();
+it("hears nothing from a frame that isn't the Canvas's, even right after a click in the Canvas", async () => {
+  const { engine, clickInFrame } = await canvasBesideAcme();
+  await clickInFrame();
 
   act(() => {
     window.dispatchEvent(

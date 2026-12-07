@@ -2,12 +2,15 @@
 (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 import sqlite3
+import time
 from contextlib import closing
 
 from atlas.store import (
     comebacks,
     meetings,
     next_check_authority,
+    next_checks,
+    observations,
     open_items,
     page_asks,
     sessions,
@@ -132,7 +135,7 @@ def test_a_deleted_chat_falls_back_to_a_wake_up() -> None:
         chat = asked(database, "Find me a hotel in Lisbon")
         item = _opened_by(database, chat)
         _finished(database, chat)
-        assert sessions.delete_session(database, chat.session_id)
+        assert sessions.delete_session(database, chat.session_id, now=time.time())
 
         assert comebacks.destination(database, item) == WakeUp()
 
@@ -195,3 +198,19 @@ def test_a_turn_waiting_on_a_sign_in_holds_the_check() -> None:
 
         held = comebacks.destination(database, item)
         assert isinstance(held, Hold) and "waiting" in held.why
+
+
+def test_a_check_handed_back_in_the_second_it_fired_fires_again() -> None:
+    with closing(connect()) as database:
+        chat = asked(database, "Find me a hotel in Lisbon")
+        item = _opened_by(database, chat)
+        due = NOW + 3600
+        assert not observations.receive(database, next_checks.observation(item, due), due).duplicate
+
+        comebacks.hand_back(database, [(item.id, due)], now=due)
+
+        again = open_items.get(database, item.id)
+        assert again is not None
+        assert not observations.receive(
+            database, next_checks.observation(again, due), due
+        ).duplicate

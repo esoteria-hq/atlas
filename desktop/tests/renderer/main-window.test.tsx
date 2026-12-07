@@ -280,11 +280,23 @@ describe("the main window", () => {
     expect(within(rail()).getByText("Home")).toBeInTheDocument();
   });
 
-  it("the brand sits beside a Mac's traffic lights with its byline, as it does where there are none", async () => {
+  it("on a narrow window the menu closes once the user picks a page from it", async () => {
+    windowWidth(700);
+    const { user } = await openMainWindow();
+    await user.click(screen.getByRole("button", { name: "Menu" }));
+    expect(rail()).not.toHaveAttribute("inert");
+
+    await user.click(page("Calendar"));
+    expect(page("Calendar")).toHaveAttribute("aria-current", "page");
+    expect(rail()).toHaveAttribute("inert");
+  });
+
+  it("the brand sits beside a Mac's traffic lights, as it does where there are none", async () => {
+    // Beside the traffic lights the lockup, smaller, on the button home: the mark alone read as empty.
     await openMainWindow({ platform: "darwin" });
     expect(
       within(within(rail()).getByRole("button", { name: "Atlas home" })).getByRole("img", {
-        name: "Atlas by esoteria",
+        name: "Atlas",
       }),
     ).toBeInTheDocument();
 
@@ -292,13 +304,13 @@ describe("the main window", () => {
     await openMainWindow({ platform: "darwin", fullScreen: true });
     expect(
       within(within(rail()).getByRole("button", { name: "Atlas home" })).getByRole("img", {
-        name: "Atlas by esoteria",
+        name: "Atlas",
       }),
     ).toBeInTheDocument();
 
     cleanup();
     await openMainWindow({ platform: "win32" });
-    expect(within(rail()).getByRole("img", { name: "Atlas by esoteria" })).toBeInTheDocument();
+    expect(within(rail()).getByRole("img", { name: "Atlas" })).toBeInTheDocument();
   });
 
   it("if the frame around the page breaks, the whole window shows the crash card, not a blank", async () => {

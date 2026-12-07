@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from atlas import config
 from atlas.api import event_choices, routine_needs
+from atlas.api.brief_cadence import built_in_cadence
 from atlas.api.brief_execution import SKILLS, stop_automatic
 from atlas.api.brief_run_now import run_now
 from atlas.api.contracts.briefs import BriefKind
@@ -41,6 +42,7 @@ from atlas.api.contracts.routines import (
 )
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.month_worth import month_benefits, routine_worth, routines_worth
+from atlas.api.routine_event_coverage import drive_file_heard
 from atlas.api.routine_run_words import documents_of, words_of
 from atlas.api.routine_triggers import read_trigger, starts_on
 from atlas.api.rpc_errors import RpcError
@@ -66,6 +68,7 @@ from atlas.store import (
     routine_stuck,
     routines,
     tasks,
+    work_area_rules,
 )
 from atlas.store.db import transaction
 from atlas.store.lifecycles import ROUTINE_AUTOMATION
@@ -140,6 +143,7 @@ def shown(
         {
             "id": routine.id,
             "name": routine.name,
+            "area": work_area_rules.routine_area(connection, routine.id),
             "instruction": routine.instruction,
             "description": routine.description,
             "trigger": routines.trigger(routine),
@@ -174,19 +178,7 @@ def shown(
             ),
             "built_in": routine.id in {"brief:" + k for k in SKILLS},
             "ended": ended(routine, routine_automation.find(connection, routine.id), now),
-            "cadence": (
-                "Daily at "
-                + config.brief_morning_time()
-                + " ("
-                + str(config.rep_timezone() or "timezone needed")
-                + ")"
-                if routine.id == "brief:morning"
-                else "The day before a first outside meeting, an hour before the rest"
-                if routine.id == "brief:pre"
-                else "When the transcript is ready"
-                if routine.id == "brief:post"
-                else None
-            ),
+            "cadence": built_in_cadence(connection, routine.id),
             "checks": [
                 RoutineCheck.model_validate(c)
                 for c in routine_memory.checks(connection, routine.id)
@@ -264,8 +256,24 @@ async def cards(connection: Connection, params: RoutineCardsParams) -> RoutineCa
     )
 
 
-async def save(connection: Connection, params: RoutineSaveParams) -> RoutineSaveResult:
+async def save(connection: RunConnection, params: RoutineSaveParams) -> RoutineSaveResult:
+    if not _same_trigger_as_saved(connection.database, params):
+        using = Using(connection.database, connection.accounts.providers, connection.accounts.clock)
+        try:
+            await drive_file_heard(using, params.trigger)
+        except ValueError as error:
+            raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
     return save_definition(connection, params)
+
+
+def _same_trigger_as_saved(database: sqlite3.Connection, params: RoutineSaveParams) -> bool:
+    """Whether an edit keeps the routine's saved trigger, which was checked when it was saved."""
+    saved = routines.find(database, params.id) if params.id else None
+    kept = (routines.trigger(saved) or {}) if saved else None
+    return kept is not None and all(
+        kept.get(field) == getattr(params.trigger, field, None)
+        for field in ("kind", "source", "connection_id", "resource")
+    )
 
 
 def scheduled_time(params: RoutineSaveParams, now: float) -> float | None:

@@ -34,7 +34,7 @@ class ParkedField(_Contract):
 
 
 class Parked(_Contract):
-    """A page held still with its words, waiting for the rep's yes to click `button`."""
+    """A page held still with its words, waiting for the user's yes to click `button`."""
 
     parked_id: str
     url: str
@@ -48,7 +48,7 @@ class Parked(_Contract):
 
 
 class SendParkedRequest(_Contract):
-    """Send a parked page, typing the rep's `edits` (field label -> words) in first."""
+    """Send a parked page, typing the user's `edits` (field label -> words) in first."""
 
     parked_id: str
     edits: dict[str, str] = {}

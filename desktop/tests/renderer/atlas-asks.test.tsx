@@ -62,6 +62,7 @@ it("one question: a card in the answer above its keys; a click on a lettered opt
           question: "Which contract version?",
           options: ["Current", "Previous"],
           answer_kind: "choice" as const,
+          presentation: "widget",
         },
       ],
     });
@@ -107,6 +108,7 @@ it("the lit question takes its letter keys from anywhere but a box the user type
           question: "Which contract version?",
           options: ["Current", "Previous"],
           answer_kind: "choice" as const,
+          presentation: "widget",
         },
       ],
     });
@@ -131,13 +133,24 @@ it("several questions: one at a time, Back, Skip and Next to move, then Done ans
     answer({
       question_id: "q1",
       questions: [
-        { question: "Which region?", options: ["India", "Europe"], answer_kind: "choice" as const },
+        {
+          question: "Which region?",
+          options: ["India", "Europe"],
+          answer_kind: "choice" as const,
+          presentation: "question",
+        },
         {
           question: "Which segment?",
           options: ["Enterprise", "Startup"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
-        { question: "How?", options: ["Email", "Slack"], answer_kind: "choice" as const },
+        {
+          question: "How?",
+          options: ["Email", "Slack"],
+          answer_kind: "choice" as const,
+          presentation: "question",
+        },
       ],
     });
   const { user } = await openAcme(engine);
@@ -174,11 +187,17 @@ it("several questions: Done waits until each is answered or skipped", async () =
     answer({
       question_id: "q1",
       questions: [
-        { question: "Which region?", options: ["India", "Europe"], answer_kind: "choice" as const },
+        {
+          question: "Which region?",
+          options: ["India", "Europe"],
+          answer_kind: "choice" as const,
+          presentation: "question",
+        },
         {
           question: "Which segment?",
           options: ["Enterprise", "Startup"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });
@@ -211,6 +230,7 @@ it("one question: Something else opens the user's own words, and Answer sends th
           question: "Send it from dana@northwind.io?",
           options: ["Yes", "No"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });
@@ -235,7 +255,14 @@ it("a question answered with a file offers a picker, and the file goes with the 
   engine.handlers["task.questions"] = (_params, { answer }) =>
     answer({
       question_id: "q1",
-      questions: [{ question: "Which pricing sheet?", options: [], answer_kind: "file" as const }],
+      questions: [
+        {
+          question: "Which pricing sheet?",
+          options: [],
+          answer_kind: "file" as const,
+          presentation: "question",
+        },
+      ],
     });
   const { user } = await openAcme(engine);
   const asks = await screen.findByRole("region", { name: "Which pricing sheet?" });
@@ -269,7 +296,12 @@ it("a question answered by a choice or in words offers no file picker in a chat"
     answer({
       question_id: "q1",
       questions: [
-        { question: "Which version?", options: ["Current", "Old"], answer_kind: "choice" as const },
+        {
+          question: "Which version?",
+          options: ["Current", "Old"],
+          answer_kind: "choice" as const,
+          presentation: "question",
+        },
       ],
     });
   await openAcme(engine);
@@ -288,7 +320,12 @@ it("a question with no options asks for the rep's answer in their own words", as
     answer({
       question_id: "q1",
       questions: [
-        { question: "Anything Priya asked to change?", options: [], answer_kind: "text" as const },
+        {
+          question: "Anything Priya asked to change?",
+          options: [],
+          answer_kind: "text" as const,
+          presentation: "question",
+        },
       ],
     });
   const { user } = await openAcme(engine);
@@ -312,6 +349,7 @@ it("one question: no Answer for a pick; a quiet Skip lets it go", async () => {
           question: "Send it from dana@northwind.io?",
           options: ["Yes", "No"],
           answer_kind: "choice" as const,
+          presentation: "widget",
         },
       ],
     });
@@ -330,8 +368,18 @@ it("several questions: Back and Skip sit before Next, the main key rightmost, Do
     answer({
       question_id: "q1",
       questions: [
-        { question: "Which region?", options: ["India", "Europe"], answer_kind: "choice" as const },
-        { question: "Which segment?", options: ["Enterprise"], answer_kind: "choice" as const },
+        {
+          question: "Which region?",
+          options: ["India", "Europe"],
+          answer_kind: "choice" as const,
+          presentation: "question",
+        },
+        {
+          question: "Which segment?",
+          options: ["Enterprise"],
+          answer_kind: "choice" as const,
+          presentation: "question",
+        },
       ],
     });
   const { user } = await openAcme(engine);
@@ -368,6 +416,7 @@ it("a subagent's question is answered through its task", async () => {
           question: "Which contract version?",
           options: ["Current", "Previous"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });
@@ -400,6 +449,7 @@ it("two questions waiting: neither wears the dot light, since words said answer 
           question: task_id === "t1" ? "Which contract version?" : "Which renewal date?",
           options: ["Current", "Previous"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });
@@ -425,7 +475,14 @@ it("an optional question stays answerable while Atlas continues its chat researc
     answer({
       question_id: "market",
       blocking: false,
-      questions: [{ question: "Which market?", options: ["US", "UK"], answer_kind: "choice" }],
+      questions: [
+        {
+          question: "Which market?",
+          options: ["US", "UK"],
+          answer_kind: "choice",
+          presentation: "question",
+        },
+      ],
     });
   engine.handlers["task.answer"] = (_params, { answer }) => answer({ accepted: true });
   const { user } = await openAcme(engine);
@@ -461,7 +518,9 @@ it("keeps an optional answer draft when the same question outlives the research 
     answer({
       question_id: "market",
       blocking: false,
-      questions: [{ question: "Which market?", options: [], answer_kind: "file" }],
+      questions: [
+        { question: "Which market?", options: [], answer_kind: "file", presentation: "question" },
+      ],
     });
   const { user } = await openAcme(engine);
   const asks = await screen.findByRole("region", { name: "Which market?" });
@@ -507,6 +566,7 @@ it("a choose-all-that-apply question sends every pick, one per line; a destructi
           answer_kind: "choice" as const,
           multi_select: true,
           danger: "Drop them all",
+          presentation: "question",
         },
       ],
     });
@@ -543,6 +603,7 @@ it.each(["letter keys", "spoken options"])(
             options: ["Northwind", "Halcyon Labs", "Acme"],
             answer_kind: "choice",
             multi_select: true,
+            presentation: "question",
           },
         ],
       });
@@ -585,3 +646,16 @@ it.each(["letter keys", "spoken options"])(
       ]);
   },
 );
+
+it("reads the chat's answered questions again when Atlas answers after a drop", async () => {
+  const engine = new FakeEngine();
+  await openAcme(engine);
+  const reads = () =>
+    engine.paramsSent("task.answered").filter(({ session_id }) => session_id === "acme").length;
+  await waitFor(() => expect(reads()).toBe(1));
+
+  await engineDoes(() => engine.drop());
+  await engineDoes(() => window.dispatchEvent(new Event("online")));
+
+  await waitFor(() => expect(reads()).toBeGreaterThan(1));
+});

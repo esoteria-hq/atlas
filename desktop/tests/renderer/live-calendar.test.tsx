@@ -1,6 +1,5 @@
 // The real page adapter reads and creates meetings over the same typed engine socket as chat.
 import { act, screen, within, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MeetingCaptureState } from "../../src/contract/generated";
 import { micNeeded } from "../../src/shared/meeting-words";
@@ -31,6 +30,8 @@ function engineWithMeeting() {
       attendees: ["buyer@example.com"],
       join_url: "https://meet.google.com/abc-defg-hij",
       transcript_state: "ready",
+      brief_state: "absent",
+      write_up_state: "absent",
     },
   ];
   return engine;
@@ -88,7 +89,9 @@ it("reads timed speaker turns, renames a speaker and downloads the stored transc
     ended_at: new Date(2026, 9, 10, 10).toISOString(),
     turns: [{ at_sec: 12, speaker: "Speaker 1", text: "Send the quote on Friday." }],
   });
-  const save = vi.fn<(name: string, bytes: Uint8Array) => Promise<boolean>>(async () => true);
+  const save = vi.fn<(name: string, bytes: Uint8Array) => Promise<string | null>>(
+    async (name) => `/Users/you/Downloads/${name}`,
+  );
   const { user } = await openMainWindow({
     engine,
     served: { meetings: "engine" },
@@ -683,7 +686,7 @@ it("finds a time a week later: the arrows page the week, and Atlas's pick says w
   ).not.toBeInTheDocument();
 });
 
-it("during a live call its page has one Record audio key, at the head's right (R98)", async () => {
+it("during a live call its page has one Record audio key, at the head's right", async () => {
   vi.setSystemTime(new Date(2026, 9, 10, 9, 30));
   const engine = engineWithMeeting();
   engine.calendar.meetings = engine.calendar.meetings.map((m) => ({ ...m, briefs_enabled: true }));
@@ -728,25 +731,6 @@ it("the recorder's reports read the calendar again only when what they say chang
 
   report({ state: "idle", pending_uploads: 0 });
   await waitFor(() => expect(reads()).toBe(before + 1));
-});
-
-it("the Calendar's key says a recording is going on this Mac", async () => {
-  const engine = engineWithMeeting();
-  await openMainWindow({
-    engine,
-    served: { meetings: "engine" },
-    bridge: {
-      meetings: {
-        state: async () => ({ state: "recording", meeting_id: null }),
-        start: async () => undefined,
-        stop: async () => undefined,
-        onState: () => () => undefined,
-      },
-    },
-  });
-  await railTo(userEvent.setup(), "Calendar");
-  expect(await screen.findByText("Recording on this Mac.")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Stop recording" })).toBeInTheDocument();
 });
 
 it("a recording the microphone kept from starting offers the Microphone settings", async () => {

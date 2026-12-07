@@ -12,6 +12,7 @@ import { Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { whenOf } from "../../lib/time";
+import { useMinute } from "../../lib/use-now";
 import { waitsForAtlas } from "../rolodex";
 
 export function SourceNote({ path, onClose }: { path: string; onClose: () => void }) {
@@ -50,8 +51,7 @@ export function PageHistory({
   const changes = history.data?.pages.flat() ?? [];
   const undo = useUndoChange();
   const [refused, setRefused] = useState<string | null>(null);
-  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
-  const now = new Date();
+  const now = useMinute();
   const undoOne = (change: RolodexChange) => {
     if (waitsForAtlas(offline)) return;
     setRefused(null);

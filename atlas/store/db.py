@@ -35,6 +35,7 @@ def open_database() -> sqlite3.Connection:
     once."""
     path = paths.database()
     path.parent.mkdir(parents=True, exist_ok=True)
+    # Else Python's sqlite3 opens transactions itself that nothing closes, holding the write lock.
     connection = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
     # SQLite takes auto_vacuum only on a database with nothing in it yet.
     (pages,) = connection.execute("PRAGMA page_count").fetchone()
@@ -169,7 +170,7 @@ def _migration_groups(folder: Path, pending: list[Path]) -> list[list[Path]]:
 
 
 def _apply(connection: sqlite3.Connection, migrations: list[Path]) -> None:
-    now = datetime.now(UTC).isoformat()  # noqa: TID251 - written before the clock rule
+    now = datetime.now(UTC).isoformat()  # noqa: TID251 - stamps an applied migration, nothing compares it
     try:
         # One executescript keeps a batch atomic; further calls would commit it implicitly.
         # It takes the write lock first: SQLite can't turn a read into a write after another writer.

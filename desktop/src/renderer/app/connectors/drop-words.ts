@@ -2,13 +2,14 @@
 // read.
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsScreen.tsx `takeFile` and
 // `DROPS`.
+import { ROLODEX_FILE_MOST_BYTES } from "../../../contract/generated";
 import type { CsvRead, LinkedInFile, LinkedInRead } from "../../api/connectors";
 
 export const DROPS = {
   csv: {
     ext: /\.(csv|tsv)$/i,
     type: /csv|tab-separated/,
-    max: 5 * 1048576,
+    max: ROLODEX_FILE_MOST_BYTES,
     what: "a CSV. Drop a .csv file here",
   },
   linkedIn: {

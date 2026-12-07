@@ -5,7 +5,7 @@ import json
 import logging
 import sqlite3
 from collections.abc import Collection
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import cast
 from zoneinfo import ZoneInfo
 
@@ -72,12 +72,13 @@ def instructions(
     task: tasks.Task | None,
     in_history: Collection[str] = (),
     *,
+    now: datetime,
     tool_names: Collection[str] = (),
     context: ToolContext | None = None,
     evidence: dict[str, object] | None = None,
     terms_in_prompt: bool = False,
 ) -> str:
-    """The task's state for the Task note."""
+    """The task's state for the Task note, as of `now`."""
     if task is None:
         return ""
     current = tasks.find(database, task.id)
@@ -86,7 +87,6 @@ def instructions(
     root = tasks.root(database, current)
     authority = task_authority.of(database, current)
     zone = rep_timezone()
-    now = context.clock() if context else datetime.now(UTC)  # noqa: TID251 - written before the clock rule
     saving = _Saving(current, task_sources.references(database, current))
     pages = notepad.sizes(database, root.session_id)
     origin = _origin(current, root, authority.origin)
@@ -259,7 +259,7 @@ class _Saving:
         except OSError:
             logger.exception("couldn't save %s", label)
             return None
-        return f"saved/{saved.name}.txt"
+        return saved_results.saved_path(saved.name)
 
     def field(self, label: str, text: str) -> str:
         """`text` whole up to FIELD_CHARS, else as a line."""

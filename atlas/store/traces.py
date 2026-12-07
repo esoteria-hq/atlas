@@ -6,9 +6,9 @@ import logging
 import re
 import sqlite3
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
-from typing import Any, Literal, cast
+from typing import Any, Literal, NamedTuple, cast
 
 from atlas.store import runs, trace_outbox, trace_texts, traced_call
 from atlas.store.db import transaction
@@ -37,11 +37,30 @@ class Output:
     reasoning_unavailable: bool = False
 
 
+class StoredToolCall(NamedTuple):
+    """A tool call the model asked for, as a call's stored output keeps it: a list of these three,
+    the arguments scrubbed text."""
+
+    call_id: str
+    name: str
+    arguments: str
+
+
+def stored_tool_calls(answered: Mapping[str, Any]) -> list[StoredToolCall]:
+    calls = cast(list[object], answered.get("tool_calls") or [])
+    return [
+        StoredToolCall(*(str(part) for part in cast(list[object], call)))
+        for call in calls
+        if isinstance(call, list) and len(cast(list[object], call)) == len(StoredToolCall._fields)
+    ]
+
+
 @dataclass(frozen=True)
 class Call:
     """One traced model call. `kind` is None until its caller records its usage; `status` is
     `going` while it streams, `cut` when a Stop or a correction cut it short, or the engine died
-    during it (`settle_interrupted`, with no `ended_at`)."""
+    during it (`settle_interrupted`, with no `ended_at`). `runs_own`: its run's loop made it, not
+    a side call beside it; `redirected`: the user's correction cut it short."""
 
     id: str
     run_id: str | None
@@ -57,6 +76,8 @@ class Call:
     error_status: int | None = None
     error_code: str | None = None
     error_message: str | None = None
+    runs_own: bool = False
+    redirected: bool = False
 
 
 @dataclass(frozen=True)
@@ -89,6 +110,7 @@ def begin(
     *,
     model: str,
     now: float,
+    runs_own: bool = False,
     coding_job_id: str | None = None,
 ) -> Begun | None:
     """Record a call about to be sent with `body` (the SDK's keyword arguments) under the run the
@@ -104,7 +126,7 @@ def begin(
             request, named = _kept(database, body)
             database.execute(
                 "INSERT INTO trace_calls (id, run_id, job_run_id, model, request, status,"
-                " started_at, coding_job_id) VALUES (?, ?, ?, ?, ?, 'going', ?, ?)",
+                " started_at, coding_job_id, runs_own) VALUES (?, ?, ?, ?, ?, 'going', ?, ?, ?)",
                 (
                     call_id,
                     running.id if running else None,
@@ -113,6 +135,7 @@ def begin(
                     json.dumps(request),
                     now,
                     coding_job_id,
+                    runs_own,
                 ),
             )
             database.executemany(
@@ -144,7 +167,7 @@ def ended(
     answered = {
         "text": trace_texts.scrubbed(output.text),
         "tool_calls": [
-            [call_id, name, trace_texts.scrubbed(str(arguments))]
+            list(StoredToolCall(call_id, name, trace_texts.scrubbed(str(arguments))))
             for call_id, name, arguments in output.tool_calls
         ],
         "reasoning_items": output.reasoning_items,
@@ -169,6 +192,24 @@ def ended(
             )
     except sqlite3.Error:
         logger.exception("Could not finish tracing call %s", begun.id)
+
+
+def redirected(database: sqlite3.Connection) -> None:
+    """Record that the user's correction cut short the model call the run the code is in made
+    last: its newest own call, when that ended cut."""
+    running = runs.current.get()
+    if running is None:
+        return
+    try:
+        with transaction(database):
+            database.execute(
+                "UPDATE trace_calls SET redirected = 1 WHERE id = (SELECT id FROM trace_calls"
+                " WHERE run_id = ? AND runs_own ORDER BY started_at DESC, rowid DESC LIMIT 1)"
+                " AND status = 'cut'",
+                (running.id,),
+            )
+    except sqlite3.Error:
+        logger.exception("Could not record the correction that cut short a call of %s", running.id)
 
 
 def settle_interrupted(database: sqlite3.Connection) -> None:
@@ -383,7 +424,7 @@ def _failed_inside(output: str) -> bool:
 _CALL_COLUMNS = (
     "id, run_id, kind, message_id, model, status, started_at, first_token_at, ended_at, output,"
     " input_tokens, cached_tokens, cache_write_tokens, output_tokens, reasoning_tokens, cost_usd,"
-    " error_status, error_code, error_message"
+    " error_status, error_code, error_message, runs_own, redirected"
 )
 
 
@@ -661,15 +702,19 @@ def _call(row: tuple[Any, ...]) -> Call:
         Output(
             answered.get("text", ""),
             [
-                (call, name, _parsed(arguments))
-                for call, name, arguments in answered.get("tool_calls", [])
+                (call.call_id, call.name, _parsed(call.arguments))
+                for call in stored_tool_calls(answered)
             ],
             answered.get("reasoning_items", 0),
             answered.get("reasoning", []),
             answered.get("reasoning_unavailable", False),
         ),
         Usage(*row[10:16]),
-        *row[16:],
+        error_status=row[16],
+        error_code=row[17],
+        error_message=row[18],
+        runs_own=bool(row[19]),
+        redirected=bool(row[20]),
     )
 
 

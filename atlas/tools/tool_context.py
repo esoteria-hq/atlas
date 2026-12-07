@@ -1,9 +1,12 @@
 """What a tool call may use of the run it belongs to (`ToolContext`), and the run's callbacks it
 carries: looking at a picture, showing a step waiting, and the checks, reviews and delegation a call
-goes through, and the run the call's decision reads (`run`)."""
+goes through, and the run the call's decision reads (`run`). Auto Review's port takes the call it
+checks (`ReviewedCall`) and answers `ReviewAnswer`, a failed review's (`review_failed`) whatever
+failed: the model, or no reviewer in the run."""
 
 import asyncio
 import sqlite3
+import uuid
 from collections.abc import Awaitable, Callable, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
@@ -17,20 +20,74 @@ from atlas.memory.store import MemoryStore
 from atlas.model_providers import ModelWire
 from atlas.pictures import Picture
 from atlas.source_refs import SourceRef
-from atlas.store import execution_cards, run_kind, tasks
+from atlas.store import execution_cards, run_kind, runs, tasks
 from atlas.store.permission_levels import PermissionLevel
 from atlas.store.run_kind import Run
 from atlas.store.tasks import Task
-from atlas.tools.auto_review_calls import (
-    DispatchedCall,
-    ReviewAnswer,
-    ReviewedCall,
-    review_failed,
-)
 from atlas.tools.proposed_cards import Proposal
 
 type JsonObject = dict[str, Any]
 type MemoryWrites = Literal["full", "heard"]
+
+REVIEW_FAILED = "An error occurred while reviewing this action. Please review it manually."
+
+
+@dataclass(frozen=True)
+class ReviewedCall:
+    """The call the run's reviewer checks: its tool and arguments, the effect Atlas gives it,
+    the connected account it acts in (None for none), the tool's description, for a call through
+    one of the user's apps or MCP servers that app's own tool (`APP_TOOL`'s shape), and for a
+    command on the cloud computer the command as the reviewer reads a Shell call."""
+
+    tool: str
+    arguments: JsonObject
+    effect: str
+    account: str | None
+    description: str
+    app_tool: JsonObject | None = None
+    command: JsonObject | None = None
+
+
+@dataclass(frozen=True)
+class ReviewAnswer:
+    """What the reviewer said of a call: blocked or not, or `failed` (no verdict after every try),
+    its reason and the sentence Always allow would save (None when it has none), everything it
+    answered as kept, its record among the run's traced calls (`review_id`, `run_id`), and the
+    user's rules, exactly as saved, that decided it (`applied_rules`)."""
+
+    blocked: bool
+    failed: bool
+    reason: str
+    proposed_allow_rule: str | None
+    verdict: JsonObject
+    review_id: str
+    run_id: str | None
+    applied_rules: tuple[str, ...] = ()
+
+
+def review_failed(why: str = REVIEW_FAILED, *, review_id: str | None = None) -> ReviewAnswer:
+    """The answer of a review that gave no verdict (`why`, the user's words): neither blocked nor
+    allowed, so the call comes to the user's card."""
+    running = runs.current.get()
+    return ReviewAnswer(
+        blocked=False,
+        failed=True,
+        reason=why,
+        proposed_allow_rule=None,
+        verdict={"decision": "REVIEW_FAILED", "reason": why},
+        review_id=review_id or uuid.uuid4().hex,
+        run_id=running.id if running else None,
+    )
+
+
+@dataclass(frozen=True)
+class DispatchedCall:
+    """The call dispatch is running, as its tool takes it (no card wording or retry fields), and
+    whether the model asked for the user's approval after a block (`request_approval`)."""
+
+    tool: str
+    arguments: JsonObject
+    asks_approval: bool
 
 
 class LookFailed(Exception):

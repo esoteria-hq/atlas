@@ -7,10 +7,10 @@ import os
 import pkgutil
 import traceback
 
+from atlas.tools.declarations import DeclarationRefused
+
 
 def _cannot_import(name: str, error: BaseException) -> str:
-    from atlas.tools.declarations import DeclarationRefused
-
     spec = importlib.util.find_spec(name)
     file = spec.origin if spec and spec.origin else name
     here = os.path.dirname(__file__)

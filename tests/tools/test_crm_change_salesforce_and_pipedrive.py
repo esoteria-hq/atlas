@@ -1,6 +1,7 @@
 """Requested Salesforce and Pipedrive changes retain each CRM's validation and read-back, over the
 Rolodex pages linking their records."""
 
+from datetime import date
 from typing import Any
 
 import pytest
@@ -70,7 +71,7 @@ def test_salesforce_moves_the_pilot_on_and_its_close_date_in_one_request_when_re
     assert (deal.stage, deal.crm_stage, deal.close) == (
         "negotiating",
         "Negotiation/Review",
-        "2026-11-30",
+        date(2026, 11, 30),
     )
 
 

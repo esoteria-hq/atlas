@@ -296,7 +296,7 @@ class RolodexReadings:
             ensure_folder()
             with contextlib.suppress(Refused):
                 upgrade_rules()
-                carry_over(database, today=local.date())
+                carry_over(database, today=local.date(), now=now)
                 self._carried = True
         waiting = self._checks.tick(local)
         held = self._checks.held()

@@ -79,3 +79,9 @@ it("still fails an em dash in a string with a comment after it", () => {
   expect(passed).toBe(false);
   expect(said).toMatch(/words\trenderer\/app\/Planted\.tsx:1\tem dash/);
 });
+
+it("passes an image the kit lists in the brand folder", () => {
+  const { passed, said } = checkBrand({ "assets/brand/app-icon.png": "png" });
+  expect(said).toContain("on brand");
+  expect(passed).toBe(true);
+});

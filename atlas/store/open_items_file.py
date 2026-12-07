@@ -4,6 +4,7 @@ notes (docs/adr/2026-11-11-open-items-are-records-read-one-at-a-time.md)."""
 import json
 import os
 import re
+import secrets
 import sqlite3
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -28,6 +29,8 @@ SOURCE_PARTS = " · "
 OWN = "atlas"
 _HEADING = re.compile(r"^## (?P<text>.+?)(?: \(id:\s*(?P<id>[0-9a-z-]*)\s*\))?\s*$")
 HEADING_CHARS = 120
+# A Next check due at once: the tool that writes the block resolves it to its own clock's now.
+DUE_NOW = "now"
 REASON_CHARS = 300
 _LINE = re.compile(r"^- (?P<name>[A-Za-z ]+?): ?(?P<value>.*)$")
 _ROW = (
@@ -144,7 +147,7 @@ def write(database: sqlite3.Connection) -> Document:
         (paths.closed_items_file(), document.closed_text),
     ):
         path.parent.mkdir(parents=True, exist_ok=True)
-        staged = path.with_suffix(".md.tmp")
+        staged = path.with_name(f"{path.name}.{secrets.token_hex(8)}.tmp")
         staged.write_text(text, encoding="utf-8")
         os.replace(staged, path)
     return document
@@ -300,7 +303,7 @@ def _next_check(text: str, values: dict[str, Any], zone: tzinfo, now: float) -> 
         return [
             f"Next check is a time ({_WHEN}) or now, with its reason in brackets, or none (why)."
         ]
-    values["check_at"] = moment if moment is not None and moment > now else "now"
+    values["check_at"] = moment if moment is not None and moment > now else DUE_NOW
     return []
 
 

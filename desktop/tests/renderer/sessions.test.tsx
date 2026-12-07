@@ -1,6 +1,6 @@
 // The user's sessions: listed in the rail, started from Home, opened, renamed, found and deleted.
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { MessageRole } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { fakeLayout, scrollPageTo } from "./fake-layout";
@@ -15,7 +15,6 @@ const session = (name: string) => within(group() as HTMLElement).getByRole("butt
 const menuItem = async (title: string, item: "Rename" | "Delete") => {
   const { default: userEvent } = await import("@testing-library/user-event");
   await userEvent.dblClick(screen.getByRole("button", { name: title }));
-  await act(() => new Promise<void>((frame) => requestAnimationFrame(() => frame())));
   await userEvent.click(await screen.findByRole("menuitem", { name: item }));
 };
 
@@ -325,6 +324,45 @@ describe("session titles", () => {
     expect(engine.renames).toEqual([{ session_id: "acme", title: "Acme renewal" }]);
   });
 
+  it.each([
+    ["while its menu is open", true],
+    ["once its rename field is open", false],
+  ])(
+    "the chat a double-click opens arriving %s leaves the rename field focus",
+    async (_, early) => {
+      const engine = new FakeEngine();
+      engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
+      const { user } = await openSessionPage(engine);
+      await screen.findByRole("button", { name: "Acme" });
+      const frames = new Map<number, FrameRequestCallback>();
+      let asked = 0;
+      const ask = vi.spyOn(window, "requestAnimationFrame").mockImplementation((run) => {
+        frames.set(++asked, run);
+        return asked;
+      });
+      const cancel = vi
+        .spyOn(window, "cancelAnimationFrame")
+        .mockImplementation((id) => void frames.delete(id));
+      const arrive = () => {
+        const held = [...frames.values()];
+        frames.clear();
+        act(() => held.forEach((run) => run(performance.now())));
+      };
+
+      try {
+        await user.dblClick(screen.getByRole("button", { name: "Acme" }));
+        if (early) arrive();
+        await user.click(await screen.findByRole("menuitem", { name: "Rename" }));
+      } finally {
+        ask.mockRestore();
+        cancel.mockRestore();
+      }
+      arrive();
+
+      expect(screen.getByRole("textbox", { name: "Rename Acme" })).toHaveFocus();
+    },
+  );
+
   it("Escape leaves a rename without changing anything", async () => {
     const engine = new FakeEngine();
     engine.seed("acme", [["rep", "How is Acme doing?"]]);
@@ -404,6 +442,34 @@ describe("finding sessions in ⌘K", () => {
   });
 });
 
+describe("a session's earlier messages", () => {
+  it("are read once, however often Show earlier is pressed while they come", async () => {
+    const engine = new FakeEngine();
+    const turns = Array.from({ length: 25 }, (_, n): [MessageRole, string][] => [
+      ["rep", `Question ${n}`],
+      ["atlas", `Answer ${n}`],
+    ]).flat();
+    engine.seed("acme", turns, "Acme");
+    const history = engine.handlers["session.history"];
+    const held: (() => void)[] = [];
+    engine.handlers["session.history"] = (params, reply) => {
+      if (params.before == null) history(params, reply);
+      else held.push(() => history(params, reply));
+    };
+    const { user } = await openSessionPage(engine);
+    await user.click(await screen.findByRole("button", { name: "Acme" }));
+    await within(sessionLog()).findByText("Answer 24");
+
+    const earlier = within(sessionLog()).getByRole("button", { name: "Show earlier messages" });
+    await user.click(earlier);
+    await user.click(earlier);
+    await engineDoes(() => held.forEach((answer) => answer()));
+
+    expect(await within(sessionLog()).findByText("Question 0")).toBeInTheDocument();
+    expect(held).toHaveLength(1);
+  });
+});
+
 describe("deleting a session", () => {
   it("the rep deletes a session once they confirm, and it leaves the list", async () => {
     const engine = new FakeEngine();
@@ -445,6 +511,29 @@ describe("deleting a session", () => {
       ).toHaveAttribute("aria-current", "page"),
     );
     expect(group()).toBeNull();
+  });
+
+  it("a deleted open chat is never read again", async () => {
+    const engine = new FakeEngine();
+    engine.seed("acme", [
+      ["rep", "How is Acme doing?"],
+      ["atlas", "Acme renews in March."],
+    ]);
+    const { user } = await openSessionPage(engine);
+    await user.click(await screen.findByRole("button", { name: "How is Acme doing?" }));
+    await waitFor(() => expect(said()).toHaveLength(2));
+
+    await menuItem("How is Acme doing?", "Delete");
+    const before = engine.requests.length;
+    await user.click(screen.getByRole("button", { name: "Delete chat" }));
+    await waitFor(() => expect(group()).toBeNull());
+    await engineDoes(() => undefined);
+
+    const after = engine.requests
+      .slice(before)
+      .filter((request) => JSON.stringify(request.params ?? {}).includes("acme"))
+      .map((request) => request.method);
+    expect(after).toEqual(["session.delete"]);
   });
 
   it("a session Atlas is still answering stays, and a toast says why", async () => {

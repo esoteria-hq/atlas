@@ -29,7 +29,7 @@ SIZES: Mapping[str, str] = {
 # The most pictures one call takes as references, and the most bytes each may be (OpenAI's limits).
 MOST_REFERENCES = 16
 MOST_REFERENCE_BYTES = 50 * 1024 * 1024
-REFERENCE_TYPES = frozenset({"image/png", "image/jpeg", "image/webp"})
+REFERENCE_TYPES = ("image/png", "image/jpeg", "image/webp")
 
 _TOKENS_PER_RATE = 1_000_000
 # A picture takes a few minutes at most.

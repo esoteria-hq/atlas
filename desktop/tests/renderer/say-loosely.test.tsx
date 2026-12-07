@@ -6,7 +6,7 @@ import type { PageAnswer, PageRef } from "../../src/renderer/api/page-ask";
 import { hidePhrases, phraseOf, showPhrases } from "../../src/renderer/store/say";
 import { FakeEngine } from "./fake-engine";
 import { CALENDAR_SUGGESTS } from "./atlas-suggests";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow, railTo, undoRunsOut } from "./open-main-window";
 import { NOW } from "./people-fixtures";
 import { WEEK } from "./rolodex-week";
 
@@ -53,8 +53,6 @@ async function withAChange() {
   await showChange();
   return { ...page, engine };
 }
-
-const undoRunsOut = () => act(() => vi.advanceTimersByTimeAsync(5_100));
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });

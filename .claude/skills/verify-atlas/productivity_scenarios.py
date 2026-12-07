@@ -15,6 +15,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 import card_tour  # beside this file, on the path as the script's own folder
+import held_rewrite  # beside this file, on the script's path
 import pay_tags  # beside this file, on the script's path
 import productivity_briefs  # beside this file, on the script's path
 import productivity_checks  # beside this file, on the script's path
@@ -29,16 +30,22 @@ from atlas import config, paths
 from atlas.api import app as engine_app
 from atlas.api.background_loops import NotStopped
 from atlas.document_models import DocumentSpec, Generated, Verification
+from atlas.harness import routine_reading
 from atlas.integrations import document_runtime
 from atlas.store import approvals, forget_everything, published_files, sessions
 from atlas.store.db import connect
 from atlas.store.forgetting import Forgetting, Phase, Step
 from tests.fakes.fake_google import FakeGoogle
-from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
+from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, prompt_sent
 from tests.fakes.google_calendar import Event
 from tests.fakes.google_data import Mail
 from tests.fakes.office_pages import pdf_of
-from tests.fakes.side_calls import is_app_act_call, is_side_call, is_title_call
+from tests.fakes.side_calls import (
+    is_app_act_call,
+    is_side_call,
+    is_title_call,
+    routine_reading_reply,
+)
 
 
 class Scripted(Protocol):
@@ -56,6 +63,7 @@ class Scripted(Protocol):
     forget_hold: Hold | None
     brief_hold: Hold | None
     check_hold: Hold | None
+    rewrite_hold: Hold | None
     forget_refused: bool
 
 
@@ -99,18 +107,22 @@ def _figure_said(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
     return {"queued": f"the next card words read as a figure of {given['amount']}"}
 
 
+def _routine_read(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
+    """The next routine sentence New routine sends reads as `given`'s fields (`name`, `task`,
+    `description`, `schedule`, `schedule_said`), as the model's reading of it would: the reading
+    is scripted, what the composer and the engine do with it is not."""
+    read = ("name", "task", "description", "schedule", "schedule_said")
+    fixture.model.reply(
+        routine_reading_reply(**{field: given[field] for field in read if field in given}),
+        when=lambda body: prompt_sent(body).startswith(routine_reading.INSTRUCTIONS),
+    )
+    return {"queued": f"the next routine sentence read as {given.get('schedule_said')}"}
+
+
 def _edit_waiting_email(_fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
     """A second client changes persisted content without delivering an event to this UI."""
     with closing(connect()) as database:
-        waiting = [
-            card
-            for card in approvals.waiting_cards(database)
-            if card.kind == "email.send"
-            and (not given.get("card_id") or card.id == given["card_id"])
-        ]
-        if len(waiting) != 1:
-            raise ValueError("Choose exactly one waiting email for the stale-screen fault.")
-        before = waiting[0]
+        before = held_rewrite.the_waiting_email(database, given)
         changed = approvals.revise(
             database,
             before.id,
@@ -476,6 +488,40 @@ def _held_contacts(_fixture: Scripted) -> dict[str, object]:
     return {"session": session, "title": "Contacts to add"}
 
 
+# The routine `chat-routine` saves, and what each of its runs reports.
+COLD_DEALS = {
+    "name": "Deals gone cold",
+    "instruction": "Tell me which open deals went quiet this week.",
+    "schedule": "0 9 * * 1",
+}
+COLD_DEALS_RESULT = "Two deals went quiet this week: Globex renewal and Contoso expansion."
+
+
+def _chat_routine(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
+    """The next chat run that holds `asked` saves the routine `COLD_DEALS` there, as a chat makes
+    one (writing-routines, then UpdateRoutine), so its runs come from that chat; each of its runs
+    reports `COLD_DEALS_RESULT`: `{"asked": "Every Monday tell me which deals went cold"}`."""
+    asked = str(given["asked"])
+
+    def in_the_chat(body: dict[str, Any]) -> bool:
+        return not is_side_call(body) and asked in json.dumps(body.get("input"))
+
+    def its_run(body: dict[str, Any]) -> bool:
+        said = json.dumps(body)
+        return COLD_DEALS["instruction"] in said and asked not in said and not is_side_call(body)
+
+    fixture.model.reply(ToolCall("Skill", {"name": "writing-routines"}), when=in_the_chat)
+    fixture.model.reply(
+        ToolCall("UpdateRoutine", {"action": "create", **COLD_DEALS}), when=in_the_chat
+    )
+    fixture.model.reply(
+        "Saved: every Monday I'll tell you which deals went cold.", when=in_the_chat
+    )
+    for _ in range(3):
+        fixture.model.reply(COLD_DEALS_RESULT, when=its_run)
+    return {"saves": COLD_DEALS["name"], "asked": asked}
+
+
 def _chat_reply(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
     """The next run whose conversation holds `asked` answers `text`, whenever its call comes (a
     chat held on the model calls it only once it carries on):
@@ -517,12 +563,21 @@ SCENARIOS: dict[str, Scenario] = {
     "clock": _clock,
     # The next words said over a lit card read as the user's figure: `{"amount": 30000}`.
     "figure-said": _figure_said,
+    # The next routine sentence read as these fields: `{"name": …, "task": …, "schedule": …}`.
+    "routine-read": _routine_read,
     # The next chat run that holds the words answers with the text: `{"asked": …, "text": …}`.
     "chat-reply": _chat_reply,
     # The next chat run that holds the words says the text and asks the question, waiting on the
     # user: `{"asked": …, "text": …, "question": …}`.
     "chat-question": _chat_question,
+    # The next chat run that holds the words saves a routine there, whose runs report a result:
+    # `{"asked": …}`.
+    "chat-routine": _chat_routine,
     "edit-waiting-email": _edit_waiting_email,
+    # The next card words read as "make it shorter", and that email's rewrite waits:
+    # `{"card_id": …}`, then `release-rewrite`.
+    "rewrite-held": held_rewrite.hold,
+    "release-rewrite": _alone(held_rewrite.release),
     # What a send's card shows while it goes, when Gmail fails it, and a second card for one
     # email.
     "newer-email": _alone(_newer_email),
@@ -539,7 +594,7 @@ SCENARIOS: dict[str, Scenario] = {
     "refuse-send-to": _refuse_send_to,
     # Calendar refusing new events, for a meeting change that fails.
     "refuse-invites": _refuse_invites,
-    # A meeting later today, untitled if asked (ESO-168's Start something line).
+    # A meeting later today, untitled if asked (for a Start something line).
     "meeting-today": _meeting_today,
     # A send Gmail took whose answer was lost and whose search lists it late.
     "gmail-lists-late": _alone(_gmail_lists_late),

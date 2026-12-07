@@ -19,7 +19,7 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation, prompt_sent
 from tests.fakes.google_calendar import Event
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 TOPICS_THEN_NEXT_STEPS = """\
 **Pilot Scope**
@@ -172,11 +172,7 @@ def test_a_write_up_run_drafts_its_follow_up_to_a_card_that_sends_nothing(
     )
 
     assert "error" not in answer(fake_openai, "draft")
-    end = time.monotonic() + HANG_GUARD
-    while not (cards := rpc.call("approval.list")["cards"]):
-        assert time.monotonic() < end, "the follow-up's card never came"
-        time.sleep(0.05)
-    [card] = cards
+    [card] = until(lambda: rpc.call("approval.list")["cards"])
     assert "priya@northwind.com" in json.dumps(card)
     assert not [r for r in fake_google.requests[sent_before:] if r.url.path.endswith("/send")]
 
