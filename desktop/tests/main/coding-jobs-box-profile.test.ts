@@ -133,8 +133,44 @@ describe("a coding job's box profile", () => {
       expect(lastWrite("deny", `(literal "${common}/packed-refs")`), held.join()).toBeGreaterThan(
         writable,
       );
-      expect(lines.join("\n")).not.toContain(`${common}/packed-refs.lock`);
+      for (const line of lines.filter((each) => each.includes(`${common}/packed-refs.lock`))) {
+        expect(line).toContain(`(require-not (literal "${common}/packed-refs.lock"))`);
+      }
     }
+  });
+
+  it("makes no lock at the top of the project's git folder but packed-refs' and shallow's, which the job's own git takes, nor in another worktree's folder", () => {
+    const common = `${home}/code/billing/.git`;
+    const admin = `${common}/worktrees/repo`;
+    const lines = jobBoxProfile({
+      folder,
+      home,
+      accountHome: home,
+      atlasFolders: [],
+      programs: [],
+      temp: "/private/var/folders/xy/T",
+      ownTemp: "/private/tmp/atlas-0123456789ab",
+      agent: "atlas",
+      project: { checkout: `${home}/code/billing`, common, admin, held: [] },
+    }).split("\n");
+    const lastWrite = (rule: string, filter: string) =>
+      lines.reduce(
+        (last, line, at) =>
+          line.startsWith(`(${rule} file-write* `) && line.includes(filter) ? at : last,
+        -1,
+      );
+    const writable = lastWrite("allow", `(subpath "${common}")`);
+    const at = (regex: string) => lastWrite("deny", regex);
+
+    const topLocks = at(`(regex #"^${common.replace(/\./g, "\\.")}/[^/]+\\.lock$")`);
+
+    expect(topLocks).toBeGreaterThan(writable);
+    for (const kept of ["packed-refs.lock", "shallow.lock"]) {
+      expect(lines[topLocks]).toContain(`(require-not (literal "${common}/${kept}"))`);
+    }
+    const others = at("[^/]+\\.lock");
+    expect(lines[others]).toContain("/worktrees");
+    expect(lines[others]).toContain(`(require-not (subpath "${admin}"))`);
   });
 
   it("makes no link anywhere in the project's git folder, which git outside would append a reflog through", () => {

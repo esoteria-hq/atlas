@@ -320,6 +320,23 @@ describe.runIf(process.platform === "darwin")(
       expect(existsSync(join(folder, "state", "stolen"))).toBe(false);
     });
 
+    it("leaves no lock that would keep the user's git from staging, committing or changing settings, but takes packed-refs' and its own", () => {
+      const blocking = [
+        ...["index.lock", "config.lock", "HEAD.lock", "ORIG_HEAD.lock"].map((name) =>
+          join(common, name),
+        ),
+        ...["HEAD.lock", "index.lock"].map((name) => join(theirAdmin, name)),
+      ];
+      const tries = blocking.map((path) => [path, boxed(`: > '${path}'`).status] as const);
+      const taken = [join(common, "packed-refs.lock"), join(admin, "index.lock")].map(
+        (path) => [path, boxed(`: > '${path}' && rm '${path}'`).status] as const,
+      );
+
+      for (const [path, status] of tries) expect(status, path).not.toBe(0);
+      for (const path of blocking) expect(existsSync(path), path).toBe(false);
+      for (const [path, status] of taken) expect(status, path).toBe(0);
+    });
+
     it("writes nothing in the user's checkout, their uncommitted work kept", () => {
       const tries = [
         `echo changed > '${join(project, "login.py")}'`,
