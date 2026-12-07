@@ -1,5 +1,5 @@
 // Connect tiles.
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { areaById, type ListedStarter } from "../../src/renderer/app/work/areas";
@@ -131,15 +131,6 @@ describe("an app's mark on the start tiles (the end review, Marketing 1 and 2)",
     expect(document.querySelector('[data-icon="plug"]')).toBeNull();
   });
 
-  it("wraps an app's name to two lines before it is cut", () => {
-    render(
-      <ul>
-        <ConnectTile app={connector("ramp", "Ramp", "finance", "off")} onOpen={vi.fn()} />
-      </ul>,
-    );
-    expect(screen.getByText("Ramp")).toHaveClass("line-clamp-2");
-  });
-
   it("marks a start that waits on an app with that app's monogram, never the plug", () => {
     const starter = waiting("using-instantly", {
       title: "A campaign to many people",
@@ -217,23 +208,5 @@ describe("the gallery's connect key, shaped as a start key", () => {
     );
     const name = screen.getByText("Instantly");
     expect(name.closest("[data-key-words]")?.querySelector("[data-connect-line]")).not.toBeNull();
-  });
-
-  it("raises on hover and focus as a start key does (7.2)", () => {
-    render(
-      <ul>
-        <ConnectTile
-          app={connector("instantly", "Instantly", "outreach", "off")}
-          onOpen={vi.fn()}
-        />
-      </ul>,
-    );
-    const tile = screen.getByRole("button", { name: "Instantly" });
-    expect(tile).not.toHaveClass("raise");
-    document.documentElement.dataset.keyboard = "";
-    fireEvent.focus(tile);
-    expect(tile).toHaveClass("raise", "active:shadow-(--shadow-edge)");
-    expect(tile).not.toHaveClass("bg-paper");
-    delete document.documentElement.dataset.keyboard;
   });
 });

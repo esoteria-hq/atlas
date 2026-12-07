@@ -4,39 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal, cast
 
-from cloud_computer.credential_fields import CONTROLS, IDENTITY, NON_INPUT
+from cloud_computer.page_scripts import method
 
 if TYPE_CHECKING:
     from cdp_use import CDPClient
 
-_CHECK = (
-    (
-        "function() {\n"
-        + IDENTITY
-        + """
- function check(root) {
-  let verdict = 'no';
-  for (const node of root.querySelectorAll('*')) {
-   if (node.shadowRoot) {
-    const nested = check(node.shadowRoot);
-    if (nested === 'yes') return 'yes';
-    if (nested === 'unknown') verdict = 'unknown';
-   }
-   if (!node.matches('__CONTROLS__')) continue;
-   if (node.matches('__NON_INPUT__') && !node.hasAttribute('data-secret')) continue;
-   if (!String(node.value || node.textContent || '').length) continue;
-   if (protectedField(node)) return 'yes';
-   if (!fieldName(node) && node.type !== 'search' && node.getAttribute('role') !== 'searchbox')
-    verdict = 'unknown';
-  }
-  return verdict;
- }
- return check(this);
-}"""
-    )
-    .replace("__CONTROLS__", CONTROLS)
-    .replace("__NON_INPUT__", NON_INPUT)
-)
+_CHECK = method("closedRootCheck", "credential_fields.js", "credentials.js")
 
 
 def roots(node: object, *, frames: bool = True) -> set[int]:

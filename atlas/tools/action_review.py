@@ -7,7 +7,7 @@ from typing import cast
 
 from atlas.approvals import approvals, messaging_receipts, result_links
 from atlas.authority import AuthorityChanged, guarded
-from atlas.devices.devices import Devices, NotAnswered, Refused
+from atlas.devices.devices import NotAnswered, Refused
 from atlas.store import action_reviews, read_names, returned_cards, stackless_campaigns
 from atlas.store.approvals import Card, create_card, finish
 from atlas.store.connections import find_connection
@@ -105,7 +105,7 @@ def _said(name: str, args: JsonObject, atlas_mailboxes: bool, about: str = "") -
 
 def _mac_named(args: JsonObject, context: ToolContext) -> str:
     device_id = args.get("machineId")
-    if not isinstance(device_id, str) or not isinstance(context.devices, Devices):
+    if not isinstance(device_id, str) or context.devices is None:
         return ""
     on_line = [
         d for c in ("obsidian", "apple_notes", "mac_files") for d in context.devices.switched_on(c)
@@ -268,13 +268,13 @@ async def _prepare_note(args: JsonObject, context: ToolContext) -> str:
     from atlas.tools.apple_notes import writing
 
     devices = context.devices
-    on_line = devices.switched_on("apple_notes") if isinstance(devices, Devices) else []
+    on_line = devices.switched_on("apple_notes") if devices is not None else ()
     if not on_line:
         return tool_error("No Mac with Apple Notes is connected.")
     context = replace(context, reviewed_device_id=on_line[0].device_id)
     if writing(args) != "append":
         return propose("MacWriteNotes", args, context, account=on_line[0].name)
-    assert isinstance(devices, Devices)
+    assert devices is not None
     if not isinstance(args.get("text"), str) or not str(args["text"]).strip():
         return tool_error("Say what to add to the note: text is required.")
     try:
@@ -327,7 +327,7 @@ def _prepare_command(name: str, args: JsonObject, context: ToolContext) -> str:
     if refusal is not None:
         return tool_error(floor.COMPUTER_COMMAND_REFUSED[refusal])
     devices = context.devices
-    on_line = devices.switched_on("mac_commands") if isinstance(devices, Devices) else []
+    on_line = devices.switched_on("mac_commands") if devices is not None else ()
     takes = TAKES_CODING_JOBS if name == "CodingAgent" else ()
     device = chosen_computer(args, context, preferring=takes)
     chosen = next((d for d in on_line if d.device_id == device), None)
@@ -350,7 +350,7 @@ async def _prepare_mac_file(name: str, args: JsonObject, context: ToolContext) -
             return prepared
         args = prepared
     devices = context.devices
-    on_line = devices.switched_on("mac_files") if isinstance(devices, Devices) else []
+    on_line = devices.switched_on("mac_files") if devices is not None else ()
     named = args.get("machineId")
     chosen = (
         next((d for d in on_line if d.device_id == named), None)

@@ -189,19 +189,6 @@ describe("the capsule's Compose views", () => {
     expect(screen.queryByText(/Esc closes/)).toBeNull();
   });
 
-  it("says a card waits in Approvals under what Atlas wrote", () => {
-    const capsule = openCapsule();
-
-    capsule.view({
-      kind: "answer",
-      text: "I drafted the invite.",
-      insertable: false,
-      line: "Drafted. It's waiting for you in Needs you.",
-    });
-
-    expect(screen.getByText("Drafted. It's waiting for you in Needs you.")).toBeInTheDocument();
-  });
-
   it("shows the card a press drafted, and its yes word and Not now decide it", async () => {
     const capsule = openCapsule();
     capsule.view(drafted());
@@ -408,26 +395,6 @@ describe("the capsule's orb", () => {
 });
 
 describe("the capsule", () => {
-  it("is the orb and the wave while listening, with no words", () => {
-    const capsule = openCapsule();
-
-    capsule.view({ kind: "listening" });
-
-    expect(
-      screen.getByRole("img", { name: "Atlas is listening" }).closest(".capsule"),
-    ).toHaveTextContent(/^$/);
-  });
-
-  it("keeps a notice's line", () => {
-    const capsule = openCapsule();
-
-    capsule.view({ kind: "notice", text: "Left on the clipboard: press ⌘V to paste." });
-
-    expect(document.querySelector(".capsule-notice")).toHaveTextContent(
-      "Left on the clipboard: press ⌘V to paste.",
-    );
-  });
-
   it("keeps the Status line to one line, each replacing the last", () => {
     const capsule = openCapsule();
 

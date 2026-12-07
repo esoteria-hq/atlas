@@ -2,7 +2,8 @@
 """A stand-in for Codex: `codex app-server`, JSON-RPC lines as Codex's app server speaks them, and
 `codex login --device-auth`. A key holding "refused" gets OpenAI's 401 for a minute; a message
 holding SLOW starts a long command a later turn joins, CRASH dies mid-turn once `$HOME/fake-crash`
-appears; the device sign-in waits for `$CODEX_HOME/fake-device-approved`. As Codex's app server
+appears, and with `$HOME/fake-dies-at-once` the app server exits before it answers anything; the
+device sign-in waits for `$CODEX_HOME/fake-device-approved`. As Codex's app server
 does, it never reads a key from its environment, fails a thread started before its sign-in
 completed, and fails resuming a thread it never started.
 """
@@ -232,6 +233,8 @@ def main() -> int:
     if arguments[:2] == ["login", "--device-auth"]:
         return device_sign_in(home)
     assert arguments[0] == "app-server", arguments
+    if (Path(os.environ["HOME"]) / "fake-dies-at-once").exists():
+        return 1
     settings = dict(
         arguments[at + 1].split("=", 1) for at, flag in enumerate(arguments) if flag == "-c"
     )

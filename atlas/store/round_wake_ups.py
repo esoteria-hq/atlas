@@ -9,6 +9,7 @@ from typing import Literal, cast
 from atlas.store import open_items, rounds, sessions, tasks, waits
 from atlas.store.lifecycles import TASKS
 from atlas.store.observations import Observation
+from atlas.work_areas import WorkArea
 
 SOURCE = "atlas.round"
 WHY_CHARS = 1000
@@ -51,9 +52,11 @@ def observation(
     now: float,
     *,
     card: str | None = None,
+    area: WorkArea | None = None,
 ) -> Observation:
     """The finding as the observation its Wake-up is admitted under, versioned by the run and the
-    item, so a round or a tidy-up starts one Wake-up an item."""
+    item, so a round or a tidy-up starts one Wake-up an item; `area` when an area's Tune check
+    found it."""
     connection_id, thread = thread_of(item, sources)
     return Observation(
         SOURCE,
@@ -74,6 +77,7 @@ def observation(
                 for each in sources
             ],
             **({"card": card} if card else {}),
+            **({"area": area} if area else {}),
         },
         by.origin,
     )

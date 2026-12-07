@@ -19,6 +19,7 @@ from atlas.store.db import connect
 from atlas.tools.registry import ToolContext, capability_line
 from atlas.tools.toolsets import BROWSER_ASK_USER, tools_in
 from tests.api.cloud_computers import name_cloud_computer
+from tests.fakes.fake_cloud_computer import Unasked
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_hubspot import FakeHubSpot
 from tests.fakes.fake_mcp_vendor import FakeMcpVendor
@@ -72,7 +73,7 @@ def _context(
         database,
         providers=providers,
         devices=devices or Devices(database),
-        cloud_computer=object(),
+        cloud_computer=Unasked(),
     )
 
 

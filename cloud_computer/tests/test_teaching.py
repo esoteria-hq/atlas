@@ -261,6 +261,18 @@ def test_a_demonstration_a_crash_left_recording_is_dropped_at_start_and_atlas_ho
     assert sorted(p.name for p in folder.iterdir()) == ["state.json"]
 
 
+def test_a_demonstration_whose_recorder_died_reads_as_cut_short_and_the_user_keeps_its_task(
+    tmp_path: Path,
+) -> None:
+    browsers, teaching = _with_browsers(tmp_path)
+    _recording(teaching, browsers)
+
+    answer = _status(teaching)
+
+    assert (answer.status, answer.partial) == ("captured", True), answer
+    assert answer.control is not None and answer.control.holder == USER, answer.control
+
+
 def test_a_take_over_the_user_pressed_during_a_demonstration_outlasts_the_restart(
     tmp_path: Path,
 ) -> None:

@@ -10,6 +10,9 @@ from browser_use import BrowserProfile, BrowserSession
 from browser_use.browser._cdp_timeout import TimeoutWrappedCDPClient
 from browser_use.browser.session import CDPSession
 from browser_use.browser.session_manager import SessionManager
+from browser_use.dom.enhanced_snapshot import (  # pyright: ignore[reportMissingTypeStubs] - browser_use ships no type stubs
+    REQUIRED_COMPUTED_STYLES,
+)
 from browser_use.dom.serializer.clickable_elements import (  # pyright: ignore[reportMissingTypeStubs] - browser_use ships no type stubs
     ClickableElementDetector,
 )
@@ -194,6 +197,7 @@ class ReadySession(BrowserSession):
 
 
 def session_for(cdp_url: str, downloads: Path) -> ReadySession:
+    _snapshots_read_struck_text()
     return ReadySession(
         cdp_url=cdp_url,
         browser_profile=BrowserProfile(
@@ -203,6 +207,13 @@ def session_for(cdp_url: str, downloads: Path) -> ReadySession:
             downloads_path=downloads,
         ),
     )
+
+
+def _snapshots_read_struck_text() -> None:
+    """Every snapshot node, frames and shadow roots among them, carries whether its text is struck
+    through (`browser_region_tree`): a crossed-out price isn't the price."""
+    if "text-decoration-line" not in REQUIRED_COMPUTED_STYLES:
+        REQUIRED_COMPUTED_STYLES.append("text-decoration-line")
 
 
 async def stop_for_good(*buses: Any) -> None:

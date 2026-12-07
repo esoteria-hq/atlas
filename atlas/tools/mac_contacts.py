@@ -5,7 +5,7 @@ import json
 from typing import Any
 
 from atlas import phone_numbers
-from atlas.devices.devices import Devices, NotAnswered, Refused
+from atlas.devices.devices import NotAnswered, Refused
 from atlas.tools.arguments import count, text
 from atlas.tools.on_the_mac import ask_mac
 from atlas.tools.registry import JsonObject, OnTheMac, ToolContext, register, tool_error
@@ -33,7 +33,7 @@ async def mac_people(context: ToolContext, query: str, limit: int) -> tuple[list
     """The people in Contacts on the Mac that has it switched on, for `contacts_find`, and why
     there are none when it couldn't say (empty when no Mac has Contacts on)."""
     devices = context.devices
-    if not isinstance(devices, Devices) or not devices.switched_on("mac_contacts"):
+    if devices is None or not devices.switched_on("mac_contacts"):
         return [], ""
     try:
         answered = await devices.ask(

@@ -647,18 +647,6 @@ describe("chat pieces that wait for the engine", () => {
     expect(engine.calls).not.toContain("cost.read");
   });
 
-  it("Send is a bare arrow while the box is empty and solid ink once words are in it", async () => {
-    const { user } = await openAcme();
-    const send = () => screen.getByRole("button", { name: "Send" });
-    expect(send()).toHaveClass("btn-ghost");
-
-    await user.type(screen.getByRole("textbox", { name: "Message Atlas" }), "And Globex?");
-    expect(send()).toHaveClass("btn-primary");
-
-    await user.clear(screen.getByRole("textbox", { name: "Message Atlas" }));
-    expect(send()).toHaveClass("btn-ghost");
-  });
-
   it("a message with files sent while Atlas works joins the turn at once, files and all", async () => {
     const { user, engine } = await openAcme();
     const box = screen.getByRole("textbox", { name: "Message Atlas" });

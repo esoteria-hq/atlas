@@ -229,7 +229,7 @@ def test_a_folders_tests_keep_its_fixtures_whatever_order_their_files_are_named_
 
 def test_a_waiting_check_says_what_holds_the_lock_then_runs(tmp_path: Path) -> None:
     work = scratch(tmp_path)
-    write(work, "docs/notes.md", "A note.\n")
+    write(work, "tests/test_a.py", "def test_one() -> None:\n    assert 1 + 1 == 2\n")
     with holding(lock_path(work), "the other worktree's push"):
         check = subprocess.Popen(
             ["scripts/check", "changed"],
@@ -245,6 +245,30 @@ def test_a_waiting_check_says_what_holds_the_lock_then_runs(tmp_path: Path) -> N
         assert check.poll() is None
     rest, _ = check.communicate(timeout=HANG_GUARD)
     assert check.returncode == 0, first + rest
+
+
+def test_docs_checks_finish_while_another_worktree_holds_the_lock(tmp_path: Path) -> None:
+    work = scratch(tmp_path)
+    write(work, "docs/notes.md", "A note.\n")
+    with (
+        holding(lock_path(work), "the other worktree's push"),
+        subprocess.Popen(
+            ["scripts/check", "changed"],
+            cwd=work,
+            env=env(),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        ) as check,
+    ):
+        assert check.stdout is not None
+        first = check.stdout.readline()
+        if "waiting for" in first:
+            check.terminate()
+            pytest.fail(first)
+        out, _ = check.communicate(timeout=HANG_GUARD)
+        assert check.returncode == 0, out
+        assert "passed (change rules, docs)" in first + out
 
 
 def test_a_docs_only_change_runs_only_the_text_checks() -> None:

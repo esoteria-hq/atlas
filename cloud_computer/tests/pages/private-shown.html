@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Confirm your card</title></head>
+<body>
+  <h1>Confirm your card</h1>
+  <form>
+    <label for="code">Security code</label> <input id="code" name="code">
+    <label for="copy">Reference</label> <input id="copy" name="copy">
+    <p id="said"></p>
+    <button type="button" id="inside">Show it inside other words</button>
+    <button type="button" id="whole">Copy it whole</button>
+    <button type="button" id="grouped">Show it grouped</button>
+    <button type="button" id="after">Show it after a digit</button>
+    <button type="button" id="before">Show it before a digit</button>
+  </form>
+  <script>
+    const field = (id) => document.getElementById(id);
+    const moved = (shown) => () => {
+      shown(field("code").value);
+      field("code").value = "";
+    };
+    field("inside").onclick = moved((value) => { field("said").textContent = `Order 1${value}0 placed`; });
+    field("whole").onclick = moved((value) => { field("copy").value = value; });
+    const grouped = (value) => value.replace(/(\d{4})(?=\d)/g, "$1 ");
+    field("grouped").onclick = moved((value) => { field("said").textContent = `Card ${grouped(value)}`; });
+    field("after").onclick = moved((value) => { field("said").textContent = `Card 1${grouped(value)}`; });
+    field("before").onclick = moved((value) => { field("said").textContent = `Card ${grouped(value)}9`; });
+  </script>
+</body>
+</html>

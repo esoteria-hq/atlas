@@ -264,17 +264,21 @@ class Transfers:
         )
         self._save()
 
+    def _discard_unowned(self, guid: str, state: object) -> None:
+        """Bytes no row will finish (the user's own during Take over, one past capacity) would
+        otherwise stay in downloads, which every command of the task can read."""
+        if state in ("canceled", "completed"):
+            discard(self.downloads, guid)
+
     def _progress(self, info: dict[str, Any]) -> None:
         guid = str(info.get("guid", ""))
         state = info.get("state")
         row = self._rows.get(guid)
         if row is None or row.state != "progressing":
-            if state in ("canceled", "completed"):
-                discard(self.downloads, guid)
+            self._discard_unowned(guid, state)
             return
         if not self._automation_allowed() or self._control_epoch() != self._owners.get(guid):
-            if state in ("canceled", "completed"):
-                discard(self.downloads, guid)
+            self._discard_unowned(guid, state)
             self._rows[guid] = row.model_copy(
                 update={
                     "state": "unknown",

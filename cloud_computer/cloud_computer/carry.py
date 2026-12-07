@@ -46,8 +46,7 @@ def carry_at(source: int, name: str, target: int) -> None:
         os.replace(temporary, name, src_dir_fd=target, dst_dir_fd=target)
         os.fsync(target)
     except BaseException:
-        with suppress(OriginalLeft):
-            _remove(target, temporary, temporary)
+        _discard_partial(target, temporary)
         raise
     _remove(source, name, name)
 
@@ -69,10 +68,15 @@ def carry_file(source: Path, named: Path, temporary: Path) -> None:
             os.replace(temporary.name, named.name, src_dir_fd=staging, dst_dir_fd=target)
             os.fsync(target)
         except BaseException:
-            with suppress(OriginalLeft):
-                _remove(staging, temporary.name, temporary.name)
+            _discard_partial(staging, temporary.name)
             raise
         os.unlink(source.name, dir_fd=origin)
+
+
+def _discard_partial(folder: int, temporary: str) -> None:
+    """The half-made copy removed as far as it goes: the copy's own failure is what to report."""
+    with suppress(OriginalLeft):
+        _remove(folder, temporary, temporary)
 
 
 @contextmanager

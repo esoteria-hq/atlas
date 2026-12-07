@@ -10,10 +10,12 @@ import re
 import time
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractContextManager
-from typing import Literal
+from dataclasses import dataclass
+from typing import Any, Literal
 
 from cloud_computer.contracts import CheckoutCard, CheckoutOutcome, Page
-from cloud_computer.private_fill import FIELD_HELPERS, LeftSite, Typing, UnloggedPage, type_in
+from cloud_computer.page_scripts import called
+from cloud_computer.private_fill import LeftSite, Typing, UnloggedPage, type_in
 
 NO_FIELDS = (
     "Atlas couldn't find the card fields on this checkout, so nothing was typed or paid: "
@@ -45,7 +47,8 @@ _ECHOED = (
 )
 _SETTLED_SECONDS = 2.0
 _POLL_SECONDS = 0.25
-_LIST = -2
+# The browser's maxLength for a field without a limit.
+_ANY_LENGTH = -1
 _FIELD_NAMES = {
     "number": "card number",
     "exp": "expiry",
@@ -56,135 +59,23 @@ _FIELD_NAMES = {
 }
 
 
-_FIND = (
-    "(billing) => {"
-    + FIELD_HELPERS
-    + """
-  const all = roots(document, []);
-  for (const root of all)
-    for (const old of root.querySelectorAll('[data-atlas-fill]'))
-      old.removeAttribute('data-atlas-fill');
-  const skip = /^(hidden|submit|button|checkbox|radio|image|reset|file|password)$/i;
-  const fields = [];
-  for (const root of all) for (const node of root.querySelectorAll('input, select')) {
-    if (node.disabled || node.readOnly || !node.getClientRects().length) continue;
-    if (node.tagName === 'INPUT' && skip.test(node.type)) continue;
-    fields.push(node);
-  }
-  const tokens = (node) => String(node.getAttribute('autocomplete') || '').toLowerCase()
-    .split(/\\s+/);
-  const says = (node) => [node.name, node.id, node.getAttribute('aria-label'), node.placeholder,
-    ...[...(node.labels || [])].map((label) => label.textContent)].join(' ');
-  const card = {
-    number: (s) => /card.?(number|num|no\\b)|cardnumber|cc-?num/i.test(s),
-    cvc: (s) => /cvc|cvv|cvn|csc|security.?code|card.?code|verification/i.test(s),
-    exp_month: (s) => /exp/i.test(s) && /month/i.test(s),
-    exp_year: (s) => /exp/i.test(s) && /year/i.test(s),
-    exp: (s) => /expir|exp.?date|card.?exp|mm.{0,3}yy/i.test(s) && !/month|year/i.test(s),
-    name: (s) => /name.?on.?card|card.?holder|cc-?name/i.test(s),
-  };
-  const autocomplete = {number: 'cc-number', cvc: 'cc-csc', exp_month: 'cc-exp-month',
-    exp_year: 'cc-exp-year', exp: 'cc-exp', name: 'cc-name'};
-  const address = {line1: 'address-line1', line2: 'address-line2', city: 'address-level2',
-    region: 'address-level1', postal_code: 'postal-code', country: 'country'};
-  const found = {};
-  const claim = (role, field) => {
-    field.setAttribute('data-atlas-fill', role);
-    found[role] = field.tagName === 'SELECT' ? -2 : field.maxLength;
-  };
-  for (const [role, token] of Object.entries(autocomplete)) {
-    const field = fields.find((f) => !f.hasAttribute('data-atlas-fill')
-      && tokens(f).includes(token));
-    if (field) claim(role, field);
-  }
-  for (const [role, test] of Object.entries(card)) {
-    if (found[role]) continue;
-    const field = fields.find((f) => !f.hasAttribute('data-atlas-fill') && test(says(f)));
-    if (field) claim(role, field);
-  }
-  if (billing) for (const [role, token] of Object.entries(address)) {
-    const field = fields.find((f) => !f.hasAttribute('data-atlas-fill')
-      && tokens(f).some((t) => t === token || (token === 'country' && t === 'country-name'))
-      && !tokens(f).includes('shipping') && (f.tagName === 'SELECT' || !f.value));
-    if (field) claim('billing_' + role, field);
-  }
-  return JSON.stringify(found);
-}"""
-)
-
-_CHOOSE = (
-    "(role, wanted) => {"
-    + FIELD_HELPERS
-    + """
-  const field = marked(role);
-  if (!field) return 'no';
-  const names = JSON.parse(wanted).map((name) => name.toLowerCase());
-  const option = [...field.options].find((option) =>
-    names.includes(option.value.trim().toLowerCase())
-    || names.includes(option.text.trim().toLowerCase()));
-  if (!option) return 'no';
-  setValue(field, option.value);
-  return 'yes';
-}"""
-)
-
-_REFUSAL = (
-    "declin|fail|error|invalid|incorrect|insufficient|unable|denied|rejected|expired|"
-    "not.{0,20}(processed|authori[sz]ed|accepted)"
-)
-_DONE = (
-    "thank you|thanks for your (order|purchase)|order (is )?(confirmed|placed|complete)|"
-    "order (number|#|no)|confirmation (number|#)|"
-    "payment (successful|received|complete|confirmed)|purchase (complete|confirmed|successful)|"
-    "receipt"
-)
-_OUTCOME = (
-    "() => {"
-    + FIELD_HELPERS
-    + """
-  const refusal = new RegExp("""
-    + json.dumps(_REFUSAL)
-    + """, 'i');
-  let error = '';
-  for (const root of roots(document, []))
-    for (const node of root.querySelectorAll(
-        '[role=alert], [aria-live], [class*=error i], [id*=error i]')) {
-      const words = (node.innerText || '').trim();
-      if (!error && node.getClientRects().length && refusal.test(words))
-        error = words.slice(0, 300);
-    }
-  const done = new RegExp("""
-    + json.dumps(_DONE)
-    + """, 'i');
-  return JSON.stringify({
-    present: Boolean(marked('number') && marked('number').getClientRects().length),
-    loaded: document.readyState === 'complete',
-    error,
-    confirmed: done.test(document.body ? document.body.innerText : ''),
-  });
-}"""
-)
-
-_CLEAR = (
-    "(number) => {"
-    + FIELD_HELPERS
-    + """
-  for (const root of roots(document, []))
-    for (const field of root.querySelectorAll('input, textarea')) {
-      const card = field.hasAttribute('data-atlas-fill');
-      if (field.value && (card || field.value.replace(/\\D/g, '').includes(number)))
-        setValue(field, '');
-      field.removeAttribute('data-atlas-fill');
-    }
-  for (const root of roots(document, []))
-    for (const field of root.querySelectorAll('[data-atlas-fill]'))
-      field.removeAttribute('data-atlas-fill');
-  return 'yes';
-}"""
-)
+_IN_PAGE = ("private_fill.js", "checkout.js")
+_FIND = called("findCard", *_IN_PAGE)
+_CHOOSE = called("choose", *_IN_PAGE)
+_OUTCOME = called("outcome", *_IN_PAGE)
+_CLEAR = called("clearCard", *_IN_PAGE)
 
 
 type Outcome = Literal["confirmed", "declined", "unknown", "take_over"]
+
+
+@dataclass(frozen=True)
+class _Field:
+    """A card field `_FIND` marked: a list to choose from, or a text field taking at most
+    `longest` characters."""
+
+    kind: Literal["list", "text"]
+    longest: int = _ANY_LENGTH
 
 
 async def pay(
@@ -204,8 +95,7 @@ async def pay(
             try:
                 refused = await _typed_card(card, chrome)
                 if refused is None and approach is not None:
-                    with contextlib.suppress(Exception):
-                        await approach()
+                    await approach()
                     await chrome.evaluate("() => ''")
             except LeftSite:
                 return CheckoutOutcome(outcome="take_over", detail=LEFT_SITE)
@@ -243,21 +133,22 @@ def _shows_number(text: str, card: CheckoutCard) -> bool:
     return re.search("[ -]?".join(card.number.get_secret_value()), text) is not None
 
 
-def _split_expiry(found: dict[str, int]) -> bool:
+def _split_expiry(found: dict[str, _Field]) -> bool:
     return {"exp_month", "exp_year"} <= found.keys()
 
 
 async def _typed_card(card: CheckoutCard, chrome: UnloggedPage) -> str | None:
     billing = "yes" if card.billing_address else ""
-    found: dict[str, int] = json.loads(await chrome.evaluate(_FIND, billing) or "{}")
+    marked: dict[str, dict[str, Any]] = json.loads(await chrome.evaluate(_FIND, billing) or "{}")
+    found = {role: _Field(**each) for role, each in marked.items()}
     if "number" not in found or not ({"exp"} <= found.keys() or _split_expiry(found)):
         return NO_FIELDS
-    for role, longest in found.items():
-        if longest == _LIST:
+    for role, field in found.items():
+        if field.kind == "list":
             if await chrome.evaluate(_CHOOSE, role, json.dumps(_options(card, role))) != "yes":
                 return _refused_card(role)
             continue
-        typed, how, held = _typing(card, role, longest)
+        typed, how, held = _typing(card, role, field.longest)
         if not typed:
             continue
         if not await type_in(chrome, Typing(role, typed, how, tuple(held))):
@@ -300,7 +191,7 @@ def _options(card: CheckoutCard, role: str) -> list[str]:
         return [str(month), f"{month:02d}", name, name[:3], f"{month:02d} - {name}"]
     if role == "exp_year":
         return [str(year), f"{year % 100:02d}"]
-    return [_typing(card, role, -1)[0]]
+    return [_typing(card, role, _ANY_LENGTH)[0]]
 
 
 async def _outcome(chrome: UnloggedPage, give_up_after: float) -> tuple[Outcome, str]:

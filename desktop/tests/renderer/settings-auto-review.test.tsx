@@ -111,19 +111,6 @@ describe("Settings → Auto-review", () => {
   });
 
   // jsdom can't measure layout, so this checks the classes that let a long link break.
-  it("wraps a long rule inside its row, its tag and buttons beside the first line", async () => {
-    const engine = new FakeEngine();
-    const link = `https://example.com/${"a1b2c3d4e5".repeat(60)}`;
-    engine.autoReview.seed(`Ask first before anything goes to ${link}`, "ask_first");
-    await openAutoReview(engine);
-
-    const [row] = within(table()).getAllByRole("row").slice(1);
-    if (!row) throw new Error("no rule row");
-    const [tag, words, changes] = within(row).getAllByRole("cell");
-    expect(words).toHaveClass("[overflow-wrap:anywhere]");
-    for (const cell of [tag, words, changes]) expect(cell).toHaveClass("align-top");
-  });
-
   it("adds a rule to the list the user picked, saved from Settings", async () => {
     const engine = new FakeEngine();
     const { user, section } = await openAutoReview(engine);

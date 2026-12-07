@@ -70,7 +70,8 @@ Good answer and Bad answer (`reply.rate` through
 takes the rating off) and Ask it again; beside a reply's messages they show while the user points
 at or tabs into one: Copy for that message's words, and on the last message the
 thumbs and Ask it again (`AnswerKeys` with `beside`; a reply from before SendToUser keeps them
-under it). The user's own message has Edit, Copy and Send again. Old
+under it). Their room is kept beside Atlas's message from its first word, so the box doesn't
+change width when the reply ends. The user's own message has Edit, Copy and Send again. Old
 Atlas's pins, progress panel and cost quote are gone.
 
 - `src/shared/engine-client.ts` (`EngineClient`) speaks the engine's `/ws` JSON-RPC, typed by the

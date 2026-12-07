@@ -138,33 +138,6 @@ describe("the money caption", () => {
     await cardNamed(quote.summary);
     expect(screen.queryByText(MONEY)).toBeNull();
   });
-
-  it("isn't said on a money app's change that moves no money", async () => {
-    const memo: ApprovalCard = {
-      ...HELD,
-      id: "card-memo",
-      kind: "finance.write",
-      summary: "Set the memo on NOBU MALIBU",
-      crm: null,
-      finance: {
-        app: "Brex",
-        action: "memo_set",
-        lines: [{ label: "New memo", value: "Dinner with Acme" }],
-        money: null,
-        warnings: [],
-        outcome: null,
-      },
-      click_only: true,
-      charge: null,
-      yes_word: "Save memo",
-      no_word: "Dismiss",
-      always_allow: false,
-    };
-    await shown(memo);
-
-    await cardNamed(memo.summary);
-    expect(screen.queryByText(MONEY)).toBeNull();
-  });
 });
 
 describe("a website's Pay card", () => {

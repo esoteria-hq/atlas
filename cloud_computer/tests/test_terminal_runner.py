@@ -179,3 +179,33 @@ def test_the_terminal_runner_takes_only_a_zone_this_machine_has(runner: Path) ->
 
     assert asyncio.run(run_on("Asia/Tokyo\nLD_PRELOAD=/work/x.so")) == "TZ=\n"
     assert asyncio.run(run_on("Asia/Tokyo")) == "TZ=Asia/Tokyo\n"
+
+
+def _asked_of(runner: Path, **request: object) -> dict[str, object]:
+    async def ask() -> dict[str, object]:
+        reader, writer = await asyncio.open_unix_connection(runner)
+        writer.write(json.dumps(request).encode() + b"\n")
+        await writer.drain()
+        answer = json.loads(await reader.readline())
+        writer.close()
+        return answer
+
+    return asyncio.run(ask())
+
+
+@pytest.mark.parametrize(
+    "unchecked",
+    [
+        {"folder": "../../etc"},
+        {"secrets": {"LD_PRELOAD": "/home/tester/planted.so"}},
+    ],
+)
+def test_the_terminal_runner_checks_a_commands_folder_and_secrets_again(
+    runner: Path, unchecked: dict[str, object]
+) -> None:
+    command = {"op": "run", "session_id": "s1", "command": "echo ran", "time_limit": 10}
+
+    answer = _asked_of(runner, **command, **unchecked)
+
+    assert "error" in answer, answer
+    assert answer.get("output") is None, answer

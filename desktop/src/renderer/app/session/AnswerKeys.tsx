@@ -23,6 +23,10 @@ const THUMBS = [
   { rating: "down", label: "Bad answer", icon: "thdn" },
 ] as const;
 
+/** The room the most keys take: Copy, both thumbs and Ask it again, each `icon-sm` (28px), with
+ * the row's `gap-0.5` (2px) between them. */
+export const WIDEST_KEYS = "w-[118px]";
+
 export function AnswerKeys({
   text,
   newest,

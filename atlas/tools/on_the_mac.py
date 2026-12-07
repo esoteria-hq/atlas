@@ -3,19 +3,12 @@ no Mac gave one, in words for the model."""
 
 import asyncio
 
-from atlas.devices.devices import (
-    ENGINE_DEVICE_ID,
-    Answered,
-    Devices,
-    JsonObject,
-    NotAnswered,
-    Refused,
-)
-from atlas.integrations.providers import Providers
+from atlas.devices.devices import ENGINE_DEVICE_ID, JsonObject, NotAnswered, Refused
 from atlas.store import sessions
 from atlas.tools.coding_tool_homes import refused_there
 from atlas.tools.computer_away import without_the_users_computer
 from atlas.tools.registry import ToolContext, tool_error
+from atlas.tools.services import DeviceAnswer, DeviceLine
 
 PERMISSION_WAIT_S = 600
 LOOK_AGAIN_S = 10
@@ -43,7 +36,7 @@ async def ask_mac(
     within_s: float,
     device_id: str | None = None,
     changes: bool = True,
-) -> Answered | str:
+) -> DeviceAnswer | str:
     """The answer of the Mac with `connector` switched on that the user used last (only the one
     `device_id` names, when given), or a tool error saying why there is none: none reachable, it
     refused (with its code) or it didn't answer. An ask `changes` something unless the caller says
@@ -51,7 +44,7 @@ async def ask_mac(
     `uncertain`: it may or may not have happened, so no other Mac is asked. A read goes on to the
     next awake one."""
     devices = context.devices
-    if not isinstance(devices, Devices):
+    if devices is None:
         return tool_error("This Atlas can't reach the user's computers.")
     try:
         if context.authority_guard:
@@ -107,7 +100,7 @@ def _waits_in_chat(context: ToolContext, connector: str) -> bool:
 
 async def _until_allowed(
     context: ToolContext,
-    devices: Devices,
+    devices: DeviceLine,
     connector: str,
     method: str,
     params: JsonObject,
@@ -115,7 +108,7 @@ async def _until_allowed(
     *,
     within_s: float,
     changes: bool,
-) -> Answered | str:
+) -> DeviceAnswer | str:
     permission, named = _PERMISSIONS[connector]
     shown = {
         "device_id": refused.device_id,
@@ -160,7 +153,7 @@ async def _until_allowed(
 async def _wait(context: ToolContext, seconds: float) -> None:
     providers = context.providers
     waited = asyncio.ensure_future(
-        providers.wait(seconds) if isinstance(providers, Providers) else asyncio.sleep(seconds)
+        providers.wait(seconds) if providers is not None else asyncio.sleep(seconds)
     )
     stopping = asyncio.ensure_future(
         context.stopped.wait() if context.stopped else asyncio.Event().wait()
@@ -179,7 +172,7 @@ async def wait_a_while(context: ToolContext, seconds: float) -> bool:
     return context.stopped is not None and context.stopped.is_set()
 
 
-def on_mac(answered: Answered) -> dict[str, str]:
+def on_mac(answered: DeviceAnswer) -> dict[str, str]:
     """The computer an answer came from, as every tool's result on it names it: `computer`, never
     `mac`, since a Windows PC and the engine's own Device answer too, and its `machineId`
     (ListMachines's), which the next call passes to stay on it."""
@@ -190,7 +183,7 @@ def used_last(context: ToolContext, connector: str) -> str | None:
     """The Mac with `connector` switched on that the user used last: a change goes to it alone,
     never on to another when it goes quiet."""
     devices = context.devices
-    if not isinstance(devices, Devices):
+    if devices is None:
         return None
     on = [d for d in devices.switched_on(connector) if d.device_id != ENGINE_DEVICE_ID]
     return on[0].device_id if on else None

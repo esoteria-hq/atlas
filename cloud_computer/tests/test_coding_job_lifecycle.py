@@ -19,6 +19,7 @@ from cloud_computer.coding_agents import CodingSetup
 from cloud_computer.coding_receipts import Receipts
 from cloud_computer.files import FileRefusal
 from cloud_computer.keys import hash_of
+from cloud_computer.opencode import OpenCode
 from tests.conftest import KEY
 
 STAND_IN = Path(__file__).parent / "fake_opencode.py"
@@ -126,6 +127,35 @@ def test_a_follow_up_told_while_the_jobs_end_is_written_is_told_after_it(
     told = [entry["text"] for entry in transcript["entries"] if entry["role"] == "user"]
     assert told == ["Fix the header", "Also fix the footer"]
     assert transcript["entries"][-1]["role"] == "assistant"
+
+
+def test_a_follow_up_that_starts_a_turn_as_the_last_one_settles_is_waited_for(
+    service: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settled = threading.Event()
+    news = OpenCode.news
+
+    async def held(self: OpenCode, session: str, quiet: float) -> Any:
+        said = await news(self, session, quiet)
+        if said not in (None, "stepped") and not settled.is_set():
+            settled.set()
+            await asyncio.sleep(1.5)
+        return said
+
+    monkeypatch.setattr(OpenCode, "news", held)
+    _start(service, "job-7", "Fix the header")
+    assert settled.wait(20)
+
+    queued = {**OWNER, "job_id": "job-7", "text": "SLOW then the footer", "mode": "queue"}
+    assert service.post("/coding/reply", json=queued).json()["state"] == "working"
+    time.sleep(3)
+
+    assert _status(service, "job-7")["state"] == "working"
+    steered = {**OWNER, "job_id": "job-7", "text": "Fix the footer", "mode": "steer"}
+    assert service.post("/coding/reply", json=steered).status_code == 200
+    job = _ended(service, "job-7")
+    assert job["state"] == "done", job["error"]
+    assert [c["subject"] for c in job["commits"]] == ["Fix the header", "Fix the footer"]
 
 
 def test_an_unexpected_error_in_the_watch_ends_the_job_failed(

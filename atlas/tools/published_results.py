@@ -3,17 +3,15 @@ document or deck is also placed as a Drive file (`drive_files.place_published`).
 
 import json
 from dataclasses import asdict
-from typing import cast
 
 from atlas.integrations.cloud_computer import (
-    CloudComputer,
     CloudComputerError,
     cloud_computer_configured,
 )
 from atlas.published_results import publish_cloud_file, publish_pdf_copy
 from atlas.store import document_checks, document_summaries, published_files, tasks
 from atlas.tools.arguments import text
-from atlas.tools.cloud_computer_asks import Stopped, or_stop, run_asker
+from atlas.tools.cloud_computer_asks import Stopped, computer_client, or_stop, run_asker
 from atlas.tools.document_looks import checks_said
 from atlas.tools.document_summaries import SUMMARY
 from atlas.tools.drive_files import DRIVE_ACCOUNT, GOOGLE_FORMAT, SAVE_TO_DRIVE, place_published
@@ -30,7 +28,7 @@ _NOTEPAD_IS_PRIVATE = (
 async def publish(args: JsonObject, context: ToolContext) -> str:
     path = text(args, "path")
     task = context.task
-    computer = cast(CloudComputer | None, context.cloud_computer)
+    computer = computer_client(context)
     if not path or task is None or computer is None:
         return tool_error("Choose a file from this task on the cloud computer.")
     if in_notepad(path):

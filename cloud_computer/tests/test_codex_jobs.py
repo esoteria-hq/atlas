@@ -306,6 +306,22 @@ def test_a_follow_up_kept_when_codex_dies_takes_the_thread_up_again_and_is_told(
     assert told == ["CRASH rewrite everything", "Add a footer"]
 
 
+def test_codex_started_again_for_a_kept_follow_up_that_dies_at_once_ends_the_job(
+    service: TestClient, data_dir: Path
+) -> None:
+    secrets = {"OPENAI_API_KEY": API_KEY}
+    assert _start(service, "job-23", "CRASH rewrite everything", secrets).status_code == 200
+    _working(service, "job-23")
+    _reply(service, "job-23", "Add a footer", "queue")
+
+    (data_dir / "home" / "fake-dies-at-once").touch()
+    (data_dir / "home" / "fake-crash").touch()
+
+    job = _ended(service, "job-23")
+    assert job["state"] == "failed", job
+    assert job["commits"] == []
+
+
 def test_codex_dying_during_a_follow_up_is_no_done(service: TestClient, data_dir: Path) -> None:
     secrets = {"OPENAI_API_KEY": API_KEY}
     assert _start(service, "job-14", "SLOW rewrite everything", secrets).status_code == 200

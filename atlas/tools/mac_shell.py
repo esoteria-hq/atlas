@@ -6,7 +6,6 @@ import json
 
 from atlas import files_computer
 from atlas.connector_tiles import mac_app_tile
-from atlas.devices.devices import Devices
 from atlas.store import mac_execution
 from atlas.tools.action_cards import ActionCard, Call, Line
 from atlas.tools.action_decision.floor import COMPUTER_COMMAND_REFUSED, computer_command_refusal
@@ -202,7 +201,7 @@ def _card(call: Call) -> ActionCard:
 
 def _name(context: ToolContext, device: str) -> str:
     devices = context.devices
-    on = devices.switched_on(_CONNECTOR) if isinstance(devices, Devices) else []
+    on = devices.switched_on(_CONNECTOR) if devices is not None else ()
     return next((each.name for each in on if each.device_id == device), "this computer")
 
 

@@ -443,7 +443,7 @@ async def _reply_events(
         if call.reply is None:
             for event in [
                 *(stopped_calls.cut_short(run, call) if shown else []),
-                *await take_corrections(run),
+                *await take_corrections(run, cut=call.call_id),
             ]:
                 yield event
             return
@@ -504,6 +504,7 @@ def _record_closing(run: RunContext, reply: ModelReply) -> None:
         task="task_checkpoint",
         model=reply.model,
         usage=reply.usage,
+        call_id=reply.call_id,
         now=run.now(),
     )
 
@@ -639,7 +640,7 @@ async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | C
             )
         )
     )
-    for taken in await take_corrections(run):
+    for taken in await take_corrections(run, cut=None):
         yield taken
     conversation_notes.write(run, grace)
     if grace and run.tool_context.task:
@@ -709,6 +710,7 @@ def _save_reply(run: RunContext, reply: ModelReply) -> None:
             task="run",
             model=reply.model,
             usage=reply.usage,
+            call_id=reply.call_id,
             now=now,
             message_id=message_id,
         )

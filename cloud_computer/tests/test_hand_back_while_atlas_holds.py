@@ -23,7 +23,9 @@ def test_a_hand_back_of_a_task_never_taken_over_releases_no_other_tasks_site(
     tmp_path: Path,
 ) -> None:
     holds = SiteHolds(tmp_path)
-    asyncio.run(holds.take_over("signing-in", "https://portal.example/login", held=lambda: None))
+    asyncio.run(
+        holds.take_over("signing-in", "https://portal.example/login", once_held=lambda: None)
+    )
 
     holds.hand_back("helper-never-taken-over")
 

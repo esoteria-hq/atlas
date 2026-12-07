@@ -35,9 +35,28 @@ from cloud_computer.contracts import Page, PageText, Picture
 from cloud_computer.credential_fields import HOLDS
 from cloud_computer.credentials import refuse_filled_credentials, within
 from cloud_computer.page_calls import evaluate, visible_formatting
+from cloud_computer.page_scripts import called
 from cloud_computer.visual_target import VisualTarget
 
 _READ_CHARS = 30000
+_SELECTOR_PARSES = called("selectorParses", "reading.js")
+
+
+def _find_script(selector: str, attributes: list[str] | None, most: int) -> str:
+    """browser-use's find_elements for `selector`, never answering a hidden input. The selector
+    is parsed alone first, so a group it closes early can't break out of the `:is()` around it;
+    the hidden-input exclusion goes before it, so a comment it leaves open at its end can't
+    swallow the exclusion."""
+    found = _build_find_elements_js(
+        selector=f":not(input[type=hidden i]):is({selector})",
+        attributes=attributes,
+        max_results=most,
+        include_text=True,
+    )
+    return (
+        f"(() => ({_SELECTOR_PARSES})({json.dumps(selector)}) ? {found}"
+        " : {error: 'Invalid CSS selector.'})()"
+    )
 
 
 def _without_values(
@@ -277,20 +296,7 @@ class Reading:
         """The elements a CSS selector finds in the page in front, with their text and the
         attributes asked for: browser-use's find_elements, behind the privacy check. Nothing
         when it finds none."""
-        script = _build_find_elements_js(
-            selector=f":not(input[type=hidden i]):is({selector})",
-            attributes=attributes,
-            max_results=most,
-            include_text=True,
-        )
-        script = (
-            "(() => { try { document.querySelector("
-            + json.dumps(selector)
-            + "); } catch (_) { return {error: 'Invalid CSS selector.'}; } return "
-            + script
-            + "; })()"
-        )
-        data = await self._page_script(script)
+        data = await self._page_script(_find_script(selector, attributes, most))
         return str(_format_find_results(data, selector)) if data.get("total") else ""
 
     async def _page_script(self, script: str) -> dict[str, object]:

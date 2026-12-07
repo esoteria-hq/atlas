@@ -312,7 +312,9 @@ def _tidy_up(fixture: Drafts) -> dict[str, object]:
         return ToolCall("UpdateOpenItems", {**withdrawing, "reason": why})
 
     def start(item: str, why: str) -> ToolCall:
-        return ToolCall("StartWakeUp", {"open_item": item, "why": why, "sources": []})
+        return ToolCall(
+            "StartWakeUp", {"open_item": item, "why": why, "sources": [], "area": "none"}
+        )
 
     for step in (
         start(_ITEMS["olivia"], STALE),

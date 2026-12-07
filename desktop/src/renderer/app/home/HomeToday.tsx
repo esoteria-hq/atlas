@@ -1,6 +1,7 @@
 // Home's Today: the user's meetings still to come today, a line each, opening the meeting.
 import { type Meeting, useMeetings } from "../../api/meetings";
-import { clockOf } from "../../lib/time";
+import { useRepZone } from "../../api/settings";
+import { clockIn, dayStartIn } from "../../lib/time";
 import { useNow } from "../../lib/use-now";
 import { useNavigator } from "../../store/nav";
 import { HomeRow, HomeRows, HomeSection, HomeMore } from "./home-parts";
@@ -11,29 +12,29 @@ export interface Today {
 }
 
 export function useToday(): Today {
+  const zone = useRepZone();
   const now = useNow(60_000);
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  const from = start.getTime();
-  const read = useMeetings(from, from + 864e5);
+  const from = dayStartIn(now, zone);
+  const read = useMeetings(from, dayStartIn(from + 36 * 3_600_000, zone));
   const left = (read.data?.meetings ?? [])
     .filter((m) => !m.allDay && new Date(m.end).getTime() > now)
     .sort((a, b) => a.start.localeCompare(b.start));
   const first = left[0];
   return {
     left,
-    next: first ? { title: first.title, time: clockOf(new Date(first.start)) } : null,
+    next: first ? { title: first.title, time: clockIn(new Date(first.start), zone) } : null,
   };
 }
 
 export function HomeToday({ today }: { today: Today }) {
   const navigator = useNavigator();
+  const zone = useRepZone();
   if (today.left.length === 0) return null;
   return (
     <HomeSection label="Today" more={{ label: "Calendar", go: () => navigator.go("calendar") }}>
       <HomeRows>
         {today.left.slice(0, TODAY_ROWS).map((m) => {
-          const time = clockOf(new Date(m.start));
+          const time = clockIn(new Date(m.start), zone);
           const brief =
             m.brief.state === "ready" ? "Brief ready" : m.brief.skip ? "Nothing to prep" : null;
           return (

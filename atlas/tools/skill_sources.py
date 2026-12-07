@@ -14,7 +14,7 @@ from atlas.integrations.cloud_computer import CloudComputerError
 from atlas.integrations.cloud_computer_config import whole_cloud_computer
 from atlas.skills import catalog
 from atlas.tools import github
-from atlas.tools.cloud_computer_asks import Stopped, ask_whole_cloud_computer
+from atlas.tools.cloud_computer_asks import Stopped, ask_whole_cloud_computer, computer_client
 from atlas.tools.instruction_parts import register_skill_context
 from atlas.tools.registry import ToolContext
 from atlas.tools.skill_guides import connected_connectors, listed
@@ -44,7 +44,7 @@ async def refresh(context: ToolContext) -> None:
     context.skill_roots.clear()
     # real clock: a cache's freshness: the skill roots looked at
     previous.update(roots=signature, at=time.monotonic())
-    if whole_cloud_computer(context.cloud_computer) is None:
+    if whole_cloud_computer(computer_client(context)) is None:
         return
     for origin, base in signature:
         for root in paths.checkout_skill_dirs(base):

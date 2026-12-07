@@ -10,7 +10,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal, NamedTuple, cast
 
-from atlas.store import runs, trace_outbox, trace_texts, traced_call
+from atlas.store import runs, trace_outbox, trace_texts
 from atlas.store.db import transaction
 from atlas.store.forgetting import Phase, Step
 from atlas.store.lifecycles import TRACE_CALLS
@@ -145,7 +145,6 @@ def begin(
     except sqlite3.Error:
         logger.exception("Could not trace a %s call", model)
         return None
-    traced_call.last.set(call_id)
     return Begun(database, call_id)
 
 
@@ -194,22 +193,15 @@ def ended(
         logger.exception("Could not finish tracing call %s", begun.id)
 
 
-def redirected(database: sqlite3.Connection) -> None:
-    """Record that the user's correction cut short the model call the run the code is in made
-    last: its newest own call, when that ended cut."""
-    running = runs.current.get()
-    if running is None:
-        return
+def redirected(database: sqlite3.Connection, call_id: str) -> None:
+    """Record that the user's correction cut short the traced call `call_id`, when it ended cut."""
     try:
         with transaction(database):
             database.execute(
-                "UPDATE trace_calls SET redirected = 1 WHERE id = (SELECT id FROM trace_calls"
-                " WHERE run_id = ? AND runs_own ORDER BY started_at DESC, rowid DESC LIMIT 1)"
-                " AND status = 'cut'",
-                (running.id,),
+                "UPDATE trace_calls SET redirected = 1 WHERE id = ? AND status = 'cut'", (call_id,)
             )
     except sqlite3.Error:
-        logger.exception("Could not record the correction that cut short a call of %s", running.id)
+        logger.exception("Could not record the correction that cut short call %s", call_id)
 
 
 def settle_interrupted(database: sqlite3.Connection) -> None:

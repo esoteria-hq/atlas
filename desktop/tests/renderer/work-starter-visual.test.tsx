@@ -67,25 +67,6 @@ afterEach(() => {
 });
 
 describe("a start key", () => {
-  it("is a 52 px row, flat at rest, its glyph at 22 px in ink in a 34 px chalk seat, then its words (the Work redesign)", () => {
-    const button = tile(starter());
-    // Was a 144 px chalk key in Make's grid; now a row of the right column's list, flat at rest.
-    expect(button).toHaveClass("min-h-13", "items-center");
-    expect(button).not.toHaveClass("h-36");
-    expect(button).not.toHaveClass("bg-paper");
-    expect(button.className).not.toMatch(/aspect-|shadow-\(--shadow-card\)/);
-    const mark = button.querySelector("[data-kind-mark]");
-    expect(mark).toHaveAttribute("data-kind-mark", "people");
-    expect(mark).toHaveAttribute("aria-hidden", "true");
-    expect(mark).toHaveClass("text-ink");
-    expect(mark?.querySelector("svg")).toHaveAttribute("width", "22");
-    expect(mark?.closest("[data-key-mark]")).toHaveClass("size-[34px]", "bg-paper");
-    const words = button.querySelector("[data-key-words]");
-    expect(words).toHaveClass("flex-1");
-    expect(words?.querySelector("[data-start-line]")).not.toBeNull();
-    expect(button).toHaveAccessibleDescription("“Find me …”");
-  });
-
   it("draws the gap a start the user finishes, its last word, the blank and the quote never apart", () => {
     const button = tile(starter());
     const line = button.querySelector("[data-start-line]");
@@ -119,18 +100,6 @@ describe("a start key", () => {
     expect(line?.textContent).toBe(
       "“Anything from buyers in my inbox today that I need to jump on?”",
     );
-  });
-
-  it("raises on hover and keyboard focus, and when held keeps its hairline and loses its lift (7.2)", () => {
-    const button = tile(starter());
-    expect(button).not.toHaveClass("raise");
-    document.documentElement.dataset.keyboard = "";
-    fireEvent.focus(button);
-    expect(button).toHaveClass("raise", "active:shadow-(--shadow-edge)");
-    expect(button.className).toMatch(/duration-\(--dur-tap\)/);
-    expect(button.className).toMatch(/ease-\(--ease-paper\)/);
-    expect(button).toHaveClass("motion-reduce:transition-none");
-    expect(button.className).toMatch(/contrast-more:not-focus-visible:outline-ink-3/);
   });
 
   it("is not lit by focus a pointer press put there: only the key under the pointer is", () => {

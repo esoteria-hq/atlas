@@ -181,3 +181,29 @@ def test_parts_copy_the_same_migrated_database(
     profiles = [line.partition("profile: ")[2] for line in lines if "profile: " in line]
     assert len(snapshots) == 2 and snapshots[0] == snapshots[1]
     assert len(profiles) == 2 and profiles[0] != profiles[1]
+
+
+def test_parallel_pytest_parts_own_their_temporary_directories(
+    pytester: pytest.Pytester, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fixture = pytester.makepyfile(
+        """
+        import os
+        from pathlib import Path
+
+        def test_temporary_directory(tmp_path_factory):
+            base = tmp_path_factory.getbasetemp()
+            assert base.parent == Path(os.environ["ATLAS_TEST_SHARD_DIR"]).resolve()
+            print(f"base: {base}")
+        """
+    )
+    config = pytester.makeini("[pytest]")
+    command = (sys.executable, "-m", "pytest", "-c", str(config), "--disable-plugin-autoload")
+    assert shard_parts.run([[str(fixture)], [str(fixture)]], ["-qs"], command)
+
+    bases = [
+        line.partition("base: ")[2]
+        for line in capsys.readouterr().out.splitlines()
+        if "base: " in line
+    ]
+    assert len(bases) == len(set(bases)) == 2

@@ -243,7 +243,9 @@ def test_claude_code_dying_during_a_follow_up_is_no_done(
     job = _ended(service, "job-19")
 
     assert job["state"] == "failed"
-    assert job["error"] and "Committed Just fix the login" not in job["summary"]
+    assert "Committed Just fix the login" not in job["summary"]
+    cut = "Claude Code stopped before it finished; how far it got is in the transcript."
+    assert job["error"] == cut
 
 
 def test_a_steer_reaches_the_running_turn_and_a_queued_follow_up_waits_for_it(
@@ -262,6 +264,53 @@ def test_a_steer_reaches_the_running_turn_and_a_queued_follow_up_waits_for_it(
     finals = [e["text"] for e in transcript["entries"] if e["text"].startswith("Committed")]
     assert "steered True" in finals[0] and "steered False" in finals[1]
     assert all("resumed False" in final for final in finals)
+
+
+@pytest.mark.parametrize("mode", ["steer", "interrupt"])
+def test_a_follow_up_kept_before_the_first_message_is_told_acts_ahead_of_queued_ones(
+    service: TestClient, monkeypatch: pytest.MonkeyPatch, mode: str
+) -> None:
+    preparing = threading.Event()
+    prepare = Receipts.prepare
+
+    async def held(self: Receipts, record: dict[str, Any]) -> Any:
+        preparing.set()
+        await asyncio.sleep(1.5)
+        return await prepare(self, record)
+
+    monkeypatch.setattr(Receipts, "prepare", held)
+    assert _start(service, "job-21", "SLOW rewrite everything").status_code == 200
+    assert preparing.wait(20)
+
+    _reply(service, "job-21", "Add a footer", "queue")
+    _reply(service, "job-21", "Just fix the login", mode)
+
+    job = _ended(service, "job-21")
+    assert job["state"] == "done", job["error"]
+    assert [c["subject"] for c in job["commits"]] == ["Just fix the login", "Add a footer"]
+
+
+def test_the_tasks_stop_ends_the_job_stopped_with_its_kept_follow_up_never_told(
+    service: TestClient,
+) -> None:
+    assert _start(service, "job-22", "SLOW rewrite everything").status_code == 200
+    _working(service, "job-22")
+    _reply(service, "job-22", "Add a footer", "queue")
+    task = {"session_id": "chat-1", "trigger": "chat", "task_id": "task-1", "epoch": 1}
+    assert service.post("/tasks/claim", json=task).status_code == 200
+
+    assert service.post("/tasks/stop", json=task).status_code == 200
+
+    later = {**OWNER, **task, "epoch": 2, "job_id": "job-22"}
+    assert service.post("/tasks/claim", json={**task, "epoch": 2}).status_code == 200
+    deadline = time.monotonic() + 20
+    while (job := service.post("/coding/status", json=later).json())["state"] == "working":
+        assert time.monotonic() < deadline, job
+        time.sleep(0.05)
+    assert job["state"] == "stopped", job
+    transcript = service.post("/coding/transcript", json=later).json()
+    told = [entry["text"] for entry in transcript["entries"] if entry["role"] == "user"]
+    assert told == ["SLOW rewrite everything"]
 
 
 def test_a_working_job_says_its_change_counts(service: TestClient) -> None:

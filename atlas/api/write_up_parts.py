@@ -157,6 +157,7 @@ class WriteUpReader:
                 _ANSWER_TOKENS,
                 output=FORMAT,
                 cache_scope="rolodex",
+                runs_own=False,
             )
             reply = await self._model.transport.reply(request)
             record_usage(
@@ -165,6 +166,7 @@ class WriteUpReader:
                 task="write_up",
                 model=reply.model,
                 usage=reply.usage,
+                call_id=reply.call_id,
                 now=now,
             )
             parts = checked(unread, parsed(reply.text))

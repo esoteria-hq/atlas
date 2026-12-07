@@ -83,14 +83,23 @@ class Control:
                 self._drained.set()
 
     async def take_over_safely(self) -> None:
+        """The user holds the task once Atlas's input under way has drained."""
         async with self._handoff:
-            self.take_over()
+            self._hand_to("rep")
             await self._drained.wait()
 
     async def hand_back_safely(self) -> None:
+        """Atlas holds the task once the user's input under way has drained."""
         async with self._handoff:
             await self._drained.wait()
-            self.hand_back()
+            self._hand_to("atlas")
+
+    def hand_back_if_unchanged(self, epoch: int | None) -> None:
+        """Atlas takes back a task that something of its own gave the user at `epoch`, unless
+        control switched since: the user then holds it by their own Take over, which only their
+        Hand back ends. Atlas never inputs while the user holds it, so nothing waits to drain."""
+        if self._holder == "rep" and self._epoch == epoch:
+            self._hand_to("atlas")
 
     async def retire(self) -> None:
         """The task's browser is closing (its task stopped or deleted): Atlas's input under way
@@ -101,13 +110,9 @@ class Control:
             self.interrupt()
             await self._drained.wait()
 
-    def take_over(self) -> None:
-        if self.holder != "rep":
-            self._switch("rep")
-
-    def hand_back(self) -> None:
-        if self.holder != "atlas":
-            self._switch("atlas")
+    def _hand_to(self, holder: Literal["atlas", "rep"]) -> None:
+        if self._holder != holder:
+            self._switch(holder)
 
     def invalidate(self) -> None:
         """Advance authority while preserving the user's explicit private hold."""

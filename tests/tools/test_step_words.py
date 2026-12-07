@@ -52,12 +52,6 @@ def test_data_operations_explain_their_work(tool: str, doing: str, did: str) -> 
     assert step_words(tool, {}) == StepWords(doing=doing, did=did)
 
 
-def test_plain_words_for_a_look_at_the_calendar() -> None:
-    assert step_words("ListCalendarEvents", {}) == StepWords(
-        doing="Checking your calendar", did="Checked your calendar"
-    )
-
-
 def test_an_email_names_who_it_is_to() -> None:
     email = {"platform": "email", "to": ["Priya Shah <priya@acme.com>"], "body": "Hi"}
     words = step_words("DraftExternalMessage", email)

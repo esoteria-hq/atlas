@@ -5,7 +5,7 @@ import asyncio
 import ipaddress
 import re
 import socket
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Protocol
 from urllib.parse import urlsplit
@@ -207,10 +207,11 @@ class BrowserProxy:
             return chrome_reason
         return self._failures.get(((address.hostname or ""), port), chrome_reason)
 
-    async def use(self, route: Route) -> None:
-        """New connections take `route`; every open one is closed, so pages reconnect on it."""
+    def use(self, route: Route) -> Awaitable[None]:
+        """New connections take `route` at once, so of two callers the later always wins; the
+        answer closes every open one, so pages reconnect on it."""
         self._route = route
-        await self.close_connections()
+        return self.close_connections()
 
     async def close_connections(self) -> None:
         """Close every connection open through the proxy, returning once they are closed."""
