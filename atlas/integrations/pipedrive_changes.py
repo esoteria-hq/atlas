@@ -10,7 +10,15 @@ from decimal import Decimal
 from typing import Any, cast
 
 from atlas.integrations import pipedrive_records
-from atlas.integrations.crm_types import CrmDeal, CrmEditable, CrmField, CrmObject, CrmPerson
+from atlas.integrations.crm_types import (
+    CrmDeal,
+    CrmEditable,
+    CrmField,
+    CrmObject,
+    CrmPerson,
+    amount_text,
+    day_text,
+)
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.pipedrive import Stage
 
@@ -62,8 +70,8 @@ def editable(
         stage = stages.get(str(found.get("stage_id") or ""))
         values: dict[CrmField, str] = {
             "stage": stage.name if stage else record.stage_label,
-            "amount": record.amount,
-            "close_date": record.close_date,
+            "amount": amount_text(record.amount),
+            "close_date": day_text(record.close_date),
         }
         return CrmEditable(object.word, record, record.name, owner_name, values, own)
     if not isinstance(record, CrmPerson):

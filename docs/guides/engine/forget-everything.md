@@ -77,10 +77,7 @@ What Forget everything clears and keeps, each table's fate, and the hold that ke
   connection, an idle one included, holds it, and a crashed process holds none). It takes the
   hold (`forget_hold`) before that check and keeps it to the end, so an engine or worker started
   after the check starts no new work through the doors that ask it, though its background loops
-  would run, since only an engine's own Forget everything pauses them; `profilectl reset` stops
-  every unit of the profile meanwhile, one restarting after a crash too. `profilectl reset` runs it
-  as the profile's user with the server's keys, in its slice and sandbox, as its units get them
-  (`infra/server/README.md`, Resetting a test profile). With `--next-tester`,
+  would run, since only an engine's own Forget everything pauses them. With `--next-tester`,
   for a test profile reset for its next tester, Atlas's own past work and every brief and file it
   made go too, so Home, Needs you, What Atlas did and Documents show nothing of the old world:
   Forget everything runs `store.forget_for_next_tester`'s declarations after its own. Every session
@@ -94,6 +91,4 @@ What Forget everything clears and keeps, each table's fate, and the hold that ke
   file through `published_files.delete`, the Docs (the user's own too), Canvases and read stamps
   left naming none, and the drafts Atlas saved and invites it sent. What stays is the one list in
   `store.forget_for_next_tester`'s first lines. Running it again ends the same
-  (`tests/api/test_forget_everything_command.py`). The command signs nobody out;
-  `profilectl reset --next-tester` does that after it, at the gateway, before the profile starts
-  again.
+  (`tests/api/test_forget_everything_command.py`). The command signs nobody out.

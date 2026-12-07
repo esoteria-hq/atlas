@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from atlas.api.app import create_app
 from atlas.integrations.oauth import OAuthApp
 from atlas.integrations.providers import Provider, Providers
+from atlas.integrations.tokens import read_private
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc
 from tests.api.slack_chat import run_tool
@@ -179,9 +180,9 @@ def test_connect_notion_uses_its_page_picker_and_keeps_secrets_off_the_wire(
         "code": "code",
         "redirect_uri": "http://testserver/oauth/callback",
     }
-    secret = isolated_home / "credentials" / f"{connection['id']}.json"
-    assert secret.stat().st_mode & 0o777 == 0o600
-    assert json.loads(secret.read_text())["refresh_token"] == "refresh-one"
+    token_file = isolated_home / "credentials" / f"{connection['id']}.json"
+    assert token_file.stat().st_mode & 0o777 == 0o600
+    assert read_private(token_file)["refresh_token"] == "refresh-one"
     browser.get("/oauth/callback", params={"state": state, "code": "code"})
     assert len(notion.requests) == 1
 
@@ -274,7 +275,7 @@ def test_a_refused_access_token_rotates_the_pair_and_failed_refresh_requires_rec
     notion.expired = True
     found = run_tool(fake_openai, rpc, "SearchNotion", {"connection": account, "query": "Pilot"})
     assert found["items"][0]["title"] == "Pilot"
-    stored = json.loads((isolated_home / "credentials" / f"{account}.json").read_text())
+    stored = read_private(isolated_home / "credentials" / f"{account}.json")
     assert (stored["access_token"], stored["refresh_token"]) == ("fresh", "refresh-two")
     notion.requests.clear()
     notion.refreshed = False

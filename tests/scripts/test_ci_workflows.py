@@ -1,5 +1,13 @@
-"""CI's workflows: which jobs run on which change, where they run, and what the `check` job waits
-on."""
+"""CI's workflows: the mac-commands check runs whenever a file
+its test runs does; no PR job checks a draft; a pull request's Linux checks run on GitHub's
+machines, or on our own machine while it is up, and
+the cloud computer's suite drives the stable Chrome a cloud computer installs; ci's test jobs run
+when the change can affect them, and its `check` job waits on every other job (what it lets pass is
+test_ci_gate.py); the desktop's static checks run beside its test shards, each
+engine test shard keeps its times, and the desktop's packages come from bun.lock through one action
+that keeps them between runs, at the one Bun the repo pins. The Windows checks are
+test_ci_windows.py, and the desktop release's own checks are
+test_desktop_release_workflow.py."""
 
 import ast
 import fnmatch
@@ -33,6 +41,10 @@ PR_CHECKS_RUN_WHEN = {
         "${{ github.event_name == 'merge_group' && needs.changes.outputs.mac-commands == 'true' }}"
     ),
     ("ci.yml", "native-helpers"): "${{ github.event_name == 'merge_group' }}",
+    ("ci.yml", "windows-desktop"): (
+        "${{ github.event_name == 'merge_group' && "
+        "needs.changes.outputs.windows-desktop == 'true' }}"
+    ),
     ("helpers.yml", "windows-arm"): (
         "${{ !github.event.pull_request.draft && github.event_name != 'merge_group' }}"
     ),
@@ -280,22 +292,25 @@ def test_the_cloud_computer_suite_joins_the_required_merge_queue_check() -> None
     assert jobs_of(workflow)["conformance"]["steps"][-1]["run"].endswith("in-docker.sh --system")
 
 
-@pytest.mark.parametrize("suite", ["cloud-computer", "mac-commands"])
+@pytest.mark.parametrize("suite", ["cloud-computer", "mac-commands", "windows-desktop"])
 def test_a_suites_paths_are_the_ones_its_own_workflow_runs_on(suite: str) -> None:
     paths = triggers(WORKFLOWS / f"{suite}.yml")["pull_request"]["paths"]
     assert sorted(SUITES[suite]) == sorted(path.removesuffix("**") for path in paths)
 
 
 def test_the_queue_says_which_suites_its_change_reaches() -> None:
-    assert ci_jobs()["changes"]["outputs"]["cloud-computer"] == (
-        "${{ steps.pick.outputs.cloud-computer }}"
-    )
+    outputs = ci_jobs()["changes"]["outputs"]
+    for suite in SUITES:
+        assert outputs[suite] == f"${{{{ steps.pick.outputs.{suite} }}}}"
     pick = next(step for step in ci_jobs()["changes"]["steps"] if step.get("id") == "pick")
     assert pick["env"]["MERGE_BASE"] == "${{ github.event.merge_group.base_sha }}"
 
 
+SETUP_AND_PASSING_RUN_MINUTES = 10
+"""The minutes of an engine test shard's job its setup and its passing tests take."""
+
+
 def test_a_change_breaking_many_engine_tests_stops_its_shard_before_the_job_times_out() -> None:
-    setup_and_run = 10
     jobs = ci_jobs()
     check = (ROOT / "scripts" / "check").read_text()
     tests = re.search(r"^python_tests\(\) \{\n(.*?)^\}", check, re.M | re.S)
@@ -303,8 +318,14 @@ def test_a_change_breaking_many_engine_tests_stops_its_shard_before_the_job_time
     stops_after = re.search(r"--maxfail=(\d+)", tests.group(1))
 
     assert stops_after is not None
-    failing = int(stops_after.group(1)) * HANG_GUARD / 60
-    assert failing < jobs["python-tests"]["timeout-minutes"] - setup_and_run
+    failures = int(stops_after.group(1))
+    failing = failures * HANG_GUARD / 60
+    timeout = jobs["python-tests"]["timeout-minutes"]
+    assert failing < timeout - SETUP_AND_PASSING_RUN_MINUTES, (
+        f"{failures} failing waits of the {HANG_GUARD:.0f} s hang guard take {failing:.0f} min;"
+        f" with {SETUP_AND_PASSING_RUN_MINUTES} min of setup and passing tests the job's"
+        f" {timeout} min timeout would cut the shard off and lose the failures it found"
+    )
 
 
 def test_the_desktops_types_lint_and_builds_run_beside_its_test_shards_not_before_one() -> None:
@@ -475,6 +496,8 @@ def test_each_job_with_the_desktops_packages_installs_them_through_one_action() 
         ("desktop-release.yml", "build"),
         ("explore.yml", "explore"),
         ("mac-commands.yml", "box"),
+        ("windows-desktop.yml", "tests"),
+        # Main's copy of the packages every PR and queue run restores.
         ("main-caches.yml", "desktop"),
     }
     assert [kept for workflow, _, kept in uses if workflow == "desktop-release.yml"] == [
@@ -667,11 +690,3 @@ def test_the_small_jobs_run_on_our_machine_and_a_forks_on_githubs() -> None:
     for workflow, name in ON_OWN_FIRST:
         assert jobs_of(WORKFLOWS / workflow)[name]["runs-on"] == SMALL_JOBS_RUN_ON, (workflow, name)
     assert "github.event.pull_request.head.repo.fork" in SMALL_JOBS_RUN_ON
-
-
-@pytest.mark.parametrize("name", ["helpers.yml", "windows-engine.yml"])
-def test_the_windows_check_workflows_read_the_repository_and_write_nothing(name: str) -> None:
-    workflow = yaml.safe_load((WORKFLOWS / name).read_text())
-
-    assert workflow["permissions"] == {"contents": "read"}
-    assert all("permissions" not in job for job in workflow["jobs"].values())

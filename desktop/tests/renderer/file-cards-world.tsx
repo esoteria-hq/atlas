@@ -1,5 +1,5 @@
-// The world file-cards.test.tsx draws on: the Acme chat's published files, and how a test finds
-// their cards.
+// The world file-cards.test.tsx and file-previews.test.tsx draw on: the Acme chat's published
+// files, and how a test finds their cards.
 import { screen, waitFor, within } from "@testing-library/react";
 import type { ArtifactView } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";

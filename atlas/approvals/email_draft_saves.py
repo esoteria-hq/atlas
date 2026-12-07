@@ -93,10 +93,9 @@ async def save(
         raise
     provider = reach.connection.provider
     mailbox = _MAILBOXES.get(provider) or PROVIDER_NAMES.get(provider, provider)
-    return email_draft_saves.finish(
+    return email_draft_saves.saved(
         using.database,
         card.id,
-        "dismissed",
         problem=f"Saved to your {mailbox} Drafts.",
         draft_id=draft.draft_id,
         mailbox=mailbox,

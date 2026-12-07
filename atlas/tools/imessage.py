@@ -107,15 +107,10 @@ async def imessage_read(args: JsonObject, context: ToolContext) -> str:
     messages = [_on_clock(message, zone) for message in answered.result["messages"]]
     next_cursor = answered.result.get("next_cursor")
     message = f"Read the newest {_texts(len(messages))} with {conversation['name']}"
-    if answered.result["more"] and next_cursor:
+    if answered.result["more"]:
         message += (
             "; there are older ones. To read on, call ReadIMessageConversation again with chat_id"
             f" {conversation['chat_id']} and cursor set to next_cursor."
-        )
-    elif answered.result["more"]:
-        message += (
-            "; there are older ones, but Atlas on this Mac can't read on to them until it"
-            " updates, which it does on its own."
         )
     else:
         message += ", back to the conversation's start."

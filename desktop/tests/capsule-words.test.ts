@@ -111,7 +111,7 @@ describe("the capsule's word budget", () => {
     }
   });
 
-  it("names two phrases that fit in seven words, on one row (P34)", () => {
+  it("names two phrases that fit in seven words, on one row", () => {
     expect(capsuleWords.WHICH).toBe("Two phrases match. Say one in full.");
     expect(budgetWords(capsuleWords.WHICH)).toBe(7);
   });

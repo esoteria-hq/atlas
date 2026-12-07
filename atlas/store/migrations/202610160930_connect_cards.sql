@@ -1,6 +1,5 @@
--- A Connect card in a chat (`.scratch/card-system/spec.md` decision 14): Atlas asks the rep to
--- connect the connector a request needs; it waits until they connect it or say Not now, either of
--- which is their reply and carries the chat on.
+-- A Connect card in a chat: Atlas asks the rep to connect the connector a request needs; it waits
+-- until they connect it or say Not now, either of which is their reply and carries the chat on.
 CREATE TABLE connect_cards (
     id TEXT PRIMARY KEY,
     session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,

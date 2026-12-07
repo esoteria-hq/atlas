@@ -58,26 +58,49 @@ class SecureForm(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
     session_id: str
-    # The request_user_form step that asked, so a chat's card sits under that reply.
-    tool_call_id: str
+    tool_call_id: str = Field(
+        description=(
+            "The request_user_form step that asked, so a chat's card sits under that reply."
+        )
+    )
     task_id: str | None
-    # The page's origin, as its address bar has it, and the card's title ("Sign in to GitHub").
-    origin: str
+    origin: str = Field(
+        description=(
+            "The page's origin, as its address bar has it, and the card's title (\"Sign in "
+            'to GitHub").'
+        )
+    )
     reason: str
     fields: list[SecureFormField]
-    # A username and password for signing in.
-    login: bool
-    # The card offers Save to Vault or Use once: a login form with a username and a password,
-    # while the Vault can be opened.
-    savable: bool = False
-    # What the user chose for a filled login form; null for any other form, or one not filled.
-    saved: SecureFormSaving | None = None
-    # The page's password rules, word for word, shown so a password the user picks is taken.
-    password_rules: str = ""
-    # Enter is pressed once a one-field code landed; the card says it will submit.
-    submit_after_fill: bool
-    # A form for a one-time code alone, which the card shows with no explanation line.
-    code_only: bool
+    login: bool = Field(description="A username and password for signing in.")
+    savable: bool = Field(
+        default=False,
+        description=(
+            "The card offers Save to Vault or Use once: a login form with a username and "
+            "a password, while the Vault can be opened."
+        ),
+    )
+    saved: SecureFormSaving | None = Field(
+        default=None,
+        description=(
+            "What the user chose for a filled login form; null for any other form, or one "
+            "not filled."
+        ),
+    )
+    password_rules: str = Field(
+        default="",
+        description=(
+            "The page's password rules, word for word, shown so a password the user picks is taken."
+        ),
+    )
+    submit_after_fill: bool = Field(
+        description="Enter is pressed once a one-field code landed; the card says it will submit."
+    )
+    code_only: bool = Field(
+        description=(
+            "A form for a one-time code alone, which the card shows with no explanation line."
+        )
+    )
     state: SecureFormState
     asked_at: float
     settled_at: float | None = None

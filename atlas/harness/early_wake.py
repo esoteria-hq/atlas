@@ -1,12 +1,29 @@
 """Early wake: as a run begins, guess without a model call whether its work likely needs the cloud
-computer (the browser, its files or a command) and, if so, start the machine's wake then, before the
-first step asks for it (docs/specs/2026-10-29-cloud-computer.md)."""
+computer (the browser, its files or a command) and, if so, start the machine's wake then, before
+the first step asks for it. Atlas wakes it on a request
+that needs it, so a question only email, calendar or another app answers never wakes it
+(`docs/specs/2026-10-29-cloud-computer.md`, Early wake).
+
+The guess reads the run's offered tools (no tool registered to run on the cloud computer
+offered, no wake), the words of the user's own request or the routine's saved instructions, and
+the chat's or the routine's earlier runs' steps and the coding jobs they launched there (a job on a
+Mac never wakes it); never other people's
+words (a wake-up's email), which could name any link. A request that asks about email or the
+calendar wakes it only when its words plainly ask for the machine too (a sign-in, a download, the
+terminal, a browser or website, opening an address), never for a site or link it merely names
+("anything from stripe.com", "the link I sent"), and never for what the chat did before. The
+guess is made as the run takes in the user's words (or a routine's opening), not again on each
+later quantum of the same run. A wrong guess costs machine time and nothing else: the wake passes
+the same pricing and hours gate as a step's, starts in the background, and the machine sleeps
+again when idle as it always does. Each reason is a fixed label, never the user's words, because the
+machine broker logs it."""
 
 import re
 import sqlite3
 from collections.abc import Callable
 
-from atlas.store import routines, tasks
+from atlas.coding_agent_kinds import CLOUD_COMPUTER
+from atlas.store import coding_jobs, routines, tasks
 from atlas.store.run_kind import started_by_the_user
 from atlas.tools.registry import ToolContext, device_of
 
@@ -88,11 +105,19 @@ def reason(database: sqlite3.Connection, task: tasks.Task, offered: frozenset[st
     routine = routines.of_task(database, tasks.root(database, task).id)
     if routine is not None:
         return _guessed(
-            routine.instruction, ROUTINE_USED, lambda: _routine_used(database, routine.id)
+            routine.instruction,
+            ROUTINE_USED,
+            lambda: _routine_used(database, routine.id) or _coded_there(database, task.session_id),
         )
     if started_by_the_user(database, task):
         request = _latest_request(database, task.session_id)
-        return _guessed(request, CHAT_USED, lambda: _chat_used(database, task.session_id))
+        return _guessed(
+            request,
+            CHAT_USED,
+            lambda: (
+                _chat_used(database, task.session_id) or _coded_there(database, task.session_id)
+            ),
+        )
     return None
 
 
@@ -138,6 +163,12 @@ def _chat_used(database: sqlite3.Connection, session_id: str) -> bool:
         (session_id, session_id),
     ).fetchall()
     return any(_on_computer(name) for (name,) in rows)
+
+
+def _coded_there(database: sqlite3.Connection, session_id: str) -> bool:
+    """Whether the chat (or the routine's runs) launched a coding job on the cloud computer: a job
+    on a Mac never touched it."""
+    return any(job.place == CLOUD_COMPUTER for job in coding_jobs.launched_in(database, session_id))
 
 
 def _routine_used(database: sqlite3.Connection, routine_id: str) -> bool:

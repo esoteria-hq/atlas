@@ -1,4 +1,5 @@
-"""A Subagent's own limit (Hermes's `delegation.max_iterations`, commit 517b5e1)."""
+"""A Subagent's own limit (Hermes's `delegation.max_iterations`, commit 517b5e1)
+(docs/adr/2026-10-14-long-tasks-are-guarded-as-hermes-guards-them.md)."""
 
 from pathlib import Path
 

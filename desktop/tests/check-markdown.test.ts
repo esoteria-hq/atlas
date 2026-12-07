@@ -46,11 +46,12 @@ it("fails each line Prettier stripped trailing spaces from", () => {
   const run = checkMarkdown({ "notes/a.md": PLANTED });
 
   expect(run.status).toBe(1);
-  expect(run.stderr.match(/notes\/a\.md:\d+/g)).toEqual([
-    "notes/a.md:4",
-    "notes/a.md:5",
-    "notes/a.md:9",
-    "notes/a.md:13",
+  const file = join("notes", "a.md");
+  expect(run.stderr.match(/notes[\\/]a\.md:\d+/g)).toEqual([
+    `${file}:4`,
+    `${file}:5`,
+    `${file}:9`,
+    `${file}:13`,
   ]);
 });
 

@@ -209,7 +209,7 @@ def test_an_uncertain_mailbox_draft_save_is_never_reported_as_an_approved_send()
 def test_a_saved_mailbox_draft_is_reported_as_saved_without_sending() -> None:
     card = replace(
         _card("email.send", "dismissed", EMAIL),
-        outcome={"saving_to_drafts": True, "saved_to_drafts": "draft-42"},
+        outcome={"saving_to_drafts": True, "saved_to_drafts": "draft-42", "mailbox": "Gmail"},
         decided_by="pressed",
     )
 

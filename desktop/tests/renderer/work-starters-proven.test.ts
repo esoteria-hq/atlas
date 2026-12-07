@@ -34,7 +34,7 @@ describe("every starter is proven by the skill-picking eval", () => {
   });
 });
 
-describe("Make's Tool kind is proven too (FIX-SPEC-CODING-1 C1-R1)", () => {
+describe("Make's Tool kind is proven too", () => {
   it("starts word for word a case whose expected skills include app-creation", () => {
     const tool = KINDS.find((kind) => kind.id === SITE_ID);
     if (!tool) throw new Error("no Tool kind");

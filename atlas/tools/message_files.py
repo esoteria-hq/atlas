@@ -214,4 +214,5 @@ register(
     namespace="atlas",
     step=("read", "a file you sent"),
     status="reading",
+    from_others=True,
 )

@@ -1,4 +1,5 @@
-"""The Rolodex reading learns from Glances."""
+"""The Rolodex reading learns from Glances
+(docs/adr/2026-11-05-both-hourly-jobs-read-glances.md)."""
 
 import json
 from collections.abc import Generator

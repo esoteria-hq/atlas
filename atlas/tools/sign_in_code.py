@@ -117,8 +117,8 @@ class _SignInEmail:
 
     account: str
     message: MailMessage
-    # Milliseconds since the epoch it arrived, as the mailbox says.
-    received: int
+    # Unix seconds it arrived, as the mailbox says.
+    received: float
 
 
 async def sign_in_code(args: JsonObject, context: ToolContext) -> str:
@@ -191,7 +191,7 @@ async def _newest(reaches: list[Reach], domain: str, since: float) -> _SignInEma
         (thread.received, reach, thread.thread_id)
         for reach, threads in searched
         for thread in threads
-        if thread.received >= since * 1000 and from_site(thread.sender, domain)
+        if thread.received >= since and from_site(thread.sender, domain)
     ]
     if not candidates:
         return None
@@ -304,8 +304,8 @@ def _said(found: _SignInEmail) -> str:
     )
 
 
-def _when(received: int) -> str:
-    return datetime.fromtimestamp(received / 1000, UTC).isoformat(timespec="seconds")
+def _when(received: float) -> str:
+    return datetime.fromtimestamp(received, UTC).isoformat(timespec="seconds")
 
 
 def _zone() -> tzinfo:

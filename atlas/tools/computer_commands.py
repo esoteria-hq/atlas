@@ -2,6 +2,8 @@
 the card and the gate need of `RunComputerCommand`, kept apart so the gate reaches no integration
 (docs/adr/2026-11-02-atlas-runs-commands-that-change-the-users-computer.md)."""
 
+from collections.abc import Collection
+
 from atlas.store import mac_execution
 from atlas.tools.arguments import text
 from atlas.tools.registry import JsonObject, ToolContext
@@ -10,15 +12,19 @@ RUN_COMPUTER_COMMAND = "RunComputerCommand"
 COMMANDS = "mac_commands"
 
 
-def chosen_computer(args: JsonObject, context: ToolContext) -> str | None:
+def chosen_computer(
+    args: JsonObject, context: ToolContext, *, preferring: Collection[str] = ()
+) -> str | None:
     """The computer a command goes to: the one its card was decided for, the one it names, or the
-    one with Commands on that the user used last."""
+    one with Commands on that the user used last, one on a platform it is `preferring` (a coding
+    job's) first."""
     named = context.reviewed_device_id or text(args, "device_id")
     if named:
         return named
     devices = context.devices
     on = devices.switched_on(COMMANDS) if devices is not None else ()
-    return on[0].device_id if on else None
+    first = next((d for d in on if d.platform in preferring), on[0] if on else None)
+    return first.device_id if first else None
 
 
 def through_auto_review(args: JsonObject, context: ToolContext) -> bool:

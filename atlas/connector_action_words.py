@@ -28,12 +28,23 @@ class Drafts:
 
 
 _row_of: Callable[[str], Row | None] | None = None
+_namespace_of: Callable[[str], str | None] | None = None
 
 
-def rows_from(row_of: Callable[[str], Row | None]) -> None:
-    """Install the one lookup `own_action` asks for a tool's row."""
-    global _row_of
-    _row_of = row_of
+def rows_from(
+    row_of: Callable[[str], Row | None], namespace_of: Callable[[str], str | None]
+) -> None:
+    """Install the lookups `own_action` asks for a tool's row and `namespace_of` for its group."""
+    global _row_of, _namespace_of
+    _row_of, _namespace_of = row_of, namespace_of
+
+
+def namespace_of(tool: str) -> str | None:
+    """The group the tool named `tool`, now or by an old name, is listed in: an app's own tools'
+    is that app's id ("notion"); None for no such tool."""
+    if _namespace_of is None:
+        raise RuntimeError("No tool has registered its namespace: import atlas.tools first.")
+    return _namespace_of(tool)
 
 
 def own_action(action: str) -> str:

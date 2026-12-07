@@ -1,11 +1,11 @@
 -- Connections may be with the 13 apps reached through their own MCP servers: Atlassian, Asana,
--- monday, ClickUp, Todoist, Airtable, Calendly, Fireflies, Intercom, Dropbox, Gamma, Canva and Miro
--- (.scratch/vendor-mcp-apps/spec.md), all admitted at once so each needs no rebuild of its own.
--- SQLite can't change a CHECK in place, so the table is rebuilt naming every provider earlier
--- migrations named, the finance apps' (202610121200) among them, and keeping every column, the
--- admin link's `connected_by` (202610121400) too; every row is kept with its rowid, which is the
--- order the rep made them in (docs/adr/2026-10-11-provider-rebuilds-preserve-every-provider.md).
--- Migrations run with foreign keys off, so the rows that name a connection stay as they are.
+-- monday, ClickUp, Todoist, Airtable, Calendly, Fireflies, Intercom, Dropbox, Gamma, Canva and
+-- Miro, all admitted at once so each needs no rebuild of its own. SQLite can't change a CHECK in
+-- place, so the table is rebuilt naming every provider earlier migrations named, the finance apps'
+-- (202610121200) among them, and keeping every column, the admin link's `connected_by`
+-- (202610121400) too; every row is kept with its rowid, which is the order the rep made them in
+-- (docs/adr/2026-10-11-provider-rebuilds-preserve-every-provider.md). Migrations run with foreign
+-- keys off, so the rows that name a connection stay as they are.
 
 CREATE TABLE connections_rebuilt (
     id TEXT PRIMARY KEY,

@@ -4,6 +4,8 @@ fixtures loaded in every process."""
 from pathlib import Path
 
 import pytest
+
+# No engine import here: xdist's controller loads this file alone and starts workers at once.
 from shard_parts import deal, record, recorded, test_files
 
 SUITE_PLUGINS = ("tests.suite_fixtures", "tests.fakes.provider_fixtures")

@@ -264,7 +264,7 @@ describe("the Documents page", () => {
   });
 });
 
-describe("a read that fails behind a list the page already had (R110)", () => {
+describe("a read that fails behind a list the page already had", () => {
   it("keeps the list, with no bare error over it", async () => {
     const fake = new FakeDocuments(DOCS, NOW);
     let failures = 0;
@@ -377,7 +377,7 @@ describe("the reader", () => {
   });
 });
 
-describe("Documents is rows (R101)", () => {
+describe("Documents is rows", () => {
   it("the tabs sit above everything, and no row is raised at rest: unread is weight", async () => {
     await openDocuments(new FakeDocuments(DOCS, NOW));
     const tabs = screen.getByRole("tablist", { name: "Kinds of document" });
@@ -422,7 +422,7 @@ describe("where a document goes back to (Rule B.4, Rule C.6)", () => {
   });
 });
 
-describe("an open document is a reading page (R135)", () => {
+describe("an open document is a reading page", () => {
   it("rests focus on what scrolls it; the arrows scroll it, from rest too, and never enter the ask box", async () => {
     const { user } = await openDocuments(new FakeDocuments(DOCS, NOW));
     await user.click(screen.getByRole("button", { name: "Your Friday brief, unread" }));

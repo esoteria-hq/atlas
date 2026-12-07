@@ -5,6 +5,7 @@ change the Mac (docs/adr/2026-10-23-atlas-runs-read-only-commands-on-the-mac-ins
 import json
 import math
 
+from atlas.sealed_commands import MOST_SECONDS
 from atlas.tools.arguments import text
 from atlas.tools.on_the_mac import ask_mac, on_mac
 from atlas.tools.registry import JsonObject, ToolContext, tool_error
@@ -12,7 +13,6 @@ from atlas.tools.saved import kept
 from atlas.tools.untrusted import FROM_OTHERS
 
 CONNECTOR = "mac_commands"
-MOST_SECONDS = 120
 _OUTPUT_CHARS = 12_000
 _ANSWER_S = 15
 _ONLY_A_MAC = (

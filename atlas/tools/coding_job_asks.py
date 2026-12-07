@@ -3,7 +3,8 @@
 import contextlib
 import json
 
-from atlas.coding_agent_kinds import KINDS, MAC, CodingAgentName, NoModel
+from atlas import files_computer
+from atlas.coding_agent_kinds import KINDS, LONGEST_JOB, MAC, CodingAgentName, NoModel
 from atlas.coding_job_results import ENDED, Result
 from atlas.connections import coding_job_github
 from atlas.connections.coding_job_github import REPOSITORY_NAME, NotMade, NotPushed
@@ -37,7 +38,6 @@ from atlas.tools.cloud_computer_asks import (
 )
 from atlas.tools.coding_agent_choice import secrets_for, switched_off
 from atlas.tools.coding_job_views import (
-    LONGEST_JOB,
     READ_ALLOWANCE,
     reply_mode,
     shown,
@@ -211,8 +211,10 @@ async def dump(args: JsonObject, context: ToolContext) -> str:
     if job.place == MAC:
         return await coding_on_the_mac.dump(job, context)
     read = (
-        "Read it with Read, or search it with SearchFiles (JSONL, one message a line); its final"
-        " report is the last line. A command on it is refused, as anything in the job's folder."
+        "Read it with Read, or search it with SearchFiles (JSONL, one message a line: its words,"
+        " reasoning, and each tool it ran with what it was given and what came back); its final"
+        " report is the last line, so Read it with a negative offset. A command on it is refused,"
+        " as anything in the job's folder."
     )
     if job.result is not None and job.result.transcript:
         return json.dumps(
@@ -269,8 +271,10 @@ async def delete(args: JsonObject, context: ToolContext) -> str:
     pull_request = f" Its pull request {kept.pr_url} stays open." if kept and kept.pr_url else ""
     ended_on = (job.result.branch if job.result else None) or f"atlas/{job.job_id}"
     branch = (
-        f" Its folder on the user's Mac is removed; its branch {ended_on} stays in the project"
-        f" {job.repo}."
+        files_computer.coding_said(
+            " Its folder on the user's Mac is removed; its branch {ended_on} stays in the project"
+            " {repo}."
+        ).format(ended_on=ended_on, repo=job.repo)
         if job.folder is not None
         else ""
     )
@@ -303,8 +307,11 @@ async def publish_repository(args: JsonObject, context: ToolContext) -> str:
         )
     if job.place == MAC:
         return tool_error(
-            "A new project on the user's Mac stays in its folder there; publishing it from the Mac"
-            " isn't offered. Tell the user plainly."
+            files_computer.coding_said(
+                "Atlas can't publish a new project on a Mac: it stays in its folder there (its"
+                " card's Open shows it), where the user can publish it with"
+                " `gh repo create --private --source . --push`. Tell the user plainly."
+            )
         )
     if not job.ended:
         return tool_error("It is still working: publish it once its run has ended.")

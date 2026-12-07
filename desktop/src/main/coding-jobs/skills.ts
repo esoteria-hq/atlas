@@ -47,6 +47,7 @@ export function giveSkills(
       description: "Atlas's coding skills for this coding job.",
     }),
   );
+  // Codex's own skills folder is in its home beside the user's sign-in, so it gets the repo's.
   if (agent === "codex") {
     const repository = join(folder, REPOSITORY);
     const skills = ownFolder(repository, [".agents", "skills"]);

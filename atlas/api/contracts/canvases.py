@@ -37,8 +37,11 @@ class CanvasImageView(BaseModel):
 
 class CanvasParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # A Canvas's published file: any of its versions' card names the Canvas.
-    file_id: str = Field(min_length=1, max_length=100)
+    file_id: str = Field(
+        min_length=1,
+        max_length=100,
+        description="A Canvas's published file: any of its versions' card names the Canvas.",
+    )
 
 
 class CanvasView(BaseModel):

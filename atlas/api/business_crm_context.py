@@ -5,6 +5,7 @@ from dataclasses import asdict
 from atlas.api import business_observers, source_authority
 from atlas.connections import crm_changes, crm_reading
 from atlas.connections.reach import Reach
+from atlas.integrations.crm_types import as_json
 from atlas.integrations.errors import ProviderError
 from atlas.store import observations
 from atlas.store.rolodex_people import accounts_of, crm_links_in
@@ -55,7 +56,7 @@ async def read(
     ]
     return {
         "provider": reach.connection.provider,
-        "current_record": asdict(record),
+        "current_record": as_json(record),
         "rolodex_link": linked or None,
         "complete_history": False,
         "instruction": (

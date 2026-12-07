@@ -2,7 +2,8 @@
 
 import json
 
-from atlas.coding_agent_kinds import KINDS, coding_agent
+from atlas import files_computer
+from atlas.coding_agent_kinds import KINDS, MAC, TAKES_CODING_JOBS, coding_agent
 from atlas.connections import github
 from atlas.connections.reach import NotConnected, reachable
 from atlas.integrations.cloud_computer import cloud_computer_configured
@@ -27,8 +28,8 @@ _MOST_LISTED = 100
 _REPOSITORIES_PAGE = 100
 _PROJECTS_S = 30
 _PROJECTS_NOT_ON_A_MAC = (
-    "Project folders are read only on a Mac, and the user's computer with Commands on is"
-    " {computer}."
+    "Project folders are read only on a Mac or a Linux computer, and the user's computer with"
+    " Commands on is {computer}."
 )
 # The folders of the home folder macOS keeps Atlas out of until the user lets it in.
 _GUARDED = {"desktop": "Desktop", "documents": "Documents", "downloads": "Downloads"}
@@ -139,23 +140,23 @@ def places(_args: JsonObject, context: ToolContext) -> str:
         else set[str]()
     )
     for device in stored_devices.with_connector(context.database, COMMANDS):
-        mac = device.platform == "macos"
+        takes = device.platform in TAKES_CODING_JOBS
         listed.append(
             {
-                "where": "mac" if mac else device.platform,
+                "where": MAC if takes else device.platform,
                 "name": device.name,
                 "device_id": device.id,
-                "ready": mac and device.id in on_line,
+                "ready": takes and device.id in on_line,
                 "why_not": None
-                if mac and device.id in on_line
-                else "Coding jobs run only on a Mac."
-                if not mac
+                if takes and device.id in on_line
+                else "Coding jobs run only on a Mac or a Linux computer."
+                if not takes
                 else "Asleep, or Atlas isn't running on it.",
             }
         )
     said: JsonObject = {"places": listed}
     if not listed:
-        said["message"] = (
+        said["message"] = files_computer.coding_said(
             "No place can run a coding job: this Atlas has no cloud computer and none of the"
             " user's Macs has Commands on."
         )
@@ -224,7 +225,9 @@ def list_artifacts(args: JsonObject, context: ToolContext) -> str:
     if isinstance(job, str):
         return job
     found = job.result.artifacts if job.result else ()
-    where = "the user's Mac" if job.place == "mac" else "the cloud computer"
+    where = (
+        files_computer.coding_said("the user's Mac") if job.place == MAC else "the cloud computer"
+    )
     return json.dumps(
         {
             "job_id": job.job_id,

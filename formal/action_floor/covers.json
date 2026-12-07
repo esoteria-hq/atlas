@@ -1,17 +1,18 @@
 {
-  "sync": "f6ccc19f0e80b5ae443d0f119165c3a7ccb00d3f",
+  "sync": "99fe4e38225b2a8e4827e0488138bc49674f4ebc",
   "skill": "formal-action-floor",
   "covers": {
     "atlas/tools/action_decision/floor.py": {
       "clear_of_floor": "f2d5cf91922c546e",
-      "send_clear": "73b4b0ae602cefbc",
+      "send_clear": "443c4d001e6584d1",
       "site_send_clear": "72957b8014e41a03",
       "_tool_clear": "476237908cc5e5d8"
     },
     "atlas/tools/action_decision/sends.py": {
       "goes_now": "295d80b4b46d72c2",
       "reaches_people": "57c9be41eece4cdd",
-      "_no_draft_step": "a64b150ccee6978a"
+      "_no_draft_step": "a64b150ccee6978a",
+      "skips_review": "5b1689583cb8c681"
     },
     "atlas/tools/action_decision/edits.py": {
       "ordinary": "2143975abd2baea1",
@@ -20,6 +21,9 @@
     },
     "atlas/tools/action_decision/when_a_card_is_made.py": {
       "at_once": "4ba1f987411d6edd"
+    },
+    "atlas/tools/outside_content.py": {
+      "read": "7a660a68e91b5238"
     }
   }
 }

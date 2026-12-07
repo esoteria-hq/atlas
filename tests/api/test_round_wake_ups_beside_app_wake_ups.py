@@ -1,4 +1,5 @@
-"""A Wake-up the hourly round starts lives beside the Wake-ups an app's change starts."""
+"""A Wake-up the hourly round starts lives beside the Wake-ups an app's change starts
+(docs/adr/2026-11-15-one-run-per-open-item.md)."""
 
 import time
 from contextlib import closing

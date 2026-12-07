@@ -7,9 +7,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const PARTS = 3;
-const TESTS = new URL(".", import.meta.url).pathname;
-const RENDERER = new URL("../src/renderer/", import.meta.url).pathname;
-const COMPILER = new URL("../node_modules/babel-plugin-react-compiler", import.meta.url).pathname;
+const TESTS = import.meta.dirname;
+const RENDERER = join(import.meta.dirname, "../src/renderer");
+const COMPILER = join(import.meta.dirname, "../node_modules/babel-plugin-react-compiler");
 
 const FILES = readdirSync(RENDERER, { recursive: true, encoding: "utf8" })
   .filter((file) => /\.tsx?$/.test(file) && !file.endsWith(".d.ts"))

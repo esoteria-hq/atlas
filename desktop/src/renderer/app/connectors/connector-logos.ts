@@ -2,6 +2,7 @@
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsLogos.ts. Slack, LinkedIn,
 // Microsoft, Canva, Salesforce, Twilio and Dataverse come from simple-icons 11.x; the rest from
 // 16.x.
+// Later simple-icons dropped those; a namesake's mark (its Fathom, Kit, Dash) is never listed.
 export interface Logo {
   d: string;
 }

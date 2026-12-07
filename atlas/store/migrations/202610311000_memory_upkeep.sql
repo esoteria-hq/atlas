@@ -1,6 +1,6 @@
 -- The memory upkeep (atlas/store/memory_upkeep.py, atlas/harness/memory_upkeep.py): when it last
--- looked for something new, and how far it has read each session the user's own words started,
--- so a restart neither loses nor repeats a learning (.scratch/atlas-memory/spec.md, Memory upkeep).
+-- looked for something new, and how far it has read each session the user's own words started, so a
+-- restart neither loses nor repeats a learning.
 CREATE TABLE memory_upkeep_checks (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     checked_at REAL NOT NULL

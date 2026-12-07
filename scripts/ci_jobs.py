@@ -1,5 +1,21 @@
 """Which of CI's jobs a change runs, by the paths it touches: the test jobs a pull request runs
-(`jobs_for`), and the checks a push runs of them before it (`push_plan`)."""
+(`jobs_for`), and the checks a push runs of them before it (`push_plan`).
+
+A change to docs alone (docs, notes, the developer's skills and instructions) runs none of them;
+`python-static` checks the docs either way. A change to the engine's side alone skips the
+desktop's tests, and one to the desktop alone skips the engine's, unless it touches a desktop file
+they read. The formal models' check runs when a model or its tool changes (`formal/`,
+`scripts/formal.py`); a change to the code a model describes fails `python-static` until the
+model's record is refreshed. Anything else runs every job: a path this file doesn't know, the
+merge queue, or a diff it can't read.
+
+A push runs the same plan before it leaves the machine (`push_plan`, which `scripts/check changed`
+runs from the pre-push hook and the Stop hook): of each job a pull request would run, the checks
+on the change's own files and the test files the change touched, and it says what it leaves to CI
+(`left_to_ci`), so the two never keep separate lists of what a change reaches.
+
+Standard library only, so the changes job needs no install.
+"""
 
 from __future__ import annotations
 
@@ -34,6 +50,15 @@ READ_BY_DESKTOP = (
     "cloud_computer/tests/fake_opencode.py",
     # The places off-limits the Mac's Files shares with the engine (mac-files/off-limits.ts)
     "atlas/devices/off_limits.json",
+    # The Codex the engine's switches were proven on, which the desktop pins
+    # (desktop/tests/main/self-hosting-plans.test.ts)
+    "atlas/harness/codex_program.py",
+    # The engine's copy of the desktop's pinned builds, for Atlas on another computer
+    # (desktop/tests/main/self-hosting-plans.test.ts)
+    "atlas/harness/plan_installs.py",
+    # The engine's words for a refused MCP app change, which the view's foot reads the same way
+    # (desktop/tests/renderer/view-foot.test.tsx)
+    "atlas/api/mcp_app_cards.py",
 )
 # In the desktop, but the engine's tests read them.
 READ_BY_ENGINE = (
@@ -79,7 +104,8 @@ def is_desktop_only(path: str) -> bool:
 
 
 def _unknown(path: str) -> bool:
-    return path != "scripts/install.sh" and not path.startswith(("desktop/", *ENGINE_SIDE))
+    installer = path == "scripts/install.sh" or path.startswith("scripts/install-unix/")
+    return not installer and not path.startswith(("desktop/", *ENGINE_SIDE))
 
 
 def jobs_for(changed: list[str]) -> dict[str, bool]:

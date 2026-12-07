@@ -1,11 +1,13 @@
 """The memory tool's safety over /ws: threat scans, the retry cap, locking and atomic writes."""
 
+import threading
 import time
-from contextlib import closing
+from contextlib import AbstractContextManager, closing
 from pathlib import Path
 
 import pytest
 
+from atlas import file_locks
 from atlas.file_locks import LockFile
 from atlas.store.db import connect
 from atlas.store.sessions import Message, active_messages
@@ -128,7 +130,11 @@ def test_a_successful_write_starts_the_failure_count_over(
 
 
 def test_the_call_is_saved_before_its_tool_runs_and_the_write_waits_for_the_lock(
-    fake_openai: FakeOpenAI, rpc: Rpc, session_id: str, isolated_home: Path
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    session_id: str,
+    isolated_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     fake_openai.reply(
         ToolCall(
@@ -139,12 +145,21 @@ def test_the_call_is_saved_before_its_tool_runs_and_the_write_waits_for_the_lock
     fake_openai.reply("Saved.")
     lock = memory_file(isolated_home, "USER.md.lock")
     lock.parent.mkdir(parents=True, exist_ok=True)
+    at_the_lock = threading.Event()
+    held = file_locks.held
 
-    with LockFile(lock) as held:
-        held.take()
+    def reaching(path: Path) -> AbstractContextManager[None]:
+        if path == lock:
+            at_the_lock.set()
+        return held(path)
+
+    monkeypatch.setattr(file_locks, "held", reaching)
+
+    with LockFile(lock) as taken:
+        taken.take()
         rpc.call("prompt.submit", {"session_id": session_id, "text": "I'm Dana"})
         saved = _wait_for_the_saved_call(session_id)
-        time.sleep(0.2)
+        assert at_the_lock.wait(HANG_GUARD)
         written_while_locked = entries_on_disk(isolated_home, "USER.md") != []
         answered_while_locked = rpc.call("session.create")["session_id"]
     events = rpc.events_until_complete()

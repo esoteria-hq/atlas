@@ -1,8 +1,8 @@
-"""What Atlas's work is worth: the RPC descriptors of the month at a glance and of the rep's own
+"""What Atlas's work is worth: the RPC descriptors of the month at a glance and of the user's own
 figure for a card."""
 
 from atlas.api.contracts.approvals import ApprovalValueParams, ApprovalValueResult
-from atlas.api.contracts.financial import FinancialSummary
+from atlas.api.contracts.financial import FinancialSummary, FinancialSummaryParams
 from atlas.api.contracts.registry_types import MethodContract
 from atlas.api.contracts.worth import WorthTallyParams, WorthTallyResult
 
@@ -27,9 +27,10 @@ APPROVAL_VALUE = MethodContract(
 )
 FINANCIAL_SUMMARY = MethodContract(
     "financial.summary",
-    WorthTallyParams,
+    FinancialSummaryParams,
     FinancialSummary,
-    "In play and realized financial benefits, each counted once in its own currency.",
+    "In play and realized financial benefits, each counted once in its own currency; with an"
+    " area, only the benefits of that work area's cards and work.",
 )
 
 WORTH_METHODS = (

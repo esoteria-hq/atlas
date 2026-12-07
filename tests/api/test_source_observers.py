@@ -21,7 +21,7 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.google_data import Mail
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 
 @pytest.fixture
@@ -712,14 +712,7 @@ def test_removal_during_event_context_read_prevents_atlas_from_receiving_the_sou
         )
     )
     gmail_tells_atlas(identifier, clock)
-    deadline = time.monotonic() + HANG_GUARD
-    while not _admitted("mail.changed"):
-        assert time.monotonic() < deadline, (
-            rpc.call("task.list"),
-            rpc.call("source.list"),
-            [str(request.url) for request in fake_google.gmail_reads("revoked@acme.com")],
-        )
-        time.sleep(0.02)
+    until(lambda: _admitted("mail.changed"))
     if boundary == "read":
         fake_google.slow_gmail(read)
     else:
@@ -734,12 +727,12 @@ def test_removal_during_event_context_read_prevents_atlas_from_receiving_the_sou
     finally:
         review.release()
         read.release()
-    deadline = time.monotonic() + HANG_GUARD
-    while deciding() or any(
-        t["status"] in {"ready", "running"} for t in rpc.call("task.list")["tasks"]
-    ):
-        assert time.monotonic() < deadline
-        time.sleep(0.02)
+    until(
+        lambda: (
+            not deciding()
+            and not any(t["status"] in {"ready", "running"} for t in rpc.call("task.list")["tasks"])
+        )
+    )
     assert len(fake_openai.requests) == 1
     assert rpc.call("execution.list")["cards"] == []
     if boundary == "retry":

@@ -33,8 +33,17 @@ powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/eso
   installs found onnxruntime (loaded by markitdown's file-type check, so by every Word and slide
   read) importing `msvcp140.dll`, which Python doesn't carry and a PC without the runtime lacks;
   Python carries `vcruntime140.dll`. Installing Microsoft's runtime needs admin rights, so the
-  installer copies its DLLs from the `msvc-runtime` wheel (pinned by SHA-256) into the install's
-  Python folder, where Windows looks before System32.
+  installer downloads Microsoft's `vc_redist.x64.exe` from Microsoft
+  (`https://aka.ms/vc14/vc_redist.x64.exe`) and doesn't run it. It takes `msvcp140.dll` and
+  `msvcp140_1.dll` out of the bundle's x64 package and puts them in the install's Python folder,
+  where Windows looks before System32. The link always serves Microsoft's newest, so instead of a
+  pinned hash the bundle is checked for a signature of its own that chains to Microsoft's root. A
+  Windows catalog chains there too, but it also vouches for third parties' drivers. Each file is
+  checked for a valid signature under Microsoft's root, its own name, Microsoft Corporation as its
+  maker, version 14.40 or newer, and x64 as its processor. Windows reports a catalog's signature
+  for any file whose hash a catalog on the PC lists, so a file's catalog signature counts; its name
+  and maker refuse a third party's driver. A Python folder missing either file, or holding one
+  that fails the check, gets fresh ones, so raising the floor updates every install.
 - **The code is GitHub's zip of the ref, not a git checkout.** GitHub serves any branch, tag or
   commit as a zip, and writes its commit into the zip. A folder (`-From`) is copied as it is.
   Fetching with the install's own git would take any git address, but it comes in with the
@@ -76,14 +85,26 @@ powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/eso
 - **A PowerShell launcher** shows a console window at sign-in, and a console at sign-in can be
   sent the close event that ends it.
 
-- **Microsoft's runtime installer** (`vc_redist.x64.exe`) installs for the whole PC and needs
-  admin rights.
+- **Running Microsoft's runtime installer** (`vc_redist.x64.exe`) installs for the whole PC and
+  needs admin rights.
+- **The `msvc-runtime` wheel on PyPI**, which the installer used first, is a third party's
+  repackaging of Microsoft's files. Microsoft lets only a Visual Studio license holder distribute
+  them with their own program, so taking them from that wheel gave Atlas no license.
+- **The bundle's own `/layout`** copies only the bundle itself, since its packages are inside it.
+  **`msiexec /a`** unpacks the package without admin rights, but it waits on any other install,
+  and a quoted `TARGETDIR` with a space makes it show its usage dialog and hang. So the installer
+  reads the package's file table through Windows Installer's COM object and unpacks the two files
+  with `expand.exe`.
 
 ## Consequences
 
-- **Microsoft's license lets a program carry its runtime DLLs** if the one who distributes it
-  holds a Visual Studio license; the installer downloads them from the `msvc-runtime` wheel on
-  PyPI, which packages Microsoft's files unmodified.
+- **Atlas distributes none of Microsoft's runtime.** The user's PC downloads it from Microsoft, so
+  the files come to the user under Microsoft's own terms for the Redistributable. Atlas needs no
+  Visual Studio license for them (`THIRD_PARTY_NOTICES.md`).
+- **The runtime is Microsoft's newest at install time and isn't pinned.** A Microsoft release that
+  breaks it would show in every new install. The test that downloads the real bundle catches a
+  change to its layout. Taking the files out depends on the bundle's WiX Burn layout. A bundle
+  without that layout ends the install with exit 7 and says why.
 
 - **An update or uninstall stops the engine at once.** Windows has no signal like the one that
   lets a Mac's engine finish its runs' steps first. The engine handles this like a crash: its

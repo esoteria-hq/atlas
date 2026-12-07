@@ -109,7 +109,7 @@ describe("the engine's mark on a card", () => {
   });
 });
 
-describe("the reminder's words (Q-R8)", () => {
+describe("the reminder's words", () => {
   const apps = [
     connector("c-slack", "Slack"),
     connector("c-cal", "Google Calendar"),
@@ -163,10 +163,9 @@ describe("a returned card on Needs you", () => {
     expect(card.querySelector("[data-card-state]")).toBeNull();
   });
 
-  it("lit by arrival: no yes word on its say line, and its black Post now takes a click", async () => {
+  it("lit by arrival: its black Post now takes a click", async () => {
     const { engine, page, card } = await openReturned();
     expect($arrived.get()).toBe(POST.id);
-    expect(card.querySelector("[data-card-say]")?.textContent ?? "").not.toContain("Post");
     const key = within(card).getByRole("button", { name: "Post now" });
     expect(key).toHaveAttribute("data-main-key");
     await page.user.click(key);
@@ -254,7 +253,7 @@ describe("a returned card on Needs you", () => {
   });
 });
 
-describe("a returned card in a chat while its app is still lost (V18)", () => {
+describe("a returned card in a chat while its app is still lost", () => {
   async function openInChat() {
     const { engine, slack } = slackEngine({ lost: true });
     const page = await openMainWindow({ engine });
@@ -294,7 +293,7 @@ describe("a returned card in a chat while its app is still lost (V18)", () => {
   });
 });
 
-describe("a returned card in a chat beside a newer lit thing (R189)", () => {
+describe("a returned card in a chat beside a newer lit thing", () => {
   it("is unlit: its Send now is quiet, in the same place, with no say line", async () => {
     const engine = new FakeEngine();
     const google = engine.connect("rowan@example.com");

@@ -1,10 +1,9 @@
--- A document speaks as of its date (.scratch/instructions-rewrite/design/part2/group_9.json, 9.4):
--- each line keeps the date or period the document gives for it, as the document writes it
--- (`as_of`: "since 2021", "as of March 2021"; NULL when it gives none), beside the file's own date
--- (`document_date`). What a document contradicts or leaves open (two titles for one person, a
--- link it hedges) is kept per file with a quote for each side (`quotes`, a JSON array), on the
--- page it is about when the document names one (`page_id`); a newer version of the file replaces
--- them.
+-- A document speaks as of its date: each line keeps the date or period the document gives for it,
+-- as the document writes it (`as_of`: "since 2021", "as of March 2021"; NULL when it gives none),
+-- beside the file's own date (`document_date`). What a document contradicts or leaves open (two
+-- titles for one person, a link it hedges) is kept per file with a quote for each side (`quotes`, a
+-- JSON array), on the page it is about when the document names one (`page_id`); a newer version of
+-- the file replaces them.
 
 ALTER TABLE llm_wiki_lines ADD COLUMN as_of TEXT;
 

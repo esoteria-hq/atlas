@@ -1,6 +1,5 @@
 // A view beside the chat.
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
-import { TEARDOWN_MS } from "../../src/renderer/app/views/view-keeper";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { McpAppCard, McpAppPage } from "../../src/contract/generated";
 import { createSidePane, viewItem } from "../../src/renderer/store/side-pane";
@@ -107,10 +106,9 @@ const start = async (
   await says({ method: "ui/notifications/size-changed", params: { height } });
 };
 
-afterEach(async () => {
+afterEach(() => {
   Reflect.deleteProperty(navigator, "userActivation");
   cleanup();
-  await new Promise((done) => setTimeout(done, TEARDOWN_MS + 50));
   document.querySelectorAll("[data-view-parking]").forEach((each) => each.remove());
 });
 
@@ -218,7 +216,7 @@ it("lets a newer view of the kind take the older one's place beside; the older i
   expect(within(aside).getByRole("button", { name: "Show the newest" })).toBeTruthy();
 });
 
-describe("touch and say (S31)", () => {
+describe("touch and say", () => {
   it("asks what to change while a view is beside, and goes back when it closes", async () => {
     const { talk, opened } = await chatWithViews();
     await start(talk("app-1").says, ["fullscreen"], 900);

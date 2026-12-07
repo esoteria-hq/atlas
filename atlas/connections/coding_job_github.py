@@ -346,11 +346,14 @@ async def _push(line: Reach, job: JobRepository, branch: str, work: bytes) -> Jo
 async def opened_on_the_mac(
     using: Using, job: Job, url: str, *, now: float
 ) -> JobRepository | None:
-    """Only in a picked Repository, and only when GitHub says its head is the job's Work branch
-    there; None for any other. Raises ProviderError when GitHub didn't answer, to be tried
-    again."""
+    """Keep the Repository and number of the pull request at `url` that the user's Mac opened for
+    `job`, as the server's own are kept, so GitHub's news of it reaches the job's run: only in a
+    picked Repository, and only when GitHub says its head is, in that Repository, the branch the
+    job ended on (its Work branch unless it made or renamed another, which the Mac pushes). None
+    for any other. Raises ProviderError when GitHub didn't answer, to be tried again."""
     found = _PULL_REQUEST.fullmatch(url.strip())
-    if found is None or job.work_branch is None:
+    branch = (job.result.branch if job.result else None) or job.work_branch
+    if found is None or branch is None:
         return None
     number = int(found[2])
     try:
@@ -369,7 +372,7 @@ async def opened_on_the_mac(
         return None
     head, base = _object(pull.get("head")), _object(pull.get("base"))
     from_repository = str(_object(head.get("repo")).get("full_name") or "").lower()
-    if head.get("ref") != job.work_branch or from_repository != chosen.full_name.lower():
+    if head.get("ref") != branch or from_repository != chosen.full_name.lower():
         return None
     kept = JobRepository(
         job.job_id,

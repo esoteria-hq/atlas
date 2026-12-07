@@ -8,7 +8,7 @@ import os
 import re
 import sqlite3
 from collections.abc import Callable
-from typing import Any, cast
+from typing import Any, NamedTuple, cast
 
 from atlas.credential_values import generation, remember
 from atlas.text_security import redact
@@ -62,7 +62,7 @@ class Keeper:
     def text(
         self, text: str, *, scrub: bool = True, prepare: Callable[[], str] | None = None
     ) -> Json:
-        sent = (generation(), scrub, hashlib.sha256(text.encode()).hexdigest())
+        sent = _Sent(generation(), scrub, hashlib.sha256(text.encode()).hexdigest())
         known = _SEEN.get(sent)
         if (
             known is not None
@@ -72,7 +72,7 @@ class Keeper:
         ):
             self.named.add(known)
             return {REF: known}
-        stored = _SCRUBBED.get(sent)
+        stored = _STORED_TEXT.get(sent)
         if stored is None:
             stored = prepare() if prepare else text
             if scrub:
@@ -90,21 +90,29 @@ class Keeper:
         return {REF: fingerprint}
 
 
-_SEEN: dict[tuple[int, bool, str], str] = {}
+class _Sent(NamedTuple):
+    credentials_generation: int
+    scrub: bool
+    sha256: str
+
+
+_SEEN: dict[_Sent, str] = {}
 _SEEN_AT_MOST = 50_000
-_SCRUBBED: dict[tuple[int, bool, str], str] = {}
-_SCRUBBED_AT_MOST = 8_000_000
-_scrubbed_size = 0
+# Each text sent as it was stored, scrubbed, so the next profile sending it again (the same prompt
+# and tools) skips the scrub.
+_STORED_TEXT: dict[_Sent, str] = {}
+_STORED_TEXT_AT_MOST = 8_000_000
+_stored_text_size = 0
 
 
-def _keep_scrubbed(sent: tuple[int, bool, str], stored: str) -> None:
-    global _scrubbed_size
-    if _scrubbed_size + len(stored) > _SCRUBBED_AT_MOST:
-        _SCRUBBED.clear()
-        _scrubbed_size = 0
-    if len(stored) <= _SCRUBBED_AT_MOST:
-        _SCRUBBED[sent] = stored
-        _scrubbed_size += len(stored)
+def _keep_scrubbed(sent: _Sent, stored: str) -> None:
+    global _stored_text_size
+    if _stored_text_size + len(stored) > _STORED_TEXT_AT_MOST:
+        _STORED_TEXT.clear()
+        _stored_text_size = 0
+    if len(stored) <= _STORED_TEXT_AT_MOST:
+        _STORED_TEXT[sent] = stored
+        _stored_text_size += len(stored)
 
 
 def _without_pictures(value: Any) -> Any:

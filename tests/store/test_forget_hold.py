@@ -9,9 +9,10 @@ from contextlib import closing
 
 import pytest
 
+from atlas.file_locks import LockFile, Mode
 from atlas.store import forget_hold, jobs, memory_upkeep
 from atlas.store.db import connect
-from tests.waits import HANG_GUARD, quiet_for, until
+from tests.waits import HANG_GUARD, until
 
 
 def _a_run_going(database: sqlite3.Connection) -> jobs.Claim:
@@ -54,6 +55,16 @@ def test_forget_everything_waits_out_work_asking_whether_it_may_start(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(forget_hold, "PATIENCE", HANG_GUARD)
+    refused = threading.Event()
+
+    class Asked(LockFile):
+        def take(self, mode: Mode = "exclusive", *, wait: bool = True) -> bool:
+            taken = super().take(mode, wait=wait)
+            if mode == "exclusive" and not taken:
+                refused.set()
+            return taken
+
+    monkeypatch.setattr(forget_hold, "LockFile", Asked)
     asker = subprocess.Popen(
         [sys.executable, "-c", _ASKING], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
     )
@@ -69,7 +80,8 @@ def test_forget_everything_waits_out_work_asking_whether_it_may_start(
         assert forget_hold.free()
         forgetting = threading.Thread(target=forget_everything)
         forgetting.start()
-        assert quiet_for(0.2, took.is_set)
+        assert refused.wait(HANG_GUARD)
+        assert not took.is_set()
         asker.stdin.write("go\n")
         asker.stdin.flush()
         forgetting.join(HANG_GUARD)

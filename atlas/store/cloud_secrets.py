@@ -12,14 +12,14 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from pydantic import SecretStr
 
-from atlas.credential_values import remember
+from atlas.credential_values import SHORTEST_MASKED, remember
 from atlas.store.db import transaction
 from atlas.store.vault import sealing_key
 
 logger = logging.getLogger(__name__)
 
 MOST_SECRETS = 100
-LEAST_VALUE = 8
+LEAST_VALUE = SHORTEST_MASKED
 MOST_VALUE = 32 * 1024
 MOST_TOGETHER = 96 * 1024
 NAMES_VARIABLE = "ATLAS_SECRET_NAMES"

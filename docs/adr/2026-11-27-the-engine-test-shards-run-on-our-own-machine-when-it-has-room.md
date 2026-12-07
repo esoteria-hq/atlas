@@ -72,3 +72,7 @@ must run on Blacksmith as before, and a run must not wait for it.
 - **Ephemeral runners, one per job.** A clean machine every job, but each re-registration needs
   a token with write access on the machine.
 - **8 threads a slot, 11 or 12 slots.** More shards at once, each slower than Blacksmith's.
+- **Four more slots sharing the CCDs' cores** (tried 6 Dec 2026), each on half the cores of two
+  CCDs, as the machine looked 40% idle with every slot busy. That idle was the second thread of
+  each core: once the extra slots ran, every engine shard took 205 to 265 s, not about 155 s, over
+  its 230 s budget. They were removed within the hour.

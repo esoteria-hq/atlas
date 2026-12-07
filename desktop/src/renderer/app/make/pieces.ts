@@ -1,5 +1,5 @@
 // What the gallery shows: Atlas's published files as pieces, each with its versions.
-import type { ArtifactView } from "../../../contract/generated";
+import { type ArtifactView, WHOLE_ENDINGS } from "../../../contract/generated";
 import { chatOf } from "../../api/published-files";
 import { dayKeyOf } from "../../lib/time";
 import type { PieceKind } from "./kinds";
@@ -153,8 +153,6 @@ export function searched(pieces: readonly Piece[], words: string): Piece[] {
 
 export const bySize = (pieces: readonly Piece[]): Piece[] =>
   [...pieces].sort((a, b) => (b.versions[0]?.size ?? 0) - (a.versions[0]?.size ?? 0));
-
-const WHOLE_ENDINGS = [".doc.md", ".canvas.tsx"] as const;
 
 export function titleOf(name: string): string {
   for (const ending of WHOLE_ENDINGS)
