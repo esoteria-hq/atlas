@@ -20,7 +20,6 @@ from atlas.store import (
 )
 from atlas.store.db import transaction
 from atlas.tools.registry import JsonObject, ToolContext, tool_error
-from atlas.work_areas import WorkArea
 
 
 class _QueueFull(Exception): ...
@@ -54,7 +53,7 @@ def start(agent: Agent, args: JsonObject, context: ToolContext) -> str:
         )
     if area is not None and area not in {check.area for check in heartbeat_file.kept()}:
         return tool_error(
-            f"{heartbeat_file.NAMES[cast(WorkArea, area)]} has no Tune check: name an area only "
+            f"{heartbeat_file.NAMES[area]} has no Tune check: name an area only "
             "for what its Tune check found."
         )
     found = round_wake_ups.observation(
@@ -64,7 +63,7 @@ def start(agent: Agent, args: JsonObject, context: ToolContext) -> str:
         by,
         now,
         card=redoing,
-        area=cast(WorkArea | None, area),
+        area=area,
     )
     try:
         with transaction(database):
