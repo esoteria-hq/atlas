@@ -65,6 +65,7 @@ class FakeCodingJobs:
         self._coding_pending: dict[str, list[str]] = {}
         self._coding_owners: dict[str, tuple[str, str | None]] = {}
         self._coding_places: dict[str, Json] = {}
+        self._coding_named: dict[str, list[str]] = {}
         self._done_as_cancelled: dict[str, str] = {}
         self._home: Path | None = None
         # How many jobs run at once before a start waits its turn; None never makes one wait.
@@ -117,9 +118,13 @@ class FakeCodingJobs:
         place = self._coding_places.get(job_id)
         if place is None or not (self.coding_checkout(job_id) / "atlas-artifacts").is_dir():
             return []
+        folder = self.coding_checkout(job_id) / "atlas-artifacts"
+        named = self._coding_named.setdefault(job_id, [])
+        named += sorted(each.name for each in folder.iterdir() if each.name in summary)
+        named[:] = list(dict.fromkeys(named))
         found: list[Json] = []
-        for each in sorted((self.coding_checkout(job_id) / "atlas-artifacts").iterdir()):
-            if each.name in summary:
+        for each in (folder / name for name in named):
+            if each.is_file():
                 path = f"{place['directory']}/atlas-artifacts/{each.name}"
                 self._files[path] = each.read_bytes()
                 found.append(
