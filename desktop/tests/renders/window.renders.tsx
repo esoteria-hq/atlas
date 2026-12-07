@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "../renderer/fake-engine";
 import { entryOf, pageOf } from "../renderer/fake-rolodex-pages";
 import { openMainWindow } from "../renderer/open-main-window";
-import { messageBox } from "../renderer/open-session";
+import { messageBox, wait } from "../renderer/open-session";
 import { commitsSoFar, type RenderCount, startCounting, stopCounting } from "./render-counter";
 
 // Vitest runs from desktop/; jsdom gives this file no file: URL.
@@ -134,6 +134,10 @@ it("a minute passing on a person's page", async () => {
   await quiet();
 
   await count("a minute passing on a person's page", async () => {
-    for (let second = 0; second < 60; second++) await act(() => vi.advanceTimersByTimeAsync(1_000));
+    for (let second = 0; second < 60; second++) await wait(1_000);
   });
+  expect(
+    counted["a minute passing on a person's page"]?.commits,
+    "The person's page never redrew as the minute turned, so its times froze",
+  ).toBeGreaterThanOrEqual(1);
 });
