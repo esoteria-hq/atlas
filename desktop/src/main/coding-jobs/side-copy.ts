@@ -5,7 +5,7 @@ import { existsSync, lstatSync, readFileSync, realpathSync, rmSync, statSync } f
 import { basename, join, resolve } from "node:path";
 import type { CodingJobOnTheMac, CodingStartParams } from "../../contract/generated";
 import { DeviceRefused } from "../device/asks";
-import { remoteOf } from "../project-folders/find";
+import { refStorageOf, remoteOf } from "../project-folders/find";
 import type { ProjectGit } from "./box";
 import { realLook } from "./look";
 import { quoted } from "./programs";
@@ -58,20 +58,26 @@ export async function chooseSideCopy(
   const shut = shutTo(ports, home);
   if (shut(folder)) throw refuse("is a folder Atlas never works in");
   if (lstatOrNull(join(folder, ".git")) === null) throw refuse("isn't a git project (no .git)");
-  const found = await ports.run(`${GIT} rev-parse --path-format=absolute --git-common-dir`, folder);
-  const common = found.code === 0 ? realOrNull(found.output.trim()) : null;
-  if (common === null) throw refuse(`isn't a project git can read: ${found.output.trim()}`);
-  if (shut(common)) throw refuse("keeps its git data in a folder Atlas never works in");
   // The box keeps a job off the user's branches by their files in `refs` and `packed-refs`; git
   // 2.45's reftable keeps every ref in shared tables, which a job either writes whole or can't
-  // commit at all.
-  const storage = await ports.run(`${GIT} config --get extensions.refStorage`, folder);
-  const format = storage.code === 0 ? storage.output.trim().toLowerCase() : "files";
+  // commit at all. Read before git runs: an older git can't read such a project.
+  const format = await refStorageOf(folder, shut);
   if (format !== "files") {
     throw refuse(
       `keeps its branches in git's ${format} format, where Atlas can't keep a coding job from moving the branches the user has checked out`,
     );
   }
+  const found = await ports.run(`${GIT} rev-parse --path-format=absolute --git-common-dir`, folder);
+  const common = found.code === 0 ? realOrNull(found.output.trim()) : null;
+  if (common === null) {
+    throw refuse(
+      `isn't a project git can read: ${found.output
+        .trim()
+        .split(/\s*\n\s*/)
+        .join(" ")}`,
+    );
+  }
+  if (shut(common)) throw refuse("keeps its git data in a folder Atlas never works in");
   const ref = params.starting_ref ?? "HEAD";
   const based = await ports.run(
     `${GIT} rev-parse --verify --quiet --end-of-options ${quoted(`${ref}^{commit}`)}`,

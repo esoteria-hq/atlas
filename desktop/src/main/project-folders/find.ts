@@ -4,7 +4,7 @@
 // at a project's .git, at its depth, its count and its time. Each project's HEAD and config are
 // read as text, never by running git: a project's config can name programs git would run.
 import { constants, type Dirent } from "node:fs";
-import { open, readdir, realpath } from "node:fs/promises";
+import { lstat, open, readdir, realpath } from "node:fs/promises";
 import { basename, join, relative, resolve } from "node:path";
 import {
   type CodingProjectsResult,
@@ -132,21 +132,58 @@ async function projectAt(
   const name = basename(folder);
   const path = `~/${relative(ports.home, folder)}`;
   if (name.length > LONGEST_NAME || path.length > LONGEST_PATH) return null;
-  const gitFolder = git.isDirectory()
-    ? join(folder, ".git")
-    : git.isFile()
-      ? await named(folder, gitDirOf(await textOf(join(folder, ".git"))), ports)
-      : null;
-  if (gitFolder === null) return null;
-  // A linked worktree's own folder names the project's, where its config is.
-  const common = await textOf(join(gitFolder, "commondir"));
-  const shared = common === null ? gitFolder : await named(gitFolder, common.trim(), ports);
-  if (shared === null) return null;
+  const gitFolders = await gitFoldersOf(folder, git, ports.offLimits);
+  if (gitFolders === null) return null;
+  const { own, shared } = gitFolders;
   const found = shownFrom(ports.home, originOf(await textOf(join(shared, "config"))));
   // An address past the contract's bound would refuse the whole answer, so the project drops it.
   const origin: ProjectOrigin =
     found.kind === "other" && found.address.length > LONGEST_ADDRESS ? { kind: "none" } : found;
-  return { name, path, branch: branchOf(await textOf(join(gitFolder, "HEAD"))), origin };
+  return { name, path, branch: branchOf(await textOf(join(own, "HEAD"))), origin };
+}
+
+/** A project's git folder (`own`) and the one it shares with every worktree of it (`shared`),
+ * found by reading its `.git` (`git`, what that is) and `commondir` as text; null when it has none
+ * Atlas may read. */
+async function gitFoldersOf(
+  folder: string,
+  git: Pick<Dirent, "isDirectory" | "isFile">,
+  offLimits: (real: string) => boolean,
+): Promise<{ own: string; shared: string } | null> {
+  const own = git.isDirectory()
+    ? join(folder, ".git")
+    : git.isFile()
+      ? await named(folder, gitDirOf(await textOf(join(folder, ".git"))), offLimits)
+      : null;
+  if (own === null) return null;
+  // A linked worktree's own folder names the project's, where its config is.
+  const common = await textOf(join(own, "commondir"));
+  const shared = common === null ? own : await named(own, common.trim(), offLimits);
+  return shared === null ? null : { own, shared };
+}
+
+/** How a project's git keeps its branches (`extensions.refStorage`: `files`, or since git 2.45
+ * `reftable`), read from its config as text, so it is known even where this computer's git is too
+ * old to read the project at all; `files` when its config says none or can't be read. */
+export async function refStorageOf(
+  folder: string,
+  offLimits: (real: string) => boolean,
+): Promise<string> {
+  const git = await lstat(join(folder, ".git")).catch(() => null);
+  const found = git === null ? null : await gitFoldersOf(folder, git, offLimits);
+  const config = found === null ? null : await textOf(join(found.shared, "config"));
+  let inExtensions = false;
+  let format = "files";
+  for (const line of (config ?? "").split(/\r?\n/)) {
+    // A key may follow its section's name on the same line.
+    const section = /^\s*\[\s*([A-Za-z0-9.-]+)(\s+"[^"]*")?\s*\](.*)$/.exec(line);
+    if (section) inExtensions = section[1]?.toLowerCase() === "extensions" && !section[2];
+    const value = inExtensions
+      ? /^\s*refstorage\s*=\s*(?:"([^"]*)"|([^\s#;]*))/i.exec(section ? (section[3] ?? "") : line)
+      : null;
+    if (value) format = (value[1] ?? value[2] ?? "").toLowerCase() || "files";
+  }
+  return format;
 }
 
 /** An origin in a folder of the home folder as the user reads it, `~/…`. */
@@ -158,12 +195,12 @@ function shownFrom(home: string, origin: ProjectOrigin): ProjectOrigin {
 async function named(
   from: string,
   to: string | null,
-  ports: ProjectFolderPorts,
+  offLimits: (real: string) => boolean,
 ): Promise<string | null> {
   if (!to) return null;
   try {
     const real = await realpath(resolve(from, to));
-    return ports.offLimits(real) ? null : real;
+    return offLimits(real) ? null : real;
   } catch {
     return null;
   }
