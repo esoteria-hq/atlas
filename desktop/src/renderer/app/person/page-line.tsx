@@ -41,8 +41,8 @@ const mainMove = (label: keyof typeof SAID, run: () => void): LineAct => ({
 
 type Line = { text: ReactNode | null; acts: LineAct[] };
 
-const owedWords = (what: string, due: string | null, now: number) => {
-  const when = due ? dueWords(due, now) : null;
+const owedWords = (what: string, due: string | null, now: number, zone: string | undefined) => {
+  const when = due ? dueWords(due, now, zone) : null;
   return `${what}${when ? `, ${when}` : ""}`;
 };
 
@@ -77,13 +77,17 @@ export function pageLine(facts: PageFacts, moves: PageMoves): Line {
     return {
       text: (
         <>
-          <b>Next:</b> {owedWords(yours.what, yours.due, now)}.
+          <b>Next:</b> {owedWords(yours.what, yours.due, now, facts.zone)}.
         </>
       ),
       acts: [mainMove("Do it", () => moves.doIt(yours.what))],
     };
   }
-  return laterLine(facts, moves, theirs ? owedWords(theirs.what, theirs.due, now) : null);
+  return laterLine(
+    facts,
+    moves,
+    theirs ? owedWords(theirs.what, theirs.due, now, facts.zone) : null,
+  );
 }
 
 function laterLine(facts: PageFacts, moves: PageMoves, theirs: string | null): Line {
