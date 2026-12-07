@@ -97,6 +97,34 @@ describe("a card group", () => {
     expect(engine.cards.get("card-priya")?.status).toBe("pending");
   });
 
+  it("sends all over an earlier build's draft left on an older version of a line", async () => {
+    const cards = structuredClone(FOLLOW_UPS);
+    const [, sam] = cards;
+    if (!sam) throw new Error("Three follow-ups must wait.");
+    sam.content_revision = 2;
+    localStorage.setItem(
+      `atlas.card-draft.${sam.id}`,
+      JSON.stringify({
+        editor: "legacy",
+        saved_at: 1,
+        revision: 1,
+        fields: { to: "sam@globex.com", cc: "", bcc: "", subject: "Mine", body: "My words" },
+        files: [],
+      }),
+    );
+    const { user, engine } = await openNeeds(cards);
+    const group = await screen.findByRole("region", { name: "3 emails to send" });
+
+    await user.click(within(group).getByRole("button", { name: "Send all 3" }));
+
+    await waitFor(() =>
+      expect(
+        engine.requests.filter((request) => request.method === "approval.decide_all"),
+      ).toHaveLength(1),
+    );
+    expect(within(group).queryByText(/Finish your edits to .* first/)).toBeNull();
+  });
+
   it("holds Send all while a line has the user's unsent edits, which it would send without", async () => {
     const { user, engine } = await openNeeds(FOLLOW_UPS);
     const group = await screen.findByRole("region", { name: "3 emails to send" });

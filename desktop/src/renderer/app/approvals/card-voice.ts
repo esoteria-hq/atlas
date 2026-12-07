@@ -20,7 +20,7 @@ import { type LostApp, useLostApp } from "./lost-app";
 import {
   clearSubmittedDraft,
   type KeptOver,
-  restoreDraft,
+  draftSubmission,
   saveDraftFiles,
 } from "../../store/card-drafts";
 import { useRevision } from "./card-revision";
@@ -76,21 +76,24 @@ export function useCardVoice(
   const heard = useStore($heard)[currentCard.id];
   const currentRevision = currentCard.content_revision ?? 1;
   const [restored] = useState(() =>
-    restoreDraft({ id: currentCard.id, revision: currentRevision }),
+    draftSubmission({ id: currentCard.id, revision: currentRevision }),
   );
-  const draft = useRef(restored.draft);
+  const draft = useRef(restored);
   const draftOwner = {
     current: () => draft.current,
     saved: (next: typeof draft.current) => {
       draft.current = next;
     },
   };
-  const [editing, setEditing] = useState(() => (restored.draft.snapshot?.changed ?? null) !== null);
+  const [editing, setEditing] = useState(() => {
+    const saved = restored.snapshot;
+    return (saved?.kind === "changed" ? saved.changed : (saved?.fields ?? null)) !== null;
+  });
   const [off, setOff] = useState<readonly string[]>(() => {
-    const saved = restored.draft.snapshot;
-    if (!saved?.earlier) return saved?.off ?? [];
+    const saved = restored.snapshot;
+    if (saved?.kind !== "earlier") return saved?.off ?? [];
     const keys = fileKeys(currentCard);
-    return saved.earlier.files.flatMap((position) => keys[position] ?? []);
+    return saved.files.flatMap((position) => keys[position] ?? []);
   });
   const [keptOver, setKeptOver] = useState<KeptOver | null>(null);
   const [revisingFrom, setRevisingFrom] = useState<ApprovalCard | null>(null);
@@ -223,8 +226,6 @@ export function useCardVoice(
     /** What the open editor kept when Atlas's newer version took the place of the one under it. */
     keptOver,
     onKeptOver: setKeptOver,
-    /** An earlier build's draft this card can't use, to delete. */
-    dropped: restored.dropped,
     /** Changes when the editor must start again from the card as it is. */
     fresh,
     asking,

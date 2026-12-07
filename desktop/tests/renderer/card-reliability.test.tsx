@@ -344,7 +344,9 @@ it("preserves another editor's later draft when the first send acknowledgement a
   await page.user.click(shown.getByRole("button", { name: /^Send/ }));
   await waitFor(() => expect(engine.decisions).toHaveLength(1));
   render(
-    <CardDraftContext value={{ id: PRICING_DRAFT.id, revision: 1, editor: "other-window" }}>
+    <CardDraftContext
+      value={{ kind: "window", id: PRICING_DRAFT.id, revision: 1, editor: "other-window" }}
+    >
       <OtherEditor />
     </CardDraftContext>,
   );
@@ -356,7 +358,9 @@ it("preserves another editor's later draft when the first send acknowledgement a
   await act(async () => acknowledge());
   cleanup();
   render(
-    <CardDraftContext value={{ id: PRICING_DRAFT.id, revision: 1, editor: "other-window" }}>
+    <CardDraftContext
+      value={{ kind: "window", id: PRICING_DRAFT.id, revision: 1, editor: "other-window" }}
+    >
       <OtherEditor />
     </CardDraftContext>,
   );
@@ -372,7 +376,9 @@ it("does not discard another editor's draft when an untouched card is sent", asy
   await railTo(page.user, /^Needs you/);
   const shown = within(await screen.findByRole("region", { name: PRICING_DRAFT.summary }));
   render(
-    <CardDraftContext value={{ id: PRICING_DRAFT.id, revision: 1, editor: "other-window" }}>
+    <CardDraftContext
+      value={{ kind: "window", id: PRICING_DRAFT.id, revision: 1, editor: "other-window" }}
+    >
       <OtherEditor />
     </CardDraftContext>,
   );
@@ -388,7 +394,9 @@ it("does not discard another editor's draft when an untouched card is sent", asy
   );
   cleanup();
   render(
-    <CardDraftContext value={{ id: PRICING_DRAFT.id, revision: 1, editor: "other-window" }}>
+    <CardDraftContext
+      value={{ kind: "window", id: PRICING_DRAFT.id, revision: 1, editor: "other-window" }}
+    >
       <OtherEditor />
     </CardDraftContext>,
   );
@@ -413,7 +421,9 @@ it("takes a newer recipient under this editor's words, never another editor's", 
   next.email.to = ["newer@example.com"];
   await act(async () => engine.waiting(next));
   render(
-    <CardDraftContext value={{ id: original.id, revision: 2, editor: "other-window" }}>
+    <CardDraftContext
+      value={{ kind: "window", id: original.id, revision: 2, editor: "other-window" }}
+    >
       <OtherEditor />
     </CardDraftContext>,
   );
@@ -423,7 +433,7 @@ it("takes a newer recipient under this editor's words, never another editor's", 
   );
   expect(await shown.findByRole("combobox", { name: "To" })).toHaveValue("newer@example.com");
   expect(shown.getByText(/^Atlas updated this draft/)).toHaveTextContent(
-    "Your changes to Body are kept.",
+    "Your changes to the body are kept.",
   );
   await page.user.click(shown.getByRole("button", { name: /^Send/ }));
   await waitFor(() => expect(engine.decisions).toHaveLength(1));
@@ -443,7 +453,9 @@ it("does not absorb another editor's words into an attachment-only Send", async 
   await railTo(page.user, /^Needs you/);
   const shown = within(await screen.findByRole("region", { name: original.summary }));
   render(
-    <CardDraftContext value={{ id: original.id, revision: 1, editor: "other-window" }}>
+    <CardDraftContext
+      value={{ kind: "window", id: original.id, revision: 1, editor: "other-window" }}
+    >
       <OtherEditor />
     </CardDraftContext>,
   );
@@ -461,7 +473,9 @@ it("does not absorb another editor's words into an attachment-only Send", async 
   );
   cleanup();
   render(
-    <CardDraftContext value={{ id: original.id, revision: 1, editor: "other-window" }}>
+    <CardDraftContext
+      value={{ kind: "window", id: original.id, revision: 1, editor: "other-window" }}
+    >
       <OtherEditor />
     </CardDraftContext>,
   );

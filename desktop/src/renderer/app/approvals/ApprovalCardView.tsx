@@ -60,6 +60,7 @@ import { FigureSource } from "./FigureSource";
 import {
   CardDraftContext,
   type DraftSubmission,
+  EarlierUnsentDraft,
   SavedUnsentDraft,
   useDraftSaveProblem,
 } from "../../store/card-drafts";
@@ -404,11 +405,11 @@ function CardBody({
   return (
     <CardDraftContext
       value={{
+        kind: "card",
         id: card.id,
         revision: card.content_revision ?? 1,
         draft: voice.draftOwner,
         off: voice.off,
-        dropped: voice.dropped,
         onKeptOver: voice.onKeptOver,
       }}
     >
@@ -585,7 +586,11 @@ function DraftProblems({ card }: { card: ApprovalCard }) {
           this window open.
         </CardProblem>
       )}
-      {card.status !== "pending" && <SavedUnsentDraft id={card.id} />}
+      {card.status === "pending" ? (
+        <EarlierUnsentDraft id={card.id} revision={card.content_revision ?? 1} />
+      ) : (
+        <SavedUnsentDraft id={card.id} />
+      )}
     </>
   );
 }

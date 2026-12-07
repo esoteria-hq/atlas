@@ -99,14 +99,26 @@ export function RevisionBar({ revision, onUndo }: { revision: Revision; onUndo: 
   );
 }
 
-const AND = new Intl.ListFormat("en-GB", { type: "conjunction" });
+const AND = new Intl.ListFormat("en-US", { type: "conjunction" });
+// A field's name inside the line's sentence, where the card's own label won't read as words.
+const IN_A_SENTENCE: Record<string, string> = {
+  To: "the To line",
+  Cc: "the Cc line",
+  Bcc: "the Bcc line",
+  When: "the time",
+  Where: "the place",
+  Files: "files",
+};
+const inASentence = (label: string) => IN_A_SENTENCE[label] ?? `the ${label.toLowerCase()}`;
 
 /** Atlas's newer version took the place of the one under the user's unsent edits: theirs stay in
  * the fields they changed (`kept`), over Atlas's own change to the same field, and the files they
  * took off stay off (`filesOff`). Nothing shows when they had changed nothing. */
 export function KeptYours({ kept, filesOff }: { kept: KeptOver; filesOff: boolean }) {
   const named = (fields: readonly string[]) =>
-    AND.format([...new Set(fields.map((field) => kept.names[field] ?? fieldLabel(field)))]);
+    AND.format([
+      ...new Set(fields.map((field) => inASentence(kept.names[field] ?? fieldLabel(field)))),
+    ]);
   const files = filesOff ? ["files"] : [];
   const yours = [...kept.yours, ...files];
   if (yours.length === 0 && kept.dropped.length === 0) return null;

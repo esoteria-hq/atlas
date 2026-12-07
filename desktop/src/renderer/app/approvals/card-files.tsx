@@ -41,12 +41,12 @@ export function filesNow(
   return { off, kept: { files: kept } };
 }
 
-/** Each file on `card` by where it comes from, its name and which of the files alike it is, so a
- * file the user took off stays the same file on a newer version of the card. */
+/** Each file on `card` by where it comes from, its name, its size and which of the files alike
+ * it is, so a file the user took off stays the same file on a newer version of the card. */
 export function fileKeys(card: ApprovalCard): string[] {
   const seen = new Map<string, number>();
   return filesOf(card).map((file) => {
-    const alike = `${file.source}:${file.name}`;
+    const alike = `${file.source}:${file.name}:${file.size ?? "?"}`;
     const nth = seen.get(alike) ?? 0;
     seen.set(alike, nth + 1);
     return `${alike}#${nth}`;

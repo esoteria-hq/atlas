@@ -32,7 +32,9 @@ import { FoldLayer } from "../../components/open-layer";
 const said = (part: CardPart) => part.card.heading || part.card.summary;
 
 function editedLine(parts: readonly CardPart[]): string | null {
-  const edited = parts.find((part) => draftSubmission({ id: part.card.id }).snapshot);
+  const edited = parts.find(
+    ({ card }) => draftSubmission({ id: card.id, revision: card.content_revision ?? 1 }).snapshot,
+  );
   return edited ? `Finish your edits to “${said(edited)}” first, then press its key.` : null;
 }
 
