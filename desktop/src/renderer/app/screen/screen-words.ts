@@ -148,8 +148,9 @@ export interface PlaceWords {
   signIn: string;
   signInHint: string;
   /** The key that opens the place's browser in a window of its own for the user to watch, Atlas
-   * keeping it (#258's Show); null where there is none. */
-  showWindow: string | null;
+   * keeping it (#258's Show), and the reason said before it under the picture; null where there is
+   * none. */
+  showWindow: { why: string; key: string } | null;
   /** The key on a hand-over card, after its step ended, that opens the Screen. */
   open: string;
   /** Said under the last picture while no browser runs for the task. */
@@ -193,7 +194,7 @@ const PLACES: Record<BrowserPlace, PlaceWords> = {
     signIn:
       "Atlas needs you to sign in. Press Take over, sign in in Atlas's browser beside the chat, then press Hand back so Atlas goes on.",
     signInHint: "Press Take over to sign in in Atlas's browser, then press Hand back.",
-    showWindow: "Show Atlas's browser",
+    showWindow: { why: "Dropdowns, autofill or file pickers?", key: "Show Atlas's browser" },
     open: "Open Atlas's browser",
     closed: "Atlas's browser is closed. It opens again when Atlas browses.",
     picture: "Atlas's browser's page",

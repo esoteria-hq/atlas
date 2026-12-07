@@ -133,6 +133,30 @@ describe("the Screen beside the chat, with Atlas's Chrome", () => {
     await waitFor(() => expect(within(sidePane()).queryByText(HELD)).toBeNull());
   });
 
+  it("offers Show Atlas's browser under the picture with its reason, never in the header", async () => {
+    const engine = new FakeEngine();
+    const { user } = await paneOpened(engine);
+    await waitFor(() => expect(drawn).toHaveLength(1));
+
+    const underPicture = () => {
+      const pane = sidePane();
+      const key = within(pane).getByRole("button", { name: SHOW });
+      const header = pane.querySelector("header");
+      if (!header) throw new Error("Expected the side pane's header");
+      expect(header).not.toContainElement(key);
+      expect(
+        within(pane).getByLabelText(PAGE).compareDocumentPosition(key) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(key.closest("p")).toHaveTextContent(`Dropdowns, autofill or file pickers? ${SHOW}`);
+    };
+
+    underPicture();
+    await user.click(within(sidePane()).getByRole("button", { name: "Take over" }));
+    await waitFor(() => expect(within(sidePane()).getByText(HELD)).toBeVisible());
+    underPicture();
+  });
+
   it("keeps the last picture while Atlas's browser is closed and says it opens again", async () => {
     const engine = new FakeEngine();
     await paneOpened(engine);

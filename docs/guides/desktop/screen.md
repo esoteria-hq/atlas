@@ -54,7 +54,9 @@ on a cloud computer; Atlas's browser on a self-hosted Atlas browsing in its own 
 whose Screen shows the page in front of the task's Chrome live and takes the user's input there
 after Take over, with no window, while Show Atlas's browser opens it in a window to watch
 (`docs/adr/2026-12-07-the-screen-shows-atlas-chrome-live-and-take-over-happens-in-it.md`,
-`docs/adr/2026-12-08-showing-atlass-browser-lets-the-user-watch.md`).
+`docs/adr/2026-12-08-showing-atlass-browser-lets-the-user-watch.md`). In the side pane that key
+sits in the foot line under the picture, after its reason ("Dropdowns, autofill or file
+pickers?"), so the header keeps room for the switcher's whole name beside Take over.
 The entry, the side pane's switcher line and the pane's label take that name. With no browser
 (`none`) a chat has no entry and the pane is never offered the Screen.
 A chat that used the cloud computer has a **Cloud computer entry** beside its title

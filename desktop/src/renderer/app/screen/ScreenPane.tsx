@@ -40,10 +40,10 @@ export function ScreenTeaching({ engine, screen }: { engine: EngineClient; scree
 }
 
 /** Show Atlas's browser (#258): its window opens for the user to watch, Atlas keeping it. */
-export function ShowWindowKey({ screen }: { screen: Screen }) {
+function ShowWindowKey({ screen }: { screen: Screen }) {
   const state = useStore(screen.$screen);
   const words = placeWords(state.browser);
-  return words.showWindow && state.holder !== "user" ? (
+  return words.showWindow ? (
     <Button
       type="button"
       variant="ghost"
@@ -51,7 +51,7 @@ export function ShowWindowKey({ screen }: { screen: Screen }) {
       disabled={state.opening}
       onClick={() => void screen.showBrowser()}
     >
-      {words.showWindow}
+      {words.showWindow.key}
     </Button>
   ) : null;
 }
@@ -129,8 +129,9 @@ export function ScreenBody({
         </p>
       </div>
     );
-  const foot = trouble ?? note ?? (state.holder === "user" ? words.userHolds : null);
+  const foot = trouble ?? note ?? watchLine(state, words);
   const route = routeWords(state);
+  const show = words.showWindow;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className={cn("bg-ink p-2", expanded ? "relative min-h-0 flex-1" : "flex-none")}>
@@ -146,14 +147,32 @@ export function ScreenBody({
           )}
         />
       </div>
-      {(foot || route) && (
-        <div className="flex flex-none items-baseline gap-3 border-t border-hair-2 px-3.5 py-2 text-faint text-ink-3">
+      {(foot || route || show) && (
+        <div
+          className={cn(
+            "flex flex-none items-baseline gap-x-3 gap-y-1 border-t border-hair-2 px-3.5 py-2 text-faint text-ink-3",
+            show && "flex-wrap",
+          )}
+        >
           {foot && (
             <p role="status" className="m-0 min-w-0">
               {foot}
             </p>
           )}
           {route && <p className="m-0 ml-auto flex-none">{route}</p>}
+          {show && (
+            <p className="m-0 ml-auto flex-none">
+              {show.why}{" "}
+              <Button
+                type="button"
+                variant="link"
+                disabled={state.opening}
+                onClick={() => void screen.showBrowser()}
+              >
+                {show.key}
+              </Button>
+            </p>
+          )}
         </div>
       )}
     </div>
