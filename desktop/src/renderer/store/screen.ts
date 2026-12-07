@@ -51,6 +51,8 @@ export interface ScreenState {
    * any key, ends it. */
   ask: string | null;
   handedBack: boolean;
+  /** Atlas's browser was shown in its own window for the user to watch, Atlas still holding it. */
+  watching: boolean;
   /** Why taking over or handing back didn't go through. */
   problem: string | null;
 }
@@ -72,6 +74,7 @@ const EMPTY: ScreenState = {
   asked: false,
   ask: null,
   handedBack: false,
+  watching: false,
   problem: null,
 };
 
@@ -114,6 +117,9 @@ export interface Screen {
    * open
    * session's pane: taking over is then because Atlas asked. */
   signIn(sessionId: string, taskId?: string): void;
+  /** Atlas's browser opens in its own window on the user's computer for them to watch, Atlas
+   * still holding it. */
+  showBrowser(): Promise<void>;
   /** The user takes the cloud computer; `asked` when Atlas asked them to, for `step` when its card
    * says which (on its own session's computer). */
   takeOver(asked?: boolean, step?: AskedStep): Promise<void>;
@@ -241,6 +247,7 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
       $screen.set({ ...$screen.get(), asked: true, taskId: taskId ?? $screen.get().taskId });
       pane.open(paneSessionId, SCREEN_ITEM);
     },
+    showBrowser: () => showBrowser(core),
     takeOver: (asked = false, step) => takeOver(core, asked, step),
     handBack: (ending = "done", step) => handBack(core, ending, step),
     start: () => {
@@ -294,6 +301,7 @@ function computerUpdated(
     holder: held_by,
     asked: changedTask ? false : now.asked,
     handedBack: changedTask ? false : now.handedBack,
+    watching: changedTask || held_by === "user" ? false : now.watching,
   });
   if (place === "cloud_computer" && (browsing || (state === "ready" && task_id != null)))
     pane.offer(now.paneSessionId, SCREEN_ITEM);
@@ -362,6 +370,27 @@ function aim(core: ScreenCore, step?: AskedStep) {
   $screen.set({ ...aimed, ask: step.key, taskId: step.taskId ?? aimed.taskId });
 }
 
+async function showBrowser(core: ScreenCore) {
+  const { $screen, engine } = core;
+  const revision = ++core.revision;
+  const now = $screen.get();
+  $screen.set({ ...now, problem: null });
+  try {
+    const result = await engine
+      .once("screen.show", { session_id: now.sessionId, task_id: now.taskId })
+      .then(answerOf);
+    if (revision !== core.revision) return;
+    $screen.set({
+      ...$screen.get(),
+      holder: result.holder === "rep" ? "user" : "atlas",
+      watching: result.holder !== "rep",
+    });
+  } catch (error) {
+    if (revision !== core.revision) return;
+    $screen.set({ ...$screen.get(), problem: reason(error) });
+  }
+}
+
 async function takeOver(core: ScreenCore, asked: boolean, step?: AskedStep) {
   const { $screen, engine, pane } = core;
   aim(core, step);
@@ -417,6 +446,7 @@ async function handBack(core: ScreenCore, ending: HandBackEnding, step?: AskedSt
             asked: false,
             ask: null,
             handedBack: true,
+            watching: false,
             problem:
               result.continuation === "refused"
                 ? "Control returned, but this task could not resume. Open its task details."
