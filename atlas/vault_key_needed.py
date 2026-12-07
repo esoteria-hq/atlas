@@ -14,6 +14,7 @@ reach the engine to ask; an engine that starts takes them away. It changes nothi
 the same words each time, so a supervisor starting it again ends where the first start did until
 the key is back."""
 
+import os
 import sqlite3
 import sys
 from contextlib import closing, suppress
@@ -98,12 +99,20 @@ def _not_a_key() -> str:
 
 def _starting_again() -> str:
     """How Atlas starts again once the key is back, by what starts its engine: the server's
-    service for a profile there; on a Mac and a PC, the launch agent and the Scheduled Task's
-    runner (scripts/windows_service.py), which start it again at most every 10 s, reading the key
-    again; on Linux, the installer's systemd unit, which doesn't start again an engine that exited
-    with NO_VAULT_KEY, or its loop where there's no systemd, which stops."""
+    service for a profile there; Atlas's image (ATLAS_IN_DOCKER, set by its Dockerfile), whose
+    container stops with the engine and can't be entered, so its keys.env is changed from another
+    container on the volume, as docs/self-hosting.md shows; on a Mac and a PC, the launch agent and
+    the Scheduled Task's runner (scripts/windows_service.py), which start it again at most every
+    10 s, reading the key again; on Linux, the installer's systemd unit, which doesn't start again
+    an engine that exited with NO_VAULT_KEY, or its loop where there's no systemd, which stops."""
     if not config.self_hosted():
         return "Then restart this profile's engine service."
+    if os.environ.get("ATLAS_IN_DOCKER"):
+        return (
+            "In Docker, do that from a container of its own on the same volume (docker run --rm"
+            " -it -v atlas-data:/data --entrypoint sh ghcr.io/esoteria-hq/atlas), then run"
+            " docker restart atlas."
+        )
     if sys.platform in ("darwin", "win32"):
         return "Atlas then starts again by itself within 10 seconds."
     return "Then start Atlas again: run systemctl --user restart atlas, or run the installer again."

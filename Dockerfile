@@ -57,6 +57,7 @@ RUN ln -s /opt/atlas/cloud_computer/.venv/bin/cloud-computer /usr/local/bin/clou
 # the volume makes Docker create the folders above it as root, which Atlas's user can't write.
 ENV HOME=/data \
     ATLAS_HOME=/data/atlas \
+    ATLAS_IN_DOCKER=1 \
     ATLAS_DOCUMENTS=/documents \
     PATH=/opt/atlas/.venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/data/.local/bin \
     LANG=C.UTF-8 \
