@@ -8,11 +8,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas.api import task_recovery
 from atlas.store import tasks
 from atlas.store.db import connect
 from tests.api.fake_mac import FakeMac
-from tests.api.loop_passes import Passes
+from tests.api.loop_passes import Passes, cloud_upkeep_passes
 from tests.api.own_coding_agents import switch_on
 from tests.api.picked_repository import fake_providers as fake_providers
 from tests.api.picked_repository import github as github
@@ -133,10 +132,8 @@ def stop_on_the_mac(
 
 @pytest.fixture
 def upkeep_passes(monkeypatch: pytest.MonkeyPatch) -> Passes:
-    """The cloud computer's upkeep passes, which send each Stop still owed, every tenth of a
-    second."""
-    monkeypatch.setattr(task_recovery, "UPKEEP_EVERY", 0.1)
-    return Passes(monkeypatch, "atlas.api.task_recovery._upkeep")
+    """The cloud computer's upkeep passes, which send each Stop still owed."""
+    return cloud_upkeep_passes(monkeypatch)
 
 
 def stops_on_the_cloud_computer(

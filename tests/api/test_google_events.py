@@ -14,6 +14,7 @@ from atlas.integrations import google_channel_bindings as channels
 from atlas.integrations.tokens import write_private
 from atlas.source_event_route import MOST_BYTES
 from tests.api.google_accounts import connect_google
+from tests.api.loop_passes import Passes
 from tests.api.model_calls import wait_calls
 from tests.api.open_item_cards import an_open_item
 from tests.api.rpc import Rpc
@@ -297,6 +298,7 @@ def test_authenticated_gmail_pubsub_wakes_history_and_duplicate_notice_does_not_
     fake_google: FakeGoogle,
     fake_openai: FakeOpenAI,
     clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import base64
 
@@ -359,7 +361,8 @@ def test_authenticated_gmail_pubsub_wakes_history_and_duplicate_notice_does_not_
             for call in fake_google.calls("gmail.googleapis.com")
         )
 
-    time.sleep(0.6)
+    looks = Passes(monkeypatch, "atlas.api.source_observers.receive_promises")
+    looks.wait(more=3)
     before = reads()
     clock.now += timedelta(days=1, seconds=1)
     fake_google.answer(
@@ -370,7 +373,7 @@ def test_authenticated_gmail_pubsub_wakes_history_and_duplicate_notice_does_not_
     )
     wait_watches(fake_google, 2)
     wait_until(lambda: reads() == before + 1)
-    time.sleep(0.6)
+    looks.wait(more=3)
     assert reads() == before + 1
 
 
@@ -542,8 +545,6 @@ def test_a_new_binding_revision_stops_the_superseded_calendar_channel(
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
-    import time
-
     configured(rpc, browser, fake_google, fake_openai, "calendar", ["primary"])
     fake_google.answer(
         "POST",
@@ -567,23 +568,13 @@ def test_a_new_binding_revision_stops_the_superseded_calendar_channel(
             if call.url.path.endswith(path)
         ]
 
-    def until(path: str, count: int) -> list[Any]:
-        deadline = time.monotonic() + HANG_GUARD
-        while len(found := requests(path)) < count:
-            assert time.monotonic() < deadline
-            time.sleep(0.02)
-        return found
-
-    [first] = until("/events/watch", 1)
-    deadline = time.monotonic() + HANG_GUARD
-    while first["id"] not in {channel.id for channel in channels.for_route(ROUTE)}:
-        assert time.monotonic() < deadline
-        time.sleep(0.02)
+    [first] = wait_until(lambda: requests("/events/watch"))
+    wait_until(lambda: first["id"] in {channel.id for channel in channels.for_route(ROUTE)})
     binding["revision"] = 2
     binding_file.write_text(json.dumps(binding))
     clock.now += timedelta(minutes=1)
-    until("/events/watch", 2)
-    [stopped] = until("/channels/stop", 1)
+    wait_until(lambda: len(requests("/events/watch")) >= 2)
+    [stopped] = wait_until(lambda: requests("/channels/stop"))
     assert stopped == {"id": first["id"], "resourceId": "calendar-resource"}
 
 

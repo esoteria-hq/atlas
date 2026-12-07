@@ -16,7 +16,7 @@ from atlas.store.db import connect
 from tests.api.rpc import Json, Rpc
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation, task_note
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 CHECK_IN = (
     "So far I've searched Acme four times and found nothing new. Left: Globex. "
@@ -225,14 +225,9 @@ def test_a_task_below_its_check_in_count_keeps_checkpointing_quietly(
 
 
 def _poll(rpc: Rpc, done: Callable[[Json], bool]) -> Json:
-    deadline = time.monotonic() + HANG_GUARD
-    while True:
-        cards = rpc.call("execution.list")["cards"]
-        if cards and done(cards[0]):
-            card: Json = cards[0]
-            return card
-        assert time.monotonic() < deadline, cards
-        time.sleep(0.02)
+    return until(
+        lambda: (cards := rpc.call("execution.list")["cards"]) and done(cards[0]) and cards[0]
+    )
 
 
 def test_a_routine_that_checks_in_shows_on_approvals_and_continue_resumes_it(

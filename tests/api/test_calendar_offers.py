@@ -26,7 +26,7 @@ from tests.fakes.google_data import Mail
 from tests.fakes.side_calls import is_offer_email_call, is_offer_pick_call
 from tests.left_out_pages import left_out
 from tests.store.rolodex_page_records import keep, person
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 type Json = dict[str, Any]
 
@@ -107,20 +107,16 @@ def job() -> tuple[int, float, float | None]:
 
 
 def settled(clock: MovableClock) -> int:
-    deadline = time.monotonic() + HANG_GUARD
-    while True:
+    def at_rest() -> tuple[int] | None:
         runs, next_at, lease = job()
-        if lease is None and next_at > clock.now.timestamp():
-            return runs
-        assert time.monotonic() < deadline, "the offers job didn't settle"
+        return (runs,) if lease is None and next_at > clock.now.timestamp() else None
+
+    return until(at_rest)[0]
 
 
 def following(clock: MovableClock) -> None:
-    deadline = time.monotonic() + HANG_GUARD
+    until(lambda: job()[1] != NEVER)
     settled(clock)
-    while job()[1] == NEVER:
-        assert time.monotonic() < deadline, "the offers job never followed the offer"
-        settled(clock)
 
 
 def ran_since(at: float) -> bool:
@@ -137,9 +133,7 @@ def next_run(clock: MovableClock) -> None:
     following(clock)
     clock.now += EVERY
     due = clock.now.timestamp()
-    deadline = time.monotonic() + HANG_GUARD
-    while not ran_since(due):
-        assert time.monotonic() < deadline, "the offers job's next run never came"
+    until(lambda: ran_since(due))
     settled(clock)
 
 
