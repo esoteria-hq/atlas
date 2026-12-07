@@ -70,7 +70,6 @@ export function useStartHere(
 }
 
 const ANY_KEY = "anything";
-const choiceKey = (at: number) => `choice-${at}`;
 
 export function AreaBox({
   area,
@@ -138,21 +137,17 @@ export function AreaBox({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" aria-label={START_KEY_NAME}>
           <DropdownMenuRadioGroup
-            value={chosen ? choiceKey(choices.findIndex((one) => one.id === chosen.id)) : ANY_KEY}
+            value={chosen?.id ?? ANY_KEY}
             onValueChange={(value) => {
-              const picked = choices.find((_, i) => choiceKey(i) === value);
+              const picked = choices.find((one) => one.id === value);
               onBox(picked ? { starter: picked, words: box.starter ? "" : box.words } : EMPTY_BOX);
             }}
           >
             <DropdownMenuRadioItem value={ANY_KEY} mark={ANYTHING_MARK}>
               {ANYTHING}
             </DropdownMenuRadioItem>
-            {choices.map((one, i) => (
-              <DropdownMenuRadioItem
-                key={one.title}
-                value={choiceKey(i)}
-                mark={starterMark(area, one)}
-              >
+            {choices.map((one) => (
+              <DropdownMenuRadioItem key={one.title} value={one.id} mark={starterMark(area, one)}>
                 {one.title}
               </DropdownMenuRadioItem>
             ))}

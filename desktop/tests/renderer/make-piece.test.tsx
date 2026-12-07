@@ -187,6 +187,23 @@ it("offers nothing to show when the copy couldn't be saved", async () => {
   expect(shown).toEqual([]);
 });
 
+it("a change to a piece made in an earlier window reaches its chat, which this window never opened", async () => {
+  const engine = new FakeEngine();
+  engine.seed("chat-earlier", [
+    ["rep", "Make a deck: the Acme renewal"],
+    ["atlas", "Here is the deck."],
+  ]);
+  publish(engine, { name: "Acme.pptx", kind: "office", session_id: "chat-earlier" });
+  const { user } = await openMake(engine);
+  await waitFor(() => expect(tiles()).toHaveLength(1));
+  await user.click(tiles()[0] as HTMLElement);
+  await user.type(
+    await screen.findByRole("textbox", { name: "Say what to change" }),
+    "make it warmer{Enter}",
+  );
+  await waitFor(() => expect(sentIn(engine, "chat-earlier").at(-1)).toBe("make it warmer"));
+});
+
 it("deletes only on a second press within 4 s, and the key's words come back after", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();
