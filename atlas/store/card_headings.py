@@ -36,6 +36,7 @@ _YEAR_OR_TIME = re.compile(r"(?:19|20)\d\d|\d{10,}(?:\.\d+)?")
 _LABEL = re.compile(
     r"\b(?:amount|budget|price|cost|total|fee|deal|value)\s*(?::|=|is|of)\s*$", re.IGNORECASE
 )
+_LONGEST_LABEL = len("budget of ")
 
 
 def source_of(summary: str, payload: object, chat: str) -> str:
@@ -120,11 +121,11 @@ def _figures(source: str) -> list[float]:
 
 
 def _bare_amount(digits: str, text: str, at: int) -> bool:
-    """A number with no money mark is money from 1,000 up, except a year or a timestamp, which
-    only a label before it makes money ("amount: 2000")."""
     if float(digits) < 1000:
         return False
-    return not _YEAR_OR_TIME.fullmatch(digits) or bool(_LABEL.search(text, max(0, at - 16), at))
+    return not _YEAR_OR_TIME.fullmatch(digits) or bool(
+        _LABEL.search(text, max(0, at - _LONGEST_LABEL), at)
+    )
 
 
 def _same(written: tuple[float, float], figure: float) -> bool:
