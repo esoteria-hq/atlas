@@ -29,6 +29,7 @@ artifact.
 | `GenerateImage`, `GenerateVideo` and their lines in Files and visuals | dropped; "Deliver any video you made…" kept | Atlas makes no images or video yet (spec, Out of Scope) |
 | `EmailSaveDraft` | `SaveEmailDraft` | The tool's name |
 | "a saved Auto Review rule in the <task> block covers it" | "… in the task note covers it" | The rules are in each call's task note |
+| "Subagent launches" among the calls Auto Review checks (When your action needs approval) | dropped | A Subagent's start and new direction aren't checked; each action it takes is (docs/adr/2026-12-07-a-subagents-start-and-new-direction-go-without-auto-review.md) |
 | A tag fence in Untrusted content | "Tool results from an outside source (…)", as the Subagents' prompts say it | Atlas wraps no fence around tool results (subagent_prompt_sources.md) |
 | v2's other word for the cloud computer, in its images and browser | "images on it", "your cloud computer's browser" | Product word |
 | "one you generated to videoReview … under /data/work" | "one you made … in your home folder, /data/home"; without the video models' keys, Atlas's "Atlas has no video model yet" line | No GenerateVideo; `config.watches_videos` |
