@@ -5,6 +5,7 @@ import asyncio
 import base64
 import hashlib
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -122,6 +123,9 @@ def test_atlas_reads_a_notebook_and_an_outlook_email_the_rep_sent(
     )
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="Atlas pins no local speech runtime for Windows"
+)
 def test_a_recording_read_before_the_speech_model_is_here_says_to_try_again_soon(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
