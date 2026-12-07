@@ -79,7 +79,8 @@ class OwnAgentJobs:
             try:
                 before = await self._receipts.prepare(record)
             except FileRefusal as refused:
-                await self._ended(record, "failed", error=str(refused))
+                async with self._lock(request.job_id):
+                    await self._ended(record, "failed", error=str(refused))
                 return
             async with self._lock(request.job_id):
                 record = self._receipts.loaded(request.job_id)
