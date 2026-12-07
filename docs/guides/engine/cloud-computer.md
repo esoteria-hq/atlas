@@ -11,16 +11,22 @@ How the engine reaches the user's cloud computer: paying at a checkout, filling 
   `whole_cloud_computer(client)` (None for Atlas's Chrome) or `ask_whole_cloud_computer`, which
   refuses in words without sending. `ask_cloud_computer` sets the storage policy and moves the
   home folder in only on a whole cloud computer. `screen.open` refuses with Atlas's Chrome (it has
-  no Screen to stream; Take over shows its browser in its own window), and `computer.update` and
+  no Screen to stream; `screen.show` shows its browser in its own window for the user to watch, Atlas
+  keeping it, and Take over gives it to them there), and `computer.update` and
   `screen.state` carry `browser: "atlas_chrome"` for the desktop
   (`tests/api/test_atlas_chrome.py` records what the engine asks it). The user closing the shown
   window hands the task back on the service; the engine's `closed_windows` loop
   (`screen_control.hand_back_closed_windows`, every second while a chat's hand-over holds) reads
-  `/screen/control`, and once Atlas holds it again at a newer epoch than the last Take over the
-  engine heard, with no Take over or Hand back of that chat's under way
-  (`CloudComputer.closed_by_the_user`), and the hand-over still holds, ends it as a closed Screen
+  `/screen/control`, and once Atlas holds it again, with no Take over or Hand back of that chat's
+  begun since it asked (`CloudComputer.closed_by_the_user`, counted in
+  `cloud_computer_screen.Presses`, so neither an engine restart nor a service that lost its data
+  strands it), and the hand-over still holds, ends it as a closed Screen
   does: the waiting ask's ending (kept under the Take over call, or a helper's task id), the chat
-  carried on, its windows told. Until then `screen.state` still says the user holds it.
+  carried on, its windows told. Until then `screen.state` still says the user holds it. A Take
+  over whose answer was lost (`NoAnswer`) asks the service who holds the browser and records the
+  hand-over if the user does. With Atlas's Chrome the stage, a step's busy refusal and the working
+  line name Atlas's browser (`computer_updates._ATLAS_CHROME_TEXT`, `cloud_computer_turns`,
+  `status_line`'s `in_its_browser`).
 - Paying at a checkout: `CloudComputer.fill_and_pay(card, pay_button=, evidence=, asker=)` sends a
   `OneTimeCard` (`atlas.integrations.cloud_computer_checkout`: memory only, its text masked to the
   last four digits, no JSON, pickled or copied form) in the one fill-and-pay request body and
