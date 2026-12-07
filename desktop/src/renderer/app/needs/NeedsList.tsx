@@ -293,12 +293,18 @@ export function NeedsList({
     const restsOn = items.find((one) => one.key === pickedFromOutside) ?? items[0];
     const card = document.querySelector<HTMLElement>(`[data-need="${CSS.escape(need.key)}"]`);
     const wasAt = card?.getBoundingClientRect().top ?? null;
-    const movedTo = rowWithFocus();
-    if (movedTo) watchFocus({ key: movedTo, to: "row", wasAt: null });
-    else watchFocus({ key: need.key, to: "row", wasAt }, closedBy.current ?? notePress());
+    const press = closedBy.current ?? notePress();
     closedBy.current = null;
-    if (startShut || need.key === restsOn?.key)
-      setShut({ moved: latestMove(), picked: pickedFromOutside });
+    const stays = startShut || need.key === restsOn?.key;
+    const movedTo = document.activeElement !== press.held ? rowWithFocus() : undefined;
+    if (!movedTo) watchFocus({ key: need.key, to: "row", wasAt }, press);
+    else
+      watchFocus({
+        key: movedTo,
+        to: !stays && movedTo === restsOn?.key ? "card" : "row",
+        wasAt: document.activeElement?.getBoundingClientRect().top ?? null,
+      });
+    if (stays) setShut({ moved: latestMove(), picked: pickedFromOutside });
     else {
       setShut(null);
       setMine(null);
