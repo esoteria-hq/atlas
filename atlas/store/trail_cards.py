@@ -39,7 +39,7 @@ def decided_cards(database: sqlite3.Connection) -> list[Entry]:
         "  (SELECT task_id FROM requested_actions WHERE action_id = a.id)), a.account,"
         " EXISTS(SELECT 1 FROM requested_actions WHERE action_id=a.id),"
         f" r.allowed_by, r.allowed_rule, a.decided_by, {month_worth.ANSWERED},"
-        f" {sends_not_made_again.TIMES}, a.outcome, a.area"
+        f" {sends_not_made_again.times('a.id')}, a.outcome, a.area"
         " FROM approvals a JOIN sessions s ON s.id = a.session_id"
         " LEFT JOIN requested_actions r ON r.action_id = a.id"
         f" WHERE {month_worth.DECIDED}",

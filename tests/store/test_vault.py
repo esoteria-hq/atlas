@@ -2,6 +2,7 @@
 refuses every save."""
 
 import base64
+import secrets
 import shutil
 import sqlite3
 import time
@@ -99,6 +100,26 @@ def test_an_empty_vault_takes_a_new_key(
     assert vault.saved_details(database) == []
     work = vault.save_contact(database, WORK, now=NOW + 1)
     assert [entry.id for entry in vault.entries(database)] == [work.id]
+
+
+def test_two_connections_opening_a_new_vault_at_once_both_take_the_first_ones_key(
+    database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    made = secrets.token_hex
+    other_first: list[bytes] = []
+
+    def other_connection_makes_its_key_first(size: int) -> str:
+        if not other_first:
+            other_first.append(b"")
+            with closing(connect()) as other:
+                other_first[0] = vault.sealing_key(other)
+        return made(size)
+
+    monkeypatch.setattr(vault.secrets, "token_hex", other_connection_makes_its_key_first)
+
+    assert vault.sealing_key(database) == other_first[0]
+    with closing(connect()) as later:
+        assert vault.sealing_key(later) == other_first[0]
 
 
 def _opens_with(monkeypatch: pytest.MonkeyPatch, key: str) -> bool:

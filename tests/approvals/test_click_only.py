@@ -76,6 +76,20 @@ def test_two_countries_numbers_sharing_their_last_ten_digits_are_two_people() ->
     assert recipients("imessage.send", two) == ["+525512345678", "+15512345678"]
 
 
+def test_a_number_without_its_country_matching_two_peoples_numbers_is_a_third_person() -> None:
+    three: dict[str, Any] = {
+        "to": "(551) 234-5678",
+        "people": ["+525512345678", "+15512345678"],
+        "group": True,
+    }
+
+    assert recipients("imessage.send", three) == [
+        "(551) 234-5678",
+        "+525512345678",
+        "+15512345678",
+    ]
+
+
 def test_an_email_to_a_whole_header_reaches_each_person_in_it() -> None:
     reply = {"to": ["Bob <bob@x.com>, Carol <carol@y.com>"], "cc": [], "bcc": []}
 
