@@ -411,7 +411,7 @@ def test_an_action_the_user_switched_off_is_refused_saying_where_to_switch_it_on
     assert "switched 'Check out code' off" in decision.reason
 
 
-def test_a_call_whose_account_its_target_cant_select_keeps_its_own_result(
+def test_a_level_check_whose_account_the_target_cant_select_keeps_its_own_result(
     database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     said = tool_error("Which Slack channel? Name it with channel.")
@@ -611,7 +611,7 @@ def test_a_call_held_for_review_with_no_preparer_is_refused(
     assert decision == Refused.because(NO_PREPARER)
 
 
-def test_a_card_the_user_decided_runs_with_no_check(
+def test_a_call_on_a_card_the_user_decided_runs_with_no_auto_review(
     database: sqlite3.Connection, account: str
 ) -> None:
     reviewer = ScriptedReviewer(otherwise=fail())
@@ -637,7 +637,7 @@ def test_a_command_the_floor_refuses_is_refused_with_no_review(
     assert reviewer.asked == []
 
 
-def test_an_allow_lets_the_call_run_now_naming_the_users_rule(
+def test_an_auto_review_allow_lets_the_call_run_now_naming_the_users_rule(
     database: sqlite3.Connection,
 ) -> None:
     rule = add_rule(
@@ -651,7 +651,9 @@ def test_an_allow_lets_the_call_run_now_naming_the_users_rule(
     assert decision.let_go == LetGo("rule", rule.text)
 
 
-def test_a_block_is_refused_with_its_reason_and_no_card(database: sqlite3.Connection) -> None:
+def test_an_auto_review_block_is_refused_with_its_reason_and_no_card(
+    database: sqlite3.Connection,
+) -> None:
     reviewer = ScriptedReviewer((on(block("Nobody asked for a routine."), tool="UpdateRoutine"),))
     context = _context(database, reviewer)
 

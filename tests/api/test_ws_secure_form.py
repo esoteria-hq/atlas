@@ -3,7 +3,6 @@
 import base64
 import json
 import logging
-import threading
 import time
 from contextlib import closing
 from pathlib import Path
@@ -375,8 +374,6 @@ def test_a_second_submit_while_the_first_fills_types_nothing_and_says_so(
     hold = fake_cloud_computer.private_fill_hold = Hold()
     first = rpc.send("secure_form.submit", answer)
     hold.wait_reached()
-    safety = threading.Timer(10, hold.release)
-    safety.start()
     try:
         with pytest.raises(RpcError, match="already being submitted"):
             rpc.call("secure_form.submit", answer)
@@ -384,7 +381,6 @@ def test_a_second_submit_while_the_first_fills_types_nothing_and_says_so(
             rpc.call("secure_form.dismiss", {"form_id": asked["id"]})
     finally:
         hold.release()
-        safety.cancel()
     filled = rpc.answer(first)["form"]
     rpc.events_until_complete(session_id=session)
 

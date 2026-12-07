@@ -23,7 +23,7 @@ from tests.fakes.fake_openai import (
     task_note,
 )
 from tests.fakes.side_calls import is_side_call
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 
 @pytest.fixture(autouse=True)
@@ -33,10 +33,12 @@ def named() -> None:
 
 def computer_updates(rpc: Rpc, count: int) -> list[Json]:
     found: list[Json] = []
-    deadline = time.monotonic() + HANG_GUARD
-    while len(found) < count and time.monotonic() < deadline:
-        found += [e["payload"] for e in rpc.received() if e["type"] == "computer.update"]
-        time.sleep(0.05)
+
+    def heard_enough() -> bool:
+        found.extend(e["payload"] for e in rpc.received() if e["type"] == "computer.update")
+        return len(found) >= count
+
+    until(heard_enough)
     return found
 
 
