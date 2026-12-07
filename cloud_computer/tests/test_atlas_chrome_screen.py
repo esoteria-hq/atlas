@@ -202,11 +202,12 @@ def test_the_screen_streams_the_tasks_page_on_this_computer(data_dir: Path, page
 
         with watching(service) as viewer:
             assert viewer.until(Status) == Status(chrome="live", window=False)
-            frame = viewer.painted("green")
+            viewer.painted("green")
+            frame = pictured_at(viewer, PANE.width / PANE.height)
 
+    assert paint_of(frame) == "green"
     width, height = picture_size(frame)
     assert width <= PANE.width * PANE.scale and height <= PANE.height * PANE.scale
-    assert abs(width / height - PANE.width / PANE.height) < 0.02, "The page isn't the pane's shape."
 
 
 def test_a_screen_opened_before_chrome_runs_lights_up_when_it_starts(
