@@ -1,4 +1,4 @@
-// TEMPORARY: hangs on its first run in a CI run and passes when run again, to see the Mac re-run.
+// Hangs on its first run in a CI run and passes when run again: the Mac re-run, seen once.
 import { existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
