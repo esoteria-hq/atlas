@@ -11,6 +11,7 @@ import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
 import { wireRecord } from "./fake-trail-engine";
 import { openMainWindow, railTo, searchTo, actOf } from "./open-main-window";
+import { engineDoes } from "./open-session";
 import { row as rolodexRow, seconds } from "./rolodex-week";
 
 const DANA = rolodexRow("Dana Kim", "dana@keelmarine.com", {
@@ -351,6 +352,39 @@ describe("What Atlas did, from the engine", () => {
         within(list()).getByRole("button", { name: /^Emailed Priya Shah: Pilot terms/ }),
       ).not.toHaveAccessibleName(unseen),
     );
+  });
+
+  it("keeps a row raised through the visit however often the Trail is read again", async () => {
+    const engine = new FakeEngine();
+    engine.pages.follows = ["trail"];
+    engine.trail.records = records();
+    const { user } = await openTrail(engine);
+    const unseen = /^Emailed Priya Shah: Pilot terms, new$/;
+    await within(list()).findByRole("button", { name: unseen });
+
+    for (const person of ["Sam", "Lee"]) {
+      engine.trail.records = [
+        wireRecord({
+          id: `card:${person}`,
+          kind: "did",
+          at: now() - HOUR / 2,
+          text: `Emailed ${person}: Renewal`,
+          origin: "email_draft",
+          out: true,
+          by: { kind: "yes", name: null },
+          seen: true,
+        }),
+        ...engine.trail.records,
+      ];
+      engine.pages.changed(["trail"]);
+      await within(list()).findByRole("button", { name: new RegExp(`^Emailed ${person}`) });
+      await engineDoes(() => undefined);
+      expect(within(list()).getByRole("button", { name: unseen })).toBeInTheDocument();
+    }
+    expect(engine.trail.read).toEqual([]);
+
+    await railTo(user, "Home");
+    await waitFor(() => expect(engine.trail.read).toEqual(["card:pilot"]));
   });
 
   it("the arrows walk into, through and out of a raised run of unseen rows", async () => {

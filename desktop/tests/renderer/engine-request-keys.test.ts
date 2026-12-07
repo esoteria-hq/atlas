@@ -13,7 +13,12 @@ import {
   UNSURE,
 } from "../../src/shared/engine-client";
 import { FIRST_WAIT_MS } from "../../src/shared/redial";
-import { KEPT_MS, type RequestKey, RequestKeys } from "../../src/shared/request-keys";
+import {
+  ASKED_AGAIN_MS,
+  KEPT_MS,
+  type RequestKey,
+  RequestKeys,
+} from "../../src/shared/request-keys";
 import { FakeEngine } from "./fake-engine";
 
 const ROUTINE: Omit<RoutineSaveParams, "request_key"> = {
@@ -268,6 +273,21 @@ it("keeps a lost key for the same intent for ten minutes, then lets it go", () =
   expect(keys.keyFor("routine.save", ROUTINE).key.value).toBe(first.key.value);
   now += KEPT_MS + 1;
   expect(keys.keyFor("routine.save", ROUTINE).key.value).not.toBe(first.key.value);
+});
+
+it("holds a start pressed again from its first press, not its latest", () => {
+  let now = 0;
+  const keys = new RequestKeys(null, () => now);
+  const first = keys.keyFor("ask in background", { text: "x" });
+  keys.settled(first, ASKED_AGAIN_MS);
+
+  now += ASKED_AGAIN_MS - 1_000;
+  const again = keys.keyFor("ask in background", { text: "x" });
+  keys.settled(again, ASKED_AGAIN_MS);
+  expect(again.key.value).toBe(first.key.value);
+
+  now += 2_000;
+  expect(keys.keyFor("ask in background", { text: "x" }).key.value).not.toBe(first.key.value);
 });
 
 function restartsBeforeTheAnswer() {

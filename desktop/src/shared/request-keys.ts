@@ -32,6 +32,8 @@ export interface Lost extends Ticket {
 interface Held {
   key: string;
   method: string;
+  /** When the intent was first pressed under this key. */
+  pressedAt: number;
   until: number;
   lost: boolean;
 }
@@ -39,6 +41,10 @@ interface Held {
 /** How long a key outlives its last send: past any reconnect, short enough that the same press
  * much later is a new intent. */
 export const KEPT_MS = 10 * 60_000;
+
+/** How long after a start's first press the same press again is the same intent: a double press
+ * starts one thing, and pressing again later starts another. */
+export const ASKED_AGAIN_MS = 5_000;
 
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
@@ -71,6 +77,8 @@ const isHeld = (value: unknown): value is Held =>
   typeof value.key === "string" &&
   "method" in value &&
   typeof value.method === "string" &&
+  "pressedAt" in value &&
+  typeof value.pressedAt === "number" &&
   "until" in value &&
   typeof value.until === "number" &&
   "lost" in value &&
@@ -93,21 +101,23 @@ export class RequestKeys {
         ([each, was]) => each === intent || !was.lost || was.method !== method,
       ),
     );
-    const key = held[intent]?.key ?? crypto.randomUUID();
-    const lost = held[intent]?.lost ?? false;
-    held[intent] = { key, method, until: this.now() + KEPT_MS, lost };
+    const was = held[intent];
+    const now = this.now();
+    const key = was?.key ?? crypto.randomUUID();
+    const pressedAt = was?.pressedAt ?? now;
+    held[intent] = { key, method, pressedAt, until: now + KEPT_MS, lost: was?.lost ?? false };
     this.write(held);
     return { intent: new Intent(intent), key: new RequestKey(key) };
   }
 
   /** The engine answered the request sent under the ticket's key: the intent pressed again is
-   * a new one, after `repeatMs` (the same press twice in that time is one
-   * intent). */
+   * a new one, `repeatMs` after its first press (pressed again in that time, it is the same
+   * intent, however often). */
   settled({ intent, key }: Ticket, repeatMs = 0): void {
     const held = this.read();
     const was = held[intent.name];
     if (was?.key !== key.value) return;
-    if (repeatMs > 0) held[intent.name] = { ...was, until: this.now() + repeatMs, lost: false };
+    if (repeatMs > 0) held[intent.name] = { ...was, until: was.pressedAt + repeatMs, lost: false };
     this.write(
       Object.fromEntries(
         Object.entries(held).filter(([each]) => each !== intent.name || repeatMs > 0),

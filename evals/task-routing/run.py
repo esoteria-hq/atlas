@@ -12,6 +12,13 @@ from typing import Any
 
 from openai import AsyncOpenAI
 
+from atlas import config, paths
+from atlas.api.app import create_app
+from atlas.integrations.providers import Providers
+from atlas.memory import your_voice
+from atlas.memory.store import MemoryStore
+from atlas.store.db import connect
+from atlas.store.rolodex_pages import Change, write
 from evals import rolodex
 from evals.engine import REP_ADDRESS, Press, recorded_steps
 from evals.mailbox import MAIL
@@ -29,14 +36,6 @@ HERE = Path(__file__).parent
 
 
 def run_case(model: str, case: dict[str, Any], *, openai: AsyncOpenAI | None = None) -> Press:
-    from atlas import config, paths
-    from atlas.api.app import create_app
-    from atlas.integrations.providers import Providers
-    from atlas.memory import your_voice
-    from atlas.memory.store import MemoryStore
-    from atlas.store.db import connect
-    from atlas.store.rolodex_pages import Change, write
-
     previous_home = os.environ.get("ATLAS_HOME")
     try:
         with tempfile.TemporaryDirectory() as home:
@@ -51,7 +50,7 @@ def run_case(model: str, case: dict[str, Any], *, openai: AsyncOpenAI | None = N
             if memory := case.get("memory"):
                 MemoryStore().add("memory", memory)
             if wiki := case.get("wiki"):
-                connect().close()
+                _migrate_like_engine_start()
                 slug = "-".join(wiki["name"].lower().split())
                 page = (
                     f"---\nkind: person\nname: {wiki['name']}\nupdated: 2026-10-23\n---\n\n"
@@ -59,7 +58,7 @@ def run_case(model: str, case: dict[str, Any], *, openai: AsyncOpenAI | None = N
                 )
                 write([Change(f"people/{slug}.md", page)], by="atlas", why="eval case")
             if case.get("rolodex"):
-                connect().close()
+                _migrate_like_engine_start()
                 rolodex.fill()
             google, cloud, web = FakeGoogle(), FakeCloudComputer(), FakeTavily()
             google.mailbox(REP_ADDRESS).add(*MAIL)
@@ -82,7 +81,9 @@ def run_case(model: str, case: dict[str, Any], *, openai: AsyncOpenAI | None = N
                 session = rpc.call("session.create")["session_id"]
                 events = rpc.submit(session, case["instruction"])
                 heard = str(events[-1]["payload"]["text"])
-                return Press(recorded_steps(session) + events + _reported(rpc, session, heard))
+                steps = recorded_steps(session)
+                later = _subagent_replies_until_settled(rpc, session, heard)
+                return Press(steps + events + later)
     finally:
         if previous_home is None:
             os.environ.pop("ATLAS_HOME", None)
@@ -90,7 +91,13 @@ def run_case(model: str, case: dict[str, Any], *, openai: AsyncOpenAI | None = N
             os.environ["ATLAS_HOME"] = previous_home
 
 
-def _reported(rpc: Rpc, session: str, heard: str, *, batches: int = 6) -> list[dict[str, Any]]:
+def _migrate_like_engine_start() -> None:
+    connect().close()
+
+
+def _subagent_replies_until_settled(
+    rpc: Rpc, session: str, heard: str, *, batches: int = 6
+) -> list[dict[str, Any]]:
     events: list[dict[str, Any]] = []
     for _ in range(batches):
         if not _more_to_hear(rpc, session, heard):
