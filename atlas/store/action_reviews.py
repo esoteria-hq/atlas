@@ -127,12 +127,13 @@ def carries_on_waiting(database: sqlite3.Connection, task_id: str) -> bool:
     if waiting(database, task_id, kinds=kinds_where(lambda each: each.carries_on)):
         return True
     in_run = auto_review_blocks.RETRIED_IN_ITS_RUN
+    key = auto_review_blocks.RETRIED_IN_ITS_RUN_KEY
     return (
         database.execute(
             "SELECT 1 FROM action_reviews r JOIN approvals a ON a.id=r.card_id WHERE r.task_id=? "
             f"AND a.status IN ({','.join('?' * len(_IN_PLAY))}) AND a.kind='auto_review.action' "
             f"AND (json_extract(a.payload, '$.tool') IN ({','.join('?' * len(in_run))}) "
-            f"OR json_extract(a.payload, '$.{auto_review_blocks.IN_RUN}') = 1) LIMIT 1",
+            f"OR json_extract(a.payload, '$.{key}') = 1) LIMIT 1",
             (task_id, *_IN_PLAY, *sorted(in_run)),
         ).fetchone()
         is not None

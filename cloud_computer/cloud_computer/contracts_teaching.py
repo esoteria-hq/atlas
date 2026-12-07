@@ -25,24 +25,10 @@ class TeachingDelete(TeachingRequest):
     give_back: bool = False
 
 
-class TeachingFrame(_Contract):
-    at: float = Field(ge=0, le=600)
-    jpeg: str = Field(max_length=700000)
-
-
-class TeachingActivity(_Contract):
-    at: float = Field(ge=0, le=600)
-    kind: Literal["input"]
-
-
 class TeachingCapture(_Contract):
     status: Literal["recording", "captured", "cancelled"]
     partial: bool
     detail: str | None
-    frames: list[TeachingFrame] = Field(default_factory=list[TeachingFrame], max_length=40)
-    activity: list[TeachingActivity] = Field(
-        default_factory=list[TeachingActivity], max_length=2000
-    )
     # Where Stop published the recording: `~/teach-sessions/<name>` (demo.mp4, session.json).
     session: str | None = None
     control: ControlState | None = None

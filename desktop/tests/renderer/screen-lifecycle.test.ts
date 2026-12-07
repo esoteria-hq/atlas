@@ -19,11 +19,15 @@ function following() {
   } as unknown as EngineClient;
   const screen = createScreen(engine, createSidePane());
   screen.follow("chat");
+  const READY: ComputerUpdatePayload = {
+    state: "ready",
+    text: "",
+    route: "cloud",
+    held_by: "atlas",
+    lifecycle: "ready",
+  };
   const update = (payload: Partial<ComputerUpdatePayload>) =>
-    told({
-      session_id: "chat",
-      payload: { state: "ready", text: "", ...payload } as ComputerUpdatePayload,
-    });
+    told({ session_id: "chat", payload: { ...READY, ...payload } });
   return { screen, update };
 }
 
@@ -35,17 +39,5 @@ it("shows the stage the engine's lifecycle says, whatever the chat's own state",
   expect(screen.$screen.get().lifecycle).toBe("sleeping");
   expect(stageWords(screen.$screen.get().lifecycle)).toBe("Sleeping");
   expect(routeWords(screen.$screen.get())).toBeNull();
-  screen.stop();
-});
-
-it("reads the stage from the state an engine from before the lifecycle sends", () => {
-  const { screen, update } = following();
-
-  update({ state: "recovering", text: "Getting your computer ready…" });
-  expect(screen.$screen.get().lifecycle).toBe("recovering");
-
-  update({ state: "rep_has_control", text: "You have the cloud computer" });
-  expect(screen.$screen.get().lifecycle).toBe("ready");
-  expect(routeWords(screen.$screen.get())).toBe("Browsing from the cloud");
   screen.stop();
 });

@@ -65,7 +65,7 @@ def add_routes(app: FastAPI, database: sqlite3.Connection, clock: Callable[[], d
             len(stamp) > 16
             # isdigit alone passes "²", which int() can't read.
             or not (stamp.isascii() and stamp.isdigit())
-            or abs(clock().timestamp() - int(stamp)) > 300
+            or abs(clock().timestamp() - int(stamp)) > custom_webhook_receipts.FRESH_SECONDS
             or not hmac.compare_digest(expected, request.headers.get("x-atlas-event-signature", ""))
         ):
             return refused("bad or stale signature", 401, "Invalid or stale signature.")

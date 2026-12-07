@@ -155,7 +155,7 @@ def _written(args: JsonObject, context: ToolContext, now: float) -> JsonObject |
     if item is not None and (refused := chat_items.anothers(context, item, values)):
         return tool_error(refused)
     if (
-        values.get("check_at") == "now"
+        values.get("check_at") == open_items_file.DUE_NOW
         and not _due(item, now)
         and rounds.of_run(database, context.task) is not None
     ):
@@ -438,7 +438,7 @@ def _write(
     before = document.get(context.database, str(args.get("id", "")))
     taken_off = cast(list[list[str]], args.get("remove_sources") or [])
     sources = document.SourceChange(frozenset((s, c, r) for s, c, r in taken_off))
-    if values.get("check_at") == "now":
+    if values.get("check_at") == open_items_file.DUE_NOW:
         values["check_at"] = now
     if action == "add":
         item = document.add(

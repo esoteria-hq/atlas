@@ -175,7 +175,7 @@ async def _still_as_shown(
             " Instantly (Atlas can't remove leads), then ask Atlas for a new card. Nothing was"
             " sent.",
         )
-    proposed = cast(dict[str, str], payload.get("as_proposed", {}))
+    proposed = cast(dict[str, str], payload["as_proposed"])
     now = _as_proposed(found, leads)
     changed = [what for what, part in now.items() if proposed.get(what) != part]
     if changed:

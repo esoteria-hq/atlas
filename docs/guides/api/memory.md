@@ -56,8 +56,8 @@ The memory page's reads and changes: `memory.overview`, `memory.files`, Recently
   a marker's topic that arrives later from the Mac's outbox is dropped by `desktop.glances`; a
   suggestion shown or picked that names it by whole words goes, and the kept day's starters and
   page suggestions are cleared, `suggestion_events.forget_holding`);
-  `memory.markers`, oldest first, each with its `topics` and, for older desktops, its first as
-  `topic` (`topics` may be absent from an older engine, which a desktop reads as `[topic]`);
+  `memory.markers`, oldest first, each with its `topics` and its first as `topic`, which a 0.1.10
+  desktop's type still names;
   `memory.remove_marker`, which lifts it, all its topics at once;
   `docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md`): a refusal answers `MEMORY_REFUSED`
   with the page's word as its message (changed, full, outside, oneSentence), else why in words

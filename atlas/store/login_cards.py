@@ -29,7 +29,7 @@ from atlas.store import execution_cards, notifications, routines, sessions, task
 from atlas.store.db import transaction
 from atlas.web_origins import web_address, web_origin
 
-ATLAS = "atlas"
+NO_ROUTINE = "atlas"
 TOOLSET = "sign_in"
 CONTINUED = "The user pressed Continue on the login card and is there to sign in."
 DISMISS_HOLDS = 24 * 60 * 60
@@ -58,8 +58,8 @@ def leave(database: sqlite3.Connection, work: tasks.Task, address: str, *, now: 
     origin = web_origin(address)
     card_id = execution_cards.owning_card(database, work.id, discussions=False)
     card = execution_cards.find(database, card_id) if card_id else None
-    routine = card.routine_id if card and card.routine_id else ATLAS
-    named = routines.find(database, routine) if routine != ATLAS else None
+    routine = card.routine_id if card and card.routine_id else NO_ROUTINE
+    named = routines.find(database, routine) if routine != NO_ROUTINE else None
     revision = named.revision if named else None
     with transaction(database):
         newest = database.execute(
@@ -146,7 +146,7 @@ def _left(
     now: float,
 ) -> str:
     site = urlsplit(origin).hostname or origin
-    named = routines.find(database, routine) if routine != ATLAS else None
+    named = routines.find(database, routine) if routine != NO_ROUTINE else None
     whose = f" for {named.name}" if named else ""
     title = f"Sign in to {site}{whose}"
     asks = (
