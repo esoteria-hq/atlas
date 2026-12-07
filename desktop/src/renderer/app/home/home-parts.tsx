@@ -89,7 +89,7 @@ const ROW_BUTTON = cn(
 export const ROW_TIME =
   "tabular-nums opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100";
 
-const ROW_ITEM = "[&:has(:focus-visible)+li_div]:border-transparent";
+const ROW_ITEM = "[&:has(:focus-visible)+li>button>div]:border-transparent";
 
 const OPEN_ITEM = cn(
   "relative my-5 rounded-[14px] [&+li_div]:border-transparent",

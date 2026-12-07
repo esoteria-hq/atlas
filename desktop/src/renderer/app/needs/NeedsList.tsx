@@ -354,20 +354,17 @@ export function NeedsList({
   if (!grouped) {
     const rest = items.filter(aside);
     const shown = first === undefined ? rest : rest.slice(0, open ? first - 1 : first);
-    const at = open ? items.indexOf(open) : -1;
-    const before = shown.filter((need) => items.indexOf(need) < at);
-    const below = shown.filter((need) => items.indexOf(need) > at);
+    const drawn = items.filter((need) => need === open || shown.includes(need));
+    const hidden = rest.length - shown.length;
     return (
       <DecideContext.Provider value={approvals.decide}>
-        {before.length > 0 && <HomeRows>{before.map(rowOf)}</HomeRows>}
-        {open && opened(open)}
-        {(below.length > 0 || (more && shown.length < rest.length)) && (
+        {(drawn.length > 0 || (more && hidden > 0)) && (
           <HomeRows>
-            {below.map(rowOf)}
-            {more && shown.length < rest.length && (
+            {rowsAround(drawn, open, rowOf, opened)}
+            {more && hidden > 0 && (
               <HomeMore
-                words={`${rest.length - shown.length} more ${rest.length - shown.length === 1 ? "needs" : "need"} you`}
-                onOpen={() => more(rest.length - shown.length)}
+                words={`${hidden} more ${hidden === 1 ? "needs" : "need"} you`}
+                onOpen={() => more(hidden)}
               />
             )}
           </HomeRows>
@@ -387,6 +384,28 @@ export function NeedsList({
         )}
       </KeepsPlace>
     </DecideContext.Provider>
+  );
+}
+
+// Spaced and ruled as if the card sat between two lists of rows.
+const OPEN_AMONG_ROWS = "not-first:mt-3 not-last:mb-3 [&+li>button>div]:border-t-0";
+
+/** The open card as one item of its rows' list, so a row stays the same element whichever card is
+ * open. */
+function rowsAround(
+  needs: readonly Need[],
+  open: Need | undefined,
+  rowOf: (need: Need) => ReactNode,
+  opened: (need: Need) => ReactNode,
+): ReactNode[] {
+  return needs.map((need) =>
+    need === open ? (
+      <li key={`open:${need.key}`} className={OPEN_AMONG_ROWS}>
+        {opened(need)}
+      </li>
+    ) : (
+      rowOf(need)
+    ),
   );
 }
 
@@ -428,15 +447,10 @@ function NeedGroups({
         const group = items.filter((need) => need.when === when);
         if (!group.length) return null;
         if (folded && when !== "now") return null;
-        const at = open ? group.indexOf(open) : -1;
-        const above = group.slice(0, Math.max(at, 0));
-        const below = group.slice(at + 1);
         return (
           <section key={when} aria-label={WHEN_WORDS[when].label} className="flex flex-col gap-3">
             <GroupHead when={when} count={needCounts(group).all} taste={t1 === "d" ? "a" : t1} />
-            {above.length > 0 && <HomeRows>{above.map(rowOf)}</HomeRows>}
-            {open && at >= 0 && opened(open)}
-            {below.length > 0 && <HomeRows>{below.map(rowOf)}</HomeRows>}
+            <HomeRows>{rowsAround(group, open, rowOf, opened)}</HomeRows>
           </section>
         );
       })}
