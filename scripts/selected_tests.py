@@ -32,7 +32,7 @@ IMPORT_ROOTS = ("", "scripts", "infra/server")
 SKIPPED = {"__pycache__", "node_modules", ".venv", ".git"}
 ENGINE = "atlas/"
 TOOLING = (".claude/skills/verify-atlas/", "evals/", "scripts/", "formal/")
-SHARDS = 24
+SHARDS = 32
 DURATIONS = Path("tests/durations.json")
 
 # Inputs that rerun every test file, and why. An exact path is checked before anything else; a
