@@ -1,5 +1,5 @@
 {
-  "sync": "f699352a12ef43ff646b457d3c27fdcf5f004034",
+  "sync": "c5b01f5be00231f8e446422cbc58a9fc104b5fd0",
   "skill": "formal-wake-ups",
   "covers": {
     "atlas/proactive/next_check_wakes.py": {
@@ -29,7 +29,8 @@
       "_rearm": "8570773f2f9c711a",
       "_later": "f7b821b65a8ce118",
       "_set_by_its_own_work": "0a99f6edc5b6c5e0",
-      "_writer_of": "9763439c450e82b5"
+      "_writer_of": "9763439c450e82b5",
+      "next_firing_after": "c13ac50a15e5ad79"
     },
     "atlas/store/open_item_runs.py": {
       "keys": "768362a5f4bc0c8b",
