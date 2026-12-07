@@ -72,7 +72,11 @@ async def test_a_socket_refused_for_want_of_the_token_is_no_error_in_the_log() -
     sent: list[dict[str, Any]] = []
 
     async def refused_socket() -> None:
-        scope: dict[str, Any] = {"type": "websocket", "extensions": {"websocket.http.response": {}}}
+        scope: dict[str, Any] = {
+            "type": "websocket",
+            "path": "/ws",
+            "extensions": {"websocket.http.response": {}},
+        }
 
         async def receive() -> dict[str, Any]:
             return {"type": "websocket.connect"}
