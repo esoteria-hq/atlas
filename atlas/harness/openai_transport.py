@@ -415,7 +415,7 @@ class OpenAITransport:
             self._database,
             _sent(body),
             model=self.model,
-            now=time.time(),  # noqa: TID251 - written before the clock rule
+            now=time.time(),  # noqa: TID251 - a Trace's times are the real clock's
             runs_own=request.runs_own,
         )
 
