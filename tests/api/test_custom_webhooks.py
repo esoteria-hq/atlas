@@ -29,6 +29,7 @@ def send(
     secret: str,
     delivery: str,
     resource: str = "po-123",
+    signed_before: timedelta = timedelta(0),
 ):
     raw = json.dumps(
         {
@@ -38,7 +39,7 @@ def send(
             "data": {"buyer": "Acme"},
         }
     ).encode()
-    stamp = str(int(clock().timestamp()))
+    stamp = str(int((clock() - signed_before).timestamp()))
     digest = hmac.new(secret.encode(), (stamp + ":").encode() + raw, hashlib.sha256).hexdigest()
     return browser.post(
         "/events/custom/" + route,
@@ -343,6 +344,18 @@ def enabled_webhook(rpc: Rpc, browser: TestClient, clock: MovableClock) -> tuple
     assert send(browser, clock, setup["route"], setup["secret"], "test").status_code == 202
     assert rpc.call("routine.set", {"routine_id": routine["id"], "enabled": True})["accepted"]
     return routine["id"], setup["route"], setup["secret"]
+
+
+def test_a_delivery_signed_five_minutes_ago_is_taken_and_one_a_second_older_is_stale(
+    rpc: Rpc, browser: TestClient, clock: MovableClock
+) -> None:
+    routine, route, secret = enabled_webhook(rpc, browser, clock)
+    assert rpc.call("routine.set", {"routine_id": routine, "enabled": False})["accepted"]
+
+    stale = send(browser, clock, route, secret, "stale", signed_before=timedelta(seconds=301))
+    fresh = send(browser, clock, route, secret, "fresh", signed_before=timedelta(seconds=300))
+
+    assert (stale.status_code, fresh.status_code) == (401, 202)
 
 
 def test_a_timestamp_of_digits_beyond_ascii_is_refused_as_a_bad_signature(

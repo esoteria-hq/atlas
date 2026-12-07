@@ -15,6 +15,8 @@ from atlas.integrations.crm_types import (
     CrmPerson,
     CrmRecord,
     DealProof,
+    amount_of,
+    day_of,
     ladder_stage,
 )
 from atlas.integrations.json_shapes import json_list, json_object
@@ -150,9 +152,9 @@ def _deal(
         ),
         # Pipedrive keeps a won or lost deal at the stage it was in.
         stage_label=f"{name} ({status})" if closed else name,
-        amount=str(value) if isinstance(value, int | float) and value > 0 else "",
+        amount=amount_of(value) if isinstance(value, int | float) and value > 0 else None,
         currency=_text(found, "currency").upper(),
-        close_date=close[:10],
+        close_date=day_of(close),
         people=(person,) if person else (),
         companies=(org,) if org else (),
         rep_owns=rep_owns,

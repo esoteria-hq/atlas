@@ -240,7 +240,7 @@ def test_a_deal_takes_new_fields_and_drops_emptied_ones() -> None:
         "USD",
         None,
     )
-    assert deal.close == "2026-11-30"
+    assert deal.close == datetime.date(2026, 11, 30)
     assert not update_deal("companies/northwind.md#Pilot", why="again", stage="won", today=TODAY)
     with pytest.raises(Refused, match="no deal"):
         update_deal("companies/northwind.md#Other", why="x", stage="won", today=TODAY)
