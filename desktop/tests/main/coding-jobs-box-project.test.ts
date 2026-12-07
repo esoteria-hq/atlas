@@ -320,17 +320,19 @@ describe.runIf(process.platform === "darwin")(
       expect(existsSync(join(folder, "state", "stolen"))).toBe(false);
     });
 
-    it("leaves no lock that would keep the user's git from staging, committing or changing settings, but takes packed-refs' and its own", () => {
+    it("makes no lock of the user's staged work or settings, but takes a ref's, which gc's reflog expiry takes of every worktree's HEAD", () => {
       const blocking = [
-        ...["index.lock", "config.lock", "HEAD.lock", "ORIG_HEAD.lock"].map((name) =>
-          join(common, name),
-        ),
-        ...["HEAD.lock", "index.lock"].map((name) => join(theirAdmin, name)),
+        join(common, "index.lock"),
+        join(common, "config.lock"),
+        join(theirAdmin, "index.lock"),
       ];
       const tries = blocking.map((path) => [path, boxed(`: > '${path}'`).status] as const);
-      const taken = [join(common, "packed-refs.lock"), join(admin, "index.lock")].map(
-        (path) => [path, boxed(`: > '${path}' && rm '${path}'`).status] as const,
-      );
+      const taken = [
+        join(common, "packed-refs.lock"),
+        join(common, "HEAD.lock"),
+        join(theirAdmin, "HEAD.lock"),
+        join(admin, "index.lock"),
+      ].map((path) => [path, boxed(`: > '${path}' && rm '${path}'`).status] as const);
 
       for (const [path, status] of tries) expect(status, path).not.toBe(0);
       for (const path of blocking) expect(existsSync(path), path).toBe(false);

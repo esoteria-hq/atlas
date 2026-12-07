@@ -133,13 +133,11 @@ describe("a coding job's box profile", () => {
       expect(lastWrite("deny", `(literal "${common}/packed-refs")`), held.join()).toBeGreaterThan(
         writable,
       );
-      for (const line of lines.filter((each) => each.includes(`${common}/packed-refs.lock`))) {
-        expect(line).toContain(`(require-not (literal "${common}/packed-refs.lock"))`);
-      }
+      expect(lines.join("\n")).not.toContain(`${common}/packed-refs.lock`);
     }
   });
 
-  it("makes no lock at the top of the project's git folder but packed-refs' and shallow's, which the job's own git takes, nor in another worktree's folder", () => {
+  it("makes no lock of the user's staged work or settings, nor of another worktree's staged work", () => {
     const common = `${home}/code/billing/.git`;
     const admin = `${common}/worktrees/repo`;
     const lines = jobBoxProfile({
@@ -160,17 +158,16 @@ describe("a coding job's box profile", () => {
         -1,
       );
     const writable = lastWrite("allow", `(subpath "${common}")`);
-    const at = (regex: string) => lastWrite("deny", regex);
 
-    const topLocks = at(`(regex #"^${common.replace(/\./g, "\\.")}/[^/]+\\.lock$")`);
-
-    expect(topLocks).toBeGreaterThan(writable);
-    for (const kept of ["packed-refs.lock", "shallow.lock"]) {
-      expect(lines[topLocks]).toContain(`(require-not (literal "${common}/${kept}"))`);
+    for (const name of ["index.lock", "config.lock"]) {
+      expect(lastWrite("deny", `(literal "${common}/${name}")`), name).toBeGreaterThan(writable);
     }
-    const others = at("[^/]+\\.lock");
-    expect(lines[others]).toContain("/worktrees");
+    const others = lastWrite("deny", "/(HEAD|index|index\\.lock|");
+    expect(others).toBeGreaterThan(writable);
     expect(lines[others]).toContain(`(require-not (subpath "${admin}"))`);
+    for (const name of ["HEAD.lock", "packed-refs.lock", "shallow.lock"]) {
+      expect(lastWrite("deny", `(literal "${common}/${name}")`), name).toBe(-1);
+    }
   });
 
   it("makes no link anywhere in the project's git folder, which git outside would append a reflog through", () => {

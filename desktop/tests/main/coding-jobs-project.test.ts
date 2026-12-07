@@ -301,9 +301,15 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       await runner.handlers["coding.start"](IN_PROJECT);
       await until(() => ended.length === 1);
 
+      const admin = git(join(home, "Atlas", "coding-jobs", JOB, "repo"), "rev-parse", "--git-dir");
       expect(ended[0]).toMatchObject({ state: "done" });
-      for (const lock of ["packed-refs.lock", "refs/heads/main.lock", "refs/heads/release.lock"]) {
-        expect(existsSync(join(project, ".git", lock)), lock).toBe(false);
+      for (const lock of [
+        ...["packed-refs.lock", "refs/heads/main.lock", "refs/heads/release.lock", "HEAD.lock"].map(
+          (name) => join(project, ".git", name),
+        ),
+        join(admin, "ORIG_HEAD.lock"),
+      ]) {
+        expect(existsSync(lock), lock).toBe(false);
       }
       git(project, "commit", "--quiet", "--allow-empty", "-m", "The user's own");
       git(project, "branch", "--quiet", "-f", "release", "main");
