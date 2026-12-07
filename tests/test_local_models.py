@@ -214,3 +214,46 @@ def test_what_the_first_local_meetings_downloaded_is_on_disk_before_any_install(
 def test_a_test_never_downloads_the_real_runtime_or_model() -> None:
     with pytest.raises(local_models.LocalModelsUnavailable):
         asyncio.run(asyncio.wait_for(local_models.install(), HANG_GUARD))
+
+
+def test_a_failed_download_is_tried_again_within_a_minute_without_a_press(
+    assets: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tried: list[float] = []
+    now = 0.0
+
+    def request(query: httpx.Request) -> httpx.Response:
+        tried.append(now)
+        return httpx.Response(503)
+
+    monkeypatch.setattr(
+        local_models, "_network", lambda: httpx.AsyncClient(transport=httpx.MockTransport(request))
+    )
+    models = local_models.LocalModels()
+
+    async def exercise() -> None:
+        nonlocal now
+        for now in (0.0, 20.0, 60.0):
+            await models.keep_ready(PARAKEET, desktop_on_line=True, now=now)
+
+    asyncio.run(exercise())
+    assert tried == [0.0, 60.0]
+
+
+def test_the_download_line_is_logged_only_when_something_is_fetched(
+    assets: dict[str, bytes], caplog: pytest.LogCaptureFixture
+) -> None:
+    def request(query: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=assets[Path(query.url.path).name])
+
+    async def exercise() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(request)) as client:
+            await local_models.install(PARAKEET, http=client)
+            caplog.clear()
+            await local_models.install(PARAKEET, http=client)
+            assert "Downloading" not in caplog.text
+            await local_models.install(PARAKEET, DIARIZER, http=client)
+            assert "Downloading" in caplog.text
+
+    with caplog.at_level("INFO", logger="atlas.local_models"):
+        asyncio.run(exercise())

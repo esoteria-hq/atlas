@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from starlette.testclient import WebSocketTestSession
 from starlette.websockets import WebSocketDisconnect
@@ -17,6 +18,8 @@ from atlas.api.app import create_app
 from atlas.speech_models import PARAKEET_V3
 from atlas.store import db, takes
 from atlas.voice import local_stt
+from atlas.voice.local_stt import LocalStt
+from atlas.voice.stt import SpeechToTextPreparing
 from tests.api.rep_client import rep_client
 from tests.waits import HANG_GUARD
 
@@ -173,6 +176,27 @@ def test_a_press_while_the_model_downloads_says_so(monkeypatch: pytest.MonkeyPat
         error = socket.receive_json()
 
     assert error == {"type": "error", "code": "stt_preparing"}
+
+
+def test_a_press_after_a_failed_download_asks_again_and_says_it_is_still_downloading(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    models = local_models.LocalModels()
+    monkeypatch.setattr(
+        local_models,
+        "_network",
+        lambda: httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(503))),
+    )
+    with pytest.raises(local_models.LocalModelsUnavailable):
+        asyncio.run(models.fetch(PARAKEET_V3))
+    tried: list[float] = []
+    monkeypatch.setattr(models, "fetch", lambda *_: tried.append(1) or asyncio.sleep(0))
+
+    with pytest.raises(SpeechToTextPreparing):
+        asyncio.run(LocalStt(PARAKEET_V3, models).open())
+    asyncio.run(models.keep_ready(PARAKEET_V3, desktop_on_line=False, now=0.0))
+
+    assert tried == [1]
 
 
 def test_a_warm_up_hears_half_a_second_of_silence_once(runtime: Path) -> None:
