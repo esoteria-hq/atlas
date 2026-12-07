@@ -453,6 +453,50 @@ def test_a_backslash_in_pretty_printed_json_stays_a_backslash(result: str) -> No
     assert unwritten_dollars("Globex agreed to $48k", result) == ["$48k"]
 
 
+def _notion(name: str, field: dict[str, object]) -> str:
+    page = {"object": "page", "id": "1f2e", "properties": {name: {"id": "%3DxY", **field}}}
+    return json.dumps({"object": "list", "results": [page]})
+
+
+@pytest.mark.parametrize(
+    ("result", "figure"),
+    [
+        (_notion("Amount", {"type": "number", "number": 48000}), "$48k"),
+        (
+            _notion(
+                "Deal value", {"type": "formula", "formula": {"type": "number", "number": 48000}}
+            ),
+            "$48,000",
+        ),
+        (json.dumps({"value": [{"name": "Globex", "estimatedvalue": 48000}]}), "$48k"),
+        (json.dumps({"value": [{"totalamount": 12450.0, "budgetamount": 50000}]}), "$12,450"),
+        (json.dumps({"properties": {"annualrevenue": "2500000"}}), "$2.5M"),
+        (json.dumps({"properties": {"recurringrevenueamount": "36000"}}), "$36k"),
+        (json.dumps({"properties": {"dealvalue": "25000"}}), "$25k"),
+        (json.dumps({"fields": [{"name": "Contract value", "value": "64000"}]}), "$64k"),
+        (json.dumps({"series": [{"name": "Jan", "value": 48000}]}), "$48k"),
+        (json.dumps({"object": "invoice", "amount_due": 249900, "currency": "usd"}), "$2,499"),
+    ],
+)
+def test_an_amount_in_a_connectors_own_json_shape_vouches(result: str, figure: str) -> None:
+    assert unwritten_dollars(f"Globex is worth {figure}", result) == []
+
+
+@pytest.mark.parametrize(
+    ("result", "invented"),
+    [
+        (_notion("Employees", {"type": "number", "number": 4800}), "$4,800"),
+        (json.dumps({"total": 1250, "results": []}), "$1,250"),
+        (json.dumps({"total_users": 4800, "plan": "Enterprise"}), "$4,800"),
+        (json.dumps({"fields": [{"name": "Employees", "value": "4800"}]}), "$4,800"),
+        (json.dumps({"properties": {"accountnumbervalue": "48213"}}), "$48k"),
+        (json.dumps({"object": "invoice", "amount_due": 249900, "currency": "usd"}), "$249,900"),
+    ],
+)
+def test_a_count_or_cents_in_a_connectors_json_is_not_dollars(result: str, invented: str) -> None:
+    assert unwritten_dollars(f"Globex is worth {invented}", result) == [invented]
+
+
 def _deep(depth: int, read: Callable[[], list[str]]) -> list[str]:
     return _deep(depth - 1, read) if depth else read()
 

@@ -52,7 +52,9 @@ _LABEL = re.compile(
 )
 _NOT_MONEY = re.compile(
     r"(?<![a-z])(?<!per )(?<!per_)(?:years?|dates?|days?|ids?|numbers?|no|count|names?|stage|qty"
-    r"|quantity|seats?|units?|cents|minor|percent|pct|versions?|codes?|zip|phone|time)(?![a-z])",
+    r"|quantity|seats?|units?|cents|minor|percent|pct|versions?|codes?|zip|phone|time|center"
+    r"|users?|members?|employees|people|contacts|customers|records|results|rows|emails|messages"
+    r"|followers|subscribers|(?<!deal )(?<!deal_)sizes?)(?![a-z])",
     re.IGNORECASE,
 )
 _PRICED = re.compile(
@@ -79,6 +81,14 @@ _CUT_JSON = re.compile(r"\{[^\S\n]*\"|\[[^\S\n]*[\[{\"]")
 _ESCAPE = re.compile(r"\\(?:u([0-9a-fA-F]{4})|(.))", re.DOTALL)
 _ESCAPED = {"n": "\n", "r": "\r", "t": "\t", "b": " ", "f": " "}
 _CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
+_PAIR = {"name", "label", "value", "id", "type"}
+_GLUED_MONEY = re.compile(
+    r"([a-z]{2,}?)(amount|balance|budget|commission|cost|deposit|discount|income|payment|price"
+    r"|profit|refund|revenue|salary|spend|subtotal|total|value)s?"
+)
+_GLUED_NOT_MONEY = re.compile(
+    r"number|count|qty|quantity|cents|minor|percent|pct|phone|zip|version"
+)
 
 
 def source_of(summary: str, payload: object, chat: str) -> str:
@@ -242,8 +252,8 @@ def _laid_out(value: object) -> list[str]:
     while waiting:
         item, key, in_rows = waiting.pop()
         if isinstance(item, dict):
-            fields = cast(dict[str, Any], item).items()
-            waiting += [(field, _CAMEL.sub(" ", name), False) for name, field in reversed(fields)]
+            fields = _fields(cast(dict[str, Any], item), key)
+            waiting += [(field, name, False) for name, field in reversed(fields)]
         elif isinstance(item, list):
             items = cast(list[Any], item)
             if in_rows and all(isinstance(cell, str | int | float) for cell in items):
@@ -256,6 +266,30 @@ def _laid_out(value: object) -> list[str]:
         elif isinstance(item, int | float) and not isinstance(item, bool):
             lines.append(_named(key, str(item)))
     return lines
+
+
+def _fields(named: dict[str, Any], key: str) -> list[tuple[str, object]]:
+    kind, name = named.get("type"), named.get("name", named.get("label"))
+    if key and isinstance(kind, str) and kind != "type" and kind in named:
+        return [(key, named[kind])]
+    if isinstance(name, str) and "value" in named and named.keys() <= _PAIR:
+        return [(f"value ({name})", named["value"])]
+    listed = any(isinstance(field, list) for field in named.values())
+    in_cents = isinstance(named.get("object"), str) and isinstance(named.get("currency"), str)
+    fields: list[tuple[str, object]] = []
+    for name, field in named.items():
+        words = "total count" if listed and name == "total" else _key_words(name)
+        if in_cents and type(field) is int and _names_money(words):
+            field = field / 100
+        fields.append((words, field))
+    return fields
+
+
+def _key_words(name: str) -> str:
+    glued = _GLUED_MONEY.fullmatch(name)
+    if glued and not _GLUED_NOT_MONEY.search(glued.group(1)):
+        return " ".join(glued.groups())
+    return _CAMEL.sub(" ", name)
 
 
 def _named(key: str, value: str) -> str:
