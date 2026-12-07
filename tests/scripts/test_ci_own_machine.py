@@ -2,6 +2,7 @@
 (docs/adr/2026-11-30-cis-other-linux-checks-run-on-our-own-ci-machine-too.md)."""
 
 import fnmatch
+from typing import Any
 
 import own_runners
 from durations_from_ci import ARTIFACTS, OWN_ARTIFACTS
@@ -57,7 +58,35 @@ def test_a_workflows_where_job_chooses_as_cis_routing_does() -> None:
         assert {k: step[k] for k in ("id", "if", "continue-on-error", "run")} == {
             k: route[k] for k in ("id", "if", "continue-on-error", "run")
         }, workflow
-        assert step["env"] == {**route["env"], "SHARDS": "[]"}, workflow
+        assert step["env"] == {
+            **route["env"],
+            "SHARDS": "[]",
+            "OTHER_JOBS": str(sent_the_machine(jobs_of(WORKFLOWS / workflow), "where")),
+        }, workflow
+
+
+def sent_the_machine(jobs: dict[str, Any], chooser: str) -> int:
+    """How many jobs a run sends the machine once `chooser` names it: each of a matrix's."""
+    sent = 0
+    for job in jobs.values():
+        if f"needs.{chooser}.outputs.machine" not in str(job.get("runs-on", "")):
+            continue
+        matrix = job.get("strategy", {}).get("matrix", {})
+        sent += (
+            len(matrix["include"])
+            if "include" in matrix
+            else max((len(values) for values in matrix.values()), default=1)
+        )
+    return sent
+
+
+def test_a_run_asks_the_machine_for_room_for_every_job_it_sends_beside_its_shards() -> None:
+    # The machine takes a run only when its free slots hold every job, so a count short of them
+    # would send a run to wait for a slot, and one over them would keep it off a machine with room.
+    route = ci_jobs()["changes"]["steps"][-1]
+
+    assert route["env"]["OTHER_JOBS"] == str(sent_the_machine(ci_jobs(), "changes"))
+    assert route["env"]["OTHER_JOBS"] == "9"
 
 
 def test_a_failed_where_still_runs_each_job_on_githubs_machines_never_skips_it() -> None:

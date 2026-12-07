@@ -98,6 +98,9 @@ jobs:
         continue-on-error: true
         env:
           SHARDS: ${{ steps.pick.outputs.python-tests-shards }}
+          # The other jobs this run sends the machine: python-static, the six desktop jobs, real-app
+          # and formal, at most.
+          OTHER_JOBS: "9"
           GH_TOKEN: ${{ github.token }}
           RUNNERS_TOKEN: ${{ secrets.OWN_RUNNERS_TOKEN }}
           # A fork's pull request never runs on our machine.

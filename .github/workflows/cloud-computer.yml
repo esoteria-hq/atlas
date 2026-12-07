@@ -59,6 +59,8 @@ jobs:
         continue-on-error: true
         env:
           SHARDS: "[]"
+          # The other jobs this run sends the machine: the service's three shards.
+          OTHER_JOBS: "3"
           GH_TOKEN: ${{ github.token }}
           RUNNERS_TOKEN: ${{ secrets.OWN_RUNNERS_TOKEN }}
           # A fork's pull request never runs on our machine.

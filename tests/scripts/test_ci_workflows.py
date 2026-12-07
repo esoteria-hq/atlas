@@ -235,7 +235,12 @@ def test_evidence_runs_without_waiting_for_the_upload_movers_runner() -> None:
     [route] = [step for step in evidence["steps"] if step.get("id") == "route"]
     assert route["if"] == "${{ github.event_name == 'pull_request' && vars.OWN_RUNNERS == 'on' }}"
     assert route["continue-on-error"] is True
-    assert route["env"] == {**ci_jobs()["changes"]["steps"][-1]["env"], "SHARDS": "[]"}
+    assert route["env"] == {
+        **ci_jobs()["changes"]["steps"][-1]["env"],
+        "SHARDS": "[]",
+        # The upload mover.
+        "OTHER_JOBS": "1",
+    }
     assert evidence["outputs"]["machine"] == "${{ steps.route.outputs.machine }}"
     assert jobs["move-uploads"]["needs"] == "evidence"
 

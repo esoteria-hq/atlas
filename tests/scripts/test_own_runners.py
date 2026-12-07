@@ -152,6 +152,7 @@ def ci(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     output = tmp_path / "output"
     for name, value in {
         "SHARDS": json.dumps(PLAN),
+        "OTHER_JOBS": "9",
         "GH_TOKEN": "run-token",
         "RUNNERS_TOKEN": "runners-token",
         "GITHUB_REPOSITORY": "esoteria-hq/atlas",
@@ -334,3 +335,16 @@ def test_with_its_line_unread_a_machine_with_no_runner_online_is_still_down(ci: 
 
     assert asked == [("repos/esoteria-hq/atlas/actions/runners?per_page=100", "runners-token")]
     assert outputs(ci) == {"shards": json.dumps(PLAN)}
+
+
+def test_a_run_of_a_few_jobs_takes_a_machine_with_room_for_just_those(
+    ci: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The evidence check sends the machine one job, not ci.yml's shards and nine other checks.
+    monkeypatch.setenv("SHARDS", "[]")
+    monkeypatch.setenv("OTHER_JOBS", "1")
+    one_free = GITHUB | {"/actions/runners": {"runners": [runner(busy=True)] * 7 + [runner()]}}
+
+    assert own_runners.main(api(one_free, [])) == 0
+
+    assert outputs(ci) == {"shards": "[]", "machine": LABEL}

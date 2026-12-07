@@ -17,7 +17,8 @@ shards waited a median of 6.5 min for a slot, and up to 24.
   file's time. A pull request's selection takes as many as fit half a full shard's time each.
 - **Our machine takes a run only when its free slots hold every job the run sends it.** Free means
   online, not busy and not held by a waiting job. A run sends its shards and up to 9 other Linux
-  checks (`scripts/own_runners.py`, `OTHER_CHECKS`). Otherwise the run uses GitHub's machines. No
+  checks (`scripts/own_runners.py`; each workflow names its other jobs as `OTHER_JOBS`: ci.yml 9,
+  the cloud computer's 3, the evidence check's 1). Otherwise the run uses GitHub's machines. No
   job waits behind another run's.
 - **The document tools install beside the setup.** A shard starts LibreOffice, Poppler and ffmpeg
   installing right after it restores their package cache, then waits for the install just before
