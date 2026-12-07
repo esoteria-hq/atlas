@@ -128,6 +128,11 @@ For drift across many commits, read `.claude/skills/maintain-formal-verification
 - A second task in the chat. After a Stop the user's message starts new work, whose run sends a
   later Submit down `carry_on`'s background path; the model follows one task. `waiting_on` refuses
   the stopped task there too.
+- Whose browser the fill, Do it on the screen and Hand back work in: on Atlas's Chrome a chat's
+  message may browse in an earlier message's Chrome (`tasks.browser_owner`,
+  `docs/adr/2026-12-07-a-chats-next-message-carries-on-in-its-chrome.md`), and a Hand back naming
+  that Chrome's task carries on the chat's newest message that browses there; the model's one
+  task stands for both.
 - Which fields a form has and which of them a fill misses: one value per form stands for all.
   Origins, the page's own sign-in button, the Vault's save, and the masking of values.
 - A helper waiting on the user's Hand back under the work the user stops: their Stop of the work
