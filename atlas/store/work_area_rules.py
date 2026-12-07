@@ -85,10 +85,11 @@ def wake_up(
 def open_item_area(database: sqlite3.Connection, item: str) -> WorkArea | None:
     """The area of the chat whose work wrote the Open item `item`, else of the newest Wake-up for
     it that has one: a round keeps the item a Tune check found, and only its Wake-up has the
-    area."""
+    area, whatever area the round's own chat took."""
     row = database.execute(
         "SELECT t.session_id FROM open_items i JOIN tasks t ON t.id = i.origin_task_id "
-        "WHERE i.id = ?",
+        "WHERE i.id = ? AND NOT EXISTS (SELECT 1 FROM tasks r WHERE r.session_id = t.session_id "
+        "AND r.parent_id IS NULL AND r.trigger = 'round')",
         (item,),
     ).fetchone()
     if row and (area := chat_areas.area_of(database, row[0])):
