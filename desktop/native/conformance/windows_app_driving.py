@@ -285,6 +285,7 @@ def drive(session: Session, report: Report, pid: int) -> None:
     unicode_typing(session, report, pid, target)
     text_selection(session, report, pid, target)
     clicks(session, report, pid, target)
+    slow_clicks(session, report, pid, target)
     values_and_scrolling(session, report, pid, target)
     horizontal_scroll(session, report, pid, target)
     picture(session, report, target)
@@ -488,6 +489,28 @@ def clicks(session: Session, report: Report, pid: int, target: dict[str, Any]) -
         "dragging a button is refused without posting activating mouse-down",
         dragged == {"ok": False, "error": "input_failed"},
         dragged,
+    )
+
+
+def slow_clicks(session: Session, report: Report, pid: int, target: dict[str, Any]) -> None:
+    """The desktop stops a helper whose request takes 5 s, so repeated presses of a button whose
+    every press takes 1.8 s must share one wait instead of each getting their own."""
+    state = session.ask({"cmd": "app-state", "pid": pid})
+    slow = find(state, "Button", title="Slow")
+    aimed = {"snapshot": state.get("snapshot"), "element": slow.get("id")}
+    began = time.monotonic()
+    clicked = session.ask({"cmd": "app-click", **target, **aimed, "clicks": 3})
+    seconds = time.monotonic() - began
+    settled = eventually(
+        lambda: session.ask({"cmd": "app-state", "pid": pid}),
+        lambda found: any(
+            find(found, "Text", title=f"Slow pressed {count}") != {} for count in (2, 3)
+        ),
+    )
+    report.check(
+        "app-click 3 times on a slow button answers in under 4 s and the helper keeps answering",
+        "ok" in clicked and seconds < 4 and settled.get("ok") is True,
+        {"reply": clicked, "seconds": round(seconds, 2)},
     )
 
 

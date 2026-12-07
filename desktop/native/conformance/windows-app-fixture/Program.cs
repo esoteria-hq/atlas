@@ -1,4 +1,4 @@
-// A throwaway app for the Windows app-* conformance checks: a field, a password, a button, a long text, behind every other window.
+// A throwaway app for the Windows app-* conformance checks: a field, a password, a button, a slow button, a long text, behind every other window.
 // It never activates, so the checks drive an app in the background as Atlas does; it prints "ready"
 // once its window is up and quits when stdin closes.
 using System.Drawing;
@@ -21,7 +21,9 @@ internal sealed class Fixture : Form
     private const uint NoMoveSizeOrActivate = 0x0002 | 0x0001 | 0x0010;
     private const uint FirstVisibleLine = 0x00CE;
     private readonly Label label = new() { Text = "Pressed 0", Bounds = new Rectangle(460, 22, 160, 20) };
+    private readonly Label slowLabel = new() { Text = "Slow pressed 0", Bounds = new Rectangle(130, 394, 200, 20) };
     private int presses;
+    private int slowPresses;
     private bool pressDelayed;
     private string request = "startup";
 
@@ -30,7 +32,7 @@ internal sealed class Fixture : Form
         Text = "Atlas conformance fixture";
         StartPosition = FormStartPosition.Manual;
         Location = new Point(120, 120);
-        ClientSize = new Size(640, 400);
+        ClientSize = new Size(640, 430);
         var field = new DelayedEdit { AccessibleName = "Type here", Bounds = new Rectangle(20, 20, 300, 24) };
         var secret = new TextBox
         {
@@ -39,6 +41,12 @@ internal sealed class Fixture : Form
         };
         var button = new Button { Text = "Count", Bounds = new Rectangle(340, 18, 100, 28) };
         button.Click += (_, _) => label.Text = $"Pressed {++presses}";
+        var slow = new Button { Text = "Slow", Bounds = new Rectangle(20, 390, 100, 28) };
+        slow.Click += (_, _) =>
+        {
+            Thread.Sleep(1800);
+            slowLabel.Text = $"Slow pressed {++slowPresses}";
+        };
         var text = new TextBox
         {
             AccessibleName = "Long text", Multiline = true, ScrollBars = ScrollBars.Both, WordWrap = false,
@@ -64,7 +72,7 @@ internal sealed class Fixture : Form
             left.Text = $"Left position {GetScrollPos(text.Handle, 0)}";
         };
         watch.Start();
-        Controls.AddRange([field, secret, button, label, top, text, readOnly, disabledButton, left]);
+        Controls.AddRange([field, secret, button, label, top, text, readOnly, disabledButton, left, slow, slowLabel]);
     }
 
     protected override bool ShowWithoutActivation => true;
