@@ -46,8 +46,10 @@ class Meeting(Wire):
     start: datetime
     end: datetime
     attendees: list[str]
-    # The organiser's address as the calendar names it; "" when it names none.
-    organizer: str = ""
+    organizer: str = Field(
+        default="",
+        description='The organiser\'s address as the calendar names it; "" when it names none.',
+    )
     join_url: str | None = None
     all_day: bool = False
     location: str = ""
@@ -95,9 +97,13 @@ class CalendarCreateParams(CalendarListParams):
     location: str = Field(default="", max_length=2000)
     agenda: str = Field(default="", max_length=10000)
     conference: bool = True
-    # Who decided it: the user's click, or Find a time's "Send the invite" said through Compose;
-    # either sends it. Not part of the invitation's identity.
-    by: DecisionBy = "pressed"
+    by: DecisionBy = Field(
+        default="pressed",
+        description=(
+            "Who decided it: the user's click, or Find a time's \"Send the invite\" said "
+            "through Compose; either sends it. Not part of the invitation's identity."
+        ),
+    )
 
     @field_validator("title")
     @classmethod
@@ -115,10 +121,16 @@ class CalendarCreateParams(CalendarListParams):
 
 
 class CalendarCreateResult(Wire):
-    # The meeting made; None when the invite waits on its card instead.
-    meeting: Meeting | None = None
-    # A spoken invite the floor holds (more than ten guests): pending, nothing sent yet.
-    card: ApprovalCard | None = None
+    meeting: Meeting | None = Field(
+        default=None,
+        description="The meeting made; None when the invite waits on its card instead.",
+    )
+    card: ApprovalCard | None = Field(
+        default=None,
+        description=(
+            "A spoken invite the floor holds (more than ten guests): pending, nothing sent yet."
+        ),
+    )
 
 
 class BusySpan(Wire):
@@ -215,9 +227,15 @@ class RecordingRegisterParams(Wire):
     capture_loss_ms: int = Field(default=0, ge=0)
     stalled_ms: int = Field(default=0, ge=0)
     mic_silent: bool = False
-    # When the user was talking to Atlas itself (Dictate or Talk to Atlas listening) during the
-    # recording: their mic words then are left out of the meeting's transcript.
-    asides: list[TimeSpan] = Field(default_factory=lambda: list[TimeSpan](), max_length=5000)
+    asides: list[TimeSpan] = Field(
+        default_factory=lambda: list[TimeSpan](),
+        max_length=5000,
+        description=(
+            "When the user was talking to Atlas itself (Dictate or Talk to Atlas "
+            "listening) during the recording: their mic words then are left out of the "
+            "meeting's transcript."
+        ),
+    )
 
     @model_validator(mode="after")
     def ordered(self) -> Self:
@@ -234,26 +252,37 @@ type PromiseFiled = Literal["pending", "waiting", "done", "failed"]
 class MeetingPromise(Wire):
     """Something promised in the meeting, with the transcript's words it was said in."""
 
-    # Its place among the write-up's promises, which an answer about it names.
-    index: int
-    # The user's own, someone else's, or no one's for sure.
-    whose: WhosePromise
-    # The other side of it as the write-up names them: whom the user promised, or who promised.
-    who: str
+    index: int = Field(
+        description="Its place among the write-up's promises, which an answer about it names."
+    )
+    whose: WhosePromise = Field(description="The user's own, someone else's, or no one's for sure.")
+    who: str = Field(
+        description=(
+            "The other side of it as the write-up names them: whom the user promised, or who "
+            "promised."
+        )
+    )
     task: str
     quote: str
-    # A condition or hedge as said ("if legal signs off"); null for a firm promise.
-    condition: str | None
-    # A YYYY-MM-DD day, or the words it was said in ("next week").
-    due: str | None
-    # For the user's own: Atlas can do it when asked, or only the user can.
-    doer: PromiseDoer | None
-    # What Atlas needs from the user before it can.
-    needs: str | None
-    # Asked of Atlas (Tell Atlas), and where it stands (`promise_states`): Atlas on it, waiting on
-    # the user (a card or question in its chat, or the chat ended with nothing done), done once
-    # something of it went out or was made, or failed or stopped with nothing done.
-    filed: PromiseFiled | None = None
+    condition: str | None = Field(
+        description='A condition or hedge as said ("if legal signs off"); null for a firm promise.'
+    )
+    due: str | None = Field(
+        description='A YYYY-MM-DD day, or the words it was said in ("next week").'
+    )
+    doer: PromiseDoer | None = Field(
+        description="For the user's own: Atlas can do it when asked, or only the user can."
+    )
+    needs: str | None = Field(description="What Atlas needs from the user before it can.")
+    filed: PromiseFiled | None = Field(
+        default=None,
+        description=(
+            "Asked of Atlas (Tell Atlas), and where it stands (`promise_states`): Atlas on it, "
+            "waiting on the user (a card or question in its chat, or the chat ended with nothing "
+            "done), done once something of it went out or was made, or failed or stopped with "
+            "nothing done."
+        ),
+    )
 
 
 type RiskBasis = Literal["said", "inferred"]
@@ -263,9 +292,12 @@ class MeetingRisk(Wire):
     """What could still go wrong or stays open, raised in the meeting or Atlas's own reading."""
 
     text: str
-    # "said": someone in the meeting raised it, in the transcript's words (quote); "inferred":
-    # Atlas's own reading of the transcript (no quote).
-    basis: RiskBasis
+    basis: RiskBasis = Field(
+        description=(
+            '"said": someone in the meeting raised it, in the transcript\'s words (quote); '
+            '"inferred": Atlas\'s own reading of the transcript (no quote).'
+        )
+    )
     quote: str | None
 
 
@@ -292,13 +324,20 @@ class WriteUpParts(Wire):
     risks: list[MeetingRisk]
     promises: list[MeetingPromise]
     unbacked: list[UnbackedLine]
-    # The user's thumbs up or down on this write-up.
-    verdict: WriteUpVerdict | None = None
-    # It is a rewrite, and the write-up it replaced can be put back.
-    rewritten: bool = False
-    # Questions that find a moment in the transcript, each backed by its words; none when the
-    # meeting holds nothing worth finding, null for a write-up read before Atlas wrote them.
-    moments: list[str] | None = None
+    verdict: WriteUpVerdict | None = Field(
+        default=None, description="The user's thumbs up or down on this write-up."
+    )
+    rewritten: bool = Field(
+        default=False, description="It is a rewrite, and the write-up it replaced can be put back."
+    )
+    moments: list[str] | None = Field(
+        default=None,
+        description=(
+            "Questions that find a moment in the transcript, each backed by its words; none when "
+            "the meeting holds nothing worth finding, null for a write-up read before Atlas "
+            "wrote them."
+        ),
+    )
 
 
 type RecordingState = Literal["pending", "transcribing", "ready", "failed"]
@@ -317,14 +356,23 @@ class Recording(Wire):
     capture_loss_ms: int = 0
     stalled_ms: int = 0
     mic_silent: bool = False
-    # Its transcript found the far end coming back through the user's speakers into their mic:
-    # the page suggests headphones next time.
-    speaker_bleed: bool = False
-    # Transcribed, and not one turn with words.
-    skipped: WhyUnwritten | None = None
-    # The meeting's write-up in parts; null until it is written and read, or when it couldn't be
-    # read into parts (its words are the write-up document).
-    write_up: WriteUpParts | None = None
+    speaker_bleed: bool = Field(
+        default=False,
+        description=(
+            "Its transcript found the far end coming back through the user's speakers "
+            "into their mic: the page suggests headphones next time."
+        ),
+    )
+    skipped: WhyUnwritten | None = Field(
+        default=None, description="Transcribed, and not one turn with words."
+    )
+    write_up: WriteUpParts | None = Field(
+        default=None,
+        description=(
+            "The meeting's write-up in parts; null until it is written and read, or when "
+            "it couldn't be read into parts (its words are the write-up document)."
+        ),
+    )
 
 
 class MeetingGetResult(Wire):
@@ -367,8 +415,9 @@ class TranscriptDownloadResult(Wire):
 
 class MeetingAskParams(Keyed, MeetingParams):
     text: str = Field(min_length=1, max_length=32000)
-    # Said over Atlas's window, not typed: what the window showed.
-    on_screen: OnScreen | None = None
+    on_screen: OnScreen | None = Field(
+        default=None, description="Said over Atlas's window, not typed: what the window showed."
+    )
 
 
 type AnswerStatus = Literal["complete", "streaming"]
@@ -405,6 +454,10 @@ class MeetingCaptureState(Wire):
     title: str = ""
     started_at: str | None = None
     problem: str | None = None
-    # The last start was refused for the microphone: the Record key offers its settings.
-    needs_mic: bool = False
+    needs_mic: bool = Field(
+        default=False,
+        description=(
+            "The last start was refused for the microphone: the Record key offers its settings."
+        ),
+    )
     pending_uploads: int = 0

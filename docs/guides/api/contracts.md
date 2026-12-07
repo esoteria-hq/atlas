@@ -7,7 +7,12 @@ How a request, its answer and an event are declared and carried: contract models
   Atlas consumes and ignore unrelated provider extensions; they never grant routing or execution
   authority. Their fixtures follow the vendor's real wire shape (Gmail's push `historyId` is a
   JSON number), not the shape the code expects.
-  Name unions and literal sets with `type X = ...` so they reach TypeScript by name. After changing
+  Name unions and literal sets with `type X = ...` so they reach TypeScript by name. Say what a
+  field means on the wire in its `Field(description=...)`, never a `#` comment: the generator
+  writes it, and each model's and method's whole docstring, into the desktop's types. A contract
+  module's own upper-case int or str constant reaches the desktop by its name, with the `#` comment
+  right above it as its doc; two modules with a constant of the same name stop the generator, so
+  name it for its module. After changing
   a contract run `uv run python scripts/gen_contracts.py`: it rewrites
   `desktop/src/contract/generated.ts`, and `tests/scripts/test_gen_contracts.py` fails while that
   file is stale. It also writes a guard for each of the gateway's account answers (`AccountView`,

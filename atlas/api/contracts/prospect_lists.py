@@ -16,11 +16,13 @@ class ProspectColumnView(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: SheetColumn
     kind: ProspectColumnKind
-    # Of the list's kept rows, how many hold it, and how many there are.
-    filled: int
+    filled: int = Field(
+        description="Of the list's kept rows, how many hold it, and how many there are."
+    )
     total: int
-    # Atlas is filling it now: a spend the user approved on it is under way.
-    filling: bool
+    filling: bool = Field(
+        description="Atlas is filling it now: a spend the user approved on it is under way."
+    )
 
 
 class ProspectListView(BaseModel):
@@ -28,11 +30,13 @@ class ProspectListView(BaseModel):
     id: str
     name: str
     created_at: float
-    # Its kept rows: the list's dropped rows are no longer the user's list.
-    rows: int
+    rows: int = Field(
+        description="Its kept rows: the list's dropped rows are no longer the user's list."
+    )
     columns: list[ProspectColumnView]
-    # The cards waiting on the user's yes to fill a column of it, oldest first.
-    waiting_card_ids: list[str]
+    waiting_card_ids: list[str] = Field(
+        description="The cards waiting on the user's yes to fill a column of it, oldest first."
+    )
 
 
 class ProspectListListParams(BaseModel):
@@ -41,24 +45,24 @@ class ProspectListListParams(BaseModel):
 
 class ProspectListListResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # Newest first.
-    lists: list[ProspectListView]
+    lists: list[ProspectListView] = Field(description="Newest first.")
 
 
 class ProspectSignalView(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # The question research asked, its answer and why.
-    question: str
+    question: str = Field(description="The question research asked, its answer and why.")
     answer: str
     why: str
-    # When it was found (Unix seconds); null for an answer found before Atlas kept the time.
-    at: float | None
+    at: float | None = Field(
+        description=(
+            "When it was found (Unix seconds); null for an answer found before Atlas kept the time."
+        )
+    )
 
 
 class ProspectRowView(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # Its place in the list, from 1.
-    row: int
+    row: int = Field(description="Its place in the list, from 1.")
     name: str
     title: str
     company: str
@@ -77,6 +81,9 @@ class ProspectListRowsParams(BaseModel):
 
 class ProspectListRowsResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # The page of kept rows, in list order, and how many kept rows the list has in all.
-    rows: list[ProspectRowView]
+    rows: list[ProspectRowView] = Field(
+        description=(
+            "The page of kept rows, in list order, and how many kept rows the list has in all."
+        ),
+    )
     total: int

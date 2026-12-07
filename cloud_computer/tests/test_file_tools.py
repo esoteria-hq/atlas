@@ -421,7 +421,10 @@ def test_an_upload_never_replaces_a_file_already_there(service: TestClient, data
     refused = _upload(service, "work/deck.pptx", b"theirs", 0, True)
 
     assert refused.status_code == 409
-    assert "already there" in refused.json()["error"]
+    assert refused.json() == {
+        "error": "work/deck.pptx is already there: upload it under another name.",
+        "name": "taken",
+    }, "an engine on 0.1.10 reads the words, a newer one the mark"
     assert (data_dir / "work" / "deck.pptx").read_bytes() == b"mine"
 
 
@@ -432,6 +435,7 @@ def test_an_upload_chunk_out_of_order_is_refused(service: TestClient, data_dir: 
 
     assert refused.status_code == 409
     assert "went missing" in refused.json()["error"]
+    assert "name" not in refused.json()
     assert not (data_dir / "work" / "a.pdf").exists()
 
 

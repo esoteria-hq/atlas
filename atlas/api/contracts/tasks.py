@@ -20,9 +20,13 @@ class TaskStepView(BaseModel):
     model_config = ConfigDict(extra="forbid")
     call_id: str
     name: str
-    # The step in plain words, never the tool's name: while it runs ("Checking your calendar") and
-    # once it ran ("Checked your calendar"); `atlas.tools.step_words`.
-    doing: str
+    doing: str = Field(
+        description=(
+            "The step in plain words, never the tool's name: while it runs (\"Checking "
+            'your calendar") and once it ran ("Checked your calendar"); '
+            "`atlas.tools.step_words`."
+        )
+    )
     did: str
     status: TaskStepStatus
     summary: str
@@ -67,23 +71,40 @@ class TaskView(BaseModel):
     steps: list[TaskStepView] = Field(default_factory=list[TaskStepView])
     id: str
     session_id: str
-    # The work area of the chat it works in, a Subagent's its chat's; null for none.
-    area: WorkArea | None = None
+    area: WorkArea | None = Field(
+        default=None,
+        description=(
+            "The work area of the chat it works in, a Subagent's its chat's; null for none."
+        ),
+    )
     instruction: str
     parent_id: str | None
-    # A Subagent's type and the short title its parent gave it; a root task has neither.
-    subagent_type: str | None = None
+    subagent_type: str | None = Field(
+        default=None,
+        description=(
+            "A Subagent's type and the short title its parent gave it; a root task has neither."
+        ),
+    )
     description: str = ""
-    # The call of a run in the chat this Subagent works for (its top-level task's session) that
-    # started it, or the Subagent it works under: the reply holding that call is where its cards
-    # sit. None for a top-level task.
-    started_by: str | None = None
+    started_by: str | None = Field(
+        default=None,
+        description=(
+            "The call of a run in the chat this Subagent works for (its top-level task's "
+            "session) that started it, or the Subagent it works under: the reply holding "
+            "that call is where its cards sit. None for a top-level task."
+        ),
+    )
     superseded: bool = False
     status: TaskState
     wait_reason: str | None
-    # What its chat is told while Forget everything holds this ready task back; None when nothing
-    # holds it (docs/adr/2026-11-09-forget-everything-holds-new-work.md).
-    held_line: str | None = None
+    held_line: str | None = Field(
+        default=None,
+        description=(
+            "What its chat is told while Forget everything holds this ready task back; "
+            "None when nothing holds it "
+            "(docs/adr/2026-11-09-forget-everything-holds-new-work.md)."
+        ),
+    )
     result: str
     stop_requested: bool
     iterations: int
@@ -156,15 +177,25 @@ class TaskResolveParams(Keyed):
 class TaskAnswerParams(Keyed):
     model_config = ConfigDict(extra="forbid")
     task_id: str
-    # Keep the released default request's fingerprint: a replay must recover its first receipt.
-    by: DecisionBy = Field(default="pressed", exclude_if=lambda value: value == "pressed")
+    by: DecisionBy = Field(
+        default="pressed",
+        exclude_if=lambda value: value == "pressed",
+        description=(
+            "Keep the released default request's fingerprint: a replay must recover its "
+            "first receipt."
+        ),
+    )
     question_id: str | None = None
     text: str = Field(min_length=1, max_length=10000)
     file_ids: list[str] = Field(default_factory=list[str], max_length=10)
-    # A chat question's answer to each of its questions, as its settled line says it (picks one per
-    # line, Skipped as the card sends it); none when `text` is the one answer (said aloud).
     answers: list[Annotated[str, Field(max_length=10000)]] = Field(
-        default_factory=list[str], max_length=10
+        default_factory=list[str],
+        max_length=10,
+        description=(
+            "A chat question's answer to each of its questions, as its settled line says "
+            "it (picks one per line, Skipped as the card sends it); none when `text` is "
+            "the one answer (said aloud)."
+        ),
     )
 
 
@@ -186,8 +217,7 @@ class ChatQuestionAnswer(BaseModel):
 
 class TaskAnsweredResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # Oldest first.
-    answered: list[ChatQuestionAnswer]
+    answered: list[ChatQuestionAnswer] = Field(description="Oldest first.")
 
 
 class TaskDismissQuestionParams(Keyed):
@@ -206,9 +236,18 @@ class TaskQuestionsResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     question_id: str | None = None
     questions: list[AskedQuestion]
-    # What happened, in Atlas's words, shown above the questions on an Atlas card: what changed and
-    # what is already prepared; '' for none, and always in a chat or the user's discussion of a
-    # card.
-    happened: str = ""
-    # A chat's question the user set aside with Not now: when it comes back (8am in their zone).
-    set_aside_until: float | None = None
+    happened: str = Field(
+        default="",
+        description=(
+            "What happened, in Atlas's words, shown above the questions on an Atlas card: "
+            "what changed and what is already prepared; '' for none, and always in a chat "
+            "or the user's discussion of a card."
+        ),
+    )
+    set_aside_until: float | None = Field(
+        default=None,
+        description=(
+            "A chat's question the user set aside with Not now: when it comes back (8am "
+            "in their zone)."
+        ),
+    )

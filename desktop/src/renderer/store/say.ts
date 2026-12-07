@@ -1,5 +1,6 @@
 // The say registry: the say phrases showing in Atlas's window now, which the user's words run as a
 // click would.
+import { SEND_WORDS } from "../../contract/generated";
 import { atom } from "nanostores";
 import { UNDO_MS } from "./voice";
 import { keyedTimers } from "../lib/timers";
@@ -164,8 +165,8 @@ export function shownNow(phrase: ShownPhrase): ShownPhrase | undefined {
   return shown.get(phrase.owner)?.find((now) => fold(now.words) === words);
 }
 
-const SEND_WORDS = new Set(["send", "approve", "approved", "yes"]);
-const TAKEN_BACK = new Set(["no", "not", "dont", "never"]);
+const SENDS = new Set<string>(SEND_WORDS.send);
+const TAKES_BACK = new Set<string>(SEND_WORDS.takenBack);
 
 /** Whether `said` may run `phrase`: always one that sends nothing; one that sends only on its own
  * words, or on words with a plain send word ("send it", "yes", "go ahead") and nothing taking it
@@ -174,8 +175,8 @@ export function sendsPlainly(said: string, phrase: ShownPhrase): boolean {
   const words = fold(said);
   if (phrase.effect !== "sends" || words === fold(phrase.words)) return true;
   const each = words.split(" ");
-  if (each.some((word) => TAKEN_BACK.has(word))) return false;
-  return each.some((word) => SEND_WORDS.has(word)) || ` ${words} `.includes(" go ahead ");
+  if (each.some((word) => TAKES_BACK.has(word))) return false;
+  return each.some((word) => SENDS.has(word)) || ` ${words} `.includes(` ${SEND_WORDS.goAhead} `);
 }
 
 function warnTwice(owner: string, phrases: readonly ShownPhrase[]) {

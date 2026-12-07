@@ -6,21 +6,21 @@
 import { constants, type Dirent } from "node:fs";
 import { open, readdir, realpath } from "node:fs/promises";
 import { basename, join, relative, resolve } from "node:path";
-import type {
-  CodingProjectsResult,
-  GuardedFolder,
-  ProjectFolder,
-  ProjectOrigin,
+import {
+  type CodingProjectsResult,
+  type GuardedFolder,
+  LONGEST_BRANCH,
+  LONGEST_NAME,
+  LONGEST_PATH,
+  LONGEST_REPO,
+  MOST_PROJECT_FOLDERS,
+  type ProjectFolder,
+  type ProjectOrigin,
 } from "../../contract/generated";
 import type { DeviceHandlers } from "../device/asks";
 
 const MOST_DEPTH = 5;
-const MOST_PROJECT_FOLDERS = 200;
 const MOST_MS = 5_000;
-const LONGEST_NAME = 255;
-const LONGEST_PATH = 1024;
-const LONGEST_BRANCH = 255;
-const LONGEST_REPO = 201;
 const MOST_GIT_FILE_BYTES = 64 * 1024;
 const DEPENDENCIES = new Set([
   "node_modules",
