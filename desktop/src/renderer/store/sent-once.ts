@@ -110,28 +110,22 @@ export async function openedChat(
   }
 }
 
-/** `ask`'s answer, asked again on each new connection while the connection fails before it;
- * `stillAsking` throws to give up. */
+/** `ask`'s answer, asked again while the connection fails before it: at once when the connection
+ * is still open (Atlas didn't answer in time), else once it opens again; `stillAsking` throws to
+ * give up. */
 async function answered<T>(
   engine: EngineClient,
   ask: () => Promise<T>,
   stillAsking: () => void,
 ): Promise<T> {
-  let open = engine.state === "open" ? null : nextOpen(engine);
   for (;;) {
-    if (open) await open.opened;
+    // A lost connection leaves "open" before it fails its requests: only a timeout asks at once.
+    if (engine.state !== "open") await nextOpen(engine);
     stillAsking();
-    // Listening before asking, so a connection that drops and comes back meanwhile is not missed.
-    open = nextOpen(engine);
     try {
-      const answer = await ask();
-      open.stop();
-      return answer;
+      return await ask();
     } catch (error) {
-      if (!isConnectionFailure(error)) {
-        open.stop();
-        throw error;
-      }
+      if (!isConnectionFailure(error)) throw error;
     }
   }
 }
@@ -140,14 +134,12 @@ const isConnectionFailure = (error: unknown): error is EngineError =>
   error instanceof EngineError && error.code === null;
 
 /** The next time the connection opens. */
-function nextOpen(engine: EngineClient) {
-  let stop = () => {};
-  const opened = new Promise<void>((resolve) => {
-    stop = engine.onState((state) => {
+function nextOpen(engine: EngineClient): Promise<void> {
+  return new Promise((resolve) => {
+    const stop = engine.onState((state) => {
       if (state !== "open") return;
       stop();
       resolve();
     });
   });
-  return { opened, stop };
 }
