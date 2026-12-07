@@ -7,6 +7,7 @@ import { RPC_ERROR_CODES } from "../../src/contract/generated";
 import { DONE_BEFORE, EngineError, UNSURE } from "../../src/shared/engine-client";
 import { TABS } from "../../src/renderer/app/settings/settings-parts";
 import { FakeSettings, FakeUpdates, NO_UPDATER } from "./fake-settings";
+import { FakeAccount } from "./fake-bridge";
 import { openMainWindow, railTo, statuses } from "./open-main-window";
 
 const NOW = new Date(2026, 9, 9, 9, 30);
@@ -369,7 +370,14 @@ describe("Settings", () => {
   });
 
   it("Sign out asks first, then leads to the Signed out page", async () => {
-    const { user, fake } = await openSettings();
+    const gateway = new FakeAccount({
+      email: "dana@whitfieldfreight.com",
+      signed_in_with: "google",
+      devices: [],
+      shared_key: false,
+      mac_app: null,
+    });
+    const { user, fake } = await openSettings(undefined, { bridge: { account: gateway.bridge } });
     await toTab(user, "Account");
     await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
     let drawer = screen.getByRole("dialog", { name: "Sign out of Atlas?" });
@@ -388,6 +396,18 @@ describe("Settings", () => {
       await screen.findByRole("heading", { name: "This computer is signed out." }),
     ).toBeInTheDocument();
     expect(fake.calls).toEqual(["sign out"]);
+  });
+
+  it("on an engine no gateway fronts, Sign out says it signs out every computer and how to sign back in", async () => {
+    const { user } = await openSettings(undefined, {
+      bridge: { account: new FakeAccount(null).bridge },
+    });
+    await toTab(user, "Account");
+    await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
+    const drawer = screen.getByRole("dialog", { name: "Sign out of Atlas?" });
+    expect(drawer).toHaveTextContent(
+      "This signs out every computer that uses this Atlas, this one too. To sign back in, run atlas setup on this Mac. Your chats, what Atlas knows and your connections stay.",
+    );
   });
 
   it("the account menu's account line opens Account", async () => {
