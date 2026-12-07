@@ -41,9 +41,10 @@ export interface ScreenState {
   pageUrl: string | null;
   /** How its browser reaches sites now: through the user's Mac or straight from the cloud. */
   route: BrowsingRoute;
-  /** Where Atlas browses: its cloud computer, or its own hidden Chrome on the user's computer. The
+  /** Where Atlas browses: its cloud computer, its own hidden Chrome on the user's computer, or
+   * nowhere; null until the engine has said, so nothing names a place it may not be. The
    * profile's, not the chat's. */
-  browser: BrowserPlace;
+  browser: BrowserPlace | null;
   /** Who holds the cloud computer's mouse and keyboard, as the engine last said; this window's own
    * Take over or Hand back moves it as its answer comes. */
   holder: HeldBy;
@@ -61,6 +62,9 @@ export interface ScreenState {
   problem: string | null;
 }
 
+/** Where Atlas browses when the engine leaves it out: its cloud computer. */
+const UNSAID: BrowserPlace = "cloud_computer";
+
 const EMPTY: ScreenState = {
   sessionId: null,
   taskId: null,
@@ -73,7 +77,7 @@ const EMPTY: ScreenState = {
   pageTitle: null,
   pageUrl: null,
   route: "cloud",
-  browser: "cloud_computer",
+  browser: null,
   holder: "atlas",
   asked: false,
   ask: null,
@@ -310,7 +314,7 @@ function computerUpdated(
   const changedTask = task_id != null && task_id !== now.taskId;
   if (changedTask) core.revision++;
   const browsing = state === "ready" && page_url !== null;
-  const place = browser ?? EMPTY.browser;
+  const place = browser ?? UNSAID;
   const givenBackToAtlas = now.holder === "user" && held_by === "atlas";
   $screen.set({
     ...now,
@@ -371,7 +375,7 @@ function readPlace(core: ScreenCore, sessionId: string | null) {
   if (!sessionId) return;
   core.engine.request("screen.state", { session_id: sessionId }).then(
     ({ browser }) => {
-      core.$screen.set({ ...core.$screen.get(), browser: browser ?? EMPTY.browser });
+      core.$screen.set({ ...core.$screen.get(), browser: browser ?? UNSAID });
     },
     () => undefined,
   );
@@ -388,7 +392,7 @@ function readBack(
   core.$screen.set({
     ...now,
     available: now.available || held,
-    browser: browser ?? EMPTY.browser,
+    browser: browser ?? UNSAID,
     watching: !held && !!shown,
     taskId: task_id ?? now.taskId,
     holder: held ? "user" : now.holder,

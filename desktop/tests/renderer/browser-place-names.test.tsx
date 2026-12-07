@@ -1,14 +1,14 @@
 // Where Atlas browses goes by one name in every place it shows: Cloud computer on a cloud
 // computer, Atlas's Chrome on a self-hosted Atlas browsing in its own Chrome, and nothing at all
 // when Atlas has no browser.
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { BrowserPlace } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { reviewingCard } from "./fake-execution-reviews";
 import { FakeComputer } from "./fake-grants";
 import { openMainWindow, railTo, shownCard } from "./open-main-window";
-import { engineDoes, openSessionPage } from "./open-session";
+import { engineDoes, openFromRail, openSessionPage, sessionLog } from "./open-session";
 
 const HAND_OFF = {
   subagent_type: "computerUse",
@@ -85,6 +85,38 @@ describe("with Atlas browsing nowhere", () => {
       expect(screen.queryByRole("button", { name })).toBeNull();
     expect(screen.queryByRole("complementary")).toBeNull();
   });
+});
+
+describe("a chat reopened after a reload", () => {
+  it.each([
+    ["atlas_chrome", "Atlas's Chrome"],
+    ["none", null],
+  ] as const)(
+    "on %s, names no place on its key until the engine says where Atlas browses",
+    async (browser, name) => {
+      const { engine, run } = await browsingThroughAHelper(browser);
+      engine.title(run.sessionId, "Acme pricing");
+      await engineDoes(() => run.toolComplete("hand", "Task", true, "Read the plans"));
+      await engineDoes(() => run.send("Acme has three plans."));
+      await engineDoes(() => run.complete());
+      const held: (() => void)[] = [];
+      const readState = engine.handlers["screen.state"];
+      engine.handlers["screen.state"] = (params, exchange) =>
+        void held.push(() => readState(params, exchange));
+
+      cleanup();
+      await openMainWindow({ engine });
+      await openFromRail("Acme pricing");
+      await within(sessionLog()).findByText("Acme has three plans.");
+      await waitFor(() => expect(held.length).toBeGreaterThan(0));
+
+      expect(screen.queryByRole("button", { name: "Cloud computer" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Atlas's Chrome" })).toBeNull();
+      await engineDoes(() => held.forEach((answer) => answer()));
+      if (name) expect(await screen.findByRole("button", { name })).toBeVisible();
+      else expect(screen.queryByRole("button", { name: "Cloud computer" })).toBeNull();
+    },
+  );
 });
 
 describe("a sign-in's stuck card says the place's own words", () => {

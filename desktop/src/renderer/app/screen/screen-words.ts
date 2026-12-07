@@ -193,7 +193,10 @@ const PLACES: Record<BrowserPlace, PlaceWords> = {
   },
 };
 
-export const placeWords = (browser: BrowserPlace): PlaceWords => PLACES[browser];
+/** The words for where Atlas browses; the cloud computer's while the engine hasn't said, for a
+ * card or pane opened before it has (the chat's key waits instead). */
+export const placeWords = (browser: BrowserPlace | null): PlaceWords =>
+  PLACES[browser ?? "cloud_computer"];
 
 export const drawsScreen = (screen: Pick<ScreenState, "browser">): boolean =>
   screen.browser === "cloud_computer";
