@@ -1,5 +1,5 @@
-// Each editor keeps the fields the user changed and the files they took off, bound to the reviewed
-// revision; over a newer version of the card, those fields keep the user's words and the rest take its.
+// Each editor keeps the fields the user changed and the files they took off, bound to the
+// reviewed revision; over a newer version, those fields keep the user's words, the rest take its.
 // An editor that carries on an earlier launch's draft takes it over, so that draft goes.
 import { atom } from "nanostores";
 import { useStore } from "@nanostores/react";
@@ -21,7 +21,7 @@ const unsaved = new Map<string, Draft | null>();
 
 type Fields = string | Record<string, string>;
 /** What one editor keeps of the user's unsent edits, on the card's `revision`. */
-interface Draft {
+export interface Draft {
   editor: string;
   saved_at: number;
   revision: number;

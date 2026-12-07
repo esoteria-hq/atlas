@@ -101,9 +101,9 @@ export function RevisionBar({ revision, onUndo }: { revision: Revision; onUndo: 
 
 const AND = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
-/** Atlas's newer version took the place of the one under the user's unsent edits: theirs stay in the
- * fields they changed (`kept`), over Atlas's own change to the same field, and the files they took
- * off stay off (`filesOff`). Nothing shows when they had changed nothing. */
+/** Atlas's newer version took the place of the one under the user's unsent edits: theirs stay in
+ * the fields they changed (`kept`), over Atlas's own change to the same field, and the files they
+ * took off stay off (`filesOff`). Nothing shows when they had changed nothing. */
 export function KeptYours({ kept, filesOff }: { kept: KeptOver; filesOff: boolean }) {
   const named = (fields: readonly string[]) =>
     AND.format([...new Set(fields.map((field) => kept.names[field] ?? fieldLabel(field)))]);
