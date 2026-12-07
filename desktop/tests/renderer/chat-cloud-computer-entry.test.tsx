@@ -203,7 +203,7 @@ it("an old chat whose cloud computer sleeps says Sleeping after a reload, before
 
   await waitFor(() => expect(entry()).toHaveTextContent("Sleeping"));
   expect(screenPane()).toBeNull();
-  expect(screen.queryByRole("status", { name: "The cloud computer" })).toBeNull();
+  expect(screen.queryByRole("status", { name: "Cloud computer" })).toBeNull();
   expect(screen.queryByText("The cloud computer")).toBeNull();
 });
 

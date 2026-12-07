@@ -551,7 +551,7 @@ it("with Atlas's Chrome, the meeting's Screen draws its page and can show its wi
 
   const computer = within(await screen.findByRole("complementary", { name: "Screen" }));
   await waitFor(() => expect(drawn.map((view) => view.picture)).toEqual(["page"]));
-  expect(computer.getByRole("button", { name: "Show Atlas's browser" })).toBeVisible();
+  expect(computer.getByRole("button", { name: "Open in a window" })).toBeVisible();
   expect(screen.getByText(/^Press Take over to sign in beside the chat/)).toBeVisible();
   expect(engine.calls).toContain("screen.open");
 });

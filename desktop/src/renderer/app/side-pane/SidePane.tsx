@@ -34,7 +34,7 @@ import { isWebPage } from "../files/SealedPage";
 import { SharePanel } from "../files/SharePanel";
 import { $sharingNext } from "../../store/sharing";
 import { PaneDivider } from "./PaneDivider";
-import { placeWords, ScreenBody, ScreenTeaching, waitsForRep } from "../screen";
+import { pictureOf, placeWords, ScreenBody, ScreenTeaching, waitsForRep } from "../screen";
 import { useChatStores } from "../session/chat-context";
 
 const paneWidth = (px: number): CSSProperties & { "--pane-width": string } => ({
@@ -333,7 +333,7 @@ function OnScreen({ expanded }: { expanded: boolean }) {
   const asked = waitsForRep(state, useNewestReply());
   return (
     <>
-      {(state.pageTitle || state.pageUrl) && (
+      {pictureOf(state) !== "page" && (state.pageTitle || state.pageUrl) && (
         <p className="m-0 flex min-w-0 flex-none gap-2 border-b border-hair-2 px-3.5 py-1.5 text-faint text-ink-3">
           {state.pageTitle && <span className="truncate">{state.pageTitle}</span>}
           {state.pageUrl && <span className="truncate">{state.pageUrl}</span>}

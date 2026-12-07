@@ -9,6 +9,13 @@ export interface ViewStatus {
 
 export type Clipped = (way: "pasted" | "copied", typed: number, whole: number) => void;
 
+export interface ShownPage {
+  url: string;
+  title: string;
+}
+
+export type NavAction = "back" | "forward" | "reload" | "go";
+
 export interface ScreenView {
   canvas: HTMLCanvasElement | null;
   setViewOnly(viewOnly: boolean): void;
@@ -16,6 +23,9 @@ export interface ScreenView {
   onClosed(listener: () => void): void;
   onStatus(listener: (status: ViewStatus) => void): void;
   onClipped(listener: Clipped): void;
+  onPage(listener: (page: ShownPage) => void): void;
+  /** The browser bar: back, forward, reload, or go to `url`; only while the user holds it. */
+  nav(action: NavAction, url?: string): void;
 }
 
 export function openScreenView(target: HTMLElement, url: string, protocols: string[]): ScreenView {
@@ -50,5 +60,7 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
     onClosed: (listener) => rfb.addEventListener("disconnect", listener),
     onStatus: () => undefined,
     onClipped: (listener) => clipped.push(listener),
+    onPage: () => undefined,
+    nav: () => undefined,
   };
 }

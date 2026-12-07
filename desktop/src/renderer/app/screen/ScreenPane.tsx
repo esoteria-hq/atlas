@@ -7,8 +7,9 @@ import { cn } from "../../lib/utils";
 import type { Screen, ScreenState } from "../../store/screen";
 import { useTasks } from "../session/use-tasks";
 import { TeachingButton } from "../teaching/TeachingPanel";
+import { BrowserBar } from "./BrowserBar";
 import { useScreenStream } from "./screen-stream";
-import type { ScreenView } from "./screen-view";
+import type { NavAction, ScreenView, ShownPage } from "./screen-view";
 import {
   clipWords,
   isCloudComputer,
@@ -55,17 +56,27 @@ function ShowWindowKey({ screen }: { screen: Screen }) {
   ) : null;
 }
 
+interface Drawing {
+  trouble: string | null;
+  note: string | null;
+  press: (() => void) | undefined;
+  page: ShownPage | null;
+  nav: (action: NavAction, url?: string) => void;
+  opening: string | null;
+}
+
 function useScreenDrawing(
   engine: EngineClient,
   screen: Screen,
   target: RefObject<HTMLDivElement | null>,
   picture: Picture | null,
   asked: boolean,
-): { trouble: string | null; note: string | null; press: (() => void) | undefined } {
+): Drawing {
   const state = useStore(screen.$screen);
   const words = placeWords(state.browser);
   const [clipNote, setClipNote] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
+  const [page, setPage] = useState<ShownPage | null>(null);
   const [pressedWhileBusy, setPressedWhileBusy] = useState(false);
   const busy = (useTasks({ sessionId: state.sessionId }).data?.tasks ?? []).some(
     (task) => task.session_id === state.sessionId && task.status === "running",
@@ -74,6 +85,7 @@ function useScreenDrawing(
     view.setViewOnly(screen.$screen.get().holder !== "user");
     view.onClipped((way, typed, whole) => setClipNote(clipWords(way, typed, whole)));
     view.onStatus((status) => setClosed(status.chrome === "closed"));
+    view.onPage(setPage);
   };
   const { problem, view } = useScreenStream(engine, screen, state, target, picture, {
     shared: true,
@@ -94,8 +106,87 @@ function useScreenDrawing(
       ? () => (busy ? setPressedWhileBusy(true) : void screen.takeOver(asked))
       : undefined;
   const busyNote = pressedWhileBusy && busy ? words.pressWhileBusy : null;
-  const closedNote = closed ? words.closed : null;
-  return { trouble, note: trouble ? null : (clipNote ?? busyNote ?? closedNote), press };
+  const closedNote = closed && !busy ? words.closed : null;
+  return {
+    trouble,
+    note: trouble ? null : (clipNote ?? busyNote ?? closedNote),
+    press,
+    page,
+    nav: (action, url) => view.current?.nav(action, url),
+    opening: state.opening || (closed && busy && !trouble) ? words.opening : null,
+  };
+}
+
+/** "Opening Atlas's browser…" over the page, the one place it is said: while Show's window opens,
+ * and while Atlas browses and its Chrome isn't up yet. */
+function OpeningCover({ opening }: { opening: string | null }) {
+  return opening ? (
+    <p
+      role="status"
+      className="absolute inset-0 m-0 grid place-items-center bg-paper-2 text-meta text-ink-3"
+    >
+      {opening}
+    </p>
+  ) : null;
+}
+
+/** Atlas's browser's page as a plain browser: its bar, the page filling the pane, and a foot. */
+function PageBody({
+  engine,
+  screen,
+  asked,
+}: {
+  engine: EngineClient;
+  screen: Screen;
+  asked: boolean;
+}) {
+  const state = useStore(screen.$screen);
+  const target = useRef<HTMLDivElement>(null);
+  const { trouble, note, press, page, nav, opening } = useScreenDrawing(
+    engine,
+    screen,
+    target,
+    "page",
+    asked,
+  );
+  const words = placeWords(state.browser);
+  const held = state.holder === "user";
+  const foot = trouble ?? note ?? watchLine(state, words) ?? words.footWatching;
+  const show = words.showWindow;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <BrowserBar url={page?.url ?? state.pageUrl} held={held} onNav={nav} />
+      <div className="relative min-h-0 flex-1 overflow-hidden bg-paper-2">
+        <div
+          ref={target}
+          data-holder={state.holder}
+          aria-label={words.picture ?? undefined}
+          onMouseDown={press}
+          className={cn("absolute inset-0", held && "outline-2 -outline-offset-2 outline-grow")}
+        />
+        <OpeningCover opening={opening} />
+      </div>
+      <div className="flex flex-none items-baseline gap-3 border-t border-hair-2 px-3.5 py-2 text-faint text-ink-3">
+        {foot && (
+          <p role="status" className="m-0 min-w-0 flex-1 truncate">
+            {foot}
+          </p>
+        )}
+        {show && (
+          <Button
+            type="button"
+            variant="link"
+            className="ml-auto flex-none"
+            title={show.why}
+            disabled={state.opening}
+            onClick={() => void screen.showBrowser()}
+          >
+            {show.key}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
 }
 
 export function ScreenBody({
@@ -108,6 +199,26 @@ export function ScreenBody({
   screen: Screen;
   expanded?: boolean;
   asked?: boolean;
+}) {
+  const state = useStore(screen.$screen);
+  const picture = pictureOf(state);
+  return picture === "page" ? (
+    <PageBody engine={engine} screen={screen} asked={asked} />
+  ) : (
+    <DesktopBody engine={engine} screen={screen} expanded={expanded} asked={asked} />
+  );
+}
+
+function DesktopBody({
+  engine,
+  screen,
+  expanded,
+  asked,
+}: {
+  engine: EngineClient;
+  screen: Screen;
+  expanded: boolean;
+  asked: boolean;
 }) {
   const state = useStore(screen.$screen);
   const target = useRef<HTMLDivElement>(null);
@@ -184,7 +295,7 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
     (t) =>
       t.session_id === state.sessionId && t.status === "waiting" && t.wait_reason === "sign-in",
   );
-  const { trouble, note, press } = useScreenDrawing(
+  const { trouble, note, press, opening } = useScreenDrawing(
     engine,
     screen,
     target,
@@ -206,12 +317,12 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
     return state.available ? (
       <div className="screen-hidden">
         {note && (
-          <p className="screen-note" role="status" aria-label="The cloud computer">
+          <p className="screen-note" role="status" aria-label={words.name}>
             {note}
           </p>
         )}
         <Button type="button" variant="soft" size="sm" onClick={screen.show}>
-          Show the Screen
+          {words.showPane}
         </Button>
       </div>
     ) : null;
@@ -248,13 +359,16 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
         </div>
       </header>
       {picture && (
-        <div
-          ref={target}
-          className="screen-view"
-          data-holder={state.holder}
-          aria-label={words.picture ?? undefined}
-          onMouseDown={press}
-        />
+        <div className="relative">
+          <div
+            ref={target}
+            className="screen-view"
+            data-holder={state.holder}
+            aria-label={words.picture ?? undefined}
+            onMouseDown={press}
+          />
+          <OpeningCover opening={opening} />
+        </div>
       )}
       {status && (
         <p className="screen-status" role="status">
@@ -266,10 +380,9 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
   );
 }
 
-type Watched = Pick<ScreenState, "holder" | "watching" | "inWindow" | "opening">;
+type Watched = Pick<ScreenState, "holder" | "watching" | "inWindow">;
 
-function watchLine({ holder, watching, inWindow, opening }: Watched, words: PlaceWords) {
-  if (opening && words.opening) return words.opening;
+function watchLine({ holder, watching, inWindow }: Watched, words: PlaceWords) {
   if (holder === "user") return (inWindow && words.heldInWindow) || words.userHolds;
   return (watching && words.watching) || null;
 }
