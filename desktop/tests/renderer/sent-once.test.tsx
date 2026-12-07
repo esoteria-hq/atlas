@@ -1,9 +1,9 @@
 // A message whose connection dropped before Atlas answered.
 import { screen, waitFor, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import type { RpcMethods } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
-import { engineDoes, openSessionPage, said, sessionLog } from "./open-session";
+import { engineDoes, openSessionPage, said, sessionLog, wait } from "./open-session";
 
 const NOT_SENT = "This message didn't reach Atlas. Send it again.";
 const REFUSED = /Atlas couldn't take this message/;
@@ -242,4 +242,32 @@ it("files started from Home whose new chat's answer was lost go into that chat o
   const keys = chatKeys(engine);
   expect(keys).toHaveLength(2);
   expect(new Set(keys).size).toBe(1);
+});
+
+it("a first message whose new chat Atlas didn't answer in time goes through once Atlas answers", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const engine = new FakeEngine();
+  const { user, messageBox } = await openSessionPage(engine);
+  const create = engine.handlers["session.create"];
+  const held: (() => void)[] = [];
+  engine.handlers["session.create"] = (params, exchange) =>
+    void held.push(() => create(params, exchange));
+
+  await user.type(messageBox(), "Compare SQLite and Postgres{Enter}");
+  await wait(31_000);
+  await wait(31_000);
+  engine.handlers["session.create"] = create;
+  await engineDoes(() => held.splice(0).forEach((answer) => answer()));
+  const run = await engine.nextRun();
+  await engineDoes(() => run.delta("SQLite is one file."));
+  await engineDoes(() => run.complete());
+
+  await waitFor(() =>
+    expect(said()).toEqual(["youCompare SQLite and Postgres", "atlasSQLite is one file."]),
+  );
+  expect(engine.sockets).toHaveLength(1);
+  const keys = chatKeys(engine);
+  expect(keys.length).toBeGreaterThanOrEqual(3);
+  expect(new Set(keys).size).toBe(1);
+  expect(within(sessionLog()).queryByText(/Waiting to confirm/)).not.toBeInTheDocument();
 });
