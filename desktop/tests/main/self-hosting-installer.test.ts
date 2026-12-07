@@ -173,6 +173,21 @@ describe("setting Atlas up on this computer", () => {
     expect(fake.said()[0]).toBe(`${FLAGS} ${REF} ${commit}`);
   });
 
+  it("a packaged app whose build stamp is missing or isn't its version's runs nothing and fails, saying so", async () => {
+    const fake = standIn({ lines: [], code: 0 });
+    const logged: string[] = [];
+    const setUp = installer({
+      script: () => fake.script,
+      environment,
+      releaseCommit: null,
+      log: (line) => logged.push(line),
+    });
+
+    expect(await setUp.run()).toEqual({ phase: "failed", code: null, unstamped: true });
+    expect(() => fake.said()).toThrow();
+    expect(logged.join("\n")).toContain("doesn't say which commit it was built from");
+  });
+
   it.each([
     [3, "failed\t3\tAtlas needs git, which this computer doesn't have."],
     [5, "failed\t5\tanother Atlas install is running (process 42); try again when it ends."],
