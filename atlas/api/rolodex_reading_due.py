@@ -28,7 +28,7 @@ def hour_due(
     read: list[Connection],
     *,
     fill_next: bool,
-    fill_left: bool = False,
+    carries_fill: bool = False,
 ) -> bool | None:
     """Whether this hour's reading is due, and if so whether it is the day's; None when it isn't
     due. It is the day's from the reading time, as an instant (the clocks may skip it), until an
@@ -58,7 +58,7 @@ def hour_due(
         to_read.new_between(database, since or 0.0, hour)
         or to_read.left_waiting(database, hour)
         or notes_due
-        or (fill_left and to_read.waiting(database) > 0)
+        or (carries_fill and to_read.waiting(database) > 0)
     )
     return days if new else None
 
