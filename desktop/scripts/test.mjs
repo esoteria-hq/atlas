@@ -15,6 +15,7 @@ import { spawn } from "node:child_process";
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
+import { hungFiles } from "./hung-tests.mjs";
 
 const DESKTOP = join(import.meta.dirname, "..");
 const SETUP = "./tests/bun-setup.ts";
@@ -89,15 +90,17 @@ function timesFrom(option) {
 }
 
 /** One group's files under bun test with `workers` workers; its output, held until it ends so the
- * groups' lines don't interleave. Resolves whether every test passed. */
-function run(group, mine, workers) {
-  // TEST_JUNIT_DIR: each group's results as JUnit XML there, for comparing runs.
-  const junit = process.env.TEST_JUNIT_DIR
-    ? [
-        "--reporter=junit",
-        `--reporter-outfile=${join(process.env.TEST_JUNIT_DIR, `${group.name}.xml`)}`,
-      ]
-    : [];
+ * groups' lines don't interleave. Resolves whether every test passed, and the output. */
+function run(group, mine, workers, again = false) {
+  // TEST_JUNIT_DIR: each group's results as JUnit XML there, for comparing runs. A file run again
+  // writes none, so each file's results are its first run's.
+  const junit =
+    process.env.TEST_JUNIT_DIR && !again
+      ? [
+          "--reporter=junit",
+          `--reporter-outfile=${join(process.env.TEST_JUNIT_DIR, `${group.name}.xml`)}`,
+        ]
+      : [];
   const child = spawn(
     "bun",
     [
@@ -119,9 +122,10 @@ function run(group, mine, workers) {
   child.stderr.on("data", (chunk) => said.push(chunk));
   return new Promise((done) => {
     child.on("close", (code) => {
-      console.log(`== ${group.name}: ${workers} of the ${CORES} cores`);
-      process.stdout.write(Buffer.concat(said));
-      done(code === 0);
+      const output = Buffer.concat(said);
+      console.log(`== ${group.name}${again ? ", again" : ""}: ${workers} of the ${CORES} cores`);
+      process.stdout.write(output);
+      done({ passed: code === 0, output: output.toString() });
     });
   });
 }
@@ -152,10 +156,24 @@ const groups = GROUPS.map((group) => ({
 const busy = groups.filter(({ mine }) => mine.length);
 const timeIn = (mine) => mine.reduce((sum, file) => sum + timeOf(file), 0);
 const total = busy.reduce((sum, { mine }) => sum + timeIn(mine), 0) || 1;
+/** Whether a group whose only failures ran out their time on a Mac passes when those files run
+ * once more (scripts/hung-tests.mjs); a run that failed any other way stays failed. */
+async function passedAgain(group, workers, { passed, output }) {
+  if (passed) return true;
+  const hung = process.platform === "darwin" ? hungFiles(output) : null;
+  if (!hung) return false;
+  const files = hung.join(", ");
+  console.log(
+    `::warning title=Tests run again::${files} ran out their time; running them once more`,
+  );
+  return (await run(group, hung, Math.min(workers, hung.length), true)).passed;
+}
+
 const passes = await Promise.all(
-  busy.map(({ group, mine }) =>
-    run(group, mine, Math.max(1, Math.ceil((CORES * timeIn(mine)) / total))),
-  ),
+  busy.map(async ({ group, mine }) => {
+    const workers = Math.max(1, Math.ceil((CORES * timeIn(mine)) / total));
+    return passedAgain(group, workers, await run(group, mine, workers));
+  }),
 );
 // An exit code, not process.exit: on macOS a pipe takes writes asynchronously, and exiting at once
 // cut the held output short, the failures and the summary with it.

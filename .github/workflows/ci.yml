@@ -565,6 +565,7 @@ jobs:
             scripts/own_runners.py
             scripts/desktop_shards_ran.py
             desktop/scripts/test.mjs
+            desktop/scripts/hung-tests.mjs
             desktop/tests
           sparse-checkout-cone-mode: false
       # Keep our machine fast: a job over its budget for setup, running or in all fails the run,

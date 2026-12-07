@@ -50,7 +50,10 @@ def _running(pid: int) -> bool:
         return code.value == 259  # STILL_ACTIVE
     stat = Path(f"/proc/{pid}/stat")
     if stat.exists():
-        return stat.read_text().rsplit(")", 1)[1].split()[0] != "Z"
+        try:
+            return stat.read_text().rsplit(")", 1)[1].split()[0] != "Z"
+        except (FileNotFoundError, ProcessLookupError):
+            return False
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
