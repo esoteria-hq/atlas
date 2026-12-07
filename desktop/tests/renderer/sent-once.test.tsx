@@ -1,9 +1,9 @@
 // A message whose connection dropped before Atlas answered.
 import { screen, waitFor, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import type { RpcMethods } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
-import { engineDoes, openSessionPage, said, sessionLog } from "./open-session";
+import { engineDoes, openSessionPage, said, sessionLog, wait } from "./open-session";
 
 const NOT_SENT = "This message didn't reach Atlas. Send it again.";
 const REFUSED = /Atlas couldn't take this message/;
@@ -186,4 +186,88 @@ it("a first message refused after the user left says so in a toast, with its wor
       "Atlas couldn't take this message. No. It was “Compare SQLite and Postgres”.",
     ),
   ).toBeInTheDocument();
+});
+
+function dropsTheFirstChatAnswer(engine: FakeEngine) {
+  const create = engine.handlers["session.create"];
+  let dropped = false;
+  engine.handlers["session.create"] = (params, exchange) => {
+    if (dropped) return create(params, exchange);
+    dropped = true;
+    create(params, { ...exchange, answer: () => exchange.socket.lose() });
+  };
+}
+
+const chatKeys = (engine: FakeEngine) =>
+  engine.requestKeys.sent.flatMap(({ method, key }) => (method === "session.create" ? [key] : []));
+
+it("a first message whose new chat's answer was lost to the connection goes through once it's back", async () => {
+  const engine = new FakeEngine();
+  const { user, messageBox } = await openSessionPage(engine);
+  dropsTheFirstChatAnswer(engine);
+
+  await user.type(messageBox(), "Compare SQLite and Postgres{Enter}");
+  await waitFor(() => expect(engine.sockets).toHaveLength(2));
+  await engineDoes(() => undefined);
+  expect(within(sessionLog()).queryByText(/Waiting to confirm/)).not.toBeInTheDocument();
+  const run = await engine.nextRun();
+  await engineDoes(() => run.delta("SQLite is one file."));
+  await engineDoes(() => run.complete());
+
+  await waitFor(() =>
+    expect(said()).toEqual(["youCompare SQLite and Postgres", "atlasSQLite is one file."]),
+  );
+  const keys = chatKeys(engine);
+  expect(keys).toHaveLength(2);
+  expect(new Set(keys).size).toBe(1);
+});
+
+it("files started from Home whose new chat's answer was lost go into that chat once it's back", async () => {
+  const engine = new FakeEngine();
+  const { user } = await openSessionPage(engine);
+  dropsTheFirstChatAnswer(engine);
+  await user.upload(
+    await screen.findByLabelText("Files to attach"),
+    new File(["x".repeat(1024)], "report.pdf", { type: "application/pdf" }),
+  );
+  await user.type(screen.getByRole("textbox", { name: "Ask Atlas" }), "Summarise this");
+
+  await user.click(screen.getByRole("button", { name: "Start" }));
+
+  const run = await engine.nextRun();
+  expect(run.prompt).toBe("Summarise this");
+  expect([...engine.messageFiles.sent.values()].map((f) => [f.name, f.session_id])).toEqual([
+    ["report.pdf", run.sessionId],
+  ]);
+  const keys = chatKeys(engine);
+  expect(keys).toHaveLength(2);
+  expect(new Set(keys).size).toBe(1);
+});
+
+it("a first message whose new chat Atlas didn't answer in time goes through once Atlas answers", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const engine = new FakeEngine();
+  const { user, messageBox } = await openSessionPage(engine);
+  const create = engine.handlers["session.create"];
+  const held: (() => void)[] = [];
+  engine.handlers["session.create"] = (params, exchange) =>
+    void held.push(() => create(params, exchange));
+
+  await user.type(messageBox(), "Compare SQLite and Postgres{Enter}");
+  await wait(31_000);
+  await wait(31_000);
+  engine.handlers["session.create"] = create;
+  await engineDoes(() => held.splice(0).forEach((answer) => answer()));
+  const run = await engine.nextRun();
+  await engineDoes(() => run.delta("SQLite is one file."));
+  await engineDoes(() => run.complete());
+
+  await waitFor(() =>
+    expect(said()).toEqual(["youCompare SQLite and Postgres", "atlasSQLite is one file."]),
+  );
+  expect(engine.sockets).toHaveLength(1);
+  const keys = chatKeys(engine);
+  expect(keys.length).toBeGreaterThanOrEqual(3);
+  expect(new Set(keys).size).toBe(1);
+  expect(within(sessionLog()).queryByText(/Waiting to confirm/)).not.toBeInTheDocument();
 });
