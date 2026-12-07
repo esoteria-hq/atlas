@@ -7,7 +7,7 @@ import {
   type TaskView,
 } from "../../../contract/generated";
 import type { Reply, ReplyPart, TranscriptMessage } from "../../store/chat";
-import { asksToTakeOver, type ScreenState } from "../../store/screen";
+import { asksToTakeOver, type ScreenState, UNSAID } from "../../store/screen";
 
 const SHOWS_SCREEN: ReadonlySet<string> = new Set(SCREEN_STEPS.shows);
 
@@ -193,10 +193,7 @@ const PLACES: Record<BrowserPlace, PlaceWords> = {
   },
 };
 
-/** The words for where Atlas browses; the cloud computer's while the engine hasn't said, for a
- * card or pane opened before it has (the chat's key waits instead). */
-export const placeWords = (browser: BrowserPlace | null): PlaceWords =>
-  PLACES[browser ?? "cloud_computer"];
+export const placeWords = (browser: BrowserPlace | null): PlaceWords => PLACES[browser ?? UNSAID];
 
 export const drawsScreen = (screen: Pick<ScreenState, "browser">): boolean =>
   screen.browser === "cloud_computer";

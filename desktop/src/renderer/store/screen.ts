@@ -42,8 +42,7 @@ export interface ScreenState {
   /** How its browser reaches sites now: through the user's Mac or straight from the cloud. */
   route: BrowsingRoute;
   /** Where Atlas browses: its cloud computer, its own hidden Chrome on the user's computer, or
-   * nowhere; null until the engine has said, so nothing names a place it may not be. The
-   * profile's, not the chat's. */
+   * nowhere; null until the engine has said. The profile's, not the chat's. */
   browser: BrowserPlace | null;
   /** Who holds the cloud computer's mouse and keyboard, as the engine last said; this window's own
    * Take over or Hand back moves it as its answer comes. */
@@ -62,8 +61,7 @@ export interface ScreenState {
   problem: string | null;
 }
 
-/** Where Atlas browses when the engine leaves it out: its cloud computer. */
-const UNSAID: BrowserPlace = "cloud_computer";
+export const UNSAID: BrowserPlace = "cloud_computer";
 
 const EMPTY: ScreenState = {
   sessionId: null,
