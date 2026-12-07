@@ -80,18 +80,23 @@ def run(parts: Sequence[Sequence[str]], options: Sequence[str], command: Sequenc
 
     with tempfile.TemporaryDirectory(prefix="atlas-test-shard-") as shared:
         env = os.environ | {"ATLAS_TEST_SHARD_DIR": shared}
-        started = [
-            subprocess.Popen(
-                [*command, *files, *options],
-                cwd=ROOT,
-                env=env,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                bufsize=1,
+        started: list[subprocess.Popen[str]] = []
+        for number, files in enumerate(parts, 1):
+            args = [*files, *options]
+            # The default pytest-current symlink is shared by every pytest under this account.
+            if not any(arg.partition("=")[0] == "--basetemp" for arg in args):
+                args.append(f"--basetemp={Path(shared) / str(number)}")
+            started.append(
+                subprocess.Popen(
+                    [*command, *args],
+                    cwd=ROOT,
+                    env=env,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    bufsize=1,
+                )
             )
-            for files in parts
-        ]
         readers = [
             threading.Thread(target=stream, args=(number, process))
             for number, process in enumerate(started, 1)
