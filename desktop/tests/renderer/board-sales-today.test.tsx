@@ -1,4 +1,4 @@
-// Sales' `Today` (A-R25): today's meetings with at least one prospect or client from the Rolodex,
+// Sales' `Today`: today's meetings with at least one prospect or client from the Rolodex,
 // in the page's right column, never on the board; a meeting with neither is not drawn; with none,
 // nothing.
 import { describe, expect, it } from "vitest";

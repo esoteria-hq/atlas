@@ -8,7 +8,7 @@ from atlas.store.lifecycles import TASKS
 from atlas.store.rolodex_page_index import IndexedPage
 from atlas.store.trail import PEOPLE_A_DAY, By, Entry, Run
 
-_COMMITS = 2_000
+_HISTORY_LOOK_BACK = 2_000
 ROLODEX = "rolodex"
 
 
@@ -44,7 +44,7 @@ def page_updates(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
     newest few, then one row for the rest. A page gone since has no row."""
     names = {page.path: shown_name(database, page) for page in rolodex_pages.listed("person")}
     days: dict[str, dict[str, float]] = {}
-    for commit in rolodex_history.history(limit=_COMMITS):
+    for commit in rolodex_history.history(limit=_HISTORY_LOOK_BACK):
         if commit.by != "atlas":
             continue
         at = datetime.fromisoformat(commit.at)

@@ -154,7 +154,7 @@ function FieldOverRows() {
   );
 }
 
-describe("a page's search field (R54)", () => {
+describe("a page's search field", () => {
   it("ArrowDown in the field goes to the list's first row; ArrowUp on that row comes back", () => {
     render(<FieldOverRows />);
     const field = screen.getByLabelText("Find someone");
@@ -178,7 +178,7 @@ function DayFromRest({ dialog = false }: { dialog?: boolean }) {
   );
 }
 
-describe("useFromRest (R54)", () => {
+describe("useFromRest", () => {
   it("ArrowDown from rest focuses the page's first place, and nothing while a dialog is open", () => {
     const { unmount } = render(<DayFromRest dialog />);
     press("ArrowDown");
@@ -190,7 +190,7 @@ describe("useFromRest (R54)", () => {
   });
 });
 
-describe("from rest, after the arrows were in the list (R195)", () => {
+describe("from rest, after the arrows were in the list", () => {
   it("arrows to the third row, focus dropped, ArrowDown: the third row", () => {
     render(<Rows />);
     press("ArrowDown");

@@ -1,7 +1,7 @@
 // An area's board: the area's own shelves of tiles, each tile a small live picture of the user's
 // own work, between `Atlas noticed` and `Start something`. The page wraps the board in its one
 // roving grid (`useRovingList({ columns: true })`), so every tile is one `button` that carries no
-// keys (A-R6), and arrows walk across shelves. A shelf with nothing is not drawn; an area with
+// keys, and arrows walk across shelves. A shelf with nothing is not drawn; an area with
 // nothing on its board draws nothing at all.
 import { useStore } from "@nanostores/react";
 import { useQuery } from "@tanstack/react-query";
@@ -132,7 +132,7 @@ function pictureOf(read: ReturnType<typeof useFinancePicture>): PictureRead | nu
 }
 
 /** How many tiles `area`'s board draws now; 0 when it draws nothing. The page reads it for day one
- * (A-R4: no need, nothing noticed, nothing on the board and nothing done). */
+ * (no need, nothing noticed, nothing on the board and nothing done). */
 export function useBoardTiles(props: AreaBoardProps): number {
   return boardCount(boardShelves(useBoardReads(props)));
 }

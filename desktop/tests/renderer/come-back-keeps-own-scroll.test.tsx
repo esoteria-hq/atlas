@@ -57,7 +57,7 @@ function layOut() {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("a page that sets its own scroll as it comes back (R3)", () => {
+describe("a page that sets its own scroll as it comes back", () => {
   it("Settings left scrolled, a rail key away, Back: its height growing after leaves it at its own scroll", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { send, menu } = fakeMenu();

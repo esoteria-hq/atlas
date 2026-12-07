@@ -51,7 +51,7 @@ describe("readsOf", () => {
   });
 });
 
-describe("a thing on the page once (S-22)", () => {
+describe("a thing on the page once", () => {
   const withRows = (files: ReturnType<typeof file>[], documents: ReturnType<typeof doc>[]) =>
     boardShelves(
       emptyReads("marketing", {
@@ -108,7 +108,7 @@ describe("a thing on the page once (S-22)", () => {
   });
 });
 
-describe("Sales' reads (S-23)", () => {
+describe("Sales' reads", () => {
   it("draws a written document with a row as a Read tile on Sales, not in Made", () => {
     const shelves = boardShelves(
       emptyReads("sales", {

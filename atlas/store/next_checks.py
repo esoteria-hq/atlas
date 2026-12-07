@@ -26,7 +26,7 @@ from atlas.store.observations import Observation
 
 SOURCE = "atlas.check"
 _REASON_CHARS = 300
-_SHARE = 4
+_PLACES_PER_CHECK = 4
 _FIRST_RETRY = 900
 _LONGEST_RETRY = 86400
 _ENDED = "The inherited goal horizon has ended."
@@ -45,7 +45,7 @@ def due(database: sqlite3.Connection, now: float) -> list[open_items.Item]:
 
 
 def room(database: sqlite3.Connection) -> int:
-    share = max(1, config.execution_policy().active_tasks // _SHARE)
+    share = max(1, config.execution_policy().active_tasks // _PLACES_PER_CHECK)
     going = database.execute(
         "SELECT COUNT(*) FROM tasks t JOIN execution_cards c ON c.task_id=t.id "
         f"WHERE c.origin_kind='check' AND t.status IN {TASKS.sql('going')}"

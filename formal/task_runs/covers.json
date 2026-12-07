@@ -1,9 +1,9 @@
 {
-  "sync": "f699352a12ef43ff646b457d3c27fdcf5f004034",
+  "sync": "9f8f944867056391b0f15abbbc6c3d2b6dcb95a7",
   "skill": "formal-task-runs",
   "covers": {
     "atlas/store/lifecycles.py": {
-      "*": "4554244dfdd1dfad"
+      "*": "d6658d2a7f420cb9"
     },
     "atlas/store/lifecycle.py": {
       "Lifecycle.sources": "9d75b7ea7626c184",
@@ -30,7 +30,7 @@
       "left_going": "d7f39e8f2701b35a"
     },
     "atlas/store/action_reviews.py": {
-      "settle": "53e888114641f5dc"
+      "settle": "43f463ba56d8dc75"
     },
     "atlas/harness/run_record.py": {
       "ended": "b71fd8116e843eb4",

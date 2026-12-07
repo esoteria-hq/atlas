@@ -23,7 +23,7 @@ import {
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** The most need rows an area page shows (R159); its board leaves those out. */
+/** The most need rows an area page shows; its board leaves those out. */
 export const MOST_NEEDS = 2;
 
 export interface AreaView {
@@ -77,7 +77,7 @@ export function areaView(id: AreaId, reads: AreaReads): AreaView {
 }
 
 /** Every area's reads but money: the needs, the Trail's first page, the routine suggestions, the
- * connectors and the skills (`skill.list`, S6). `counted` once the needs and the Trail's first
+ * connectors and the skills (`skill.list`). `counted` once the needs and the Trail's first
  * page are read, so a count drawn from them is true. */
 function useAreaReads(): { reads: Omit<AreaReads, "summary">; counted: boolean } {
   const { items, loaded } = useNeeds();

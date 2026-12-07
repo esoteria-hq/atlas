@@ -250,10 +250,9 @@ def test_a_reply_saved_to_drafts_comes_back_once_a_newer_email_arrives(
 def _saved_to_drafts(database: sqlite3.Connection, payload: JsonObject) -> None:
     card = _proposed(_context(database, "event", at=NOW - 120), payload)
     assert email_draft_saves.claim(database, card, payload, now=NOW) is not None
-    email_draft_saves.finish(
+    email_draft_saves.saved(
         database,
         card.id,
-        "dismissed",
         problem="Saved to your Gmail Drafts.",
         draft_id="draft-1",
         mailbox="Gmail",

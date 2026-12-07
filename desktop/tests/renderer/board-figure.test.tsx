@@ -177,7 +177,7 @@ describe("the money picture (finance.picture)", () => {
   });
 });
 
-describe("the figure at display size (V-R8)", () => {
+describe("the figure at display size", () => {
   it("is one display step larger, its own text box the drawn thing", () => {
     const [grow] = figuresOf(MONEY);
     const { container } = draw(<FigureTile figure={must(grow)} onOpen={() => {}} />);

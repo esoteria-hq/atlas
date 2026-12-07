@@ -90,8 +90,8 @@ def test_a_job_on_a_linux_app_says_its_project_is_on_the_users_linux_computer(
 def test_a_jobs_end_has_atlas_say_how_the_push_went_by_its_own_push_never_the_jobs(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    # Told to push, a Linux job's own push failed in its box with no sign-in, and Atlas told the
-    # user the remote was broken though its own push had worked (run 2026-12-06-06-54-19-4102965).
+    # Told to push, a Linux job's own push fails in its box with no sign-in; Atlas must not tell the
+    # user the remote is broken when its own push worked.
     with mac_on_the_line(client, "mac_commands", platform="linux") as computer:
         session, job_id, _ = launched_always(client, rpc, fake_openai, computer, IN_BILLING)
         fake_openai.reply("The login fix is on its branch in billing.")

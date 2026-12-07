@@ -128,7 +128,7 @@ describe("one lost connection is one blocker", () => {
     expect(screen.queryByRole("status", { name: "Atlas's health" })).toBeNull();
   });
 
-  it("Home draws the top bar's line again once the blocker is set aside, and the model's line first (R80)", async () => {
+  it("Home draws the top bar's line again once the blocker is set aside, and the model's line first", async () => {
     const page = await openMainWindow({ engine: lostSlack({ blocker: false }) });
     await railTo(page.user, "Home");
     expect(await screen.findByRole("status", { name: "Atlas's health" })).toHaveTextContent(
@@ -158,7 +158,7 @@ describe("one lost connection is one blocker", () => {
     expect(connectors.querySelector("[data-rail-badge]")).toHaveTextContent("1");
   });
 
-  it("with 700 approvals and a list that answers late, Needs you says nothing until it has both reads (R92)", async () => {
+  it("with 700 approvals and a list that answers late, Needs you says nothing until it has both reads", async () => {
     const engine = lostSlack();
     for (let i = 0; i < 697; i++)
       engine.cards.set(`done-${i}`, {
@@ -196,7 +196,7 @@ describe("one lost connection is one blocker", () => {
     ).toBeVisible();
   });
 
-  it("by keyboard Needs you prints one invitation: the lit card's, else the page's (R82)", async () => {
+  it("by keyboard Needs you prints one invitation: the lit card's, else the page's", async () => {
     const page = await openMainWindow({ engine: lostSlack() });
     await railTo(page.user, /^Needs you/);
     const now = await screen.findByRole("region", { name: "Now" });
@@ -219,7 +219,7 @@ describe("one lost connection is one blocker", () => {
     expect(drawn()).toBe(1);
   });
 
-  it("the lit card's light is its focus mark, and its Details share the foot with its words (R83)", async () => {
+  it("the lit card's light is its focus mark, and its Details share the foot with its words", async () => {
     const page = await openMainWindow({ engine: lostSlack() });
     await railTo(page.user, /^Needs you/);
     const card = await screen.findByRole("region", { name: "Slack stopped letting Atlas in" });

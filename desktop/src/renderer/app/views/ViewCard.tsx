@@ -4,7 +4,7 @@
 // when it could not open. A card more than two screens from view mounts no frame until it is within
 // two; the newest of a kind is live, older ones are rows, and only the chat's three newest live
 // views mount frames (`live-views.ts`). The frame itself is the keeper's (`view-keeper.ts`), so it
-// moves beside the chat unreloaded (S29).
+// moves beside the chat unreloaded.
 import { useStore } from "@nanostores/react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";

@@ -6,6 +6,8 @@ import re
 import sqlite3
 from typing import Any, cast
 
+from atlas.store.traces import stored_tool_calls
+
 _TEXT_HOLDS = "trace_text_holds"
 _ANSWER_HOLDS = "trace_answer_holds"
 _ESCAPED_UNIT = re.compile(r"\\u([0-9a-fA-F]{4})")
@@ -104,10 +106,9 @@ def _answer_holds(output: object, words: str) -> bool:
     if not isinstance(read, dict):
         return False
     answered = cast(dict[str, Any], read)
-    calls: list[Any] = answered.get("tool_calls") or []
     values: list[object] = [
         answered.get("text"),
         *(answered.get("reasoning") or []),
-        *(part for call in calls if isinstance(call, list) for part in cast(list[Any], call)[1:3]),
+        *(part for call in stored_tool_calls(answered) for part in (call.name, call.arguments)),
     ]
     return any(_text_holds(value, words) for value in values)

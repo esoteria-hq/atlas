@@ -25,7 +25,6 @@ def news_names(job_id: str) -> str:
 
 
 SUMMARY_KEPT = 4000
-_RUNS_AS = "COALESCE(runs_as,task_id)"
 _REPOSITORY = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 _STARTED_BY = "(SELECT s.source FROM tasks t JOIN sessions s ON s.id=t.session_id WHERE t.id=?)"
 
@@ -409,7 +408,7 @@ def following(database: sqlite3.Connection) -> list[Followed]:
     Mac is told by the Mac instead."""
     rows = database.execute(
         "SELECT j.job_id,j.agent,t.id,t.session_id,t.trigger,t.epoch,j.give_up_at "
-        f"FROM coding_jobs j JOIN tasks t ON t.id={_RUNS_AS} "
+        "FROM coding_jobs j JOIN tasks t ON t.id=runs_as "
         "WHERE j.place<>'mac' AND j.dropped=0 AND j.outcome IS NULL ORDER BY j.started_at"
     ).fetchall()
     return [Followed(*row) for row in rows]
@@ -684,7 +683,7 @@ def _jobs(
     rows = database.execute(
         "SELECT job_id,task_id,agent,place,repo,title,work_branch,started_at,outcome,"
         "tool_call_id,state,device_id,archived_at,deleted_at,changes,model,secret_names,runs,"
-        f"run_by,unattended_runs,{_RUNS_AS},folder,"
+        "run_by,unattended_runs,runs_as,folder,"
         "(SELECT platform FROM devices WHERE id=coding_jobs.device_id) FROM coding_jobs "
         f"{where}",
         parameters,

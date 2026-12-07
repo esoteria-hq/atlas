@@ -440,7 +440,7 @@ it("History shows the page's older changes past its newest fifty when asked", as
   expect(within(history).queryByRole("button", { name: "Show older changes" })).toBeNull();
 });
 
-it("the page's line prints no cue, its key still named Fix: the box at the foot invites (R52)", async () => {
+it("the page's line prints no cue, its key still named Fix: the box at the foot invites", async () => {
   const engine = engineWithPages();
   await openPriya(engine, { served: { meetings: "engine" } });
 
