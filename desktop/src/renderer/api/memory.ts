@@ -2,7 +2,7 @@
 // apps/desktop/src/renderer/lib/api/memory.ts).
 // The LLM wiki's pages never show here
 // (docs/adr/2026-10-12-the-app-never-shows-the-llm-wiki-skills-or-projects.md).
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type ArchivedLine as WireArchivedLine,
   type DroppedWhy,
@@ -198,14 +198,28 @@ export function refusedInWords(error: unknown): string | null {
 export const MEMORY_KEY = ["memory"] as const;
 
 export function useMemoryOverview() {
-  return useQuery({ ...memoryOverviewQuery(useSources()), refetchOnMount: "always" });
+  const sources = useSources();
+  const queries = useQueryClient();
+  return useQuery({
+    queryKey: [...MEMORY_KEY, "overview"],
+    queryFn: async ({ signal }) => {
+      const overview = await sources.memoryOverview();
+      signal.throwIfAborted();
+      return overview;
+    },
+    ...kept,
+    refetchOnMount: "always",
+    placeholderData: () => {
+      const ahead = queries.getQueryData(memoryOverviewAheadQuery(sources).queryKey);
+      return ahead?.points.length ? ahead : undefined;
+    },
+  });
 }
 
-export const memoryOverviewQuery = (sources: Pick<AtlasSources, "memoryOverview">) =>
+export const memoryOverviewAheadQuery = (sources: Pick<AtlasSources, "memoryOverview">) =>
   queryOptions({
-    queryKey: [...MEMORY_KEY, "overview"],
+    queryKey: [...MEMORY_KEY, "overview-ahead"],
     queryFn: () => sources.memoryOverview(),
-    ...kept,
   });
 
 export function useMemoryFiles() {

@@ -282,6 +282,26 @@ it("does not show a cached empty overview while the new read is paused", async (
   }
 });
 
+it("keeps prefetched facts visible while the new read is paused", async () => {
+  vi.stubGlobal("requestIdleCallback", (run: IdleRequestCallback) =>
+    setTimeout(() => run({ didTimeout: false, timeRemaining: () => 50 }), 0),
+  );
+  vi.stubGlobal("cancelIdleCallback", (handle: number) => clearTimeout(handle));
+  const engine = engineThatKnows();
+  const { user } = await openMainWindow({ engine, platform: "linux" });
+  const reads = () => engine.requests.filter(({ method }) => method === "memory.overview");
+  await eventually(() => expect(reads()).toHaveLength(1));
+
+  try {
+    await engineDoes(() => onlineManager.setOnline(false));
+    await searchTo(user, "What Atlas knows");
+    expect(await screen.findByRole("button", { name: /^Acme renews in May\./ })).toBeVisible();
+    expect(reads()).toHaveLength(1);
+  } finally {
+    await engineDoes(() => onlineManager.setOnline(true));
+  }
+});
+
 it("warns rather than claiming empty when no points were readable", async () => {
   const engine = new FakeEngine();
   engine.whatAtlasKnows.overview = { points: [], unavailable: ["Facts"] };

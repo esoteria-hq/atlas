@@ -88,8 +88,14 @@ export function MemoryOverview() {
   const question = useMemoryQuestion(asking);
   const notice = "m-0 text-ink-3";
   const loading =
-    read.isPending || (read.isFetching && !read.isFetchedAfterMount && points.length === 0);
-  const nothing = read.isSuccess && !loading && points.length === 0 && changes.gone.length === 0;
+    read.isPending ||
+    (read.fetchStatus !== "idle" && !read.isFetchedAfterMount && points.length === 0);
+  const nothing =
+    read.isSuccess &&
+    read.isFetchedAfterMount &&
+    points.length === 0 &&
+    read.data.unavailable.length === 0 &&
+    changes.gone.length === 0;
   const {
     ref: walkRef,
     onKeyDown: walkKeys,
