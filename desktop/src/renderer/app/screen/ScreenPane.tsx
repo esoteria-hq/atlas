@@ -10,8 +10,8 @@ import { TeachingButton } from "../teaching/TeachingPanel";
 import { useScreenStream } from "./screen-stream";
 import type { ScreenView } from "./screen-view";
 import {
+  clipWords,
   drawsScreen,
-  pasteWords,
   type PlaceWords,
   placeWords,
   routeWords,
@@ -42,27 +42,27 @@ function useScreenDrawing(
   screen: Screen,
   target: RefObject<HTMLDivElement | null>,
   active: boolean,
-): { trouble: string | null; pasteNote: string | null } {
+): { trouble: string | null; clipNote: string | null } {
   const state = useStore(screen.$screen);
-  const [pasteNote, setPasteNote] = useState<string | null>(null);
+  const [clipNote, setClipNote] = useState<string | null>(null);
   const onView = (view: ScreenView) => {
     view.setViewOnly(screen.$screen.get().holder !== "user");
-    view.onPasted((typed, whole) => setPasteNote(pasteWords(typed, whole)));
+    view.onClipped((way, typed, whole) => setClipNote(clipWords(way, typed, whole)));
   };
   const { problem, view } = useScreenStream(engine, screen, state, target, active, {
     shared: true,
     onView,
   });
-  const [pastedUnder, setPastedUnder] = useState(state.holder);
-  if (pastedUnder !== state.holder) {
-    setPastedUnder(state.holder);
-    setPasteNote(null);
+  const [clippedUnder, setClippedUnder] = useState(state.holder);
+  if (clippedUnder !== state.holder) {
+    setClippedUnder(state.holder);
+    setClipNote(null);
   }
   const trouble = screenTrouble(state, problem);
-  if (trouble && pasteNote) setPasteNote(null);
+  if (trouble && clipNote) setClipNote(null);
 
   useEffect(() => view.current?.setViewOnly(state.holder !== "user"), [view, state.holder]);
-  return { trouble, pasteNote: trouble ? null : pasteNote };
+  return { trouble, clipNote: trouble ? null : clipNote };
 }
 
 export function ScreenBody({
@@ -77,7 +77,7 @@ export function ScreenBody({
   const state = useStore(screen.$screen);
   const target = useRef<HTMLDivElement>(null);
   const draws = drawsScreen(state);
-  const { trouble, pasteNote } = useScreenDrawing(engine, screen, target, draws);
+  const { trouble, clipNote } = useScreenDrawing(engine, screen, target, draws);
   const words = placeWords(state.browser);
   if (!draws)
     return (
@@ -90,7 +90,7 @@ export function ScreenBody({
         </p>
       </div>
     );
-  const foot = trouble ?? pasteNote ?? (state.holder === "user" ? words.userHolds : null);
+  const foot = trouble ?? clipNote ?? (state.holder === "user" ? words.userHolds : null);
   const route = routeWords(state);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -123,9 +123,9 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
   const state = useStore(screen.$screen);
   const target = useRef<HTMLDivElement>(null);
   const draws = drawsScreen(state);
-  const { trouble, pasteNote } = useScreenDrawing(engine, screen, target, state.showing && draws);
+  const { trouble, clipNote } = useScreenDrawing(engine, screen, target, state.showing && draws);
   const words = placeWords(state.browser);
-  const status = draws ? (trouble ?? pasteNote ?? state.text) : hiddenLine(state, words, trouble);
+  const status = draws ? (trouble ?? clipNote ?? state.text) : hiddenLine(state, words, trouble);
   const tasks = useTasks({ sessionId: state.sessionId }).data?.tasks ?? [];
   const waiting = tasks.some(
     (t) =>

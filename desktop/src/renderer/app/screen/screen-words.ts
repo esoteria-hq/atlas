@@ -209,7 +209,7 @@ export const screenTrouble = (screen: ScreenState, drawing: string | null): stri
   (screen.lifecycle !== null && screen.lifecycle !== "ready" ? screen.text : null) ??
   drawing;
 
-export const pasteWords = (typed: number, whole: number): string | null =>
+export const clipWords = (way: "pasted" | "copied", typed: number, whole: number): string | null =>
   typed < whole
-    ? `Only the first ${typed.toLocaleString("en-US")} characters were pasted. Paste the rest in smaller parts.`
+    ? `Only the first ${typed.toLocaleString("en-US")} characters were ${way}. ${way === "pasted" ? "Paste" : "Copy"} the rest in smaller parts.`
     : null;

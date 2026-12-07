@@ -1,13 +1,15 @@
 // The Screen's drawing stood in for in every renderer test, since jsdom can't draw a remote screen.
-import type { ScreenView } from "../../src/renderer/app/screen/screen-view";
+import type { Clipped, ScreenView, ViewStatus } from "../../src/renderer/app/screen/screen-view";
 
 export interface Drawn {
   url: string;
   protocols: string[];
   /** The stream drops, as when the cloud computer goes away. */
   closed: () => void;
-  /** The user's ⌘V typed `typed` of the clipboard's `whole` characters. */
-  pasted: (typed: number, whole: number) => void;
+  /** Atlas's Chrome's word on itself, as the page view passes it on. */
+  status: (status: ViewStatus) => void;
+  /** Text cut short on its way: `typed` of `whole` characters pasted in or copied out. */
+  clipped: Clipped;
   disconnected: boolean;
   viewOnly: boolean;
 }
@@ -20,7 +22,8 @@ export function openScreenView(_target: HTMLElement, url: string, protocols: str
     url,
     protocols,
     closed: () => undefined,
-    pasted: () => undefined,
+    status: () => undefined,
+    clipped: () => undefined,
     disconnected: false,
     viewOnly: true,
   };
@@ -36,8 +39,11 @@ export function openScreenView(_target: HTMLElement, url: string, protocols: str
     onClosed: (listener) => {
       view.closed = listener;
     },
-    onPasted: (listener) => {
-      view.pasted = listener;
+    onStatus: (listener) => {
+      view.status = listener;
+    },
+    onClipped: (listener) => {
+      view.clipped = listener;
     },
   };
 }
