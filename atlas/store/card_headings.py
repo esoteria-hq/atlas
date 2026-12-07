@@ -3,6 +3,8 @@
 
 import csv
 import functools
+import io
+import itertools
 import json
 import logging
 import re
@@ -57,12 +59,15 @@ _LABEL = re.compile(
     r"[^\S\n]*\\?[\"']?(?:(?:~|about|approx\.?|approximately|around|roughly)[^\S\n]*)?\Z",
     re.IGNORECASE,
 )
-_NOT_MONEY = re.compile(
-    r"(?<![a-z])(?<!per )(?<!per_)(?:years?|dates?|days?|ids?|numbers?|no|count|names?|stage|qty"
-    r"|quantity|seats?|units?|cents|minor|percent|pct|versions?|codes?|zip|phone|time|center"
-    r"|users?|members?|employees|people|contacts|customers|records|results|rows|emails|messages"
-    r"|followers|subscribers|(?<!deal )(?<!deal_)sizes?)(?![a-z])",
-    re.IGNORECASE,
+_NOT_MONEY_WORDS = (
+    r"(?<![a-z])(?<!per )(?<!per_)(?:years?|dates?|days?|ids?|numbers?|no|count|headcount|names?"
+    r"|stage|qty|quantity|seats?|units?|cents|minor|percent|pct|versions?|codes?|zip|phone|time"
+    r"|center|users?|members?|employees|people|contacts|customers|records|results|rows|emails"
+    r"|messages|followers|subscribers|(?<!deal )(?<!deal_)sizes?)(?![a-z])"
+)
+_NOT_MONEY = re.compile(_NOT_MONEY_WORDS, re.IGNORECASE)
+_COUNT_LABEL = re.compile(
+    _NOT_MONEY_WORDS + r"[^\S\n]*\\?[\"']?[^\S\n]*[:=][^\S\n]*\\?[\"']?[^\S\n]*\Z", re.IGNORECASE
 )
 _PRICED = re.compile(
     r"(?<![a-z])(?:costs?|costing|priced at|worth|paid|pays|owes?|owed|charged|spent|totals"
@@ -99,6 +104,8 @@ _MONEY_HEADER = re.compile(
     r"(?<![a-z0-9])(?:sales|expenses?|debits?|credits?|bookings?|contract|quotes?)(?![a-z]).*\Z",
     re.IGNORECASE,
 )
+_SIGNED = re.compile(r"\$|usd", re.IGNORECASE)
+_THREE_DIGITS = re.compile(r"\d{3}(?!\d)")
 _CELL_NUMBER = re.compile(r"\(?-?\$?\s?\d[\d,]*(?:\.\d+)?\s?[kKmMbB]?\)?(?:\s?usd)?", re.I)
 _JSON = json.JSONDecoder()
 _JSON_LINE = re.compile(r"\s*(?=[\[{])")
@@ -264,7 +271,10 @@ def _figures_in(source: str, named: list[tuple[float, float]]) -> list[float]:
         if value in cells or not any(_same(amount, value) for amount in named):
             continue
         money = found.group("sign") or found.group("word")
-        if not money and _COUNTED.match(text, found.end()):
+        reach = max(0, found.start() - _LABEL_REACH)
+        if not money and (
+            _COUNTED.match(text, found.end()) or _COUNT_LABEL.search(text, reach, found.start())
+        ):
             continue
         money = money or found.group("scale")
         grouped = "," in found.group("digits") and text[found.start("digits") - 1] != ","
@@ -275,9 +285,9 @@ def _figures_in(source: str, named: list[tuple[float, float]]) -> list[float]:
 
 @functools.lru_cache(maxsize=2)
 def _read(source: str) -> tuple[str, set[float]]:
-    read = _json_laid_out(source)
+    read, cells = _sheet(_json_laid_out(source))
     text = _YEAR_SPAN.sub(" ", _ID.sub(" ", _DATE.sub(" ", _WEB.sub(" ", read)))).replace("*", " ")
-    return text, _money_cells(read)
+    return text, cells
 
 
 def _labelled(found: re.Match[str], text: str) -> bool:
@@ -450,11 +460,14 @@ def _named(key: str, value: str) -> str:
     return f"{key}: {value}" if key else value
 
 
-def _money_cells(text: str) -> set[float]:
+def _sheet(text: str) -> tuple[str, set[float]]:
+    """`text` with the numbers in a sheet's other columns left out, so a headcount never vouches,
+    and the amounts in its money columns and rows."""
     amounts: set[float] = set()
+    lines: list[str] = []
     money: list[bool] = []
     for line in text.split("\n"):
-        cells = _cells(line)
+        between, cells = _cells(line)
         if len(cells) < 2:
             money = money if not line.strip() else []
         elif not any(_CELL_NUMBER.fullmatch(cell) for cell in cells):
@@ -462,27 +475,54 @@ def _money_cells(text: str) -> set[float]:
             money = named if any(named) else money
         else:
             by_row = _names_money(cells[0])
+            kept = [
+                (by_row and column > 0) or (column < len(money) and money[column])
+                for column in range(len(cells))
+            ]
             amounts.update(
                 _amount(found)[0]
-                for column, cell in enumerate(cells)
-                if (by_row and column) or (column < len(money) and money[column])
-                if _CELL_NUMBER.fullmatch(cell) and (found := _FIGURE.search(cell))
+                for cell, counts in zip(cells, kept, strict=True)
+                if counts and _CELL_NUMBER.fullmatch(cell) and (found := _FIGURE.search(cell))
             )
-    return amounts
+            if money and not by_row and not (between == "," and _cut_figure(cells)):
+                line = _without_counts(between, cells, kept, line)
+        lines.append(line)
+    return "\n".join(lines), amounts
 
 
-def _cells(line: str) -> list[str]:
+def _without_counts(between: str, cells: list[str], kept: list[bool], line: str) -> str:
+    left = [
+        "" if not counts and _CELL_NUMBER.fullmatch(cell) and not _SIGNED.search(cell) else cell
+        for cell, counts in zip(cells, kept, strict=True)
+    ]
+    if left == cells:
+        return line
+    if between != ",":
+        return f" {between} ".join(left) if between == "|" else between.join(left)
+    written = io.StringIO()
+    csv.writer(written, lineterminator="").writerow(left)
+    return written.getvalue()
+
+
+def _cut_figure(cells: list[str]) -> bool:
+    return any(
+        before[-1:].isdigit() and _THREE_DIGITS.match(after)
+        for before, after in itertools.pairwise(cells)
+    )
+
+
+def _cells(line: str) -> tuple[str, list[str]]:
     row = line.strip()
     if "|" in row:
-        return [cell.strip() for cell in row.strip("|").split("|")]
+        return "|", [cell.strip() for cell in row.strip("|").split("|")]
     if "\t" in row:
-        return [cell.strip() for cell in row.split("\t")]
+        return "\t", [cell.strip() for cell in row.split("\t")]
     if "," not in row:
-        return []
+        return ",", []
     try:
-        return [cell.strip() for cell in next(csv.reader([row]))]
+        return ",", [cell.strip() for cell in next(csv.reader([row]))]
     except csv.Error:
-        return []
+        return ",", []
 
 
 def _names_money(cell: str) -> bool:

@@ -527,6 +527,23 @@ def test_a_label_for_something_else_is_not_money(source: str) -> None:
     assert unwritten_dollars(f"Renewal worth {figure} is due", source) == [figure]
 
 
+@pytest.mark.parametrize(
+    ("source", "invented", "figure"),
+    [
+        ("Active users: 12,000 as of this week. Budget: $9,000.", "$12k", "$9,000"),
+        ("Globex seats: 48,000 across all regions. Price: 96,000.", "$48k", "$96k"),
+        ("Employees: 4,800\nRevenue: 1,200,000", "$4,800", "$1.2M"),
+        ("Followers: 48k\nDeal size: 30k", "$48k", "$30k"),
+        ('Name,Employees,Revenue\nGlobex,"4,800","$1,200,000"', "$4,800", "$1.2M"),
+        ("Name\tEmployees\tRevenue\nGlobex\t4,800\t1,200,000", "$4,800", "$1.2M"),
+        ("| Name | Seats | Price |\n|---|---|---|\n| Globex | 4,800 | 12,000 |", "$4,800", "$12k"),
+    ],
+)
+def test_a_counts_grouped_number_is_not_money(source: str, invented: str, figure: str) -> None:
+    assert unwritten_dollars(f"Globex is worth {invented}", source) == [invented]
+    assert unwritten_dollars(f"Globex is worth {figure}", source) == []
+
+
 MAIL = {"messages": [{"from": "sam@globex.com", "body": "Hi Sam,\n48k works for us.\nLee"}]}
 PATHS = {"files": [{"path": "D:\\backups\\n48213.zip"}]}
 
