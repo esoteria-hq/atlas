@@ -692,7 +692,7 @@ def _linked_records(value: object, names: Mapping[str, str]) -> str | None:
     associations = json_list(value)
     if not associations:
         return None
-    linked = []
+    linked: list[str] = []
     for association in associations:
         identifier = json_object(json_object(association).get("to")).get("id")
         if isinstance(identifier, str | int) and not isinstance(identifier, bool):
