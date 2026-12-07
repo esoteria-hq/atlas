@@ -21,7 +21,7 @@ import type { EngineClient } from "../../shared/engine-client";
 export const MAC_APPS_KEY = ["mac-apps"] as const;
 export const VAULT_KEY = ["obsidian-vault"] as const;
 export const MAC_ROUTE_KEY = ["mac-route"] as const;
-/** Whether a cloud computer is where Atlas browses, the one place the Mac route carries. */
+/** Where Atlas browses, read for the Mac route's tile. */
 export const BROWSER_PLACE_KEY = ["browser-place"] as const;
 export const PUBLIC_SOURCES_KEY = ["public-research"] as const;
 export const PUBLIC_FEEDS_KEY = ["public-feeds"] as const;
@@ -168,26 +168,33 @@ export const switchable = (id: string): SwitchableSource | null =>
 
 /** Every tile Atlas reaches without a sign-in or key, in the page's order. */
 export function useLocalConnectors(): Connector[] {
-  return [...useThisComputerConnectors(), ...usePublicResearchConnectors()];
+  return [...useThisComputerConnectors(useOnCloudComputer()), ...usePublicResearchConnectors()];
 }
 
-/** The connectors that need the user, for the rail: the engine's, and this computer's. */
+/** The connectors that need the user, for the rail: the engine's, and this computer's. The Mac
+ * route's tile never needs the user, so the rail asks nothing of where Atlas browses. */
 export function useLostConnectors(): Connector[] {
   const engine = useConnectors().data?.connectors ?? [];
-  return [...engine, ...useThisComputerConnectors()].filter(needsYou);
+  return [...engine, ...useThisComputerConnectors(false)].filter(needsYou);
 }
 
-function useThisComputerConnectors(): Connector[] {
-  const queries = useQueryClient();
+/** Whether a cloud computer is where Atlas browses, the one place the Mac route carries; false
+ * until the engine says. */
+function useOnCloudComputer(): boolean {
   const engine = useEngine();
-  const mac = useQuery({ queryKey: MAC_APPS_KEY, queryFn: () => window.atlas.mac.read() });
-  const route = useQuery({ queryKey: MAC_ROUTE_KEY, queryFn: () => window.atlas.mac.route() });
-  const onCloudComputer = useQuery({
+  const place = useQuery({
     queryKey: BROWSER_PLACE_KEY,
     queryFn: () => engine.request("browser.health", {}),
     select: ({ browser }) => (browser ?? "cloud_computer") === "cloud_computer",
     ...followed("browser"),
   });
+  return place.data === true;
+}
+
+function useThisComputerConnectors(withRoute: boolean): Connector[] {
+  const queries = useQueryClient();
+  const mac = useQuery({ queryKey: MAC_APPS_KEY, queryFn: () => window.atlas.mac.read() });
+  const route = useQuery({ queryKey: MAC_ROUTE_KEY, queryFn: () => window.atlas.mac.route() });
   const vault = useQuery({ queryKey: VAULT_KEY, queryFn: () => window.atlas.obsidian.read() });
   useEffect(() => {
     const again = () => {
@@ -199,7 +206,7 @@ function useThisComputerConnectors(): Connector[] {
   }, [queries]);
   return [
     ...(mac.data ?? []).map(macTile),
-    ...(typeof route.data === "boolean" && onCloudComputer.data ? [routeTile(route.data)] : []),
+    ...(withRoute && typeof route.data === "boolean" ? [routeTile(route.data)] : []),
     ...(vault.data ? [vaultTile(vault.data)] : []),
   ];
 }
