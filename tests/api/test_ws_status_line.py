@@ -5,7 +5,7 @@ never a tool's name. The line is cleared when the turn ends."""
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.api.cloud_computers import name_cloud_computer
+from tests.api.cloud_computers import name_atlas_chrome, name_cloud_computer
 from tests.api.corrections_while_held import Handed, correct_while_held
 from tests.api.rpc import Json, Rpc
 from tests.api.test_ws_browser import PRICING, PRICING_SNAPSHOT
@@ -113,6 +113,29 @@ def test_handing_browsing_to_a_helper_reads_as_atlas_on_its_computer(
 
     assert lines([event for event in events if event.get("session_id") == session]) == [
         "is on its cloud computer",
+        None,
+    ]
+
+
+def test_handing_browsing_to_a_helper_in_atlas_chrome_reads_as_atlas_in_its_browser(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    name_atlas_chrome()
+    hand_off = {
+        "subagent_type": "computerUse",
+        "description": "Acme's pricing",
+        "prompt": "Open Acme's pricing",
+        "run_in_background": False,
+    }
+    fake_openai.reply(ToolCall("Task", hand_off, call_id="start"), when=chat)
+    fake_openai.reply("Status: done", when=in_computer_use)
+    fake_openai.fallback_reply("Done.", when=chat)
+    session = rpc.call("session.create")["session_id"]
+
+    events = rpc.submit(session, "Open Acme's pricing")
+
+    assert lines([event for event in events if event.get("session_id") == session]) == [
+        "is using its browser",
         None,
     ]
 

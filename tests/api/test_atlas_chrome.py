@@ -1,6 +1,7 @@
 """A self-hosted Atlas with Atlas's Chrome on the user's own computer and no cloud computer."""
 
 import threading
+from contextlib import closing
 from typing import Any
 
 import httpx
@@ -9,6 +10,8 @@ import pytest
 from atlas.api import screen_control
 from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.cloud_computer_types import Parked, ParkedField
+from atlas.store import screen_hand_overs
+from atlas.store.db import connect
 from tests.api.cloud_computers import name_atlas_chrome
 from tests.api.rpc import Rpc, RpcError
 from tests.api.test_ws_browser_hand_back import waiting_turn
@@ -28,7 +31,14 @@ from tests.waits import until
 
 PRICING = "https://acme.com/pricing"
 ROSAS_PROFILE = "https://www.linkedin.com/in/rosa-lima"
-_ITS_ROUTES = ("/browser/", "/parked/", "/tasks/", "/screen/take-over", "/screen/hand-back")
+_ITS_ROUTES = (
+    "/browser/",
+    "/parked/",
+    "/tasks/",
+    "/screen/show",
+    "/screen/take-over",
+    "/screen/hand-back",
+)
 
 
 class _AtlasChrome(FakeCloudComputer):
@@ -313,6 +323,112 @@ def test_a_look_from_before_the_user_took_the_browser_again_ends_nothing(
     assert not _closed_it(fake_openai), "a look from before the Take over ended the hand-over"
     assert rpc.call("screen.state", {"session_id": session})["holder"] == "rep"
     assert fake_cloud_computer.controls.holder_of(browser) == "rep"
+
+
+def test_show_opens_atlas_browser_for_the_user_to_watch_and_hands_nothing_over(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    fake_cloud_computer.page(PRICING, title="Acme pricing", snapshot="The Team plan is $40.")
+    session, _ = browse_heard(
+        fake_openai, rpc, "Open Acme's pricing", ToolCall("OpenUrl", {"url": PRICING})
+    )
+    [opened] = [r for r in fake_cloud_computer.requests if r.path == "/browser/navigate"]
+
+    shown = rpc.call("screen.show", {"session_id": session})
+
+    assert shown["holder"] == "atlas"
+    [asked] = [r for r in fake_cloud_computer.requests if r.path == "/screen/show"]
+    assert asked.body.get("task_id") == opened.body["task_id"]
+    assert fake_cloud_computer.controls.holder_of(asked.body.get("task_id")) == "atlas"
+    assert rpc.call("screen.state", {"session_id": session})["holder"] == "atlas"
+    assert "/screen/take-over" not in fake_cloud_computer.paths()
+
+
+def test_a_web_step_waiting_its_turn_in_atlas_chrome_names_atlas_browser(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    fake_cloud_computer.page(PRICING, title="Acme pricing", snapshot="The Team plan is $40.")
+    fake_cloud_computer.busy_next(2)
+
+    _, heard = browse_heard(
+        fake_openai, rpc, "Open Acme's pricing", ToolCall("OpenUrl", {"url": PRICING})
+    )
+
+    told = [e["payload"]["text"] for e in heard if e["type"] == "computer.update"]
+    assert told == ["Waiting for Atlas's browser…", "Using Atlas's browser"]
+
+
+def test_a_web_step_that_never_gets_its_turn_in_atlas_chrome_says_so_in_its_words(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    fake_cloud_computer.busy_next(1_000)
+    waiting = fake_cloud_computer.wait_hold = Hold()
+    start = {"subagent_type": "computerUse", "description": "Page", "prompt": "Open the pricing"}
+    fake_openai.reply(ToolCall("Task", start), when=_chat)
+    fake_openai.reply(ToolCall("OpenUrl", {"url": PRICING}, call_id="open"), when=in_computer_use)
+    fake_openai.reply("Status: blocked", when=in_computer_use)
+    fake_openai.fallback_reply("It's busy.", when=_chat)
+    session = rpc.call("session.create")["session_id"]
+    rpc.call("prompt.submit", {"session_id": session, "text": "Open Acme's pricing"})
+    waiting.wait_reached()
+
+    fake_cloud_computer.now += 121
+    waiting.release()
+
+    refused = until(lambda: _output_of(fake_openai, "open"))
+    assert refused["error"].startswith("Atlas's browser is still busy"), refused
+
+
+def _output_of(fake_openai: FakeOpenAI, call_id: str) -> dict[str, Any] | None:
+    try:
+        return tool_output(fake_openai, call_id)
+    except (StopIteration, KeyError, ValueError, AssertionError):
+        return None
+
+
+def test_a_hand_over_whose_service_lost_its_task_data_ends_as_a_closed_window(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: _AtlasChrome,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(screen_control, "CLOSED_WINDOW_LOOK_SECONDS", 0.05)
+    session, _, browser = _shown_for_its_ask(fake_openai, rpc, fake_cloud_computer, CLOSED)
+
+    fake_cloud_computer.controls.wipe(browser)
+
+    until(lambda: _closed_it(fake_openai))
+    assert rpc.call("screen.state", {"session_id": session})["holder"] == "atlas"
+
+
+def test_a_take_over_whose_answer_was_lost_still_hands_the_browser_over_the_service_gave(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    fake_cloud_computer.page(PRICING, title="Acme pricing", snapshot="Sign in to see prices.")
+    session, _ = browse_heard(
+        fake_openai, rpc, "Open Acme's pricing", ToolCall("OpenUrl", {"url": PRICING})
+    )
+    [opened] = [r for r in fake_cloud_computer.requests if r.path == "/browser/navigate"]
+    fake_cloud_computer.times_out_next("/screen/take-over")
+    fake_cloud_computer.controls.switch(opened.body["task_id"], "rep")
+
+    taken = rpc.call("screen.take_over", {"session_id": session})
+
+    assert taken["holder"] == "rep"
+    assert rpc.call("screen.state", {"session_id": session})["holder"] == "rep"
+
+
+def test_a_hand_over_left_held_from_before_ends_once_atlas_chrome_says_atlas_holds_it(
+    fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(screen_control, "CLOSED_WINDOW_LOOK_SECONDS", 0.05)
+    fake_openai.fallback_reply("Hello.", when=_chat)
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Hello")
+    with closing(connect()) as database:
+        screen_hand_overs.taken(database, session, "a-task-long-gone")
+
+    until(lambda: rpc.call("screen.state", {"session_id": session})["holder"] == "atlas")
 
 
 def _closed_it(fake_openai: FakeOpenAI) -> bool:

@@ -421,7 +421,7 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
                 taker = "rep" if path == "/screen/take-over" else "atlas"  # allow-word: rep
                 self.controls.switch(body.get("task_id"), taker)
                 return answer(200, self._control(body.get("task_id"))["control"])
-            case "/screen/control":
+            case "/screen/control" | "/screen/show":
                 return answer(200, self._control(body.get("task_id"))["control"])
             case "/screen/ticket":
                 if not self.has_screen:
