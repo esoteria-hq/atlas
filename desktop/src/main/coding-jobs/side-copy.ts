@@ -62,6 +62,16 @@ export async function chooseSideCopy(
   const common = found.code === 0 ? realOrNull(found.output.trim()) : null;
   if (common === null) throw refuse(`isn't a project git can read: ${found.output.trim()}`);
   if (shut(common)) throw refuse("keeps its git data in a folder Atlas never works in");
+  // The box keeps a job off the user's branches by their files in `refs` and `packed-refs`; git
+  // 2.45's reftable keeps every ref in shared tables, which a job either writes whole or can't
+  // commit at all.
+  const storage = await ports.run(`${GIT} config --get extensions.refStorage`, folder);
+  const format = storage.code === 0 ? storage.output.trim().toLowerCase() : "files";
+  if (format !== "files") {
+    throw refuse(
+      `keeps its branches in git's ${format} format, where Atlas can't keep a coding job from moving the branches the user has checked out`,
+    );
+  }
   const ref = params.starting_ref ?? "HEAD";
   const based = await ports.run(
     `${GIT} rev-parse --verify --quiet --end-of-options ${quoted(`${ref}^{commit}`)}`,
