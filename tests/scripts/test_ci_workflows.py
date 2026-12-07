@@ -632,6 +632,7 @@ def test_the_queue_calls_the_native_helper_workflow() -> None:
     assert call["uses"] == "./.github/workflows/helpers.yml"
     assert "needs" not in call
     assert "workflow_call" in triggers(workflow)
+    assert "push" not in triggers(workflow)
     assert set(jobs_of(workflow)) == {"mac", "windows", "windows-arm"}
 
 
