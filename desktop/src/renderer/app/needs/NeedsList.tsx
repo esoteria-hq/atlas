@@ -109,12 +109,17 @@ export const KIND_ICON: Record<NeedKind, IconName> = {
   unblock: "lock",
 };
 
-function useOpen(
-  items: readonly Need[],
-  picked: string | null,
-  fallback: Need | undefined,
-  movedAtPick: UserMove,
-) {
+function useOpen({
+  items,
+  picked,
+  fallback,
+  movedAtPick,
+}: {
+  items: readonly Need[];
+  picked: string | null;
+  fallback: Need | undefined;
+  movedAtPick: UserMove;
+}) {
   const moved = useUserMove();
   const movedTo = moved ? ownCard(items, moved) : undefined;
   const pickedNeed = items.find((need) => need.key === picked);
@@ -170,7 +175,12 @@ export function NeedsList({
   const ours = mine && mine.under === pickedFromOutside ? mine : null;
   const picked = ours ? ours.key : pickedFromOutside;
   const fallback = exactPick ? undefined : items[0];
-  const { need: opening, resting } = useOpen(items, picked, fallback, ours ? ours.moved : atRest);
+  const { need: opening, resting } = useOpen({
+    items,
+    picked,
+    fallback,
+    movedAtPick: ours ? ours.moved : atRest,
+  });
   const moved = useUserMove();
   const movedNow = useRef(moved);
   useEffect(() => {
