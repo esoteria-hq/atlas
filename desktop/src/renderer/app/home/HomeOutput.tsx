@@ -16,7 +16,7 @@ import { aboutWords } from "../../components/card-frame";
 import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { ReadFailed, Skeleton } from "../../components/page";
 import { clockIn, daysFrom } from "../../lib/time";
-import { useRepZone } from "../../api/settings";
+import { useRepZone, useTimeZone } from "../../api/settings";
 import { useNow } from "../../lib/use-now";
 import { bringOpenedIntoView } from "../shell/open-in-view";
 import { $comingBackTo } from "../shell/keep-place";
@@ -52,7 +52,8 @@ export function HomeOutput() {
   const navigator = useNavigator();
   const documents = useDocuments();
   const now = useNow(60_000);
-  const zone = useRepZone();
+  const timeZone = useTimeZone();
+  const zone = timeZone.data?.name;
   const today = (at: number) => daysFrom(at, now, zone) === 0;
   const cards = useExecutionCards();
   const unseen = useHomeResults();
@@ -63,7 +64,7 @@ export function HomeOutput() {
   const lowest = useShorterThan(640);
   const leaving = leavingFinding(useStore($whyDismissed));
   const findings = (
-    cards.data
+    cards.data && !timeZone.isPending
       ? foundToday(cards.data.cards, resultsOf(cards.data.cards), zone, new Date(now), leaving)
       : []
   ).filter((work) => !work.status_card && today(work.scheduled_at * 1000));
