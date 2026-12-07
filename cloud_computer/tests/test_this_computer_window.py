@@ -241,14 +241,19 @@ def test_a_take_over_pressed_while_a_closed_window_is_handed_back_leaves_the_use
         assert chrome_is_running(data_dir, "here"), "The new Take over shows no window."
 
 
+@pytest.mark.parametrize(
+    "close_the_window",
+    [close_the_window_as_the_user_does, quit_chrome_as_its_last_window_closes],
+)
 def test_a_closed_windows_hand_back_heard_after_a_new_take_over_leaves_that_window_alone(
     data_dir: Path,
     pages: str,
     recording_chrome: Path,
     a_screen: None,
     monkeypatch: pytest.MonkeyPatch,
+    close_the_window: Callable[[Path, str], None],
 ) -> None:
-    let_go = threading.Event()
+    closed, let_go, handed = threading.Event(), threading.Event(), threading.Event()
     when_closed = Browsers._hand_back_when_closed  # pyright: ignore[reportPrivateUsage] - the test holds the closed window's hand back back
 
     def late(browsers: Browsers, browser: Any, task_id: str | None) -> None:
@@ -256,8 +261,12 @@ def test_a_closed_windows_hand_back_heard_after_a_new_take_over_leaves_that_wind
         assert handing is not None
 
         async def after_the_take_over(*heard: Any) -> None:
+            closed.set()
             await asyncio.to_thread(let_go.wait, 60)
-            await handing(*heard)
+            try:
+                await handing(*heard)
+            finally:
+                handed.set()
 
         browsers.hand_back_on_close = after_the_take_over
         try:
@@ -269,12 +278,12 @@ def test_a_closed_windows_hand_back_heard_after_a_new_take_over_leaves_that_wind
     with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
         assert navigate(service, f"{pages}/pricing.html").status_code == 200
         assert service.post("/screen/take-over", json={"task_id": "here"}).status_code == 200
-        quit_chrome_as_its_last_window_closes(data_dir, "here")
-        until(lambda: not chrome_is_running(data_dir, "here"))
+        close_the_window(data_dir, "here")
+        assert closed.wait(30), "The closed window was never heard."
 
         taken = service.post("/screen/take-over", json={"task_id": "here"})
         let_go.set()
-        time.sleep(2)
+        assert handed.wait(60), "The closed window's hand back never ended."
 
         assert taken.status_code == 200, taken.text
         assert holder(service, "here") == "rep", (
