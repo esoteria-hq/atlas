@@ -4,18 +4,17 @@ for a name and how many times naming a session has failed (`harness.titles`)."""
 import sqlite3
 
 from atlas.store.db import transaction
-from atlas.store.sessions import REPS_CHAT
+from atlas.store.sessions import NOT_HIDDEN, REPS_CHAT, SHOWN
 
 UNNAMED = "(sessions.title_source IS NULL OR sessions.title_source = 'derived')"
-_SHOWN = "((active = 1 OR compacted = 1) AND summary = 0)"
 
 
 def users_words(connection: sqlite3.Connection, session_id: str, *, chars: int) -> str:
     """The user's messages in the session, oldest first, a blank line apart, cut to `chars`;
     empty when they wrote nothing but files. A hidden wake's words don't count."""
     rows = connection.execute(
-        f"SELECT content FROM messages WHERE session_id = ? AND role = 'user' AND {_SHOWN}"
-        " AND coalesce(json_extract(display_metadata, '$.hidden'), 0) = 0"
+        f"SELECT content FROM messages WHERE session_id = ? AND role = 'user' AND {SHOWN}"
+        f" AND {NOT_HIDDEN}"
         " ORDER BY id",
         (session_id,),
     ).fetchall()

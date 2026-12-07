@@ -19,8 +19,8 @@ in `model_subscription`;
 `vault._SEALED_IN`). The files in the profile's `credentials/` folder, the sign-ins' tokens and
 keys among them, are sealed under another key derived from `ATLAS_VAULT_KEY`, outside the
 database and the Vault's check (`integrations/tokens.py`,
-docs/adr/2026-12-04-sign-in-files-are-sealed-with-the-vault-key.md), so `opens` doesn't see
-them. One entry that
+docs/adr/2026-12-04-sign-in-files-are-sealed-with-the-vault-key.md), so `holds_sealed` doesn't
+count them. One entry that
 won't open is left out of `entries` and named by `unreadable` (by `login` and the changes,
 `EntryUnreadable`, a `NoSuchEntry`), for the user to remove in Settings › Vault.
 The entries' shapes and the vault tools' arguments are `atlas/vault_entries.py`, a leaf the store,

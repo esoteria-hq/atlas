@@ -78,7 +78,7 @@ export function RolodexPage() {
   const stopped = first?.first_fill.stopped_by ?? null;
 
   return (
-    <Page title="Rolodex" icon="people" measure="read">
+    <Page title="Rolodex" measure="read">
       {first?.counts.some((tab) => tab.count > 0) ? (
         <>
           <Everyone list={list} place={place} />

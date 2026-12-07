@@ -49,7 +49,6 @@ function Missing({ named }: { named: boolean }) {
   return (
     <Page
       title="Not in your Rolodex"
-      icon="people"
       measure="read"
       line={
         <AtlasLine
