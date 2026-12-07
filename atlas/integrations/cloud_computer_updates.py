@@ -66,11 +66,6 @@ class SessionUpdates:
             lifecycle=self._lifecycle,
         )
 
-    def held(self, task_id: str | None) -> Holder | None:
-        """Who holds `task_id`'s mouse and keyboard, and at which epoch, as the cloud computer last
-        said; None when it said nothing since the engine started."""
-        return self._holders.get(task_id)
-
     def holder(self, task_id: str | None) -> HeldBy:
         """Who holds `task_id`'s mouse and keyboard, as the cloud computer last said."""
         found = self._holders.get(task_id)
