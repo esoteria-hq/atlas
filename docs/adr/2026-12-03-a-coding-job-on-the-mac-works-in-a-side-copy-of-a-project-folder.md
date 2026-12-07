@@ -56,19 +56,36 @@ there down to a held branch, as a Linux box binds each onto itself.
 Amended on 7 Dec 2026, two edges left after the Linux box. **A lock a job left** blocked the user's
 git: a job that dies mid-write, or a hostile one, can leave `packed-refs.lock` (the user's `git
 pack-refs` and deleting a packed branch then fail), a branch's lock in `refs` (committing on it
-fails, the user's checked-out `main` too) or a `HEAD.lock`. After each turn, with nothing of the
-job running, the app removes each ref lock that wasn't there as the turn started (`clearLocksLeft`):
-`packed-refs.lock`, any in `refs`, and a capitalised one (`HEAD.lock`, `ORIG_HEAD.lock`) at the git
-folder's top or in a worktree's own folder. It waits until the lock is five seconds old and
-unchanged first: git holds a ref lock only while it writes and waits at most a second for another
-git's (`core.packedRefsTimeout`), so the user's git at work keeps its lock, and one there before
-the turn stays whatever its age. A lock the user's git can hold for long can't be told apart that
-way (git holds `index.lock` through the editor in `git commit -a`), so the box denies making the
+fails, the user's checked-out `main` too) or a `HEAD.lock`, and likewise a reflog's lock in
+`logs/` (a stash drop, a reflog expiry), `shallow.lock`, the commit-graph's lock or
+`objects/maintenance.lock`. After each turn, with nothing of the job running, the app removes
+each such lock that wasn't there as the turn started (`clearLocksLeft`): `packed-refs.lock`,
+`shallow.lock`, any in `refs` and `logs` (the git folder's and each worktree's own), a capitalised
+one (`HEAD.lock`, `ORIG_HEAD.lock`) at the git folder's top or in a worktree's own folder,
+`objects/info/commit-graph.lock`, `commit-graphs/commit-graph-chain.lock` and
+`objects/maintenance.lock`. Age alone can't tell the user's git at work: git holds a ref lock, its
+file closed, for as long as a hook of the user's runs (`reference-transaction`, measured 7 Dec
+2026: a user's commit whose hook slept 8 s lost `refs/heads/main.lock` to the first sweep and
+failed), through a reflog expiry and through `update-ref --stdin`. So the app removes a lock only
+while no process but Atlas's has its working folder or an open file in the project's checkout,
+its git folder or any of its worktrees' checkouts (`working.ts`: `/proc` on Linux, `lsof` on the
+Mac; about 16 ms over 641 processes on Linux), and only once the lock is five seconds old and
+stayed unchanged for a second it watched it. While anything works there it removes nothing and
+looks again 5 s later, twice as long each time up to 5 minutes, until it can, the job's next turn
+ends or Atlas starts again; a terminal left open in the project holds the sweep back as long.
+One there before the turn stays whatever its age. A lock the user's git can hold for long can't be
+told apart that way (git holds `index.lock` through the editor in `git commit -a`), so the box denies making the
 user's checkout's `index.lock`, the git folder's `config.lock` and another worktree's `index.lock`,
-none of which the job's git takes; `HEAD.lock` stays makeable, as gc's reflog expiry takes every
-worktree's. The locks there as the turn started are kept in the job's record (`turn_locks`), which
-the box can't write, until the sweep ends, so a turn cut short by Atlas quitting gets the same
-sweep as Atlas starts again; starting again twice ends as once. **A project in git's reftable format** (git 2.45 and later,
+none of which the job's git takes, and `shallow` and `shallow.lock`, which only a fetch changing
+the project's depth takes (measured with strace on git 2.43: `fetch --depth`, `--deepen`; a plain
+fetch in a full or a shallow project takes neither), so a full project never turns shallow under
+the user, as on Linux. `HEAD.lock`, the reflogs' locks and the commit-graph's stay makeable, as
+gc's reflog expiry, a stash drop and `commit-graph write` take them. A sweep's failure (a lock it
+can't remove) is logged and never holds the job's end. The locks there as the turn started are
+kept in the job's record (`turn_locks`), which the box can't write, until the sweep ends, so a
+turn cut short by Atlas quitting gets the same sweep as Atlas starts again; starting again twice
+ends as once. A later turn keeps the start an unswept turn noted, so its end sweeps both. **A
+project in git's reftable format** (git 2.45 and later,
 `extensions.refStorage = reftable`) keeps every ref in shared tables in `reftable/`, where the
 held-branch and `packed-refs` rules protect nothing. Measured with git 2.47.1 in the Linux box:
 with `reftable/` read-only the job's own commit fails (`reftable: transaction prepare: I/O error`),
@@ -95,8 +112,12 @@ user's checkout stays as it was.
   whose git keeps its refs in any format but files ("~/code/site keeps its branches in git's
   reftable format, where Atlas can't keep a coding job from moving the branches the user has
   checked out, so nothing started."), read from the project's config as text before git runs, so
-  a git older than 2.45, which reads no reftable project, says the same; any other project git
-  can't read is refused with git's reason on one line. git 2.47.1's `git refs migrate` refuses a project with worktrees
+  a git older than 2.45, which reads no reftable project, says the same. The config is read where
+  git finds it, following a `.git` that is a link or a `gitdir:` file and a config that is a link,
+  as git does (git 2.43 follows both and stops at the unknown extension, measured 7 Dec 2026); a
+  project whose config Atlas can't read is refused ("~/code/site keeps git settings Atlas can't
+  read, so nothing started."), never taken for plain files, and nothing the config names runs to
+  find out. Any other project git can't read is refused with git's reason on one line. git 2.47.1's `git refs migrate` refuses a project with worktrees
   (measured), so one can't turn reftable while a job's side copy is in it; a later git that
   allows it would find the job's next turn unguarded. A linked
   worktree of the user's own is taken: its project's git folder is what git names.
@@ -307,6 +328,11 @@ user's checkout stays as it was.
   `reftable/` like the rest, which held no branch.
 - **A lock the user's own git left before a turn stays**, as does one a job made in the last
   moments of a turn cut short by Atlas quitting; the user removes it as git's message says.
+- **A lock a job left stays while anything works in the project** (7 Dec 2026, above): a
+  terminal or an editor open in the checkout holds the sweep back, and the user's git on that
+  branch meets the lock until it's gone or they remove it as git's message says.
+- **A job can't change a project's depth on the Mac or on Linux:** `fetch --depth`, `--deepen`
+  and `--unshallow` fail in its box.
 - **Proven on a Mac only by CI:** `desktop/tests/main/coding-jobs-box-project.test.ts` holds the box
   to these rules (a commit, an amend, a reset, a stash, tags, branches made and moved, a rebase,
   an interactive rebase, `commit-graph write` and `git config` into the job's own settings

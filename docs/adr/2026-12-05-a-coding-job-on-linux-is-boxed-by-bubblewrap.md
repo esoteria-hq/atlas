@@ -150,10 +150,14 @@ rules do. The Linux box is shaped around that.
 
   A lock in `refs` does reach the project (measured 7 Dec 2026: `refs/heads/main.lock` made in
   the box stayed, which fails the user's next commit on `main`), as does one in the side copy's
-  own folder. After every turn, and as Atlas starts again for a turn its quitting cut short, the
-  app removes each ref lock the turn left (`clearLocksLeft`), once it is five seconds old and
-  unchanged, a lock there before the turn staying: the Mac side copy ADR (7 Dec 2026) says why
-  that age tells a job's from the user's git at work.
+  own folder, a reflog's in `logs` (a stash drop takes `logs/refs/stash.lock`) and
+  `objects/maintenance.lock` (a fetch's maintenance). `shallow.lock` lands in the throwaway C and
+  goes with the box, and the commit-graph's lock can't be made in the read-only `objects/info`.
+  After every turn, and as Atlas starts again for a turn its quitting cut short, the app removes
+  each lock the turn left (`clearLocksLeft`), a lock there before the turn staying, only while no
+  process works in the project and once the lock is five seconds old and unchanged: the Mac side
+  copy ADR (7 Dec 2026) says why age alone can't tell a job's from the user's git at work, and
+  when the sweep tries again.
 
   A Project folder in git's reftable format (git 2.45 and later) is refused at the start, on
   Linux as on the Mac. Measured with git 2.47.1: reftable leaves `refs/heads` a stub file, so
@@ -266,7 +270,8 @@ the job's environment (`boxEnvironment`'s git settings):
   git the user runs in their checkout meanwhile (switching to a branch that wasn't checked out
   as the box was made, then committing on it) appends that branch's reflog through it. The
   clearing after the turn removes it; only the Mac's box refuses making one. A ref lock a job
-  leaves in `refs` blocks the user's git on that branch the same way until the turn ends.
+  leaves in `refs` blocks the user's git on that branch the same way until the turn ends, and
+  after it for as long as any process (a terminal, an editor) works in the project.
 - **A branch checked out after the box is made isn't held** by that box; each of the app's git
   reads and each turn of the coding agent makes a new one.
 - **Not measured:** Claude Code rewriting `~/.claude.json` by renaming a file over it, which a
