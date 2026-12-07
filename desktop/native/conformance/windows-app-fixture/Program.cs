@@ -1,4 +1,4 @@
-// A throwaway app for the Windows app-* conformance checks: a field, a password, a button, a slow button, a long text, behind every other window.
+// A throwaway app for the Windows app-* conformance checks: a field, a password, a button, a slow button, a slow field, a long text, behind every other window.
 // It never activates, so the checks drive an app in the background as Atlas does; it prints "ready"
 // once its window is up and quits when stdin closes.
 using System.Drawing;
@@ -42,6 +42,10 @@ internal sealed class Fixture : Form
         var button = new Button { Text = "Count", Bounds = new Rectangle(340, 18, 100, 28) };
         button.Click += (_, _) => label.Text = $"Pressed {++presses}";
         var slow = new Button { Text = "Slow", Bounds = new Rectangle(20, 390, 100, 28) };
+        var patient = new PatientEdit(() => Volatile.Read(ref request))
+        {
+            AccessibleName = "Patient", Bounds = new Rectangle(340, 392, 280, 24),
+        };
         slow.Click += (_, _) =>
         {
             Thread.Sleep(1800);
@@ -72,7 +76,7 @@ internal sealed class Fixture : Form
             left.Text = $"Left position {GetScrollPos(text.Handle, 0)}";
         };
         watch.Start();
-        Controls.AddRange([field, secret, button, label, top, text, readOnly, disabledButton, left, slow, slowLabel]);
+        Controls.AddRange([field, secret, button, label, top, text, readOnly, disabledButton, left, slow, slowLabel, patient]);
     }
 
     protected override bool ShowWithoutActivation => true;
@@ -149,4 +153,25 @@ internal sealed class DelayedEdit : TextBox
         }
         base.WndProc(ref message);
     }
+}
+
+// During an app-type, answers each text or selection message another process sends only after a
+// while, and the readback after an insertion longest: every wait an insertion makes, each slow.
+internal sealed class PatientEdit(Func<string> request) : TextBox
+{
+    private bool inserted;
+
+    protected override void WndProc(ref Message message)
+    {
+        if (InSendMessage() && request().EndsWith(": app-type"))
+        {
+            if (message.Msg == 0x00C2) inserted = true;
+            if (message.Msg is 0x000D or 0x000E or 0x00B0 or 0x00B1 or 0x00C2)
+                Thread.Sleep(message.Msg == 0x000D && inserted ? 1900 : 450);
+        }
+        base.WndProc(ref message);
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool InSendMessage();
 }

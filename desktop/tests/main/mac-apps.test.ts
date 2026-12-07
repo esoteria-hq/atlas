@@ -245,6 +245,17 @@ describe("Apps on this computer", () => {
     for (const refused of [elevated, modifiers, stuck])
       expect(refused.message).not.toContain("System Settings");
   });
+
+  it("says a readback that differs in words that fit a click or a scroll, not only a field", async () => {
+    const { helper } = aHelper(() => ({ ok: false, error: "not_confirmed" }));
+    const answer = answerer(() => ["mac_apps"], macApps(helper));
+
+    const clicked = await refusedWith(answer(CLICK));
+
+    expect(clicked.code).toBe("failed");
+    expect(clicked.message).not.toContain("field");
+    expect(clicked.message).toContain("look before trying again");
+  });
 });
 
 function appCommandErrors(): string[] {
