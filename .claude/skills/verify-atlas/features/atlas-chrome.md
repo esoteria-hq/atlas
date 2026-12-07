@@ -92,6 +92,17 @@ its tabs over its own debugging port (`DevToolsActivePort` in the task's `browse
 whole screen. `chrome-entry`, `chrome-show` and the closed window driven 2026-12-07 this way:
 runs `2026-12-06-20-43-01-98665` (main) and `2026-12-06-21-04-40-41229` (after).
 
+In the Linux verify container, off the developer's screen: `infra/verify-linux/verify up`, then
+in it (`verify exec`) Playwright's Chromium (`node desktop/node_modules/playwright-core/cli.js
+install chromium`, behind a wrapper adding `--no-sandbox`, as the container runs as root), the
+service from `cloud_computer` synced into its own environment (`UV_PROJECT_ENVIRONMENT` outside
+the engine's), `atlas chrome set-up`, and an engine on the run's port whose scripted model hands
+each chat one `OpenUrl` of `https://example.com/` to the computerUse Subagent (scripted: real
+engine, service, Chrome and UI). There Chrome quits as its last window closes, as on Linux and
+Windows, so closing every page over its debugging port is the user closing the window.
+`chrome-entry`, `chrome-show` and the closed window driven 2026-12-07 this way: runs
+`2026-12-07-10-00-15-35` (main) and `2026-12-07-10-25-45-34` (after).
+
 `chrome-gives-back` driven 2026-12-01 in the Tester's systemd container with Google
 Chrome, the app on run `2026-12-01-03-04-22-7647`; main kept 48 processes (4.1 GB summed RSS) and
 every profile for the eleven minutes.
