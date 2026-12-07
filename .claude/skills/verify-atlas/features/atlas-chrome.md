@@ -81,8 +81,10 @@ key, WebSearch and WebFetch go through it.
   number typed in the picture was read back by Atlas after `Hand back`; `Open in a window` opened
   `httpbin.org/forms/post - Google Chrome for Testing` (`xwininfo`), gone after `Hand back`; the
   pane closed, the task's Chrome closed 65 s later, and the pane reopened on the page with the
-  typed number. The `Opening Atlas's browser…` state wasn't caught: the entry showed only once
-  that Chrome was up.
+  typed number. Run `2026-12-07-22-07-56-1610499`: a pane opened at once on a chat whose Chrome
+  had closed showed the page live from the first look; with the pane open and a task running, the
+  task's Chrome killed (`pkill -f 'atlas-chrome/tasks/.*browser-profile'`), the page area said
+  `Opening Atlas's browser…`, then the page came back and Atlas finished.
 - `chrome-show`: at the foot's end, `Open in a window` (its reason, `For dropdowns, autofill or
   file pickers`, as its title);
   pressed, it takes over and a visible Chrome window opens on the task's page alone, in front,
