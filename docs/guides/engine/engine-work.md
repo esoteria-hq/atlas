@@ -61,7 +61,7 @@ The engine's services and its own work: concerns and what each needs, one-off ta
   second (`api.engine_clock`); under the engine's loop supervision, `api.background_loops`, a run
   ending counts as a pass), which `atlas worker` leaves alone:
   `link.purchases` (`docs/adr/2026-10-12-the-engine-runs-the-link-purchases-job.md`), resting
-  (next run 9999-12-31, `store.purchases.RESTING`) until `RequestCardPurchase` makes it due, woken at start
+  (next run 9999-12-31, `store.jobs.NEVER`) until `RequestCardPurchase` makes it due, woken at start
   while a Link purchase waits; it follows Link purchases only (a Ramp purchase is paid by its
   Approve). `calendar.offers` (`atlas.api.offer_replies`) is the engine's too, every 15 minutes
   while an offer of times is open and resting otherwise: it proposes the booking card when the
@@ -71,7 +71,7 @@ The engine's services and its own work: concerns and what each needs, one-off ta
   times, a split, no answer about the times) and following that can't go on (a time past, a
   thread unread for a day, 14 days unpicked) make the offer's stuck card. A kind that follows one thing each is a `proactive.jobs.RowJobKind`: a job row of its
   own for each thing, added as the thing begins (`store.jobs.add_job`), its run handed its job's
-  id and saying itself when it runs next (`store.jobs.run_at`, `RESTING`). The engine's
+  id and saying itself when it runs next (`store.jobs.run_at`, `NEVER`). The engine's
   `atlas_mailboxes.renewal:<order>` is one, a row for each placed Atlas mailbox order (Atlas
   balance, `docs/guides/engine/atlas-balance.md`). The hourly memory upkeep (`memory.upkeep`), the weekly skill review
   (`skill.review`) and the weekly Lessons review (`lessons.review`, `atlas.api.lessons_review`) are

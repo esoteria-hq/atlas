@@ -108,7 +108,7 @@ def filter_draft(
         said = as_you(held.why, on_a_page=True).rstrip(".") if held.why else ""
         why = f" {said[:1].upper()}{said[1:]}." if said else ""
         refused = f"{held.name} is left out of every draft.{why} Atlas won't draft to them."
-        if held.by != "them":
+        if held.user_can_lift:
             first = held.name.split()[0]
             refused += f" You can change it by telling Atlas to write to {first} again."
         return refused

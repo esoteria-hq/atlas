@@ -10,7 +10,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
@@ -25,6 +25,8 @@ from atlas.integrations.crm_types import (
     CrmRecord,
     Outcome,
     ReadIn,
+    amount_of,
+    day_of,
     ladder_stage,
 )
 from atlas.integrations.json_shapes import json_list, json_object
@@ -359,7 +361,7 @@ def _deal(found: dict[str, Any], text: _Text, rep_owns: bool, changed: float) ->
         stage_label=stage,
         amount=_amount(found.get("Amount")),
         currency="",
-        close_date=text("CloseDate"),
+        close_date=day_of(text("CloseDate")),
         people=tuple(dict.fromkeys(p for p in people if p)),
         companies=(account,) if account else (),
         rep_owns=rep_owns,
@@ -478,13 +480,9 @@ def _addresses(value: str) -> tuple[MailAddress, ...]:
     return tuple(MailAddress(address, "") for address in found if "@" in address)
 
 
-def _amount(value: object) -> str:
-    if not isinstance(value, int | float | str) or value == "":
-        return ""
-    try:
-        return format(Decimal(str(value)).normalize(), "f")
-    except InvalidOperation:
-        return ""
+def _amount(value: object) -> Decimal | None:
+    amount = amount_of(value)
+    return None if amount is None else amount.normalize()
 
 
 def _seconds(value: str) -> float | None:
