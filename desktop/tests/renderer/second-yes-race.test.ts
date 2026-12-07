@@ -1,8 +1,6 @@
 // A second yes landing after its card changed but before the card has closed its question: the
 // window's own check refuses it, so a yes confirms only the card as it was asked about.
 import { afterEach, describe, expect, it } from "vitest";
-import type { ComposeAppActResult } from "../../src/contract/generated";
-import { heardInAtlas } from "../../src/renderer/app/shell/heard";
 import {
   $heard,
   type Actable,
@@ -12,29 +10,9 @@ import {
   forgetVoice,
   unlight,
 } from "../../src/renderer/store/voice";
+import { POST, readAs, sayToLit } from "./said-to-lit-card";
 
 const CARD = "card-post";
-
-const POST: Actable = {
-  draft: true,
-  clickOnly: false,
-  yes: "Posting",
-  yesWord: "Post",
-  putsAside: true,
-  kind: "slack.send",
-  summary: "Post in #launch",
-  rule: { question: "Post it in #launch?", waitMs: 30_000 },
-  revision: 1,
-};
-
-const YES: ComposeAppActResult = {
-  verb: "approve",
-  phrase_ids: [],
-  words: null,
-  amount: null,
-  currency: null,
-  book: null,
-};
 
 function askedAbout(card: Actable) {
   addActable(CARD, card);
@@ -48,17 +26,7 @@ function askedAbout(card: Actable) {
   });
 }
 
-const sayYes = () =>
-  heardInAtlas(
-    { words: "yes", dropped: () => false },
-    {
-      read: async () => YES,
-      drafts: () => [],
-      page: () => "Needs you",
-      newChat: () => false,
-      litAtKeyDown: () => CARD,
-    },
-  );
+const sayYes = () => sayToLit(CARD, "yes", async () => readAs("approve"));
 
 afterEach(() => forgetVoice());
 

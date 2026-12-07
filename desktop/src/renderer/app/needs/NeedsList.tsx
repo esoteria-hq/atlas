@@ -178,7 +178,7 @@ export function NeedsList({
   const open = shutNow || elsewhere ? undefined : opening;
   const openAt = useRef<HTMLDivElement>(null);
   useCardSeen(openAt, open ? seenOf(open) : NOTHING_SEEN);
-  const [closing, setClosing] = useState<{ key: string; press: PressNote } | null>(null);
+  const [closing, setClosing] = useState<string | null>(null);
   // Tried from React's commit and then each frame for a second: a frame before React draws the row
   // finds nothing to focus.
   const focusNext = useRef<FocusWanted>(null);
@@ -275,13 +275,15 @@ export function NeedsList({
   });
   const firstShutKey = firstShut?.key;
   useEffect(() => offerFirst(), [onShut, firstShutKey]);
-  const closed = (need: Need, press: PressNote) => {
+  const closedBy = useRef<PressNote | null>(null);
+  const closed = (need: Need) => {
     setClosing(null);
     leave();
     const restsOn = items.find((one) => one.key === pickedFromOutside) ?? items[0];
     const card = document.querySelector<HTMLElement>(`[data-need="${CSS.escape(need.key)}"]`);
     const wasAt = card?.getBoundingClientRect().top ?? null;
-    watchFocus({ key: need.key, to: "row", wasAt }, press);
+    watchFocus({ key: need.key, to: "row", wasAt }, closedBy.current ?? notePress());
+    closedBy.current = null;
     if (startShut || need.key === restsOn?.key)
       setShut({ moved: latestMove(), picked: pickedFromOutside });
     else {
@@ -294,14 +296,14 @@ export function NeedsList({
     }
   };
   const close = (need: Need) => () => {
-    const press = notePress();
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) closed(need, press);
-    else setClosing({ key: need.key, press });
+    closedBy.current = notePress();
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) closed(need);
+    else setClosing(need.key);
   };
-  const closeLater = useEffectEvent(({ key, press }: { key: string; press: PressNote }) => {
+  const closeLater = useEffectEvent((key: string) => {
     const going = items.find((need) => need.key === key);
     if (!going) return;
-    return after(CLOSE_MS, () => closed(going, press));
+    return after(CLOSE_MS, () => closed(going));
   });
   useEffect(() => (closing ? closeLater(closing) : undefined), [closing]);
   const opened = (need: Need) => (
@@ -312,7 +314,7 @@ export function NeedsList({
         {...listKey(need.key)}
         className={cn(
           "flex flex-col gap-3 motion-reduce:animate-none has-[.dotlight]:my-2",
-          closing?.key === need.key ? "animate-close" : "animate-open",
+          closing === need.key ? "animate-close" : "animate-open",
         )}
       >
         <RovingCards value>

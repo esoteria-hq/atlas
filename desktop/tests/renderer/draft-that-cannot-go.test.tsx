@@ -1,12 +1,13 @@
 // A draft that cannot go says so before the yes: Reconnect is its main key, and no yes is drawn or
 // heard.
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
+import { UNDO_MS } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
 import { openMainWindow, railTo, cardOf } from "./open-main-window";
-import { engineDoes, messageBox } from "./open-session";
+import { engineDoes, messageBox, wait } from "./open-session";
 
 const ACCOUNT = "dana@northwind.io";
 
@@ -58,6 +59,8 @@ async function openPost(lost: boolean) {
   const card = await screen.findByRole("region", { name: cardOf(POST.summary) });
   return { engine, page, card };
 }
+
+afterEach(() => void vi.useRealTimers());
 
 const keysOf = (card: HTMLElement) =>
   within(card)
@@ -118,6 +121,7 @@ describe("a draft whose connection is lost", () => {
   });
 
   it("in a chat keeps its Post key, but never prints or hears its Post", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const engine = slackRun({ lost: true });
     engine.cards.delete(POST.id);
     const page = await openMainWindow({ engine });
@@ -141,6 +145,11 @@ describe("a draft whose connection is lost", () => {
       kind: "refused",
       notice: "Reconnect Slack first.",
     });
+    for (const words of ["post", "post it", "go ahead and post it"]) {
+      engine.reader.fits(words, "Post");
+      expect((await page.say(words, undefined, false)).kind).not.toBe("acted");
+    }
+    await wait(UNDO_MS);
     expect(engine.requests.filter((request) => request.method === "approval.decide")).toEqual([]);
   });
 

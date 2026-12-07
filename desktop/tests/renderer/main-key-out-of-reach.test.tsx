@@ -2,6 +2,7 @@
 // once Atlas is back.
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { SAY_OUT_OF_REACH_MS } from "../../src/renderer/store/reach";
 import { FakeEngine } from "./fake-engine";
 import { cardOf, openMainWindow, signIn } from "./open-main-window";
 import { wait } from "./open-session";
@@ -25,7 +26,7 @@ it("pressed while Atlas is out of reach, the yes goes neither then nor once Atla
   signIn.verdict = "unreachable";
   engine.refusing = true;
   await act(async () => engine.drop());
-  await wait(2_500);
+  await wait(SAY_OUT_OF_REACH_MS);
   expect(send()).toBeDisabled();
   fireEvent.click(send());
   fireEvent.keyDown(send(), { key: "Enter", metaKey: true });

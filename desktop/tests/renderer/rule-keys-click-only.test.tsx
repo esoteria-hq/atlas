@@ -1,10 +1,11 @@
 // Always allow and Never change what Atlas does from then on: only a click saves either, never the
 // user's voice, on a held action's card and on an Auto Review card.
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard, AutoReviewBlock } from "../../src/contract/generated";
+import { UNDO_MS } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
-import { engineDoes, messageBox } from "./open-session";
+import { engineDoes, messageBox, wait } from "./open-session";
 import { cardOf, openMainWindow, pickMore } from "./open-main-window";
 import { EMAIL } from "./spoken-cards";
 
@@ -38,7 +39,16 @@ const REVIEWED: ApprovalCard = {
   yes_word: "Allow once",
 };
 
-const SAID = ["Always allow", "always allow it", "Never", "never allow it", "never"];
+const SAID = [
+  ["Always allow", "Always allow"],
+  ["always allow it", "Always allow"],
+  ["Never", "Never"],
+  ["never allow it", "Never"],
+  ["never", "Never"],
+] as const;
+
+beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }));
+afterEach(() => void vi.useRealTimers());
 
 const ruleDecisions = (engine: FakeEngine) =>
   engine.decisions.filter((d) => d.decision === "always_allow" || d.decision === "never");
@@ -86,7 +96,11 @@ describe.each([
     expect(sayLine(card)).toMatch(/and say/);
     expect(sayLine(card)).not.toMatch(/Always|Never/);
 
-    for (const words of SAID) await say(words);
+    for (const [words, key] of SAID) {
+      engine.reader.fits(words, key);
+      expect((await say(words, undefined, false)).kind).not.toBe("acted");
+    }
+    await wait(UNDO_MS);
 
     expect(ruleDecisions(engine)).toEqual([]);
   });

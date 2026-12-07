@@ -3,12 +3,13 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setPressUndoMs, undoHeard } from "../../src/renderer/store/voice";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import type { MainWindowPage } from "../../src/preload/bridge";
 import { FakeEngine } from "./fake-engine";
 import { atlasWork } from "./fake-atlas-work";
 import { moreItems, openCard, openMainWindow, pickMore, railTo, rowOf } from "./open-main-window";
+import { wait } from "./open-session";
 import {
   NOW,
   INVITE,
@@ -494,6 +495,8 @@ describe("an email's yes", () => {
 });
 
 describe("a card with the user's edits in it", () => {
+  afterEach(() => void vi.useRealTimers());
+
   it("is held as the user's while it has their edits, and let go once they take them back", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { engine } = await openApprovals();
@@ -541,12 +544,9 @@ describe("a card with the user's edits in it", () => {
     await user.type(within(email).getByRole("textbox", { name: "Body" }), "!");
     await waitFor(() => expect(engine.editing).toHaveLength(1));
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(engine.editingHoldSeconds * 1000 - 1_000);
-    });
+    await wait(engine.editingHoldSeconds * 1000 - 1_000);
 
     expect(engine.editing.filter((said) => said.editing).length).toBeGreaterThanOrEqual(3);
-    vi.useRealTimers();
   });
 });
 

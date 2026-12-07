@@ -4,10 +4,11 @@
 // with the lookalike warning under it and Don't allow · Allow; once answered it shows the fill's
 // row, or shrinks to its settled line.
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import type { SavedLoginRow } from "../../src/contract/generated";
+import { UNDO_MS } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
-import { engineDoes, openSessionPage } from "./open-session";
+import { engineDoes, openSessionPage, wait } from "./open-session";
 
 const EMAIL = "dana@acme-widgets.example";
 const WARNING =
@@ -32,6 +33,8 @@ const ASKING = (sessionId: string): Omit<SavedLoginRow, "asked_at"> => ({
   saved_for: ["https://app.acme-widgets.example", "https://acme-widgets.example"],
   state: "asking",
 });
+
+afterEach(() => void vi.useRealTimers());
 
 async function filling(engine: FakeEngine, row = FILLING) {
   const opened = await openSessionPage(engine);
@@ -108,6 +111,7 @@ it("a new website asks first, with the lookalike warning under the card", async 
 });
 
 it("a new website's Allow is a click only: no words are offered or taken for it", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();
   const { compose } = await filling(engine, ASKING);
   const card = await screen.findByRole("region", {
@@ -115,8 +119,17 @@ it("a new website's Allow is a click only: no words are offered or taken for it"
   });
   expect(card.querySelector("[data-card-say]")?.textContent ?? "").toBe("");
 
-  for (const words of ["Allow", "allow it", "yes", "Don't allow"])
-    await act(async () => void (await compose.say(words, { confirm: false })));
+  for (const [words, key] of [
+    ["Allow", "Allow"],
+    ["allow it", "Allow"],
+    ["yes", "Allow"],
+    ["Don't allow", "Don't allow"],
+  ] as const) {
+    engine.reader.fits(words, key);
+    const heard = await act(() => compose.say(words, { confirm: false }));
+    expect(heard.kind).not.toBe("acted");
+  }
+  await wait(UNDO_MS);
 
   expect(engine.savedLogins.pressed).toEqual([]);
   expect(within(card).getByRole("button", { name: "Allow" })).toBeEnabled();

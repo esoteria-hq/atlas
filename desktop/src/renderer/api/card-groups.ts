@@ -168,9 +168,6 @@ export interface LightMoves {
   picked: { group: string; at: string | null; aims: number } | null;
 }
 
-/** Who holds a chat's light: a group the user picked, until they aim at anything; else a waiting
- * card they aimed at since the newest thing arrived (the same card again counts); else the newest
- * waiting thing. */
 export function lightOwner(
   { newest, singles, groups }: ReturnType<typeof chatWaiting>,
   { target, aims, arrival, picked }: LightMoves,

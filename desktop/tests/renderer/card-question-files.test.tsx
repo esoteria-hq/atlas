@@ -1,9 +1,9 @@
 // Files on a card's question from Atlas's own work: sent with the answer, kept over a reload, taken
 // back.
-import type { UseQueryResult } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, renderHook, screen, within, waitFor } from "@testing-library/react";
-import { expect, it } from "vitest";
-import type { MessageFileView, TaskQuestionsResult, TaskView } from "../../src/contract/generated";
+import { expect, it, vi } from "vitest";
+import { EngineClient } from "../../src/shared/engine-client";
 import { EngineContext } from "../../src/renderer/api/engine-context";
 import { useQuestionFiles } from "../../src/renderer/app/cards/QuestionFiles";
 import { messageFile } from "../../src/renderer/store/chat-files";
@@ -147,25 +147,64 @@ it("takes a file back from a card question before the answer goes", async () => 
 });
 
 it("a file taken back stays gone when a read from before the Remove answers after it", async () => {
+  const engine = new FakeEngine();
+  const { task } = pricingQuestion(engine);
   const kept = { id: "mf-kept", name: "pricing.txt", size: 8, media_type: "text/plain" };
   const wrong = { id: "mf-wrong", name: "old-pricing.txt", size: 8, media_type: "text/plain" };
-  const read = (files: MessageFileView[]) =>
-    ({
-      data: { question_id: "pricing-question", accepts_files: true, files, questions: [] },
-      refetch: async () => undefined,
-    }) as unknown as UseQueryResult<TaskQuestionsResult>;
-  const engine = { once: async () => ({ removed: true }) };
-  const task = { id: "pilot-file", session_id: "job-pilot-file" } as TaskView;
-  const { result, rerender } = renderHook(({ asked }) => useQuestionFiles(task, asked), {
-    initialProps: { asked: read([kept, wrong]) },
-    wrapper: ({ children }) => <EngineContext value={engine as never}>{children}</EngineContext>,
+  const held: (() => void)[] = [];
+  let reads = 0;
+  engine.handlers["task.questions"] = (_params, { answer }) => {
+    const both = () =>
+      answer({
+        question_id: "pricing-question",
+        accepts_files: true,
+        files: [kept, wrong],
+        questions: [],
+      });
+    reads += 1;
+    if (reads === 1) both();
+    else held.push(both);
+  };
+  engine.handlers["message_file.remove"] = (_params, { answer }) => answer({ removed: true });
+  vi.stubGlobal("WebSocket", engine.WebSocket);
+  const client = new EngineClient({
+    address: async () => ({ url: "ws://engine.test/ws", token: "test" }),
   });
+  client.start();
+  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { result, rerender, unmount } = renderHook(
+    () => {
+      const asked = useQuery({
+        queryKey: ["task-questions", task.id],
+        queryFn: () => client.request("task.questions", { task_id: task.id }),
+      });
+      return { asked, files: useQuestionFiles(task, asked) };
+    },
+    {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={queries}>
+          <EngineContext value={client}>{children}</EngineContext>
+        </QueryClientProvider>
+      ),
+    },
+  );
+  try {
+    await waitFor(() => expect(result.current.files.files).toHaveLength(2));
 
-  await act(() => result.current.remove(messageFile(wrong)));
-  rerender({ asked: read([kept, wrong]) });
+    void act(() => void result.current.asked.refetch());
+    await waitFor(() => expect(held).toHaveLength(1));
+    await act(() => result.current.files.remove(messageFile(wrong)));
+    await act(async () => held.splice(0).forEach((answer) => answer()));
+    await waitFor(() => expect(queries.isFetching()).toBe(0));
+    rerender();
 
-  expect(result.current.files.map((file) => file.name)).toEqual(["pricing.txt"]);
-  expect(result.current.ids).toEqual(["mf-kept"]);
+    expect(result.current.files.files.map((file) => file.name)).toEqual(["pricing.txt"]);
+    expect(result.current.files.ids).toEqual(["mf-kept"]);
+  } finally {
+    unmount();
+    client.close();
+    vi.unstubAllGlobals();
+  }
 });
 
 it("a card question Atlas asks as a choice offers no files: only one asked for a file does", async () => {
