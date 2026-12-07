@@ -172,11 +172,11 @@ class RequireProfileToken:
     (`atlas.api.sign_ins`, `atlas.api.admin_links`). Linear event POSTs are separately verified
     by `atlas.api.linear_events` before any receipt or execution."""
 
-    # real clock: paces only how often the log names a refusal
     def __init__(
         self,
         app: ASGIApp,
         sockets: OpenSockets | None = None,
+        # real clock: paces only how often the log names a refusal
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.app = app

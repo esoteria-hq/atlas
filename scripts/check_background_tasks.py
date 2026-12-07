@@ -35,6 +35,7 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
     ("atlas/harness/claude_turns.py", "_Turn.events"): (1, _AWAITED),
     ("atlas/devices/devices.py", "_within"): (2, _AWAITED),
     ("atlas/proactive/worker.py", "Worker._run_held"): (2, _AWAITED),
+    # docs/adr/2026-12-07-ending-the-engines-token-closes-the-sockets-it-opened.md
     ("atlas/api/auth.py", "OpenSockets.carry.<locals>.receiving"): (2, _AWAITED),
     # Each cadence's page looks, a task group the page-change Loop concern awaits.
     ("atlas/api/page_changes.py", "PageChanges.follow"): (2, _AWAITED),
@@ -50,6 +51,7 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
     ("atlas/api/financial.py", "recover"): (1, "the loop's own, cancelled when its run ends"),
     # One connection's pumps.
     ("atlas/api/ws.py", "websocket_router.<locals>.websocket"): (1, _SOCKET),
+    # docs/adr/2026-12-07-ending-the-engines-token-closes-the-sockets-it-opened.md
     ("atlas/api/auth.py", "OpenSockets.carry"): (1, "the close a socket gets when its token ends"),
     ("atlas/api/screen_ws.py", "_pump"): (2, _SOCKET),
     ("atlas/api/mac_route_ws.py", "MacRouteRelay.carry"): (4, _SOCKET),
