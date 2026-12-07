@@ -73,7 +73,10 @@ export async function appUpdateScene(change, ipcMain, require) {
   if (change.state === null) {
     kept.scene = null;
     handlers.set(CHANNEL, kept.own);
-    const own = await kept.own();
+    // Main answers only Atlas's own page in a window's top frame, so the ask comes from one.
+    const [window] = BrowserWindow.getAllWindows();
+    if (!window) throw new Error("the app has no window to ask its update state from");
+    const own = await kept.own({ sender: window.webContents, senderFrame: window.webContents.mainFrame });
     for (const send of kept.sends.values()) send(CHANNEL, own);
     return own.phase;
   }

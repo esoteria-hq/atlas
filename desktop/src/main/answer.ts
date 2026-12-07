@@ -200,19 +200,23 @@ function register(channel: Channel, handler: Handler): void {
     return given;
   };
   const refused = `"${channel.channel}" answers only Atlas's own page`;
+  // A call with no event at all, from a tool reaching into main's handlers, is refused too.
   switch (channel.kind) {
     case "invoke":
-      ipcMain.handle(channel.channel, (event, ...args: unknown[]) => {
-        if (!fromAtlas(event)) throw new Error(refused);
-        return call(event, ...args);
-      });
+      ipcMain.handle(
+        channel.channel,
+        (event: IpcMainInvokeEvent | undefined, ...args: unknown[]) => {
+          if (!event || !fromAtlas(event)) throw new Error(refused);
+          return call(event, ...args);
+        },
+      );
       return;
     case "send":
-      ipcMain.on(channel.channel, (event, ...args: unknown[]) => {
-        if (fromAtlas(event)) call(event, ...args);
+      ipcMain.on(channel.channel, (event: IpcMainEvent | undefined, ...args: unknown[]) => {
+        if (event && fromAtlas(event)) call(event, ...args);
         else
           console.warn(
-            `[main] ${refused}: a call from ${event.senderFrame?.url ?? "a gone frame"} was dropped`,
+            `[main] ${refused}: a call from ${event?.senderFrame?.url ?? "a gone frame"} was dropped`,
           );
       });
       return;
