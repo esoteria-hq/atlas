@@ -20,6 +20,7 @@ from atlas.api.contracts.routines import RoutineActionParams
 from atlas.api.live_sessions import LiveSessions
 from atlas.api.task_cleanup import forget_session
 from atlas.connections.reach import Using
+from atlas.harness import plan_sign_outs
 from atlas.memory import forget as memory_forget
 from atlas.memory import your_voice
 from atlas.proactive.schedules import clock_zone
@@ -111,7 +112,10 @@ async def _forget(engine: Engine, *, next_tester: bool) -> RepForgetResult:
         now=now,
         today=datetime.fromtimestamp(now, ZoneInfo(clock_zone(None))).date(),
         profile=config.profile_name(),
-        also=forget_for_next_tester.FORGETTING if next_tester else (),
+        also=(
+            *plan_sign_outs.FORGETTING,
+            *(forget_for_next_tester.FORGETTING if next_tester else ()),
+        ),
     )
     engine.agent.rebuild_prompts()
     try:

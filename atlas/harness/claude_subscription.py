@@ -275,6 +275,16 @@ async def program(sign_in: ClaudeSignIn) -> Found:
     return PlanAccount(email if isinstance(email, str) and email else None, plan_words(status))
 
 
+async def sign_out_for_atlas() -> None:
+    """Claude Code signed out of Atlas's own folder, as Forget everything does; the login the
+    user's terminal uses stays."""
+    claude = users_claude()
+    if claude is not None:
+        await subscription_choice.sign_out(
+            [str(claude), "auth", "logout"], _own_environment("atlas")
+        )
+
+
 # How `claude auth status` names a sign-in to a Claude plan: its own, or CLAUDE_CODE_OAUTH_TOKEN's.
 _ON_THE_PLAN = ("claude.ai", "oauth_token")
 # Claude's plans as Anthropic sells them, by `claude auth status`'s `subscriptionType`, and the

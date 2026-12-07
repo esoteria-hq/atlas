@@ -3,8 +3,12 @@
 See docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md and
 docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md."""
 
+import asyncio
+import logging
 import sqlite3
+from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 from atlas import config
@@ -13,6 +17,9 @@ from atlas.store.model_keys import SubscriptionName
 
 if TYPE_CHECKING:
     from atlas.harness.openai_transport import ModelRequest
+
+logger = logging.getLogger(__name__)
+_SIGN_OUT_SECONDS = 30.0
 
 # A subscription's program on the engine's computer: not installed, installed but not signed in to
 # the plan (a key's sign-in counts as not), or signed in to it.
@@ -36,6 +43,33 @@ type Found = Literal["missing", "signed-out"] | PlanAccount
 
 def state(found: Found) -> Program:
     return "signed-in" if isinstance(found, PlanAccount) else found
+
+
+async def sign_out(argv: list[str], environment: Mapping[str, str]) -> None:
+    """Runs a program's own sign-out; one that fails or hangs is logged and left, since Forget
+    everything deletes its folder next."""
+    try:
+        program = await asyncio.create_subprocess_exec(
+            *argv,
+            stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
+            env=dict(environment),
+            cwd=Path.home(),
+        )
+    except OSError as error:
+        logger.warning("%s's sign-out didn't start: %s", Path(argv[0]).name, error)
+        return
+    try:
+        async with asyncio.timeout(_SIGN_OUT_SECONDS):
+            ended = await program.wait()
+    except TimeoutError:
+        program.kill()
+        await program.wait()
+        logger.warning("%s's sign-out didn't end in time", Path(argv[0]).name)
+        return
+    if ended != 0:
+        logger.warning("%s's sign-out ended with %s", Path(argv[0]).name, ended)
 
 
 # The model choices in the profile's config.yaml that run chat turns on a subscription.

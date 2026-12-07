@@ -59,5 +59,23 @@ found out only by asking.
 - **Atlas on another computer** shows the account the engine there names, and still signs in there
   with a pasted token for Claude, which names no account. Signing in to an account for Atlas alone
   there is left for later.
-- **A Mac keeps Claude Code's sign-in for Atlas's folder in the login Keychain**, under a name
-  Claude Code derives from the folder (a guess, not checked). Forget everything leaves it.
+- **Forget everything signs both accounts for Atlas alone out and deletes `plans/`.** It runs
+  each program's own sign-out on Atlas's folder (`claude auth logout`, `codex logout`), so Claude
+  Code also drops what it keeps for that folder outside it, as in a Mac's login Keychain, then
+  deletes the folders. A sign-out that fails is logged and the folder still goes. The choice stays
+  on the subscription row, so the next chat says the account for Atlas alone is signed out and to
+  sign in again. A default the developer may change.
+- **Atlas never switches the terminal's own login.** It signs in only its own separate account;
+  signing the user's terminal in as someone else stays with the user. A default the developer may
+  change.
+- **Anthropic's rules for Claude plan credentials, and the developer's decision (2026-12-07).**
+  Claude Code's legal page (code.claude.com/docs/en/legal-and-compliance, "Authentication and
+  credential use", read 2026-12-07) says: "Anthropic does not permit third-party developers to
+  offer Claude.ai login into their own applications, or to route requests through Free, Pro, Max,
+  or Ultra plan credentials on behalf of their users. Moreover, developers may not collect, store,
+  or intermediate Claude.ai credentials or session tokens — sign-in to a Claude account must
+  complete through Anthropic's own flow." It also says the rule does not "prevent an end user from
+  signing in to the unmodified Claude Code binary with their own Claude subscription". Told this,
+  the developer decided on 2026-12-07 to ship Use a different account as built: the sign-in runs
+  through Claude Code's own flow, and Atlas never opens or keeps what Claude Code writes in
+  `plans/claude/`. The rule is the developer's to keep under review, with Anthropic if needed.

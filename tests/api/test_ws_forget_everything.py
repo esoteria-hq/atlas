@@ -5,6 +5,7 @@ import threading
 import time
 from collections.abc import Generator
 from contextlib import closing, contextmanager
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -13,6 +14,7 @@ from starlette.testclient import TestClient
 from atlas import config, paths
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.request_keys import UNKNOWN
+from atlas.harness import claude_subscription, codex_subscription
 from atlas.memory import heard, learnings
 from atlas.store import db, forget_everything, forget_hold, routines
 from atlas.store.db import connect
@@ -297,3 +299,51 @@ def test_forget_everything_answers_other_requests_while_it_waits_on_the_disk(
         rpc.answer(forgetting)
 
     assert answered_on_the_disk
+
+
+def test_forget_everything_signs_out_the_plan_accounts_for_atlas_alone_and_deletes_their_folders(
+    rpc: Rpc, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The programs sign out from Atlas's own folders, never from the user's own sign-in, then the
+    folders go (docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md)."""
+    folder = tmp_path / "bin"
+    folder.mkdir()
+    monkeypatch.setenv("PATH", f"{folder}:/usr/bin:/bin")
+    for module in (claude_subscription, codex_subscription):
+        monkeypatch.setattr(module, "INSTALL_PLACES", ())
+    started = tmp_path / "started"
+    for program, folder_variable in (("claude", "CLAUDE_CONFIG_DIR"), ("codex", "CODEX_HOME")):
+        stand_in = folder / program
+        stand_in.write_text(
+            f'#!/bin/sh\necho "{program} $* in ${folder_variable}" >> "{started}"\n',
+            encoding="utf-8",
+        )
+        stand_in.chmod(0o755)
+    for name in ("claude", "chatgpt"):
+        paths.plan_sign_in_dir(name).mkdir(parents=True, mode=0o700)
+        (paths.plan_sign_in_dir(name) / "signed-in").write_text("yes", encoding="utf-8")
+
+    rpc.call("rep.forget")
+
+    assert not (paths.atlas_home() / "plans").exists()
+    assert sorted(started.read_text(encoding="utf-8").splitlines()) == [
+        f"claude auth logout in {paths.plan_sign_in_dir('claude')}",
+        f"codex logout in {paths.plan_sign_in_dir('chatgpt')}",
+    ]
+
+
+def test_forget_everything_with_no_plan_account_for_atlas_alone_starts_neither_program(
+    rpc: Rpc, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = tmp_path / "bin"
+    folder.mkdir()
+    monkeypatch.setenv("PATH", f"{folder}:/usr/bin:/bin")
+    started = tmp_path / "started"
+    for program in ("claude", "codex"):
+        stand_in = folder / program
+        stand_in.write_text(f'#!/bin/sh\necho "{program} $*" >> "{started}"\n', encoding="utf-8")
+        stand_in.chmod(0o755)
+
+    rpc.call("rep.forget")
+
+    assert not started.exists()

@@ -154,6 +154,16 @@ async def check(sign_in: SignInFolder) -> Checked:
             return Checked("not-signed-in", version)
 
 
+async def sign_out_for_atlas() -> None:
+    """Codex signed out of Atlas's own folder, as Forget everything does; the login the user's
+    terminal uses stays."""
+    codex = users_codex()
+    if codex is not None:
+        await subscription_choice.sign_out(
+            [str(codex), "logout"], codex_program.environment("atlas")
+        )
+
+
 async def program(sign_in: SignInFolder) -> Found:
     """Whether the user's own Codex is installed and signed in with ChatGPT from the folder
     `sign_in` names, and as whom, as `check` finds it: an API key's sign-in, or a Codex that
