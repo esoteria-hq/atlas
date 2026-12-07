@@ -1,8 +1,10 @@
 """An engine whose profile holds sign-ins or Vault items sealed with the Vault key, started without
 ATLAS_VAULT_KEY, stops at once with one message naming the profile and the key file, and exit
 code 78, so a deploy missing the key fails loudly instead of every sign-in failing quietly. A
-profile with nothing sealed starts without a key, as a fresh install does."""
+profile with nothing sealed starts without a key, as a fresh install does. A key that opens none of
+what the profile sealed stops it the same way."""
 
+import base64
 import io
 import os
 import re
@@ -27,6 +29,7 @@ from tests.fakes.unix_server import short_dir
 from tests.waits import HANG_GUARD, until
 
 REFUSED = 78
+ANOTHER_KEY = base64.urlsafe_b64encode(bytes(range(1, 33))).decode()
 
 
 @pytest.fixture
@@ -153,7 +156,7 @@ def test_serve_refuses_a_profile_with_a_sealed_sign_in_and_no_vault_key(
         " Vault key, and this engine has no ATLAS_VAULT_KEY, so each of them would fail. Put the"
         " profile's key back, as a new key won't open them: add the line"
         f" ATLAS_VAULT_KEY=<the profile's key> to {isolated_home / 'keys.env'}. Then start Atlas"
-        " again: run systemctl --user restart atlas, or run the installer again."
+        " again: run the installer again, or systemctl --user restart atlas where systemd runs it."
     ]
 
 
@@ -186,7 +189,8 @@ def test_serve_refuses_a_vault_key_that_isnt_one_and_leaves_its_words_for_the_ap
         " base64 (44 characters, as the installer makes one), so no sign-in or Vault item could be"
         " sealed or opened with it. Put the profile's own key in"
         f" {isolated_home / 'keys.env'}, on the line ATLAS_VAULT_KEY=<the profile's key>. Then"
-        " start Atlas again: run systemctl --user restart atlas, or run the installer again."
+        " start Atlas again: run the installer again, or systemctl --user restart atlas where"
+        " systemd runs it."
     ]
     assert (isolated_home / "engine-cant-start.txt").read_text() == said
 
@@ -222,6 +226,9 @@ def test_in_docker_a_vault_key_that_isnt_one_is_fixed_from_the_volume_and_docker
 
 
 def test_the_image_tells_its_engine_it_runs_in_docker() -> None:
+    """The image's ENV line is all a test here can see: building and running the image needs
+    Docker, which the suite doesn't have, and without the line the engine in a container gives the
+    native installer's words."""
     dockerfile = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text()
 
     assert re.search(r"^\s+ATLAS_IN_DOCKER=1\b", dockerfile, re.MULTILINE)
@@ -336,6 +343,61 @@ def test_a_database_a_write_left_unfinished_never_stops_an_engine_without_a_key(
 ) -> None:
     _a_write_was_cut_short()
     monkeypatch.delenv("ATLAS_VAULT_KEY")
+    before = _profile(isolated_home)
+
+    refuse_without_vault_key()
+
+    assert _profile(isolated_home) == before
+
+
+def test_serve_refuses_a_vault_key_another_profile_sealed_its_sign_ins_with(
+    monkeypatch: pytest.MonkeyPatch, isolated_home: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _a_pasted_key_is_sealed()
+    monkeypatch.setenv("ATLAS_VAULT_KEY", ANOTHER_KEY)
+    monkeypatch.setattr(sys, "platform", "linux")
+
+    said = _refused_here(capsys, "serve", "--port", "0")
+
+    assert said.strip().splitlines() == [
+        f"The Vault key doesn't match: {isolated_home} was sealed with another key, so this"
+        " engine's ATLAS_VAULT_KEY opens none of its sign-ins or Vault items, and what it sealed"
+        " now would open only with this one. Put the profile's own key in"
+        f" {isolated_home / 'keys.env'}, on the line ATLAS_VAULT_KEY=<the profile's key>. Then"
+        " start Atlas again: run the installer again, or systemctl --user restart atlas where"
+        " systemd runs it."
+    ]
+    assert (isolated_home / "engine-cant-start.txt").read_text() == said
+
+
+def test_serve_refuses_a_vault_key_another_profile_sealed_its_vault_with(
+    monkeypatch: pytest.MonkeyPatch, isolated_home: Path
+) -> None:
+    _a_vault_item_is_sealed()
+    monkeypatch.setenv("ATLAS_VAULT_KEY", ANOTHER_KEY)
+
+    said = _refused("serve", "--port", "0")
+
+    assert said.startswith(f"The Vault key doesn't match: {isolated_home} was sealed"), said
+
+
+def test_a_sign_in_copied_in_under_another_name_never_stops_an_engine_with_its_key(
+    isolated_home: Path,
+) -> None:
+    _a_pasted_key_is_sealed()
+    [sealed] = paths.credentials_dir().glob("*.json")
+    (paths.credentials_dir() / "conn-copied.json").write_bytes(sealed.read_bytes())
+
+    refuse_without_vault_key()
+
+    assert not (isolated_home / "engine-cant-start.txt").exists()
+
+
+def test_a_database_a_write_left_unfinished_never_stops_an_engine_with_a_key(
+    monkeypatch: pytest.MonkeyPatch, isolated_home: Path
+) -> None:
+    _a_write_was_cut_short()
+    monkeypatch.setenv("ATLAS_VAULT_KEY", ANOTHER_KEY)
     before = _profile(isolated_home)
 
     refuse_without_vault_key()

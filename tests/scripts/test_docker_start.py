@@ -159,6 +159,22 @@ def test_a_later_start_keeps_the_token_and_the_vault_key_byte_for_byte(
     assert (container.atlas_home / "keys.env").read_bytes() == keys
 
 
+def test_a_profile_sealed_with_a_key_it_lacks_gets_none_and_its_engine_says_why(
+    container: Container,
+) -> None:
+    credentials = container.atlas_home / "credentials"
+    credentials.mkdir(parents=True)
+    (credentials / "conn-linear.json").write_text('{"v": 1, "sealed": "c2VhbGVk"}')
+    container.env["REFUSES"] = "1"
+
+    said = container.start()
+
+    assert container.started[-1].wait(timeout=HANG_GUARD) == 78, said
+    assert container.vault_keys() == []
+    assert container.engine().split(" ")[2:] == ["", "serve", "--host", "0.0.0.0", "--port", "8700"]
+    assert "run this again" not in said
+
+
 def test_atlas_chrome_runs_beside_the_engine_when_its_sandbox_starts(
     container: Container,
 ) -> None:
