@@ -4911,6 +4911,27 @@
       "title": "MovingTask",
       "type": "object"
     },
+    "NameTakenRefusal": {
+      "additionalProperties": false,
+      "description": "An upload refused because a file already has its path, told apart from the other\nrefusals so the engine can try the next name. An engine on 0.1.10 reads it by its words\n(\"is already there\"), which the service keeps.",
+      "properties": {
+        "error": {
+          "title": "Error",
+          "type": "string"
+        },
+        "name": {
+          "const": "taken",
+          "default": "taken",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "title": "NameTakenRefusal",
+      "type": "object"
+    },
     "NativeApp": {
       "enum": [
         "terminal",
@@ -8993,6 +9014,7 @@
     "#/$defs/Busy",
     "#/$defs/BrowserSurfaceRefusal",
     "#/$defs/FilledFieldsRefusal",
+    "#/$defs/NameTakenRefusal",
     "#/$defs/FastAPIDetail"
   ],
   "routes": {

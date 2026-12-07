@@ -4,8 +4,12 @@ why that held the words says only that the change was since forgotten."""
 
 import datetime
 import subprocess
+from pathlib import Path
+
+import pytest
 
 from atlas import paths
+from atlas.store import rolodex_history
 from atlas.store.rolodex_forget import forget
 from atlas.store.rolodex_history import ask_of, history, undo
 from atlas.store.rolodex_pages import Change, read, write
@@ -131,3 +135,26 @@ def test_a_forgets_why_over_several_lines_keeps_no_line_of_it_that_holds_what_is
     assert "tom@northwind.com" not in _everything_in_git()
     forgot = [change for change in history() if change.why.startswith("Forgot what")]
     assert [(change.by, ask_of(change.id)) for change in forgot] == [("user", None)] * 2
+
+
+def test_history_read_while_a_forget_swaps_its_rewritten_repo_in_reads_the_new_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _pages()
+    real = rolodex_history.git
+    swapped: list[str] = []
+
+    def swapping_mid_read(folder: Path, *args: str) -> str:
+        if args[0] == "log" and not swapped:
+            swapped.append("forget")
+            forget(lines=[], pages=[TOM], why="the user asked")
+            raise subprocess.CalledProcessError(128, ["git", *args])
+        return real(folder, *args)
+
+    monkeypatch.setattr(rolodex_history, "git", swapping_mid_read)
+
+    assert [change.why for change in history()] == [
+        "Forgot what the user asked: the user asked",
+        "reading",
+        "Rolodex started",
+    ]

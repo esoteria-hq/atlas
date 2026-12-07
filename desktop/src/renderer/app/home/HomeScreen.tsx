@@ -47,7 +47,7 @@ export function HomeScreen() {
   const greeting = useGreeting(rep.isPending, rep.data?.name ?? null);
   const {
     items,
-    loaded: needsRead,
+    bothListsRead: needsRead,
     failed: needsFailed,
     retry: needsRetry,
     busy: needsBusy,

@@ -97,7 +97,7 @@ export function WorkOverview() {
         {status && <p className="m-0 text-body text-ink-3">{status}</p>}
       </div>
       <WorkBox disabled={disabled} />
-      {!needsRead.loaded ? (
+      {!needsRead.bothListsRead ? (
         <Skeleton rows={3} height={54} />
       ) : (
         waiting.length > 0 && <NeedsAcross waiting={waiting} />

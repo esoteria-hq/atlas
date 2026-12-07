@@ -10,10 +10,16 @@ from atlas.api.contracts.request_keys import Keyed
 
 
 class WriteUpTellParams(Keyed, RecordingParams):
-    # The promise's place among the write-up's promises (`MeetingPromise.index`).
-    index: int = Field(ge=0, le=200)
-    # The user's answer to what Atlas needs ("Go ahead." when it needed nothing).
-    answer: str = Field(min_length=1, max_length=4000)
+    index: int = Field(
+        ge=0,
+        le=200,
+        description="The promise's place among the write-up's promises (`MeetingPromise.index`).",
+    )
+    answer: str = Field(
+        min_length=1,
+        max_length=4000,
+        description='The user\'s answer to what Atlas needs ("Go ahead." when it needed nothing).',
+    )
 
 
 type WriteUpTellStatus = Literal["filed", "busy"]
@@ -29,10 +35,16 @@ class WriteUpTellResult(Wire):
 
 
 class WriteUpRateParams(Keyed, RecordingParams):
-    # Null takes the verdict back.
-    verdict: WriteUpVerdict | None
-    # What was off, in the user's words; left out, a verdict that stays the same keeps its note.
-    note: str | None = Field(default=None, min_length=1, max_length=2000)
+    verdict: WriteUpVerdict | None = Field(description="Null takes the verdict back.")
+    note: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=2000,
+        description=(
+            "What was off, in the user's words; left out, a verdict that stays the same "
+            "keeps its note."
+        ),
+    )
 
 
 class WriteUpRateResult(Wire):
@@ -49,5 +61,4 @@ class WriteUpRewriteResult(Wire):
 
 
 class WriteUpUndoResult(Wire):
-    # The write-up that is the meeting's again.
-    write_up_id: str | None
+    write_up_id: str | None = Field(description="The write-up that is the meeting's again.")

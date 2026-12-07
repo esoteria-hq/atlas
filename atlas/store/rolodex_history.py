@@ -179,10 +179,7 @@ def _commits(folder: Path, path: str | Sequence[str] | None, limit: int | None) 
         args.insert(1, f"-n{limit}")
     if path is not None:
         args += ["--", *((path,) if isinstance(path, str) else path)]
-    try:
-        found = git(folder, *args)
-    except subprocess.CalledProcessError:
-        found = git(folder, *args)
+    found = _read_through_forget_swap(folder, args)
     commits: list[Commit] = []
     for record in found.split("\x1e")[1:]:
         head, _, names = record.partition("\n")
@@ -192,6 +189,13 @@ def _commits(folder: Path, path: str | Sequence[str] | None, limit: int | None) 
             Commit(commit_id, at, by.strip() or "atlas", why, files, users_word.strip() or None)
         )
     return commits
+
+
+def _read_through_forget_swap(folder: Path, args: Sequence[str]) -> str:
+    try:
+        return git(folder, *args)
+    except subprocess.CalledProcessError:
+        return git(folder, *args)
 
 
 def undo(commit_id: str, *, by: str, why: str, users_word: str | None = None) -> Commit:

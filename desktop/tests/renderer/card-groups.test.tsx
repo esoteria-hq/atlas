@@ -180,6 +180,18 @@ describe("a card group", () => {
     expect(await screen.findByRole("region", { name: TO_MANY.summary })).toBeInTheDocument();
     await waitFor(() => expect(hint().closest(".hidden")).not.toBeNull());
   });
+
+  it("lit, no words said decide it: its keys' own words, an approve-all or a yes", async () => {
+    const { say, engine } = await openNeeds([...FOLLOW_UPS, TO_MANY]);
+    const group = await screen.findByRole("region", { name: "3 emails to send" });
+    await waitFor(() => expect(document.querySelector(".dotlight")?.contains(group)).toBe(true));
+
+    for (const words of ["Send all 3", "Send all", "approve all", "Dismiss all 3", "send it"])
+      expect(await say(words)).not.toMatchObject({ kind: "acted" });
+
+    expect(engine.requests.some((request) => request.method === "approval.decide_all")).toBe(false);
+    expect(engine.decisions).toEqual([]);
+  });
 });
 
 describe("a card group with a letter open", () => {

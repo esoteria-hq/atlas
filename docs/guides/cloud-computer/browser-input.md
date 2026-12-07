@@ -26,7 +26,7 @@ Typing and pointing like a person (`human_input.py`), pixel observations and cli
   the draft kept, and any outcome but sent hands the front back to the task's tab (a tab behind
   runs throttled); the checkout's site is checked again. The checkout's pay and ordinary clicks
   still go as browser-use clicks them, after the rest. `run_code/worker.mjs` types and glides
-  the same way for `fill`, `type`/`pressSequentially`, `keyboard.type` (a Tab inserted, never
+  the same way, at the pace `browser_run_code` sends it from `human_input`, for `fill`, `type`/`pressSequentially`, `keyboard.type` (a Tab inserted, never
   pressed; the field's focus and Take over checked before the first key, every four keys and
   before each space), locator clicks (Playwright's own hit test), clicks at a point (refused when
   the glide left something else there) and `dragTo` (a glide to the source first); before each

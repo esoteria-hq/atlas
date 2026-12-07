@@ -11,16 +11,18 @@ from atlas.api import routines as rpc_routines
 from atlas.api.brief_cadence import built_in_cadence
 from atlas.api.contracts.briefs import BriefConfigureParams
 from atlas.api.contracts.financial import FinancialFigure
-from atlas.api.contracts.routines import (
-    RoutineActionResult,
-    RoutineSaveParams,
-    RoutineSaveResult,
+from atlas.api.contracts.routine_suggestions import (
     RoutineSuggestionAddParams,
     RoutineSuggestionParams,
     RoutineSuggestionsParams,
     RoutineSuggestionsResult,
     RoutineSuggestionSubject,
     RoutineSuggestionView,
+)
+from atlas.api.contracts.routines import (
+    RoutineActionResult,
+    RoutineSaveParams,
+    RoutineSaveResult,
     ScheduleTrigger,
 )
 from atlas.api.contracts.rpc import RpcErrorCode

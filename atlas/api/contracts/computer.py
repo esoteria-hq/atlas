@@ -140,15 +140,24 @@ class ScreenHandBackParams(Keyed):
     session_id: str | None = None
     task_id: str | None = None
     continue_session: bool = False
-    # How the user gave it back: `done` (I'm done), `skipped` (they
-    # didn't do the step) or `closed` (they closed the screen without handing back).
-    ending: ScreenStepEnding = "done"
-    # The step that this hand back ends, as its card names it (a chat's `browser_ask_user` call
-    # id, a helper job's task id, or a website card the user chose to send themselves, the
-    # chat's hand-over `screen.state` names): its ending is kept for `screen.endings`. Whatever
-    # it names, the Hand back ends the chat's hand-over: every card it holds keeps the ending and
-    # Atlas checks their pages.
-    ask: str | None = Field(default=None, max_length=200)
+    ending: ScreenStepEnding = Field(
+        default="done",
+        description=(
+            "How the user gave it back: `done` (I'm done), `skipped` (they didn't do the step) "
+            "or `closed` (they closed the screen without handing back)."
+        ),
+    )
+    ask: str | None = Field(
+        default=None,
+        max_length=200,
+        description=(
+            "The step that this hand back ends, as its card names it (a chat's "
+            "`browser_ask_user` call id, a helper job's task id, or a website card the user "
+            "chose to send themselves, the chat's hand-over `screen.state` names): its ending is "
+            "kept for `screen.endings`. Whatever it names, the Hand back ends the chat's "
+            "hand-over: every card it holds keeps the ending and Atlas checks their pages."
+        ),
+    )
 
 
 class ScreenEndingsParams(BaseModel):
