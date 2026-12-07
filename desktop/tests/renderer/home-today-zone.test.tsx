@@ -1,0 +1,83 @@
+// Home's two Today lists on the user's own clock, not this computer's.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { screen, within } from "@testing-library/react";
+import type { Meeting } from "../../src/renderer/api/meetings";
+import { routineRun } from "./fake-atlas-work";
+import { FakeEngine } from "./fake-engine";
+import { FakeMeetings } from "./fake-meetings";
+import { did, minutesAgo, report } from "./home-today-world";
+import { openMainWindow } from "./open-main-window";
+
+const HONOLULU = async () => ({ name: "Pacific/Honolulu", from: null });
+
+const meeting = (id: string, title: string, start: string): Meeting => ({
+  id,
+  title,
+  start,
+  end: new Date(Date.parse(start) + 30 * 60_000).toISOString(),
+  attendees: ["priya@acme.com"],
+  brief: { state: "absent" },
+});
+
+const regions = () => screen.findAllByRole("region", { name: "Today" });
+
+describe("Home's Today in the user's time zone", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // 8:00 pm on Sunday, December 6 in Honolulu, while this computer's UTC clock is on Monday.
+    vi.setSystemTime(new Date("2026-12-07T06:00:00Z"));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("lists the meetings left in the user's day, at their times there", async () => {
+    const meetings = new FakeMeetings([
+      meeting("acme", "Acme pilot review", "2026-12-07T08:00:00Z"),
+      meeting("globex", "Globex early sync", "2026-12-07T12:00:00Z"),
+    ]);
+    await openMainWindow({
+      served: { meetings: "engine" },
+      sources: { ...meetings.sources, timeZone: HONOLULU },
+    });
+
+    const row = await screen.findByRole("button", { name: "10:00 pm Acme pilot review" });
+    expect(row).toHaveTextContent("10:00 pm");
+    expect(screen.getByText("Acme pilot review at 10:00 pm.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Globex early sync/ })).toBeNull();
+  });
+
+  it("lists what Atlas made this morning in the user's day, at its time there", async () => {
+    const engine = new FakeEngine();
+    report(engine, "Morning pipeline.md", "Pipeline check", 600);
+    engine.trail.records = [
+      did({
+        id: "card:globex",
+        text: "Moved Globex renewal to Negotiation in HubSpot",
+        origin: "crm",
+        at: minutesAgo(590),
+        by: { kind: "auto_review", name: null },
+      }),
+    ];
+    routineRun(engine, "contoso-run", "Weekly prospects", {
+      title: "Contoso is ready to expand to the EU team",
+      communication: "Ana Silva wrote that Contoso's EU team wants the same plan.",
+      scheduled_at: minutesAgo(580),
+    });
+    await openMainWindow({
+      engine,
+      served: { meetings: "engine" },
+      sources: { timeZone: HONOLULU },
+    });
+
+    const [output] = await regions();
+    if (!output) throw new Error("Home has no Today");
+    expect(
+      await within(output).findByRole("button", { name: /^Morning pipeline/ }),
+    ).toHaveTextContent("10:00 am");
+    expect(within(output).getByRole("button", { name: /^Moved Globex renewal/ })).toHaveTextContent(
+      "10:10 am",
+    );
+    expect(within(output).getByRole("button", { name: /^Contoso is ready/ })).toHaveTextContent(
+      "10:20 am",
+    );
+  });
+});
