@@ -210,11 +210,26 @@ message's or a text's words alone, where it goes read-only), with no Edit key an
 its own; each reports what the card's keys would send (`useReport`), so Send and an email's Save
 to Drafts carry the fields changed, and ⌘/Ctrl+Enter in any field presses Send. A field the
 newest revision changed is tinted and described "Changed in this revision" (a meeting's guests and
-a card's files among them, named Guests, Attached and Files in that line); an unedited card
-follows a newer revision (keyed by `content_revision`), and one holding the user's unsent edits
-keeps them in its fields and asks "Atlas rewrote this draft. Your edits are still here." with Keep
-your edits (bound to the new revision, so Send carries them over it) and Use Atlas's version
-(`card-revision.tsx` `NewVersion`, `card-voice.ts` `newer`). Any other card's editor (a meeting, a
+a card's files among them, named Guests, Attached and Files in that line).
+
+A card follows a newer revision with no question, even over the user's unsent edits. What a card
+keeps of those is the fields they changed, what the card had in them, and the files they took
+off, each file by its source, name, size and place among files alike (`store/card-drafts.tsx`,
+`card-files.tsx` `fileKeys`). Over the newer revision, the fields they changed keep their words
+and every other field shows the newer revision's; the editor stays open with its focus, and Send
+carries only their changed fields against the newer revision. A meeting's start and end count as
+one field: a change to either keeps both. The draft is saved on the newer revision at once, so a
+restart or a second window reads the same. A line says what was kept ("Atlas updated this draft.
+Your changes to the subject are kept."), adds "It changed the body too; your words win." where
+Atlas changed a field they had changed (after a restart too), and names a changed field the newer
+revision no longer has ("It no longer has the close date, so your changes there are gone."); it
+shows only when they had changed something (`useDraftFields`' `onKeptOver`, `card-revision.tsx`
+`KeptYours`). A draft an earlier build saved, which held every field, is kept on its own revision
+as the fields that differ from the card. On any other revision nobody can tell which fields the
+user changed, so it isn't applied and doesn't hold a group's Send all: while the card waits, its
+words show read-only under "Your unsent edits", "From before Atlas updated this draft; they
+weren't applied.", and they go when the card is decided (`EarlierUnsentDraft`). Any other card's
+editor (a meeting, a
 note, a CRM change, a website's fields, a cost card's count) opens with Edit or a click on its
 words and keeps Cancel and its own yes. A yes carries the edits (`press(..., edits)`), the fields
 staying until the card goes, so a refusal keeps what the user typed; a spoken yes while they

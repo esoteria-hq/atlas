@@ -259,7 +259,7 @@ export function CalendarEditor({
     location: change.location,
     description: change.description,
   };
-  const [draft, setDraft] = useDraftFields(proposed);
+  const [draft, setDraft] = useDraftFields(proposed, { together: ["start", "end"] });
   const changed = (): CalendarEdits => {
     const edits: CalendarEdits = {};
     for (const name of ["title", "location", "description"] as const)

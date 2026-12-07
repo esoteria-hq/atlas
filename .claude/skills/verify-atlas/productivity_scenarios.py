@@ -39,7 +39,7 @@ from atlas.store.forgetting import Forgetting, Phase, Step
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, prompt_sent
 from tests.fakes.google_calendar import Event
-from tests.fakes.google_data import Mail
+from tests.fakes.google_data import DriveFile, Mail
 from tests.fakes.office_pages import pdf_of
 from tests.fakes.side_calls import (
     is_app_act_call,
@@ -120,19 +120,44 @@ def _routine_read(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]
     return {"queued": f"the next routine sentence read as {given.get('schedule_said')}"}
 
 
-def _edit_waiting_email(_fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
-    """A second client changes persisted content without delivering an event to this UI."""
+def _edit_waiting_email(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
+    """A second client changes persisted content (`given`'s `body`, `subject`, `attached` or
+    several) without delivering an event to this UI. `attached` lists the files the email then
+    carries, in order, each `{"name": …, "size": …}`: a file of the user's Drive that many bytes
+    long, one Drive file per name and size."""
+    fields: dict[str, Any] = {
+        name: str(given[name]) for name in ("body", "subject") if name in given
+    }
+    if "attached" in given:
+        fields["attachments"] = [_drive_attachment(fixture, file) for file in given["attached"]]
+    if not fields:
+        raise ValueError("Give the body, the subject, the attached files or several.")
     with closing(connect()) as database:
         before = held_rewrite.the_waiting_email(database, given)
         changed = approvals.revise(
             database,
             before.id,
-            {**before.payload, "body": str(given["body"])},
+            {**before.payload, **fields},
             expected_revision=before.content_revision,
         )
         if changed is None:
             raise ValueError("That email changed before the fixture edit.")
         return {"card_id": changed.id, "content_revision": changed.content_revision}
+
+
+def _drive_attachment(fixture: Scripted, file: dict[str, Any]) -> dict[str, object]:
+    name, size = str(file["name"]), int(file["size"])
+    file_id = f"verify-{hashlib.sha256(f'{name}:{size}'.encode()).hexdigest()[:12]}"
+    drive = fixture.google.drive(fixture.address)
+    if drive.find(file_id) is None:
+        drive.add(DriveFile(file_id, name, "application/pdf", content=b"%" * size))
+    return {
+        "source": "file",
+        "file_id": file_id,
+        "name": name,
+        "size": size,
+        "media_type": "application/pdf",
+    }
 
 
 def _same_email(fixture: Scripted) -> dict[str, object]:

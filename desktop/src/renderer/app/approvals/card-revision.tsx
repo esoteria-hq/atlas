@@ -5,6 +5,8 @@ import type { ApprovalCard, ApprovalEdits, ApprovalKind } from "../../../contrac
 import { EngineContext } from "../../api/engine-context";
 import { reason } from "../../api";
 import { Button } from "../../components/ui/button";
+import type { KeptOver } from "../../store/card-drafts";
+import { fieldLabel } from "./card-parts";
 
 export interface Revision {
   words: string;
@@ -97,22 +99,37 @@ export function RevisionBar({ revision, onUndo }: { revision: Revision; onUndo: 
   );
 }
 
-/** A newer version arrived over unsent edits, which stay in the fields until the user chooses. */
-export function NewVersion({ onKeep, onUse }: { onKeep: () => void; onUse: () => void }) {
+const AND = new Intl.ListFormat("en-US", { type: "conjunction" });
+// A field's name inside the line's sentence, where the card's own label won't read as words.
+const IN_A_SENTENCE: Record<string, string> = {
+  To: "the To line",
+  Cc: "the Cc line",
+  Bcc: "the Bcc line",
+  When: "the time",
+  Where: "the place",
+  Files: "files",
+};
+const inASentence = (label: string) => IN_A_SENTENCE[label] ?? `the ${label.toLowerCase()}`;
+
+/** Atlas's newer version took the place of the one under the user's unsent edits: theirs stay in
+ * the fields they changed (`kept`), over Atlas's own change to the same field, and the files they
+ * took off stay off (`filesOff`). Nothing shows when they had changed nothing. */
+export function KeptYours({ kept, filesOff }: { kept: KeptOver; filesOff: boolean }) {
+  const named = (fields: readonly string[]) =>
+    AND.format([
+      ...new Set(fields.map((field) => inASentence(kept.names[field] ?? fieldLabel(field)))),
+    ]);
+  const files = filesOff ? ["files"] : [];
+  const yours = [...kept.yours, ...files];
+  if (yours.length === 0 && kept.dropped.length === 0) return null;
   return (
-    <div
-      role="group"
-      aria-label="Atlas rewrote this draft"
-      className="flex flex-wrap items-center gap-2 rounded-[10px] bg-paper px-3.5 py-2.5 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
-    >
-      <span className="min-w-0 flex-1">Atlas rewrote this draft. Your edits are still here.</span>
-      <Button size="sm" variant="plain" onClick={onKeep}>
-        Keep your edits
-      </Button>
-      <Button size="sm" variant="plain" onClick={onUse}>
-        Use Atlas's version
-      </Button>
-    </div>
+    <p role="status" className="m-0 text-meta text-ink-2">
+      Atlas updated this draft.
+      {yours.length > 0 && ` Your changes to ${named(yours)} are kept.`}
+      {kept.both.length > 0 && ` It changed ${named(kept.both)} too; your words win.`}
+      {kept.dropped.length > 0 &&
+        ` It no longer has ${named(kept.dropped)}, so your changes there are gone.`}
+    </p>
   );
 }
 

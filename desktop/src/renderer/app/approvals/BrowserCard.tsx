@@ -77,6 +77,7 @@ export function BrowserEditor({
 }) {
   const [draft, setDraft] = useDraftFields(
     Object.fromEntries(page.fields.map(({ label, value }) => [label, value])),
+    { names: Object.fromEntries(page.fields.map(({ label }) => [label, label])) },
   );
   const changed = (): BrowserEdits => ({
     fields: Object.fromEntries(

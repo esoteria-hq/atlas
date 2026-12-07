@@ -344,7 +344,9 @@ it("preserves another editor's later draft when the first send acknowledgement a
   await page.user.click(shown.getByRole("button", { name: /^Send/ }));
   await waitFor(() => expect(engine.decisions).toHaveLength(1));
   render(
-    <CardDraftContext value={{ id: PRICING_DRAFT.id, revision: 1, editor: "other-window" }}>
+    <CardDraftContext
+      value={{ kind: "window", id: PRICING_DRAFT.id, revision: 1, editor: "other-window" }}
+    >
       <OtherEditor />
     </CardDraftContext>,
   );
@@ -356,7 +358,9 @@ it("preserves another editor's later draft when the first send acknowledgement a
   await act(async () => acknowledge());
   cleanup();
   render(
-    <CardDraftContext value={{ id: PRICING_DRAFT.id, revision: 1, editor: "other-window" }}>
+    <CardDraftContext
+      value={{ kind: "window", id: PRICING_DRAFT.id, revision: 1, editor: "other-window" }}
+    >
       <OtherEditor />
     </CardDraftContext>,
   );
@@ -372,7 +376,9 @@ it("does not discard another editor's draft when an untouched card is sent", asy
   await railTo(page.user, /^Needs you/);
   const shown = within(await screen.findByRole("region", { name: PRICING_DRAFT.summary }));
   render(
-    <CardDraftContext value={{ id: PRICING_DRAFT.id, revision: 1, editor: "other-window" }}>
+    <CardDraftContext
+      value={{ kind: "window", id: PRICING_DRAFT.id, revision: 1, editor: "other-window" }}
+    >
       <OtherEditor />
     </CardDraftContext>,
   );
@@ -388,7 +394,9 @@ it("does not discard another editor's draft when an untouched card is sent", asy
   );
   cleanup();
   render(
-    <CardDraftContext value={{ id: PRICING_DRAFT.id, revision: 1, editor: "other-window" }}>
+    <CardDraftContext
+      value={{ kind: "window", id: PRICING_DRAFT.id, revision: 1, editor: "other-window" }}
+    >
       <OtherEditor />
     </CardDraftContext>,
   );
@@ -397,7 +405,7 @@ it("does not discard another editor's draft when an untouched card is sent", asy
   );
 });
 
-it("keeps a frozen editor's version when another editor saves a newer recipient", async () => {
+it("takes a newer recipient under this editor's words, never another editor's", async () => {
   const engine = new FakeEngine();
   const original = { ...structuredClone(PRICING_DRAFT), content_revision: 1, state_revision: 1 };
   engine.cards.set(original.id, original);
@@ -410,10 +418,12 @@ it("keeps a frozen editor's version when another editor saves a newer recipient"
   next.content_revision = 2;
   next.state_revision = 2;
   if (!next.email) throw new Error("This fixture must contain an email.");
-  next.email.to = ["unreviewed@example.com"];
+  next.email.to = ["newer@example.com"];
   await act(async () => engine.waiting(next));
   render(
-    <CardDraftContext value={{ id: original.id, revision: 2, editor: "other-window" }}>
+    <CardDraftContext
+      value={{ kind: "window", id: original.id, revision: 2, editor: "other-window" }}
+    >
       <OtherEditor />
     </CardDraftContext>,
   );
@@ -421,14 +431,16 @@ it("keeps a frozen editor's version when another editor saves a newer recipient"
     screen.getByRole("textbox", { name: "Other window body" }),
     " A newer draft.",
   );
-  expect(shown.getByRole("combobox", { name: "To" })).not.toHaveValue("unreviewed@example.com");
+  expect(await shown.findByRole("combobox", { name: "To" })).toHaveValue("newer@example.com");
+  expect(shown.getByText(/^Atlas updated this draft/)).toHaveTextContent(
+    "Your changes to the body are kept.",
+  );
   await page.user.click(shown.getByRole("button", { name: /^Send/ }));
   await waitFor(() => expect(engine.decisions).toHaveLength(1));
-  expect(engine.decisions[0]).toMatchObject({ expected_revision: 1 });
-  expect(engine.cards.get(original.id)?.status).toBe("pending");
-  await waitFor(() =>
-    expect(shown.getAllByText(/Review the updated version/).length).toBeGreaterThan(0),
-  );
+  expect(engine.decisions[0]).toMatchObject({ expected_revision: 2 });
+  expect(engine.decisions[0]?.edits).toEqual({
+    body: `${original.email?.body ?? ""} My reviewed addition.`,
+  });
 });
 
 it("does not absorb another editor's words into an attachment-only Send", async () => {
@@ -441,7 +453,9 @@ it("does not absorb another editor's words into an attachment-only Send", async 
   await railTo(page.user, /^Needs you/);
   const shown = within(await screen.findByRole("region", { name: original.summary }));
   render(
-    <CardDraftContext value={{ id: original.id, revision: 1, editor: "other-window" }}>
+    <CardDraftContext
+      value={{ kind: "window", id: original.id, revision: 1, editor: "other-window" }}
+    >
       <OtherEditor />
     </CardDraftContext>,
   );
@@ -459,7 +473,9 @@ it("does not absorb another editor's words into an attachment-only Send", async 
   );
   cleanup();
   render(
-    <CardDraftContext value={{ id: original.id, revision: 1, editor: "other-window" }}>
+    <CardDraftContext
+      value={{ kind: "window", id: original.id, revision: 1, editor: "other-window" }}
+    >
       <OtherEditor />
     </CardDraftContext>,
   );
