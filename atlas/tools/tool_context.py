@@ -25,6 +25,14 @@ from atlas.store.permission_levels import PermissionLevel
 from atlas.store.run_kind import Run
 from atlas.store.tasks import Task
 from atlas.tools.proposed_cards import Proposal
+from atlas.tools.services import (
+    CloudComputerAccess,
+    DeviceLine,
+    Lookups,
+    ProviderAccess,
+    Transcriber,
+    WebSearch,
+)
 
 type JsonObject = dict[str, Any]
 type MemoryWrites = Literal["full", "heard"]
@@ -169,12 +177,11 @@ class ToolContext:
     # Saves from work the user's words didn't start are heard, not kept
     # (docs/adr/2026-10-30-who-may-change-memory.md).
     memory_writes: MemoryWrites = "full"
-    providers: object | None = None
-    cloud_computer: object | None = None
-    web: object | None = None
-    # Speech to text for a recording the user sent; None when the server has no Deepgram key.
-    transcriber: object | None = None
-    blitz: object | None = None
+    providers: ProviderAccess | None = None
+    cloud_computer: CloudComputerAccess | None = None
+    web: WebSearch | None = None
+    transcriber: Transcriber | None = None
+    blitz: Lookups | None = None
     trigger: str = ""
     look_at: Look | None = None
     clock: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
@@ -182,7 +189,7 @@ class ToolContext:
     offered: frozenset[str] = frozenset()
     stopped: asyncio.Event | None = None
     waiting: StepWaiting | None = None
-    devices: object | None = None
+    devices: DeviceLine | None = None
     # The API a new coding job's calls go through the model relay on; None where nothing asks before
     # a launch.
     coding_wire: Callable[[bool], ModelWire | NoModel] | None = None

@@ -6,7 +6,7 @@ import json
 import socket
 
 from atlas.connector_tiles import mac_app_tile
-from atlas.devices.devices import CONNECTOR_NAMES, ENGINE_DEVICE_ID, Devices
+from atlas.devices.devices import CONNECTOR_NAMES, ENGINE_DEVICE_ID
 from atlas.store import devices as stored
 from atlas.tools.registry import JsonObject, ToolContext, register
 
@@ -36,7 +36,7 @@ _THROUGH_THE_ENGINE = (
 
 def list_machines(_args: JsonObject, context: ToolContext) -> str:
     devices = context.devices
-    on_line = devices.on_line() if isinstance(devices, Devices) else frozenset[str]()
+    on_line = devices.on_line() if devices is not None else frozenset[str]()
     listed = stored.listed(context.database)
     engine = next((d for d in listed if d.id == ENGINE_DEVICE_ID), None)
     here = {engine.name.casefold(), socket.gethostname().casefold()} if engine else set[str]()

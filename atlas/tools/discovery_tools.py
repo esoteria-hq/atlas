@@ -10,7 +10,6 @@ from atlas import files_computer
 from atlas.browser_state import cloud_computer_tools
 from atlas.config import finance_switched_on
 from atlas.connections.reach import Reach
-from atlas.devices.devices import Devices, OnTheLine
 from atlas.store.connections import PROVIDER_NAMES
 from atlas.store.custom_mcp import SavedMcp
 from atlas.tools import custom_mcp
@@ -41,6 +40,7 @@ from atlas.tools.registry import (
     tool_error,
 )
 from atlas.tools.research_and_lookups import PARTNER_DATA, RESEARCH_SOURCES, SCRAPECREATORS_PRODUCTS
+from atlas.tools.services import Device
 from atlas.tools.skill_guides import usage_guides
 from atlas.tools.toolsets import CALL_DYNAMIC_TOOL, GET_DYNAMIC_TOOLS
 from atlas.tools.word_ranking import Entry, ranked
@@ -473,11 +473,11 @@ def _availability(tool: JsonObject, context: ToolContext) -> JsonObject:
     return status
 
 
-def _reaching(needs: Needs, context: ToolContext) -> tuple[list[Reach], list[OnTheLine]]:
+def _reaching(needs: Needs, context: ToolContext) -> tuple[list[Reach], list[Device]]:
     match needs:
         case OnTheMac(connector):
             devices = context.devices
-            on = devices.switched_on(connector) if isinstance(devices, Devices) else []
+            on = devices.switched_on(connector) if devices is not None else ()
             return [], needs.serving(on)
         case Account(kind, provider):
             reaches = [
