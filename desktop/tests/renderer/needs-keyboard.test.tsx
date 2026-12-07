@@ -70,9 +70,25 @@ const EMAIL: ApprovalCard = {
   proposed_at: NOW - 600,
 };
 
-async function openNeedsYou() {
+const FOLLOW_UP: ApprovalCard = {
+  ...EMAIL,
+  id: "card-follow-up",
+  session_id: "session-8",
+  summary: "Email to lee@initech.com: Follow-up",
+  email: {
+    to: ["lee@initech.com"],
+    cc: [],
+    bcc: [],
+    subject: "Follow-up",
+    body: "Hi Lee,\n\nFollowing up on Tuesday.\n\nRowan",
+    thread_id: "t-lee",
+  },
+  proposed_at: NOW - 1200,
+};
+
+async function openNeedsYou(cards = [INVITE, EMAIL]) {
   const engine = new FakeEngine();
-  for (const card of [INVITE, EMAIL]) engine.cards.set(card.id, structuredClone(card));
+  for (const card of cards) engine.cards.set(card.id, structuredClone(card));
   const page = await openMainWindow({ engine });
   await railTo(page.user, /^Needs you/);
   const invite = await screen.findByRole("region", { name: INVITE.summary });
@@ -133,6 +149,89 @@ describe("Needs you by keyboard", () => {
     expect(screen.queryByRole("region", { name: INVITE.summary })).toBeNull();
     await wait(FOCUS_WAIT_MS);
     expect(elsewhere).toHaveFocus();
+  });
+
+  it("a row the user moves down to while a card closes keeps focus once it has closed", async () => {
+    const { invite } = await openNeedsYou();
+    act(() => invite.focus());
+    vi.useFakeTimers();
+
+    fireEvent.keyDown(invite, { key: "Escape" });
+    fireEvent.keyDown(invite, { key: "ArrowDown" });
+    const row = screen.getByRole("button", { name: rowOf(EMAIL.summary) });
+    expect(row).toHaveFocus();
+
+    await wait(CLOSE_MS);
+    expect(screen.queryByRole("region", { name: INVITE.summary })).toBeNull();
+    await wait(FOCUS_WAIT_MS);
+    expect(row).toHaveFocus();
+  });
+
+  it("a row the user moves up to while a card closes keeps focus once it has closed", async () => {
+    const { user } = await openNeedsYou([INVITE, EMAIL, FOLLOW_UP]);
+    await user.click(screen.getByRole("button", { name: rowOf(FOLLOW_UP.summary) }));
+    const followUp = await screen.findByRole("region", { name: FOLLOW_UP.summary });
+    await waitFor(() => expect(followUp).toHaveFocus());
+    vi.useFakeTimers();
+
+    fireEvent.keyDown(followUp, { key: "Escape" });
+    fireEvent.keyDown(followUp, { key: "ArrowUp" });
+    const row = screen.getByRole("button", { name: rowOf(EMAIL.summary) });
+    expect(row).toHaveFocus();
+
+    await wait(CLOSE_MS);
+    expect(screen.queryByRole("region", { name: FOLLOW_UP.summary })).toBeNull();
+    await wait(FOCUS_WAIT_MS);
+    expect(screen.getByRole("button", { name: rowOf(EMAIL.summary) })).toHaveFocus();
+  });
+
+  it("Escape on a row beside the open card closes it to its own row", async () => {
+    const { user } = await openNeedsYou();
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    const beside = screen.getByRole("button", { name: rowOf(EMAIL.summary) });
+    expect(beside).toHaveFocus();
+    vi.useFakeTimers();
+
+    fireEvent.keyDown(beside, { key: "Escape" });
+    await wait(CLOSE_MS);
+    expect(screen.queryByRole("region", { name: INVITE.summary })).toBeNull();
+    await wait(FOCUS_WAIT_MS);
+    expect(screen.getByRole("button", { name: rowOf(INVITE.summary) })).toHaveFocus();
+  });
+
+  it("moving up to the card that opens next while a card closes puts focus on that card", async () => {
+    const { user } = await openNeedsYou();
+    await user.click(screen.getByRole("button", { name: rowOf(EMAIL.summary) }));
+    const email = await screen.findByRole("region", { name: EMAIL.summary });
+    await waitFor(() => expect(email).toHaveFocus());
+    vi.useFakeTimers();
+
+    fireEvent.keyDown(email, { key: "Escape" });
+    fireEvent.keyDown(email, { key: "ArrowUp" });
+    expect(screen.getByRole("button", { name: rowOf(INVITE.summary) })).toHaveFocus();
+
+    await wait(CLOSE_MS);
+    expect(screen.queryByRole("region", { name: EMAIL.summary })).toBeNull();
+    await wait(FOCUS_WAIT_MS);
+    expect(screen.getByRole("region", { name: INVITE.summary })).toHaveFocus();
+  });
+
+  it("a card closed just before the user leaves never pulls focus to its row when they come back", async () => {
+    const { user } = await openNeedsYou();
+    await user.click(screen.getByRole("button", { name: rowOf(EMAIL.summary) }));
+    const email = await screen.findByRole("region", { name: EMAIL.summary });
+    fireEvent.keyDown(email, { key: "Escape" });
+    const row = () => screen.getByRole("button", { name: rowOf(EMAIL.summary) });
+    await waitFor(() => expect(row()).toHaveFocus());
+
+    await railTo(user, "Calendar");
+    await railTo(user, /^Needs you/);
+    await screen.findByRole("region", { name: INVITE.summary });
+    const main = screen.getByRole("main");
+    await waitFor(() => expect(main.contains(document.activeElement)).toBe(true));
+    await act(() => new Promise((done) => setTimeout(done, 100)));
+    expect(row()).not.toHaveFocus();
+    expect(main).toHaveFocus();
   });
 
   it("a shut list leaves a card outside it lit, and leaving the page lets its cards in again", async () => {
