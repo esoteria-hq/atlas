@@ -43,6 +43,9 @@ UNICODE_TEXT = "a\u2014\u00e9\u00fc\u5317\u4eac\U0001f600"
 CREATE_NO_WINDOW = 0x08000000
 # The time an app-* request's waits on the app share, as ../contract.md sets it.
 REQUEST_SECONDS = 3
+# How long the fixture's stuck window stops answering once stalled.
+STALL_SECONDS = 6
+AUTOMATION_FAILED = {"ok": False, "error": "automation_failed"}
 
 
 def lines_of(stream: IO[bytes]) -> queue.Queue[bytes]:
@@ -191,7 +194,8 @@ class fixture:
 
     def begin(self, label: str) -> None:
         """The fixture acknowledges the request label before the helper acts, so an activation
-        is attributed to the request that caused it without altering window behavior."""
+        is attributed to the request that caused it without altering window behavior. `stuck`
+        and `stall` are acknowledged the same way once the fixture has done them."""
         stream = cast(IO[bytes], self.process.stdin)
         stream.write((label + "\n").encode())
         stream.flush()
@@ -294,6 +298,7 @@ def drive(session: Session, report: Report, pid: int) -> None:
     picture(session, report, target)
     refusals(session, report, pid, target, state)
     windows_window_text.window_text_cap(session, report, pid, target)
+    stuck_window(session, report, pid, target)
     after = session.ask({"cmd": "frontmost"})
     report.check(
         "the app stayed in the background throughout",
@@ -545,6 +550,84 @@ def patient_typing(session: Session, report: Report, pid: int, target: dict[str,
         and seconds < REQUEST_SECONDS + 1
         and value == "late",
         {"reply": typed, "seconds": round(seconds, 2), "value": value},
+    )
+
+
+def stalled(session: Session, request: dict[str, Any], then: dict[str, Any]) -> dict[str, Any]:
+    """The replies to `request` while the fixture's stuck window doesn't answer and to `then`
+    right after it, with their seconds; back once the window answers again."""
+    cast(fixture, session.watch).begin("stall")
+    began = time.monotonic()
+    reply = session.ask(request)
+    seconds = time.monotonic() - began
+    next_began = time.monotonic()
+    next_reply = session.ask(then)
+    next_seconds = time.monotonic() - next_began
+    time.sleep(max(0.0, began + STALL_SECONDS + 0.5 - time.monotonic()))
+    return {
+        "reply": reply,
+        "seconds": round(seconds, 2),
+        "next": {key: next_reply.get(key) for key in ("ok", "error")},
+        "next_seconds": round(next_seconds, 2),
+    }
+
+
+def answered_in_time(result: dict[str, Any]) -> bool:
+    return (
+        result["reply"] == AUTOMATION_FAILED
+        and REQUEST_SECONDS - 0.5 <= result["seconds"] < REQUEST_SECONDS + 1
+        and result["next"]["ok"] is True
+        and result["next_seconds"] < 1
+    )
+
+
+def stuck_window(session: Session, report: Report, pid: int, target: dict[str, Any]) -> None:
+    cast(fixture, session.watch).begin("stuck")
+    windows = session.ask({"cmd": "app-state", "pid": pid}).get("windows", [])
+    shown = [each for each in windows if each.get("title") == "Atlas stuck fixture"]
+    if not report.check("the fixture's stuck window shows", len(shown) == 1, windows):
+        return
+    stuck = {"pid": pid, "window": shown[0]["id"]}
+    shot = stalled(session, {"cmd": "app-screenshot", **stuck}, {"cmd": "app-state", **target})
+    report.check(
+        "app-screenshot of a window whose app stops answering answers automation_failed within "
+        "4 s, and the next request at once",
+        answered_in_time(shot),
+        shot,
+    )
+    state = session.ask({"cmd": "app-state", **stuck})
+    label = find(state, "Text", title="Stuck clicks 0")
+    if not report.check(
+        "app-state reads the stuck window while it answers", "id" in label, state.get("elements")
+    ):
+        return
+    after = {"cmd": "app-screenshot", **target}
+    read = stalled(session, {"cmd": "app-state", **stuck}, after)
+    report.check(
+        "app-state of a window whose app stops answering answers automation_failed within 4 s, "
+        "and the next request at once",
+        answered_in_time(read),
+        read,
+    )
+    aimed = {"snapshot": state["snapshot"], "element": label["id"]}
+    moved = session.ask({"cmd": "app-move", **stuck, **aimed})
+    report.check(
+        "an app-state that returns after its request answered leaves the snapshot before it",
+        moved == EVENTS,
+        moved,
+    )
+    click = stalled(session, {"cmd": "app-click", **stuck, **middle(label)}, after)
+    report.check(
+        "app-click on a window whose app stops answering answers automation_failed within 4 s, "
+        "and the next request at once",
+        answered_in_time(click),
+        click,
+    )
+    unclicked = find(session.ask({"cmd": "app-state", **stuck}), "Text", title="Stuck clicks 0")
+    report.check(
+        "an app-click that returns after its request answered never clicks",
+        unclicked != {},
+        find(session.ask({"cmd": "app-state", **stuck}), "Text"),
     )
 
 
