@@ -64,7 +64,7 @@ from atlas.harness.openai_transport import ModelRequest
 from atlas.harness.tool_call import tool_start
 from atlas.harness.tool_step import run_tool
 from atlas.source_evidence import tool_result
-from atlas.store import runs, task_progress, tasks, waits
+from atlas.store import model_holds, runs, task_progress, tasks, waits
 from atlas.store import sessions as stored
 from atlas.store.db import transaction
 from atlas.store.sessions import JsonObject, ToolCall, active_history, add_message
@@ -343,6 +343,8 @@ class _Turn:
         if message.error is not None:
             self._error = message.error
             return
+        # The plan answered: held work goes on, as after a call on a key (`model_holds.works`).
+        model_holds.works(self._run.connection, now=self._run.now())
         self._model = message.model or self._model
         if message.message_id and message.usage:
             self._usage[message.message_id] = usage_of(message.usage)
