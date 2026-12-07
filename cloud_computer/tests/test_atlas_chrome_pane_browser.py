@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx2 import Response
 
 from cloud_computer.browsers import Browsers
 from cloud_computer.page_screen_frames import (
@@ -321,10 +322,14 @@ def stays_closed(viewer: Watching, data_dir: Path, task_id: str) -> None:
         time.sleep(0.2)
 
 
+def painted_for(service: TestClient, pages: str, asker: dict[str, object]) -> Response:
+    return service.post("/browser/navigate", json={**asker, "url": f"{pages}/painted.html"})
+
+
 def browsed_then_closed(
     service: TestClient, checks: Checks, data_dir: Path, pages: str, asker: dict[str, object]
 ) -> None:
-    page = service.post("/browser/navigate", json={**asker, "url": f"{pages}/painted.html"})
+    page = painted_for(service, pages, asker)
     assert page.status_code == 200, page.text
     closed_by_the_idle_check(service, checks, data_dir, asker)
 
@@ -347,8 +352,8 @@ def test_no_chrome_opens_for_a_viewer_ahead_of_a_task_waiting_for_one(
     with with_runs_ending(data_dir, machine, checks, browser_limit=1) as service:
         browsed_then_closed(service, checks, data_dir, pages, done)
         assert service.post("/tasks/claim", json=busy).status_code == 200
-        assert navigate(service, f"{pages}/painted.html", busy).status_code == 200
-        refused = navigate(service, f"{pages}/painted.html", queued)
+        assert painted_for(service, pages, busy).status_code == 200
+        refused = painted_for(service, pages, queued)
         assert refused.status_code == 423, refused.text
         assert service.post("/tasks/delete", json=busy).status_code == 200
 
@@ -362,7 +367,7 @@ def test_no_chrome_opens_for_a_viewer_when_every_chrome_is_in_use(
     done, machine, checks = task("done"), Machine(), Checks()
     with with_runs_ending(data_dir, machine, checks, browser_limit=1) as service:
         browsed_then_closed(service, checks, data_dir, pages, done)
-        assert navigate(service, f"{pages}/painted.html", task("other")).status_code == 200
+        assert painted_for(service, pages, task("other")).status_code == 200
 
         with watching(service, "done") as viewer:
             stays_closed(viewer, data_dir, "done")
