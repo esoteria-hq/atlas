@@ -68,16 +68,12 @@ export function LongChat({
     if (id && !touched.has(id)) setTouched(new Set([...touched, id]));
   };
   const asking = useAskingCalls(sessionId);
-  const waiting = messages.filter((message) => holdsWaitingCard(message, asking));
-  const newest = messages.at(-1)?.id;
-  const keep = [
-    ...new Set([
-      ...touched,
-      ...(editing ? [editing] : []),
-      ...(newest ? [newest] : []),
-      ...waiting.map((message) => message.id),
-    ]),
-  ];
+  const keep = alwaysDrawn({
+    messages,
+    touched,
+    editing,
+    waits: (message) => holdsWaitingCard(message, asking),
+  });
   const places = placesOf(messages, (message) => message.id);
 
   return (
@@ -116,6 +112,31 @@ export function LongChat({
       />
     </div>
   );
+}
+
+/** The messages drawn however far the chat scrolls: one the user pressed or typed in (what they
+ * began there stays), the one being edited, the newest, and every one with a card still waiting
+ * (the voice and the lit card reach it). */
+function alwaysDrawn({
+  messages,
+  touched,
+  editing,
+  waits,
+}: {
+  messages: readonly TranscriptMessage[];
+  touched: ReadonlySet<string>;
+  editing: string | null;
+  waits: (message: TranscriptMessage) => boolean;
+}): string[] {
+  const newest = messages.at(-1)?.id;
+  return [
+    ...new Set([
+      ...touched,
+      ...(editing ? [editing] : []),
+      ...(newest ? [newest] : []),
+      ...messages.filter(waits).map((message) => message.id),
+    ]),
+  ];
 }
 
 function useNewQuestionAtEnd(messages: TranscriptMessage[], list: RefObject<LegendListRef | null>) {

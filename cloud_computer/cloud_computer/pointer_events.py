@@ -99,7 +99,7 @@ class Pointer:
 
 
 _HOLD_CHECK_SECONDS = 0.1
-REAIMS = 2
+MOST_REAIMS = 2
 
 
 async def click_sequence(
@@ -119,7 +119,7 @@ async def click_sequence(
     the glide moved it, None while it stays; the pointer follows it a few times at most."""
     await check(0)
     await pointer.glide(x, y)
-    for _ in range(REAIMS):
+    for _ in range(MOST_REAIMS):
         if aim is None or (moved := await aim()) is None:
             break
         still()

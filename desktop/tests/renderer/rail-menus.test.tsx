@@ -170,6 +170,18 @@ describe("the account row", () => {
     }
   });
 
+  it("a page picked from its menu takes focus as it arrives, as from a rail row", async () => {
+    const { user } = await openMainWindow({ engine: new FakeEngine() });
+    await user.click(accountRow());
+    await user.click(
+      within(await menu("Account and settings")).getByRole("menuitem", { name: /^Connectors/ }),
+    );
+
+    await screen.findByRole("heading", { level: 1, name: /^Connectors/ });
+    const page = document.querySelector("main");
+    await waitFor(() => expect(page?.contains(document.activeElement)).toBe(true));
+  });
+
   it("opens upward with the account line first, which opens Settings' Account", async () => {
     const engine = new FakeEngine();
     engine.rep = { ...engine.rep, name: "Dana Reyes" }; // allow-word: rep - the fake engine names it so

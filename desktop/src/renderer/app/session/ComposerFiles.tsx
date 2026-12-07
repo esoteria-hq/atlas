@@ -40,7 +40,7 @@ export function useMessageFiles(unsent: Unsent, sessionId: string | null): Messa
   }
   const set = (next: File[]) => {
     unsent.setFiles(sessionId, next);
-    setShown((now) => (shownFor === sessionId ? next : now));
+    setShown(next);
   };
   const add = (more: File[]) => {
     if (more.length === 0) return;
