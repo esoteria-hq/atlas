@@ -54,11 +54,7 @@ def unlisted(
 
 def _worked_on_a_job(database: sqlite3.Connection, session_id: str) -> bool:
     turn = _this_turn(active_messages(database, session_id))
-    return any(message.tool_name == CODING_AGENT for message in turn) or any(
-        coding_jobs.NEWS_LEAD in note.evidence or coding_jobs.NEWS_LEAD in note.news
-        for message in turn
-        for note in message.notes
-    )
+    return any(message.tool_name == CODING_AGENT for message in turn) or bool(_heard_of(turn))
 
 
 def jobs_worked_on(database: sqlite3.Connection, session_id: str) -> tuple[str, ...]:
@@ -72,17 +68,16 @@ def jobs_worked_on(database: sqlite3.Connection, session_id: str) -> tuple[str, 
         for job_id in [_job_of(message.content)]
         if job_id
     }
-    heard = " ".join(
-        note.evidence + note.news
-        for message in turn
-        for note in message.notes
-        if coding_jobs.NEWS_LEAD in note.evidence or coding_jobs.NEWS_LEAD in note.news
-    )
+    heard = _heard_of(turn)
     return tuple(
         job.job_id
         for job in coding_jobs.in_the_chat(database, session_id)
-        if job.job_id in answered or coding_jobs.news_names(job.job_id) in heard
+        if job.job_id in answered or job.job_id in heard
     )
+
+
+def _heard_of(turn: Sequence[Message]) -> frozenset[str]:
+    return coding_jobs.heard_of(note for message in turn for note in message.notes)
 
 
 def _job_of(result: str) -> str | None:

@@ -80,7 +80,7 @@ def test_a_meeting_to_come_says_when_atlas_already_wrote_its_brief(
 ) -> None:
     seed_dana()
     renewal = a_meeting(database, "Keel renewal", NOW + timedelta(hours=4), DANA_HANDLE)
-    a_brief(database, "pre", renewal, "Pre-meeting brief: Keel renewal", "Dana signs.")
+    a_brief(database, "pre", renewal, "Keel renewal", "Dana signs.")
     written = "Wednesday 18 November, 2:00 pm Keel renewal, with Dana Kim (Atlas already wrote its"
 
     on_dana = ground(database, PageSubject(kind="rolodex", id="people/dana-kim.md"))

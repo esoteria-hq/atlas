@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useState } from "react";
 import { useEngine } from "../../api/engine-context";
 import { useRep } from "../../api/rep";
+import { useTimeZone } from "../../api/settings";
 import { needCounts, useNeeds } from "../../api/needs";
 import { useModelOff } from "../../api/health";
 import { Orb } from "../../components/orb/Orb";
@@ -22,7 +23,7 @@ import { AskBox } from "./AskBox";
 import { HomeToday, useToday } from "./HomeToday";
 import { HomeNeeds } from "./HomeNeeds";
 import { $homeOutput, HomeOutput } from "./HomeOutput";
-import { dayPartAt, homeGreeting } from "./greeting";
+import { homeGreeting, momentIn } from "./greeting";
 import { useFirstDiscovery, discoveryWords } from "../../api/first-discovery";
 import { useMailAccount } from "../../api/mail";
 import { ConnectMail } from "./ConnectMail";
@@ -212,24 +213,31 @@ function FinancialLines() {
   );
 }
 
-const momentOf = (at: Date) => `${dayPartAt(at.getHours())} ${at.getDay()}`;
+const momentOf = (at: Date, zone: string | undefined) => {
+  const { part, day } = momentIn(at, zone);
+  return `${part} ${day}`;
+};
 
 const CLOCK_MS = 60_000;
 
 function useGreeting(pending: boolean, name: string | null): string | null {
   const fixed = variant("greeting") === "b";
   const firstVisit = useFirstVisit();
+  const timeZone = useTimeZone();
+  const zone = timeZone.data?.name;
   const [now, setNow] = useState(() => new Date());
   useEffect(
     () =>
       every(CLOCK_MS, () => {
         const at = new Date();
-        setNow((was) => (momentOf(was) === momentOf(at) ? was : at));
+        setNow((was) => (momentOf(was, zone) === momentOf(at, zone) ? was : at));
       }),
-    [],
+    [zone],
   );
-  const draw = fixed ? 0 : greetingDraw(momentOf(now));
-  return pending || firstVisit === null ? null : homeGreeting(now, name, draw, firstVisit);
+  const draw = fixed ? 0 : greetingDraw(momentOf(now, zone));
+  return pending || timeZone.isPending || firstVisit === null
+    ? null
+    : homeGreeting(now, name, draw, firstVisit, zone);
 }
 
 function useFirstVisit(): boolean | null {

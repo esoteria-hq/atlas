@@ -12,8 +12,11 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import BaseModel
 
 from atlas import config
+from atlas.api.contracts.events import MessageCompletePayload
+from atlas.api.live_sessions import LiveSession
 from atlas.harness import codex_app_server, codex_program, codex_subscription, codex_turns
 from atlas.harness.codex_subscription import NOT_INSTALLED
 from atlas.harness.codex_turns import NOT_ATLAS, NOT_SIGNED_IN, ON_AN_API_KEY, OWN_TOOL
@@ -107,6 +110,30 @@ def test_a_lookup_then_the_answer_runs_on_codex_through_atlass_tools(
             "SELECT model, input_tokens, cost_usd FROM usage WHERE session_id = ?", (session,)
         ).fetchall()
     assert spent and all(model == codex_program.MODEL and cost == 0 for model, _, cost in spent)
+
+
+@pytest.mark.parametrize(
+    "steps",
+    [(Step(_said(ANSWER)),), (Step(Own("commandExecution")),)],
+    ids=["answered", "ended on atlas's side"],
+)
+def test_a_turn_is_told_complete_only_once_its_codex_has_ended(
+    rpc: Rpc, fake_codex: FakeCodex, monkeypatch: pytest.MonkeyPatch, steps: tuple[Step, ...]
+) -> None:
+    publish = LiveSession.publish
+    codex_ended: list[bool] = []
+
+    def noting_codex(session: LiveSession, payload: BaseModel) -> None:
+        if isinstance(payload, MessageCompletePayload):
+            codex_ended.append(all(each.closed for each in fake_codex.runs))
+        publish(session, payload)
+
+    monkeypatch.setattr(LiveSession, "publish", noting_codex)
+    fake_codex.turn(*steps)
+
+    rpc.submit(rpc.call("session.create")["session_id"], "Who is Dana?")
+
+    assert codex_ended == [True]
 
 
 def test_the_runs_record_names_the_model_codex_ran_it_on(rpc: Rpc, fake_codex: FakeCodex) -> None:

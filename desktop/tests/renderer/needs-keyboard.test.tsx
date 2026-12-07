@@ -1,6 +1,6 @@
 // The keyboard on Needs you.
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { CardFrame, CardMainKey } from "../../src/renderer/components/card-frame";
 import { $arrived, $unlit, litNow, show } from "../../src/renderer/store/voice";
@@ -75,16 +75,13 @@ async function openNeedsYou() {
   for (const card of [INVITE, EMAIL]) engine.cards.set(card.id, structuredClone(card));
   const page = await openMainWindow({ engine });
   await railTo(page.user, /^Needs you/);
-  await screen.findByRole("region", { name: INVITE.summary });
+  const invite = await screen.findByRole("region", { name: INVITE.summary });
+  await waitFor(() => expect(invite.closest(".dotlight")).not.toBeNull());
   act(() => (document.activeElement as HTMLElement | null)?.blur());
-  return page;
+  return { ...page, invite };
 }
 
 const lit = () => document.querySelectorAll(".dotlight");
-
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 describe("Needs you by keyboard", () => {
   it("enters at the open card, walks to a row, opens it lit, and Escape closes it to its row", async () => {
@@ -119,20 +116,20 @@ describe("Needs you by keyboard", () => {
   });
 
   it("a card closing keeps focus the user moved while it closed, never pulling it to its row", async () => {
-    const { user } = await openNeedsYou();
-    await user.keyboard("{ArrowDown}");
-    const open = screen.getByRole("region", { name: INVITE.summary });
-    expect(document.activeElement).toBe(open);
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { invite } = await openNeedsYou();
+    act(() => invite.focus());
+    expect(invite).toHaveFocus();
+    vi.useFakeTimers();
 
-    fireEvent.keyDown(open, { key: "Escape" });
-    expect(open.closest("[data-need]")).toHaveClass("animate-close");
+    fireEvent.keyDown(invite, { key: "Escape" });
+    expect(invite.closest("[data-need]")).toHaveClass("animate-close");
     const elsewhere = screen.getByRole("button", { name: /^Needs you/ });
     act(() => elsewhere.focus());
 
-    await wait(CLOSE_MS + FOCUS_WAIT_MS);
+    await wait(CLOSE_MS);
     expect(screen.queryByRole("region", { name: INVITE.summary })).toBeNull();
-    expect(document.activeElement).toBe(elsewhere);
+    await wait(FOCUS_WAIT_MS);
+    expect(elsewhere).toHaveFocus();
   });
 
   it("a shut list leaves a card outside it lit, and leaving the page lets its cards in again", async () => {

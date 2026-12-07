@@ -14,6 +14,7 @@ from atlas.store.rolodex_history import history
 from atlas.store.rolodex_pages import read
 from tests.api.conftest import FakeMeetingTranscriber
 from tests.api.google_accounts import connect_google
+from tests.api.loop_passes import brief_passes
 from tests.api.rpc import Json, Rpc
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
@@ -21,7 +22,7 @@ from tests.fakes.fake_openai import FakeOpenAI, conversation, prompt_sent
 from tests.fakes.google_calendar import Event
 from tests.fakes.side_calls import is_write_up_parts_call
 from tests.store.rolodex_page_records import keep, person
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 TURNS = [
     {
@@ -260,6 +261,44 @@ def test_a_write_up_atlas_couldnt_read_into_parts_keeps_its_words_and_is_read_ag
     write_up = wait_write_up(rpc, meeting_id)["recording"]["write_up"]
     assert write_up["summary"] == PARTS["summary"]
     assert [p["task"] for p in write_up["promises"]][0] == "Send the multi-year price in writing"
+
+
+def test_a_write_up_atlas_keeps_failing_to_read_waits_longer_each_time_then_is_left(
+    rpc: Rpc,
+    browser: TestClient,
+    client: TestClient,
+    clock: MovableClock,
+    fake_google: FakeGoogle,
+    fake_openai: FakeOpenAI,
+    meeting_transcriber: FakeMeetingTranscriber,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    passes = brief_passes(monkeypatch, "postmeetings")
+    meeting_id, recording_id = recorded_meeting(rpc, browser, fake_google, meeting_transcriber)
+    fake_openai.reply("## Outcome\nPriya takes the renewal to the board.")
+    fake_openai.fail(500, when=is_write_up_parts_call)
+    client.put(f"/recordings/{recording_id}/audio", content=b"audio")
+
+    def readings() -> int:
+        return len([r for r in fake_openai.side_requests if is_write_up_parts_call(r)])
+
+    def read_again_after(wait: int) -> None:
+        tried, failed_at = readings(), clock.now
+        fake_openai.fail(500, when=is_write_up_parts_call)
+        clock.now = failed_at + timedelta(seconds=wait - 1)
+        passes.wait()
+        assert readings() == tried, f"read again before {wait} s"
+        clock.now = failed_at + timedelta(seconds=wait)
+        until(lambda: readings() == tried + 1)
+
+    until(lambda: readings() == 1)
+    for wait in (60, 300, 1800, 7200):
+        read_again_after(wait)
+
+    clock.now += timedelta(days=1)
+    passes.wait()
+    assert readings() == 5
+    assert rpc.call("meeting.get", {"meeting_id": meeting_id})["recording"]["write_up"] is None
 
 
 def test_a_transcript_too_long_to_send_whole_is_read_as_cut_short(

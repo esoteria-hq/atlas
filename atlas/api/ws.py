@@ -245,7 +245,7 @@ async def _submit(connection: RpcConnection, params: PromptSubmitParams) -> Prom
     if session is None:
         raise RpcError(RpcErrorCode.SESSION_NOT_FOUND, f"No open session {params.session_id!r}.")
     _refuse_other_sources(connection, session.id)
-    async with session.arriving:
+    async with session.arrival_order:
         files = await message_files.carried(connection, session.id, params.file_ids)
         if not session.running:
             return _start_run(connection, session, params, files)
