@@ -18,7 +18,7 @@ from tests.api.test_proactive_card_recovery import finished
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_microsoft import FakeMicrosoft
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 ROUTE = "d" * 32
 SECRET = "graph-client-state-test-only-0123456789"
@@ -671,10 +671,7 @@ def test_a_quiet_subscription_is_renewed_before_it_lapses_without_any_notice(
             for entry in rpc.call("source.list")["connections"]
         )
 
-    deadline = time.monotonic() + HANG_GUARD
-    while not first_read_done():
-        assert time.monotonic() < deadline
-        time.sleep(0.05)
+    until(first_read_done)
     reads = len(fake_microsoft.calls("/me/calendarView/delta"))
     fake_microsoft.answer(
         "PATCH",
@@ -686,13 +683,9 @@ def test_a_quiet_subscription_is_renewed_before_it_lapses_without_any_notice(
     # Within its last day, with no change and no notice.
     binding["expires_at"] = clock().timestamp() + 3600
     binding_path.write_text(json.dumps(binding))
-    deadline = time.monotonic() + HANG_GUARD
-    while read_private(binding_path)["expires_at"] <= clock().timestamp() + 5 * 86400:
-        assert time.monotonic() < deadline
-        time.sleep(0.05)
+    until(lambda: read_private(binding_path)["expires_at"] > clock().timestamp() + 5 * 86400)
     assert fake_microsoft.calls("/subscriptions/sub-calendar")
     assert len(fake_microsoft.calls("/me/calendarView/delta")) == reads
-    assert read_private(binding_path)["expires_at"] > clock().timestamp() + 5 * 86400
 
 
 def test_an_outlook_meeting_already_on_the_calendar_at_connect_wakes_atlas_before_it_starts(

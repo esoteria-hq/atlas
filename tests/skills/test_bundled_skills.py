@@ -115,7 +115,11 @@ GUIDE_VERSIONS = "cb4801460e8d08e8ed428fd8f62b8e0d9d0bfd9b191bd49673c2ba9dd3bff9
 def test_no_connector_guide_package_changed() -> None:
     versions = sorted(f"{skill.name} {skill.version}" for skill in _guides())
 
-    assert hashlib.sha256("\n".join(versions).encode()).hexdigest() == GUIDE_VERSIONS
+    assert hashlib.sha256("\n".join(versions).encode()).hexdigest() == GUIDE_VERSIONS, (
+        "a connector guide changed: each running campaign that pins it (campaign_skills.versions)"
+        " will report that its workflow changed. Change a guide only on purpose, then update"
+        " GUIDE_VERSIONS"
+    )
 
 
 def test_a_new_deck_follows_the_slides_workflow_with_the_user() -> None:

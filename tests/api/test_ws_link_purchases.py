@@ -5,7 +5,7 @@ import json
 import logging
 import time
 from contextlib import closing
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -22,6 +22,7 @@ from atlas.store.jobs import find_job, job_runs
 from tests.api.action_decisions import decided_told
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.finance_chat import switch_finance
+from tests.api.loop_passes import LEASE_SAFE_STEP, move_clock
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc, RpcError
 from tests.api.slack_cards import card_of, decide, updates_until_settled
@@ -487,12 +488,12 @@ def test_a_checkout_that_takes_minutes_is_paid_once_and_recorded(
     hold.wait_reached()
 
     with closing(connect()) as database:
-        for _ in range(15):
-            clock.now += timedelta(seconds=20)
-            deadline = time.monotonic() + HANG_GUARD
-            while (find_job(database, purchases.JOB).lease_until or 0) <= clock().timestamp() + 120:
-                assert time.monotonic() < deadline, "the purchases job may lose its lease"
-                time.sleep(0.01)
+
+        def held_until(_now: float) -> list[float]:
+            return [find_job(database, purchases.JOB).lease_until or 0.0]
+
+        [first_lease] = held_until(clock.now.timestamp())
+        move_clock(clock, datetime.fromtimestamp(first_lease, UTC) + LEASE_SAFE_STEP, held_until)
         hold.release()
         updates = updates_until_settled(rpc)
         statuses = [run.status for run in job_runs(database) if run.job_id == purchases.JOB]

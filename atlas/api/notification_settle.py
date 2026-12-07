@@ -23,7 +23,7 @@ class NotificationSettle:
         self._agent, self._database = agent, database
 
     def tick(self, now: float) -> None:
-        if notifications.settle_for() <= 0:
+        if notifications.SETTLE <= 0:
             return
         database = self._database
         with transaction(database):

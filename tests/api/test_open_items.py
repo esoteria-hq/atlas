@@ -1,5 +1,8 @@
 """Open items are a private working document, maintained through Atlas's public conversations."""
 
+import pytest
+
+from tests.api.loop_passes import Passes, engine_acted
 from tests.api.model_calls import wait_progressing
 from tests.api.open_item_steps import into_an_ask_box
 from tests.api.open_item_writes import block, file_call
@@ -7,7 +10,7 @@ from tests.api.rpc import Rpc
 from tests.api.tool_runs import steps
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 
 def test_atlas_keeps_a_pending_outcome_after_the_email_step(
@@ -128,7 +131,7 @@ def test_pending_outcome_advances_in_place_and_rejects_stale_edits(
 
 
 def test_open_item_check_runs_without_creating_a_routine_tile(
-    fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
+    fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import time
     from datetime import timedelta
@@ -167,8 +170,13 @@ def test_open_item_check_runs_without_creating_a_routine_tile(
         time.sleep(0.02)
     assert "acme-next-po" in str(fake_openai.requests[-1]["input"])
     assert rpc.call("execution.list")["cards"] == []
+    checks = Passes(monkeypatch, "atlas.proactive.next_check_wakes.start_due")
+    until(
+        lambda: not any(t["status"] in {"ready", "running"} for t in rpc.call("task.list")["tasks"])
+    )
     clock.now += timedelta(days=1, seconds=1)
-    time.sleep(1)
+    checks.wait(more=3)
+    engine_acted(fake_openai)
     assert len(fake_openai.requests) == 4
     assert rpc.call("execution.list")["cards"] == []
 
