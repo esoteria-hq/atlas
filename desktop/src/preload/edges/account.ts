@@ -16,7 +16,8 @@ declare module "../bridge" {
     /** The user's Account as the gateway answers it, with this computer's key (main/account.ts):
      * the browsers and computers signed in, this one marked. The engine can't read these. */
     account: {
-      /** Null where no gateway answers (development, or out of reach). */
+      /** Null where no gateway fronts the server (an engine of the user's own, or development);
+       * rejects when the gateway is out of reach or its answer can't be read. */
       get(): Promise<AccountView | null>;
       /** Signs one Device out; how many were. Rejects when the gateway refuses. */
       signOut(deviceId: string): Promise<number>;

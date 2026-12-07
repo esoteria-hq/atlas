@@ -47,7 +47,7 @@ export function accountSources(engine: EngineClient): Reads<"account"> {
       const [{ devices }, here, account] = await Promise.all([
         read(),
         window.atlas.thisDevice(),
-        window.atlas.account.get(),
+        window.atlas.account.get().catch(() => null),
       ]);
       return listed(devices, here, account);
     },

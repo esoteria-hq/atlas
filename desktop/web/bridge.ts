@@ -330,8 +330,10 @@ function signIn(atlasReach: AtlasReach): AtlasBridge["signIn"] {
 }
 
 async function readAccount(): Promise<AccountView | null> {
-  const answer = await fetch("/account", { credentials: "same-origin" }).catch(() => null);
-  return answer?.ok ? await contractAnswer(answer, isAccountView) : null;
+  const answer = await fetch("/account", { credentials: "same-origin" });
+  if (answer.status === 404) return null;
+  if (!answer.ok) throw new Error(`The Account read failed with ${answer.status}.`);
+  return contractAnswer(answer, isAccountView);
 }
 
 /** This browser's Device at the gateway, asked once a bridge. */
