@@ -175,7 +175,7 @@ def test_a_picture_call_is_not_rerun_and_says_why(
             rerun.call(database, run.id, _paid_call_number(run, "image"), fake_openai.client())
         )
 
-    assert "a picture OpenAI made" in str(refused.value)
+    assert "a picture an image provider made" in str(refused.value)
     assert len(fake_openai.requests) == asked and len(images.requests) == 1
 
 

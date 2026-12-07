@@ -1,6 +1,7 @@
 # Atlas makes pictures with OpenAI's image model
 
-Status: accepted.
+Status: accepted. Amended by `2026-12-07-the-user-picks-who-makes-atlass-pictures.md`: the user
+picks who makes the pictures in Settings › Image, on their own key, and the tool is always offered.
 
 When the user asks for a picture (an icon, a mockup, an illustration), Atlas makes one with
 `image_generate`, under these rules: only on an explicit
