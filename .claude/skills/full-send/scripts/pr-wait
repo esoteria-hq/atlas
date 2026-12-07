@@ -83,9 +83,7 @@ TRANSIENT = re.compile(
     re.IGNORECASE,
 )
 FAILED = ("fail", "cancel")
-# Buckets, worst first. One name in two workflows (each has a `tests` job)
-# collapses to the worst bucket.
-RANK = {"fail": 4, "cancel": 3, "pending": 2, "pass": 1, "skipping": 0}
+SEVERITY = {"fail": 4, "cancel": 3, "pending": 2, "pass": 1, "skipping": 0}
 CONCLUSIONS = {"SUCCESS": "pass", "SKIPPED": "skipping", "NEUTRAL": "skipping", "CANCELLED": "cancel"}
 STATUSES = {"SUCCESS": "pass", "PENDING": "pending", "EXPECTED": "pending"}
 
@@ -231,14 +229,7 @@ def parse_target(raw: str | None, repo: str | None) -> tuple[str, int]:
     return repo, pr
 
 
-def head_checks(pr: Json) -> dict[str, Json]:
-    """Each check on the PR's head commit by name, as the merge gate reads it.
-
-    One workflow runs several times on one head: as a draft (every job skipped), again when the
-    PR turns ready, and again when a newer run cancels it. Within a workflow, a name still running
-    anywhere is pending; otherwise its newest copy that was not skipped decides. A name skipped in
-    every run stays skipped, except that a ready PR's workflow with no run past its skipped draft
-    copies is pending: its ready run has not registered yet."""
+def head_runs(pr: Json) -> dict[str, list[list[Json]]]:
     commit = ((pr.get("commits") or {}).get("nodes") or [{}])[-1].get("commit") or {}
     groups: dict[str, list[tuple[tuple[str, int], list[Json]]]] = {}
     for suite in (commit.get("checkSuites") or {}).get("nodes") or []:
@@ -266,25 +257,31 @@ def head_checks(pr: Json) -> dict[str, Json]:
             "run": None,
         }
         groups.setdefault(f"status {status['context']}", []).append((("", 0), [row]))
+    return {group: [rows for _, rows in sorted(runs, key=lambda run: run[0])] for group, runs in groups.items()}
 
+
+def newest_that_ran(runs_oldest_first: list[list[Json]]) -> dict[str, Json]:
+    latest: dict[str, Json] = {}
+    for rows in runs_oldest_first:
+        for row in rows:
+            prev = latest.get(row["name"])
+            if prev is None or (
+                prev["bucket"] != "pending" and (row["bucket"] != "skipping" or prev["bucket"] == "skipping")
+            ):
+                latest[row["name"]] = row
+    return latest
+
+
+def head_checks(pr: Json) -> dict[str, Json]:
     checks: dict[str, Json] = {}
-    for group, runs in groups.items():
-        latest: dict[str, Json] = {}
-        for _, rows in sorted(runs, key=lambda run: run[0]):
-            for row in rows:
-                prev = latest.get(row["name"])
-                if prev is None or (
-                    prev["bucket"] != "pending" and (row["bucket"] != "skipping" or prev["bucket"] == "skipping")
-                ):
-                    latest[row["name"]] = row
-        if (
-            not pr.get("isDraft")
-            and group.startswith("workflow ")
-            and all(row["bucket"] == "skipping" for row in latest.values())
-        ):
+    for group, runs in head_runs(pr).items():
+        latest = newest_that_ran(runs)
+        # A PR turning ready runs each workflow again; until that run registers, only the draft run's skipped jobs show.
+        draft_run_only = group.startswith("workflow ") and all(row["bucket"] == "skipping" for row in latest.values())
+        if draft_run_only and not pr.get("isDraft"):
             latest = {name: {**row, "bucket": "pending"} for name, row in latest.items()}
         for name, row in latest.items():
-            if name not in checks or RANK[row["bucket"]] > RANK[checks[name]["bucket"]]:
+            if name not in checks or SEVERITY[row["bucket"]] > SEVERITY[checks[name]["bucket"]]:
                 checks[name] = row
     return checks
 
@@ -308,9 +305,6 @@ class CiVerdict:
 
 
 def ci_verdict(pr: Json, checks: dict[str, Json], required: set[str]) -> CiVerdict:
-    """Decide from one poll's answers: the PR from the GraphQL query, its head's checks, and the
-    base branch's required check names. Every check gates except the review bots' own; a required
-    check that has not reported yet is pending, and one that only ever skipped has not passed."""
     gate = frozenset(required | {name for name in checks if not bot_name(name)})
 
     def names(bucket: str) -> tuple[str, ...]:

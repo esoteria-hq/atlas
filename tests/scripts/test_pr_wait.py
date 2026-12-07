@@ -16,11 +16,10 @@ REPO = "esoteria-hq/atlas"
 RUNS = "https://github.com/esoteria-hq/atlas/actions/runs"
 HEAD = "e1fd521c67068cd2c309936b6be43722071dc695"
 
-Job = tuple[str, str, int]
+Job = tuple[str, str | None, int]
 Run = tuple[str, int, str, list[Job]]
 
-# The head of PR 243, cut to a few jobs per workflow: it was pushed as a draft, so every workflow
-# ran once with its jobs skipped, then again when the PR turned ready seven seconds later.
+# PR 243's head, cut down: each workflow ran once as a draft (jobs skipped), then again once ready.
 DRAFT_RUNS: list[Run] = [
     ("windows-desktop", 47868903050, "2026-12-07T16:38:11Z", [("tests", "SKIPPED", 146802644077)]),
     (
@@ -70,7 +69,6 @@ READY_RUNS: list[Run] = [
 
 
 def with_jobs(runs: list[Run], workflow: str, conclusions: dict[str, str | None]) -> list[Run]:
-    """The runs with some jobs of one workflow at another conclusion (None: not finished)."""
     return [
         (
             name,
@@ -85,8 +83,7 @@ def with_jobs(runs: list[Run], workflow: str, conclusions: dict[str, str | None]
 
 
 def head_commit(runs: list[Run]) -> dict[str, Any]:
-    """The head commit's check suites as the GraphQL query answers them."""
-    suites = [
+    suites: list[dict[str, Any]] = [
         {
             "app": {"slug": "github-actions"},
             "workflowRun": {
@@ -172,7 +169,6 @@ def watch(
     draft: bool = False,
     polls: int = 3,
 ) -> int | None:
-    """Poll a few times as the watcher would, and return its exit code (None: still waiting)."""
     monkeypatch.setattr(pr_wait, "STATE_DIR", tmp_path)
     monkeypatch.setattr(pr_wait, "gh", recorded_gh(pull_request(runs, draft=draft)))
     watcher = pr_wait.Watcher(REPO, 243, until, 5)
@@ -180,7 +176,8 @@ def watch(
         for _ in range(polls):
             watcher.poll()
     except SystemExit as stop:
-        return stop.code  # type: ignore[return-value]
+        assert stop.code is None or isinstance(stop.code, int)
+        return stop.code
     return None
 
 
