@@ -8,10 +8,15 @@ from typing import Any, Protocol
 
 import httpx
 
+from atlas.browsing_place import where_atlas_browses
 from atlas.integrations.cloud_computer_answers import CloudComputerError, response_object
 from atlas.integrations.cloud_computer_types import Asker, ComputerUpdate, Listener
 
 ASK_AGAIN_AFTER = 0.5
+
+
+def _browser_named() -> str:
+    return "Atlas's browser" if where_atlas_browses() == "atlas_chrome" else "The cloud computer"
 
 
 class Sender(Protocol):
@@ -45,7 +50,8 @@ async def in_turn(
     while True:
         if deadline is not None and clock() >= deadline:
             raise CloudComputerError(
-                "The cloud computer is still busy; this action was not dispatched. Try again later."
+                f"{_browser_named()} is still busy; this action was not dispatched. "
+                "Try again later."
             )
         response = await send(
             path, body, session_id=session_id, waits_for=waits_for, before_dispatch=before_dispatch

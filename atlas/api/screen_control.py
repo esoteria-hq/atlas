@@ -18,6 +18,7 @@ from atlas.api.contracts.computer import (
     ScreenHandBackParams,
     ScreenOpenParams,
     ScreenOpenResult,
+    ScreenShowParams,
     ScreenStateParams,
     ScreenStateResult,
     ScreenTakeOverParams,
@@ -27,6 +28,7 @@ from atlas.api.contracts.registry_screen import (
     SCREEN_ENDINGS,
     SCREEN_HAND_BACK,
     SCREEN_OPEN,
+    SCREEN_SHOW,
     SCREEN_STATE,
     SCREEN_TAKE_OVER,
 )
@@ -36,7 +38,7 @@ from atlas.api.rpc_errors import RpcError
 from atlas.api.task_views import TAKE_OVER_NAMES
 from atlas.harness import card_wakes
 from atlas.integrations.cloud_computer import CloudComputer, CloudComputerError
-from atlas.integrations.cloud_computer_answers import FilledFields
+from atlas.integrations.cloud_computer_answers import FilledFields, NoAnswer
 from atlas.integrations.cloud_computer_config import where_atlas_browses
 from atlas.store import (
     approvals,
@@ -75,9 +77,10 @@ def selected_task(
 
 
 _NO_STREAM = (
-    "Atlas's Chrome runs hidden on this computer and has no Screen to show here: Take over opens "
-    "its browser in its own window."
+    "Atlas's Chrome runs hidden on this computer and has no Screen to show here: Show Atlas's "
+    "browser opens it in its own window."
 )
+_ON_THE_SCREEN = "The cloud computer is shown on the Screen, here in the app."
 
 
 def _computer(connection: RpcConnection) -> CloudComputer:
@@ -145,12 +148,33 @@ SKIPPED_AFTER_TAKING_IT = (
 )
 
 
+async def show(connection: RpcConnection, params: ScreenShowParams) -> ScreenControlResult:
+    """Atlas's Chrome shows the chat's browser in its own window for the user to watch; who holds
+    it, and the chat's hand-over, stay as they were."""
+    if where_atlas_browses() != "atlas_chrome":
+        raise RpcError(RpcErrorCode.UNAVAILABLE, _ON_THE_SCREEN)
+    task = selected_task(connection, params.session_id, params.task_id)
+    heard_in = _heard_in(connection, params.session_id, task)
+    try:
+        held = await _computer(connection).show(heard_in, _screen_of(connection, task))
+    except CloudComputerError as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+    return ScreenControlResult(
+        holder="rep" if held.held_by == "user" else "atlas", task_id=task.id if task else None
+    )
+
+
 async def take_over(connection: RpcConnection, params: ScreenTakeOverParams) -> ScreenControlResult:
     task = selected_task(connection, params.session_id, params.task_id)
     computer = _computer(connection)
     heard_in = _heard_in(connection, params.session_id, task)
+    screen = _screen_of(connection, task)
     try:
-        await computer.take_over(heard_in, _screen_of(connection, task))
+        await computer.take_over(heard_in, screen)
+    except NoAnswer as error:
+        held = await computer.holder(screen)
+        if held is None or held.held_by != "user":
+            raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
     except CloudComputerError as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
     if heard_in is not None:
@@ -369,6 +393,7 @@ async def state(connection: RpcConnection, params: ScreenStateParams) -> ScreenS
 
 SCREEN_ANSWERS = (
     answered_by(SCREEN_OPEN, open_screen),
+    answered_by(SCREEN_SHOW, show),
     answered_by(SCREEN_TAKE_OVER, take_over),
     answered_by(SCREEN_HAND_BACK, hand_back),
     answered_by(SCREEN_ENDINGS, endings),

@@ -1,7 +1,9 @@
 """Authenticated Screen WebSocket transport, and who holds the Screen's mouse and keyboard."""
 
 import asyncio
-from collections.abc import Callable
+from collections import Counter
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from typing import Any, cast
 
 import httpx
@@ -127,3 +129,27 @@ class WebSocketScreen:
 
     async def close(self) -> None:
         await self._connection.close()
+
+
+class Presses:
+    """The user's Take overs and Hand backs, counted as they start and while they run, so a look
+    at who holds a browser can tell a read taken before their latest press from one after."""
+
+    def __init__(self) -> None:
+        self.started = 0
+        self._under_way: Counter[str | None] = Counter()
+
+    @asynccontextmanager
+    async def pressing(self, session_id: str | None) -> AsyncIterator[None]:
+        self.started += 1
+        self._under_way[session_id] += 1
+        try:
+            yield
+        finally:
+            self._under_way[session_id] -= 1
+            if not self._under_way[session_id]:
+                del self._under_way[session_id]
+
+    def none_since(self, started: int, session_id: str | None) -> bool:
+        """Whether no press started since `started` was read and none of `session_id`'s runs."""
+        return self.started == started and session_id not in self._under_way
