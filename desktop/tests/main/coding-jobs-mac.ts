@@ -1,4 +1,4 @@
-// A Mac of a coding job test's own.
+// A computer of a coding job test's own, a Mac or Linux.
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
@@ -17,8 +17,8 @@ import { jobBoxProfile } from "../../src/main/coding-jobs/box";
 import type { CodingJobPorts } from "../../src/main/coding-jobs/jobs";
 import {
   CODING_JOBS_FOLDER,
-  macCodingJobs,
-  type MacCodingJobs,
+  localCodingJobs,
+  type LocalCodingJobs,
 } from "../../src/main/coding-jobs/jobs";
 import { quoted } from "../../src/main/coding-jobs/programs";
 import { offLimitsOn } from "../../src/main/mac-files/off-limits";
@@ -237,12 +237,17 @@ export const SKILL_NAMES = [
   "test-driven-development",
 ];
 
-/** A pretend gh: signed in unless told otherwise, opening pull request 7, whose state (OPEN,
- * MERGED or CLOSED) is what the test wrote to `FAKE_GH_PR_STATE` (asked with --jq) and whose whole
- * view is what it wrote to `FAKE_GH_PR_VIEW`; none fails. Its comments on lines, read through
- * `gh api`, are the lines the test wrote to `FAKE_GH_REVIEW_COMMENTS`, none when there is none.
- * Each folder it runs in is noted in `FAKE_GH_WHERE`. */
+/** A pretend gh: signed in unless told otherwise (`auth status`, and `auth token` printing its
+ * token, which a job's start asks, never logged nor held at the gate a job's end is), opening
+ * pull request 7, whose state (OPEN, MERGED or CLOSED) is what the test wrote to
+ * `FAKE_GH_PR_STATE` (asked with --jq) and whose whole view is what it wrote to
+ * `FAKE_GH_PR_VIEW`; none fails. Its comments on lines, read through `gh api`, are the lines the
+ * test wrote to `FAKE_GH_REVIEW_COMMENTS`, none when there is none. Each folder it runs in is
+ * noted in `FAKE_GH_WHERE`. */
 const GH = `#!/bin/sh
+if [ "$1 $2" = "auth token" ]; then
+  [ -n "$FAKE_GH_SIGNED_OUT" ] && exit 1; echo "gho_PRETEND"; exit 0
+fi
 echo "$@" >> "$FAKE_GH_LOG"
 pwd -P >> "$FAKE_GH_WHERE"
 while [ -n "$FAKE_GH_GATE" ] && [ -e "$FAKE_GH_GATE" ]; do sleep 0.05; done
@@ -259,7 +264,7 @@ case "$1 $2" in
 esac
 `;
 
-export const runners: MacCodingJobs[] = [];
+export const runners: LocalCodingJobs[] = [];
 
 /** Kills the jobs the test's Macs still run; call it in each test file's `afterEach`. */
 export function stopRunners(): void {
@@ -279,8 +284,9 @@ writeFileSync(
 );
 const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: "1" };
 
-/** A Mac of the test's own: its home folder, a GitHub with acme/site, and the pretend programs. */
-export function mac(
+/** A computer of the test's own: its home folder, a GitHub with acme/site, and the pretend
+ * programs. */
+export function testComputer(
   mode = "commit",
   {
     claude = true,
@@ -378,10 +384,10 @@ export function mac(
     engine: () => engine,
     ended: (job) => ended.push(job),
   };
-  const runner = macCodingJobs(ports);
+  const runner = localCodingJobs(ports);
   runners.push(runner);
   const reopen = () => {
-    const again = macCodingJobs(ports);
+    const again = localCodingJobs(ports);
     runners.push(again);
     return again;
   };

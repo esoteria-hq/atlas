@@ -271,10 +271,8 @@ async def delete(args: JsonObject, context: ToolContext) -> str:
     pull_request = f" Its pull request {kept.pr_url} stays open." if kept and kept.pr_url else ""
     ended_on = (job.result.branch if job.result else None) or f"atlas/{job.job_id}"
     branch = (
-        files_computer.coding_said(
-            " Its folder on the user's Mac is removed; its branch {ended_on} stays in the project"
-            " {repo}."
-        ).format(ended_on=ended_on, repo=job.repo)
+        f" Its folder on the user's {files_computer.coding_computer()} is removed; its branch"
+        f" {ended_on} stays in the project {job.repo}."
         if job.folder is not None
         else ""
     )
@@ -307,11 +305,10 @@ async def publish_repository(args: JsonObject, context: ToolContext) -> str:
         )
     if job.place == MAC:
         return tool_error(
-            files_computer.coding_said(
-                "Atlas can't publish a new project on a Mac: it stays in its folder there (its"
-                " card's Open shows it), where the user can publish it with"
-                " `gh repo create --private --source . --push`. Tell the user plainly."
-            )
+            "Atlas can't publish a new project on a"
+            f" {files_computer.coding_computer()}: it stays in its folder there (its card's Open"
+            " shows it), where the user can publish it with"
+            " `gh repo create --private --source . --push`. Tell the user plainly."
         )
     if not job.ended:
         return tool_error("It is still working: publish it once its run has ended.")

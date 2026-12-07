@@ -3,7 +3,7 @@
 // tools' caches, and hands no work outside the box
 // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md). What macOS does with it is
 // proven on a Mac by tests/main/coding-jobs-box.test.ts.
-import { lstatSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, realpathSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path/posix";
 import type { MacCodingAgent } from "../../contract/generated";
 import {
@@ -12,7 +12,9 @@ import {
   secretNameRules,
   secretPlaceRules,
 } from "../mac-commands/box";
+import { hasSandboxExec, SANDBOX_EXEC } from "../mac-commands/run";
 import { offLimitsRoots } from "../mac-files/off-limits";
+import type { JobBox } from "./job-box";
 
 /** The job folder's repository; the rest of the job's folder is the app's, which the box only
  * reads, so the job can't make the app follow a link out of it or trust a record it wrote. */
@@ -48,6 +50,37 @@ export interface JobBoxPlaces {
   agent: MacCodingAgent;
   /** The Project folder whose side copy the job works in; none for a clone or a new project. */
   project?: ProjectGit | null;
+}
+
+/** A Mac's box for coding jobs: sandbox-exec with the job's profile (`jobBoxProfile`), or the
+ * refusal where this Mac has no sandbox-exec. */
+export function macJobBox(
+  computer: Pick<JobBoxPlaces, "home" | "accountHome" | "atlasFolders" | "programs" | "temp">,
+  sandboxed: () => boolean = hasSandboxExec,
+): JobBox {
+  return {
+    around: ({ folder, agent, temp, project }) =>
+      sandboxed()
+        ? {
+            program: SANDBOX_EXEC,
+            args: [
+              "-p",
+              jobBoxProfile({
+                ...computer,
+                // Not made yet when a job's start is checked.
+                folder: existsSync(folder) ? realpathSync(folder) : folder,
+                ownTemp: temp,
+                agent,
+                project,
+              }),
+            ],
+          }
+        : {
+            refused:
+              "This Mac has no sandbox-exec to seal a coding job in, so the job didn't start.",
+          },
+    holdsAll: false,
+  };
 }
 
 /** What the box knows of a Project folder a job works in a side copy of, each where it really
@@ -171,26 +204,31 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
   ].join("\n");
 }
 
-/** What a job in a side copy of a Project folder may write of the project's git folder (C): all
- * of it, so any git command works there (refs of every kind, `packed-refs`, logs, objects, a
- * stash, a rebase, gc), but for what would run code or point git elsewhere once git outside the
- * box reads it, and what isn't the job's. Denied: C itself, `objects/` and `objects/info/` and
- * `worktrees/` themselves (a folder made elsewhere and moved into one of those places would carry
- * what the rules below refuse); C's `config` and `config.worktree` (settings that run programs),
- * `commondir` (which would point git at another git folder), `hooks/`, `info/` (the shared ignore
- * list and attributes) and `modules/` (the checkout's submodules' git folders, each with its own
- * settings and hooks); `objects/info/alternates` and `http-alternates` (other places to read
- * objects from); the user's checkout's own `HEAD` and `index` (its branch and staged work); each
- * worktree's folder itself and the files naming where it and C are, and its `locked`, which would
- * keep `git worktree prune` from ever clearing the side copy away; every other worktree's
- * `HEAD`, `index` and `modules/` (the user's other checkouts, other jobs' side copies); and the
- * loose ref of each branch one of them has checked out (`held`), so git can't make, replace or
- * remove it, though `packed-refs` stays writable for the rest. gc's reflog expiry still writes
- * their logs and takes their `HEAD.lock`. No link is made anywhere in C: git outside the box
- * appends a reflog through one, so a link to a file of the user's would write it (the app also
- * clears any after each turn, `clearLinks`). The user's checkout is written by
- * nothing. Denied first whatever an earlier rule allowed (a project in a cache folder), since the
- * last rule that matches wins. git's writes in each git command a job runs were measured
+/** What a job in a side copy of a Project folder may write of the project's git folder (C): all of
+ * it, so git works there as anywhere (loose refs, logs, objects, a stash, a rebase), but for what
+ * would run code or point git elsewhere once git outside the box reads it, and what isn't the
+ * job's. Denied: C itself, `objects/` and `objects/info/` and `worktrees/` themselves (a folder
+ * made elsewhere and moved into one of those places would carry what the rules below refuse); C's
+ * `config` and `config.worktree` (settings that run programs), `commondir` (which would point git
+ * at another git folder), `hooks/`, `info/` (the shared ignore list and attributes) and `modules/`
+ * (the checkout's submodules' git folders, each with its own settings and hooks);
+ * `objects/info/alternates` and `http-alternates` (other places to read objects from); the user's
+ * checkout's own `HEAD` and `index` (its branch and staged work); each worktree's folder itself and
+ * the files naming where it and C are, and its `locked`, which would keep `git worktree prune` from
+ * ever clearing the side copy away; every other worktree's `HEAD`, `index` and `modules/` (the
+ * user's other checkouts, other jobs' side copies); the loose ref of each branch one of them has
+ * checked out (`held`), so git can't make, replace or remove it, and `refs`, `refs/heads` and each
+ * folder from there down to it, since the sandbox checks a renamed folder's own path, not those of
+ * what it holds, so moving one aside, or a folder made elsewhere into its place, would drop or move
+ * the branch; and `packed-refs`, so git can't drop or edit a held branch that is only packed. Its
+ * lock stays makeable, since every ref deletion takes it (a stash dropped, a cherry-pick's state
+ * cleared); renaming or linking anything onto `packed-refs` fails, so deleting a branch or tag git
+ * has packed and `git pack-refs` fail, and `git gc` packs no ref. No
+ * link is made anywhere in C: git outside the box appends a reflog through one, so a link to a file
+ * of the user's would write it (the app also clears any after each turn, `clearLinks`). The user's
+ * checkout is written by nothing. Denied first whatever an earlier rule allowed (a project in a
+ * cache folder), since the last rule that matches wins. git's writes in each git command a job runs
+ * were measured
  * (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md). */
 function projectGitRules({ checkout, common, admin, held }: ProjectGit): string[] {
   const at = (path: string) => quotedPath(join(common, path));
@@ -205,6 +243,7 @@ function projectGitRules({ checkout, common, admin, held }: ProjectGit): string[
     "objects/info",
     "objects/info/alternates",
     "objects/info/http-alternates",
+    "packed-refs",
     "worktrees",
   ];
   const subpaths = ["hooks", "info", "modules"];
@@ -217,11 +256,17 @@ function projectGitRules({ checkout, common, admin, held }: ProjectGit): string[
     `(deny file-write* (require-all (regex #"${othersState}")${admin ? ` (require-not (subpath ${quotedPath(admin)}))` : ""}))`,
     ...(held.length > 0
       ? [
-          `(deny file-write* ${held.map((branch) => `(literal ${at(join("refs", "heads", branch))})`).join(" ")})`,
+          `(deny file-write* ${[...new Set(held.flatMap(heldPlaces))].map((place) => `(literal ${at(place)})`).join(" ")})`,
         ]
       : []),
     `(deny file-write-create (require-all (vnode-type SYMLINK) (subpath ${quotedPath(common)})))`,
   ];
+}
+
+/** A checked-out branch's loose ref and every folder above it up to and including `refs`. */
+function heldPlaces(branch: string): string[] {
+  const steps = ["refs", "heads", ...branch.split("/")];
+  return steps.map((_, at) => join(...steps.slice(0, at + 1)));
 }
 
 // Only these of the user's environment reach the box: nothing else they export (keys, tokens, an

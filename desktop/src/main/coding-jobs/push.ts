@@ -8,9 +8,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CodingJobOnTheMac } from "../../contract/generated";
 import { quoted } from "./programs";
-import { computerWordOf } from "../../shared/computer-word";
-
-const COMPUTER = computerWordOf(process.platform);
+import { COMPUTER } from "../computer-word";
 
 export type Run = (
   command: string,
@@ -188,7 +186,23 @@ async function pushFrom(
   return { pr_url: url, not_pushed: null, pushed: at };
 }
 
-/** What git said, without a sign-in an address in it carries (`https://name:token@host`). */
+/** A query's parameter that carries a sign-in, by its name (`private_token`, `access_key`,
+ * `X-Amz-Signature`, `password`). */
+const SIGN_IN_PARAMETER = /token|key|secret|pass|pwd|sig|auth|credential/i;
+
+/** What git said, without the sign-in an address in it carries: all of its host part up to the
+ * last `@` (`https://name:p@ss@host`, the password's own `@` with it), and each parameter of its
+ * query named as a sign-in. */
 export function withoutSignIns(said: string): string {
-  return said.replace(/(\b[a-z][a-z0-9+.-]*:\/\/)[^/@\s]+@/gi, "$1");
+  return said
+    .replace(/(\b[a-z][a-z0-9+.-]*:\/\/)[^/?#\s]*@/gi, "$1")
+    .replace(
+      /(\b[a-z][a-z0-9+.-]*:\/\/[^?#\s]*)\?([^#\s'"]*)/gi,
+      (_, address: string, query: string) => {
+        const kept = query
+          .split("&")
+          .filter((parameter) => !SIGN_IN_PARAMETER.test(parameter.split("=")[0] ?? ""));
+        return kept.length > 0 ? `${address}?${kept.join("&")}` : address;
+      },
+    );
 }

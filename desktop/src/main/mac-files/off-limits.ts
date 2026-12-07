@@ -8,9 +8,9 @@ import { realpathSync } from "node:fs";
 import { basename, join } from "node:path/posix";
 import shared from "../../../../atlas/devices/off_limits.json";
 
-/** Off-limits at any depth: the names every platform shares, and this Mac's keychains, browsers'
- * profiles and password managers as they are under a home folder. Commands' box and a coding
- * job's box refuse them at any depth too. */
+/** Off-limits at any depth: the names every platform shares (`shared.secrets`), and this Mac's
+ * keychains, browsers' profiles and password managers as they are under a home folder. Commands'
+ * box and a coding job's box refuse them at any depth too. */
 export const SECRETS: readonly string[] = [
   ...shared.secrets,
   "Library/Keychains",
