@@ -20,7 +20,13 @@ key, WebSearch and WebFetch go through it.
   command-line flag") above it, its tabs in a blue tab group named `Atlas`; Atlas keeps holding
   it and its steps go on there, minimised or not, and the pane says `Atlas's browser is open in
   its own window for you to watch, and Atlas keeps working in it. To click or type there
-  yourself, press Take over first.` Closing a watched window only hides it, with no hand-over.
+  yourself, press Take over first. The window closes once Atlas is done with it.` While the
+  window opens the pane says `Opening Atlas's browser…` with Show and Take over greyed. Show
+  while a send waits on its card is refused (`Atlas's browser can't be shown yet: …`) and the
+  send still goes once approved; another chat's steps go on while Show waits for a step under
+  way. Closing a watched window only hides it, with no hand-over, and the pane says the browser
+  runs hidden within a few seconds. A watched window closes within about a
+  minute of its run ending.
 - `chrome-take-over`: `Take over` (the pane's, or the main key of Atlas's sign-in card) gives
   the user the window, the pane says `You have Atlas's browser, in its own window. Atlas waits
   until you press Hand back.`, and a web step meanwhile is refused in words that say to press

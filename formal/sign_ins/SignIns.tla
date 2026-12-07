@@ -299,7 +299,8 @@ Upkeep ==
 (* The Screen (api/screen_control.py) and the Connect card.                *)
 
 \* Take over on RequestTakeOver's ask: computer.take_over, then screen_hand_overs.taken; a Take over
-\* whose answer was lost takes this step too once the service says the user holds the browser.
+\* whose answer was lost (NoAnswer) takes this step too once the service, asked a few times a
+\* second apart (`user_holds`), says the user holds the browser.
 TakeOver ==
     /\ ~holding
     /\ task = "waiting"
@@ -317,9 +318,10 @@ TakeOver ==
 \* both; a Hand back that finds the user not holding and nothing waiting changes nothing. On
 \* Atlas's Chrome the engine takes it itself once the user closed the shown window
 \* (`hand_back_closed_windows`): `await computer.closed_by_the_user` answers only when the service
-\* says Atlas holds the task and no Take over or Hand back of that chat's began since the engine
-\* asked, so a look from before the user took it again ends nothing; after it the engine finds the hand-over still holding, then ends it the same way
-\* (`_handed_back`), with no await between, so this step stands for that too.
+\* says Atlas holds the task and no Take over or Hand back of that chat's was under way as the
+\* engine asked or began since, so a look from before the user took it again ends nothing; after
+\* it the engine finds the hand-over still holding, then ends it the same way (`_handed_back`),
+\* with no await between, so this step stands for that too.
 HandBack ==
     /\ holding \/ (task = "waiting" /\ why = "sign-in")
     /\ holding' = FALSE
