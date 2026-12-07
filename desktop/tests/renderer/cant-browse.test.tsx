@@ -51,7 +51,7 @@ describe("Atlas's Chrome can't start", () => {
 
   it("Settings shows the same line, and Copy command copies the command to run", async () => {
     const { user, copied } = await opened(cantBrowse());
-    await settingsTo(user, "Model");
+    await settingsTo(user, "Language");
 
     const line = await screen.findByRole("status", { name: "Atlas's health" });
     expect(line).toHaveTextContent(LINE);

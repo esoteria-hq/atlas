@@ -154,7 +154,7 @@ describe("what the website leaves to the app", () => {
       "What Atlas brings you",
       "Billing",
       "Invite",
-      "Model",
+      "Language",
       "Coding",
       "Skills",
       "Vault",

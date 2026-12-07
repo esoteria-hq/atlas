@@ -51,7 +51,7 @@ export const TABS: readonly (readonly [tab: SettingsTab, label: string, icon: Ic
   ["keys", "Voice and keys", "mic"],
   ["billing", "Billing", "card"],
   ["invite", "Invite", "link"],
-  ["model", "Model", "bolt"],
+  ["model", "Language", "bolt"],
   ["coding", "Coding", "term"],
   ["skills", "Skills", "layers"],
   ["vault", "Vault", "lock"],

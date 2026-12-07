@@ -1,4 +1,4 @@
-// The fake engine's Settings › Model, as atlas/api/model_key_handlers.py carries it out: a key in
+// The fake engine's Settings › Language, as atlas/api/model_key_handlers.py carries it out: a key in
 // `takes` is kept (the key itself only in `saved`, as the engine seals it), any other is refused in
 // the provider's name; a save with no key keeps the one saved for the same provider (a model
 // server's only at the same address), or is refused; Remove goes back to Atlas's key, or to waiting

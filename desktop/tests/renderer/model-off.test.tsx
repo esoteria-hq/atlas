@@ -92,7 +92,7 @@ describe("one flag", () => {
       "Atlas has no AI to run on yet. Choose your Claude or ChatGPT subscription, or add your own AI key, in Settings › Model.",
     );
     fireEvent.click(screen.getByRole("button", { name: "Open Settings › Model" }));
-    expect(await screen.findByRole("region", { name: "Model" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Language" })).toBeInTheDocument();
   });
 
   it("on a Claude subscription that can't run, the line names it and what fixes it", async () => {

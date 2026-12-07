@@ -68,7 +68,7 @@ describe("a self-hosted Atlas", () => {
     await screen.findByRole("region", { name: "Account" });
     expect(sections()).not.toContain("Billing");
     expect(sections()).not.toContain("Invite");
-    expect(sections()).toContain("Model");
+    expect(sections()).toContain("Language");
   });
 
   it("offers no Tell us in the rail", async () => {
