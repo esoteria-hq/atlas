@@ -360,7 +360,7 @@ export function NeedsList({
       <DecideContext.Provider value={approvals.decide}>
         {(drawn.length > 0 || (more && hidden > 0)) && (
           <HomeRows>
-            {rowsAround(drawn, open, rowOf, opened)}
+            {oneListWithOpenCard(drawn, open, rowOf, opened)}
             {more && hidden > 0 && (
               <HomeMore
                 words={`${hidden} more ${hidden === 1 ? "needs" : "need"} you`}
@@ -387,12 +387,9 @@ export function NeedsList({
   );
 }
 
-// Spaced and ruled as if the card sat between two lists of rows.
-const OPEN_AMONG_ROWS = "not-first:mt-3 not-last:mb-3 [&+li>button>div]:border-t-0";
+const OPEN_CARD_AS_SECTION_GAP = "not-first:mt-3 not-last:mb-3 [&+li>button>div]:border-t-0";
 
-/** The open card as one item of its rows' list, so a row stays the same element whichever card is
- * open. */
-function rowsAround(
+function oneListWithOpenCard(
   needs: readonly Need[],
   open: Need | undefined,
   rowOf: (need: Need) => ReactNode,
@@ -400,7 +397,7 @@ function rowsAround(
 ): ReactNode[] {
   return needs.map((need) =>
     need === open ? (
-      <li key={`open:${need.key}`} className={OPEN_AMONG_ROWS}>
+      <li key={`open:${need.key}`} className={OPEN_CARD_AS_SECTION_GAP}>
         {opened(need)}
       </li>
     ) : (
@@ -450,7 +447,7 @@ function NeedGroups({
         return (
           <section key={when} aria-label={WHEN_WORDS[when].label} className="flex flex-col gap-3">
             <GroupHead when={when} count={needCounts(group).all} taste={t1 === "d" ? "a" : t1} />
-            <HomeRows>{rowsAround(group, open, rowOf, opened)}</HomeRows>
+            <HomeRows>{oneListWithOpenCard(group, open, rowOf, opened)}</HomeRows>
           </section>
         );
       })}
