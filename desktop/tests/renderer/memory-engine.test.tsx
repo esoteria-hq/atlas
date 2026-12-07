@@ -1,10 +1,11 @@
 // What Atlas knows read from the engine (memory.overview, memory.files).
+import { onlineManager } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { eventually } from "./eventually";
 import { FakeEngine } from "./fake-engine";
 import { NO_MEMORY_FILES } from "./fake-memory-engine";
-import { openMainWindow, searchTo, settingsTo } from "./open-main-window";
+import { openMainWindow, railTo, searchTo, settingsTo } from "./open-main-window";
 import { engineDoes } from "./open-session";
 
 const NOW = new Date(2026, 9, 9, 9, 30);
@@ -204,6 +205,93 @@ it.each(["Privacy", "the command palette"])(
     }
   },
 );
+
+it.each(["Privacy", "the command palette"])(
+  "reads again on open and early reopen from %s while older overviews are in flight",
+  async (route) => {
+    vi.stubGlobal("requestIdleCallback", (run: IdleRequestCallback) =>
+      setTimeout(() => run({ didTimeout: false, timeRemaining: () => 50 }), 0),
+    );
+    vi.stubGlobal("cancelIdleCallback", (handle: number) => clearTimeout(handle));
+    const engine = new FakeEngine();
+    const answers: (() => void)[] = [];
+    engine.handlers["memory.overview"] = (_params, { answer }) => {
+      const snapshot = structuredClone(engine.whatAtlasKnows.overview);
+      answers.push(() => answer(snapshot));
+    };
+    const { user } = await openMainWindow({ engine, platform: "linux" });
+    const open = async () => {
+      if (route === "Privacy") {
+        await settingsTo(user, "Privacy");
+        const memory = screen.getByText("What Atlas knows").closest("li");
+        if (!memory) throw new Error("Privacy's memory row is missing");
+        await user.click(within(memory).getByRole("button", { name: "Open" }));
+      } else {
+        await searchTo(user, "What Atlas knows");
+      }
+      await screen.findByRole("heading", { name: "What Atlas knows" });
+    };
+
+    try {
+      await eventually(() => expect(answers).toHaveLength(1));
+      engine.whatAtlasKnows.overview = engineThatKnows().whatAtlasKnows.overview;
+      await open();
+      await railTo(user, "Home");
+      await eventually(() =>
+        expect(screen.queryByRole("heading", { name: "What Atlas knows" })).not.toBeInTheDocument(),
+      );
+      await open();
+
+      await engineDoes(() => {
+        answers[0]?.();
+        if (answers.length > 2) answers[1]?.();
+      });
+      expect(screen.queryByText("Atlas hasn't learned anything yet.")).not.toBeInTheDocument();
+      expect(answers).toHaveLength(3);
+
+      await engineDoes(() => answers[2]?.());
+      expect(await screen.findByRole("button", { name: /^Acme renews in May\./ })).toBeVisible();
+    } finally {
+      for (const answer of answers) answer();
+    }
+  },
+);
+
+it("does not show a cached empty overview while the new read is paused", async () => {
+  const engine = new FakeEngine();
+  const { user } = await openKnows(engine);
+  expect(await screen.findByText("Atlas hasn't learned anything yet.")).toBeVisible();
+  await railTo(user, "Home");
+  await eventually(() =>
+    expect(screen.queryByRole("heading", { name: "What Atlas knows" })).not.toBeInTheDocument(),
+  );
+  engine.whatAtlasKnows.overview = engineThatKnows().whatAtlasKnows.overview;
+  const reads = () => engine.requests.filter(({ method }) => method === "memory.overview").length;
+  const before = reads();
+  try {
+    await engineDoes(() => onlineManager.setOnline(false));
+    await searchTo(user, "What Atlas knows");
+    await screen.findByRole("heading", { name: "What Atlas knows" });
+    expect(reads()).toBe(before);
+    expect(screen.queryByText("Atlas hasn't learned anything yet.")).not.toBeInTheDocument();
+
+    await engineDoes(() => onlineManager.setOnline(true));
+    expect(await screen.findByRole("button", { name: /^Acme renews in May\./ })).toBeVisible();
+  } finally {
+    await engineDoes(() => onlineManager.setOnline(true));
+  }
+});
+
+it("warns rather than claiming empty when no points were readable", async () => {
+  const engine = new FakeEngine();
+  engine.whatAtlasKnows.overview = { points: [], unavailable: ["Facts"] };
+  await openKnows(engine);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Couldn't read Facts. These sections may be incomplete.",
+  );
+  expect(screen.queryByText("Atlas hasn't learned anything yet.")).not.toBeInTheDocument();
+});
 
 it("the overview shows what the engine keeps, each line with the chat it came from", async () => {
   const engine = engineThatKnows();
