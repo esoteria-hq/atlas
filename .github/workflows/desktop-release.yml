@@ -168,7 +168,7 @@ jobs:
           dmg="$(ls desktop/dist/darwin-universal/*.dmg)"
           xcrun stapler validate "$dmg"
           spctl --assess --type open --context context:primary-signature "$dmg"
-          node scripts/check-desktop-fuses.mjs "$app" darwin
+          node scripts/check-desktop-fuses.mjs "$app"
           python3 scripts/verify-desktop-package.py "$app/Contents/MacOS/Atlas" --version "${RELEASE_TAG#desktop-v}" --commit "$(git rev-parse HEAD)"
           python3 desktop/native/conformance/run.py "$app/Contents/Resources/atlas-helper"
       # Signatures only when the build is signed, as its stamp says; the release identity the
@@ -191,7 +191,7 @@ jobs:
           $identity = [Diagnostics.FileVersionInfo]::GetVersionInfo($package.FullName).Comments
           $expectedIdentity = "Atlas:" + $env:RELEASE_TAG.Substring(9) + ":" + (git rev-parse HEAD)
           if ($identity -ne $expectedIdentity) { throw 'Installer release identity is invalid' }
-          node scripts/check-desktop-fuses.mjs "$unpacked/Atlas.exe" win32
+          node scripts/check-desktop-fuses.mjs "$unpacked/Atlas.exe"
           if ($LASTEXITCODE) { throw 'The fuses are not as a release sets them' }
           python scripts/verify-desktop-package.py "$unpacked/Atlas.exe" --version $env:RELEASE_TAG.Substring(9) --commit (git rev-parse HEAD)
           if ($LASTEXITCODE) { throw 'The packaged app is not this release' }
@@ -207,7 +207,7 @@ jobs:
           image="$(ls desktop/dist/linux-${{ matrix.arch }}/Atlas-*.AppImage)"
           unpacked="desktop/dist/linux-${{ matrix.arch }}/linux-${{ matrix.arch == 'x64' && 'unpacked' || format('{0}-unpacked', matrix.arch) }}"
           desktop/node_modules/.bin/asar list "$unpacked/resources/app.asar" | grep -qx /resources/trayIconWin@2x.png
-          node scripts/check-desktop-fuses.mjs "$unpacked/Atlas" linux
+          node scripts/check-desktop-fuses.mjs "$unpacked/Atlas"
           APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a python3 scripts/verify-desktop-package.py "$image" --version "${RELEASE_TAG#desktop-v}" --commit "$(git rev-parse HEAD)"
       - uses: actions/upload-artifact@v4
         with:

@@ -41,21 +41,6 @@ export function windowsSigning(env) {
   return { signed: true, win: { verifyUpdateCodeSignature: true, ...way.win(env) } };
 }
 
-/** The Electron fuses a build gets, or null for Electron's defaults: every release turns off
- * running Atlas as Node and loads only its app.asar, checked against its digest on a Mac and
- * Windows (Linux's Electron ignores the integrity fuse); a smoke build stays open for
- * verify-atlas, which drives it through Node's inspector. */
-export function releaseFuses(_platform, release) {
-  if (!release) return null;
-  return {
-    runAsNode: false,
-    enableNodeOptionsEnvironmentVariable: false,
-    enableNodeCliInspectArguments: false,
-    onlyLoadAppFromAsar: true,
-    enableEmbeddedAsarIntegrityValidation: true,
-  };
-}
-
 /** What the user runs to remove the engine once the app, and the install.ps1 it carries, are gone:
  * main's install.ps1, read into PowerShell with its flag. In an NSIS string, so its quotes are
  * escaped. */

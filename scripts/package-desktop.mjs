@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
 import { desktopIdentity } from "./desktop-identity.mjs";
 import { esoteriaApps } from "./esoteria-apps.mjs";
 import { artifactNames, updateFeed } from "./release-artifacts.mjs";
-import { installerInclude, releaseFuses, windowsSigning } from "./windows-release.mjs";
+import { releaseFuses } from "./desktop-fuses.mjs";
+import { installerInclude, windowsSigning } from "./windows-release.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const desktop = join(root, "desktop");
@@ -95,7 +96,7 @@ const config = {
     // The helper from its folder, filtered to it: electron-builder signs a Windows extra resource only
     // when it copies a folder, never one named file (fileMatcher.copyFiles).
     ...(made.helper ? [{ from: dirname(made.helper.path), to: ".", filter: [made.helper.to] }] : []), { from: join(resources, "atlas-release.json"), to: "atlas-release.json" }, { from: join(root, "cloud_computer/coding_agent/skills"), to: "coding-skills" }, ...made.installer.map((name) => ({ from: join(root, "scripts", name), to: name })), { from: join(resources, "esoteria-apps.json"), to: "esoteria-apps.json" }],
-  forceCodeSigning: signing.signed, electronFuses: releaseFuses(platform, !smoke), releaseInfo: { releaseName: commit, ...(notes && { releaseNotes: JSON.stringify(notes) }) },
+  forceCodeSigning: signing.signed, electronFuses: releaseFuses(!smoke), releaseInfo: { releaseName: commit, ...(notes && { releaseNotes: JSON.stringify(notes) }) },
   artifactName: names.update,
   publish: feed,
   mac: {
