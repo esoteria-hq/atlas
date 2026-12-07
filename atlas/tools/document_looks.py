@@ -114,6 +114,7 @@ async def inspect_images(
                 if not look.every_page:
                     break
         except LookUnavailable as error:
+            result.verification.layout = "not_applicable"
             result.verification.warnings.append(f"Visual inspection is unavailable: {error}")
             return
         except (LookFailed, ValueError, TypeError) as error:
