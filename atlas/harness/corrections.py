@@ -11,6 +11,7 @@ from atlas.config import calendar_timezone
 from atlas.harness.control import ENDED_FIRST, Correction, CorrectionRefused
 from atlas.harness.events import CorrectionTaken
 from atlas.harness.rep_time import api_content
+from atlas.store import traces
 from atlas.store.db import transaction
 from atlas.store.sessions import DisplayMetadata, Message, add_message
 
@@ -24,6 +25,8 @@ async def take_corrections(run: "RunContext") -> list[CorrectionTaken]:
     corrections = run.control.take_corrections()
     if not corrections:
         return []
+    if any(correction.status == "redirected" for correction in corrections):
+        traces.redirected(run.connection)
     now = run.clock()
     accepted: list[tuple[Correction, int]] = []
     for index, correction in enumerate(corrections):

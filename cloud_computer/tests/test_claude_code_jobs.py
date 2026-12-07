@@ -1,9 +1,11 @@
 """Coding jobs done by the user's Claude Code through the service's routes (a stand-in for Claude
 Code, `tests/fake_claude_code.py`, installed by a stand-in for npm, `tests/fake_npm.py`)."""
 
+import asyncio
 import json
 import os
 import subprocess
+import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -15,6 +17,7 @@ from fastapi.testclient import TestClient
 from cloud_computer.app import create_app
 from cloud_computer.claude_code import HOME_FOLDER, Install, outside_the_repository
 from cloud_computer.coding_agents import CodingSetup
+from cloud_computer.coding_receipts import Receipts
 from cloud_computer.keys import hash_of
 from tests.conftest import KEY
 
@@ -321,6 +324,29 @@ def test_a_job_is_cancelled_whatever_its_tasks_lease(
 
     assert cancelled.status_code == 200, cancelled.text
     assert cancelled.json()["state"] not in ("starting", "working")
+
+
+def test_a_cancel_while_a_start_that_cant_prepare_ends_answers_that_end(
+    service: TestClient, data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (data_dir / "home" / "chats" / "Site" / "broken" / ".git").mkdir(parents=True)
+    ending = threading.Event()
+    end = Receipts.end
+
+    async def held(self: Receipts, *arguments: Any, **named: Any) -> None:
+        ending.set()
+        await asyncio.sleep(1.5)
+        await end(self, *arguments, **named)
+
+    monkeypatch.setattr(Receipts, "end", held)
+    assert _start(service, "job-20", "Fix it", directory="broken").status_code == 200
+    assert ending.wait(20)
+
+    cancelled = service.post("/coding/cancel", json={**OWNER, "job_id": "job-20"})
+
+    assert cancelled.status_code == 200, cancelled.text
+    assert cancelled.json()["state"] == "failed", cancelled.json()
+    assert "couldn't be prepared" in (cancelled.json()["error"] or "")
 
 
 def test_a_refused_key_fails_the_job_at_once_saying_so(service: TestClient) -> None:

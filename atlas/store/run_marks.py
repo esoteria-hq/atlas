@@ -68,22 +68,16 @@ def marks_of(database: sqlite3.Connection, run_id: str) -> dict[str, float]:
 
 
 def flag(database: sqlite3.Connection, run: runs.Run, *, now: float) -> None:
-    calls = traces.calls(database, run.id)
+    own = [call for call in traces.calls(database, run.id) if call.runs_own]
     tools = traces.tool_calls(database, run.id)
     raised: dict[Flag, bool] = {
-        "model_error": any(
-            call.status == "failed" and _the_runs_own(database, call, run) for call in calls
-        ),
+        "model_error": any(call.status == "failed" for call in own),
         "tool_failure": _a_tool_failed(tools),
         "stopped": run.ending == "stopped",
-        "corrected": run.ending != "stopped" and any(call.status == "cut" for call in calls),
+        "corrected": run.ending != "stopped" and any(call.redirected for call in own),
         "stalled": run.detail == "stalled",
         "budget": run.detail in ("budget", "quota", "iterations", "check-in"),
-        # OpenAI stopped one of its own replies at the output limit.
-        "length": any(
-            call.error_code == "incomplete:max_output_tokens" and _the_runs_own(database, call, run)
-            for call in calls
-        ),
+        "length": any(call.error_code == "incomplete:max_output_tokens" for call in own),
     }
     for name, up in raised.items():
         if up:
@@ -103,12 +97,6 @@ def _a_tool_failed(tools: list[traces.TracedTool]) -> bool:
     return any(
         (not tool.ok or tool.failed_in_its_result) and not traces.never_ran(tool) for tool in tools
     )
-
-
-def _the_runs_own(database: sqlite3.Connection, call: traces.Call, run: runs.Run) -> bool:
-    body = traces.sent(database, call.id)
-    key = body.get("prompt_cache_key") or body.get("scope", "")
-    return isinstance(key, str) and key.endswith(f":{run.session_id}")
 
 
 def failing(

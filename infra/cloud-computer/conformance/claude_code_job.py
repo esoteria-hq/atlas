@@ -167,7 +167,7 @@ def verify_claude_code_job(ask: Ask, key: str) -> None:
             assert [c["subject"] for c in receipt["commits"]] == ["Claude Code checked"], receipt
             assert FINAL in str(receipt["summary"]), receipt
             assert receipt["work"], receipt
-            calls = _working(_Anthropic.calls)
+            calls = _turn_calls(_Anthropic.calls)
             assert calls and all(call["key"] == USERS_KEY for call in calls), _Anthropic.calls
             assert all(call["body"]["model"] == MODEL for call in calls), "not the named model"
             asked = json.dumps([call["body"] for call in calls])
@@ -196,7 +196,7 @@ def _steered(ask: Ask, key: str, job: dict[str, Any]) -> None:
     ended = _until_ended(ask, key, job, within=300)
     assert ended["state"] == "done", ended
     assert [c["subject"] for c in ended["commits"]] == ["Claude Code steered"], ended
-    steering = [c for c in _working(_Anthropic.calls[before:]) if STEER in json.dumps(c["body"])]
+    steering = [c for c in _turn_calls(_Anthropic.calls[before:]) if STEER in json.dumps(c["body"])]
     first = json.dumps(steering[0]["body"]["messages"])
     assert "while you were working" in first, first[-2000:]
     assert SLOW_MARK in first, first[-2000:]
@@ -213,7 +213,7 @@ def _interrupted(ask: Ask, key: str, job: dict[str, Any]) -> None:
     ended = _until_ended(ask, key, job, within=300)
     assert ended["state"] == "done", ended
     assert [c["subject"] for c in ended["commits"]] == ["Claude Code interrupted"], ended
-    told = [c for c in _working(_Anthropic.calls[before:]) if INTERRUPT in json.dumps(c["body"])]
+    told = [c for c in _turn_calls(_Anthropic.calls[before:]) if INTERRUPT in json.dumps(c["body"])]
     first = json.dumps(told[0]["body"]["messages"])
     assert SLOW in first and "interrupted by user" in first, first[-2000:]
 
@@ -237,7 +237,7 @@ def _running(words: str) -> bool:
     return bool(found.stdout.strip())
 
 
-def _working(calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _turn_calls(calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [
         c
         for c in calls

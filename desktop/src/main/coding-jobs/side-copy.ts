@@ -2,14 +2,16 @@
 // its Work branch, the user's checkout and git settings left as they were
 // (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { existsSync, lstatSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { lstat, readdir, readFile, realpath, rm } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
 import type { CodingJobOnTheMac, CodingStartParams } from "../../contract/generated";
 import { DeviceRefused } from "../device/asks";
-import { remoteOf } from "../project-folders/find";
+import { refStorageOf, remoteOf } from "../project-folders/find";
 import type { ProjectGit } from "./box";
 import { realLook } from "./look";
 import { quoted } from "./programs";
 import { pushWorkBranch, type Pushed, type Run, type WorkBranch, withoutSignIns } from "./push";
+import { workingIn } from "./working";
 import { COMPUTER } from "../computer-word";
 
 /** git on the user's project, outside the box: no hook it holds runs, and no file system monitor
@@ -58,9 +60,26 @@ export async function chooseSideCopy(
   const shut = shutTo(ports, home);
   if (shut(folder)) throw refuse("is a folder Atlas never works in");
   if (lstatOrNull(join(folder, ".git")) === null) throw refuse("isn't a git project (no .git)");
+  // The box keeps a job off the user's branches by their files in `refs` and `packed-refs`; git
+  // 2.45's reftable keeps every ref in shared tables, which a job either writes whole or can't
+  // commit at all. Read before git runs: an older git can't read such a project.
+  const format = await refStorageOf(folder, shut);
+  if (format === null) throw refuse("keeps git settings Atlas can't read");
+  if (format !== "files") {
+    throw refuse(
+      `keeps its branches in git's ${format} format, where Atlas can't keep a coding job from moving the branches the user has checked out`,
+    );
+  }
   const found = await ports.run(`${GIT} rev-parse --path-format=absolute --git-common-dir`, folder);
   const common = found.code === 0 ? realOrNull(found.output.trim()) : null;
-  if (common === null) throw refuse(`isn't a project git can read: ${found.output.trim()}`);
+  if (common === null) {
+    throw refuse(
+      `isn't a project git can read: ${found.output
+        .trim()
+        .split(/\s*\n\s*/)
+        .join(" ")}`,
+    );
+  }
   if (shut(common)) throw refuse("keeps its git data in a folder Atlas never works in");
   const ref = params.starting_ref ?? "HEAD";
   const based = await ports.run(
@@ -149,6 +168,121 @@ export function clearLinks({ common, admin }: Pick<SideCopy, "common" | "admin">
   for (const place of [join(common, "refs"), join(common, "logs"), ...(admin ? [admin] : [])]) {
     clear(place);
   }
+}
+
+/** A ref named in capitals at the top of a git folder or a worktree's own (`HEAD`, `ORIG_HEAD`). */
+const TOP_REF_LOCK = /^[A-Z][A-Z_]*\.lock$/;
+
+/** The locks in the project's git folder now, each place's `Lock.id`: what a job's record keeps as
+ * its turn starts (`TurnLocks`). */
+export async function gitLocksNow(common: string): Promise<TurnLocks> {
+  return Object.fromEntries([...(await gitLocks(common))].map(([place, at]) => [place, at.id]));
+}
+
+/** Removes each lock a job's turn left in its project, run once nothing of the job runs: a ref's
+ * (`packed-refs.lock`, a branch's or tag's in `refs`, a `HEAD.lock`, as gc's reflog expiry takes
+ * every worktree's), a reflog's in `logs` (a stash drop's, a reflog expiry's), `shallow.lock`
+ * (a fetch changing its depth), the commit-graph's or `objects/maintenance.lock` (a fetch's
+ * maintenance), any of which would keep the user's git from committing, stashing, fetching,
+ * packing refs or deleting a branch. A lock among `before` (`gitLocksNow` as the turn started) is
+ * the user's git's and stays. One that appeared since is removed once it is `leftMs` old and
+ * stayed unchanged for `watchMs`, and only while no process works in the project
+ * (`workingIn`): git holds a ref lock as long as a hook of the user's runs, so neither age nor an
+ * open file tells the user's git at work apart. Whether none the turn left remains, so the caller
+ * tries again later when one does. Running again ends the same. */
+export async function clearLocksLeft(
+  project: Pick<SideCopy, "folder" | "common">,
+  before: TurnLocks,
+  { leftMs, watchMs }: { leftMs: number; watchMs: number },
+): Promise<boolean> {
+  const made = [...(await gitLocks(project.common))].filter(
+    ([place, at]) => before[place] !== at.id,
+  );
+  if (made.length === 0) return true;
+  const youngest = Math.max(...made.map(([, at]) => at.mtimeMs));
+  const wait = Math.min(leftMs, Math.max(watchMs, youngest + leftMs - Date.now()));
+  await new Promise((done) => setTimeout(done, wait));
+  if (await workingIn(await projectPlaces(project))) return false;
+  let cleared = true;
+  for (const [place, at] of made) {
+    const now = await lockAt(place);
+    if (now?.id === at.id) await rm(place, { force: true });
+    else if (now !== null) cleared = false;
+  }
+  return cleared;
+}
+
+/** Each lock's place in the project's git folder, and its `Lock.id`. */
+export type TurnLocks = Record<string, string>;
+
+interface Lock {
+  /** The file's inode and when it was last written: another lock at the same place differs. */
+  id: string;
+  mtimeMs: number;
+}
+
+async function gitLocks(common: string): Promise<Map<string, Lock>> {
+  const found = new Map<string, Lock>();
+  const add = async (place: string) => {
+    const lock = await lockAt(place);
+    if (lock) found.set(place, lock);
+    else if ((await lstat(place).catch(() => null))?.isDirectory()) {
+      for (const name of await namesIn(place)) await add(join(place, name));
+    }
+  };
+  const info = join(common, "objects", "info");
+  for (const place of [
+    join(common, "packed-refs.lock"),
+    join(common, "shallow.lock"),
+    join(common, "refs"),
+    join(common, "logs"),
+    join(common, "objects", "maintenance.lock"),
+    join(info, "commit-graph.lock"),
+    join(info, "commit-graphs", "commit-graph-chain.lock"),
+  ]) {
+    await add(place);
+  }
+  const worktrees = join(common, "worktrees");
+  const owns = (await namesIn(worktrees)).map((name) => join(worktrees, name));
+  for (const folder of [common, ...owns]) {
+    for (const name of (await namesIn(folder)).filter((each) => TOP_REF_LOCK.test(each))) {
+      await add(join(folder, name));
+    }
+  }
+  for (const own of owns) {
+    await add(join(own, "refs"));
+    await add(join(own, "logs"));
+  }
+  return found;
+}
+
+/** Where a process at work in the project would be: its checkout, its git folder, and each of its
+ * worktrees' checkouts. */
+async function projectPlaces({
+  folder,
+  common,
+}: Pick<SideCopy, "folder" | "common">): Promise<string[]> {
+  const worktrees = join(common, "worktrees");
+  const checkouts = await Promise.all(
+    (await namesIn(worktrees)).map(async (name) => {
+      const named = (
+        await readFile(join(worktrees, name, "gitdir"), "utf8").catch(() => "")
+      ).trim();
+      return named ? await realpath(dirname(named)).catch(() => null) : null;
+    }),
+  );
+  return [folder, common, ...checkouts.filter((each) => each !== null)];
+}
+
+async function lockAt(place: string): Promise<Lock | null> {
+  const found = await lstat(place).catch(() => null);
+  return found?.isFile() && place.endsWith(".lock")
+    ? { id: `${found.ino}:${found.mtimeMs}`, mtimeMs: found.mtimeMs }
+    : null;
+}
+
+async function namesIn(folder: string): Promise<string[]> {
+  return readdir(folder).catch(() => []);
 }
 
 /** The branches checked out now in every worktree of the project but the side copy (`admin`):

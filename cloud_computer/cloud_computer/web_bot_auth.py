@@ -177,7 +177,7 @@ class RequestSigning:
     def _signed(self, request: dict[str, Any]) -> list[dict[str, str]]:
         url = str(request["url"])
         parts = urlsplit(url)
-        if parts.scheme not in _DEFAULT_PORTS or not _public_host(parts.hostname or ""):
+        if parts.scheme not in _DEFAULT_PORTS or not _public_by_name(parts.hostname or ""):
             raise ValueError("Only web requests to public sites are signed.")
         kept = [
             {"name": name, "value": str(value)}
@@ -192,7 +192,7 @@ class RequestSigning:
 _LOCAL_NAMES = (".localhost", ".local", ".internal")
 
 
-def _public_host(host: str) -> bool:
+def _public_by_name(host: str) -> bool:
     host = host.rstrip(".").lower()
     try:
         return is_public(ip_address(host))

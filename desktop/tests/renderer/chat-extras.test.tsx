@@ -132,6 +132,39 @@ describe("chat pieces that wait for the engine", () => {
     expect(engine.requests.filter((r) => r.method === "prompt.submit")).toEqual([]);
   });
 
+  it("files whose words stayed behind when the user switched chats leave the box, and never touch the other chat's", async () => {
+    const engine = new FakeEngine();
+    engine.seed(
+      "globex",
+      [
+        ["rep", "Anything from Globex?"],
+        ["atlas", "Globex is quiet."],
+      ],
+      "Globex",
+    );
+    const { user } = await openAcme(undefined, { engine });
+    const release = engine.messageFiles.holdFinish();
+    await user.upload(screen.getByLabelText("Files to attach"), file("Big deck.pdf"));
+    await user.type(screen.getByRole("textbox", { name: "Message Atlas" }), "Summarise it{Enter}");
+    await waitFor(() =>
+      expect(engine.requests.some((r) => r.method === "message_file.finish")).toBe(true),
+    );
+    await openFromRail("Globex");
+    await within(sessionLog()).findByText("Globex is quiet.");
+    await user.upload(screen.getByLabelText("Files to attach"), file("Globex terms.pdf"));
+
+    await engineDoes(release);
+
+    await openFromRail("Acme");
+    await within(sessionLog()).findByText("Acme renews in March.");
+    expect(screen.getByRole("textbox", { name: "Message Atlas" })).toHaveValue("Summarise it");
+    expect(screen.queryByText("Big deck.pdf")).toBeNull();
+    await openFromRail("Globex");
+    await within(sessionLog()).findByText("Globex is quiet.");
+    expect(screen.getByText("Globex terms.pdf")).toBeInTheDocument();
+    expect(engine.requests.filter((r) => r.method === "prompt.submit")).toEqual([]);
+  });
+
   it("a new chat's first message with files goes with them into the chat opened for them", async () => {
     const { user, engine } = await openAcme();
     await user.click(screen.getByRole("button", { name: "Start a new chat" }));

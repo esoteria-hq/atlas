@@ -2,12 +2,15 @@
 step going has finished, delivered at the next step boundary
 (docs/adr/2026-11-04-a-message-sent-while-atlas-works-waits-for-the-step.md)."""
 
+from contextlib import closing
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from atlas.harness import control
+from atlas.store import run_marks, runs
+from atlas.store.db import connect
 from tests.api.corrections_while_held import Handed, correct_while_held
 from tests.api.rpc import Json, Rpc, RpcError
 from tests.api.test_ws_chat import FAKE_USAGE
@@ -27,6 +30,12 @@ REMEMBER = {"action": "write", "section": "Notes", "fact": "Covers the Nordics."
 def _history(rpc: Rpc, session_id: str) -> list[Json]:
     messages: list[Json] = rpc.call("session.history", {"session_id": session_id})["messages"]
     return messages
+
+
+def _marks_of_the_run() -> dict[str, float]:
+    with closing(connect()) as database:
+        [run] = runs.recent(database)
+        return run_marks.marks_of(database, run.id)
 
 
 def _said(item: Json) -> tuple[str, str]:
@@ -97,6 +106,7 @@ def test_a_correction_mid_reply_waits_for_the_call_then_the_same_run_answers_it(
         {"kind": "text", "text": "Globex first: it stalled in legal."},
     ]
     assert (reply["text"], reply["interrupted"]) == ("Globex first: it stalled in legal.", False)
+    assert _marks_of_the_run() == {}
 
 
 def test_a_reply_that_fails_after_a_correction_is_not_shown_as_stopped(
@@ -193,6 +203,7 @@ def test_a_correction_cuts_short_a_model_call_stuck_without_a_word_then_the_run_
         ("correction", "Globex first"),
         ("text", "Globex first: it stalled in legal."),
     ]
+    assert _marks_of_the_run() == {"corrected": 1}
 
 
 def _compressing(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, Hold]:

@@ -33,7 +33,7 @@ _TUNNELLED = b"HTTP/1.1 200 Connection Established\r\n\r\n"
 # What Chrome reports when the proxy didn't open a site: it hears no more than that.
 _MASKED = frozenset({"net::ERR_TUNNEL_CONNECTION_FAILED", "net::ERR_EMPTY_RESPONSE"})
 MAC_DIDNT_ANSWER = "the user's Mac, which carries this browsing, didn't answer; it may be asleep"
-_REMEMBERED = 64
+_SITE_FAILURES_KEPT = 64
 
 
 class Refused(Exception):
@@ -271,7 +271,7 @@ class BrowserProxy:
 
     def _remember(self, site: tuple[str, int], reason: str) -> None:
         self._failures[site] = reason
-        while len(self._failures) > _REMEMBERED:
+        while len(self._failures) > _SITE_FAILURES_KEPT:
             del self._failures[next(iter(self._failures))]
 
 

@@ -208,6 +208,49 @@ def test_a_new_projects_chart_is_kept_for_its_card_at_its_end(
     ]
 
 
+def test_a_follow_ups_card_keeps_the_screenshot_the_jobs_first_turn_saved(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    session, job_id, _ = _launched(fake_openai, rpc)
+    checkout = fake_cloud_computer.coding_checkout(job_id)
+    (checkout / "atlas-artifacts").mkdir()
+    (checkout / "atlas-artifacts" / "heading.png").write_bytes(b"\x89PNG heading")
+    fake_openai.reply("The heading is done.")
+    fake_cloud_computer.finish_coding_job(job_id, summary="Saved heading.png.")
+    rpc.events_until_complete(session_id=session)
+    follow_up = {"action": "reply", "job_id": job_id, "prompt": "Now the footer"}
+    fake_openai.reply(coding_agent(follow_up, "more"))
+    fake_openai.reply("I've sent the footer to the same coding job.")
+    rpc.submit(session, "Now change the footer")
+    _until_state(rpc, session, "working")
+
+    (checkout / "atlas-artifacts" / "footer.png").write_bytes(b"\x89PNG footer")
+    fake_openai.reply("The footer is done.")
+    fake_cloud_computer.finish_coding_job(job_id, summary="Saved footer.png.")
+    rpc.events_until_complete(session_id=session)
+
+    card = _listed(rpc, session)
+    assert [each["name"] for each in card["artifacts"]] == ["heading.png", "footer.png"]
+    files = rpc.call("artifact.list", {"session_id": session})["files"]
+    assert all(each["file_id"] in [f["id"] for f in files] for each in card["artifacts"])
+
+
+def test_a_card_keeps_only_the_pictures_whose_whole_name_the_summary_says(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    session, job_id, _ = _launched(fake_openai, rpc)
+    checkout = fake_cloud_computer.coding_checkout(job_id)
+    (checkout / "atlas-artifacts").mkdir()
+    (checkout / "atlas-artifacts" / "header.png").write_bytes(b"\x89PNG header")
+    (checkout / "atlas-artifacts" / "old-header.png").write_bytes(b"\x89PNG old header")
+    fake_openai.reply("The header is done.")
+
+    fake_cloud_computer.finish_coding_job(job_id, summary="Saved old-header.png.")
+    rpc.events_until_complete(session_id=session)
+
+    assert [each["name"] for each in _listed(rpc, session)["artifacts"]] == ["old-header.png"]
+
+
 def test_a_message_naming_a_job_this_chat_neither_launched_nor_watches_is_refused(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
