@@ -13,6 +13,7 @@ import pytest
 from atlas import paths
 from atlas.api import routine_guard
 from atlas.harness.agent import Agent
+from atlas.harness.wall_clock import utc_now
 from atlas.store import (
     allowances,
     computer_costs,
@@ -76,7 +77,9 @@ def test_a_brief_that_failed_still_waits_on_try_again() -> None:
 
 @contextmanager
 def _spending_for(database: sqlite3.Connection, task: tasks.Task) -> Generator[None]:
-    token = allowances.execution_allowance.set(allowances.ExecutionAllowance(database, task.id))
+    token = allowances.execution_allowance.set(
+        allowances.ExecutionAllowance(database, task.id, utc_now)
+    )
     try:
         yield
     finally:
@@ -92,7 +95,7 @@ class _HoursUsedUp:
 
 
 def _out_of_computer_hours(database: sqlite3.Connection) -> None:
-    computer_costs.admit(database, _HoursUsedUp())
+    computer_costs.admit(database, _HoursUsedUp(), utc_now)
 
 
 def _out_of_research_units(database: sqlite3.Connection) -> None:
@@ -102,7 +105,7 @@ def _out_of_research_units(database: sqlite3.Connection) -> None:
         "    retention_review: fixture-only\n    profile_day_units: 100\n    task_units: 5\n"
         "    operations: {exa_search: 10}\n"
     )
-    research_charges.reserve(database, "exa", "c1", "exa_search")
+    research_charges.reserve(database, "exa", "c1", "exa_search", clock=utc_now)
 
 
 def _out_of_youtube_quota(database: sqlite3.Connection) -> None:

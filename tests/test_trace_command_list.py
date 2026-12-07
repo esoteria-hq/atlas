@@ -5,11 +5,13 @@ import os
 import subprocess
 import sys
 from contextlib import closing
+from datetime import UTC, datetime
 from pathlib import Path
 
 from atlas.store import runs
 from atlas.store.db import connect
 from atlas.store.sessions import create_session
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, Reasoning, ToolCall, task_note
 from tests.test_cost_report import researched
 from tests.trace_command_cases import atlas, chat, woke, write_up_read
@@ -108,8 +110,9 @@ def test_trace_show_says_what_the_runs_paid_research_cost(isolated_home: Path) -
             model="gpt-6-luna",
             now=1.0,
         )
-        researched(database, running, None, 1)
-        researched(database, running, None, 2)
+        clock = MovableClock(datetime.fromtimestamp(1.0, UTC))
+        researched(database, running, None, 1, clock)
+        researched(database, running, None, 2, clock)
 
     printed = atlas(isolated_home, "trace", "show", running.id)
 

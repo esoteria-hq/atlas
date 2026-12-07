@@ -2,6 +2,7 @@
 (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 import sqlite3
+import time
 from contextlib import closing
 
 from atlas.store import (
@@ -134,7 +135,7 @@ def test_a_deleted_chat_falls_back_to_a_wake_up() -> None:
         chat = asked(database, "Find me a hotel in Lisbon")
         item = _opened_by(database, chat)
         _finished(database, chat)
-        assert sessions.delete_session(database, chat.session_id)
+        assert sessions.delete_session(database, chat.session_id, now=time.time())
 
         assert comebacks.destination(database, item) == WakeUp()
 

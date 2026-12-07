@@ -54,7 +54,7 @@ def score(case: Json, steps: list[tuple[str, Json]]) -> Json:
             None,
             "SKILL.md",
         ):
-            loaded.append(_bare(arguments["name"]))
+            loaded.append(_without_origin(arguments["name"]))
             first_passed = first_passed or (not read and loaded[-1] in expected)
     return {
         "passed": any(name in expected for name in loaded),
@@ -67,7 +67,7 @@ def score(case: Json, steps: list[tuple[str, Json]]) -> Json:
 
 def loaded_skills(steps: list[tuple[str, Json]]) -> set[str]:
     return {
-        _bare(arguments["name"])
+        _without_origin(arguments["name"])
         for name, arguments in steps
         if name == "Skill"
         and isinstance(arguments.get("name"), str)
@@ -75,7 +75,7 @@ def loaded_skills(steps: list[tuple[str, Json]]) -> set[str]:
     }
 
 
-def _bare(name: str) -> str:
+def _without_origin(name: str) -> str:
     return name.split(":")[-1]
 
 

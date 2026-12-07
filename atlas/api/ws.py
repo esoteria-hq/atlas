@@ -211,6 +211,10 @@ class RpcConnection:
     # directly (a self-hosted Atlas, a developer's), at an address nobody else can open.
     public_address: str | None = None
 
+    def now(self) -> float:
+        """The engine's time in Unix seconds, which a handler stamps what it writes with."""
+        return self.accounts.clock().timestamp()
+
     def attach(self, session: LiveSession) -> None:
         session.attach(self.outbox)
         self.attached.add(session)

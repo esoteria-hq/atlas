@@ -4,21 +4,17 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any, cast
 
 from atlas import files_computer
 from atlas.memory.layout import SECTIONS
 from atlas.tool_names import current_tool_call
-
-# The registry imports this module (through `tool_outcome`), so it is read when a step is worded.
-from atlas.tools import registry
+from atlas.tools import declarations
 from atlas.tools.arguments import text
+from atlas.tools.declarations import Words, WordsFor
 from atlas.tools.folders import in_notepad
 from atlas.tools.rolodex_deletes import deletes
 from atlas.tools.step_verbs import FORMS, Verb
-
-if TYPE_CHECKING:
-    from atlas.tools.registry import Words, WordsFor
 
 type JsonObject = dict[str, Any]
 
@@ -94,7 +90,7 @@ def shown_summary(summary: str) -> str:
 
 
 def _names_a_tool(sentence: str) -> bool:
-    names = registry.registered_names()
+    names = declarations.registered_names()
     return any(word in names for word in _CAPITALISED.findall(sentence))
 
 
@@ -146,7 +142,7 @@ def step_words(name: str, arguments: JsonObject, *, atlas_mailboxes: bool = Fals
 
 def _words(name: str, arguments: JsonObject, atlas_mailboxes: bool) -> Words:
     name, arguments = current_tool_call(name, arguments)
-    declared = registry.declaration(name)
+    declared = declarations.declaration(name)
     if declared is None:
         return _ANY_STEP
     step = declared.step

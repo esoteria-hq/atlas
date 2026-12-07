@@ -222,6 +222,7 @@ def _trail(looking: _Looking) -> object:
     return trail_answers(
         looking.database,
         [TrailListParams()],
+        now=looking.accounts.clock().timestamp(),
         every_page_of=[TrailListParams(unseen_results=True)],
     )
 

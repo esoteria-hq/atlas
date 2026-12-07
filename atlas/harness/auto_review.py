@@ -9,6 +9,7 @@ import time
 import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
 
@@ -23,6 +24,7 @@ from atlas.harness.auto_review_excerpt import excerpt_of as excerpt_of
 from atlas.harness.auto_review_excerpt import within_budget
 from atlas.harness.openai_transport import ModelError, ModelRequest, OpenAITransport
 from atlas.harness.side_calls import Asking, ask
+from atlas.harness.wall_clock import utc_now
 from atlas.store import traces
 from atlas.store.sessions import Message
 from atlas.tool_names import old_names
@@ -111,11 +113,16 @@ class Reviewer:
     clock: Callable[[], float] = field(default=time.time)
 
 
-def reviewer(openai: AsyncOpenAI | None, database: sqlite3.Connection) -> Reviewer:
-    """The reviewer models.yaml's `llm.reviewer` names."""
+def reviewer(
+    openai: AsyncOpenAI | None,
+    database: sqlite3.Connection,
+    *,
+    clock: Callable[[], datetime] = utc_now,
+) -> Reviewer:
+    """The reviewer models.yaml's `llm.reviewer` names, its calls held at `clock`'s time."""
     named = config.reviewer_model()
     transport = OpenAITransport(
-        openai, model=named.model, profile=config.profile_name(), database=database
+        openai, model=named.model, profile=config.profile_name(), database=database, clock=clock
     )
     return Reviewer(transport, named.effort, database)
 

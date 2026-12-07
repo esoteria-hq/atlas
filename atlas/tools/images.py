@@ -43,7 +43,11 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
     name = _file_name(text(args, "filename"), context)
     held = openai_images.most_cost(description, len(references))
     try:
-        reservation = allowances.reserve(held, profile=context.database, kind=allowances.IMAGE)
+        reservation = allowances.reserve(
+            held,
+            profile=allowances.of_profile(context.database, context.clock),
+            kind=allowances.IMAGE,
+        )
     except allowances.AllowanceExceeded as error:
         return tool_error(str(error))
     traced = paid_calls.begin(

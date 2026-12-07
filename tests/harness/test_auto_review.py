@@ -5,6 +5,7 @@ import json
 from collections.abc import Iterator
 from contextlib import closing
 from dataclasses import replace
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -601,6 +602,20 @@ def test_the_reviewer_runs_on_its_own_config_line(fake_openai: FakeOpenAI, datab
     assert (named.model, named.effort) == ("deepseek-flash", "low")
     assert (made.transport.model, made.effort) == ("deepseek-flash", "low")
     assert (made.timeout_seconds, made.tries) == (15.0, 1)
+
+
+async def test_the_reviewers_model_call_is_held_at_the_engines_time(
+    fake_openai: FakeOpenAI, database: Any
+) -> None:
+    engine_time = datetime(2026, 11, 1, 12, tzinfo=UTC)
+    fake_openai.reply(answer(), when=is_auto_review_call)
+    excerpt = Excerpt(user_messages=("Email Sam the deck",), question_answers=(), atlas_messages=())
+    made = auto_review.reviewer(fake_openai.client(), database, clock=lambda: engine_time)
+
+    await auto_review.check(made, SEND_TO_SAM, excerpt, NO_RULES)
+
+    [created] = database.execute("SELECT created_at FROM call_allowances").fetchone()
+    assert created == engine_time.timestamp()
 
 
 def test_without_its_own_line_the_reviewer_runs_on_the_model_at_low_effort() -> None:

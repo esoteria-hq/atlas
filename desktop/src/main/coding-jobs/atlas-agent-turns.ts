@@ -21,9 +21,7 @@ import {
   type Said,
   type TurnPorts,
 } from "./turn";
-import { computerWordOf } from "../../shared/computer-word";
-
-const COMPUTER = computerWordOf(process.platform);
+import { COMPUTER } from "../computer-word";
 
 const READY_MS = 60_000;
 const QUIET_MS = 30_000;

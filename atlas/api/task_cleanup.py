@@ -86,7 +86,7 @@ async def forget_session(
                 preserve_routines=True,
             )
     sales_quotes.settle_chat(database, session_id, now=now)
-    stored.delete_session(database, session_id)
+    stored.delete_session(database, session_id, now=now)
     message_files.delete_session(database, session_id)
     comebacks.hand_back(database, held, now=now)
     sessions.forget(session_id)
@@ -132,7 +132,7 @@ async def delete_task(
     for task in family:
         if not tasks.list_tasks(database, task.session_id):
             sales_quotes.settle_chat(database, task.session_id, now=now)
-            stored.delete_session(database, task.session_id)
+            stored.delete_session(database, task.session_id, now=now)
             sessions.forget(task.session_id)
             sent_pictures.forget(task.session_id)
     await retry_cleanup(database, computer, now)

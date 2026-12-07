@@ -16,9 +16,9 @@ from atlas.store.trail import Entry, Link
 WHERE = "Settings › What Atlas brings you"
 
 
-def move() -> bool:
-    """Move every general "bring less" Preference to the level; whether a line moved. A memory file
-    Atlas can't write keeps its lines for the next start."""
+def move(now: float) -> bool:
+    """Move every general "bring less" Preference to the level at `now`; whether a line moved. A
+    memory file Atlas can't write keeps its lines for the next start."""
     general = [line for line in read_lines("memory") or [] if _general(line)]
     if not general:
         return False
@@ -30,6 +30,7 @@ def move() -> bool:
             _without(general),
             source=None,
             kept_out=lambda _: None,
+            now=now,
             level=bringing.level(),
         )
     except MemoryRefused as refused:

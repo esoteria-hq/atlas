@@ -43,11 +43,10 @@ from atlas.tools.action_decision.when_a_card_is_made import (
     at_once,
     decide_card,
 )
-from atlas.tools.auto_review_calls import DispatchedCall
 from atlas.tools.auto_review_gate import CHAT_ASKS
 from atlas.tools.proposed_cards import TypedYes, capture_proposal
 from atlas.tools.registry import JsonObject, ToolContext, tool_error
-from atlas.tools.tool_context import AutoReviewer
+from atlas.tools.tool_context import AutoReviewer, DispatchedCall
 from tests.fakes.scripted_reviewer import ScriptedReviewer, allow, block, fail
 
 NOW = 1791532800.0

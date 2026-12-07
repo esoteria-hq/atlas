@@ -4953,6 +4953,7 @@ export type DeviceMethod =
   | "coding.remove"
   | "coding.projects"
   | "coding.pull_request"
+  | "coding.artifact"
   | "apps.list"
   | "apps.resolve"
   | "apps.permissions"
@@ -9043,12 +9044,12 @@ export interface PlanView {
 
 // atlas.api.contracts.project_folders: The user's Project folders over the device line
 // (`coding.projects`, under Commands; `desktop/src/main/project-folders/`): the git projects in
-// their home folder on their Mac, each with its name, path, current branch and the GitHub
-// repository its `origin` names.
+// their home folder on their Mac, each with its name, path, current branch and where its `origin`
+// is: the GitHub repository it names, or its address elsewhere.
 
 /**
- * The bound: the most project folders one read gives, and the longest name, path, branch and GitHub
- * repository (owner/name).
+ * The bound: the most project folders one read gives, and the longest name, path, branch, GitHub
+ * repository (owner/name) and remote's address elsewhere.
  */
 export const MOST_PROJECT_FOLDERS = 200;
 
@@ -9059,6 +9060,8 @@ export const LONGEST_PATH = 1024;
 export const LONGEST_BRANCH = 255;
 
 export const LONGEST_REPO = 201;
+
+export const LONGEST_ADDRESS = 1024;
 
 export type GuardedFolder = "desktop" | "documents" | "downloads";
 
@@ -9073,10 +9076,12 @@ export interface GitHubOrigin {
 
 /**
  * `origin` is somewhere other than GitHub: another host, a folder, or a name only the user's
- * own git settings turn into an address.
+ * own git settings turn into an address. Its `address` is as git's config writes it, without
+ * the sign-in an address can carry, and a folder in the home folder as `~/…`.
  */
 export interface OtherOrigin {
   kind: "other";
+  address: string;
 }
 
 /** The project has no `origin`. */
@@ -14188,6 +14193,12 @@ export interface DeviceMethods {
   "apps.type": { params: AppsTypeParams; result: AppActed };
   /** Pause up to three seconds before the next ask. */
   "apps.wait": { params: AppsWaitParams; result: AppsWaitResult };
+  /**
+   * Send up to 1 MiB of a screenshot or recording a coding job on a computer with no Files (Linux)
+   * saved in its repository's atlas-artifacts/, as files.read sends a file; anything else, a link
+   * the job made included, is refused as not found.
+   */
+  "coding.artifact": { params: FilesReadParams; result: FilesReadResult };
   /** Write a coding job's full transcript to a file in its folder on the Mac. */
   "coding.dump": { params: CodingDumpParams; result: CodingDumpResult };
   /**

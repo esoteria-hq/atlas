@@ -7,11 +7,13 @@
 // and Show in Finder, carried out by this Mac's main. A file
 // that isn't on this computer (it is on another Mac, or gone) says so. At the website it is read
 // from the Mac that has it, through the engine (`sources.macFiles`): Open preview and Download,
-// never Open or Show in Finder, and a Mac out of reach says so. On Linux main reaches only what a
-// coding job there saved (`main/coding-jobs/saved-files.ts`), and no word names a Mac.
+// never Open or Show in Finder, and a Mac out of reach says so; a Linux coding job's file is read
+// from its computer and named as on it, in its job's card and in an answer alike. On Linux main
+// reaches only what a coding job there saved (`main/coding-jobs/saved-files.ts`), and no word
+// names a Mac.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import type { FilesOpenParams } from "../../../contract/generated";
+import type { CodingJobComputer, FilesOpenParams } from "../../../contract/generated";
 import type { MacFileHere } from "../../../preload/bridge";
 import { macFileId, previewOf } from "../../api/mac-file-sources";
 import { useSources } from "../../api/sources";
@@ -31,6 +33,9 @@ export const isMacPath = (path: string, projects?: ReadonlySet<string>): boolean
 
 const JOB_FOLDER = /(?:^|\/)coding-jobs(?:\/job-[0-9a-f]+(?:\/repo)?)?(?=\/|$)/i;
 
+export const codingJobOf = (path: string): string | null =>
+  /(?:^|\/)coding-jobs\/(job-[0-9a-f]+)(?=\/|$)/i.exec(path)?.[1] ?? null;
+
 function shownFolder(folder: string): string {
   const found = JOB_FOLDER.exec(folder);
   return found ? folder.slice(found.index + found[0].length).replace(/^\//, "") : folder;
@@ -38,10 +43,13 @@ function shownFolder(folder: string): string {
 
 export function MacFileCard({
   path,
+  computer = "Mac",
   card,
   tile,
 }: {
   path: string;
+  /** What the user calls the computer that has it, where the window isn't on it (the website). */
+  computer?: CodingJobComputer;
   card: string;
   tile: (icon: IconName) => React.ReactNode;
 }) {
@@ -73,13 +81,13 @@ export function MacFileCard({
           {here === undefined
             ? mac.here
               ? `Looking on this ${deviceWord()}`
-              : "Looking on your Mac"
+              : `Looking on your ${computer}`
             : here === null
               ? mac.here
                 ? onLinux()
                   ? "Not on this computer"
                   : "Not on this computer: it's on the Mac Atlas found it on"
-                : "Your Mac isn't reachable right now: it may be asleep, or Atlas isn't running on it"
+                : `Your ${computer} isn't reachable right now: it may be asleep, or Atlas isn't running on it`
               : [shownFolder(here.folder), here.kind === "folder" ? "" : sizeOf(here.size)]
                   .filter(Boolean)
                   .join(" · ")}
@@ -145,7 +153,7 @@ export function MacFileCard({
               mediaType: previewOf(here.name)?.mediaType ?? "image/*",
               read: async () => {
                 const file = await mac.read(path);
-                if (!file) throw new Error("This picture isn't on your Mac any more.");
+                if (!file) throw new Error(`This picture isn't on your ${computer} any more.`);
                 return file.data;
               },
             },

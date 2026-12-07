@@ -9,6 +9,7 @@ import { basename, join, relative, resolve } from "node:path";
 import {
   type CodingProjectsResult,
   type GuardedFolder,
+  LONGEST_ADDRESS,
   LONGEST_BRANCH,
   LONGEST_NAME,
   LONGEST_PATH,
@@ -17,6 +18,7 @@ import {
   type ProjectFolder,
   type ProjectOrigin,
 } from "../../contract/generated";
+import { withoutSignIns } from "../coding-jobs/push";
 import type { DeviceHandlers } from "../device/asks";
 
 const MOST_DEPTH = 5;
@@ -140,12 +142,17 @@ async function projectAt(
   const common = await textOf(join(gitFolder, "commondir"));
   const shared = common === null ? gitFolder : await named(gitFolder, common.trim(), ports);
   if (shared === null) return null;
-  return {
-    name,
-    path,
-    branch: branchOf(await textOf(join(gitFolder, "HEAD"))),
-    origin: originOf(await textOf(join(shared, "config"))),
-  };
+  const found = shownFrom(ports.home, originOf(await textOf(join(shared, "config"))));
+  // An address past the contract's bound would refuse the whole answer, so the project drops it.
+  const origin: ProjectOrigin =
+    found.kind === "other" && found.address.length > LONGEST_ADDRESS ? { kind: "none" } : found;
+  return { name, path, branch: branchOf(await textOf(join(gitFolder, "HEAD"))), origin };
+}
+
+/** An origin in a folder of the home folder as the user reads it, `~/…`. */
+function shownFrom(home: string, origin: ProjectOrigin): ProjectOrigin {
+  if (origin.kind !== "other" || !origin.address.startsWith(`${home}/`)) return origin;
+  return { kind: "other", address: `~/${origin.address.slice(home.length + 1)}` };
 }
 
 async function named(
@@ -188,8 +195,9 @@ function branchOf(head: string | null): string | null {
   return branch && branch.length <= LONGEST_BRANCH ? branch : null;
 }
 
-// git's config names sections and keys without case; a value may be quoted and followed by a
-// comment.
+// Where `origin` is: GitHub's owner/name, or the address elsewhere without its sign-in; none when
+// its url is empty, as git pushes nowhere then. git's config names sections and keys without case;
+// a value may be quoted and followed by a comment.
 function originOf(config: string | null): ProjectOrigin {
   let inOrigin = false;
   for (const line of (config ?? "").split(/\r?\n/)) {
@@ -206,10 +214,13 @@ function originOf(config: string | null): ProjectOrigin {
 }
 
 export function remoteOf(url: string): ProjectOrigin {
-  const [, owner, name] = GITHUB.exec(url.trim()) ?? [];
+  const address = url.trim();
+  if (!address) return { kind: "none" };
+  const elsewhere: ProjectOrigin = { kind: "other", address: withoutSignIns(address) };
+  const [, owner, name] = GITHUB.exec(address) ?? [];
   if (!owner || !name || [owner, name].some((part) => part === "." || part === "..")) {
-    return { kind: "other" };
+    return elsewhere;
   }
   const repo = `${owner}/${name}`;
-  return repo.length <= LONGEST_REPO ? { kind: "github", repo } : { kind: "other" };
+  return repo.length <= LONGEST_REPO ? { kind: "github", repo } : elsewhere;
 }

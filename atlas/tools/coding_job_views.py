@@ -101,18 +101,24 @@ def shown(job: Job, result: Result | None) -> JsonObject:
 def launch_message(title: str, agent: str, where: str, result: Result | None) -> str:
     """What a launch's result says: the job started `where`, or, while the machine there already
     runs as many of its coding agent's jobs as it may, that it waits its turn and starts on its
-    own, so the model neither launches it again nor waits for it."""
+    own, so the model neither launches it again nor waits for it. What the start said up front
+    of its end (`not_pushed`, as gh signed out on the user's computer) is passed on now, while
+    the user can still fix it."""
     if result is not None and result.state == "waiting":
-        return (
+        said = (
             f"Launched the coding job “{title}” with {agent} {where}. It waits its turn: that"
             f" computer already runs as many of {agent}'s jobs as it may, and this one starts on"
             " its own when one of them ends. Don't launch it again or wait for it: you're woken"
             " with its result when it ends."
         )
-    return (
-        f"Started the coding job “{title}” with {agent} {where}. It works on its own: you're woken"
-        " with its result when it ends, so don't poll it with get."
-    )
+    else:
+        said = (
+            f"Started the coding job “{title}” with {agent} {where}. It works on its own: you're"
+            " woken with its result when it ends, so don't poll it with get."
+        )
+    if result is not None and result.not_pushed:
+        said += f" {result.not_pushed} Pass this on to the user in the same message."
+    return said
 
 
 def artifact(each: Artifact) -> JsonObject:

@@ -101,8 +101,8 @@ _BROWSER_ON_LINUX = (
 # Atlas pushes, which no rule of git binds
 # (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 _BRIEF = (
-    "Atlas, the user's assistant, handed you this coding job on a Mac. The repository is the"
-    " folder you work in, {what}, on its Work branch {branch}. A write anywhere else is refused"
+    "Atlas, the user's assistant, handed you this coding job on a {computer}. The repository is"
+    " the folder you work in, {what}, on its Work branch {branch}. A write anywhere else is refused"
     " but in its temporary folders and build caches, the user's own copies of their repositories"
     " included. Find the cause before you change anything, make the change the task asks for, run"
     " the tests, and commit your work with clear messages as you go. git config keeps its"
@@ -127,18 +127,25 @@ _IN_THE_PROJECT = (
     " project has a remote, opening its pull request from your summary when that is on GitHub;"
     " you have no sign-in here."
     + _HOW_IT_GOES
-    + " The project's git data is shared with the user's own checkout: any git command works here"
-    " (stash, tag, other branches, rebase{gc}), and the branches, tags and stashes you see are the"
-    " user's too. A branch the user or another job has checked out can't move. The project's own"
-    " settings, hooks and info/ stay the user's, so git remote add fails and git branch -m renames"
-    " the branch but reports an error; git checkout -b makes a new branch cleanly.{linux}"
+    + " The project's git data is shared with the user's own checkout: git works here as anywhere"
+    " (stash, tag, other branches, rebase), and the branches, tags and stashes you see are the"
+    " user's too. A branch the user or another job has checked out can't move. The project's"
+    " packed refs can't be rewritten here: deleting a branch or tag can fail, git pack-refs fails"
+    " and git gc packs no refs."
+    " The project's own settings, hooks and info/ stay the user's, so git remote add fails and git"
+    " branch -m renames the branch but reports an error; git checkout -b makes a new branch"
+    " cleanly.{linux}"
 )
-# What git can't do in a Linux box, where the project's packed-refs file can't be rewritten.
+# Where a job's full transcript was written, and how it is read.
+_DUMPED = (
+    "Written on the user's {computer}, in the job's folder: read it with Read and the {computer}'s"
+    " machineId (JSONL, the coding agent's own events, one a line; its final report is near the"
+    " end). A command on it is refused, as anything in the job's folder."
+)
+# What a Linux box hides of the user's own checkout.
 _ON_LINUX = (
-    " On this Linux computer, deleting a branch or tag, git pack-refs and git gc fail: the"
-    " project's packed refs can't be rewritten here. The user's own checkout shows only its git"
-    " data here, so git status there lists its files as deleted though they're untouched: run git"
-    " in this folder, never in theirs."
+    " The user's own checkout shows only its git data here, so git status there lists its files"
+    " as deleted though they're untouched: run git in this folder, never in theirs."
 )
 
 
@@ -326,18 +333,18 @@ def _brief(branch: str, place: str | InAFolder | None, platform: str) -> str:
     """What the job is told beside the user's task, by where it works and the platform of the
     computer it runs on."""
     linux = platform == "linux"
-    told = files_computer.coding_said(_BRIEF, platform)
+    computer = files_computer.coding_computer(platform)
     browser = _BROWSER_ON_LINUX if linux else _BROWSER
     if isinstance(place, InAFolder):
         what = (
             f"a side copy (a git worktree) of the user's project {place.name}, in a folder of"
             " Atlas's own; the user's own checkout of it stays as it is"
         )
-        in_the_project = _IN_THE_PROJECT.format(
-            gc="" if linux else ", gc", linux=_ON_LINUX if linux else ""
-        )
-        return told.format(what=what, branch=branch, browser=browser) + in_the_project
-    brief = told.format(what="a folder of Atlas's own", branch=branch, browser=browser)
+        in_the_project = _IN_THE_PROJECT.format(linux=_ON_LINUX if linux else "")
+        told = _BRIEF.format(computer=computer, what=what, branch=branch, browser=browser)
+        return told + in_the_project
+    what = "a folder of Atlas's own"
+    brief = _BRIEF.format(computer=computer, what=what, branch=branch, browser=browser)
     return brief + (_PUSHED if place else _STAYS)
 
 
@@ -376,9 +383,10 @@ async def get(job: Job, context: ToolContext) -> str:
     )
     if isinstance(answered, str):
         why = json.loads(answered).get("error", "")
-        note = files_computer.coding_said(
-            "The user's Mac couldn't say how far it got now ({why}); this is what it last said."
-        ).format(why=why)
+        note = (
+            f"The user's {files_computer.coding_computer()} couldn't say how far it got now"
+            f" ({why}); this is what it last said."
+        )
         return json.dumps({**last, "note": note}, ensure_ascii=False)
     result = from_the_mac(job.agent, answered.result, cloud_computer=cloud_computer_configured())
     coding_jobs.heard(context.database, job.job_id, result, now=context.clock().timestamp())
@@ -491,11 +499,7 @@ async def dump(job: Job, context: ToolContext) -> str:
             "job_id": job.job_id,
             "path": answered.result["path"],
             "bytes": answered.result["bytes"],
-            "message": files_computer.coding_said(
-                "Written on the user's Mac, in the job's folder: read it with Read and the Mac's"
-                " machineId (JSONL, the coding agent's own events, one a line; its final report"
-                " is near the end). A command on it is refused, as anything in the job's folder."
-            ),
+            "message": _DUMPED.format(computer=files_computer.coding_computer()),
         },
         ensure_ascii=False,
     )
@@ -517,10 +521,9 @@ async def remove(job: Job, context: ToolContext) -> str | None:
         return None
     said = cast(JsonObject, json.loads(answered))
     said["error"] = (
-        files_computer.coding_said(
-            "Nothing was deleted: the job's folder is on the user's Mac, which didn't remove it."
-        )
-        + f" {said['error']} Try again once it can."
+        "Nothing was deleted: the job's folder is on the user's"
+        f" {files_computer.coding_computer()}, which didn't remove it. {said['error']} Try again"
+        " once it can."
     )
     return json.dumps(said, ensure_ascii=False)
 

@@ -2,10 +2,9 @@
 went by source and billing type, and how often each tool is called and fails."""
 
 import sqlite3
-import time
 from collections.abc import Iterator, Mapping
 from contextlib import closing
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -16,6 +15,7 @@ from atlas.store import allowances, research_charges, runs, tasks, traces
 from atlas.store.db import connect
 from atlas.store.sessions import Message, add_message, create_session, delete_session
 from atlas.store.usage import Task, Usage, record_usage
+from tests.fakes.clock import MovableClock
 
 NOW = 1_800_000_000.0
 DAY = 24 * 60 * 60
@@ -267,15 +267,21 @@ def test_paid_web_research_is_its_own_line_beside_the_model(
 
 
 def researched(
-    database: sqlite3.Connection, running: runs.Running, task_id: str | None, units: int
+    database: sqlite3.Connection,
+    running: runs.Running,
+    task_id: str | None,
+    units: int,
+    clock: MovableClock,
 ) -> None:
-    """One paid web research call made inside `running`, the way every research call is charged:
-    reserved under the run's task, recorded, then settled at its units."""
+    """One paid web research call made inside `running` at `clock`'s time, the way every research
+    call is charged: reserved under the run's task, recorded, then settled at its units."""
     price = research_charges.UnitPrice(date(2026, 10, 1), 0.008)
-    scope = allowances.execution_allowance.set(allowances.ExecutionAllowance(database, task_id))
+    scope = allowances.execution_allowance.set(
+        allowances.ExecutionAllowance(database, task_id, clock)
+    )
     run = runs.current.set(running)
     try:
-        reservation = allowances.reserve(units * 0.008, profile=database, kind="paid_tool")
+        reservation = allowances.reserve(units * 0.008, kind="paid_tool")
         assert reservation is not None
         research_charges.record(
             reservation, "tavily", "profile-server-key", "web_retrieval", units, price
@@ -287,16 +293,16 @@ def researched(
 
 
 def test_each_runs_paid_research_counts_toward_its_kind(
-    database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+    database: sqlite3.Connection,
 ) -> None:
-    monkeypatch.setattr(time, "time", lambda: NOW)
+    clock = MovableClock(datetime.fromtimestamp(NOW, UTC))
     _run(database, _task(database, "chat-1", toolset="chat"))
     valuing = _task(database, "money-1", toolset="financial")
     money = _run(database, valuing)
-    researched(database, money, valuing.id, 1)
-    researched(database, money, valuing.id, 1)
+    researched(database, money, valuing.id, 1, clock)
+    researched(database, money, valuing.id, 1, clock)
     helper = _task(database, "child-1", toolset="child", parent=valuing.id)
-    researched(database, _run(database, helper), helper.id, 2)
+    researched(database, _run(database, helper), helper.id, 2, clock)
 
     lines = report(database, days=7, now=NOW + DAY)
 
@@ -319,7 +325,7 @@ def test_a_subagent_whose_assigning_chat_was_deleted_heads_its_own_run(
     database: sqlite3.Connection,
 ) -> None:
     _chat_with_a_subagent(database)
-    delete_session(database, "chat-1")
+    delete_session(database, "chat-1", now=NOW)
 
     lines = report(database, days=7, now=NOW + DAY)
 

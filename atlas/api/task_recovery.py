@@ -3,7 +3,6 @@
 import asyncio
 import logging
 import sqlite3
-import time
 from functools import partial
 
 from atlas import config
@@ -308,10 +307,10 @@ async def _upkeep(
         await computer.renew_tasks(frozenset([*agent.running_task_ids, *preparing]))
         usage = await computer.runtime_usage()
         if usage:
-            now = time.time()  # noqa: TID251 - written before the clock rule
+            now = clock().timestamp()
             computer_costs.allocate(database, usage, now)
             for root in computer_costs.using(database) if usage.out_of_hours else []:
-                task_suspension.suspend_family(database, root, "budget", now=clock().timestamp())
+                task_suspension.suspend_family(database, root, "budget", now=now)
                 computer_costs.retire_admission(database, root, now=now)
             computer_costs.retire_closed(database, now)
         try:

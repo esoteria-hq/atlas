@@ -7,7 +7,8 @@ from typing import Any
 
 import pytest
 import yaml
-from ci_changes import JOBS, SUITES
+from ci_changes import SUITES
+from ci_jobs import JOBS
 from release import ROOT
 
 # The workflows only a merge candidate runs through ci.yml: each suite, and the native helpers.

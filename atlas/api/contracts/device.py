@@ -516,6 +516,7 @@ type DeviceMethod = Literal[
     "coding.remove",
     "coding.projects",
     "coding.pull_request",
+    "coding.artifact",
     "apps.list",
     "apps.resolve",
     "apps.permissions",
