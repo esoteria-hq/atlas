@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { eventually } from "./eventually";
 import { FakeEngine } from "./fake-engine";
 import { NO_MEMORY_FILES } from "./fake-memory-engine";
-import { openMainWindow, searchTo } from "./open-main-window";
+import { openMainWindow, searchTo, settingsTo } from "./open-main-window";
 import { engineDoes } from "./open-session";
 
 const NOW = new Date(2026, 9, 9, 9, 30);
@@ -157,6 +157,50 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
 });
 afterEach(() => vi.useRealTimers());
+
+it.each(["Privacy", "the command palette"])(
+  "refreshes a prefetched empty overview on first open from %s",
+  async (route) => {
+    vi.stubGlobal("requestIdleCallback", (run: IdleRequestCallback) =>
+      setTimeout(() => run({ didTimeout: false, timeRemaining: () => 50 }), 0),
+    );
+    vi.stubGlobal("cancelIdleCallback", (handle: number) => clearTimeout(handle));
+    const refreshed = Promise.withResolvers<undefined>();
+    try {
+      const engine = new FakeEngine();
+      const { user } = await openMainWindow({ engine, platform: "linux" });
+      const reads = () => engine.requests.filter(({ method }) => method === "memory.overview");
+      if (route === "Privacy") await settingsTo(user, "Privacy");
+      await eventually(() => expect(reads()).toHaveLength(1));
+
+      engine.whatAtlasKnows.overview = engineThatKnows().whatAtlasKnows.overview;
+      engine.handlers["memory.overview"] = (params, exchange) => {
+        void refreshed.promise.then(() =>
+          engine.whatAtlasKnows.handlers["memory.overview"](params, exchange),
+        );
+      };
+
+      if (route === "Privacy") {
+        const memory = screen.getByText("What Atlas knows").closest("li");
+        if (!memory) throw new Error("Privacy's memory row is missing");
+        await user.click(within(memory).getByRole("button", { name: "Open" }));
+      } else {
+        await searchTo(user, "What Atlas knows");
+      }
+      await screen.findByRole("heading", { name: "What Atlas knows" });
+      expect(reads()).toHaveLength(2);
+      expect(screen.queryByText("Atlas hasn't learned anything yet.")).not.toBeInTheDocument();
+
+      refreshed.resolve(undefined);
+      expect(await screen.findByRole("button", { name: "Acme renews in May." })).toBeVisible();
+      expect(screen.getByRole("textbox", { name: "Find a memory" })).toBeVisible();
+      expect(screen.getByRole("button", { name: "Everything Atlas knows" })).toBeVisible();
+    } finally {
+      refreshed.resolve(undefined);
+      vi.unstubAllGlobals();
+    }
+  },
+);
 
 it("the overview shows what the engine keeps, each line with the chat it came from", async () => {
   const engine = engineThatKnows();
