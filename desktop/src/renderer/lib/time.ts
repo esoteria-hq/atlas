@@ -50,7 +50,8 @@ export const weekdayIn = (at: number | Date, zone: string | null | undefined): n
 
 /** When the day `at` falls on began, on the clock of `zone`, else this computer's. */
 export function dayStartIn(at: number | Date, zone: string | null | undefined): number {
-  const [y = 0, m = 1, d = 1] = dayKeyIn(at, zone).split("-").map(Number);
+  const key = dayKeyIn(at, zone);
+  const [y = 0, m = 1, d = 1] = key.split("-").map(Number);
   const midnight = Date.UTC(y, m - 1, d);
   const ahead = (t: number) => {
     const p = zone && partsIn(t, zone, WALL);
@@ -60,8 +61,11 @@ export function dayStartIn(at: number | Date, zone: string | null | undefined): 
   };
   const guess = ahead(midnight);
   if (guess === null) return new Date(y, m - 1, d).getTime();
-  // Read the offset again at the first guess: a change of clocks overnight moves it.
-  return midnight - (ahead(midnight - guess) ?? guess);
+  // The offset at UTC midnight may not be the one at the zone's midnight, so read it again there.
+  // Where the clocks skip the zone's midnight, that lands on the day before: the day begins when
+  // they change, at midnight on the offset before.
+  const start = midnight - (ahead(midnight - guess) ?? guess);
+  return dayKeyIn(start, zone) === key ? start : midnight - guess;
 }
 
 const WALL: Intl.DateTimeFormatOptions = {
