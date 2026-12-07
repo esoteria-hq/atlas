@@ -13,7 +13,7 @@ from atlas.integrations.cloud_computer_config import cloud_computer_configured
 from atlas.integrations.cloud_computer_files import upload_pieces
 from atlas.store.published_files import normal_path
 from atlas.store.task_folders import numbered
-from atlas.tools.cloud_computer_asks import STOPPED, Stopped, ask_cloud_computer
+from atlas.tools.cloud_computer_asks import STOPPED, Stopped, ask_cloud_computer, computer_client
 from atlas.tools.file_shape import file_bytes
 from atlas.tools.folders import plain
 from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
@@ -28,7 +28,7 @@ async def copy_reachable_file(
 ) -> str:
     """The file `named` names in the file shape copied onto the cloud computer, into `~/uploads/`
     or exactly at `at` when given: the tool's result."""
-    if context.cloud_computer is None:
+    if computer_client(context) is None:
         return tool_error("This profile has no cloud computer to copy the file onto.")
     try:
         found = await file_bytes(named, context, most_bytes=MOST_UPLOADED)

@@ -46,7 +46,12 @@ def side_call(fake_openai: FakeOpenAI, said: str = "Suggest a page for Acme") ->
             )
             asking = side_calls.Asking(transport, "low", database, datetime.now(UTC).timestamp())
             request = ModelRequest(
-                "Suggest a page.", [Message("user", said)], "low", 100, cache_scope="pages"
+                "Suggest a page.",
+                [Message("user", said)],
+                "low",
+                100,
+                cache_scope="pages",
+                runs_own=False,
             )
             await side_calls.ask(asking, request, "rolodex")
 

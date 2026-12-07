@@ -15,6 +15,7 @@ from atlas.tools.arguments import text
 from atlas.tools.file_words import PAGES, file_words
 from atlas.tools.registry import JsonObject, LookFailed, ToolContext, register, tool_error
 from atlas.tools.saved import kept
+from atlas.tools.services import Transcript
 from atlas.tools.untrusted import FROM_OTHERS
 from atlas.tools.wording import counted
 
@@ -117,7 +118,7 @@ async def transcript(file: MessageFile, context: ToolContext) -> KeptTranscript 
     if kept_one is not None:
         return kept_one
     transcriber = context.transcriber
-    if not isinstance(transcriber, deepgram.Transcriber):
+    if transcriber is None:
         return f"Atlas can't listen to audio here, so it can't read {file.name}."
     try:
         heard = await transcriber.transcribe(_recording(file), file.media_type, about=file.id)
@@ -164,7 +165,7 @@ async def _recording(file: MessageFile) -> AsyncIterator[bytes]:
         yield chunk
 
 
-def _lines(heard: deepgram.Transcript) -> str:
+def _lines(heard: Transcript) -> str:
     lines = [f"{turn.speaker} ({_clock(turn.at_sec)}): {turn.text}" for turn in heard.turns]
     return "\n".join(lines) or _NO_WORDS
 

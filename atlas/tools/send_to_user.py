@@ -13,7 +13,6 @@ from typing import cast
 from atlas.document_models import Verification
 from atlas.home_paths import in_home_folder
 from atlas.integrations.cloud_computer import (
-    CloudComputer,
     CloudComputerError,
     cloud_computer_configured,
 )
@@ -31,6 +30,7 @@ from atlas.store.sessions import active_messages
 from atlas.tool_names import current_call
 from atlas.tools import card_claims, coding_job_mentions, info_card_ids, sent_mac_files
 from atlas.tools.ask_user_question import ASKED, ONE_AT_A_TIME, asked_already
+from atlas.tools.cloud_computer_asks import computer_client
 from atlas.tools.registry import (
     SEND_TO_USER,
     SENT_UNFINISHED,
@@ -507,7 +507,7 @@ async def _published(path: str, context: ToolContext) -> published_files.Publish
     task = context.task
     if task is None:
         return "there is no task here to publish it for."
-    if context.cloud_computer is None or not cloud_computer_configured():
+    if computer_client(context) is None or not cloud_computer_configured():
         return _NO_CLOUD_FILES
     earlier = _published_here(path, context)
     if earlier is not None and await _still_the_file(earlier, path, context):
@@ -527,13 +527,13 @@ async def _published(path: str, context: ToolContext) -> published_files.Publish
 async def _still_the_file(
     earlier: published_files.PublishedFile, path: str, context: ToolContext
 ) -> bool:
-    task = context.task
-    if task is None:
+    task, computer = context.task, computer_client(context)
+    if task is None or computer is None:
         return False
     try:
         digest = await cloud_file_digest(
             context.database,
-            cast(CloudComputer, context.cloud_computer),
+            computer,
             task,
             path,
             context.clock().timestamp(),

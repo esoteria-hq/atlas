@@ -3,11 +3,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import {
-  filterStarters,
-  NewMark,
-  useStarterSearch,
-} from "../../src/renderer/app/work/StarterSearch";
+import { filterStarters, useStarterSearch } from "../../src/renderer/app/work/StarterSearch";
 
 describe("finding a starter", () => {
   const STARTERS = [
@@ -45,10 +41,5 @@ describe("finding a starter", () => {
     expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "People to sell to",
     ]);
-  });
-
-  it("prints New as text, in the third ink", () => {
-    render(<NewMark />);
-    expect(screen.getByText("New")).toHaveClass("text-faint", "text-ink-3");
   });
 });

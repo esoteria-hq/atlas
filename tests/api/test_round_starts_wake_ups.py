@@ -88,7 +88,9 @@ def first_message(body: dict[str, Any]) -> str:
 
 
 def start(item: str, why: str, *sources: dict[str, str]) -> ToolCall:
-    return ToolCall("StartWakeUp", {"open_item": item, "why": why, "sources": list(sources)})
+    return ToolCall(
+        "StartWakeUp", {"open_item": item, "why": why, "sources": list(sources), "area": "none"}
+    )
 
 
 HUBSPOT_DEAL = {"connection_id": "hubspot-1", "product": "deals", "record": "deal-981"}

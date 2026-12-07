@@ -26,7 +26,7 @@ from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc, RpcError
 from tests.api.tool_runs import Json, in_computer_use, script_browser_step
 from tests.fakes.clock import MovableClock
-from tests.fakes.fake_cloud_computer import FakeCloudComputer
+from tests.fakes.fake_cloud_computer import FakeCloudComputer, Unasked
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation
 from tests.fakes.reviewer import allowed, blocked, proposed, review, reviewed
 from tests.fakes.side_calls import is_side_call
@@ -408,7 +408,7 @@ def test_a_run_outside_the_users_chat_is_refused_a_vault_fill(
     )
     with closing(connect()) as database:
         context = ToolContext(
-            "s-1", MemoryStore(), database, trigger=trigger, task=task, cloud_computer=object()
+            "s-1", MemoryStore(), database, trigger=trigger, task=task, cloud_computer=Unasked()
         )
         refused = json.loads(asyncio.run(browser_fill({"fields": fields}, context)))
 

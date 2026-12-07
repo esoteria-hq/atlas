@@ -38,6 +38,46 @@ export function dayKeyIn(at: number | Date, zone: string | null | undefined): st
   return parts ? `${parts.year}-${parts.month}-${parts.day}` : dayKeyOf(at);
 }
 
+/** The hour (0 to 23) `at` falls in on the clock of `zone`, else this computer's. */
+export function hourIn(at: number | Date, zone: string | null | undefined): number {
+  const parts = zone && partsIn(at, zone, { hour: "numeric", hourCycle: "h23" });
+  return parts ? Number(parts.hour) : new Date(at).getHours();
+}
+
+/** The weekday (0 is Sunday) `at` falls on, on the clock of `zone`, else this computer's. */
+export const weekdayIn = (at: number | Date, zone: string | null | undefined): number =>
+  new Date(`${dayKeyIn(at, zone)}T00:00:00Z`).getUTCDay();
+
+/** When the day `at` falls on began, on the clock of `zone`, else this computer's. */
+export function dayStartIn(at: number | Date, zone: string | null | undefined): number {
+  const key = dayKeyIn(at, zone);
+  const [y = 0, m = 1, d = 1] = key.split("-").map(Number);
+  const midnight = Date.UTC(y, m - 1, d);
+  const ahead = (t: number) => {
+    const p = zone && partsIn(t, zone, WALL);
+    if (!p) return null;
+    const n = (part: string) => Number(p[part]);
+    return Date.UTC(n("year"), n("month") - 1, n("day"), n("hour"), n("minute"), n("second")) - t;
+  };
+  const guess = ahead(midnight);
+  if (guess === null) return new Date(y, m - 1, d).getTime();
+  // The offset at UTC midnight may not be the one at the zone's midnight, so read it again there.
+  // Where the clocks skip the zone's midnight, that lands on the day before: the day begins when
+  // they change, at midnight on the offset before.
+  const start = midnight - (ahead(midnight - guess) ?? guess);
+  return dayKeyIn(start, zone) === key ? start : midnight - guess;
+}
+
+const WALL: Intl.DateTimeFormatOptions = {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+};
+
 /** "today 9:58 am", "yesterday 4:10 pm", "Sep 18", or "Sep 18, 2025" in another year. */
 export function whenOf(at: number | Date, now: Date): string {
   const date = new Date(at);

@@ -4,7 +4,6 @@ import json
 
 from atlas.approvals import dismissed_repeats, send_repeats
 from atlas.authority import AuthorityChanged
-from atlas.integrations.providers import Providers
 from atlas.store import action_reviews, tasks
 from atlas.store.approvals import Card
 from atlas.store.card_outcomes import SavedToDrafts
@@ -136,7 +135,7 @@ async def _goes_at_once(card: Card, context: ToolContext) -> GoesNow | Review | 
         guard()
     except AuthorityChanged as error:
         return Refused.because(str(error))
-    if card.kind != "tool.action" and not isinstance(context.providers, Providers):
+    if card.kind != "tool.action" and context.providers is None:
         return None
     return GoesNow(card, allowed, guard)
 

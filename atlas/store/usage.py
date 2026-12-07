@@ -6,7 +6,6 @@ import sqlite3
 from dataclasses import astuple, dataclass
 from typing import Literal
 
-from atlas.store import traced_call
 from atlas.store.db import transaction
 
 logger = logging.getLogger(__name__)
@@ -109,11 +108,12 @@ def record_usage(
     model: str,
     usage: Usage,
     now: float,
+    call_id: str | None,
     message_id: int | None = None,
 ) -> None:
     """Record a finished model call's usage and add it to its session's counters, in one
-    transaction. A run call passes `message_id`, the assistant message its reply was stored as."""
-    call_id = traced_call.last.get()
+    transaction, labelling its traced call `call_id` (None: nothing traced it) with what it was
+    for. A run call passes `message_id`, the assistant message its reply was stored as."""
     with transaction(connection):
         connection.execute(
             "INSERT INTO usage (session_id, task, model, input_tokens, cached_tokens,"
@@ -126,7 +126,6 @@ def record_usage(
                 "UPDATE trace_calls SET kind = ?, message_id = ? WHERE id = ?",
                 (task, message_id, call_id),
             )
-            traced_call.last.set(None)
         connection.execute(
             "UPDATE sessions SET input_tokens = input_tokens + ?,"
             " cached_tokens = cached_tokens + ?, cache_write_tokens = cache_write_tokens + ?,"

@@ -5,7 +5,9 @@ import { useEffect, useRef } from "react";
 import type { TrailListResult } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
 import { useEngine } from "./engine-context";
+import { useRepZone } from "./settings";
 import { recordOf } from "./engine-trail";
+import { dayStartIn } from "../lib/time";
 import { followed } from "./followed-pages";
 import type { TrailRecord } from "./trail";
 
@@ -32,14 +34,13 @@ export function useHomeResults() {
   return useQuery(homeResultsQuery(useEngine()));
 }
 
-/** Today's records, seen or not, newest first, read only as far back as the start of today, so
- * Home's Today count never falls when the user reads one. */
-export const todayRecordsQuery = (engine: EngineClient) =>
+/** Today's records on the user's clock (`zone`), seen or not, newest first, read only as far back
+ * as the start of today, so Home's Today count never falls when the user reads one. */
+export const todayRecordsQuery = (engine: EngineClient, zone: string | undefined) =>
   queryOptions({
-    queryKey: ["trail", "home", "today"],
+    queryKey: ["trail", "home", "today", zone],
     queryFn: async () => {
-      const start = new Date();
-      start.setHours(0, 0, 0, 0);
+      const start = dayStartIn(Date.now(), zone);
       const records: TrailRecord[] = [];
       let before: string | null = null;
       do {
@@ -47,7 +48,7 @@ export const todayRecordsQuery = (engine: EngineClient) =>
         const mapped = page.records.map(recordOf);
         records.push(...mapped);
         const last = mapped.at(-1);
-        before = last?.at && Date.parse(last.at) < start.getTime() ? null : page.next;
+        before = last?.at && Date.parse(last.at) < start ? null : page.next;
       } while (before !== null);
       return records;
     },
@@ -55,7 +56,7 @@ export const todayRecordsQuery = (engine: EngineClient) =>
   });
 
 export function useTodayRecords() {
-  return useQuery(todayRecordsQuery(useEngine()));
+  return useQuery(todayRecordsQuery(useEngine(), useRepZone()));
 }
 
 const MOST_SHOWN = 500;

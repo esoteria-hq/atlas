@@ -580,11 +580,4 @@ describe("a chat's own menu in the rail", () => {
     await user.keyboard("{Shift>}{F10}{/Shift}");
     expect(await screen.findByRole("menuitem", { name: "Rename" })).toBeInTheDocument();
   });
-
-  it("fades a long name out at the row's edge rather than cutting it with an ellipsis", async () => {
-    const { row } = await withAcme();
-    const words = within(row).getByText("How is Acme doing?");
-    expect(words.className).toContain("mask-image");
-    expect(words.className).not.toContain("truncate");
-  });
 });

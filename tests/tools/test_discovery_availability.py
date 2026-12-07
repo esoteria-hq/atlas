@@ -35,17 +35,22 @@ def _catalog() -> list[JsonObject]:
 
 
 @pytest.fixture
-def nothing_connected() -> Iterator[ToolContext]:
-    catalog = _catalog()
+def devices() -> Iterator[Devices]:
     with closing(connect()) as database:
-        yield ToolContext(
-            "discovery",
-            MemoryStore(),
-            database,
-            devices=Devices(database),
-            tool_catalog=catalog,
-            offered=frozenset(tool["name"] for tool in catalog),
-        )
+        yield Devices(database)
+
+
+@pytest.fixture
+def nothing_connected(devices: Devices) -> ToolContext:
+    catalog = _catalog()
+    return ToolContext(
+        "discovery",
+        MemoryStore(),
+        devices.database,
+        devices=devices,
+        tool_catalog=catalog,
+        offered=frozenset(tool["name"] for tool in catalog),
+    )
 
 
 def _availability(name: str, context: ToolContext) -> JsonObject:
@@ -98,10 +103,9 @@ class _Line: ...
 
 @pytest.mark.parametrize("name", ["OpenMacFile", "EditMacFiles", "CopyFromCloudComputer"])
 def test_a_mac_only_tool_with_only_the_engines_own_device_on_the_line_is_not_connected(
-    name: str, nothing_connected: ToolContext
+    name: str, nothing_connected: ToolContext, devices: Devices
 ) -> None:
     files_computer.engine_reads_on("linux", beside_a_mac=True)
-    devices = cast(Devices, nothing_connected.devices)
     devices.attach(
         ENGINE_DEVICE_ID,
         name="framework",
@@ -118,9 +122,8 @@ def test_a_mac_only_tool_with_only_the_engines_own_device_on_the_line_is_not_con
 
 @pytest.mark.parametrize("name", ["OpenMacFile", "EditMacFiles", "CopyFromCloudComputer"])
 def test_a_mac_only_tool_with_a_mac_on_the_line_is_served_by_that_mac(
-    name: str, nothing_connected: ToolContext
+    name: str, nothing_connected: ToolContext, devices: Devices
 ) -> None:
-    devices = cast(Devices, nothing_connected.devices)
     devices.attach(
         "mac-1",
         name="Maya's MacBook",

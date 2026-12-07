@@ -30,6 +30,7 @@ def _request(output: OutputSchema | None = KIND) -> ModelRequest:
         100,
         output=output,
         cache_scope="sorting",
+        runs_own=False,
     )
 
 

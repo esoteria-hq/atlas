@@ -214,7 +214,13 @@ def test_usage_upgrade_keeps_categories_from_either_preceding_branch(
         ).fetchall() == [(category, 0.125)]
         for task in ("llm_wiki", "vision", "request_scope"):
             record_usage(
-                database, "legacy", task=task, model="gpt-6-luna", usage=Usage(cost_usd=0.25), now=2
+                database,
+                "legacy",
+                task=task,
+                model="gpt-6-luna",
+                usage=Usage(cost_usd=0.25),
+                now=2,
+                call_id=None,
             )
         assert len(model_calls(database, "legacy")) == (3 if prior == "rolodex" else 4)
         assert migrate(database) == []

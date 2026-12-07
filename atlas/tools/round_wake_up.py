@@ -1,6 +1,9 @@
 """The `StartWakeUp` tool."""
 
+from atlas.store import heartbeat_file
 from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
+
+NO_AREA = "none"
 
 SCHEMA: JsonObject = {
     "description": (
@@ -57,8 +60,17 @@ SCHEMA: JsonObject = {
                     "nothing you read names it."
                 ),
             },
+            "area": {
+                "type": "string",
+                "enum": [*heartbeat_file.NAMES, NO_AREA],
+                "description": (
+                    "Required. The work area whose check found this (a standing check your first "
+                    'message lists as "their Marketing area\'s check" is "marketing"), so what '
+                    "the Wake-up brings shows on that area's page; none for any other finding."
+                ),
+            },
         },
-        "required": ["open_item", "why"],
+        "required": ["open_item", "why", "area"],
         "additionalProperties": False,
     },
 }

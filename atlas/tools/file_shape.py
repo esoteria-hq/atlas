@@ -9,7 +9,7 @@ from atlas.connections.files import FileContent
 from atlas.connections.reach import Reach
 from atlas.integrations.cloud_computer import CloudComputerError
 from atlas.integrations.cloud_computer_config import whole_cloud_computer
-from atlas.tools.cloud_computer_asks import ask_whole_cloud_computer, or_stop
+from atlas.tools.cloud_computer_asks import ask_whole_cloud_computer, computer_client, or_stop
 from atlas.tools.connected import using
 from atlas.tools.registry import JsonObject, ToolContext
 
@@ -88,7 +88,7 @@ async def file_bytes(
 async def _cloud_computer_file(
     path: str, expected_digest: object, context: ToolContext
 ) -> FileContent:
-    if whole_cloud_computer(context.cloud_computer) is None:
+    if whole_cloud_computer(computer_client(context)) is None:
         raise file_sources.Refused(
             f"This profile has no cloud computer, so there is no file at {path}."
         )

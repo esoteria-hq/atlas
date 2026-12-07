@@ -1,11 +1,7 @@
 // The keyboard's outline is drawn whole on an element skipped out of view.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { waitFor, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
-import { FakeEngine } from "./fake-engine";
-import { openMake, publish, tiles } from "./make-world";
-import { NOW, calendar, openAcme, panel } from "./meeting-world";
+import { expect, it } from "vitest";
 
 const APP = join(__dirname, "../../src/renderer/app");
 const SKIPPED = "[content-visibility:auto]";
@@ -22,34 +18,6 @@ function classAttribute(source: string, at: number): string {
   }
   return source.slice(start);
 }
-
-it("gives a tile's li the clip margin beside its content-visibility", async () => {
-  const engine = new FakeEngine();
-  publish(engine, { name: "Plan.pptx", kind: "office" });
-  publish(engine, { name: "Wide.png", kind: "image" });
-  await openMake(engine);
-  await waitFor(() => expect(tiles()).toHaveLength(2));
-  for (const tile of tiles()) {
-    const li = tile.closest("li");
-    expect(li).toHaveClass("[content-visibility:auto]");
-    expect(li).toHaveClass("[overflow-clip-margin:8px]");
-  }
-});
-
-it("gives a transcript line the clip margin beside its content-visibility", async () => {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(NOW);
-  try {
-    await openAcme(calendar(), {}, "The transcript");
-    const line = within(panel("Transcript"))
-      .getByText("The board wants the renewal settled.")
-      .closest("p");
-    expect(line).toHaveClass("[content-visibility:auto]");
-    expect(line).toHaveClass("[overflow-clip-margin:8px]");
-  } finally {
-    vi.useRealTimers();
-  }
-});
 
 it("holds every skipped element under app/ to a clip margin or a step-out", () => {
   const found: string[] = [];

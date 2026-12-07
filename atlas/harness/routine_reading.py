@@ -232,6 +232,7 @@ async def read(
             1200,
             output=FORMAT,
             cache_scope="routine_reading",
+            runs_own=False,
         ),
         "routine_reading",
     )

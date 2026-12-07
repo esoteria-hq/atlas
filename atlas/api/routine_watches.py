@@ -9,7 +9,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
 from email.utils import parseaddr, parsedate_to_datetime
-from typing import Any
+from typing import Any, Protocol, runtime_checkable
 from urllib.parse import urlparse
 
 from atlas import config
@@ -32,6 +32,12 @@ from atlas.tools.untrusted import carries_a_secret
 type Watch = dict[str, Any]
 
 _LARGEST_SNAPSHOT = 256000
+
+
+@runtime_checkable
+class _WithProviders(Protocol):
+    @property
+    def providers(self) -> Providers | None: ...
 
 
 @dataclass(frozen=True)
@@ -319,10 +325,11 @@ async def _web_snapshot(reading: Reading, watch: Watch) -> str:
 def _web_ready(connection: Connection, watch: Watch) -> None:
     # Only the engine's own accounts carry its providers (a save in a chat or on Routines, a run's
     # admission); a caller with none can't watch the web.
-    providers: object = getattr(connection.accounts, "providers", None)
+    accounts = connection.accounts
+    providers = accounts.providers if isinstance(accounts, _WithProviders) else None
     web_watch.check(
         WebWatch.model_validate(watch),
-        providers.web_monitors if isinstance(providers, Providers) else None,
+        providers.web_monitors if providers is not None else None,
     )
 
 

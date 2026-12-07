@@ -16,7 +16,14 @@ from atlas.integrations.cloud_computer import (
 from atlas.published_results import publish_cloud_file
 from atlas.store import tasks
 from atlas.tools.arguments import count, text
-from atlas.tools.cloud_computer_asks import Stopped, ask_cloud_computer, or_stop, run_asker
+from atlas.tools.cloud_computer_asks import (
+    NO_CLOUD_COMPUTER,
+    Stopped,
+    ask_cloud_computer,
+    computer_client,
+    or_stop,
+    run_asker,
+)
 from atlas.tools.registry import (
     Effects,
     FinishedCall,
@@ -31,7 +38,8 @@ from atlas.tools.registry import (
 async def _publish(answer: JsonObject, context: ToolContext) -> str:
     if not answer.get("path") or not answer.get("digest") or context.task is None:
         return tool_error(str(answer.get("detail") or "No verified Screen frames were saved."))
-    computer = cast(CloudComputer, context.cloud_computer)
+    computer = computer_client(context)
+    assert computer is not None
     current = tasks.find(context.database, context.task.id)
     if current is None:
         return tool_error("This task was deleted before capture publication.")
@@ -62,7 +70,7 @@ NO_SCREEN = (
 
 
 async def screenshot(args: JsonObject, context: ToolContext) -> str:
-    if context.cloud_computer is None or not cloud_computer_configured():
+    if computer_client(context) is None or not cloud_computer_configured():
         return tool_error(NO_SCREEN)
     whole_page = args.get("whole_page") is True
     try:
@@ -116,7 +124,9 @@ async def page_pdf(args: JsonObject, context: ToolContext) -> str:
 async def record(args: JsonObject, context: ToolContext) -> str:
     if context.task is None:
         return tool_error("Choose an active task to record.")
-    computer = cast(CloudComputer, context.cloud_computer)
+    computer = computer_client(context)
+    if computer is None:
+        return tool_error(NO_CLOUD_COMPUTER)
     identity = hashlib.sha256(f"{context.task.id}\0{context.tool_call_id}".encode()).hexdigest()
     seconds = count(args, "seconds", 10, at_most=cloud_capabilities().recording_seconds)
     try:
@@ -139,7 +149,8 @@ async def record(args: JsonObject, context: ToolContext) -> str:
 
 async def _collect(answer: JsonObject, context: ToolContext, identity: str) -> str:
     assert context.task is not None
-    computer = cast(CloudComputer, context.cloud_computer)
+    computer = computer_client(context)
+    assert computer is not None
     while answer["status"] == "running":
         await or_stop(context, asyncio.sleep(0.5))  # noqa: TID251 - polls the cloud computer's running command
         answer = await or_stop(
@@ -186,7 +197,7 @@ async def recover(args: JsonObject, context: ToolContext) -> str:
     source = tasks.find(context.database, text(args, "task_id") or "")
     if source is None or source.superseded:
         return tool_error("Choose a retained capture task.")
-    computer = cast(CloudComputer | None, context.cloud_computer)
+    computer = computer_client(context)
     if computer is None:
         return tool_error("This profile has no cloud computer.")
     identity: str | None = None
