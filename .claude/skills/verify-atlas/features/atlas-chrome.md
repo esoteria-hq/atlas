@@ -144,6 +144,14 @@ Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` o
   Hand back with the window open, the next message reads both fields, another chat on
   about:blank, then the closed window above) and run `2026-12-07-20-49-17-4092097` (the closed
   Screen: 11 Chrome processes, then none, both values read back).
+- Popup: have Atlas open `https://the-internet.herokuapp.com/windows` (its `Click Here` opens a
+  new tab, `target=_blank`) with the pane opened from the chat's `Atlas's browser` entry, `Take over`, and press `Click Here` on the
+  picture: the pane shows `New Window`. Close that tab (`/json/close/<id>` on the task's Chrome,
+  its port in the profile's `DevToolsActivePort`), and the pane shows the opener again. Press
+  `Click Here` again, `Hand back`, then ask Atlas, without opening or switching anything, for its
+  page's address and heading: `https://the-internet.herokuapp.com/windows/new`, `New Window`.
+  Driven 2026-12-07 on a Linux host's virtual screen, live model, the service started by hand as
+  above: run `2026-12-07-18-15-47-1667529` (`popup/*.png`).
 - Rerun: have Atlas open `https://httpbin.org/cookies/set?atlas_proof=kept`, take a digest of
   `atlas-chrome/sign-ins/` and `credentials/atlas-chrome.key` (never their contents), run the
   installed `scripts/install.sh --no-app --machine` with the run's `ATLAS_HOME`, and the digests
@@ -167,6 +175,12 @@ Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` o
   call fails as a server error. Give its `chrome_sandbox` to root with the setuid bit, as
   `chrome-sandbox` beside `chrome`, as the container's root, then restart `atlas-chrome.service`;
   that step is the test machine's, not the product's.
+- The line above the picture names the page Atlas's own last browser call returned, so while the
+  user holds the page it keeps naming that page after they open another (a popup included) until
+  Atlas browses again.
+- A chat asked to open a page and say what it shows ends its run before anyone watches, so its
+  Chrome closes within a minute and the pane opened afterwards says it is closed: open the pane
+  first, then have Atlas browse.
 - A container without `unzip` unpacks the fetched Chrome with Atlas's own Python.
 - "Search or ask" from a chat may open an earlier chat of the same title, whose `Good answer`
   button already shows: start each question with `New chat`.
