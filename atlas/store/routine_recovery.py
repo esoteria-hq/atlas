@@ -79,7 +79,6 @@ def retries_due(database: sqlite3.Connection, now: float) -> list[str]:
 def _fence_then_fail(
     database: sqlite3.Connection, routine_id: str, runs: list[str], now: float
 ) -> None:
-    """Fence the routine, then fail its runs, so their cards end rather than turn stuck."""
     routine_states.fence(database, routine_id, "stopped")
     for run in runs:
         tasks.queue_revocation(database, run)

@@ -557,8 +557,7 @@ def withdraw_if_moved_on(database: sqlite3.Connection, task_id: str, now: float)
         return False
     from atlas.store import execution_attention
 
-    execution_attention.withdraw(database, task_id, now, MOVED_ON)
-    return True
+    return execution_attention.withdraw(database, task_id, now, MOVED_ON) is not None
 
 
 def deliver_due(database: sqlite3.Connection, now: float) -> None:

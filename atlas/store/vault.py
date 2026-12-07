@@ -442,8 +442,6 @@ def _vault_key(database: sqlite3.Connection, server_key: bytes) -> bytes:
 
 
 def _stored_key(database: sqlite3.Connection, server_key: bytes) -> bytes | None:
-    """The key the stored check opens with; None with no check, or one an empty Vault can replace.
-    Raises VaultUnavailable when `server_key` doesn't open a Vault holding entries."""
     row = database.execute("SELECT vault_id, key_check FROM vault_key").fetchone()
     if row is None:
         return None

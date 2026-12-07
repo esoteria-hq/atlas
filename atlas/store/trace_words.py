@@ -54,8 +54,6 @@ def answer_holding(column: str, words: str) -> tuple[str, list[object]]:
 
 
 def _in_every_outputs_keys(words: str) -> bool:
-    """Whether every stored output holds `words` in its keys, so matching the output whole tells
-    no call from another."""
     return words.lower() in _OUTPUT_KEYS
 
 

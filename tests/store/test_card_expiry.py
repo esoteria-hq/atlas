@@ -3,7 +3,8 @@ of the user's working day."""
 
 import json
 import sqlite3
-from contextlib import closing
+from collections.abc import Generator
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 
 import pytest
@@ -242,9 +243,59 @@ def test_withdrawing_a_card_no_longer_kept_takes_nothing_off_and_stops_nothing()
     with closing(connect()) as database:
         database.execute("DELETE FROM execution_cards WHERE task_id=?", (card,))
 
-        assert execution_attention.withdraw(database, card, END, "Its Open item closed.") == []
+        assert execution_attention.withdraw(database, card, END, "Its Open item closed.") is None
         work = tasks.find(database, card)
         assert work is not None and work.status == "waiting"
+
+
+def deleted_as_withdrawing_begins(
+    monkeypatch: pytest.MonkeyPatch, database: sqlite3.Connection, card: str
+) -> None:
+    """Another writer deletes the card just as withdrawing it takes the write lock."""
+    real = execution_attention.transaction
+    entered: list[bool] = []
+
+    @contextmanager
+    def deleting_first(connection: sqlite3.Connection) -> Generator[None]:
+        if not entered:
+            entered.append(True)
+            database.execute("DELETE FROM execution_cards WHERE task_id=?", (card,))
+        with real(connection):
+            yield
+
+    monkeypatch.setattr(execution_attention, "transaction", deleting_first)
+
+
+def test_a_card_deleted_as_it_is_withdrawn_is_left_as_it_is(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    card, _ = waiting_card("answer")
+    with closing(connect()) as database:
+        deleted_as_withdrawing_begins(monkeypatch, database, card)
+
+        assert execution_attention.withdraw(database, card, END, "Its Open item closed.") is None
+        work = tasks.find(database, card)
+        assert work is not None and work.status == "waiting"
+
+
+def test_expiry_leaves_the_follow_and_item_of_a_card_deleted_as_it_ends(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    card, item = waiting_card("answer")
+    with closing(connect()) as database:
+        database.execute(
+            "UPDATE execution_cards SET origin_kind='follow',origin_id='kush' WHERE task_id=?",
+            (card,),
+        )
+        database.execute("INSERT INTO stopped_checks(key,stopped_at) VALUES('kush',?)", (AT,))
+        database.commit()
+        deleted_as_withdrawing_begins(monkeypatch, database, card)
+
+        assert card_expiry.expire_due(database, END + 60) == []
+        assert database.execute("SELECT key FROM stopped_checks").fetchall() == [("kush",)]
+        assert database.execute(
+            "SELECT not_responded FROM open_item_notes WHERE item_id=?", (item,)
+        ).fetchall() == [(0,)]
 
 
 @pytest.mark.parametrize("waits_on", ["answer", "approval", "blocked"])

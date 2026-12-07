@@ -607,8 +607,6 @@ def _forget_the_rolodex(forgetting: Forgetting) -> None:
 
 
 def _carry_over_who_is_left_out(database: sqlite3.Connection, today: datetime.date) -> None:
-    """The old tables' Left out goes onto pages before the tables go. A log that refuses the
-    carry-over's mark loses nothing: every page is written before it."""
     with suppress(Refused):
         carry_over(database, today=today)
 

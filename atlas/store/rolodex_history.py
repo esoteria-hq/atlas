@@ -192,8 +192,6 @@ def _commits(folder: Path, path: str | Sequence[str] | None, limit: int | None) 
 
 
 def _read_through_forget_swap(folder: Path, args: Sequence[str]) -> str:
-    """git's answer to `args`, read again once when it fails: a Forget swaps its rewritten repo in
-    as one step, so a read it cut off reads the new repo whole."""
     try:
         return git(folder, *args)
     except subprocess.CalledProcessError:

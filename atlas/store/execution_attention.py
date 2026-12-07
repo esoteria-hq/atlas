@@ -180,14 +180,16 @@ def _dismiss(
         execution_cards.came_or_went(database, task_id)
 
 
-def withdraw(database: sqlite3.Connection, task_id: str, now: float, reason: str) -> list[str]:
+def withdraw(
+    database: sqlite3.Connection, task_id: str, now: float, reason: str
+) -> list[str] | None:
     """Atlas withdraws the card for `reason`: its work stops first, so nothing holds it, then it is
     dismissed. Returns the tasks the caller lets go, any whose draft still waits included
-    (docs/adr/2026-11-11-a-draft-ends-with-its-card-and-is-never-redone.md); none for a card no
-    longer kept, which has nothing left to take off Home."""
-    if _still_kept(database, task_id) is None:
-        return []
+    (docs/adr/2026-11-11-a-draft-ends-with-its-card-and-is-never-redone.md); None, changing
+    nothing, for a card no longer kept, which has nothing left to take off Home."""
     with transaction(database):
+        if _still_kept(database, task_id) is None:
+            return None
         stuck = [task_id] if stuck_cards.find(database, task_id) is not None else []
         unfinished = [
             work
@@ -337,8 +339,6 @@ def _came_again(database: sqlite3.Connection, task_id: str, now: float) -> None:
 
 
 def _stopped_saying_nothing(database: sqlite3.Connection, task_id: str) -> bool:
-    """Whether the card's work was stopped and the card said nothing: work that ended without
-    finishing and is no longer stuck."""
     work = tasks.find(database, task_id)
     return (
         work is not None

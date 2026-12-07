@@ -51,7 +51,6 @@ def marks(database: sqlite3.Connection, *, now: float) -> dict[str, str]:
 
 
 def _sessions_set_aside(database: sqlite3.Connection, now: float) -> set[str]:
-    """Each session whose every waiting card the user put off with Not now until a later time."""
     return {
         session
         for (session,) in database.execute(
@@ -64,7 +63,6 @@ def _sessions_set_aside(database: sqlite3.Connection, now: float) -> set[str]:
 
 
 def _questions_set_aside(database: sqlite3.Connection, now: float) -> set[str]:
-    """Each task whose question the user put off with Not now until a later time."""
     return {
         task
         for (task,) in database.execute(
@@ -74,8 +72,6 @@ def _questions_set_aside(database: sqlite3.Connection, now: float) -> set[str]:
 
 
 def _as_the_rail_reads(status: str, reason: str | None, card_waits: int) -> tuple[str, str | None]:
-    """A turn's status and wait as the rail reads them: a completed turn whose card still waits
-    on the user waits on approval; one whose card is only going out is still working."""
     if status != "completed":
         return status, reason
     return ("waiting", waits.APPROVAL) if card_waits else ("running", None)

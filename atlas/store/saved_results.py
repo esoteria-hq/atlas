@@ -163,7 +163,6 @@ def _folder(session_id: str) -> Path:
 
 
 def _safe_folder_name(session_id: str) -> str:
-    """A name no session id can turn into a path outside saved/."""
     return hashlib.sha256(session_id.encode()).hexdigest()[:32]
 
 

@@ -137,7 +137,10 @@ def expire_due(database: sqlite3.Connection, now: float) -> list[str]:
             if wait.reason == waits.ANSWER
             and (question := execution_attention.question_id(database, wait.task_id)) is not None
         ]
-        stopped += execution_attention.withdraw(database, task_id, now, _UNANSWERED[expiry.kind])
+        withdrawn = execution_attention.withdraw(database, task_id, now, _UNANSWERED[expiry.kind])
+        if withdrawn is None:
+            continue
+        stopped += withdrawn
         if origin_kind == "follow":
             stuck_cards.release(database, origin_id)
         if item_id:

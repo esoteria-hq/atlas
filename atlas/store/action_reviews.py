@@ -260,8 +260,6 @@ def settle(database: sqlite3.Connection, card_id: str, *, now: float) -> None:
 
 
 def _waits_again(database: sqlite3.Connection, task: tasks.Task) -> bool:
-    """Whether the turn goes back to waiting on the user's word: one still going, or the chat's
-    current turn. An older turn would run again after the newer one."""
     if task.status != "completed":
         return True
     current = tasks.current(database, task.session_id)

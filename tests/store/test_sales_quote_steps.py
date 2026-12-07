@@ -3,6 +3,8 @@ and the same ones count what a search found."""
 
 import sqlite3
 
+import pytest
+
 from atlas.approvals.sales_quotes import STEPS
 from atlas.store import sales_quotes, stackless_campaigns
 from atlas.store.approvals import Card
@@ -15,8 +17,19 @@ def test_the_store_counts_each_step_as_the_quote_card_does() -> None:
     } == sales_quotes.LOOKUPS
 
 
-def test_a_quote_reaches_as_many_people_as_its_largest_step_that_finds_whom_to_write() -> None:
-    lines = [("companies", 50), ("people", 12), ("phones", 30), ("jobs", 80), ("enrichment", 90)]
+RECIPIENT_STEPS = ["people", "work_emails", "phones", "research_and_writing"]
+
+
+@pytest.mark.parametrize("largest", RECIPIENT_STEPS)
+def test_a_quote_reaches_as_many_people_as_its_largest_step_that_finds_whom_to_write(
+    largest: str,
+) -> None:
+    lines = [
+        ("companies", 500),
+        ("jobs", 800),
+        ("enrichment", 900),
+        *[(step, 70 if step == largest else 10 + i) for i, step in enumerate(RECIPIENT_STEPS)],
+    ]
     quote = Card(
         id="quote-1",
         session_id="s",
@@ -47,4 +60,4 @@ def test_a_quote_reaches_as_many_people_as_its_largest_step_that_finds_whom_to_w
 
     funded = stackless_campaigns.sends(sqlite3.connect(":memory:"), quote)
 
-    assert funded is not None and funded.people == 30
+    assert funded is not None and funded.people == 70

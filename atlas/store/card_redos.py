@@ -75,7 +75,8 @@ def replace(database: sqlite3.Connection, card_id: str, now: float) -> str | Non
         or execution_attention.find(database, redo.card).dismissed
     ):
         return None
-    execution_attention.withdraw(database, redo.card, now, f"Updated: {redo.why}")
+    if execution_attention.withdraw(database, redo.card, now, f"Updated: {redo.why}") is None:
+        return None
     return redo.card
 
 

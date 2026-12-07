@@ -90,7 +90,7 @@ def leave_with(database: sqlite3.Connection, item_id: str, closer: str, now: flo
     ).fetchall():
         if row[0] == "fulfilled" and _only_reports(database, card):
             continue
-        stopped += execution_attention.withdraw(database, card, now, reason)
+        stopped += execution_attention.withdraw(database, card, now, reason) or []
     return stopped
 
 

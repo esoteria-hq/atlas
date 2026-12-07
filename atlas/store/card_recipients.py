@@ -143,7 +143,6 @@ def one_address(written: str) -> bool:
 
 
 def _person_key(reached: str, whole: list[str | None]) -> str:
-    """What counts `reached` once among the card's `whole` numbers."""
     digits = re.sub(r"\D", "", reached)
     if "@" in reached or len(digits) < 7:
         return reached.lower()
@@ -151,7 +150,6 @@ def _person_key(reached: str, whole: list[str | None]) -> str:
 
 
 def _number_key(reached: str, digits: str, whole: list[str | None]) -> str:
-    """A number with its country is itself; one without is the one whole number it ends."""
     if (own := _whole_number(reached)) is not None:
         return own
     ending = [number for number in dict.fromkeys(whole) if number and number.endswith(digits[-10:])]
