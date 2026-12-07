@@ -123,14 +123,15 @@ def let_go(database: sqlite3.Connection, card: Card, *, now: float) -> None:
 
 def retried_in_its_run(card: Card) -> bool:
     """Whether `card` is the Auto Review card of a call its run makes again once allowed (one
-    only Atlas's run can make, or a Subagent's, `IN_RUN`), holding no card of its own; or a card
-    asking to use an app on the user's Mac, whose call its run makes again once allowed."""
+    only Atlas's run can make, or a Subagent's, `RETRIED_IN_ITS_RUN_KEY`), holding no card of
+    its own; or a card asking to use an app on the user's Mac, whose call its run makes again
+    once allowed."""
     return card.kind == MAC_APP_CARD or (
         card.kind == AUTO_REVIEW_CARD
         and card.payload.get("holds") is None
         and (
             card.payload.get("tool") in auto_review_blocks.RETRIED_IN_ITS_RUN
-            or card.payload.get(auto_review_blocks.IN_RUN) is True
+            or card.payload.get(auto_review_blocks.RETRIED_IN_ITS_RUN_KEY) is True
         )
     )
 

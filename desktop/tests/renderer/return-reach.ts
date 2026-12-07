@@ -12,6 +12,8 @@ export const code = (text: string) =>
 
 export const READS_RETURN = /["']Enter["']/;
 
+const MARKED = /\{\.\.\.actsOnReturn\}/;
+
 function braced(text: string, from: number): string {
   let depth = 0;
   for (let i = from; i < text.length; i++) {
@@ -122,7 +124,7 @@ export function unmarkedReturnElements(files: Source[]): string[] {
     openingTags(file.text).flatMap(({ tag, attrs, line }) => {
       if (!/^[a-z]/.test(tag) || KNOWN.test(tag) || ACTING_ROLE.test(attrs)) return [];
       if (!/\btabIndex=|\brole=|\bcontentEditable/.test(attrs)) return [];
-      if (/data-acts-on-return/.test(attrs)) return [];
+      if (MARKED.test(attrs)) return [];
       const handler = attribute(attrs, "onKeyDown") ?? attribute(attrs, "onKeyDownCapture");
       if (!handler || !handlerReadsReturn(handler, file, files)) return [];
       return [`${file.name}:${line} <${tag}>`];
@@ -145,6 +147,6 @@ export function multiLineReturnFields(files: Source[]): string[] {
           return !!handler && handlerReadsReturn(handler, file, files);
         }),
     )
-    .map((file) => `${file.name}${/data-acts-on-return/.test(file.text) ? " (marked)" : ""}`)
+    .map((file) => `${file.name}${MARKED.test(file.text) ? " (marked)" : ""}`)
     .sort();
 }

@@ -2,7 +2,7 @@
 user's Mac (`coding_on_the_mac`): the job followed once launched, found by its id in this chat
 (or, in a routine's run, among the jobs its routine's runs launched), and as the model reads it."""
 
-from atlas.coding_agent_kinds import AGENT_NAMES
+from atlas.coding_agent_kinds import AGENT_NAMES, LONGEST_JOB
 from atlas.coding_job_results import Artifact, Result
 from atlas.integrations.cloud_computer_coding import ReplyMode
 from atlas.store import coding_jobs
@@ -11,7 +11,6 @@ from atlas.tools.arguments import flag, text
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 
-LONGEST_JOB = 24 * 60 * 60
 READ_ALLOWANCE = 600
 REPLY_MODES: tuple[ReplyMode, ...] = ("queue", "steer", "interrupt")
 SHOW_ITS_CARD = (

@@ -53,32 +53,58 @@ class DocumentSummary(BriefWire):
     meeting_id: str | None = None
     starts_at: str | None = None
     task_id: str
-    # The brief skill that wrote it; empty for a file.
-    skill_id: str = ""
+    skill_id: str = Field(
+        default="", description="The brief skill that wrote it; empty for a file."
+    )
     skill_version: str = ""
-    # The line under its title: a brief's first line of words; a file's line Atlas wrote when it
-    # saved it, else its first sentence, else empty.
-    preview: str = ""
-    # Where a file document was made, as the user knows it: its chat's name, its routine's, or
-    # the heading of the card of Atlas's own work that made it.
-    made_in: str = ""
+    preview: str = Field(
+        default="",
+        description=(
+            "The line under its title: a brief's first line of words; a file's line Atlas "
+            "wrote when it saved it, else its first sentence, else empty."
+        ),
+    )
+    made_in: str = Field(
+        default="",
+        description=(
+            "Where a file document was made, as the user knows it: its chat's name, its "
+            "routine's, or the heading of the card of Atlas's own work that made it."
+        ),
+    )
     read_at: float | None = None
-    # The published file a chat document or routine report is, which the reader previews, and
-    # its name, whose ending says what kind of file it is (a web page has its own icon).
-    file_id: str | None = None
+    file_id: str | None = Field(
+        default=None,
+        description=(
+            "The published file a chat document or routine report is, which the reader "
+            "previews, and its name, whose ending says what kind of file it is (a web "
+            "page has its own icon)."
+        ),
+    )
     file_name: str | None = None
-    # A web page or a Canvas: a page the reader draws, with the dashboard icon.
-    page: bool = False
-    # The routine whose run made a routine report.
-    routine_id: str | None = None
-    # The session of the work a file document belongs to: for a chat document the chat, which
-    # Open the chat opens, even when a Subagent of that chat made the file.
-    session_id: str | None = None
-    # The work area of that work's chat; null for none.
-    area: WorkArea | None = None
-    # What a brief was written from: in the list its first few, with how many more besides; an
-    # opened document has them all.
-    sources: list[DocumentSource] = Field(default_factory=list[DocumentSource])
+    page: bool = Field(
+        default=False,
+        description="A web page or a Canvas: a page the reader draws, with the dashboard icon.",
+    )
+    routine_id: str | None = Field(
+        default=None, description="The routine whose run made a routine report."
+    )
+    session_id: str | None = Field(
+        default=None,
+        description=(
+            "The session of the work a file document belongs to: for a chat document the chat, "
+            "which Open the chat opens, even when a Subagent of that chat made the file."
+        ),
+    )
+    area: WorkArea | None = Field(
+        default=None, description="The work area of that work's chat; null for none."
+    )
+    sources: list[DocumentSource] = Field(
+        default_factory=list[DocumentSource],
+        description=(
+            "What a brief was written from: in the list its first few, with how many more "
+            "besides; an opened document has them all."
+        ),
+    )
     more_sources: int = 0
 
 
@@ -110,8 +136,12 @@ class BriefSettings(BriefWire):
     morning_time: str
     timezone: str | None
     pre_lead: BriefLead
-    # Which meetings get a pre-meeting brief, and which a write-up: the same switch the chat sets.
-    pre_meetings: BriefMeetings
+    pre_meetings: BriefMeetings = Field(
+        description=(
+            "Which meetings get a pre-meeting brief, and which a write-up: the same switch the "
+            "chat sets."
+        )
+    )
     post_meetings: BriefMeetings
 
 

@@ -64,9 +64,9 @@ _CANCEL_CONFIRM = frozenset({
     "no", "no thanks", "cancel", "wait", "stop", "dont send it", "not now", "later",
 })  # fmt: skip
 
-_SEND_WORDS = frozenset({"send", "approve", "approved", "yes"})
-_GO_AHEAD = " go ahead "
-_NOT = frozenset({"no", "not", "dont", "never"})
+SEND_WORDS = frozenset({"send", "approve", "approved", "yes"})
+GO_AHEAD = "go ahead"
+TAKEN_BACK = frozenset({"no", "not", "dont", "never"})
 _NOT_YET = frozenset({"wait", "hold", "until", "if", "unless", "once", "when", "after", "but"})
 
 _DOLLARS: dict[str, frozenset[str]] = {
@@ -215,8 +215,8 @@ def sends_plainly(words: str, phrase: Phrase) -> bool:
     said = _folded(words)
     if not phrase.sends or said == _folded(phrase.words):
         return True
-    return not _NOT.intersection(said) and (
-        bool(_SEND_WORDS.intersection(said)) or _GO_AHEAD in f" {' '.join(said)} "
+    return not TAKEN_BACK.intersection(said) and (
+        bool(SEND_WORDS.intersection(said)) or f" {GO_AHEAD} " in f" {' '.join(said)} "
     )
 
 
@@ -225,9 +225,9 @@ def commits_plainly(words: str, yes_word: str | None) -> bool:
     with nothing taking it back, no condition, no change joined to it, and no question."""
     said = _folded(words)
     yes = set(_folded(yes_word)) if yes_word else set[str]()
-    if "?" in words or _NOT.intersection(said) or _NOT_YET.intersection(said):
+    if "?" in words or TAKEN_BACK.intersection(said) or _NOT_YET.intersection(said):
         return False
-    return bool((_SEND_WORDS | yes).intersection(said)) or _GO_AHEAD in f" {' '.join(said)} "
+    return bool((SEND_WORDS | yes).intersection(said)) or f" {GO_AHEAD} " in f" {' '.join(said)} "
 
 
 def currency_named(words: str, code: object) -> str | None:

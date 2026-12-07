@@ -5,7 +5,7 @@ newest written first."""
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 # grant: adds to the balance. hold: sets a Sales quote's maximum aside. charge: what one lookup or
 # order cost, inside its quote's hold. release: what the settled quote gave back.
@@ -22,13 +22,16 @@ class BalanceEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
     kind: BalanceEntryKind
-    # Millionths of a dollar, never negative (1000000 is $1.00): the kind says which way it moves
-    # the balance. Every kind but a charge is whole cents.
-    amount_micro_usd: int
-    # Unix seconds.
-    at: float
-    # The Sales quote it belongs to; null only for a grant.
-    quote_id: str | None
+    amount_micro_usd: int = Field(
+        description=(
+            "Millionths of a dollar, never negative (1000000 is $1.00): the kind says "
+            "which way it moves the balance. Every kind but a charge is whole cents."
+        )
+    )
+    at: float = Field(description="Unix seconds.")
+    quote_id: str | None = Field(
+        description="The Sales quote it belongs to; null only for a grant."
+    )
 
 
 class AtlasBalance(BaseModel):

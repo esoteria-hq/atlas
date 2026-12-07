@@ -11,6 +11,14 @@ from atlas.api.contracts.executions import (
     ExecutionParams,
 )
 from atlas.api.contracts.registry_types import MethodContract
+from atlas.api.contracts.routine_suggestions import (
+    RoutineSuggestionAddParams,
+    RoutineSuggestionParams,
+    RoutineSuggestionsParams,
+    RoutineSuggestionsResult,
+    RoutineTemplatesParams,
+    RoutineTemplatesResult,
+)
 from atlas.api.contracts.routines import (
     EventIngestParams,
     RoutineActionParams,
@@ -28,12 +36,6 @@ from atlas.api.contracts.routines import (
     RoutineRunWordsResult,
     RoutineSaveParams,
     RoutineSaveResult,
-    RoutineSuggestionAddParams,
-    RoutineSuggestionParams,
-    RoutineSuggestionsParams,
-    RoutineSuggestionsResult,
-    RoutineTemplatesParams,
-    RoutineTemplatesResult,
     RoutineUpcomingParams,
     RoutineUpcomingResult,
 )

@@ -161,7 +161,7 @@ def test_a_write_up_updates_the_deal_in_the_crm_and_shows_it_in_what_atlas_did(
 
     told = write_up_request(fake_openai)
     assert UPDATES in told
-    assert ONE_DEAL in told
+    assert f"{ONE_DEAL} (Presentation scheduled, USD 20,000, closing 2026-10-30)." in told
     assert NAMES_IT not in told
     deal_writes = [w for w in fake_hubspot.writes if "/deals/18273645" in w.url.path]
     assert deal_writes, fake_hubspot.writes

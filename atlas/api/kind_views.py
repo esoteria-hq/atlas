@@ -8,6 +8,16 @@ from typing import Any, TypedDict, assert_never, cast
 from atlas.api import card_bodies, held_policies, plain_headings, yes_words
 from atlas.api.action_views import ActionView, action_view
 from atlas.api.auto_review_views import auto_review_block
+from atlas.api.contracts.approval_actions import (
+    ApiRequest,
+    BrowserSend,
+    CalendarChange,
+    CrmChange,
+    NoteAddition,
+    SlackMessage,
+    TextDraft,
+    ToolAction,
+)
 from atlas.api.contracts.approval_email import EmailDraft
 from atlas.api.contracts.approval_money import (
     AppActionSpend,
@@ -18,20 +28,7 @@ from atlas.api.contracts.approval_money import (
     FinancePurchase,
 )
 from atlas.api.contracts.approval_quotes import SalesQuote
-from atlas.api.contracts.approvals import (
-    ApiRequest,
-    ApprovalCard,
-    AutoReviewBlock,
-    BrowserSend,
-    CalendarChange,
-    CrmChange,
-    MacAppUse,
-    NoteAddition,
-    RuleChange,
-    SlackMessage,
-    TextDraft,
-    ToolAction,
-)
+from atlas.api.contracts.approvals import ApprovalCard, AutoReviewBlock, MacAppUse, RuleChange
 from atlas.api.contracts.review_offers import LessonsOffer, SkillSuggestion
 from atlas.api.held_policies import KindPolicy
 from atlas.api.plain_headings import Heading, NameOf, no_heading

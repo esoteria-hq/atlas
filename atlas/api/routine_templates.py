@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from atlas.api import routine_needs, routine_suggestions
-from atlas.api.contracts.routines import (
+from atlas.api.contracts.routine_suggestions import (
     RoutineSuggestionView,
     RoutineTemplatesParams,
     RoutineTemplatesResult,

@@ -7,10 +7,14 @@ import pytest
 from gen_contracts import HEADER, OUTPUT, Guards, declare, render
 from pydantic import BaseModel, Field
 
+from atlas.api.contracts import compose, desktop_glances
+from atlas.api.contracts.account import AccountView
 from atlas.app_sites import APP_SITES
 from atlas.bearer import BEARER_SUBPROTOCOL
 from atlas.card_kinds import KINDS, facts, in_family
 from atlas.compose.blocklist import BLOCKED_APPS, BLOCKED_HOSTS
+from atlas.harness import app_act_reading
+from atlas.home_paths import OWN_FOLDERS
 from atlas.store import message_files
 from atlas.tool_names import OLD_TOOL_NAMES
 
@@ -186,6 +190,51 @@ def test_the_screen_follows_the_steps_the_engine_names_and_no_old_name() -> None
         assert f'"{tool}"' not in screen_steps
     assert 'takeOver: "RequestTakeOver"' in screen_steps
     assert not [old for old in OLD_TOOL_NAMES if f'"{old}"' in screen_steps]
+
+
+def test_a_models_whole_docstring_and_its_fields_descriptions_reach_the_desktop() -> None:
+    rendered = render()
+    declared = rendered.index("export interface AccountView {")
+    doc = rendered[rendered.rindex("/**", 0, declared) : declared]
+    screen = rendered.split("export interface ComposeScreen {")[1].split("}")[0]
+
+    assert " ".join(line.lstrip(" */") for line in doc.splitlines()).split() == (
+        (AccountView.__doc__ or "").split()
+    )
+    assert (
+        "  /** The browser tab's address, when the front app is a browser. */\n"
+        "  url?: string | null;\n"
+    ) in screen
+    assert all(len(line) <= 100 for line in doc.splitlines())
+
+
+def test_a_contract_modules_own_constants_reach_the_desktop_by_name_and_imported_ones_dont() -> (
+    None
+):
+    rendered = render()
+
+    assert (
+        "/** The longest a Glance's app name, bundle id, title and address may be. */\n"
+        f"export const LONGEST_GLANCE_APP = {desktop_glances.LONGEST_GLANCE_APP};\n"
+    ) in rendered
+    assert f"export const LONGEST_PHRASE = {compose.LONGEST_PHRASE};\n" in rendered
+    assert "export const MOST_SECONDS" not in rendered
+
+
+def test_the_engine_values_the_desktop_reads_are_the_engines() -> None:
+    rendered = render()
+    send_words = rendered.split("export const SEND_WORDS = {\n")[1].split("} as const;")[0]
+    home_folder = rendered.split("export const HOME_FOLDER = {\n")[1].split("} as const;")[0]
+
+    assert send_words == (
+        f"  send: [{', '.join(f'"{word}"' for word in sorted(app_act_reading.SEND_WORDS))}],\n"
+        f"  takenBack: [{', '.join(f'"{w}"' for w in sorted(app_act_reading.TAKEN_BACK))}],\n"
+        f'  goAhead: "{app_act_reading.GO_AHEAD}",\n'
+    )
+    assert all(f'"{folder}"' in home_folder for folder in OWN_FOLDERS)
+    assert '  oldTaskFolder: "^/data/tasks/([0-9a-f]{64})/",\n' in home_folder
+    assert f"  chunkBytes: {message_files.CHUNK_BYTES},\n" in rendered
+    assert 'export const WHOLE_ENDINGS = [".doc.md", ".canvas.tsx"] as const;\n' in rendered
 
 
 type Pace = Literal["calm", "busy"]

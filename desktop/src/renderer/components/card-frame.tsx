@@ -94,8 +94,6 @@ const CardSayId = createContext<string | null>(null);
 export const CardCloses = createContext<(() => void) | null>(null);
 const HeadCloses = createContext<(() => void) | null>(null);
 
-/** ⌘Return anywhere in the lit card presses its main key as a click does; a disabled main key stays
- * put, an unlit card takes nothing, and a held chord's repeats press nothing. */
 export function pressMainKey(event: KeyboardEvent<HTMLElement>, lit: boolean): void {
   if (event.repeat) return;
   if (event.key !== "Enter" || !event.metaKey || !lit) return;
@@ -163,7 +161,6 @@ export function CardFrame({
   presses = true,
   children,
 }: {
-  /** Command-Return presses its main key while it is lit; a card group's never does. */
   presses?: boolean;
   id?: string;
   /** What a screen reader calls the card: its heading, the title it prints. */
@@ -216,9 +213,6 @@ export function CardFrame({
         glows && book && `dotlight-${book}`,
       )}
       {...(shines && !glows && WORK_LIT)}
-      // Hover never moves the light (the black key, the say line and a spoken yes go with
-      // it). Focus moves it (a click, Tab or an arrow), and so does a press on the card's body; a
-      // press on one of its keys acts as a click always has.
       onPointerDown={aimable && id ? (event) => onBody(event) && aim(id) : undefined}
       onFocusCapture={aimable && id ? () => aim(id) : undefined}
       onKeyDown={(event) => pressMainKey(event, shines && presses)}

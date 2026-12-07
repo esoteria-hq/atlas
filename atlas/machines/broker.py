@@ -10,7 +10,7 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
-from typing import Any
+from typing import Any, Literal
 
 from atlas import paths
 from atlas.computer_lifecycle import ComputerLifecycle
@@ -62,10 +62,18 @@ _GIVEN_UP = (
 )
 
 
+type _Healing = Literal["not yet", "restarted", "started fresh", "given up"]
+_NEXT_HEALING: dict[_Healing, _Healing] = {
+    "not yet": "restarted",
+    "restarted": "started fresh",
+    "started fresh": "given up",
+}
+
+
 @dataclass
 class _Silence:
     since: float
-    healed: int = 0
+    healed: _Healing = "not yet"
     gave_up_at: float = field(default=0.0)
 
 
@@ -429,7 +437,7 @@ class Broker:
         if self._out_of_hours(profile, self._clock()):
             return self._hours_used()
         silence = self._silences.get(profile)
-        if silence is not None and silence.healed == 3:
+        if silence is not None and silence.healed == "given up":
             if self._clock() - silence.gave_up_at < GAVE_UP_FOR:
                 return _waking("unavailable", _GIVEN_UP)
             del self._silences[profile]
@@ -504,18 +512,18 @@ class Broker:
 
     async def _silent(self, profile: str, record: MachineRecord, now: float) -> Json:
         silence = self._silences.setdefault(profile, _Silence(now))
-        if silence.healed == 3:
+        if silence.healed == "given up":
             return _waking("unavailable", _GIVEN_UP)
         if now - silence.since < SILENT_RESTART_AFTER or self._fleet is None:
             return _waking("starting")
         silence.since = now
-        silence.healed += 1
-        if silence.healed == 1:
+        silence.healed = _NEXT_HEALING[silence.healed]
+        if silence.healed == "restarted":
             await self._fleet.reboot(record.machine_id)
             return _waking("starting", _RESTARTING)
         self._records.begin_stop(profile, now)
         await self._fleet.sleep(record.machine_id)
-        if silence.healed == 2:
+        if silence.healed == "started fresh":
             return _waking("starting", _STARTING_FRESH)
         silence.gave_up_at = now
         return _waking("unavailable", _GIVEN_UP)
