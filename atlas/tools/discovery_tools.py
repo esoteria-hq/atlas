@@ -28,7 +28,6 @@ from atlas.tools.discovery import (
 from atlas.tools.registry import (
     NAMESPACES,
     Account,
-    Device,
     JsonObject,
     Needs,
     OnTheMac,
@@ -41,6 +40,7 @@ from atlas.tools.registry import (
     tool_error,
 )
 from atlas.tools.research_and_lookups import PARTNER_DATA, RESEARCH_SOURCES, SCRAPECREATORS_PRODUCTS
+from atlas.tools.services import Device
 from atlas.tools.skill_guides import usage_guides
 from atlas.tools.toolsets import CALL_DYNAMIC_TOOL, GET_DYNAMIC_TOOLS
 from atlas.tools.word_ranking import Entry, ranked

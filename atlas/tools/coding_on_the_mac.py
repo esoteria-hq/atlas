@@ -60,7 +60,8 @@ from atlas.tools.computer_commands import COMMANDS, chosen_computer
 from atlas.tools.connected import using
 from atlas.tools.mac_shell import ASKED_IN_A_CHAT, NEVER_ALLOWED
 from atlas.tools.on_the_mac import ask_mac, on_mac
-from atlas.tools.registry import Device, DeviceAnswer, JsonObject, ToolContext
+from atlas.tools.registry import JsonObject, ToolContext
+from atlas.tools.services import Device, DeviceAnswer
 from atlas.tools.tool_outcome import tool_error
 
 CODING_AGENT = "CodingAgent"

@@ -17,7 +17,6 @@ from atlas.tools.mac_file_bytes import mac_file_bytes
 from atlas.tools.mac_files_own import home_folders, out_of_own_reach, search_in
 from atlas.tools.on_the_mac import ask_mac, on_mac
 from atlas.tools.registry import (
-    DeviceAnswer,
     JsonObject,
     LookFailed,
     OnTheMac,
@@ -28,6 +27,7 @@ from atlas.tools.registry import (
     register,
     tool_error,
 )
+from atlas.tools.services import DeviceAnswer
 from atlas.tools.status_line import on_your
 from atlas.tools.step_verbs import Verb
 from atlas.tools.untrusted import FROM_OTHERS

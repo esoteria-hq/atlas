@@ -1,7 +1,9 @@
 """The services a run hands its tools through `ToolContext`, as ports: what the tools, the registry
 and the harness use of each, in types the harness may import. The real clients satisfy them where
 the API builds a run. A tool that needs a client's whole surface (to hand it to `atlas.connections`,
-an approval or an integration's helper) narrows the port to the client's class where it takes it."""
+an approval or an integration's helper) narrows the port to the client's class where it takes it.
+The cloud computer's port has only `wake_soon`, for the harness: tools reach the cloud computer
+through `cloud_computer_asks.computer_client`, the one place it is narrowed to its client."""
 
 import asyncio
 import sqlite3

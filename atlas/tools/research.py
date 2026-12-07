@@ -17,6 +17,7 @@ from atlas.source_refs import record_source
 from atlas.store import published_files
 from atlas.tools import step_words, web_in_the_browser
 from atlas.tools.arguments import addresses, count, flag, text
+from atlas.tools.cloud_computer_asks import computer_client
 from atlas.tools.registry import (
     AsItRuns,
     Effects,
@@ -145,7 +146,7 @@ def _picture(found: FoundPicture) -> dict[str, str]:
 
 
 def _has_cloud_computer(context: ToolContext) -> bool:
-    return context.cloud_computer is not None and cloud_computer_configured()
+    return computer_client(context) is not None and cloud_computer_configured()
 
 
 async def web_fetch(args: JsonObject, context: ToolContext) -> str:

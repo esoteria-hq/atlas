@@ -7,7 +7,8 @@ from atlas.devices.devices import ENGINE_DEVICE_ID, JsonObject, NotAnswered, Ref
 from atlas.store import sessions
 from atlas.tools.coding_tool_homes import refused_there
 from atlas.tools.computer_away import without_the_users_computer
-from atlas.tools.registry import DeviceAnswer, DeviceLine, ToolContext, tool_error
+from atlas.tools.registry import ToolContext, tool_error
+from atlas.tools.services import DeviceAnswer, DeviceLine
 
 PERMISSION_WAIT_S = 600
 LOOK_AGAIN_S = 10

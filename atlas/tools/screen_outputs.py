@@ -70,7 +70,7 @@ NO_SCREEN = (
 
 
 async def screenshot(args: JsonObject, context: ToolContext) -> str:
-    if context.cloud_computer is None or not cloud_computer_configured():
+    if computer_client(context) is None or not cloud_computer_configured():
         return tool_error(NO_SCREEN)
     whole_page = args.get("whole_page") is True
     try:

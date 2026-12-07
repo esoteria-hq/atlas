@@ -19,7 +19,6 @@ from atlas.tools.mac_app_steps import pinned
 from atlas.tools.on_the_mac import ask_mac, on_mac, used_last
 from atlas.tools.registry import (
     AsItRuns,
-    DeviceAnswer,
     Effects,
     JsonObject,
     LookFailed,
@@ -30,6 +29,7 @@ from atlas.tools.registry import (
     register,
     tool_error,
 )
+from atlas.tools.services import DeviceAnswer
 from atlas.tools.status_line import on_your
 from atlas.tools.toolsets import USERS_APPS
 from atlas.tools.untrusted import FROM_OTHERS

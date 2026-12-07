@@ -22,7 +22,13 @@ from atlas.store.connections import PROVIDER_NAMES
 from atlas.store.jobs import set_due_now
 from atlas.tools.arguments import text
 from atlas.tools.call_targets import NO_ACCOUNT_YET
-from atlas.tools.cloud_computer_asks import NO_CLOUD_COMPUTER, STOPPED, Stopped, ask_cloud_computer
+from atlas.tools.cloud_computer_asks import (
+    NO_CLOUD_COMPUTER,
+    STOPPED,
+    Stopped,
+    ask_cloud_computer,
+    computer_client,
+)
 from atlas.tools.finance import Refused, account_name, connected, described_accounts, named
 from atlas.tools.proposed_cards import ProposedCard, proposes
 from atlas.tools.registry import Account, Effects, JsonObject, ToolContext, register, tool_error
@@ -49,7 +55,7 @@ async def finance_buy(args: JsonObject, context: ToolContext) -> str:
         asked = _asked(args)
     except Refused as refused:
         return tool_error(str(refused))
-    if context.cloud_computer is None:
+    if computer_client(context) is None:
         return tool_error(NO_CLOUD_COMPUTER)
     try:
         cards, me = await _pay_with(payers)

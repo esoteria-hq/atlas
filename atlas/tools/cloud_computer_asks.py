@@ -70,7 +70,7 @@ async def ask_whole_cloud_computer[T](context: ToolContext, ask: Ask[T]) -> T:
     """`ask_cloud_computer`, for an ask only a whole cloud computer answers (its commands,
     files, repositories, feeds and coding jobs): never sent to Atlas's Chrome, which only
     browses, but refused with CloudComputerError saying so."""
-    if context.cloud_computer is not None and not has_cloud_computer():
+    if computer_client(context) is not None and not has_cloud_computer():
         raise CloudComputerError(NO_WHOLE_CLOUD_COMPUTER)
     return await ask_cloud_computer(context, ask)
 

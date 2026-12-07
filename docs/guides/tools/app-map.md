@@ -26,15 +26,15 @@ ReadUiMap and the app map. Its paragraph also holds how a busy provider is waite
   step and show nowhere. `Reach.waited` is how long, in seconds, calls through that Reach waited
   (each tool call reaches anew, so it is that call's), for a tool to say so in its result once
   the wait is over. `clock` is the run's time.
-  `cloud_computer` is the user's cloud computer
-  (`atlas.integrations.cloud_computer.CloudComputer`, None when the profile has none), `devices`
-  is `atlas.devices.devices.Devices` (the user's computers on the device line, which tools ask
-  through `on_the_mac.ask_mac`), `web` is Tavily (`atlas.integrations.tavily.Tavily`, None
-  without its key), `blitz` is Atlas's own lookups (`atlas.integrations.blitz.Blitz`, None
-  without its key), and `transcriber` hears a recording the user sent
-  (`atlas.integrations.deepgram.Transcriber`, `Deepgram` with the server's `DEEPGRAM_API_KEY` as
-  the engine started, None without it; `create_app(transcriber=)` takes a test's fake), each
-  passed through untyped as `providers` is; `trigger` is what started the
+  `cloud_computer` is the user's cloud computer (None when the profile has none), `devices` the
+  user's computers on the device line (which tools ask through `on_the_mac.ask_mac`), `web` web
+  search (Tavily, None without its key), `blitz` Atlas's own lookups (None without its key), and
+  `transcriber` hears a recording the user sent (Deepgram with the server's `DEEPGRAM_API_KEY` as
+  the engine started, None without it; `create_app(transcriber=)` takes a test's fake). Like
+  `providers`, each is typed as a port in `atlas/tools/services.py` (`CloudComputerAccess`,
+  `DeviceLine`, `WebSearch`, `Lookups`, `Transcriber`) that the API's real client satisfies; a
+  tool that needs the whole client narrows the port to it where it hands it on, as
+  `cloud_computer_asks.computer_client` does for the cloud computer. `trigger` is what started the
   run (`chat`, `compose`, `job`, `event`; empty outside a run); `offered` names the tools the
   session was offered (pinned when it began), set per call by the loop, so a result never points
   at a tool the session lacks.

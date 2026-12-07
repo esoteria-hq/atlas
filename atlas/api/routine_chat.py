@@ -9,8 +9,9 @@ from atlas.api.contracts.routines import RoutineSourceParams
 from atlas.api.routines import RunAccounts
 from atlas.api.rpc_errors import RpcError
 from atlas.harness.agent import Agent
-from atlas.tools.registry import DeviceLine, JsonObject, ToolContext, tool_error
+from atlas.tools.registry import JsonObject, ToolContext, tool_error
 from atlas.tools.routines import UPDATE_ROUTINE
+from atlas.tools.services import DeviceLine
 
 
 @dataclass

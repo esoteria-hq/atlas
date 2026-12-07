@@ -507,7 +507,7 @@ async def _published(path: str, context: ToolContext) -> published_files.Publish
     task = context.task
     if task is None:
         return "there is no task here to publish it for."
-    if context.cloud_computer is None or not cloud_computer_configured():
+    if computer_client(context) is None or not cloud_computer_configured():
         return _NO_CLOUD_FILES
     earlier = _published_here(path, context)
     if earlier is not None and await _still_the_file(earlier, path, context):

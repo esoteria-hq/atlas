@@ -23,6 +23,7 @@ from atlas.memory.store import MemoryStore
 from atlas.store import canvas_images, canvases
 from atlas.tools import canvas_sources, registry
 from atlas.tools.canvas_sources import Json
+from atlas.tools.services import DeviceLine, ProviderAccess
 
 
 class Connection(Protocol):
@@ -32,7 +33,7 @@ class Connection(Protocol):
 
 class Accounts(Protocol):
     @property
-    def providers(self) -> registry.ProviderAccess | None: ...
+    def providers(self) -> ProviderAccess | None: ...
     @property
     def clock(self) -> Callable[[], datetime]: ...
 
@@ -41,7 +42,7 @@ class Reading(Connection, Protocol):
     @property
     def accounts(self) -> Accounts: ...
     @property
-    def devices(self) -> registry.DeviceLine | None: ...
+    def devices(self) -> DeviceLine | None: ...
 
 
 def _shown(database: sqlite3.Connection, file_id: str) -> canvases.Canvas | None:

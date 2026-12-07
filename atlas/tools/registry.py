@@ -100,8 +100,6 @@ from atlas.tools.sent_message import ends_turn as ends_turn
 from atlas.tools.sent_message import read_sent as read_sent
 from atlas.tools.sent_message import with_cards as with_cards
 from atlas.tools.services import CloudComputerAccess as CloudComputerAccess
-from atlas.tools.services import Device as Device
-from atlas.tools.services import DeviceAnswer as DeviceAnswer
 from atlas.tools.services import DeviceLine as DeviceLine
 from atlas.tools.services import Lookups as Lookups
 from atlas.tools.services import ProviderAccess as ProviderAccess

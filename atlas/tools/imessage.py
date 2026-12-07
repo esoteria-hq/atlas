@@ -18,7 +18,6 @@ from atlas.tools.chat_drafts import woken_on_send
 from atlas.tools.on_the_mac import ask_mac, without_the_mac
 from atlas.tools.proposed_cards import ProposedCard, proposes
 from atlas.tools.registry import (
-    DeviceAnswer,
     Effects,
     JsonObject,
     OnTheMac,
@@ -27,6 +26,7 @@ from atlas.tools.registry import (
     register,
     tool_error,
 )
+from atlas.tools.services import DeviceAnswer
 
 _WITHIN_S = 20
 _WORDS_NOT_ORDERS = (
