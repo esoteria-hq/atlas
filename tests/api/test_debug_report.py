@@ -113,6 +113,23 @@ def test_a_report_without_words_leaves_out_how_atlas_said_a_run_ended(
         assert "Acme" not in files[name] and "Dana" not in files[name], files[name]
 
 
+def test_a_report_without_words_keeps_a_provider_errors_status_and_code_but_not_its_text(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    fake_openai.fail(
+        400, "invalid_request_error", "Your message about the Acme pilot was too long."
+    )
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "When does the Acme pilot end?")
+
+    response = client.post(f"/client/debug-report?session={session}", content=LOG, headers=DESKTOP)
+
+    files = opened(response.content)
+    for name in ("trace.txt", "trace.json"):
+        assert "400" in files[name] and "invalid_request_error" in files[name], files[name]
+        assert "Acme" not in files[name] and "too long" not in files[name], files[name]
+
+
 def test_the_app_is_answered_while_a_report_reads_a_long_chats_trace(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
 ) -> None:

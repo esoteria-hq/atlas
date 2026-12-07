@@ -4,6 +4,7 @@ secrets, and a cap that leaves a part out by name."""
 import base64
 import io
 import os
+import sqlite3
 import zipfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -12,6 +13,7 @@ import pytest
 
 from atlas import __version__, debug_report
 from atlas.debug_report import Places
+from atlas.store.sessions import Session
 
 MADE = datetime(2026, 12, 3, 14, 2, tzinfo=UTC)
 PLANTED = "acme-planted-9f8e7d6c5b4a"
@@ -258,3 +260,18 @@ def test_the_users_home_folder_reads_as_a_tilde_in_every_text_part(
     for name, data in files.items():
         if name != "desktop.log":
             assert b"dana-whitfield" not in data, name
+
+
+@pytest.mark.parametrize("words", [False, True])
+def test_a_chat_with_no_runs_is_named_as_the_user_asked_for_it(
+    tmp_path: Path, database_in_memory: sqlite3.Connection, words: bool
+) -> None:
+    at = places(tmp_path)
+    session = Session("s1", "chat", "gpt", 0.0, 0.0, 0, title="Acme pilot")
+
+    chat = debug_report.chat_trace(database_in_memory, session, at.key_file, words=words)
+    said = readme(debug_report.built(made=MADE, chat=chat, desktop_log=None, places=at))
+
+    assert "this chat has no runs yet" in said, said
+    assert ("sent and answered" in said) == words, said
+    assert ("without its words" in said) == (not words), said

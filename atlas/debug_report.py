@@ -126,7 +126,12 @@ def chat_trace(
     secrets = _key_file_values(key_file)
     held = run_search.counted(database, search)
     trace: tuple[Part, ...]
-    if newest and not words:
+    if not newest:
+        why = "this chat has no runs yet"
+        text, data = (_TRACE_TEXT, _TRACE_JSON) if words else (_OUTLINE_TEXT, _OUTLINE_JSON)
+        trace = (Missing("trace.txt", text, why), Missing("trace.json", data, why))
+        return Chat(session.id, session.title if words else None, 0, held, trace, words=words)
+    if not words:
         oldest_first = newest[::-1]
         outlines = [_masked(trace_view.outline(database, run), secrets) for run in oldest_first]
         outlined = [
@@ -144,10 +149,7 @@ def chat_trace(
         )
         return Chat(session.id, None, len(newest), held, trace, words=False)
     fitting = _newest_that_fit(database, newest, most_bytes)
-    if not newest:
-        why = "this chat has no runs yet"
-        trace = (Missing("trace.txt", _TRACE_TEXT, why), Missing("trace.json", _TRACE_JSON, why))
-    elif not fitting:
+    if not fitting:
         fitting = newest[:1]
         text = _cut_in_the_middle(trace_view.shown(database, newest[0]), most_bytes)
         alone = traces.run_size(database, newest[0].id)

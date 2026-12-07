@@ -59,16 +59,17 @@ def exported(database: sqlite3.Connection, run: runs.Run) -> dict[str, Any]:
 
 
 def outline(database: sqlite3.Connection, run: runs.Run) -> str:
-    """The run's Trace without its words: its line, then each call's line and any error it
-    answered, and each tool it called by name, how long that ran and whether it worked. Never
-    what a call was sent or answered, nor what a tool was given or gave back, nor the run's own
-    words for why it waits or how it ended."""
+    """The run's Trace without its words: its line, then each call's line and the status and code
+    of any error it answered, and each tool it called by name, how long that ran and whether it
+    worked. Never what a call was sent or answered, nor an error's text (a provider's may quote
+    what it was sent), nor what a tool was given or gave back, nor the run's own words for why it
+    waits or how it ended."""
     lines = [run_line(_wordless(run))]
     tools_run = {tool.call_id: tool for tool in traces.tool_calls(database, run.id)}
     for number, call in enumerate(traces.calls(database, run.id), start=1):
         lines.append(_call_line(number, call, effort=None))
         if call.error_message:
-            lines.append(_failed(call))
+            lines.append(f"  failed ({call.error_status} {call.error_code})")
         if call.output.reasoning_items:
             lines.append(f"  answered {call.output.reasoning_items} reasoning item(s)")
         lines.append(f"  answered {len(call.output.text):,} characters of text")
@@ -94,7 +95,6 @@ def outlined(database: sqlite3.Connection, run: runs.Run) -> dict[str, Any]:
                 "usage": asdict(call.usage),
                 "error_status": call.error_status,
                 "error_code": call.error_code,
-                "error_message": call.error_message,
                 "answered_characters": len(call.output.text),
                 "reasoning_items": call.output.reasoning_items,
                 "called": [
@@ -327,7 +327,7 @@ def _content(content: Any) -> str:
 def _answer(call: traces.Call, tools_run: dict[str, traces.TracedTool]) -> list[str]:
     lines: list[str] = []
     if call.error_message:
-        lines.append(_failed(call))
+        lines.append(f"  failed ({call.error_status} {call.error_code}): {call.error_message}")
     if call.output.reasoning_items:
         lines.append(f"  answered {call.output.reasoning_items} reasoning item(s)")
     if call.output.reasoning:
@@ -345,10 +345,6 @@ def _answer(call: traces.Call, tools_run: dict[str, traces.TracedTool]) -> list[
                 f"    ran {tool.ended_at - tool.started_at:.1f}s, {_went(tool)}: {tool.summary}"
             )
     return lines
-
-
-def _failed(call: traces.Call) -> str:
-    return f"  failed ({call.error_status} {call.error_code}): {call.error_message}"
 
 
 def _went(tool: traces.TracedTool) -> str:
