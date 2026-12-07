@@ -81,7 +81,11 @@ afterEach(
       },
       { timeout: PROCESS_SECONDS * 1000, interval: 50 },
     );
-    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    // Windows can hold the folder a moment longer, and Bun ignores rm's own retry options.
+    await vi.waitFor(() => rmSync(home, { recursive: true, force: true }), {
+      timeout: 5_000,
+      interval: 100,
+    });
   },
   PROCESS_SECONDS * 1000 + 10_000,
 );
