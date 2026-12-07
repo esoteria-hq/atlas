@@ -2,6 +2,7 @@
 server (docs/adr/2026-10-11-more-apps-share-one-pair-of-tools.md)."""
 
 import json
+from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any, cast
 
@@ -16,13 +17,13 @@ from atlas.integrations import api_apps, api_request_identity
 from atlas.integrations.api_catalogue import words
 from atlas.integrations.app_actions import AppAction, field_at
 from atlas.integrations.errors import ProviderError, may_have_done
-from atlas.integrations.json_shapes import json_object
+from atlas.integrations.json_shapes import json_list, json_object
 from atlas.rolodex_sources import is_crm
 from atlas.sales_apps import discoverable_app, every_app, native_app
 from atlas.sales_arguments import check_arguments
 from atlas.store import read_names, tasks
 from atlas.tools import app_results, card_names, custom_mcp, messaging_actions
-from atlas.tools.action_cards import ActionCard, Call, Line, catalogue_card
+from atlas.tools.action_cards import AN_ID, ActionCard, Call, Line, catalogue_card
 from atlas.tools.action_decision import levels
 from atlas.tools.action_review import propose
 from atlas.tools.action_words import USES_CREDITS
@@ -606,6 +607,17 @@ register(
 )
 
 
+_HUBSPOT_CREATE_CONTACT = (
+    "crm_contacts__post-/crm/objects/2026-09/contacts_/crm/objects/2026-09-beta/{objectType}"
+)
+_HUBSPOT_CONTACT_LABELS: dict[str | tuple[str, ...], str] = {
+    ("arguments", "properties", "firstname"): "First name",
+    ("arguments", "properties", "lastname"): "Last name",
+    ("arguments", "properties", "jobtitle"): "Job title",
+}
+_HUBSPOT_ASSOCIATIONS = ("arguments", "associations")
+
+
 def _change_card(call: Call) -> ActionCard:
     named = str(call.arguments.get("app") or "").strip()
     app = next(
@@ -639,6 +651,60 @@ def _change_card(call: Call) -> ActionCard:
     return card
 
 
+def _review_card(call: Call) -> ActionCard:
+    card = _change_card(call)
+    if (
+        str(call.arguments.get("app") or "").strip().casefold() != "hubspot"
+        or call.arguments.get("action") != _HUBSPOT_CREATE_CONTACT
+        or call.target.get("provider") == "custom_mcp"
+    ):
+        return card
+    arguments = json_object(call.arguments.get("arguments"))
+    properties = json_object(arguments.get("properties"))
+    slots = {
+        key: "{arguments.properties." + key + "}"
+        for key in ("firstname", "lastname", "email")
+        if (value := text(properties, key)) and "\n" not in value and not AN_ID.fullmatch(value)
+    }
+    name = " ".join(slots[key] for key in ("firstname", "lastname") if key in slots)
+    email = slots.get("email", "")
+    contact = f"{name} ({email})" if name and email else name or email or "a contact"
+    lines = tuple(
+        replace(line, label=_HUBSPOT_CONTACT_LABELS.get(line.at, line.label))
+        for line in card.lines
+        if not isinstance(line.at, tuple) or line.at[:2] != _HUBSPOT_ASSOCIATIONS
+    )
+    return replace(
+        card,
+        heading=f"Add {contact} to HubSpot",
+        lines=(
+            *lines,
+            Line(
+                "Linked to",
+                _HUBSPOT_ASSOCIATIONS,
+                shown=lambda value: _linked_records(value, call.names),
+            ),
+        ),
+    )
+
+
+def _linked_records(value: object, names: Mapping[str, str]) -> str | None:
+    associations = json_list(value)
+    if not associations:
+        return None
+    linked = []
+    for association in associations:
+        identifier = json_object(json_object(association).get("to")).get("id")
+        if isinstance(identifier, str | int) and not isinstance(identifier, bool):
+            record = names.get(str(identifier), "").strip()
+            if record and record != str(identifier):
+                linked.append(record)
+    unnamed = len(associations) - len(linked)
+    if unnamed:
+        linked.append(f"{unnamed} unnamed {'record' if unnamed == 1 else 'records'}")
+    return linked[0] if len(linked) == 1 else ", ".join(linked[:-1]) + " and " + linked[-1]
+
+
 def _description(call: Call) -> str:
     tool = call.target.get(APP_TOOL)
     described = cast(JsonObject, tool).get("description") if isinstance(tool, dict) else None
@@ -650,7 +716,7 @@ register(
     _CALL_SCHEMA,
     apps_api_call,
     needs=Account("apps"),
-    card=_change_card,
+    card=_review_card,
     spends_credits=True,
     namespace="apps",
     step=("ask", "one of your apps"),
