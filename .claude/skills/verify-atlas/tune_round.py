@@ -25,6 +25,8 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall, prompt_sent
 
 QUESTION = "Fieldline cut its Pro price to $39. Should Atlas draft a reply post?"
 _ASKED: list[bool] = []
+# The engine's own work this adds to the fixture's: rounds, each only when `tune-round` asks.
+OWN_WORK = frozenset({"rounds"})
 logger = logging.getLogger(__name__)
 
 

@@ -231,7 +231,6 @@ class Fixture:
             **productivity_scenarios.SCENARIOS,
             **comeback_scenario.SCENARIOS,
             **productivity_memory.SCENARIOS,
-            **tune_round.SCENARIOS,
             **live_drive.controls(self.document, self.clock),
             "lost-slack-prepare": lambda _fixture, _given: lost_slack.prepare(self.slack),
             "lost-slack-bind": lambda _fixture, given: lost_slack.bind(str(given["connection_id"])),
@@ -756,14 +755,8 @@ def app_factory() -> FastAPI:
         observe_sources=True,
         learn_your_voice=False,
         run_briefs=False,
-        own_work={
-            "page_changes",
-            "tidy_up",
-            "rounds",
-            "memory_upkeep",
-            "lessons_review",
-            "trace_copy",
-        },
+        own_work={"page_changes", "tidy_up", "memory_upkeep", "lessons_review", "trace_copy"}
+        | tune_round.OWN_WORK,
         look_every=0.1,
     )
 
