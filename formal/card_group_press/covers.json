@@ -10,11 +10,14 @@
     },
     "atlas/api/approval_cards.py": {
       "ApprovalDesk.decide": "f36bff7af8dbf4de",
-      "ApprovalDesk.dismiss": "46c7d5daf9dcf76a",
+      "ApprovalDesk.dismiss": "84c497c2b9a88147",
       "ApprovalDesk._try_again": "4d414ae1b46d38a0",
-      "ApprovalDesk._execute": "2ccc88961df7e60b",
+      "ApprovalDesk._execute": "f88cc2c368d237dd",
       "ApprovalDesk._ended_quietly": "5c47fb32295c01b6",
-      "ApprovalDesk._written": "3dd1999c6e4cdb59"
+      "ApprovalDesk._written": "3dd1999c6e4cdb59",
+      "ApprovalDesk._wake_then_publish": "bf4a79361fb15f20",
+      "ApprovalDesk._looked": "c1f04f485d0e686f",
+      "ApprovalDesk._publish_settled_rule": "25452d6aa0e16231"
     }
   }
 }

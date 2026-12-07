@@ -111,19 +111,8 @@ def finished(
     if not tasks.same_execution(connection, task):
         return
     children = [child for child in tasks.children(connection, task.id) if not child.superseded]
-    answered = event.status == "complete" and action_reviews.answers_in_chat(task)
     cards_wait = action_reviews.waiting(connection, task.id)
-    if waiting is None and (
-        action_reviews.carries_on_waiting(connection, task.id) if answered else cards_wait
-    ):
-        waiting = "approval"
-    if not waiting and subagent_reports.unreported_subagents(connection, task.id):
-        waiting = "children"
-    if not waiting and event.status == "complete":
-        if background_commands.awaited(connection, task.id):
-            waiting = background_commands.WAIT
-        elif coding_jobs.awaited(connection, task.id):
-            waiting = coding_jobs.WAIT
+    waiting = _waits_on(connection, task, event, waiting, cards_wait=cards_wait)
     subagent_reports.reported_batch(connection, task.id)
     state = (
         "waiting"
@@ -153,6 +142,30 @@ def finished(
         tasks.stop(connection, task.id, now=now)
     elif state == "completed" and cards_wait:
         notifications.tell(connection, task.id, "approval", now)
+
+
+def _waits_on(
+    connection: sqlite3.Connection,
+    task: tasks.Task,
+    event: MessageComplete,
+    asked: waits.Wait | None,
+    *,
+    cards_wait: bool,
+) -> waits.Wait | None:
+    if asked is not None:
+        return asked
+    answered = event.status == "complete" and action_reviews.answers_in_chat(task)
+    if action_reviews.carries_on_waiting(connection, task.id) if answered else cards_wait:
+        return "approval"
+    if subagent_reports.unreported_subagents(connection, task.id):
+        return "children"
+    if event.status != "complete":
+        return None
+    if background_commands.awaited(connection, task.id):
+        return background_commands.WAIT
+    if coding_jobs.awaited(connection, task.id):
+        return coding_jobs.WAIT
+    return None
 
 
 def _nobody_continues(task: tasks.Task) -> bool:

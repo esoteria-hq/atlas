@@ -19,7 +19,7 @@ type Json = dict[str, Any]
 
 PAGE = "https://billing.northwind.example/renewal"
 MAC = FakePasskey("device-mac")
-UNREAD = "Atlas couldn't read how much this pays, so you can pay it on the page yourself."
+NO_AMOUNT_SHOWN = "Atlas couldn't read how much this pays, so you can pay it on the page yourself."
 
 
 def _pay_card(
@@ -108,8 +108,8 @@ def test_a_pay_whose_button_and_page_name_no_amount_is_refused_and_nothing_is_cl
             },
         )
 
-    assert challenged.value.message == UNREAD
-    assert approved.value.message == UNREAD
+    assert challenged.value.message == NO_AMOUNT_SHOWN
+    assert approved.value.message == NO_AMOUNT_SHOWN
     assert [each for each in fake_cloud_computer.requests if each.path == "/parked/send"] == []
     [waiting] = [each for each in rpc.call("approval.list")["cards"] if each["id"] == card["id"]]
     assert waiting["status"] == "pending"
@@ -120,7 +120,7 @@ def test_a_pay_of_no_amount_says_why_on_its_card_before_any_press(
 ) -> None:
     unread = _pay_card(fake_openai, rpc, fake_cloud_computer, "Pay now")
 
-    assert unread["charge"]["refused"] == UNREAD
+    assert unread["charge"]["refused"] == NO_AMOUNT_SHOWN
 
 
 def test_a_pay_with_an_amount_is_refused_nothing_up_front(
