@@ -8,7 +8,14 @@ import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "n
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { DeviceRefused } from "../../src/main/device/asks";
-import { JOB, mac, STANDS_IN_FOR_A_MAC, START, stopRunners, until } from "./coding-jobs-mac";
+import {
+  JOB,
+  STANDS_IN_FOR_A_MAC,
+  START,
+  stopRunners,
+  testComputer,
+  until,
+} from "./coding-jobs-mac";
 
 afterEach(stopRunners);
 
@@ -30,7 +37,7 @@ function viewed(state: string, isDraft = false, more: Record<string, unknown> = 
 
 /** A job done on this Mac whose pull request is acme/site#7, gh reading it as `view` says. */
 async function doneWith(view: string, reviewComments: Record<string, unknown>[] = []) {
-  const made = mac("commit");
+  const made = testComputer("commit");
   await made.runner.handlers["coding.start"](START);
   await until(() => made.ended.length === 1);
   expect(made.ended[0]?.pr_url).toBe(PR);
@@ -184,7 +191,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("refuses a job this Mac doesn't have as not found, so the engine stops asking", async () => {
-      const { runner } = mac("commit");
+      const { runner } = testComputer("commit");
 
       const asking = runner.handlers["coding.pull_request"]({ job_id: "job-ffffffffffffffff" });
 

@@ -56,7 +56,8 @@ def names_listed(listed: object) -> tuple[str, ...]:
     return tuple(cast(list[str], names))
 
 
-# Off-limits on every platform at any depth: where keys and sign-ins are kept.
+# Off-limits on every platform at any depth: where keys and sign-ins are kept, as off_limits.json
+# lists them.
 SECRETS: tuple[str, ...] = names_listed(_SHARED["secrets"])
 
 # Off-limits on every platform at the root of the home folder and of each folder Files reads.
@@ -66,22 +67,7 @@ PLATFORMS: Mapping[str, Platform] = {
     "linux": Platform(
         said="linux",
         folders=(("desktop", "Desktop"), ("documents", "Documents"), ("downloads", "Downloads")),
-        secrets=(
-            # Browsers' profiles: saved passwords, cookies and sign-ins.
-            ".mozilla",
-            ".config/google-chrome",
-            ".config/chromium",
-            ".config/BraveSoftware",
-            ".config/microsoft-edge",
-            ".config/vivaldi",
-            ".config/opera",
-            # Password managers and the desktop's keyring.
-            ".config/1Password",
-            ".config/Bitwarden",
-            ".config/keepassxc",
-            ".local/share/keyrings",
-            ".local/share/kwalletd",
-        ),
+        secrets=(),
         off_limits=(
             # What the desktop starts on its own at login.
             ".config/autostart",

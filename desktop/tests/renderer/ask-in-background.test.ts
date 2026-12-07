@@ -1,7 +1,8 @@
 // A background ask (Find a time, Send the link, a check-in) starts a chat of its own; the same ask
 // pressed again within a few seconds is the same press.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ASKED_AGAIN_MS, askInBackground } from "../../src/renderer/app/session/start-session";
+import { ASKED_AGAIN_MS } from "../../src/renderer/api";
+import { askInBackground } from "../../src/renderer/app/session/start-session";
 import { createSessionList, type SessionList } from "../../src/renderer/store/sessions";
 import { EngineClient } from "../../src/shared/engine-client";
 import { FakeEngine } from "./fake-engine";

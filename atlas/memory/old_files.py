@@ -40,6 +40,7 @@ def convert_unlocked(*, every_time: bool = False) -> list[str]:
         memory = _Plan.of("memory", memory_raw)
         user = _Plan.of("user", user_raw)
         to_memory = [(line, was) for line, was in user.moves if line.target == "memory"]
+        moved_at = time.time()  # noqa: TID251 - stamps a move into sections, whose time nothing reads
         if user.converting and to_memory and memory.lines is None:
             user, to_memory = _Plan(None, []), []
             reports.append(
@@ -56,13 +57,17 @@ def convert_unlocked(*, every_time: bool = False) -> list[str]:
             lines = ordered(lines)
             _keep_old(path_of("memory"), memory_raw if memory.converting else None)
             write_file(path_of("memory"), render("memory", lines))
-            log.append("memory", _logged(memory.moves), session_id=None, moved_from="memory")
+            log.append(
+                "memory", _logged(memory.moves), at=moved_at, session_id=None, moved_from="memory"
+            )
         if user.converting and user.lines is not None:
             _keep_old(path_of("user"), user_raw)
             write_file(path_of("user"), render("user", user.lines))
             stays = [(line, was) for line, was in user.moves if line.target == "user"]
-            log.append("user", _logged(stays), session_id=None, moved_from="user")
-            log.append("memory", _logged(to_memory), session_id=None, moved_from="user")
+            log.append("user", _logged(stays), at=moved_at, session_id=None, moved_from="user")
+            log.append(
+                "memory", _logged(to_memory), at=moved_at, session_id=None, moved_from="user"
+            )
         if moved := len(memory.moves) + len(user.moves):
             logger.info("Memory moved into its sections: %d lines", moved)
     for report in reports:

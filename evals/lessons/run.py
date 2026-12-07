@@ -42,10 +42,10 @@ async def scored(case: Any, model: str, openai: AsyncOpenAI) -> Json:
     proposed = answered(reply.text)
     judged = lesson_rules.judged(material, proposed)
     written = [*material.lapsed, *judged.kept]
-    failed = case.check(written)
+    failed = case.misses_good_review(written)
     return {
         "case": case.name,
-        "good": case.good,
+        "good": case.good_review,
         "passed": failed is None,
         "why": failed,
         "proposed": [asdict(each) for each in proposed],

@@ -53,6 +53,23 @@ describe("reading pages before they open", () => {
     expect(screen.getByRole("button", { name: /Priya Shah/ })).toBeInTheDocument();
   });
 
+  it("never reads a Rolodex page ahead, since reading one has Atlas write its overview", async () => {
+    vi.stubGlobal("requestIdleCallback", (run: IdleRequestCallback) =>
+      setTimeout(() => run({ didTimeout: false, timeRemaining: () => 50 }), 0),
+    );
+    vi.stubGlobal("cancelIdleCallback", (handle: number) => clearTimeout(handle));
+    const engine = engineWithPriya();
+    const { user } = await openMainWindow({ engine });
+    await waitFor(() => expect(engine.calls).toContain("memory.overview"));
+
+    await user.hover(rail().getByRole("button", { name: "Rolodex" }));
+    await railTo(user, "Rolodex");
+    await user.hover(await screen.findByRole("button", { name: /Priya Shah/ }));
+    await engineDoes(() => undefined);
+
+    expect(asked(engine, "rolodex.page")).toBe(0);
+  });
+
   it("reads Settings' Vault ahead into the window, never onto this computer's disk", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.stubGlobal("requestIdleCallback", (run: IdleRequestCallback) =>

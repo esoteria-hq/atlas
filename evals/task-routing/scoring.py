@@ -74,7 +74,7 @@ def _assigned(turn: list[Json]) -> list[Json]:
 
 
 _MOST_OWN_ROUNDS = 2
-_NEXT_ROUND_SECONDS = 0.5
+_MODEL_CALL_GAP_SECONDS = 0.5
 
 
 def _rounds(turn: list[Json]) -> list[list[str]]:
@@ -83,7 +83,7 @@ def _rounds(turn: list[Json]) -> list[list[str]]:
     for event in turn:
         at = event["payload"].get("at")
         if event["type"] == "tool.start":
-            if not rounds or done is None or at is None or at - done > _NEXT_ROUND_SECONDS:
+            if not rounds or done is None or at is None or at - done > _MODEL_CALL_GAP_SECONDS:
                 rounds.append([])
             rounds[-1].append(event["payload"]["name"])
             done = None

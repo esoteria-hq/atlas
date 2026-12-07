@@ -11,7 +11,7 @@ import {
   files,
   git,
   JOB,
-  mac,
+  testComputer,
   STANDS_IN_FOR_A_MAC,
   START,
   stopRunners,
@@ -23,7 +23,7 @@ afterEach(stopRunners);
 
 describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000 }, () => {
   it("clones into its own Atlas folder, pushes its Work branch, opens its pull request and tells the engine", async () => {
-    const { home, scratch, github, runner, ended } = mac();
+    const { home, scratch, github, runner, ended } = testComputer();
 
     const started = await runner.handlers["coding.start"](START);
     await until(() => ended.length === 1);
@@ -62,7 +62,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
   });
 
   it("hands Atlas's coding agent a key of each run's own for its relay, never the token, on a command line or on disk", async () => {
-    const { home, scratch, runner, ended, commands } = mac();
+    const { home, scratch, runner, ended, commands } = testComputer();
     const relay = { base_url: "https://atlas.example.com/model-relay/dana/v1" };
 
     await runner.handlers["coding.start"]({
@@ -95,7 +95,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
 
   it("is refused, making nothing, where its box can't be made, and never runs unboxed", async () => {
     const refused = "Coding jobs on Linux run inside bubblewrap, which isn't installed.";
-    const { home, runner, ended, commands } = mac("commit", {
+    const { home, runner, ended, commands } = testComputer("commit", {
       box: () => ({ around: () => ({ refused }), holdsAll: true }),
     });
 
@@ -107,7 +107,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
   });
 
   it("writes nothing outside its folder", async () => {
-    const { home, runner, ended } = mac();
+    const { home, runner, ended } = testComputer();
     writeFileSync(join(home, "notes.md"), "mine");
     const before = files(home);
 
@@ -120,7 +120,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
   });
 
   it("is stopped with its coding agent's whole process group, and says so", async () => {
-    const { scratch, runner, ended } = mac("sleep");
+    const { scratch, runner, ended } = testComputer("sleep");
 
     await runner.handlers["coding.start"](START);
     await until(() => existsSync(join(scratch, "child.pid")));
@@ -136,19 +136,19 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
   });
 
   const THIRD = "job-0123456789abcdef0123456b";
-  const startJob = (runner: ReturnType<typeof mac>["runner"], jobId: string) =>
+  const startJob = (runner: ReturnType<typeof testComputer>["runner"], jobId: string) =>
     runner.handlers["coding.start"]({ ...START, job_id: jobId, work_branch: `atlas/${jobId}` });
-  const runningTwo = async (runner: ReturnType<typeof mac>["runner"]) => {
+  const runningTwo = async (runner: ReturnType<typeof testComputer>["runner"]) => {
     const second = "job-0123456789abcdef0123456a";
     for (const jobId of [JOB, second])
       expect((await startJob(runner, jobId)).state).toBe("working");
     return [JOB, second] as const;
   };
-  const stateOf = async (runner: ReturnType<typeof mac>["runner"], jobId: string) =>
+  const stateOf = async (runner: ReturnType<typeof testComputer>["runner"], jobId: string) =>
     (await runner.handlers["coding.status"]({ job_id: jobId })).state;
 
   it("takes a start past the jobs it runs at once, which waits its turn and starts by itself when one ends", async () => {
-    const { home, runner, ended } = mac("sleep");
+    const { home, runner, ended } = testComputer("sleep");
     const [first, second] = await runningTwo(runner);
 
     const waiting = await startJob(runner, THIRD);
@@ -171,7 +171,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
   });
 
   it("never starts a job stopped while it waits", async () => {
-    const { home, runner, ended } = mac("sleep");
+    const { home, runner, ended } = testComputer("sleep");
     const [first] = await runningTwo(runner);
     expect((await startJob(runner, THIRD)).state).toBe("waiting");
 
@@ -189,7 +189,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
   });
 
   it("ends at once, its key refused, when Claude Code would retry for minutes", async () => {
-    const { scratch, runner, ended } = mac("refused");
+    const { scratch, runner, ended } = testComputer("refused");
 
     await runner.handlers["coding.start"](START);
     await until(() => existsSync(join(scratch, "child.pid")));
@@ -206,7 +206,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
   });
 
   it("says what the coding agent wrote when it failed without saying why", async () => {
-    const { runner, ended } = mac("crash");
+    const { runner, ended } = testComputer("crash");
 
     await runner.handlers["coding.start"](START);
     await until(() => ended.length === 1);
@@ -216,7 +216,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
   });
 
   it("tells its end again after each hello until the engine heard it", async () => {
-    const { runner, ended } = mac();
+    const { runner, ended } = testComputer();
     await runner.handlers["coding.start"](START);
     await until(() => ended.length === 1);
 
@@ -248,7 +248,7 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
   it.runIf(STANDS_IN_FOR_A_MAC)(
     "takes a steer at its next step, so its one turn changes course, and its end carries its change counts and artifacts",
     async () => {
-      const { home, scratch, github, runner, ended } = mac();
+      const { home, scratch, github, runner, ended } = testComputer();
 
       const started = await runner.handlers["coding.start"]({ ...ATLAS, prompt: "Work SLOW" });
       await until(() => existsSync(join(scratch, "opencode.pid")));
@@ -283,7 +283,7 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
   it.runIf(STANDS_IN_FOR_A_MAC)(
     "says how far it got while it works: its change counts and every artifact saved so far",
     async () => {
-      const { home, scratch, runner, ended } = mac();
+      const { home, scratch, runner, ended } = testComputer();
 
       await runner.handlers["coding.start"]({ ...ATLAS, prompt: "Work SLOW" });
       await until(() => existsSync(join(scratch, "opencode.pid")));
@@ -322,7 +322,7 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
   it.runIf(STANDS_IN_FOR_A_MAC)(
     "answers its messages and steps for its Open view, read live from OpenCode while it works and as kept after",
     async () => {
-      const { scratch, runner, ended } = mac();
+      const { scratch, runner, ended } = testComputer();
       const read = () => runner.handlers["coding.transcript"]({ job_id: JOB });
 
       await runner.handlers["coding.start"]({ ...ATLAS, prompt: "Work SLOW" });
@@ -419,7 +419,7 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
     const address = engine.address();
     const engineUrl = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
     try {
-      const { scratch, runner } = mac("commit", { engine: engineUrl });
+      const { scratch, runner } = testComputer("commit", { engine: engineUrl });
       await runner.handlers["coding.start"]({
         ...ATLAS,
         prompt: "Work SLOW",
@@ -501,7 +501,7 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
   it.runIf(STANDS_IN_FOR_A_MAC)(
     "is interrupted by a follow-up that takes the stopped turn's place",
     async () => {
-      const { home, scratch, runner, ended } = mac();
+      const { home, scratch, runner, ended } = testComputer();
 
       await runner.handlers["coding.start"]({ ...ATLAS, prompt: "Work SLOW" });
       await until(() => existsSync(join(scratch, "opencode.pid")));
@@ -521,7 +521,7 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
   it.runIf(STANDS_IN_FOR_A_MAC)(
     "is stopped with its server, its turn interrupted first so its messages are kept",
     async () => {
-      const { home, scratch, runner, ended } = mac();
+      const { home, scratch, runner, ended } = testComputer();
 
       await runner.handlers["coding.start"]({ ...ATLAS, prompt: "Work SLOW" });
       await until(() => existsSync(join(scratch, "opencode.pid")));

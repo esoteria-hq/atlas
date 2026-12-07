@@ -1,5 +1,5 @@
 // A long chat draws only the messages in view (`app/session/LongChat.tsx`).
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type {
   ApprovalCard,
@@ -62,8 +62,13 @@ async function openLongChat(
     expect(shown).toBeVisible();
     expect(onScreen(shown)).toBe(true);
   });
+  // Legend List takes a scroll made in the frame it first shows as its own placement and follows
+  // the end again; a person can't scroll that soon, so the test waits that frame out too.
+  await frame();
   return { ...page, engine };
 }
+
+const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
 
 function newestPageOf(engine: FakeEngine, turns: number) {
   const history = engine.handlers["session.history"];
@@ -71,14 +76,12 @@ function newestPageOf(engine: FakeEngine, turns: number) {
     history({ ...params, turns: params.before == null ? turns : params.turns }, reply);
 }
 
-const scrollToRead = (top: number, words: string) =>
-  eventually(async () => {
-    // eslint-disable-next-line tests/wait-reads-at-once -- the scroll is tried again with its check
-    await scrollPageTo(top);
-    const found = messageNow(words);
-    if (showsEnd(page())) throw new Error("The list took the page back to its end");
-    return found;
-  });
+async function scrollToRead(top: number, words: string) {
+  await scrollPageTo(top);
+  const found = await message(words);
+  expect(showsEnd(page())).toBe(false);
+  return found;
+}
 
 const drawn = () => [...sessionLog().querySelectorAll("article")];
 

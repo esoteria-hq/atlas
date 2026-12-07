@@ -1,15 +1,14 @@
 """Fence archived profile work before its cloud computer and Linux user are retired."""
 
 import sqlite3
-import time
 
 from atlas.store import tasks
 from atlas.store.db import transaction
 
 
-def retire(database: sqlite3.Connection) -> None:
-    """Stop all recorded work and disable schedules; completed receipts remain for retention."""
-    now = time.time()  # noqa: TID251 - written before the clock rule
+def retire(database: sqlite3.Connection, *, now: float) -> None:
+    """Stop all recorded work at `now` and disable schedules; completed receipts remain for
+    retention."""
     with transaction(database):
         for task in tasks.list_tasks(database):
             if task.parent_id is None and not tasks.terminal(task):

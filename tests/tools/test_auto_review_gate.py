@@ -21,9 +21,8 @@ from atlas.store.reviewed_calls import LetGo
 from atlas.tools import auto_review_gate
 from atlas.tools.action_decision import edits, sends
 from atlas.tools.action_decision.decision import Refused, WaitsOnCard
-from atlas.tools.auto_review_calls import REVIEW_FAILED, DispatchedCall
 from atlas.tools.registry import JsonObject, ToolContext
-from atlas.tools.tool_context import AutoReviewer
+from atlas.tools.tool_context import REVIEW_FAILED, AutoReviewer, DispatchedCall
 from tests.fakes.scripted_reviewer import ScriptedReviewer, allow, block, fail, on, paused
 
 NOW = 1791532800.0

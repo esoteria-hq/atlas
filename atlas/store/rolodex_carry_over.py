@@ -13,7 +13,7 @@ from typing import Any, cast
 from atlas.store import rolodex_log
 from atlas.store import rolodex_pages as pages
 from atlas.store.db import transaction
-from atlas.store.rolodex_pages import LOG, Change, Refused
+from atlas.store.rolodex_pages import LOG, Change, Refused, edit_day
 from atlas.store.rolodex_people import free_slug, leave_out, with_top_block
 from atlas.store.rolodex_top_block import split_page, top_fields
 
@@ -86,16 +86,17 @@ def carried_over() -> bool:
     )
 
 
-def carry_over(database: sqlite3.Connection, *, today: datetime.date) -> int:
-    """Carry the user's words over once; how many pages it wrote. Safe to run again after a stop.
-    Raises Refused when the log can't be marked, so the caller tries again."""
+def carry_over(database: sqlite3.Connection, *, today: datetime.date, now: float) -> int:
+    """Carry the user's words over once, the pages dated `today`; how many pages it wrote. Safe to
+    run again after a stop. Raises Refused when the log can't be marked, so the caller tries
+    again."""
     if carried_over():
         return 0
     people = _people(database) if _has_old_tables(database) else {}
     written = 0
     for carried in people.values():
         if carried.lines or carried.top:
-            _write(carried, today)
+            _write(carried, today, now)
             written += 1
     if not _mark(today, written):
         raise Refused("the log changed under the carry-over three times: it runs again next")
@@ -216,7 +217,7 @@ def _crm_links(database: sqlite3.Connection, people: dict[str, _Carried]) -> Non
             }
 
 
-def _write(carried: _Carried, today: datetime.date) -> None:
+def _write(carried: _Carried, today: datetime.date, now: float) -> None:
     holder = next((p for h in carried.handles if (p := pages.page_for_handle(h))), None)
     if holder is not None:
         page = pages.read(holder)
@@ -246,10 +247,10 @@ def _write(carried: _Carried, today: datetime.date) -> None:
             from_code=True,
         )
     except Refused:
-        _keep_left_out(carried)
+        _keep_left_out(carried, now)
 
 
-def _keep_left_out(carried: _Carried) -> None:
+def _keep_left_out(carried: _Carried, now: float) -> None:
     left_out = cast("dict[str, str] | None", carried.top.get("left_out"))
     if left_out is None:
         return
@@ -260,6 +261,7 @@ def _keep_left_out(carried: _Carried) -> None:
                 by="user" if left_out["by"] == "user" else "them",
                 why=left_out["why"] or "carried over from the old Rolodex",
                 source=left_out["source"],
+                today=edit_day(now),
                 name=carried.name,
                 users_word=USERS_WORD,
             )

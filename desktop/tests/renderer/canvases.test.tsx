@@ -483,8 +483,9 @@ it("shows a Canvas's outline until its frame has drawn", async () => {
   ).not.toBeInTheDocument();
 });
 
-it("hears nothing from a frame that isn't the Canvas's", async () => {
-  const { engine } = await canvasBesideAcme();
+it("hears nothing from a frame that isn't the Canvas's, even right after a click in the Canvas", async () => {
+  const { engine, clickInFrame } = await canvasBesideAcme();
+  await clickInFrame();
 
   act(() => {
     window.dispatchEvent(

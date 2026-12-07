@@ -19,7 +19,8 @@ from typing import Any, cast
 
 import pytest
 import yaml
-from ci_changes import JOBS, SUITES
+from ci_changes import SUITES
+from ci_jobs import JOBS
 from durations_from_ci import ARTIFACTS
 from release import ROOT
 from shard_times import ARTIFACT as SHARD_TIMES
@@ -620,6 +621,7 @@ def test_the_queue_calls_the_mac_commands_workflow() -> None:
     assert set(test["run"].split()[3:]) == {
         "tests/main/mac-commands-box.test.ts",
         "tests/main/coding-jobs-box.test.ts",
+        "tests/main/coding-jobs-box-project.test.ts",
     }
 
 

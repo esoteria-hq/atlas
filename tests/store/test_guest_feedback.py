@@ -71,7 +71,7 @@ def test_an_ask_nobody_answered_or_whose_chat_went_says_nothing(
 ) -> None:
     wrote(database, "free-week", "hi", START)
     guest_feedback.asked(database, 2, "free-week", now=START + DAY)
-    sessions.delete_session(database, "free-week")
+    sessions.delete_session(database, "free-week", now=START)
     guest_feedback.asked(database, 6, None, now=START + 5 * DAY)
 
     assert guest_feedback.said(database) == []

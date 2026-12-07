@@ -106,7 +106,7 @@ it("says a refused change under the view in the engine's words; Ask Atlas fills 
 });
 
 it("puts the words a view offers after a click in the empty box, unsent, under its line", async () => {
-  const { says, click, box, posted } = await viewInTheChat();
+  const { engine, says, click, box, posted } = await viewInTheChat();
   await says({
     id: 3,
     method: "ui/message",
@@ -139,6 +139,8 @@ it("puts the words a view offers after a click in the empty box, unsent, under i
   await says({ id: 8, method: "ui/message", params: { content: [{ type: "image", data: "" }] } });
   expect(posted.find((each) => each["id"] === 6)).toHaveProperty("error");
   expect(posted.find((each) => each["id"] === 8)).toHaveProperty("error");
+  await engineDoes(() => undefined);
+  expect(engine.calls.filter((method) => method === "prompt.submit")).toHaveLength(1);
 });
 
 it("drops the view's line once its words leave the box, so the user's own next words wear none", async () => {

@@ -18,6 +18,7 @@ from atlas.store.db import connect
 from tests.api.rpc import Json, Rpc
 from tests.api.test_ws_message_files import send, upload
 from tests.api.tool_runs import permitted_capabilities, run_tool, tool_output
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 from tests.fakes.fake_openai import Usage as ModelUsage
 from tests.fakes.fake_openai_images import PNG, FakeImages, Usage
@@ -115,7 +116,7 @@ def test_a_picture_costs_what_its_usage_costs_at_the_models_list_price(
 
 
 def test_a_pictures_cost_counts_toward_a_free_weeks_model_allowance_and_a_paid_lookup_doesnt(
-    fake_openai: FakeOpenAI, rpc: Rpc, images: FakeImages
+    fake_openai: FakeOpenAI, rpc: Rpc, images: FakeImages, clock: MovableClock
 ) -> None:
     # Model spend (docs/adr/2026-11-25-the-builder-enforces-a-free-weeks-model-allowance.md).
     images.made(usage=Usage(text_in=40, picture_out=4_000))
@@ -128,7 +129,8 @@ def test_a_pictures_cost_counts_toward_a_free_weeks_model_allowance_and_a_paid_l
     rpc.submit(session, "Make me an icon for my notes app")
 
     with closing(connect()) as database:
-        allowances.settle(allowances.reserve(2.0, profile=database, kind="paid_tool"), 2.0)
+        profile = allowances.ExecutionAllowance(database, None, clock)
+        allowances.settle(allowances.reserve(2.0, profile=profile, kind="paid_tool"), 2.0)
         assert model_spend.spent_since(database, 0) == pytest.approx(0.1202)
 
 

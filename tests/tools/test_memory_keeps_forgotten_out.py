@@ -205,7 +205,7 @@ def test_recall_memory_leaves_out_what_the_user_dismissed_or_said_to_forget() ->
     heard_said = replace(said, status="heard", heard_from="Dana")
     dismissed = daily.learned("Acme renews in June, says Dana.", "memory", "facts", heard_said)
     daily.append([kept, forgotten_line, dismissed])
-    heard.dismiss(dismissed.id)
+    heard.dismiss(dismissed.id, now=said.at.timestamp())
     archive.keep([archive.Archived(Line("facts", "Acme's buyer is tom@northwind.com.", ""), 0, 1)])
     with closing(connect()) as database:
         _forget(database)

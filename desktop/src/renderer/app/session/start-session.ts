@@ -1,7 +1,7 @@
 // Starting a session from outside the Session page: Home's ask box, ⌘K and background asks.
 import { useDayAsk } from "../../api/starters";
 import type { OnScreen } from "../../../contract/generated";
-import { type EngineClient, reason } from "../../api";
+import { ASKED_AGAIN_MS, type EngineClient, reason } from "../../api";
 import { useEngine } from "../../api/engine-context";
 import { submitOnce } from "../../store/sent-once";
 import { toast } from "../../components/toast";
@@ -86,8 +86,6 @@ export function useDayPhrase() {
     },
   };
 }
-
-export const ASKED_AGAIN_MS = 5_000;
 
 /** Asks in a chat of its own without leaving the page; false, with a toast and nothing sent, while
  * Atlas can't be reached. */

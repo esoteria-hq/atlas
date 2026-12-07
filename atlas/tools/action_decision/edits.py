@@ -6,7 +6,8 @@ from atlas.tool_names import current_name
 from atlas.tools.action_cards import RAW_REQUESTS
 from atlas.tools.action_decision import levels
 from atlas.tools.action_decision.floor import clear_of_floor
-from atlas.tools.registry import JsonObject, ToolContext, effects
+from atlas.tools.declarations import effects
+from atlas.tools.tool_context import JsonObject, ToolContext
 
 
 def ordinary(kind: str, payload: JsonObject) -> bool:

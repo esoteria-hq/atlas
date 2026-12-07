@@ -40,6 +40,7 @@ from atlas.store.rolodex_pages import (
     RULES,
     Refused,
     commit_all,
+    edit_day,
     ensure_folder,
     first_rules,
     git,
@@ -75,6 +76,7 @@ def forget(
     lines: Sequence[str],
     pages: Sequence[str],
     why: str,
+    today: datetime.date,
     patterns: Sequence[re.Pattern[str]] = (),
 ) -> int:
     """Every line holding any of `lines` or found by one of `patterns`, and the files at `pages`
@@ -107,15 +109,15 @@ def forget(
             _write_whole(folder, file, text)
         commit_all(folder, by="user", why=f"{_FORGOT}: {' '.join(why.split())}")
         _rewrite_history(folder, dropped, what)
-        _keep_left_out(folder, kept, why="Kept Left out by address after a forget")
+        _keep_left_out(folder, kept, why="Kept Left out by address after a forget", today=today)
         paths.rolodex_index().unlink(missing_ok=True)
     rebuild_index()
     return len(kept)
 
 
-def forget_everything() -> int:
-    """The Rolodex gone but for who is Left out, kept by their handles alone; how many were
-    kept."""
+def forget_everything(today: datetime.date) -> int:
+    """The Rolodex gone but for who is Left out, kept by their handles alone, written `today`;
+    how many were kept."""
     with one_change_at_a_time():
         rolodex_held.drop_all()
         kept = [
@@ -129,7 +131,9 @@ def forget_everything() -> int:
         return 0
     folder = ensure_folder()
     with one_change_at_a_time():
-        _keep_left_out(folder, kept, why="Kept Left out by address through Forget everything")
+        _keep_left_out(
+            folder, kept, why="Kept Left out by address through Forget everything", today=today
+        )
     rebuild_index()
     return len(kept)
 
@@ -236,7 +240,7 @@ def _links_to(path: str) -> Words:
     return re.compile(rf"(?<![\w-]){re.escape(path.removesuffix('.md'))}(?:\.md)?(?![\w-])")
 
 
-def _keep_left_out(folder: Path, kept: Sequence[Kept], *, why: str) -> None:
+def _keep_left_out(folder: Path, kept: Sequence[Kept], *, why: str, today: datetime.date) -> None:
     if not kept:
         return
     for handles, left in kept:
@@ -245,7 +249,7 @@ def _keep_left_out(folder: Path, kept: Sequence[Kept], *, why: str) -> None:
         while path.exists():
             path, n = folder / "people" / f"{slug}-{n}.md", n + 1
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(left_out_record(handles, left), encoding="utf-8", newline="\n")
+        path.write_text(left_out_record(handles, left, today), encoding="utf-8", newline="\n")
     commit_all(folder, by="user", why=why)
 
 
@@ -595,8 +599,8 @@ def _message_without(data: bytes, what: _Forgotten) -> bytes:
 
 def _forget_the_rolodex(forgetting: Forgetting) -> None:
     database = forgetting.database
-    _carry_over_who_is_left_out(database, forgetting.today)
-    forgetting.kept_left_out = forget_everything()
+    _carry_over_who_is_left_out(database, forgetting.today, forgetting.now)
+    forgetting.kept_left_out = forget_everything(edit_day(forgetting.now))
     rolodex_forgotten.forget_all(database)
     rolodex_envelopes.forget_all(database)
     rolodex_to_read.forget_all(database)
@@ -606,9 +610,11 @@ def _forget_the_rolodex(forgetting: Forgetting) -> None:
     forget_old_tables(database)
 
 
-def _carry_over_who_is_left_out(database: sqlite3.Connection, today: datetime.date) -> None:
+def _carry_over_who_is_left_out(
+    database: sqlite3.Connection, today: datetime.date, now: float
+) -> None:
     with suppress(Refused):
-        carry_over(database, today=today)
+        carry_over(database, today=today, now=now)
 
 
 FORGETTING = (Step("Rolodex", Phase.AFTER_THE_SESSIONS, _forget_the_rolodex),)

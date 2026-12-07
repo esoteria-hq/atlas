@@ -1,8 +1,16 @@
 // A coding job's folder on this Mac cleared away: all of it when the job is deleted, and only a
 // Project folder job's side copy and temporary folder once its branch is done
 // (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
-import { existsSync, lstatSync, readdirSync, rmSync, statSync } from "node:fs";
-import { join } from "node:path";
+import {
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+} from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { DeviceRefused } from "../device/asks";
 import { REPOSITORY, removeTemp } from "./box";
 import { quoted } from "./programs";
@@ -38,7 +46,7 @@ export async function removeJob(
   if (lstatOrNull(folder) === null) return false;
   if (project) {
     rmSync(join(folder, REPOSITORY), { recursive: true, force: true });
-    const refused = await pruned(run, project);
+    const refused = await pruned(run, project, join(folder, REPOSITORY));
     if (refused !== null) {
       throw new DeviceRefused(
         "failed",
@@ -53,6 +61,8 @@ export async function removeJob(
 export interface ClearAwayPorts {
   jobs: string;
   read(jobId: string): Kept | null;
+  /** Keeps a job's record in its folder. */
+  keep(kept: Kept): void;
   /** Whether a job is working (or waiting its turn) now. */
   working(jobId: string): boolean;
   /** The user's own shell, outside the box. */
@@ -87,8 +97,12 @@ async function clearIfDone(ports: ClearAwayPorts, kept: Kept, project: SideCopy)
   } else if (project.admin === null || lstatOrNull(project.admin) === null) {
     return;
   }
-  const refused = await pruned(ports.run, project);
+  const refused = await pruned(ports.run, project, side);
   if (refused !== null) throw new Error(`git worktree prune said ${refused}`);
+  // git gives the freed name to the next worktree whose folder is named as the side copy's was.
+  const now = ports.read(kept.job_id);
+  if (now?.project && !ports.working(kept.job_id))
+    ports.keep({ ...now, project: { ...now.project, admin: null } });
 }
 
 /** Why the branch the job ended on (its Work branch unless it made or renamed another) is done,
@@ -136,14 +150,36 @@ async function targetsOf(git: (args: string) => ReturnType<Run>, project: SideCo
   ]);
 }
 
-// `git worktree prune` forgets only a worktree whose folder isn't there.
-async function pruned(run: Run, project: SideCopy): Promise<string | null> {
+// `git worktree prune` forgets only a worktree whose folder isn't there and that isn't locked, so
+// the lock the job's box made in its side copy's own folder goes first, while that folder is still
+// the job's side copy at `side`.
+async function pruned(run: Run, project: SideCopy, side: string): Promise<string | null> {
   if (isGone(project.common)) return null;
+  if (project.admin && isFor(project.admin, side))
+    rmSync(join(project.admin, "locked"), { recursive: true, force: true });
   const said = await run(
     `${GIT} --git-dir=${quoted(project.common)} worktree prune`,
     project.common,
   );
   return said.code === 0 ? null : said.output.trim().slice(-500) || "nothing";
+}
+
+/** Whether a worktree's own folder in a project's git (`admin`) is for the worktree at `side`, by
+ * the `.git` its `gitdir` names, as the job's folder is spelled or where it really is. */
+function isFor(admin: string, side: string): boolean {
+  let named: string;
+  try {
+    named = resolve(admin, readFileSync(join(admin, "gitdir"), "utf8").trim());
+  } catch {
+    return false;
+  }
+  const spellings = [side];
+  try {
+    spellings.push(join(realpathSync(dirname(side)), basename(side)));
+  } catch {
+    // The job's folder is gone: only its own spelling is left.
+  }
+  return spellings.some((spelled) => named === join(spelled, ".git"));
 }
 
 // A folder macOS keeps Atlas out of still counts as there.

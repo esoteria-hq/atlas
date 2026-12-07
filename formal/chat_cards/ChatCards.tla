@@ -7,7 +7,7 @@
 (* (desk.decide, or a typed "send it", desk.typed_yes) moves it to         *)
 (* `sending` (approvals.approve, cards.start_sending, fenced on            *)
 (* `pending`); ApprovalDesk._execute carries it out and records how it     *)
-(* ended (carrying.finish, cards.finish, fenced on `sending`), and wakes   *)
+(* ended (card_endings.finish, cards.finish, fenced on `sending`), and wakes   *)
 (* Atlas in the chat (GroupPresses.settled, chat_wakes.wake). A send that  *)
 (* ended unknown is looked for (_look_again, checked_sends) before the     *)
 (* user is asked; a failed one is tried again (ApprovalDesk._try_again,    *)
@@ -303,7 +303,7 @@ Answers ==
     ELSE {<<"sent", 1, 0>>, <<"failed", 0, 0>>, <<"unknown", 0, 0>>, <<"unknown", 1, 0>>,
           <<"returned", 0, 0>>}
 
-\* The provider answers. carrying.finish records it (returned_cards.turn_back, then
+\* The provider answers. card_endings.finish records it (returned_cards.turn_back, then
 \* cards.wait_again: waiting for the user again); _execute wakes on any ending but unknown, and
 \* looks for an unknown email (_look_again); a held action left unknown asks the user.
 Answer(a) ==

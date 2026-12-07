@@ -2,12 +2,14 @@
 `atlas.github_sheet` and the Repositories the user picked before anything is sent."""
 
 from collections.abc import Awaitable
-from typing import TYPE_CHECKING, Any, Literal, cast
+from typing import Any, Literal, cast
 from urllib.parse import quote
 
 import httpx
 
+from atlas.connections import github
 from atlas.connections.clients import Line
+from atlas.connections.github import GitHubLine
 from atlas.github_sheet import (
     GITHUB,
     MERGE,
@@ -20,9 +22,6 @@ from atlas.integrations import mcp
 from atlas.integrations.app_actions import AppAction
 from atlas.integrations.errors import ProviderError
 from atlas.store import github as store
-
-if TYPE_CHECKING:
-    from atlas.connections.reach import Reach
 
 type CheckState = Literal["passed", "failed", "waiting"]
 
@@ -51,7 +50,7 @@ class GitHubActions:
         """What other people see, and closing or reopening an issue someone else opened, waits.
         Raises ProviderError for a call never sent (`not_allowed`, a merge GitHub's checks hold
         back among them), or one whose check GitHub didn't answer."""
-        reach = cast("Reach", line)
+        reach = cast(GitHubLine, line)
         await _checking(_refuse(reach, action, arguments))
         if action in GITHUB.seen_by_others:
             return True
@@ -60,7 +59,7 @@ class GitHubActions:
         return False
 
     async def run(self, line: Line, action: str, arguments: dict[str, Any]) -> dict[str, Any]:
-        reach = cast("Reach", line)
+        reach = cast(GitHubLine, line)
         await _checking(_refuse(reach, action, arguments))
         return await _call(reach, action, arguments)
 
@@ -78,18 +77,16 @@ async def _checking[T](check: Awaitable[T]) -> T:
         ) from error
 
 
-async def _refuse(line: "Reach", action: str, arguments: dict[str, Any]) -> None:
+async def _refuse(line: GitHubLine, action: str, arguments: dict[str, Any]) -> None:
     if (why := refused(action, arguments, await _picked(line))) is not None:
         raise ProviderError("not_allowed", why)
     if action == MERGE and (why := await _merge_held(line, arguments)) is not None:
         raise ProviderError("not_allowed", why)
 
 
-async def _merge_held(line: "Reach", arguments: dict[str, Any]) -> str | None:
+async def _merge_held(line: GitHubLine, arguments: dict[str, Any]) -> str | None:
     """Why the pull request isn't merged now, else None
     (docs/adr/2026-11-07-atlas-merges-a-pull-request-when-its-checks-pass.md)."""
-    from atlas.connections import github
-
     number = str(arguments.get("pullNumber") or "")
     if not number.isdigit():
         return "Not merged: name the pull request by its pullNumber. Nothing was sent."
@@ -125,7 +122,7 @@ async def _merge_held(line: "Reach", arguments: dict[str, Any]) -> str | None:
     return None
 
 
-async def _checks_on(line: "Reach", name: str, head: str) -> list[tuple[str, CheckState]]:
+async def _checks_on(line: GitHubLine, name: str, head: str) -> list[tuple[str, CheckState]]:
     runs = await _listed(line, f"/repos/{name}/commits/{head}/check-runs", "check_runs")
     statuses = await _listed(line, f"/repos/{name}/commits/{head}/status", "statuses")
     checks: list[tuple[str, CheckState]] = [(str(r.get("name")), _run_state(r)) for r in runs]
@@ -135,9 +132,7 @@ async def _checks_on(line: "Reach", name: str, head: str) -> list[tuple[str, Che
     return checks
 
 
-async def _listed(line: "Reach", path: str, key: str) -> list[dict[str, Any]]:
-    from atlas.connections import github
-
+async def _listed(line: GitHubLine, path: str, key: str) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     for page in range(1, _PAGES + 1):
         listed = await github.request(line, "GET", f"{path}?per_page=100&page={page}")
@@ -160,7 +155,7 @@ def _checks(names: list[str]) -> str:
     return f"checks {', '.join(names[:-1])} and {names[-1]}"
 
 
-async def _opened_by_someone_else(line: "Reach", arguments: dict[str, Any]) -> bool:
+async def _opened_by_someone_else(line: GitHubLine, arguments: dict[str, Any]) -> bool:
     """By GitHub's id for the user, which a renamed login keeps."""
     read = await _call(
         line,
@@ -177,7 +172,7 @@ async def _opened_by_someone_else(line: "Reach", arguments: dict[str, Any]) -> b
     return author is None or str(author) != line.connection.account_key
 
 
-async def _call(line: "Reach", action: str, arguments: dict[str, Any]) -> dict[str, Any]:
+async def _call(line: GitHubLine, action: str, arguments: dict[str, Any]) -> dict[str, Any]:
     return await line.call(
         lambda token: mcp.call_tool(
             line.http, URL, token, action, arguments, server="GitHub", headers=_HEADERS
@@ -185,9 +180,7 @@ async def _call(line: "Reach", action: str, arguments: dict[str, Any]) -> dict[s
     )
 
 
-async def _picked(line: "Reach") -> dict[str, str]:
-    from atlas.connections import github
-
+async def _picked(line: GitHubLine) -> dict[str, str]:
     selected = set(store.selected(line.using.database, line.connection.id))
     return {
         str(repo["full_name"]).lower(): str(repo.get("default_branch") or "")
