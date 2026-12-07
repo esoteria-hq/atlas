@@ -131,11 +131,10 @@ def run_case(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def _ready(rpc: Any, browser: Any, google: Any, address: str) -> None:
+    from evals.engine import routines_off
     from tests.api.google_accounts import connect_google
 
-    for routine in rpc.call("routine.list")["routines"]:
-        if routine["enabled"]:
-            rpc.call("routine.set", {"routine_id": routine["id"], "enabled": False})
+    routines_off(rpc)
     connect_google(rpc, browser, google, address)
 
 

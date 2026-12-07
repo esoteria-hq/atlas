@@ -36,8 +36,8 @@ KEY_HEADER = {"Authorization": f"Bearer {KEY}"}
 @dataclass
 class _Carried:
     writer: asyncio.StreamWriter
-    window: int = INITIAL_CREDIT
-    credit: int = INITIAL_CREDIT
+    may_receive: int = INITIAL_CREDIT
+    may_send: int = INITIAL_CREDIT
     credited: asyncio.Event = field(default_factory=asyncio.Event)
     to_site: asyncio.Queue[bytes | None] = field(
         default_factory=lambda: asyncio.Queue[bytes | None]()
@@ -124,13 +124,13 @@ class FakeMac:
                 self._spawn(self._open(stream, host, port))
             case Data(stream, data) if stream in self._streams:
                 carried = self._streams[stream]
-                self.overrun |= len(data) > carried.window
-                carried.window -= len(data)
+                self.overrun |= len(data) > carried.may_receive
+                carried.may_receive -= len(data)
                 carried.to_site.put_nowait(data)
             case Close(stream) if stream in self._streams:
                 self._streams[stream].to_site.put_nowait(None)
             case Credit(stream, granted) if stream in self._streams:
-                self._streams[stream].credit += granted
+                self._streams[stream].may_send += granted
                 self._streams[stream].credited.set()
             case Error(stream) if stream in self._streams:
                 self._streams.pop(stream).writer.close()
@@ -164,7 +164,7 @@ class FakeMac:
             while (data := await carried.to_site.get()) is not None:
                 carried.writer.write(data)
                 await carried.writer.drain()
-                carried.window += len(data)
+                carried.may_receive += len(data)
                 self._send(Credit(stream, len(data)))
             carried.writer.write_eof()
         except OSError:
@@ -174,11 +174,11 @@ class FakeMac:
         try:
             while data := await reader.read(MAX_DATA):
                 while data:
-                    while carried.credit == 0:
+                    while carried.may_send == 0:
                         carried.credited.clear()
                         await carried.credited.wait()
-                    piece, data = data[: carried.credit], data[carried.credit :]
-                    carried.credit -= len(piece)
+                    piece, data = data[: carried.may_send], data[carried.may_send :]
+                    carried.may_send -= len(piece)
                     self._send(Data(stream, piece))
         except OSError:
             self._send(Error(stream, "connection_lost"))

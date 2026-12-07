@@ -263,7 +263,7 @@ def test_a_press_whose_chat_was_deleted_sends_nothing(
     sent = len(fake_langfuse.traces()[run.id])
     _decided(fake_openai, rpc, card)
     with closing(db.connect()) as database:
-        delete_session(database, session)
+        delete_session(database, session, now=clock().timestamp())
 
     _looks(fake_langfuse, clock)
 

@@ -11,6 +11,7 @@ import { CardFoot, CardFrame, CardHead, CardHeading, CardSub } from "../../compo
 import { Icon } from "../../components/icon";
 import { buttonVariants } from "../../components/ui/button";
 import { agoOf } from "../../lib/time";
+import { useMinute } from "../../lib/use-now";
 import type { ShownInfoCard } from "../../store/reply";
 
 export function InfoCards({ cards }: { cards: readonly ShownInfoCard[] }) {
@@ -27,7 +28,8 @@ export function InfoCards({ cards }: { cards: readonly ShownInfoCard[] }) {
 }
 
 function Headline({ card }: { card: HeadlineCard }) {
-  const when = card.published_at === null ? null : agoOf(card.published_at * 1000);
+  const now = useMinute();
+  const when = card.published_at === null ? null : agoOf(card.published_at * 1000, now);
   return (
     <CardFrame label={card.title}>
       <CardHead icon="globe" kind="Headlines" />

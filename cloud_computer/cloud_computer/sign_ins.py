@@ -13,7 +13,7 @@ import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, NamedTuple, cast
 
 from cloud_computer.async_cleanup import finish_cleanup
 from cloud_computer.file_flags import sync_folder
@@ -21,10 +21,23 @@ from cloud_computer.file_flags import sync_folder
 Cookie = dict[str, Any]
 Items = dict[str, str]
 
+
+class CookieAt(NamedTuple):
+    """A cookie at a revision of the store: None where it was signed out."""
+
+    cookie: Cookie | None
+    revision: int
+
+
+class ItemsAt(NamedTuple):
+    items: Items
+    revision: int
+
+
 # Chrome keeps no cookie past 400 days, so an older sign-out matches nothing a profile holds.
 _SIGN_OUT_KEPT_SECONDS = 400 * 86400
 _SESSION_KEPT_SECONDS = 7 * 86400
-_HELD_NOTED_SECONDS = 3600
+_HELD_RENEWAL_SECONDS = 3600
 _TEMPORARY_PREFIX = ".sign-ins-"
 STORE_FOLDER = 0o700
 STORE_FILE = 0o600
@@ -45,10 +58,8 @@ class Changes:
     """What one browser saw change since it last wrote back. Each change names the revision of
     the stored entry the browser last loaded or wrote (0 where it knew of none)."""
 
-    cookies: dict[str, tuple[Cookie | None, int]] = field(
-        default_factory=dict[str, tuple[Cookie | None, int]]
-    )
-    origins: dict[str, tuple[Items, int]] = field(default_factory=dict[str, tuple[Items, int]])
+    cookies: dict[str, CookieAt] = field(default_factory=dict[str, CookieAt])
+    origins: dict[str, ItemsAt] = field(default_factory=dict[str, ItemsAt])
     held: dict[str, int] = field(default_factory=dict[str, int])
 
     def __bool__(self) -> bool:
@@ -62,20 +73,16 @@ class Written:
 
     cookie_revisions: dict[str, int] = field(default_factory=dict[str, int])
     origin_revisions: dict[str, int] = field(default_factory=dict[str, int])
-    newer_cookies: dict[str, tuple[Cookie | None, int]] = field(
-        default_factory=dict[str, tuple[Cookie | None, int]]
-    )
-    newer_origins: dict[str, tuple[Items, int]] = field(
-        default_factory=dict[str, tuple[Items, int]]
-    )
+    newer_cookies: dict[str, CookieAt] = field(default_factory=dict[str, CookieAt])
+    newer_origins: dict[str, ItemsAt] = field(default_factory=dict[str, ItemsAt])
 
 
 @dataclass(frozen=True)
 class Saved:
     """The store as a starting browser loads it, each entry with its revision."""
 
-    cookies: dict[str, tuple[Cookie | None, int]]
-    origins: dict[str, tuple[Items, int]]
+    cookies: dict[str, CookieAt]
+    origins: dict[str, ItemsAt]
 
 
 class SignIns:
@@ -88,7 +95,7 @@ class SignIns:
         self._file = self._folder / "sign-ins.json"
         self._carried_over = self._folder / "carried-over"
         _remove_unfinished_writes(self._folder)
-        stored = _read(self._file)
+        stored = _read_or_set_aside(self._file)
         self._cookies: dict[str, dict[str, Any]] = stored.get("cookies", {})
         self._origins: dict[str, dict[str, Any]] = stored.get("origins", {})
         self._revision = int(stored.get("revision", 0))
@@ -116,12 +123,12 @@ class SignIns:
         now = time.time()
         return Saved(
             cookies={
-                key: (entry.get("cookie"), _revision(entry))
+                key: CookieAt(entry.get("cookie"), _revision(entry))
                 for key, entry in self._cookies.items()
                 if _kept(entry, now)
             },
             origins={
-                origin: (dict(entry["items"]), _revision(entry))
+                origin: ItemsAt(dict(entry["items"]), _revision(entry))
                 for origin, entry in self._origins.items()
             },
         )
@@ -137,30 +144,38 @@ class SignIns:
         async with self._writing:
             now = time.time()
             changed = False
-            for key, (cookie, seen) in changes.cookies.items():
+            for key, change in changes.cookies.items():
                 entry = self._cookies.get(key)
-                if entry is not None and _revision(entry) != seen:
-                    written.newer_cookies[key] = (entry.get("cookie"), _revision(entry))
+                if entry is not None and _revision(entry) != change.revision:
+                    written.newer_cookies[key] = CookieAt(entry.get("cookie"), _revision(entry))
                     continue
                 self._revision += 1
-                stored = {"cookie": cookie, "changed": now} if cookie else {"signed_out": now}
+                stored = (
+                    {"cookie": change.cookie, "changed": now}
+                    if change.cookie
+                    else {"signed_out": now}
+                )
                 self._cookies[key] = stored | {"revision": self._revision}
                 written.cookie_revisions[key] = self._revision
                 changed = True
-            for origin, (items, seen) in changes.origins.items():
+            for origin, change in changes.origins.items():
                 entry = self._origins.get(origin)
-                if entry is not None and _revision(entry) != seen:
-                    written.newer_origins[origin] = (dict(entry["items"]), _revision(entry))
+                if entry is not None and _revision(entry) != change.revision:
+                    written.newer_origins[origin] = ItemsAt(dict(entry["items"]), _revision(entry))
                     continue
                 self._revision += 1
-                self._origins[origin] = {"items": items, "changed": now, "revision": self._revision}
+                self._origins[origin] = {
+                    "items": change.items,
+                    "changed": now,
+                    "revision": self._revision,
+                }
                 written.origin_revisions[origin] = self._revision
                 changed = True
             for key, seen in changes.held.items():
                 entry = self._cookies.get(key)
                 if entry is None or "cookie" not in entry or _revision(entry) != seen:
                     continue
-                changed = changed or now - _held(entry) >= _HELD_NOTED_SECONDS
+                changed = changed or now - _held(entry) >= _HELD_RENEWAL_SECONDS
                 entry["held"] = now
             kept = {key: entry for key, entry in self._cookies.items() if _kept(entry, now)}
             changed = changed or len(kept) != len(self._cookies)
@@ -208,7 +223,7 @@ class SignIns:
         await finish_cleanup(asyncio.to_thread(_save, self._file, snapshot))
 
 
-def _read(file: Path) -> dict[str, Any]:
+def _read_or_set_aside(file: Path) -> dict[str, Any]:
     try:
         stored: object = json.loads(file.read_bytes())
         if _readable(stored):

@@ -25,6 +25,7 @@ import { useRovingList } from "../../components/use-roving-list";
 import { ReminderSheet, useReminder } from "./Reminder";
 import { isReminderAsk } from "./reminder-words";
 import { dayWindow, endOf } from "../calendar";
+import { useNow } from "../../lib/use-now";
 import { firstNameOf, initials, kindWord, newestTouch, touchParts, useOpenPage } from "../rolodex";
 
 export function PersonPage() {
@@ -82,8 +83,7 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
   const sources = useSources();
   const askField = useRef<HTMLTextAreaElement>(null);
   const [beside, setBeside] = useState<Beside>(null);
-  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
-  const now = new Date().getTime();
+  const now = useNow(60_000);
   const short = page ? shortName(page) : "";
   const email = addressOf(page);
   const reminds = sources.backs.proactivity && !!email;
@@ -108,7 +108,7 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
           />
         </PageHead>
       }
-      line={<PageLine read={read} short={short} remind={remind} onFix={fix} />}
+      line={<PageLine read={read} short={short} remind={remind} now={now} onFix={fix} />}
     >
       {!page ? (
         read.isError ? null : (
@@ -288,17 +288,17 @@ function PageLine({
   read,
   short,
   remind,
+  now,
   onFix,
 }: {
   read: ReturnType<typeof useRolodexPage>;
   short: string;
   remind: ReturnType<typeof useReminder>;
+  now: number;
   onFix: () => void;
 }) {
   const navigator = useNavigator();
   const background = useBackground();
-  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
-  const now = new Date().getTime();
   const zone = useRepZone();
   const page = read.data ?? null;
   const meeting = useMeetingWith(page, now);

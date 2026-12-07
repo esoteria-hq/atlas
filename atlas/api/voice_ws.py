@@ -5,7 +5,7 @@ import asyncio
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 
 from fastapi import FastAPI, WebSocket
 from pydantic import TypeAdapter, ValidationError
@@ -24,6 +24,7 @@ from atlas.api.contracts.voice import (
     VoiceError,
     VoiceErrorCode,
 )
+from atlas.harness.agent import Clock
 from atlas.integrations.deepgram import Listening
 from atlas.store import db, takes
 from atlas.voice import dictate
@@ -51,23 +52,25 @@ class _Heard:
     finish_ms: int
 
 
-type _Listener = Callable[[WebSocket, SpeechToText], Awaitable[object]]
+type _Listener = Callable[[WebSocket, SpeechToText, Clock], Awaitable[object]]
 
 
-def add_voice_routes(app: FastAPI, speech_to_text: SpeechToText) -> None:
+def add_voice_routes(app: FastAPI, speech_to_text: SpeechToText, clock: Clock) -> None:
     @app.websocket("/voice/dictate")
     async def dictate_take(socket: WebSocket) -> None:
-        await _serve(socket, speech_to_text, _take)
+        await _serve(socket, speech_to_text, clock, _take)
 
     @app.websocket("/voice/compose")
     async def compose_press(socket: WebSocket) -> None:
-        await _serve(socket, speech_to_text, _press)
+        await _serve(socket, speech_to_text, clock, _press)
 
 
-async def _serve(socket: WebSocket, speech_to_text: SpeechToText, listen: _Listener) -> None:
+async def _serve(
+    socket: WebSocket, speech_to_text: SpeechToText, clock: Clock, listen: _Listener
+) -> None:
     await accept_with_bearer(socket)
     try:
-        await listen(socket, speech_to_text)
+        await listen(socket, speech_to_text, clock)
     except _BadFrame:
         await _fail(socket, "bad_request")
     except _Gone:
@@ -75,12 +78,12 @@ async def _serve(socket: WebSocket, speech_to_text: SpeechToText, listen: _Liste
     await _close(socket)
 
 
-async def _press(socket: WebSocket, speech_to_text: SpeechToText) -> _Heard | None:
-    return await _heard(socket, speech_to_text, "compose")
+async def _press(socket: WebSocket, speech_to_text: SpeechToText, clock: Clock) -> _Heard | None:
+    return await _heard(socket, speech_to_text, clock, "compose")
 
 
-async def _take(socket: WebSocket, speech_to_text: SpeechToText) -> None:
-    heard = await _heard(socket, speech_to_text, "dictation")
+async def _take(socket: WebSocket, speech_to_text: SpeechToText, clock: Clock) -> None:
+    heard = await _heard(socket, speech_to_text, clock, "dictation")
     if heard is None:
         return
     outcome = await _reported_outcome(socket)
@@ -97,11 +100,13 @@ async def _take(socket: WebSocket, speech_to_text: SpeechToText) -> None:
     )
 
 
-async def _heard(socket: WebSocket, speech_to_text: SpeechToText, kind: Listening) -> _Heard | None:
+async def _heard(
+    socket: WebSocket, speech_to_text: SpeechToText, clock: Clock, kind: Listening
+) -> _Heard | None:
     start = await _receive_frame(socket)
     if not isinstance(start, DictateStart):
         raise _BadFrame
-    started_at = datetime.now(UTC)  # noqa: TID251 - written before the clock rule
+    started_at = clock()
 
     async def relay_partial(text: str) -> None:
         await socket.send_text(TranscriptPartial(text=text).model_dump_json())

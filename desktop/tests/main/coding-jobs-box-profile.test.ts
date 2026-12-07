@@ -137,6 +137,39 @@ describe("a coding job's box profile", () => {
     }
   });
 
+  it("makes no lock of the user's staged work or settings, nor of another worktree's staged work, and never makes the project shallow", () => {
+    const common = `${home}/code/billing/.git`;
+    const admin = `${common}/worktrees/repo`;
+    const lines = jobBoxProfile({
+      folder,
+      home,
+      accountHome: home,
+      atlasFolders: [],
+      programs: [],
+      temp: "/private/var/folders/xy/T",
+      ownTemp: "/private/tmp/atlas-0123456789ab",
+      agent: "atlas",
+      project: { checkout: `${home}/code/billing`, common, admin, held: [] },
+    }).split("\n");
+    const lastWrite = (rule: string, filter: string) =>
+      lines.reduce(
+        (last, line, at) =>
+          line.startsWith(`(${rule} file-write* `) && line.includes(filter) ? at : last,
+        -1,
+      );
+    const writable = lastWrite("allow", `(subpath "${common}")`);
+
+    for (const name of ["index.lock", "config.lock", "shallow", "shallow.lock"]) {
+      expect(lastWrite("deny", `(literal "${common}/${name}")`), name).toBeGreaterThan(writable);
+    }
+    const others = lastWrite("deny", "/(HEAD|index|index\\.lock|");
+    expect(others).toBeGreaterThan(writable);
+    expect(lines[others]).toContain(`(require-not (subpath "${admin}"))`);
+    for (const name of ["HEAD.lock", "packed-refs.lock"]) {
+      expect(lastWrite("deny", `(literal "${common}/${name}")`), name).toBe(-1);
+    }
+  });
+
   it("makes no link anywhere in the project's git folder, which git outside would append a reflog through", () => {
     const common = `${home}/code/billing/.git`;
     const lines = jobBoxProfile({

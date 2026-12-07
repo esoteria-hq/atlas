@@ -110,6 +110,7 @@ class ModelRequest:
 
     picture: Picture | None = None
     cache_scope: str = field(kw_only=True)
+    runs_own: bool = field(default=False, kw_only=True)
     # An API with no way to forbid calls (Kimi's) gets a wrap-up call without its tools.
     calls_allowed: bool = field(default=True, kw_only=True)
     recorded_tool_outputs: Mapping[str, str] = field(default_factory=dict[str, str], kw_only=True)
@@ -213,6 +214,7 @@ class OpenAITransport:
         self.model = model
         self._api: ModelApi = own.api if own else api_of(model)
         self._database = database
+        self._clock = clock
         self._client = client
         self._price: Price = own.price if own else price_of(model)
         self._budget = own.budget if own else None
@@ -319,12 +321,7 @@ class OpenAITransport:
         read = openai.Timeout(
             limits.longest + policy.model_connect_seconds, connect=policy.model_connect_seconds
         )
-        try:
-            reservation = allowances.reserve(
-                self.estimated_cost(request, tokens), profile=self._database
-            )
-        except allowances.AllowanceExceeded as error:
-            raise ModelError(str(error)) from error
+        reservation = self._reserve(self.estimated_cost(request, tokens))
         actual, sent, traced = None, False, None
         reply = ModelReply(self.model, text="")
         first_token: float | None = None
@@ -332,7 +329,7 @@ class OpenAITransport:
         ending: traces.CallStatus = "cut"
         failure: tuple[int | None, str | None, str] | None = None
         try:
-            traced = traces.begin(self._database, _sent(body), model=self.model, now=time.time())  # noqa: TID251 - written before the clock rule
+            traced = self._begun(body, request)
             sent = True
             async with asyncio.timeout_at(begin_by := limits.begin_by()):
                 events = await self._client.responses.create(**body, stream=True, timeout=read)
@@ -404,10 +401,29 @@ class OpenAITransport:
                 output=_traced(reply, streamed, thoughts, unavailable=self._unavailable(request)),
                 usage=reply.usage,
                 first_token_at=first_token,
-                now=time.time(),  # noqa: TID251 - written before the clock rule
+                now=time.time(),  # noqa: TID251 - a Trace's times are the real clock's
                 error=failure,
             )
         raise cut_off(failure)
+
+    def _begun(self, body: dict[str, Any], request: ModelRequest) -> traces.Begun | None:
+        return traces.begin(
+            self._database,
+            _sent(body),
+            model=self.model,
+            now=time.time(),  # noqa: TID251 - a Trace's times are the real clock's
+            runs_own=request.runs_own,
+        )
+
+    def _reserve(self, cost: float) -> tuple[allowances.ExecutionAllowance, str] | None:
+        """Hold `cost` against the run's allowance, else the profile's, stamped by this transport's
+        clock; a ModelError when the allowance can't take it."""
+        try:
+            return allowances.reserve(
+                cost, profile=allowances.of_profile(self._database, self._clock)
+            )
+        except allowances.AllowanceExceeded as error:
+            raise ModelError(str(error)) from error
 
     def _limits(self, policy: config.ExecutionPolicy) -> Limits:
         return Limits.of(

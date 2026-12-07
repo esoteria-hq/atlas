@@ -15,12 +15,13 @@ from pydantic import SecretStr
 
 from cloud_computer.contracts_password_managers import ManagerFill, ManagerName
 from cloud_computer.held_fills import HeldFills
+from cloud_computer.human_input import Key
 from cloud_computer.private_fill import FIELD_HELPERS, FOCUS, UNMARK, MarkElement, UnloggedPage
 
 _KEY = "manager-fill"
-_ARROW_DOWN = ("ArrowDown", "ArrowDown", 40)
-_ENTER = ("Enter", "Enter", 13)
-_ESCAPE = ("Escape", "Escape", 27)
+_ARROW_DOWN = Key("ArrowDown", "ArrowDown", 40)
+_ENTER = Key("Enter", "Enter", 13)
+_ESCAPE = Key("Escape", "Escape", 27)
 _MENU_SECONDS = 0.8
 _FILL_SECONDS = 3.0
 
@@ -99,14 +100,13 @@ async def _landed(tab: UnloggedPage) -> dict[str, int | bool]:
         await asyncio.sleep(0.1)
 
 
-async def _press(send: CDPLibrary, session_id: str, key: tuple[str, str, int]) -> None:
-    name, code, number = key
+async def _press(send: CDPLibrary, session_id: str, key: Key) -> None:
     for kind in ("keyDown", "keyUp"):
         params: DispatchKeyEventParameters = {
             "type": kind,
-            "key": name,
-            "code": code,
-            "windowsVirtualKeyCode": number,
-            "nativeVirtualKeyCode": number,
+            "key": key.key,
+            "code": key.code,
+            "windowsVirtualKeyCode": key.number,
+            "nativeVirtualKeyCode": key.number,
         }
         await send.Input.dispatchKeyEvent(params=params, session_id=session_id)

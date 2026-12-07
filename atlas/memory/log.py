@@ -6,7 +6,6 @@ memory holds, the files do.
 import json
 import logging
 import secrets
-import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import asdict, dataclass
@@ -57,19 +56,19 @@ def append(
     target: Literal["memory", "user"],
     changes: Sequence[tuple[Operation, str, str | None]],
     *,
+    at: float,
     session_id: str | None,
     source: Source | None = None,
     moved_from: Literal["memory", "user"] | None = None,
     learnings: Mapping[str, str] | None = None,
     level: Bringing | None = None,
 ) -> None:
-    """Record `(op, text, was)` changes made now to `target` (moves from `moved_from`), an add or
+    """Record `(op, text, was)` changes made `at` to `target` (moves from `moved_from`), an add or
     replace naming the learning `learnings` gives its words, a remove the `level` its line moved
     to. Called under the store's lock; a failure to record is logged, never raised, since the
     change itself is already on disk."""
     if not changes:
         return
-    at = time.time()  # noqa: TID251 - written before the clock rule
     lines = "".join(
         _record(
             MemoryChange(

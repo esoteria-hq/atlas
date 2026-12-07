@@ -54,7 +54,7 @@ class Deleting:
 
     async def forget_session(self, session_id: str) -> None:
         self.sessions.append(session_id)
-        stored.delete_session(self._database, session_id)
+        stored.delete_session(self._database, session_id, now=NOW)
         message_files.delete_session(self._database, session_id)
 
     async def delete_routine(self, routine_id: str) -> None:

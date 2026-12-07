@@ -9,6 +9,7 @@ import { type Need, useNeeds } from "../../api/needs";
 import { type RoutineSuggestion, useRoutineSuggestions } from "../../api/routines";
 import { type TrailRecord, useTrail } from "../../api/trail";
 import { useSkills } from "../../api/skills";
+import { useNow } from "../../lib/use-now";
 import { areaOfAct, areaOfConnector, areaOfSuggestion, needsIn } from "./area-of";
 import { type AreaMoney, areaMoney } from "./area-money";
 import { useEveryAreaStarts } from "./area-starts";
@@ -51,14 +52,14 @@ export interface AreaReads {
   startsOf?: (id: AreaId) => readonly Starter[];
   /** The area's own money (`financial.summary { area }`). */
   summary: FinancialSummary | null | undefined;
-  now?: number;
+  now: number;
 }
 
 export function areaView(id: AreaId, reads: AreaReads): AreaView {
   const area = areaById(id);
   const needs = needsIn(id, reads.needs);
   const acts = reads.acts.filter((record) => areaOfAct(record) === id);
-  const since = (reads.now ?? Date.now()) - WEEK_MS;
+  const since = reads.now - WEEK_MS;
   const mine = reads.connectors.filter((c) => areaOfConnector(c) === id);
   return {
     needs,
@@ -86,8 +87,10 @@ function useAreaReads(): { reads: Omit<AreaReads, "summary">; counted: boolean }
   const suggestions = useRoutineSuggestions().data ?? [];
   const skills = useSkills().data ?? [];
   const startsOf = useEveryAreaStarts(AREAS);
+  const now = useNow(60_000);
   return {
     reads: {
+      now,
       startsOf: (id) => {
         const area = areaById(id);
         return area ? startsOf(area).starters : [];

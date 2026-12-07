@@ -1,0 +1,26 @@
+{
+  "about": "Whether a coding job's turn summary names a picture it saved in its repository's atlas-artifacts/ folder: the file's whole name, bare or at the end of a path into that folder. The cloud computer (cloud_computer/coding_pictures.py) and the desktop (src/main/coding-jobs/progress.ts) must both answer `named` for every case.",
+  "cases": [
+    { "summary": "Saved a.png.", "name": "a.png", "named": true },
+    { "summary": "a.png", "name": "a.png", "named": true },
+    { "summary": "Saved atlas-artifacts/a.png", "name": "a.png", "named": true },
+    { "summary": "See ./atlas-artifacts/a.png for it", "name": "a.png", "named": true },
+    { "summary": "At ~/coding-jobs/job-1/atlas-artifacts/a.png now.", "name": "a.png", "named": true },
+    { "summary": "Look at `a.png`", "name": "a.png", "named": true },
+    { "summary": "Saved a.png, b.png and c.png", "name": "a.png", "named": true },
+    { "summary": "The header (a.png) is fixed.", "name": "a.png", "named": true },
+    { "summary": "![header](atlas-artifacts/a.png)", "name": "a.png", "named": true },
+    { "summary": "**a.png**: the header", "name": "a.png", "named": true },
+    { "summary": "Saved banana.png and a.png.", "name": "a.png", "named": true },
+    { "summary": "Saved Screen Shot 1.png.", "name": "Screen Shot 1.png", "named": true },
+    { "summary": "Saved café.png.", "name": "café.png", "named": true },
+    { "summary": "Saved banana.png.", "name": "a.png", "named": false },
+    { "summary": "Saved shots/a.png.bak", "name": "a.png", "named": false },
+    { "summary": "Saved a.png.bak", "name": "a.png", "named": false },
+    { "summary": "Saved shots/a.png", "name": "a.png", "named": false },
+    { "summary": "Saved my_a.png and x-a.png", "name": "a.png", "named": false },
+    { "summary": "Saved éa.png", "name": "a.png", "named": false },
+    { "summary": "Saved a.pngs", "name": "a.png", "named": false },
+    { "summary": "Saved a.png/thumb.png", "name": "a.png", "named": false }
+  ]
+}

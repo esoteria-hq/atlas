@@ -7,6 +7,7 @@ import { Icon } from "../../components/icon";
 import { Skeleton } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { whenOf } from "../../lib/time";
+import { useMinute } from "../../lib/use-now";
 import { CanvasFrame } from "./CanvasFrame";
 import { DocPane } from "./DocPane";
 import { FileKeys } from "./FileKeys";
@@ -23,6 +24,7 @@ const PdfPages = lazy(() => import("./PdfPages"));
 export function FileView({ id, onClose }: { id: string; onClose: () => void }) {
   const titleId = useId();
   const file = useFile(id);
+  const now = useMinute();
   const open = file.data;
   if (file.isError) {
     return (
@@ -54,7 +56,7 @@ export function FileView({ id, onClose }: { id: string; onClose: () => void }) {
       </Card>
     );
   }
-  const made = whenOf(new Date(open.at));
+  const made = whenOf(new Date(open.at), now);
   const when = [made.charAt(0).toUpperCase() + made.slice(1), open.bytes && sizeOf(open.bytes)]
     .filter(Boolean)
     .join(" · ");

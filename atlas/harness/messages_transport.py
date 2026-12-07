@@ -6,8 +6,9 @@ import json
 import logging
 import sqlite3
 import time
-from collections.abc import AsyncGenerator, AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator, Callable
 from dataclasses import dataclass, replace
+from datetime import datetime
 from typing import Any, cast
 
 import anthropic
@@ -201,9 +202,11 @@ class MessagesTransport:
         budget: int,
         database: sqlite3.Connection | None,
         name: str,
+        clock: Callable[[], datetime],
     ) -> None:
         """`shape` is a Responses API transport of the same model, which writes the body this
-        one says again; `name` is the provider as the logs name it."""
+        one says again; `name` is the provider as the logs name it; `clock` stamps what a call
+        costs."""
         self.model = model
         self._client = client
         self._shape = shape
@@ -211,6 +214,7 @@ class MessagesTransport:
         self._budget = budget
         self._database = database
         self._name = name
+        self._clock = clock
 
     def usable_tokens(self, answer_tokens: int, reasoning_tokens: int) -> int:
         return self._budget - answer_tokens - reasoning_tokens
@@ -245,8 +249,16 @@ class MessagesTransport:
         tokens = input_tokens(request)
         if tokens > self.usable_tokens(request.answer_tokens, REASONING_HEADROOM_TOKENS):
             raise InputTooLarge(_TOO_LONG_FOR_USER)
-        reservation = allowances.reserve(0.0, profile=self._database)
-        traced = traces.begin(self._database, sent, model=self.model, now=time.time())  # noqa: TID251 - a Trace's times are the real clock's, as the Responses transport's
+        reservation = allowances.reserve(
+            0.0, profile=allowances.of_profile(self._database, self._clock)
+        )
+        traced = traces.begin(
+            self._database,
+            sent,
+            model=self.model,
+            now=time.time(),  # noqa: TID251 - a Trace's times are the real clock's, as the Responses transport's
+            runs_own=request.runs_own,
+        )
         reply = ModelReply(self.model, text="")
         thoughts: list[str] = []
         failure: tuple[int | None, str | None, str] | None = None

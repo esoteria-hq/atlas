@@ -350,6 +350,18 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
     expect(readFileSync(join(common, "config"), "utf8")).not.toContain("hooksPath");
   });
 
+  it("leaves no packed-refs.lock in the project, made in the box's throwaway view of the git folder, but a branch's lock in refs reaches it", () => {
+    const packedLock = join(common, "packed-refs.lock");
+    const branchLock = join(common, "refs", "heads", "main.lock");
+
+    const ran = boxed(`: > ${packedLock} && : > ${branchLock} && test -e ${packedLock}`);
+
+    expect(ran.status, ran.stderr).toBe(0);
+    expect(existsSync(packedLock)).toBe(false);
+    expect(existsSync(branchLock)).toBe(true);
+    rmSync(branchLock);
+  });
+
   it("reaches no daemon's socket in the user's session or home folder", () => {
     for (const path of socketPaths) {
       const ran = boxed(

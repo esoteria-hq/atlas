@@ -1,6 +1,5 @@
 """What Atlas knows over /ws."""
 
-import time
 from pathlib import Path
 
 from atlas.memory import log, your_voice
@@ -9,6 +8,7 @@ from atlas.store.db import connect
 from atlas.store.sessions import create_session
 from tests.api.memory_calls import call_memory, memory_file, write_entries
 from tests.api.rpc import Rpc
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI
 
 
@@ -260,9 +260,15 @@ def test_the_memory_tool_asks_for_each_fact_in_the_section_the_page_shows_it_in(
 
 
 def test_a_line_carried_into_the_new_sections_keeps_where_it_came_from(
-    rpc: Rpc, isolated_home: Path
+    rpc: Rpc, isolated_home: Path, clock: MovableClock
 ) -> None:
-    log.append("user", [("add", "Prefers: short replies.", None)], session_id=None, source="told")
+    log.append(
+        "user",
+        [("add", "Prefers: short replies.", None)],
+        at=clock().timestamp(),
+        session_id=None,
+        source="told",
+    )
     memory_file(isolated_home, "USER.md").parent.mkdir(parents=True, exist_ok=True)
     memory_file(isolated_home, "USER.md").write_text(
         "Dana covers the Nordics.\n§\nPrefers: short replies."
@@ -291,10 +297,13 @@ def test_a_line_carried_into_the_new_sections_keeps_where_it_came_from(
     assert [line["text"] for line in files["about"]["lines"]] == ["Dana covers the Nordics."]
 
 
-def test_what_compose_saved_reads_as_compose_s_as_what_atlas_did_says(rpc: Rpc) -> None:
+def test_what_compose_saved_reads_as_compose_s_as_what_atlas_did_says(
+    rpc: Rpc, clock: MovableClock
+) -> None:
+    now = clock().timestamp()
     with connect() as database:
-        create_session(database, "compose-1", source="compose", model="test", now=time.time())
-    log.append("user", [("add", "Prefers: bullet points.", None)], session_id="compose-1")
+        create_session(database, "compose-1", source="compose", model="test", now=now)
+    log.append("user", [("add", "Prefers: bullet points.", None)], at=now, session_id="compose-1")
 
     [learned] = rpc.call("memory.files")["learned"]["lines"]
     detail = [r for r in rpc.call("trail.list", {})["records"] if r["id"].startswith("memory:")]

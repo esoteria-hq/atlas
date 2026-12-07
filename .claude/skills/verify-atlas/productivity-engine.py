@@ -114,6 +114,8 @@ class Fixture:
         self.forget_hold: Hold | None = None
         self.brief_hold: Hold | None = None
         self.check_hold: Hold | None = None
+        # A card's rewrite held by `rewrite-held` until `release-rewrite`.
+        self.rewrite_hold: Hold | None = None
         # The Wake-up `item-run` holds mid-turn, released by `release-item-run`.
         self.item_hold: Hold | None = None
         self.forget_refused = False

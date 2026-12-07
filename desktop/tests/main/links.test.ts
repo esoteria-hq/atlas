@@ -1,7 +1,18 @@
 // Only web and mail links leave Atlas for the user's browser or mail app.
-import { describe, expect, it } from "vitest";
-import { isOutsideLink } from "../../src/main/links";
+import { describe, expect, it, vi } from "vitest";
 import { isDriveFileLink } from "../../src/shared/drive-file-links";
+
+const heard = new Map<string, (...args: unknown[]) => unknown>();
+
+vi.mock("electron", () => ({
+  ipcMain: {
+    handle: () => undefined,
+    on: (channel: string, listener: (...args: unknown[]) => unknown) =>
+      heard.set(channel, listener),
+  },
+}));
+
+const { answerLinks, isOutsideLink } = await import("../../src/main/links");
 
 describe("links that leave Atlas", () => {
   it("are web and mail links", () => {
@@ -14,6 +25,29 @@ describe("links that leave Atlas", () => {
     expect(isOutsideLink("file:///etc/passwd")).toBe(false);
     expect(isOutsideLink("javascript:alert(1)")).toBe(false);
     expect(isOutsideLink("atlas://settings")).toBe(false);
+  });
+
+  it("are all a window can have main open, however it asks", () => {
+    const opened: string[] = [];
+    answerLinks(async (url) => void opened.push(url));
+    const ask = (channel: string, url: string) => heard.get(channel)?.({}, url);
+
+    for (const url of [
+      "https://meet.example/globex",
+      "mailto:dana@keelmarine.com",
+      "file:///etc/passwd",
+      "javascript:alert(1)",
+      "atlas://settings",
+    ])
+      ask("atlas:open-link", url);
+    ask("atlas:open-drive-file", "https://docs.google.com/spreadsheets/d/sheet-1/edit");
+    ask("atlas:open-drive-file", "https://docs.google.com.lookalike.example/spreadsheets");
+
+    expect(opened).toEqual([
+      "https://meet.example/globex",
+      "mailto:dana@keelmarine.com",
+      "https://docs.google.com/spreadsheets/d/sheet-1/edit",
+    ]);
   });
 });
 

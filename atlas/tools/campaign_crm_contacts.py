@@ -16,7 +16,7 @@ from atlas.integrations.crm_types import CrmPerson
 from atlas.integrations.errors import ProviderError, may_have_done
 from atlas.store import campaign_crm, campaign_operations, tasks
 from atlas.store.connections import PROVIDER_NAMES
-from atlas.store.rolodex_pages import Refused
+from atlas.store.rolodex_pages import Refused, edit_day
 from atlas.store.rolodex_people import crm_account, crm_person, rep_addresses
 from atlas.tools.campaign_execution import displayed
 from atlas.tools.registry import JsonObject, ToolContext
@@ -205,6 +205,12 @@ def _link(record: object, word: str, address: str, reach: Reach, context: ToolCo
     }
     where = f"{PROVIDER_NAMES.get(reach.connection.provider, '')} {word} {record.id}".strip()
     try:
-        return crm_person(address, name=record.name, crm=crm, why=f"{where}: a campaign's contact")
+        return crm_person(
+            address,
+            name=record.name,
+            crm=crm,
+            why=f"{where}: a campaign's contact",
+            today=edit_day(context.clock().timestamp()),
+        )
     except Refused as refused:
         raise ValueError(f"The contact's Rolodex page wasn't linked: {refused}") from refused

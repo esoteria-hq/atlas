@@ -144,7 +144,7 @@ def test_who_said_a_heard_line_is_named_on_one_bounded_line_or_not_at_all() -> N
 
     [now_heard] = [each for each in heard.waiting() if each.id != before.id]
     for each in (before, now_heard):
-        heard.keep(each.id, kept_out=lambda _texts: None)
+        heard.keep(each.id, kept_out=lambda _texts: None, now=SAID_AT.timestamp())
 
     named = now_heard.said.heard_from or ""
     assert named.startswith("Dana Whitfield-") and named.endswith("…") and len(named) <= 100

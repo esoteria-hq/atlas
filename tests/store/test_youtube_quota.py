@@ -7,6 +7,7 @@ from contextlib import closing
 import pytest
 
 from atlas import paths
+from atlas.harness.wall_clock import utc_now
 from atlas.store import allowances, stuck_cards, task_suspension, tasks, youtube_quota
 from atlas.store.db import connect
 from tests.store.test_notifications import card_work
@@ -23,7 +24,9 @@ def test_a_run_refused_youtube_quota_finishes_its_turn_then_pauses() -> None:
     with closing(connect()) as database:
         work = card_work(database)
         database.execute("UPDATE tasks SET lease_until=? WHERE id=?", (time.time() + 60, work.id))
-        token = allowances.execution_allowance.set(allowances.ExecutionAllowance(database, work.id))
+        token = allowances.execution_allowance.set(
+            allowances.ExecutionAllowance(database, work.id, utc_now)
+        )
         try:
             youtube_quota.reserve(database, "sales", "search", time.time())
             with pytest.raises(allowances.AllowanceExceeded):

@@ -174,6 +174,33 @@ describe("the cloud computer's ask", () => {
     expect(keysOf(ask)).toEqual(["Skip", "I'm done", "Take over"]);
   });
 
+  it("after a reload, its ask stays history until the engine says the computer's stage", async () => {
+    const { engine, run } = await askedFor("Open Sales Navigator", "Sign in to LinkedIn");
+    engine.title(run.sessionId, "Sales Navigator");
+    const held: (() => void)[] = [];
+    const readState = engine.handlers["screen.state"];
+    engine.handlers["screen.state"] = (params, exchange) =>
+      void held.push(() => readState(params, exchange));
+    const readEndings = engine.handlers["screen.endings"];
+    engine.handlers["screen.endings"] = (params, exchange) =>
+      void held.push(() => readEndings(params, exchange));
+
+    cleanup();
+    await openMainWindow({ engine });
+    await openFromRail("Sales Navigator");
+    await within(sessionLog()).findByText("Open Sales Navigator");
+    await waitFor(() => expect(held.length).toBeGreaterThan(0));
+
+    expect(
+      within(sessionLog()).queryByRole("region", { name: "Atlas needs you to sign in" }),
+    ).toBeNull();
+    await engineDoes(() => held.forEach((answer) => answer()));
+    const ask = await within(sessionLog()).findByRole("region", {
+      name: "Atlas needs you to sign in",
+    });
+    expect(keysOf(ask)).toEqual(["Skip", "I'm done", "Take over"]);
+  });
+
   it("closing the Screen after Take over settles it as Closed, and Open computer shows it again", async () => {
     const { user, engine } = await askedFor("Open Sales Navigator", "Sign in to LinkedIn");
     const ask = within(sessionLog()).getByRole("region", { name: "Atlas needs you to sign in" });

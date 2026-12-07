@@ -249,5 +249,5 @@ it("heads an open piece with Ask about this, which puts focus in the box that as
   await waitFor(() => expect(sentIn(engine, "chat-q4")).toContain("which deal decides it?"));
   expect(within(details()).getByText("Made by Atlas from")).toBeVisible();
   expect(await within(details()).findByText("Will you hit the quarter")).toBeVisible();
-  expect(within(details()).getByText(pastWhenOf(at * 1000))).toBeVisible();
+  expect(within(details()).getByText(pastWhenOf(at * 1000, new Date()))).toBeVisible();
 });

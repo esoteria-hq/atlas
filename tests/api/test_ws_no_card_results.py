@@ -1,6 +1,5 @@
 """Work that ran with no card says what allowed it, over /ws with a scripted reviewer."""
 
-from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -154,12 +153,12 @@ def test_allow_once_on_an_auto_review_card_is_one_receipt_on_the_users_yes(
 def test_unseen_results_are_filtered_before_paging_and_leave_after_seen(
     fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
 ) -> None:
-    clock.now = datetime.now(UTC)
     _chat(fake_openai, rpc, _send_now(), text="Send the follow-up to Sam")
     [sent] = _did(rpc)
     log.append(
         "memory",
         [("add", f"Business fact {i}", None) for i in range(55)],
+        at=clock().timestamp(),
         session_id=None,
     )
 

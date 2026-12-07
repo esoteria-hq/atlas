@@ -24,7 +24,7 @@ from cloud_computer.contracts_coding import (
 )
 from cloud_computer.files import Artifact, Conflict, FileRefusal, NoSuchFile
 from cloud_computer.own_agents import Line, Outcome, Program, Shown, events, inbox_file, lines
-from cloud_computer.terminal import LONGEST, Terminal
+from cloud_computer.terminal import LONGEST_MANAGED_SECONDS, Terminal
 from cloud_computer.workspaces import Workspaces
 
 _LOG_TAIL = 600
@@ -79,7 +79,8 @@ class OwnAgentJobs:
             try:
                 before = await self._receipts.prepare(record)
             except FileRefusal as refused:
-                await self._ended(record, "failed", error=str(refused))
+                async with self._lock(request.job_id):
+                    await self._ended(record, "failed", error=str(refused))
                 return
             async with self._lock(request.job_id):
                 record = self._receipts.loaded(request.job_id)
@@ -231,7 +232,7 @@ class OwnAgentJobs:
                 timeout=3600,
                 secrets=secrets,
             ),
-            LONGEST,
+            LONGEST_MANAGED_SECONDS,
             coding_job=True,
         )
         return True

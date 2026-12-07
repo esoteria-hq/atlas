@@ -19,7 +19,7 @@ from cloud_computer.browser_startup import ReadySession
 from cloud_computer.credentials import SENSITIVE_ELEMENT, refuse_filled_credentials
 from cloud_computer.human_input import resting_on
 from cloud_computer.page_calls import call_on, evaluate
-from cloud_computer.pointer_events import REAIMS, Pointer, click_sequence
+from cloud_computer.pointer_events import MOST_REAIMS, Pointer, click_sequence
 
 # Coordinates belong only to an uncovered endpoint in the main page and every shadow root.
 CENTRE = """function(scroll) {
@@ -156,7 +156,7 @@ async def glide_onto(session: ReadySession, node: EnhancedDOMTreeNode) -> Reach:
     async def centre(scroll: str) -> str:
         return await call_on(session, node.backend_node_id, CENTRE, scroll)
 
-    reach = await _glide_to_centre(centre, cdp.cdp_client, cdp.session_id, follow=REAIMS)
+    reach = await _glide_to_centre(centre, cdp.cdp_client, cdp.session_id, follow=MOST_REAIMS)
     if reach == "unreachable" and await call_on(session, node.backend_node_id, _FRAMED) != "framed":
         return "lost"
     return reach

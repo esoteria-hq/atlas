@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from cloud_computer.sign_ins import Changes, Cookie, SignIns, cookie_key
+from cloud_computer.sign_ins import Changes, Cookie, CookieAt, SignIns, cookie_key
 
 DAY = 86400.0
 
@@ -20,9 +20,9 @@ def _cookie(name: str, value: str, *, session: bool = False) -> Cookie:
 
 def _values(store: SignIns) -> dict[str, str]:
     return {
-        cookie["name"]: cookie["value"]
-        for cookie, _ in store.saved().cookies.values()
-        if cookie is not None
+        stored.cookie["name"]: stored.cookie["value"]
+        for stored in store.saved().cookies.values()
+        if stored.cookie is not None
     }
 
 
@@ -32,15 +32,17 @@ def test_writes_given_up_on_part_way_still_land_whole_and_in_order(tmp_path: Pat
         for value in range(40):
             cookie = _cookie("session", str(value))
             key = cookie_key(cookie)
-            seen = store.saved().cookies.get(key, (None, 0))[1]
-            writing = asyncio.create_task(store.write_back(Changes(cookies={key: (cookie, seen)})))
+            seen = store.saved().cookies.get(key, CookieAt(None, 0)).revision
+            writing = asyncio.create_task(
+                store.write_back(Changes(cookies={key: CookieAt(cookie, seen)}))
+            )
             for _ in range(value % 4):
                 await asyncio.sleep(0)
             writing.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await writing
             other = _cookie(f"other-{value}", "kept")
-            await store.write_back(Changes(cookies={cookie_key(other): (other, 0)}))
+            await store.write_back(Changes(cookies={cookie_key(other): CookieAt(other, 0)}))
         return store
 
     written = asyncio.run(write_and_give_up())

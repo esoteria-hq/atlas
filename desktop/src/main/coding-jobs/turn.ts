@@ -12,7 +12,7 @@ import type {
 import type { Identity } from "./box";
 import type { OpenCodeServer, PromptFile } from "./opencode";
 import type { Line, Outcome, Shown } from "./programs";
-import type { SideCopy } from "./side-copy";
+import type { SideCopy, TurnLocks } from "./side-copy";
 
 /** What a job keeps in its folder (`job.json`). */
 export interface Kept {
@@ -49,6 +49,10 @@ export interface Kept {
   identity?: Identity | null;
   /** Turns taken, each with its prompt in `turn-<n>.txt`. */
   turns: number;
+  /** The ref locks in its project's git folder as its running turn started, kept here, where its
+   * box can't write, so the ones the turn left are removed as it ends, or as Atlas starts again
+   * when Atlas quit while it ran; none while no turn runs. */
+  turn_locks?: TurnLocks;
   /** The branch its copy was on as its last turn ended (`ended-on.ts`), which Atlas pushes and a
    * cleared-away side copy is made on again; the Work branch until a turn ended. */
   branch?: string;
@@ -62,6 +66,9 @@ export interface Kept {
   /** The commit Atlas last pushed that branch at, which its next push leases on; a job kept before
    * this was recorded pushes it as a branch new to Atlas. */
   pushed_commit?: string | null;
+  /** The files in its repository's `atlas-artifacts/` its turns' summaries named, in the order
+   * they first did; none until its first turn ends. */
+  named?: string[];
   end: CodingJobOnTheMac | null;
   told: boolean;
 }

@@ -33,6 +33,7 @@ import {
 import { firstFillLine, introAsk, stoppedLine } from "./rolodex-words";
 import { WithinReach } from "./WithinReach";
 import { after } from "../../lib/timers";
+import { useNow } from "../../lib/use-now";
 
 const FIND_SETTLES_MS = 250;
 
@@ -70,8 +71,7 @@ export function RolodexPage() {
   useScreenMeta({ crumbs: [["Rolodex"]] });
   const place = usePlace();
   const list = useRolodexList(LIST_OF[place.tab]);
-  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
-  const now = new Date().getTime();
+  const now = useNow(60_000);
   const first = list.data?.pages[0];
   const zone = useRepZone();
   const filling = firstFillLine(first?.first_fill ?? NOT_BEGUN, now, zone);

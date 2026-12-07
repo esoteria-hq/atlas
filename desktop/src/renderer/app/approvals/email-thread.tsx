@@ -6,11 +6,13 @@ import { type EngineClient, reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
 import { cn } from "../../lib/utils";
 import { whenOf } from "../../lib/time";
+import { useMinute } from "../../lib/use-now";
 
 export function ReplyingTo({ cardId, answered }: { cardId: string; answered: EmailReplyingTo }) {
   const [open, setOpen] = useState(false);
   const many = (answered.messages ?? 1) > 1;
   const whose = answered.mine ? "your" : "their";
+  const now = useMinute();
   const engine = useEngine();
   const queries = useQueryClient();
   // Read ahead, never kept on this computer (docs/adr/2026-10-24-the-desktop-keeps-a-page-copy.md).
@@ -35,7 +37,7 @@ export function ReplyingTo({ cardId, answered }: { cardId: string; answered: Ema
         {answered.date && (
           <>
             {" "}
-            <span>· {whenSent(answered.date)}</span>
+            <span>· {whenSent(answered.date, now)}</span>
           </>
         )}
       </p>
@@ -131,6 +133,7 @@ function InThread({
   opensAtFirst: boolean;
 }) {
   const [open, setOpen] = useState(opensAtFirst);
+  const now = useMinute();
   const who = message.draft ? "Your unsent draft" : message.mine ? "You" : nameOf(message.sender);
   return (
     <div
@@ -142,13 +145,13 @@ function InThread({
       <button
         type="button"
         aria-expanded={open}
-        aria-label={`${who}, ${whenSent(message.date)}`}
+        aria-label={`${who}, ${whenSent(message.date, now)}`}
         onClick={() => setOpen(!open)}
         className="flex min-w-0 items-baseline gap-2 text-left focus-visible:outline-none"
       >
         <b className="flex-none font-medium text-ink-2">{who}</b>
         <span className="min-w-0 flex-1 truncate text-ink-3">{open ? "" : message.preview}</span>
-        <span className="flex-none text-ink-3">{whenSent(message.date)}</span>
+        <span className="flex-none text-ink-3">{whenSent(message.date, now)}</span>
       </button>
       {open && (
         <WholeEmail
@@ -269,7 +272,7 @@ function nameOf(sender: string): string {
   return named?.[1] ?? sender.replace(/[<>]/g, "").trim();
 }
 
-function whenSent(date: string): string {
+function whenSent(date: string, now: Date): string {
   const at = new Date(date);
-  return Number.isNaN(at.getTime()) ? date : whenOf(at);
+  return Number.isNaN(at.getTime()) ? date : whenOf(at, now);
 }

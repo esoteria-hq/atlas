@@ -5,6 +5,7 @@ import json
 from collections.abc import Iterator
 from contextlib import closing
 from dataclasses import replace
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -25,10 +26,11 @@ from atlas.harness.auto_review import (
 )
 from atlas.harness.openai_transport import OpenAITransport
 from atlas.proactive.trace_spans import Labels, run_spans
-from atlas.store import runs, traces
+from atlas.store import run_marks, runs, traces
 from atlas.store.db import connect
 from atlas.store.sessions import DisplayMetadata, Message, create_session
 from atlas.store.sessions import ToolCall as ToolCallMade
+from atlas.store.usage import Usage
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 from tests.fakes.side_calls import is_auto_review_call
 from tests.outside_words import words
@@ -502,6 +504,28 @@ async def test_a_failed_review_shows_in_the_trace_as_failed(
     assert json.loads(review.output)["decision"] == "REVIEW_FAILED"
 
 
+async def test_a_review_cut_at_its_time_limit_does_not_mark_its_run_corrected(
+    fake_openai: FakeOpenAI, running: runs.Running
+) -> None:
+    fake_openai.reply(Hold(), answer(), when=is_auto_review_call)
+    excerpt = Excerpt(user_messages=("Send it",), question_answers=(), atlas_messages=())
+
+    await auto_review.check(
+        reviewer_on(fake_openai, running.database, timeout_seconds=0.2),
+        SEND_TO_SAM,
+        excerpt,
+        NO_RULES,
+    )
+    runs.end(running.database, running.id, ending="answered", detail=None, usage=Usage(), now=2)
+    run = runs.find(running.database, running.id)
+    assert run is not None
+    run_marks.flag(running.database, run, now=2)
+
+    [call] = traces.calls(running.database, running.id)
+    assert call.status == "cut"
+    assert run_marks.marks_of(running.database, running.id) == {}
+
+
 async def test_a_routines_run_names_the_firing_routine_and_invoked_skills_go_with_it(
     fake_openai: FakeOpenAI, database: Any
 ) -> None:
@@ -578,6 +602,20 @@ def test_the_reviewer_runs_on_its_own_config_line(fake_openai: FakeOpenAI, datab
     assert (named.model, named.effort) == ("deepseek-flash", "low")
     assert (made.transport.model, made.effort) == ("deepseek-flash", "low")
     assert (made.timeout_seconds, made.tries) == (15.0, 1)
+
+
+async def test_the_reviewers_model_call_is_held_at_the_engines_time(
+    fake_openai: FakeOpenAI, database: Any
+) -> None:
+    engine_time = datetime(2026, 11, 1, 12, tzinfo=UTC)
+    fake_openai.reply(answer(), when=is_auto_review_call)
+    excerpt = Excerpt(user_messages=("Email Sam the deck",), question_answers=(), atlas_messages=())
+    made = auto_review.reviewer(fake_openai.client(), database, clock=lambda: engine_time)
+
+    await auto_review.check(made, SEND_TO_SAM, excerpt, NO_RULES)
+
+    [created] = database.execute("SELECT created_at FROM call_allowances").fetchone()
+    assert created == engine_time.timestamp()
 
 
 def test_without_its_own_line_the_reviewer_runs_on_the_model_at_low_effort() -> None:

@@ -72,13 +72,21 @@ import { OpenCodeDown } from "./opencode";
 import { relayAddress } from "./relay";
 import { ownSession, saidSince, tellOwn } from "./own-agent-turns";
 import { jsonLines, PROGRAMS, quoted } from "./programs";
-import { commitsIn, type GitRead, progressIn } from "./progress";
+import { commitsIn, type GitRead, namedIn, progressIn, savedArtifacts } from "./progress";
 import { collected, pushWorkBranch, workRange } from "./push";
 import { clearDoneSideCopies, removeJob } from "./clear-away";
 import { endedOn } from "./ended-on";
+import { leftLocks, SWEEP_TIMES, type SweepTimes } from "./left-locks";
 import { readPullRequest } from "./pull-request";
 import { makeRepository } from "./clone";
-import { chooseSideCopy, clearLinks, makeSideCopy, projectGit, publishSideCopy } from "./side-copy";
+import {
+  chooseSideCopy,
+  clearLinks,
+  gitLocksNow,
+  makeSideCopy,
+  projectGit,
+  publishSideCopy,
+} from "./side-copy";
 import { fromRepository, newest, openCodeEntries } from "./transcript";
 import {
   type Ask,
@@ -128,6 +136,8 @@ export interface CodingJobPorts {
   /** The engine's address this app reaches (client.json's `server_url`), which a model relay
    * named by its path alone is read against (`relayAddress`). */
   engine?: () => string | null;
+  /** How long the sweep of the locks a turn left waits: `SWEEP_TIMES` unless given. */
+  sweep?: SweepTimes;
   ended(job: CodingJobOnTheMac): void;
 }
 
@@ -262,8 +272,8 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
         join(folderOf(kept.job_id), REPOSITORY),
         await boxEnvOf(kept),
       );
-  const progressOf = (kept: Kept, summary: string | null) =>
-    progressIn(readerOf(kept), join(folderOf(kept.job_id), REPOSITORY), kept.start, summary, shown);
+  const progressOf = (kept: Kept, named: readonly string[] | null) =>
+    progressIn(readerOf(kept), join(folderOf(kept.job_id), REPOSITORY), kept.start, named, shown);
 
   const report = async (kept: Kept, restarted = false): Promise<CodingJobOnTheMac> => {
     if (kept.end && !live.has(kept.job_id)) return { ...kept.end, restarted };
@@ -285,11 +295,17 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     const transcript = join(folder, "transcript.jsonl");
     const events = join(folder, "events.jsonl");
     if (existsSync(events)) copyFileSync(events, transcript);
+    // An end that never reached its turn's close (Atlas quit, a fault) still shows the pictures
+    // earlier turns named that are still saved.
+    const remembered = kept.named?.length
+      ? savedArtifacts(join(folder, REPOSITORY), kept.named, shown)
+      : [];
     kept.end = {
       job_id: kept.job_id,
       folder: shown(folder),
       branch: kept.branch ?? kept.work_branch,
       transcript: existsSync(transcript) ? shown(transcript) : null,
+      ...(remembered.length > 0 ? { artifacts: remembered } : {}),
       ...end,
     };
     kept.told = false;
@@ -300,6 +316,13 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     if (tell) ports.ended(kept.end);
     letIn();
   };
+
+  const turnLocks = leftLocks({
+    current: (jobId) => live.get(jobId)?.kept ?? read(jobId),
+    keep,
+    working: (jobId) => live.has(jobId),
+    times: ports.sweep ?? SWEEP_TIMES,
+  });
 
   const keepMessages = (jobId: string, messages: Record<string, unknown>[]) => {
     if (messages.length === 0) return;
@@ -456,6 +479,12 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       });
     }
     for (let ask = first; ;) {
+      // Locks an earlier turn left that are still waiting keep that turn's start, so this turn's
+      // end sweeps them too.
+      if (kept.project && !kept.turn_locks) {
+        kept.turn_locks = await gitLocksNow(kept.project.common);
+        keep(kept);
+      }
       const outcome =
         kept.agent === "atlas"
           ? await served(turns, kept, state, binary, take(kept, ask))
@@ -463,10 +492,13 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       // What its turn left working outside its process group ends with the turn.
       await strays?.stop(placesOf(kept.job_id));
       if (kept.project) clearLinks(kept.project);
+      await turnLocks.clear(kept);
       kept.branch = await endedOn(run, kept, folderOf(kept.job_id));
       const commits = await commitsOf(kept, kept.branch);
       const ended = state.halted === null ? outcome : { ...outcome, ...HALTS[state.halted] };
-      const progress = await progressOf(kept, outcome.summary);
+      const repository = join(folderOf(kept.job_id), REPOSITORY);
+      kept.named = namedIn(repository, outcome.summary, kept.named ?? []);
+      const progress = await progressOf(kept, kept.named);
       const published =
         ended.state === "done" && state.pending.length === 0
           ? await publish(kept, kept.branch, commits, outcome.summary)
@@ -548,9 +580,12 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
   if (existsSync(root)) {
     for (const name of readdirSync(root)) {
       const kept = read(name);
-      if (!kept || kept.end) continue;
-      if (kept.project) clearLinks(kept.project);
-      finish(kept, { state: "failed", error: QUIT }, false);
+      if (!kept) continue;
+      if (!kept.end) {
+        if (kept.project) clearLinks(kept.project);
+        finish(kept, { state: "failed", error: QUIT }, false);
+      }
+      void turnLocks.clear(kept);
     }
   }
 
@@ -715,6 +750,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     },
     busy: () => live.size > 0,
     stopAll: () => {
+      turnLocks.stop();
       for (const state of live.values()) {
         state.halted ??= "quit";
         const pid = state.child?.pid;

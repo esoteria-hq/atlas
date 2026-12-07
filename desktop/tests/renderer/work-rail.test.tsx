@@ -1,7 +1,7 @@
 // The rail's pages: the day and the records, groups a screen reader hears, with the Work row
 // between them and the work areas it shows or hides under it (its own tests are
 // rail-menus.test.tsx); the rail's fade, its fold and its pinned head and foot.
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SHORT_OPEN_ROWS } from "../../src/renderer/app/shell/Rail";
 import { bringClear, FadeScroll } from "../../src/renderer/components/fade-scroll";
@@ -177,6 +177,38 @@ it("gives the home key's ring the tile's corners on the folded rail only", async
 // jsdom draws no layout, so each box is stubbed: a box and its rows, whose tops move up as it
 // scrolls.
 type Row = readonly [HTMLElement, number, number];
+/** A window whose width the test changes, telling each media query that changed with it. */
+function resizableWindow(px: number) {
+  let width = px;
+  const fits = (query: string) =>
+    query.split(" and ").every((part) => {
+      const [, kind, value] = /\((min|max)-width:\s*(\d+)px\)/.exec(part) ?? [];
+      return kind === "min"
+        ? width >= Number(value)
+        : kind === "max"
+          ? width <= Number(value)
+          : false;
+    });
+  const told = new Map<string, Set<() => void>>();
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    get matches() {
+      return fits(query);
+    },
+    addEventListener: (_: string, heard: () => void) => {
+      told.set(query, (told.get(query) ?? new Set()).add(heard));
+    },
+    removeEventListener: (_: string, heard: () => void) => told.get(query)?.delete(heard),
+  }));
+  return {
+    resize(next: number) {
+      const before = new Map([...told.keys()].map((query) => [query, fits(query)]));
+      width = next;
+      for (const [query, heard] of told)
+        if (fits(query) !== before.get(query)) for (const tell of heard) tell();
+    },
+  };
+}
+
 const rect = (top: number, bottom: number) =>
   ({ top, bottom, height: bottom - top, left: 0, right: 64, width: 64, x: 0, y: top }) as DOMRect;
 function stubBoxes(
@@ -613,6 +645,16 @@ it("draws a count whole or not at all: a fading row's count is not drawn", async
 describe("the fold (10.21 G1 to G6)", () => {
   const foldKey = () => rail().querySelector<HTMLElement>("[data-rail-fold-key]");
   const shield = () => document.querySelector("[data-rail-fold-shield]");
+  /** What a press at (x, y) lands on: the shield where it is drawn, fixed over the rail, or else
+   * `below`, the key now drawn there. */
+  const pressedAt = (x: number, y: number, below: HTMLElement): HTMLElement => {
+    const kept = shield();
+    if (!(kept instanceof HTMLElement)) return below;
+    const px = (side: string) => Number.parseFloat(kept.style.getPropertyValue(side));
+    const across = x >= px("left") && x <= px("left") + px("width");
+    const down = y >= px("top") && y <= px("top") + px("height");
+    return across && down ? kept : below;
+  };
 
   it("folded rows carry the open rows' heights", async () => {
     const { user } = await openMainWindow({ engine: new FakeEngine() });
@@ -663,6 +705,43 @@ describe("the fold (10.21 G1 to G6)", () => {
     expect(kept).toHaveClass("no-drag", "fixed", "z-60");
     fireEvent.pointerLeave(kept as Element);
     expect(shield()).toBeNull();
+  });
+
+  it("folds by the window's width with the fold key focused: focus on the key in its new place, both ways", async () => {
+    const shown = resizableWindow(1200);
+    await openMainWindow({ engine: new FakeEngine() });
+    for (const [width, now] of [
+      [900, "Expand sidebar"],
+      [1200, "Collapse sidebar"],
+    ] as const) {
+      foldKey()?.focus();
+      act(() => shown.resize(width));
+      expect(foldKey()).toHaveAccessibleName(now);
+      await waitFor(() => expect(document.activeElement).toBe(foldKey()));
+    }
+  });
+
+  it("a second press where the key was drawn presses nothing: the rail stays folded, the page and focus stay", async () => {
+    const { user } = await openMainWindow({ engine: new FakeEngine() });
+    await user.click(within(rail()).getByRole("button", { name: "Routines" }));
+    const key = within(rail()).getByRole("button", { name: "Collapse sidebar" });
+    vi.spyOn(key, "getBoundingClientRect").mockReturnValue(rect(12, 40));
+    await user.click(key);
+    const focused = document.activeElement;
+    const atlasHome = within(rail()).getByRole("button", { name: "Atlas home" });
+
+    const [x, y] = [32, 26];
+    await user.pointer([
+      { coords: { clientX: x, clientY: y }, target: pressedAt(x, y, atlasHome) },
+      { keys: "[MouseLeft]" },
+    ]);
+
+    expect(foldKey()).toHaveAccessibleName("Expand sidebar");
+    expect(within(rail()).getByRole("button", { name: "Routines" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(document.activeElement).toBe(focused);
   });
 
   it("drops the shield once the pointer moves outside its box, though it never came over it", async () => {

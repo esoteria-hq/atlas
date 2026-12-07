@@ -1,6 +1,7 @@
 """Routing scorers reject detours and the evaluation drives public chat events."""
 
 import importlib.util
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -159,6 +160,65 @@ def test_routing_eval_follows_delegated_work_to_its_reported_answer(
         "A subagent is multiplying.",
         "17 times 19 is 323.",
     ]
+
+
+def test_the_steps_scored_are_the_first_turns_not_the_reported_answers(
+    fake_openai: FakeOpenAI,
+) -> None:
+    child_reply = Hold()
+    run = module("run")
+    record = run.recorded_steps
+
+    def steps_then_child_replies(session_id: str) -> list[Json]:
+        steps = record(session_id)
+        child_reply.release()
+        return steps
+
+    run.recorded_steps = steps_then_child_replies
+    late_child = threading.Timer(2, child_reply.release)
+
+    def child(body: Json) -> bool:
+        return "Your assignment:" in prompt_sent(body)
+
+    def parent(body: Json) -> bool:
+        return not child(body) and not is_side_call(body)
+
+    def progress(body: Json) -> bool:
+        if not parent(body) or not any(
+            item.get("type") == "function_call_output" and item.get("call_id") == "multiply"
+            for item in conversation(body)
+        ):
+            return False
+        late_child.start()
+        return True
+
+    fake_openai.reply(
+        ToolCall(
+            "Task",
+            {
+                "subagent_type": "executor",
+                "description": "Multiply",
+                "prompt": "Multiply 17 by 19 and bring back the product.",
+            },
+            call_id="multiply",
+        ),
+        when=parent,
+    )
+    fake_openai.reply("A subagent is multiplying.", when=progress)
+    fake_openai.reply(child_reply, "323", when=child)
+    fake_openai.reply(tell("17 times 19 is 323."), when=parent)
+
+    try:
+        press = run.run_case(
+            "gpt-6-luna",
+            {"instruction": "Have a subagent multiply 17 by 19"},
+            openai=fake_openai.client(),
+        )
+    finally:
+        late_child.cancel()
+
+    assert press.answer == "17 times 19 is 323."
+    assert [name for name, _ in press.tool_calls] == ["Task"]
 
 
 def test_a_lookup_atlas_does_itself_before_assigning_the_next_step_counts_as_chained() -> None:
