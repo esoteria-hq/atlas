@@ -20,4 +20,10 @@ The service key, the Pydantic contracts, the route table (`routes.py`) and the g
   engine parses by hand. Changing a route or a contract means running `uv run python -m
   cloud_computer.wire` and committing `wire.json` (`tests/test_wire.py` fails when it is stale).
 
+- Every HTTP answer, a refusal included, names the Atlas release the service comes from in
+  `x-atlas-cloud-computer-version` (`release_version.py`, the version in `pyproject.toml`, kept
+  equal to the engine's), and `wire.json` names that header for the engine. The engine refuses
+  answers from a cloud computer older than the first public release, 0.1.10; one that names no
+  version is from 0.1.10 or before.
+
 - `/tasks/stop` revokes an execution; `/tasks/delete` permanently tombstones it, stops commands, closes its display, deletes task folders and releases its Take over holds. Both are idempotent; task deletion cannot be undone by a stale claim.

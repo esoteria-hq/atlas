@@ -16,7 +16,7 @@ from pydantic import SecretStr
 
 from atlas import config
 from atlas.bearer import RunsOn
-from atlas.credential_values import remember
+from atlas.credential_values import SHORTEST_MASKED, remember
 from atlas.model_providers import (
     AddressRefused,
     PromptSize,
@@ -33,7 +33,7 @@ type PlanKey = RunsOn
 type ModelUse = Literal["atlas-key", "own-key", "needs-key", "key-refused"]
 type SubscriptionName = Literal["claude", "chatgpt"]
 
-LEAST_KEY = 8
+LEAST_KEY = SHORTEST_MASKED
 MOST_KEY = 4096
 MOST_MODEL = 200
 # The shortest token kept from `claude setup-token`, which prints one of over a hundred characters.

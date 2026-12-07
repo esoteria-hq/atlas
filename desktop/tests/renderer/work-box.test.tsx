@@ -1,6 +1,10 @@
-// The area box.
+// The area box: each area's grey words word for word; `Anything` sends the words alone; a chosen
+// starter sends its words then the user's; Escape returns the key to `Anything`; out of reach the
+// box waits with its line; the keycaps step aside while a card is lit; a starter that acts in
+// another app fills the box and starts nothing until Return, which sends its sentence once.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { AREAS } from "../../src/renderer/app/work/areas";
 import type { FakeEngine } from "./fake-engine";
 import { connectionView } from "./fake-connections";
 import { railTo, signIn } from "./open-main-window";
@@ -23,6 +27,13 @@ const said = (engine: FakeEngine) =>
   engine.requests.flatMap((request) =>
     request.method === "prompt.submit" ? [(request.params as { text: string }).text] : [],
   );
+/** Where each chat the window opened said it was started from, without its request key. */
+const created = (engine: FakeEngine) =>
+  engine.requests.flatMap(({ method, params }) => {
+    if (method !== "session.create") return [];
+    const { request_key: _key, ...from } = params as Record<string, unknown>;
+    return [from];
+  });
 
 it("prints each area's grey words, word for word", async () => {
   const engine = engineWith();
@@ -65,6 +76,19 @@ it("sends a chosen starter's words then the user's, and Escape returns the key t
   await user.click(await within(main()).findByRole("button", { name: "People to sell to" }));
   await user.type(box(), "CFOs at mid-size manufacturers{Enter}");
   await waitFor(() => expect(said(engine)).toEqual(["Find me CFOs at mid-size manufacturers"]));
+});
+
+it("tells Atlas a chat started here is the area's, with the starter that began it", async () => {
+  const engine = engineWith();
+  const { user } = await open(engine, "Sales");
+  await user.click(box());
+  await user.type(box(), "Who should I call today?{Enter}");
+  await waitFor(() => expect(said(engine)).toHaveLength(1));
+  await railTo(user, "Sales");
+  await user.click(await within(main()).findByRole("button", { name: "People to sell to" }));
+  await user.type(box(), "CFOs at mid-size manufacturers{Enter}");
+  await waitFor(() => expect(said(engine)).toHaveLength(2));
+  expect(created(engine)).toEqual([{ area: "sales" }, { area: "sales", starter: "prospecting" }]);
 });
 
 it("chooses an unfinished starter from the start key's menu", async () => {
@@ -170,4 +194,39 @@ it("says what its keys do at rest: Hold, the keys, and say it", async () => {
   expect(printed).toBeVisible();
   expect(printed).toHaveAttribute("aria-hidden", "true");
   expect(within(form).getByText("and speak, or type and press Return")).toBeInTheDocument();
+});
+
+const SKILL_IDS = new Set(
+  AREAS.flatMap((area) => area.starters.flatMap((one) => [one.id, one.skill])),
+);
+const HYPHENATED = new RegExp([...SKILL_IDS].filter((id) => id.includes("-")).join("|"));
+/** Whether `value` holds a skill id: whole, as a key's part (`starter:<id>`), or, for an id no
+ * title could say as a word (`cold-outreach`), anywhere. */
+const holdsSkillId = (value: string) =>
+  value.split(/[:/]/).some((part) => SKILL_IDS.has(part)) || HYPHENATED.test(value);
+/** Every attribute or text in `root` that holds a starter's skill id. */
+const skillIdsIn = (root: Element): string[] =>
+  [root, ...root.querySelectorAll("*")].flatMap((element) =>
+    [
+      ...[...element.attributes].map((attribute) => [attribute.name, attribute.value]),
+      ...[...element.childNodes].flatMap((node) =>
+        node.nodeType === Node.TEXT_NODE ? [["text", node.textContent ?? ""]] : [],
+      ),
+    ].flatMap(([name, value]) => (holdsSkillId(value ?? "") ? [`${name}=${value}`] : [])),
+  );
+
+it("puts no starter's skill id in an area page's DOM, its tiles and start key's menu included", async () => {
+  const engine = engineWith();
+  const { user } = await open(engine, "Sales");
+  for (const label of ["Sales", "Marketing", "Finance", "Operations"]) {
+    await railTo(user, label);
+    await screen.findByRole("heading", { level: 1, name: label });
+    await waitFor(() => expect(startKey()).toBeEnabled());
+    expect(document.querySelectorAll("[data-starter-tile]").length).toBeGreaterThan(0);
+    await user.click(startKey());
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getAllByRole("menuitemradio").length).toBeGreaterThan(1);
+    expect(skillIdsIn(document.body)).toEqual([]);
+    await user.keyboard("{Escape}");
+  }
 });

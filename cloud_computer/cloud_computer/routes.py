@@ -414,4 +414,5 @@ REFUSALS: tuple[type[BaseModel], ...] = (
     c.Busy,
     c.BrowserSurfaceRefusal,
     c.FilledFieldsRefusal,
+    c.NameTakenRefusal,
 )

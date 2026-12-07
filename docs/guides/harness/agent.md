@@ -2,8 +2,7 @@
 
 The harness's public face: `Agent(...)`, `Agent.run(...)`, `Run.events` and its events, `request_guard`, and edit and regenerate. Moved from `atlas/harness/AGENTS.md`.
 
-- **Public face.** `Agent(connection, openai, language_model=, profile=, clock=, on_title=,
-  providers=, devices=, cloud_computer=, web=, blitz=, transcriber=, after_run=)` (`providers`,
+- **Public face.** `Agent(...)` (its parameters are `Agent.__init__`'s; `providers`,
   `devices`, `cloud_computer`, `web`, `blitz` and `transcriber` pass through to every tool call untouched,
   with the run's `trigger`;
   `after_run(session_id)` is awaited when each run ends, however it ends, Compose's included,
@@ -14,8 +13,7 @@ The harness's public face: `Agent(...)`, `Agent.run(...)`, `Run.events` and its 
   `media_lines.py`; paths compare in the one spelling published files record,
   `published_files.normal_path`, and a name retyped but for case and separators is the one
   published file in that folder it fits, as the desktop's card shows it) and
-  `Agent.run(session_id, text, trigger=, toolset=, truncate_before=None, instructions=None,
-  model_text=None, pictures=()) -> Run` (`model_text`: what the model reads in place of `text`,
+  `Agent.run(...) -> Run` (`model_text`: what the model reads in place of `text`,
   which is still what the user's message stores and shows; Compose frames the user's words with
   the screen. `pictures`, already prepared by the caller (`atlas.pictures.prepared`), go after
   it as input images through `RunContext.pictures` and `Message.pictures`, on that run's calls

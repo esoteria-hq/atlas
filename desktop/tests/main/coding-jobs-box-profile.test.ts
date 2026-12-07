@@ -2,7 +2,7 @@
 // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import { describe, expect, it } from "vitest";
 import type { MacCodingAgent } from "../../src/contract/generated";
-import { jobBoxProfile } from "../../src/main/coding-jobs/box";
+import { jobBoxProfile, macJobBox } from "../../src/main/coding-jobs/box";
 
 describe("a coding job's box profile", () => {
   const home = "/Users/dana";
@@ -65,6 +65,138 @@ describe("a coding job's box profile", () => {
     }
   });
 
+  it("writes no branch another worktree has checked out, nor moves a folder it is in, its own Work branch still", () => {
+    const common = `${home}/code/billing/.git`;
+    const lines = jobBoxProfile({
+      folder,
+      home,
+      accountHome: home,
+      atlasFolders: [],
+      programs: [],
+      temp: "/private/var/folders/xy/T",
+      ownTemp: "/private/tmp/atlas-0123456789ab",
+      agent: "atlas",
+      project: {
+        checkout: `${home}/code/billing`,
+        common,
+        admin: `${common}/worktrees/repo`,
+        held: ["main", "fix/login"],
+      },
+    }).split("\n");
+    const lastWrite = (rule: string, filter: string) =>
+      lines.reduce(
+        (last, line, at) =>
+          line.startsWith(`(${rule} file-write* `) && line.includes(filter) ? at : last,
+        -1,
+      );
+
+    const writable = lastWrite("allow", `(subpath "${common}")`);
+
+    for (const branch of ["main", "fix/login"]) {
+      const ref = `(literal "${common}/refs/heads/${branch}")`;
+      expect(lastWrite("deny", ref), branch).toBeGreaterThan(writable);
+    }
+    for (const above of ["refs", "refs/heads", "refs/heads/fix"]) {
+      expect(lastWrite("deny", `(literal "${common}/${above}")`), above).toBeGreaterThan(writable);
+    }
+    expect(lines.join("\n")).not.toContain("refs/heads/atlas");
+  });
+
+  it("writes no packed-refs, so a packed-only checked-out branch can't be dropped or edited, but makes its lock, which every ref deletion takes", () => {
+    const common = `${home}/code/billing/.git`;
+    for (const held of [["main"], []]) {
+      const lines = jobBoxProfile({
+        folder,
+        home,
+        accountHome: home,
+        atlasFolders: [],
+        programs: [],
+        temp: "/private/var/folders/xy/T",
+        ownTemp: "/private/tmp/atlas-0123456789ab",
+        agent: "atlas",
+        project: {
+          checkout: `${home}/code/billing`,
+          common,
+          admin: `${common}/worktrees/repo`,
+          held,
+        },
+      }).split("\n");
+      const lastWrite = (rule: string, filter: string) =>
+        lines.reduce(
+          (last, line, at) =>
+            line.startsWith(`(${rule} file-write* `) && line.includes(filter) ? at : last,
+          -1,
+        );
+
+      const writable = lastWrite("allow", `(subpath "${common}")`);
+
+      expect(lastWrite("deny", `(literal "${common}/packed-refs")`), held.join()).toBeGreaterThan(
+        writable,
+      );
+      expect(lines.join("\n")).not.toContain(`${common}/packed-refs.lock`);
+    }
+  });
+
+  it("makes no lock of the user's staged work or settings, nor of another worktree's staged work, and never makes the project shallow", () => {
+    const common = `${home}/code/billing/.git`;
+    const admin = `${common}/worktrees/repo`;
+    const lines = jobBoxProfile({
+      folder,
+      home,
+      accountHome: home,
+      atlasFolders: [],
+      programs: [],
+      temp: "/private/var/folders/xy/T",
+      ownTemp: "/private/tmp/atlas-0123456789ab",
+      agent: "atlas",
+      project: { checkout: `${home}/code/billing`, common, admin, held: [] },
+    }).split("\n");
+    const lastWrite = (rule: string, filter: string) =>
+      lines.reduce(
+        (last, line, at) =>
+          line.startsWith(`(${rule} file-write* `) && line.includes(filter) ? at : last,
+        -1,
+      );
+    const writable = lastWrite("allow", `(subpath "${common}")`);
+
+    for (const name of ["index.lock", "config.lock", "shallow", "shallow.lock"]) {
+      expect(lastWrite("deny", `(literal "${common}/${name}")`), name).toBeGreaterThan(writable);
+    }
+    const others = lastWrite("deny", "/(HEAD|index|index\\.lock|");
+    expect(others).toBeGreaterThan(writable);
+    expect(lines[others]).toContain(`(require-not (subpath "${admin}"))`);
+    for (const name of ["HEAD.lock", "packed-refs.lock"]) {
+      expect(lastWrite("deny", `(literal "${common}/${name}")`), name).toBe(-1);
+    }
+  });
+
+  it("makes no link anywhere in the project's git folder, which git outside would append a reflog through", () => {
+    const common = `${home}/code/billing/.git`;
+    const lines = jobBoxProfile({
+      folder,
+      home,
+      accountHome: home,
+      atlasFolders: [],
+      programs: [],
+      temp: "/private/var/folders/xy/T",
+      ownTemp: "/private/tmp/atlas-0123456789ab",
+      agent: "atlas",
+      project: { checkout: `${home}/code/billing`, common, admin: null, held: [] },
+    }).split("\n");
+    const writable = lines.reduce(
+      (last, line, at) =>
+        line.startsWith("(allow file-write") && line.includes(`"${common}"`) ? at : last,
+      -1,
+    );
+
+    const noLinks = lines.indexOf(
+      `(deny file-write-create (require-all (vnode-type SYMLINK) (subpath "${common}")))`,
+    );
+
+    expect(writable).toBeGreaterThan(-1);
+    expect(noLinks).toBeGreaterThan(writable);
+  });
+
   it("reads the keychain's files at home only for the user's Claude Code", () => {
     const keychain = `${home}/Library/Keychains/login.keychain-db`;
 
@@ -112,3 +244,36 @@ function readsFile(profile: string): (path: string) => boolean {
       true,
     );
 }
+
+describe("a Mac's box for coding jobs", () => {
+  const computer = {
+    home: "/Users/dana",
+    accountHome: "/Users/dana",
+    atlasFolders: ["/Users/dana/.atlas"],
+    programs: [],
+    temp: "/private/var/folders/xy/T",
+  };
+  const job = {
+    folder: "/Users/dana/Atlas/coding-jobs/job-0123456789abcdef01234567",
+    agent: "atlas" as const,
+    temp: "/private/tmp/atlas-0123456789ab",
+    project: null,
+    path: undefined,
+  };
+
+  it("runs a job's commands in sandbox-exec, sealed by the job's profile", () => {
+    const made = macJobBox(computer, () => true).around(job);
+
+    expect(made).toMatchObject({
+      program: "/usr/bin/sandbox-exec",
+      args: ["-p", expect.any(String)],
+    });
+    expect("args" in made && made.args[1]).toContain(job.folder);
+  });
+
+  it("refuses the job, never running it unboxed, on a Mac with no sandbox-exec", () => {
+    expect(macJobBox(computer, () => false).around(job)).toEqual({
+      refused: "This Mac has no sandbox-exec to seal a coding job in, so the job didn't start.",
+    });
+  });
+});

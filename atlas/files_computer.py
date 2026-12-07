@@ -1,7 +1,13 @@
 """What the model and the user call the computers whose files Files reads: "Mac" where the Atlas
-app on a Mac answers for them, and where the engine's own Device does
-(docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md), that computer by its
-platform: a PC on Windows, a computer on Linux."""
+app on a Mac answers for them, and where the engine's own Device does (a Self-hosted Atlas off a
+Mac, docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md), that computer by
+its platform as the desktop names it: a PC on Windows, a computer on Linux. Beside a Mac app with
+Files on, both answer: a call goes to the one its machineId names. `atlas serve` says which as it
+attaches that Device (`api.engine_device`), and where the engine reads no files (Esoteria's
+server, a Mac) whether a Mac app is the user's: none while every computer remembered is another
+(a Windows PC). A coding job runs on a Mac or a Linux computer whose app has Commands on, and is
+said in the words of the ones the user has (`coding_computer`). Every other process keeps
+"Mac"."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -9,8 +15,10 @@ from typing import Literal
 
 # The machineId of the engine's own Device (`devices.ENGINE_DEVICE_ID`), the computer Atlas runs on.
 ENGINE_MACHINE_ID = "engine"
+# What a computer is called, as "your …" names it.
+type Word = Literal["Mac", "PC", "computer"]
 # What a computer is called, by its platform as the device line names it (`DevicePlatform`).
-WORDS: Mapping[str, str] = {"macos": "Mac", "windows": "PC", "linux": "computer"}
+WORDS: Mapping[str, Word] = {"macos": "Mac", "windows": "PC", "linux": "computer"}
 
 
 @dataclass(frozen=True)
@@ -18,12 +26,15 @@ class FilesComputers:
     """The computers whose files Files reads: the one the engine's own Device reads, by its
     platform (None: it reads none), and whether a Mac app answers for a Mac's (remembered with
     Files on, awake or asleep); whether a Mac app runs Shell's commands (remembered with Commands
-    on); and whether a Windows app is remembered, whatever is switched on there."""
+    on); whether a Windows app is remembered, whatever is switched on there; and whether a Linux
+    app runs Shell's commands (remembered with Commands on), which takes coding jobs as a Mac's
+    does."""
 
     engine: str | None = None
     mac: bool = True
     commands: bool = True
     windows_app: bool = False
+    linux_commands: bool = False
 
 
 _computers = FilesComputers()
@@ -35,13 +46,17 @@ def engine_reads_on(
     beside_a_mac: bool = False,
     mac_commands: bool = False,
     beside_a_windows_app: bool = False,
+    linux_commands: bool = False,
 ) -> None:
     """The engine's own Device answers for the files of a computer on `platform` (as the device
     line names it), `beside_a_mac` app that answers for a Mac's; None where it reads none.
     `mac_commands`: a Mac app runs Shell's commands there. `beside_a_windows_app`: a Windows app
-    is remembered on the device line."""
+    is remembered on the device line. `linux_commands`: a Linux app is remembered with Commands
+    on."""
     global _computers
-    _computers = FilesComputers(platform, beside_a_mac, mac_commands, beside_a_windows_app)
+    _computers = FilesComputers(
+        platform, beside_a_mac, mac_commands, beside_a_windows_app, linux_commands
+    )
 
 
 def commands_on_a_mac() -> bool:
@@ -61,7 +76,7 @@ def an_app_records_glances() -> bool:
     return _computers.mac or _computers.commands or _computers.windows_app
 
 
-def apps_computer() -> Literal["Mac", "PC", "computer"] | None:
+def apps_computer() -> Word | None:
     """The computer whose apps Apps drives, as "your …" names it: "Mac" while a Mac app is the
     user's, "PC" while a Windows app is, "computer" while both are; None while neither is (Linux),
     where Apps drives no app."""
@@ -71,9 +86,35 @@ def apps_computer() -> Literal["Mac", "PC", "computer"] | None:
     return "computer" if a_mac else "PC"
 
 
-def apps_word() -> str:
+def apps_word() -> Word:
     """The computer whose apps Apps drives (`apps_computer`), "Mac" while no app is the user's."""
     return apps_computer() or "Mac"
+
+
+# What a computer that takes coding jobs is, as "a …" names it to the model, by its platform.
+_TAKES_CODING_JOBS = {"macos": "Mac", "linux": "Linux computer"}
+
+
+def coding_computer(platform: str | None = None) -> str:
+    """The computer a coding job runs on, as "a …" names it to the model, for the {computer} of
+    the words written of one: the one on `platform` when it is known; else "Linux computer" while
+    a Linux app with Commands on is the user's (Atlas running on Linux is no place for one), "Mac
+    or Linux computer" while a Mac app with Commands on is the user's too, else "Mac", the one
+    other computer that takes one."""
+    if platform:
+        return _TAKES_CODING_JOBS.get(platform, "Mac")
+    if not _computers.linux_commands:
+        return "Mac"
+    return "Mac or Linux computer" if _computers.commands else "Linux computer"
+
+
+def coding_word() -> str:
+    """The computer a coding job runs on, as "your …" names it: "computer" where a Linux computer
+    may take it (`coding_computer`), "Mac" where a Mac app with Commands on does, else the word
+    Files has for the user's computer (`word`: "PC" beside a Windows engine)."""
+    if coding_computer() != "Mac":
+        return "computer"
+    return "Mac" if _computers.commands else word()
 
 
 def both() -> bool:
@@ -107,6 +148,11 @@ def named(machine_id: str | None) -> str:
     return engine_word() if machine_id == ENGINE_MACHINE_ID else word()
 
 
-def of(platform: str) -> str:
+def of(platform: str) -> Word:
     """What a computer on `platform` (as the device line names it) is called."""
     return WORDS.get(platform, "computer")
+
+
+def as_app(word: str) -> str:
+    """A computer's word as a card names the app it acts in: "Mac", "PC", "Computer"."""
+    return word[:1].upper() + word[1:]

@@ -5,8 +5,7 @@ quiet), the Open item that chat opened has a Next check. When it comes due and t
 Atlas takes a turn of its own in that same chat, a Comeback, instead of putting a card on Needs
 you. It may say something (news, or one reminder), raise a card there, or say nothing. One that
 speaks notifies once, `Atlas wrote`, and the notice opens the chat
-(`docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md`, spec
-`.scratch/chat-comebacks/spec.md`, whose R cases this recipe drives).
+(`docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md`).
 
 ## Sub-features
 
@@ -107,11 +106,12 @@ Preconditions:
 - `$V restart engine` stops the engine and starts it again on the same port and profile (the app
   reconnects by itself); `$V restart app` does the same for the app, on a new DevTools port, its
   sign-in and window state kept. Run `doctor` after either.
-- Where the user sees an item's Next check: nowhere yet. Operations' `Open` shelf would list open
-  items with when Atlas looks again, but it waits on an `open_item.list` the engine doesn't serve
-  (`desktop/src/renderer/app/work/board/OpenRows.tsx`), and an item with a card shows Pause and
-  Stop tracking only on that card. Read it with `fixture comebacks` (`next_check`) or the
-  profile's `home/memories/OPEN_ITEMS.md` (`Next check:`), and report H3 so.
+- Where the user sees an item's Next check: Operations' `Still open` table
+  (`desktop/src/renderer/app/work/board/OpenTable.tsx`, read from `open_item.list`) says when
+  Atlas looks at each item again, and says nothing of it while following is paused or stopped. An
+  item with a card shows Pause and Stop tracking only on that card. Check it against
+  `fixture comebacks` (`next_check`) or the profile's `home/memories/OPEN_ITEMS.md` (`Next
+  check:`).
 - Another run may be up beside yours (a live-model verifier): `up` moves `.verify/latest` to the
   newest run, so pass `--run <your run id>` to every command once a second run exists.
 
@@ -142,7 +142,7 @@ Cases:
   on, `check_reason` `to look at the rates again`; make it due again for a second message and a
   second `message` notice (E8). After `tell me the news` alone, `next_check` is null and the item
   still listed (open, waiting for news).
-- **Next look moves in an open chat** (`comeback-later-check`, ESO-537). Keep the chat on screen
+- **Next look moves in an open chat** (`comeback-later-check`). Keep the chat on screen
   throughout. `tell me the news and check again in 45 minutes`, made due: `Next look` under the
   news. Send `When you come back, check again in 60 minutes quietly.`, then 21 notes (`Note <n>:
   the Harbour has a rooftop pool, right?`, each waiting for its `Noted.`), so the news sits above
@@ -154,7 +154,7 @@ Cases:
   scripted: `2026-11-26-04-54-01-35` on main (5:57 kept, the engine at 6:03, then 6:08) and
   `2026-11-26-05-12-20-35` with the fix (5:57 to 6:20, then 6:24; a later Comeback that spoke
   took it, 6:12, off the kept one).
-- **Next look once while a Comeback works** (`comeback-later-check`, ESO-537). In a chat whose
+- **Next look once while a Comeback works** (`comeback-later-check`). In a chat whose
   Comeback spoke with a Next look, send `When you come back, take your time and check again in 20
   minutes.` and make it due: `fixture comebacks` reads the row `working` and the new
   `next_check`. Go Home and open the chat again: `snapshot` has one `Next look`, the new time,
@@ -245,8 +245,7 @@ Cases:
   comeback-due`: the row reads `working: waiting on provider`, then `see "Atlas wrote"`, the row
   `done, told: …`, `next_check` 45 minutes on, and the chat shows the news. Before the fix the row
   read `dropped: its Open item's Next check changed since` and the chat showed nothing new.
-- **A cleared check, past a busy model** (`comeback-own-check`, NeverStoppedByItsOwnCheck,
-  ESO-238). New chat `Find me a hotel in Lisbon for 12-15 May. Check back in 30 minutes. When you
+- **A cleared check, past a busy model** (`comeback-own-check`, NeverStoppedByItsOwnCheck). New chat `Find me a hotel in Lisbon for 12-15 May. Check back in 30 minutes. When you
   come back, clear the check and tell me the news.`, save `rpc session.history`, then `fixture
   model-fails '{"status": 503, "words": "waiting for the hotels to write"}'` (the Comeback's
   second call, after it cleared its check), go Home, `fixture comeback-due` on its item. Poll
@@ -268,7 +267,7 @@ Cases:
   check` `Should Atlas follow this up now?`; `next_check` reads `check_reason` `its chat was
   deleted while Atlas came back there`. Before the fix nothing came: Needs you read `Nothing is
   stopping Atlas.` and the item stayed due with no row.
-- **What a Comeback hears of lessons** (ESO-251). Before the chat, seed a "bring less" lesson
+- **What a Comeback hears of lessons**. Before the chat, seed a "bring less" lesson
   (`lessons.edit(..., by="review")` from a script in the run's `evidence/`, run with `verify
   exec uv run python`) and `rpc bringing.set_level '{"level":"quiet","request_key":"q-1"}'`;
   then **Speaks**. `verify exec sh -c "uv run atlas trace export <the Comeback's run> > <run>/
@@ -292,7 +291,7 @@ and Deny), `2026-11-16-16-07-15-8037` (hold while a question waits),
 answer). Driven 2026-11-19 on Linux directly (Xvfb :161), scripted, before and after the Wake-ups
 fixes (commit 241e5163): `2026-11-19-09-00-19-4362` with the fix taken back (the three cases
 show their bugs) and `2026-11-19-09-08-11-12571` with it (a check set while it worked, past a
-busy model, deleted mid-way across a restart). A cleared check, past a busy model (ESO-238),
+busy model, deleted mid-way across a restart). A cleared check, past a busy model,
 driven 2026-11-19 on Linux directly (Xvfb :238), scripted: `2026-11-19-14-22-09-3778` with the
 fix taken back (dropped, nothing new in the chat) and `2026-11-19-14-25-15-4791` with it (the
 news in the chat).

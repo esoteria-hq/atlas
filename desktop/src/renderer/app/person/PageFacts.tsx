@@ -8,7 +8,9 @@ import type {
   PagePerson,
   RolodexPage,
 } from "../../api/rolodex-pages";
+import { useRepZone } from "../../api/settings";
 import { Icon } from "../../components/icon";
+import { inSentence } from "../../lib/time";
 import { Button } from "../../components/ui/button";
 import { ROVING_ROW, rovingRows } from "../../components/use-roving-list";
 import { type Fact, Facts, PageSection, present, Quiet } from "./record-parts";
@@ -108,10 +110,12 @@ const TOP_FACTS: Record<RolodexPage["entry"]["kind"], string> = {
 function TopFacts({
   page,
   now,
+  zone,
   onOpen,
 }: {
   page: RolodexPage;
   now: number;
+  zone: string | undefined;
   onOpen: (path: string) => void;
 }) {
   const { entry } = page;
@@ -131,7 +135,7 @@ function TopFacts({
     deal && deal.amount !== null
       ? { term: "Amount", value: fmtAmount(deal.amount, deal.currency), content: true }
       : null,
-    deal?.close ? { term: "Closes", value: dayOf(deal.close, now), content: true } : null,
+    deal?.close ? { term: "Closes", value: dayOf(deal.close, now, zone), content: true } : null,
     site ? { term: "Website", value: site, content: true } : null,
     domains.length > 0 ? { term: "Email at", value: domains.join(", "), content: true } : null,
     page.people.length > 0
@@ -162,7 +166,7 @@ function TopFacts({
       ? { term: "Your labels", value: entry.labels.join(", "), content: true }
       : null,
     entry.left_out ? { term: "Left out", value: LEFT_OUT[entry.left_out] } : null,
-    { term: "Page updated", value: dayOf(entry.updated, now), content: true },
+    { term: "Page updated", value: dayOf(entry.updated, now, zone), content: true },
   ] satisfies (Fact | null)[]);
   return (
     <PageSection label={TOP_FACTS[entry.kind]}>
@@ -178,7 +182,7 @@ interface SummaryPart {
 
 const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-function factsSummary(page: RolodexPage, now: number): SummaryPart[] {
+function factsSummary(page: RolodexPage, now: number, zone: string | undefined): SummaryPart[] {
   const { entry } = page;
   const owe = (who: PageOwed["who"]) => page.owes.filter((owed) => owed.who === who).length;
   const tied = tiedOf(page);
@@ -191,7 +195,9 @@ function factsSummary(page: RolodexPage, now: number): SummaryPart[] {
     deal && deal.amount !== null
       ? { words: fmtAmount(deal.amount, deal.currency), content: true }
       : null,
-    deal?.close ? { words: `closes ${dayOf(deal.close, now)}`, content: true } : null,
+    deal?.close
+      ? { words: `closes ${inSentence(dayOf(deal.close, now, zone))}`, content: true }
+      : null,
     reach ? { words: reach, content: true } : null,
     page.people.length > 0
       ? { words: entry.kind === "company" ? `${people} at ${entry.name}` : people }
@@ -213,7 +219,9 @@ function factsSummary(page: RolodexPage, now: number): SummaryPart[] {
       : null,
   ];
   const said = parts.filter((part): part is SummaryPart => part !== null);
-  return said.length > 0 ? said : [{ words: `Page updated ${dayOf(entry.updated, now)}` }];
+  return said.length > 0
+    ? said
+    : [{ words: `Page updated ${inSentence(dayOf(entry.updated, now, zone))}` }];
 }
 
 export function FactsBar({
@@ -226,6 +234,7 @@ export function FactsBar({
   onOpen: (path: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const zone = useRepZone();
   return (
     <section aria-label="On this page" className="rounded-[10px] shadow-line">
       <button
@@ -238,7 +247,7 @@ export function FactsBar({
         <Icon name="chev" size="xs" className={open ? "shrink-0 rotate-90" : "shrink-0"} />
         <span className="flex-none font-medium text-ink">On this page</span>
         <span className="min-w-0 flex-1 truncate text-ink-3">
-          {factsSummary(page, now).map((part, i) => (
+          {factsSummary(page, now, zone).map((part, i) => (
             <Fragment key={part.words}>
               {i > 0 && " · "}
               {part.content ? <span data-content="">{part.words}</span> : part.words}
@@ -250,9 +259,9 @@ export function FactsBar({
       {open && (
         <div className="@container border-t border-hair-2 px-4 pt-4 pb-5">
           <div className="grid gap-x-7 gap-y-6 @lg:grid-cols-2 @2xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
-            <TopFacts page={page} now={now} onOpen={onOpen} />
-            <Owes owes={page.owes} now={now} />
-            <Deals deals={page.deals} now={now} onOpen={onOpen} />
+            <TopFacts page={page} now={now} zone={zone} onOpen={onOpen} />
+            <Owes owes={page.owes} now={now} zone={zone} />
+            <Deals deals={page.deals} now={now} zone={zone} onOpen={onOpen} />
             <TiedTo page={page} onOpen={onOpen} />
           </div>
         </div>
@@ -261,14 +270,22 @@ export function FactsBar({
   );
 }
 
-function owedWords(owed: PageOwed, now: number): string {
-  const due = owed.due ? dueWords(owed.due, now) : null;
+function owedWords(owed: PageOwed, now: number, zone: string | undefined): string {
+  const due = owed.due ? dueWords(owed.due, now, zone) : null;
   return `${owed.who === "user" ? "You" : "Them"}: ${owed.what}${due ? `, ${due}` : ""}`;
 }
 
 const OWES_SHOWN = 3;
 
-function Owes({ owes, now }: { owes: readonly PageOwed[]; now: number }) {
+function Owes({
+  owes,
+  now,
+  zone,
+}: {
+  owes: readonly PageOwed[];
+  now: number;
+  zone: string | undefined;
+}) {
   const [all, setAll] = useState(false);
   if (owes.length === 0) return null;
   const soonest = [...owes].sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
@@ -278,7 +295,7 @@ function Owes({ owes, now }: { owes: readonly PageOwed[]; now: number }) {
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-meta">
         {shown.map((owed, i) => (
           <li key={`${i}-${owed.what}`} className={owed.who === "user" ? "text-ink" : "text-ink-2"}>
-            {owedWords(owed, now)}
+            {owedWords(owed, now, zone)}
           </li>
         ))}
       </ul>
@@ -299,10 +316,12 @@ const stageWords = (deal: PageDeal) => {
 function Deals({
   deals,
   now,
+  zone,
   onOpen,
 }: {
   deals: readonly PageDeal[];
   now: number;
+  zone: string | undefined;
   onOpen: (path: string) => void;
 }) {
   if (deals.length === 0) return null;
@@ -322,7 +341,7 @@ function Deals({
               {[
                 stageWords(deal),
                 deal.amount !== null ? fmtAmount(deal.amount, deal.currency) : null,
-                deal.close ? `closes ${dayOf(deal.close, now)}` : null,
+                deal.close ? `closes ${inSentence(dayOf(deal.close, now, zone))}` : null,
               ]
                 .filter(Boolean)
                 .join("\u00a0· ")}

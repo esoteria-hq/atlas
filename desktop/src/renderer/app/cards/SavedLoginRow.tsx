@@ -4,9 +4,8 @@
 // no keys: the site's tile, its host, "Saved login · {username}" (a manager's name when Atlas
 // doesn't know the username) and a pill, Filling… then Filled or Failed with the cloud computer's words. A Vault login on a
 // website it isn't saved for asks first, a small card: "Also use your {title} login on {host}?",
-// the sites it is saved for, the lookalike warning as its caption, and Don't allow · Allow, by
-// click only (no spoken word answers it). Allow makes it the fill's row; Don't allow, or the work
-// ending first, shrinks it to its settled line
+// the sites it is saved for, the lookalike warning as its caption, and Don't allow · Allow. Allow
+// makes it the fill's row; Don't allow, or the work ending first, shrinks it to its settled line
 // (docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md).
 import { answerOf } from "../../api";
 import type { SavedLoginRow as Row, SavedLoginState } from "../../../contract/generated";

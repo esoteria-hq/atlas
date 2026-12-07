@@ -17,6 +17,7 @@ import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { onTheWeb } from "../../lib/platform";
 import { whenOf } from "../../lib/time";
+import { useMinute } from "../../lib/use-now";
 import { nextFrame } from "../../lib/timers";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
@@ -215,8 +216,7 @@ const DEVICE_ICONS: Readonly<Record<NonNullable<Device["kind"]>, IconName>> = {
 function Devices() {
   const read = useDevices();
   const devices = read.data;
-  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
-  const now = new Date();
+  const now = useMinute();
   return (
     <Group title="Devices" sub="Where you're signed in to Atlas" anchor="signed-in-on">
       {read.isPending ? (

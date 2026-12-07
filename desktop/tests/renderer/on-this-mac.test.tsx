@@ -201,6 +201,27 @@ describe("Connectors → the apps on this Mac", () => {
     expect(computer.reopened).toBe(1);
   });
 
+  it.each(["darwin", "win32", "linux"])(
+    "on %s, Commands is a tile on Engineering, and iMessage stays on Communication",
+    async (platform) => {
+      const computer = aMac();
+      computer.macApps = [
+        { connector: "mac_commands", on: false, needsPermission: false },
+        { connector: "imessage", on: false, needsPermission: false },
+      ];
+      const { user } = await openConnectors(computer, platform);
+      const toAdd = () => within(screen.getByRole("region", { name: "Add an app" }));
+
+      await pickKind(user, /^Engineering/);
+      expect(toAdd().getByRole("article", { name: "Commands" })).toBeVisible();
+      expect(toAdd().queryByRole("article", { name: "iMessage" })).toBeNull();
+
+      await pickKind(user, /^Communication/);
+      expect(toAdd().getByRole("article", { name: "iMessage" })).toBeVisible();
+      expect(toAdd().queryByRole("article", { name: "Commands" })).toBeNull();
+    },
+  );
+
   it("Commands on, its drawer sets Execution on this Mac: Ask every time until changed", async () => {
     const computer = aMac();
     computer.macApps = [{ connector: "mac_commands", on: true, needsPermission: false }];
@@ -261,6 +282,57 @@ describe("Connectors → the apps on this Mac", () => {
         name: "Execution on this computer",
       }),
     ).toBeVisible();
+  });
+
+  it("on Linux, Commands runs as the user on this computer, never naming a Mac or macOS", async () => {
+    const computer = aMac();
+    computer.macApps = [{ connector: "mac_commands", on: true, needsPermission: false }];
+    const engine = new FakeEngine();
+    engine.computers = [{ device_id: "this-mac", name: "rowan-laptop", mode: "ask" }];
+    computer.allowAll();
+    const { user } = await openMainWindow({ computer, platform: "linux", engine });
+    await railTo(user, /^Connectors/);
+
+    expect(await screen.findByRole("article", { name: "Commands" })).toHaveTextContent(
+      "Commands on this computer, run as you",
+    );
+    await user.click(await screen.findByRole("button", { name: "Manage Commands" }));
+    const execution = await within(drawer("Commands")).findByRole("radiogroup", {
+      name: "Execution on this computer",
+    });
+    expect(
+      within(execution).getByRole("radio", { name: "Never allow" }),
+    ).toHaveAccessibleDescription("Atlas runs no commands on this computer.");
+    expect(drawer("Commands")).not.toHaveTextContent(/Mac|sealed|WhatsApp|System Settings/);
+  });
+
+  it("on a PC, Apps that couldn't be switched on says so of this computer, never a Mac", async () => {
+    const computer = aMac();
+    computer.macApps = [{ connector: "mac_apps", on: false, needsPermission: false }];
+    computer.allowAll();
+    const mac = computer.bridge.mac;
+    const { user } = await openMainWindow({
+      computer,
+      platform: "win32",
+      bridge: {
+        mac: {
+          ...mac,
+          switchOn: async () => {
+            throw new Error("main didn't answer");
+          },
+        },
+      },
+    });
+    await railTo(user, /^Connectors/);
+
+    const apps = await connect(user, "Apps");
+    expect(apps).toHaveTextContent("Atlas works in an app on this PC");
+    await user.click(within(apps).getByRole("button", { name: "Turn on Apps" }));
+
+    expect(await within(apps).findByText(/couldn't change that/)).toHaveTextContent(
+      "Atlas couldn't change that on this computer. Try again.",
+    );
+    expect(apps).not.toHaveTextContent(/Mac|macOS/);
   });
 
   it("Apps is off until switched on, and waiting on Accessibility offers System Settings, then reopening Atlas", async () => {

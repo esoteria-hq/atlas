@@ -1,5 +1,6 @@
 """Forget everything over /ws leaves nothing of what Atlas's own runs read and saved."""
 
+import threading
 import time
 from contextlib import closing
 from datetime import UTC, datetime
@@ -48,22 +49,23 @@ EVERY_WORD = (
     ROUND_NOTE,
 )
 
-NEXT_LOOK_AFTER = 3.0
 
-
-@pytest.fixture(autouse=True)
-def late_next_look(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.fixture
+def next_look(monkeypatch: pytest.MonkeyPatch) -> threading.Event:
+    """First discovery's next look at Sarah's thread waits for this, after its first."""
     collect = first_discovery.collect
-    first_look: list[float] = []
+    looked = threading.Event()
+    let_go = threading.Event()
 
     async def later(agent: Agent, using: Using) -> None:
-        if first_look and time.monotonic() < first_look[0] + NEXT_LOOK_AFTER:
+        if looked.is_set() and not let_go.is_set():
             return
         await collect(agent, using)
-        if not first_look and discovery_store.batches(using.database):
-            first_look.append(time.monotonic())
+        if discovery_store.batches(using.database):
+            looked.set()
 
     monkeypatch.setattr(first_discovery, "collect", later)
+    return let_go
 
 
 @pytest.fixture
@@ -184,7 +186,6 @@ def _first_discovery(rpc: Rpc, browser: TestClient, google: FakeGoogle, model: F
         _note("people/sarah-kim.md", SARAH, "sarah@northwind.com"),
     )
     connect_google(rpc, browser, google, "rep@acme.com")
-    _discovery_finished(rpc)
 
 
 def _routine_run(rpc: Rpc, model: FakeOpenAI) -> tuple[str, str]:
@@ -248,12 +249,15 @@ def test_forget_everything_leaves_no_word_rounds_first_discovery_or_routine_runs
     fake_google: FakeGoogle,
     fake_openai: FakeOpenAI,
     clock: MovableClock,
+    next_look: threading.Event,
 ) -> None:
     config.save_rep_timezone("UTC")
     _mail(fake_google, clock)
     _first_discovery(rpc, browser, fake_google, fake_openai)
     routine, card = _routine_run(rpc, fake_openai)
     _a_round(rpc, fake_openai, clock)
+    next_look.set()
+    _discovery_finished(rpc)
     before = _holding()
     assert all(before.values()), before
 

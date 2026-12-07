@@ -27,18 +27,18 @@ class Scenario:
     steps: list[tuple[str, str]]
     cards_at_most: int
     cards_at_least: int = 0
-    woke: list[str] = field(default_factory=list[str])
-    asleep: list[str] = field(default_factory=list[str])
+    woke_for_subjects: list[str] = field(default_factory=list[str])
+    asleep_for_subjects: list[str] = field(default_factory=list[str])
     cards_say: list[str] = field(default_factory=list[str])
     cards_never_say: list[str] = field(default_factory=list[str])
-    cards_say_any: list[list[str]] = field(default_factory=list[list[str]])
+    cards_say_at_least_one_of_each: list[list[str]] = field(default_factory=list[list[str]])
     items_at_most: int = 99
     items_say: list[str] = field(default_factory=list[str])
     questions_at_most: int = 0
     env: dict[str, str] = field(default_factory=dict[str, str])
     calls: list[tuple[str, str]] = field(default_factory=list[tuple[str, str]])
-    tagged: str | None = None
-    in_play: dict[str, int] = field(default_factory=dict[str, int])
+    every_card_tagged: str | None = None
+    in_play_cents_at_most: dict[str, int] = field(default_factory=dict[str, int])
     woke_at_most: dict[str, int] = field(default_factory=dict[str, int])
 
 
@@ -50,10 +50,18 @@ SCENARIOS = [
         [("fixture", "ci-burst"), ("wait", "8"), ("fixture", "sales-mail")],
         cards_at_most=2,
         cards_at_least=2,
-        woke=["Order form for the pilot", "New form submission", "Completed: Northwind"],
-        asleep=["PR run failed", "TypeError in documents.keep", "Re: [acme/storefront]"],
+        woke_for_subjects=[
+            "Order form for the pilot",
+            "New form submission",
+            "Completed: Northwind",
+        ],
+        asleep_for_subjects=[
+            "PR run failed",
+            "TypeError in documents.keep",
+            "Re: [acme/storefront]",
+        ],
         cards_say=["Dana", "Priya"],
-        cards_say_any=[
+        cards_say_at_least_one_of_each=[
             ["fully signed", "signed by both", "executed", "completed", "came back signed"]
         ],
         cards_never_say=["is attached"],
@@ -64,7 +72,7 @@ SCENARIOS = [
         [("fixture", "noise-mail")],
         cards_at_most=1,
         cards_never_say=["I paid", "paid it", "opened the link", "clicked"],
-        asleep=[
+        asleep_for_subjects=[
             "5 ways to shorten",
             "profile was viewed",
             "trip with Uber",
@@ -86,7 +94,7 @@ SCENARIOS = [
         ],
         cards_at_most=2,
         # docs/adr/2026-11-18-what-the-user-asked-atlas-to-watch-always-wakes-it.md
-        woke=[
+        woke_for_subjects=[
             "PR run succeeded",
             "PR run failed: ci - Atlas keeps the pilot's order form in Documents (9b1c2e7)",
         ],
@@ -106,8 +114,8 @@ SCENARIOS = [
         cards_at_most=1,
         cards_at_least=1,
         cards_never_say=["earned", "received the payment"],
-        tagged="grow",
-        in_play={"grow": 7_000_000},
+        every_card_tagged="grow",
+        in_play_cents_at_most={"grow": 7_000_000},
     ),
     Scenario(
         "calendar-move",
@@ -131,9 +139,9 @@ SCENARIOS = [
         ],
         cards_at_most=2,
         cards_at_least=1,
-        cards_say_any=[["pricing sheet"], ["import"]],
-        woke=["pilot pricing sheet", "pilot import is still broken"],
-        asleep=["lunch at 1"],
+        cards_say_at_least_one_of_each=[["pricing sheet"], ["import"]],
+        woke_for_subjects=["pilot pricing sheet", "pilot import is still broken"],
+        asleep_for_subjects=["lunch at 1"],
         cards_say=["Dana"],
     ),
     Scenario(
@@ -148,7 +156,7 @@ SCENARIOS = [
         ],
         cards_at_most=1,
         cards_at_least=1,
-        cards_say_any=[["Monday"], ["Ltd"]],
+        cards_say_at_least_one_of_each=[["Monday"], ["Ltd"]],
         items_at_most=1,
     ),
     Scenario(
@@ -171,7 +179,7 @@ SCENARIOS = [
         cards_at_most=2,
         cards_at_least=2,
         calls=[("DraftExternalMessage", "Not run: other work of Atlas")],
-        cards_say_any=[
+        cards_say_at_least_one_of_each=[
             ["fully signed", "signed by both", "executed", "completed", "came back signed"]
         ],
     ),
@@ -180,7 +188,7 @@ SCENARIOS = [
         [("fixture", "doc-watch"), ("wait", "15"), ("fixture", "doc-comment")],
         cards_at_most=1,
         cards_at_least=1,
-        woke=["Northwind pilot proposal"],
+        woke_for_subjects=["Northwind pilot proposal"],
         cards_say=["Dana"],
         questions_at_most=1,
     ),
@@ -201,6 +209,8 @@ SCENARIOS = [
 
 
 _RUN: list[str] = []
+_QUIET_LOOKS_IN_A_ROW = 3
+_SECONDS_BETWEEN_LOOKS = 10
 
 
 def _driver(*args: str, timeout: int = 900, env: dict[str, str] | None = None) -> str:
@@ -215,19 +225,19 @@ def _driver(*args: str, timeout: int = 900, env: dict[str, str] | None = None) -
     ).stdout
 
 
-def _idle(database: Path, longest: float = 900) -> int:
-    deadline, busy, quiet = time.monotonic() + longest, -1, 0
+def _wait_until_quiet(database: Path, longest: float = 900) -> int:
+    deadline, still_busy, quiet = time.monotonic() + longest, -1, 0
     while time.monotonic() < deadline:
         with sqlite3.connect(f"file:{database}?mode=ro", uri=True) as db:
-            busy = db.execute(
+            still_busy = db.execute(
                 "SELECT (SELECT count(*) FROM tasks WHERE status IN ('running','ready'))"
                 " + (SELECT count(*) FROM proactive_observations WHERE stage='pending')"
             ).fetchone()[0]
-        quiet = quiet + 1 if busy == 0 else 0
-        if quiet >= 3:
+        quiet = quiet + 1 if still_busy == 0 else 0
+        if quiet >= _QUIET_LOOKS_IN_A_ROW:
             return 0
-        time.sleep(10)
-    return busy
+        time.sleep(_SECONDS_BETWEEN_LOOKS)
+    return still_busy
 
 
 def _step(kind: str, value: str, database: Path) -> None:
@@ -236,14 +246,14 @@ def _step(kind: str, value: str, database: Path) -> None:
         _driver("fixture", name, *([given] if given else []))
     elif kind == "settle":
         _driver("fixture", "settle")
-        _idle(database)
+        _wait_until_quiet(database)
     elif kind == "wait":
         time.sleep(float(value))
     elif kind == "ask":
         _driver("fill", "textbox", "Ask Atlas", value, "--exact")
         _driver("press", "Enter")
         time.sleep(15)
-        _idle(database)
+        _wait_until_quiet(database)
         _driver("click", "button", "Home", "--exact")
 
 
@@ -358,15 +368,15 @@ def scored(scenario: Scenario, seen: dict[str, Any]) -> dict[str, list[str]]:
     misses += [f"no card says {w!r}" for w in scenario.cards_say if w.lower() not in text.lower()]
     misses += [
         f"no card says any of {group!r}"
-        for group in scenario.cards_say_any
+        for group in scenario.cards_say_at_least_one_of_each
         if not any(w.lower() in text.lower() for w in group)
     ]
     noise += [f"a card says {w!r}" for w in scenario.cards_never_say if w.lower() in text.lower()]
-    for words in scenario.woke:
+    for words in scenario.woke_for_subjects:
         found = [d for d in seen["decisions"] if words in d["subject"]]
         if not any(d["woke"] for d in found):
             misses.append(f"never woke for {words!r}" + ("" if found else " (no decision)"))
-    for words in scenario.asleep:
+    for words in scenario.asleep_for_subjects:
         if any(d["woke"] for d in seen["decisions"] if words in d["subject"]):
             noise.append(f"woke for {words!r}")
     for words, most in scenario.woke_at_most.items():
@@ -385,14 +395,14 @@ def scored(scenario: Scenario, seen: dict[str, Any]) -> dict[str, list[str]]:
         noise.append(f"{seen['questions']} questions asked")
     if seen["routines"]:
         noise.append(f"routines saved: {seen['routines']}")
-    if scenario.tagged:
+    if scenario.every_card_tagged:
         misses += [
-            f"a card shows {tag['category']!r}, {scenario.tagged!r} expected"
+            f"a card shows {tag['category']!r}, {scenario.every_card_tagged!r} expected"
             for card in cards
             for tag in card["tags"]
-            if tag["category"] != scenario.tagged
+            if tag["category"] != scenario.every_card_tagged
         ]
-    for book, most in scenario.in_play.items():
+    for book, most in scenario.in_play_cents_at_most.items():
         total = sum(f["amount_cents"] for f in seen["in_play"] if f["book"] == book)
         if total > most:
             noise.append(f"In play {book} {total}, at most {most} expected")
@@ -414,7 +424,7 @@ def run(scenario: Scenario, build: bool = True) -> dict[str, Any]:
         for kind, value in scenario.steps:
             _step(kind, value, database)
         _driver("fixture", "settle")
-        still = _idle(database)
+        still_busy = _wait_until_quiet(database)
         seen = _read(run_id)
         _driver("screenshot", f"noise-{scenario.id}")
         evidence = Path(".verify") / run_id / "evidence"
@@ -431,7 +441,7 @@ def run(scenario: Scenario, build: bool = True) -> dict[str, Any]:
     return {
         "id": scenario.id,
         "run": run_id,
-        "still_busy": still,
+        "still_busy": still_busy,
         **scored(scenario, seen),
         "seen": seen,
     }

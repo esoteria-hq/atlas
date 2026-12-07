@@ -13,7 +13,7 @@ from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, prompt_sent
 from tests.fakes.side_calls import is_side_call
 from tests.outside_words import outside_words
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 LABEL_NEVER_VALUE = "name the site/step and each field's visible label, never its value"
 REFUSAL_AS_WRITTEN = (
@@ -192,11 +192,9 @@ def test_a_computeruse_subagent_lets_go_of_its_parents_browser_when_it_ends(
     answered.release()
     told.wait_reached()
 
-    deadline = time.monotonic() + HANG_GUARD
-    while not [r for r in fake_cloud_computer.requests if r.path == "/browser/release"]:
-        assert time.monotonic() < deadline, "the Subagent's run never let go of the browser"
-        time.sleep(0.05)
-    [release, *_] = [r for r in fake_cloud_computer.requests if r.path == "/browser/release"]
+    [release, *_] = until(
+        lambda: [r for r in fake_cloud_computer.requests if r.path == "/browser/release"]
+    )
     assert release.body["session_id"] == session
     told.release()
     _settled(rpc)

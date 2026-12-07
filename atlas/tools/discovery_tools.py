@@ -634,6 +634,7 @@ register(
     GET_DYNAMIC_TOOLS,
     SCHEMAS[GET_DYNAMIC_TOOLS],
     get_dynamic_tools,
+    needs=None,
     namespace="atlas",
     step=("look", "for the right way to do this"),
 )
@@ -641,6 +642,7 @@ register(
     CALL_DYNAMIC_TOOL,
     SCHEMAS[CALL_DYNAMIC_TOOL],
     _unresolved,
+    needs=None,
     namespace="atlas",
     step=("take", "the next step"),
 )

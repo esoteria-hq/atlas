@@ -11,6 +11,7 @@ import type {
 import { WAIT_MEANINGS } from "../../contract/generated";
 import type { CardPart } from "../store/chat";
 import { stuckParts, useApprovals, waitingParts } from "../store/approvals";
+import { useToday } from "../lib/use-now";
 import { useOutOfReachSince, useReachNow } from "../store/reach";
 import { $whyDismissed, leavingNeed } from "../store/dismiss-reasons";
 import { lostAppOf } from "../app/approvals/lost-app";
@@ -90,7 +91,7 @@ const startOfToday = (now: Date) =>
   new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000;
 
 /** A waiting card's group: drafted today, or earlier. */
-export function yesWhen(card: Pick<ApprovalCard, "proposed_at">, now = new Date()): NeedWhen {
+export function yesWhen(card: Pick<ApprovalCard, "proposed_at">, now: Date): NeedWhen {
   return card.proposed_at >= startOfToday(now) ? "today" : "whenever";
 }
 
@@ -152,7 +153,7 @@ export function needsOf({
   works,
   connectors = [],
   customs = [],
-  now = new Date(),
+  now,
   connectorsReadAt = now.getTime() / 1000,
   customsReadAt = connectorsReadAt,
   leaving = null,
@@ -164,7 +165,7 @@ export function needsOf({
   connectors?: readonly Connector[];
   /** The custom connections, which hold a card through one of them the same way. */
   customs?: readonly McpConnectionView[];
-  now?: Date;
+  now: Date;
   /** When `connectors` were read, in seconds: a returned card says its app is back only from a
    * read made after it came back. */
   connectorsReadAt?: number;
@@ -282,15 +283,15 @@ function reminderOf(
   return reminder ? { reminder } : {};
 }
 
-/** Everything that needs the user, read live, with whether both reads have arrived (`loaded`) and
- * whether one failed with nothing read before (`failed`): a failed read is not an empty one. */
+/** Everything that needs the user, read live, whether both its lists have been read, and whether
+ * one failed with nothing read before (`failed`): a failed read is not an empty one. */
 export function useNeeds(): {
   /** What needs the user: what every count, sentence, badge and menu reads. */
   items: Need[];
   /** What a list of cards draws: `items`, with the card the user just dismissed kept in its
    * place while it asks why. Only the lists read it, never a count. */
   shown: Need[];
-  loaded: boolean;
+  bothListsRead: boolean;
   failed: boolean;
   /** Once both reads are in: since when the latest refresh has been failing with no read
    * succeeding; null while both last succeeded. */
@@ -307,6 +308,7 @@ export function useNeeds(): {
   const connectors = connectorsRead.data?.connectors;
   const customsRead = useCustomMcp();
   const customs = customsRead.data?.connections;
+  const today = useToday();
   // On its own line: read inside the list's making, React's compiler couldn't keep the list between
   // draws.
   const asked = useStore($whyDismissed);
@@ -317,12 +319,13 @@ export function useNeeds(): {
     works: read.data?.cards ?? [],
     connectors,
     customs,
+    now: today,
     connectorsReadAt: connectorsRead.dataUpdatedAt / 1000,
     customsReadAt: customsRead.dataUpdatedAt / 1000,
     leaving,
   });
   const items = leaving ? shown.filter((need) => !need.leaving) : shown;
-  const loaded = state.loaded && read.data !== undefined;
+  const bothListsRead = state.loaded && read.data !== undefined;
   const reached = useReachNow() === "open";
   const outSince = useOutOfReachSince();
   const since = [
@@ -334,9 +337,9 @@ export function useNeeds(): {
   return {
     items,
     shown,
-    loaded,
-    failed: reached && !loaded && (read.isError || !!state.failed),
-    failingSince: loaded && since.length ? Math.min(...since) : null,
+    bothListsRead,
+    failed: reached && !bothListsRead && (read.isError || !!state.failed),
+    failingSince: bothListsRead && since.length ? Math.min(...since) : null,
     retry: () => {
       approvals.refresh();
       void read.refetch();

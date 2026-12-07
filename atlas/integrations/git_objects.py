@@ -7,7 +7,8 @@ from typing import Any, cast
 
 def object_sha(kind: str, content: bytes) -> str:
     return hashlib.sha1(
-        kind.encode() + b" " + str(len(content)).encode() + b"\0" + content
+        kind.encode() + b" " + str(len(content)).encode() + b"\0" + content,
+        usedforsecurity=False,
     ).hexdigest()
 
 

@@ -1,5 +1,5 @@
 """The user's Send on a card of Atlas's own work resumes that work only once no other run is at
-work on its Open item."""
+work on its Open item (docs/adr/2026-11-15-one-run-per-open-item.md)."""
 
 import json
 import time

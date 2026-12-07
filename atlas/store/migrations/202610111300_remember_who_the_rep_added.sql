@@ -1,7 +1,7 @@
 -- When the rep added someone: by hand, or by a row of a CSV the rep handed in, whether or not the
 -- Rolodex remembered them already. Someone the rep added shows (with their relationship's tab,
--- whatever proves it), where proof alone shows no one the rep was never in touch with
--- (.scratch/rolodex/spec.md, Who shows). NULL: the rep never added them.
+-- whatever proves it), where proof alone shows no one the rep was never in touch with. NULL: the
+-- rep never added them.
 
 ALTER TABLE people ADD COLUMN added_at REAL;
 

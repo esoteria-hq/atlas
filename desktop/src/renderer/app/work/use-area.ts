@@ -1,24 +1,31 @@
-// One area's share of what the window already reads: needs, acts, apps, starters, money.
+// One area's share of what the window already reads: its needs, its acts, its routine suggestions,
+// its apps, its starters and its money. `areaView` is the pure part, for the tests; `useArea` and
+// `useAreas` (the Work page's four) feed it the queries the app already has. `useAreaNeeds` reads
+// only the needs, for the rail's counts and pause marks.
 import type { FinancialSummary, SkillView } from "../../../contract/generated";
 import { type Connector, useConnectors } from "../../api/connectors";
-import { useFinancial } from "../../api/financial";
+import { useAreaFinancial } from "../../api/financial";
 import { type Need, useNeeds } from "../../api/needs";
 import { type RoutineSuggestion, useRoutineSuggestions } from "../../api/routines";
 import { type TrailRecord, useTrail } from "../../api/trail";
-import { useCampaigns } from "../../api/campaigns";
 import { useSkills } from "../../api/skills";
+import { useNow } from "../../lib/use-now";
+import { areaOfAct, areaOfConnector, areaOfSuggestion, needsIn } from "./area-of";
+import { type AreaMoney, areaMoney } from "./area-money";
+import { useEveryAreaStarts } from "./area-starts";
 import {
-  type AreaInputs,
-  areaOfAct,
-  areaOfConnector,
-  areaOfNeed,
-  areaOfSuggestion,
-  stoppedIn,
-} from "./area-of";
-import { actKey, type AreaMoney, areaMoney, needKeys } from "./area-money";
-import { type AreaId, areaById, type ListedStarter, startersFor } from "./areas";
+  AREAS,
+  type AreaId,
+  areaById,
+  type ListedStarter,
+  type Starter,
+  startersFor,
+} from "./areas";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** The most need rows an area page shows; its board leaves those out. */
+export const MOST_NEEDS = 2;
 
 export interface AreaView {
   needs: Need[];
@@ -35,34 +42,24 @@ export interface AreaView {
   money: AreaMoney | null;
 }
 
-export interface AreaReads extends AreaInputs {
+export interface AreaReads {
   needs: readonly Need[];
   acts: readonly TrailRecord[];
   suggestions: readonly RoutineSuggestion[];
+  connectors: readonly Connector[];
   skills: readonly Pick<SkillView, "id" | "name" | "enabled" | "problem">[];
+  /** An area's starts, the engine's once it answers; the table's when absent. */
+  startsOf?: (id: AreaId) => readonly Starter[];
+  /** The area's own money (`financial.summary { area }`). */
   summary: FinancialSummary | null | undefined;
-  now?: number;
-}
-
-export function placedKeys(reads: AreaReads): Map<string, AreaId> {
-  const placed = new Map<string, AreaId>();
-  for (const need of reads.needs) {
-    const area = areaOfNeed(need, reads);
-    if (area) for (const key of needKeys(need)) if (!placed.has(key)) placed.set(key, area);
-  }
-  for (const record of reads.acts) {
-    const area = areaOfAct(record, reads);
-    const key = actKey(record);
-    if (area && key && !placed.has(key)) placed.set(key, area);
-  }
-  return placed;
+  now: number;
 }
 
 export function areaView(id: AreaId, reads: AreaReads): AreaView {
   const area = areaById(id);
-  const needs = reads.needs.filter((need) => !need.heldBy && areaOfNeed(need, reads) === id);
-  const acts = reads.acts.filter((record) => areaOfAct(record, reads) === id);
-  const since = (reads.now ?? Date.now()) - WEEK_MS;
+  const needs = needsIn(id, reads.needs);
+  const acts = reads.acts.filter((record) => areaOfAct(record) === id);
+  const since = reads.now - WEEK_MS;
   const mine = reads.connectors.filter((c) => areaOfConnector(c) === id);
   return {
     needs,
@@ -70,37 +67,61 @@ export function areaView(id: AreaId, reads: AreaReads): AreaView {
     ready: needs.filter((need) => need.kind === "yes" && need.when !== "now"),
     acts,
     actsThisWeek: acts.filter((record) => record.at && Date.parse(record.at) >= since).length,
-    suggestions: reads.suggestions.filter((s) => areaOfSuggestion(s.id) === id),
+    suggestions: reads.suggestions.filter((s) => areaOfSuggestion(s) === id),
     connected: mine.filter((c) => c.status === "on" || c.status === "need"),
     notConnected: mine.filter((c) => c.status === "off"),
-    starters: area ? startersFor(area, reads.skills, reads.connectors) : [],
-    money: areaMoney(id, reads.summary, placedKeys(reads)),
+    starters: area
+      ? startersFor(reads.startsOf?.(id) ?? area.starters, reads.skills, reads.connectors)
+      : [],
+    money: areaMoney(reads.summary),
   };
 }
 
-/** `counted` once the needs and the Trail's first page are read, so counts drawn are true. */
-export function useArea(id: AreaId): AreaView & { counted: boolean } {
-  const { items, loaded } = useNeeds();
+/** Every area's reads but money: the needs, the Trail's first page, the routine suggestions, the
+ * connectors and the skills (`skill.list`). `counted` once the needs and the Trail's first
+ * page are read, so a count drawn from them is true. */
+function useAreaReads(): { reads: Omit<AreaReads, "summary">; counted: boolean } {
+  const { items, bothListsRead } = useNeeds();
   const connectors = useConnectors().data?.connectors ?? [];
   const trail = useTrail();
   const suggestions = useRoutineSuggestions().data ?? [];
   const skills = useSkills().data ?? [];
-  const summary = useFinancial();
-  const campaigns = useCampaigns().data ?? [];
-  const view = areaView(id, {
-    needs: items,
-    connectors,
-    campaignSessions: new Set(campaigns.map((c) => c.session_id)),
-    acts: trail.data?.pages[0]?.records ?? [],
-    suggestions,
-    skills,
-    summary,
-  });
-  return { ...view, counted: loaded && !trail.isPending };
+  const startsOf = useEveryAreaStarts(AREAS);
+  const now = useNow(60_000);
+  return {
+    reads: {
+      now,
+      startsOf: (id) => {
+        const area = areaById(id);
+        return area ? startsOf(area).starters : [];
+      },
+      needs: items,
+      connectors,
+      acts: trail.data?.pages[0]?.records ?? [],
+      suggestions,
+      skills,
+    },
+    counted: bothListsRead && !trail.isPending,
+  };
 }
 
-export function useStoppedIn(): (id: AreaId) => number {
-  const { items, loaded } = useNeeds();
-  const connectors = useConnectors().data?.connectors ?? [];
-  return (id) => (loaded ? stoppedIn(id, items, { connectors }) : 0);
+/** One area from the window's reads and its own money. */
+export function useArea(id: AreaId): AreaView & { counted: boolean } {
+  const { reads, counted } = useAreaReads();
+  const summary = useAreaFinancial(id);
+  return { ...areaView(id, { ...reads, summary }), counted };
+}
+
+/** Several areas from one pass over the window's reads, in the order asked: the Work page's,
+ * which says no area's money. */
+export function useAreas(ids: readonly AreaId[]): { views: AreaView[]; counted: boolean } {
+  const { reads, counted } = useAreaReads();
+  return { views: ids.map((id) => areaView(id, { ...reads, summary: null })), counted };
+}
+
+/** What needs the user in each area, by the area page's own rule, from the needs alone (the
+ * rail): nothing until the needs are read. */
+export function useAreaNeeds(): (id: AreaId) => Need[] {
+  const { items, bothListsRead } = useNeeds();
+  return (id) => (bothListsRead ? needsIn(id, items) : []);
 }

@@ -129,6 +129,7 @@ def test_a_batch_settled_while_another_reading_works_brings_its_touches_once_tha
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     passes = Passes(monkeypatch, "atlas.api.rolodex_reading.note_fills")
+    settles = Passes(monkeypatch, "atlas.api.rolodex_batches.settle_ended")
     old = PRIYA_PAGE.replace("priya@northwind.com", "priya.old@northwind.com")
     write([Change("people/priya-old.md", old)], by="atlas", why="reading")
     page = read("people/priya-old.md")
@@ -168,6 +169,7 @@ def test_a_batch_settled_while_another_reading_works_brings_its_touches_once_tha
     [card] = rpc.call("approval.list")["cards"]
     rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
     wait_until(lambda: to_read() == [("priya@northwind.com", "kept", 0, 0)])
+    settles.wait()
     assert "## Touches" not in _page_text("people/priya-shah.md"), "not while a reading works"
 
     working.release()

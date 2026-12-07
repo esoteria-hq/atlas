@@ -5,7 +5,6 @@ sockets and sign-in callbacks are the test boundary."""
 import asyncio
 import json
 from collections.abc import Iterator, Sequence
-from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -13,13 +12,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas import config
-from atlas.api import engine_work
 from atlas.api.app import create_app
 from atlas.harness import claude_turns, codex_app_server
 from atlas.harness.agent import Clock, utc_now
 from atlas.integrations.providers import Provider, Providers
 from atlas.voice.meeting_stt import MeetingTranscript
 from tests.api.corrections_while_held import Handed
+from tests.api.loop_passes import wait_out
 from tests.api.rep_client import browser_beside, rep_client
 from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
@@ -267,12 +266,7 @@ def client(
         waits.append(seconds)
         if waits.hold is not None:
             await waits.hold.reach()
-        remaining = seconds
-        while remaining > 0:
-            tick = min(20, remaining)
-            clock.now += timedelta(seconds=tick)
-            remaining -= tick
-            await asyncio.sleep(engine_work.PASS_EVERY * 3)
+        await wait_out(clock, seconds)
 
     providers = Providers(
         *fake_providers.values(),

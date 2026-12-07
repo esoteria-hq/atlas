@@ -26,7 +26,7 @@ from atlas.tools.tool_outcome import tool_error
 
 COMMAND = "codex login --device-auth"
 # Codex's device code lasts 15 minutes, after its first install.
-_SIGN_IN_SECONDS = 30 * 60
+_DEVICE_CODE_WAIT_SECONDS = 30 * 60
 _READ_ALLOWANCE = 300
 WAITS_S = 150.0
 LOOK_AGAIN_S = 1.0
@@ -89,7 +89,7 @@ def _followed(identity: str, context: ToolContext, now: float) -> None:
         context.task.id,
         COMMAND,
         None,
-        give_up_at=now + _SIGN_IN_SECONDS + _READ_ALLOWANCE,
+        give_up_at=now + _DEVICE_CODE_WAIT_SECONDS + _READ_ALLOWANCE,
         now=now,
     )
 

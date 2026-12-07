@@ -27,7 +27,12 @@ export class FakeSelfHosting {
   private readonly updateListeners = new Set<(state: EngineUpdate) => void>();
   private readonly listeners = new Set<(state: SetUp) => void>();
   private ended: ((state: SetUp) => void) | null = null;
-  private readonly installing = new Map<PlanName, (step: PlanStep) => void>();
+  private readonly installing = new Map<
+    PlanName,
+    { going: Promise<PlanStep>; end: (step: PlanStep) => void }
+  >();
+  /** Every plan sign-in the window started, in order. */
+  readonly signInsStarted: PlanName[] = [];
   private readonly signingIn = new Map<PlanName, (step: PlanStep) => void>();
 
   /** The installer moved, as main tells the window; a done or failed one ends the run. */
@@ -49,7 +54,7 @@ export class FakeSelfHosting {
   /** The install of `name`'s program ended. */
   installed(name: PlanName, step: PlanStep = "done"): void {
     if (step === "done") this.plans[name] = "signed-out";
-    this.installing.get(name)?.(step);
+    this.installing.get(name)?.end(step);
     this.installing.delete(name);
   }
 
@@ -86,8 +91,20 @@ export class FakeSelfHosting {
       this.appleTools += 1;
     },
     plan: async (name) => this.plans[name],
-    installPlan: (name) => new Promise((resolve) => this.installing.set(name, resolve)),
-    signInPlan: (name) => new Promise((resolve) => this.signingIn.set(name, resolve)),
+    installPlan: (name) => {
+      const sharing = this.installing.get(name);
+      if (sharing) return sharing.going;
+      let end: (step: PlanStep) => void = () => {};
+      const going = new Promise<PlanStep>((resolve) => {
+        end = resolve;
+      });
+      this.installing.set(name, { going, end });
+      return going;
+    },
+    signInPlan: (name) => {
+      this.signInsStarted.push(name);
+      return new Promise((resolve) => this.signingIn.set(name, resolve));
+    },
     openPlanSignIn: async (name) => {
       this.openedAgain.push(name);
     },

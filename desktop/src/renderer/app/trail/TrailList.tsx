@@ -1,9 +1,11 @@
 // The Trail's list, as a statement: each day's rows flat on the page, in three weights.
 import { type ReactNode, useId, useState } from "react";
+import { useRepZone } from "../../api/settings";
 import type { TrailRecord } from "../../api/trail";
 import { isLong, KeepsPlace } from "../../components/long-list";
 import { useRovingList } from "../../components/use-roving-list";
 import { cn } from "../../lib/utils";
+import { useMinute } from "../../lib/use-now";
 import { BehindLine, DayHead, daysOf, FLAT_ROWS, Row, type Weight, WroteHead } from "./trail-rows";
 import { TrailLong } from "./TrailLong";
 import { FoldRow } from "../home";
@@ -12,7 +14,6 @@ export { rowId } from "./trail-rows";
 
 export function TrailList({
   records,
-  now,
   offline,
   openRun,
   narrow,
@@ -25,7 +26,6 @@ export function TrailList({
   children,
 }: {
   records: readonly TrailRecord[];
-  now: Date;
   offline: boolean;
   openRun: string | null;
   narrow: boolean;
@@ -37,6 +37,7 @@ export function TrailList({
   inView?: string | null;
   children?: ReactNode;
 }) {
+  const now = useMinute();
   const row = (record: TrailRecord, weight: Weight) => (
     <Row
       key={record.id}
@@ -57,11 +58,12 @@ export function TrailList({
   const forceOpen = (quiet: readonly TrailRecord[]) =>
     finding || quiet.some((r) => isOpen(r) || r.id === openRun);
   const long = isLong(records.length);
+  const days = daysOf(records, now, useRepZone());
   return (
     <KeepsPlace long={long}>
       {long ? (
         <div ref={rowsRef} onKeyDown={onKeyDown} onFocus={onFocus} className="min-w-0">
-          <TrailLong days={daysOf(records, now)} row={row} forceOpen={forceOpen} inView={inView}>
+          <TrailLong days={days} row={row} forceOpen={forceOpen} inView={inView}>
             {children}
           </TrailLong>
         </div>
@@ -72,7 +74,7 @@ export function TrailList({
           onFocus={onFocus}
           className="m-0 flex min-w-0 list-none flex-col gap-8 p-0"
         >
-          {daysOf(records, now).map(({ day, acted, wrote, quiet }) => (
+          {days.map(({ day, acted, wrote, quiet }) => (
             <li key={day} className="flex flex-col gap-3">
               <DayHead day={day} />
               {acted.length > 0 && <ul className={FLAT_ROWS}>{rows(acted, "acted")}</ul>}

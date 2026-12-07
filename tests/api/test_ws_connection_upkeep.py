@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas.integrations.google import PRODUCTS
+from atlas.integrations.tokens import read_private
 from tests.api.google_accounts import connect_google, consent_query, sign_in
 from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
@@ -65,7 +66,7 @@ def test_a_token_about_to_expire_is_refreshed_before_it_is_used(
     assert refresh.form["refresh_token"] == "google-refresh-1"
     gmail = [r for r in fake_google.requests if r.url.host == "gmail.googleapis.com"]
     assert {r.headers["authorization"] for r in gmail} == {"Bearer google-access-2"}
-    stored = json.loads((isolated_home / "credentials" / f"{connected}.json").read_text())
+    stored = read_private(isolated_home / "credentials" / f"{connected}.json")
     assert (stored["access_token"], stored["refresh_token"]) == (
         "google-access-2",
         "google-refresh-1",
@@ -178,7 +179,7 @@ def test_a_product_the_rep_unticked_is_named_with_how_to_allow_it(
     result = search_email(fake_openai, rpc)
 
     assert (
-        "You didn't tick Gmail, Drive, Contacts, Tasks, Meet, Chat, Forms, so Atlas can't use"
+        "You didn't tick Gmail, Drive, Contacts, Tasks, Meet, Forms, so Atlas can't use"
         " them; connect again and tick them if you want it to." in page
     )
 

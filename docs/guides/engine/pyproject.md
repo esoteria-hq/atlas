@@ -13,14 +13,15 @@ What `pyproject.toml` holds the engine to: the import layers, the clock rule (ru
   in `atlas/`. The clocks themselves, where the real time enters as a default a caller replaces,
   are exempt as whole files in `pyproject.toml`; every other real-clock read carries
   `# noqa: TID251 - <why>` on its line (a developer command, a wait paced by something outside,
-  code from before the rule), so RUF100 flags it once the read goes
+  a Trace's times, an operator's date checked against the calendar), so RUF100 flags it once the
+  read goes
   (`docs/adr/2026-11-09-renderer-and-engine-shape-rules.md`).
 
 - The clocks ruff can't name are `scripts/check_clock_reads.py`'s (in `scripts/check
   python-static` and a push's plan): `time.monotonic`, `time.perf_counter` (and their `_ns`), an
   event loop's own clock (`loop.time()`, a name or attribute bound to `get_running_loop()`) and its
   timers (`call_later`, `call_at`). Work paced or scheduled by one of them can't be moved by a
-  test, so a test sits it out in real time (ESO-343: the Rolodex mail read-back's Gmail quota, 22
+  test, so a test sits it out in real time (the Rolodex mail read-back's Gmail quota, 22
   s). Such work reads the clock it is handed and waits on it; a read that paces nothing (a
   timeout, a measured duration, a log's timestamp, a cache's freshness, a retry's backoff after a
   failure, a keepalive a client times) says so with `# real clock: <why>` on its line or on a

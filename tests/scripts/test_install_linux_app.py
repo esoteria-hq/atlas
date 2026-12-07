@@ -11,7 +11,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from tests.scripts.install_harness import EMBEDDED_KEYS, SCRIPT, Computer, computer
+from tests.scripts.install_harness import EMBEDDED_KEYS, KEYS_PART, Computer, computer
 
 ROOT = Path(__file__).resolve().parents[2]
 RELEASE_KEY = Ed25519PrivateKey.generate()
@@ -43,6 +43,7 @@ def published(
     sha512: str = "",
     signed_by: Ed25519PrivateKey | None = RELEASE_KEY,
 ) -> Path:
+    """The feed as electron-builder writes it, which may quote the sha512; `signed_by` signs it."""
     image = tmp_path / "published.AppImage"
     image.write_text(APPIMAGE)
     digest = sha512 or base64.b64encode(hashlib.sha512(image.read_bytes()).digest()).decode()
@@ -204,9 +205,10 @@ def test_a_computer_without_openssl_is_told_to_install_it_before_anything_is_set
 
 
 def test_the_installer_carries_the_release_keys_file_as_it_is() -> None:
-    [embedded] = EMBEDDED_KEYS.findall(SCRIPT.read_text())
+    [embedded] = EMBEDDED_KEYS.findall(KEYS_PART.read_text())
     assert embedded == (ROOT / "desktop/build/linux-update-keys.pem").read_text(), (
-        "Copy desktop/build/linux-update-keys.pem into scripts/install.sh's LINUX_UPDATE_KEYS."
+        "Copy desktop/build/linux-update-keys.pem into LINUX_UPDATE_KEYS in"
+        " scripts/install-unix/app.sh."
     )
 
 

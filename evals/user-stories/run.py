@@ -21,7 +21,7 @@ from typing import Any
 
 from openai import AsyncOpenAI
 
-from evals.engine import recorded_steps
+from evals.engine import recorded_steps, routines_off
 from evals.runner import trial_switches, write_report
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.rep_client import rep_client
@@ -74,9 +74,7 @@ def profile(model: str, *, openai: AsyncOpenAI | None = None) -> Generator[Rpc]:
             )
             with rep_client(app) as client, client.websocket_connect("/ws") as socket:
                 rpc = Rpc(socket)
-                for routine in rpc.call("routine.list")["routines"]:
-                    if routine["enabled"]:
-                        rpc.call("routine.set", {"routine_id": routine["id"], "enabled": False})
+                routines_off(rpc)
                 yield rpc
     finally:
         if previous_home is None:

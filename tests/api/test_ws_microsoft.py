@@ -2,12 +2,14 @@
 approval when a company needs it, and Microsoft's rotating refresh tokens."""
 
 import json
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
 from fastapi.testclient import TestClient
 
 from atlas import config
+from atlas.integrations.tokens import read_private
 from tests.api.google_accounts import connect_google, connect_microsoft
 from tests.api.rpc import Rpc
 from tests.api.tool_results import result_item
@@ -139,6 +141,44 @@ def test_the_admins_approval_comes_back_to_a_thank_you(browser: TestClient) -> N
     assert "Atlas is approved for your company" in page.text
 
 
+def test_the_admins_refusal_says_atlas_isnt_approved(browser: TestClient) -> None:
+    page = browser.get(
+        "/oauth/callback",
+        params={
+            "admin_consent": "True",
+            "error": "access_denied",
+            "error_description": "AADSTS65004: The resource owner or authorization server denied"
+            " the request.",
+            "state": f"v1.rowan.{'0' * 64}",
+        },
+    )
+
+    assert "<h1>Not approved</h1>" in page.text
+    assert "Atlas is approved" not in page.text
+
+
+def test_coming_back_from_asking_the_admin_says_to_connect_once_they_approve(
+    rpc: Rpc, browser: TestClient
+) -> None:
+    _, query = consent(rpc)
+
+    page = browser.get(
+        "/oauth/callback",
+        params={
+            "error": "access_denied",
+            "error_description": "AADSTS65004: User declined to consent to access the app.",
+            "state": query["state"],
+        },
+    )
+
+    said = (
+        "Not connected: you said no on Microsoft's page or asked your IT admin to approve Atlas."
+        " If you asked, press Connect again once they have."
+    )
+    assert said in page.text
+    assert rpc.call("connection.list")["sign_in_problem"]["text"] == said
+
+
 def test_microsofts_rotated_refresh_token_replaces_the_old_one(
     fake_openai: FakeOpenAI,
     rpc: Rpc,
@@ -153,7 +193,7 @@ def test_microsofts_rotated_refresh_token_replaces_the_old_one(
     fake_microsoft.expire_access(OUTLOOK)
     run_tool(fake_openai, rpc, "SearchEmailThreads", {"words": "renewal"})
 
-    stored = json.loads((isolated_home / "credentials" / f"{connection_id}.json").read_text())
+    stored = read_private(isolated_home / "credentials" / f"{connection_id}.json")
     assert [r.form["refresh_token"] for r in fake_microsoft.refreshes] == [
         "ms-refresh-1",
         "ms-refresh-2",
@@ -224,6 +264,51 @@ def test_email_search_spans_gmail_and_outlook_together(
         "Signed too.",
     )
     assert outlook["subject"] == "Renewal"
+
+
+def test_threads_from_gmail_and_outlook_are_listed_newest_first_together(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+    fake_microsoft: FakeMicrosoft,
+) -> None:
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
+    connect_microsoft(rpc, browser, fake_microsoft, OUTLOOK)
+    afternoon = datetime(2026, 10, 9, 14, tzinfo=UTC)
+    fake_google.mailbox("rowan@example.com").add(
+        Mail("t-two", "Priya <priya@acme.com>", "Pricing", text="Signed.", received=_ms(afternoon)),
+        Mail(
+            "t-half-past",
+            "Priya <priya@acme.com>",
+            "Terms",
+            text="Signed here too.",
+            received=_ms(afternoon + timedelta(minutes=30, milliseconds=500)),
+        ),
+    )
+    fake_microsoft.mailbox(OUTLOOK).add(
+        OutlookMail(
+            "m1", "conv-early", "Raj <raj@acme.com>", "Renewal", text="Signed.",
+            received="2026-10-09T13:30:00Z",
+        ),
+        OutlookMail(
+            "m2", "conv-late", "Raj <raj@acme.com>", "Order", text="Signed.",
+            received="2026-10-09T14:30:00Z",
+        ),
+    )  # fmt: skip
+
+    result, _ = run_tool(fake_openai, rpc, "SearchEmailThreads", {"words": "signed"})
+
+    assert [t["thread_id"] for t in result["threads"]] == [
+        "t-half-past",
+        "conv-late",
+        "t-two",
+        "conv-early",
+    ]
+
+
+def _ms(moment: datetime) -> int:
+    return int(moment.timestamp() * 1000)
 
 
 def test_outlook_search_by_sender_recipient_and_subject_is_one_clause_graph_can_read(

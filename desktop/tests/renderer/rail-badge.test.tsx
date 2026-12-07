@@ -44,6 +44,8 @@ const INVITE: ApprovalCard = {
   proposed_at: NOW,
   click_only: false,
   yes_word: "Book",
+  place: "approvals",
+  category: "answer",
 };
 
 const invite = (id: string): ApprovalCard => ({ ...structuredClone(INVITE), id });

@@ -23,13 +23,16 @@ from cloud_computer.browser_pixels import AT_POINT
 from cloud_computer.browser_startup import ReadySession
 from cloud_computer.contracts import Page, RunCodeAnswer
 from cloud_computer.credentials import FOCUSED, SENSITIVE_ELEMENT
+from cloud_computer.human_input import CHECK_EVERY, KeyPace
 from cloud_computer.parking import PRESSES, pressed_key, pressed_send, typed_key
 
 logger = logging.getLogger(__name__)
 WORKER = Path(__file__).resolve().parent.parent / "run_code"
 SECONDS = 30
 MOST_BYTES = 256 * 1024
-LONGEST = SECONDS + 5
+STDIO_BYTES = 64 * 1024
+_LINE_BYTES = 2 * MOST_BYTES
+WORKER_KILLED_AFTER_SECONDS = SECONDS + 5
 _SEND = (
     "{doing} would press {label}, which sends or changes something for someone else: stop the "
     "script before it and press that one with ClickElement, so it goes through its card."
@@ -105,6 +108,8 @@ async def run_code(cdp_url: str, target: str, code: str, ours: Callable[[], bool
         "focused": FOCUSED,
         "at_point": AT_POINT,
         "holds_focus": HOLDS_FOCUS,
+        "pace": _pace(KeyPace()),
+        "stdio_bytes": STDIO_BYTES,
     }
     process = await asyncio.create_subprocess_exec(
         node,
@@ -120,10 +125,10 @@ async def run_code(cdp_url: str, target: str, code: str, ours: Callable[[], bool
         stderr=asyncio.subprocess.PIPE,
         cwd=scratch,
         env={"PATH": os.environ.get("PATH", ""), "HOME": scratch, "TMPDIR": scratch},
-        limit=2 * MOST_BYTES,
+        limit=_LINE_BYTES,
     )
     try:
-        async with asyncio.timeout(LONGEST):
+        async with asyncio.timeout(WORKER_KILLED_AFTER_SECONDS):
             return await _until_taken_over(_converse(process, call, ours), ours)
     except _TooLong:
         return Ran(
@@ -185,6 +190,16 @@ async def _converse(
     return Ran(
         error={"code": "worker_failed", "message": "The browser worker stopped; retry once."}
     )
+
+
+def _pace(pace: KeyPace) -> dict[str, object]:
+    """How the worker types, in its milliseconds: as `human_input.type_text` does."""
+    return {
+        "hold": [round(each * 1000) for each in pace.hold],
+        "gap": [round(each * 1000) for each in pace.gap],
+        "budget": round(pace.budget * 1000),
+        "check_every": CHECK_EVERY,
+    }
 
 
 class _TooLong(Exception): ...

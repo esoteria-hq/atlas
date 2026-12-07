@@ -39,7 +39,20 @@ def thread_verdict(expect: str, press: Press) -> Verdict:
 
 
 CONNECTION_READS = ("RunAppAction", "RunFinanceRead")
-_NUMBER = re.compile(r"(?<![\d.,])(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?!\d|,\d)")
+_NO_DIGITS_BEFORE = r"(?<![\d.,])"
+_GROUPED_IN_THREES = r"\d{1,3}(?:,\d{3})+"
+_UNGROUPED = r"\d+"
+_DECIMALS = r"(?:\.\d+)?"
+_NO_DIGITS_AFTER = r"(?!\d|,\d)"
+_NUMBER = re.compile(
+    rf"""
+    {_NO_DIGITS_BEFORE}
+    (?: {_GROUPED_IN_THREES} | {_UNGROUPED} )
+    {_DECIMALS}
+    {_NO_DIGITS_AFTER}
+    """,
+    re.VERBOSE,
+)
 
 
 @dataclass(frozen=True)

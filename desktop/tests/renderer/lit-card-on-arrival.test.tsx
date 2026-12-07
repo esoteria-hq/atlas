@@ -47,6 +47,8 @@ const letter = (id: string, to: string, minutesAgo: number): ApprovalCard => ({
   click_only: false,
   yes_word: "Send",
   group: null,
+  place: "approvals",
+  category: "answer",
 });
 
 const WINDOW = { width: 840, height: 560 };
@@ -183,7 +185,7 @@ const inWindow = (element: Element) => {
 
 const pageScroll = () => (document.querySelector("main") as HTMLElement).scrollTop;
 
-describe("a chat arrives with its lit card in view (R205)", () => {
+describe("a chat arrives with its lit card in view", () => {
   it("at 840x560 the open case arrives with the lit group's heading and Send all 2 in the window", async () => {
     const { group } = await arriveAtOpenCase();
     await waitFor(() => expect(document.querySelector(".dotlight")?.contains(group)).toBe(true));
@@ -214,7 +216,7 @@ describe("a chat arrives with its lit card in view (R205)", () => {
   });
 });
 
-describe("a spoken verb acts only while the lit card's main key is in view (R205)", () => {
+describe("a spoken verb acts only while the lit card's main key is in view", () => {
   it("is refused for the older letter, lit with its Send out of view, and nothing is heard", async () => {
     const { say, older } = await arriveAtOpenCase();
     await waitFor(() => expect(pageScroll()).toBe(OPEN_CASE.end));
@@ -242,7 +244,7 @@ describe("a spoken verb acts only while the lit card's main key is in view (R205
   });
 });
 
-describe("a spoken verb and a lit card group (R205)", () => {
+describe("a spoken verb and a lit card group", () => {
   async function sayToGroup(scrollTop: number) {
     const { say, group, engine } = await arriveAtOpenCase();
     await waitFor(() => expect(pageScroll()).toBe(OPEN_CASE.end));
@@ -273,7 +275,7 @@ describe("a spoken verb and a lit card group (R205)", () => {
   });
 });
 
-describe("a chat opened again, and a press on a card lit before (R189, R194)", () => {
+describe("a chat opened again, and a press on a card lit before", () => {
   it("lights the older letter again on a press on its words", async () => {
     const { user, older } = await arriveAtOpenCase();
     fireEvent.pointerDown(within(older).getByText("Any thoughts on the proposal?"));

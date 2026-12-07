@@ -1,17 +1,20 @@
 {
-  "sync": "efbc7273dc46cc2528827871d87164c53a2be424",
+  "sync": "abe0ac9b2d81d21da49be9bbad780d3e96f08a0b",
   "skill": "formal-chat-cards",
   "covers": {
     "atlas/api/approval_cards.py": {
       "ApprovalDesk.decide": "f36bff7af8dbf4de",
       "ApprovalDesk.typed_yes": "6d35e1f33570849c",
       "ApprovalDesk._try_again": "4d414ae1b46d38a0",
-      "ApprovalDesk.dismiss": "46c7d5daf9dcf76a",
-      "ApprovalDesk._execute": "2ccc88961df7e60b",
+      "ApprovalDesk.dismiss": "84c497c2b9a88147",
+      "ApprovalDesk._execute": "f88cc2c368d237dd",
       "ApprovalDesk._look_again": "9ec669ce20e08ece",
       "ApprovalDesk.carry_on": "b79d450499eeb17e",
-      "ApprovalDesk._recover_send": "9371758bb7e922b6",
-      "ApprovalDesk.turn_ended": "5cc04ad6cb9eb413"
+      "ApprovalDesk._recover_send": "e408939b753ec161",
+      "ApprovalDesk.turn_ended": "5cc04ad6cb9eb413",
+      "ApprovalDesk._wake_then_publish": "bf4a79361fb15f20",
+      "ApprovalDesk._looked": "c1f04f485d0e686f",
+      "ApprovalDesk._publish_settled_rule": "25452d6aa0e16231"
     },
     "atlas/api/chat_wakes.py": {
       "wake": "391ce6bf6a436694",
@@ -50,11 +53,11 @@
       "settle_interrupted": "d40b29f3d15dea3f",
       "interrupted": "0eabb4f647a4ed44"
     },
-    "atlas/approvals/carrying.py": {
+    "atlas/approvals/card_endings.py": {
       "finish": "7fc05f505ecdc182"
     },
     "atlas/approvals/checked_sends.py": {
-      "before_trying": "a302c9c324f6630f",
+      "before_trying": "1f367de1d1e13b25",
       "settle_by_looking": "a15260207178adc5",
       "lookable": "88b04b090b2949ce"
     },
@@ -65,7 +68,7 @@
       "_turns": "b1815390643eb0a3"
     },
     "atlas/harness/agent.py": {
-      "Agent._task_events": "74483b96a0d83d62"
+      "Agent._task_events": "7d0482874f62cdcd"
     }
   }
 }

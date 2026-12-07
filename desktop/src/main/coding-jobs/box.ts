@@ -3,8 +3,8 @@
 // tools' caches, and hands no work outside the box
 // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md). What macOS does with it is
 // proven on a Mac by tests/main/coding-jobs-box.test.ts.
-import { lstatSync, mkdirSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, lstatSync, mkdirSync, realpathSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path/posix";
 import type { MacCodingAgent } from "../../contract/generated";
 import {
   offLimitsRules,
@@ -12,7 +12,9 @@ import {
   secretNameRules,
   secretPlaceRules,
 } from "../mac-commands/box";
+import { hasSandboxExec, SANDBOX_EXEC } from "../mac-commands/run";
 import { offLimitsRoots } from "../mac-files/off-limits";
+import type { JobBox } from "./job-box";
 
 /** The job folder's repository; the rest of the job's folder is the app's, which the box only
  * reads, so the job can't make the app follow a link out of it or trust a record it wrote. */
@@ -22,7 +24,9 @@ export const STATE = "state";
  * is handed, the screenshots it saves): the app's own, never the repository's `info/exclude`,
  * which a side copy shares with the user's checkout. */
 export const EXCLUDES = "excludes";
-const TEMPS = "/private/tmp";
+/** Where each job's temporary folder is made (`jobTemp`): the shared /tmp, on a Mac where it
+ * really is, as the box's profile names it. */
+const TEMPS = process.platform === "darwin" ? "/private/tmp" : "/tmp";
 
 export interface JobBoxPlaces {
   /** The job's folder, where it really is. */
@@ -48,6 +52,37 @@ export interface JobBoxPlaces {
   project?: ProjectGit | null;
 }
 
+/** A Mac's box for coding jobs: sandbox-exec with the job's profile (`jobBoxProfile`), or the
+ * refusal where this Mac has no sandbox-exec. */
+export function macJobBox(
+  computer: Pick<JobBoxPlaces, "home" | "accountHome" | "atlasFolders" | "programs" | "temp">,
+  sandboxed: () => boolean = hasSandboxExec,
+): JobBox {
+  return {
+    around: ({ folder, agent, temp, project }) =>
+      sandboxed()
+        ? {
+            program: SANDBOX_EXEC,
+            args: [
+              "-p",
+              jobBoxProfile({
+                ...computer,
+                // Not made yet when a job's start is checked.
+                folder: existsSync(folder) ? realpathSync(folder) : folder,
+                ownTemp: temp,
+                agent,
+                project,
+              }),
+            ],
+          }
+        : {
+            refused:
+              "This Mac has no sandbox-exec to seal a coding job in, so the job didn't start.",
+          },
+    holdsAll: false,
+  };
+}
+
 /** What the box knows of a Project folder a job works in a side copy of, each where it really
  * is: the user's checkout, the git folder it shares with every worktree of it (`common`), the
  * side copy's own folder in it (`admin`, `worktrees/<name>`, none until it is made). */
@@ -55,6 +90,11 @@ export interface ProjectGit {
   checkout: string;
   common: string;
   admin: string | null;
+  /** The branches the project's other worktrees have checked out as the box is made (the user's
+   * checkout's, another job's side copy's), which the job's git may read but never move: git
+   * refuses a second checkout of one, but `update-ref` would move it under that worktree's
+   * files. */
+  held: string[];
 }
 
 const OWN_STATE = [
@@ -155,6 +195,7 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     // A socket is checked where it is when the job connects, so none moves into the job's own
     // places.
     `(deny file-write-unlink file-link (require-all (vnode-type SOCKET) (require-not ${inOwn})))`,
+    // Nor a shared-temp folder: Chrome makes its one-instance socket there whatever TMPDIR says.
     `(deny file-write-unlink (require-all (vnode-type DIRECTORY) (require-any ${sharedTemps}) (require-not ${inOwn})))`,
     `(deny mach-lookup ${OUTSIDE.map((name) => `(global-name ${quotedPath(name)})`).join(" ")} ${OUTSIDE_XPC.map((name) => `(xpc-service-name ${quotedPath(name)})`).join(" ")})`,
     "(deny lsopen)",
@@ -163,11 +204,40 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
   ].join("\n");
 }
 
-// A job may write the project's git folder but for what would run code or point git elsewhere once
-// git outside the box reads it, and what isn't the job's; denied first, as the last rule that
-// matches
-// wins (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
-function projectGitRules({ checkout, common, admin }: ProjectGit): string[] {
+/** What a job in a side copy of a Project folder may write of the project's git folder (C): all of
+ * it, so git works there as anywhere (loose refs, logs, objects, a stash, a rebase), but for what
+ * would run code or point git elsewhere once git outside the box reads it, and what isn't the
+ * job's. Denied: C itself, `objects/` and `objects/info/` and `worktrees/` themselves (a folder
+ * made elsewhere and moved into one of those places would carry what the rules below refuse); C's
+ * `config` and `config.worktree` (settings that run programs), `commondir` (which would point git
+ * at another git folder), `hooks/`, `info/` (the shared ignore list and attributes) and `modules/`
+ * (the checkout's submodules' git folders, each with its own settings and hooks);
+ * `objects/info/alternates` and `http-alternates` (other places to read objects from); the user's
+ * checkout's own `HEAD` and `index` (its branch and staged work); each worktree's folder itself and
+ * the files naming where it and C are, and its `locked`, which would keep `git worktree prune` from
+ * ever clearing the side copy away; every other worktree's `HEAD`, `index` and `modules/` (the
+ * user's other checkouts, other jobs' side copies); the loose ref of each branch one of them has
+ * checked out (`held`), so git can't make, replace or remove it, and `refs`, `refs/heads` and each
+ * folder from there down to it, since the sandbox checks a renamed folder's own path, not those of
+ * what it holds, so moving one aside, or a folder made elsewhere into its place, would drop or move
+ * the branch; and `packed-refs`, so git can't drop or edit a held branch that is only packed. Its
+ * lock stays makeable, since every ref deletion takes it (a stash dropped, a cherry-pick's state
+ * cleared); renaming or linking anything onto `packed-refs` fails, so deleting a branch or tag git
+ * has packed and `git pack-refs` fail, and `git gc` packs no ref. `shallow` and its lock are
+ * denied, so a fetch that changes the project's depth fails, as on Linux, and a full project never
+ * turns shallow under the user; a plain fetch takes neither. Nor is the lock of the user's
+ * checkout's or another worktree's `index` made, or of C's `config`, which the job's git never
+ * takes: one left would keep the user's git from staging or changing settings, and git holds
+ * `index.lock` through the editor in `git commit -a`. A ref's, a reflog's or the commit-graph's
+ * lock stays makeable, as a stash drop and `commit-graph write` take them, and the app removes
+ * those a turn left once nothing works in the project (`clearLocksLeft`). No
+ * link is made anywhere in C: git outside the box appends a reflog through one, so a link to a file
+ * of the user's would write it (the app also clears any after each turn, `clearLinks`). The user's
+ * checkout is written by nothing. Denied first whatever an earlier rule allowed (a project in a
+ * cache folder), since the last rule that matches wins. git's writes in each git command a job runs
+ * were measured
+ * (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md). */
+function projectGitRules({ checkout, common, admin, held }: ProjectGit): string[] {
   const at = (path: string) => quotedPath(join(common, path));
   const inC = (path: string) => `^${escapeRegex(join(common, path))}`;
   const literals = [
@@ -176,21 +246,38 @@ function projectGitRules({ checkout, common, admin }: ProjectGit): string[] {
     "commondir",
     "HEAD",
     "index",
+    "index.lock",
+    "config.lock",
     "objects",
     "objects/info",
     "objects/info/alternates",
     "objects/info/http-alternates",
+    "packed-refs",
+    "shallow",
+    "shallow.lock",
     "worktrees",
   ];
   const subpaths = ["hooks", "info", "modules"];
   const pointers = `${inC("worktrees")}/[^/]+(/(gitdir|commondir|config\\.worktree|locked))?$`;
-  const othersState = `${inC("worktrees")}/[^/]+/(HEAD|index|modules(/.*)?)$`;
+  const othersState = `${inC("worktrees")}/[^/]+/(HEAD|index|index\\.lock|modules(/.*)?)$`;
   return [
     `(deny file-write* (subpath ${quotedPath(checkout)}) (subpath ${quotedPath(common)}))`,
     `(allow file-write* (require-all (subpath ${quotedPath(common)}) (require-not (literal ${quotedPath(common)}))))`,
     `(deny file-write* ${literals.map((path) => `(literal ${at(path)})`).join(" ")} ${subpaths.map((path) => `(subpath ${at(path)})`).join(" ")} (regex #"${pointers}"))`,
     `(deny file-write* (require-all (regex #"${othersState}")${admin ? ` (require-not (subpath ${quotedPath(admin)}))` : ""}))`,
+    ...(held.length > 0
+      ? [
+          `(deny file-write* ${[...new Set(held.flatMap(heldPlaces))].map((place) => `(literal ${at(place)})`).join(" ")})`,
+        ]
+      : []),
+    `(deny file-write-create (require-all (vnode-type SYMLINK) (subpath ${quotedPath(common)})))`,
   ];
+}
+
+/** A checked-out branch's loose ref and every folder above it up to and including `refs`. */
+function heldPlaces(branch: string): string[] {
+  const steps = ["refs", "heads", ...branch.split("/")];
+  return steps.map((_, at) => join(...steps.slice(0, at + 1)));
 }
 
 // Only these of the user's environment reach the box: nothing else they export (keys, tokens, an
@@ -229,6 +316,7 @@ export function boxEnvironment(
   );
   const settings = [
     ["core.excludesFile", places.excludes],
+    // git's own gc in a Project folder would repack the user's whole git folder unasked.
     ["gc.auto", "0"],
     ["maintenance.auto", "false"],
   ];
@@ -254,23 +342,27 @@ export function boxEnvironment(
     GCM_INTERACTIVE: "never",
     GH_PROMPT_DISABLED: "1",
     GH_CONFIG_DIR: join(places.state, "gh"),
+    // OpenCode tells its model to use $TMPDIR/opencode over /tmp, so one job's is never another's.
     TMPDIR: places.temp,
   };
 }
 
-/** The job's temporary folder, `/private/tmp/atlas-<12 hex of its id>`: macOS caps a Unix socket's
- * path at 104 bytes, and tools that make one in $TMPDIR assume a folder as short as macOS's. */
+/** The job's temporary folder: `/tmp/atlas-<the first 12 hex of its id>`, or in `temps` when
+ * given. Not in the job's folder, whose path is too long: macOS caps a Unix socket's path at 104
+ * bytes (Linux at 108), and tools that make one in $TMPDIR (Python's multiprocessing among them)
+ * assume a folder as short as macOS's own. */
 export function jobTemp(jobId: string, temps = TEMPS): string {
   return join(temps, `atlas-${jobId.replace(/^job-/, "").slice(0, 12)}`);
 }
 
 /** The job's temporary folder can't be its own: something else is at its place in the shared
- * /private/tmp. */
+ * /tmp. */
 export class TempRefused extends Error {}
 
 /** Makes the job's temporary folder before its coding agent starts, open to the app's user alone,
  * or takes the one an earlier run left; refuses (`TempRefused`) a link, or a folder someone else
- * made or others can open. /private/tmp is sticky: once checked, no one else can swap it. */
+ * made or others can open. /tmp is sticky on a Mac and on Linux: once checked, no one else can swap
+ * it. */
 export function makeTemp(temp: string): void {
   try {
     mkdirSync(temp, { mode: 0o700 });

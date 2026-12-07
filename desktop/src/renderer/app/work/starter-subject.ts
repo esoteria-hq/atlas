@@ -4,7 +4,7 @@ import type { Meeting } from "../../api/meetings";
 import { clockOf } from "../../lib/time";
 import { meetingName, startOf } from "../calendar";
 import { firstNameOf, nameOf } from "../rolodex";
-import { meetingsToday } from "./board/MeetingTile";
+import { meetingsToday } from "./board/meetings";
 import { forMeeting, waitOnYou } from "./work-words";
 
 export const MOST_SUBJECT_FACES = 2;

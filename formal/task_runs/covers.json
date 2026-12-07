@@ -1,19 +1,19 @@
 {
-  "sync": "efbc7273dc46cc2528827871d87164c53a2be424",
+  "sync": "c5b01f5be00231f8e446422cbc58a9fc104b5fd0",
   "skill": "formal-task-runs",
   "covers": {
     "atlas/store/lifecycles.py": {
-      "*": "33a0ab36097260f2"
+      "*": "d6658d2a7f420cb9"
     },
     "atlas/store/lifecycle.py": {
       "Lifecycle.sources": "9d75b7ea7626c184",
       "Lifecycle.move": "e92567c9983fa42b"
     },
     "atlas/store/tasks.py": {
-      "claim": "a13b60a296125bfa",
+      "claim": "4675e76b3326a3a1",
       "owned": "7e010f6940255754",
       "same_execution": "3ae3ab5bf1c13c45",
-      "heartbeat": "5cbbd3cfda5f63de",
+      "heartbeat": "4fe29dda9cadff09",
       "finish": "f4c5fc8bf8f28b14",
       "fail": "52d29832ae83030c",
       "stop": "fd18467ddcca2a19",
@@ -30,7 +30,8 @@
       "left_going": "d7f39e8f2701b35a"
     },
     "atlas/store/action_reviews.py": {
-      "settle": "43f463ba56d8dc75"
+      "settle": "53e888114641f5dc",
+      "_waits_again": "6c9d1afa7ffd8905"
     },
     "atlas/harness/run_record.py": {
       "ended": "b71fd8116e843eb4",
@@ -41,13 +42,13 @@
     "atlas/harness/task_endings.py": {
       "lost": "b5ccea6f7726506a",
       "yielded": "5fabbd50466d780b",
-      "finished": "98b92458d8d3f263"
+      "finished": "07c8e889eb6eb840"
     },
     "atlas/harness/loop.py": {
       "_turns": "b1815390643eb0a3"
     },
     "atlas/harness/agent.py": {
-      "Agent._task_events": "74483b96a0d83d62"
+      "Agent._task_events": "7d0482874f62cdcd"
     },
     "atlas/api/task_recovery.py": {
       "TaskRecovery.take_up_ready": "bc85cf459650388c",

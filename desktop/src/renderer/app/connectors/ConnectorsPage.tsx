@@ -111,7 +111,6 @@ export function ConnectorsPage() {
   return (
     <Page
       title="Connectors"
-      icon="plug"
       right={<AddCustomConnector />}
       line={
         read.isError && !local.length ? undefined : (

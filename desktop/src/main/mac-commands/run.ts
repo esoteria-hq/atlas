@@ -180,11 +180,9 @@ export function keptOutput(keepBytes: number) {
       }
     },
     text: () => {
+      if (!cut) return { text: Buffer.concat([...start, end]).toString("utf8"), cut };
       const head = Buffer.concat(start).toString("utf8");
-      const tail = end.toString("utf8");
-      return cut
-        ? { text: `${head}\n[… the middle is left out …]\n${tail}`, cut }
-        : { text: head + tail, cut };
+      return { text: `${head}\n[… the middle is left out …]\n${end.toString("utf8")}`, cut };
     },
   };
 }

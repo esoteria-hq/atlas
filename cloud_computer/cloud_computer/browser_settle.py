@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 from cloud_computer.browser_startup import ReadySession
 from cloud_computer.contracts import PageChange
+from cloud_computer.credentials import ONE_WAIT_SHARE_OF_TIME_LEFT
 
 QUIET = 0.08
 IN_PAGE = 0.8
@@ -190,7 +191,7 @@ class Operation:
     async def _wait(self, until: Callable[[], bool]) -> Look | None:
         start = time.monotonic()
         since = self.input_ended if self.input_ended is not None else start
-        longest = start + max(self.deadline - start, 0) / 2
+        longest = start + max(self.deadline - start, 0) * ONE_WAIT_SHARE_OF_TIME_LEFT
         parsed: tuple[str, float] | None = None
         seen: Look | None = None
         while True:
@@ -254,7 +255,7 @@ def operating(operation: Operation) -> Generator[None]:
 async def settled(until: Callable[[], bool] = lambda: False) -> None:
     """Wait for the page to settle after the input just sent, or until `until` holds, inside the
     running action (before its new-tab watch looks for what the input opened); nothing outside
-    one."""
+    one. Never raises but on cancellation; a page that won't settle is read as it stands."""
     operation = _OPERATION.get()
     if operation is not None:
         await operation.settle(until)

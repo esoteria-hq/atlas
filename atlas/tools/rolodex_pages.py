@@ -13,7 +13,7 @@ from atlas.store import rolodex_page_checks as page_checks
 from atlas.store import rolodex_pages as pages
 from atlas.store.rolodex_forget import forget
 from atlas.store.rolodex_page_index import links_in
-from atlas.store.rolodex_pages import LOG, RULES, Change, Refused
+from atlas.store.rolodex_pages import LOG, RULES, Change, Refused, edit_day
 from atlas.store.rolodex_people import deals
 from atlas.store.rolodex_top_block import is_page_path
 from atlas.store.rolodex_undo_deletes import undo_leaves
@@ -253,7 +253,12 @@ def _forget(args: JsonObject, context: ToolContext) -> str:
     people, words = rolodex_forgets.marks_of(lines, forgotten)
     before = rolodex_forgets.files()
     try:
-        kept = forget(lines=lines, pages=forgotten, why=why)
+        kept = forget(
+            lines=lines,
+            pages=forgotten,
+            why=why,
+            today=edit_day(context.clock().timestamp()),
+        )
     except Refused as refused:
         return tool_error(str(refused))
     took = rolodex_forgets.went(before, rolodex_forgets.files())

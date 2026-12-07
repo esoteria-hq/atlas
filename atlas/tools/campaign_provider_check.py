@@ -7,6 +7,7 @@ from atlas.connections import campaign_opt_outs, instantly_leads, instantly_read
 from atlas.connections.reach import Reach, reach_bound
 from atlas.store import campaign_bounces, campaign_events, campaign_providers, campaigns
 from atlas.store.campaign_lifecycles import CAMPAIGNS
+from atlas.store.rolodex_pages import edit_day
 from atlas.store.rolodex_people import leave_out
 from atlas.text_security import redact
 from atlas.tools.campaign_provider_control import pause
@@ -152,6 +153,7 @@ def _excluded_still_queued(
         lead
         for lead in leads
         if (email := str(lead.get("email", "")).casefold()) in expected
+        # Instantly no longer emails a lead with a negative status (bounced, unsubscribed, skipped).
         and not (type(lead.get("status")) is int and lead["status"] < 0)
         and not campaign_events.stopped(context.database, campaign_id, email)
     ]
@@ -205,6 +207,7 @@ async def _lead_events(
                     by="them",
                     why=f"{found['provider'].capitalize()} reports they opted out",
                     source=f"{found['provider']} campaign {campaign_id}",
+                    today=edit_day(context.clock().timestamp()),
                 )
                 await campaign_opt_outs.suppress(email, using(context), source_campaign=campaign_id)
     return changed

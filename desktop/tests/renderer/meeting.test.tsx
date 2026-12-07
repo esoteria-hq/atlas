@@ -1,6 +1,7 @@
 // A meeting's page (ported from old Atlas MeetingScreen.tsx, MeetingDocs.tsx and
 // MeetingIdentity.tsx).
-import { screen, waitFor, within } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Meeting } from "../../src/renderer/api/meetings";
 import { FakeMeetings } from "./fake-meetings";
@@ -158,109 +159,6 @@ describe("a meeting's page", () => {
     );
   });
 
-  it("after the call, leads with what the rep promised; Ask Atlas to do it files it", async () => {
-    const meetings = calendar();
-    const { user } = await openAcme(meetings);
-    expect(
-      screen.getByText("Yours from this call: send the multi-year price in writing."),
-    ).toBeInTheDocument();
-    const writeUp = panel("Write-up");
-    expect(writeUp).toHaveTextContent("Recorded from 3:01 to 3:42.");
-    expect(writeUp).toHaveTextContent("Priya: Confirm the board date");
-
-    await user.click(
-      within(writeUp).getByRole("button", {
-        name: "Ask Atlas to do it: Send the multi-year price in writing",
-      }),
-    );
-    await within(writeUp).findByText("Atlas is on it");
-    expect(within(writeUp).getByText("Atlas is on it")).toBeInTheDocument();
-    expect(meetings.calls).toEqual(["tell rec-acme 0 Go ahead."]);
-  });
-
-  it("tells Atlas what it needs for a commitment", async () => {
-    const meetings = calendar();
-    const { user } = await openAcme(meetings);
-    const writeUp = panel("Write-up");
-    await user.click(within(writeUp).getByRole("button", { name: "Tell Atlas: Which deck?" }));
-    await user.type(
-      within(writeUp).getByRole("textbox", { name: "Which deck?" }),
-      "The June one{Enter}",
-    );
-    await waitFor(() => expect(meetings.calls).toEqual(["tell rec-acme 1 The June one"]));
-  });
-
-  it("“Tell Atlas” said to a promise that needs the user opens its box, never a new chat", async () => {
-    const yours = RECORD.yours.map((c) =>
-      c.index === 0 ? { ...c, filed: "waiting" as const } : c,
-    );
-    const page = await openAcme(acmeWith({ yours }));
-    const writeUp = panel("Write-up");
-    await within(writeUp).findByText("“Tell Atlas”");
-
-    expect(await page.say("Tell Atlas")).toMatchObject({ kind: "acted" });
-    expect(await within(writeUp).findByRole("textbox", { name: "Which deck?" })).toBeVisible();
-  });
-
-  it("a promise Atlas asked about or left on a card waits on the user, never Done", async () => {
-    const yours = RECORD.yours.map((c) =>
-      c.index === 0 ? { ...c, filed: "waiting" as const } : c,
-    );
-    await openAcme(acmeWith({ yours }));
-    const writeUp = panel("Write-up");
-    expect(within(writeUp).getByText("Waiting on you")).toBeInTheDocument();
-    expect(within(writeUp).queryByText("Done")).toBeNull();
-    expect(
-      within(writeUp).queryByRole("button", {
-        name: "Ask Atlas to do it: Send the multi-year price in writing",
-      }),
-    ).toBeNull();
-    expect(
-      screen.getByText("Yours from this call: send the multi-year price in writing."),
-    ).toBeInTheDocument();
-  });
-
-  it("a promise wears a check only once it is done, and its state is a chip, not a box", async () => {
-    const yours = RECORD.yours.map((c) => ({
-      ...c,
-      filed: c.index === 0 ? ("waiting" as const) : ("done" as const),
-    }));
-    await openAcme(acmeWith({ yours }));
-    const writeUp = panel("Write-up");
-    const card = (task: string) => within(writeUp).getByRole("region", { name: task });
-    const open = card("Send the multi-year price in writing");
-    const done = card("Share the pilot results deck");
-    expect(open.querySelector("[data-icon]")).not.toHaveAttribute("data-icon", "check");
-    expect(done.querySelector("[data-icon]")).toHaveAttribute("data-icon", "check");
-    const chip = within(open).getByText("Waiting on you");
-    expect(chip.parentElement).not.toBe(open);
-    expect(chip.parentElement).toHaveClass("flex");
-  });
-
-  it("where the engine can't file a promise, it is asked in a chat in the user's words only", async () => {
-    const engine = rolodex();
-    const page = await openMainWindow({
-      engine,
-      sources: sources(calendar(), { tellAtlas: null }),
-    });
-    await toAcme(page.user, "The write-up");
-    const writeUp = panel("Write-up");
-    await page.user.click(within(writeUp).getByRole("button", { name: "Tell Atlas: Which deck?" }));
-    await page.user.type(
-      within(writeUp).getByRole("textbox", { name: "Which deck?" }),
-      "The June one{Enter}",
-    );
-    await waitFor(() =>
-      expect(
-        engine.requests.flatMap((r) =>
-          r.method === "prompt.submit" ? [(r.params as { text: string }).text] : [],
-        ),
-      ).toEqual([
-        'Handle this promise from Acme check-in for me: Share the pilot results deck. You asked: "Which deck?" My answer: The June one',
-      ]),
-    );
-  });
-
   it("a speaker named in the transcript changes every line, and the write-up can follow", async () => {
     const meetings = calendar();
     const { user } = await openAcme(meetings, {}, "The transcript");
@@ -362,35 +260,77 @@ describe("a meeting's page", () => {
     await waitFor(() => expect(chat()).toHaveTextContent("Priya leads procurement."));
   });
 
-  it("says when the meeting can't be read, with the way back", async () => {
-    const trail = new FakeTrail(
-      [
-        {
-          id: "m",
-          kind: "did",
-          text: "Wrote up the Acme call",
-          link: { to: "meeting", id: "acme" },
-          hoursAgo: 3,
-        },
-      ],
-      NOW,
-    );
-    const unreachable = async () => {
-      throw new Error("Atlas can't be reached");
+  it("a meeting that can't be read waits for Try again rather than a timer", async () => {
+    vi.useFakeTimers({
+      toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+      shouldAdvanceTime: true,
+    });
+    vi.setSystemTime(NOW);
+    const meetings = calendar();
+    let reads = 0;
+    let reachable = false;
+    const meeting = async (id: string) => {
+      reads += 1;
+      if (!reachable) throw new Error("Atlas can't be reached");
+      return (await meetings.sources.meeting?.(id)) ?? null;
     };
     const { user } = await openMainWindow({
-      sources: { ...sources(), ...trail.sources, meeting: unreachable },
+      engine: rolodex(),
+      sources: sources(meetings, { meeting, createMeeting: async () => null }),
     });
-    await searchTo(user, "What Atlas did");
-    await unfoldTrail(user);
-    await user.click(await screen.findByRole("button", { name: /Wrote up the Acme call/ }));
-    expect(
-      await screen.findByText(
-        "Atlas can't reach your calendar right now, so it can't show this meeting.",
-      ),
-    ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Back to Calendar" }));
-    expect(await heading("Calendar, October 2026")).toBeInTheDocument();
+    await railTo(user, "Calendar");
+    await user.click(await screen.findByRole("button", { name: /^Thursday, October 8/ }));
+    await user.click(
+      within(screen.getByRole("complementary", { name: "The day" })).getByRole("button", {
+        name: /The write-up/,
+      }),
+    );
+    const failed = (await screen.findByText(/Atlas couldn.t read this meeting/)).closest("p");
+    if (!failed) throw new Error("The failure has no line of its own");
+    const before = reads;
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    await settle();
+    expect(reads).toBe(before);
+
+    reachable = true;
+    await user.click(within(failed).getByRole("button", { name: "Try again" }));
+    expect(await heading("Acme check-in")).toBeInTheDocument();
+    expect(within(panel("Write-up")).getByText(RECORD.summary)).toBeInTheDocument();
+  });
+
+  it("a meeting on screen that can't be read again stays, with Try again as one line", async () => {
+    vi.useFakeTimers({
+      toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+      shouldAdvanceTime: true,
+    });
+    vi.setSystemTime(NOW);
+    const meetings = calendar();
+    let reads = 0;
+    let reachable = true;
+    const meeting = async (id: string) => {
+      reads += 1;
+      if (!reachable) throw new Error("Atlas can't be reached");
+      return (await meetings.sources.meeting?.(id)) ?? null;
+    };
+    const { user } = await openAcme(meetings, { meeting, createMeeting: async () => null });
+    reachable = false;
+    await railTo(user, "Calendar");
+    await toAcme(user);
+    const failed = (await screen.findByText(/Atlas couldn.t refresh this meeting/)).closest("p");
+    if (!failed) throw new Error("The failure has no line of its own");
+    expect(within(panel("Write-up")).getByText(RECORD.summary)).toBeInTheDocument();
+    const before = reads;
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    await settle();
+    expect(reads).toBe(before);
+
+    reachable = true;
+    await user.click(within(failed).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.queryByText(/Atlas couldn.t refresh/)).toBeNull());
+    expect(reads).toBe(before + 1);
+    expect(within(panel("Write-up")).getByText(RECORD.summary)).toBeInTheDocument();
   });
 
   it("says the holes in the recording, and folds what the check took out", async () => {
@@ -464,6 +404,27 @@ describe("a meeting's page", () => {
     expect(within(panel("Write-up")).getByText(RECORD.summary)).toBeInTheDocument();
   });
 
+  it("a meeting with nothing still landing is read once, not again on a timer", async () => {
+    vi.useFakeTimers({
+      toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+      shouldAdvanceTime: true,
+    });
+    vi.setSystemTime(NOW);
+    const meetings = calendar();
+    let reads = 0;
+    const meeting = async (id: string) => {
+      reads += 1;
+      return (await meetings.sources.meeting?.(id)) ?? null;
+    };
+    await openAcme(meetings, { meeting, createMeeting: async () => null });
+    expect(within(panel("Write-up")).getByText(RECORD.summary)).toBeInTheDocument();
+    const before = reads;
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    await settle();
+    expect(reads).toBe(before);
+  });
+
   it("a recording no longer on the calendar says so, without its scheduled times", async () => {
     await openAcme(acmeWith({ calendarGone: true }));
     const details = screen.getByRole("group", { name: "Meeting details" });
@@ -478,22 +439,6 @@ describe("a meeting's page", () => {
     const writeUp = panel("Write-up");
     expect(within(writeUp).getByRole("heading", { name: "On the invite" })).toBeInTheDocument();
     expect(within(writeUp).getByText("Acme, room 4")).toBeInTheDocument();
-  });
-
-  it("when Atlas's task queue is full, a commitment isn't filed", async () => {
-    const meetings = calendar();
-    const busy = async () => "busy" as const;
-    const { user } = await openAcme(meetings, { tellAtlas: busy });
-    const writeUp = panel("Write-up");
-    await user.click(
-      within(writeUp).getByRole("button", {
-        name: "Ask Atlas to do it: Send the multi-year price in writing",
-      }),
-    );
-    await waitFor(() =>
-      expect(statuses()).toContain("Atlas's task queue is full right now. Try again in a while."),
-    );
-    expect(within(writeUp).queryByText("Atlas is on it")).toBeNull();
   });
 
   it("an Atlas that can't rewrite says the write-up is as it was", async () => {
@@ -522,6 +467,30 @@ describe("a meeting's page", () => {
     expect(meetings.calls).toEqual(["undo rewrite rec-acme"]);
   });
 
+  it("a verdict pressed here gives way to the one a fresh read of the write-up brings", async () => {
+    const meetings = calendar();
+    const { user } = await openAcme(meetings);
+    const good = screen.getByRole("button", { name: "Good" });
+    await user.click(good);
+    await waitFor(() => expect(meetings.calls).toContain("verdict rec-acme up"));
+    expect(good).toHaveAttribute("aria-pressed", "true");
+
+    meetings.pages.set("acme", { record: { ...RECORD, verdict: "down" } });
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      focusManager.setFocused(undefined);
+    });
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Not good" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      ),
+    );
+    expect(screen.getByRole("button", { name: "Good" })).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("a verdict Atlas couldn't keep is taken back", async () => {
     const refused = async () => {
       throw new Error("Atlas can't be reached");
@@ -535,7 +504,7 @@ describe("a meeting's page", () => {
     expect(good).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("a thumbs down leads to the box; the line offers no second way to ask (R98)", async () => {
+  it("a thumbs down leads to the box; the line offers no second way to ask", async () => {
     const { user } = await openAcme(calendar(), keptAsks().sources);
     expect(screen.queryByRole("button", { name: /Ask about this meeting$/ })).toBeNull();
 
@@ -590,7 +559,7 @@ describe("a meeting's page", () => {
     expect(await within(day).findByText("In the call")).toBeInTheDocument();
   });
 
-  it("R98: a brief being written draws one sentence that does not repeat the head", async () => {
+  it("a brief being written draws one sentence that does not repeat the head", async () => {
     const meetings = new FakeMeetings([{ ...GLOBEX, brief: { state: "drafting" } }]);
     const { user } = await openMainWindow({ sources: sources(meetings) });
     await openFromSearch(user, "Globex renewal call", "Meeting");
@@ -599,7 +568,7 @@ describe("a meeting's page", () => {
     expect(screen.queryByText(/brief for Globex/)).toBeNull();
   });
 
-  it("R98: people are plain rows, never chips; past three the rest fold under one row", async () => {
+  it("people are plain rows, never chips; past three the rest fold under one row", async () => {
     const many = ["Marcus Lee", "Ana Ruiz", "Ben Ito", "Cy Park", "Di Moss"];
     const meetings = new FakeMeetings([{ ...GLOBEX, attendees: many }]);
     const { user } = await openMainWindow({ sources: sources(meetings) });

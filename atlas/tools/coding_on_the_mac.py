@@ -1,20 +1,46 @@
-"""A coding job on the user's Mac
-(docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
-
-See docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md."""
+"""A coding job on the user's Mac (`CodingAgent` with where mac): any of the three coding agents,
+run there by the desktop app as one long-running job in an Atlas folder of its own
+(`~/Atlas/coding-jobs/<job id>`), never in the user's own checkout: a picked Repository cloned
+there, or a side copy of one of the user's Project folders (`folder`, or a `repo` the user never
+picked whose origin a Project folder names), either from the launch's `starting_ref` when it names
+one, the branch it ends on (its Work branch unless it made another) pushed with the user's own
+sign-in on the Mac, its pull request opened with
+their `gh` when that is signed in
+(docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
+docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md). The job
+is approved once when
+it starts, by that computer's Execution setting: Never allow refuses it, Ask every time puts the
+whole job on one card, and Always allow lets Auto Review check it as it runs
+(`auto_review_gate`). The Mac tells the engine when it ends (`api.mac_coding_jobs`), which wakes
+the run as for the cloud computer; a follow-up, a read of how it stands (`get`), a dump, a
+cancel and a delete (its folder removed there) go to the Mac it runs on. A
+Mac asleep or with Atlas closed, and a Windows computer, fail the launch saying so and offering the
+cloud computer when the profile has one. Images and files go with the start or follow-up
+(`coding_attachments.for_the_mac`) into the job's repository there, and the desktop gives the
+coding agent Atlas's coding skills in the job's folder, which the brief names as on the cloud
+computer."""
 
 import hashlib
 import json
 from dataclasses import dataclass
 from typing import cast
 
-from atlas import config, model_relay_route
-from atlas.coding_agent_kinds import ATLAS, KINDS, MAC, CodingAgentName, NoModel
+from atlas import config, files_computer, model_relay_route
+from atlas.coding_agent_kinds import (
+    ATLAS,
+    KINDS,
+    LONGEST_JOB,
+    MAC,
+    TAKES_CODING_JOBS,
+    CodingAgentName,
+    NoModel,
+)
 from atlas.coding_job_results import ASK_THE_USER, ENDED, SHOW_IT_AND_SUM_UP, from_the_mac
 from atlas.connections import coding_job_github
 from atlas.connections.coding_job_github import NotPicked
 from atlas.connections.reach import NotConnected
 from atlas.devices.devices import Answered, Devices, OnTheLine
+from atlas.integrations.cloud_computer_config import cloud_computer_configured
 from atlas.integrations.coding_agents import model_relay_address
 from atlas.model_providers import ModelWire
 from atlas.store import coding_job_tokens, coding_jobs, mac_execution
@@ -23,7 +49,6 @@ from atlas.tools import coding_attachments
 from atlas.tools.arguments import flag, text
 from atlas.tools.cloud_computer_asks import saved_secrets
 from atlas.tools.coding_job_views import (
-    LONGEST_JOB,
     READ_ALLOWANCE,
     SHOW_ITS_CARD,
     follow,
@@ -32,7 +57,7 @@ from atlas.tools.coding_job_views import (
     shown,
     title_of,
 )
-from atlas.tools.computer_commands import COMMANDS
+from atlas.tools.computer_commands import COMMANDS, chosen_computer
 from atlas.tools.connected import using
 from atlas.tools.mac_shell import ASKED_IN_A_CHAT, NEVER_ALLOWED
 from atlas.tools.on_the_mac import ask_mac, on_mac
@@ -45,10 +70,13 @@ _STATUS_S = 30
 _PROJECTS_S = 30
 _REMOVE_S = 120
 _OFFER = " Offer to run it on the cloud computer instead (launch again with where: cloud_computer)."
-_NOT_A_MAC = {"windows": "a Windows PC", "linux": "a Linux computer"}
+# What a job of the user's own coding agent that a Mac couldn't start offers with no cloud computer.
+_ATLAS_INSTEAD = " Offer Atlas's coding agent instead (launch again with agent atlas)."
+# What a computer that takes no coding job is, as a refused job names it.
+_NOT_A_MAC = {"windows": "a Windows PC"}
 _ONLY_A_MAC = (
-    "Coding jobs run only on a Mac, and the user's computer with Commands on is {computer}, so"
-    " nothing started."
+    "Coding jobs run only on a Mac or a Linux computer, and the user's computer with Commands on"
+    " is {computer}, so nothing started."
 )
 _SKILLS = (
     " Your coding skills fit this work: systematic-debugging, test-driven-development,"
@@ -59,16 +87,27 @@ _BROWSER = (
     " Take screenshots with headless Chrome or Chromium started with --no-sandbox (Playwright"
     " does this itself); Chrome's own sandbox can't start inside this job's."
 )
-# A job on a Mac works in a side copy
+# How a job on Linux takes its screenshots and reaches a local service: its box fails every local
+# socket (desktop/src/main/coding-jobs/socket-filter.ts), which full Chrome needs to start and
+# Playwright's headless shell doesn't.
+_BROWSER_ON_LINUX = (
+    " Take screenshots with Playwright's own headless browser (its default headless Chromium, not"
+    " channel chrome): full Chrome can't start inside this job's box. Local sockets can't be opened"
+    " here, so a test that reaches a local service, a database among them, does so over TCP on"
+    " localhost."
+)
+# What a job on a Mac is told beside the user's task, as facts: the same work as on the cloud
+# computer, kept in its own folder, git's settings kept in a file of its own, and which branch
+# Atlas pushes, which no rule of git binds
 # (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 _BRIEF = (
-    "Atlas, the user's assistant, handed you this coding job on a Mac. The repository is the"
-    " folder you work in, {what}, on its Work branch {branch}. A write anywhere else is refused"
+    "Atlas, the user's assistant, handed you this coding job on a {computer}. The repository is"
+    " the folder you work in, {what}, on its Work branch {branch}. A write anywhere else is refused"
     " but in its temporary folders and build caches, the user's own copies of their repositories"
     " included. Find the cause before you change anything, make the change the task asks for, run"
     " the tests, and commit your work with clear messages as you go. git config keeps its"
     " settings in a file of this job's own and reads only that file (git remote -v names the"
-    " remotes)." + _SKILLS + SHOW_IT_AND_SUM_UP + _BROWSER + ASK_THE_USER
+    " remotes)." + _SKILLS + SHOW_IT_AND_SUM_UP + "{browser}" + ASK_THE_USER
 )
 _HOW_IT_GOES = (
     " A branch Atlas pushed before goes as it stands, amended or rebased commits included, unless"
@@ -88,11 +127,25 @@ _IN_THE_PROJECT = (
     " project has a remote, opening its pull request from your summary when that is on GitHub;"
     " you have no sign-in here."
     + _HOW_IT_GOES
-    + " The project's git data is shared with the user's own checkout: any git command works here"
-    " (stash, tag, other branches, rebase, gc), and the branches, tags and stashes you see are the"
-    " user's too. The project's own settings, hooks and info/ stay the user's, so git remote add"
-    " fails and git branch -m renames the branch but reports an error; git checkout -b makes a"
-    " new branch cleanly."
+    + " The project's git data is shared with the user's own checkout: git works here as anywhere"
+    " (stash, tag, other branches, rebase), and the branches, tags and stashes you see are the"
+    " user's too. A branch the user or another job has checked out can't move. The project's"
+    " packed refs can't be rewritten here: deleting a branch or tag can fail, git pack-refs fails"
+    " and git gc packs no refs."
+    " The project's own settings, hooks and info/ stay the user's, so git remote add fails and git"
+    " branch -m renames the branch but reports an error; git checkout -b makes a new branch"
+    " cleanly.{linux}"
+)
+# Where a job's full transcript was written, and how it is read.
+_DUMPED = (
+    "Written on the user's {computer}, in the job's folder: read it with Read and the {computer}'s"
+    " machineId (JSONL, the coding agent's own events, one a line; its final report is near the"
+    " end). A command on it is refused, as anything in the job's folder."
+)
+# What a Linux box hides of the user's own checkout.
+_ON_LINUX = (
+    " The user's own checkout shows only its git data here, so git status there lists its files"
+    " as deleted though they're untouched: run git in this folder, never in theirs."
 )
 
 
@@ -112,8 +165,7 @@ async def launch(
     computer = _computer(args, context)
     if isinstance(computer, str):
         return computer
-    held = _held(computer, context)
-    if held is not None:
+    if (held := _held(computer, context)) is not None:
         return held
     attachments = await _attachments(args, context)
     if isinstance(attachments, str):
@@ -124,7 +176,7 @@ async def launch(
         return tool_error(str(error))
     if context.reviewed_card_id is None and _mode(computer, context) == "ask":
         if context.prepare_review is None:
-            return tool_error(ASKED_IN_A_CHAT.format(mac=computer.name) + _OFFER)
+            return tool_error(ASKED_IN_A_CHAT.format(mac=computer.name) + _offer())
         named = {**args, "where": "mac", "device_id": computer.device_id}
         if isinstance(place, InAFolder):
             named = {**{k: v for k, v in named.items() if k != "repo"}, "folder": place.path}
@@ -143,7 +195,7 @@ async def launch(
         "work_branch": branch,
         "title": title,
         "prompt": prompt,
-        "brief": _brief(branch, place),
+        "brief": _brief(branch, place, computer.platform),
         "draft": flag(args, "draft"),
         "relay": relay,
         "attachments": attachments,
@@ -174,11 +226,12 @@ async def launch(
         model=model,
         secret_names=tuple(secrets or {}),
         folder=folder,
+        platform=computer.platform,
     )
     if isinstance(answered, str):
         return _not_started(answered, job, context)
     follow(job, context)
-    result = from_the_mac(agent, answered.result)
+    result = from_the_mac(agent, answered.result, cloud_computer=cloud_computer_configured())
     coding_jobs.heard(context.database, job_id, result, now=now)
     return json.dumps(
         {
@@ -276,18 +329,30 @@ def _placed(
     return sent, place or f"~/Atlas/coding-jobs/{job_id}/repo", None
 
 
-def _brief(branch: str, place: str | InAFolder | None) -> str:
+def _brief(branch: str, place: str | InAFolder | None, platform: str) -> str:
+    """What the job is told beside the user's task, by where it works and the platform of the
+    computer it runs on."""
+    linux = platform == "linux"
+    computer = files_computer.coding_computer(platform)
+    browser = _BROWSER_ON_LINUX if linux else _BROWSER
     if isinstance(place, InAFolder):
         what = (
             f"a side copy (a git worktree) of the user's project {place.name}, in a folder of"
             " Atlas's own; the user's own checkout of it stays as it is"
         )
-        return _BRIEF.format(what=what, branch=branch) + _IN_THE_PROJECT
-    brief = _BRIEF.format(what="a folder of Atlas's own", branch=branch)
+        in_the_project = _IN_THE_PROJECT.format(linux=_ON_LINUX if linux else "")
+        told = _BRIEF.format(computer=computer, what=what, branch=branch, browser=browser)
+        return told + in_the_project
+    what = "a folder of Atlas's own"
+    brief = _BRIEF.format(computer=computer, what=what, branch=branch, browser=browser)
     return brief + (_PUSHED if place else _STAYS)
 
 
 def _not_started(answered: str, job: Job, context: ToolContext) -> str:
+    """Why the Mac didn't take the start, offering what else the user has (`_offer`; nothing for a
+    Project folder's job, which only the Mac reaches). When it may have started, its end is taken
+    when the Mac tells it, or, when the user's Stop cut the ask short, its token ends and its Stop
+    is owed there; otherwise its token ends now."""
     now = job.started_at
     refused = json.loads(answered)
     if refused.get("uncertain"):
@@ -296,9 +361,7 @@ def _not_started(answered: str, job: Job, context: ToolContext) -> str:
             coding_jobs.stopped(context.database, job.job_id, now=now)
     else:
         coding_job_tokens.revoke(context.database, job_id=job.job_id, now=now)
-    offer = _OFFER if job.agent == ATLAS else _OFFER[:-1] + " or Atlas's coding agent."
-    if job.folder is not None:
-        offer = ""
+    offer = "" if job.folder is not None else _offer(job.agent)
     return json.dumps({**refused, "error": refused["error"] + offer}, ensure_ascii=False)
 
 
@@ -320,9 +383,12 @@ async def get(job: Job, context: ToolContext) -> str:
     )
     if isinstance(answered, str):
         why = json.loads(answered).get("error", "")
-        note = f"The user's Mac couldn't say how far it got now ({why}); this is what it last said."
+        note = (
+            f"The user's {files_computer.coding_computer()} couldn't say how far it got now"
+            f" ({why}); this is what it last said."
+        )
         return json.dumps({**last, "note": note}, ensure_ascii=False)
-    result = from_the_mac(job.agent, answered.result)
+    result = from_the_mac(job.agent, answered.result, cloud_computer=cloud_computer_configured())
     coding_jobs.heard(context.database, job.job_id, result, now=context.clock().timestamp())
     said = answered.result
     return json.dumps(
@@ -410,7 +476,7 @@ async def cancel(job: Job, context: ToolContext) -> str:
     )
     if isinstance(answered, str):
         return answered
-    result = from_the_mac(job.agent, answered.result)
+    result = from_the_mac(job.agent, answered.result, cloud_computer=cloud_computer_configured())
     coding_jobs.heard(context.database, job.job_id, result, now=context.clock().timestamp())
     return json.dumps({**on_mac(answered), **shown(job, result)}, ensure_ascii=False)
 
@@ -433,9 +499,7 @@ async def dump(job: Job, context: ToolContext) -> str:
             "job_id": job.job_id,
             "path": answered.result["path"],
             "bytes": answered.result["bytes"],
-            "message": "Written on the user's Mac, in the job's folder: read it with Read and the"
-            " Mac's machineId (JSONL, the coding agent's own events, one a line; its final report"
-            " is near the end). A command on it is refused, as anything in the job's folder.",
+            "message": _DUMPED.format(computer=files_computer.coding_computer()),
         },
         ensure_ascii=False,
     )
@@ -457,32 +521,44 @@ async def remove(job: Job, context: ToolContext) -> str | None:
         return None
     said = cast(JsonObject, json.loads(answered))
     said["error"] = (
-        f"Nothing was deleted: the job's folder is on the user's Mac, which didn't remove it."
-        f" {said['error']} Try again once it can."
+        "Nothing was deleted: the job's folder is on the user's"
+        f" {files_computer.coding_computer()}, which didn't remove it. {said['error']} Try again"
+        " once it can."
     )
     return json.dumps(said, ensure_ascii=False)
 
 
 def the_mac(args: JsonObject, context: ToolContext, *, not_a_mac: str) -> OnTheLine | str:
-    """The Mac with Commands on that coding work goes to: the one its card was decided for or the
-    call names, else the one the user used last; else why there is none, in plain words, and
-    `not_a_mac` (naming the {computer}) for a computer that isn't a Mac."""
+    """The Mac or Linux computer with Commands on that coding work goes to: the one its card was
+    decided for or the call names, else the one the user used last of those that take a coding
+    job (`computer_commands.chosen_computer`); else why there is none, in plain words, and
+    `not_a_mac` (naming the {computer}) for a computer that takes none."""
     devices = context.devices
     if not isinstance(devices, Devices):
         return "This Atlas can't reach the user's computers."
     named = context.reviewed_device_id or text(args, "device_id")
-    on = devices.switched_on(COMMANDS)
-    chosen = next((d for d in on if d.device_id == named), None) if named else next(iter(on), None)
+    picked = chosen_computer(args, context, preferring=TAKES_CODING_JOBS)
+    chosen = next((d for d in devices.switched_on(COMMANDS) if d.device_id == picked), None)
     if chosen is None:
         return devices.unreachable(COMMANDS, named)
-    if chosen.platform != "macos":
-        return not_a_mac.format(computer=_NOT_A_MAC.get(chosen.platform, "not a Mac"))
+    if chosen.platform not in TAKES_CODING_JOBS:
+        return not_a_mac.format(computer=_NOT_A_MAC.get(chosen.platform, "another computer"))
     return chosen
 
 
+def _offer(agent: CodingAgentName = ATLAS) -> str:
+    """What a job a Mac didn't take offers instead: the cloud computer when the profile has one,
+    and Atlas's coding agent in place of the user's own; nothing when there is neither."""
+    if cloud_computer_configured():
+        return _OFFER if agent == ATLAS else _OFFER[:-1] + " or Atlas's coding agent."
+    return "" if agent == ATLAS else _ATLAS_INSTEAD
+
+
 def _computer(args: JsonObject, context: ToolContext) -> OnTheLine | str:
+    """The Mac the job goes to (`the_mac`), or why there is none, offering the cloud computer when
+    the profile has one."""
     chosen = the_mac(args, context, not_a_mac=_ONLY_A_MAC)
-    return tool_error(chosen + _OFFER) if isinstance(chosen, str) else chosen
+    return tool_error(chosen + _offer()) if isinstance(chosen, str) else chosen
 
 
 async def _attachments(args: JsonObject, context: ToolContext) -> list[JsonObject] | str:
@@ -498,7 +574,7 @@ def _mode(computer: OnTheLine, context: ToolContext) -> str:
 
 def _held(computer: OnTheLine, context: ToolContext) -> str | None:
     if _mode(computer, context) == "never":
-        return tool_error(NEVER_ALLOWED.format(mac=computer.name) + _OFFER)
+        return tool_error(NEVER_ALLOWED.format(mac=computer.name) + _offer())
     return None
 
 

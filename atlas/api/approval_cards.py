@@ -403,10 +403,7 @@ class ApprovalDesk:
                 self._settle_rule(card)
 
     async def _recover_send(self, card: Card) -> None:
-        looked = await self._look_again(card)
-        if self._settle_rule(looked):
-            self.published(looked)
-        self._wake(looked)
+        self._looked(await self._look_again(card))
 
     def turn_ended(self, session_id: str) -> None:
         """A run in `session_id` ended (`Agent`'s `turn_ended`, as its task left running): an
@@ -507,9 +504,7 @@ class ApprovalDesk:
                     database, card_id, "approval", heading, now=now, with_card=with_card
                 )
         loop = asyncio.get_running_loop()
-        if by is not None:
-            loop.call_soon(self._wake, card)
-        loop.call_soon(self.published, card)
+        loop.call_soon(self.published if by is None else self._wake_then_publish, card)
         loop.call_soon(self._in_background, self._release, card)
         return card
 
@@ -557,15 +552,13 @@ class ApprovalDesk:
         try:
             inner = auto_review_cards.held(self._using.database, card)
             done = await (self._carry_out_held(card, inner) if inner else self._carry_out(card))
-            if done.status != "unknown":
-                self._settle_rule(done)
-                self._wake(done)
-            self.published(done)
-            looked = await self._look_again(done)
             if done.status == "unknown":
-                if self._settle_rule(looked):
-                    self.published(looked)
-                self._wake(looked)
+                self.published(done)
+                self._looked(await self._look_again(done))
+            else:
+                self._settle_rule(done)
+                self._wake_then_publish(done)
+                await self._look_again(done)
             if "crm.change" in (done.kind, inner.kind if inner else None):
                 self._rolodex_written()
         except CardForgotten:
@@ -587,6 +580,18 @@ class ApprovalDesk:
             await self._broke(card)
             self._ended_quietly(card)
 
+    def _wake_then_publish(self, card: Card) -> None:
+        self._wake(card)
+        self.published(card)
+
+    def _looked(self, card: Card) -> None:
+        self._publish_settled_rule(card)
+        self._wake(card)
+
+    def _publish_settled_rule(self, card: Card) -> None:
+        if self._settle_rule(card):
+            self.published(card)
+
     def _ended_quietly(self, card: Card) -> None:
         self.presses.settled(find_card(self._using.database, card.id) or card, wakes=False)
 
@@ -599,7 +604,9 @@ class ApprovalDesk:
         if auto_review_cards.retried_in_its_run(card):
             database = self._using.database
             said = mac_app_cards.allowed(database, card)
-            return await auto_review_cards.carry_run_on(database, card, said)
+            return await auto_review_cards.carry_run_on(
+                database, card, said, clock=self._using.clock
+            )
         if view_of(card.kind).run_by_tools and self._execute_action:
             return await self._written(card, self._execute_action)
         return await approvals.execute(
@@ -665,8 +672,7 @@ class ApprovalDesk:
             return
         self.published(done)
         after = await self._look_again(done)
-        if self._settle_rule(after):
-            self.published(after)
+        self._publish_settled_rule(after)
         if after.status != "unknown":
             return
         if parked_by := action_reviews.task_for(self._using.database, card.id):

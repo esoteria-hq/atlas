@@ -1,4 +1,4 @@
-"""The session's Notepad (`notepad/`)."""
+"""The session's Notepad (`notepad/`) (docs/adr/2026-10-14-the-notepad-lives-on-the-server.md)."""
 
 import json
 from contextlib import closing

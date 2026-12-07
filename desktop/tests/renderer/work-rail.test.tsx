@@ -1,5 +1,7 @@
-// The rail's pages.
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+// The rail's pages: the day and the records, groups a screen reader hears, with the Work row
+// between them and the work areas it shows or hides under it (its own tests are
+// rail-menus.test.tsx); the rail's fade, its fold and its pinned head and foot.
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SHORT_OPEN_ROWS } from "../../src/renderer/app/shell/Rail";
 import { bringClear, FadeScroll } from "../../src/renderer/components/fade-scroll";
@@ -9,22 +11,26 @@ import { openMainWindow } from "./open-main-window";
 
 const rail = () => screen.getByRole("navigation", { name: "Atlas" });
 
-it("reads the day and the records as groups, the Work row between them", async () => {
+it("reads the day, the work areas and the records as groups, the Work row before the areas", async () => {
   await openMainWindow({ engine: new FakeEngine() });
-  const groups = ["Today", "Records"].map((name) =>
+  const groups = ["Today", "Work areas", "Records"].map((name) =>
     within(rail()).getByRole("group", { name }).querySelectorAll("button"),
   );
   expect(groups.map((buttons) => [...buttons].map((b) => b.textContent))).toEqual([
     ["Home", "Needs you"],
+    ["Sales", "Marketing", "Finance", "Operations", "Make"],
     ["Calendar", "Rolodex", "Routines"],
   ]);
-  expect(within(rail()).queryByRole("group", { name: "Work" })).toBeNull();
+  const work = within(rail()).getByRole("button", { name: "Work" });
+  expect(
+    work.compareDocumentPosition(within(rail()).getByRole("group", { name: "Work areas" })),
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   const words = rail().textContent ?? "";
-  for (const absent of ["Documents", "All chats", "Make", "Sales", "What Atlas did"])
+  for (const absent of ["Documents", "All chats", "What Atlas did"])
     expect(words).not.toContain(absent);
 });
 
-it("folded, under 675 px of window height, steps rows to 28 px, 2 px apart, and group gaps to 6 px (R211, 10.21 G4)", async () => {
+it("folded, under 675 px of window height, steps rows to 28 px, 2 px apart, and group gaps to 6 px", async () => {
   const { user } = await openMainWindow({ engine: new FakeEngine() });
   await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
   // jsdom draws no layout: each row and gap carries the short window's step by its class.
@@ -41,7 +47,7 @@ it("folded, under 675 px of window height, steps rows to 28 px, 2 px apart, and 
     expect(group).toHaveClass("[@media(max-height:674px)]:gap-0.5!");
 });
 
-it("fades the chat list's top edge too once a row is cut or hidden above (R213, 10.21 F2)", async () => {
+it("fades the chat list's top edge too once a row is cut or hidden above", async () => {
   const engine = new FakeEngine();
   for (const n of [1, 2, 3, 4, 5, 6])
     engine.seed(`chat-${n}`, [["rep", `Question ${n}`]], `Chat ${n}`);
@@ -71,7 +77,7 @@ it("fades the chat list's top edge too once a row is cut or hidden above (R213, 
   expect(list).toHaveAttribute("data-scrolled-off");
 });
 
-it("folded, pins the head and the foot and scrolls only the middle, under its fade (R214)", async () => {
+it("folded, pins the head and the foot and scrolls only the middle, under its fade", async () => {
   const { user } = await openMainWindow({ engine: new FakeEngine() });
   await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
   const middle = rail().querySelector<HTMLElement>("[data-rail-middle]");
@@ -101,7 +107,7 @@ it("folded, pins the head and the foot and scrolls only the middle, under its fa
   expect(middle).toHaveAttribute("data-more");
 });
 
-it("gives a key's ring room at the rail middle's ends, and its scroll clear of the fade while the keyboard is inside it (10.13 ruling 1, 10.14)", async () => {
+it("gives a key's ring room at the rail middle's ends, and its scroll clear of the fade while the keyboard is inside it", async () => {
   const { user } = await openMainWindow({ engine: new FakeEngine() });
   await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
   const middle = rail().querySelector<HTMLElement>("[data-rail-middle]");
@@ -136,7 +142,7 @@ const stoppedOnce = () => {
   return engine;
 };
 
-it("raises every rail key while it holds the keyboard's place, open and folded (10.17 ruling 1)", async () => {
+it("raises every rail key while it holds the keyboard's place, open and folded", async () => {
   const { user } = await openMainWindow({ engine: new FakeEngine() });
   const keys = ["Search or ask", "Home", "Work", "Routines"];
   for (const name of keys)
@@ -146,7 +152,7 @@ it("raises every rail key while it holds the keyboard's place, open and folded (
     expect(within(rail()).getByRole("button", { name }), `${name}, folded`).toHaveClass(RAISE);
 });
 
-it("keeps the folded count in front of a neighbour's raised ring; the open count needs no level (10.17 ruling 2)", async () => {
+it("keeps the folded count in front of a neighbour's raised ring; the open count needs no level", async () => {
   const { user } = await openMainWindow({ engine: stoppedOnce() });
   const needs = () => within(rail()).getByRole("button", { name: /^Needs you, 1/ });
   await within(rail()).findByRole("button", { name: /^Needs you, 1/ });
@@ -159,18 +165,50 @@ it("keeps the folded count in front of a neighbour's raised ring; the open count
   expect(folded).toHaveClass("z-2");
 });
 
-it("rounds the home key's ring on the folded rail only", async () => {
+it("gives the home key's ring the tile's corners on the folded rail only", async () => {
   const { user } = await openMainWindow({ engine: new FakeEngine() });
   expect(within(rail()).getByRole("button", { name: "Atlas home" })).not.toHaveClass(
-    "rounded-full",
+    "rounded-[4px]",
   );
   await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
-  expect(within(rail()).getByRole("button", { name: "Atlas home" })).toHaveClass("rounded-full");
+  expect(within(rail()).getByRole("button", { name: "Atlas home" })).toHaveClass("rounded-[4px]");
 });
 
 // jsdom draws no layout, so each box is stubbed: a box and its rows, whose tops move up as it
 // scrolls.
 type Row = readonly [HTMLElement, number, number];
+/** A window whose width the test changes, telling each media query that changed with it. */
+function resizableWindow(px: number) {
+  let width = px;
+  const fits = (query: string) =>
+    query.split(" and ").every((part) => {
+      const [, kind, value] = /\((min|max)-width:\s*(\d+)px\)/.exec(part) ?? [];
+      return kind === "min"
+        ? width >= Number(value)
+        : kind === "max"
+          ? width <= Number(value)
+          : false;
+    });
+  const told = new Map<string, Set<() => void>>();
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    get matches() {
+      return fits(query);
+    },
+    addEventListener: (_: string, heard: () => void) => {
+      told.set(query, (told.get(query) ?? new Set()).add(heard));
+    },
+    removeEventListener: (_: string, heard: () => void) => told.get(query)?.delete(heard),
+  }));
+  return {
+    resize(next: number) {
+      const before = new Map([...told.keys()].map((query) => [query, fits(query)]));
+      width = next;
+      for (const [query, heard] of told)
+        if (fits(query) !== before.get(query)) for (const tell of heard) tell();
+    },
+  };
+}
+
 const rect = (top: number, bottom: number) =>
   ({ top, bottom, height: bottom - top, left: 0, right: 64, width: 64, x: 0, y: top }) as DOMRect;
 function stubBoxes(
@@ -280,7 +318,7 @@ const FOLDED_560 = [
   ["Chats", 316, 344],
 ] as const;
 
-describe("the fade is one fading row (10.21 ruling 1, F2)", () => {
+describe("the fade is one fading row", () => {
   it("folded at 560: Calendar fades from its top, nothing is drawn under it, the rows past it take no pointer", () => {
     const { box, row, fade } = fadeBox(256, FOLDED_560, 348);
     fireEvent.scroll(box);
@@ -467,7 +505,7 @@ describe("the fade is one fading row (10.21 ruling 1, F2)", () => {
   });
 });
 
-describe("the lit row is brought clear (10.21 ruling 1, F2 bringClear)", () => {
+describe("the lit row is brought clear", () => {
   it("does nothing when the row is whole and not a fading row", () => {
     const { box, row } = fadeBox(256, FOLDED_560, 348);
     bringClear(box, row("Operations"));
@@ -571,7 +609,7 @@ describe("the lit row is brought clear (10.21 ruling 1, F2 bringClear)", () => {
   });
 });
 
-it("names the rail's rows for the fade, and the folded Chats mark while it is here (F1)", async () => {
+it("names the rail's rows for the fade, and the folded Chats mark while it is here", async () => {
   const engine = new FakeEngine();
   engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme renewal");
   const { user } = await openMainWindow({ engine });
@@ -594,7 +632,7 @@ it("names the rail's rows for the fade, and the folded Chats mark while it is he
   );
 });
 
-it("draws a count whole or not at all: a fading row's count is not drawn (F4)", async () => {
+it("draws a count whole or not at all: a fading row's count is not drawn", async () => {
   const { user } = await openMainWindow({ engine: stoppedOnce() });
   await within(rail()).findByRole("button", { name: /^Needs you, 1/ });
   const PEEK = "[[data-fade-peek]_&]:invisible";
@@ -607,6 +645,16 @@ it("draws a count whole or not at all: a fading row's count is not drawn (F4)", 
 describe("the fold (10.21 G1 to G6)", () => {
   const foldKey = () => rail().querySelector<HTMLElement>("[data-rail-fold-key]");
   const shield = () => document.querySelector("[data-rail-fold-shield]");
+  /** What a press at (x, y) lands on: the shield where it is drawn, fixed over the rail, or else
+   * `below`, the key now drawn there. */
+  const pressedAt = (x: number, y: number, below: HTMLElement): HTMLElement => {
+    const kept = shield();
+    if (!(kept instanceof HTMLElement)) return below;
+    const px = (side: string) => Number.parseFloat(kept.style.getPropertyValue(side));
+    const across = x >= px("left") && x <= px("left") + px("width");
+    const down = y >= px("top") && y <= px("top") + px("height");
+    return across && down ? kept : below;
+  };
 
   it("folded rows carry the open rows' heights", async () => {
     const { user } = await openMainWindow({ engine: new FakeEngine() });
@@ -657,6 +705,43 @@ describe("the fold (10.21 G1 to G6)", () => {
     expect(kept).toHaveClass("no-drag", "fixed", "z-60");
     fireEvent.pointerLeave(kept as Element);
     expect(shield()).toBeNull();
+  });
+
+  it("folds by the window's width with the fold key focused: focus on the key in its new place, both ways", async () => {
+    const shown = resizableWindow(1200);
+    await openMainWindow({ engine: new FakeEngine() });
+    for (const [width, now] of [
+      [900, "Expand sidebar"],
+      [1200, "Collapse sidebar"],
+    ] as const) {
+      foldKey()?.focus();
+      act(() => shown.resize(width));
+      expect(foldKey()).toHaveAccessibleName(now);
+      await waitFor(() => expect(document.activeElement).toBe(foldKey()));
+    }
+  });
+
+  it("a second press where the key was drawn presses nothing: the rail stays folded, the page and focus stay", async () => {
+    const { user } = await openMainWindow({ engine: new FakeEngine() });
+    await user.click(within(rail()).getByRole("button", { name: "Routines" }));
+    const key = within(rail()).getByRole("button", { name: "Collapse sidebar" });
+    vi.spyOn(key, "getBoundingClientRect").mockReturnValue(rect(12, 40));
+    await user.click(key);
+    const focused = document.activeElement;
+    const atlasHome = within(rail()).getByRole("button", { name: "Atlas home" });
+
+    const [x, y] = [32, 26];
+    await user.pointer([
+      { coords: { clientX: x, clientY: y }, target: pressedAt(x, y, atlasHome) },
+      { keys: "[MouseLeft]" },
+    ]);
+
+    expect(foldKey()).toHaveAccessibleName("Expand sidebar");
+    expect(within(rail()).getByRole("button", { name: "Routines" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(document.activeElement).toBe(focused);
   });
 
   it("drops the shield once the pointer moves outside its box, though it never came over it", async () => {

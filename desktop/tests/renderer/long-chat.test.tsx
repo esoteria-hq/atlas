@@ -1,5 +1,5 @@
 // A long chat draws only the messages in view (`app/session/LongChat.tsx`).
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type {
   ApprovalCard,
@@ -62,8 +62,13 @@ async function openLongChat(
     expect(shown).toBeVisible();
     expect(onScreen(shown)).toBe(true);
   });
+  // Legend List takes a scroll made in the frame it first shows as its own placement and follows
+  // the end again; a person can't scroll that soon, so the test waits that frame out too.
+  await frame();
   return { ...page, engine };
 }
+
+const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
 
 function newestPageOf(engine: FakeEngine, turns: number) {
   const history = engine.handlers["session.history"];
@@ -71,14 +76,12 @@ function newestPageOf(engine: FakeEngine, turns: number) {
     history({ ...params, turns: params.before == null ? turns : params.turns }, reply);
 }
 
-const scrollToRead = (top: number, words: string) =>
-  eventually(async () => {
-    // eslint-disable-next-line tests/wait-reads-at-once -- the scroll is tried again with its check
-    await scrollPageTo(top);
-    const found = messageNow(words);
-    if (showsEnd(page())) throw new Error("The list took the page back to its end");
-    return found;
-  });
+async function scrollToRead(top: number, words: string) {
+  await scrollPageTo(top);
+  const found = await message(words);
+  expect(showsEnd(page())).toBe(false);
+  return found;
+}
 
 const drawn = () => [...sessionLog().querySelectorAll("article")];
 
@@ -307,5 +310,38 @@ describe("a long chat", () => {
     expect(await within(sessionLog()).findByRole("textbox", { name: "Your message" })).toHaveValue(
       "Question 99 And Globex?",
     );
+  });
+
+  it("keeps a message the user pressed in as they left it, however far the chat scrolls", async () => {
+    const card: ApprovalCard = {
+      ...structuredClone(PRICING_DRAFT),
+      id: "card-sent",
+      session_id: "acme",
+      status: "sent",
+      summary: "Email to dana@acme.com: Renewal terms",
+    };
+    const said = chat(100).map(([role, words]): Said =>
+      words === "Answer 98"
+        ? [
+            role,
+            words,
+            [
+              { kind: "approval", card },
+              { kind: "text", text: words },
+            ],
+          ]
+        : [role, words],
+    );
+    const { user } = await openLongChat(said, (engine) => engine.cards.set(card.id, card));
+    const answered = await message("Answer 98");
+    await user.click(within(answered).getByRole("button", { name: "Show the card" }));
+    const end = page().scrollTop;
+
+    await scrollToRead(0, "Question 0");
+    await scrollPageTo(end);
+
+    expect(
+      within(await message("Answer 98")).getByRole("button", { name: "Hide the card" }),
+    ).toHaveAttribute("aria-expanded", "true");
   });
 });

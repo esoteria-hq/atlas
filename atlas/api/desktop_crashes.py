@@ -2,6 +2,9 @@
 newest KEPT_CRASHES of them, for the developer to read
 (docs/adr/2026-11-02-desktop-crash-reports-go-to-the-users-own-server.md)."""
 
+from collections.abc import Callable
+from datetime import datetime
+
 from fastapi import FastAPI, Request
 
 from atlas import paths
@@ -13,7 +16,7 @@ MAX_CRASH_BYTES = 10 * 1024 * 1024
 KEPT_CRASHES = 50
 
 
-def add_desktop_crash_routes(app: FastAPI) -> None:
+def add_desktop_crash_routes(app: FastAPI, clock: Callable[[], datetime]) -> None:
     @app.post("/client/crashes")
     async def keep_crash(request: Request) -> DesktopCrashReceipt:
         name, _ = await keep_upload(
@@ -26,5 +29,6 @@ def add_desktop_crash_routes(app: FastAPI) -> None:
                 too_big="A crash report is at most 10 MiB.",
                 empty="The crash report is empty.",
             ),
+            now=clock(),
         )
         return DesktopCrashReceipt(id=name)

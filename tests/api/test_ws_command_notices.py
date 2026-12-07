@@ -7,6 +7,7 @@ import time
 import pytest
 
 from tests.api.cloud_computers import name_cloud_computer
+from tests.api.loop_passes import cloud_upkeep_passes, engine_passes
 from tests.api.rpc import Rpc
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, task_note
@@ -187,8 +188,12 @@ def test_news_comes_from_the_saved_receipt_after_the_cloud_computer_comes_back(
 
 
 def test_reading_the_command_itself_still_works_and_is_not_told_again(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    upkeep = cloud_upkeep_passes(monkeypatch)
     fake_cloud_computer.background_command(BUILD, output="compiling\n")
     fake_openai.reply(ToolCall("Shell", {"command": BUILD, "block_until_ms": 0}))
 
@@ -204,7 +209,8 @@ def test_reading_the_command_itself_still_works_and_is_not_told_again(
     session = rpc.call("session.create")["session_id"]
     rpc.call("prompt.submit", {"session_id": session, "text": "Build the site."})
     thinking.wait_reached()
-    time.sleep(1.5)
+    upkeep.wait()
+    engine_passes(fake_openai)
     thinking.release()
     rpc.events_until_complete(session_id=session)
 

@@ -1,5 +1,6 @@
 """A deleted chat leaves a continuation's request usable without inventing typed approval."""
 
+import time
 from contextlib import closing
 
 from atlas.harness import task_authority
@@ -14,7 +15,7 @@ def test_a_check_keeps_the_deleted_chats_request_without_typed_provenance() -> N
         routine = scheduled_from(database, original, limits=("Only customer@example.test",))
         check = run_of(database, routine, check=True)
 
-        assert sessions.delete_session(database, original.session_id)
+        assert sessions.delete_session(database, original.session_id, now=time.time())
         assert tasks.find(database, original.id) is None
         authority = task_authority.of(database, check)
 

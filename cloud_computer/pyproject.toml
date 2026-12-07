@@ -1,6 +1,6 @@
 [project]
 name = "atlas-cloud-computer"
-version = "0.1.0"
+version = "0.1.11"
 description = "The service on each rep's cloud computer: Atlas's browser, driven over one API"
 requires-python = ">=3.12,<3.13"
 # Exact pins, as browser-use pins its own: this project has its own environment, apart from the
@@ -81,7 +81,8 @@ name = "Only the browser driver's modules import browser-use: a new driver modul
 type = "forbidden"
 source_modules = ["cloud_computer"]
 forbidden_modules = ["browser_use"]
-# The driver's modules (cloud_computer/AGENTS.md); a line matching no import fails.
+# The driver: its observation, input, lifecycle and SDK adapter modules.
+# A line here that no longer matches an import fails, so the list stays the driver as it is.
 ignore_imports = [
     "cloud_computer.browser -> browser_use",
     "cloud_computer.browser_dialogs -> browser_use",
@@ -125,3 +126,8 @@ forbidden_modules = ["atlas"]
 broken_contract_guidance = """\
 Fix: share a shape through wire.json or an example file both sides read, as \
 tests/tunnel_frames.json is, never by importing the engine."""
+
+[tool.uv]
+# browser-use pins these exactly, at releases with known security flaws; these floors hold the fixed
+# releases. Remove each once browser-use's own pin reaches it.
+override-dependencies = ["pillow>=13.0.0", "mcp>=2.2.0", "anyio>=4.14.2"]

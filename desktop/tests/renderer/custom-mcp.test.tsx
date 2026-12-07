@@ -1,6 +1,6 @@
 // A user adds a hosted MCP through Connectors and selects tools before saving it.
-import { screen, waitFor, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
 import type { McpPresetView } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
@@ -269,6 +269,7 @@ const hosted = (id: string, name: string, notes: boolean): McpPresetView => ({
   url: `https://mcp.${id}.example/mcp`,
   auth: "oauth",
   category: "productivity",
+  business: "productivity",
   about: `${name} tools.`,
   advertised_scopes: [],
   offered: true,
@@ -333,4 +334,26 @@ it("a connected meeting-notes app says Atlas checks it after meetings", async ()
   const manage = within(screen.getByRole("dialog", { name: "My notes" }));
   expect(manage.getByText(NOTES)).toBeVisible();
   expect(manage.queryByText(/background monitoring/)).toBeNull();
+});
+
+afterEach(() => vi.useRealTimers());
+
+it("a failed read of more apps waits for Try again rather than a timer", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const engine = new FakeEngine();
+  engine.handlers["mcp.catalog"] = (_, { refuse }) =>
+    refuse({ code: -32603, message: "Temporary read failure." });
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, /^Connectors/);
+  const failed = await screen.findByText("More apps could not be read.");
+  const asked = () => engine.calls.filter((method) => method === "mcp.catalog").length;
+  const before = asked();
+
+  await act(() => vi.advanceTimersByTimeAsync(65_000));
+  expect(asked()).toBe(before);
+
+  engine.handlers["mcp.catalog"] = (_, { answer }) =>
+    answer({ presets: [hosted("granola", "Granola", true)] });
+  await user.click(within(failed).getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(screen.queryByText("More apps could not be read.")).toBeNull());
 });

@@ -5,6 +5,15 @@ import vm from "node:vm";
 import { chromium } from "playwright-core";
 
 const say = (message) => process.stdout.write(JSON.stringify(message) + "\n");
+// The one answer, then the process ends, once the line has left: an exit before then cuts a line
+// past the pipe's 64 KB short. A second answer (the deadline's as the script ends) never goes.
+let answered = false;
+async function end(done) {
+  if (answered) return new Promise(() => {});
+  answered = true;
+  await new Promise((sent) => process.stdout.write(JSON.stringify({ done }) + "\n", sent));
+  process.exit(0);
+}
 const waiting = new Map();
 let asked = 0;
 let call = null;
@@ -21,6 +30,9 @@ await new Promise((resolve) => {
     waiting.delete(reply.id);
   });
 });
+const missing = ["pace", "stdio_bytes"].filter((name) => call[name] == null);
+if (missing.length)
+  throw new Error(`browser_run_code's call has no ${missing.join(" or ")}: the service must send it.`);
 
 const ask = (question) =>
   new Promise((resolve) => {
@@ -43,7 +55,7 @@ class TookOver extends Error {
     this.code = "took_over";
   }
 }
-async function stillOurs(doing = "running the script", typed = "", tell = "") {
+async function stopUnlessStillOurs(doing = "running the script", typed = "", tell = "") {
   if ((await ask({ ask: "still" })).took_over)
     throw new TookOver(
       `The user took over while Atlas was ${doing}${typed}, so it stopped there: read the page ` +
@@ -72,10 +84,7 @@ for (const each of browser.contexts().flatMap((context) => context.pages())) {
   await session.detach();
   if (targetInfo.targetId === call.target) page = each;
 }
-if (page === null) {
-  say({ done: { error: { code: "page_changed", message: "The page in front closed." }, stdio: [] } });
-  process.exit(0);
-}
+if (page === null) await end({ error: { code: "page_changed", message: "The page in front closed." }, stdio: [] });
 
 const FACTORIES = ["locator", "getByRole", "getByText", "getByLabel", "getByPlaceholder", "getByAltText", "getByTitle", "getByTestId"];
 const MAKES = {
@@ -146,11 +155,8 @@ const clickLabels = new Function(`return (root) => {
   return JSON.stringify(labels);
 }`)();
 
-const HOLD = [60, 100];
-const GAP = [30, 70];
-const BUDGET = 9000;
+const { hold: HOLD, gap: GAP, budget: BUDGET, check_every: CHECK_EVERY } = call.pace;
 const ON_KEYBOARD = /^[\x20-\x7e\n\r]$/;
-const CHECK_EVERY = 4;
 const holdsFocus = new Function(
   `return (element) => element !== null && (${call.holds_focus}).call(element)`,
 )();
@@ -180,7 +186,7 @@ async function typeLikeAPerson(text, { lineBreaksAsText = false } = {}) {
   const still = async (typed) => {
     const count = ` (${typed} of ${characters.length} characters typed)`;
     const told = ` Tell the user ${typed} of ${characters.length} characters went in.`;
-    await stillOurs("typing", count, told);
+    await stopUnlessStillOurs("typing", count, told);
     if (!(await field.evaluate(holdsFocus)))
       throw new Refused(
         `The focus left the field while typing (${typed} of ${characters.length} characters ` +
@@ -256,7 +262,7 @@ async function clickTarget(locator, options, action) {
       await glideTo(box.x + box.width / 2, box.y + box.height / 2);
       await mayPress(await target.evaluate(clickLabels), "Clicking that");
     }
-    await stillOurs("clicking");
+    await stopUnlessStillOurs("clicking");
     await action(target, bounded);
   } finally {
     await target.dispose();
@@ -314,7 +320,7 @@ const LOCATOR = {
     const target = await l.elementHandle(limited(options));
     try {
       if (!text || !(await target.evaluate(TYPED_IN))) {
-        await stillOurs("pressing keys");
+        await stopUnlessStillOurs("pressing keys");
         await target.fill(text, limited(options));
         return;
       }
@@ -326,7 +332,7 @@ const LOCATOR = {
   },
   async clear(l, options) {
     await notCredential(l, "Typing into");
-    await stillOurs("pressing keys");
+    await stopUnlessStillOurs("pressing keys");
     await l.clear(limited(options));
   },
   async press(l, key, options) {
@@ -336,21 +342,21 @@ const LOCATOR = {
       const kind = await keyKind(String(key));
       await target.focus();
       await checkFocused(kind, `Pressing ${key}`);
-      await stillOurs("pressing keys");
+      await stopUnlessStillOurs("pressing keys");
       await target.press(String(key), limited(options));
     } finally {
       await target.dispose();
     }
   },
   async selectOption(l, values, options) {
-    await stillOurs("choosing an option");
+    await stopUnlessStillOurs("choosing an option");
     await l.selectOption(values, limited(options));
   },
   async dragTo(l, other, options) {
     await l.scrollIntoViewIfNeeded(limited(options));
     const box = await l.boundingBox(limited(options));
     if (box) await glideTo(box.x + box.width / 2, box.y + box.height / 2);
-    await stillOurs("dragging");
+    await stopUnlessStillOurs("dragging");
     await l.dragTo(other, limited(options));
   },
 };
@@ -374,12 +380,12 @@ for (const typing of ["pressSequentially", "type"])
 const KEYBOARD = {
   async press(key, options) {
     await checkFocused(await keyKind(String(key)), `Pressing ${key}`);
-    await stillOurs("pressing keys");
+    await stopUnlessStillOurs("pressing keys");
     await page.keyboard.press(String(key), options);
   },
   async down(key) {
     await checkFocused(await keyKind(String(key)), `Pressing ${key}`);
-    await stillOurs("pressing keys");
+    await stopUnlessStillOurs("pressing keys");
     await page.keyboard.down(String(key));
   },
   async up(key) { await page.keyboard.up(String(key)); },
@@ -389,7 +395,7 @@ const KEYBOARD = {
   },
   async insertText(text) {
     await checkFocused("other", "Typing that");
-    await stillOurs("pressing keys");
+    await stopUnlessStillOurs("pressing keys");
     await page.keyboard.insertText(String(text));
   },
 };
@@ -421,7 +427,7 @@ async function clickAt(x, y, press) {
     await there.dispose();
   }
   await pointAt(x, y);
-  await stillOurs("clicking");
+  await stopUnlessStillOurs("clicking");
   await press();
 }
 const MOUSE = {
@@ -508,23 +514,24 @@ const shim = vm.runInContext(
 );
 context.console = shim.console;
 
+// What the script logged: its first lines, each at most 4000 characters, at most 200 lines and
+// STDIO_BYTES in all as the answer line carries them (a control character escaped takes six), so
+// the line stays within what the service reads.
 const STDIO_LINES = 200;
-const STDIO_BYTES = 64 * 1024;
+const STDIO_BYTES = call.stdio_bytes;
 function stdio() {
   const kept = [];
   let bytes = 0;
   for (const [stream, said] of JSON.parse(shim.said()).slice(0, STDIO_LINES)) {
     const text = String(said).slice(0, 4000);
-    bytes += Buffer.byteLength(text);
+    bytes += Buffer.byteLength(JSON.stringify(text));
     if (bytes > STDIO_BYTES) break;
     kept.push({ stream, text });
   }
   return kept;
 }
-function fail(code, message) {
-  say({ done: { error: { code, message: String(message).slice(0, 2000) }, stdio: stdio() } });
-  process.exit(0);
-}
+const fail = (code, message) =>
+  end({ error: { code, message: String(message).slice(0, 2000) }, stdio: stdio() });
 
 let run;
 try {
@@ -532,19 +539,19 @@ try {
     timeout: 2000,
   });
 } catch (error) {
-  fail("invalid_input", `The code isn't one async function: ${error.message}`);
+  await fail("invalid_input", `The code isn't one async function: ${error.message}`);
 }
-if (typeof run !== "function") fail("invalid_input", "Pass one async function, async (page) => { …; return value; }.");
+if (typeof run !== "function") await fail("invalid_input", "Pass one async function, async (page) => { …; return value; }.");
 setTimeout(
   () => fail("timed_out", `The script ran past ${call.seconds} seconds; split it. The steps it finished already ran.`),
   left(),
 ).unref();
+let returned;
 try {
-  const answer = shim.finish(await run(shim.page));
-  if (Buffer.byteLength(answer) > call.most) fail("limit_exceeded", `The result is over ${call.most} bytes; return a shorter receipt.`);
-  say({ done: { result: JSON.parse(answer), stdio: stdio() } });
+  returned = shim.finish(await run(shim.page));
 } catch (error) {
   const code = error && ["policy_denied", "took_over"].includes(error.code) ? error.code : "job_failed";
-  fail(code, error && error.message ? error.message : String(error));
+  await fail(code, error && error.message ? error.message : String(error));
 }
-process.exit(0);
+if (Buffer.byteLength(returned) > call.most) await fail("limit_exceeded", `The result is over ${call.most} bytes; return a shorter receipt.`);
+await end({ result: JSON.parse(returned), stdio: stdio() });

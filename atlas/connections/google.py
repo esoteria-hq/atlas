@@ -19,7 +19,14 @@ from atlas.connections.clients import (
     OfficeKind,
     Sheets,
 )
-from atlas.integrations import file_text, gmail, google_converted, google_drive, google_people
+from atlas.integrations import (
+    file_text,
+    gmail,
+    google_converted,
+    google_documents,
+    google_drive,
+    google_people,
+)
 from atlas.integrations import google_calendar as gcal
 from atlas.integrations import google_calendar_reading as gcal_reading
 from atlas.integrations.calendar_types import (
@@ -33,6 +40,7 @@ from atlas.integrations.calendar_types import (
 from atlas.integrations.contact_types import PeopleFound
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.file_types import FileItem
+from atlas.integrations.google import all_of_drive
 from atlas.integrations.mail_types import (
     Attachment,
     DraftInMail,
@@ -362,6 +370,27 @@ class _GoogleCalendarReading:
         )
 
 
+# Drive may show Atlas only the files it made (`drive.file`), while Docs, Sheets and Slides read
+# any of theirs:
+# docs/adr/2026-12-04-google-drive-is-the-files-atlas-makes-and-atlas-leaves-google-chat.md.
+_CANT_OPEN = (
+    "Google doesn't let Atlas open this file. Atlas reads any Google Doc, Sheet or Slides file by"
+    " its link, and in Drive the files it made; for another file, ask the user to send it in this"
+    " chat."
+)
+_NOT_SHOWN = (
+    "Google Drive doesn't show Atlas this file: it works only with the files it made in Drive."
+    " Atlas reads a Google Doc, Sheet or Slides file the user names (ReadConnectedFile); to send"
+    " one, put its link in the message."
+)
+# An account connected earlier granted all of Drive, which shows Atlas every file the user can
+# open, so a file Drive doesn't show isn't there or isn't theirs.
+_NOT_FOUND = (
+    "Google Drive has no file by this link or id that the user's account can open: it doesn't"
+    " exist, or it isn't shared with them. Check the link with the user."
+)
+
+
 class _Drive:
     async def search(
         self, line: Line, *, words: str | None, name: str | None, kind: str | None, limit: int
@@ -370,42 +399,75 @@ class _Drive:
         return await line.call(lambda token: google_drive.search(http, token, query, limit=limit))
 
     async def item(self, line: Line, file_id: str) -> FileItem:
-        http = line.http
-        return await line.call(lambda token: google_drive.item(http, token, file_id))
+        """The file Drive shows Atlas, by its id or link."""
+        http, file_id = line.http, google_documents.file_id(file_id)
+        try:
+            return await line.call(lambda token: google_drive.item(http, token, file_id))
+        except ProviderError as error:
+            if error.kind != "not_found":
+                raise
+            refusal = _NOT_FOUND if all_of_drive(line.scopes) else _NOT_SHOWN
+            raise ProviderError("not_found", refusal) from error
+
+    async def readable(self, line: Line, file_id: str) -> FileItem:
+        """The file Drive shows Atlas, else the Doc, Sheet or Slides file its own app reads. An
+        account that granted all of Drive sees every file the user can open there, so a file Drive
+        doesn't show it is none of theirs."""
+        http, file_id = line.http, google_documents.file_id(file_id)
+        try:
+            return await self.item(line, file_id)
+        except ProviderError as error:
+            if error.kind != "not_found" or all_of_drive(line.scopes):
+                raise
+        found = await line.call(lambda token: google_documents.item(http, token, file_id))
+        if found is None:
+            raise ProviderError("not_found", _CANT_OPEN)
+        return found
 
     async def download(self, line: Line, file_id: str) -> bytes:
         http = line.http
         return await line.call(lambda token: google_drive.download(http, token, file_id))
 
     async def native_text(self, line: Line, found: FileItem, *, sheet: str | None) -> str | None:
+        """Docs as Markdown, Slides through the common Office reader, Sheets as CSV per sheet; a
+        Doc or Slides file Drive doesn't show Atlas as its own app gives its words."""
         http, file_id = line.http, found.file_id
         if found.mime_type in (google_drive.GOOGLE_DOC, google_drive.GOOGLE_SLIDES):
-            wanted = (
-                "text/markdown" if found.mime_type == google_drive.GOOGLE_DOC else file_text.PPTX
+            if not found.drive_hides:
+                return await self._exported(line, found)
+            read = (
+                google_documents.doc_text
+                if found.mime_type == google_drive.GOOGLE_DOC
+                else google_documents.slides_text
             )
-            try:
-                content = await line.call(
-                    lambda token: google_drive.export(http, token, file_id, wanted)
-                )
-                kind = wanted
-                return await asyncio.to_thread(file_text.text_of, content, kind)
-            except (ProviderError, ValueError) as error:
-                if isinstance(error, ProviderError) and error.kind not in ("not_allowed", "failed"):
-                    raise
-                content = await line.call(
-                    lambda token: google_drive.export(http, token, file_id, "text/plain")
-                )
-                text = await asyncio.to_thread(file_text.text_of, content, "text/plain")
-                return (
-                    "[Incomplete file reading: structured Google export failed; "
-                    "plain text may omit content.]\n\n" + text
-                )
+            return await line.call(lambda token: read(http, token, file_id))
         if found.mime_type == google_drive.GOOGLE_SHEET:
             sheets = await line.call(
                 lambda token: google_drive.sheet_values(http, token, file_id, only=sheet)
             )
             return file_text.sheets_as_csv(sheets)
         return None
+
+    async def _exported(self, line: Line, found: FileItem) -> str:
+        """A Doc or Slides file's words as Drive exports it. Raises ProviderError."""
+        http, file_id = line.http, found.file_id
+        wanted = "text/markdown" if found.mime_type == google_drive.GOOGLE_DOC else file_text.PPTX
+        try:
+            content = await line.call(
+                lambda token: google_drive.export(http, token, file_id, wanted)
+            )
+            return await asyncio.to_thread(file_text.text_of, content, wanted)
+        except (ProviderError, ValueError) as error:
+            if isinstance(error, ProviderError) and error.kind not in ("not_allowed", "failed"):
+                raise
+            content = await line.call(
+                lambda token: google_drive.export(http, token, file_id, "text/plain")
+            )
+            text = await asyncio.to_thread(file_text.text_of, content, "text/plain")
+            return (
+                "[Incomplete file reading: structured Google export failed; "
+                "plain text may omit content.]\n\n" + text
+            )
 
     async def native_pdf(self, line: Line, found: FileItem) -> bytes | None:
         if not found.native:
@@ -416,6 +478,10 @@ class _Drive:
         )
 
     async def only_the_rep_sees(self, line: Line, file_id: str) -> bool:
+        """Whether only the user can see the file. One Drive hides from Atlas (it holds
+        `drive.file`, and Atlas didn't make the file) hides who it is shared with too, so it
+        counts as seen by others, as any file Drive can't answer for does: the side that keeps a
+        card."""
         http = line.http
         try:
             return not await line.call(

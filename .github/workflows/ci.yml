@@ -9,7 +9,7 @@ on:
     # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     # No paths-ignore: the merge waits on `check`, so a PR CI skipped could never merge. A change
-    # only to notes runs python-static alone (scripts/ci_changes.py counts `.scratch/` as docs).
+    # only to notes runs python-static alone (scripts/ci_jobs.py counts `.scratch/` as docs).
 
 # A PR's newer push replaces its older run; a queued change runs to the end.
 concurrency:
@@ -53,6 +53,7 @@ jobs:
       # Whether a merge candidate's change reaches each suite (scripts/ci_changes.py, SUITES).
       cloud-computer: ${{ steps.pick.outputs.cloud-computer }}
       mac-commands: ${{ steps.pick.outputs.mac-commands }}
+      windows-desktop: ${{ steps.pick.outputs.windows-desktop }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:
@@ -164,8 +165,10 @@ jobs:
     # a pull request the files its change reaches, in as few as fit half a full shard's time each.
     strategy:
       fail-fast: false
-      # Leave slots for PR checks while the merge candidate's cloud conformance runs.
-      max-parallel: ${{ github.event_name == 'merge_group' && needs.changes.outputs.machine == 'atlas-ci' && 3 || 256 }}
+      # Three at a time only while the merge candidate's cloud computer suite also wants our
+      # machine's slots, so pull requests still get some: its conformance takes 8 to 10 minutes on
+      # GitHub's machines, longer than three rounds of shards. Otherwise all at once.
+      max-parallel: ${{ github.event_name == 'merge_group' && needs.changes.outputs.machine == 'atlas-ci' && needs.changes.outputs.cloud-computer == 'true' && 3 || 256 }}
       matrix:
         include: ${{ fromJSON(needs.changes.outputs.python-tests-shards) }}
     outputs:
@@ -464,12 +467,21 @@ jobs:
     permissions:
       contents: read
 
+  # The desktop's tests on a Windows PC, about 6 minutes beside the Linux jobs: free on GitHub's
+  # machines for a public repository.
+  windows-desktop:
+    needs: changes
+    if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.windows-desktop == 'true' }}
+    uses: ./.github/workflows/windows-desktop.yml
+    permissions:
+      contents: read
+
   # One check that stands for this workflow: it passes only when every job above passed, or was
   # skipped on PR feedback by the selector. The standalone workflows check affected PRs. A
   # merge candidate requires each suite's result for its own commit.
   check:
     if: ${{ always() && !github.event.pull_request.draft }}
-    needs: [changes, python-static, python-tests, desktop, real-app, formal, cloud-computer, mac-commands, native-helpers]
+    needs: [changes, python-static, python-tests, desktop, real-app, formal, cloud-computer, mac-commands, native-helpers, windows-desktop]
     # Report the finished checks without waiting behind another run's tests.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -489,7 +501,7 @@ jobs:
               (.value.result == "skipped" and
                 ($runs[.key] == "false" or ($event == "pull_request" and
                   (.key == "cloud-computer" or .key == "mac-commands" or
-                    .key == "native-helpers")))))' > /dev/null
+                    .key == "native-helpers" or .key == "windows-desktop")))))' > /dev/null
       - id: gate_files
         if: ${{ !cancelled() }}
         uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
@@ -536,7 +548,7 @@ jobs:
         if: ${{ !cancelled() && steps.desktop_reports.outcome == 'success' }}
         run: python3 scripts/desktop_shards_ran.py "$RUNNER_TEMP/desktop-junit"
       # Only the suites the candidate's change reaches (`changes`, scripts/ci_changes.py SUITES);
-      # unsaid, both.
+      # unsaid, every one.
       - name: every conformance test passed
         if: ${{ !cancelled() && github.event_name == 'merge_group' }}
         env:
@@ -548,6 +560,7 @@ jobs:
             .changes.outputs as $runs |
             passed_outputs("cloud-computer") as $cloud | passed_outputs("mac-commands") as $mac |
             passed_outputs("native-helpers") as $native |
+            passed_outputs("windows-desktop") as $windows_desktop |
             {
               "cloud-computer / service (1/3)": $cloud["service-1"],
               "cloud-computer / service (2/3)": $cloud["service-2"],
@@ -556,7 +569,8 @@ jobs:
               "cloud-computer / coding-conformance": $cloud["coding-conformance"],
               "mac-commands / box": $mac.box,
               "native-helpers / mac": $native.mac,
-              "native-helpers / windows": $native.windows
+              "native-helpers / windows": $native.windows,
+              "windows-desktop / tests": $windows_desktop.tests
             } | [to_entries[] | select($runs[.key | split(" / ")[0]] != "false") |
               select(.value != $sha) |
               "ci: \(.key) has no passing test result for \($sha)"] | join("\n")' <<< "$RESULTS")

@@ -10,16 +10,18 @@ too (`allow_alike`); its Deny lets the held card go. Cards never expire."""
 
 import asyncio
 import sqlite3
-import time
+from collections.abc import Callable
+from datetime import datetime
 
 from atlas.approvals import approvals
 from atlas.approvals.approvals import DecidedBy
 from atlas.authority import AuthorityChanged
+from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.store import action_reviews, auto_review_blocks, auto_review_rules
 from atlas.store.approvals import Card, JsonObject, find_card, heard
 from atlas.store.auto_review_blocks import Decision
 from atlas.store.mac_app_grants import MAC_APP_CARD
-from atlas.tools.auto_review_calls import AUTO_REVIEW_CARD, works_a_screen
+from atlas.tools.auto_review_calls import works_a_screen
 
 # What the work hears of its allowed card, beside the card in its Task note.
 RETRY_NOW = (
@@ -122,20 +124,25 @@ def let_go(database: sqlite3.Connection, card: Card, *, now: float) -> None:
 
 def retried_in_its_run(card: Card) -> bool:
     """Whether `card` is the Auto Review card of a call its run makes again once allowed (one
-    only Atlas's run can make, or a Subagent's, `IN_RUN`), holding no card of its own; or a card
-    asking to use an app on the user's Mac, whose call its run makes again once allowed."""
+    only Atlas's run can make, or a Subagent's, `RETRIED_IN_ITS_RUN_KEY`), holding no card of
+    its own; or a card asking to use an app on the user's Mac, whose call its run makes again
+    once allowed."""
     return card.kind == MAC_APP_CARD or (
         card.kind == AUTO_REVIEW_CARD
         and card.payload.get("holds") is None
         and (
             card.payload.get("tool") in auto_review_blocks.RETRIED_IN_ITS_RUN
-            or card.payload.get(auto_review_blocks.IN_RUN) is True
+            or card.payload.get(auto_review_blocks.RETRIED_IN_ITS_RUN_KEY) is True
         )
     )
 
 
 async def carry_run_on(
-    database: sqlite3.Connection, card: Card, outcome: JsonObject | None = None
+    database: sqlite3.Connection,
+    card: Card,
+    outcome: JsonObject | None = None,
+    *,
+    clock: Callable[[], datetime],
 ) -> Card:
     """The allowed card done, once the run that made it has ended, saying to make the call again
     (`outcome`, else `RETRY_NOW`); publishing it readies the work waiting on it
@@ -147,5 +154,5 @@ async def carry_run_on(
     said = outcome or {"said": RETRY_NOW.format(tool=card.payload["tool"])}
     done = approvals.cards.finish(database, card.id, "sent", outcome=said)
     if task is not None and task.parent_id is not None:
-        heard(database, card.id, now=time.time())  # noqa: TID251 - written before the clock rule
+        heard(database, card.id, now=clock().timestamp())
     return done or card

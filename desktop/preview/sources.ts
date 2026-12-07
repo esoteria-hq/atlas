@@ -101,7 +101,7 @@ export function previewSources(client: EngineClient, engine: FakeEngine): AtlasS
     fileSheets: either(published.fileSheets, served.fileSheets),
     filePdf: either(published.filePdf, served.filePdf),
     freeTime: async (guests) => freeBusy(guests),
-    // The samples' suggestions, then the world's own findings (world.ts, FIX-SPEC-VISUAL M-27).
+    // The samples' suggestions, then the world's own findings (world.ts).
     routineSuggestions: async () => [
       ...(await served.routineSuggestions()),
       ...engine.work.suggestions,

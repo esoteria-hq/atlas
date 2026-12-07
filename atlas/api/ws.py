@@ -151,6 +151,7 @@ from atlas.integrations.cloud_computer import Asker, CloudComputer, CloudCompute
 from atlas.integrations.providers import Providers
 from atlas.side_model import SideModel
 from atlas.store import (
+    chat_areas,
     chat_list,
     comebacks,
     run_marks,
@@ -210,6 +211,10 @@ class RpcConnection:
     # directly (a self-hosted Atlas, a developer's), at an address nobody else can open.
     public_address: str | None = None
 
+    def now(self) -> float:
+        """The engine's time in Unix seconds, which a handler stamps what it writes with."""
+        return self.accounts.clock().timestamp()
+
     def attach(self, session: LiveSession) -> None:
         session.attach(self.outbox)
         self.attached.add(session)
@@ -240,7 +245,7 @@ async def _submit(connection: RpcConnection, params: PromptSubmitParams) -> Prom
     if session is None:
         raise RpcError(RpcErrorCode.SESSION_NOT_FOUND, f"No open session {params.session_id!r}.")
     _refuse_other_sources(connection, session.id)
-    async with session.arriving:
+    async with session.arrival_order:
         files = await message_files.carried(connection, session.id, params.file_ids)
         if not session.running:
             return _start_run(connection, session, params, files)
@@ -307,6 +312,9 @@ def _start_run(
                 resume_task=answer_task,
                 answer_text=params.text if answer_task else None,
                 input_kind="spoken" if params.on_screen is not None else "typed",
+            )
+            chat_areas.started_from(
+                connection.database, session.id, area=session.area, starter=session.starter
             )
             if params.client_message_id is not None:
                 sent_messages.record(
@@ -453,10 +461,9 @@ async def _session_delete(
 async def _connection_start(
     connection: RpcConnection, params: ConnectionStartParams
 ) -> ConnectionStartResult:
-    providers = connection.accounts.providers
-    back = return_address(providers, params.provider, connection.public_url)
-    sign_ins = connection.accounts.sign_ins
+    providers, sign_ins = connection.accounts.providers, connection.accounts.sign_ins
     try:
+        back = return_address(providers, params.provider, connection.public_url, params.relay_port)
         started = await sign_ins.start(
             params.provider, back, params.settings, login_hint=params.login_hint
         )

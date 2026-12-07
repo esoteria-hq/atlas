@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from atlas import paths
 from tests.api.finance_chat import query, switch_finance
 from tests.api.rpc import Rpc, RpcError
+from tests.credential_files import files_holding
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_stripe import AUTHORIZE_URL, CLIENT_ID, FakeStripe, StripeAccount
 
@@ -117,10 +118,8 @@ def test_only_the_links_hash_is_kept_and_no_log_holds_it(
     browser.get("/oauth/callback", params=fake_stripe.returned(consent, ACME))
 
     _, secret = link_parts(sent["url"])
-    assert [
-        p for p in isolated_home.rglob("*") if p.is_file() and secret.encode() in p.read_bytes()
-    ] == []
-    # Starlette's test client (on httpx2) logs every address it opens.
+    assert files_holding(isolated_home, secret) == []
+    # The test's own browser (Starlette's test client, on httpx2) logs every address it opens.
     engine_logs = [r.getMessage() for r in caplog.records if r.name != "httpx2"]
     assert engine_logs
     assert [line for line in engine_logs if secret in line] == []
@@ -137,6 +136,19 @@ def test_a_link_works_until_seven_days_have_passed(
     late = browser.get(path_of(sent["url"]), follow_redirects=False)
 
     assert (late.status_code, EXPIRED in late.text) == (400, True)
+
+
+def test_a_sign_in_begun_before_the_link_expired_connects_within_its_own_ten_minutes(
+    rpc: Rpc, browser: TestClient, fake_stripe: FakeStripe, clock: MovableClock
+) -> None:
+    sent = invite(rpc)
+    clock.now += SEVEN_DAYS - timedelta(minutes=1)
+    consent = open_link(browser, sent["url"])
+    clock.now += timedelta(minutes=9)
+
+    page = browser.get("/oauth/callback", params=fake_stripe.returned(consent, ACME)).text
+
+    assert "finance@acme.com is connected to your colleague's Atlas." in page
 
 
 def test_opening_a_link_twice_before_anyone_signs_in_still_works(

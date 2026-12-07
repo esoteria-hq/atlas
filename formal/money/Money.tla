@@ -273,7 +273,7 @@ SiteClicks ==
     /\ UNCHANGED <<provider, status, signed, link, run, lastWord, touches, asks, blind, afterNo,
                    againBlind, restarts, forgets>>
 
-\* checkouts._settled, then carrying.finish (Ramp) or link_purchases._finished (Link).
+\* checkouts._settled, then card_endings.finish (Ramp) or link_purchases._finished (Link).
 EngineHears ==
     /\ run = "paying"
     /\ site = "answered"

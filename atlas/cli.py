@@ -145,11 +145,13 @@ def _profile_command(args: argparse.Namespace, parser: argparse.ArgumentParser) 
     from atlas.store import db
 
     if args.command == "retire":
+        import time
+
         from atlas.store import retirement
 
         connection = db.connect()
         try:
-            retirement.retire(connection)
+            retirement.retire(connection, now=time.time())  # noqa: TID251 - a developer command, stamped with real time
         finally:
             connection.close()
     elif args.command == "migrate":
@@ -245,14 +247,14 @@ def _setup(address: str, parser: argparse.ArgumentParser) -> None:
 
     from atlas.api import auth
     from atlas.connect_command import web_address
-    from atlas.integrations.tokens import write_private
+    from atlas.integrations.tokens import write_plain
 
     server_url = web_address(address)
     if server_url is None:
         parser.exit(2, f"atlas setup: {address!r} isn't a web address (http://host:port)\n")
     token = secrets.token_urlsafe(32)
     auth.save_token(token)
-    write_private(
+    write_plain(
         paths.client_file(), {"server_url": server_url, "token": token, "self_hosted": True}
     )
     print(f"The desktop app on this computer now connects to {server_url}.")

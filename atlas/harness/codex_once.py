@@ -139,6 +139,7 @@ def _schema(request: ModelRequest, answer: str | None) -> JsonObject | None:
 
 
 def _strict(schema: JsonObject) -> JsonObject:
+    """OpenAI takes only a strict schema: every property required, an optional one nullable."""
     shaped = dict(schema)
     if isinstance(properties := shaped.get("properties"), dict):
         required = set(cast(list[str], shaped.get("required") or []))

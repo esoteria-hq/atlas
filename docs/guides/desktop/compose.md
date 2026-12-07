@@ -8,7 +8,7 @@ right to insert there; the helper checks the captured app, window, tab and focus
 Cancelled context reads cannot submit a task. Pending Dictate/Compose delivery rechecks the take
 identity before starting another insertion, paste or clipboard effect.
 
-Compose (`.scratch/compose/spec.md`): `src/main/compose/shortcut.ts` holds the key from other apps
+Compose: `src/main/key-shortcut.ts` holds the key from other apps
 (`globalShortcut`; each press a tap of it when the helper's tap isn't armed),
 `compose/controller.ts` runs a press: `capture` the front window beside listening (with
 `compose/never-look.ts`'s `composeBlocked`: the contract's canonical `CAPTURE_BLOCKLIST` of
@@ -101,7 +101,7 @@ rail and ⌘K name it) and Needs you's old name, Approvals, on every screen but 
 (`app/shell/shell-phrases.ts`). Only a page's name opens a page: a question ("what did you do
 today?", "what needs me?") is asked like any other words, and a printed one (Home's door line and Needs you's empty screen: the first of the day's starters,
 `api/starters.ts` `useDayAsk`, else "What did you do today?") asks in a new chat clicked or said
-(`useAskPhrase`, ESO-159). A page's own phrase
+(`useAskPhrase`). A page's own phrase
 with the same words comes first, and a page's name also matches after a way of going there
 ("open", "go to", "show me", "take me to", then "the" or "my", and "page" after; `store/say.ts`
 `GOING`). A card's own phrases (`SayHint` `card`) keep the lit-card path below. Two things
@@ -154,8 +154,7 @@ screen taking the key counts, its focus doesn't; `ComposeController.said`), reso
 they did (a `PressOutcome`: the window's outcome and the capsule's notice, an ordinary press, the
 capsule's card, or nothing); a packaged release never offers it (`tests/main/verify-run.test.ts`).
 
-The capsule's look (old Atlas `AssistPill.tsx` and `pill.css`, its ADR-345 and ADR-1790;
-`src/renderer/app/capsule/`, no Tailwind): the thin ink capsule, 28px tall and as wide as what is
+The capsule's look (ADR-345 and ADR-1790; `src/renderer/app/capsule/`, no Tailwind): the thin ink capsule, 28px tall and as wide as what is
 on it, holds the orb and the 14-bar wave (`wave.ts`) and no words but a notice's; Compose's sheet
 sits above it in the app's paper (`ComposeViews.tsx`, `sheet-parts.tsx`, `sheet.css`). The orb
 says what Atlas is doing (`orbStateFor` in `Capsule.tsx`): listening while the mic is open,
@@ -163,7 +162,7 @@ thinking while the words are read and the window captured (the working view's `g
 while the run goes and while its answer or questions stand. It is the one orb engine at 20px on the
 capsule's void (`orb/CapsuleOrb.tsx`, ground `ink`), each capsule state the engine state of its name.
 `stage.ts` follows a press: up (unfurling for its first 170 ms), closing (the sheet files down into
-the capsule, then the capsule furls, its orb becomes the Atlas mark (the dock icon's orb, `mark-small-ink.svg`) and folds; `exit.css`), and
+the capsule, then the capsule furls, narrowing to the orb's bead, which folds; `exit.css`), and
 parked, where the capsule stays drawn at opacity 0 (on Linux the window hides instead, as a
 desktop with no compositor draws a transparent window black) and the orb holds its frame; a view mid-exit
 drops the exit. The wave breathes down until the `Microphone` says the mic is live (`onLive`). The
@@ -201,7 +200,7 @@ always hides. On a verify run `capsule state`'s `press` times the bead from the 
 are routed (`Helper.keyTime`); a verify run's own bead counts from main's call (`fromKey` false).
 A click on the sheet or the bar leaves the app the user was in at the front, keyboard and all. On
 a Mac, Electron's panel window lets that click make Atlas the active app at mouse-up, telling main
-nothing (`.scratch/capsule-click-activates-atlas/`), so the page reports the button going down and
+nothing, so the page reports the button going down and
 up (`pointer-down`, `pointer-up`) and main gives the front back (`main/capsule-front.ts`): it reads
 the front app at the press and, for about 600 ms after the release, gives it back (the helper's
 `activate`) once Atlas became the active app with none of its windows focused. A key that takes the
@@ -216,7 +215,7 @@ behind the sheet of a card this press drafted (cobalt Grow, oxblood Save, ink wi
 three breaths then still, never started again for the same card. An answer or questions at rest,
 and a card the press did not draft, are not lit. Under a sheet the bar is the bead (P33).
 
-The press flow over another app (FIX-SPEC-PILL P17 to P26, P47, P48; FIX-SPEC-PILL-2): once the
+The press flow over another app: once the
 picture is taken the line says `Looking at {name}` (after what Atlas heard has its 600 ms), and
 the answer carries one look row (`compose/seen.ts`, `SeenRow`): an eye and the page's host or the
 app's name, never the title; when Atlas did not look, P18's sentence with `Allow` only where
@@ -234,14 +233,14 @@ read once each in `compose/engine-fields.ts` (`to_type`, `visual`, `bigger`, `op
 unsettled), the time card in the questions' place. `compose.pressed` and `compose.answered` carry
 `compose/beat-detail.ts`'s details, never words, titles, addresses or answers.
 
-The capsule's clock is `src/shared/capsule-pace.ts` (old Atlas `shared/pill-sheet.ts`), which main
+The capsule's clock is `src/shared/capsule-pace.ts`, which main
 and the renderer share: hiding what showed sends `{ kind: "hidden", closing: true }` and parks the
 window only after the exit's length; an answer is written out 45 ms a word, and main's reading time
 counts that. Answers render markdown in the capsule, while Tab and Copy give plain words
 (`src/shared/plain-text.ts`); a selection copies just that part. Both keys show the user's words as
 they are heard (`listening.words`).
 
-Sounds (old Atlas `shared/cue-spec.ts`, ADR-2012): both keys' presses ask the capsule for a cue
+Sounds: both keys' presses ask the capsule for a cue
 through `CapsulePort.cue`, played by the capsule's renderer (`app/capsule/cue-player.ts`, one
 `AudioContext` kept across presses, every cue built once from `cue-spec.ts`): `start` once the
 renderer says the mic is live (`MicEvent` `live`) and the press has begun, never for a press

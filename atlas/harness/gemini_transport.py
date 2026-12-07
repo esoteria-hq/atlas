@@ -5,8 +5,8 @@ import json
 import logging
 import sqlite3
 import time
-from collections.abc import AsyncGenerator
-from datetime import UTC, datetime
+from collections.abc import AsyncGenerator, Callable
+from datetime import datetime
 from typing import Any, cast
 
 import httpx
@@ -22,6 +22,7 @@ from atlas.harness.openai_transport import (
     TextDelta,
     missing_key,
 )
+from atlas.harness.wall_clock import utc_now
 from atlas.pictures import YOUTUBE_LINK
 from atlas.store import allowances, traces
 from atlas.store.sessions import Message
@@ -56,9 +57,10 @@ class GeminiTransport(OpenAITransport):
         model: str,
         profile: str,
         database: sqlite3.Connection | None = None,
+        clock: Callable[[], datetime] = utc_now,
     ) -> None:
         self._key = key
-        super().__init__(None, model=model, profile=profile, database=database)
+        super().__init__(None, model=model, profile=profile, database=database, clock=clock)
 
     @property
     def atlas_key(self) -> bool:
@@ -70,19 +72,20 @@ class GeminiTransport(OpenAITransport):
             raise ModelNotSetUp(_NOT_SET_UP, cause=missing_key(self._api))
         body = _body(request)
         scope = f"{self._profile}:{request.cache_scope}"
-        try:
-            reservation = allowances.reserve(self.estimated_cost(request), profile=self._database)
-        except allowances.AllowanceExceeded as error:
-            raise ModelError(str(error)) from error
+        reservation = self._reserve(self.estimated_cost(request))
         text, usage, first_token, actual, traced = "", Usage(), None, 0.0, None
         ending: traces.CallStatus = "cut"
         failure: tuple[int | None, str | None, str] | None = None
         try:
             started = time.time()  # noqa: TID251 - measures how long a real call took
             traced = traces.begin(
-                self._database, _recorded(body, self.model, scope), model=self.model, now=started
+                self._database,
+                _recorded(body, self.model, scope),
+                model=self.model,
+                now=started,
+                runs_own=request.runs_own,
             )
-            taken = datetime.now(UTC)  # noqa: TID251 - written before the clock rule
+            taken = self._clock()
             actual = None
             async with client() as http:
                 try:
@@ -147,6 +150,7 @@ class GeminiTransport(OpenAITransport):
 
 
 def _recorded(body: dict[str, Any], model: str, scope: str) -> dict[str, Any]:
+    """The call as its Trace keeps it; `scope` isn't sent, as Gemini takes no prompt cache key."""
     return {
         "model": model,
         "instructions": body["systemInstruction"]["parts"][0]["text"],

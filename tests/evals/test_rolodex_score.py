@@ -9,7 +9,9 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import pytest
 
+from atlas.integrations import tokens
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 
@@ -82,7 +84,7 @@ def _page_written(home: Path) -> None:
     from atlas.store.db import connect, migrate
     from atlas.store.rolodex_pages import Change, ensure_folder, write
 
-    with module("run")._home(home):
+    with module("run").in_profile(home):
         with closing(connect()) as database:
             migrate(database)
         ensure_folder()
@@ -258,10 +260,15 @@ def test_a_run_on_kept_profiles_asks_there_without_filling(
     assert [result["passed"] for result in done["results"]] == [True]
 
 
-def test_a_kept_profile_stays_signed_in_to_a_new_fake_google(tmp_path: Path) -> None:
+def test_a_kept_profile_stays_signed_in_to_a_new_fake_google(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     run = module("run")
-    (tmp_path / "credentials").mkdir()
-    (tmp_path / "credentials" / "google.json").write_text('{"refresh_token": "google-refresh-1"}')
+    monkeypatch.delenv("ATLAS_VAULT_KEY")
+    with run.in_profile(tmp_path):
+        tokens.write_private(
+            tmp_path / "credentials" / "google.json", {"refresh_token": "google-refresh-1"}
+        )
     google = FakeGoogle()
 
     run.signed_in_again(tmp_path, google, "maya@brightline.io")

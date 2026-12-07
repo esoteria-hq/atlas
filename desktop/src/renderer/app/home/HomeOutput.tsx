@@ -13,11 +13,12 @@ import { findingRead, foundToday, readFinding } from "../../store/found-today";
 import type { ExecutionCard, SeenCard } from "../../../contract/generated";
 import { useDiscoveryVisibility } from "../../api/first-discovery";
 import { aboutWords } from "../../components/card-frame";
+import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { ReadFailed, Skeleton } from "../../components/page";
 import { clockOf, daysFrom, shortWhenOf } from "../../lib/time";
+import { useMinute, useNow } from "../../lib/use-now";
 import { bringOpenedIntoView } from "../shell/open-in-view";
 import { $comingBackTo } from "../shell/keep-place";
-import { useNow } from "../../lib/use-now";
 import { useShorterThan } from "../../lib/use-window-height";
 import { ResultCard } from "../cards/ResultCard";
 import { ReasonPlace } from "../cards/DismissReasons";
@@ -55,7 +56,7 @@ export function HomeOutput() {
   const unseen = useHomeResults();
   const todays = useTodayRecords();
   const needs = useNeeds();
-  const holding = !needs.loaded || needCounts(needs.items).stops > 0;
+  const holding = !needs.bothListsRead || needCounts(needs.items).stops > 0;
   const low = useShorterThan(760);
   const lowest = useShorterThan(640);
   const leaving = leavingFinding(useStore($whyDismissed));
@@ -125,13 +126,14 @@ export function HomeOutput() {
     setAll(true);
   const rows = returning ? earlier.slice(0, SINCE_LAST) : all ? lines : lines.slice(0, shown);
   const settled =
-    needs.loaded &&
+    needs.bothListsRead &&
     [documents, cards, unseen, todays].every((read) => !read.isPending && !read.isFetching);
   useResultsShown(
     settled ? rows.flatMap((line) => (line.kind === "did" ? [line.record.id] : [])) : NONE,
   );
   const count = returning ? earlier.length : lines.length + (brief ? 1 : 0);
   const reads = [documents, cards, unseen, todays];
+  const outOfDate = useOutOfDate(reads);
   const loading = count === 0 && reads.some((read) => read.isPending);
   const failed = count === 0 && !loading && reads.some((read) => read.isError);
   const stands = count > 0 ? "some" : loading ? "reading" : failed ? "failed" : "empty";
@@ -222,6 +224,7 @@ export function HomeOutput() {
           )}
         </HomeRows>
       )}
+      {outOfDate && <OutOfDateNote />}
     </HomeSection>
   );
 }
@@ -341,6 +344,7 @@ function Finding({
   onToggle: () => void;
 }) {
   const seen = useDiscoveryVisibility<HTMLSpanElement>(work.id);
+  const now = useMinute();
   const lit = useStore($target) === rowKey;
   const read = findingRead(work.id) && !open;
   return (
@@ -353,13 +357,13 @@ function Finding({
       }
       end={
         <>
-          <RowTime at={shortWhenOf(work.scheduled_at * 1000)} />
+          <RowTime at={shortWhenOf(work.scheduled_at * 1000, now)} />
           <WorkCategoryTag work={work} figureOnly={!open} />
         </>
       }
       label={newName(work.title, !read)}
       expanded={open}
-      description={["Found", aboutWords(work), shortWhenOf(work.scheduled_at * 1000)]
+      description={["Found", aboutWords(work), shortWhenOf(work.scheduled_at * 1000, now)]
         .filter(Boolean)
         .join(", ")}
       onOpen={onToggle}

@@ -23,7 +23,7 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import ci_changes
+import ci_jobs
 from shard_parts import cores
 
 # The folders whose Python the graph reads, as pytest's `pythonpath` (pyproject.toml) imports them.
@@ -45,6 +45,7 @@ RERUN_EVERYTHING: tuple[tuple[str, str], ...] = (
     ("tests/waits.py", "how long every test's waits last"),
     ("scripts/selected_tests.py", "this selection"),
     ("scripts/ci_changes.py", "which test jobs run"),
+    ("scripts/ci_jobs.py", "which test jobs run"),
     ("scripts/check", "how the tests run"),
     ("scripts/test.sh", "how the tests run"),
     ("scripts/shard_parts.py", "how a shard's tests are dealt into processes"),
@@ -62,7 +63,7 @@ RERUN_EVERYTHING: tuple[tuple[str, str], ...] = (
     ("config/", "the engine's shipped settings"),
     ("cloud_computer/wire.json", "the cloud computer's wire, which the engine reads at import"),
     ("infra/", "the server's and machines' files beside the server's modules"),
-    ("desktop/", "a desktop file the engine's tests read (scripts/ci_changes.py READ_BY_ENGINE)"),
+    ("desktop/", "a desktop file the engine's tests read (scripts/ci_jobs.py READ_BY_ENGINE)"),
     ("tests/", "test data, read by helpers every test loads"),
 )
 CANT_PLACE = "a path the selection can't place"
@@ -79,15 +80,21 @@ READ_AS_TEXT: dict[str, str] = {
     ".github/workflows/": "the workflows' tests; not ci.yml",
     ".github/ci-budgets.json": "the CI budgets' tests, through scripts/ci_budgets.py",
     "THIRD_PARTY_NOTICES.md": "the imported skills' checks, that it names each one's licence",
-    "cloud_computer/": "the tests that read its files (no engine test loads its code); not wire",
+    "cloud_computer/": (
+        "the tests that read its files, and the coding jobs' fake, which loads the cloud computer's"
+        " picture matcher by its path; not wire"
+    ),
 }
 
 # Dynamic imports the graph can't follow on its own, and how each one's target is still reached.
 BY_STRING = "the dotted path is a string where it is written, which counts as an import there"
 BY_FOLDER = "it loads a file of a tooling folder, which the test spells (TOOLING)"
 BY_INFRA = "it loads a file under infra/ beside the server's modules, which reruns everything"
-BY_DESKTOP = "it loads a desktop file ci_changes.READ_BY_ENGINE lists, which reruns everything"
+BY_DESKTOP = "it loads a desktop file ci_jobs.READ_BY_ENGINE lists, which reruns everything"
 BY_LISTING = "it imports each module of a package it lists, and listing one imports them all"
+BY_CLOUD_COMPUTER = (
+    "it loads a cloud_computer/ file it names, which selects its readers (READ_AS_TEXT)"
+)
 KNOWN_DYNAMIC: dict[tuple[str, str], str] = {
     ("atlas/tools/__init__.py", "__import__"): BY_LISTING,
     ("atlas/cli.py", "import_module"): BY_STRING,
@@ -99,6 +106,7 @@ KNOWN_DYNAMIC: dict[tuple[str, str], str] = {
     ("tests/test_helper_conformance_survives_a_slow_helper.py", "spec_from_file_location"): (
         BY_DESKTOP
     ),
+    ("tests/fakes/fake_coding_jobs.py", "spec_from_file_location"): BY_CLOUD_COMPUTER,
     ("tests/api/loop_passes.py", "__import__"): BY_STRING,
     ("tests/store/test_lifecycles.py", "import_module"): BY_STRING,
     ("tests/api/test_verify_atlas_chats.py", "run_path"): BY_FOLDER,
@@ -559,7 +567,7 @@ def select(changed: list[str], root: Path, graph: Graph | None = None) -> Select
     as_text: list[str] = []
     named: list[str] = []
     for path in changed:
-        if ci_changes.is_docs(path) or ci_changes.is_desktop_only(path):
+        if ci_jobs.is_docs(path) or ci_jobs.is_desktop_only(path):
             continue
         if path in NAMED_ONLY:
             named.append(path)
@@ -697,7 +705,7 @@ def replay(root: Path, count: int) -> None:
             print(f"#{pr['number']}: its merge {commit} isn't here; fetch origin main")
             continue
         changed = changed.split()
-        if not ci_changes.jobs_for(changed)["python-tests"]:
+        if not ci_jobs.jobs_for(changed)["python-tests"]:
             print(f"#{pr['number']}: no engine tests")
             continue
         selection = select(changed, root, graph)

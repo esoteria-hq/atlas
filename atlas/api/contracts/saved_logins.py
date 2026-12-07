@@ -21,22 +21,35 @@ class SavedLoginRow(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
     session_id: str
-    # The browser_fill or password_manager step that filled or asked, so the row sits under that
-    # reply.
-    tool_call_id: str
+    tool_call_id: str = Field(
+        description=(
+            "The browser_fill or password_manager step that filled or asked, so the row "
+            "sits under that reply."
+        )
+    )
     source: SavedLoginSource
-    # The page's origin, as its address bar has it.
-    site: str
-    # What the user calls the login: its nickname, else its first site's host; a manager's name.
-    title: str
-    # The login's username, for the user's eyes only; "" when Atlas doesn't know it (a password
-    # manager's, or a login since removed from the Vault).
-    username: str = ""
-    # The websites the login is saved for, as origins, on a row that asks; else empty.
-    saved_for: list[str] = Field(default_factory=list[str])
+    site: str = Field(description="The page's origin, as its address bar has it.")
+    title: str = Field(
+        description=(
+            "What the user calls the login: its nickname, else its first site's host; a "
+            "manager's name."
+        )
+    )
+    username: str = Field(
+        default="",
+        description=(
+            "The login's username, for the user's eyes only; \"\" when Atlas doesn't know "
+            "it (a password manager's, or a login since removed from the Vault)."
+        ),
+    )
+    saved_for: list[str] = Field(
+        default_factory=list[str],
+        description=(
+            "The websites the login is saved for, as origins, on a row that asks; else empty."
+        ),
+    )
     state: SavedLoginState
-    # Why a fill failed, in the cloud computer's words.
-    reason: str = ""
+    reason: str = Field(default="", description="Why a fill failed, in the cloud computer's words.")
     asked_at: float
     settled_at: float | None = None
 
