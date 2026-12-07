@@ -142,10 +142,8 @@ class Fixture:
             )
         )
         card_tour.calendar(self.google, ADDRESS, datetime.now(UTC))
-        # The hourly tidy-up runs only when `fixture tidy-up` asks.
         stale_drafts.tidy_up_on_demand()
         tune_round.rounds_on_demand()
-        # Collaborator calls stay quiet.
         self.model.fallback_reply(
             "Connected source assessed quietly.",
             when=lambda body: "What changed: connection.ready" in str(body.get("input")),
