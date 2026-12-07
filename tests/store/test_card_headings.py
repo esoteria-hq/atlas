@@ -132,6 +132,20 @@ def test_a_range_and_a_plain_amount_still_vouch() -> None:
 
 
 @pytest.mark.parametrize(
+    ("heading", "source"),
+    [
+        ("Close the $48k add-on", "amount 48000usd"),
+        ("Close the $48k add-on", "amount 48000USD"),
+        ("Pay $9 now", "amount 9usd"),
+        ("Pay $9 now", "amount 9 Dollars"),
+        ("Pay $1,299 now", "total $1,299.00"),
+    ],
+)
+def test_a_figure_named_in_dollars_vouches_in_any_case(heading: str, source: str) -> None:
+    assert checked(heading, source) == heading
+
+
+@pytest.mark.parametrize(
     "written",
     [
         "Email priya@acme.com about the pilot",
