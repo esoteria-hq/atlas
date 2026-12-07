@@ -250,7 +250,7 @@ def objects_in(value: object) -> list[dict[str, Any]]:
     return cast(list[dict[str, Any]], value or [])
 
 
-def _working(calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _turn_calls(calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [
         c
         for c in calls
@@ -259,35 +259,35 @@ def _working(calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _the_atlas_agent_spoke(calls: list[dict[str, Any]]) -> None:
-    working = _working(calls)
-    assert working, calls
-    for call in working:
+    turns = _turn_calls(calls)
+    assert turns, calls
+    for call in turns:
         system = str(call["body"].get("instructions") or "")
         assert system.startswith(SYSTEM), system[:400]
         assert "You are opencode" not in json.dumps(call["body"]), system[:400]
 
 
 def _temporary_folder_is_the_jobs(calls: list[dict[str, Any]], job_id: str) -> None:
-    working = _working(calls)
-    assert working, calls
-    for call in working:
+    turns = _turn_calls(calls)
+    assert turns, calls
+    for call in turns:
         said = json.dumps(call["body"])
         assert f"/coding-jobs/{job_id}.tmp/opencode" in said, said[:4000]
         assert "/tmp/opencode " not in said, said[:4000]
 
 
 def _steer_landed(calls: list[dict[str, Any]]) -> None:
-    steered = [c for c in _working(calls) if STEER in json.dumps(c["body"].get("input"))]
-    assert steered, [json.dumps(c["body"].get("input"))[-600:] for c in _working(calls)]
+    steered = [c for c in _turn_calls(calls) if STEER in json.dumps(c["body"].get("input"))]
+    assert steered, [json.dumps(c["body"].get("input"))[-600:] for c in _turn_calls(calls)]
     first = json.dumps(steered[0]["body"]["input"])
     assert "committed" in first and first.index("committed") < first.index(STEER), first[-1500:]
     assert any(STEERED in json.dumps(c["body"].get("input")) for c in steered), steered
 
 
 def _skills_heard(calls: list[dict[str, Any]]) -> None:
-    working = _working(calls)
-    assert working, calls
-    listed = json.dumps(working[0]["body"])
+    turns = _turn_calls(calls)
+    assert turns, calls
+    listed = json.dumps(turns[0]["body"])
     unlisted = [
         name
         for name in CODING_SKILLS
@@ -301,7 +301,7 @@ def _skills_heard(calls: list[dict[str, Any]]) -> None:
     assert offered == [], (offered, listed[:4000])
     outputs = [
         json.dumps(item)
-        for call in working
+        for call in turns
         for item in objects_in(call["body"].get("input"))
         if item.get("type") == "function_call_output"
     ]

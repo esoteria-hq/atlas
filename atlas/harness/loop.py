@@ -675,6 +675,7 @@ def _request(run: RunContext, grace: bool) -> ModelRequest:
         RUN_ANSWER_TOKENS,
         run.tools,
         cache_scope=run.session_id,
+        runs_own=True,
         calls_allowed=not grace and not run.answering,
         recorded_tool_outputs=run.recorded_tool_outputs,
         reasoning_summary=run.reasoning_summary,

@@ -188,7 +188,7 @@ def glide(start: Point, end: Point, seen: Size, rand: random.Random | None = Non
 
 GLIDE_STEP: Pause = (0.008, 0.018)
 _RESTING: "OrderedDict[str, Point]" = OrderedDict()
-_REMEMBERED = 64
+_RESTING_SPOTS_KEPT = 64
 
 
 def resting_on(page: str, target: Point, rand: random.Random | None = None) -> Point:
@@ -203,5 +203,5 @@ def resting_on(page: str, target: Point, rand: random.Random | None = None) -> P
 def rests_at(page: str, point: Point) -> None:
     _RESTING[page] = point
     _RESTING.move_to_end(page)
-    while len(_RESTING) > _REMEMBERED:
+    while len(_RESTING) > _RESTING_SPOTS_KEPT:
         _RESTING.popitem(last=False)

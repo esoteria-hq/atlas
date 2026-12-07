@@ -122,9 +122,9 @@ class _Stream:
         self._inbound: deque[bytes] = deque()
         self._arrived = asyncio.Event()
         self._credited = asyncio.Event()
-        self._window = INITIAL_CREDIT
-        self._consumed = 0
-        self._credit = INITIAL_CREDIT
+        self._mac_may_send = INITIAL_CREDIT
+        self._read_since_grant = 0
+        self._we_may_send = INITIAL_CREDIT
         self._their_close = False
         self._our_close = False
         self._failure: Exception | None = None
@@ -134,9 +134,9 @@ class _Stream:
             case Opened() if not self.opened.done():
                 self.opened.set_result(None)
             case Data(_, data) if self.opened.done() and not self._their_close:
-                if len(data) > self._window:
+                if len(data) > self._mac_may_send:
                     return "credit_exceeded"
-                self._window -= len(data)
+                self._mac_may_send -= len(data)
                 self._inbound.append(data)
                 self._arrived.set()
             case Close() if self.opened.done() and not self._their_close:
@@ -145,7 +145,7 @@ class _Stream:
                 if self._our_close:
                     self._route.forget(self)
             case Credit(_, granted):
-                self._credit += granted
+                self._we_may_send += granted
                 self._credited.set()
             case Error(_, reason):
                 self._route.forget(self, _failure(reason, before_opened=not self.opened.done()))
@@ -162,9 +162,9 @@ class _Stream:
         self._credited.set()
 
     async def read(self) -> bytes:
-        if self._consumed and not self._their_close and self._failure is None:
-            granted, self._consumed = self._consumed, 0
-            self._window += granted
+        if self._read_since_grant and not self._their_close and self._failure is None:
+            granted, self._read_since_grant = self._read_since_grant, 0
+            self._mac_may_send += granted
             await self._route.send(Credit(self.id, granted))
         while not self._inbound and not self._their_close and self._failure is None:
             self._arrived.clear()
@@ -174,19 +174,19 @@ class _Stream:
         if not self._inbound:
             return b""
         data = self._inbound.popleft()
-        self._consumed += len(data)
+        self._read_since_grant += len(data)
         return data
 
     async def write(self, data: bytes) -> None:
         left = memoryview(data)
         while left:
-            while self._credit == 0 and self._failure is None:
+            while self._we_may_send == 0 and self._failure is None:
                 self._credited.clear()
                 await self._credited.wait()
             if self._failure is not None:
                 raise self._failure
-            piece = bytes(left[: min(self._credit, MAX_DATA)])
-            self._credit -= len(piece)
+            piece = bytes(left[: min(self._we_may_send, MAX_DATA)])
+            self._we_may_send -= len(piece)
             await self._route.send(Data(self.id, piece))
             left = left[len(piece) :]
 

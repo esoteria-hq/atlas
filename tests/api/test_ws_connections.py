@@ -190,6 +190,55 @@ def test_a_link_works_once(rpc: Rpc, browser: TestClient, fake_google: FakeGoogl
     assert len([r for r in fake_google.requests if r.url.path == "/token"]) == 1
 
 
+def test_a_return_whose_code_exchange_failed_cannot_be_used_again(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
+) -> None:
+    state = consent_query(rpc)["state"]
+    failed = browser.get("/oauth/callback", params={"code": "code-1", "state": state})
+    fake_google.accept_code("code-1", "priya@acme.com")
+
+    again = browser.get("/oauth/callback", params={"code": "code-1", "state": state})
+
+    assert (failed.status_code, again.status_code) == (400, 400)
+    assert "This link expired or was already used. Start again from Atlas." in again.text
+    assert rpc.call("connection.list")["connections"] == []
+    assert len([r for r in fake_google.requests if r.url.path == "/token"]) == 1
+
+
+def test_a_link_from_before_the_engine_restarted_says_to_start_again(
+    fake_openai: FakeOpenAI, fake_google: FakeGoogle, clock: MovableClock
+) -> None:
+    def engine() -> TestClient:
+        providers = Providers(fake_google.provider())
+        return rep_client(create_app(openai=fake_openai.client(), providers=providers, clock=clock))
+
+    fake_google.accept_code("code-1", "priya@acme.com")
+    with engine() as browser, browser.websocket_connect("/ws") as socket:
+        state = consent_query(Rpc(socket))["state"]
+
+    with engine() as browser, browser.websocket_connect("/ws") as socket:
+        page = browser.get("/oauth/callback", params={"code": "code-1", "state": state})
+        connections = Rpc(socket).call("connection.list")["connections"]
+
+    assert page.status_code == 400
+    assert "This link expired or was already used. Start again from Atlas." in page.text
+    assert connections == []
+    assert [r for r in fake_google.requests if r.url.path == "/token"] == []
+
+
+def test_a_link_just_short_of_ten_minutes_old_still_connects(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, clock: MovableClock
+) -> None:
+    fake_google.accept_code("code-1", "priya@acme.com")
+    state = consent_query(rpc)["state"]
+    clock.now += timedelta(minutes=10, seconds=-1)
+
+    page = browser.get("/oauth/callback", params={"code": "code-1", "state": state})
+
+    assert page.status_code == 200
+    assert len(rpc.call("connection.list")["connections"]) == 1
+
+
 @pytest.mark.parametrize(
     "state", ["", "v1.rowan.abc.def", "garbage", "v1.rowan." + "a" * 64 + "." + "0" * 64]
 )

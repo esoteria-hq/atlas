@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from atlas.api.contracts.page_suggestions import PageSubject, SuggestedPage
-from atlas.store import approvals, meetings, open_items, write_ups
+from atlas.store import approvals, brief_titles, meetings, open_items, write_ups
 from atlas.store.db import transaction
 from atlas.store.write_ups import Promise, WriteUpParts
 from tests.api.document_records import work
@@ -92,15 +92,19 @@ def item_due(
 
 
 def a_brief(
-    database: sqlite3.Connection, kind: str, meeting_id: str | None, title: str, body: str
+    database: sqlite3.Connection, kind: str, meeting_id: str | None, named: str, body: str
 ) -> str:
-    """A brief of `kind` (morning, pre or post) Atlas finished; its id."""
+    """A brief of `kind` (morning, pre or post) Atlas finished, titled as Atlas titles it: a
+    morning brief by its headline `named`, a meeting's by its meeting's name `named`; its id."""
     task = work("event", f"Write the {kind} brief", NOW)
     identity = uuid.uuid4().hex
+    meeting_title = None if kind == "morning" else named
+    title = named if meeting_title is None else brief_titles.title(kind, meeting_title)
     with transaction(database):
         database.execute(
-            "INSERT INTO briefs(id,kind,occurrence,meeting_id,for_date,title,created_at,task_id,"
-            "skill_id,skill_version,body,transcript_json) VALUES(?,?,?,?,?,?,?,?,'s','1',?,?)",
+            "INSERT INTO briefs(id,kind,occurrence,meeting_id,for_date,title,meeting_title,"
+            "created_at,task_id,skill_id,skill_version,body,transcript_json)"
+            " VALUES(?,?,?,?,?,?,?,?,?,'s','1',?,?)",
             (
                 identity,
                 kind,
@@ -108,6 +112,7 @@ def a_brief(
                 meeting_id,
                 "2026-11-18",
                 title,
+                meeting_title,
                 NOW.timestamp(),
                 task.id,
                 body,
@@ -130,7 +135,7 @@ def written_up(
     promises: tuple[Promise, ...] = SAID,
 ) -> str:
     """A finished write-up of the meeting, read into parts with `promises`; its id."""
-    identity = a_brief(database, "post", meeting_id, "Post-meeting brief: Keel renewal", body)
+    identity = a_brief(database, "post", meeting_id, "Keel renewal", body)
     parts = WriteUpParts(identity, "Dana wants terms.", [], [], list(promises), [])
     write_ups.keep(database, meeting_id, parts, now=NOW.timestamp())
     return identity

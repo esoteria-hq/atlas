@@ -8,6 +8,7 @@ from collections.abc import Collection, Sequence
 from datetime import datetime
 from typing import Any
 
+from atlas.store import brief_titles
 from atlas.store.connections import Connection
 from atlas.store.db import transaction
 from atlas.store.lifecycles import RECORDINGS, RecordingState
@@ -359,10 +360,9 @@ def _taken_off(database: sqlite3.Connection, record: Json, title: str) -> str:
             (own["id"], record["id"]),
         )
         database.execute(
-            "UPDATE briefs SET meeting_id=?, starts_at=?, title=CASE WHEN instr(title, ': ') > 0"
-            " THEN substr(title, 1, instr(title, ': ') + 1) || ? ELSE ? END"
+            "UPDATE briefs SET meeting_id=?, starts_at=?, meeting_title=?, title=?"
             " WHERE kind='post' AND source_recording_id=?",
-            (own["id"], own["start"], title, title, record["id"]),
+            (own["id"], own["start"], title, brief_titles.title("post", title), record["id"]),
         )
     return str(own["id"])
 

@@ -3,12 +3,14 @@ made in, as the calendar reads now."""
 
 import hashlib
 import uuid
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from atlas.store.db import connect
 from tests.api.conftest import FakeMeetingTranscriber
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc
@@ -174,3 +176,8 @@ def test_rename_takes_a_recording_off_the_meeting_atlas_filed_it_under(
     [write_up] = rpc.call("document.list")["documents"]
     assert write_up["meeting_id"] == renamed["meeting"]["id"]
     assert write_up["title"] == "Hiring"
+    shown = rpc.call("document.get", {"id": write_up["id"]})["document"]
+    assert shown["title"] == "Hiring"
+    with closing(connect()) as database:
+        stored = database.execute("SELECT title FROM briefs WHERE id=?", (write_up["id"],))
+        assert stored.fetchone()[0] == "Post-meeting brief: Hiring", "what Atlas 0.1.10 reads"

@@ -177,7 +177,7 @@ A chat's session on the socket: the turn state, live and stored sessions, messag
   message's do (named to the model at the run's next step, pictures shown with it, attached as
   the run stores it; `session_corrections.correct`), and messages sent while the run works reach
   it in the order their submits came, one with pictures held its turn while they are prepared
-  (`LiveSession.arriving`), so every message sent is answered, in order.
+  (`LiveSession.arrival_order`), so every message sent is answered, in order.
 
 - `prompt.submit`, `page.ask` and `meeting.ask` take `on_screen {page, card?: {id, kind,
   summary}}` (`contracts/compose.py` `OnScreen`; the page at most 200 characters, the kind 60,

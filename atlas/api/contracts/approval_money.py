@@ -437,7 +437,7 @@ class CardCharge(BaseModel):
         description=(
             "Why its yes would be refused, said before any press, so its card offers "
             "none: a website's Pay whose button and page name no one amount "
-            "(`spend_approval.UNREAD`). Null when it can go."
+            "(`spend_approval.NO_AMOUNT_SHOWN`). Null when it can go."
         ),
     )
 

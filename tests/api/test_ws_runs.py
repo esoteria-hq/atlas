@@ -79,6 +79,7 @@ def test_a_stopped_run_ends_stopped(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
 
     [run] = _runs()
     assert run.ending == "stopped"
+    assert _marks(run) == {"stopped": 1}
 
 
 def test_a_run_whose_model_call_fails_ends_failed_saying_why(

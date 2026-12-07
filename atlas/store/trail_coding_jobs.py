@@ -6,7 +6,7 @@ import sqlite3
 from atlas.coding_agent_kinds import AGENT_NAMES
 from atlas.store import coding_jobs, github_events, routines
 from atlas.store.github_events import SetAside
-from atlas.store.trail import By, Entry, Link, place_of_session, places
+from atlas.store.trail import By, Entry, Link, link_of_session, links
 
 CODING_JOB = "coding:"
 PULL_REQUEST = "coding-pr:"
@@ -31,7 +31,7 @@ def coding_jobs_launched(database: sqlite3.Connection) -> list[Entry]:
         return []
     sessions = dict(database.execute("SELECT id, session_id FROM tasks").fetchall())
     sources = dict(database.execute("SELECT id, source FROM sessions").fetchall())
-    pages = places(database)
+    pages = links(database)
     opened: dict[str, tuple[str, float]] = {
         job_id: (url, at)
         for job_id, url, at in database.execute(
@@ -61,7 +61,7 @@ def coding_jobs_launched(database: sqlite3.Connection) -> list[Entry]:
                 text=f"Handed “{job.title}” to {agent}",
                 detail=" · ".join(part for part in detail if part),
                 origin="coding_job",
-                link=place_of_session(pages, sources.get(session_id), session_id).link,
+                link=link_of_session(pages, sources.get(session_id), session_id),
             )
         )
         if job.job_id in opened:
@@ -74,7 +74,7 @@ def coding_jobs_launched(database: sqlite3.Connection) -> list[Entry]:
                     text=f"Opened the pull request for “{job.title}”",
                     detail=url,
                     origin="coding_job",
-                    link=place_of_session(pages, sources.get(session_id), session_id).link,
+                    link=link_of_session(pages, sources.get(session_id), session_id),
                     out=True,
                     by=_said_so(database, job.task_id, sources.get(session_id)),
                     went_without_card=True,
