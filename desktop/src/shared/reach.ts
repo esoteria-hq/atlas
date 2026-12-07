@@ -160,10 +160,13 @@ export class AtlasReach {
     for (const listener of this.listeners) listener(reach);
   }
 
+  /** A refused key is signed out even while a socket it opened earlier still looks open: a
+   * socket opening is heard as `signed-in` and replaces the verdict. */
   private now(): Reach {
-    if (this.anyOpen()) return "open";
     const verdict = this.lastVerdict;
-    if (verdict === "signed-out" || verdict === "not-set-up") return verdict;
+    if (verdict === "signed-out") return verdict;
+    if (this.anyOpen()) return "open";
+    if (verdict === "not-set-up") return verdict;
     if (verdict && isPlanVerdict(verdict)) return verdict;
     if ([...this.sockets.values()].includes("not-set-up")) return "not-set-up";
     const unanswered = Date.now() - this.answeredAt;

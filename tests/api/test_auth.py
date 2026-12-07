@@ -13,10 +13,12 @@ from fastapi.testclient import TestClient
 from starlette.applications import Starlette
 from starlette.routing import BaseRoute, Route, WebSocketRoute
 from starlette.testclient import WebSocketDenialResponse
+from starlette.websockets import WebSocketDisconnect
 
 from atlas import config_profile, source_event_route
 from atlas.api import auth
 from atlas.api.app import create_app
+from tests.api.rep_client import REP_TOKEN
 from tests.api.rpc import Rpc
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.fake_stt import ScriptedSpeechToText
@@ -142,8 +144,36 @@ def test_a_sign_out_on_a_profile_the_gateway_serves_leaves_the_profiles_token(
 
     answer = client.post("/account/sign-out", headers={**bearer("user-token"), **device})
 
-    assert answer.status_code == 404
+    assert (answer.status_code, answer.json()) == (200, {"signed_out": 0})
     assert client.get("/health", headers=bearer("user-token")).status_code == 200
+
+
+def test_signing_out_closes_every_socket_the_token_opened_before_it_hears_more(
+    client: TestClient,
+) -> None:
+    with client.websocket_connect("/ws") as chat, client.websocket_connect("/ws") as other:
+        Rpc(chat).call("ping")
+        Rpc(other).call("ping")
+
+        assert client.post("/account/sign-out").json() == {"signed_out": 1}
+        chat.send_json(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "prompt.submit",
+                "params": {"session_id": "after-sign-out", "text": "Still here?"},
+            }
+        )
+
+        for socket in (chat, other):
+            with pytest.raises(WebSocketDisconnect) as closed:
+                socket.receive_json()
+            assert closed.value.code == auth.TOKEN_ENDED
+
+    auth.save_token(REP_TOKEN)
+    with client.websocket_connect("/ws") as again:
+        listed = Rpc(again).call("session.list")["sessions"]
+    assert [s for s in listed if s["id"] == "after-sign-out"] == []
 
 
 def test_the_voice_socket_accepts_the_token_as_a_subprotocol() -> None:

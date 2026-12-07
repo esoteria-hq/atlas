@@ -318,4 +318,19 @@ describe("how far Atlas is out of reach, which the window and the tray both read
     expect(await state.check(SERVER)).toBe("signed-out");
     expect(state.reach).toBe("signed-out");
   });
+
+  it("a key refused after it opened Compose's socket is signed out, though that socket hasn't dropped yet", async () => {
+    vi.stubGlobal("fetch", answering(401));
+    const state = new SignInState();
+    const compose = composeSocket();
+    state.follow(compose, () => SERVER);
+    compose.move("open");
+    state.windowSocket("reconnecting");
+
+    expect(await state.check(SERVER)).toBe("signed-out");
+    expect(state.reach).toBe("signed-out");
+
+    state.windowSocket("open");
+    expect(state.reach).toBe("open");
+  });
 });

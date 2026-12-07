@@ -1,5 +1,7 @@
 """The profile token check, with separately verified OAuth returns and Linear event deliveries."""
 
+import asyncio
+import contextlib
 import hmac
 import logging
 import math
@@ -8,8 +10,8 @@ import re
 import time
 from collections.abc import Callable
 
-from fastapi import FastAPI, HTTPException
-from starlette.types import ASGIApp, Receive, Scope, Send
+from fastapi import FastAPI
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from starlette.websockets import WebSocket
 
 from atlas import config, paths
@@ -28,6 +30,8 @@ from atlas.source_event_route import route_of
 logger = logging.getLogger(__name__)
 
 REFUSALS_LOGGED_A_MINUTE = 10
+# A WebSocket's "policy violation": the token it opened with has ended.
+TOKEN_ENDED = 1008
 _PLAIN_PART = re.compile(r"[A-Za-z0-9_.-]{0,40}")
 
 
@@ -47,17 +51,60 @@ def forget_token() -> None:
     paths.token_hash().unlink(missing_ok=True)
 
 
-def add_sign_out_route(app: FastAPI) -> None:
+class OpenSockets:
+    """The WebSockets the profile's token let in, so ending the token closes them: each is
+    closed with `TOKEN_ENDED` and hears nothing more, and dialling again is refused."""
+
+    def __init__(self) -> None:
+        self._open: set[asyncio.Event] = set()
+
+    def close_all(self) -> None:
+        for ended in self._open:
+            ended.set()
+
+    async def carry(self, app: ASGIApp, scope: Scope, receive: Receive, send: Send) -> None:
+        ended = asyncio.Event()
+
+        async def close_once_ended() -> None:
+            await ended.wait()
+            with contextlib.suppress(OSError, RuntimeError):
+                await send({"type": "websocket.close", "code": TOKEN_ENDED})
+
+        async def receiving() -> Message:
+            heard = asyncio.ensure_future(receive())
+            ending = asyncio.ensure_future(ended.wait())
+            await asyncio.wait((heard, ending), return_when=asyncio.FIRST_COMPLETED)
+            if ended.is_set():
+                heard.cancel()
+                return {"type": "websocket.disconnect", "code": TOKEN_ENDED}
+            ending.cancel()
+            return heard.result()
+
+        async def sending(message: Message) -> None:
+            if not ended.is_set():
+                await send(message)
+
+        closer = asyncio.create_task(close_once_ended())
+        self._open.add(ended)
+        try:
+            await app(scope, receiving, sending)
+        finally:
+            self._open.discard(ended)
+            closer.cancel()
+
+
+def add_sign_out_route(app: FastAPI, sockets: OpenSockets) -> None:
     """`POST /account/sign-out`, the desktop's Sign out on a self-hosted engine: it ends the
-    profile's token, which every computer `atlas connect` set up shares, so each of them stops
-    working. A profile the gateway serves answers it 404; the gateway answers this path for its
-    own Devices."""
+    profile's token, which every computer `atlas connect` set up shares, and closes every socket
+    it opened, so each of them stops working. A profile the gateway serves has nothing of its
+    own to end (`signed_out: 0`); the gateway answers this path for its own Devices."""
 
     @app.post("/account/sign-out")
     async def sign_out() -> AccountSignOutResult:
         if not config.self_hosted():
-            raise HTTPException(404)
+            return AccountSignOutResult(signed_out=0)
         forget_token()
+        sockets.close_all()
         return AccountSignOutResult(signed_out=1)
 
 
@@ -126,8 +173,14 @@ class RequireProfileToken:
     by `atlas.api.linear_events` before any receipt or execution."""
 
     # real clock: paces only how often the log names a refusal
-    def __init__(self, app: ASGIApp, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        sockets: OpenSockets | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         self.app = app
+        self._sockets = sockets or OpenSockets()
         self._refusals = _Refusals(clock)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -135,6 +188,9 @@ class RequireProfileToken:
             await self.app(scope, receive, send)
             return
         why = _why_refused(presented_token(scope))
+        if why is None and scope["type"] == "websocket":
+            await self._sockets.carry(self.app, scope, receive, send)
+            return
         if why is None:
             await self.app(scope, receive, send)
             return
