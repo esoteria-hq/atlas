@@ -57,7 +57,7 @@ def test_a_computer_use_helper_with_atlas_chrome_is_told_where_its_browser_is() 
     text = helper("computerUse", cloud_computer=False)
 
     assert "a Chrome on the user's own computer" in text
-    assert "Take over shows the user that browser in its own window" in text
+    assert "Take over gives the user that page in the Screen" in text
 
 
 def test_a_computer_use_helper_with_a_cloud_computer_hears_nothing_of_atlas_chrome() -> None:

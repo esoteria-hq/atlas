@@ -51,8 +51,11 @@ Where Atlas browses names every one of these (`placeWords(browser)` in `screen-w
 the engine's `browser` on `computer.update`, `screen.state` and `browser.health`): Cloud computer
 on a cloud computer; Atlas's browser on a self-hosted Atlas browsing in its own Chrome
 (`docs/adr/2026-11-30-a-self-hosted-atlas-browses-in-its-own-chrome-on-the-users-computer.md`),
-whose Screen draws no picture and offers Show Atlas's browser beside Take over. The entry, the
-side pane's switcher line and the pane's label take that name. With no browser
+whose Screen shows the page in front of the task's Chrome live and takes the user's input there
+after Take over, with no window, while Show Atlas's browser opens it in a window to watch
+(`docs/adr/2026-12-07-the-screen-shows-atlas-chrome-live-and-take-over-happens-in-it.md`,
+`docs/adr/2026-12-08-showing-atlass-browser-lets-the-user-watch.md`).
+The entry, the side pane's switcher line and the pane's label take that name. With no browser
 (`none`) a chat has no entry and the pane is never offered the Screen.
 A chat that used the cloud computer has a **Cloud computer entry** beside its title
 (`app/session/CloudComputerEntry.tsx`), which opens the side pane's Screen. Used means a stored or

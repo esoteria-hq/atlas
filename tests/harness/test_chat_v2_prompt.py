@@ -420,9 +420,9 @@ def test_with_atlas_chrome_the_chat_is_told_its_browser_is_on_the_users_own_comp
 
     browser = _section(text, "Your browser")
     assert "a Chrome on the user's own computer" in browser
-    assert "hidden while it works" in browser
+    assert "the chat's Screen shows the user the page you are on, live" in browser
     assert "no shell or files there" in browser
-    assert "Take over shows the user that browser in its own window" in browser
+    assert "Take over gives the user that page in the Screen" in browser
     assert "where your tools say cloud computer, they mean this browser" in browser
     assert "This Atlas has no cloud computer yet" not in text
     assert "## Your cloud computer's desktop" not in text

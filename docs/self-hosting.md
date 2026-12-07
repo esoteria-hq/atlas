@@ -195,8 +195,10 @@ docker restart atlas
 
 To keep it in a folder of your own instead, give the folder to the container's user, uid 1000
 (`sudo chown -R 1000:1000 <folder>`), and mount it with `-v <folder>:/data`.
-Choose your AI in **Settings → Model**: your own AI key works as it is. Take
-over can't show Atlas's browser from a container, which has no screen.
+Choose your AI in **Settings → Model**: your own AI key works as it is. The
+chat's side pane shows Atlas's browser from a container too, and you take it
+over there. Only Show Atlas's browser, which opens it in a window of its own,
+needs a screen, and a container has none.
 
 On Linux and on a Windows PC, Atlas reads the documents in your Desktop,
 Documents and Downloads folders for its Rolodex and for chat; on Windows, where
