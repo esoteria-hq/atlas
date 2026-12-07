@@ -106,12 +106,6 @@ def http_client() -> httpx2.AsyncClient:
     return httpx2.AsyncClient(timeout=_WAIT_SECONDS)
 
 
-def images_configured() -> bool:
-    """Whether pictures are offered: the server holds OpenAI's key and models.yaml names a model
-    with a price here."""
-    return config.secret(config.API_KEYS["openai"]) is not None and config.image_model() in PRICES
-
-
 def most_cost(description: str, references: int) -> float:
     """The most one call can cost, reserved before it is sent."""
     return _price().cost(

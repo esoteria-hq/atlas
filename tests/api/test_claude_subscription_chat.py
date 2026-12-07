@@ -241,6 +241,23 @@ def test_a_message_sent_while_claude_works_is_read_in_a_fresh_session(
     ]
 
 
+def test_a_picture_asked_for_on_the_plan_with_no_image_key_says_where_to_pick_one(
+    rpc: Rpc, fake_claude: FakeClaude, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    fox = {"description": "A red fox in snow."}
+    make = {"namespace": "atlas", "toolName": "image_generate", "arguments": fox}
+    fake_claude.turn(
+        Step(_atlas("CallDynamicTool", make, "toolu_fox")),
+        Step(_said("I can't make pictures until you pick who makes them in Settings › Image.")),
+    )
+
+    rpc.submit(rpc.call("session.create")["session_id"], "Make me a picture of a red fox")
+
+    [claude] = fake_claude.sessions
+    assert "Pick who makes them in Settings › Image." in claude.answers["toolu_fox"]
+
+
 def test_a_tool_that_isnt_atlass_is_refused_and_never_runs(
     rpc: Rpc, fake_claude: FakeClaude
 ) -> None:

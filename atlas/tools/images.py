@@ -9,7 +9,7 @@ from datetime import UTC
 from pathlib import Path
 from typing import cast
 
-from atlas import config
+from atlas import config, image_models
 from atlas.integrations import openai_images
 from atlas.integrations.openai_images import (
     MOST_REFERENCE_BYTES,
@@ -25,6 +25,11 @@ from atlas.tools.arguments import text
 from atlas.tools.chat_pictures import reached
 from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
 
+NO_ONE_MAKES_PICTURES = (
+    "Atlas can't make pictures yet: nobody is set up to make them. "
+    "Pick who makes them in Settings › Image."
+)
+
 
 async def image_generate(args: JsonObject, context: ToolContext) -> str:
     description = text(args, "description")
@@ -37,6 +42,8 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
     task = context.task
     if task is None:
         return tool_error("Make a picture within a task so its file can be kept.")
+    if image_models.in_use() is None:
+        return tool_error(NO_ONE_MAKES_PICTURES)
     references = await _references(args.get("reference_images"), context)
     if isinstance(references, str):
         return tool_error(references)
@@ -195,7 +202,6 @@ register(
     "GenerateImage",
     _SCHEMA,
     image_generate,
-    check_fn=openai_images.images_configured,
     makes_file=True,
     namespace="atlas",
     step=("make", "a picture"),

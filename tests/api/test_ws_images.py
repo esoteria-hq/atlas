@@ -17,7 +17,7 @@ from atlas.store import allowances, model_spend, runs
 from atlas.store.db import connect
 from tests.api.rpc import Json, Rpc
 from tests.api.test_ws_message_files import send, upload
-from tests.api.tool_runs import permitted_capabilities, run_tool, tool_output
+from tests.api.tool_runs import run_tool, tool_output
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 from tests.fakes.fake_openai import Usage as ModelUsage
@@ -307,12 +307,17 @@ def test_a_reference_that_isnt_a_users_or_atlass_picture_is_refused_by_name(
     assert images.requests == []
 
 
-def test_without_openais_key_atlas_offers_no_pictures(
+def test_with_no_one_set_up_to_make_pictures_atlas_says_to_pick_one_in_settings_image(
     fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
-    assert "GenerateImage" not in permitted_capabilities(fake_openai, rpc)
+    refused = run_tool(fake_openai, rpc, "GenerateImage", {"description": ICON})
+
+    assert refused.result["error"] == (
+        "Atlas can't make pictures yet: nobody is set up to make them. "
+        "Pick who makes them in Settings › Image."
+    )
 
 
 def _output(body: Json, call_id: str) -> Json:
