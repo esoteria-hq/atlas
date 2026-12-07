@@ -86,6 +86,22 @@ const FOLLOW_UP: ApprovalCard = {
   proposed_at: NOW - 1200,
 };
 
+const THANKS: ApprovalCard = {
+  ...EMAIL,
+  id: "card-thanks",
+  session_id: "session-9",
+  summary: "Email to kim@hooli.com: Thanks",
+  email: {
+    to: ["kim@hooli.com"],
+    cc: [],
+    bcc: [],
+    subject: "Thanks",
+    body: "Hi Kim,\n\nThanks for today.\n\nRowan",
+    thread_id: "t-kim",
+  },
+  proposed_at: NOW - 1800,
+};
+
 async function openNeedsYou(cards = [INVITE, EMAIL]) {
   const engine = new FakeEngine();
   for (const card of cards) engine.cards.set(card.id, structuredClone(card));
@@ -182,7 +198,28 @@ describe("Needs you by keyboard", () => {
     await wait(CLOSE_MS);
     expect(screen.queryByRole("region", { name: FOLLOW_UP.summary })).toBeNull();
     await wait(FOCUS_WAIT_MS);
-    expect(screen.getByRole("button", { name: rowOf(EMAIL.summary) })).toHaveFocus();
+    expect(row).toHaveFocus();
+  });
+
+  it("rows above and below a card stay the same rows as it opens and closes", async () => {
+    const { user } = await openNeedsYou([INVITE, EMAIL, FOLLOW_UP, THANKS]);
+    const rowFor = (card: ApprovalCard) =>
+      screen.getByRole("button", { name: rowOf(card.summary) });
+    const email = rowFor(EMAIL);
+    const thanks = rowFor(THANKS);
+
+    await user.click(rowFor(FOLLOW_UP));
+    const followUp = await screen.findByRole("region", { name: FOLLOW_UP.summary });
+    expect(rowFor(EMAIL)).toBe(email);
+    expect(rowFor(THANKS)).toBe(thanks);
+
+    fireEvent.keyDown(followUp, { key: "Escape" });
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: FOLLOW_UP.summary })).toBeNull(),
+    );
+    await screen.findByRole("region", { name: INVITE.summary });
+    expect(rowFor(EMAIL)).toBe(email);
+    expect(rowFor(THANKS)).toBe(thanks);
   });
 
   it("Escape on a row beside the open card closes it to its own row", async () => {
