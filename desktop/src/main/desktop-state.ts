@@ -109,7 +109,7 @@ async function savedFields(path: string): Promise<Record<string, unknown>> {
 }
 
 /** Saves by swapping a whole new file in, never rewriting it in place: a reader meanwhile (a
- * relaunch while the closing app saves its window, live 2026-11-06) sees the old file or the new
+ * relaunch while the closing app saves its window) sees the old file or the new
  * one, never an empty one it would take for a computer that hasn't onboarded. A save that fails
  * leaves the file as it was and says so in the log. A change given as a function is made from the
  * fields the file keeps as the save reads them. */

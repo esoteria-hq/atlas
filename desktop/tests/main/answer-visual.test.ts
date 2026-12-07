@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { answerVisualOf, chartScale } from "../../src/shared/answer-visual";
 
-describe("the answer's visual, bounded (P23)", () => {
+describe("the answer's visual, bounded", () => {
   it("keeps a figure, cutting its label at 40 and its value at 16", () => {
     expect(
       answerVisualOf({ kind: "figure", label: "L".repeat(50), value: "V".repeat(20) }),

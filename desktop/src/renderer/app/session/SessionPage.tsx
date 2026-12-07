@@ -195,7 +195,7 @@ export function SessionPage() {
               </div>
               {started && <span className="sr-only">You asked Atlas</span>}
             </header>
-            {/* R192: R147's words, quiet, and never beside the top bar's offline line (a loss is said
+            {/* The out-of-date words, quiet, and never beside the top bar's offline line (a loss is said
             once a page); it goes once the chat is read again, with no press. */}
             {(state.refreshWhenBack || job.outOfDate) && shownReach !== "offline" && (
               <OutOfDateNote className={cn(READ_COLUMN, "pb-3")} />

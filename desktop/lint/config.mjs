@@ -411,8 +411,8 @@ const STORAGE_SYNTAX = [
 ];
 
 /** Timers: one helper sets them all (src/renderer/lib/timers.ts), so each is cancelled with what
- * set it and runs on the tests' fake clock. The orb's ticker is old Atlas's, ported whole, and
- * draws from the frame's own timestamp. */
+ * set it and runs on the tests' fake clock. The orb's ticker draws from the frame's own
+ * timestamp. */
 const TIMER_GLOBALS = RAW_TIMERS.map(([name, message]) => ({ name, message }));
 const TIMER_PROPERTIES = ["window", "globalThis", "self"].flatMap((object) =>
   RAW_TIMERS.map(([property, message]) => ({ object, property, message })),
@@ -462,7 +462,7 @@ const SHARED_WORLDS = worlds(
   "src/shared builds into both main and the renderer, which has no Electron: take what " +
     "it needs from Electron as a parameter, and leave the Electron call to main.",
 );
-/** Icons are old Atlas's set; shadcn's registry components arrive importing lucide. */
+/** Icons are icon.tsx's set; shadcn's registry components arrive importing lucide. */
 const ICONS = {
   patterns: [
     {

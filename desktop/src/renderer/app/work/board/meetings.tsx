@@ -29,10 +29,10 @@ export function guestWords(m: Meeting, people: readonly Person[], me: Me): strin
 export const briefOf = (m: Meeting): string | null =>
   m.brief.state === "ready" && m.brief.documentId ? m.brief.documentId : null;
 
-/** How early the join key comes on the next meeting (A-R57). */
+/** How early the join key comes on the next meeting. */
 export const JOIN_SOON_MS = 15 * 60_000;
 
-/** Whether `m` is joinable now (A-R57): it has a web link and is under way or starts within 15
+/** Whether `m` is joinable now: it has a web link and is under way or starts within 15
  * minutes. Only the next meeting is asked. */
 export function joinsNow(m: Meeting, now: number): boolean {
   const start = startOf(m);

@@ -414,7 +414,8 @@ class CardWriters(Writers):
         "later_outcome": frozenset(),
         "change": frozenset(),
         "save_to_drafts": _to(("pending",), "sending"),
-        "drafts_answer": _to(("sending",), "pending", "dismissed", "unknown"),
+        "drafts_answer": _to(("sending",), "pending", "unknown"),
+        "drafts_saved": _to(("sending",), "dismissed"),
         "restart": _to(("sending",), "unknown"),
         "tell_the_model": frozenset(),
         "edit_from": frozenset(),
@@ -546,9 +547,15 @@ class CardWriters(Writers):
         card = self._card(pick)
         email_draft_saves.claim(self.database, card, card.payload, now=self.now)
 
-    @writer(pick=PICK, status=st.sampled_from(("pending", "dismissed", "unknown")))
+    @writer(pick=PICK, status=st.sampled_from(("pending", "unknown")))
     def drafts_answer(self, pick: int, status: Any) -> None:
         email_draft_saves.finish(self.database, self._card(pick).id, status, problem="Refused.")
+
+    @writer(pick=PICK)
+    def drafts_saved(self, pick: int) -> None:
+        email_draft_saves.saved(
+            self.database, self._card(pick).id, problem="Saved.", draft_id="d", mailbox="Gmail"
+        )
 
     @writer()
     def restart(self) -> None:

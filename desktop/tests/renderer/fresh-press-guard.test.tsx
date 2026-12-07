@@ -403,7 +403,7 @@ describe("a tile that presses its key on Return (merge B1)", () => {
   });
 });
 
-describe("a refused repeat reaches no other window listener (F6)", () => {
+describe("a refused repeat reaches no other window listener", () => {
   let off: () => void;
   beforeEach(() => {
     off = guardKeys(window);

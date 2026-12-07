@@ -6,7 +6,7 @@
 // menu opens upward with the account line, What Atlas did, Connectors, counting the apps that need
 // the user (old Atlas paper/shell/connectors-need.ts), and Settings. The pages are few rows so the
 // chats have the rail's room. RAIL_WIDTH wide or folded to icons, a menu over the page on a narrow
-// window. On a Mac the brand sits on its own row under the window's traffic lights (A-R20), and
+// window. On a Mac the brand sits on its own row under the window's traffic lights, and
 // their row drags the window. The Dock's badge counts what needs the user now (the set that rings,
 // so it clears as they act: Apple HIG, a badge counts what's unread).
 import { useStore } from "@nanostores/react";

@@ -556,7 +556,7 @@ it("a chat with a draft and one question waiting lights only the draft, the card
   await waitFor(() => expect(showingWords()).toEqual([EMAIL.summary]));
 });
 
-describe("a row opened in place takes the light (R46)", () => {
+describe("a row opened in place takes the light", () => {
   it("moves the light off a card lit by arrival and off every card, until a card is picked again", () => {
     arrive("card-stopping", true);
     expect(litNow(["card-stopping"], ["card-stopping"])).toBe("card-stopping");
@@ -572,7 +572,7 @@ describe("a row opened in place takes the light (R46)", () => {
   });
 });
 
-describe("a spoken verb and the lit card it was said to (F1)", () => {
+describe("a spoken verb and the lit card it was said to", () => {
   it("the light moved while the words were read: refused, nothing decided", async () => {
     const { user, say, engine } = await approvalsWithThree();
     await user.click(screen.getByRole("button", { name: rowOf(OLDER.summary) }));
@@ -624,7 +624,7 @@ describe("a spoken verb and the lit card it was said to (F1)", () => {
   });
 });
 
-describe("an arrival card that takes no verbs, beside other waiting cards (F7)", () => {
+describe("an arrival card that takes no verbs, beside other waiting cards", () => {
   const FAILED: ApprovalCard = {
     ...OLDER,
     id: "card-failed",

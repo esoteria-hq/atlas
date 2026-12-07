@@ -178,7 +178,7 @@ it("answers a shared context as unsupported while the engine cannot pass it on",
   expect(posted.find((each) => each["id"] === 9)).toMatchObject({ error: { code: -32601 } });
 });
 
-it("draws what a view shared as one removable chip, from a fixture (views ask 32, not yet on the list)", async () => {
+it("draws what a view shared as one removable chip, from a fixture", async () => {
   const { render } = await import("@testing-library/react");
   const { ViewChip } = await import("../../src/renderer/app/views/ViewChip");
   let removed = 0;

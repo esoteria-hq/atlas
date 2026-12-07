@@ -20,7 +20,7 @@ export function AtlasMark({ size = 22 }: { size?: number }) {
   );
 }
 
-/** The app's one lockup size (V-R10): `Lockup size={21}` is 40 px tall. The open rail and every
+/** The app's one lockup size: `Lockup size={21}` is 40 px tall. The open rail and every
  * takeover header draw it. */
 export const APP_LOCKUP = 21;
 

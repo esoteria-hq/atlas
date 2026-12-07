@@ -191,14 +191,14 @@ export function SessionMessages({
       tabIndex={-1}
       // Relative, so what sits absolutely inside a message (a step's "(done)" for screen readers)
       // scrolls with the log: placed by the page instead, it hung below the chat and gave the
-      // page a long empty scroll (live 2026-10-20).
+      // page a long empty scroll.
       // The last message ends 56px above the box with the composer's 12px, and
       // what scrolls under that edge fades over the last 32px instead of meeting the box.
       // It scrolls up and down only: a lit card's dot light reaches 38px past the card's sides,
       // past the log's 20px edge on a narrow window, and scrolled the log sideways (1024x720); its
       // outer dots, already faded there, are clipped at the edge instead.
       // Under 900 px the page scrolls as one (the log grows, never shrinks): a short chat's log
-      // still fills the column, so the box is at the foot, not under the one message (R89).
+      // still fills the column, so the box is at the foot, not under the one message.
       className="relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pt-[18px] pb-11 outline-none min-[901px]:[mask-image:linear-gradient(to_bottom,#000_calc(100%-32px),transparent)] max-[900px]:flex-[1_0_auto] max-[900px]:overflow-visible"
     >
       {long ? (

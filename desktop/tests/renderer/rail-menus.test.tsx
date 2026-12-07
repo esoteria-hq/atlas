@@ -239,7 +239,7 @@ describe("the account row", () => {
     ).toBeVisible();
   });
 
-  it("draws no number for a lost custom connection whose card is on Needs you (R70)", async () => {
+  it("draws no number for a lost custom connection whose card is on Needs you", async () => {
     const engine = new FakeEngine();
     engine.handlers["mcp.list"] = (_, { answer }) =>
       answer({
