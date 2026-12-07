@@ -2,6 +2,7 @@
 or a spec's code, and a comment or docstring that excuses a stopgap or tells history without
 naming the record that says why it stays."""
 
+import re
 from pathlib import Path
 
 from check_changes import problems
@@ -306,11 +307,11 @@ HISTORY = (
 
 
 def said(found: list[str] | None) -> list[str]:
-    return [
-        problem.split('a comment says "')[1].split('"')[0]
-        for problem in found or []
-        if 'a comment says "' in problem
-    ]
+    """What each problem quotes a comment, docstring or test title saying."""
+    return [said.group(1) for problem in found or [] if (said := _SAYS.search(problem))]
+
+
+_SAYS = re.compile(r'a (?:comment|docstring|test title) says "([^"]*)"')
 
 
 def test_an_added_comment_telling_history_or_a_stall_without_its_record_fails(
@@ -358,7 +359,6 @@ def test_an_added_comment_telling_history_or_a_stall_without_its_record_fails(
         "never checked live",
         "kept so callers",
         "until the engine serves",
-        "until ESO-308",
         "engine does not send\n  * them yet",
         "not in the\n contract yet",
         "engine doesn't serve yet",
@@ -438,8 +438,6 @@ def test_a_suppressions_reason_telling_history_or_a_stall_fails_like_any_comment
         'atlas/api/vault_handlers.py:1: a comment says "written before" and names no record: '
         f"{HISTORY}",
         f"desktop/src/renderer/app/home/HomeToday.tsx:1: {dead('ESO-308', 'a Linear issue')}",
-        'desktop/src/renderer/app/home/HomeToday.tsx:1: a comment says "until ESO-308" and names '
-        f"no record: {FIX}",
     ]
 
 
@@ -470,9 +468,10 @@ def test_a_docstring_naming_a_dead_reference_or_telling_history_fails(tmp_path: 
         ["atlas/a.py", "12"],
         ["atlas/a.py", "12"],
     ]
-    assert f"atlas/a.py:1: {dead('ESO-402', 'a Linear issue')}" in found
-    assert f"atlas/a.py:12: {dead('ADR-890', SPEC_CODE)}" in found
+    assert f"atlas/a.py:1: {dead('ESO-402', 'a Linear issue', 'a docstring')}" in found
+    assert f"atlas/a.py:12: {dead('ADR-890', SPEC_CODE, 'a docstring')}" in found
     assert said(found) == ["made before", "old Atlas"]
+    assert 'atlas/a.py:6: a docstring says "made before" and names no record' in found[1]
 
 
 def test_a_docstrings_port_note_and_stopgap_words_and_its_old_lines_pass(tmp_path: Path) -> None:

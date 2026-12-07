@@ -4,25 +4,32 @@ link to this repo's own GitHub issue or pull request, the repo read from its `or
 no GitHub remote only the two folders count. A local note in `.scratch/` never does (git ignores
 it), nor a Linear id. A comment naming a Linear issue (any case, `ESO 12` too) or a spec's code
 fails on its own, record or not: neither is a file the repo holds. A spec's code is one of its
-named families (`NAMED_CODE`), or a section's bare id (`BARE_CODE`: R24, S-6, P34) where only a
-spec would put it: alone or in a list of codes in brackets ("(P8, V7)", "(see R24)"), or opening a
-line as its label ("R194: hover…"); "DeepSeek R1" or "the B-2 field" is a name.
+named families (`NAMED_CODE`), a section's bare id after "spec" ("per spec R12"), or one in a
+list of codes in brackets or opening a line as its label ("R194: hover…") when the list is a
+spec's (`_a_specs`). A capital and one digit is as often a name (cells A1 and B2, the F5 key, an
+H1 heading, DeepSeek's R1), so it counts only beside a surer code, in a list of three, after a
+word like "see", or in brackets that close their clause as a citation does ("lights first (P7).").
+A spec named by its words ("the spec section 4.2", "the work-areas spec") needs a record too.
 Without one the next agent copies the excuse, so `check_changes` fails an added comment line
 saying one when its comment names no such record, saying which named record isn't one. A comment
 is a run of comment lines that each start their line; one after code stands alone. Only comments
 are read, in Python and the desktop's scripts, and Python's docstrings for all but "for now" and
 "temporarily", which a docstring says of what the code does; a desktop test's title is read for a
-Linear issue or a spec's code alone. Other strings and UI copy never are, nor text in backticks.
+Linear issue, a spec's code or a spec named by its words alone. Other strings and UI copy never
+are, nor a spec's code in backticks; a Linear issue fails there too.
 A word counts only as an excuse uses it: "temporary" before a word like fix or until, or ending its
-clause (a "temporary folder" is a place); "for now" opening the comment or a sentence, ending its
-clause, or before and, but or until ("a card its run asks for now lands" is not one); "hack" but
-never "Hacker News"; "interim" but not Deepgram's interim results; TODO, FIXME and XXX in
-capitals. Telling history or a stall (`HISTORY`, `STALL`) needs the same record: history lives in
-git, so a comment says what the code does now. "Old Atlas" is a port note on the file's first
-comment and history past it. A vendor's "legacy" (Microsoft's legacy auth, a legacy mode) and a
-plain present fact ("the backend doesn't flush yet") are neither.
-A line carrying `allow-word: <word>` lets a hit holding that word pass on that line, all but a
-Linear issue's id: a quotation or a vendor's name the check misreads.
+clause (a "temporary folder" is a place); "temporarily" but not a service "temporarily down"; "for
+now" opening the comment or a sentence, ending its clause, or before and, but or until ("a card
+its run asks for now lands" is not one); "hack" but never "Hacker News" or the Hack font;
+"interim" but not Deepgram's interim results; TODO, FIXME and XXX in capitals, and none quoted
+("a line like 'todo: call Sam'"). Telling history or a stall (`HISTORY`, `STALL`) needs the same
+record: history lives in git, so a comment says what the code does now. A pull request's bare
+number (`PR_NUMBER`) is no record: its link is. "Old Atlas" is a port note on the file's first
+comment and history past it. A vendor's "legacy" (Microsoft's legacy auth, a legacy mode, Stripe's
+legacy ids), another project's pull request ("fixed upstream in pydantic (PR #9812)") and a plain
+present fact ("the backend doesn't flush yet") are neither.
+A line carrying `allow-word: <word>` lets a hit that is that word, or holds it as a whole word,
+pass on that line, all but a Linear issue's id: a quotation or a vendor's name the check misreads.
 Files ruff skips are not read (`suppressions`).
 """
 
@@ -40,7 +47,7 @@ from check_docs import RECORD_REFERENCE
 _CLAUSE_ENDS = r"\s*(?:$|[.,;:!?)\]—–-])"
 EXCUSE = re.compile(
     r"\bwork-?arounds?\b"
-    r"|\bhack(?:s|y|ed|ish|ing)?\b"
+    r"|\bhack(?:s|y|ed|ish|ing)?\b(?!\s+(?:font|nerd)\b)"
     r"|\bstop-?gaps?\b"
     r"|\bband-?aids?\b"
     r"|\bkludge[sy]?\b"
@@ -49,14 +56,16 @@ EXCUSE = re.compile(
     r"|\binterim\b(?!\s+(?:results?|transcripts?)\b)"
     r"|\btemporary(?=\s+(?:fix|workaround|hack|patch|shim|measure|solution|until|while)\b)"
     r"|\bfor now(?=\s+(?:until|while)\b)"
-    r"|(?-i:\b(?:TODO|FIXME|XXX)\b)"
-    r"|\btodo:",
+    # Never one quoted as what a user wrote ("a line like 'todo: call Sam'").
+    r"|(?:(?<=\"\"\")|(?<!['\"‘“]))(?:(?-i:\b(?:TODO|FIXME|XXX)\b)|\btodo:)",
     re.IGNORECASE,
 )
 # What a docstring may say of the code's own behaviour ("select a peer temporarily", "the orders to
-# look for now", "bodies remain temporary"), and a comment only as an excuse.
+# look for now", "bodies remain temporary"), and a comment only as an excuse; never a service's
+# outage ("temporarily down").
 SOFT_EXCUSE = re.compile(
-    rf"\btemporarily\b|\btemporary(?={_CLAUSE_ENDS})"
+    r"\btemporarily\b(?!\s+(?:down|unavailable|offline|unreachable|overloaded|busy)\b)"
+    rf"|\btemporary(?={_CLAUSE_ENDS})"
     rf"|\bfor now(?={_CLAUSE_ENDS}|\s+(?:and|but|so|because|since)\b)",
     re.IGNORECASE,
 )
@@ -71,9 +80,13 @@ _SERVES = (
     r"(?:send|serve|ship|support|expose|offer|carr(?:y|ies)|return|emit|provide|give|tell|know"
     r"|exist)\w*"
 )
+_OPENS = r"(?:\A|[.!?;])[\s#/*\"]*"
 STALL = re.compile(
     r"\bnever checked live\b"
-    r"|\buntil ESO[- ]\d+"
+    # "Remove after the migration ships", "Keep until every user is past 0.1.10".
+    rf"|{_OPENS}\b((?:remove|delete|drop)(?:\s+(?:this|it|these|them))?\s+(?:after|once)"
+    r"|keep(?:\s+(?:this|it|these|them))?\s+until|needed\s+until)\b"
+    r"|\buntil the next release\b"
     r"|\buntil the engine(?:'s\s[^.;:()]{1,30}?)?\s(?:serves|ships|supports|exposes|offers|exists"
     r"|can|sends an?)\b"
     rf"|\b(?:engines?|contract|backend)\b{_NO_STATE_CHAR}{{0,40}}?\b(?:not|no|doesn't|don't|isn't"
@@ -85,7 +98,13 @@ STALL = re.compile(
 # A vendor's legacy thing is its name ("Microsoft's legacy auth", "Legacy mode"), not Atlas's past.
 _VENDOR_LEGACY = (
     r"(?:one|type|runtime|format|completion|file|form|protocol|office|mode|auth\w*|endpoint|api"
-    r"|bios|sdk|edition)s?\b|\.\w"
+    r"|bios|sdk|edition|imap|smtp|pop3?)s?\b|\.\w"
+)
+# A third party whose "legacy" in the same clause is its own: "Stripe returns legacy card ids".
+VENDOR = re.compile(
+    r"\b(?:Microsoft|Outlook|Exchange|Office|Azure|Google|Gmail|Stripe|Slack|Notion|Apple|iCloud"
+    r"|macOS|Windows|Chrome|Chromium|Electron|Safari|Firefox|GitHub|Zoom|Dropbox|Twilio|Ramp"
+    r"|Plaid|Deepgram|OpenAI|Anthropic|HubSpot|Salesforce|Shopify|Python|Node|SQLite|Postgres)\b"
 )
 HISTORY = re.compile(
     r"\blive 20\d\d-\d\d"
@@ -103,20 +122,34 @@ HISTORY = re.compile(
     r"|(?:\A|[.!?])[\s#/*\"]*\b(previously)\b"
     r"(?=,|\s+(?:this|that|these|those|it|we|they|the|atlas)\b)"
     r"|\bpreviously\b(?=[^.;]{0,80}?\b(?:changed|rewritten|reworked|replaced|renamed|removed)\b)"
-    r"|\b(?:was|were) changed in\b"
+    r"|\b(?:was|were) (?:changed|rewritten|reworked) in\b"
+    rf"|{_OPENS}\b(changed in|originally)\b"
+    r"|\bkept for (?:an?\s+|the\s+)?old(?:er)?\b"
     r"|\bhot-?fix(?:es|ed)?\b"
-    r"|\b(?:added|introduced|changed|moved|fixed|removed|renamed|landed|reverted)\s+(?:in|by|since)"
-    r"\s+(?:PR|pull request)\s*#\d+"
-    r"|\((?:PR|pull request)\s*#\d+"
     r"|\bbackwards?[- ]compat(?:ible|ibility)?\b"
     r"|\breviewers?\s+(?:asked|wanted|requested)\s+(?:for\s+)?(?:this|it|that)\b"
+    r"|\bas\s+(?:the\s+|a\s+)?reviewers?\s+(?:suggested|asked|wanted|requested)\b"
     r"|\breview\b[^.;]{0,40}\bround\s+\d+\b",
     re.IGNORECASE,
 )
-# A spec named by its words, not its file: "section 4.2 of the work-areas spec".
+# A pull request of Atlas's told by its bare number: "Moved here in PR #140", "(PR #140)". One a
+# sentence places in another project ("fixed upstream in pydantic (PR #9812)") is theirs.
+PR_NUMBER = re.compile(
+    r"(?:\b(?:added|introduced|changed|moved|fixed|removed|renamed|landed|reverted)(?:\s+here)?"
+    r"\s+(?:in|by|since)\s+|\()(?:PR|pull request)\s*#\d+",
+    re.IGNORECASE,
+)
+_ELSEWHERE = re.compile(
+    r"\bupstream\b"
+    r"|\bin\s+(?!(?:the|this|that|a|an|its|our|atlas)\b)[\w.-]+\s+\((?:PR|pull request)",
+    re.IGNORECASE,
+)
+# A spec named by its words, not its file: "section 4.2 of the work-areas spec", "per the spec
+# section 4.2", "Spec section 4.2 says"; "the OpenAPI spec section 3" is a vendor's.
 SPEC_NAMED = re.compile(
     r"\b(?:section|§)\s*\d+(?:\.\d+)*\s+of\s+the\s+[a-z][\w-]*\s+spec\b"
-    r"|\bthe\s+[a-z]+(?:-[a-z]+)+\s+spec\b",
+    r"|\bthe\s+[a-z]+(?:-[a-z]+)+\s+spec\b"
+    rf"|(?:\b(?:the|per)\s+|{_OPENS})\b(spec(?:'s)?\s+(?:section|§)\s*\d+(?:\.\d+)*)",
     re.IGNORECASE,
 )
 # Where code came from; "an old Atlas" is a build the user has not updated.
@@ -144,7 +177,17 @@ NAMED_CODE = re.compile(
 # grade (K-12) or arithmetic (N-1).
 _BARE = r"(?:R\d{1,3}[a-z]?|(?![IKNW]-)[A-Z]-\d{1,2}[a-z]?|[A-Z]\d{1,2}[a-z]?)"
 BARE_CODE = re.compile(_BARE)
+# One only a spec's section carries: R and two or three digits, another capital and two (not a
+# function key, F12), or a dash (not the day before, D-1, nor minutes before, T-5). A capital and
+# one digit is as often a name: a cell (A1), a key (F5), a heading (H1), DeepSeek's R1, a lane (L2).
+SURE_CODE = re.compile(r"R\d{2,3}[a-z]?|[A-EG-Z]\d{2}[a-z]?|(?![DIKNTW]-)[A-Z]-\d{1,2}[a-z]?")
 _CODE = rf"(?:{_BARE}|[A-Z]-R\d+)(?![\w-])"
+# What follows a bracket that ends its clause, as a citation does: "lights first (P7).".
+_CITES = re.compile(r"""[ \t]*(?:\*/|\"\"\"|'''|[.,;:!?)\]—–]|\s*\Z)""")
+# A key, a day before or minutes before, which a sentence may close on: "reloads (F5).".
+_KEY = re.compile(r"F\d{1,2}|[DT]-\d{1,2}")
+# A section's id said after the word: "per spec R12", "the spec's R5".
+_SPEC_SAYS = re.compile(rf"\bspec(?:'s)?\s+(?:section\s+)?({_CODE})", re.IGNORECASE)
 # Bare ids opening a line as its label: "R194: hover…", "M-20, S-6: the list…".
 _LABEL = re.compile(rf"(?m)^[\s#/*\"'`]*({_CODE}(?:\s*,\s*{_CODE})*)\s*:(?!//)")
 _GROUP = re.compile(r"\(([^()]*)\)|\[([^\[\]]*)\]")
@@ -152,11 +195,14 @@ _ITEM = re.compile(r"[^,;]+")
 _TOKEN = re.compile(r"\S+")
 _NUMBER = re.compile(r"\d+(?:\.\d+)*[a-z]?")
 _RULING = re.compile(r"(?:\d+(?:\.\d+)*\s+)?rulings?\s+\d+(?:\.\d+)*", re.IGNORECASE)
-# What else a list of a spec's codes holds: the words that lead into it and a comment's own marks.
-_LEADS = frozenset({"see", "per", "spec", "section", "item", "and", "or", "also", "cf", "§"})
+# What else a list of a spec's codes holds: the words that point into a spec, the words that join
+# a list and a comment's own marks.
+_POINTERS = frozenset({"see", "per", "spec", "section", "item", "cf", "§"})
+_LEADS = _POINTERS | {"and", "or", "also"}
 _MARKS = frozenset({"*", "#", "//", "/*", "*/"})
 _BACKTICKS = re.compile(r"`[^`\n]*`")
 _ALLOW = re.compile(r"allow-word:\s*(\S+)")
+_ALLOW_MARK = re.compile(r"allow-word:\s*\S+")
 _LINK = re.compile(r"https?://[^\s()<>\"'`]+?/(?:issues|pull)/\d+")
 _GITHUB = re.compile(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$")
 _STRING = re.compile(r"""'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`""")
@@ -178,12 +224,14 @@ class Comment(NamedTuple):
 MAY_NAME = (
     "scripts/workaround_comments.py",
     "tests/scripts/test_check_changes_comments.py",
+    "tests/scripts/test_check_changes_comment_probes.py",
     "tests/scripts/test_check_changes_spec_codes.py",
 )
 STOPGAP = "fix the cause"
 PAST = "history lives in git: say what the code does now"
 DELETE = "delete the reference and keep what the sentence still says true"
 LINEAR = "a Linear issue"
+BARE_NUMBER = "a pull request's bare number is no record"
 
 
 class Phrase(NamedTuple):
@@ -191,6 +239,7 @@ class Phrase(NamedTuple):
     lead: str
     in_header: bool = True
     in_docstrings: bool = True
+    in_titles: bool = False
 
 
 PHRASES = (
@@ -199,7 +248,8 @@ PHRASES = (
     Phrase(OPENING, STOPGAP, in_docstrings=False),
     Phrase(STALL, STOPGAP),
     Phrase(HISTORY, PAST),
-    Phrase(SPEC_NAMED, DELETE),
+    Phrase(PR_NUMBER, BARE_NUMBER),
+    Phrase(SPEC_NAMED, DELETE, in_titles=True),
     Phrase(PORT_NOTE, PAST, in_header=False),
 )
 
@@ -215,7 +265,13 @@ def records(repo: str | None) -> str:
     return f"{tracked}, or a link to an issue or pull request of {repo}" if repo else tracked
 
 
-def fix(lead: str, repo: str | None) -> str:
+def fix(lead: str, repo: str | None, said: str = "") -> str:
+    if lead == BARE_NUMBER and repo:
+        number = said.rpartition("#")[2]
+        link = f"https://github.com/{repo}/pull/{number}"
+        return f"{lead}: link it ({link}), or say what the code does now"
+    if lead == BARE_NUMBER:
+        return f"{lead}: {PAST}"
     return (
         f"{lead}, or name the record that says why it stays in the same comment ({records(repo)})"
     )
@@ -233,30 +289,34 @@ def problems(root: Path, added: dict[str, list[tuple[int, str]]]) -> list[str]:
         for block in _file_blocks(root / path, path):
             numbers = [number for number, _ in block.lines]
             text = "\n".join(words for _, words in block.lines)
-            read = _BACKTICKS.sub(lambda span: " " * len(span.group(0)), text)
-            said_in = "a test title" if block.title else "a comment"
+            unmarked = _ALLOW_MARK.sub(lambda mark: " " * len(mark.group(0)), text)
+            read = _BACKTICKS.sub(lambda span: " " * len(span.group(0)), unmarked)
+            said_in = "a test title" if block.title else _said_in(block)
             found += [
                 f"{path}:{number}: {said_in} names {name}, {why}: {DELETE}"
-                for start, name, why in _dead(read)
+                for start, name, why in _dead(unmarked, read)
                 if (number := numbers[text.count("\n", 0, start)]) in new
                 and (why == LINEAR or not _allowed(text, start, name))
             ]
-            if block.title:
-                continue
             unmet = _unmet(root, repo, text)
             if unmet is None:
                 continue
             flagged: set[int] = set()
             for start, said, lead in _excuses(
-                read, header=header in numbers, docstring=block.docstring
+                read, header=header in numbers, docstring=block.docstring, title=block.title
             ):
                 number = numbers[text.count("\n", 0, start)]
                 if number in new and number not in flagged and not _allowed(text, start, said):
                     flagged.add(number)
                     found.append(
-                        f'{path}:{number}: a comment says "{said}" and {unmet}: {fix(lead, repo)}'
+                        f'{path}:{number}: {said_in} says "{said}" and {unmet}: '
+                        f"{fix(lead, repo, said)}"
                     )
     return found
+
+
+def _said_in(block: Block) -> str:
+    return "a docstring" if block.docstring else "a comment"
 
 
 def github_repo(root: Path) -> str | None:
@@ -273,9 +333,13 @@ def github_repo(root: Path) -> str | None:
 
 
 def _allowed(text: str, start: int, said: str) -> bool:
-    """Whether the line the hit at `start` begins on carries `allow-word:` with a word it holds."""
+    """Whether the line the hit at `start` begins on carries `allow-word:` with the hit's words or
+    a whole word of them ("allow-word: a" lets no "hack" through)."""
     line = text.split("\n")[text.count("\n", 0, start)]
-    return any(word.lower() in said.lower() for word in _ALLOW.findall(line))
+    return any(
+        re.search(rf"(?<![\w-]){re.escape(word)}(?![\w-])", said, re.IGNORECASE)
+        for word in _ALLOW.findall(line)
+    )
 
 
 def _unmet(root: Path, repo: str | None, text: str) -> str | None:
@@ -297,27 +361,27 @@ def _unmet(root: Path, repo: str | None, text: str) -> str | None:
     return named[0] if named else "names no record"
 
 
-def _dead(text: str) -> list[tuple[int, str, str]]:
-    """Where each reference to what the repo holds no file for starts, its words and what it is."""
+def _dead(text: str, read: str) -> list[tuple[int, str, str]]:
+    """Where each reference to what the repo holds no file for starts, its words and what it is: a
+    Linear issue anywhere in `text`, a spec's code in `read`, which blanks what backticks quote."""
     code = "a spec's code the repo holds no file for"
     found = {(issue.start(), issue.group(0), LINEAR) for issue in _LINEAR.finditer(text)}
-    found |= {(named.start(), named.group(0), code) for named in NAMED_CODE.finditer(text)}
-    found |= {(start, bare, code) for start, bare in _section_ids(text)}
+    found |= {(named.start(), named.group(0), code) for named in NAMED_CODE.finditer(read)}
+    found |= {(start, bare, code) for start, bare in _section_ids(read)}
     return sorted(found)
 
 
 def _section_ids(text: str) -> list[tuple[int, str]]:
-    """Where each bare section id stands as only a spec puts one: in a bracketed list of codes, or
-    opening a line as its label; and each "ruling 2" alone in brackets."""
-    found: list[tuple[int, str]] = []
+    """Where each bare section id stands as only a spec puts one: after "spec", or in a list of
+    codes in brackets or opening a line as its label when the list is a spec's (`_a_specs`); and
+    each "ruling 2" in brackets."""
+    found = [(said.start(1), said.group(1)) for said in _SPEC_SAYS.finditer(text)]
     for label in _LABEL.finditer(text):
-        found += [
-            (label.start(1) + bare.start(), bare.group(0))
-            for bare in re.finditer(_CODE, label.group(1))
-            if BARE_CODE.fullmatch(bare.group(0))
-        ]
+        codes = re.finditer(_CODE, label.group(1))
+        found += _a_specs([(label.start(1) + code.start(), code.group(0)) for code in codes])
     for group in _GROUP.finditer(text):
         inner = 1 if group.group(1) is not None else 2
+        listed: list[tuple[int, str]] = []
         for item in _ITEM.finditer(group.group(inner)):
             at = group.start(inner) + item.start()
             ruling = _RULING.fullmatch(item.group(0).strip())
@@ -328,10 +392,32 @@ def _section_ids(text: str) -> list[tuple[int, str]]:
                 (at + token.start(), token.group(0).rstrip(".:"))
                 for token in _TOKEN.finditer(item.group(0))
             ]
-            bare = [(start, word) for start, word in tokens if BARE_CODE.fullmatch(word)]
-            if bare and all(_in_a_list_of_codes(word) for _, word in tokens):
-                found += bare
+            if all(_in_a_list_of_codes(word) for _, word in tokens):
+                listed += tokens
+        cites = _CITES.match(text, group.end()) is not None
+        found += _a_specs(listed, cites=cites)
     return found
+
+
+def _a_specs(listed: list[tuple[int, str]], *, cites: bool = False) -> list[tuple[int, str]]:
+    """The bare ids in a list of codes when it is a spec's: one is sure (`SURE_CODE`), three or
+    more stand together, a lead word ("see"), a named code or a Linear issue stands with them, or
+    the list ends its clause as a citation does (`cites`) and holds no key (F5). A name stands by
+    its noun inside the sentence: "cells (A1, B2) are", "Reload (F5) reloads"."""
+    bare = [(start, word) for start, word in listed if BARE_CODE.fullmatch(word)]
+    cited = cites and not any(_KEY.fullmatch(word) for _, word in bare)
+    spec = (
+        cited
+        or len(bare) >= 3
+        or any(
+            SURE_CODE.fullmatch(word)
+            or word.lower() in _POINTERS
+            or NAMED_CODE.fullmatch(word)
+            or _LINEAR.fullmatch(word)
+            for _, word in listed
+        )
+    )
+    return bare if spec else []
 
 
 def _in_a_list_of_codes(word: str) -> bool:
@@ -343,15 +429,32 @@ def _in_a_list_of_codes(word: str) -> bool:
     )
 
 
-def _excuses(text: str, *, header: bool, docstring: bool) -> list[tuple[int, str, str]]:
-    """Where each phrase needing a record starts in a comment, its words, and what to do instead."""
+def _excuses(
+    text: str, *, header: bool, docstring: bool, title: bool = False
+) -> list[tuple[int, str, str]]:
+    """Where each phrase needing a record starts in a comment, its words, and what to do instead.
+    A test title is read for a spec named by its words alone."""
     found = [
         (match.start(match.lastindex or 0), match.group(match.lastindex or 0), phrase.lead)
         for phrase in PHRASES
-        if (phrase.in_header or not header) and (phrase.in_docstrings or not docstring)
+        if (phrase.in_header or not header)
+        and (phrase.in_docstrings or not docstring)
+        and (phrase.in_titles or not title)
         for match in phrase.pattern.finditer(text)
+        if not _theirs(text, match, phrase.pattern)
     ]
     return sorted(found)
+
+
+def _theirs(text: str, match: re.Match[str], pattern: re.Pattern[str]) -> bool:
+    """Whether a "legacy" or a pull request's number is a third party's, as its clause says."""
+    clause = re.split(r"[.;:!?]\s", text[: match.start()])[-1]
+    if pattern is HISTORY and match.group(0).lower() == "legacy":
+        return VENDOR.search(clause) is not None
+    if pattern is PR_NUMBER:
+        sentence = clause + text[match.start() : match.end()]
+        return _ELSEWHERE.search(sentence) is not None
+    return False
 
 
 def _header_line(file: Path) -> int:

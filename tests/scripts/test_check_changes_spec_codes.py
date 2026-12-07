@@ -139,7 +139,7 @@ def test_a_bracketed_section_code_fails_as_a_spec_code(tmp_path: Path) -> None:
         "atlas/a.py",
         "# The pill keeps its place (P34).\n"
         "x = 1\n"
-        "# Each row says when (S29); the strip (C4) and the head (H9).\n"
+        "# Each row says when (S29); the strip lights first (C4), then the head (H9).\n"
         "y = 2\n"
         "# Day one is a quiet page (7.1, ruling 2).\n"
         "z = 3\n"
@@ -201,10 +201,124 @@ def test_a_term_that_only_looks_like_a_section_code_passes(tmp_path: Path) -> No
     assert problems(tmp_path) == []
 
 
-def test_an_allow_marker_never_lets_a_linear_issue_through(tmp_path: Path) -> None:
+def test_an_allow_marker_never_lets_a_linear_issue_through_and_is_not_itself_reported(
+    tmp_path: Path,
+) -> None:
     repo_on_main(tmp_path, {})
     write(tmp_path, "atlas/a.py", "# Read once (ESO-12).  allow-word: ESO-12\n")
-    assert where(problems(tmp_path)) == [["atlas/a.py", "1"], ["atlas/a.py", "1"]]
+    assert problems(tmp_path) == [f"atlas/a.py:1: {dead('ESO-12', 'a Linear issue')}"]
+
+
+def test_a_linear_issue_in_backticks_fails(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {})
+    write(tmp_path, "atlas/a.py", "x = 1\n# The rule from `ESO-12` holds; `(R24)` is quoted.\n")
+    assert problems(tmp_path) == [f"atlas/a.py:2: {dead('ESO-12', 'a Linear issue')}"]
+
+
+def test_a_spec_named_by_its_section_fails_in_a_comment_and_a_test_title(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {})
+    on_github(tmp_path)
+    write(
+        tmp_path,
+        "atlas/a.py",
+        "# Per the spec section 4.2, the card holds.\n"
+        "x = 1\n"
+        "# Spec section 4.2 says the pill lights first.\n"
+        "y = 2\n"
+        "# As the spec's section 3 puts it, one light.\n"
+        "z = 3\n"
+        "# Per spec R12, the pill lights first.\n"
+        "w = 4\n"
+        "# The OpenAPI spec section 3 names the field; RFC 5322 section 3.6 the header.\n",
+    )
+    write(
+        tmp_path,
+        "desktop/tests/renderer/pill.test.tsx",
+        'it("lights first, per the spec section 4.2", () => {});\n'
+        'it("lights first, see the work-areas spec", () => {});\n',
+    )
+    found = problems(tmp_path) or []
+    assert where(found) == [
+        ["atlas/a.py", "1"],
+        ["atlas/a.py", "3"],
+        ["atlas/a.py", "5"],
+        ["atlas/a.py", "7"],
+        ["desktop/tests/renderer/pill.test.tsx", "1"],
+        ["desktop/tests/renderer/pill.test.tsx", "2"],
+    ]
+    assert found[3] == f"atlas/a.py:7: {dead('R12', SPEC_CODE)}"
+    assert found[4].startswith(
+        'desktop/tests/renderer/pill.test.tsx:1: a test title says "spec section 4.2"'
+    )
+
+
+def test_a_name_with_a_capital_and_a_digit_passes(tmp_path: Path) -> None:
+    """Atlas's workbook writes cells in A1 notation and its key map holds F5, F11 and F12."""
+    repo_on_main(tmp_path, {})
+    on_github(tmp_path)
+    write(
+        tmp_path,
+        "atlas/a.py",
+        "# Cells (A1, B2) are written as the user typed them.\n"
+        "# Reload (F5) reloads the page, as in a browser; dev tools open on (F12) only in a dev\n"
+        "# build, and full screen is (F11).\n"
+        "# The default page size (A4) comes from the locale.\n"
+        "x = 1\n"
+        "# Object storage (R2) holds the uploads; the reasoning model (R1) streams first.\n"
+        "y = 2\n"
+        "# H1: the page's one heading; H2 opens a section.\n",
+    )
+    write(
+        tmp_path,
+        "desktop/src/renderer/board.ts",
+        "const x = 1;\n// The two lanes (L1, L2) of the board.\nexport { x };\n",
+    )
+    write(
+        tmp_path,
+        "desktop/tests/renderer/reminder.test.tsx",
+        'it("fires the day before (D-1)", () => {});\n'
+        'it("D-1: shows yesterday\'s meetings", () => {});\n',
+    )
+    assert problems(tmp_path) == []
+
+
+def test_the_codes_past_cleanups_removed_still_fail(tmp_path: Path) -> None:
+    """Lines the comment cleanups took out, each naming a spec's section."""
+    repo_on_main(tmp_path, {})
+    removed = [
+        "// Atlas first whenever anything does (A-R18), then today's meetings.",
+        "/** What the page draws, last reported (P-R206). */",
+        "// V-R20: paper-3 and well are the brand's own light neutrals.",
+        "// The question is on the lit card in the window (Q-R7): no words, no check.",
+        "// read, then the words, or the glyph when there are none (M-21, M-22).",
+        "/** Whether the window has somewhere to go Back and Forward to (R68). */",
+        "// Its bytes could not be read: its cover, never an empty cell (E-3, the live run's F3).",
+        "// A card the user didn't ask for in this press (N6, P6, L5): a spoken yes decides it.",
+        "// its whole sentence there (S-6). Focus goes to the box.",
+        "/** The window's width: the widest sheet with room for its shadow (P7). */",
+        "/** The user's Show the capsule in recordings switch (D4): off, it hides. */",
+        "// Tells are never here: they never count (D2); they are on What Atlas did.",
+        "/** A waiting card says when it leaves only when its time is real (V62): the moment. */",
+        "// R194: hover never moves the light.",
+        "// M-20, S-6: the list sorts newest first.",
+        "// Read once (P8, V7, N4, S24), as the window does (4015, V7).",
+        "// The rail's pages with their keys (S3); until it has, none.",
+        "// What needs the user (ESO-101 D3, D4): the menu bar's menu says how many.",
+    ]
+    write(tmp_path, "desktop/src/renderer/a.ts", "".join(f"{line}\n" for line in removed))
+    write(
+        tmp_path,
+        "desktop/tests/renderer/removed.test.tsx",
+        'it("holds each area\'s order as the steward set it (S-9)", () => {});\n'
+        'describe("a page you come back to returns to where you left it (R4, R5, R6)", () => {});\n'
+        'describe("on a followed cards page, keyed to main\'s reach (R2)", () => {});\n'
+        'describe("a notice\'s key (P8)", () => {});\n',
+    )
+    found = problems(tmp_path) or []
+    failing = {(path, int(number)) for path, number in where(found)}
+    assert failing == {("desktop/src/renderer/a.ts", n) for n in range(1, len(removed) + 1)} | {
+        ("desktop/tests/renderer/removed.test.tsx", n) for n in range(1, 5)
+    }
 
 
 def test_a_linear_issue_in_lower_case_or_with_a_space_fails(tmp_path: Path) -> None:
