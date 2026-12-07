@@ -119,11 +119,6 @@ SAVING = {"saving_to_drafts": True}
             {**SAVING, "saved_to_drafts": "draft-1", "mailbox": "Outlook"},
             Outcome("saved", SavedToDrafts("Outlook")),
         ),
-        (
-            "dismissed",
-            {**SAVING, "saved_to_drafts": "draft-1"},
-            Outcome("saved", SavedToDrafts("Gmail")),
-        ),
     ],
 )
 def test_an_email_saved_to_drafts_is_a_save_never_a_send(

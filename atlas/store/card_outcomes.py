@@ -29,8 +29,6 @@ type OutcomeState = Literal[
     "cant_tell",
 ]
 
-_UNNAMED_MAILBOX = "Gmail"
-
 
 @dataclass(frozen=True)
 class Expired:
@@ -92,8 +90,7 @@ def card_outcome(card: Card, ending: Ending | None = None) -> Outcome:
     drafts = card.outcome or {}
     if drafts.get("saving_to_drafts"):
         if card.status == "dismissed":
-            mailbox = drafts.get("mailbox")
-            return Outcome("saved", SavedToDrafts(str(mailbox or _UNNAMED_MAILBOX)))
+            return Outcome("saved", SavedToDrafts(str(drafts["mailbox"])))
         return Outcome(_by_status(card), SavingToDrafts())
     if card.status == "dismissed":
         if isinstance(ending, SentYourself):
