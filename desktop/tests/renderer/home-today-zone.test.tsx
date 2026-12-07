@@ -1,6 +1,7 @@
 // Home's two Today lists on the user's own clock, not this computer's.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
+import type { Meeting as EngineMeeting } from "../../src/contract/generated";
 import type { Meeting } from "../../src/renderer/api/meetings";
 import { routineRun } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
@@ -17,6 +18,17 @@ const meeting = (id: string, title: string, start: string): Meeting => ({
   end: new Date(Date.parse(start) + 30 * 60_000).toISOString(),
   attendees: ["priya@acme.com"],
   brief: { state: "absent" },
+});
+
+const engineMeeting = (title: string): EngineMeeting => ({
+  id: "acme",
+  title,
+  start: "2027-01-01T08:00:00Z",
+  end: "2027-01-01T08:30:00Z",
+  attendees: ["priya@acme.com"],
+  brief_state: "absent",
+  write_up_state: "absent",
+  transcript_state: "absent",
 });
 
 const regions = () => screen.findAllByRole("region", { name: "Today" });
@@ -86,7 +98,7 @@ describe("Home's Today in the user's time zone", () => {
     vi.setSystemTime(new Date("2027-01-01T06:00:00Z"));
     const engine = new FakeEngine();
     engine.pages.follows = ["calendar"];
-    engine.calendar.meetings = [meeting("acme", "Acme pilot review", "2027-01-01T08:00:00Z")];
+    engine.calendar.meetings = [engineMeeting("Acme pilot review")];
     await openMainWindow({
       engine,
       served: { meetings: "engine" },
@@ -94,7 +106,7 @@ describe("Home's Today in the user's time zone", () => {
     });
     await screen.findByRole("button", { name: "10:00 pm Acme pilot review" });
 
-    engine.calendar.meetings = [meeting("acme", "Acme renewal review", "2027-01-01T08:00:00Z")];
+    engine.calendar.meetings = [engineMeeting("Acme renewal review")];
     act(() => engine.pages.changed(["calendar"]));
 
     expect(
