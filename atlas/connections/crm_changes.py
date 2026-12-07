@@ -220,8 +220,6 @@ async def change(reach: Reach, payload: JsonObject) -> Changed:
 def _changed_since_card(
     payload: JsonObject, record: CrmEditable
 ) -> tuple[CrmField, str, str] | None:
-    """A field the card changes that someone changed in the CRM since the card showed it, with
-    what the CRM holds now and what the card showed: writing it would undo their change."""
     old = cast(dict[str, str], payload["old"])
     for field in _changed(payload):
         held = record.values.get(field, "")

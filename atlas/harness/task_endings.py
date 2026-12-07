@@ -152,9 +152,6 @@ def _waits_on(
     *,
     cards_wait: bool,
 ) -> waits.Wait | None:
-    """What the ended run's task waits on, the first that holds: what the run asked (its approval
-    cards wait on their own), its approval cards, its Subagents, and only for a run that answered,
-    its background commands and coding jobs."""
     if asked is not None:
         return asked
     answered = event.status == "complete" and action_reviews.answers_in_chat(task)

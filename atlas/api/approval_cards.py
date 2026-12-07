@@ -581,14 +581,10 @@ class ApprovalDesk:
             self._ended_quietly(card)
 
     def _settled(self, card: Card) -> None:
-        """`card` has its final outcome: Atlas hears it in its chat (`chat_wakes`) before any
-        window does, so nothing the user does next lands between the two."""
         self._wake(card)
         self.published(card)
 
     def _looked(self, card: Card) -> None:
-        """The look for a send that ended unknown is over, and showed `card` as it found it: the
-        rule its Send carried settles, and only then does Atlas hear the outcome in its chat."""
         if self._settle_rule(card):
             self.published(card)
         self._wake(card)
