@@ -151,6 +151,17 @@ def test_a_number_in_a_web_address_is_not_money(source: str) -> None:
     assert checked("Ship the $48k order", f"{source} amount: 48000") == "Ship the $48k order"
 
 
+@pytest.mark.parametrize(
+    ("source", "figure"),
+    [
+        ("see https://acme.com/orders?ids=48213,48214", "$48,214"),
+        ("see https://acme.com/a,b/48213", "$48k"),
+    ],
+)
+def test_a_number_after_a_comma_in_a_web_address_is_not_money(source: str, figure: str) -> None:
+    assert unwritten_dollars(f"Ship the order worth {figure}", source) == [figure]
+
+
 def test_a_timestamp_is_not_money() -> None:
     assert unwritten_dollars("Close the $1.8b deal", "ts 1791558000") == ["$1.8b"]
     assert checked("Close the $1.8b deal", "ts 1791558000, value $1.8b") == ("Close the $1.8b deal")

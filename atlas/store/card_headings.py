@@ -32,7 +32,7 @@ _ID = re.compile(
     r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\b[a-z][a-z0-9]*-\d+|#\d+", re.IGNORECASE
 )
 _WEB = re.compile(
-    r"(?:https?://|www\.|(?<![\w.-])[\w.-]+\.[a-z]{2,}/)[^\s\"',{}\[\]]*", re.IGNORECASE
+    r"(?:https?://|www\.|(?<![\w.-])[\w.-]+\.[a-z]{2,}/)[^\s\"'{}\[\]]*", re.IGNORECASE
 )
 _YEAR_OR_TIME = re.compile(r"(?:19|20)\d\d|\d{10,}(?:\.\d+)?")
 _LABEL = re.compile(
