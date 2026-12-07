@@ -5,6 +5,7 @@ import { usePassingStatus } from "../../components/toast";
 import { Section, Tabs } from "../../components/page";
 import { isLong, KeepsPlace } from "../../components/long-list";
 import { clockOf, shortWhenOf } from "../../lib/time";
+import { useMinute } from "../../lib/use-now";
 import { HomeRows } from "../home";
 import { DocRow, Keeps } from "./doc-rows";
 import { DocumentsLong } from "./DocumentsLong";
@@ -33,8 +34,7 @@ export function DocumentList({
   onOpen: (id: string) => void;
 }) {
   const said = useArrivals(list.documents);
-  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
-  const now = new Date();
+  const now = useMinute();
   const today = list.documents
     .filter((doc) => doc.forDate === list.today && inTab(doc, tab))
     .slice(0, TODAY_ROWS);

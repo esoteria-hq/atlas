@@ -39,7 +39,7 @@ export function dayKeyIn(at: number | Date, zone: string | null | undefined): st
 }
 
 /** "today 9:58 am", "yesterday 4:10 pm", "Sep 18", or "Sep 18, 2025" in another year. */
-export function whenOf(at: number | Date, now: Date = new Date()): string {
+export function whenOf(at: number | Date, now: Date): string {
   const date = new Date(at);
   const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const days = Math.round((day(now) - day(date)) / 86_400_000);
@@ -73,11 +73,7 @@ export const monthDayOf = (at: number | Date, zone?: string | null): string =>
 
 /** When something comes next: "today 6:00 am", "tomorrow 3:20 am", "Mon 7:00 am", "Oct 1, 9:00 am",
  * on the clock of `zone` when given, else this computer's. */
-export function nextWhenOf(
-  at: number | Date,
-  now: Date = new Date(),
-  zone?: string | null,
-): string {
+export function nextWhenOf(at: number | Date, now: Date, zone?: string | null): string {
   const date = new Date(at);
   const ahead = daysFrom(date.getTime(), now.getTime(), zone);
   const clock = clockIn(date, zone);
@@ -90,7 +86,7 @@ export function nextWhenOf(
 /** When something happened, with its time on any day: "today 9:58 am", "yesterday 4:10 pm",
  * "Tue 9:05 am" within the week, "Oct 2, 9:05 am" before it, "Dec 30, 2025, 9:05 am" in another
  * year. */
-export function pastWhenOf(at: number | Date, now: Date = new Date()): string {
+export function pastWhenOf(at: number | Date, now: Date): string {
   const date = new Date(at);
   const ago = -daysFrom(date.getTime(), now.getTime());
   if (ago <= 0) return `today ${clockOf(date)}`;
@@ -147,14 +143,14 @@ export function dayLabelOf(day: string, today: string): string {
 
 /** "6:02 am" today, "Yesterday", else "Mon Sep 28": a clock only today, so a list never mixes
  * "Yesterday 6:05 am" with "Sun Sep 27". */
-export function shortWhenOf(at: number | Date, now: Date = new Date()): string {
+export function shortWhenOf(at: number | Date, now: Date): string {
   const day = dayKeyOf(at);
   if (day === dayKeyOf(now)) return clockOf(at);
   return dayLabelOf(day, dayKeyOf(now)) === "Yesterday" ? "Yesterday" : weekdayDateOf(at);
 }
 
 /** "5 minutes ago" or "2 hours ago" within a day of `now`, else as `whenOf` says it. */
-export function agoOf(at: number | Date, now: Date = new Date()): string {
+export function agoOf(at: number | Date, now: Date): string {
   const minutes = Math.floor((now.getTime() - new Date(at).getTime()) / 60_000);
   if (minutes < 1) return "just now";
   if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;

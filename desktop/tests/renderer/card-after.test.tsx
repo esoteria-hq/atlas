@@ -106,6 +106,8 @@ describe("after a yes", () => {
     const engine = await yesPressed(EMAIL);
     // The clock is faked only once the typing is done: user-event hangs under fake timers.
     vi.useFakeTimers();
+    // On a whole second: the countdown's clock ticks on the second, as the wall clock does.
+    vi.setSystemTime(new Date(2026, 9, 14, 9, 30, 0));
     try {
       await engineDoes(() => engine.rateLimit(EMAIL.id, "Gmail", Date.now() / 1000 + 30));
 

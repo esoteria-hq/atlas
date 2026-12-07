@@ -13,6 +13,7 @@ import { useConnectorsStore } from "../../store/connectors";
 import { useRovingList } from "../../components/use-roving-list";
 import { bringIntoView } from "../../lib/scroll-into-view";
 import { cn } from "../../lib/utils";
+import { useMinute } from "../../lib/use-now";
 import { CATALOG_GRID, ConnectorMark, OFFLINE, StatusWords } from "./connector-parts";
 import { customLost } from "../../api/custom-mcp";
 import { cardStatus, connectedLine, customStatus, readWhen } from "./connector-words";
@@ -51,8 +52,7 @@ export function ConnectedList({
 }) {
   const held = useStore(useConnectorsStore().$held);
   const { undo } = useDisconnect();
-  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
-  const now = new Date();
+  const now = useMinute();
   const { ref, onKeyDown, onFocus } = useRovingList<HTMLDivElement>({
     fromRest: true,
     columns: true,

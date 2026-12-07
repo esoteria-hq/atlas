@@ -28,6 +28,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { useComposeKey } from "../../lib/compose-key";
 import { pastWhenOf } from "../../lib/time";
+import { useMinute } from "../../lib/use-now";
 import { after } from "../../lib/timers";
 import { attempt } from "../../lib/attempt";
 import { showInFolderWord } from "../../lib/platform";
@@ -189,6 +190,7 @@ function Picture({ file }: { file: ArtifactView }) {
  * Then when it was made, and the drive it is saved in once saved there. */
 function Details({ piece, file }: { piece: Piece; file: ArtifactView }) {
   const made = piece.made;
+  const now = useMinute();
   const chat = useStore(useChatStores().sessions.$sessions).sessions.find(
     (one) => one.id === chatOf(file),
   );
@@ -205,7 +207,7 @@ function Details({ piece, file }: { piece: Piece; file: ArtifactView }) {
           ["Name", file.name] as [string, string],
           ...(chat?.title ? [[MAKE_WORDS.madeBy, chat.title] as [string, string]] : []),
         ]),
-    [MAKE_WORDS.madeAt, pastWhenOf(file.created_at * 1000)],
+    [MAKE_WORDS.madeAt, pastWhenOf(file.created_at * 1000, now)],
     ...(file.drive_file
       ? [[MAKE_WORDS.savedIn, DRIVE[file.drive_file.provider]] as [string, string]]
       : []),

@@ -11,12 +11,11 @@ export interface Today {
 }
 
 export function useToday(): Today {
-  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
-  const start = new Date();
+  const now = useNow(60_000);
+  const start = new Date(now);
   start.setHours(0, 0, 0, 0);
   const from = start.getTime();
   const read = useMeetings(from, from + 864e5);
-  const now = useNow(60_000);
   const left = (read.data?.meetings ?? [])
     .filter((m) => !m.allDay && new Date(m.end).getTime() > now)
     .sort((a, b) => a.start.localeCompare(b.start));
