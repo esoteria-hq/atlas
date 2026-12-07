@@ -66,9 +66,6 @@ export function ApprovalsPage() {
       title="Needs you"
       measure="read"
       right={stale ? <OutOfDateNote /> : undefined}
-      // Nothing is said and no row is drawn until both reads are in (R92): on a large profile the
-      // approval list answers seconds after the work list, and a page drawn from one of them says
-      // a count and hides a held card that are both untrue.
       line={
         t1 === "b" || !bothListsRead ? undefined : (
           <NeedsLine items={items} headOnly={t1 === "d" && needCounts(items).stops > 0} />

@@ -423,6 +423,45 @@ describe("the Approvals page", () => {
   });
 });
 
+describe("Needs you with its approval list answering after the work list", () => {
+  it("says nothing and draws no row until both lists are read, then draws both", async () => {
+    const engine = new FakeEngine();
+    atlasWork(
+      engine,
+      "paused-work",
+      {
+        title: "Main still red",
+        needs_you: true,
+        stuck_reason: "Atlas couldn't read why main is failing.",
+        stuck_fix: "try_again",
+      },
+      { status: "waiting", wait_reason: "try-again" },
+    );
+    engine.cards.set(EMAIL.id, structuredClone(EMAIL));
+    const list = engine.handlers["approval.list"];
+    const late: (() => void)[] = [];
+    engine.handlers["approval.list"] = (params, exchange) =>
+      list(params, { ...exchange, answer: (answer) => late.push(() => exchange.answer(answer)) });
+    const { user } = await openMainWindow({ engine });
+    await railTo(user, /^Needs you/);
+    const page = await screen.findByRole("main");
+    await waitFor(() => expect(late.length).toBeGreaterThan(0));
+    await waitFor(() => expect(engine.calls).toContain("execution.list"));
+    const cards = screen.getByRole("region", { name: "What needs you" });
+
+    expect(within(cards).queryByText("Main still red")).toBeNull();
+    expect(page).not.toHaveTextContent(/Atlas is stopped|waits? for you/);
+
+    await act(async () => {
+      for (const answer of late.splice(0)) answer();
+    });
+
+    expect(await within(cards).findByText("Main still red")).toBeInTheDocument();
+    expect(within(cards).getByRole("button", { name: rowOf(EMAIL.summary) })).toBeVisible();
+    expect(page).toHaveTextContent(/Atlas is stopped on 1 thing/);
+  });
+});
+
 describe("an email's yes", () => {
   it("says Send, never who it reaches, however the people change", async () => {
     const { user, engine } = await openApprovals([{ ...EMAIL, yes_key: "Send to Sam" }]);
