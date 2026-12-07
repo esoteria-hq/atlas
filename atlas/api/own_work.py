@@ -318,7 +318,7 @@ def _loops(engine: Engine) -> list[Concern]:
                 Concern(
                     "closed_windows",
                     cadence=Every(
-                        lambda: screen_control.CLOSED_WINDOWS_EVERY,
+                        lambda: screen_control.CLOSED_WINDOW_LOOK_SECONDS,
                         lambda: screen_control.hand_back_closed_windows(
                             screen_control.HandBackUsing(database, engine.desk, agent),
                             computer,

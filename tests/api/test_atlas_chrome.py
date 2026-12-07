@@ -197,7 +197,7 @@ def test_a_hand_back_still_under_way_is_never_taken_for_a_closed_window(
     fake_cloud_computer: _AtlasChrome,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(screen_control, "CLOSED_WINDOWS_EVERY", 0.05)
+    monkeypatch.setattr(screen_control, "CLOSED_WINDOW_LOOK_SECONDS", 0.05)
     done = "handed the screen back to you"
     session, turn, _ = _shown_for_its_ask(fake_openai, rpc, fake_cloud_computer, done)
     hold = fake_cloud_computer.held_answers["/screen/hand-back"] = Hold()
@@ -223,7 +223,7 @@ def test_a_helpers_sign_in_window_the_user_closed_settles_its_card_as_closed(
     fake_cloud_computer: FakeCloudComputer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(screen_control, "CLOSED_WINDOWS_EVERY", 0.05)
+    monkeypatch.setattr(screen_control, "CLOSED_WINDOW_LOOK_SECONDS", 0.05)
 
     def helpers(body: dict[str, Any]) -> bool:
         return "Your assignment:" in prompt_sent(body)
@@ -265,7 +265,7 @@ def test_the_chats_screen_read_says_the_user_holds_it_until_the_engine_ends_the_
     fake_cloud_computer: _AtlasChrome,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(screen_control, "CLOSED_WINDOWS_EVERY", 0.05)
+    monkeypatch.setattr(screen_control, "CLOSED_WINDOW_LOOK_SECONDS", 0.05)
     session, _, browser = _shown_for_its_ask(fake_openai, rpc, fake_cloud_computer, CLOSED)
     look = fake_cloud_computer.held_answers["/screen/control"] = Hold()
     fake_cloud_computer.controls.switch(browser, "atlas")
@@ -291,7 +291,7 @@ def test_a_look_from_before_the_user_took_the_browser_again_ends_nothing(
     fake_cloud_computer: _AtlasChrome,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(screen_control, "CLOSED_WINDOWS_EVERY", 0.05)
+    monkeypatch.setattr(screen_control, "CLOSED_WINDOW_LOOK_SECONDS", 0.05)
     session, turn, browser = _shown_for_its_ask(fake_openai, rpc, fake_cloud_computer, CLOSED)
     look = fake_cloud_computer.held_answers["/screen/control"] = Hold()
     fake_cloud_computer.controls.switch(browser, "atlas")

@@ -15,13 +15,12 @@ async function mark(tab) {
   await chrome.tabGroups.update(made, { title: TITLE, color: "blue", collapsed: false });
 }
 
-// One tab at a time, so two opened at once never make two groups. A tab that can't be grouped (a
-// popup window's) stays as it is.
-let marking = Promise.resolve();
-const marked = (tab) => {
-  marking = marking.then(() => mark(tab)).catch(() => undefined);
-  return marking;
+let lastMarked = Promise.resolve();
+const markAfterTheLast = (tab) => {
+  const markedOrUngroupable = lastMarked.then(() => mark(tab)).catch(() => undefined);
+  lastMarked = markedOrUngroupable;
+  return markedOrUngroupable;
 };
 
-chrome.tabs.onCreated.addListener(marked);
-chrome.tabs.query({}).then((tabs) => tabs.forEach(marked));
+chrome.tabs.onCreated.addListener(markAfterTheLast);
+chrome.tabs.query({}).then((tabs) => tabs.forEach(markAfterTheLast));

@@ -147,21 +147,22 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
       () => undefined,
     );
   };
+  const readHolderThenEndings = (sessionId: string | null) => {
+    readState(core, sessionId);
+    readEndings(sessionId);
+  };
   const listen = () => [
     pane.$pane.listen(onPane),
     engine.onState((state) => {
       if (state !== "open") return;
-      readState(core, $screen.get().paneSessionId);
-      readEndings($screen.get().paneSessionId);
+      readHolderThenEndings($screen.get().paneSessionId);
     }),
     engine.on("computer.update", (event) => {
       const before = $screen.get();
       if (event.session_id === before.sessionId) core.heard++;
       computerUpdated(core, event.session_id, event.payload);
-      // Given back to Atlas, by a Hand back here or elsewhere or by the user closing Atlas's
-      // browser's window: the engine kept how its ask ended.
-      if (before.holder === "user" && $screen.get().holder === "atlas")
-        readEndings(event.session_id);
+      const givenBackToAtlas = before.holder === "user" && $screen.get().holder === "atlas";
+      if (givenBackToAtlas) readEndings(event.session_id);
     }),
     engine.on("screen.requested", ({ session_id, payload }) => {
       const now = $screen.get();
@@ -209,10 +210,7 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
           paneSessionId: sessionId,
           showing: shown(sessionId),
         });
-        // Who holds it first: an ask the engine ends between the two reads is then in the
-        // endings, or the end comes later as a change of holder.
-        readState(core, sessionId);
-        readEndings(sessionId);
+        readHolderThenEndings(sessionId);
       }
     },
     show: () => pane.open($screen.get().paneSessionId, SCREEN_ITEM),

@@ -260,8 +260,7 @@ def _handed_back(
     return result
 
 
-# How often the engine asks Atlas's Chrome whether the user closed a window they hold, in seconds.
-CLOSED_WINDOWS_EVERY = 1.0
+CLOSED_WINDOW_LOOK_SECONDS = 1.0
 
 
 async def hand_back_closed_windows(

@@ -2,7 +2,6 @@
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
 import { type CSSProperties, use, useEffect, useRef, useState } from "react";
-import type { BrowserPlace } from "../../../contract/generated";
 import { useFile } from "../../api/files";
 import { useEngine } from "../../api/engine-context";
 import { useSources } from "../../api/sources";
@@ -18,7 +17,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/utils";
 import type { Reply } from "../../store/chat";
-import { ScreenContext, useScreenStore } from "../../store/screen";
+import { ScreenContext, type ScreenState, useScreenStore } from "../../store/screen";
 import { type PaneFile, type PaneItem, sameItem, useSidePane } from "../../store/side-pane";
 import { ViewPane } from "../views/ViewPane";
 import { viewLabel } from "../views/view-words";
@@ -284,7 +283,7 @@ function useNewestReply(): Reply | null {
   return last?.role === "atlas" ? last : null;
 }
 
-const NO_SCREEN = atom<{ browser: BrowserPlace }>({ browser: "cloud_computer" });
+const NO_SCREEN = atom<Pick<ScreenState, "browser">>({ browser: "cloud_computer" });
 
 function useItemName(): (item: PaneItem) => string {
   const screen = use(ScreenContext);

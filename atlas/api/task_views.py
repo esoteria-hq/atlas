@@ -97,7 +97,6 @@ def take_over_words(arguments: JsonObject) -> tuple[HumanControlPurpose, str]:
     return _PURPOSES.get(reason, "manual"), instruction
 
 
-# Every name the Take over tool has had (`atlas.tool_names`), so each of its steps counts.
 TAKE_OVER_NAMES = (BROWSER_ASK_USER, *old_names(BROWSER_ASK_USER))
 
 
