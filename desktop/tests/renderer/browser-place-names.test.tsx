@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { BrowserPlace } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { reviewingCard } from "./fake-execution-reviews";
+import { FakeComputer } from "./fake-grants";
 import { openMainWindow, railTo, shownCard } from "./open-main-window";
 import { engineDoes, openSessionPage } from "./open-session";
 
@@ -115,4 +116,44 @@ describe("a sign-in's stuck card says the place's own words", () => {
     expect(card.getByRole("button", { name: key })).toBeVisible();
     expect(card.queryByText(/Atlas's browser/)).toBeNull();
   });
+});
+
+describe("Connectors on a Mac: browsing through this Mac", () => {
+  const TILE = "Connect Browsing through this Mac";
+
+  async function connectors(browser: BrowserPlace | undefined) {
+    const engine = new FakeEngine();
+    engine.cloud.browser = browser;
+    const computer = new FakeComputer();
+    computer.macRoute = false;
+    computer.allowAll();
+    const { user } = await openMainWindow({ engine, computer, platform: "darwin" });
+    await railTo(user, /^Connectors/);
+    await user.type(
+      await screen.findByRole("searchbox", { name: "Search connectors" }),
+      "Browsing through this Mac",
+    );
+    await waitFor(() =>
+      expect(engine.requests.some((request) => request.method === "browser.health")).toBe(true),
+    );
+    await engineDoes(() => undefined);
+  }
+
+  it.each([["cloud_computer" as const], [undefined]])(
+    "is a tile when a cloud computer browses (%s)",
+    async (browser) => {
+      await connectors(browser);
+
+      expect(await screen.findByRole("button", { name: TILE })).toBeVisible();
+    },
+  );
+
+  it.each([["atlas_chrome" as const], ["none" as const]])(
+    "is no tile when Atlas browses on %s, where it would carry nothing",
+    async (browser) => {
+      await connectors(browser);
+
+      expect(screen.queryByRole("button", { name: TILE })).toBeNull();
+    },
+  );
 });

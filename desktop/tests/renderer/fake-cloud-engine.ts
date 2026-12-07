@@ -44,8 +44,8 @@ export class FakeCloudEngine {
    * (`SessionUpdates.told`); `screen.endings` and `screen.state` answer it without its page or
    * task. */
   readonly computerTold = new Map<string, ComputerUpdatePayload>();
-  /** Where Atlas browses, as `screen.state` says it; `computer.update` names it only when it is
-   * Atlas's Chrome. Unset, neither names one: the cloud computer. */
+  /** Where Atlas browses, as `screen.state` and `browser.health` say it; `computer.update` names
+   * it only when it is Atlas's Chrome. Unset, none names one: the cloud computer. */
   browser: BrowserPlace | undefined = undefined;
   /** `payload` as the engine sends it to `sessionId`, naming Atlas's Chrome when it browses there,
    * kept as what that chat was last told. */

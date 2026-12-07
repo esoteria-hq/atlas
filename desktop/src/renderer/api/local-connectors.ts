@@ -14,12 +14,15 @@ import { folderNames } from "../../shared/mac-folders";
 import { onLinux, onWindows, thisMacOrComputer } from "../lib/platform";
 import { type Connector, needsYou, useConnectors } from "./connectors";
 import { useEngine } from "./engine-context";
+import { followed } from "./followed-pages";
 import { kept } from "./page-copy";
 import type { EngineClient } from "../../shared/engine-client";
 
 export const MAC_APPS_KEY = ["mac-apps"] as const;
 export const VAULT_KEY = ["obsidian-vault"] as const;
 export const MAC_ROUTE_KEY = ["mac-route"] as const;
+/** Whether a cloud computer is where Atlas browses, the one place the Mac route carries. */
+export const BROWSER_PLACE_KEY = ["browser-place"] as const;
 export const PUBLIC_SOURCES_KEY = ["public-research"] as const;
 export const PUBLIC_FEEDS_KEY = ["public-feeds"] as const;
 
@@ -176,8 +179,15 @@ export function useLostConnectors(): Connector[] {
 
 function useThisComputerConnectors(): Connector[] {
   const queries = useQueryClient();
+  const engine = useEngine();
   const mac = useQuery({ queryKey: MAC_APPS_KEY, queryFn: () => window.atlas.mac.read() });
   const route = useQuery({ queryKey: MAC_ROUTE_KEY, queryFn: () => window.atlas.mac.route() });
+  const onCloudComputer = useQuery({
+    queryKey: BROWSER_PLACE_KEY,
+    queryFn: () => engine.request("browser.health", {}),
+    select: ({ browser }) => (browser ?? "cloud_computer") === "cloud_computer",
+    ...followed("browser"),
+  });
   const vault = useQuery({ queryKey: VAULT_KEY, queryFn: () => window.atlas.obsidian.read() });
   useEffect(() => {
     const again = () => {
@@ -189,7 +199,7 @@ function useThisComputerConnectors(): Connector[] {
   }, [queries]);
   return [
     ...(mac.data ?? []).map(macTile),
-    ...(typeof route.data === "boolean" ? [routeTile(route.data)] : []),
+    ...(typeof route.data === "boolean" && onCloudComputer.data ? [routeTile(route.data)] : []),
     ...(vault.data ? [vaultTile(vault.data)] : []),
   ];
 }
