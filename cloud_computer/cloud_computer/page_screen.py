@@ -575,13 +575,11 @@ class _Lens:
         self._fitted = fit
 
     async def _let_go(self) -> None:
-        session, sight = self._session, self._sight
+        session, sight, tab, fitted = self._session, self._sight, self.tab, self._fitted
         self.tab, self._session = None, None
         if session is None:
             return
         with contextlib.suppress(Exception):
-            if self._fitted is not None:
-                await self._fit(None, session)
             if sight is not None:
                 await self._send("Page.stopScreencast", {}, session)
                 if sight.focused:
@@ -590,6 +588,9 @@ class _Lens:
                     )
             await self._send("Target.detachFromTarget", {"sessionId": session})
         self._sight, self._fitted = None, None
+        if fitted is not None and tab is not None:
+            with contextlib.suppress(Exception):
+                await self.chrome.screen.lay_out_again(tab)
 
     async def point(self, pointer: Pointer, x: float, y: float) -> None:
         pressed = _BUTTONS[pointer.button] if pointer.action in ("down", "move") else 0
