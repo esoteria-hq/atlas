@@ -56,6 +56,7 @@ def add_screen_routes(app: FastAPI, service: ScreenService, key_hash: str) -> No
     pages = PageScreens(
         service.browsers, hidden=lambda text: redact(text, service.browsers.held_fill_values())
     )
+    service.browsers.watched = pages.watched
 
     @app.post("/screen/ticket")
     async def screen_ticket(request: ScreenTicketRequest | None = None) -> Response:

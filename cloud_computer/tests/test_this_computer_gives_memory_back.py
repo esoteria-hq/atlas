@@ -1,6 +1,6 @@
 """On the user's own computer, Atlas's Chrome gives back what it isn't using: a task's Chrome
-closes once its run lets go of the browser, or after 10 idle minutes when a run never did, and its
-caches go with it."""
+closes once its run lets go of the browser unless the Screen watches it, or after 10 idle minutes,
+and its caches go with it."""
 
 import logging
 import time

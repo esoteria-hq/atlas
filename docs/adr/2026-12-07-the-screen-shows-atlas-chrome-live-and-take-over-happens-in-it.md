@@ -39,10 +39,13 @@ window, for what a picture can't show.
   closed when idle). The socket outlives each one; with none running it says `closed` and keeps the
   last picture, and frames start again when Atlas next browses. The desktop reconnects only when
   the connection drops. A ticket on this computer doesn't need a running Chrome.
-- **Watching keeps no Chrome alive.** The socket never holds the task's browser, so a run's end
-  still closes Chrome (`docs/adr/2026-12-01-atlas-chrome-gives-its-memory-back-when-its-work-ends.md`)
-  and a crashed Chrome still restarts. What keeps Chrome is what kept it before, the user holding
-  the task, and a held task is never closed to make room for another.
+- **Watching keeps Chrome for the ordinary idle time.** While at least one viewer watches the
+  task's page, its run's end doesn't close its Chrome
+  (`docs/adr/2026-12-01-atlas-chrome-gives-its-memory-back-when-its-work-ends.md`): it closes after
+  10 idle minutes, as one whose run never let go does. Take over and Hand back count as use;
+  watching alone doesn't, so a pane left open still closes Chrome 10 minutes after the last use.
+  The socket still never holds the task's browser, so a crashed Chrome still restarts, and a held
+  task is never closed to make room for another.
 - **Layout.** Watching changes nothing about Atlas's page. While the user holds it in the pane,
   the tab is laid out at the pane's size (at least 768 wide, scaled below that, pixel ratio at most
   2), so text reads as in a browser that size; that comes off before Hand back answers.
@@ -77,7 +80,8 @@ window, for what a picture can't show.
   once the user takes over.
 - **What a screencast can't show needs the window**: native select lists, autofill, permission
   prompts, file pickers. Show Atlas's Chrome is for those, and needs a screen.
-- **A run's end blanks the picture to its last frame** while the pane stays open, and says that
-  Chrome is closed until Atlas browses again.
+- **A pane left open keeps the task's Chrome** for 10 idle minutes after its run ends, and so
+  that Chrome's memory; then the picture stays at its last frame, and the pane says that Chrome
+  is closed until Atlas browses again.
 - **A field a private fill typed shows in the pictures**, as on a cloud computer's Screen; only
   copied text hides it.

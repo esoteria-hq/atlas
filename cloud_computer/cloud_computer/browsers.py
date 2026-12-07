@@ -122,6 +122,7 @@ class Browsers:
         self._idle_closing = idle_closing or IdleClosing()
         self._clock = clock or (lambda: asyncio.get_running_loop().time())
         self.in_use: Callable[[str], Awaitable[bool]] = _never
+        self.watched: Callable[[str | None], bool] = lambda _: False
         self._invalidate_new = (data / "machine-recovery.json").is_file()
         self._rep_clock = rep_clock or RepClock()
         self.cloud_exit = cloud_exit
@@ -432,9 +433,9 @@ class Browsers:
 
     async def close_idle(self) -> None:
         """Close each task browser idle past `IdleClosing`'s time, or whose run let go of it when
-        `when_its_run_ends` (a window shown once its run had ended waits for a later run's end or
-        the idle time), oldest-idle first and at most `at_most` a check; its next request reopens
-        it on its last page."""
+        `when_its_run_ends` and no one `watched` it (a window shown once its run had ended waits
+        for a later run's end or the idle time), oldest-idle first and at most `at_most` a check;
+        its next request reopens it on its last page."""
         rule = self._idle_closing
         low = rule.memory_low()
         after = rule.after_when_low if low else rule.after
@@ -442,7 +443,8 @@ class Browsers:
 
         def used_before(entry: OwnedBrowser) -> float:
             ended = not entry.turns.run_going() and not entry.shown_with_no_run
-            return now if rule.when_its_run_ends and ended else now - after
+            run_ended = rule.when_its_run_ends and ended
+            return now if run_ended and not self.watched(entry.task_id) else now - after
 
         oldest_first = sorted(
             (e for e in self._owned.values() if e.task_id and e.used <= used_before(e)),

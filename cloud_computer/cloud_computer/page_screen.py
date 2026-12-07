@@ -8,8 +8,9 @@ beside browser-use's, so pictures never queue in front of Atlas's own calls). So
 follows Chrome starting again and Atlas's tabs without the viewer's socket closing for it.
 
 A viewer only watches: it never selects the task's browser, so it never starts a Chrome, never
-keeps one from freezing or closing, and never blocks a dead one's restart
-(docs/adr/2026-12-01-atlas-chrome-gives-its-memory-back-when-its-work-ends.md).
+keeps one from freezing, and never blocks a dead one's restart. While one watches, the task's
+Chrome closes after the ordinary idle time instead of as its run ends (`watched`,
+docs/adr/2026-12-01-atlas-chrome-gives-its-memory-back-when-its-work-ends.md).
 """
 
 import asyncio
@@ -123,6 +124,10 @@ class PageScreens:
         self._tick = tick
         self._screens: dict[str | None, _PageScreen] = {}
         self._stopping: dict[str | None, asyncio.Task[None]] = {}
+
+    def watched(self, task_id: str | None) -> bool:
+        """Whether at least one viewer watches the task's page now."""
+        return task_id in self._screens
 
     async def serve(
         self, task_id: str | None, viewer: WebSocket, *, on_input: Callable[[], None]
