@@ -86,7 +86,15 @@ def test_a_comma_after_a_number_never_groups_it() -> None:
 
 
 @pytest.mark.parametrize(
-    "date", ["noticed Friday, October 09, 2026", "due 9 Oct 2026", "due 2026-10-09"]
+    "date",
+    [
+        "noticed Friday, October 09, 2026",
+        "due 9 Oct 2026",
+        "due 2026-10-09",
+        "due Oct 9th, 2026",
+        "sent 10/09/2026",
+        "due 2026/10/09",
+    ],
 )
 def test_the_year_of_a_written_date_is_not_money(date: str) -> None:
     assert checked("Renew at $2k", date) is None
@@ -101,11 +109,19 @@ def test_the_year_of_a_written_date_is_not_money(date: str) -> None:
         "issue 22222222-2222-4222-8222-22222222222A moved",
         "issue ENG-2222 moved",
         "SKU-2100 is back in stock",
+        "issue AB12-2222 moved",
+        "plan Q3-2026 is out",
     ],
 )
 def test_an_issue_id_is_not_money(source: str) -> None:
     assert unwritten_dollars("Renewal worth $2k is due", source) == ["$2k"]
     assert checked("Renewal worth $2k is due", source) is None
+
+
+@pytest.mark.parametrize("source", ["see PR #4521", "Order #4500 shipped"])
+def test_a_number_after_a_hash_is_not_money(source: str) -> None:
+    assert unwritten_dollars("Renewal worth $4.5k is due", source) == ["$4.5k"]
+    assert checked("Renew at $4.5k", f"{source}, total $4,500") == "Renew at $4.5k"
 
 
 def test_a_range_and_a_plain_amount_still_vouch() -> None:
