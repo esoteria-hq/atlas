@@ -4,7 +4,6 @@
 import csv
 import json
 import re
-from collections.abc import Iterator
 from typing import Any, cast
 
 MOST_CHARS = 70
@@ -197,23 +196,30 @@ def _unescaped(escape: re.Match[str]) -> str:
     return chr(int(code, 16)) if code else _ESCAPED.get(char, char)
 
 
-def _laid_out(value: object, key: str = "", in_rows: bool = False) -> Iterator[str]:
-    named = f"{key}: " if key else ""
-    if isinstance(value, dict):
-        for name, item in cast(dict[str, Any], value).items():
-            yield from _laid_out(item, _CAMEL.sub(" ", name))
-    elif isinstance(value, list):
-        items = cast(list[Any], value)
-        if in_rows and all(isinstance(item, str | int | float) for item in items):
-            yield "\t".join(str(item) for item in items if not isinstance(item, bool))
-        else:
-            for item in items:
-                yield from _laid_out(item, key, in_rows=True)
-    elif isinstance(value, str):
-        words = _json_laid_out(value)
-        yield f"{key}:\n{words}" if key and "\n" in words else named + words
-    elif isinstance(value, int | float) and not isinstance(value, bool):
-        yield f"{named}{value}"
+def _laid_out(value: object) -> list[str]:
+    lines: list[str] = []
+    waiting: list[tuple[object, str, bool]] = [(value, "", False)]
+    while waiting:
+        item, key, in_rows = waiting.pop()
+        if isinstance(item, dict):
+            fields = cast(dict[str, Any], item).items()
+            waiting += [(field, _CAMEL.sub(" ", name), False) for name, field in reversed(fields)]
+        elif isinstance(item, list):
+            items = cast(list[Any], item)
+            if in_rows and all(isinstance(cell, str | int | float) for cell in items):
+                lines.append("\t".join(str(cell) for cell in items if not isinstance(cell, bool)))
+            else:
+                waiting += [(cell, key, True) for cell in reversed(items)]
+        elif isinstance(item, str):
+            words = _json_laid_out(item)
+            lines.append(f"{key}:\n{words}" if key and "\n" in words else _named(key, words))
+        elif isinstance(item, int | float) and not isinstance(item, bool):
+            lines.append(_named(key, str(item)))
+    return lines
+
+
+def _named(key: str, value: str) -> str:
+    return f"{key}: {value}" if key else value
 
 
 def _money_columns_labelled(text: str) -> str:

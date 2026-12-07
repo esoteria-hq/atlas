@@ -2,6 +2,7 @@
 Atlas as its subject, or a dollar figure written nowhere in what the card came from."""
 
 import json
+from collections.abc import Callable
 
 import pytest
 
@@ -422,6 +423,21 @@ def test_a_label_for_something_else_is_not_money(source: str) -> None:
     figure = "$48k" if "48" in source else "$2k"
 
     assert unwritten_dollars(f"Renewal worth {figure} is due", source) == [figure]
+
+
+def _deep(depth: int, read: Callable[[], list[str]]) -> list[str]:
+    return _deep(depth - 1, read) if depth else read()
+
+
+@pytest.mark.parametrize("depth", [600, 1000, 5000])
+@pytest.mark.parametrize("opener", ["[", '{"a":'])
+def test_json_nested_past_any_depth_reads_as_text(opener: str, depth: int) -> None:
+    closer = "]" if opener == "[" else "}"
+    body = "Budget: 48000\n" + opener * depth + "1" + closer * depth
+    email = json.dumps({"subject": "Pilot", "body": body})
+
+    assert _deep(150, lambda: unwritten_dollars("Pilot at $48k", email)) == []
+    assert _deep(150, lambda: unwritten_dollars("Pilot at $94k", email)) == ["$94k"]
 
 
 @pytest.mark.parametrize(
