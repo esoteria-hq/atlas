@@ -111,6 +111,21 @@ the engine from inside the container with the key in the driver's environment
 .claude/skills/verify-atlas/atlas-verify.mjs restart engine'`): a stand-in key's press goes to
 Deepgram, which refuses it, and no `models/` folder appears.
 
+Room noise, a long Retry and a key's meetings (run `2026-12-07-22-52-14-35`). Room noise: pink
+noise scaled to 0.006 RMS (a quiet room), played into the virtual mic while a tapped press runs. A
+real soft word in it ("Oh." at 0.008 RMS) counts as speech, so to drive a phantom the runtime script
+answers "Oh." to every run while `/tmp/phantom` says `on`; the press then listened until 12 s after
+the tap and ended with "Tap Alt Shift Space and speak". Poll `verify capsule state` for the view
+over time. A long Retry: a tapped press of 121 s of speech whose last part is held 35 s is kept
+with "Retry dictation"; the script then takes 0.4 s per second of audio it hears (`/tmp/pace`), and
+the button is pressed through the app's DevTools port (`playwright-core`'s `connectOverCDP`, the
+capsule page's `[aria-label="Retry dictation"]`), since an xdotool click doesn't take. Seven parts
+of 15 to 17 s took about 9 s each and the capsule showed the recovered words. A key's meetings:
+with a stand-in Deepgram key and no setting, register a recording and upload a stereo WAV as
+`meeting.md` says; it was heard locally (`transcript_state` `ready`) while a Dictate press went to
+Deepgram and was refused. The engine log keeps only failed takes' lines, so log each run in the
+runtime script.
+
 ## Gotchas
 
 - The window opens on the developer's screen like the main window; a view shown stays until hidden or replaced (a notice hides itself after a few seconds).
