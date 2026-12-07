@@ -82,6 +82,7 @@ import { createTray, type TrayPorts, type TrayState, voiceItems } from "./tray";
 import { pressesTaught, readKeyChoices, readSounds, writeKeyChoices } from "./desktop-state";
 import type { Teaching } from "./listening";
 import { packageSmoke } from "./package-smoke";
+import { refuseDebugging } from "./release-debugging";
 import { installedStamp, startUpdates } from "./update-runtime";
 import { writeStoredOnQuit } from "./stored-on-quit";
 import { guardStartup } from "./startup-window";
@@ -116,7 +117,7 @@ import {
 } from "./windows";
 import { guardEveryWindow } from "./window-guards";
 
-if (!packageSmoke()) {
+if (!refuseDebugging() && !packageSmoke()) {
   const log = startLogFile();
   keepMainAlive(process, (line) => console.error(line));
   app.on("web-contents-created", (_event, contents) => logWindow(log, contents));

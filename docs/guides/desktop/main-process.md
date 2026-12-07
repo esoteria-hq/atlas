@@ -106,6 +106,9 @@ Atlas's own page (`main/app-page.ts`: the packaged `index.html`, or the dev serv
 a packaged Atlas ignores `ELECTRON_RENDERER_URL`, so it never loads another page as its own).
 Main answers a `window.atlas` call only from that page in a window's top frame (`main/answer.ts`,
 `register`): a frame inside it (a sealed page, an MCP App) or any other page is refused.
+A release started with `--remote-debugging-port` or `--remote-debugging-pipe` quits before it is
+ready (`main/release-debugging.ts`): Chromium opens either whatever the fuses say, and whoever
+holds it runs code in Atlas's page. A smoke build and development keep them for verify-atlas.
 
 ## The native helper's commands
 
