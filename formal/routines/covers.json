@@ -41,7 +41,7 @@
     },
     "atlas/store/tasks.py": {
       "claim": "4675e76b3326a3a1",
-      "stop": "fd18467ddcca2a19",
+      "stop": "2e521e4618efecc8",
       "continue_task": "c32158f4505f0e6b"
     },
     "atlas/api/task_methods.py": {
