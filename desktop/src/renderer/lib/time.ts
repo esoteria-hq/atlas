@@ -38,6 +38,16 @@ export function dayKeyIn(at: number | Date, zone: string | null | undefined): st
   return parts ? `${parts.year}-${parts.month}-${parts.day}` : dayKeyOf(at);
 }
 
+/** The hour (0 to 23) `at` falls in on the clock of `zone`, else this computer's. */
+export function hourIn(at: number | Date, zone: string | null | undefined): number {
+  const parts = zone && partsIn(at, zone, { hour: "numeric", hourCycle: "h23" });
+  return parts ? Number(parts.hour) : new Date(at).getHours();
+}
+
+/** The weekday (0 is Sunday) `at` falls on, on the clock of `zone`, else this computer's. */
+export const weekdayIn = (at: number | Date, zone: string | null | undefined): number =>
+  new Date(`${dayKeyIn(at, zone)}T00:00:00Z`).getUTCDay();
+
 /** When the day `at` falls on began, on the clock of `zone`, else this computer's. */
 export function dayStartIn(at: number | Date, zone: string | null | undefined): number {
   const [y = 0, m = 1, d = 1] = dayKeyIn(at, zone).split("-").map(Number);
