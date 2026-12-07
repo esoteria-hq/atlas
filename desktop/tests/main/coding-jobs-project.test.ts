@@ -12,6 +12,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -340,6 +341,32 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       reopen();
 
       expect(isLink(log)).toBe(false);
+    });
+
+    it("removes a ref lock a turn cut short by Atlas quitting left as Atlas starts again, however often, keeping the user's own", async () => {
+      const { home, scratch, runner, reopen, ended } = testComputer("sleep", { project: "none" });
+      const refs = join(home, PROJECT, ".git", "refs", "heads");
+      const usersOwn = join(refs, "release.lock");
+      writeFileSync(usersOwn, "");
+      await runner.handlers["coding.start"](IN_PROJECT);
+      await until(() => existsSync(join(scratch, "child.pid")));
+      // What's on disk the moment Atlas quits: this runner, unlike a quit app, goes on to end the turn.
+      const record = join(home, "Atlas", "coding-jobs", JOB, "job.json");
+      const asAtlasQuit = readFileSync(record, "utf8");
+      runner.stopAll();
+      await until(() => ended.length === 1);
+      writeFileSync(record, asAtlasQuit);
+      const left = join(refs, "main.lock");
+      writeFileSync(left, "");
+      const old = new Date(Date.now() - 60_000);
+      utimesSync(left, old, old);
+      utimesSync(usersOwn, old, old);
+
+      reopen();
+      reopen();
+
+      await until(() => !existsSync(left));
+      expect(existsSync(usersOwn)).toBe(true);
     });
 
     it("counts none of the user's commits when the side copy started on what the origin has", async () => {
