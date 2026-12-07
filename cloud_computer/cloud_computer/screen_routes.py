@@ -110,16 +110,14 @@ def _add_control_routes(app: FastAPI, service: ScreenService) -> None:
         control = service.browsers.control(task_id)
         return ControlState(holder=control.holder, epoch=control.epoch)
 
-    # A Take over, a Hand back and a closed window's hand back of one task go one at a time, so
-    # none undoes another halfway.
-    moving: defaultdict[str | None, asyncio.Lock] = defaultdict(asyncio.Lock)
+    one_move_at_a_time: defaultdict[str | None, asyncio.Lock] = defaultdict(asyncio.Lock)
 
     @app.post("/screen/take-over")
     async def take_over(request: TaskSelection | None = None) -> ControlState:
         """The user takes the mouse and keyboard: their input reaches the screen, Atlas waits.
         On the user's own computer, the task's Chrome is shown to them in a window instead."""
         task_id = request.task_id if request else None
-        async with moving[task_id]:
+        async with one_move_at_a_time[task_id]:
             control = service.browsers.control(task_id)
             if service.this_computer:
                 service.this_computer.check_screen()
@@ -142,7 +140,7 @@ def _add_control_routes(app: FastAPI, service: ScreenService) -> None:
     @app.post("/screen/hand-back")
     async def hand_back(request: HandBack | None = None) -> ControlState:
         task_id = request.task_id if request else None
-        async with moving[task_id]:
+        async with one_move_at_a_time[task_id]:
             control = await _handed_back(
                 service, task_id, checked=not (request and request.declined)
             )
@@ -151,7 +149,7 @@ def _add_control_routes(app: FastAPI, service: ScreenService) -> None:
     async def hand_back_on_close(task_id: str | None, closed: Browser) -> None:
         """The user closed `closed`'s window: Atlas holds the task again, unless a Take over since
         shows it in another or a Hand back already gave it back."""
-        async with moving[task_id]:
+        async with one_move_at_a_time[task_id]:
             control = service.browsers.control(task_id)
             if control.holder != "rep" or not service.browsers.showing(task_id, closed):
                 return
@@ -202,7 +200,7 @@ def _window_closed_by_the_user(service: ScreenService, task_id: str | None) -> b
     """On the user's own computer, a window the user closed left no page to check or read, and no
     Chrome to start again for it: its sign-ins were written back as they changed
     (`Browsers.keep_saving_sign_ins`)."""
-    return service.this_computer is not None and not service.browsers.running(task_id)
+    return service.this_computer is not None and service.browsers.window_closed(task_id)
 
 
 async def _holds_no_private_field(service: ScreenService, owner: OwnedBrowser) -> None:

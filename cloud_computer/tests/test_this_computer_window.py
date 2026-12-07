@@ -21,6 +21,7 @@ import websockets
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
+import cloud_computer.screen_routes as screen_routes
 from cloud_computer.browsers import Browsers
 from cloud_computer.chrome import ATLAS_TABS, find_chrome
 from cloud_computer.contracts_base import task_digest
@@ -241,6 +242,67 @@ def test_a_take_over_pressed_while_a_closed_window_is_handed_back_leaves_the_use
         assert chrome_is_running(data_dir, "here"), "The new Take over shows no window."
 
 
+def held_close_hand_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> tuple[threading.Event, threading.Event, threading.Event]:
+    """Each closed window's hand back, held once heard (the first event) until the test lets it
+    go (the second); the third once it ended."""
+    closed, let_go, handed = threading.Event(), threading.Event(), threading.Event()
+    when_closed = Browsers._hand_back_when_closed  # pyright: ignore[reportPrivateUsage] - the test holds the closed window's hand back back
+
+    def late(browsers: Browsers, browser: Any, task_id: str | None) -> None:
+        handing = browsers.hand_back_on_close
+        assert handing is not None
+
+        async def held(*heard: Any) -> None:
+            closed.set()
+            await asyncio.to_thread(let_go.wait, 60)
+            try:
+                await handing(*heard)
+            finally:
+                handed.set()
+
+        browsers.hand_back_on_close = held
+        try:
+            when_closed(browsers, browser, task_id)
+        finally:
+            browsers.hand_back_on_close = handing
+
+    monkeypatch.setattr(Browsers, "_hand_back_when_closed", late)
+    return closed, let_go, handed
+
+
+def test_a_hand_back_after_the_user_closed_the_window_checks_no_page_though_chrome_still_runs(
+    data_dir: Path,
+    pages: str,
+    recording_chrome: Path,
+    a_screen: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    checked: list[str | None] = []
+    check = screen_routes._holds_no_private_field  # pyright: ignore[reportPrivateUsage] - the test counts the page checks
+
+    async def counted(service: Any, owner: Any) -> None:
+        checked.append(owner.task_id)
+        await check(service, owner)
+
+    monkeypatch.setattr(screen_routes, "_holds_no_private_field", counted)
+    closed, let_go, handed = held_close_hand_back(monkeypatch)
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        assert navigate(service, f"{pages}/pricing.html").status_code == 200
+        assert service.post("/screen/take-over", json={"task_id": "here"}).status_code == 200
+        close_the_window_as_the_user_does(data_dir, "here")
+        assert closed.wait(30), "The closed window was never heard."
+
+        handing_back = service.post("/screen/hand-back", json={"task_id": "here"})
+        let_go.set()
+        assert handed.wait(60), "The closed window's hand back never ended."
+
+        assert handing_back.status_code == 200, handing_back.text
+        assert holder(service, "here") == "atlas"
+    assert checked == [], "The Hand back checked the page of a window the user closed."
+
+
 @pytest.mark.parametrize(
     "close_the_window",
     [close_the_window_as_the_user_does, quit_chrome_as_its_last_window_closes],
@@ -253,28 +315,7 @@ def test_a_closed_windows_hand_back_heard_after_a_new_take_over_leaves_that_wind
     monkeypatch: pytest.MonkeyPatch,
     close_the_window: Callable[[Path, str], None],
 ) -> None:
-    closed, let_go, handed = threading.Event(), threading.Event(), threading.Event()
-    when_closed = Browsers._hand_back_when_closed  # pyright: ignore[reportPrivateUsage] - the test holds the closed window's hand back back
-
-    def late(browsers: Browsers, browser: Any, task_id: str | None) -> None:
-        handing = browsers.hand_back_on_close
-        assert handing is not None
-
-        async def after_the_take_over(*heard: Any) -> None:
-            closed.set()
-            await asyncio.to_thread(let_go.wait, 60)
-            try:
-                await handing(*heard)
-            finally:
-                handed.set()
-
-        browsers.hand_back_on_close = after_the_take_over
-        try:
-            when_closed(browsers, browser, task_id)
-        finally:
-            browsers.hand_back_on_close = handing
-
-    monkeypatch.setattr(Browsers, "_hand_back_when_closed", late)
+    closed, let_go, handed = held_close_hand_back(monkeypatch)
     with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
         assert navigate(service, f"{pages}/pricing.html").status_code == 200
         assert service.post("/screen/take-over", json={"task_id": "here"}).status_code == 200

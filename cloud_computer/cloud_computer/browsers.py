@@ -57,8 +57,7 @@ class OwnedBrowser:
     frozen: bool = False
     freeze_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     shown: bool = False
-    # The user closed the shown window: a Take over starts it again though Chrome still runs.
-    window_closed: bool = False
+    closed_by_the_user: bool = False
     form_waits_until: float = 0.0
 
     async def wait_unfrozen(self) -> None:
@@ -270,13 +269,13 @@ class Browsers:
                 await self._room()
                 self._owned[task_id] = await self._new(task_id)
                 return
-            if entry.shown and entry.browser.running and not entry.window_closed:
+            if entry.shown and entry.browser.running and not entry.closed_by_the_user:
                 return
             await entry.thawed_for_closing()
             async with entry.mutex:
                 await self._close_on_its_page(entry, task_id)
                 entry.browser = self._browser(task_id, entry.display, self._place(), shown=True)
-                entry.shown, entry.frozen, entry.window_closed = True, False, False
+                entry.shown, entry.frozen, entry.closed_by_the_user = True, False, False
                 try:
                     await self._start(entry.browser)
                     entry.browser.invalidate()
@@ -299,7 +298,7 @@ class Browsers:
 
         def closed() -> None:
             if (entry := self._owned.get(task_id)) is not None and entry.browser is browser:
-                entry.window_closed = True
+                entry.closed_by_the_user = True
             task = asyncio.get_running_loop().create_task(hand_back())
             self._handing_back.add(task)
             task.add_done_callback(self._handing_back.discard)
@@ -484,6 +483,14 @@ class Browsers:
         another in its place."""
         entry = self._owned.get(task_id)
         return entry is not None and entry.shown and entry.browser is browser
+
+    def window_closed(self, task_id: str | None) -> bool:
+        """Whether the task has no shown window the user left open: its Chrome quit or never
+        started, or the user closed the window while Chrome runs on (a Mac)."""
+        entry = self._owned.get(task_id)
+        if entry is None or not entry.browser.running:
+            return True
+        return entry.shown and entry.closed_by_the_user
 
     def running(self, task_id: str | None) -> bool:
         """Whether the task's Chrome is running now; never starts one."""
