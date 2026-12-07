@@ -110,7 +110,6 @@ class Browsers:
         and runs headless, except in a window the user asked to see (`show`, `hide`)."""
         self._data, self._chrome = data, chrome
         self._headless = headless or this_computer is not None
-        self._shows_held = this_computer is not None
         self._this_computer = this_computer
         self._user_agent = reduced_user_agent(find_chrome(chrome)) if this_computer else None
         self._signer = signer
@@ -321,6 +320,37 @@ class Browsers:
                 raise
             self._hand_back_when_closed(entry.browser, task_id)
 
+    async def hold(self, task_id: str | None, *, window: bool) -> None:
+        """On the user's own computer, once the user took the task over: its Chrome runs, started
+        on its last page if it had closed or died, and thawed, so the Screen shows it and takes the
+        user's input. A running Chrome is left as it is, so a form keeps what Atlas typed, and so
+        is a window shown to watch. With `window`, it is shown as `show` shows it."""
+        if self._this_computer is None:
+            return
+        if window:
+            await self.show(task_id)
+            return
+        async with self._between_steps(task_id) as entry:
+            if task_id and self.leases.deleted(task_id):
+                raise BrowserRefusal("This task was deleted; its display cannot be recreated.")
+            if entry is None:
+                await self._room()
+                self._owned[task_id] = await self._new(task_id)
+                return
+            entry.used = self._clock()
+            if entry.browser.running and not entry.closed_by_the_user:
+                await entry.wait_unfrozen()
+                return
+            await self._close_on_its_page(entry, task_id)
+            entry.browser = self._browser(task_id, entry.display, self._place())
+            entry.shown, entry.frozen, entry.closed_by_the_user = False, False, False
+            try:
+                await self._start(entry.browser)
+                entry.browser.invalidate()
+            except BaseException:
+                await finish_cleanup(entry.browser.close())
+                raise
+
     def _hand_back_when_closed(self, browser: Browser, task_id: str | None) -> None:
         handing_back = self.hand_back_on_close
         if handing_back is None:
@@ -340,6 +370,24 @@ class Browsers:
             task.add_done_callback(self._handing_back.discard)
 
         browser.when_window_closed(closed)
+
+    def chrome_of(self, task_id: str | None) -> Browser | None:
+        """The task's Chrome while it runs, for a viewer: never starts, thaws or keeps one."""
+        entry = self._owned.get(task_id)
+        return entry.browser if entry is not None and entry.browser.running else None
+
+    def shown(self, task_id: str | None) -> bool:
+        """Whether the task's Chrome is open in a window of its own."""
+        entry = self._owned.get(task_id)
+        return entry is not None and entry.shown
+
+    async def viewer_arrived(self, task_id: str | None) -> None:
+        """Someone began watching the task's Chrome: its pages thaw for a first picture, and freeze
+        again `freeze_after` later if nothing else uses them."""
+        if entry := self._owned.get(task_id):
+            entry.used = self._clock()
+            with contextlib.suppress(Exception):
+                await entry.wait_unfrozen()
 
     async def hide(self, task_id: str | None) -> None:
         """On the user's own computer, as the user hands the task back or closes the window they
@@ -497,7 +545,7 @@ class Browsers:
             e
             for e in self._owned.values()
             if not e.requests
-            and not (e.shown and e.control.holder == "rep")
+            and not (e.control.holder == "rep" and (e.shown or self._this_computer is not None))
             and e.form_waits_until <= self._clock()
             and (
                 e.control.holder == "rep"
@@ -614,7 +662,6 @@ class Browsers:
                 desktop=self._desktop,
                 launch=lambda app: self._launch(owner, app),
             )
-        shown = self._shows_held and (shown or control.holder == "rep")
         browser = self._browser(task_id, display, self._place(), shown=shown)
         try:
             if display:

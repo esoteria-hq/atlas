@@ -1,6 +1,7 @@
 """Atlas's Chrome on the user's own computer (`serve --this-computer`): headless, saying no
 "Headless" in its user agent, browsing only public sites (and private ones when allowed), and
-serving only the browser's routes. Its window shown to the user: test_this_computer_window."""
+serving only the browser's routes. Taken over in the Screen as it runs; its window shown to the
+user: test_this_computer_window."""
 
 import asyncio
 from pathlib import Path
@@ -36,6 +37,7 @@ def on_this_computer(
     *,
     proxy: BrowserProxy | None = None,
     chrome: Path | None = None,
+    browser_limit: int = 4,
 ) -> TestClient:
     app = create_app(
         data_dir=data_dir,
@@ -44,6 +46,7 @@ def on_this_computer(
         chrome=chrome,
         give_up_after=PRODUCTION_BUDGET,
         browser_proxy=proxy,
+        browser_limit=browser_limit,
     )
     return TestClient(app, headers={"Authorization": f"Bearer {KEY}"})
 

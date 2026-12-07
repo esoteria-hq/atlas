@@ -141,11 +141,13 @@ def _add_control_routes(app: FastAPI, service: ScreenService) -> None:
     @app.post("/screen/take-over")
     async def take_over(request: TakeOver | None = None) -> ControlState:
         """The user takes the mouse and keyboard: their input reaches the screen, Atlas waits.
-        On the user's own computer, the task's Chrome is shown to them in a window instead."""
+        On the user's own computer it reaches the page the Screen shows, and with `window` the
+        task's Chrome opens in a window of its own too."""
         task_id = request.task_id if request else None
+        window = request is not None and request.window
         async with one_move_at_a_time[task_id]:
             control = service.browsers.control(task_id)
-            if service.this_computer:
+            if service.this_computer and window:
                 service.this_computer.check_screen()
             hold = await service.site_holds.take_over(
                 task_id, service.browsers.page_url(task_id), once_held=control.interrupt
@@ -153,7 +155,7 @@ def _add_control_routes(app: FastAPI, service: ScreenService) -> None:
             try:
                 await service.teaching.stop_task(task_id, "Private Take over stopped teaching.")
                 await control.take_over_safely()
-                await _shown_to_the_user(service, task_id, control)
+                await _held_by_the_user(service, task_id, control, window=window)
             except BaseException:
                 service.site_holds.release(hold)
                 raise
@@ -201,9 +203,11 @@ async def _handed_back(service: ScreenService, task_id: str | None, *, checked: 
     return control
 
 
-async def _shown_to_the_user(service: ScreenService, task_id: str | None, control: Control) -> None:
+async def _held_by_the_user(
+    service: ScreenService, task_id: str | None, control: Control, *, window: bool
+) -> None:
     try:
-        await service.browsers.show(task_id)
+        await service.browsers.hold(task_id, window=window)
     except BaseException:
         await control.hand_back_safely()
         raise

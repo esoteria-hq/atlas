@@ -130,6 +130,7 @@ class Browser:
         own_downloads = downloads is None
         self.downloads, named = downloads or (data_dir / "downloads", "downloads")
         self.work = data_dir / "work" if own_downloads else None
+        self._shown = not headless
         self._chrome = Chrome(
             data_dir / "browser-profile",
             headless=headless,
@@ -275,6 +276,43 @@ class Browser:
                 session, NavigateToUrlEvent(url=url, event_timeout=self._give_up_after)
             )
             self._last_url = url
+        if self._shown and (focus := session.agent_focus_target_id):
+            # Chrome can open its window on another tab than the one browser-use works in.
+            await session.cdp_client.send.Target.activateTarget(params={"targetId": focus})
+
+    @property
+    def devtools_socket(self) -> str:
+        """Chrome's browser-wide remote-control socket ("" before it starts), for a second
+        connection beside browser-use's own."""
+        return self._chrome.browser_socket
+
+    @property
+    def front_tab(self) -> str | None:
+        """The tab Atlas works in; None before Chrome starts."""
+        return self._session.agent_focus_target_id if self._session else None
+
+    @property
+    def layout(self) -> tuple[int, int, float] | None:
+        """The width, height and pixel ratio browser-use lays Atlas's pages out at, None when the
+        page takes the window's own size."""
+        profile = self._session.browser_profile if self._session else None
+        if profile is None or profile.no_viewport or profile.viewport is None:
+            return None
+        viewport = profile.viewport
+        return viewport.width, viewport.height, profile.device_scale_factor or 1.0
+
+    async def bring_to_front(self, target_id: str) -> None:
+        """Atlas works in tab `target_id` from now on, unless it is parked, gone or already
+        Atlas's."""
+        session = self._session
+        if (
+            session is None
+            or target_id == session.agent_focus_target_id
+            or target_id in self._parking.targets
+            or target_id not in {target for target, _ in await self._open_tabs()}
+        ):
+            return
+        await self._dispatched(session, SwitchTabEvent(target_id=target_id))
 
     def when_window_closed(self, told: Callable[[], None]) -> None:
         """Tell `told` once the user closes this started Chrome's window: its last tab closes
