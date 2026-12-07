@@ -18,7 +18,7 @@ _DOLLARS = re.compile(r"\$\s?(?P<digits>\d[\d,]*(?:\.\d+)?)\s?(?P<scale>[kKmMbB]
 _FIGURE = re.compile(
     r"(?P<sign>\$|\bUSD\s?)?(?<![\w.:])(?P<digits>\d+(?:,\d{3})*(?:\.\d+)?)"
     r"\s?(?P<scale>[kKmMbB](?![a-zA-Z]))?"
-    r"(?P<word>\s?(?:dollars|USD)\b)?(?![\w:])"
+    r"(?P<word>\s?(?i:dollars|usd)\b)?(?![\w:])"
 )
 _SCALE = {"k": 1_000, "m": 1_000_000, "b": 1_000_000_000}
 _DATE = re.compile(
