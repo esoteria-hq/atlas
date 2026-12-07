@@ -16,7 +16,7 @@ _MACHINE = re.compile(
 )
 _DOLLARS = re.compile(r"\$\s?(?P<digits>\d[\d,]*(?:\.\d+)?)\s?(?P<scale>[kKmMbB])?\b")
 _FIGURE = re.compile(
-    r"(?P<sign>\$|\bUSD\s?)?(?<![\w.:])(?P<digits>\d+(?:,\d{3})*(?:\.\d+)?)"
+    r"(?P<sign>\$\s?|\bUSD\s?)?(?<![\w.:])(?P<digits>\d+(?:,\d{3})*(?:\.\d+)?)"
     r"\s?(?P<scale>[kKmMbB](?![a-zA-Z]))?"
     r"(?P<word>\s?(?i:dollars|usd)\b)?(?![\w:])"
 )
@@ -31,6 +31,19 @@ _DATE = re.compile(
 _ID = re.compile(
     r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\b[a-z][a-z0-9]*-\d+|#\d+", re.IGNORECASE
 )
+_WEB = re.compile(
+    r"(?:https?://|www\.|(?<![\w.-])[\w.-]+\.[a-z]{2,}/)[^\s\"',?#{}\[\]]*"
+    r"(?:[?#][^\s\"'{}\[\]]*)?",
+    re.IGNORECASE,
+)
+_YEAR_OR_TIME = re.compile(r"(?:19|20)\d\d|\d{10,}(?:\.\d+)?")
+_LABEL = re.compile(
+    r"(?<![a-z0-9])(?:amount|arr|balance|budget|cost|deal|fee|mrr|payment|price|revenue|subtotal"
+    r"|total|value)s?(?![a-z])[a-z_ ()]*?\\?\"?\s*(?:[:=|\t-]|\b(?:is|of)\b)\s*\\?\"?$",
+    re.IGNORECASE,
+)
+_LABEL_REACH = 30
+_WORD_NEXT = re.compile(r" +[a-z]", re.IGNORECASE)
 
 
 def source_of(summary: str, payload: object, chat: str) -> str:
@@ -104,14 +117,24 @@ def _amount(found: re.Match[str]) -> tuple[float, float]:
 
 
 def _figures(source: str) -> list[float]:
+    unescaped = source.replace("\\n", "\n").replace("\\r", "\r").replace("\\t", "\t")
+    text = _ID.sub(" ", _DATE.sub(" ", _WEB.sub(" ", unescaped)))
     figures: list[float] = []
-    for found in _FIGURE.finditer(_ID.sub(" ", _DATE.sub(" ", source))):
-        digits = found.group("digits")
-        money = found.group("sign") or found.group("scale") or found.group("word") or "," in digits
-        value = float(digits.replace(",", ""))
-        if money or value >= 1000:
-            figures.append(_amount(found)[0])
+    for found in _FIGURE.finditer(text):
+        value = _amount(found)[0]
+        money = found.group("sign") or found.group("scale") or found.group("word")
+        if money or "," in found.group("digits") or _bare_amount(value, found, text):
+            figures.append(value)
     return figures
+
+
+def _bare_amount(value: float, found: re.Match[str], text: str) -> bool:
+    if value < 1000:
+        return False
+    if not _YEAR_OR_TIME.fullmatch(found.group("digits")):
+        return True
+    labelled = _LABEL.search(text, max(0, found.start() - _LABEL_REACH), found.start())
+    return bool(labelled) and not _WORD_NEXT.match(text, found.end())
 
 
 def _same(written: tuple[float, float], figure: float) -> bool:

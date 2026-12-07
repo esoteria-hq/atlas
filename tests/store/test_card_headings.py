@@ -1,6 +1,8 @@
 """A card's heading as Atlas wrote it is kept tidied, or refused: never an address, a machine word,
 Atlas as its subject, or a dollar figure written nowhere in what the card came from."""
 
+import json
+
 import pytest
 
 from atlas.store.card_headings import (
@@ -122,6 +124,175 @@ def test_an_issue_id_is_not_money(source: str) -> None:
 def test_a_number_after_a_hash_is_not_money(source: str) -> None:
     assert unwritten_dollars("Renewal worth $4.5k is due", source) == ["$4.5k"]
     assert checked("Renew at $4.5k", f"{source}, total $4,500") == "Renew at $4.5k"
+
+
+@pytest.mark.parametrize(
+    "source",
+    ["the 2026 renewal", "Q4 2026 numbers", "signed in 2025", "FY2026 plan", "Budget 2026 review"],
+)
+def test_a_bare_year_is_not_money(source: str) -> None:
+    assert unwritten_dollars("Renewal worth $2k is due", source) == ["$2k"]
+    assert checked("Renew at $2.0k", source) is None
+    assert checked("Renew at $48k", f"{source}, amount: 48000") == "Renew at $48k"
+
+
+@pytest.mark.parametrize(
+    "source", ["amount: 2000", "budget: 2,000", "the price is 2000", "total 2000 USD", "$2000"]
+)
+def test_an_amount_in_the_years_still_vouches(source: str) -> None:
+    assert checked("Renew at $2k", source) == "Renew at $2k"
+
+
+@pytest.mark.parametrize(
+    "source", ["see https://acme.com/orders/48213/view", "see www.acme.com/orders/48213"]
+)
+def test_a_number_in_a_web_address_is_not_money(source: str) -> None:
+    assert unwritten_dollars("The $48k order shipped", source) == ["$48k"]
+    assert checked("Ship the $48k order", f"{source} amount: 48000") == "Ship the $48k order"
+
+
+@pytest.mark.parametrize(
+    ("source", "figure"),
+    [
+        ("see https://acme.com/orders?ids=48213,48214", "$48,214"),
+        ("see https://acme.com/orders#rows=1,48213", "$48k"),
+    ],
+)
+def test_a_number_after_a_comma_in_a_web_address_is_not_money(source: str, figure: str) -> None:
+    assert unwritten_dollars(f"Ship the order worth {figure}", source) == [figure]
+
+
+def test_an_amount_in_the_cell_after_a_link_still_vouches() -> None:
+    sheet = (
+        "Sheet: Pipeline\nDeal,Link,Amount\n"
+        "Acme,https://crm.acme.com/d/1,12500\nGlobex,https://crm.acme.com/d/2,48000"
+    )
+
+    for source in (sheet, json.dumps({"name": "Pipeline.xlsx", "text": sheet})):
+        assert unwritten_dollars("Renewals worth $12,500 and $48k", source) == []
+    assert unwritten_dollars("Renewal worth $950", "Link,Amount\nhttps://x.io/deal/77,$950") == []
+
+
+@pytest.mark.parametrize(
+    ("body", "figure"),
+    [
+        ("Details: https://acme.com/r/1\n$2,000 for the renewal", "$2,000"),
+        ("Hi Sam,\nTotal due: 2000\nThanks", "$2,000"),
+        ("Invoice 77\nAmount: 1999", "$1,999"),
+    ],
+)
+def test_an_amount_on_its_own_line_of_a_tool_result_still_vouches(body: str, figure: str) -> None:
+    source = json.dumps({"thread_id": "t1", "messages": [{"from": "sam@acme.com", "body": body}]})
+
+    assert unwritten_dollars(f"Renewal worth {figure} is due", source) == []
+    assert unwritten_dollars("Renewal worth $3k is due", source) == ["$3k"]
+
+
+def test_a_timestamp_is_not_money() -> None:
+    assert unwritten_dollars("Close the $1.8b deal", "ts 1791558000") == ["$1.8b"]
+    assert checked("Close the $1.8b deal", "ts 1791558000, value $1.8b") == ("Close the $1.8b deal")
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        {"amount": 2000},
+        {"amount": "2000"},
+        {"properties": {"amount": "2000.00"}},
+        {"text": json.dumps({"amount": "2000"})},
+    ],
+)
+def test_an_amount_in_a_tool_result_still_vouches(result: object) -> None:
+    source = json.dumps(result)
+
+    assert unwritten_dollars("Renewal worth $2,000", source) == []
+    assert unwritten_dollars("Renewal worth $48k", json.dumps({"amount": 48000})) == []
+    assert unwritten_dollars("Renewal worth $3k", source) == ["$3k"]
+
+
+def test_a_year_in_a_tool_result_is_not_money() -> None:
+    source = json.dumps({"dealname": "2026 Renewal", "closedate": "2026", "amount": "500"})
+
+    assert unwritten_dollars("Renewal worth $2k", source) == ["$2k"]
+
+
+def test_a_space_after_the_dollar_sign_still_vouches() -> None:
+    assert unwritten_dollars("Renewal worth $2,000", "Renewal at $ 2000") == []
+    assert unwritten_dollars("Renewal worth $3,000", "Renewal at $ 2000") == ["$3,000"]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "Amount:      2000",
+        "amount\t2000",
+        "| Amount | 2000 |",
+        "amount - 2000",
+        "Total due: 2000",
+        "Amount (USD): 2000",
+        "amount_usd: 2000",
+        "ARR: 2000",
+        "MRR = 2000",
+        "Revenue: 2000",
+        "Balance: 2000",
+        "Payment: 2000",
+        "Subtotal: 2000",
+        "amounts: 2000",
+    ],
+)
+def test_a_labelled_amount_in_the_years_vouches(source: str) -> None:
+    assert unwritten_dollars("Renewal worth $2k is due", source) == []
+    assert unwritten_dollars("Renewal worth $3k is due", source) == ["$3k"]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "Deal: 2026 Renewal - Acme",
+        "Deal - 2026 renewal",
+        "Arrival: 2026",
+        "Feedback: 2026",
+        "amount: 5\nclose date: 2026",
+    ],
+)
+def test_a_year_that_starts_a_name_or_follows_another_word_is_not_money(source: str) -> None:
+    assert unwritten_dollars("Renewal worth $2k is due", source) == ["$2k"]
+
+
+def test_a_labelled_year_with_the_next_line_still_vouches() -> None:
+    source = "amount: 2000\nstage: closed won"
+
+    assert unwritten_dollars("Renewal worth $2k is due", source) == []
+
+
+def test_the_first_year_of_a_range_is_not_a_label_for_the_second() -> None:
+    assert unwritten_dollars("Budget worth $2k", "Budget 2025-2026") == ["$2k"]
+
+
+@pytest.mark.parametrize(
+    "source", ["see acme.com/orders/48213", "docs at app.acme.io/deals/48213/view"]
+)
+def test_a_number_in_a_web_address_without_a_scheme_is_not_money(source: str) -> None:
+    assert unwritten_dollars("The $48k order shipped", source) == ["$48k"]
+    assert unwritten_dollars("The $48k order shipped", f"{source}, amount: 48000") == []
+
+
+@pytest.mark.parametrize("link", ["https://acme.com/i/1", "www.acme.com/i/1", "acme.com/i/1"])
+def test_an_amount_after_a_web_address_in_compact_json_still_vouches(link: str) -> None:
+    compact = json.dumps({"link": link, "total": "12500"}, separators=(",", ":"))
+    source = json.dumps({"content": compact})
+
+    assert unwritten_dollars("Renewal worth $12,500", source) == []
+    assert unwritten_dollars("Renewal worth $13,500", source) == ["$13,500"]
+
+
+@pytest.mark.parametrize(
+    "source", ["e.g. 3.5k a seat", "priced at 3.5k/seat", "renews at 1,200.00/yr"]
+)
+def test_prose_with_dots_and_slashes_still_vouches(source: str) -> None:
+    figure = "$1,200" if "1,200" in source else "$3.5k"
+
+    assert unwritten_dollars(f"Renew at {figure}", source) == []
 
 
 def test_a_range_and_a_plain_amount_still_vouch() -> None:
