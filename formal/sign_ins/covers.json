@@ -1,5 +1,5 @@
 {
-  "sync": "0eef60a56adde9c0191ca4423b0cd6b5b1ace388",
+  "sync": "62f9e7abf9579242d836692e10f7045655494d3d",
   "skill": "formal-sign-ins",
   "covers": {
     "atlas/api/secure_forms.py": {
@@ -8,7 +8,7 @@
       "dismiss": "24c41b5502ab2eaa",
       "end_waiting": "c7c4c5c8f7018a48",
       "on_screen": "ed8d91722ff43e66",
-      "_on_screen": "33fd007a7f66e231",
+      "_on_screen": "be86badb992c8975",
       "_answering": "81e0ee949300a13d",
       "_waiting": "ec9f51f8b0c017f8",
       "_settled": "b17adc9d920631a5",
@@ -38,7 +38,7 @@
       "secure_form_remap": "3fe52761ff8a5384"
     },
     "atlas/api/screen_control.py": {
-      "take_over": "3b95062872d565af",
+      "take_over": "22e04cea4688e849",
       "hand_back": "27979497a082af19",
       "_handed_back": "84da07ae015a742c",
       "hand_back_closed_windows": "7e50873868eec6c6"
