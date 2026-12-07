@@ -187,7 +187,6 @@ function matches<T extends Fields>(value: unknown, template: T): value is T {
     Object.keys(template).every((key) => typeof value[key] === "string")
   );
 }
-/** `initial` with the user's changed fields in place of its own. */
 function withChanges<T extends Fields>(initial: T, changed: unknown): T {
   if (!isRecord(initial) || !isRecord(changed))
     return matches(changed, initial) ? changed : initial;

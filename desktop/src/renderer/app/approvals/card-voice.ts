@@ -81,8 +81,7 @@ export function useCardVoice(
   const [editing, setEditing] = useState(() => (restored.snapshot?.fields ?? null) !== null);
   const [takenOff, setTakenOff] = useState<readonly number[]>(() => restored.snapshot?.files ?? []);
   const edited = editing || takenOff.length > 0;
-  // The version the user's edits stand on; at launch, the one their saved edits were made on.
-  const [base, setBase] = useState<ApprovalCard>(() => {
+  const [editsOn, setEditsOn] = useState<ApprovalCard>(() => {
     const saved = restored.snapshot?.revision ?? currentRevision;
     return saved < currentRevision ? { ...currentCard, content_revision: saved } : currentCard;
   });
@@ -94,32 +93,32 @@ export function useCardVoice(
     draft.current = { ...draft.current, snapshot: null };
     setAdopting(revised.content_revision ?? 1);
   };
-  const baseRevision = base.content_revision ?? 1;
+  const editsOnRevision = editsOn.content_revision ?? 1;
   const {
     revision,
     revise: reviseAsShown,
     undo,
     forget,
-  } = useRevision(currentCard.id, baseRevision, onRevised);
+  } = useRevision(currentCard.id, editsOnRevision, onRevised);
   if (adopting !== null && currentRevision >= adopting) {
     setAdopting(null);
     setEditing(false);
     setTakenOff([]);
-    setBase(currentCard);
+    setEditsOn(currentCard);
     setUpdatedFrom(null);
   } else if (
     adopting === null &&
     !(edited && revision?.working) &&
-    currentRevision !== baseRevision
+    currentRevision !== editsOnRevision
   ) {
-    setBase(currentCard);
+    setEditsOn(currentCard);
     if (edited && currentCard.status === "pending") {
-      setUpdatedFrom(updatedFrom ?? base);
-      setTakenOff(filesMoved(base, currentCard, takenOff));
+      setUpdatedFrom(updatedFrom ?? editsOn);
+      setTakenOff(filesMoved(editsOn, currentCard, takenOff));
     }
   }
   if (updatedFrom !== null && !edited) setUpdatedFrom(null);
-  const shown = currentRevision === baseRevision ? currentCard : base;
+  const shown = currentRevision === editsOnRevision ? currentCard : editsOn;
   const card = currentCard.status === "pending" ? (heard?.reviewedCard ?? shown) : currentCard;
   const [asking, setAsking] = useState(false);
   const waiting = takesVoice(card);
