@@ -1,6 +1,7 @@
 """Show Atlas's Chrome and Hand back restart the task's Chrome between a window and headless:
 the tab's form and scroll come along, never a password or what a private fill typed, and Hand
-back starts it headless again at once."""
+back starts it headless again at once. A Chrome the idle check closed starts again with its form
+the same way."""
 
 import json
 from pathlib import Path
@@ -20,18 +21,26 @@ from tests.test_this_computer_window import (
 )
 
 
-def type_in(service: TestClient, snapshot: str, name: str, text: str) -> None:
+def type_in(
+    service: TestClient,
+    snapshot: str,
+    name: str,
+    text: str,
+    asker: dict[str, object] | dict[str, str] = TASK,
+) -> None:
     typed = service.post(
-        "/browser/type", json={**TASK, "ref": ref(snapshot, "textbox", name), "text": text}
+        "/browser/type", json={**asker, "ref": ref(snapshot, "textbox", name), "text": text}
     )
     assert typed.status_code == 200, typed.text
 
 
-def users_own_typing(data_dir: Path, field: str, text: str, *, visible: bool = False) -> None:
+def users_own_typing(
+    data_dir: Path, field: str, text: str, *, visible: bool = False, task_id: str = "here"
+) -> None:
     """The user types `text` into the field with id `field` of the task's page."""
     typed = in_the_page(
         data_dir,
-        "here",
+        task_id,
         f"""(() => {{
             const field = document.getElementById({json.dumps(field)});
             field.value = {json.dumps(text)};
@@ -155,3 +164,89 @@ def test_show_atlas_chrome_leaves_what_a_private_fill_typed_behind(
             visible=True,
         )
         assert in_the_window == ["Call Lee on Monday", ""]
+
+
+def closed_by_the_idle_check(
+    service: TestClient, checks: Checks, data_dir: Path, asker: dict[str, object]
+) -> None:
+    assert service.post("/browser/release", json=asker).status_code == 200
+    checks.run()
+    task_id = str(asker["task_id"])
+    assert not chrome_is_running(data_dir, task_id), "The idle check left the task's Chrome open."
+
+
+def test_a_form_left_when_the_idle_check_closed_its_chrome_is_back_for_the_next_message(
+    data_dir: Path, pages: str
+) -> None:
+    done, checks = task("done"), Checks()
+    with with_runs_ending(data_dir, Machine(), checks) as service:
+        opened = service.post("/browser/navigate", json={**done, "url": f"{pages}/form.html"})
+        assert opened.status_code == 200, opened.text
+        type_in(service, opened.json()["snapshot"], "Name", "Dana", done)
+        closed_by_the_idle_check(service, checks, data_dir, done)
+
+        again = service.post("/browser/snapshot", json=done)
+
+        assert again.status_code == 200, again.text
+        assert '"Name" = "Dana"' in again.json()["snapshot"], again.text
+
+
+def test_a_password_stays_behind_when_the_idle_check_closes_its_chrome(
+    data_dir: Path, pages: str
+) -> None:
+    done, checks = task("done"), Checks()
+    with with_runs_ending(data_dir, Machine(), checks) as service:
+        opened = service.post(
+            "/browser/navigate", json={**done, "url": f"{pages}/private-login.html"}
+        )
+        assert opened.status_code == 200, opened.text
+        type_in(service, opened.json()["snapshot"], "Email", "lee@acme.com", done)
+        users_own_typing(data_dir, "password", "typed-by-the-user-4417", task_id="done")
+        closed_by_the_idle_check(service, checks, data_dir, done)
+
+        assert service.post("/browser/snapshot", json=done).status_code == 200
+        started_again = in_the_page(
+            data_dir,
+            "done",
+            "[document.getElementById('email').value, document.getElementById('password').value]",
+        )
+        assert started_again == ["lee@acme.com", ""]
+
+
+def test_what_a_private_fill_typed_stays_behind_when_the_idle_check_closes_its_chrome(
+    data_dir: Path, pages: str
+) -> None:
+    done, checks = task("done"), Checks()
+    with with_runs_ending(data_dir, Machine(), checks) as service:
+        opened = service.post(
+            "/browser/navigate", json={**done, "url": f"{pages}/private-kinds.html"}
+        )
+        assert opened.status_code == 200, opened.text
+        type_in(service, opened.json()["snapshot"], "Notes", "Call Lee on Monday", done)
+        filled = service.post(
+            "/browser/fill-private",
+            json={
+                **done,
+                "origin": pages,
+                "fields": [
+                    {
+                        "id": "query",
+                        "kind": "plain",
+                        "target": {"label": "Search"},
+                        "value": "acme-4417",
+                    }
+                ],
+                "submit_after_fill": False,
+            },
+        )
+        assert filled.status_code == 200, filled.text
+        assert [each["status"] for each in filled.json()["fields"]] == ["filled"]
+        closed_by_the_idle_check(service, checks, data_dir, done)
+
+        assert service.post("/browser/snapshot", json=done).status_code == 200
+        started_again = in_the_page(
+            data_dir,
+            "done",
+            "[document.getElementById('notes').value, document.getElementById('search').value]",
+        )
+        assert started_again == ["Call Lee on Monday", ""]
