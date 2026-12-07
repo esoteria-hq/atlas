@@ -10,6 +10,7 @@ from atlas.api.contracts.computer import (
     ScreenHandBackParams,
     ScreenOpenParams,
     ScreenOpenResult,
+    ScreenShowParams,
     ScreenStateParams,
     ScreenStateResult,
     ScreenTakeOverParams,
@@ -30,6 +31,16 @@ SCREEN_TAKE_OVER = MethodContract(
     ScreenControlResult,
     "The user takes the cloud computer's mouse and keyboard on the Screen: their input reaches"
     " it, and Atlas's browser steps say the user has control until they hand back.",
+)
+SCREEN_SHOW = MethodContract(
+    "screen.show",
+    ScreenShowParams,
+    ScreenControlResult,
+    "On a Self-hosted Atlas browsing in Atlas's Chrome, the chat's browser opens in its own"
+    " window on the user's computer for them to watch: Atlas keeps holding it and working in it,"
+    " and closing the window hides it again. Only screen.take_over gives it to the user. Refused"
+    " (unavailable) on a cloud computer, whose Screen shows it, or where the computer has no"
+    " screen.",
 )
 SCREEN_HAND_BACK = MethodContract(
     "screen.hand_back",
@@ -71,6 +82,7 @@ SCREEN_STATE = MethodContract(
 
 SCREEN_METHODS = (
     SCREEN_OPEN,
+    SCREEN_SHOW,
     SCREEN_TAKE_OVER,
     SCREEN_HAND_BACK,
     SCREEN_ENDINGS,

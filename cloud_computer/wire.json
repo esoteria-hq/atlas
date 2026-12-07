@@ -11007,6 +11007,30 @@
       },
       "request": "#/$defs/HandBack"
     },
+    "/screen/show": {
+      "answers": [
+        "#/$defs/ControlState"
+      ],
+      "method": "POST",
+      "properties": {
+        "acts_on_page": false,
+        "asleep": "refused",
+        "checked_first": false,
+        "control": "none",
+        "lands": "page",
+        "lease": "none",
+        "linkedin": "none",
+        "may_have_acted": false,
+        "passive": "never",
+        "restores_browser": false,
+        "saves_sign_ins": false,
+        "screen_on_refusal": false,
+        "surface": "none",
+        "takes_turn": false,
+        "writes_files": false
+      },
+      "request": "#/$defs/TaskSelection"
+    },
     "/screen/take-over": {
       "answers": [
         "#/$defs/ControlState"

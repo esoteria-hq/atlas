@@ -129,6 +129,15 @@ class ScreenTakeOverParams(Keyed):
     task_id: str | None = None
 
 
+class ScreenShowParams(Keyed):
+    """The user asks to see Atlas's browser on their own computer, in `session_id`, to watch."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str | None = None
+    task_id: str | None = None
+
+
 type ScreenStepEnding = Literal["done", "skipped", "closed"]
 
 
