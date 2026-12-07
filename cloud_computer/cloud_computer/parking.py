@@ -90,7 +90,6 @@ _UNSEEN = (
 
 _IN_PAGE = ("parking.js",)
 MARK_BUTTON = method("markButton", *_IN_PAGE)
-LABELS = method("labels", *_IN_PAGE)
 PRESSES = method("presses", *_IN_PAGE)
 MARK_PRESSED = method("markPressed", *_IN_PAGE)
 FIND = called("findAnywhere", *_IN_PAGE)

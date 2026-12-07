@@ -7,7 +7,7 @@ from functools import cache
 from pathlib import Path
 
 _FOLDER = Path(__file__).with_name("in_page")
-_DECLARED = re.compile(r"^(?:function|const|let)\s+(\w+)", re.MULTILINE)
+_DECLARED = re.compile(r"^(?:(?:async\s+)?function\*?|const|let|var|class)\s+(\w+)", re.MULTILINE)
 
 
 def called(name: str, *files: str) -> str:
@@ -17,7 +17,7 @@ def called(name: str, *files: str) -> str:
 
 
 def method(name: str, *files: str) -> str:
-    """`name` from `files` as a function declaration called on an element, `this` bound to it
+    """`name` from `files` as a function expression called on an element, `this` bound to it
     (`Runtime.callFunctionOn`, `call_on`)."""
     return f"function (...args) {{\n{_joined(name, files)}\nreturn {name}.apply(this, args);\n}}"
 

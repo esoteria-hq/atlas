@@ -68,10 +68,6 @@ function markButton(id) {
   return says(el)[0] || "";
 }
 
-function labels() {
-  return JSON.stringify(says(this));
-}
-
 function presses(key) {
   const target = key ? focusedIn(this) : this;
   const pressed = pressedBy(target, key);

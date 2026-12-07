@@ -32,7 +32,9 @@ function findCard(billing) {
     found[role] = field.tagName === 'SELECT' ? {kind: 'list'}
       : {kind: 'text', longest: field.maxLength};
   };
-  // A field taking no characters (maxlength="0") leaves its role to another card field.
+  // A role whose field takes no characters (maxlength="0") is claimed again by a card pattern's
+  // match: both fields then carry the role, typing goes to the first on the page, and `longest`
+  // is the second's.
   const taken = (role) => role in found && found[role].longest !== 0;
   for (const [role, token] of Object.entries(autocomplete)) {
     const field = fields.find((f) => !f.hasAttribute('data-atlas-fill')

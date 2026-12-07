@@ -25,3 +25,23 @@ def test_a_script_names_a_function_its_files_declare_once() -> None:
         page_scripts.called("missing", "parking.js")
     with pytest.raises(ValueError, match="locate, .* declared twice"):
         page_scripts.called("locate", "private_fill.js", "private_fill.js")
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ("var shared = 1;", "function shared() {}"),
+        ("class shared {}", "const shared = 1;"),
+        ("async function shared() {}", "let shared = 1;"),
+    ],
+)
+def test_a_name_declared_twice_is_refused_however_it_is_declared(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, first: str, second: str
+) -> None:
+    monkeypatch.setattr(page_scripts, "_FOLDER", tmp_path)
+    first_file, second_file = f"{tmp_path.name}-first.js", f"{tmp_path.name}-second.js"
+    (tmp_path / first_file).write_text(f"{first}\nasync function run() {{}}\n")
+    (tmp_path / second_file).write_text(f"{second}\n")
+    assert "return run(...args);" in page_scripts.called("run", first_file)
+    with pytest.raises(ValueError, match="shared declared twice"):
+        page_scripts.called("run", first_file, second_file)
