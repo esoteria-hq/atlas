@@ -36,6 +36,7 @@ import { FakeAutoReview } from "./fake-auto-review";
 import { FakeCodingHarnesses } from "./fake-coding-harnesses";
 import { FakeAutoReviewNumbers } from "./fake-auto-review-numbers";
 import { FakePermissionLevels } from "./fake-permission-levels";
+import { FakeImage } from "./fake-image";
 import { marksOf } from "./fake-task-reads";
 import { FakeLinkedIn } from "./fake-linkedin";
 import { FakeCardValues } from "./fake-card-value";
@@ -201,6 +202,8 @@ export class FakeEngine extends FakeWorkEngine {
   readonly autoReviewNumbers = new FakeAutoReviewNumbers();
   /** Each connected account's actions and their levels, as its Manage page reads and saves them. */
   readonly permissionLevels = new FakePermissionLevels();
+  /** Settings › Image's providers, their keys and the one making pictures. */
+  readonly image = new FakeImage();
   /** Set to refuse every rating of a reply with this reason. */
   ratingRefusal: string | null = null;
   /** The tickets `screen.open` gave out, in order. */
@@ -463,6 +466,7 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.autoReviewNumbers.handlers,
     ...this.passkeys.handlers,
     ...this.permissionLevels.handlers,
+    ...this.image.handlers,
     ...this.calendar.handlers,
     ...this.pageAsks.handlers,
     ...this.revisions.handlers,
