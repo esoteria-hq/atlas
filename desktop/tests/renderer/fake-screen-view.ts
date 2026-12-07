@@ -16,6 +16,7 @@ export interface Drawn {
   status: (status: ViewStatus) => void;
   clipped: Clipped;
   page: (page: ShownPage) => void;
+  goRefused: (url: string) => void;
   navs: { action: NavAction; url: string }[];
   disconnected: boolean;
   viewOnly: boolean;
@@ -34,6 +35,7 @@ function drawing(picture: Drawn["picture"]) {
       status: () => undefined,
       clipped: () => undefined,
       page: () => undefined,
+      goRefused: () => undefined,
       navs: [],
       disconnected: false,
       viewOnly: true,
@@ -58,6 +60,9 @@ function drawing(picture: Drawn["picture"]) {
       },
       onPage: (listener) => {
         view.page = listener;
+      },
+      onGoRefused: (listener) => {
+        view.goRefused = listener;
       },
       nav: (action, url = "") => {
         if (!view.viewOnly) view.navs.push({ action, url });

@@ -63,6 +63,14 @@
       "hex": "04 00000020 7b2275726c223a2261626f75743a626c616e6b222c227469746c65223a22227d"
     },
     {
+      "name": "an address the bar didn't open",
+      "message": {
+        "type": "go_refused",
+        "url": "http://127.0.0.1:8791/"
+      },
+      "hex": "05 00000020 7b2275726c223a22687474703a2f2f3132372e302e302e313a383739312f227d"
+    },
+    {
       "name": "the pane's size and a Mac's keys",
       "message": {
         "type": "view",
@@ -373,6 +381,11 @@
       "name": "a page with a body",
       "way": "to_viewer",
       "hex": "04 00000015 7b2275726c223a22222c227469746c65223a22227d 00"
+    },
+    {
+      "name": "a refused go missing url",
+      "way": "to_viewer",
+      "hex": "05 00000002 7b7d"
     },
     {
       "name": "a nav that's none of back, forward, reload or go",

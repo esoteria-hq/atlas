@@ -85,6 +85,14 @@ class PageShown:
 
 
 @dataclass(frozen=True, slots=True)
+class GoRefused:
+    """The bar's `go` to `url` wasn't sent to the page: an address Atlas's browser doesn't open,
+    such as one on this computer or its network. The page stays where it was."""
+
+    url: str
+
+
+@dataclass(frozen=True, slots=True)
 class View:
     """The viewer's drawing area in CSS pixels, its display's pixel ratio, and the user's
     shortcut keys. Sent first, and again on every resize."""
@@ -145,7 +153,7 @@ class Nav:
     url: str
 
 
-type ToViewer = PageFrame | Status | Copied | PageShown
+type ToViewer = PageFrame | Status | Copied | PageShown | GoRefused
 type FromViewer = View | Pointer | Key | Text | Copy | Nav
 
 _HEAD = struct.Struct(">BI")
@@ -293,6 +301,11 @@ def _page(header: dict[str, Any], body: bytes) -> PageShown:
     return PageShown(_string(header, "url"), _string(header, "title"))
 
 
+def _go_refused(header: dict[str, Any], body: bytes) -> GoRefused:
+    _no_body(body)
+    return GoRefused(_string(header, "url", MAX_URL))
+
+
 def _view(header: dict[str, Any], body: bytes) -> View:
     _no_body(body)
     scale = _number(header, "scale", 0, MAX_SCALE)
@@ -354,6 +367,7 @@ _TO_VIEWER: dict[int, Callable[[dict[str, Any], bytes], ToViewer]] = {
     0x02: _status,
     0x03: _copied,
     0x04: _page,
+    0x05: _go_refused,
 }
 _FROM_VIEWER: dict[int, Callable[[dict[str, Any], bytes], FromViewer]] = {
     0x41: _view,
@@ -372,6 +386,7 @@ _KIND_OF: dict[type, int] = {
     Status: 0x02,
     Copied: 0x03,
     PageShown: 0x04,
+    GoRefused: 0x05,
     View: 0x41,
     Pointer: 0x42,
     Key: 0x43,

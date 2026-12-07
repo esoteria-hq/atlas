@@ -21,7 +21,7 @@ const EXAMPLES = JSON.parse(
   readFileSync(resolve(__dirname, "../../../cloud_computer/tests/page_screen_frames.json"), "utf8"),
 ) as { messages: Example[]; skipped: Bad[]; refused: Bad[]; unencodable: Omit<Example, "hex">[] };
 
-const TO_VIEWER = new Set(["frame", "status", "copied", "page"]);
+const TO_VIEWER = new Set(["frame", "status", "copied", "page", "go_refused"]);
 const theViewers = (example: { message: Fields }) => !TO_VIEWER.has(example.message.type);
 const theServices = (example: { message: Fields }) => TO_VIEWER.has(example.message.type);
 const toViewer = (example: { way: Way }) => example.way === "to_viewer";
@@ -44,7 +44,19 @@ function written(message: ToViewer): Fields {
 
 test("the examples cover every kind", () => {
   expect(new Set(EXAMPLES.messages.map((example) => example.message.type))).toEqual(
-    new Set(["frame", "status", "copied", "page", "view", "pointer", "key", "text", "copy", "nav"]),
+    new Set([
+      "frame",
+      "status",
+      "copied",
+      "page",
+      "go_refused",
+      "view",
+      "pointer",
+      "key",
+      "text",
+      "copy",
+      "nav",
+    ]),
   );
 });
 

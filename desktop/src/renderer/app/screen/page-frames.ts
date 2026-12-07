@@ -26,12 +26,15 @@ export type Keys = "mac" | "pc";
  * frame. `status`: whether a Chrome runs for the task (`closed`: none now; frames start again when
  * one does) and whether it is open in a window of its own too. `copied`: the page's selection,
  * answering a `copy`. `page`: the address and title of the tab shown, on connect and on change.
+ * `go_refused`: a `nav` `go` to `url` wasn't sent to the page, an address Atlas's browser doesn't
+ * open (one on this computer or its network); the page stays.
  */
 export type ToViewer =
   | { type: "frame"; seq: number; jpeg: Uint8Array }
   | { type: "status"; chrome: "live" | "closed"; window: boolean }
   | { type: "copied"; text: string }
-  | { type: "page"; url: string; title: string };
+  | { type: "page"; url: string; title: string }
+  | { type: "go_refused"; url: string };
 
 /**
  * `view`: the drawing area in CSS pixels, the pixel ratio and the user's keys, first and on every
@@ -205,6 +208,13 @@ const TO_VIEWER = new Map<number, Parse<ToViewer>>([
     (header, body) => {
       noBody(body);
       return { type: "page", url: string(header, "url"), title: string(header, "title") };
+    },
+  ],
+  [
+    0x05,
+    (header, body) => {
+      noBody(body);
+      return { type: "go_refused", url: string(header, "url", MAX_URL) };
     },
   ],
 ]);

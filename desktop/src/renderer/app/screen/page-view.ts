@@ -31,6 +31,7 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
   const statuses: ((status: ViewStatus) => void)[] = [];
   const clipped: Clipped[] = [];
   const shownPages: ((page: ShownPage) => void)[] = [];
+  const goRefused: ((url: string) => void)[] = [];
   let viewOnly = true;
   let leaving = false;
   const listening = new AbortController();
@@ -103,6 +104,8 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
       statuses.forEach((listener) => listener({ chrome: message.chrome, window: message.window }));
     } else if (message.type === "page") {
       shownPages.forEach((listener) => listener({ url: message.url, title: message.title }));
+    } else if (message.type === "go_refused") {
+      goRefused.forEach((listener) => listener(message.url));
     } else copiedOut(message.text);
   };
 
@@ -258,6 +261,7 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
     onStatus: (listener) => statuses.push(listener),
     onClipped: (listener) => clipped.push(listener),
     onPage: (listener) => shownPages.push(listener),
+    onGoRefused: (listener) => goRefused.push(listener),
     nav: (action, url = "") => {
       if (!viewOnly) send({ type: "nav", action, url });
     },

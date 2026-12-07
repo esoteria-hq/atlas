@@ -24,6 +24,8 @@ export interface ScreenView {
   onStatus(listener: (status: ViewStatus) => void): void;
   onClipped(listener: Clipped): void;
   onPage(listener: (page: ShownPage) => void): void;
+  /** The bar's `go` to `url` wasn't sent: an address Atlas's browser doesn't open. */
+  onGoRefused(listener: (url: string) => void): void;
   /** The browser bar: back, forward, reload, or go to `url`; only while the user holds it. */
   nav(action: NavAction, url?: string): void;
 }
@@ -61,6 +63,7 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
     onStatus: () => undefined,
     onClipped: (listener) => clipped.push(listener),
     onPage: () => undefined,
+    onGoRefused: () => undefined,
     nav: () => undefined,
   };
 }
