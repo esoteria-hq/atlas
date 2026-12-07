@@ -22,11 +22,15 @@ _MACHINE = re.compile(
     r"\b(?:detected|generated|processed|pending|reminder|notification|fyi|approval|approve)\b",
     re.IGNORECASE,
 )
-_DOLLARS = re.compile(r"\$[^\S\n]?(?P<digits>\d[\d,]*(?:\.\d+)?)(?:[^\S\n]?(?P<scale>[kKmMbB]))?\b")
+_SCALE_WORD = r"(?i:thousand|million|billion|mn|bn)\b"
+_DOLLARS = re.compile(
+    r"\$[^\S\n]?(?P<digits>\d[\d,]*(?:\.\d+)?)"
+    rf"(?:[^\S\n]?(?P<scale>{_SCALE_WORD}|[kKmMbB]\b))?\b"
+)
 _FIGURE = re.compile(
     r"(?P<sign>\$[^\S\n]?|\bUSD[^\S\n]?)?(?<![\w.])(?<![^\"]:)"
     r"(?P<digits>\d+(?:,\d{3})*(?:\.\d+)?)"
-    r"[^\S\n]?(?P<scale>[kKmMbB](?![a-zA-Z]))?"
+    rf"[^\S\n]?(?P<scale>[kKmMbB](?![a-zA-Z])|{_SCALE_WORD})?"
     r"(?P<word>[^\S\n]?(?i:dollars|usd)\b)?(?![\w:])"
 )
 _CODES = (
@@ -38,7 +42,8 @@ _CURRENCY_AFTER = re.compile(
     rf"[^\S\n]?(?:(?:{_CODES})\b|(?i:euros?|pounds?|sterling|yen|rupees?|francs?|yuan)\b)"
 )
 _DOLLARS_ELSEWHERE = re.compile(r"(?<![A-Za-z])(?!USD?\Z)[A-Z]{1,3}\Z")
-_SCALE = {"k": 1_000, "m": 1_000_000, "b": 1_000_000_000}
+_SCALE = {"k": 1_000, "thousand": 1_000, "m": 1_000_000, "million": 1_000_000, "mn": 1_000_000}
+_SCALE |= {"b": 1_000_000_000, "billion": 1_000_000_000, "bn": 1_000_000_000}
 _DATE = re.compile(
     r"\b(?:\d{1,2}(?:st|nd|rd|th)?\s)?(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may"
     r"|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?"
@@ -64,7 +69,7 @@ _MONEY = (
 _LABEL = re.compile(
     rf"(?<![a-z0-9])(?:{_MONEY})s?(?![a-z])"
     r"(?:[a-z0-9_ ()$]*?\\?[\"']?[^\S\n]*[:=|\t][^\S\n]*\n?"
-    r"|[a-z_ ()]*?[^\S\n]*(?:[-—–]|\bis\b|\bof\b))"
+    r"|[a-z_ ()]*?[^\S\n]*(?:[-—–]|\b(?:is|of|was|were|now)\b))"
     r"[^\S\n]*\\?[\"']?(?:(?:~|about|approx\.?|approximately|around|roughly)[^\S\n]*)?\Z",
     re.IGNORECASE,
 )
@@ -80,7 +85,8 @@ _COUNT_LABEL = re.compile(
 )
 _PRICED = re.compile(
     r"(?<![a-z])(?:costs?|costing|priced at|worth|paid|pays|owes?|owed|charged|spent|totals"
-    r"|totall?ing|comes to|came (?:in at|to)|pay|paying|invoiced?(?: at| for| of)|quoted(?: at)?)"
+    r"|totall?ing|comes to|came (?:in at|to)|pay|paying|invoiced?(?: at| for| of)|quoted(?: at)?"
+    r"|deal (?:is|was))"
     r"[^\S\n]+\Z",
     re.IGNORECASE,
 )
@@ -440,6 +446,8 @@ def _money_of(named: dict[str, Any], key: str, around: _Money) -> _Money:
 
 def _fields(named: dict[str, Any], key: str, money: _Money) -> list[tuple[str, object]]:
     kind, name = named.get("type"), named.get("name", named.get("label"))
+    if key and isinstance(written := named.get("plain_text"), str):
+        return [(key, written)]
     if key and isinstance(kind, str) and kind != "type" and kind in named:
         return [(key, named[kind])]
     if isinstance(name, str) and "value" in named and named.keys() <= _PAIR:

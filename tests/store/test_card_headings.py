@@ -225,6 +225,12 @@ def test_a_space_after_the_dollar_sign_still_vouches() -> None:
     assert unwritten_dollars("Renewal worth $3,000", "Renewal at $ 2000") == ["$3,000"]
 
 
+def test_a_figure_in_millions_or_billions_is_read_at_its_scale() -> None:
+    assert unwritten_dollars("A $48 million deal", "Widgets are $48 each.") == ["$48 million"]
+    assert unwritten_dollars("A $1.2 billion fund", "Fund size: $1.2B") == []
+    assert unwritten_dollars("A $48 thousand deal", "Deal size: 48k") == []
+
+
 def test_a_scale_on_the_next_line_never_scales_a_figure() -> None:
     assert unwritten_dollars("The fee is $480\nM&A review is next", "Fee: $480 flat") == []
     assert unwritten_dollars("A $480M deal", "Fee: $480\nM&A review is next") == ["$480M"]
@@ -488,6 +494,11 @@ def test_a_labelled_or_priced_amount_vouches(source: str, figure: str) -> None:
         ("Amount due 12450.00 by Jan 15", "$12,450"),
         ("Pro plan: 9999/yr", "$9,999"),
         ("The team plan is 1500 per month.", "$1,500"),
+        ("MRR now 15400 after the Globex upgrade", "$15,400"),
+        ("the Globex deal is 48000, can you chase legal?", "$48k"),
+        ("Their budget was 50000 last year.", "$50k"),
+        ("They raised $48 million in October.", "$48M"),
+        ("They raised $48 million in October.", "$48 million"),
     ],
 )
 def test_an_amount_as_mail_and_chat_write_it_vouches(source: str, figure: str) -> None:
@@ -602,6 +613,18 @@ def _notion(name: str, field: dict[str, object]) -> str:
     ("result", "figure"),
     [
         (_notion("Amount", {"type": "number", "number": 48000}), "$48k"),
+        (
+            _notion(
+                "Deal size",
+                {
+                    "type": "rich_text",
+                    "rich_text": [
+                        {"type": "text", "text": {"content": "48000"}, "plain_text": "48000"}
+                    ],
+                },
+            ),
+            "$48k",
+        ),
         (
             _notion(
                 "Deal value", {"type": "formula", "formula": {"type": "number", "number": 48000}}
