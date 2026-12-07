@@ -57,7 +57,7 @@ Amended on 7 Dec 2026, two edges left after the Linux box. **A lock a job left**
 git: a job that dies mid-write, or a hostile one, can leave `packed-refs.lock` (the user's `git
 pack-refs` and deleting a packed branch then fail), a branch's lock in `refs` (committing on it
 fails, the user's checked-out `main` too) or a `HEAD.lock`. After each turn, with nothing of the
-job running, the app removes each ref lock that wasn't there as the turn started (`locksLeft`):
+job running, the app removes each ref lock that wasn't there as the turn started (`clearLocksLeft`):
 `packed-refs.lock`, any in `refs`, and a capitalised one (`HEAD.lock`, `ORIG_HEAD.lock`) at the git
 folder's top or in a worktree's own folder. It waits until the lock is five seconds old and
 unchanged first: git holds a ref lock only while it writes and waits at most a second for another
@@ -66,8 +66,9 @@ the turn stays whatever its age. A lock the user's git can hold for long can't b
 way (git holds `index.lock` through the editor in `git commit -a`), so the box denies making the
 user's checkout's `index.lock`, the git folder's `config.lock` and another worktree's `index.lock`,
 none of which the job's git takes; `HEAD.lock` stays makeable, as gc's reflog expiry takes every
-worktree's. A job cut short by Atlas quitting has no turn start to compare with, so the sweep as
-Atlas starts again clears links alone. **A project in git's reftable format** (git 2.45 and later,
+worktree's. The locks there as the turn started are kept in the job's record (`turn_locks`), which
+the box can't write, until the sweep ends, so a turn cut short by Atlas quitting gets the same
+sweep as Atlas starts again; starting again twice ends as once. **A project in git's reftable format** (git 2.45 and later,
 `extensions.refStorage = reftable`) keeps every ref in shared tables in `reftable/`, where the
 held-branch and `packed-refs` rules protect nothing. Measured with git 2.47.1 in the Linux box:
 with `reftable/` read-only the job's own commit fails (`reftable: transaction prepare: I/O error`),
@@ -93,8 +94,9 @@ user's checkout stays as it was.
   folder is any of those, a starting ref with no commit, a project with no commit yet, and one
   whose git keeps its refs in any format but files ("~/code/site keeps its branches in git's
   reftable format, where Atlas can't keep a coding job from moving the branches the user has
-  checked out, so nothing started."); a git older than 2.45 reads no reftable project, which is
-  refused as one git can't read. git 2.47.1's `git refs migrate` refuses a project with worktrees
+  checked out, so nothing started."), read from the project's config as text before git runs, so
+  a git older than 2.45, which reads no reftable project, says the same; any other project git
+  can't read is refused with git's reason on one line. git 2.47.1's `git refs migrate` refuses a project with worktrees
   (measured), so one can't turn reftable while a job's side copy is in it; a later git that
   allows it would find the job's next turn unguarded. A linked
   worktree of the user's own is taken: its project's git folder is what git names.
@@ -144,7 +146,7 @@ user's checkout stays as it was.
     every turn, and as Atlas starts again after quitting mid-turn, the app also removes every link,
     pipe or socket under the project's `refs/`, `logs/` and the side copy's own folder, following
     none (`clearLinks`), before any git of its own reads the project. After every turn it then
-    removes each ref lock the turn left (`locksLeft`, 7 Dec 2026, above).
+    removes each ref lock the turn left (`clearLocksLeft`, 7 Dec 2026, above).
 
   The user's checkout's files stay unwritable: the side copy exists so the user's open work is
   never touched. The box reads the project's git folder.

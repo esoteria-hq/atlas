@@ -150,9 +150,10 @@ rules do. The Linux box is shaped around that.
 
   A lock in `refs` does reach the project (measured 7 Dec 2026: `refs/heads/main.lock` made in
   the box stayed, which fails the user's next commit on `main`), as does one in the side copy's
-  own folder. After every turn the app removes each ref lock the turn left (`locksLeft`), once it
-  is five seconds old and unchanged, a lock there before the turn staying: the Mac side copy ADR
-  (7 Dec 2026) says why that age tells a job's from the user's git at work.
+  own folder. After every turn, and as Atlas starts again for a turn its quitting cut short, the
+  app removes each ref lock the turn left (`clearLocksLeft`), once it is five seconds old and
+  unchanged, a lock there before the turn staying: the Mac side copy ADR (7 Dec 2026) says why
+  that age tells a job's from the user's git at work.
 
   A Project folder in git's reftable format (git 2.45 and later) is refused at the start, on
   Linux as on the Mac. Measured with git 2.47.1: reftable leaves `refs/heads` a stub file, so
