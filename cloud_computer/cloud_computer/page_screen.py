@@ -7,9 +7,14 @@ Per task with at least one viewer, one follower looks every TICK at what the vie
 beside browser-use's, so pictures never queue in front of Atlas's own calls). So the picture
 follows Chrome starting again and Atlas's tabs without the viewer's socket closing for it.
 
-A viewer only watches: it never selects the task's browser, so it never starts a Chrome, never
-keeps one from freezing, and never blocks a dead one's restart. While one watches, the task's
-Chrome closes after the ordinary idle time instead of as its run ends (`watched`,
+The page is laid out at the pane's size while anyone watches: at the pane's pixel ratio while
+the user holds it, at Atlas's own while Atlas may browse, and changed then only between Atlas's
+browser requests. Atlas's own layout comes back, between requests too, once the last viewer leaves.
+
+A viewer never selects the task's browser, so it never keeps one from freezing or blocks a dead
+one's restart. Arriving while the task's Chrome is closed, it starts it on its last page with
+nothing holding it. While one watches, the task's Chrome closes after the ordinary idle time
+instead of as its run ends (`watched`,
 docs/adr/2026-12-01-atlas-chrome-gives-its-memory-back-when-its-work-ends.md).
 """
 
@@ -19,9 +24,10 @@ import contextlib
 import logging
 import sys
 from collections import OrderedDict, deque
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, replace
 from typing import Any
+from urllib.parse import urlsplit
 
 from cdp_use import CDPClient
 from starlette.websockets import WebSocket, WebSocketDisconnect
@@ -36,7 +42,9 @@ from cloud_computer.page_screen_frames import (
     FrameRefused,
     Key,
     Keys,
+    Nav,
     PageFrame,
+    PageShown,
     Pointer,
     Status,
     Text,
@@ -50,7 +58,7 @@ _LOG = logging.getLogger(__name__)
 
 TICK = 0.25
 JPEG_QUALITY = 75
-NARROWEST_HELD = 768
+NARROWEST = 768
 SHARPEST = 2.0
 CLOSES_UNREADABLE = 4400
 _SHAPES_KEPT = 64
@@ -63,7 +71,9 @@ _MOUSE = {
     "wheel": "mouseWheel",
 }
 
-type Input = Pointer | Key | Text | Copy
+type Input = Pointer | Key | Text | Copy | Nav
+
+_RESTORE_WAITS_AT_MOST = 60.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,11 +91,10 @@ class Sight:
     picture: tuple[int, int]
 
 
-def held_fit(view: View) -> Fit:
-    scale = min(view.scale, SHARPEST)
-    if view.width >= NARROWEST_HELD:
+def pane_fit(view: View, scale: float) -> Fit:
+    if view.width >= NARROWEST:
         return Fit(view.width, view.height, scale)
-    return Fit(NARROWEST_HELD, max(1, int(view.height * NARROWEST_HELD / view.width)), scale)
+    return Fit(NARROWEST, max(1, int(view.height * NARROWEST / view.width)), scale)
 
 
 def picture_box(view: View | None) -> tuple[int, int]:
@@ -166,7 +175,7 @@ class PageScreens:
             _LOG.debug("The Screen's follower didn't stop cleanly", exc_info=failed)
 
     async def handed_back(self, task_id: str | None) -> None:
-        """The user handed the task back: the page leaves the pane's layout, and Atlas works on
+        """The user handed the task back: the page takes Atlas's pixel ratio, and Atlas works on
         from the tab the pane showed last. Call before the engine hears of it."""
         if screen := self._screens.get(task_id):
             await screen.handed_back()
@@ -220,6 +229,8 @@ class _PageScreen:
         self._user_tab: str | None = None
         self._lens: _Lens | None = None
         self._status: Status | None = None
+        self._page: PageShown | None = None
+        self._opens_chrome = True
         self._last: bytes | None = None
         self._seq = 0
         self._shapes: OrderedDict[int, tuple[float, float]] = OrderedDict()
@@ -233,6 +244,9 @@ class _PageScreen:
         self._viewers.add(viewer)
         if self._status is not None:
             viewer.say(encode(self._status))
+        if self._page is not None:
+            viewer.say(encode(self._page))
+        self._opens_chrome = True
         if self._last is not None:
             viewer.show(self._last)
         self._nudged.set()
@@ -263,9 +277,22 @@ class _PageScreen:
             each.cancel()
         await asyncio.gather(*self._tasks, return_exceptions=True)
         async with self._aiming:
-            if self._lens is not None:
-                await finish_cleanup(self._lens.close())
+            if (lens := self._lens) is not None:
+                await self._between_steps(lambda: finish_cleanup(lens.close()))
                 self._lens = None
+
+    async def _between_steps(self, then: Callable[[], Awaitable[None]]) -> None:
+        """`then`, once no browser request of the task's is under way, holding off the next
+        until it has run; at once after _RESTORE_WAITS_AT_MOST."""
+        loop = asyncio.get_running_loop()
+        until = loop.time() + _RESTORE_WAITS_AT_MOST
+        while loop.time() < until:
+            async with self._browsers.between_steps(self._task_id) as free:
+                if free:
+                    await then()
+                    return
+            await asyncio.sleep(self._tick)
+        await then()
 
     async def handed_back(self) -> None:
         async with self._aiming:
@@ -274,7 +301,14 @@ class _PageScreen:
                 return
             tab = tab or lens.tab
             with contextlib.suppress(Exception):
-                await lens.aim(Sight(lens.tab, None, False, picture_box(self._view)))
+                await lens.aim(
+                    Sight(
+                        lens.tab,
+                        self._fit(held=False, layout=lens.chrome.screen.layout),
+                        False,
+                        picture_box(self._view),
+                    )
+                )
             if tab is not None:
                 with contextlib.suppress(Exception):
                     await lens.chrome.screen.bring_to_front(tab)
@@ -291,7 +325,19 @@ class _PageScreen:
                 async with asyncio.timeout(self._tick):
                     await self._nudged.wait()
 
+    def _fit(self, *, held: bool, layout: tuple[int, int, float] | None = None) -> Fit | None:
+        # Atlas's own pixel ratio while it may browse: a pixel observation refuses any other.
+        if self._view is None or self._browsers.shown(self._task_id):
+            return None
+        if held:
+            return pane_fit(self._view, min(self._view.scale, SHARPEST))
+        return pane_fit(self._view, layout[2] if layout else 1.0)
+
     async def _look(self) -> None:
+        if self._opens_chrome:
+            self._opens_chrome = False
+            if self._browsers.chrome_of(self._task_id) is None:
+                await self._browsers.open_for_a_viewer(self._task_id)
         chrome = self._browsers.chrome_of(self._task_id)
         if self._lens is not None and (chrome is not self._lens.chrome or self._lens.lost):
             await finish_cleanup(self._lens.close())
@@ -305,16 +351,32 @@ class _PageScreen:
         held = self._browsers.control(self._task_id).holder == "rep"
         if held and self._user_tab not in self._lens.pages:
             self._user_tab = chrome.screen.front_tab
-        window = self._browsers.shown(self._task_id)
-        await self._lens.aim(
-            Sight(
-                tab=self._user_tab if held else chrome.screen.front_tab,
-                fit=held_fit(self._view) if held and self._view and not window else None,
-                focused=held,
-                picture=picture_box(self._view),
-            ),
-            layout=chrome.screen.layout,
+        layout = chrome.screen.layout
+        lens = self._lens
+        sight = Sight(
+            tab=self._user_tab if held else chrome.screen.front_tab,
+            fit=self._fit(held=held, layout=layout),
+            focused=held,
+            picture=picture_box(self._view),
         )
+        if held or (sight.tab == lens.tab and sight.fit == lens.fit):
+            await lens.aim(sight, layout=layout)
+        else:
+            async with self._browsers.between_steps(self._task_id) as free:
+                kept = (
+                    sight
+                    if free
+                    else replace(sight, fit=lens.fit if sight.tab == lens.tab else None)
+                )
+                await lens.aim(kept, layout=layout)
+        if (shown := lens.shown()) is not None:
+            self._tell_page(PageShown(*shown))
+
+    def _tell_page(self, page: PageShown) -> None:
+        if page != self._page:
+            self._page = page
+            for viewer in self._viewers:
+                viewer.say(encode(page))
 
     def _tell(self, status: Status) -> None:
         if status != self._status:
@@ -377,6 +439,25 @@ class _PageScreen:
             case Copy():
                 text = self._hidden(await lens.selection(cut=said.cut))
                 viewer.say(encode(Copied(_cut_to(text, MAX_TEXT))))
+            case Nav(action="go", url=url):
+                if openable(url):
+                    await lens.go(url)
+            case Nav(action=action):
+                await lens.move(action)
+
+
+def openable(url: str) -> bool:
+    """A web address the bar may open: http or https, with a host and no name or password."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    return (
+        parts.scheme in ("http", "https")
+        and bool(parts.hostname)
+        and parts.username is None
+        and parts.password is None
+    )
 
 
 def _cut_to(text: str, units: int) -> str:
@@ -396,6 +477,7 @@ class _Lens:
     ) -> None:
         self.chrome = chrome
         self.pages: dict[str, str | None] = {}
+        self.addresses: dict[str, tuple[str, str]] = {}
         self.tab: str | None = None
         self._client = client
         self._on_frame, self._on_opened, self._on_closed = on_frame, on_opened, on_closed
@@ -424,6 +506,7 @@ class _Lens:
             for info in (await client.send.Target.getTargets())["targetInfos"]:
                 if info["type"] == "page":
                     lens.pages[info["targetId"]] = info.get("openerId")
+                    lens.addresses[info["targetId"]] = (info["url"], info["title"])
             await client.send.Target.setDiscoverTargets(params={"discover": True})
         except BaseException:
             await finish_cleanup(client.stop())
@@ -434,6 +517,14 @@ class _Lens:
     def lost(self) -> bool:
         reading = self._client._message_handler_task  # pyright: ignore[reportPrivateUsage] - cdp_use's client shows no other way to see its connection end
         return reading is None or reading.done()
+
+    @property
+    def fit(self) -> Fit | None:
+        return self._sight.fit if self._sight else None
+
+    def shown(self) -> tuple[str, str] | None:
+        """The address and title of the tab followed."""
+        return self.addresses.get(self.tab) if self.tab else None
 
     async def aim(self, sight: Sight, *, layout: tuple[int, int, float] | None = None) -> None:
         if layout is not None or self._layout is None:
@@ -544,6 +635,19 @@ class _Lens:
             },
         )
 
+    async def go(self, url: str) -> None:
+        await self._on_page("Page.navigate", {"url": url})
+
+    async def move(self, action: str) -> None:
+        if action == "reload":
+            await self._on_page("Page.reload", {})
+            return
+        history = await self._on_page("Page.getNavigationHistory", {})
+        at = history["currentIndex"] + (-1 if action == "back" else 1)
+        if 0 <= at < len(history["entries"]):
+            entry = history["entries"][at]["id"]
+            await self._on_page("Page.navigateToHistoryEntry", {"entryId": entry})
+
     async def insert(self, text: str) -> None:
         await self._on_page("Input.insertText", {"text": text})
 
@@ -601,17 +705,22 @@ class _Lens:
         info = event["targetInfo"]
         if info["type"] == "page" and info["targetId"] not in self.pages:
             self.pages[info["targetId"]] = info.get("openerId")
+            self.addresses[info["targetId"]] = (info["url"], info["title"])
             self._on_opened(info["targetId"], info.get("openerId"))
 
     def _changed(self, event: Any, _: str | None) -> None:
         info = event["targetInfo"]
-        if info["type"] == "page" and info["targetId"] not in self.pages:
+        if info["type"] != "page":
+            return
+        if info["targetId"] not in self.pages:
             self._created(event, _)
+        self.addresses[info["targetId"]] = (info["url"], info["title"])
 
     def _destroyed(self, event: Any, _: str | None) -> None:
         target_id = event["targetId"]
         if target_id in self.pages:
             opener = self.pages.pop(target_id)
+            self.addresses.pop(target_id, None)
             if target_id == self.tab:
                 self.tab, self._session, self._sight = None, None, None
             self._on_closed(target_id, opener)

@@ -330,6 +330,33 @@ class Browsers:
         entry = self._owned.get(task_id)
         return entry is not None and entry.shown
 
+    async def open_for_a_viewer(self, task_id: str | None) -> None:
+        """Someone opened the task's page while its Chrome is closed: it starts headless on its
+        last page and form, as for a request, but nothing holds it, so it closes as an idle one
+        does. Not for a deleted task, one with no page yet, or with no room for another Chrome."""
+        if task_id is None or not page_note(self.root(task_id)).is_file():
+            return
+        await self._settle_sign_ins(task_id)
+        async with self._lock:
+            if (
+                task_id in self._owned
+                or self.leases.deleted(task_id)
+                or len(self._owned) >= self._limit
+            ):
+                return
+            self._owned[task_id] = await self._new(task_id)
+
+    @asynccontextmanager
+    async def between_steps(self, task_id: str | None) -> AsyncGenerator[bool]:
+        """Whether no browser request of the task's is under way; while this yields True, one
+        that starts waits for the task's mutex before it acts."""
+        entry = self._owned.get(task_id)
+        if entry is None or entry.requests or entry.mutex.locked():
+            yield False
+            return
+        async with entry.mutex:
+            yield True
+
     async def viewer_arrived(self, task_id: str | None) -> None:
         """Someone began watching the task's Chrome: its pages thaw for a first picture, and freeze
         again `freeze_after` later if nothing else uses them."""
