@@ -161,7 +161,8 @@ def test_one_notice_that_wont_stop_leaves_the_others_stopped_on_disconnect(
 
     calendars(fake_google)
     expires = str(int((time.time() + 86400) * 1000))
-    for calendar in ("rep@acme.com", "team@group.calendar.google.com"):
+    calendar_ids = {"rep@acme.com", "team@group.calendar.google.com"}
+    for calendar in calendar_ids:
         fake_google.answer(
             "POST",
             "www.googleapis.com",
@@ -184,16 +185,25 @@ def test_one_notice_that_wont_stop_leaves_the_others_stopped_on_disconnect(
         ],
         bool,
     )[0]
-    watched = eventually(lambda: channels.for_route(calendar_route), bool)
+    watched = eventually(
+        lambda: channels.for_route(calendar_route),
+        lambda found: {channel.resource for channel in found} == calendar_ids,
+    )
 
     rpc.call("connection.remove", {"connection_id": account})
 
     stopped = [
-        call
+        call.body
         for call in fake_google.calls("www.googleapis.com")
-        if call.url.path.endswith("/channels/stop")
+        if call.url.path == "/calendar/v3/channels/stop"
     ]
     assert len(stopped) == len(watched)
+    for channel in watched:
+        assert {"id": channel.id, "resourceId": channel.resource_id} in stopped
+    assert any(
+        call.url.path == "/gmail/v1/users/me/stop"
+        for call in fake_google.calls("gmail.googleapis.com")
+    )
     assert route_broker.ops("forget") == [{"op": "forget", "connection_id": account}]
 
 
