@@ -11,6 +11,7 @@ import {
 import type { CardEdits } from "../../store/chat";
 import { Textarea } from "../../components/ui/textarea";
 import { cn } from "../../lib/utils";
+import { actsOnReturn } from "../../components/fresh-press-guard";
 import { FIELD } from "./card-parts";
 import { after } from "../../lib/timers";
 
@@ -155,7 +156,7 @@ export function InPlacePreview({
       aria-readonly="true"
       aria-describedby={changed ? note : undefined}
       tabIndex={0}
-      data-acts-on-return=""
+      {...actsOnReturn}
       className={cn("cursor-text rounded-inset", changed && "bg-paper-3")}
       onClick={(event) => {
         if (event.target instanceof Element && event.target.closest("a")) return;

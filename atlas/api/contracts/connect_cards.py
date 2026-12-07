@@ -20,39 +20,74 @@ class ConnectCard(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
     session_id: str
-    # The ask_to_connect step that asked, so the card sits under that reply.
-    tool_call_id: str
-    # The provider id Connect opens on the Connectors page, such as hubspot.
-    connector: str
-    # How the Connectors page names it: "HubSpot".
-    name: str
-    # Atlas's words for what it needs it for: "I need HubSpot to read the Acme deal".
-    why: str
+    tool_call_id: str = Field(
+        description="The ask_to_connect step that asked, so the card sits under that reply."
+    )
+    connector: str = Field(
+        description="The provider id Connect opens on the Connectors page, such as hubspot."
+    )
+    name: str = Field(description='How the Connectors page names it: "HubSpot".')
+    why: str = Field(
+        description=(
+            'Atlas\'s words for what it needs it for: "I need HubSpot to read the Acme deal".'
+        )
+    )
     state: ConnectCardState
     asked_at: float
-    # Its Grow, Save or Answer with the reason: a card made in a chat with no deal behind it, so
-    # an Answer with no amount.
-    category: ProductivityCategory
+    category: ProductivityCategory = Field(
+        description=(
+            "Its Grow, Save or Answer with the reason: a card made in a chat with no deal "
+            "behind it, so an Answer with no amount."
+        )
+    )
     category_reason: str
-    # Once connected, the account that answered it and its workspace or CRM account
-    # ("sasha@example.com", "Esoteria"), so the user sees which one Atlas will use; empty otherwise.
-    connected_account: str = ""
+    connected_account: str = Field(
+        default="",
+        description=(
+            "Once connected, the account that answered it and its workspace or CRM "
+            'account ("sasha@example.com", "Esoteria"), so the user sees which one Atlas '
+            "will use; empty otherwise."
+        ),
+    )
     connected_workspace: str = ""
-    # The account and workspace the work needs, when the app is connected to another; "" for any.
-    target_account: str = ""
+    target_account: str = Field(
+        default="",
+        description=(
+            "The account and workspace the work needs, when the app is connected to "
+            'another; "" for any.'
+        ),
+    )
     target_workspace: str = ""
-    # While it waits, the account connected since that misses the target, and its workspace.
-    missed_account: str = ""
+    missed_account: str = Field(
+        default="",
+        description=(
+            "While it waits, the account connected since that misses the target, and its workspace."
+        ),
+    )
     missed_workspace: str = ""
-    # Where to find the key, for an app that connects with only a key: the card asks for it in
-    # the chat (`connect_card.save_key`). Null for one connected on the Connectors page.
-    key_help: KeyHelp | None = None
-    # For a card asked by a server's address (connector "custom_mcp"): the MCP server Connect
-    # opens Add custom MCP on, filled in, or its catalog entry's setup; "" for any other card.
-    server_url: str = ""
-    # For a card asking to reconnect a lost custom connection: that connection, which Connect
-    # opens on Connectors; null for any other card.
-    connection_id: str | None = None
+    key_help: KeyHelp | None = Field(
+        default=None,
+        description=(
+            "Where to find the key, for an app that connects with only a key: the card "
+            "asks for it in the chat (`connect_card.save_key`). Null for one connected on "
+            "the Connectors page."
+        ),
+    )
+    server_url: str = Field(
+        default="",
+        description=(
+            'For a card asked by a server\'s address (connector "custom_mcp"): the MCP '
+            "server Connect opens Add custom MCP on, filled in, or its catalog entry's "
+            'setup; "" for any other card.'
+        ),
+    )
+    connection_id: str | None = Field(
+        default=None,
+        description=(
+            "For a card asking to reconnect a lost custom connection: that connection, "
+            "which Connect opens on Connectors; null for any other card."
+        ),
+    )
 
 
 class ConnectCardPayload(BaseModel):
@@ -90,8 +125,11 @@ class ConnectCardNotNowResult(BaseModel):
 class ConnectCardSaveKeyParams(Keyed):
     model_config = ConfigDict(extra="forbid")
     card_id: str
-    # The key as the user pasted it; never shown in logs or to Atlas's model.
-    key: str = Field(repr=False, max_length=8192)
+    key: str = Field(
+        repr=False,
+        max_length=8192,
+        description="The key as the user pasted it; never shown in logs or to Atlas's model.",
+    )
 
 
 class ConnectCardSaveKeyResult(BaseModel):
@@ -100,5 +138,9 @@ class ConnectCardSaveKeyResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     card: ConnectCard
-    # Why the key wasn't taken, in the user's words (`connection.add_key`'s); null once saved.
-    refused: str | None
+    refused: str | None = Field(
+        description=(
+            "Why the key wasn't taken, in the user's words (`connection.add_key`'s); null "
+            "once saved."
+        )
+    )

@@ -65,6 +65,20 @@ it("sends the key on its own request only, empties the box and says it is saved"
   expect(JSON.stringify(sent)).not.toContain(KEY);
 });
 
+it("empties the box as the key is sent, before the engine answers", async () => {
+  const engine = new FakeEngine();
+  const { user, card } = await asked(engine);
+
+  await user.type(card.getByLabelText("Stripe API key"), KEY);
+  engine.answering = false;
+  await user.click(card.getByRole("button", { name: "Submit" }));
+
+  await waitFor(() =>
+    expect(engine.requests.map((request) => request.method)).toContain("secret_request.submit"),
+  );
+  expect(card.getByLabelText("Stripe API key")).toHaveValue("");
+});
+
 it("dismisses, saving nothing", async () => {
   const engine = new FakeEngine();
   const { user, card } = await asked(engine);

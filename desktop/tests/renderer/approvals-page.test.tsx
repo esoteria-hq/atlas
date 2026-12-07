@@ -3,12 +3,13 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setPressUndoMs, undoHeard } from "../../src/renderer/store/voice";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import type { MainWindowPage } from "../../src/preload/bridge";
 import { FakeEngine } from "./fake-engine";
 import { atlasWork } from "./fake-atlas-work";
 import { moreItems, openCard, openMainWindow, pickMore, railTo, rowOf } from "./open-main-window";
+import { wait } from "./open-session";
 import {
   NOW,
   INVITE,
@@ -423,6 +424,45 @@ describe("the Approvals page", () => {
   });
 });
 
+describe("Needs you with its approval list answering after the work list", () => {
+  it("says nothing and draws no row until both lists are read, then draws both", async () => {
+    const engine = new FakeEngine();
+    atlasWork(
+      engine,
+      "paused-work",
+      {
+        title: "Main still red",
+        needs_you: true,
+        stuck_reason: "Atlas couldn't read why main is failing.",
+        stuck_fix: "try_again",
+      },
+      { status: "waiting", wait_reason: "try-again" },
+    );
+    engine.cards.set(EMAIL.id, structuredClone(EMAIL));
+    const list = engine.handlers["approval.list"];
+    const late: (() => void)[] = [];
+    engine.handlers["approval.list"] = (params, exchange) =>
+      list(params, { ...exchange, answer: (answer) => late.push(() => exchange.answer(answer)) });
+    const { user } = await openMainWindow({ engine });
+    await railTo(user, /^Needs you/);
+    const page = await screen.findByRole("main");
+    await waitFor(() => expect(late.length).toBeGreaterThan(0));
+    await waitFor(() => expect(engine.calls).toContain("execution.list"));
+    const cards = screen.getByRole("region", { name: "What needs you" });
+
+    expect(within(cards).queryByText("Main still red")).toBeNull();
+    expect(page).not.toHaveTextContent(/Atlas is stopped|waits? for you/);
+
+    await act(async () => {
+      for (const answer of late.splice(0)) answer();
+    });
+
+    expect(await within(cards).findByText("Main still red")).toBeInTheDocument();
+    expect(within(cards).getByRole("button", { name: rowOf(EMAIL.summary) })).toBeVisible();
+    expect(page).toHaveTextContent(/Atlas is stopped on 1 thing/);
+  });
+});
+
 describe("an email's yes", () => {
   it("says Send, never who it reaches, however the people change", async () => {
     const { user, engine } = await openApprovals([{ ...EMAIL, yes_key: "Send to Sam" }]);
@@ -455,6 +495,8 @@ describe("an email's yes", () => {
 });
 
 describe("a card with the user's edits in it", () => {
+  afterEach(() => void vi.useRealTimers());
+
   it("is held as the user's while it has their edits, and let go once they take them back", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { engine } = await openApprovals();
@@ -492,6 +534,39 @@ describe("a card with the user's edits in it", () => {
     });
     expect(engine.editing).toHaveLength(said);
     vi.useRealTimers();
+  });
+
+  it("renews its hold more than once before the hold the engine answered could lapse", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { engine } = await openApprovals();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const email = await openCard(user, EMAIL.summary);
+    await user.type(within(email).getByRole("textbox", { name: "Body" }), "!");
+    await waitFor(() => expect(engine.editing).toHaveLength(1));
+
+    await wait(engine.editingHoldSeconds * 1000 - 1_000);
+
+    expect(engine.editing.filter((said) => said.editing).length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("an email's words being written", () => {
+  it("stay as written until a key pressed meanwhile has taken its click, then show as they'll arrive", async () => {
+    const { user } = await openApprovals();
+    const email = await openCard(user, EMAIL.summary);
+    await user.click(within(email).getByRole("textbox", { name: "Body" }));
+    const writing = () => email.querySelector("textarea[aria-label='Body']") !== null;
+    expect(writing()).toBe(true);
+    const key = within(email).getByRole("button", { name: "Add Cc" });
+    let writingAtClick: boolean | null = null;
+    key.addEventListener("click", () => {
+      writingAtClick = writing();
+    });
+
+    await user.click(key);
+
+    expect(writingAtClick).toBe(true);
+    await waitFor(() => expect(writing()).toBe(false));
   });
 });
 

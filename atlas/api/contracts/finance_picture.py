@@ -2,7 +2,7 @@
 user opens Finance or asks, and kept nowhere
 (docs/adr/2026-11-18-the-round-never-reads-money-apps.md)."""
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class FinancePictureParams(BaseModel):
@@ -37,10 +37,13 @@ class FinancePicture(BaseModel):
     owed_to_you: PictureFigure
     overdue: PictureFigure
     spent_this_month: PictureFigure
-    # Unix seconds.
-    read_at: float
-    # The apps that didn't answer, by name: their figures are left out.
-    failed: list[str]
-    # The apps with more unpaid invoices than the picture reads (1,000 each), by name: what is
-    # owed and overdue holds only their newest 1,000.
-    cut: list[str]
+    read_at: float = Field(description="Unix seconds.")
+    failed: list[str] = Field(
+        description="The apps that didn't answer, by name: their figures are left out."
+    )
+    cut: list[str] = Field(
+        description=(
+            "The apps with more unpaid invoices than the picture reads (1,000 each), by name: "
+            "what is owed and overdue holds only their newest 1,000."
+        )
+    )

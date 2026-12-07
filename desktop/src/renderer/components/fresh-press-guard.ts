@@ -18,9 +18,15 @@ const passes = (element: Element | null) => !!element?.closest("[data-keys-pass]
 
 const acts = (element: Element | null) => !!element?.closest(PRESSABLE);
 
+const ACTS_ON_RETURN = "data-acts-on-return";
+
+/** Spread on an element that acts on a plain Return itself, so a held Return there is refused as
+ * on a button. */
+export const actsOnReturn = { [ACTS_ON_RETURN]: "" } as const;
+
 function returnActs(element: Element | null, event: KeyboardEvent): boolean {
   if (event.metaKey || event.ctrlKey) return true;
-  const marked = !!element?.closest("[data-acts-on-return]");
+  const marked = !!element?.closest(`[${ACTS_ON_RETURN}]`);
   if (!typesText(element)) return acts(element) || marked;
   if (element instanceof HTMLInputElement) return true;
   return marked && !event.shiftKey;

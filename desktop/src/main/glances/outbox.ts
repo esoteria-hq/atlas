@@ -3,15 +3,13 @@
 // empties it.
 import { chmod, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { DesktopGlancesParams, Glance } from "../../contract/generated";
+import { type DesktopGlancesParams, type Glance, MOST_IN_A_BATCH } from "../../contract/generated";
 import { type ConnectionState, EngineError } from "../../shared/engine-client";
 import { isFiniteNumber, isRecord, isString, isStringOrNull, readJson } from "../../shared/narrow";
 import type { GlanceTally } from "./tally";
 
 /** How often what waits is sent, besides whenever the engine comes back. */
 export const SEND_EVERY_MS = 3 * 60_000;
-/** The most one `desktop.glances` takes (the contract's `MOST_IN_A_BATCH`). */
-const MOST_IN_A_BATCH = 50;
 /** A file the outbox wrote: the time it was taken in milliseconds, padded so names sort by it,
  * then the Glance's id. */
 const FILE = /^\d{15}-[\w-]{1,128}\.json$/;

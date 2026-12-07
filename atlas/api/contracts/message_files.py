@@ -84,8 +84,11 @@ class MessageFileRemoveParams(Keyed):
 
 class MessageFileRemoveResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # False when the file was not waiting on that question (already removed, or never sent).
-    removed: bool
+    removed: bool = Field(
+        description=(
+            "False when the file was not waiting on that question (already removed, or never sent)."
+        )
+    )
 
 
 class MessageFileParams(BaseModel):
@@ -112,8 +115,7 @@ class MessageFileReadResult(BaseModel):
     data: str
     next_offset: int
     eof: bool
-    # The whole file's SHA-256 (hex), the same for every chunk.
-    digest: str
+    digest: str = Field(description="The whole file's SHA-256 (hex), the same for every chunk.")
 
 
 class FilePictureResult(BaseModel):
@@ -125,5 +127,4 @@ class FilePictureResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     media_type: str
-    # Base64.
-    data: str
+    data: str = Field(description="Base64.")

@@ -56,11 +56,11 @@ export function Rail({
 }) {
   const navigator = useNavigator();
   const { lit, onAccount } = railPlace(useStore(navigator.$nav));
-  const { items, loaded } = useNeeds();
+  const { items, bothListsRead } = useNeeds();
   const lost = lostIds(useLostConnectors(), useCustomMcp().data?.connections ?? []);
   const blocked = blockedConnections(items);
   const lostOnNeeds = lost.filter((id) => blocked.has(id)).length;
-  const { stops: now, all: waiting } = loaded ? needCounts(items) : { stops: 0, all: 0 };
+  const { stops: now, all: waiting } = bothListsRead ? needCounts(items) : { stops: 0, all: 0 };
   useEffect(() => {
     window.atlas.dock.setBadge(now);
   }, [now]);

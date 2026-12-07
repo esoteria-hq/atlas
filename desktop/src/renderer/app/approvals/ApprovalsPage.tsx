@@ -38,7 +38,7 @@ export function ApprovalsPage() {
   useOpenedCard(openedCard, visit);
   const read = useExecutionCards();
   const works = read.data?.cards ?? [];
-  const { items, shown, loaded, failed, failingSince } = useNeeds();
+  const { items, shown, bothListsRead, failed, failingSince } = useNeeds();
   const modelOff = useModelOff();
   // When the cards have never been read, the page says so, and what
   // it still holds is drawn under it. Once they have been read, a failed refresh prints nothing
@@ -50,7 +50,7 @@ export function ApprovalsPage() {
   const setAside = useSetAside();
   const setAsideOutOfDate = useOutOfDate([setAside]);
   const stale = (failingLong || setAsideOutOfDate) && !offline;
-  const drawn = loaded || (readFailed && items.length > 0);
+  const drawn = bothListsRead || (readFailed && items.length > 0);
   const [t1] = useState(() => variant("needs"));
   const opened = works.find((work) => work.id === selected && !needingCardsOf(work).length);
   const unlisted = !!selected && read.isSuccess && !works.some((work) => work.id === selected);
@@ -66,11 +66,8 @@ export function ApprovalsPage() {
       title="Needs you"
       measure="read"
       right={stale ? <OutOfDateNote /> : undefined}
-      // Nothing is said and no row is drawn until both reads are in: on a large profile the
-      // approval list answers seconds after the work list, and a page drawn from one of them says
-      // a count and hides a held card that are both untrue.
       line={
-        t1 === "b" || !loaded ? undefined : (
+        t1 === "b" || !bothListsRead ? undefined : (
           <NeedsLine items={items} headOnly={t1 === "d" && needCounts(items).stops > 0} />
         )
       }
@@ -90,8 +87,8 @@ export function ApprovalsPage() {
       {readFailed && (
         <ReadFailed what="its cards" busy={read.isFetching} onRetry={() => void read.refetch()} />
       )}
-      {!loaded && !readFailed && <Skeleton rows={4} />}
-      {loaded && !readFailed && shown.length === 0 && (
+      {!bothListsRead && !readFailed && <Skeleton rows={4} />}
+      {bothListsRead && !readFailed && shown.length === 0 && (
         <Empty title="Nothing is stopping Atlas.">
           {/* It asks what only the model answers, so with the model off it gives way. */}
           {!modelOff && <EmptySay />}

@@ -110,3 +110,18 @@ it("an old notification cannot decide a newer card revision", async () => {
   expect(engine.decisions).toEqual([]);
   expect(engine.cards.get(original.id)?.status).toBe("pending");
 });
+
+it("a yes from outside on a card only a click approves decides nothing", async () => {
+  const money = card("c-buy-link");
+  expect(money.click_only).toBe(true);
+  const { engine, published, press } = await withMenuBar([money]);
+  await waitFor(() => expect(published.at(-1)?.count).toBe(1));
+
+  press({ cardId: money.id, contentRevision: money.content_revision ?? 1, verb: "approve" });
+
+  await waitFor(() =>
+    expect(document.body).toHaveTextContent("Review the updated card in Needs you"),
+  );
+  expect(engine.decisions).toEqual([]);
+  expect(engine.cards.get(money.id)?.status).toBe("pending");
+});
