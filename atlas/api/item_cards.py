@@ -160,10 +160,9 @@ async def withdraw(
         return tool_error(
             "That card's work is running right now; let it finish, then look at the card again."
         )
-    try:
-        stopped = execution_attention.withdraw(database, card.task_id, now, reason.strip())
-    except ValueError as error:
-        return tool_error(str(error))
+    stopped = execution_attention.withdraw(database, card.task_id, now, reason.strip())
+    if stopped is None:
+        return tool_error("This card is no longer kept.")
     await let_go(agent, accounts, database, stopped)
     return json.dumps(
         {

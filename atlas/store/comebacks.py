@@ -207,7 +207,7 @@ def hand_back(database: sqlite3.Connection, held: list[tuple[str, float]], *, no
             item.id,
             item.revision,
             {
-                "check_at": max(now, check_at + 1),
+                "check_at": max(now, next_checks.next_firing_after(check_at)),
                 "check_reason": "its chat was deleted while Atlas came back there",
             },
             evidence="The chat this check came back to was deleted before the check ended.",

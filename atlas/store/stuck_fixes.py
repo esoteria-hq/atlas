@@ -37,10 +37,10 @@ def again(database: sqlite3.Connection, card_id: str, now: float) -> bool | None
                 database, key, "The user pressed Try again after its checks kept failing.", now
             )
         except ValueError:
-            stuck_cards.withdraw(database, next_checks.STUCK + key)
+            stuck_cards.release(database, next_checks.STUCK + key)
         return True
     if kind == "promise":
-        stuck_cards.withdraw(database, "promise:" + key)
+        stuck_cards.release(database, "promise:" + key)
         return True
     return None
 
@@ -115,7 +115,7 @@ def connected(database: sqlite3.Connection, now: float) -> list[str]:
             continue
         if origin == "follow":
             fixed.append(card_id)
-            stuck_cards.withdraw(database, key)
+            stuck_cards.release(database, key)
             continue
         work = tasks.find(database, stuck_id)
         if work is not None and work.status in TASKS.group("going"):
