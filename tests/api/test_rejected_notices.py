@@ -125,3 +125,20 @@ def test_refused_notices_past_the_cap_are_counted_in_one_line_when_the_hour_is_o
     assert said[-2] == (
         "30 more refused slack notices on unknown routes were dropped, past the 100 an hour kept"
     ), said[-2]
+
+
+def test_routes_sharing_their_first_four_characters_count_their_dropped_refusals_apart(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    flooded, other = "abcd" + "1" * 28, "abcd" + "2" * 28
+    with closing(connect()) as database, caplog.at_level(logging.WARNING):
+        for at in range(notices.MOST_AN_HOUR + 30):
+            note(database, "slack", flooded, "bad signature", status=401, now=at)
+        note(database, "slack", other, "bad signature", status=401, now=200)
+        note(database, "slack", flooded, "bad signature", status=401, now=4000)
+
+    said = [r.getMessage() for r in caplog.records if r.name == "atlas.api.notice_refusals"]
+    dropped = "30 more refused slack notices on route abcd… were dropped, past the 100 an hour kept"
+    assert said[-3] == "slack notice refused on route abcd…: bad signature ", said[-4:]
+    assert said[-2] == dropped, "the count goes before the flooded route's next line"
+    assert said.count(dropped) == 1
