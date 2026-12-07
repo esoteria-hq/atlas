@@ -114,9 +114,8 @@ class TabForm(BaseModel, frozen=True):
     scroll_y: float
 
     def without(self, values: set[str]) -> "TabForm":
-        return self.model_copy(
-            update={"fields": [each for each in self.fields if not holds_any(each.value, values)]}
-        )
+        kept = [each for each in self.fields if not holds_any(each.value or "", values)]
+        return self.model_copy(update={"fields": kept})
 
 
 class BrowserScreen:
