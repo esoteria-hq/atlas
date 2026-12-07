@@ -7,7 +7,7 @@ import uuid
 from pathlib import Path
 from typing import Any, cast
 
-from atlas.harness import codex_program, codex_subscription
+from atlas.harness import codex_program, codex_subscription, subscription_choice
 from atlas.harness.claude_history import one_shot
 from atlas.harness.codex_app_server import CodexBroke, Connection
 from atlas.harness.codex_turns import (
@@ -39,7 +39,7 @@ async def reply(
     when the plan is at its limit."""
     answer = _answer_tool(request)
     schema = _schema(request, answer)
-    if codex_subscription.atlas_folder_gone(sign_in):
+    if subscription_choice.atlas_folder_gone("chatgpt", sign_in):
         words = codex_subscription.SIGN_IN_WORDS["atlas-signed-out"]
         raise YourKeyNeeded(words, cause="Atlas's own Codex folder is gone")
     folder = codex_subscription.work_folder()

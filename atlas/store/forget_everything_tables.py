@@ -172,9 +172,10 @@ TABLES: dict[str, Fate] = {
         "finished routine runs", keeps="each change's occurrence, so it never joins twice"
     ),
     "routine_memory": Scrubbed("routine memory", keeps="each routine's scope"),
-    "model_subscription": Scrubbed(
-        "the sign-in for Atlas alone",
-        keeps="the plan chosen and a token pasted for it: the user's to change in Settings",
+    "model_subscription": Thinned(
+        "a plan on an account for Atlas alone",
+        keeps="a plan chosen on its program's own sign-in or a token pasted for it: the user's to"
+        " change in Settings",
     ),
     "routine_progress": Forgotten("routine memory"),
     "page_asks": Forgotten("page asks"),

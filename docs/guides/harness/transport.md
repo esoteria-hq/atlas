@@ -100,7 +100,9 @@ One history format and three transports (the Responses API's, the Messages API's
   `CLAUDE_CODE_OAUTH_TOKEN`, and an account for Atlas alone as `CLAUDE_CONFIG_DIR` and
   `CLAUDE_SECURESTORAGE_CONFIG_DIR` (the folder a Mac's Keychain entry is named for) both set to
   `paths.plan_sign_in_dir` (`claude_subscription.signed_in_with`); signed out there, a turn or a
-  call says to sign in again from Settings (`claude_turns.failure`). Choosing it runs
+  call says to sign in again from Settings (`subscription_choice.failure`), and with that folder
+  gone nothing starts Claude Code or Codex at all (`subscription_choice.atlas_folder_gone`), since
+  either would make it afresh. Choosing it runs
   `claude_subscription.check` first: the smallest real turn on the user's Claude Code
   (`claude_sign_in.signed_in`: no tools, one word, `haiku`), read for `authentication_failed`
   (signed out, or a token refused; the init's `apiKeySource` is `none` either way) and for an

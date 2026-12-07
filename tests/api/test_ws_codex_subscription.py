@@ -298,7 +298,7 @@ def test_a_sign_in_just_for_atlas_runs_every_turn_from_atlas_s_own_codex_folder(
 
 def _signed_in_for_atlas_alone(fake: FakeCodex) -> None:
     """As the app's sign-in for Atlas alone leaves it: Atlas's own folder, Codex signed in there."""
-    paths.plan_sign_in_dir("chatgpt").mkdir(parents=True, mode=0o700)
+    paths.plan_sign_in_dir("chatgpt").mkdir(parents=True, mode=0o700, exist_ok=True)
     fake.for_atlas = ("sam@example.com", "plus")
 
 
@@ -325,3 +325,27 @@ def test_atlas_s_own_codex_signed_out_mid_chat_says_sign_in_again_from_settings(
     events = rpc.submit(session, "Who is Dana?")
 
     assert events[-1]["payload"]["error"] == codex_subscription.SIGN_IN_WORDS["atlas-signed-out"]
+
+
+def test_atlas_s_own_codex_on_an_api_key_says_sign_in_again_from_settings(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    """`codex logout` and `codex login` would sign the user's terminal out and in again, not
+    Atlas's own folder."""
+    _signed_in_for_atlas_alone(fake_codex)
+    fake_codex.for_atlas = "apiKey"
+
+    with pytest.raises(RpcError) as refused:
+        _use(rpc, sign_in="atlas")
+
+    assert refused.value.message == codex_subscription.SIGN_IN_WORDS["atlas-api-account"]
+    assert "Use a different account" in refused.value.message
+    assert "codex" not in refused.value.message
+
+    _signed_in_for_atlas_alone(fake_codex)
+    _use(rpc, sign_in="atlas")
+    fake_codex.for_atlas = "apiKey"
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Who is Dana?")
+
+    assert events[-1]["payload"]["error"] == codex_subscription.SIGN_IN_WORDS["atlas-api-account"]

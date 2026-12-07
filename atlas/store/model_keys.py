@@ -336,15 +336,18 @@ def checked_sign_in(token: SecretStr | None, sign_in: SignInFolder | None) -> Se
     return checked_token(token)
 
 
-def forget_sign_in_for_atlas(forgetting: Forgetting) -> None:
-    """Forget everything takes the choice of an account for Atlas alone, whose sign-in it signs
-    out (`harness.plan_sign_outs`), so no chat runs on it again: the plan's program signs in from
-    its own folder, as when chosen with neither a token nor a folder."""
+def forget_plan_for_atlas(forgetting: Forgetting) -> None:
+    """Forget everything takes a plan chosen on an account for Atlas alone, whose sign-in it signs
+    out (`harness.plan_sign_outs`), so no chat runs on it again, and none moves to the account the
+    user's terminal signs in to: Atlas asks again which AI to use
+    (docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md)."""
     with transaction(forgetting.database):
-        forgetting.database.execute("UPDATE model_subscription SET atlas_sign_in = 0")
+        forgetting.database.execute("DELETE FROM model_subscription WHERE atlas_sign_in = 1")
 
 
-FORGETTING = (Step("the sign-in for Atlas alone", Phase.AFTER_EVERY_RUN, forget_sign_in_for_atlas),)
+FORGETTING = (
+    Step("a plan on an account for Atlas alone", Phase.AFTER_EVERY_RUN, forget_plan_for_atlas),
+)
 
 
 def checked_token(token: SecretStr) -> SecretStr:

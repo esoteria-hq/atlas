@@ -94,11 +94,15 @@ What Forget everything clears and keeps, each table's fate, and the hold that ke
   (`tests/api/test_forget_everything_command.py`). The command signs nobody out of Atlas or the
   user's apps. Both ways sign the plans' programs out of the accounts signed in for Atlas alone
   (`harness.plan_sign_outs`: `claude auth logout`, `codex logout`, each on its folder under
-  `plans/`), delete `plans/`, and take that choice off the subscription row
-  (`store.model_keys.forget_sign_in_for_atlas`), so the chats run on the program's own sign-in;
-  the logins the user's terminal uses stay. A sign-out that fails or can't start (the program
-  gone) keeps its folder, since on a Mac Claude Code keeps the login in a Keychain entry named for
-  it, and a folder that won't delete stays too; either ends Forget everything not finished
-  (`Forgetting.not_finished`, raised as `NotFinished` after the steps after it and the disk wipe
-  have run), and running it again signs out and deletes what is left
+  `plans/`), delete `plans/`, and drop a plan chosen on an account for Atlas alone
+  (`store.model_keys.forget_plan_for_atlas`), so Atlas asks again which AI to use rather than move
+  the chats to the account the user's terminal signs in to; a plan on the program's own sign-in
+  or a pasted token stays. The logins the user's terminal uses stay. A Claude Code sign-out that
+  fails or can't start (Claude Code gone) keeps its folder, since on a Mac Claude Code keeps the
+  login in a Keychain entry named for it; Codex keeps its whole login in its folder, so that goes
+  even when `codex logout` fails. A folder that won't delete stays too. Either ends Forget
+  everything not finished (`Forgetting.not_finished`, raised as `NotFinished` after the steps
+  after it and the disk wipe have run, with the disk's words too when that also failed). The app
+  gets `NOT_FINISHED` and shows its words as they are, saying which account may still be signed
+  in and why; running it again under the same request key signs out and deletes what is left
   (docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md).

@@ -49,6 +49,7 @@ from atlas.harness import (
     early_wake,
     plan_limit,
     stopped_calls,
+    subscription_choice,
     task_endings,
 )
 from atlas.harness.after_step import hands_over
@@ -97,12 +98,8 @@ _FAILURES: dict[str, tuple[str, RunFailure]] = {
 
 def failure(error: str | None, sign_in: claude_subscription.ClaudeSignIn) -> tuple[str, RunFailure]:
     """What the user reads when Claude's turn failed as its `error` says, signed in as `sign_in`
-    says, and whose it is to fix: signed out of Atlas's own folder, to sign in again from
-    Settings, never with `claude`, which signs in the user's terminal."""
-    said, why = _FAILURES.get(error or "", (NOT_FINISHED, "other"))
-    if said == NOT_SIGNED_IN and sign_in == "atlas":
-        return claude_subscription.SIGN_IN_WORDS["atlas-signed-out"], why
-    return said, why
+    says, and whose it is to fix (`subscription_choice.failure`)."""
+    return subscription_choice.failure("claude", _FAILURES, error, sign_in, NOT_FINISHED)
 
 
 class ClaudeClient(Protocol):
@@ -230,6 +227,9 @@ class _Turn:
     async def events(self, request: ModelRequest) -> AsyncGenerator[RunEvent]:
         """The session's events, ending with the run's MessageComplete, or with none when the run
         goes on in a fresh session (the user sent a message while Claude worked)."""
+        if subscription_choice.atlas_folder_gone("claude", self._sign_in):
+            yield self._failed(claude_subscription.SIGN_IN_WORDS["atlas-signed-out"], "your_key")
+            return
         body = self._run.transport.responses_body(request)
         # Closing a generator inside the SDK's client would tear its task group down from the wrong
         # frame.

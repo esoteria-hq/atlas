@@ -239,6 +239,9 @@ describe("Settings", () => {
     );
     await pressed(new EngineError(RPC_ERROR_CODES.ALREADY_ANSWERED, DONE_BEFORE), DONE_BEFORE);
     await pressed(new EngineError(RPC_ERROR_CODES.OUTCOME_UNKNOWN, UNSURE), PARTLY);
+    const notSignedOut =
+      "Atlas forgot everything else. Claude Code didn't sign out of the Claude account you signed in to for Atlas alone, so it may still be signed in: Atlas can't find Claude Code on this computer. Install it again. Run Forget everything again to finish.";
+    await pressed(new EngineError(RPC_ERROR_CODES.NOT_FINISHED, notSignedOut), notSignedOut);
     expect(statuses().join(" ")).not.toContain("Nothing was deleted");
 
     await pressed(

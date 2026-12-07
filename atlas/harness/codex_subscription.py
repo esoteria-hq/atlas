@@ -21,7 +21,7 @@ from atlas.harness import codex_program, subscription_choice
 from atlas.harness.codex_app_server import CodexBroke
 from atlas.harness.events import MessageComplete, RunEvent
 from atlas.harness.model_errors import YourKeyNeeded
-from atlas.harness.subscription_choice import Found, PlanAccount
+from atlas.harness.subscription_choice import Found, NotSignedOut, PlanAccount
 from atlas.store import model_keys
 from atlas.store.model_keys import SignInFolder
 
@@ -44,7 +44,13 @@ NOT_INSTALLED = (
 )
 
 type SignIn = Literal[
-    "signed-in", "not-installed", "not-signed-in", "atlas-signed-out", "api-account", "unreached"
+    "signed-in",
+    "not-installed",
+    "not-signed-in",
+    "atlas-signed-out",
+    "api-account",
+    "atlas-api-account",
+    "unreached",
 ]
 SIGN_IN_WORDS: dict[SignIn, str] = {
     "not-installed": (
@@ -60,6 +66,7 @@ SIGN_IN_WORDS: dict[SignIn, str] = {
         "Codex here is signed in with an API key, not a ChatGPT plan. Run `codex logout`, then"
         " `codex login` and sign in with ChatGPT, then try again."
     ),
+    "atlas-api-account": subscription_choice.ATLAS_ON_AN_API_KEY["chatgpt"],
     "unreached": "Atlas couldn't reach Codex to check. Try again in a moment.",
 }
 
@@ -121,7 +128,7 @@ async def check(sign_in: SignInFolder) -> Checked:
     codex = users_codex()
     if codex is None:
         return Checked("not-installed")
-    if atlas_folder_gone(sign_in):
+    if subscription_choice.atlas_folder_gone("chatgpt", sign_in):
         return Checked("atlas-signed-out")
     folder = work_folder()
     try:
@@ -145,6 +152,8 @@ async def check(sign_in: SignInFolder) -> Checked:
         case "chatgpt":
             named = PlanAccount(email, codex_program.plan_words(plan))
             return Checked("signed-in", version, named)
+        case "api-key" if sign_in == "atlas":
+            return Checked("atlas-api-account", version)
         case "api-key":
             return Checked("api-account", version)
         case "signed-out" if sign_in == "atlas":
@@ -153,18 +162,12 @@ async def check(sign_in: SignInFolder) -> Checked:
             return Checked("not-signed-in", version)
 
 
-async def sign_out_for_atlas() -> bool:
-    """Whether Codex signed out of Atlas's own folder, as Forget everything does; the login the
-    user's terminal uses stays."""
+async def sign_out_for_atlas() -> NotSignedOut | None:
+    """Why Codex didn't sign out of Atlas's own folder, as Forget everything has it do; None when
+    it did. The login the user's terminal uses stays."""
     return await subscription_choice.sign_out(
         users_codex(), ["logout"], codex_program.environment("atlas")
     )
-
-
-def atlas_folder_gone(sign_in: SignInFolder) -> bool:
-    """Whether Codex would sign in from Atlas's own folder, which no sign-in has made yet or Forget
-    everything deleted: it is signed out there, with nothing started."""
-    return sign_in == "atlas" and not paths.plan_sign_in_dir("chatgpt").is_dir()
 
 
 async def program(sign_in: SignInFolder) -> Found:

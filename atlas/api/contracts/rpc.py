@@ -34,6 +34,9 @@ class RpcErrorCode(IntEnum):
     # Atlas's work that wouldn't stop for it, or a memory file it can't read); the message says
     # why.
     NOTHING_CHANGED = 4016
+    # Forget everything forgot what it could and left the rest; the message says what and why, for
+    # the app to show as it is. Its request key runs it again (api/request_keys.py).
+    NOT_FINISHED = 4017
     # A change to What Atlas knows that memory didn't take; the message is why (memory_edits.py).
     MEMORY_REFUSED = 4022
     # Atlas can't do it now but may soon: the user's cloud computer has no screen or isn't

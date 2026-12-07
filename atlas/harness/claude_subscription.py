@@ -27,7 +27,7 @@ from atlas import paths
 from atlas.harness import subscription_choice
 from atlas.harness.events import MessageComplete, RunEvent
 from atlas.harness.model_errors import YourKeyNeeded
-from atlas.harness.subscription_choice import Found, PlanAccount
+from atlas.harness.subscription_choice import Found, NotSignedOut, PlanAccount
 from atlas.store import model_keys
 from atlas.store.model_keys import SignInFolder
 from atlas.store.vault import VaultUnavailable
@@ -60,6 +60,7 @@ type SignIn = Literal[
     "atlas-signed-out",
     "token-refused",
     "api-account",
+    "atlas-api-account",
     "unreached",
 ]
 SIGN_IN_WORDS: dict[SignIn, str] = {
@@ -85,6 +86,7 @@ SIGN_IN_WORDS: dict[SignIn, str] = {
         "Claude Code here is signed in with an API key, not a Claude plan. Run `claude`, type"
         " /login and sign in with your Claude plan, then try again."
     ),
+    "atlas-api-account": subscription_choice.ATLAS_ON_AN_API_KEY["claude"],
     "unreached": "Atlas couldn't reach Claude to check. Try again in a moment.",
 }
 
@@ -169,6 +171,8 @@ async def check(sign_in: ClaudeSignIn) -> SignIn:
     claude = users_claude()
     if claude is None:
         return "not-installed"
+    if subscription_choice.atlas_folder_gone("claude", sign_in):
+        return "atlas-signed-out"
     # Imported only here: the Agent SDK is an optional extra the server never installs.
     from atlas.harness.claude_sign_in import signed_in
 
@@ -218,6 +222,9 @@ async def once(
     from atlas.harness import claude_once
 
     sign_in = "program" if database is None else signed_in_with(database)
+    if subscription_choice.atlas_folder_gone("claude", sign_in):
+        words = SIGN_IN_WORDS["atlas-signed-out"]
+        raise YourKeyNeeded(words, cause="Atlas's own Claude Code folder is gone")
     return await claude_once.reply(request, body, claude, sign_in)
 
 
@@ -237,7 +244,7 @@ async def program(sign_in: ClaudeSignIn) -> Found:
     claude = users_claude()
     if claude is None:
         return "missing"
-    if sign_in == "atlas" and not paths.plan_sign_in_dir("claude").is_dir():
+    if subscription_choice.atlas_folder_gone("claude", sign_in):
         return "signed-out"
     try:
         status = await asyncio.create_subprocess_exec(
@@ -274,10 +281,10 @@ async def program(sign_in: ClaudeSignIn) -> Found:
     return PlanAccount(email if isinstance(email, str) and email else None, plan_words(status))
 
 
-async def sign_out_for_atlas() -> bool:
-    """Whether Claude Code signed out of Atlas's own folder, as Forget everything does: on a Mac
-    it deletes the Keychain entry it named for that folder too. The login the user's terminal uses
-    stays."""
+async def sign_out_for_atlas() -> NotSignedOut | None:
+    """Why Claude Code didn't sign out of Atlas's own folder, as Forget everything has it do; None
+    when it did: on a Mac it deletes the Keychain entry it named for that folder too. The login
+    the user's terminal uses stays."""
     return await subscription_choice.sign_out(
         users_claude(), ["auth", "logout"], _own_environment("atlas")
     )
@@ -336,7 +343,11 @@ def _own_environment(sign_in: ClaudeSignIn) -> dict[str, str]:
         if name in sees or name.startswith(_CLAUDE_SEES_ALL_OF)
     }
     merged = {**own, **_signed(sign_in)}
-    return {name: value for name, value in merged.items() if value}
+    # An empty token is no sign-in; any other variable set empty means what it does through the
+    # Agent SDK (`environment`), so Settings and the chats read the same Keychain entry.
+    if not merged.get("CLAUDE_CODE_OAUTH_TOKEN", "x"):
+        del merged["CLAUDE_CODE_OAUTH_TOKEN"]
+    return merged
 
 
 def environment(sign_in: ClaudeSignIn = "program") -> dict[str, str]:

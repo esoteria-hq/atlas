@@ -262,6 +262,10 @@ async def answer_once(
         else:
             answered_requests.accept(database, request_key, method, sent, now=clock().timestamp())
         answer, broke = await _carried(request_id, method, carry_out)
+        # Ended not finished, it is unknown as a break is, and runs again under its key.
+        broke = broke or (
+            isinstance(answer, RpcFailure) and answer.error.code == RpcErrorCode.NOT_FINISHED
+        )
         if isinstance(answer, RpcSuccess):
             answered_requests.answer(database, request_key, "done")
         elif again and not broke:

@@ -50,8 +50,13 @@ found out only by asking.
   how the plan signed in.
 - **Signed out of Atlas's own folder says so in its own words**: sign in again with Use a
   different account in Settings › Model, whether the check finds it, a chat's turn or a call
-  beside it fails on it, or the folder is gone. It never sends the user to run `claude` or `codex
-  login`, which would sign in their terminal.
+  beside it fails on it, or the folder is gone. A folder that is gone starts no program at all
+  (`subscription_choice.atlas_folder_gone`): Claude Code started on it would make it afresh, open
+  to other programs, and on a Mac sign in again from the Keychain entry it keeps for that folder.
+  Choosing the account for Atlas alone when its folder isn't there is refused the same way. Atlas's
+  folder signed in with an API key, not the plan, has its own words too. None of them sends the
+  user to run `claude`, its /login, `codex login` or `codex logout`, which would sign their
+  terminal in or out.
 
 ## Considered options
 
@@ -75,16 +80,24 @@ found out only by asking.
   each program's own sign-out on Atlas's folder (`claude auth logout`, `codex logout`), then
   deletes the folder. Claude Code 2.1.335's code shows its sign-out also deletes the Keychain
   entry it named for the folder; no run has proven it, since signing an account out on this Mac
-  isn't done for a test. A sign-out that fails, or can't start because the program is gone, keeps
-  its folder, and Forget everything ends not finished, saying so: deleting the folder alone would
-  leave the Mac's Keychain entry signed in, and a folder made again later at the same place would
-  find it. Run again, it signs it out. A folder that won't delete ends it not finished too; the
-  steps after it still run. Deleting the Keychain entry itself was considered and left: its name
-  and its overflow entries are Claude Code's own, unpublished, and Atlas would be reaching into
-  the login it promises not to touch. Forget everything also takes the choice of an account for
-  Atlas alone off the subscription row, so no chat runs on the account Atlas was told to forget,
-  even one not yet signed out: the chats run on the program's own sign-in, the terminal's, as
-  Settings › Model then shows. A default the developer may change.
+  isn't done for a test. A Claude Code sign-out that fails, or can't start because Claude Code is
+  gone, keeps its folder: deleting the folder alone would leave the Mac's Keychain entry signed
+  in, and a folder made again later at the same place would find it. Forget everything then ends
+  not finished, and the app shows the engine's words as they are (`NOT_FINISHED`): which account
+  may still be signed in and why, by cause (Claude Code missing, wouldn't start, took too long, or
+  its sign-out failed), with the old copies left on the disk said too when the disk wipe also
+  failed. Run again under the same request key, it signs it out. Codex keeps its whole login in
+  its folder (`auth.json`; Codex's own default store is the file, and Atlas writes no setting
+  there), so its folder goes even when `codex logout` fails, which the engine logs. A folder that
+  won't delete ends it not finished too; the steps after it still run. Deleting the Keychain
+  entry itself was considered and left: its name and its overflow entries are Claude Code's own,
+  unpublished, and Atlas would be reaching into the login it promises not to touch.
+- **Forget everything drops a plan chosen on an account for Atlas alone**, even one not yet signed
+  out, so no chat runs on the account Atlas was told to forget, and none moves to the account the
+  user's terminal signs in to: Atlas asks again which AI to use. A plan chosen on the program's
+  own sign-in or on a pasted token stays, the user's to change in Settings. Moving the chats to
+  the terminal's account was the first choice, and was left because the user never chose that
+  account for Atlas. A default the developer may change (decided 2026-12-07).
 - **Atlas never switches the terminal's own login.** It signs in only its own separate account;
   signing the user's terminal in as someone else stays with the user. A default the developer may
   change.
@@ -119,10 +132,16 @@ found out only by asking.
   >
   > Anthropic reserves the right to take measures to enforce these restrictions and may do so
   > without prior notice.
+  >
+  > For questions about permitted authentication methods for your use case, please contact
+  > sales.
 
-  Both clauses bear on Atlas: it runs the user's chats through the Agent SDK, which the page
-  says developers should run on an API key, and on their own Claude plan through their unmodified
-  Claude Code, which the last paragraph allows for an end user's own sign-in. Told this, the
-  developer decided on 2026-12-07 to ship Use a different account as built: the sign-in runs
-  through Claude Code's own flow, and Atlas never opens or keeps what Claude Code writes in
-  `plans/claude/`. The rule is the developer's to keep under review, with Anthropic if needed.
+  The page says Anthropic "does not permit third-party developers to offer Claude.ai login into
+  their own applications", and Use a different account offers a Claude.ai login from inside
+  Atlas. Atlas also runs the user's chats through the Agent SDK, which the page says developers
+  should run on an API key. The page allows an end user to sign in to the unmodified Claude Code
+  with their own Claude plan, which is how the sign-in runs, but that doesn't settle the first
+  line. Told this, the developer decided on 2026-12-07 to keep Use a different account and ship
+  it anyway: the sign-in runs through Claude Code's own flow, and Atlas never opens or keeps what
+  Claude Code writes in `plans/claude/`. The rule is the developer's to keep under review, with
+  Anthropic if needed.

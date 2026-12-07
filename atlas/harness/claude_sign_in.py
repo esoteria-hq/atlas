@@ -78,7 +78,7 @@ async def signed_in(claude: Path, sign_in: ClaudeSignIn) -> SignIn:
             case "program":
                 return "not-signed-in"
     if source in _ON_AN_API_KEY:
-        return "api-account"
+        return "atlas-api-account" if sign_in == "atlas" else "api-account"
     if failed and error not in _SIGNED_IN_AT_A_LIMIT:
         return "unreached"
     return "signed-in"

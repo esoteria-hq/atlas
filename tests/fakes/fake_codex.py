@@ -32,7 +32,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from atlas import paths
 from atlas.harness.auto_review import INSTRUCTIONS as AUTO_REVIEW
@@ -151,8 +151,8 @@ class FakeCodex:
     plan: str = "pro"
     email: str | None = None
     # Who it is signed in as when started on Atlas's own sign-in folder (its CODEX_HOME): an email
-    # and a ChatGPT plan, or nobody (None).
-    for_atlas: tuple[str, str] | None = None
+    # and a ChatGPT plan, an API key ("apiKey") or nobody (None).
+    for_atlas: tuple[str, str] | Literal["apiKey"] | None = None
     # Signed out once started: every turn ends `unauthorized`, as when OpenAI no longer takes the
     # sign-in Codex read at its start.
     signed_out_mid_turn: bool = False
@@ -278,10 +278,13 @@ class _Server:
 
     def _account(self) -> Json | None:
         if self._started.env.get("CODEX_HOME") == str(paths.plan_sign_in_dir("chatgpt")):
-            if self._fake.for_atlas is None:
-                return None
-            email, plan = self._fake.for_atlas
-            return {"type": "chatgpt", "planType": plan, "email": email}
+            match self._fake.for_atlas:
+                case None:
+                    return None
+                case "apiKey":
+                    return {"type": "apiKey"}
+                case (email, plan):
+                    return {"type": "chatgpt", "planType": plan, "email": email}
         match self._fake.account:
             case None:
                 return None

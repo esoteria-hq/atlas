@@ -320,7 +320,8 @@ export class EngineClient {
    *
    * Done before a restart with its answer gone, it answers `ALREADY_DONE`; cut off by a restart, it
    * rejects `UNSURE`. Either way the key stays for its hold, so pressing again never runs it again.
-   * `runsAgain`: one that broke keeps its key too, so pressing again finishes it.
+   * `runsAgain`: one that broke or ended not finished keeps its key too, so pressing again
+   * finishes it.
    */
   command<T>(
     name: string,
@@ -362,7 +363,9 @@ export class EngineClient {
           this.landed();
           throw new EngineError(code, UNSURE);
         }
-        if (code === RPC_ERROR_CODES.INTERNAL_ERROR && runsAgain) {
+        const unfinished =
+          code === RPC_ERROR_CODES.INTERNAL_ERROR || code === RPC_ERROR_CODES.NOT_FINISHED;
+        if (unfinished && runsAgain) {
           this.keys.landed(ticket);
           this.landed();
           throw error;

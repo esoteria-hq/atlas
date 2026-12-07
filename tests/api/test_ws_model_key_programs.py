@@ -293,6 +293,31 @@ def test_claude_codes_status_sees_none_of_the_engines_keys(
     assert f"PATH={bin_folder}:" in started_with
 
 
+def test_claude_codes_status_reads_the_keychain_entry_a_chats_turn_reads(
+    rpc: Rpc,
+    bin_folder: Path,
+    fake_codex: FakeCodex,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Set empty, the folder Claude Code names its Keychain entry for is its default one, as the
+    Agent SDK starts a chat's turn with it; left out, the entry would be the one named for
+    CLAUDE_CONFIG_DIR, and Settings would name another account than the chats run on."""
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", "/home/sam/.claude-work")
+    monkeypatch.setenv("CLAUDE_SECURESTORAGE_CONFIG_DIR", "")
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "")
+    seen = tmp_path / "seen"
+    _claude_says(bin_folder, SIGNED_IN, seen)
+
+    assert _programs(rpc)["claude"]["state"] == "signed-in"
+
+    started_with = seen.read_text(encoding="utf-8").splitlines()
+    assert "CLAUDE_SECURESTORAGE_CONFIG_DIR=" in started_with
+    assert not [line for line in started_with if line.startswith("CLAUDE_CODE_OAUTH_TOKEN=")], (
+        "an empty token would be no sign-in at all"
+    )
+
+
 def test_each_plan_names_the_account_and_plan_its_program_is_signed_in_to(
     rpc: Rpc, bin_folder: Path, fake_codex: FakeCodex
 ) -> None:

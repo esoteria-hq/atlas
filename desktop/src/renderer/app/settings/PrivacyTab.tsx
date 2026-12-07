@@ -157,6 +157,8 @@ function notForgotten(error: unknown): string {
       return NOTHING_DELETED;
     case RPC_ERROR_CODES.OUTCOME_UNKNOWN:
       return PARTLY;
+    case RPC_ERROR_CODES.NOT_FINISHED:
+      return error.message;
     case null:
       return "Lost the connection to Atlas while it was forgetting, so some or all of it may be gone. Press Forget everything again to finish.";
     default:

@@ -300,10 +300,16 @@ def test_chosen_in_config_yaml_settings_shows_it_and_cant_stop_it(
     }
 
 
+def _atlas_s_own_folder() -> None:
+    """What the desktop's sign-in for Atlas alone leaves: Atlas's own folder for Claude Code."""
+    paths.plan_sign_in_dir("claude").mkdir(parents=True, mode=0o700)
+
+
 def test_a_sign_in_just_for_atlas_runs_every_turn_from_atlas_s_own_folder(
     rpc: Rpc, fake_claude: FakeClaude
 ) -> None:
     atlas_folder = str(paths.plan_sign_in_dir("claude"))
+    _atlas_s_own_folder()
     _checked(fake_claude)
 
     shown = _use(rpc, sign_in="atlas")
@@ -332,6 +338,7 @@ def test_a_sign_in_just_for_atlas_runs_every_turn_from_atlas_s_own_folder(
 def test_the_account_for_atlas_alone_signed_out_mid_chat_says_sign_in_again_from_settings(
     rpc: Rpc, fake_claude: FakeClaude
 ) -> None:
+    _atlas_s_own_folder()
     _checked(fake_claude)
     _use(rpc, sign_in="atlas")
     fake_claude.signed_in = False
@@ -348,6 +355,7 @@ def test_a_sign_in_just_for_atlas_replaces_a_pasted_token(
     fake_claude.accepts = {TOKEN}
     _checked(fake_claude)
     _use(rpc, TOKEN)
+    _atlas_s_own_folder()
     _checked(fake_claude)
 
     shown = _use(rpc, sign_in="atlas")
@@ -363,6 +371,7 @@ def test_a_sign_in_just_for_atlas_replaces_a_pasted_token(
 def test_atlas_s_own_claude_signed_out_says_sign_in_again_from_settings(
     rpc: Rpc, fake_claude: FakeClaude
 ) -> None:
+    _atlas_s_own_folder()
     fake_claude.signed_in = False
     _checked(fake_claude)
 
@@ -371,3 +380,43 @@ def test_atlas_s_own_claude_signed_out_says_sign_in_again_from_settings(
 
     assert "Use a different account" in refused.value.message
     assert "Run `claude` once" not in refused.value.message
+
+
+def test_atlas_s_own_folder_gone_is_signed_out_and_claude_code_never_starts(
+    rpc: Rpc, fake_claude: FakeClaude
+) -> None:
+    """Started on Atlas's own folder when it isn't there, Claude Code would make it afresh, open to
+    other programs, and on a Mac sign in again from the Keychain entry it keeps for that folder:
+    the account Forget everything was told to forget."""
+    with pytest.raises(RpcError) as refused:
+        _use(rpc, sign_in="atlas")
+
+    assert refused.value.message == claude_subscription.SIGN_IN_WORDS["atlas-signed-out"]
+    assert fake_claude.calls == []
+
+    _atlas_s_own_folder()
+    _checked(fake_claude)
+    _use(rpc, sign_in="atlas")
+    paths.plan_sign_in_dir("claude").rmdir()
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Who is Dana?")
+
+    assert events[-1]["payload"]["error"] == claude_subscription.SIGN_IN_WORDS["atlas-signed-out"]
+    assert fake_claude.sessions == []
+    assert not paths.plan_sign_in_dir("claude").exists()
+
+
+def test_atlas_s_own_claude_on_an_api_key_says_sign_in_again_from_settings(
+    rpc: Rpc, fake_claude: FakeClaude
+) -> None:
+    """`claude` and its /login would sign in the user's terminal, not Atlas's own folder."""
+    _atlas_s_own_folder()
+    fake_claude.api_key_source = "/login managed key"
+    _checked(fake_claude)
+
+    with pytest.raises(RpcError) as refused:
+        _use(rpc, sign_in="atlas")
+
+    assert refused.value.message == claude_subscription.SIGN_IN_WORDS["atlas-api-account"]
+    assert "Use a different account" in refused.value.message
+    assert "/login" not in refused.value.message

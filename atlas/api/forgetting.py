@@ -120,20 +120,36 @@ async def _forget(engine: Engine, *, next_tester: bool) -> RepForgetResult:
         ),
     )
     engine.agent.rebuild_prompts()
+    left: LeftOnDisk | None = None
     try:
         await asyncio.to_thread(off_the_disk)
     except LeftOnDisk as error:
+        left = error
+    if forgot.not_finished or left is not None:
         raise NotFinished(
-            "Atlas forgot everything, but couldn't yet wipe the old copies off this computer's "
-            "disk. Run Forget everything again to finish."
-        ) from error
-    if forgot.not_finished:
-        raise NotFinished(
-            f"Atlas forgot everything else, but {' '.join(forgot.not_finished)} Run Forget"
-            " everything again to finish."
-        )
+            _not_finished(forgot.not_finished, left_on_disk=left is not None)
+        ) from left
     return RepForgetResult(
         sessions=forgot.sessions, memory=held or voice, kept_left_out=forgot.kept_left_out
+    )
+
+
+def _not_finished(steps: list[str], *, left_on_disk: bool) -> str:
+    """What Forget everything left, in the user's words: each step's own (`not_finished`), and
+    the old copies still on the disk."""
+    if not steps:
+        return (
+            "Atlas forgot everything, but couldn't yet wipe the old copies off this computer's"
+            " disk. Run Forget everything again to finish."
+        )
+    disk = (
+        " Atlas also couldn't yet wipe the old copies off this computer's disk."
+        if left_on_disk
+        else ""
+    )
+    return (
+        f"Atlas forgot everything else. {' '.join(steps)}{disk} Run Forget everything again to"
+        " finish."
     )
 
 

@@ -11,11 +11,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
+from pydantic import SecretStr
+
 from atlas import config, paths
 from atlas.store import model_keys
-from atlas.store.model_keys import SubscriptionName
+from atlas.store.model_keys import SignInFolder, SubscriptionName
 
 if TYPE_CHECKING:
+    from atlas.harness.events import RunFailure
     from atlas.harness.openai_transport import ModelRequest
 
 logger = logging.getLogger(__name__)
@@ -45,13 +48,19 @@ def state(found: Found) -> Program:
     return "signed-in" if isinstance(found, PlanAccount) else found
 
 
-async def sign_out(program: Path | None, argv: list[str], environment: Mapping[str, str]) -> bool:
-    """Whether the plan's `program`, started with `argv` from the folder its `environment` names
-    for Atlas alone, signed out: False when it isn't installed, didn't start, failed or hung, each
-    logged."""
+# Why a plan's program didn't sign out of Atlas's own folder: it isn't installed, it didn't start,
+# it didn't end in time, or it ended in an error.
+type NotSignedOut = Literal["missing", "didnt-start", "hung", "failed"]
+
+
+async def sign_out(
+    program: Path | None, argv: list[str], environment: Mapping[str, str]
+) -> NotSignedOut | None:
+    """Why the plan's `program`, started with `argv` from the folder its `environment` names for
+    Atlas alone, didn't sign out, each logged; None when it did."""
     if program is None:
         logger.warning("a plan's program isn't installed to sign out of Atlas's own folder")
-        return False
+        return "missing"
     try:
         started = await asyncio.create_subprocess_exec(
             program,
@@ -64,7 +73,7 @@ async def sign_out(program: Path | None, argv: list[str], environment: Mapping[s
         )
     except OSError as error:
         logger.warning("%s's sign-out didn't start: %s", program.name, error)
-        return False
+        return "didnt-start"
     try:
         async with asyncio.timeout(_SIGN_OUT_SECONDS):
             ended = await started.wait()
@@ -72,10 +81,11 @@ async def sign_out(program: Path | None, argv: list[str], environment: Mapping[s
         started.kill()
         await started.wait()
         logger.warning("%s's sign-out didn't end in time", program.name)
-        return False
+        return "hung"
     if ended != 0:
         logger.warning("%s's sign-out ended with %s", program.name, ended)
-    return ended == 0
+        return "failed"
+    return None
 
 
 # The model choices in the profile's config.yaml that run chat turns on a subscription.
@@ -96,6 +106,44 @@ ATLAS_SIGNED_OUT: dict[SubscriptionName, str] = {
         " choose Use a different account and sign in again."
     ),
 }
+
+# A plan's program signed in from Atlas's own folder with an API key, not the plan: signing in again
+# goes through Settings, never the program's own sign-in, which would sign in the user's terminal.
+ATLAS_ON_AN_API_KEY: dict[SubscriptionName, str] = {
+    "claude": (
+        "The account you signed in to for Atlas alone is an API key's, not a Claude plan's. In"
+        " Settings › Model, choose Use a different account and sign in with your Claude plan."
+    ),
+    "chatgpt": (
+        "The account you signed in to for Atlas alone is an API key's, not a ChatGPT plan's. In"
+        " Settings › Model, choose Use a different account and sign in with ChatGPT."
+    ),
+}
+
+
+def atlas_folder_gone(name: SubscriptionName, sign_in: SignInFolder | SecretStr) -> bool:
+    """Whether the plan's program would sign in from Atlas's own folder, which no sign-in has made
+    yet or Forget everything deleted: it is signed out there, and nothing starts the program,
+    which would make the folder afresh, open to other programs, and on a Mac sign Claude Code in
+    again from the Keychain entry it keeps for that folder."""
+    return sign_in == "atlas" and not paths.plan_sign_in_dir(name).is_dir()
+
+
+def failure(
+    name: SubscriptionName,
+    failures: Mapping[str, tuple[str, "RunFailure"]],
+    kind: str | None,
+    sign_in: SignInFolder | SecretStr,
+    not_finished: str,
+) -> tuple[str, "RunFailure"]:
+    """What the user reads when a turn on the plan failed as its program's `kind` says, from
+    `failures` (`not_finished` for any other), and whose it is to fix: signed out of Atlas's own
+    folder, to sign in again from Settings, never with the program's own sign-in."""
+    said, why = failures.get(kind or "", (not_finished, "other"))
+    if why == "your_key" and sign_in == "atlas":
+        return ATLAS_SIGNED_OUT[name], why
+    return said, why
+
 
 NEEDS_A_KEY: dict[SubscriptionName, str] = {
     "claude": (

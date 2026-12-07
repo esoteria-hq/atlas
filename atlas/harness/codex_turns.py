@@ -18,6 +18,7 @@ from atlas.harness import (
     early_wake,
     plan_limit,
     stopped_calls,
+    subscription_choice,
     task_endings,
 )
 from atlas.harness.after_step import hands_over
@@ -78,11 +79,8 @@ AT_THE_PLANS_LIMIT = frozenset({"usageLimitExceeded", "rateLimitExceeded"})
 
 def failure(kind: str | None, sign_in: SignInFolder) -> tuple[str, RunFailure]:
     """What the user reads when Codex's turn failed as `kind` (`error_kind`) says, signed in from
-    the folder `sign_in` names, and whose it is to fix."""
-    said, why = FAILURES.get(kind or "", (NOT_FINISHED, "other"))
-    if said == NOT_SIGNED_IN and sign_in == "atlas":
-        return codex_subscription.SIGN_IN_WORDS["atlas-signed-out"], why
-    return said, why
+    the folder `sign_in` names, and whose it is to fix (`subscription_choice.failure`)."""
+    return subscription_choice.failure("chatgpt", FAILURES, kind, sign_in, NOT_FINISHED)
 
 
 def refused_words(account: codex_program.Account, sign_in: SignInFolder) -> str | None:
@@ -96,6 +94,8 @@ def refused_words(account: codex_program.Account, sign_in: SignInFolder) -> str 
             return codex_subscription.SIGN_IN_WORDS["atlas-signed-out"]
         case "signed-out":
             return NOT_SIGNED_IN
+        case "api-key" if sign_in == "atlas":
+            return codex_subscription.SIGN_IN_WORDS["atlas-api-account"]
         case "api-key":
             return ON_AN_API_KEY
 
@@ -173,7 +173,7 @@ class _Turn:
         body = self._run.transport.responses_body(request)
         ending: MessageComplete | None = None
         sign_in = self._sign_in = codex_subscription.signed_in_with(self._run.connection)
-        if codex_subscription.atlas_folder_gone(sign_in):
+        if subscription_choice.atlas_folder_gone("chatgpt", sign_in):
             yield self._failed(codex_subscription.SIGN_IN_WORDS["atlas-signed-out"], "your_key")
             return
         folder = codex_subscription.work_folder()

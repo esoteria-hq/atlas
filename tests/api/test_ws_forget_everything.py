@@ -19,7 +19,6 @@ from atlas.memory import heard, learnings
 from atlas.store import db, forget_everything, forget_hold, model_keys, routines
 from atlas.store.db import connect
 from atlas.store.frozen_prompts import frozen_system_prompt
-from atlas.store.model_keys import SignIn
 from atlas.store.sessions import find_session
 from tests.api.rpc import Rpc, RpcError
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
@@ -220,8 +219,16 @@ class _OnAFullDisk:
         self._connection.close()
 
 
+LEFT_ON_DISK = (
+    "Atlas forgot everything, but couldn't yet wipe the old copies off this computer's disk. Run"
+    " Forget everything again to finish."
+)
+
+
 def _left_on_disk_then_finished(rpc: Rpc, session_id: str, *, broke: RpcError) -> None:
-    assert broke.code == RpcErrorCode.INTERNAL_ERROR
+    assert (broke.code, broke.message) == (RpcErrorCode.NOT_FINISHED, LEFT_ON_DISK), (
+        "the app shows what is left as Atlas says it"
+    )
     assert rpc.call("request.status", {"request_key": "forget-left-on-disk"}) == {
         "outcome": "unknown"
     }
@@ -333,17 +340,17 @@ def _signed_in_for_atlas_alone() -> None:
         model_keys.choose_subscription(database, "claude", sign_in="atlas", now=time.time())
 
 
-def _sign_in() -> SignIn | None:
+def _subscription() -> model_keys.Subscription | None:
     with closing(connect()) as database:
-        chosen = model_keys.subscription(database)
-    return chosen.sign_in if chosen else None
+        return model_keys.subscription(database)
 
 
 def test_forget_everything_signs_out_the_plan_accounts_for_atlas_alone_and_deletes_their_folders(
     rpc: Rpc, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The programs sign out from Atlas's own folders, never from the user's own sign-in, then the
-    folders go, and the chats no longer run on the account for Atlas alone
+    folders go, and the plan chosen on the account for Atlas alone goes too: Atlas asks again
+    which AI to use rather than move the chats to the terminal's account
     (docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md)."""
     started = _plan_programs(tmp_path, monkeypatch)
     _signed_in_for_atlas_alone()
@@ -355,15 +362,29 @@ def test_forget_everything_signs_out_the_plan_accounts_for_atlas_alone_and_delet
         f"claude auth logout in {paths.plan_sign_in_dir('claude')}",
         f"codex logout in {paths.plan_sign_in_dir('chatgpt')}",
     ]
-    assert _sign_in() == "program"
+    assert _subscription() is None
+    assert rpc.call("model_key.get", {})["subscription"] is None
 
 
-@pytest.mark.parametrize("claude", ["fails", "missing"])
+NOT_SIGNED_OUT = (
+    "Atlas forgot everything else. Claude Code didn't sign out of the Claude account you signed in"
+    " to for Atlas alone, so it may still be signed in: {why} Run Forget everything again to"
+    " finish."
+)
+
+
+@pytest.mark.parametrize(
+    ("claude", "why"),
+    [
+        ("fails", "Claude Code's sign-out ended in an error."),
+        ("missing", "Atlas can't find Claude Code on this computer. Install it again."),
+    ],
+)
 def test_a_plan_account_for_atlas_alone_not_signed_out_stays_to_sign_out_next_time(
-    rpc: Rpc, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, claude: str
+    rpc: Rpc, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, claude: str, why: str
 ) -> None:
     """On a Mac Claude Code keeps the login in the Keychain, named for the folder, so deleting the
-    folder alone would leave the account signed in: Forget everything keeps it, says it isn't
+    folder alone would leave the account signed in: Forget everything keeps it, says why it isn't
     finished, and signs it out when run again."""
     _plan_programs(tmp_path, monkeypatch, failing="claude")
     if claude == "missing":
@@ -373,18 +394,58 @@ def test_a_plan_account_for_atlas_alone_not_signed_out_stays_to_sign_out_next_ti
     with pytest.raises(RpcError) as unfinished:
         rpc.call("rep.forget", {"request_key": "forget-left-signed-in"})
 
-    assert unfinished.value.code == RpcErrorCode.INTERNAL_ERROR
+    assert (unfinished.value.code, unfinished.value.message) == (
+        RpcErrorCode.NOT_FINISHED,
+        NOT_SIGNED_OUT.format(why=why),
+    )
+    assert rpc.call("request.status", {"request_key": "forget-left-signed-in"}) == {
+        "outcome": "unknown"
+    }
     assert (paths.plan_sign_in_dir("claude") / "signed-in").exists()
     assert not paths.plan_sign_in_dir("chatgpt").exists()
-    assert _sign_in() == "program", "no chat runs on the account Atlas was told to forget"
+    assert _subscription() is None, "no chat runs on the account Atlas was told to forget"
 
     again = _plan_programs(tmp_path / "again", monkeypatch)
-    rpc.call("rep.forget", {"request_key": "forget-signed-out"})
+    rpc.call("rep.forget", {"request_key": "forget-left-signed-in"})
 
     assert not paths.plans_dir().exists()
     assert again.read_text(encoding="utf-8").splitlines() == [
         f"claude auth logout in {paths.plan_sign_in_dir('claude')}"
     ]
+    assert rpc.call("request.status", {"request_key": "forget-left-signed-in"}) == {
+        "outcome": "done"
+    }
+
+
+def test_a_plan_account_not_signed_out_and_a_disk_not_wiped_says_both(
+    rpc: Rpc, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _plan_programs(tmp_path, monkeypatch, failing="claude")
+    _signed_in_for_atlas_alone()
+
+    with monkeypatch.context() as full, pytest.raises(RpcError) as unfinished:
+        full.setattr(forget_everything, "open_database", _OnAFullDisk)
+        rpc.call("rep.forget")
+
+    assert unfinished.value.code == RpcErrorCode.NOT_FINISHED
+    assert "Claude Code's sign-out ended in an error." in unfinished.value.message
+    assert "couldn't yet wipe the old copies off this computer's disk" in unfinished.value.message
+
+
+def test_codex_that_didnt_sign_out_has_its_folder_deleted_all_the_same(
+    rpc: Rpc, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Codex keeps its whole login in its folder, on every computer, so deleting the folder signs
+    it out there as surely as `codex logout`."""
+    started = _plan_programs(tmp_path, monkeypatch, failing="codex")
+    _signed_in_for_atlas_alone()
+
+    rpc.call("rep.forget")
+
+    assert not paths.plans_dir().exists()
+    assert f"codex logout in {paths.plan_sign_in_dir('chatgpt')}" in started.read_text(
+        encoding="utf-8"
+    )
 
 
 def test_a_plan_folder_that_wont_delete_leaves_it_not_finished_and_every_later_step_runs(
@@ -408,7 +469,8 @@ def test_a_plan_folder_that_wont_delete_leaves_it_not_finished_and_every_later_s
     with pytest.raises(RpcError) as unfinished:
         rpc.call("rep.forget")
 
-    assert unfinished.value.code == RpcErrorCode.INTERNAL_ERROR
+    assert unfinished.value.code == RpcErrorCode.NOT_FINISHED
+    assert f"Atlas couldn't delete {paths.plans_dir()}" in unfinished.value.message
     assert wiped == [True]
     assert list(elsewhere.iterdir()) == [], "both signed out, their folders went"
 
@@ -417,7 +479,12 @@ def test_forget_everything_with_no_plan_account_for_atlas_alone_starts_neither_p
     rpc: Rpc, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     started = _plan_programs(tmp_path, monkeypatch)
+    with closing(connect()) as database:
+        model_keys.choose_subscription(database, "claude", now=time.time())
 
     rpc.call("rep.forget")
 
     assert not started.exists()
+    subscription = _subscription()
+    assert subscription is not None, "a plan chosen on the program's own sign-in stays"
+    assert (subscription.name, subscription.sign_in) == ("claude", "program")

@@ -389,7 +389,8 @@ def codex_dir() -> Path:
 def plans_dir() -> Path:
     """plans/: the plans' programs signed in to accounts for Atlas alone, one folder each
     (`plan_sign_in_dir`). The programs write their logins there, never Atlas, so it isn't in
-    credentials/; it is the profile's alone (0700), as credentials/ is."""
+    credentials/. The desktop's sign-in makes it and each folder the profile's alone (0700); the
+    engine never makes them, and starts no program on a folder that isn't there."""
     return atlas_home() / "plans"
 
 
