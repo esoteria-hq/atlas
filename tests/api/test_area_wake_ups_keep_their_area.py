@@ -9,8 +9,8 @@ from typing import Any
 import pytest
 
 from atlas import config
-from atlas.store import heartbeat_file, open_items
-from atlas.store.db import connect
+from atlas.store import chat_areas, heartbeat_file, open_items
+from atlas.store.db import connect, transaction
 from tests.api.open_item_cards import an_open_item
 from tests.api.open_item_steps import into_an_ask_box, perform
 from tests.api.rpc import Rpc
@@ -168,6 +168,39 @@ def test_a_next_check_on_an_item_of_an_areas_chat_asks_on_its_areas_page(
     [card] = asked(rpc)
     assert card["area"] == "marketing"
     assert placed(card["id"]) == ("marketing", "atlas")
+
+
+def test_a_next_check_on_an_item_the_round_wrote_asks_on_the_tune_checks_areas_page(
+    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
+) -> None:
+    config.save_rep_timezone("UTC")
+    heartbeat_file.add("Watch Fieldline's pricing page", "marketing")
+    item = an_open_item("fieldline-pricing", "Fieldline's pricing page changed.")
+    for call in tune_round(item):
+        fake_openai.reply(call, when=is_round)
+    fake_openai.reply("Nothing for the user yet.", when=is_wake_up)
+    clock.now = at(9)
+    until(lambda: any(is_wake_up(body) for body in fake_openai.requests))
+    written_by_the_round_in_sales(item)
+    due_at(item, at(9, 30))
+    fake_openai.reply(asks(item), when=is_check)
+
+    clock.now = at(9, 35)
+
+    [card] = asked(rpc)
+    assert card["area"] == "marketing"
+    assert placed(card["id"]) == ("marketing", "atlas")
+
+
+def written_by_the_round_in_sales(item: str) -> None:
+    """The round wrote `item`, and its chat took Sales from a skill or card it ran into."""
+    with closing(connect()) as database:
+        task, chat = database.execute(
+            "SELECT id, session_id FROM tasks WHERE trigger = 'round' AND parent_id IS NULL"
+        ).fetchone()
+        with transaction(database):
+            database.execute("UPDATE open_items SET origin_task_id = ? WHERE id = ?", (task, item))
+        chat_areas.place(database, chat, "sales")
 
 
 def due_at(item: str, moment: datetime) -> None:
