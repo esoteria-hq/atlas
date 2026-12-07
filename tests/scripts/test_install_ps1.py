@@ -407,6 +407,7 @@ def test_a_downloaded_chrome_that_cant_start_ends_10_with_the_command_for_google
     assert "The sandbox couldn't start." in told["--why"]
     assert pc.task_state("chrome") is None
     assert pc.task_state("engine") == "running"
+    assert len(chrome_trials(pc, "testing")) == 1
 
 
 @pytest.mark.usefixtures("no_google_chrome_for_everyone")
@@ -433,6 +434,72 @@ def test_when_no_chrome_can_start_chromes_own_reason_is_given_with_no_command(pc
         "Atlas can't browse the web yet: Atlas's Chrome can't start on this PC. Chrome said:"
         " The sandbox couldn't start.",
     ]
+
+
+def chrome_trials(pc: Computer, kind: str) -> list[str]:
+    return [line for line in pc.log() if line.startswith(f"{kind} chrome --headless")]
+
+
+def steps_trying_chrome_for(folder: Path, seconds: int) -> Path:
+    """This checkout's steps with each trial start of Chrome given `seconds`, so a start that
+    never finishes is given up on in a test's time. Far above a stand-in Chrome's start."""
+    shutil.copytree(PARTS, folder)
+    chrome = folder / "chrome.ps1"
+    text, changed = re.subn(
+        r"(?m)^\$ChromeTrialSeconds = \d+$", f"$ChromeTrialSeconds = {seconds}", chrome.read_text()
+    )
+    assert changed == 1
+    chrome.write_text(text)
+    return folder
+
+
+@pytest.mark.usefixtures("no_google_chrome_for_everyone")
+def test_a_chrome_whose_first_start_never_finishes_is_tried_once_more_and_used(
+    pc: Computer, tmp_path: Path
+) -> None:
+    """As Chrome for Testing's first start under an ARM PC's x64 emulation now and then sticks."""
+    pc.google_chrome.unlink()
+    pc.place(pc.chrome_for_testing)
+    steps = steps_trying_chrome_for(tmp_path / "steps", 15)
+
+    installed = pc.install(
+        "-From", str(pc.source), ATLAS_INSTALL_PARTS=str(steps), CHROME_STICKS="testing-once"
+    )
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    assert len(chrome_trials(pc, "testing")) == 2
+    assert runs(task(pc, "chrome"))[-1] == str(pc.chrome_for_testing)
+
+
+@pytest.mark.usefixtures("no_google_chrome_for_everyone")
+def test_a_chrome_that_never_finishes_starting_twice_ends_10_with_the_command_for_google_chrome(
+    pc: Computer, tmp_path: Path
+) -> None:
+    pc.google_chrome.unlink()
+    pc.place(pc.chrome_for_testing)
+    steps = steps_trying_chrome_for(tmp_path / "steps", 15)
+
+    installed = pc.install(
+        "-From",
+        str(pc.source),
+        "-Machine",
+        ATLAS_INSTALL_PARTS=str(steps),
+        CHROME_STICKS="testing",
+    )
+
+    assert installed.returncode == 10, installed.stdout + installed.stderr
+    assert lines(installed.stdout)[-1] == [
+        "failed",
+        "10",
+        "Atlas can't browse the web yet: the Chrome Atlas downloads can't start on this PC."
+        " Install Google Chrome with this command:",
+        GOOGLE_CHROME_COMMAND,
+    ]
+    told = json.loads((pc.atlas_home / "cant-start.json").read_text())
+    assert told["--why"] == (
+        "its Chrome can't start on this PC. Chrome said: it didn't finish within a minute"
+    )
+    assert len(chrome_trials(pc, "testing")) == 2
 
 
 def test_no_browser_in_either_spelling_is_remembered_and_points_the_engine_at_no_chrome(
