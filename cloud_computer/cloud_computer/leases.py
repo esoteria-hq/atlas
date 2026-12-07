@@ -34,8 +34,8 @@ class Leases:
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
 
     def lift_hour_ceiling(self) -> None:
-        """The broker starts this machine only while it has hours left, so a start lifts the
-        ceiling the last quiesce set."""
+        """The service starting lifts the ceiling the last quiesce set, whether the broker
+        started the machine or the service restarted after a crash."""
         (self._folder / _CEILING).unlink(missing_ok=True)
 
     @_one_at_a_time

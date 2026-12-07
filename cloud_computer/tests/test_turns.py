@@ -49,7 +49,7 @@ class Waiting(threading.Thread):
         self.answered_at = time.monotonic()
 
 
-def test_a_browser_request_naming_no_session_is_refused_before_it_takes_a_turn(
+def test_a_browser_request_naming_no_session_is_refused_as_invalid(
     turns_service: TestClient,
 ) -> None:
     refused = turns_service.post("/browser/snapshot", json={"trigger": "chat"})
