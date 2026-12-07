@@ -124,6 +124,36 @@ def test_a_number_after_a_hash_is_not_money(source: str) -> None:
     assert checked("Renew at $4.5k", f"{source}, total $4,500") == "Renew at $4.5k"
 
 
+@pytest.mark.parametrize(
+    "source",
+    ["the 2026 renewal", "Q4 2026 numbers", "signed in 2025", "FY2026 plan", "Budget 2026 review"],
+)
+def test_a_bare_year_is_not_money(source: str) -> None:
+    assert unwritten_dollars("Renewal worth $2k is due", source) == ["$2k"]
+    assert checked("Renew at $2.0k", source) is None
+    assert checked("Renew at $48k", f"{source}, amount: 48000") == "Renew at $48k"
+
+
+@pytest.mark.parametrize(
+    "source", ["amount: 2000", "budget: 2,000", "the price is 2000", "total 2000 USD", "$2000"]
+)
+def test_an_amount_in_the_years_still_vouches(source: str) -> None:
+    assert checked("Renew at $2k", source) == "Renew at $2k"
+
+
+@pytest.mark.parametrize(
+    "source", ["see https://acme.com/orders/48213/view", "see www.acme.com/orders/48213"]
+)
+def test_a_number_in_a_web_address_is_not_money(source: str) -> None:
+    assert unwritten_dollars("The $48k order shipped", source) == ["$48k"]
+    assert checked("Ship the $48k order", f"{source} amount: 48000") == "Ship the $48k order"
+
+
+def test_a_timestamp_is_not_money() -> None:
+    assert unwritten_dollars("Close the $1.8b deal", "ts 1791558000") == ["$1.8b"]
+    assert checked("Close the $1.8b deal", "ts 1791558000, value $1.8b") == ("Close the $1.8b deal")
+
+
 def test_a_range_and_a_plain_amount_still_vouch() -> None:
     source = "Budget 30,000-40,000, amount: 48000"
 
