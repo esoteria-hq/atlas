@@ -260,7 +260,7 @@ export function FactsBar({
         <div className="@container border-t border-hair-2 px-4 pt-4 pb-5">
           <div className="grid gap-x-7 gap-y-6 @lg:grid-cols-2 @2xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
             <TopFacts page={page} now={now} zone={zone} onOpen={onOpen} />
-            <Owes owes={page.owes} now={now} />
+            <Owes owes={page.owes} now={now} zone={zone} />
             <Deals deals={page.deals} now={now} zone={zone} onOpen={onOpen} />
             <TiedTo page={page} onOpen={onOpen} />
           </div>
@@ -270,14 +270,22 @@ export function FactsBar({
   );
 }
 
-function owedWords(owed: PageOwed, now: number): string {
-  const due = owed.due ? dueWords(owed.due, now) : null;
+function owedWords(owed: PageOwed, now: number, zone: string | undefined): string {
+  const due = owed.due ? dueWords(owed.due, now, zone) : null;
   return `${owed.who === "user" ? "You" : "Them"}: ${owed.what}${due ? `, ${due}` : ""}`;
 }
 
 const OWES_SHOWN = 3;
 
-function Owes({ owes, now }: { owes: readonly PageOwed[]; now: number }) {
+function Owes({
+  owes,
+  now,
+  zone,
+}: {
+  owes: readonly PageOwed[];
+  now: number;
+  zone: string | undefined;
+}) {
   const [all, setAll] = useState(false);
   if (owes.length === 0) return null;
   const soonest = [...owes].sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
@@ -287,7 +295,7 @@ function Owes({ owes, now }: { owes: readonly PageOwed[]; now: number }) {
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-meta">
         {shown.map((owed, i) => (
           <li key={`${i}-${owed.what}`} className={owed.who === "user" ? "text-ink" : "text-ink-2"}>
-            {owedWords(owed, now)}
+            {owedWords(owed, now, zone)}
           </li>
         ))}
       </ul>
