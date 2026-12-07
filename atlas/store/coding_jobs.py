@@ -4,24 +4,22 @@ been told how each ended."""
 import json
 import re
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Final
 
-from atlas.coding_agent_kinds import MAC, CodingAgentName, Place
+from atlas.coding_agent_kinds import AGENT_NAMES, MAC, CodingAgentName, Place
 from atlas.coding_job_results import Changes, Result, changes_of, from_kept
 from atlas.store import background_commands, coding_job_repositories, coding_job_tokens, tasks
 from atlas.store.coding_job_allowance import said_at_the_end
 from atlas.store.db import transaction
 from atlas.store.notifications import record as record_notice
+from atlas.store.sessions import StoredNote
 from atlas.text_security import redact
 
 WAIT: Final = "coding-job"
-NEWS_LEAD: Final = "[Coding job “"
-
-
-def news_names(job_id: str) -> str:
-    return f"(job_id {job_id},"
+_NEWS_LEAD: Final = "[Coding job “"
+_NEWS_NAMES = re.compile(r"\(job_id ([^,\s]+),")
 
 
 SUMMARY_KEPT = 4000
@@ -529,6 +527,24 @@ def take_news(database: sqlite3.Connection, task_id: str) -> list[Job]:
         f"UPDATE coding_jobs SET outcome_told=1 WHERE task_id=? AND {_untold()}", (task_id,)
     )
     return news
+
+
+def news_line(job: Job, said: str) -> str:
+    """The line telling a run that `job` ended, `said` after its title, id and coding agent;
+    `heard_of` reads it back."""
+    agent = AGENT_NAMES.get(job.agent, job.agent)
+    return f"{_NEWS_LEAD}{job.title}” (job_id {job.job_id}, {agent}) {said}]"
+
+
+def heard_of(notes: Iterable[StoredNote]) -> frozenset[str]:
+    """The ids of the coding jobs whose end `notes` told (`news_line`)."""
+    return frozenset(
+        job_id
+        for note in notes
+        for text in (note.evidence, note.news)
+        if _NEWS_LEAD in text
+        for job_id in _NEWS_NAMES.findall(text)
+    )
 
 
 def awaited(database: sqlite3.Connection, task_id: str) -> bool:

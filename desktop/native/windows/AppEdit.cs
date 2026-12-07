@@ -7,10 +7,7 @@ using ScreenPoint = System.Windows.Point;
 
 internal static class AppEdit
 {
-    /// How long one message waits for the app to answer it.
-    private const uint MessageMs = 500;
-    /// How long a write and its read back take in all, from the start of the send.
-    private const int WriteMs = 2000;
+    private const uint TimeoutMs = 500;
     private const int PasswordStyle = 0x20;
     private const int ReadOnlyStyle = 0x800;
 
@@ -30,27 +27,26 @@ internal static class AppEdit
         Owns(pid, handle);
         if (Send(handle, 0x000E, 0, 0) is not { } length || length < 0 || length > 1_000_000)
             throw new Refusal("not_confirmed");
-        var text = ReadText(pid, handle, (int)length + 2, MessageMs);
+        var text = ReadText(pid, handle, (int)length + 2, TimeoutMs);
         return text is not null && text.Length == length ? text : throw new Refusal("not_confirmed");
     }
 
-    /// Send once even when delivery times out; only a complete readback proves success. An app
-    /// draws the text it just took before it answers the read, so the reads wait for its answer
-    /// until WriteMs after the send began, and the write ends by then whether the app answers or not.
+    /// Send once even when delivery times out; only a complete, bounded readback proves success.
     public static bool Write(int pid, IntPtr handle, string text, bool replaceSelection, string expected)
     {
         Owns(pid, handle);
         if ((AppWin32.GetWindowLong(handle, AppWin32.GWL_STYLE) & ReadOnlyStyle) != 0) return false;
         var message = replaceSelection ? AppWin32.EM_REPLACESEL : AppWin32.WM_SETTEXT;
-        var elapsed = Stopwatch.StartNew();
         AppWin32.SendTextTimeout(handle, message, replaceSelection ? 1 : 0, text,
-            AppWin32.SMTO_ABORTIFHUNG, MessageMs, out _);
-        while (elapsed.Elapsed.TotalMilliseconds < WriteMs - 1)
+            AppWin32.SMTO_ABORTIFHUNG, TimeoutMs, out _);
+        var elapsed = Stopwatch.StartNew();
+        do
         {
-            var left = (uint)Math.Ceiling(WriteMs - elapsed.Elapsed.TotalMilliseconds);
+            var left = (uint)Math.Max(1, Math.Ceiling(AppWin32.BusyAppAnswerMs - elapsed.Elapsed.TotalMilliseconds));
             if (ReadText(pid, handle, expected.Length + 2, left) == expected) return true;
+            if (elapsed.Elapsed.TotalMilliseconds >= AppWin32.BusyAppAnswerMs) break;
             Thread.Sleep(10);
-        }
+        } while (elapsed.Elapsed.TotalMilliseconds < AppWin32.BusyAppAnswerMs);
         throw new Refusal("not_confirmed");
     }
 
@@ -118,6 +114,6 @@ internal static class AppEdit
     }
 
     private static long? Send(IntPtr handle, uint message, int start, int end) =>
-        AppWin32.SendMessageTimeout(handle, message, start, end, AppWin32.SMTO_ABORTIFHUNG, MessageMs,
+        AppWin32.SendMessageTimeout(handle, message, start, end, AppWin32.SMTO_ABORTIFHUNG, TimeoutMs,
             out var result) == IntPtr.Zero ? null : (long)result;
 }

@@ -27,6 +27,7 @@ from atlas.tools.registry import (
     register,
     tool_error,
 )
+from atlas.tools.services import DeviceAnswer
 from atlas.tools.status_line import on_your
 from atlas.tools.step_verbs import Verb
 from atlas.tools.untrusted import FROM_OTHERS
@@ -60,7 +61,7 @@ async def mac_files_search(args: JsonObject, context: ToolContext) -> str:
     if isinstance(where, str):
         return where
     limit = count(args, "max_results", 20, at_most=50)
-    answers: list[Answered] = []
+    answers: list[DeviceAnswer] = []
     for folder in where.folders:
         params = {
             "words": words,
@@ -211,11 +212,11 @@ async def read_on_mac(args: JsonObject, context: ToolContext) -> str:
     return json.dumps({**head, **paged, "untrusted": FROM_OTHERS}, ensure_ascii=False)
 
 
-def _answer(answered: Answered, result: dict[str, Any]) -> str:
+def _answer(answered: DeviceAnswer, result: dict[str, Any]) -> str:
     return json.dumps({**on_mac(answered), **result}, ensure_ascii=False)
 
 
-def _as_found(found: JsonObject, answered: Answered) -> JsonObject:
+def _as_found(found: JsonObject, answered: DeviceAnswer) -> JsonObject:
     if answered.device_id != ENGINE_DEVICE_ID:
         return found
     return {key: value for key, value in found.items() if key != "only_in_icloud"}

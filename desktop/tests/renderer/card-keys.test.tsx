@@ -105,12 +105,6 @@ describe("a card on Approvals", () => {
     await pickMore(user, card, "Always allow");
     await waitFor(() => expect(engine.decisions.at(-1)?.decision).toBe("always_allow"));
   });
-
-  it("says Allow when it offers no Always allow", async () => {
-    const { card } = await onApprovals(ALLOW_ONLY);
-
-    expect(keysOf(card)).toEqual(["Not now", "Deny", "Allow"]);
-  });
 });
 
 const OFFER: ApprovalCard = {

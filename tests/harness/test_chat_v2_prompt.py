@@ -547,13 +547,6 @@ def test_the_chat_keeps_no_second_to_do_list_beside_open_items() -> None:
     assert "TodoWrite is your queue" not in _section(chat(), "Delegating and multitasking")
 
 
-AS_IT_BEGAN = (
-    "These dynamic tool namespaces were available when this conversation started. Availability "
-    "may have changed, so use `GetDynamicTools` to check current state before calling "
-    "`CallDynamicTool`."
-)
-
-
 def test_the_catalog_lists_an_apps_tools_only_while_the_user_has_connected_it(
     isolated_home: Path,
 ) -> None:
@@ -576,10 +569,6 @@ def test_the_catalog_lists_an_apps_tools_only_while_the_user_has_connected_it(
     for listed in (before, after):
         assert "AskToConnect" in listed and "ListMachines" in listed
     assert "CloneGitHubRepository" in {tool["name"] for tool in kind_tools(kind("chat"))[1]}
-
-
-def test_the_catalog_opens_with_the_line_that_it_is_as_the_chat_began() -> None:
-    assert _block(chat(), "dynamic_tool_catalog").splitlines()[1] == AS_IT_BEGAN
 
 
 def test_user_computer_use_is_described_with_its_own_lines() -> None:

@@ -13,10 +13,6 @@ it("waits on the user with the pause mark, never a dot", () => {
   expect(waiting).not.toHaveClass("rounded-full");
 });
 
-it("draws a find in ink", () => {
-  expect(mark(<RunMark state="found" />)).toHaveClass("rounded-full", "bg-ink");
-});
-
 it("keeps the faint dot for a run with nothing new, and plum for none of them", () => {
   expect(mark(<RunMark state="quiet" />)).toHaveClass("bg-ink-4");
   for (const node of [

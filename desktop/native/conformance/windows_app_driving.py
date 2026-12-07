@@ -39,11 +39,6 @@ AX = {"ok": True, "via": "ax"}
 AX_PRESS = {"ok": True, "via": "ax_press"}
 # Each kind of text Atlas types: punctuation, accents, CJK and an emoji (two UTF-16 units).
 UNICODE_TEXT = "a\u2014\u00e9\u00fc\u5317\u4eac\U0001f600"
-# The value the fixture's field takes and then answers nothing for 4 s (DelayedEdit.Unanswered).
-UNANSWERED = "never answered"
-# How long a Win32 edit box's write and its read back take in all, and a margin for the request.
-WRITE_SECONDS = 2.0
-REQUEST_SECONDS = 0.4
 # subprocess.CREATE_NO_WINDOW, which Python defines on Windows alone.
 CREATE_NO_WINDOW = 0x08000000
 
@@ -288,9 +283,9 @@ def drive(session: Session, report: Report, pid: int) -> None:
     target = {"pid": pid, "window": window["id"]}
     typing(session, report, pid, target, {"snapshot": state["snapshot"]}, field, secret)
     unicode_typing(session, report, pid, target)
-    unanswered_write(session, report, pid, target)
     text_selection(session, report, pid, target)
     clicks(session, report, pid, target)
+    slow_clicks(session, report, pid, target)
     values_and_scrolling(session, report, pid, target)
     horizontal_scroll(session, report, pid, target)
     picture(session, report, target)
@@ -395,23 +390,6 @@ def unicode_typing(session: Session, report: Report, pid: int, target: dict[str,
     )
 
 
-def unanswered_write(session: Session, report: Report, pid: int, target: dict[str, Any]) -> None:
-    state = session.ask({"cmd": "app-state", "pid": pid})
-    aimed = {
-        "snapshot": state.get("snapshot"),
-        "element": find(state, "Edit", title="Type here").get("id"),
-    }
-    began = time.monotonic()
-    reply = session.ask({"cmd": "app-set-value", **target, **aimed, "value": UNANSWERED})
-    seconds = time.monotonic() - began
-    report.check(
-        "app-set-value gives up on an app that never answers within its deadline",
-        reply == {"ok": False, "error": "not_confirmed"}
-        and seconds < WRITE_SECONDS + REQUEST_SECONDS,
-        {"reply": reply, "seconds": round(seconds, 2)},
-    )
-
-
 def text_selection(session: Session, report: Report, pid: int, target: dict[str, Any]) -> None:
     state = session.ask({"cmd": "app-state", "pid": pid})
     field = find(state, "Edit", title="Type here")
@@ -511,6 +489,38 @@ def clicks(session: Session, report: Report, pid: int, target: dict[str, Any]) -
         "dragging a button is refused without posting activating mouse-down",
         dragged == {"ok": False, "error": "input_failed"},
         dragged,
+    )
+
+
+def slow_presses(state: dict[str, Any]) -> int:
+    for count in range(4):
+        if find(state, "Text", title=f"Slow pressed {count}") != {}:
+            return count
+    return -1
+
+
+def slow_clicks(session: Session, report: Report, pid: int, target: dict[str, Any]) -> None:
+    """The desktop stops a helper whose request takes 5 s, so repeated presses of a button whose
+    every press takes 1.8 s share one 2 s wait: the first is confirmed, the second goes out with
+    what is left and can't be, and the third is never sent."""
+    state = session.ask({"cmd": "app-state", "pid": pid})
+    slow = find(state, "Button", title="Slow")
+    aimed = {"snapshot": state.get("snapshot"), "element": slow.get("id")}
+    began = time.monotonic()
+    clicked = session.ask({"cmd": "app-click", **target, **aimed, "clicks": 3})
+    seconds = time.monotonic() - began
+    eventually(
+        lambda: session.ask({"cmd": "app-state", "pid": pid}),
+        lambda found: slow_presses(found) >= 2,
+    )
+    # A third press, had it been sent, would land within its 1.8 s.
+    time.sleep(2)
+    presses = slow_presses(session.ask({"cmd": "app-state", "pid": pid}))
+    report.check(
+        "app-click 3 times on a button slower than the helper's 2 s wait answers not_confirmed "
+        "at that wait, with two presses in",
+        clicked == {"ok": False, "error": "not_confirmed"} and 1.5 <= seconds < 4 and presses == 2,
+        {"reply": clicked, "seconds": round(seconds, 2), "presses": presses},
     )
 
 

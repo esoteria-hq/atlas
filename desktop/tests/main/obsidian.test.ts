@@ -1,10 +1,12 @@
 // Obsidian note operations through the device request boundary, using real temporary vaults.
+import { execFileSync } from "node:child_process";
 import { mkdtemp, mkdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { answerer } from "../../src/main/device/asks";
 import { vaultConnection } from "../../src/main/obsidian/connection";
+import { hiddenForAsk } from "../../src/main/obsidian/hidden";
 import { readThisDevice, writeThisDevice } from "../../src/main/device/this-device";
 import { obsidian } from "../../src/main/obsidian/notes";
 import { SYMLINKS_REFUSED } from "./symlinks";
@@ -23,7 +25,7 @@ beforeEach(async () => {
 });
 afterEach(async () => rm(root, { recursive: true, force: true }));
 
-const notes = () => obsidian({ vault: () => vault });
+const notes = () => obsidian({ vault: () => vault, hidden: async () => false });
 
 describe("Obsidian on demand", () => {
   it("finds and reads notes in a Git-backed selected vault", async () => {
@@ -223,3 +225,18 @@ it("excludes Windows Hidden attributes from search, read and creation", async ()
   ).rejects.toThrow(/hidden/);
   await expect(readFile(join(vault, "Private", "New.md"))).rejects.toThrow();
 });
+
+it.skipIf(process.platform !== "win32")(
+  "reads the Windows Hidden attribute on real files",
+  async () => {
+    const folder = await realpath(vault);
+    const secret = join(folder, "Private.md");
+    await writeFile(secret, "private note");
+    execFileSync("attrib.exe", ["+H", secret], { windowsHide: true });
+
+    const hidden = hiddenForAsk();
+    expect(await hidden([folder, secret])).toBe(true);
+    expect(await hidden([folder, join(folder, "Pilot.md")])).toBe(false);
+  },
+  60_000,
+);

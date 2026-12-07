@@ -31,6 +31,7 @@ from atlas.tools.cloud_computer_asks import (
     STOPPED,
     Stopped,
     ask_cloud_computer,
+    computer_client,
     or_stop,
     run_asker,
 )
@@ -381,7 +382,7 @@ async def park_for_review(
     button `ref`; else by the button a click at viewport point `at` presses; else by the one
     Enter presses in field `typed[0]` once its words `typed[1]` are put in; else by the one
     Enter on the focused field presses."""
-    computer = cast(CloudComputer | None, context.cloud_computer)
+    computer = computer_client(context)
     if computer is None:
         return tool_error(NO_CLOUD_COMPUTER)
     parking = asyncio.ensure_future(

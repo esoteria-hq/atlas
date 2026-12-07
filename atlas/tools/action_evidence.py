@@ -3,13 +3,13 @@
 import json
 import shlex
 
-from atlas.integrations.cloud_computer import CloudComputer, CloudComputerError
+from atlas.integrations.cloud_computer import CloudComputerError
 from atlas.store import task_folders
 from atlas.store.published_files import normal_path
 from atlas.tool_names import old_names
 from atlas.tools import folders
 from atlas.tools.action_context import Refused
-from atlas.tools.cloud_computer_asks import ask_cloud_computer, run_asker
+from atlas.tools.cloud_computer_asks import ask_cloud_computer, computer_client, run_asker
 from atlas.tools.registry import JsonObject, ToolContext
 
 LOOK_FIRST = {
@@ -43,8 +43,8 @@ async def inspect_action(name: str, args: JsonObject, context: ToolContext) -> J
 
 
 async def _evidence(name: str, args: JsonObject, context: ToolContext) -> JsonObject:
-    computer, task = context.cloud_computer, context.task
-    if not isinstance(computer, CloudComputer) or task is None:
+    computer, task = computer_client(context), context.task
+    if computer is None or task is None:
         raise ValueError("No task computer is connected to inspect this action.")
     if name == "FetchPageFile":
         ref = args.get("ref")

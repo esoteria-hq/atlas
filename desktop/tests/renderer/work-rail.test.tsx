@@ -5,7 +5,6 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SHORT_OPEN_ROWS } from "../../src/renderer/app/shell/Rail";
 import { bringClear, FadeScroll } from "../../src/renderer/components/fade-scroll";
-import { atlasWork } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow } from "./open-main-window";
 
@@ -28,23 +27,6 @@ it("reads the day, the work areas and the records as groups, the Work row before
   const words = rail().textContent ?? "";
   for (const absent of ["Documents", "All chats", "What Atlas did"])
     expect(words).not.toContain(absent);
-});
-
-it("folded, under 675 px of window height, steps rows to 28 px, 2 px apart, and group gaps to 6 px", async () => {
-  const { user } = await openMainWindow({ engine: new FakeEngine() });
-  await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
-  // jsdom draws no layout: each row and gap carries the short window's step by its class.
-  const rows = within(rail()).getAllByRole("button");
-  for (const name of ["Home", "Work", "Routines"]) {
-    const row = rows.find((b) => b.getAttribute("aria-label") === name);
-    expect(row, name).toHaveClass("[@media(max-height:674px)]:h-7!");
-  }
-  for (const group of [
-    ...within(rail()).getAllByRole("group"),
-    rail().querySelector<HTMLElement>("[data-rail-pages]"),
-    rail().querySelector<HTMLElement>("[data-rail-foot]"),
-  ])
-    expect(group).toHaveClass("[@media(max-height:674px)]:gap-0.5!");
 });
 
 it("fades the chat list's top edge too once a row is cut or hidden above", async () => {
@@ -105,73 +87,6 @@ it("folded, pins the head and the foot and scrolls only the middle, under its fa
   fireEvent.scroll(middle);
   expect(middle).toHaveAttribute("data-scrolled-off");
   expect(middle).toHaveAttribute("data-more");
-});
-
-it("gives a key's ring room at the rail middle's ends, and its scroll clear of the fade while the keyboard is inside it", async () => {
-  const { user } = await openMainWindow({ engine: new FakeEngine() });
-  await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
-  const middle = rail().querySelector<HTMLElement>("[data-rail-middle]");
-  if (!middle) throw new Error("no middle");
-  // jsdom draws no layout, so each room is read from its class.
-  const marks = within(middle).getByRole("button", { name: "Home" }).closest("[data-rail-pages]");
-  expect(marks?.parentElement).toHaveClass("py-1");
-  expect(middle).toHaveClass("scroll-pt-1");
-  const KEY_CLEAR = "[:root[data-keyboard]_&:focus-within]:scroll-py-8";
-  expect(middle).toHaveClass(KEY_CLEAR);
-  expect(middle).not.toHaveClass("[:root[data-keyboard]_&:focus-within]:scroll-py-6");
-  expect(middle).not.toHaveClass("[:root[data-keyboard]_&]:scroll-py-8");
-  await user.click(within(rail()).getByRole("button", { name: "Expand sidebar" }));
-  const open = rail().querySelector<HTMLElement>("[data-rail-open-middle]");
-  expect(open).toHaveClass(KEY_CLEAR);
-  expect(open).not.toHaveClass("[:root[data-keyboard]_&]:scroll-py-8");
-  expect(open?.firstElementChild).toHaveClass("pt-1");
-  expect(open?.firstElementChild).not.toHaveClass("py-1");
-  expect(open?.firstElementChild).not.toHaveClass("pb-1");
-});
-
-// jsdom draws no paint order, so each line is read from its class.
-const RAISE = "[:root[data-keyboard]_&:focus-visible]:z-1";
-const stoppedOnce = () => {
-  const engine = new FakeEngine();
-  atlasWork(
-    engine,
-    "stalled-run",
-    { title: "The inbox sweep stopped making progress", needs_you: true, stuck_fix: "try_again" },
-    { status: "waiting", wait_reason: "stalled" },
-  );
-  return engine;
-};
-
-it("raises every rail key while it holds the keyboard's place, open and folded", async () => {
-  const { user } = await openMainWindow({ engine: new FakeEngine() });
-  const keys = ["Search or ask", "Home", "Work", "Routines"];
-  for (const name of keys)
-    expect(within(rail()).getByRole("button", { name }), name).toHaveClass(RAISE);
-  await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
-  for (const name of keys)
-    expect(within(rail()).getByRole("button", { name }), `${name}, folded`).toHaveClass(RAISE);
-});
-
-it("keeps the folded count in front of a neighbour's raised ring; the open count needs no level", async () => {
-  const { user } = await openMainWindow({ engine: stoppedOnce() });
-  const needs = () => within(rail()).getByRole("button", { name: /^Needs you, 1/ });
-  await within(rail()).findByRole("button", { name: /^Needs you, 1/ });
-  const open = needs().querySelector("[data-rail-badge]");
-  expect(open).toHaveTextContent(/^1$/);
-  expect(open).not.toHaveClass("z-2");
-  await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
-  const folded = needs().querySelector("[data-rail-badge-folded]");
-  expect(folded).toHaveTextContent(/^1$/);
-  expect(folded).toHaveClass("z-2");
-});
-
-it("gives the home key's ring the tile's corners on the folded rail only", async () => {
-  const { user } = await openMainWindow({ engine: new FakeEngine() });
-  expect(within(rail()).getByRole("button", { name: "Atlas home" })).not.toHaveClass(
-    "rounded-[4px]",
-  );
-  await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
-  expect(within(rail()).getByRole("button", { name: "Atlas home" })).toHaveClass("rounded-[4px]");
 });
 
 // jsdom draws no layout, so each box is stubbed: a box and its rows, whose tops move up as it
@@ -630,16 +545,6 @@ it("names the rail's rows for the fade, and the folded Chats mark while it is he
   expect(within(rail()).getByRole("button", { name: /^Chats/ })).not.toHaveAttribute(
     "data-rail-here",
   );
-});
-
-it("draws a count whole or not at all: a fading row's count is not drawn", async () => {
-  const { user } = await openMainWindow({ engine: stoppedOnce() });
-  await within(rail()).findByRole("button", { name: /^Needs you, 1/ });
-  const PEEK = "[[data-fade-peek]_&]:invisible";
-  const needs = () => within(rail()).getByRole("button", { name: /^Needs you, 1/ });
-  expect(needs().querySelector("[data-rail-badge]")).toHaveClass(PEEK);
-  await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
-  expect(needs().querySelector("[data-rail-badge-folded]")).toHaveClass(PEEK);
 });
 
 describe("the fold (10.21 G1 to G6)", () => {

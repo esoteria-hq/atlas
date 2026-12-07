@@ -177,7 +177,7 @@ class Files:
         used = 0
         for number, line in enumerate(lines[first - 1 : first - 1 + wanted], start=first):
             line = _clipped(line)
-            seen = len(str(number)) + 1 + len(line) + 1
+            seen = len(f"{number}|{line}\n")
             if shown and used + seen > READ_CHARS:
                 break
             shown.append(line)

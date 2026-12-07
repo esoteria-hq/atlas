@@ -163,6 +163,7 @@ async def _written(
             _ANSWER_TOKENS,
             output=FORMAT,
             cache_scope="routine_rewrite",
+            runs_own=False,
         )
     )
     record_usage(
@@ -171,6 +172,7 @@ async def _written(
         task="routine_rewrite",
         model=reply.model,
         usage=reply.usage,
+        call_id=reply.call_id,
         now=now,
     )
     return parsed(reply.text)

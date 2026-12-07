@@ -110,9 +110,13 @@ class Rpc:
         reading through to the answer (each event stays to be read after). For a test that an
         answer goes out before the event it caused: the profile's own events, such as
         financial.changed from its own poll, may come at any point."""
+        return [event["type"] for event in self.events_before_answer(request_id)]
+
+    def events_before_answer(self, request_id: int) -> list[Json]:
+        """`before_answer`'s events whole: each event's params."""
         already = len(self._pending)
         self.answer(request_id)
-        return [frame["params"]["type"] for frame in list(self._pending)[already:]]
+        return [frame["params"] for frame in list(self._pending)[already:]]
 
     def frame(self) -> Json:
         frame: Json = self._pending.popleft() if self._pending else self._receive()

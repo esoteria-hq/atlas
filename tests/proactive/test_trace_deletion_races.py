@@ -158,6 +158,7 @@ def test_forget_everything_is_requeued_after_an_inflight_job_export(
                         "low",
                         100,
                         cache_scope="trace-race",
+                        runs_own=False,
                     )
                 )
             finally:

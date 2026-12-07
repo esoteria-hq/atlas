@@ -6,7 +6,7 @@ from typing import cast
 
 from atlas import config
 from atlas.approvals import blitz_share
-from atlas.integrations.blitz import Blitz, lookups_configured
+from atlas.integrations.blitz import lookups_configured
 from atlas.integrations.blitz_catalogue import OPERATIONS, Operation
 from atlas.integrations.blitz_data import Answer, ask
 from atlas.store import atlas_data_results
@@ -67,7 +67,7 @@ async def _free(
     operation: Operation, args: JsonObject, context: ToolContext
 ) -> JsonObject | list[JsonObject] | str:
     lookups = context.blitz
-    if not isinstance(lookups, Blitz):
+    if lookups is None:
         return "Atlas's own lookups aren't available."
     result = await free_asked(context, partial(lookups.data, operation.name, args))
     if isinstance(result, str):

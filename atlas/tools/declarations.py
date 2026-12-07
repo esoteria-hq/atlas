@@ -17,6 +17,7 @@ from atlas.tool_names import current_name
 from atlas.tools.account_actions import AccountTarget
 from atlas.tools.action_cards import Declared
 from atlas.tools.arguments import text
+from atlas.tools.services import Device
 from atlas.tools.status_line import StatusKind, kind_of_namespace
 from atlas.tools.step_verbs import Verb
 from atlas.tools.tool_context import ToolContext
@@ -46,13 +47,11 @@ class OnTheMac:
     connector: str
     macs_only: bool = False
 
-    def serving[D](self, on_the_line: list[D]) -> list[D]:
+    def serving[D: Device](self, on_the_line: Sequence[D]) -> list[D]:
         """The Devices among `on_the_line` (with the connector on) that can answer the tool."""
-        return [
-            d for d in on_the_line if not self.macs_only or getattr(d, "platform", None) == "macos"
-        ]
+        return [d for d in on_the_line if not self.macs_only or d.platform == "macos"]
 
-    def reaches(self, on_the_line: list[object]) -> bool:
+    def reaches(self, on_the_line: Sequence[Device]) -> bool:
         """Whether a Device among `on_the_line` (with the connector on) can answer the tool."""
         return bool(self.serving(on_the_line))
 

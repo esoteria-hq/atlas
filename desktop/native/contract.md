@@ -117,6 +117,8 @@ enabled?: false, focused?: true, selected?: true, frame?, actions?}`: `id` is wh
   (`ax_press`), using `WM_COMMAND`/`BN_CLICKED` for native Buttons so Invoke cannot focus the app;
   dragging a Button refuses with `input_failed`, since its mouse-down activates
   the app. Native handles are checked against the requested process before messages are sent.
+  A busy app gets up to 2 s after an EDIT write's own 500 ms send to answer its readback, and
+  2 s in all for a request's `WM_COMMAND` Button presses.
 - `app-scroll`: `amount` steps, each a tenth of the scroll area's visible size. The scroll area
   at the aim (or holding it) has its scroll bar moved (`ax`), else its page actions run, a page
   per 10 steps (`ax`), else a scroll wheel of 3 lines a step is posted (`events`).
@@ -586,9 +588,7 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   is hit-tested by walking the window's own tree, as `AutomationElement.FromPoint` answers for
   whatever window is on top there. `app-type` takes a Win32 edit box's selection from `EM_GETSEL`
   and leaves the caret after the text with `EM_SETSEL`; another field's from its text pattern when
-  that text is its value, else the end. A Win32 edit box's new text is read back with
-  `WM_GETTEXT`, waiting for the app's answer, as the app first draws the text; `not_confirmed`
-  when it hasn't shown 2 s after the write's send began, whether the app answered or not.
+  that text is its value, else the end.
 - Posted input (`via: "events"`: `app-drag`, `app-move`, a click UI Automation doesn't do,
   `app-scroll`'s wheel, `app-key`): `PostMessage` to the deepest child window under the point (a
   key to the window of the element last used, else the thread's focus window), with the point

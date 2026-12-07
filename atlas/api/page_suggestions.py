@@ -161,6 +161,7 @@ async def suggest(
         _ANSWER_TOKENS,
         output=FORMAT,
         cache_scope="rolodex",
+        runs_own=False,
     )
     try:
         reply = await asyncio.wait_for(model.transport.reply(request), _WITHIN)
@@ -170,6 +171,7 @@ async def suggest(
             task="rolodex",
             model=reply.model,
             usage=reply.usage,
+            call_id=reply.call_id,
             now=now.timestamp(),
         )
         asks = page_suggestions.suggestions(parsed(reply.text).get("asks"))

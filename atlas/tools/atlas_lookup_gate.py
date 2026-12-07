@@ -13,7 +13,6 @@ from atlas.approvals.sales_quotes import Asking, Covering, covering
 from atlas.integrations.blitz import PROVIDER, Blitz, BlitzError, lookups_configured, rate_limit
 from atlas.integrations.blitz_search import PAGE, Page
 from atlas.integrations.errors import BUSY
-from atlas.integrations.providers import Providers
 from atlas.store.atlas_balance import NotCovered
 from atlas.tools.registry import ToolContext
 
@@ -172,7 +171,7 @@ async def _backed_off(context: ToolContext, seconds: float) -> bool:
 
 async def _waited(context: ToolContext, seconds: float) -> bool:
     providers = context.providers
-    wait = providers.wait if isinstance(providers, Providers) else asyncio.sleep
+    wait = providers.wait if providers is not None else asyncio.sleep
     stopped = context.stopped
     if stopped is None:
         await wait(seconds)

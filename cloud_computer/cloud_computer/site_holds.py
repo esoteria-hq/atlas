@@ -58,11 +58,11 @@ class SiteHolds:
                 self._settled.notify_all()
 
     async def take_over(
-        self, task_id: str | None, url: str, *, held: Callable[[], None]
+        self, task_id: str | None, url: str, *, once_held: Callable[[], None]
     ) -> str | None:
         """Keep Atlas's other tasks off this page's site until Hand back, once the inputs they
         already began there have finished; a page with no site holds the first one it shows.
-        `held` runs once the hold is placed, before that wait (Take over interrupts the task's
+        `once_held` runs once the hold is placed, before that wait (Take over interrupts the task's
         own input there), and never when it is refused. Answers the hold this added, for
         `release` should the Take over itself fail."""
         holder = task_id or _NO_TASK
@@ -71,14 +71,14 @@ class SiteHolds:
             added = _UNPLACED + holder
             self._held.setdefault(added, holder)
             _save(self._file, self._held)
-            held()
+            once_held()
             return added
         if self._held.get(site, holder) != holder:
             raise DisplayBusy(HELD_IN_ANOTHER_TASK)
         added = None if site in self._held else site
         self._held[site] = holder
         _save(self._file, self._held)
-        held()
+        once_held()
         async with self._settled:
             await self._settled.wait_for(lambda: not self._acting.get(site))
         return added

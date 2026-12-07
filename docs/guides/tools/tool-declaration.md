@@ -112,8 +112,8 @@ How a tool is registered and what it declares where it registers: the handler, i
   and `run_rules`, `stacked_sales`, the sealed toolsets and financial research's fences) read it rather than the
   task's fields, its root, its origin or `reviewed_card_id`; code that needs the decided card
   itself still reads `reviewed_card_id`.
-  `providers` is `atlas.integrations.providers.Providers`
-  passed through untyped (the harness may not know integrations); tools reach the user's
+  `providers` is the `ProviderAccess` port in `atlas/tools/services.py` (the harness may not know
+  integrations; the API hands it `atlas.integrations.providers.Providers`); tools reach the user's
   connections through `connected.py` (`reachable_from(context, kind)`,
   `reach_from(context, account, kind)`), which hands the run's database, providers and clock to
   `atlas.connections`

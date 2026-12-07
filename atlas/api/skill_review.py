@@ -191,6 +191,7 @@ class SkillReview:
             _ANSWER_TOKENS,
             output=FORMAT,
             cache_scope="skill_review",
+            runs_own=False,
         )
         reply = await self._transport.reply(request)
         record_usage(
@@ -199,6 +200,7 @@ class SkillReview:
             task="skill_review",
             model=reply.model,
             usage=reply.usage,
+            call_id=reply.call_id,
             now=self._clock().timestamp(),
         )
         by_id = {request.session_id: request for request in requests}

@@ -242,6 +242,7 @@ async def _written_offer(
         _ANSWER_TOKENS,
         output=FORMAT,
         cache_scope="rolodex",
+        runs_own=False,
     )
     try:
         reply = await asyncio.wait_for(model.transport.reply(request), _WRITE_WITHIN)
@@ -251,6 +252,7 @@ async def _written_offer(
             task="rolodex",
             model=reply.model,
             usage=reply.usage,
+            call_id=reply.call_id,
             now=using.clock().timestamp(),
         )
         answer = parsed(reply.text)

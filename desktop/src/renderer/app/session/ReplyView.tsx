@@ -29,7 +29,7 @@ import { InfoCards } from "../cards/InfoCards";
 import { askIn } from "../screen";
 import { useChatStores } from "./chat-context";
 import { worthOf } from "../../api/worth";
-import { type AskAgain, AnswerKeys, type Rating } from "./AnswerKeys";
+import { type AskAgain, AnswerKeys, type Rating, WIDEST_KEYS } from "./AnswerKeys";
 import { Bubble, ReactionPill } from "./bubble";
 import { ComebackHead, NextLook } from "./Comeback";
 import { CloudComputerCard } from "./CloudComputerCard";
@@ -100,7 +100,8 @@ export function ReplyView({
           onGroup={onGroup}
           shown={shown}
           streaming={streaming}
-          keys={keysShow && !paneShowing}
+          keys={keysShow}
+          keysRoom={!paneShowing}
           lastMessage={lastMessage}
           rating={messageRating}
           askAgain={askAgain}
@@ -156,14 +157,14 @@ function ReplyEnding({ reply, words }: { reply: Reply; words: string }) {
   );
 }
 
-/** The reply's parts in order: its messages (the keys beside each, while `keys`), words,
- * corrections and cards, a card group made in it drawn once, where its first card was. */
+/** The reply's parts in order, a card group made in it drawn once, where its first card was. */
 function ReplyParts({
   litGroup,
   onGroup,
   shown,
   streaming,
   keys,
+  keysRoom,
   lastMessage,
   rating,
   askAgain,
@@ -173,6 +174,7 @@ function ReplyParts({
   shown: Reply["parts"];
   streaming: boolean;
   keys: boolean;
+  keysRoom: boolean;
   lastMessage: number;
   rating: Rating | null;
   askAgain: AskAgain | null;
@@ -186,6 +188,7 @@ function ReplyParts({
           <SentMessageView
             key={part.callId ?? `m${index}`}
             message={part}
+            keysRoom={keysRoom}
             keys={
               !keys ? null : (
                 <AnswerKeys
@@ -250,7 +253,15 @@ function sentPaths(reply: Reply): string[] {
   );
 }
 
-function SentMessageView({ message, keys }: { message: SentMessage; keys: ReactNode }) {
+function SentMessageView({
+  message,
+  keysRoom,
+  keys,
+}: {
+  message: SentMessage;
+  keysRoom: boolean;
+  keys: ReactNode;
+}) {
   const sessionId = useSessionId();
   const { ref: barRef, onKeyDown: barKeys, onFocus: barFocus } = useToolbar<HTMLDivElement>();
   const files = [...message.images, ...(message.attachment ? [message.attachment] : [])];
@@ -284,16 +295,20 @@ function SentMessageView({ message, keys }: { message: SentMessage; keys: ReactN
           <CodingJobCards sessionId={sessionId} ids={message.codingJobs} />
         )}
       </div>
-      {keys && (
-        <div
-          ref={barRef}
-          role="toolbar"
-          aria-label="Message actions"
-          onKeyDown={barKeys}
-          onFocus={barFocus}
-          className="flex-none opacity-0 transition-opacity duration-150 group-focus-within/msg:opacity-100 group-hover/msg:opacity-100"
-        >
-          {keys}
+      {keysRoom && (
+        <div className={cn(WIDEST_KEYS, "flex-none")}>
+          {keys && (
+            <div
+              ref={barRef}
+              role="toolbar"
+              aria-label="Message actions"
+              onKeyDown={barKeys}
+              onFocus={barFocus}
+              className="w-fit opacity-0 transition-opacity duration-150 group-focus-within/msg:opacity-100 group-hover/msg:opacity-100"
+            >
+              {keys}
+            </div>
+          )}
         </div>
       )}
     </div>

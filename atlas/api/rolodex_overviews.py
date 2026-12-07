@@ -280,6 +280,7 @@ async def _answer(
         _ANSWER_TOKENS,
         output=_format(headings),
         cache_scope="rolodex",
+        runs_own=False,
     )
     reply = await asyncio.wait_for(model.transport.reply(request), _WITHIN)
     record_usage(
@@ -288,6 +289,7 @@ async def _answer(
         task="rolodex",
         model=reply.model,
         usage=reply.usage,
+        call_id=reply.call_id,
         now=now.timestamp(),
     )
     answer = parsed(reply.text)

@@ -2,20 +2,24 @@
 
 import json
 from dataclasses import asdict
-from typing import cast
 
 from atlas import config, time_zones
 from atlas.browser_state import fingerprint
 from atlas.integrations.cloud_computer import (
     Challenge,
-    CloudComputer,
     CloudComputerError,
     NoAnswer,
     Page,
 )
 from atlas.integrations.cloud_computer_timings import phase
 from atlas.integrations.cloud_computer_types import PageChange
-from atlas.tools.cloud_computer_asks import STOPPED, Ask, Stopped, ask_cloud_computer
+from atlas.tools.cloud_computer_asks import (
+    STOPPED,
+    Ask,
+    Stopped,
+    ask_cloud_computer,
+    computer_client,
+)
 from atlas.tools.cloud_computer_schemas import FULL_CHARS, SHORT_CHARS
 from atlas.tools.registry import JsonObject, ToolContext, tool_error
 from atlas.tools.saved import kept
@@ -135,7 +139,8 @@ async def page_tool(
     except Stopped:
         return tool_error(STOPPED)
     result = page_result(context, page, limit)
-    computer = cast(CloudComputer, context.cloud_computer)
+    computer = computer_client(context)
+    assert computer is not None
     result["message"] = f"{done} {page_label(page)}." + _in_the_way(
         page.challenge,
         fell_back=computer.updates.mac_away(),

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { RoutineSuggestion } from "../../src/renderer/api/routines";
 import { phrasesSaid } from "../../src/renderer/store/say";
 import { FakeRoutines } from "./fake-routines";
-import { statuses } from "./open-main-window";
+import { statuses, undoRunsOut } from "./open-main-window";
 import {
   BUILT_INS,
   MARKET,
@@ -77,6 +77,11 @@ const WEEK_AHEAD: RoutineSuggestion = {
   schedule: "0 18 * * 0",
   next: at(11, 18),
 };
+
+function controlUndoClock() {
+  vi.useRealTimers();
+  vi.useFakeTimers({ now: NOW, toFake: ["Date", "setTimeout", "clearTimeout"] });
+}
 
 it("Atlas's suggestions are rows saying what it found, who, its area and when it would run", async () => {
   const routines = new FakeRoutines([MARKET, ...BUILT_INS], [PIPELINE, QUARTER]);
@@ -239,21 +244,24 @@ it("“Add it” said to the suggestion the user is in adds it after its Undo, i
   await user.tab();
   expect(phrasesSaid("Add it")).toHaveLength(1);
 
+  controlUndoClock();
   expect(await say("Add it")).toMatchObject({ kind: "acted" });
   const row = suggestionOf("Quarter-end chase");
   expect(within(row).getByText(/Adding the routine/)).toBeVisible();
   expect(within(row).queryByRole("button", { name: "Add routine" })).toBeNull();
   expect(routines.calls).toEqual([]);
-  await waitFor(() => expect(routines.calls).toEqual(["add s-quarter"]), { timeout: 8_000 });
+  await undoRunsOut();
+  expect(routines.calls).toEqual(["add s-quarter"]);
 }, 15_000);
 
 it("“Not now” said to the one suggestion sets it aside after its Undo", async () => {
   const routines = new FakeRoutines([MARKET, ...BUILT_INS], [QUARTER]);
   const { say } = await openRoutines(routines);
   await screen.findByRole("article", { name: "Quarter-end chase" });
+  controlUndoClock();
   expect(await say("Not now")).toMatchObject({ kind: "acted" });
   expect(within(suggestionOf("Quarter-end chase")).getByText(/Setting it aside/)).toBeVisible();
-  await waitFor(() => expect(routines.calls).toEqual(["dismiss s-quarter"]), {
-    timeout: 8_000,
-  });
+  expect(routines.calls).toEqual([]);
+  await undoRunsOut();
+  expect(routines.calls).toEqual(["dismiss s-quarter"]);
 }, 15_000);

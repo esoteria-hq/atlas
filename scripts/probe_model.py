@@ -136,6 +136,7 @@ async def _title_at_the_lowest_effort(transport: OpenAITransport) -> bool:
         "none",
         64,
         cache_scope="title",
+        runs_own=False,
     )
     return await _replied(transport, request, label, lambda text: 0 < len(text.split()) <= 10)
 
@@ -161,6 +162,7 @@ async def _strict_json(transport: OpenAITransport) -> bool:
         200,
         output=schema,
         cache_scope="reading",
+        runs_own=False,
     )
     return await _replied(transport, request, label, lambda text: '"work_document"' in text)
 
@@ -294,6 +296,7 @@ async def _picture(transport: OpenAITransport) -> bool:
         50,
         picture=Picture("image/png", _red_square()),
         cache_scope="vision",
+        runs_own=False,
     )
     return await _replied(transport, request, label, lambda text: "red" in text.lower())
 
@@ -304,7 +307,12 @@ async def _cached_prefix(transport: OpenAITransport) -> bool:
     replies: list[ModelReply] = []
     for question in ("Who is account 7's champion?", "Who is account 9's champion?"):
         request = ModelRequest(
-            instructions, [Message("user", question)], "low", 50, cache_scope="cache-check"
+            instructions,
+            [Message("user", question)],
+            "low",
+            50,
+            cache_scope="cache-check",
+            runs_own=False,
         )
         try:
             replies.append(await transport.reply(request))
@@ -331,6 +339,7 @@ def _request(
         400,
         tools=tools,
         cache_scope="run",
+        runs_own=False,
         note=note,
         reasoning_summary="auto" if reasoning_summary == "auto" else "none",
         calls_allowed=calls_allowed,

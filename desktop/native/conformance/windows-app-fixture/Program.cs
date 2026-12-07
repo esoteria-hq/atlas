@@ -1,4 +1,4 @@
-// A throwaway app for the Windows app-* conformance checks: a field, a password, a button, a long text, behind every other window.
+// A throwaway app for the Windows app-* conformance checks: a field, a password, a button, a slow button, a long text, behind every other window.
 // It never activates, so the checks drive an app in the background as Atlas does; it prints "ready"
 // once its window is up and quits when stdin closes.
 using System.Drawing;
@@ -21,7 +21,10 @@ internal sealed class Fixture : Form
     private const uint NoMoveSizeOrActivate = 0x0002 | 0x0001 | 0x0010;
     private const uint FirstVisibleLine = 0x00CE;
     private readonly Label label = new() { Text = "Pressed 0", Bounds = new Rectangle(460, 22, 160, 20) };
+    private readonly Label slowLabel = new() { Text = "Slow pressed 0", Bounds = new Rectangle(130, 394, 200, 20) };
     private int presses;
+    private int slowPresses;
+    private bool pressDelayed;
     private string request = "startup";
 
     public Fixture()
@@ -29,7 +32,7 @@ internal sealed class Fixture : Form
         Text = "Atlas conformance fixture";
         StartPosition = FormStartPosition.Manual;
         Location = new Point(120, 120);
-        ClientSize = new Size(640, 400);
+        ClientSize = new Size(640, 430);
         var field = new DelayedEdit { AccessibleName = "Type here", Bounds = new Rectangle(20, 20, 300, 24) };
         var secret = new TextBox
         {
@@ -38,6 +41,12 @@ internal sealed class Fixture : Form
         };
         var button = new Button { Text = "Count", Bounds = new Rectangle(340, 18, 100, 28) };
         button.Click += (_, _) => label.Text = $"Pressed {++presses}";
+        var slow = new Button { Text = "Slow", Bounds = new Rectangle(20, 390, 100, 28) };
+        slow.Click += (_, _) =>
+        {
+            Thread.Sleep(1800);
+            slowLabel.Text = $"Slow pressed {++slowPresses}";
+        };
         var text = new TextBox
         {
             AccessibleName = "Long text", Multiline = true, ScrollBars = ScrollBars.Both, WordWrap = false,
@@ -63,7 +72,7 @@ internal sealed class Fixture : Form
             left.Text = $"Left position {GetScrollPos(text.Handle, 0)}";
         };
         watch.Start();
-        Controls.AddRange([field, secret, button, label, top, text, readOnly, disabledButton, left]);
+        Controls.AddRange([field, secret, button, label, top, text, readOnly, disabledButton, left, slow, slowLabel]);
     }
 
     protected override bool ShowWithoutActivation => true;
@@ -89,6 +98,18 @@ internal sealed class Fixture : Form
         }) { IsBackground = true }.Start();
     }
 
+    // The first press answers late: the helper must wait for a slow app, not call it unconfirmed.
+    protected override void WndProc(ref Message message)
+    {
+        if (message.Msg == 0x0111 && !pressDelayed && ((long)message.WParam >> 16 & 0xFFFF) == 0
+            && message.LParam != IntPtr.Zero)
+        {
+            pressDelayed = true;
+            Thread.Sleep(1200);
+        }
+        base.WndProc(ref message);
+    }
+
     protected override void OnActivated(EventArgs e)
     {
         Console.WriteLine($"activated {Volatile.Read(ref request)}");
@@ -107,15 +128,12 @@ internal sealed class Fixture : Form
 }
 
 // The first native insertion completes after the helper's send timeout: confirmation must read
-// the original effect, never send the insertion again. The first whole value is taken at once,
-// then answers nothing for 1.2 s, as an app's first drawing of a script it hasn't drawn yet can:
-// confirmation must wait for the app's answer. The Unanswered value is taken and then answers
-// nothing for 4 s: confirmation must give up within its own deadline.
+// the original effect, never send the insertion again. The first replacement keeps the readback
+// waiting longer still: the helper must wait for a slow app's answer, not call it unconfirmed.
 internal sealed class DelayedEdit : TextBox
 {
-    public const string Unanswered = "never answered";
     private bool delayed;
-    private bool drawn;
+    private bool replaceDelayed;
 
     protected override void WndProc(ref Message message)
     {
@@ -124,13 +142,11 @@ internal sealed class DelayedEdit : TextBox
             delayed = true;
             Thread.Sleep(650);
         }
-        var written = message.Msg == 0x000C ? Marshal.PtrToStringUni(message.LParam) : null;
-        base.WndProc(ref message);
-        if (written == Unanswered) Thread.Sleep(4000);
-        else if (written is not null && !drawn)
+        if (message.Msg == 0x000C && !replaceDelayed && Marshal.PtrToStringUni(message.LParam) is { Length: > 0 })
         {
-            drawn = true;
+            replaceDelayed = true;
             Thread.Sleep(1200);
         }
+        base.WndProc(ref message);
     }
 }

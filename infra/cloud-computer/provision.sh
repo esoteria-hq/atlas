@@ -117,14 +117,23 @@ data_disk() {
   local capacity
   capacity="$(cat "$DATA/project-capacity" 2>/dev/null || echo 10737418240)"
   if [ -f "$DATA/.project-storage/volume.img" ]; then
-    python3 "$HERE/project_storage.py" "$capacity"
-    capture_data_owners
-    folders
+    mount_existing_project_storage "$capacity"
   else
-    capture_data_owners
-    folders
-    python3 "$HERE/project_storage.py" "$capacity"
+    make_project_storage "$capacity"
   fi
+}
+
+# Mounted first: the profile links already there dangle until their bounded filesystem is.
+mount_existing_project_storage() {
+  python3 "$HERE/project_storage.py" "$1"
+  capture_data_owners
+  folders
+}
+
+make_project_storage() {
+  capture_data_owners
+  folders
+  python3 "$HERE/project_storage.py" "$1"
 }
 
 capture_data_owners() {

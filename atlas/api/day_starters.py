@@ -208,6 +208,7 @@ async def _write(
         _ANSWER_TOKENS,
         output=FORMAT,
         cache_scope="rolodex",
+        runs_own=False,
     )
     try:
         reply = await asyncio.wait_for(model.transport.reply(request), _WITHIN)
@@ -217,6 +218,7 @@ async def _write(
             task="rolodex",
             model=reply.model,
             usage=reply.usage,
+            call_id=reply.call_id,
             now=now.timestamp(),
         )
         on_needs_you = tuple(plain(line, CAPS["needs you"].chars) for line in ground.day.needs_you)

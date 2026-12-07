@@ -264,6 +264,7 @@ async def _read(
         _ANSWER_TOKENS,
         output=_format(len(offer.blocks)),
         cache_scope="rolodex",
+        runs_own=False,
     )
     reply = await model.transport.reply(request)
     record_usage(
@@ -272,6 +273,7 @@ async def _read(
         task="rolodex",
         model=reply.model,
         usage=reply.usage,
+        call_id=reply.call_id,
         now=using.clock().timestamp(),
     )
     return _reading(parsed(reply.text), offer)

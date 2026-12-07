@@ -27,6 +27,7 @@ from atlas.harness.model_errors import (
 )
 from atlas.harness.openai_transport import (
     REASONING_HEADROOM_TOKENS,
+    CallTraced,
     ModelReply,
     ModelRequest,
     ReasoningDone,
@@ -265,6 +266,8 @@ class MessagesTransport:
         first_token: float | None = None
         ending: traces.CallStatus = "cut"
         try:
+            if traced is not None:
+                yield CallTraced(traced.id)
             async with self._client.messages.stream(**sent) as events:
                 async for event in _watched(events, limits, heard):
                     if first_token is None:
@@ -291,7 +294,10 @@ class MessagesTransport:
                 failure = (None, "refusal", f"{self._name} declined")
                 raise ModelError(_DECLINED, retryable=False)
             usage = self._usage(final.usage)
-            reply, ending = replace(reply, usage=usage), "answered"
+            reply, ending = (
+                replace(reply, usage=usage, call_id=traced.id if traced else None),
+                "answered",
+            )
             allowances.settle(reservation, usage.cost_usd)
             yield reply
         except TimeoutError as error:

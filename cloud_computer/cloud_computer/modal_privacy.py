@@ -56,7 +56,9 @@ class ModalPrivacy:
             session_id=self._on,
         )
         self._world = world["executionContextId"]
-        client.register.Debugger.paused(self._paused)
+        client.register.Debugger.paused(
+            lambda event, session_id=None: self._paused(_breakpoints_hit(event), session_id)
+        )
         await client.send.Debugger.enable(session_id=self._on)
         async for kind, identity in self._native_functions(client, self._on):
             point = await client.send.Debugger.setBreakpointOnFunctionCall(
@@ -101,14 +103,10 @@ class ModalPrivacy:
         permit, self._permit = self._permit, None
         return permit == kind and self._allowed()
 
-    def _paused(self, event: PausedEvent, session_id: str | None = None) -> None:
+    def _paused(self, hit: list[str], session_id: str | None) -> None:
         if session_id != self._on or self._closing:
             return
-        kinds = {
-            self._breakpoints[point]
-            for point in event.get("hitBreakpoints", [])
-            if point in self._breakpoints
-        }
+        kinds = {self._breakpoints[point] for point in hit if point in self._breakpoints}
         kind = next(iter(kinds)) if len(kinds) == 1 else None
         auditing = asyncio.create_task(self._audit(kind))
         self._auditing.add(auditing)
@@ -192,3 +190,8 @@ class ModalPrivacy:
             self._world = None
 
         await finish_cleanup(cleanup())
+
+
+def _breakpoints_hit(event: PausedEvent) -> list[str]:
+    """All the audit reads of a pause: never its call frames, arguments, stacks or script source."""
+    return list(event.get("hitBreakpoints", []))

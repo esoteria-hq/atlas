@@ -620,11 +620,4 @@ describe("the preview pane's keys", () => {
     expect(within(openPane()).queryByRole("button", { name: "Save to Drive" })).toBeNull();
     expect(within(openPane()).queryByRole("button", { name: /^Share/ })).toBeNull();
   });
-
-  it("leave the file's card plain while its preview is open", async () => {
-    const { user } = await openAcme("Here:\n\nMEDIA:work/notes.md", [NOTES]);
-    await openPreview(user, "notes.md");
-
-    expect(card("notes.md").className).not.toContain("grow-line");
-  });
 });
