@@ -57,6 +57,7 @@ class OwnedBrowser:
     frozen: bool = False
     freeze_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     shown: bool = False
+    closed_by_the_user: bool = False
     form_waits_until: float = 0.0
 
     async def wait_unfrozen(self) -> None:
@@ -125,6 +126,8 @@ class Browsers:
         self._legacy_screen = screen_socket
         self._desktop = desktop
         self.launcher: Callable[[str, DockApp], Awaitable[None]] | None = None
+        self.hand_back_on_close: Callable[[str | None, Browser], Awaitable[None]] | None = None
+        self._handing_back: set[asyncio.Task[None]] = set()
         self._controls: dict[str | None, Control] = {}
         self._downloads: dict[str | None, tuple[Path, str]] = {}
         self._owned: dict[str | None, OwnedBrowser] = {}
@@ -266,13 +269,13 @@ class Browsers:
                 await self._room()
                 self._owned[task_id] = await self._new(task_id)
                 return
-            if entry.shown and entry.browser.running:
+            if entry.shown and entry.browser.running and not entry.closed_by_the_user:
                 return
             await entry.thawed_for_closing()
             async with entry.mutex:
                 await self._close_on_its_page(entry, task_id)
                 entry.browser = self._browser(task_id, entry.display, self._place(), shown=True)
-                entry.shown, entry.frozen = True, False
+                entry.shown, entry.frozen, entry.closed_by_the_user = True, False, False
                 try:
                     await self._start(entry.browser)
                     entry.browser.invalidate()
@@ -280,6 +283,27 @@ class Browsers:
                     await finish_cleanup(entry.browser.close())
                     entry.shown = False
                     raise
+                self._hand_back_when_closed(entry.browser, task_id)
+
+    def _hand_back_when_closed(self, browser: Browser, task_id: str | None) -> None:
+        handing_back = self.hand_back_on_close
+        if handing_back is None:
+            return
+
+        async def hand_back() -> None:
+            try:
+                await handing_back(task_id, browser)
+            except Exception:  # noqa: BLE001 - Atlas holds the task again all the same
+                _LOG.warning("Handing %s back as its window closed failed", task_id, exc_info=True)
+
+        def closed() -> None:
+            if (entry := self._owned.get(task_id)) is not None and entry.browser is browser:
+                entry.closed_by_the_user = True
+            task = asyncio.get_running_loop().create_task(hand_back())
+            self._handing_back.add(task)
+            task.add_done_callback(self._handing_back.discard)
+
+        browser.when_window_closed(closed)
 
     async def hide(self, task_id: str | None) -> None:
         """On the user's own computer, as the user hands the task back: its window closes, and the
@@ -454,6 +478,25 @@ class Browsers:
             self._controls[task_id] = Control(state_file=self.root(task_id) / "control.json")
         return self._controls[task_id]
 
+    def showing(self, task_id: str | None, browser: Browser) -> bool:
+        """Whether the task's Chrome is still shown in `browser`: no Take over since started
+        another in its place."""
+        entry = self._owned.get(task_id)
+        return entry is not None and entry.shown and entry.browser is browser
+
+    def window_closed(self, task_id: str | None) -> bool:
+        """Whether the task has no shown window the user left open: its Chrome quit or never
+        started, or the user closed the window while Chrome runs on (a Mac)."""
+        entry = self._owned.get(task_id)
+        if entry is None or not entry.browser.running:
+            return True
+        return entry.shown and entry.closed_by_the_user
+
+    def running(self, task_id: str | None) -> bool:
+        """Whether the task's Chrome is running now; never starts one."""
+        entry = self._owned.get(task_id)
+        return entry is not None and entry.browser.running
+
     def page_url(self, task_id: str | None) -> str:
         entry = self._owned.get(task_id)
         return entry.browser.page_url if entry else ""
@@ -515,6 +558,8 @@ class Browsers:
             if display:
                 await display.close()
             raise
+        if shown:
+            self._hand_back_when_closed(browser, task_id)
         return OwnedBrowser(
             task_id,
             browser,
@@ -550,6 +595,7 @@ class Browsers:
         return Browser(
             self.root(task_id),
             headless=self._headless and not shown,
+            groups_tabs_as_atlas=shown,
             user_agent=self._user_agent,
             chrome=self._chrome,
             task_id=task_id,

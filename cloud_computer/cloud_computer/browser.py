@@ -124,6 +124,7 @@ class Browser:
         downloads: tuple[Path, str] | None = None,
         place: Place | None = None,  # where it browses from, whose clock its Chrome keeps
         user_agent: str | None = None,  # what its Chrome calls itself, Chrome's own unless given
+        groups_tabs_as_atlas: bool = False,
     ) -> None:
         os.environ["BROWSER_USE_CONFIG_DIR"] = str(data_dir / "browser-use")
         own_downloads = downloads is None
@@ -140,6 +141,7 @@ class Browser:
             signer=signer,
             languages=place.languages if place else (),
             user_agent=user_agent,
+            groups_tabs_as_atlas=groups_tabs_as_atlas,
         )
         self.place = place
         self._proxy = proxy
@@ -273,6 +275,20 @@ class Browser:
                 session, NavigateToUrlEvent(url=url, event_timeout=self._give_up_after)
             )
             self._last_url = url
+
+    def when_window_closed(self, told: Callable[[], None]) -> None:
+        """Tell `told` once the user closes this started Chrome's window: its last tab closes
+        (`ReadySession`), or Chrome quits with it (`Chrome.when_quit`)."""
+        heard = False
+
+        def once() -> None:
+            nonlocal heard
+            if not heard:
+                heard = True
+                told()
+
+        self._started().when_window_closed(once)
+        self._chrome.when_quit(once)
 
     async def save_sign_ins(self, *, closing: bool = False) -> None:
         """Write this browser's sign-in changes to the saved sign-ins (`BrowserSignIns.save`)."""

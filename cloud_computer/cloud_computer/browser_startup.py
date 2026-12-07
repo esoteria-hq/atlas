@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
@@ -48,6 +49,29 @@ class ReadySession(BrowserSession):
     _dialogs: Dialogs = PrivateAttr()
     _held_fills: HeldFills = PrivateAttr(default_factory=HeldFills)
     _previous_page: str | None = PrivateAttr(default=None)
+    _window_closed: Callable[[], None] | None = PrivateAttr(default=None)
+
+    def when_window_closed(self, told: Callable[[], None]) -> None:
+        """On the user's own computer, while they hold the shown Chrome: tell `told` once its last
+        tab closes, which is the user closing its window."""
+        self._window_closed = told
+
+    async def _cdp_create_new_page(
+        self, url: str = "about:blank", background: bool = False, new_window: bool = False
+    ) -> str:
+        """The driver opens a tab when its last one closes."""
+        told = self._window_closed
+        manager = self.session_manager
+        if told is None or manager is None or manager.get_all_page_targets():
+            return await super()._cdp_create_new_page(url, background, new_window)
+        self._window_closed = None
+        told()
+        root = self._cdp_client_root
+        assert root is not None
+        made = await root.send.Target.createTarget(
+            params={"url": url, "newWindow": True, "windowState": "minimized"}
+        )
+        return made["targetId"]
 
     @property
     def dialogs(self) -> Dialogs:

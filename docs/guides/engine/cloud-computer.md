@@ -13,7 +13,14 @@ How the engine reaches the user's cloud computer: paying at a checkout, filling 
   home folder in only on a whole cloud computer. `screen.open` refuses with Atlas's Chrome (it has
   no Screen to stream; Take over shows its browser in its own window), and `computer.update` and
   `screen.state` carry `browser: "atlas_chrome"` for the desktop
-  (`tests/api/test_atlas_chrome.py` records what the engine asks it).
+  (`tests/api/test_atlas_chrome.py` records what the engine asks it). The user closing the shown
+  window hands the task back on the service; the engine's `closed_windows` loop
+  (`screen_control.hand_back_closed_windows`, every second while a chat's hand-over holds) reads
+  `/screen/control`, and once Atlas holds it again at a newer epoch than the last Take over the
+  engine heard, with no Take over or Hand back of that chat's under way
+  (`CloudComputer.closed_by_the_user`), and the hand-over still holds, ends it as a closed Screen
+  does: the waiting ask's ending (kept under the Take over call, or a helper's task id), the chat
+  carried on, its windows told. Until then `screen.state` still says the user holds it.
 - Paying at a checkout: `CloudComputer.fill_and_pay(card, pay_button=, evidence=, asker=)` sends a
   `OneTimeCard` (`atlas.integrations.cloud_computer_checkout`: memory only, its text masked to the
   last four digits, no JSON, pickled or copied form) in the one fill-and-pay request body and

@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Atlas's tabs",
+  "version": "1.0",
+  "description": "Keeps the tabs of Atlas's own Chrome in a tab group named Atlas, so they never pass for the user's own.",
+  "permissions": ["tabGroups"],
+  "background": { "service_worker": "background.js" }
+}

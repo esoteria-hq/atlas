@@ -1,5 +1,7 @@
 """Task-owned Screen tickets and private control; teaching is an explicit observer."""
 
+import asyncio
+from collections import defaultdict
 from typing import Protocol
 
 from fastapi import FastAPI, Response, WebSocket
@@ -7,7 +9,8 @@ from fastapi.responses import JSONResponse
 
 from cloud_computer import keys
 from cloud_computer.activity import Activity
-from cloud_computer.browser import BrowserRefusal
+from cloud_computer.browser import Browser, BrowserRefusal
+from cloud_computer.browser_errors import FilledFields, RepTookOver
 from cloud_computer.browsers import Browsers, OwnedBrowser
 from cloud_computer.computer import Computer
 from cloud_computer.contracts import (
@@ -97,46 +100,79 @@ def add_screen_routes(app: FastAPI, service: ScreenService, key_hash: str) -> No
         except BrowserRefusal:
             await viewer.close(code=4404)
 
+    _add_control_routes(app, service)
+
+
+def _add_control_routes(app: FastAPI, service: ScreenService) -> None:
+    """Who holds each task's mouse and keyboard, and the Take over and Hand back that move it."""
+
     @app.get("/screen/control")
     def screen_control(task_id: str | None = None) -> ControlState:
         control = service.browsers.control(task_id)
         return ControlState(holder=control.holder, epoch=control.epoch)
+
+    one_move_at_a_time: defaultdict[str | None, asyncio.Lock] = defaultdict(asyncio.Lock)
 
     @app.post("/screen/take-over")
     async def take_over(request: TaskSelection | None = None) -> ControlState:
         """The user takes the mouse and keyboard: their input reaches the screen, Atlas waits.
         On the user's own computer, the task's Chrome is shown to them in a window instead."""
         task_id = request.task_id if request else None
-        control = service.browsers.control(task_id)
-        if service.this_computer:
-            service.this_computer.check_screen()
-        hold = await service.site_holds.take_over(
-            task_id, service.browsers.page_url(task_id), once_held=control.interrupt
-        )
-        try:
-            await service.teaching.stop_task(task_id, "Private Take over stopped teaching.")
-            await control.take_over_safely()
-            await _shown_to_the_user(service, task_id, control)
-        except BaseException:
-            service.site_holds.release(hold)
-            raise
-        await service.browsers.suspend_dialogs(task_id)
-        service.browsers.handed_over(task_id)
-        if session_id := service.browsers.session_id(task_id):
-            await service.terminal.stop_apps(session_id)
-        return ControlState(holder=control.holder, epoch=control.epoch)
+        async with one_move_at_a_time[task_id]:
+            control = service.browsers.control(task_id)
+            if service.this_computer:
+                service.this_computer.check_screen()
+            hold = await service.site_holds.take_over(
+                task_id, service.browsers.page_url(task_id), once_held=control.interrupt
+            )
+            try:
+                await service.teaching.stop_task(task_id, "Private Take over stopped teaching.")
+                await control.take_over_safely()
+                await _shown_to_the_user(service, task_id, control)
+            except BaseException:
+                service.site_holds.release(hold)
+                raise
+            await service.browsers.suspend_dialogs(task_id)
+            service.browsers.handed_over(task_id)
+            if session_id := service.browsers.session_id(task_id):
+                await service.terminal.stop_apps(session_id)
+            return ControlState(holder=control.holder, epoch=control.epoch)
 
     @app.post("/screen/hand-back")
     async def hand_back(request: HandBack | None = None) -> ControlState:
-        control = service.browsers.control(request.task_id if request else None)
         task_id = request.task_id if request else None
-        if session_id := service.browsers.session_id(task_id):
-            await service.terminal.stop_apps(session_id)
-        await _kept_from_the_user(service, task_id, checked=not (request and request.declined))
-        await service.browsers.hide(task_id)
-        await control.hand_back_safely()
-        service.site_holds.hand_back(task_id)
-        return ControlState(holder=control.holder, epoch=control.epoch)
+        async with one_move_at_a_time[task_id]:
+            control = await _handed_back(
+                service, task_id, checked=not (request and request.declined)
+            )
+            return ControlState(holder=control.holder, epoch=control.epoch)
+
+    async def hand_back_on_close(task_id: str | None, closed: Browser) -> None:
+        """The user closed `closed`'s window: Atlas holds the task again, unless a Take over since
+        shows it in another or a Hand back already gave it back."""
+        async with one_move_at_a_time[task_id]:
+            control = service.browsers.control(task_id)
+            if control.holder != "rep" or not service.browsers.showing(task_id, closed):
+                return
+            try:
+                await _handed_back(service, task_id, checked=False)
+            finally:
+                if control.holder == "rep":
+                    await control.hand_back_safely()
+                    service.site_holds.hand_back(task_id)
+
+    service.browsers.hand_back_on_close = hand_back_on_close
+
+
+async def _handed_back(service: ScreenService, task_id: str | None, *, checked: bool) -> Control:
+    control = service.browsers.control(task_id)
+    if session_id := service.browsers.session_id(task_id):
+        await service.terminal.stop_apps(session_id)
+    await _kept_from_the_user(service, task_id, checked=checked)
+    await service.browsers.hide(task_id)
+    await control.hand_back_safely()
+    service.site_holds.hand_back(task_id)
+    return control
 
 
 async def _shown_to_the_user(service: ScreenService, task_id: str | None, control: Control) -> None:
@@ -150,8 +186,10 @@ async def _shown_to_the_user(service: ScreenService, task_id: str | None, contro
 async def _kept_from_the_user(
     service: ScreenService, task_id: str | None, *, checked: bool
 ) -> None:
+    if _window_closed_by_the_user(service, task_id):
+        return
     async with service.browsers.select(task_id) as owner, owner.mutex:
-        if _window_closed_by_the_user(service, owner):
+        if _window_closed_by_the_user(service, task_id):
             return
         if checked:
             await _holds_no_private_field(service, owner)
@@ -159,14 +197,26 @@ async def _kept_from_the_user(
         await owner.browser.managers.save(theirs=True)
 
 
-def _window_closed_by_the_user(service: ScreenService, owner: OwnedBrowser) -> bool:
-    """On the user's own computer, a window the user closed left no page to check or read: its
-    sign-ins were written back as they changed (`Browsers.keep_saving_sign_ins`)."""
-    return service.this_computer is not None and not owner.browser.running
+def _window_closed_by_the_user(service: ScreenService, task_id: str | None) -> bool:
+    """On the user's own computer, a window the user closed left no page to check or read, and no
+    Chrome to start again for it: its sign-ins were written back as they changed
+    (`Browsers.keep_saving_sign_ins`)."""
+    return service.this_computer is not None and service.browsers.window_closed(task_id)
+
+
+UNCHECKED_ON_HAND_BACK = (
+    "Atlas couldn't check the page before taking the browser back. You still have control; "
+    "let the page finish loading, then hand it back again."
+)
 
 
 async def _holds_no_private_field(service: ScreenService, owner: OwnedBrowser) -> None:
     """A declined Hand back (the user's Skip) leaves this check to every later read."""
-    await owner.browser.check_capture()
+    try:
+        await owner.browser.check_capture()
+    except FilledFields:
+        raise
+    except RepTookOver as refused:
+        raise RepTookOver(UNCHECKED_ON_HAND_BACK) from refused
     if owner.display is not None:
         await service.computer.verify_surface(owner.display)

@@ -147,16 +147,22 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
       () => undefined,
     );
   };
+  const readHolderThenEndings = (sessionId: string | null) => {
+    readState(core, sessionId);
+    readEndings(sessionId);
+  };
   const listen = () => [
     pane.$pane.listen(onPane),
     engine.onState((state) => {
       if (state !== "open") return;
-      readEndings($screen.get().paneSessionId);
-      readState(core, $screen.get().paneSessionId);
+      readHolderThenEndings($screen.get().paneSessionId);
     }),
     engine.on("computer.update", (event) => {
-      if (event.session_id === $screen.get().sessionId) core.heard++;
+      const before = $screen.get();
+      if (event.session_id === before.sessionId) core.heard++;
       computerUpdated(core, event.session_id, event.payload);
+      const givenBackToAtlas = before.holder === "user" && $screen.get().holder === "atlas";
+      if (givenBackToAtlas) readEndings(event.session_id);
     }),
     engine.on("screen.requested", ({ session_id, payload }) => {
       const now = $screen.get();
@@ -204,8 +210,7 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
           paneSessionId: sessionId,
           showing: shown(sessionId),
         });
-        readEndings(sessionId);
-        readState(core, sessionId);
+        readHolderThenEndings(sessionId);
       }
     },
     show: () => pane.open($screen.get().paneSessionId, SCREEN_ITEM),
@@ -272,8 +277,11 @@ function computerUpdated(
   const changedTask = task_id != null && task_id !== now.taskId;
   if (changedTask) core.revision++;
   const browsing = state === "ready" && page_url !== null;
+  const place = browser ?? EMPTY.browser;
+  const givenBackToAtlas = now.holder === "user" && held_by === "atlas";
   $screen.set({
     ...now,
+    problem: givenBackToAtlas ? null : now.problem,
     available: true,
     computer: state,
     lifecycle,
@@ -282,12 +290,12 @@ function computerUpdated(
     pageTitle: page_title ?? (task_id != null ? null : now.pageTitle),
     pageUrl: page_url ?? (task_id != null ? null : now.pageUrl),
     route,
-    browser: browser ?? EMPTY.browser,
+    browser: place,
     holder: held_by,
     asked: changedTask ? false : now.asked,
     handedBack: changedTask ? false : now.handedBack,
   });
-  if (browsing || (state === "ready" && task_id != null))
+  if (place === "cloud_computer" && (browsing || (state === "ready" && task_id != null)))
     pane.offer(now.paneSessionId, SCREEN_ITEM);
 }
 

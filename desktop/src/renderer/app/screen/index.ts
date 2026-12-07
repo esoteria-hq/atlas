@@ -6,6 +6,7 @@ export {
   askIn,
   cloudComputerUse,
   controlWords,
+  drawsScreen,
   helpsOnCloudComputer,
   onCloudComputer,
   type PlaceWords,

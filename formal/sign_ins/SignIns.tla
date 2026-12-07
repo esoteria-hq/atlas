@@ -313,7 +313,13 @@ TakeOver ==
 \* Screen, after `await computer.hand_back` (`_user_holds`), or on a step they never took the
 \* Screen for (a Skip on RequestTakeOver's card), in one step with no call to the cloud computer.
 \* What it reads before that await only words what Atlas is told, so the step after it stands for
-\* both; a Hand back that finds the user not holding and nothing waiting changes nothing.
+\* both; a Hand back that finds the user not holding and nothing waiting changes nothing. On
+\* Atlas's Chrome the engine takes it itself once the user closed the shown window
+\* (`hand_back_closed_windows`): `await computer.closed_by_the_user` answers only when the service
+\* says Atlas holds the task at a newer epoch than the last Take over the engine heard, with no
+\* Take over or Hand back of that chat's under way, so a look from before the user took it again
+\* ends nothing; after it the engine finds the hand-over still holding, then ends it the same way
+\* (`_handed_back`), with no await between, so this step stands for that too.
 HandBack ==
     /\ holding \/ (task = "waiting" /\ why = "sign-in")
     /\ holding' = FALSE

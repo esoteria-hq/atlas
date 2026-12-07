@@ -16,8 +16,15 @@ key, WebSearch and WebFetch go through it.
 - `chrome-card`: an input that sends a form waits on its website card, as on the cloud computer.
 - `chrome-show`: the Screen draws no picture, says `Atlas's browser runs hidden on this computer.`
   and offers `Show Atlas's browser`; pressed, a visible Chrome window opens on the same page,
-  with no Chrome warning bar ("unsupported command-line flag") above it, and the pane says `Atlas's browser is open in its own window. Atlas waits until you hand back.`;
-  `Hand back` closes it.
+  with no Chrome warning bar ("unsupported command-line flag") above it, its tabs in a blue
+  tab group named `Atlas`, and the pane says `Atlas's browser is open in its own window. Atlas waits until you hand back.`;
+  `Hand back` closes it, and so does the user closing the window: on Linux and Windows that
+  Chrome exits; on a Mac the driver opens a tab in a minimised window and the service closes
+  that Chrome; either way no new window shows, and within a few seconds the pane says the browser runs hidden again (a Hand back with
+  the closed ending).
+- `chrome-entry`: a chat whose web step went through Atlas's Chrome names `Atlas's browser`
+  beside its title, with no stage (never `Cloud computer · Awake`), and the side pane stays
+  closed until the user opens it from there.
 - `chrome-rerun`: running the installer again keeps `atlas-chrome/` (its sign-ins) and its key.
 - `chrome-gives-back`: within a minute of a run letting go of the browser its task's Chrome
   closes, any other after 10 idle minutes, and a closed one's caches go with it, so an idle Atlas
@@ -75,6 +82,27 @@ Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` o
   button already shows: start each question with `New chat`.
 - Take over and Hand back restart Chrome on the same address, so a form Atlas filled shows empty
   in the window.
+
+On a Mac without the installer: `up`, `ATLAS_HOME=<run home> .venv/bin/atlas chrome set-up --port
+<free port>`, start `cloud_computer/.venv/bin/cloud-computer serve --this-computer --data-dir
+<home>/atlas-chrome --key-hash-file <home>/atlas-chrome/key.sha256 --port <that port> --chrome
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`, `restart engine`, and Settings ›
+Model › `Use it` on the Claude subscription. Close the shown window as the user does by closing
+its tabs over its own debugging port (`DevToolsActivePort` in the task's `browser-profile`,
+`/json/close/<id>`), and picture only that window (`screencapture -l <window id>`), never the
+whole screen. `chrome-entry`, `chrome-show` and the closed window driven 2026-12-07 this way:
+runs `2026-12-06-20-43-01-98665` (main) and `2026-12-06-21-04-40-41229` (after).
+
+In the Linux verify container, off the developer's screen: `infra/verify-linux/verify up`, then
+in it (`verify exec`) Playwright's Chromium (`node desktop/node_modules/playwright-core/cli.js
+install chromium`, behind a wrapper adding `--no-sandbox`, as the container runs as root), the
+service from `cloud_computer` synced into its own environment (`UV_PROJECT_ENVIRONMENT` outside
+the engine's), `atlas chrome set-up`, and an engine on the run's port whose scripted model hands
+each chat one `OpenUrl` of `https://example.com/` to the computerUse Subagent (scripted: real
+engine, service, Chrome and UI). There Chrome quits as its last window closes, as on Linux and
+Windows, so closing every page over its debugging port is the user closing the window.
+`chrome-entry`, `chrome-show` and the closed window driven 2026-12-07 this way: runs
+`2026-12-07-10-00-15-35` (main) and `2026-12-07-10-25-45-34` (after).
 
 `chrome-gives-back` driven 2026-12-01 in the Tester's systemd container with Google
 Chrome, the app on run `2026-12-01-03-04-22-7647`; main kept 48 processes (4.1 GB summed RSS) and

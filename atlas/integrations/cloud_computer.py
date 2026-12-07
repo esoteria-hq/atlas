@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import time
+from collections import Counter
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
@@ -78,6 +79,9 @@ from atlas.integrations.cloud_computer_types import (
 )
 from atlas.integrations.cloud_computer_types import (
     FileInfo as FileInfo,
+)
+from atlas.integrations.cloud_computer_types import (
+    Holder as Holder,
 )
 from atlas.integrations.cloud_computer_types import (
     Listener as Listener,
@@ -172,6 +176,8 @@ class CloudComputer:
         self._wait = wait
         self._open_screen = open_screen or WebSocketScreen.opener(address, key)
         self._holding: dict[str, Asker] = {}
+        self._presses_under_way: Counter[str | None] = Counter()
+        self._taken_at: dict[str | None, int] = {}
         self._acted: dict[str, float] = {}
         self._claims: dict[str, int] = {}
         self._storage_policy: tuple[int, int] | None = None
@@ -596,22 +602,42 @@ class CloudComputer:
 
     async def take_over(self, session_id: str | None, task_id: str | None = None) -> None:
         """The user takes the cloud computer's mouse and keyboard; `session_id` hears it."""
-        await self._control("/screen/take-over", task_id, session_id)
+        self._presses_under_way[session_id] += 1
+        try:
+            taken = await self._control("/screen/take-over", task_id, session_id)
+            self._taken_at[task_id] = taken.epoch
+        finally:
+            self._presses_under_way[session_id] -= 1
 
     async def hand_back(
         self, session_id: str | None, task_id: str | None = None, *, declined: bool = False
     ) -> None:
         """The user gives them back to Atlas; `session_id` hears it. `declined`: they skipped the
         step, and the cloud computer checks no page."""
-        await self._control("/screen/hand-back", task_id, session_id, declined=declined)
+        self._presses_under_way[session_id] += 1
+        try:
+            await self._control("/screen/hand-back", task_id, session_id, declined=declined)
+        finally:
+            self._presses_under_way[session_id] -= 1
+
+    async def closed_by_the_user(self, session_id: str, task_id: str | None) -> Holder | None:
+        """Atlas, as Atlas's Chrome says now it holds `task_id`'s handed-over browser, the user
+        having closed its window: at a later epoch than this engine's own last Take over of it
+        answered (any, with none since it started), no press of `session_id`'s under way."""
+        held = await screens.screen_holder(self._http, task_id)
+        if held is None or held.held_by != "atlas" or self._presses_under_way[session_id] > 0:
+            return None
+        taken_at = self._taken_at.get(task_id)
+        return held if taken_at is None or held.epoch > taken_at else None
 
     async def _control(
         self, path: str, task_id: str | None, session_id: str | None, *, declined: bool = False
-    ) -> None:
+    ) -> Holder:
         body: dict[str, Any] = {"task_id": task_id, **({"declined": True} if declined else {})}
         response = await self._send(path, body)
         holder = screens.moved_holder(answered(response, response_object(response)))
         self.updates.control_moved(session_id, task_id, holder)
+        return holder
 
     async def open_screen(self, ticket: str) -> ScreenLink:
         """A link to the Screen, opened with `ticket`. Raises CloudComputerError."""

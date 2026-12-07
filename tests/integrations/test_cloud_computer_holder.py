@@ -183,3 +183,94 @@ async def test_a_take_over_reaches_every_session_on_the_task_and_no_other() -> N
 
     assert computer_update(last_heard(heard, "helper")).held_by == "user"
     assert computer_update(last_heard(heard, "other-chat")).held_by == "atlas"
+
+
+class _AtlasChromeService:
+    """Atlas's Chrome's control of one task: Take over gives it to the user, the user closing its
+    window gives it back; each move a new epoch. Each request to a path in `held` answers once
+    the next of its events is set, in the order they came; `all_held` once none is left."""
+
+    def __init__(self) -> None:
+        self.holder, self.epoch = "atlas", 0
+        self.held: dict[str, list[asyncio.Event]] = {}
+        self.all_held = asyncio.Event()
+
+    def moved(self, holder: str) -> dict[str, object]:
+        self.holder, self.epoch = holder, self.epoch + 1
+        return {"holder": holder, "epoch": self.epoch}
+
+    async def respond(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if waits := self.held.get(path):
+            wait = waits.pop(0)
+            if not waits:
+                self.all_held.set()
+            await wait.wait()
+        if path == "/screen/take-over":
+            return httpx.Response(200, json=self.moved(USER_HOLDS))
+        if path == "/screen/hand-back":
+            return httpx.Response(200, json=self.moved("atlas"))
+        if path == "/screen/control":
+            return httpx.Response(200, json={"holder": self.holder, "epoch": self.epoch})
+        return httpx.Response(409, json={"error": "The user has control of the browser."})
+
+
+async def test_a_web_step_refused_after_the_close_still_lets_the_look_see_the_window_closed() -> (
+    None
+):
+    service = _AtlasChromeService()
+    computer = CloudComputer(
+        "http://chrome.test", "test-key", transport=httpx.MockTransport(service.respond)
+    )
+    try:
+        await computer.take_over("chat", "task-a")
+        service.moved("atlas")
+        with pytest.raises(CloudComputerError):
+            await computer.navigate("https://example.com", Asker("chat", "chat", "task-a"))
+
+        closed = await computer.closed_by_the_user("chat", "task-a")
+    finally:
+        await computer.aclose()
+
+    assert closed is not None and closed.held_by == "atlas"
+
+
+async def test_after_a_restart_atlas_holding_a_handed_over_task_reads_as_its_window_closed() -> (
+    None
+):
+    service = _AtlasChromeService()
+    service.moved(USER_HOLDS)
+    service.moved("atlas")
+    computer = CloudComputer(
+        "http://chrome.test", "test-key", transport=httpx.MockTransport(service.respond)
+    )
+    try:
+        closed = await computer.closed_by_the_user("chat", "task-a")
+    finally:
+        await computer.aclose()
+
+    assert closed is not None and closed.held_by == "atlas"
+
+
+async def test_while_a_second_press_of_a_chat_is_under_way_no_close_is_seen() -> None:
+    service = _AtlasChromeService()
+    computer = CloudComputer(
+        "http://chrome.test", "test-key", transport=httpx.MockTransport(service.respond)
+    )
+    try:
+        await computer.take_over("chat", "task-a")
+        first, second = asyncio.Event(), asyncio.Event()
+        service.held["/screen/hand-back"] = [first, second]
+        handing = asyncio.create_task(computer.hand_back("chat", "task-a"))
+        skipping = asyncio.create_task(computer.hand_back("chat", "task-a", declined=True))
+        await asyncio.wait_for(service.all_held.wait(), HANG_GUARD)
+        first.set()
+        await asyncio.wait_for(handing, HANG_GUARD)
+
+        closed = await computer.closed_by_the_user("chat", "task-a")
+        second.set()
+        await asyncio.wait_for(skipping, HANG_GUARD)
+    finally:
+        await computer.aclose()
+
+    assert closed is None, "a look took the Skip still under way for a closed window"

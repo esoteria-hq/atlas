@@ -59,6 +59,7 @@ _FLAGS = (
     "--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable",
 )
 EXTENSIONS = Path("/opt/cloud-computer/extensions")
+ATLAS_TABS = Path(__file__).parent / "atlas_tabs"
 # The slowest seen to load was Bitwarden, about 9 s on a developer's Mac.
 _LOAD_SECONDS = 30.0
 
@@ -219,10 +220,12 @@ class Chrome:
         signer: Signer | None = None,
         languages: Sequence[str] = (),
         user_agent: str | None = None,
+        groups_tabs_as_atlas: bool = False,
     ) -> None:
         """`signer` signs its page loads and API calls (Web Bot Auth); with none, nothing is.
         `languages` are those its pages read and its requests name, and `user_agent` what it
         calls itself, Chrome's own unless given."""
+        self._groups_tabs_as_atlas = groups_tabs_as_atlas
         self._environment = environment or {}
         self._group = task_digest(task_id) if task_id else None
         self._profile_dir = profile_dir
@@ -231,6 +234,7 @@ class Chrome:
         self._user_agent = user_agent
         self._proxy_flags = list(proxy_flags)
         self._process: asyncio.subprocess.Process | None = None
+        self._quit_watch: asyncio.Task[None] | None = None
         self._browser_socket = ""
         self.extensions: set[str] = set()
         self._leave_out = leave_out
@@ -242,6 +246,20 @@ class Chrome:
     def running(self) -> bool:
         """Report whether this owned process has exited; this does not test CDP readiness."""
         return self._process is not None and self._process.returncode is None
+
+    def when_quit(self, told: Callable[[], None]) -> None:
+        """Tell `told` once this started Chrome exits on its own, as it does on Linux and Windows
+        when the user closes its last window; never once `close` stops it."""
+        process = self._process
+        if process is None:
+            return
+
+        async def watch() -> None:
+            await process.wait()
+            if self._process is process:
+                told()
+
+        self._quit_watch = asyncio.get_running_loop().create_task(watch())
 
     @property
     def browser_socket(self) -> str:
@@ -284,6 +302,7 @@ class Chrome:
         left_out = self._leave_out()
         self.extensions = await self._load_extensions(
             [each for each in extension_folders(EXTENSIONS) if extension_id(each) not in left_out]
+            + ([ATLAS_TABS] if self._groups_tabs_as_atlas else [])
         )
 
     def command(self, platform: str = sys.platform) -> tuple[list[str], dict[str, str]]:
@@ -346,6 +365,9 @@ class Chrome:
         if signing is not None:
             await signing.close()
         process, self._process = self._process, None
+        if self._quit_watch is not None:
+            self._quit_watch.cancel()
+            self._quit_watch = None
         if process is None or process.returncode is not None:
             return
         with contextlib.suppress(OSError, websockets.WebSocketException, TimeoutError):

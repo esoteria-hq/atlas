@@ -1,20 +1,13 @@
 """Atlas's Chrome on the user's own computer (`serve --this-computer`): headless, saying no
-"Headless" in its user agent, browsing only public sites (and private ones when allowed), serving
-only the browser's routes, and shown in a window of its own while the user holds Take over."""
+"Headless" in its user agent, browsing only public sites (and private ones when allowed), and
+serving only the browser's routes. Its window shown to the user: test_this_computer_window."""
 
 import asyncio
-import json
-import re
-import shlex
-import sys
-import time
 from pathlib import Path
-from urllib.request import urlopen
 
 import httpx
 import pytest
 import uvicorn
-import websockets
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
@@ -22,20 +15,17 @@ import cloud_computer.app as app_module
 import cloud_computer.browser_proxy as browser_proxy
 from cloud_computer.app import create_app
 from cloud_computer.browser_proxy import BrowserProxy, Upstream
-from cloud_computer.chrome import find_chrome, reduced_user_agent
+from cloud_computer.chrome import reduced_user_agent
 from cloud_computer.cli import main
-from cloud_computer.contracts_base import task_digest
 from cloud_computer.keys import hash_of
 from cloud_computer.routes import ROUTES
 from cloud_computer.this_computer import (
-    NO_SCREEN,
     NOT_THE_BROWSERS,
     ONLY_BROWSES,
     ThisComputer,
     chrome_cant_start,
 )
-from tests.conftest import KEY, PRODUCTION_BUDGET, local_proxy
-from tests.test_browser_process_recovery import kill_task_chrome
+from tests.conftest import KEY, PRODUCTION_BUDGET
 
 TASK = {"session_id": "here", "task_id": "here", "trigger": "chat"}
 
@@ -69,47 +59,8 @@ def hosted(data_dir: Path) -> TestClient:
     return TestClient(app, headers={"Authorization": f"Bearer {KEY}"})
 
 
-@pytest.fixture
-def launches(tmp_path: Path) -> Path:
-    return tmp_path / "chrome-launches.txt"
-
-
-@pytest.fixture
-def recording_chrome(tmp_path: Path, launches: Path) -> Path:
-    wrapper = tmp_path / "recording-chrome"
-    chrome = shlex.quote(str(find_chrome()))
-    wrapper.write_text(
-        "#!/bin/sh\n"
-        f'printf "%s\\n" "$*" >> {shlex.quote(str(launches))}\n'
-        'case " $* " in *" --headless=new "*) ;; *) set -- --headless=new "$@" ;; esac\n'
-        "unset DISPLAY\n"
-        f'exec {chrome} "$@"\n'
-    )
-    wrapper.chmod(0o700)
-    return wrapper
-
-
-@pytest.fixture
-def a_screen(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DISPLAY", ":0")
-
-
-def chrome_launches(launches: Path) -> list[str]:
-    return [line for line in launches.read_text().splitlines() if "--user-data-dir=" in line]
-
-
-def profile_of(arguments: str) -> str:
-    found = re.search(r"--user-data-dir=(\S+)", arguments)
-    assert found, arguments
-    return found.group(1)
-
-
 def page_seen(pages: str, signal: str) -> bool:
     return httpx.get(f"{pages}/page-signals/{signal}").text == "visited"
-
-
-def forget_seen(pages: str, signal: str) -> None:
-    assert httpx.post(f"{pages}/page-signals/{signal}").status_code == 204
 
 
 def navigate(service: TestClient, url: str, asker: dict[str, str] = TASK) -> Response:
@@ -381,160 +332,3 @@ def test_there_is_no_screen_stream_on_this_computer(data_dir: Path) -> None:
 
     assert ticket.status_code == 503
     assert "ticket" not in ticket.json()
-
-
-def test_take_over_shows_the_tasks_chrome_on_its_page_and_hand_back_hides_it(
-    data_dir: Path,
-    pages: str,
-    page_signal: str,
-    recording_chrome: Path,
-    launches: Path,
-    a_screen: None,
-) -> None:
-    url = f"{pages}/pricing.html?visit_signal={page_signal}"
-    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
-        assert navigate(service, url).status_code == 200
-        [working] = chrome_launches(launches)
-        assert "--headless=new" in working.split()
-        forget_seen(pages, page_signal)
-
-        taken = service.post("/screen/take-over", json={"task_id": "here"})
-
-        assert taken.status_code == 200, taken.text
-        assert taken.json()["holder"] == "rep"
-        shown = chrome_launches(launches)[-1]
-        assert len(chrome_launches(launches)) == 2
-        assert "--headless=new" not in shown.split()
-        assert profile_of(shown) == profile_of(working)
-        assert page_seen(pages, page_signal), "The shown Chrome didn't open the task's page."
-
-        handed = service.post("/screen/hand-back", json={"task_id": "here"})
-
-        assert handed.status_code == 200, handed.text
-        assert handed.json()["holder"] == "atlas"
-        assert not chrome_is_running(data_dir, "here")
-        again = service.post("/browser/snapshot", json=TASK)
-        assert again.status_code == 200, again.text
-        assert again.json()["url"] == url
-        hidden = chrome_launches(launches)[-1]
-        assert len(chrome_launches(launches)) == 3
-        assert "--headless=new" in hidden.split()
-        assert profile_of(hidden) == profile_of(working)
-
-
-def test_taking_over_a_task_with_no_chrome_open_shows_one(
-    data_dir: Path, recording_chrome: Path, launches: Path, a_screen: None
-) -> None:
-    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
-        taken = service.post("/screen/take-over", json={"task_id": "here"})
-
-        assert taken.status_code == 200, taken.text
-        [shown] = chrome_launches(launches)
-        assert "--headless=new" not in shown.split()
-
-
-def test_a_sign_in_made_in_the_shown_chrome_reaches_later_headless_ones(
-    data_dir: Path, pages: str, recording_chrome: Path, a_screen: None
-) -> None:
-    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
-        assert navigate(service, f"{pages}/saved-sign-in.html").status_code == 200
-        assert service.post("/screen/take-over", json={"task_id": "here"}).status_code == 200
-        users_own_navigation(data_dir, "here", f"{pages}/saved-sign-in.html?sign-in")
-
-        assert service.post("/screen/hand-back", json={"task_id": "here"}).status_code == 200
-        later = navigate(
-            service,
-            f"{pages}/saved-sign-in.html",
-            {"session_id": "later", "task_id": "later", "trigger": "chat"},
-        )
-
-    assert later.status_code == 200, later.text
-    assert "Cookie: signed in as Dana" in later.json()["snapshot"], later.text
-    assert "Token: signed in as Dana" in later.json()["snapshot"], later.text
-
-
-def test_hand_back_after_the_user_closed_the_shown_chrome(
-    data_dir: Path, pages: str, recording_chrome: Path, launches: Path, a_screen: None
-) -> None:
-    url = f"{pages}/pricing.html"
-    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
-        assert navigate(service, url).status_code == 200
-        assert service.post("/screen/take-over", json={"task_id": "here"}).status_code == 200
-        kill_task_chrome(data_dir, "here")
-
-        handed = service.post("/screen/hand-back", json={"task_id": "here"})
-
-        assert handed.status_code == 200, handed.text
-        assert handed.json()["holder"] == "atlas"
-        again = service.post("/browser/snapshot", json=TASK)
-        assert again.status_code == 200, again.text
-        assert again.json()["url"] == url
-        assert "--headless=new" in chrome_launches(launches)[-1].split()
-
-
-@pytest.mark.skipif(sys.platform == "darwin", reason="a Mac always has a screen")
-def test_take_over_on_linux_with_no_screen_says_so_and_takes_nothing(
-    data_dir: Path, pages: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv("DISPLAY", raising=False)
-    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
-    with on_this_computer(data_dir, proxy=local_proxy()) as service:
-        assert navigate(service, f"{pages}/pricing.html").status_code == 200
-
-        taken = service.post("/screen/take-over", json={"task_id": "here"})
-
-        assert taken.status_code == 409
-        assert taken.json() == {"error": NO_SCREEN}
-        assert service.get("/screen/control", params={"task_id": "here"}).json()["holder"] == (
-            "atlas"
-        )
-        assert service.post("/browser/snapshot", json=TASK).status_code == 200
-    assert NO_SCREEN == "This computer has no screen to show Atlas's browser on."
-
-
-def chrome_is_running(data_dir: Path, task_id: str) -> bool:
-    port_file = profile_folder(data_dir, task_id) / "DevToolsActivePort"
-    if not port_file.is_file():
-        return False
-    port = port_file.read_text().splitlines()[0]
-    try:
-        with urlopen(f"http://127.0.0.1:{port}/json/version", timeout=2):
-            return True
-    except OSError:
-        return False
-
-
-def profile_folder(data_dir: Path, task_id: str) -> Path:
-    return data_dir / "tasks" / task_digest(task_id) / "browser-profile"
-
-
-def users_own_navigation(data_dir: Path, task_id: str, url: str) -> None:
-    port = (profile_folder(data_dir, task_id) / "DevToolsActivePort").read_text().split()[0]
-    with urlopen(f"http://127.0.0.1:{port}/json/list", timeout=5) as listed:
-        page = next(each for each in json.load(listed) if each["type"] == "page")
-
-    async def go() -> None:
-        async with websockets.connect(page["webSocketDebuggerUrl"], max_size=None) as socket:
-            await socket.send(
-                json.dumps({"id": 1, "method": "Page.navigate", "params": {"url": url}})
-            )
-            deadline = time.monotonic() + 10
-            while time.monotonic() < deadline:
-                await socket.send(
-                    json.dumps(
-                        {
-                            "id": 2,
-                            "method": "Runtime.evaluate",
-                            "params": {"expression": "document.readyState + ' ' + document.cookie"},
-                        }
-                    )
-                )
-                while (answer := json.loads(await socket.recv())).get("id") != 2:
-                    pass
-                said = str(answer.get("result", {}).get("result", {}).get("value", ""))
-                if said.startswith("complete") and "saved_session=dana" in said:
-                    return
-                await asyncio.sleep(0.1)
-            raise AssertionError("The user's page didn't sign in.")
-
-    asyncio.run(go())

@@ -97,14 +97,16 @@ def take_over_words(arguments: JsonObject) -> tuple[HumanControlPurpose, str]:
     return _PURPOSES.get(reason, "manual"), instruction
 
 
+TAKE_OVER_NAMES = (BROWSER_ASK_USER, *old_names(BROWSER_ASK_USER))
+
+
 def human_control(database: sqlite3.Connection, task: tasks.Task) -> HumanControlRequest | None:
     """The step the task last asked the user for on the Screen, from its completed Take over call
     alone (never inferred from prose), kept once it carries on so the settled card names it."""
-    names = (BROWSER_ASK_USER, *old_names(BROWSER_ASK_USER))
-    if (arguments := screen_hand_overs.asked(database, task.id, names)) is None:
+    if (call := screen_hand_overs.asked(database, task.id, TAKE_OVER_NAMES)) is None:
         return None
     try:
-        purpose, instruction = take_over_words(json.loads(arguments))
+        purpose, instruction = take_over_words(json.loads(call.arguments))
         return HumanControlRequest(task_id=task.id, purpose=purpose, reason=instruction)
     except (ValueError, TypeError, KeyError, ValidationError):
         return None
