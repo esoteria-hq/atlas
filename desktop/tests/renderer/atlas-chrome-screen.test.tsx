@@ -93,29 +93,6 @@ describe("the Screen beside the chat, with Atlas's Chrome", () => {
     expect(drawn).toHaveLength(0);
     expect(ticketsAsked(engine)).toEqual([]);
   });
-
-  it("the user closing Atlas's browser's window ends the hand-over as a closed Screen does", async () => {
-    const engine = new FakeEngine();
-    const { user, run } = await browsing(engine, "atlas_chrome");
-    await user.click(screen.getByRole("button", { name: "Atlas's browser" }));
-    await user.click(screen.getByRole("button", { name: SHOW }));
-    await waitFor(() => expect(within(sidePane()).getByText(OPEN, { exact: false })).toBeVisible());
-
-    engine.screenHeld.delete(run.sessionId);
-
-    await waitFor(
-      () =>
-        expect(engine.screenControl.at(-1)).toMatchObject({
-          asked: "hand_back",
-          session: run.sessionId,
-        }),
-      { timeout: 8_000 },
-    );
-    expect(engine.requests.find((r) => r.method === "screen.hand_back")?.params).toMatchObject({
-      ending: "closed",
-    });
-    await waitFor(() => expect(within(sidePane()).getByText(HIDDEN)).toBeVisible());
-  }, 15_000);
 });
 
 describe("the Screen with the cloud computer", () => {
@@ -186,6 +163,32 @@ describe("Atlas's ask for a step in its browser", () => {
     await waitFor(() => expect(within(line).getByRole("status")).toHaveTextContent("Done"));
     expect(line).toHaveTextContent("Atlas's browser·Done");
     expect(drawn).toHaveLength(0);
+  });
+
+  it("the user closing its window: once the engine says Atlas holds it again, the card settles as Closed with no Hand back from the app", async () => {
+    const { engine, user, run, card } = await asked();
+    await user.click(within(card).getByRole("button", { name: SHOW }));
+    await waitFor(() => expect(card).toHaveTextContent(OPEN));
+
+    engine.screenHeld.delete(run.sessionId);
+    engine.cloud.keepEnding(run.sessionId, "ask", "closed");
+    await engineDoes(() =>
+      engine.publish(run.sessionId, "computer.update", {
+        state: "ready",
+        text: "Using the browser",
+        page_title: null,
+        page_url: null,
+        held_by: "atlas",
+        route: "cloud",
+        lifecycle: "ready",
+      }),
+    );
+
+    const line = await within(sessionLog()).findByRole("region", {
+      name: "Atlas needs you to sign in",
+    });
+    await waitFor(() => expect(within(line).getByRole("status")).toHaveTextContent("Closed"));
+    expect(engine.requests.filter((r) => r.method === "screen.hand_back")).toEqual([]);
   });
 });
 

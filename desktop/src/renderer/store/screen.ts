@@ -14,12 +14,9 @@ import {
   type ScreenStateResult,
 } from "../../contract/generated";
 import { type EngineClient, type EventOf, reason } from "../api";
-import { every } from "../lib/timers";
 import { SCREEN_ITEM, type SidePane } from "./side-pane";
 
 const PRESENCE_LASTS_MS = 60_000;
-
-const CLOSED_WINDOW_CHECK_MS = 3_000;
 
 export const asksToTakeOver = (tool: string) => tool === SCREEN_STEPS.takeOver;
 
@@ -158,8 +155,13 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
       readState(core, $screen.get().paneSessionId);
     }),
     engine.on("computer.update", (event) => {
-      if (event.session_id === $screen.get().sessionId) core.heard++;
+      const before = $screen.get();
+      if (event.session_id === before.sessionId) core.heard++;
       computerUpdated(core, event.session_id, event.payload);
+      // Given back with no Hand back from this window (the user closed Atlas's browser's window,
+      // or another window handed it back): the engine kept how its ask ended.
+      if (before.holder === "user" && $screen.get().holder === "atlas")
+        readEndings(event.session_id);
     }),
     engine.on("screen.requested", ({ session_id, payload }) => {
       const now = $screen.get();
@@ -174,18 +176,6 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
         event.payload.ok
       )
         $screen.set({ ...now, handedBack: false, ask: event.payload.tool_call_id });
-    }),
-    every(CLOSED_WINDOW_CHECK_MS, () => {
-      const now = $screen.get();
-      if (now.holder !== "user" || now.browser !== "atlas_chrome" || !now.sessionId) return;
-      engine.request("screen.state", { session_id: now.sessionId }).then(
-        ({ holder }) => {
-          const after = $screen.get();
-          if (holder === "atlas" && after.holder === "user" && after.sessionId === now.sessionId)
-            void screen.handBack("closed");
-        },
-        () => undefined,
-      );
     }),
   ];
   const onPane = () => {
