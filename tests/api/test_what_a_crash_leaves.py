@@ -9,7 +9,7 @@ import sqlite3
 from collections.abc import Generator
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -22,6 +22,7 @@ from atlas.store.usage import Usage
 from tests.store.test_notifications import card_work
 
 RESTARTED = datetime(2026, 11, 10, 9, 0, tzinfo=UTC)
+BEFORE = RESTARTED - timedelta(hours=1)
 
 
 def _engine_starts_again() -> None:
@@ -30,7 +31,9 @@ def _engine_starts_again() -> None:
 
 @contextmanager
 def _spending_for(database: sqlite3.Connection, task: tasks.Task) -> Generator[None]:
-    token = allowances.execution_allowance.set(allowances.ExecutionAllowance(database, task.id))
+    token = allowances.execution_allowance.set(
+        allowances.ExecutionAllowance(database, task.id, lambda: BEFORE)
+    )
     try:
         yield
     finally:
@@ -101,7 +104,7 @@ def test_a_computer_hold_no_time_window_owns_stops_counting_against_the_cap_at_s
         task = card_work(database)
         allowances.set_spend_cap(database, task.id, 1.0)
         with _spending_for(database, task):
-            allowances.reserve(0.9, kind=allowances.COMPUTER, profile=database)
+            allowances.reserve(0.9, kind=allowances.COMPUTER)
             with pytest.raises(allowances.AllowanceExceeded):
                 allowances.reserve(0.5)
 
@@ -123,7 +126,7 @@ def test_a_time_window_retired_out_of_hours_lets_go_of_its_hold() -> None:
     with closing(connect()) as database:
         task = card_work(database)
         with _spending_for(database, task):
-            computer_costs.admit(database, _Hours(out_of_hours=False))
+            computer_costs.admit(database, _Hours(out_of_hours=False), lambda: BEFORE)
         assert allowances.totals(database, task.id)[1] == pytest.approx(0.2)
         now = RESTARTED.timestamp()
         for root in computer_costs.using(database):

@@ -1,5 +1,6 @@
 """An owned provider sequence's lifecycle fences."""
 
+import datetime
 from contextlib import closing
 
 from atlas.store.db import connect
@@ -8,6 +9,8 @@ from tests.api.campaign_sending_cases import CAMPAIGNS, requested
 from tests.api.rpc import Rpc
 from tests.fakes.fake_instantly import FakeInstantly
 from tests.fakes.fake_openai import FakeOpenAI
+
+TODAY = datetime.date(2026, 10, 23)
 
 
 def test_personalized_provider_launch_is_owned_and_reused(
@@ -107,7 +110,9 @@ def test_a_recipient_left_out_after_launch_pauses_the_owned_queue(
     fake_instantly: FakeInstantly,
 ) -> None:
     campaign_id, external_id = owned_campaign
-    leave_out("priya@acme.com", by="them", why="asked to stop", source="raw/2026/10/r.md")
+    leave_out(
+        "priya@acme.com", by="them", why="asked to stop", source="raw/2026/10/r.md", today=TODAY
+    )
     checked = requested(fake_openai, rpc, "CheckCampaignMailbox", {"campaign_id": campaign_id})
     assert checked["campaign"]["status"] == "paused"
     assert fake_instantly.campaign(external_id)["status"] == 2

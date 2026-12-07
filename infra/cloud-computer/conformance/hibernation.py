@@ -1,4 +1,4 @@
-"""Disposable Linux acceptance of the real cgroup fence; never run on a rep's computer."""
+"""Disposable Linux acceptance of the real cgroup fence; never run on a user's computer."""
 
 import argparse
 import hashlib

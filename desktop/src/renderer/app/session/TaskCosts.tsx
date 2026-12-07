@@ -1,17 +1,22 @@
 // Model usage and infrastructure estimates remain separate in the task's spending view.
 import { useQuery } from "@tanstack/react-query";
 import { useEngine } from "../../api/engine-context";
+import { ReadFailed } from "../../components/page";
 
 export function TaskCosts({ taskId }: { taskId: string }) {
   const engine = useEngine();
   const costs = useQuery({
     queryKey: ["task-costs", taskId],
     queryFn: () => engine.request("cost.read", { task_id: taskId }),
-    refetchInterval: 10000,
+    refetchInterval: (query) => (query.state.status === "error" ? false : 10000),
   });
   if (!costs.data)
     return costs.isError ? (
-      <p role="status">Cost details are unavailable. They will be checked again.</p>
+      <ReadFailed
+        what="the spending details"
+        onRetry={() => void costs.refetch()}
+        busy={costs.isFetching}
+      />
     ) : null;
   const value = costs.data;
   return (

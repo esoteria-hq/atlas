@@ -1,4 +1,7 @@
-// The start key: a 144 px chalk key, its glyph at 22 px, its title and sentence at its foot.
+// The start key: a row of the right column's list, its glyph at 22 px in a chalk seat, its title
+// and sentence, its subject or its app's 24 px seat at its right end; no peek of what it made, only
+// when; its sentence at rest, never waiting on hover or focus, and in its accessible description;
+// the pin key on focus as on hover.
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -64,25 +67,26 @@ afterEach(() => {
 });
 
 describe("a start key", () => {
-  it("is a 144 px chalk key with no resting shadow, its glyph at 22 px in ink, its words at the foot (7.5)", () => {
+  it("is a 52 px row, flat at rest, its glyph at 22 px in ink in a 34 px chalk seat, then its words (the Work redesign)", () => {
     const button = tile(starter());
-    expect(button).toHaveClass("h-36", "bg-paper");
-    expect(button).not.toHaveClass("min-h-[120px]");
-    expect(button.className).not.toMatch(/aspect-|shadow-\(--shadow-card\)|min-h-/);
+    // Was a 144 px chalk key in Make's grid; now a row of the right column's list, flat at rest.
+    expect(button).toHaveClass("min-h-13", "items-center");
+    expect(button).not.toHaveClass("h-36");
+    expect(button).not.toHaveClass("bg-paper");
+    expect(button.className).not.toMatch(/aspect-|shadow-\(--shadow-card\)/);
     const mark = button.querySelector("[data-kind-mark]");
     expect(mark).toHaveAttribute("data-kind-mark", "people");
     expect(mark).toHaveAttribute("aria-hidden", "true");
     expect(mark).toHaveClass("text-ink");
     expect(mark?.querySelector("svg")).toHaveAttribute("width", "22");
-    expect(mark?.closest("[data-key-top]")).toHaveClass("h-6");
+    expect(mark?.closest("[data-key-mark]")).toHaveClass("size-[34px]", "bg-paper");
     const words = button.querySelector("[data-key-words]");
-    expect(words).toHaveClass("mt-auto");
+    expect(words).toHaveClass("flex-1");
     expect(words?.querySelector("[data-start-line]")).not.toBeNull();
-    expect(button.querySelector(".h-\\[56px\\]")).toBeNull();
     expect(button).toHaveAccessibleDescription("“Find me …”");
   });
 
-  it("draws the gap a start the user finishes, its last word, the blank and the quote never apart (7.1, ruling 2)", () => {
+  it("draws the gap a start the user finishes, its last word, the blank and the quote never apart", () => {
     const button = tile(starter());
     const line = button.querySelector("[data-start-line]");
     expect(line).toHaveAttribute("data-line-form", "blank");
@@ -123,14 +127,13 @@ describe("a start key", () => {
     document.documentElement.dataset.keyboard = "";
     fireEvent.focus(button);
     expect(button).toHaveClass("raise", "active:shadow-(--shadow-edge)");
-    expect(button).not.toHaveClass("bg-paper");
     expect(button.className).toMatch(/duration-\(--dur-tap\)/);
     expect(button.className).toMatch(/ease-\(--ease-paper\)/);
     expect(button).toHaveClass("motion-reduce:transition-none");
     expect(button.className).toMatch(/contrast-more:not-focus-visible:outline-ink-3/);
   });
 
-  it("is not lit by focus a pointer press put there: only the key under the pointer is (8.3 H9)", () => {
+  it("is not lit by focus a pointer press put there: only the key under the pointer is", () => {
     const button = tile(starter());
     delete document.documentElement.dataset.keyboard;
     fireEvent.focus(button);
@@ -171,7 +174,7 @@ describe("a start key", () => {
     );
   });
 
-  it("draws no peek of what it last made: its glyph leads and the line says when (2.1; C4)", () => {
+  it("draws no peek of what it last made: its glyph leads and the line says when", () => {
     const at = Date.UTC(2026, 10, 12, 15);
     const lines = ["Acme: 12 heads of ops", "Globex: 4", "Initech: 9", "Umbrella: 2"];
     const button = tile(starter(), { kind: "lines", lines, at });
@@ -184,7 +187,7 @@ describe("a start key", () => {
     expect(button).toHaveAccessibleDescription(/“Find me …”/);
   });
 
-  it("leads with its glyph and one 24 px app mark, no peek, when it made something but needs an app (M-13)", () => {
+  it("leads with its glyph and one 24 px app mark, no peek, when it made something but needs an app", () => {
     const button = tile(
       starter({ canRun: false, needsName: "HubSpot", app: "hubspot" }),
       { kind: "lines", lines: ["Acme: 12 heads of ops"], at: Date.UTC(2026, 10, 12, 15) },
@@ -209,7 +212,7 @@ describe("a start key", () => {
     expect(button).not.toHaveTextContent("Find me");
   });
 
-  it("draws no peek either when it needs something with no app offered (M-13, restated by C4)", () => {
+  it("draws no peek either when it needs something with no app offered", () => {
     const button = tile(
       starter({ canRun: false, needsName: "a calendar" }),
       { kind: "lines", lines: ["Acme: 12 heads of ops"], at: Date.UTC(2026, 10, 12, 15) },
@@ -220,7 +223,7 @@ describe("a start key", () => {
   });
 });
 
-describe("no type under 11 px in the areas or Make (M-12)", () => {
+describe("no type under 11 px in the areas or Make", () => {
   const APP = join(__dirname, "..", "..", "src", "renderer", "app");
   const files = ["work", "make"].flatMap((dir) =>
     globSync("**/*.{ts,tsx}", { cwd: join(APP, dir) }).map((file) => join(dir, file)),
@@ -233,15 +236,8 @@ describe("no type under 11 px in the areas or Make (M-12)", () => {
   });
 });
 
-describe("what a start last made (V-R5)", () => {
-  const record = (session: string, starterId = "prospecting") => ({
-    id: session,
-    area: "sales" as const,
-    starterId,
-    words: "Find me CFOs",
-    session,
-    at: 1,
-  });
+describe("what a start last made", () => {
+  const record = (session: string, starter = "prospecting") => ({ id: session, starter });
   const doc = (session: string, at: string, line = "First line") => ({
     title: "A doc",
     line,
@@ -257,7 +253,7 @@ describe("what a start last made (V-R5)", () => {
     created_at: created,
   });
 
-  it("reads only the chats this starter opened here", () => {
+  it("reads only the chats started with this starter", () => {
     const started = [record("s1"), record("s2", "cold-outreach")];
     expect(lastMadeOf("prospecting", started, [doc("s2", "2026-11-12T10:00:00Z")], [])).toBeNull();
     expect(lastMadeOf("prospecting", started, [doc("s1", "2026-11-12T10:00:00Z")], [])).toEqual({
@@ -288,12 +284,12 @@ describe("what a start last made (V-R5)", () => {
     ).toBe("lines");
   });
 
-  it("is nothing with no start made here", () => {
+  it("is nothing with no chat started with it", () => {
     expect(lastMadeOf("prospecting", [], [doc("s1", "2026-11-12T10:00:00Z")], [])).toBeNull();
   });
 });
 
-describe("a start's true subject (V-R5's table)", () => {
+describe("a start's true subject", () => {
   const NOW = new Date(2026, 10, 13, 9, 0).getTime();
   const at = (h: number, m = 0) => new Date(2026, 10, 13, h, m).toISOString();
   const page = (name: string, waiting: boolean, updated = "2026-11-12T10:00:00Z") => ({
@@ -392,7 +388,7 @@ describe("a start's true subject (V-R5's table)", () => {
     expect(button.querySelector("[data-kind-mark]")).not.toBeNull();
   });
 
-  it("keeps its subject when it has made something: no peek takes its place (C4)", () => {
+  it("keeps its subject when it has made something: no peek takes its place", () => {
     const button = tile(
       starter({ id: "sales-inbox", title: "Who to answer first", kind: "outreach", whole: true }),
       { kind: "lines", lines: ["Globex is waiting"], at: Date.UTC(2026, 10, 12) },
@@ -404,7 +400,7 @@ describe("a start's true subject (V-R5's table)", () => {
   });
 });
 
-describe("a start's line names its subject (ESO-168)", () => {
+describe("a start's line names its subject", () => {
   const inbox = starter({
     id: "sales-inbox",
     title: "Who to answer first",
@@ -543,8 +539,8 @@ describe("a start's line names its subject (ESO-168)", () => {
   });
 });
 
-describe("the walk's fixes (W-1 removed, W-2, W-3)", () => {
-  it("W-1, removed (2.1): All shows the gallery's own order, every start wearing its own glyph", () => {
+describe("a start tile's order, faces and marks", () => {
+  it("All shows the gallery's own order, every start wearing its own glyph", () => {
     expect(Object.keys(starterOrder)).not.toContain("dealtByKind");
     const sales = areaById("sales");
     if (!sales) throw new Error("table");
@@ -564,7 +560,6 @@ describe("the walk's fixes (W-1 removed, W-2, W-3)", () => {
           isNew={() => false}
           loading={false}
           waits={false}
-          columns={4}
           onPin={() => undefined}
           onStart={() => undefined}
           onChoose={() => undefined}
@@ -578,7 +573,7 @@ describe("the walk's fixes (W-1 removed, W-2, W-3)", () => {
     ).toEqual(["target", "people", "flag"]);
   });
 
-  it("W-2: draws faces side by side, never overlapped", () => {
+  it("draws faces side by side, never overlapped", () => {
     const button = tile(
       starter({ id: "sales-inbox", title: "Who to answer first", kind: "outreach", whole: true }),
       null,
@@ -590,7 +585,7 @@ describe("the walk's fixes (W-1 removed, W-2, W-3)", () => {
     expect(button.querySelector("[data-subject-faces]")).toHaveClass("gap-1");
   });
 
-  it("W-3 and A newsletter: one that needs an app shows its 24 px mark beside the glyph, never also small", () => {
+  it("A newsletter, one that needs an app shows its 24 px mark beside the glyph, never also small", () => {
     const button = tile(
       starter({
         id: "lifecycle-email",
@@ -610,7 +605,7 @@ describe("the walk's fixes (W-1 removed, W-2, W-3)", () => {
   });
 });
 
-describe("a start that made a picture (M-21d, restated by C4)", () => {
+describe("a start that made a picture", () => {
   it("reads no picture: no bytes asked, no waiting room, its glyph leads and the line says when", async () => {
     const waiting = everDrawn(document.body, "[data-tile-waiting]");
     const { sources, asked } = fakeSources();

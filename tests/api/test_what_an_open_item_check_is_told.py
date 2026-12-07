@@ -1,4 +1,5 @@
-"""What an Open item's Next check is told when it comes due."""
+"""What an Open item's Next check is told when it comes due
+(docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md)."""
 
 from datetime import UTC, datetime
 

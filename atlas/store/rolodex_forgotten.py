@@ -349,16 +349,19 @@ def _scalars(value: object) -> list[str]:
     return [] if value is None else [str(value)]
 
 
-def left_out_record(handles: Sequence[str], left_out: Mapping[str, object]) -> str:
-    """The page that keeps someone Left out by `handles` alone (`only_left_out`): named by the
-    first, holding them and `left_out` ({by, source, why}), its body its heading and why."""
+def left_out_record(
+    handles: Sequence[str], left_out: Mapping[str, object], today: datetime.date
+) -> str:
+    """The page that keeps someone Left out by `handles` alone (`only_left_out`) written `today`:
+    named by the first, holding them and `left_out` ({by, source, why}), its body its heading and
+    why."""
     name = handles[0].strip()
     fields = {
         "kind": "person",
         "name": name,
         "handles": [handle.strip() for handle in handles],
         "left_out": dict(left_out),
-        "updated": datetime.date.today(),  # noqa: TID251 - written before the clock rule
+        "updated": today,
     }
     top = yaml.safe_dump(fields, sort_keys=False, allow_unicode=True)
     why = " ".join(str(left_out.get("why") or "").split())

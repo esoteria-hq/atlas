@@ -419,7 +419,9 @@ def test_a_memory_log_past_one_megabyte_still_holds_every_change() -> None:
     store = MemoryStore()
     words = "Dana sells imaging software to hospitals across the Nordics, " * 10
     for n in range(1_800):
-        log.append("memory", [("add", f"{n:04} {words}", None)], session_id=None)
+        log.append(
+            "memory", [("add", f"{n:04} {words}", None)], session_id=None, at=SAID_AT.timestamp()
+        )
     store.add("memory", "Acme renews in March.")
 
     assert paths.memory_log_file().stat().st_size > 1_048_576
@@ -612,7 +614,13 @@ def test_the_upkeep_is_shown_an_archived_line_that_says_it_in_another_form() -> 
 def test_only_a_preference_moved_to_the_level_names_one_so_older_releases_read_the_log() -> None:
     store = MemoryStore()
     store.add("memory", "Acme renews in March.")
-    log.append("memory", [("remove", "Be quieter.", None)], session_id=None, level="quiet")
+    log.append(
+        "memory",
+        [("remove", "Be quieter.", None)],
+        session_id=None,
+        level="quiet",
+        at=SAID_AT.timestamp(),
+    )
 
     fields = [json.loads(line) for line in paths.memory_log_file().read_text().splitlines()]
     assert ["level" in each for each in fields] == [False, True]

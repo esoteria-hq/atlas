@@ -1,8 +1,11 @@
-// One rail row and its count, the row sizes they share, and which place the rail lights.
+// One rail row and its count (the page rows, Search, the Work row and its areas), the row sizes
+// they share, and which place the rail lights. Rail.tsx draws the rows, RailWork.tsx the Work row
+// and its areas, and RailMenus.tsx the account menu with them.
 import type { ComponentProps, ReactNode } from "react";
 import { useId } from "react";
 import { cn } from "../../lib/utils";
 import { RAIL_PARENT, type Section } from "./nav";
+import { needYou } from "../connectors/connector-words";
 import { StoppedMark } from "./RailIcon";
 
 // Important: a 560 px window matches the 760 px rule too, which would otherwise win.
@@ -40,6 +43,7 @@ export function RailCount({ tone, children }: { tone: Badge["tone"]; children: n
   );
 }
 
+/** A rail row. A row's own props (its key handling, its ref) pass through to the button. */
 export function RailButton({
   label,
   here,
@@ -58,6 +62,8 @@ export function RailButton({
   onAhead?: () => void;
   needs?: number;
   badge?: Badge;
+  /** A work area, or the Work row while the areas are hidden: Atlas is stopped on something
+   * there, the pause mark at its end. */
   stopped?: boolean;
   end?: ReactNode;
   children: ReactNode;
@@ -71,9 +77,10 @@ export function RailButton({
         data-fade-row=""
         type="button"
         {...trigger}
+        // Needs you's own count says what it is; a work area's says what needs you there.
         aria-label={
           needs
-            ? `${label}, ${badge?.said ?? needs}${label === "Needs you" ? "" : " needs you"}`
+            ? `${label}, ${label === "Needs you" ? (badge?.said ?? needs) : needYou(needs)}`
             : label
         }
         aria-current={here ? "page" : undefined}

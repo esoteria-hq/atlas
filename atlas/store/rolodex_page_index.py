@@ -45,7 +45,7 @@ _LINK = re.compile(rf"\[\[({PAGE_LINK})(?:\|[^\]]*)?\]\]")
 _WORD = re.compile(r"\w+", re.UNICODE)
 # Chinese and Japanese run words together with no space: each character is searched as a word.
 _UNSPACED = re.compile(r"([\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff])")
-_MATCHED = "\x02"
+_BODY_MATCH_MARK = "\x02"
 _SHORTEST_PHONE = 7
 
 
@@ -188,15 +188,15 @@ def _matching(index: sqlite3.Connection, query: str, limit: int) -> list[Hit]:
         " snippet(search, 4, ?, '', '…', 16) FROM search s"
         " JOIN pages p ON p.path = s.path WHERE search MATCH ?"
         " ORDER BY bm25(search, 0, 10, 5, 3, 1) LIMIT ?",
-        (_MATCHED, query, limit),
+        (_BODY_MATCH_MARK, query, limit),
     )
     return [Hit(_page(row[:5]), _said(str(row[5]))) for row in rows]
 
 
 def _said(snippet: str) -> str:
-    if _MATCHED not in snippet:
+    if _BODY_MATCH_MARK not in snippet:
         return ""
-    return " ".join(snippet.replace(_MATCHED, "").split())
+    return " ".join(snippet.replace(_BODY_MATCH_MARK, "").split())
 
 
 def all_links(index: sqlite3.Connection) -> list[tuple[str, str]]:

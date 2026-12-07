@@ -20,17 +20,9 @@ export interface StepView {
 }
 
 /** File tools on the Notepad (docs/adr/2026-10-14-the-notepad-lives-on-the-server.md). */
-const NOTEPAD_TOOLS = new Set([
-  "WriteFile",
-  "EditFile",
-  "SearchFiles",
-  "Read",
-  "write_file",
-  "patch",
-  "search_files",
-]);
+const NOTEPAD_TOOLS = new Set(["WriteFile", "EditFile", "SearchFiles", "Read"]);
 
-const CHORES = new Set(["TodoWrite", "todo_list", "GetDynamicTools", "tool_search"]);
+const CHORES = new Set(["TodoWrite", "GetDynamicTools"]);
 
 export function isChore(step: ToolStep): boolean {
   if (CHORES.has(step.name)) return true;

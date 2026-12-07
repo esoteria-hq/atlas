@@ -1,11 +1,10 @@
 -- Approval cards take "Add rule?" cards (`rule.change`): an Auto Review rule the user said in chat,
--- added, updated or removed only by their click (.scratch/approvals-auto-review/issues/06).
--- SQLite changes a CHECK only by rebuilding the table; every column and CHECK value the
--- migrations before gave it is kept, every row with its rowid, so what names a card still names
--- it, and the triggers the rebuild drops are made again as they were. The rename is the legacy
--- one: the triggers on other tables that name approvals (card versions, financial research) are
--- left as written, naming the rebuilt table once it has the name, instead of being checked
--- against a table that is gone for that moment.
+-- added, updated or removed only by their click. SQLite changes a CHECK only by rebuilding the
+-- table; every column and CHECK value the migrations before gave it is kept, every row with its
+-- rowid, so what names a card still names it, and the triggers the rebuild drops are made again as
+-- they were. The rename is the legacy one: the triggers on other tables that name approvals (card
+-- versions, financial research) are left as written, naming the rebuilt table once it has the name,
+-- instead of being checked against a table that is gone for that moment.
 CREATE TABLE approvals_rebuilt (
     id TEXT PRIMARY KEY,
     session_id TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,

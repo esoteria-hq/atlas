@@ -3,17 +3,23 @@
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-import { isRecord } from "../../src/shared/narrow";
+import { join, resolve } from "node:path";
+import { describe, expect, it, test } from "vitest";
+import { isRecord, isString, isStringList, isStringOrNull } from "../../src/shared/narrow";
 import { failure, lastWords, openCodeConfig, serve } from "../../src/main/coding-jobs/opencode";
-import { jsonLines, PROGRAMS, type SessionSpec } from "../../src/main/coding-jobs/programs";
+import {
+  claudeFlags,
+  jsonLines,
+  PROGRAMS,
+  type SessionSpec,
+} from "../../src/main/coding-jobs/programs";
 import {
   MOST_ENTRIES,
   MOST_WORDS,
   newest,
   openCodeEntries,
 } from "../../src/main/coding-jobs/transcript";
+import { COMPUTER } from "./coding-jobs-mac";
 
 const spec: SessionSpec = {
   binary: "/Users/dana/.local/bin/claude",
@@ -26,6 +32,39 @@ const spec: SessionSpec = {
   skills: "/Users/dana/Atlas/coding-jobs/job-1/coding-skills",
   model: null,
 };
+
+interface FlagExample {
+  name: string;
+  session: string;
+  resume: boolean;
+  brief: string;
+  model: string | null;
+  flags: string[];
+}
+
+function isFlagExample(value: unknown): value is FlagExample {
+  return (
+    isRecord(value) &&
+    isString(value.name) &&
+    isString(value.session) &&
+    typeof value.resume === "boolean" &&
+    isString(value.brief) &&
+    isStringOrNull(value.model) &&
+    isStringList(value.flags)
+  );
+}
+
+function flagExamples(): FlagExample[] {
+  const shared: unknown = JSON.parse(
+    readFileSync(
+      resolve(__dirname, "../../../cloud_computer/tests/claude_code_flags.json"),
+      "utf8",
+    ),
+  );
+  if (!isRecord(shared) || !Array.isArray(shared.examples) || !shared.examples.every(isFlagExample))
+    throw new Error("claude_code_flags.json no longer holds examples of a session's flags");
+  return shared.examples;
+}
 
 const DONE = [
   { id: "msg_1", type: "user", text: "Commit checked.txt." },
@@ -148,7 +187,11 @@ const CODEX_REFUSED = [
 
 describe("Atlas's coding agent on this Mac", () => {
   const job = "/Users/dana/Atlas/coding-jobs/job-1";
-  const relay = { base_url: "https://atlas.example.com/model-relay/dana/v1", token: "job-token" };
+  const relay = {
+    base_url: "https://atlas.example.com/model-relay/dana/v1",
+    token: "job-token",
+    wire: "responses" as const,
+  };
   const brief = "Commit to the Work branch.";
   const served = serve({
     binary:
@@ -258,6 +301,17 @@ describe("the user's own coding agents on this Mac", () => {
     expect(PROGRAMS.claude_code.process(spec).command).not.toContain("--model");
   });
 
+  test.each(flagExamples())("gives Claude Code the cloud computer's flags: $name", (example) => {
+    const { session, resume, brief, model } = example;
+
+    expect(claudeFlags({ ...spec, session, resume, brief, model, skills: null })).toEqual(
+      example.flags,
+    );
+    expect(claudeFlags({ ...spec, session, resume, brief, model }).slice(0, -2)).toEqual(
+      example.flags,
+    );
+  });
+
   it("tells Claude Code a message with its images as image blocks, and interrupts its turn", () => {
     const shown = [{ path: "/r/uploads/shot.png", mediaType: "image/png", data: "iVBORw0K" }];
 
@@ -354,8 +408,7 @@ describe("the user's own coding agents on this Mac", () => {
     expect(fresh?.at(-1)?.["method"]).toBe("thread/start");
   });
 
-  // Codex starts in macOS's /bin/zsh, which CI's Linux hasn't.
-  it.runIf(process.platform === "darwin")(
+  it.skipIf(process.platform === "win32")(
     "starts Codex on the user's kept sign-in, else on the key in their environment in memory alone",
     () => {
       const key = "sk-proj-stand-in-0123456789";
@@ -384,7 +437,7 @@ describe("the user's own coding agents on this Mac", () => {
     },
   );
 
-  it.runIf(process.platform === "darwin")(
+  it.skipIf(process.platform === "win32")(
     "leaves CODEX_API_KEY out of Codex's environment, which Codex copies to disk, and keeps the user's OPENAI_API_KEY",
     () => {
       const key = "sk-proj-stand-in-0123456789";
@@ -517,15 +570,19 @@ describe("the user's own coding agents on this Mac", () => {
     });
   });
 
-  it("says the user's own coding agent isn't installed when its program is gone", () => {
-    for (const agent of ["claude_code", "codex"] as const) {
-      expect(PROGRAMS[agent].outcome(ranProcess(agent, null), false)).toMatchObject({
-        state: "failed",
-        trouble: "not_installed",
-        error: `${PROGRAMS[agent].name} isn't installed on this Mac.`,
-      });
-    }
-  });
+  // The job's command line is a Mac's shell's, and Windows has no /bin/sh to run it.
+  it.skipIf(process.platform === "win32")(
+    "says the user's own coding agent isn't installed when its program is gone",
+    () => {
+      for (const agent of ["claude_code", "codex"] as const) {
+        expect(PROGRAMS[agent].outcome(ranProcess(agent, null), false)).toMatchObject({
+          state: "failed",
+          trouble: "not_installed",
+          error: `${PROGRAMS[agent].name} isn't installed on this ${COMPUTER}.`,
+        });
+      }
+    },
+  );
 });
 
 describe("a job's messages and steps for its Open view, as the cloud computer reads them", () => {

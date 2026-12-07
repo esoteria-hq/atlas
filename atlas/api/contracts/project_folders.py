@@ -1,16 +1,20 @@
 """The user's Project folders over the device line (`coding.projects`, under Commands;
 `desktop/src/main/project-folders/`): the git projects in their home folder on their Mac, each
-with its name, path, current branch and the GitHub repository its `origin` names."""
+with its name, path, current branch and where its `origin` is: the GitHub repository it names, or
+its address elsewhere."""
 
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-# The bound: the most project folders one read gives, and the longest name, path and branch.
+# The bound: the most project folders one read gives, and the longest name, path, branch, GitHub
+# repository (owner/name) and remote's address elsewhere.
 MOST_PROJECT_FOLDERS = 200
 LONGEST_NAME = 255
 LONGEST_PATH = 1024
 LONGEST_BRANCH = 255
+LONGEST_REPO = 201
+LONGEST_ADDRESS = 1024
 
 # A folder in the home folder macOS keeps Atlas out of until the user lets it in (Files' folders but
 # iCloud Drive, which is in ~/Library, never walked).
@@ -23,22 +27,27 @@ class CodingProjectsParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+# A remote's address can hold a sign-in, so only the repository it names is sent.
 class GitHubOrigin(BaseModel):
     """`origin` is a GitHub address (https or ssh): the repository it names, as owner/name."""
 
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["github"]
-    repo: Annotated[str, Field(pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", max_length=201)]
+    repo: Annotated[
+        str, Field(pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", max_length=LONGEST_REPO)
+    ]
 
 
 class OtherOrigin(BaseModel):
     """`origin` is somewhere other than GitHub: another host, a folder, or a name only the user's
-    own git settings turn into an address."""
+    own git settings turn into an address. Its `address` is as git's config writes it, without
+    the sign-in an address can carry, and a folder in the home folder as `~/…`."""
 
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["other"]
+    address: Annotated[str, Field(min_length=1, max_length=LONGEST_ADDRESS)]
 
 
 class NoOrigin(BaseModel):

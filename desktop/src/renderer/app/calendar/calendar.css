@@ -2,9 +2,26 @@
 
 .cal-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 400px;
-  gap: 18px;
+  gap: 32px;
   align-items: start;
+}
+@media (width > 980px) {
+  .cal-grid {
+    grid-template-columns: minmax(0, 1fr) 316px;
+  }
+  .cal-grid .month {
+    position: sticky;
+    top: 12px;
+  }
+}
+@media (width <= 980px) {
+  .cal-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cal-grid .month {
+    width: 100%;
+    max-width: 420px;
+  }
 }
 
 .cal-grid .month {
@@ -321,17 +338,11 @@
   margin-top: 6px;
 }
 
-.cal-grid {
-  grid-template-columns: minmax(0, 1fr) 316px;
-  gap: 32px;
-}
 .cal-grid .chosen-day {
   order: -1;
   position: static;
 }
 .cal-grid .month {
-  position: sticky;
-  top: 12px;
   border-radius: 16px;
   box-shadow: 0 0 0 1px var(--color-hair-2);
 }
@@ -452,16 +463,6 @@
   box-shadow:
     0 0 0 2px var(--color-paper-2),
     inset 0 0 0 1px var(--color-hair-2);
-}
-@media (max-width: 980px) {
-  .cal-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .cal-grid .month {
-    position: static;
-    width: 100%;
-    max-width: 420px;
-  }
 }
 .cal-grid .no-calendar .day::after {
   display: none;

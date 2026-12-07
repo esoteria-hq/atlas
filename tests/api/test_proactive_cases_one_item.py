@@ -1,4 +1,6 @@
-"""Proof suite, one run per Open item and the Next check as a Wake-up."""
+"""Proof suite, one run per Open item and the Next check as a Wake-up
+(docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md,
+docs/adr/2026-11-15-one-run-per-open-item.md)."""
 
 from collections.abc import Callable
 from contextlib import closing

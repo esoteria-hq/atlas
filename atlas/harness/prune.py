@@ -66,7 +66,7 @@ def pruned(
             (
                 stored.id,
                 f"{tool} returned {len(message.content):,} characters"
-                f" (saved as saved/{saved.name}.txt)",
+                f" (saved as {saved_results.saved_path(saved.name)})",
             )
         )
     return shorter

@@ -1,49 +1,55 @@
-// Routines: shared saved routines, creation and edits, direct lifecycle controls and execution
-// links.
-import { Fragment, type ReactNode, useId, useState } from "react";
-import { useStore } from "@nanostores/react";
+// Routines: the user's routines, what Atlas suggests, ideas from the templates, Atlas's own briefs
+// and what comes up.
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useStore } from "@nanostores/react";
 import {
   type Routine,
   type RoutineSuggestion,
+  type RoutineTemplate,
   ROUTINES_KEY,
   type RoutinesRead,
   useRoutines,
   useRoutineSuggestions,
+  useRoutineTemplates,
+  useRoutinesZone,
+  useUpcoming,
 } from "../../api/routines";
+import type { Worth } from "../../api/worth";
+import { Icon } from "../../components/icon";
+import { OutOfDateNote } from "../../components/out-of-date";
 import { Page, ReadFailed, Section, Skeleton } from "../../components/page";
+import { type Sayable, SayingBars, useSaid } from "../../components/say";
+import { Button } from "../../components/ui/button";
 import { useRovingList } from "../../components/use-roving-list";
-import { FoldRow, HomeRow, HomeRows } from "../home";
-import { Watching } from "../trail";
 import { useNow } from "../../lib/use-now";
 import { useNavigator } from "../../store/nav";
+import type { SetupSeed } from "../../store/routine-setup-drafts";
 import { REVEALED } from "../shell/reveal-row";
 import { useScreenMeta } from "../shell/screen-meta";
-import {
-  MORNING_BRIEF,
-  MORNING_BRIEF_ROOM,
-  MorningBriefGroup,
-  MorningBriefKeys,
-  useMorningBriefLine,
-} from "./MorningBrief";
+import { useWatchedApps } from "../trail";
+import { AtlasOwn } from "./AtlasOwn";
+import { ComingUp } from "./ComingUp";
+import { MORNING_BRIEF, MorningBriefGroup } from "./MorningBrief";
 import { NewRoutine } from "./NewRoutine";
-import { hasWeek, RoutineCard, SayRoutine, WeekStrip } from "./RoutineCards";
-import { BookMark } from "../../components/book-mark";
-import { figure, type Worth } from "../../api/worth";
-import { type Sayable, SayingBars, useSaid } from "../../components/say";
-import { type IconName } from "../../components/icon";
-import { Switch } from "../../components/ui/switch";
-import { ENDED_WORDS } from "../../api/routines";
-import { variant } from "../../lib/variant";
-import { cap } from "../../lib/words";
-import { ConfirmDelete, RoutineMenu } from "./RoutineRows";
-import { BuiltInsSheet, RoutineRuns, Suggestions } from "./RoutineSheets";
-import { howOften, lastRunWords, nextWhen, runRows, waitsOn, waitsOnShelf } from "./routine-words";
+import { Figures, RoutineRow } from "./RoutineCards";
+import { ConfirmDelete, RoutineMenu, Tag } from "./RoutineRows";
+import { RoutineRuns } from "./RoutineSheets";
+import { Ideas, SayBox, ideasFrom } from "./RoutineStarts";
+import { Suggested } from "./SuggestedRows";
+import {
+  PAGE_WORDS,
+  lastRunWords,
+  nextWhen,
+  runRows,
+  summarySaid,
+  waitsOnShelf,
+} from "./routine-words";
 import { useRunReviews } from "./use-run-reviews";
 import {
   useAnnounceAdded,
-  useRoutineSwitches,
   useFixRoutine,
+  useRoutineSwitches,
   useRunNow,
   useSaveRoutine,
   useSuggestionMoves,
@@ -51,9 +57,13 @@ import {
 
 const CLOCK_MS = 30_000;
 
-type Composer = { edit?: Routine; start?: "say" | "templates" };
-type Open =
-  { what: "new"; composer: Composer } | { what: "manage" } | { what: "runs"; id: string } | null;
+type Composer = {
+  edit?: Routine;
+  start?: "say" | "templates";
+  seed?: SetupSeed;
+  suggestion?: RoutineSuggestion;
+};
+type Open = { what: "new"; composer: Composer } | { what: "runs"; id: string } | null;
 
 export function RoutinesPage() {
   useScreenMeta({ crumbs: [["Routines"]] });
@@ -70,35 +80,32 @@ export function RoutinesPage() {
     setOpenedFor(linked.id);
     page.compose({ edit: linked });
   }
-  const found = (read.data?.worth ?? []).filter((w) => w.usd > 0 || !!w.other);
-  const fromMine = (mine ?? []).some((r) => r.on && r.worth?.length);
   const suggestionsRead = useRoutineSuggestions();
-  const examples = examplePhrases(page, suggestionsRead.data ?? []);
+  const suggested = suggestionsRead.data ?? [];
+  const templates = useRoutineTemplates().data ?? [];
+  const upcoming = useUpcoming();
+  const offers = useSuggestionMoves();
+  const [menu, setMenu] = useState(false);
   const settled = useOnceTrue(read.isError || !!read.data) && !suggestionsRead.isPending;
   const {
     ref: walkRef,
     onKeyDown: walkKeys,
     onFocus: walkFocus,
-  } = useRovingList<HTMLDivElement>({ fromRest: true });
-  const weekShown = !!page.rows && hasWeek(page.rows, page.now);
-  const weekFolds = variant("routines-week") === "a";
-  const strip = (bare: boolean) =>
-    page.rows && (
-      <WeekStrip
-        rows={page.rows}
-        now={page.now}
-        bare={bare}
-        onOpen={(id) => page.setOpen({ what: "runs", id })}
-      />
-    );
+  } = useRovingList<HTMLDivElement>({ fromRest: true, inPageOrder: true });
+  const pick = (t: RoutineTemplate) =>
+    page.compose({ seed: { sentence: t.sentence, name: t.name, slot: `template:${t.id}` } });
   return (
-    <Page title="Routines" measure="read">
-      {settled && found.length > 0 && (
-        <p className="m-0 -mt-4 text-row leading-[1.55] text-ink-2">
-          This month routines put <Figures worth={found} /> in play
-          {!fromMine && " from the ones Atlas runs on its own"}.
-        </p>
+    <Page title="Routines" measure="wide">
+      {settled && page.mine && (
+        <Summary
+          page={page}
+          worth={read.data?.worth ?? []}
+          suggested={suggested.length}
+          next={upcoming.data === undefined ? undefined : (upcoming.data?.next ?? null)}
+        />
       )}
+      {/* The say box holds the app map's "templates" anchor, so a link to templates
+          (`#atlas/routines/templates`) opens the composer's Templates tab. */}
       <div
         data-ui-anchor="templates"
         ref={(row) => {
@@ -108,31 +115,72 @@ export function RoutinesPage() {
           return () => row.removeEventListener(REVEALED, open);
         }}
       >
-        <SayRoutine onSay={() => page.compose({ start: "say" })} />
+        <SayBox
+          templates={templates}
+          menu={menu}
+          onMenu={setMenu}
+          onSay={(sentence) => page.compose(sentence ? { seed: { sentence } } : {})}
+          onPick={pick}
+        />
       </div>
-      {settled && weekShown && !weekFolds && strip(false)}
-      <div ref={walkRef} onKeyDown={walkKeys} onFocus={walkFocus} className="contents">
+      <div
+        ref={walkRef}
+        onKeyDown={walkKeys}
+        onFocus={walkFocus}
+        className="flex flex-wrap items-start gap-8"
+      >
         {settled ? (
           <>
-            {page.builtIns?.some((r) => r.id === MORNING_BRIEF) === false && <MorningBriefGroup />}
-            <Suggested />
-            {(page.mine === null || page.mine.length > 0) && (
-              <Section label="Your routines" anchor="your-routines">
+            <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-8">
+              <Suggested
+                list={suggested}
+                moves={{
+                  ...offers,
+                  change: (suggestion) => page.compose({ suggestion }),
+                }}
+              />
+              <Section
+                label={PAGE_WORDS.yours}
+                anchor="your-routines"
+                right={
+                  mine?.length ? (
+                    <span className="text-meta text-ink-3">{mine.length}</span>
+                  ) : undefined
+                }
+              >
                 <YourRoutines
                   page={page}
                   failed={read.isError}
                   onRetry={() => void read.refetch()}
                 />
               </Section>
-            )}
-            <AtlasOwn page={page} />
-            {weekShown && weekFolds && <WeekFold>{strip(true)}</WeekFold>}
+              <Ideas
+                ideas={ideasFrom(templates, page.rows ?? [])}
+                all={templates.length}
+                onPick={pick}
+                onAll={() => setMenu(true)}
+              />
+            </div>
+            <aside className="flex max-w-full min-w-0 flex-[1_1_300px] flex-col gap-5">
+              {page.builtIns?.some((r) => r.id === MORNING_BRIEF) === false && (
+                <MorningBriefGroup />
+              )}
+              <AtlasOwn
+                rows={page.builtIns ?? []}
+                lastOf={page.last}
+                onSet={page.switches.set}
+                onLatest={(r) => page.setOpen({ what: "runs", id: r.id })}
+                onConnect={page.connect}
+              />
+              <ComingUp upcoming={upcoming.data} failed={upcoming.isError} now={page.now} />
+              <ReadableApps />
+            </aside>
           </>
         ) : (
           <Skeleton rows={3} height={44} />
         )}
       </div>
-      <Phrases say={page.mine?.length ? examples : []} />
+      <Phrases say={examplePhrases(page)} />
       <Layers page={page} runsUnread={!!read.data?.runsUnread} />
     </Page>
   );
@@ -144,75 +192,57 @@ function useOnceTrue(now: boolean): boolean {
   return held || now;
 }
 
-function AtlasOwn({ page }: { page: RoutinesPageMoves }) {
-  const builtIns = page.builtIns ?? [];
-  const briefLine = useMorningBriefLine();
-  const waiting = useSaid(
-    builtIns.map((r) => {
-      const turn = r.on ? "off" : "on";
-      return {
-        words: `Turn ${turn} the ${r.name.toLowerCase()}`,
-        run: () => page.switches.set(r, !r.on),
-        effect: "changes" as const,
-        doing: `Turning ${turn} the ${r.name.toLowerCase()}`,
-      };
-    }),
-  );
-  if (builtIns.length === 0) return <Watching appsOnly className="text-faint text-ink-3" />;
+function Summary({
+  page,
+  worth,
+  suggested,
+  next,
+}: {
+  page: RoutinesPageMoves;
+  worth: readonly Worth[];
+  suggested: number;
+  next: { name: string; at: string } | null | undefined;
+}) {
+  const mine = page.mine ?? [];
+  const found = worth.filter((w) => w.usd > 0 || !!w.other);
+  const fromMine = mine.some((r) => r.on && r.worth?.length);
+  const lead = summarySaid({
+    mine,
+    ownOn: (page.builtIns ?? []).filter((r) => r.on).length,
+    suggested,
+    next,
+    now: page.now,
+    zone: page.zone,
+  });
+  const who = fromMine ? "they" : "Atlas's own";
   return (
-    <Section label="Atlas's own" anchor="atlas-own">
-      {waiting.length > 0 ? (
-        <SayingBars waiting={waiting} />
-      ) : (
-        <HomeRows>
-          {builtIns.map((r) => (
-            <HomeRow
-              key={r.id}
-              icon={ownIcon(r)}
-              title={<span className={r.on ? undefined : "text-ink-3"}>{r.name}</span>}
-              end={
-                !r.on ? (
-                  <span>Off</span>
-                ) : r.worth?.length ? (
-                  <span className="text-ink">
-                    <Figures worth={r.worth} />
-                  </span>
-                ) : undefined
-              }
-              label={r.name}
-              description={r.on ? undefined : "Off"}
-              {...(r.id === MORNING_BRIEF
-                ? {
-                    line: briefLine,
-                    description:
-                      [r.on ? undefined : "Off", briefLine].filter(Boolean).join(". ") || undefined,
-                    after: <MorningBriefKeys />,
-                    afterRoom: MORNING_BRIEF_ROOM,
-                    data: { "data-ui-anchor": "morning-brief" },
-                  }
-                : {})}
-              onOpen={() =>
-                r.hasRuns && !waitsOn(r)
-                  ? page.setOpen({ what: "runs", id: r.id })
-                  : page.setOpen({ what: "manage" })
-              }
-            />
-          ))}
-        </HomeRows>
-      )}
-      <Watching appsOnly className="text-faint text-ink-3" />
-    </Section>
+    <p className="m-0 -mt-4 text-row leading-[1.55] text-ink-2">
+      {lead}
+      {found.length > 0 &&
+        (mine.length ? (
+          <>
+            {" "}
+            · this month {who} put <Figures worth={found} /> in play
+          </>
+        ) : (
+          <>
+            {" "}
+            This month Atlas's own put <Figures worth={found} /> in play.
+          </>
+        ))}
+    </p>
   );
 }
 
 function useRoutinesPage(data: RoutinesRead | undefined, readAfterMount: boolean) {
   const now = new Date(useNow(CLOCK_MS));
+  const zone = useRoutinesZone();
   const switches = useRoutineSwitches();
   const rows = data ? switches.shown(data.routines) : null;
   const mine = rows?.filter((r) => !r.builtIn) ?? null;
   const [open, setOpen] = useState<Open>(null);
   const [asking, setAsking] = useState<Routine | null>(null);
-  const [fresh, setFresh] = useAnnounceAdded(mine, switches.unadd, readAfterMount);
+  const [fresh, setFresh] = useAnnounceAdded(mine, switches.unadd, readAfterMount, zone);
   const runs = useRunNow();
   const fix = useFixRoutine();
   const navigator = useNavigator();
@@ -221,7 +251,12 @@ function useRoutinesPage(data: RoutinesRead | undefined, readAfterMount: boolean
       r.stuck?.fix === "connect"
         ? navigator.go("connectors", { id: r.stuck.connector ?? undefined })
         : void fix(r, answer),
+    connect: (r: Routine) => {
+      const shelf = waitsOnShelf(r);
+      navigator.go("connectors", shelf ? { tab: shelf } : undefined);
+    },
     now,
+    zone,
     switches,
     rows,
     mine,
@@ -236,32 +271,18 @@ function useRoutinesPage(data: RoutinesRead | undefined, readAfterMount: boolean
     nothingToRun: runs.nothing,
     connectToRun: runs.connect,
     save: useSaveRoutine(setFresh),
-    last: (r: Routine) => lastRunWords(r, now),
-    next: (r: Routine) => (r.next ? nextWhen(r.next, now) : null),
+    last: (r: Routine) => lastRunWords(r, now, zone),
+    next: (r: Routine) => (r.next ? nextWhen(r.next, now, zone) : null),
     compose: (composer: Composer = {}) => setOpen({ what: "new", composer }),
   };
 }
 
 type RoutinesPageMoves = ReturnType<typeof useRoutinesPage>;
 
-function examplePhrases(
-  page: RoutinesPageMoves,
-  suggested: readonly RoutineSuggestion[],
-): Sayable[] {
+function examplePhrases(page: RoutinesPageMoves): Sayable[] {
   const mine = page.mine ?? [];
   const switched = mine.find((r) => !r.on) ?? mine[0];
-  if (!switched) {
-    const first = suggested.find((s) => !s.turnsOn);
-    return first
-      ? [
-          {
-            words: `${first.cadence.charAt(0).toUpperCase()}${first.cadence.slice(1)}, ${first.what}`,
-            run: () => page.compose({ start: "say" }),
-            example: true,
-          },
-        ]
-      : [];
-  }
+  if (!switched) return [];
   const runnable = mine.filter((r) => r.on && r.hasRuns);
   const run = runnable.find((r) => r.id !== switched.id) ?? runnable[0];
   const turn = switched.on ? "off" : "on";
@@ -285,22 +306,6 @@ function examplePhrases(
   ];
 }
 
-function Suggested() {
-  const suggestions = useRoutineSuggestions().data ?? [];
-  const offers = useSuggestionMoves();
-  if (suggestions.length === 0) return null;
-  return (
-    <Section anchor="suggested" label="Suggested by Atlas">
-      <Suggestions
-        list={suggestions}
-        busy={offers.busy}
-        onAdd={offers.add}
-        onDismiss={offers.dismiss}
-      />
-    </Section>
-  );
-}
-
 function YourRoutines({
   page,
   failed,
@@ -310,117 +315,88 @@ function YourRoutines({
   failed: boolean;
   onRetry: () => void;
 }) {
-  const { mine, setOpen } = page;
-  if (mine?.length) {
+  const { mine } = page;
+  if (mine?.length)
     return (
-      <HomeRows>
-        {mine.map((r) => {
-          const menu = (
-            <RoutineMenu
-              r={r}
-              onEdit={() => page.compose({ edit: r })}
-              onRun={() => void page.runNow(r)}
-              onDelete={() => page.setAsking(r)}
-            />
-          );
-          const open = () => setOpen({ what: "runs", id: r.id });
-          if (r.on && r.stuck)
-            return (
-              <li key={r.id} className="my-5">
-                <RoutineCard
-                  r={r}
-                  raised
-                  last={page.last(r)}
-                  next={page.next(r)}
-                  fresh={page.fresh === r.id}
-                  onOpen={open}
-                  onSet={(on) => page.switches.set(r, on)}
-                  onFix={(answer) => page.fix(r, answer)}
-                  menu={menu}
-                />
-              </li>
-            );
-          const last = page.last(r);
-          const next = page.next(r);
-          const ended = r.on ? null : r.ended ? ENDED_WORDS[r.ended].word : "off";
-          return (
-            <HomeRow
-              key={r.id}
-              icon={ownIcon(r)}
-              className={page.fresh === r.id ? "animate-flash" : undefined}
-              title={<span className={r.on ? undefined : "text-ink-3"}>{r.name}</span>}
-              line={r.running ? <span className="working">Running now</span> : undefined}
-              end={
-                <>
-                  <span className="text-faint text-ink-3">{howOften(r)}</span>
-                  {ended && <span className="text-faint text-ink-3">{ended}</span>}
-                  {r.on && r.worth?.length ? (
-                    <span className="text-ink">
-                      <Figures worth={r.worth} />
-                    </span>
-                  ) : null}
-                </>
-              }
-              label={r.name}
-              description={[
-                r.does,
-                howOften(r),
-                ended,
-                r.on
-                  ? null
-                  : r.ended
-                    ? ENDED_WORDS[r.ended].line
-                    : "Off: reads nothing until you switch it on",
-                r.on && next ? `next ${next}` : null,
-                r.on && last ? cap(last) : null,
-                r.on && !last ? "Hasn't run yet" : null,
-              ]
-                .filter(Boolean)
-                .join(", ")}
-              onOpen={open}
-              after={
-                <>
-                  <Switch on={r.on} onFlip={() => page.switches.set(r, !r.on)} label={r.name} />
-                  {menu}
-                </>
-              }
-            />
-          );
-        })}
-      </HomeRows>
+      <ul className="m-0 list-none rounded-sheet bg-paper-2 p-0 shadow-(--shadow-card)">
+        {mine.map((r) => (
+          <RoutineRow
+            key={r.id}
+            r={r}
+            last={page.last(r)}
+            next={page.next(r)}
+            fresh={page.fresh === r.id}
+            onOpen={() => page.setOpen({ what: "runs", id: r.id })}
+            onSet={(on) => page.switches.set(r, on)}
+            onFix={(answer) => page.fix(r, answer)}
+            onRun={() => void page.runNow(r)}
+            menu={
+              <RoutineMenu
+                r={r}
+                onEdit={() => page.compose({ edit: r })}
+                onRun={() => void page.runNow(r)}
+                onDelete={() => page.setAsking(r)}
+              />
+            }
+          />
+        ))}
+      </ul>
     );
-  }
-  if (failed) {
-    return <ReadFailed what="your routines" onRetry={onRetry} />;
-  }
-  return <RowsLoading />;
+  if (failed) return <ReadFailed what="your routines" onRetry={onRetry} />;
+  if (mine)
+    return (
+      <div className="flex items-center gap-3.5 rounded-sheet bg-paper p-sheet">
+        <span className="grid size-[34px] flex-none place-items-center rounded-[10px] bg-paper-2 text-ink-2">
+          <Icon name="repeat" size="s" />
+        </span>
+        <p className="m-0 flex-1 text-body text-ink-2">{PAGE_WORDS.noneYet}</p>
+      </div>
+    );
+  return <Skeleton rows={2} height={44} />;
+}
+
+function ReadableApps() {
+  const apps = useWatchedApps();
+  const navigator = useNavigator();
+  if (!apps) return null;
+  const none = apps.reading.length === 0 && apps.unreachable.length === 0;
+  return (
+    <Section label={PAGE_WORDS.reads} className="px-1">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {apps.reading.map((app) => (
+          <Tag key={app}>{app}</Tag>
+        ))}
+        {apps.unreachable.map((app) => (
+          <Tag key={app} warn>
+            Can't reach {app}
+          </Tag>
+        ))}
+        {none && (
+          <span className="text-meta text-ink-3">
+            {apps.paused ? PAGE_WORDS.paused : PAGE_WORDS.noApps}
+          </span>
+        )}
+        <Button type="button" variant="ghost" size="sm" onClick={() => navigator.go("connectors")}>
+          {PAGE_WORDS.connectMore}
+        </Button>
+      </div>
+      {apps.outOfDate && <OutOfDateNote className="mt-1.5" />}
+    </Section>
+  );
 }
 
 function Layers({ page, runsUnread }: { page: RoutinesPageMoves; runsUnread: boolean }) {
-  const navigator = useNavigator();
   const reviewOf = useRunReviews();
   const { open, setOpen, asking, setAsking, switches } = page;
   const close = () => setOpen(null);
   const runsOf = open?.what === "runs" ? page.rows?.find((r) => r.id === open.id) : undefined;
   return (
     <>
-      {open?.what === "manage" && page.builtIns && (
-        <BuiltInsSheet
-          rows={page.builtIns}
-          lastOf={page.last}
-          onSet={switches.set}
-          onConnect={(r) => {
-            const shelf = waitsOnShelf(r);
-            navigator.go("connectors", shelf ? { tab: shelf } : undefined);
-          }}
-          onClose={close}
-        />
-      )}
       {runsOf && (
         <RoutineRuns
           key={runsOf.id}
           r={runsOf}
-          rows={runRows(runsOf, page.now)}
+          rows={runRows(runsOf, page.now, page.zone)}
           unread={runsUnread}
           next={page.next(runsOf)}
           onClose={close}
@@ -439,6 +415,8 @@ function Layers({ page, runsUnread }: { page: RoutinesPageMoves; runsUnread: boo
         <NewRoutine
           edit={open.composer.edit}
           start={open.composer.start}
+          seed={open.composer.seed}
+          suggestion={open.composer.suggestion}
           onSave={page.save}
           onClose={close}
         />
@@ -458,54 +436,7 @@ function Layers({ page, runsUnread }: { page: RoutinesPageMoves; runsUnread: boo
   );
 }
 
-function RowsLoading() {
-  return <Skeleton rows={2} height={44} />;
-}
-
-function Figures({ worth }: { worth: readonly Worth[] }) {
-  return (
-    <span>
-      {worth.map((w, i) => (
-        <Fragment key={`${w.book} ${w.other?.currency ?? "USD"} ${i}`}>
-          {i > 0 && (worth.length === 2 ? " and " : i === worth.length - 1 ? ", and " : ", ")}
-          <span
-            title={w.basis || undefined}
-            className="inline-flex items-center gap-1 font-bold text-ink tabular-nums"
-          >
-            <BookMark book={w.book} />
-            {figure(w)}
-          </span>
-        </Fragment>
-      ))}
-    </span>
-  );
-}
-
-const ownIcon = (r: Routine): IconName | undefined =>
-  r.icon && r.icon !== "repeat" ? r.icon : undefined;
-
 function Phrases({ say }: { say: readonly Sayable[] }) {
   const waiting = useSaid(say);
   return waiting.length > 0 ? <SayingBars waiting={waiting} /> : null;
-}
-
-function WeekFold({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  return (
-    <section aria-label="This week" className="flex flex-col gap-3">
-      <HomeRows>
-        <FoldRow
-          words="This week"
-          expanded={open}
-          controls={id}
-          indent={false}
-          onOpen={() => setOpen(!open)}
-        />
-      </HomeRows>
-      <div id={id} hidden={!open}>
-        {children}
-      </div>
-    </section>
-  );
 }

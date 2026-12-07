@@ -71,7 +71,7 @@ python_static() {
   static_check "python format" uv run ruff format --check .
   static_check "python lint" uv run ruff check .
   static_check "module boundaries" uv run lint-imports
-  static_check "docs: ADR and migration names, ADR references" uv run python scripts/check_docs.py
+  static_check "docs: ADR and migration names, ADR and spec references, topic files' code names" uv run python scripts/check_docs.py
   static_check "engine: every background task started through its owner" \
     uv run python scripts/check_background_tasks.py
   static_check "engine: every real-clock read says why it paces no work" \

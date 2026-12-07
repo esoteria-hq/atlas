@@ -21,8 +21,9 @@ export interface ReachStore {
   checkNow(): Promise<SignInVerdict>;
 }
 
-const SOON_MS = 1_000;
-const HIDDEN_MS = 10_000;
+/** How often the window asks main whether Atlas can be reached while it can't, shown and hidden. */
+export const SOON_MS = 1_000;
+export const HIDDEN_MS = 10_000;
 const PLAN_MS = 5_000;
 
 export function createReach(engine: EngineClient, main: MainReach): ReachStore {
@@ -130,6 +131,13 @@ export function useReach(): ReachStore {
 /** Atlas is offline: changes wait until it's back. */
 export function useOffline(): boolean {
   return useStore(useReach().$reach) === "offline";
+}
+
+/** This window doesn't reach Atlas now, from the moment its socket drops: reconnecting, checking
+ * or offline. A request sent meanwhile fails, so what would send one waits until Atlas is back. */
+export function useOutOfReach(): boolean {
+  const reach = useStore(useReach().$reach);
+  return reach === "reconnecting" || reach === "checking" || reach === "offline";
 }
 
 const NO_WINDOW = atom<Reach>("open");

@@ -24,7 +24,7 @@ from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_microsoft import FakeMicrosoft
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 pytestmark = pytest.mark.usefixtures("pages_look_fine")
 
@@ -280,14 +280,13 @@ def save_card_of_atlas_own_work(fake_openai: FakeOpenAI, rpc: Rpc, made: Json) -
     fake_openai.reply(ToolCall("WriteDocument", {**made, "save_to_drive": True}))
     fake_openai.reply("The file is made.")
     task_id = rpc.call("routine.run", {"routine_id": routine_id})["task_id"]
-    deadline = time.monotonic() + HANG_GUARD
-    while (
-        rpc.call("execution.get", {"task_id": task_id})["card"]["task"]["status"]
-        in {"ready", "running"}
-        or deciding()
-    ):
-        assert time.monotonic() < deadline
-        time.sleep(0.02)
+    until(
+        lambda: (
+            rpc.call("execution.get", {"task_id": task_id})["card"]["task"]["status"]
+            not in {"ready", "running"}
+            and not deciding()
+        )
+    )
     [card] = rpc.call("approval.list")["cards"]
     return card
 

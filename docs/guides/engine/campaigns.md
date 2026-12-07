@@ -6,7 +6,9 @@ Prospect lists, company lists, Clay research runs, who is Left out, the Instantl
   `prospect_lists`, `list_rows`, `choose`; `rows_without_email`, the kept rows no app was asked
   for an email yet, and `write_emails`, each row's email and the whole person the app found
   over the row's, never a name still hidden; `rows_to_research`, the kept rows without an answer to a
-  question, and `write_research`, each row's `Research`: question, answer, why, source;
+  question, and `write_research`, each row's `Research`: question, answer, why, source, and
+  when it was written (`research_at`); `fills`, how many kept rows hold each column, and
+  `sheet_rows`, a page of kept rows with that time, for the list view;
   `drop_left_out`, the kept rows of anyone the user left out since, dropped before any spend or
   send; `rows_without_phone` and `write_phones`, a row's phone and its status, `not_found` for a
   miss, so it isn't asked again): rows numbered from 1, never Rolodex people. Company lists

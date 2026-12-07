@@ -1,5 +1,6 @@
 """A chat message, or an answer to Atlas's question, sent while Forget everything runs waits with
-the chat told so, then runs once it ends with its own message."""
+the chat told so, then runs once it ends with its own message
+(docs/adr/2026-11-09-forget-everything-holds-new-work.md)."""
 
 import base64
 from typing import Any

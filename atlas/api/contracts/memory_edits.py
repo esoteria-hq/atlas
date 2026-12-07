@@ -6,7 +6,7 @@ The user also keeps or dismisses a line Atlas heard from someone else, forgets a
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
 from atlas.api.contracts.request_keys import Keyed
 
@@ -119,14 +119,13 @@ class MemoryForgetParams(Keyed):
 class MemoryMarker(BaseModel):
     """A "don't relearn" marker: what one Forget keeps out until the marker is removed. `topics`:
     the topic of each wording the forgotten line had, in a few of its words, the forgotten
-    wording's first; `topic`: that first one, as older desktops show it. An engine from before
-    2026-11-13 sends no `topics`, so the field may be absent (its default) and a desktop reads
-    `[topic]` then; this engine always sends it. `at`: Unix seconds it was kept."""
+    wording's first; `topic`: that first one, which a 0.1.10 desktop's type still names. `at`:
+    Unix seconds it was kept."""
 
     model_config = ConfigDict(extra="forbid")
     id: int
     topic: str
-    topics: list[str] = Field(default_factory=list)
+    topics: list[str]
     at: float
 
 

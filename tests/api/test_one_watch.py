@@ -1,4 +1,4 @@
-"""A watch that ends is its Open item."""
+"""A watch that ends is its Open item (docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md)."""
 
 import json
 from datetime import timedelta

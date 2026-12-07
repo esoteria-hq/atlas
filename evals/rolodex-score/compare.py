@@ -45,7 +45,7 @@ def _by_question(report: Json) -> dict[tuple[str, str], list[Json]]:
     return tries
 
 
-def _steady(tries: list[Json]) -> bool | None:
+def _same_every_try(tries: list[Json]) -> bool | None:
     right = {bool(each["passed"]) for each in tries}
     return right.pop() if len(right) == 1 else None
 
@@ -58,7 +58,7 @@ def compare(before: Json, after: Json) -> Json:
     better: list[Json] = []
     unsteady: list[Json] = []
     for key in shared:
-        was, now = _steady(old[key]), _steady(new[key])
+        was, now = _same_every_try(old[key]), _same_every_try(new[key])
         row = {
             "user": key[0],
             "id": key[1],

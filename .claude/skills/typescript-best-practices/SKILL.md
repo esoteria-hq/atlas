@@ -17,7 +17,7 @@ Much existing desktop code predates these rules (it has many `JSON.parse(...) as
 | Constructive modeling | Build the shape so the illegal value can't be constructed. `[T, ...T[]]` for non-empty, `[T, T][]` for even length, `start` plus `duration` for a range. Not a runtime guard, not a wish for refinement types. |
 | Simplest total type | Keep `T[]` while every operation on it stays total. Strengthen to `NonEmpty<T>` only where the loose type forces `!`, a cast, or a "should never happen" throw. |
 | `unknown` over `any` | Outside data is `unknown` until it is narrowed. |
-| Wire types are generated | Every engine request, response and event type comes from `desktop/src/contract/generated.ts`, which `scripts/gen_contracts.py` writes from `atlas/api/contracts/`. Never hand-write a parallel type. A wire change starts in the Pydantic model (`atlas/api/AGENTS.md`). |
+| Wire types are generated | Every engine request, response and event type comes from `desktop/src/contract/generated.ts`, which `scripts/gen_contracts.py` writes from `atlas/api/contracts/`. Never hand-write a parallel type. A wire change starts in the Pydantic model. |
 | No `as` casts | Every `as` is a runtime crash waiting. Cast only after validation. |
 | Narrowing hierarchy | Discriminant switch > `in` operator > `typeof`/`instanceof` > user-defined type guard > `as`. |
 | Type guards | Must verify the claim. A lying guard is worse than `as` because the bug hides behind a name that says it's safe. Name them `isX` or `hasX`. |

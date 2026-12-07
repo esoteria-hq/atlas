@@ -19,12 +19,14 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { MacCodingAgent } from "../../src/contract/generated";
 import { jobBoxProfile } from "../../src/main/coding-jobs/box";
-import { boxed as boxedJob, JOB, mac, START, stopRunners, until } from "./coding-jobs-mac";
+import { boxed as boxedJob, JOB, START, testComputer, stopRunners, until } from "./coding-jobs-mac";
 
 describe.runIf(process.platform === "darwin")(
   "a coding job's box on this Mac",
   { timeout: 30_000 },
   () => {
+    // bun runs a skipped block's body too, and this one's setup needs a /tmp, which Windows lacks.
+    if (process.platform === "win32") return;
     const home = realpathSync(mkdtempSync(join(tmpdir(), "atlas-job-box-home-")));
     const folder = join(home, "Atlas", "coding-jobs", "job-0123456789abcdef01234567");
     const mine = join(home, "Documents", "site");
@@ -640,7 +642,7 @@ describe.runIf(process.platform === "darwin")(
     afterEach(stopRunners);
 
     it("starts Python's multiprocessing Manager, whose Unix socket macOS caps at 104 bytes, in the job's own temporary folder", async () => {
-      const { home, runner, ended } = mac("manager", { box: boxedJob });
+      const { home, runner, ended } = testComputer("manager", { box: boxedJob });
 
       await runner.handlers["coding.start"](START);
       await until(() => ended.length === 1);

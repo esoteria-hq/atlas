@@ -106,7 +106,7 @@ describe("the Calendar", () => {
     expect(document.title).toBe("October 2026 · Calendar · Atlas");
   });
 
-  it("R125: the line's one invitation is What should I push for?, with no key of the same words; the brief opens from its day", async () => {
+  it("the line's one invitation is What should I push for?, with no key of the same words; the brief opens from its day", async () => {
     const { user } = await openCalendar();
     const cue = await waitFor(() => {
       const found = document.querySelector<HTMLElement>("[data-ask-cue]");
@@ -339,7 +339,7 @@ describe("the Calendar", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Connectors" })).toBeVisible();
   });
 
-  it("R97: prints only stats above zero, and none when all are zero", async () => {
+  it("prints only stats above zero, and none when all are zero", async () => {
     const ahead: Meeting = { ...GLOBEX, id: "later", start: at(12, 10), end: at(12, 11) };
     await openCalendar(new FakeMeetings([ahead]));
     await screen.findByRole("heading", { level: 1, name: "Calendar, October 2026" });
@@ -348,7 +348,7 @@ describe("the Calendar", () => {
     expect(document.querySelector("main")?.textContent).not.toContain("0 today");
   });
 
-  it("R97: with nothing left today, the line names the next meeting the month holds, its act a ghost key", async () => {
+  it("with nothing left today, the line names the next meeting the month holds, its act a ghost key", async () => {
     const ahead: Meeting = { ...GLOBEX, id: "later", start: at(12, 10), end: at(12, 11) };
     await openCalendar(new FakeMeetings([STANDUP, ahead]));
     const line = await screen.findByText(
@@ -361,7 +361,7 @@ describe("the Calendar", () => {
     expect(document.querySelectorAll('main [data-variant="primary"]')).toHaveLength(0);
   });
 
-  it("R97: with nothing ahead in the month, Nothing else on today.", async () => {
+  it("with nothing ahead in the month, Nothing else on today.", async () => {
     await openCalendar(new FakeMeetings([KEEL]));
     expect(await screen.findByText("Nothing else on today.")).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "At a glance" })).toBeNull();

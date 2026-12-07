@@ -5,8 +5,9 @@ import hashlib
 import json
 import re
 import sqlite3
+from collections.abc import Callable
 from contextlib import suppress
-from datetime import date
+from datetime import date, datetime
 from typing import Any, cast
 
 from atlas import config
@@ -42,6 +43,7 @@ async def snapshot(
     task: tasks.Task,
     monitors: WebMonitors,
     watch: WebWatch,
+    clock: Callable[[], datetime],
 ) -> str:
     """The newest findings of the watch's monitor after a run of it now, newest first, as sorted
     JSON of each one's address, title, passage and date. A retryable WebError when the run didn't
@@ -53,13 +55,13 @@ async def snapshot(
     await _delete_unwatched(database, monitors, routine_id, _watched(card))
     monitor = await _monitor(database, monitors, routine_id, task, watch)
     try:
-        run = await _run(database, monitors, monitor)
+        run = await _run(database, monitors, monitor, clock)
     except MonitorGone:
         with transaction(database):
             web_monitors.forget(database, routine_id, key_of(watch))
             routine_memory.new_baseline(database, routine_id)
         monitor = await _monitor(database, monitors, routine_id, task, watch, again=True)
-        run = await _run(database, monitors, monitor)
+        run = await _run(database, monitors, monitor, clock)
     if run.status == "failed":
         raise WebError(f"The web search failed: {run.problem or 'Perplexity gave no reason'}.")
     if run.status != "succeeded":
@@ -149,10 +151,15 @@ async def _monitor(
     return monitor
 
 
-async def _run(database: sqlite3.Connection, monitors: WebMonitors, monitor: str) -> MonitorRun:
+async def _run(
+    database: sqlite3.Connection,
+    monitors: WebMonitors,
+    monitor: str,
+    clock: Callable[[], datetime],
+) -> MonitorRun:
     try:
         await monitors.resume(monitor)
-        reservation, price = _reserve(database)
+        reservation, price = _reserve(database, clock)
         runs: int | None = None
         try:
             run = await monitors.finished(monitor, await monitors.run_now(monitor))
@@ -166,14 +173,16 @@ async def _run(database: sqlite3.Connection, monitors: WebMonitors, monitor: str
 
 
 def _reserve(
-    database: sqlite3.Connection,
+    database: sqlite3.Connection, clock: Callable[[], datetime]
 ) -> tuple[Reservation, research_charges.UnitPrice]:
     policy = config.execution_policy()
     price = research_charges.UnitPrice(
         date.fromisoformat(policy.perplexity_price_date), policy.perplexity_monitor_run_usd
     )
     with transaction(database):
-        reservation = allowances.reserve(price.usd_per_unit, profile=database, kind="paid_tool")
+        reservation = allowances.reserve(
+            price.usd_per_unit, profile=allowances.of_profile(database, clock), kind="paid_tool"
+        )
         assert reservation is not None
         research_charges.record(
             reservation, "perplexity", "profile-server-key", "web_monitor_run", 1, price

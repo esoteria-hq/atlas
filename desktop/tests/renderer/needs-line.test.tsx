@@ -81,7 +81,7 @@ describe("the line", () => {
     );
   });
 
-  it("the first time on this computer, says it for 4 s (R30)", () => {
+  it("the first time on this computer, says it for 4 s", () => {
     vi.useFakeTimers();
     const { rerender } = render(<NeedsLine items={items(1, 2)} />);
     rerender(<NeedsLine items={items(0, 2)} />);
@@ -98,7 +98,7 @@ describe("the line", () => {
     expect(screen.getByRole("status")).not.toHaveTextContent("Atlas is working again.");
   });
 
-  it("keeps “Show me the next one” registered, printed only while no card prints its words (R82)", () => {
+  it("keeps “Show me the next one” registered, printed only while no card prints its words", () => {
     const drafts = WAITING.slice(0, 2).map(
       (card) =>
         ({

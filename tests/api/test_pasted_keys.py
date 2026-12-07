@@ -1,6 +1,7 @@
 """Linear, GitHub, Figma and Notion connected by a key the user pastes in place of a sign-in, on
 an Atlas with no client of Esoteria's for them (a self-hosted one)."""
 
+import base64
 import json
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -157,6 +158,26 @@ def test_a_wrong_linear_key_is_refused_in_plain_words_and_nothing_is_kept(
     }
     assert rpc.call("connection.list")["connections"] == []
     assert list((isolated_home / "credentials").glob("*.json")) == []
+
+
+def test_a_key_pasted_over_a_sign_in_another_vault_key_sealed_is_refused_and_keeps_it(
+    engine: tuple[TestClient, Rpc], isolated_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, rpc = engine
+    connection = _add_key(rpc, "linear", LINEAR_KEY)["connection"]
+    kept = isolated_home / "credentials" / f"{connection['id']}.json"
+    sealed = kept.read_bytes()
+    monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(32)).decode())
+
+    added = _add_key(rpc, "linear", LINEAR_KEY)
+
+    assert added["connection"] is None
+    assert added["refused"] == (
+        "Atlas can't open a sign-in it kept: it was sealed with a Vault key this Atlas doesn't"
+        " have. Put your old Vault key back, or disconnect that app on Connectors and connect it"
+        " again."
+    )
+    assert kept.read_bytes() == sealed
 
 
 def test_what_isnt_a_linear_key_is_refused_before_anything_reaches_linear(

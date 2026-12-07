@@ -49,6 +49,7 @@ _SETTINGS = {
     "include_permissions_instructions": "false",
 }
 MODEL = "gpt-6.2-sol"
+# Codex's own entry for this model offers tools only through code mode, which Atlas never runs.
 MODEL_ENTRY: JsonObject = {
     "display_name": "GPT-6.2-Sol",
     "description": "Fast, go-to model for coding and everyday work.",

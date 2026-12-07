@@ -8,7 +8,7 @@ import pytest
 from fastapi import FastAPI
 
 from atlas.api.app import create_app
-from tests.api.loop_passes import notifications_of
+from tests.api.loop_passes import engine_passes, notifications_of
 from tests.api.rep_client import rep_client
 from tests.api.routine_tool_calls import creates
 from tests.api.rpc import Rpc
@@ -111,7 +111,7 @@ def test_a_run_that_reached_the_model_and_failed_ends_quiet_however_often_it_rep
         wait_for(rpc, task_id, "failed")
         failed.append(task_id)
 
-    time.sleep(0.5)
+    engine_passes(fake_openai)
     assert rpc.call("execution.list")["cards"] == []
     assert [notifications_of(task_id) for task_id in failed] == [0, 0, 0]
 

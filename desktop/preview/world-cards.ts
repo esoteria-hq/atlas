@@ -132,6 +132,7 @@ export function card(
     click_only: CLICK_ONLY.has(fields.kind),
     yes_word: fields.calendar?.action === "create" ? "Book" : YES[fields.kind],
     value: WORTH[id] ?? null,
+    place: "approvals",
     // The deal's book where one is behind it, else an answer (card_views._category).
     category: WORTH[id]?.book ?? "answer",
     category_reason: WORTH[id]?.basis ? `Reaches ${WORTH[id].basis}` : "",

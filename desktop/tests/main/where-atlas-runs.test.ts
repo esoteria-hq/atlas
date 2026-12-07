@@ -1,5 +1,15 @@
-// Where Atlas runs, as main switches it.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+// Where Atlas runs, as main switches it: a connect code is checked against the Atlas it names
+// before client.json changes, this computer's own client.json is set aside and put back, and a
+// code that is wrong or out of reach changes nothing.
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -57,6 +67,10 @@ function world({
     client: () => read(clientFile),
     clientHere: () => read(clientHereFile),
     clientMode: () => statSync(clientFile).mode & 0o777,
+    clientHereMode: () => statSync(clientHereFile).mode & 0o777,
+    /** Leaves a client file readable by others, as one written by hand or an older Atlas may be. */
+    loosen: (path: "client" | "here") =>
+      chmodSync(path === "client" ? clientFile : clientHereFile, 0o644),
   };
 }
 
@@ -74,9 +88,24 @@ describe("connecting to Atlas on another computer", () => {
       token: "tok-123",
       self_hosted: true,
     });
-    expect(at.clientMode()).toBe(0o600);
+    // Windows has no file modes: the user's profile folder's ACL keeps it theirs.
+    if (process.platform !== "win32") expect(at.clientMode()).toBe(0o600);
     expect(at.clientHere()).toEqual(THIS_COMPUTER);
   });
+
+  // Windows has no file modes: the user's profile folder's ACL keeps it theirs.
+  it.skipIf(process.platform === "win32")(
+    "sets this computer's client.json aside readable by the user alone, whatever its mode was",
+    async () => {
+      const at = world({ client: THIS_COMPUTER, engines: MAC_MINI });
+      at.loosen("client");
+
+      expect(await at.runs.connect(MAC_MINI_CODE)).toEqual({ ok: true });
+
+      expect(at.clientHere()).toEqual(THIS_COMPUTER);
+      expect(at.clientHereMode()).toBe(0o600);
+    },
+  );
 
   it("sets aside an engine at this computer's address that isn't marked self-hosted too", async () => {
     const here = { server_url: "http://127.0.0.1:41000", token: "dev" };
@@ -185,6 +214,22 @@ describe("using this computer's Atlas again", () => {
     expect(at.client()).toEqual(THIS_COMPUTER);
     expect(at.clientHere()).toBeNull();
   });
+
+  it.skipIf(process.platform === "win32")(
+    "puts it back readable by the user alone, whatever mode it was set aside with",
+    () => {
+      const at = world({
+        client: { server_url: "http://100.64.0.9:8700", token: "tok-123", self_hosted: true },
+        clientHere: THIS_COMPUTER,
+      });
+      at.loosen("here");
+
+      expect(at.runs.switchToThisComputer()).toBe("switched");
+
+      expect(at.client()).toEqual(THIS_COMPUTER);
+      expect(at.clientMode()).toBe(0o600);
+    },
+  );
 
   it("says none is here when Atlas was never set up on this computer, and changes nothing", () => {
     const elsewhere = { server_url: "http://100.64.0.9:8700", token: "tok-123", self_hosted: true };

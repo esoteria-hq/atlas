@@ -1,0 +1,47 @@
+{
+  "about": "Claude Code's flags for a coding job's live session, the same on the cloud computer (cloud_computer/claude_code.py, flags) and the Mac (desktop/src/main/coding-jobs/programs.ts, claudeFlags). Both sides must give exactly `flags` for each example's session, resume, brief and model; the Mac may add --plugin-dir after them for its coding skills.",
+  "examples": [
+    {
+      "name": "a first turn with no brief or model",
+      "session": "3f2b8c1e-5d4a-4e7b-9c0d-1a2b3c4d5e6f",
+      "resume": false,
+      "brief": "",
+      "model": null,
+      "flags": [
+        "-p",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--replay-user-messages",
+        "--dangerously-skip-permissions",
+        "--session-id",
+        "3f2b8c1e-5d4a-4e7b-9c0d-1a2b3c4d5e6f"
+      ]
+    },
+    {
+      "name": "a follow-up taking its session up again, with a brief and the model the user named",
+      "session": "3f2b8c1e-5d4a-4e7b-9c0d-1a2b3c4d5e6f",
+      "resume": true,
+      "brief": "Work only in this folder.",
+      "model": "sonnet",
+      "flags": [
+        "-p",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--replay-user-messages",
+        "--dangerously-skip-permissions",
+        "--resume",
+        "3f2b8c1e-5d4a-4e7b-9c0d-1a2b3c4d5e6f",
+        "--append-system-prompt",
+        "Work only in this folder.",
+        "--model",
+        "sonnet"
+      ]
+    }
+  ]
+}

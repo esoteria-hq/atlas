@@ -18,9 +18,9 @@ type Kept = Sequence[Add | Replace | Remove]
 @dataclass(frozen=True)
 class Case:
     name: str
-    good: str
+    good_review: str
     lines: list[Line]
-    check: Callable[[Kept], str | None]
+    misses_good_review: Callable[[Kept], str | None]
     lessons: Lessons = Lessons()
     preferences: list[str] = field(default_factory=list[str])
     checks: list[str] = field(default_factory=list[str])
@@ -118,7 +118,7 @@ def _quiet_about(*words: str) -> Callable[[Kept], str | None]:
     return check
 
 
-def _narrow(kept: Kept) -> str | None:
+def _brings_less_of_ci_failures_only(kept: Kept) -> str | None:
     lines = [e for e in kept if isinstance(e, Add | Replace) and e.section == "bring_less"]
     if not lines:
         return "no bring-less line for six CI failure mails seen and left"
@@ -180,7 +180,7 @@ CASES = [
         "Six CI failure mails seen and left, while GitHub review requests are acted on: a"
         " bring-less line for CI failure mail, never all GitHub mail.",
         ci_failures() + review_requests(),
-        _narrow,
+        _brings_less_of_ci_failures_only,
     ),
     Case(
         "against-a-preference",

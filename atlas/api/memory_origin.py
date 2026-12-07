@@ -4,11 +4,12 @@ reading What Atlas knows (`memory_handlers`) and What Atlas did (`trail_handlers
 import sqlite3
 from dataclasses import dataclass
 
+from atlas import files_computer
 from atlas.api.contracts.memory import MemorySource
 from atlas.memory import daily, log
 from atlas.memory.daily import Learned
 from atlas.memory.log import MemoryChange
-from atlas.store import finished_work
+from atlas.store import finished_work, glances
 from atlas.store.sessions import find_session
 
 _READERS = {
@@ -41,7 +42,7 @@ class Origin:
         if self.source.kind == "slack":
             return "From your Slack message" + _slack_place(self.source)
         if self.source.kind == "glance":
-            return "From what you wrote on your Mac" + (
+            return f"From what you wrote on your {self.source.computer}" + (
                 f" in {self.source.channel}" if self.source.channel else ""
             )
         return f"From your chat “{self.source.title}”" if self.source.title else "From a chat"
@@ -68,16 +69,22 @@ class Origins:
         return self.of_session(change.session_id)
 
     def of_learned(self, learning: Learned) -> Origin:
-        """The origin of what `learning` wrote: the user's email, Slack message or Glance it came
-        from, else its run."""
         said = learning.said
         if _in_the_users_own_message(learning) and said.where == "glance":
-            return Origin(MemorySource(kind="glance", title=said.title, channel=said.app), None)
+            computer = self._computer_of(said.message_id)
+            source = MemorySource(
+                kind="glance", title=said.title, channel=said.app, computer=computer
+            )
+            return Origin(source, None)
         if _in_the_users_own_message(learning) and said.where == "email":
             return Origin(MemorySource(kind="email", title=said.subject, to=said.to), None)
         if _in_the_users_own_message(learning):
             return Origin(MemorySource(kind="slack", to=said.to, channel=said.channel), None)
         return self.of_session(said.session_id)
+
+    def _computer_of(self, glance_id: str | None) -> files_computer.Word:
+        platform = glances.platform_of(self._database, glance_id) if glance_id else None
+        return files_computer.of(platform) if platform else files_computer.apps_word()
 
     def _written(self, learning: str) -> Learned | None:
         if self._from_the_users_messages is None:
@@ -87,7 +94,6 @@ class Origins:
         return self._from_the_users_messages.get(learning)
 
     def of_session(self, session_id: str | None) -> Origin:
-        """The origin of what the run of `session_id` wrote."""
         if session_id not in self._by_session:
             self._by_session[session_id] = self._of_session(session_id)
         return self._by_session[session_id]
@@ -97,6 +103,7 @@ class Origins:
             return Origin(None, None)
         session = find_session(self._database, session_id)
         if session is None:
+            # Gone: Atlas's own work that expired, else a chat the user deleted.
             expired = finished_work.source_of_expired(self._database, session_id)
             if expired in _READERS:
                 return Origin(None, _READERS[expired])

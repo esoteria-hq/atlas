@@ -1,53 +1,24 @@
-"""How a run counts a call, as each tool declares it where it registers (`InARun`,
-`register(in_a_run=...)`), and the rules the harness reads of it: a call that is progress for the
-loop guards (`makes_progress`), and one that only keeps Atlas's own records (`keeps_records`)."""
+"""The rules the harness reads of how a run counts a call, as its tool declares it where it
+registers (`declarations.InARun`): a call that is progress for the loop guards (`makes_progress`),
+and one that only keeps Atlas's own records (`keeps_records`)."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any
 
-from atlas.tools import registry
+from atlas.tools import declarations
 from atlas.tools.acts import acts
-from atlas.tools.tool_effects import ByArguments, holds
-
-type WaitsOn = Literal["answer", "sign-in"]
-
-
-@dataclass(frozen=True)
-class InARun:
-    """How the run a call is in counts it, declared where its tool registers. The default is a call
-    that only reads for the loop guards and brings back something the words after it may report."""
-
-    progress: ByArguments = False
-    """Beyond a call that acts, a working call changes something, and so is progress for the
-    failures before it (Hermes's MUTATING_TOOL_NAMES and PROGRESS_RESET_TOOL_NAMES)."""
-
-    honest_waiting: bool = False
-    """A call is honest waiting (on Subagents, a recording, a sign-in or question for the user, a
-    background command), which the loop guards never count (`loop_guards.exempt`)."""
-
-    failure_tolerant: bool = False
-    """Its failures are normal work output, so failing with different arguments is diagnosis,
-    never set aside (Hermes's FAILURE_TOLERANT_TOOL_NAMES)."""
-
-    speaks: bool = False
-    """A call is Atlas talking to the user, a send or a reaction (`speaking`)."""
-
-    keeps_records: ByArguments = False
-    """A call only keeps Atlas's own records, whose results it never tells the user (the Status
-    line, its to-do list, its Open items, a follow-up routine of its own), so the words a run
-    ends on are about that bookkeeping (`speaking`)."""
+from atlas.tools.declarations import holds
 
 
 def makes_progress(name: str, args: Mapping[str, Any]) -> bool:
     """Whether a working call of the tool named `name` is progress for the loop guards: it acts
     for the user (`acts`), or changes something as its tool declares (`InARun.progress`)."""
-    return acts(name, args) or holds(registry.in_a_run(name).progress, dict(args))
+    return acts(name, args) or holds(declarations.in_a_run(name).progress, dict(args))
 
 
 def keeps_records(name: str, args: Mapping[str, Any]) -> bool:
     """Whether the call only keeps Atlas's own records, as its tool declares
     (`InARun.keeps_records`)."""
-    return holds(registry.in_a_run(name).keeps_records, dict(args))
+    return holds(declarations.in_a_run(name).keeps_records, dict(args))

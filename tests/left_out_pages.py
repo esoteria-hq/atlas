@@ -9,13 +9,20 @@ import yaml
 from atlas.store.rolodex_pages import Change, write
 from atlas.store.rolodex_people import LeftOutBy, leave_out
 
+TODAY = datetime.date(2026, 10, 23)
+
 _UPDATED = datetime.date(2026, 10, 23)
 
 
-def person(name: str, *handles: str, company: str | None = None) -> str:
-    """A page for `name` holding `handles`, at `company` (its page made too); its path."""
+def person(
+    name: str, *handles: str, company: str | None = None, relationship: str | None = None
+) -> str:
+    """A page for `name` holding `handles`, at `company` (its page made too), with
+    `relationship` to the user; its path."""
     path = f"people/{_slug(name)}.md"
     top: dict[str, object] = {"kind": "person", "name": name, "handles": list(handles)}
+    if relationship:
+        top["relationship"] = relationship
     changes: list[Change] = []
     if company:
         top["company"] = f"companies/{_slug(company)}"
@@ -35,6 +42,7 @@ def left_out(address: str, *, by: LeftOutBy, why: str = "", name: str | None = N
         source="chat" if by == "user" else "raw/2026/10/reply.md",
         name=name,
         users_word="leave them out" if by == "user" else None,
+        today=TODAY,
     )
 
 

@@ -13,6 +13,7 @@ from atlas.memory.daily import Said
 from atlas.memory.layout import Line
 from atlas.memory.store import MemoryRefused, MemoryStore, Refusal, convert_old_files
 from atlas.memory.upkeep import Learning, apply
+from tests.fakes.clock import MovableClock
 from tests.memory.test_archived_memory import BOARD_RULES, NEW_FACT
 
 
@@ -28,6 +29,10 @@ SAID = Said(
     "chat-1",
     datetime(2026, 10, 31, tzinfo=UTC),
 )
+# When the user's changes in these tests happen: after anything said in them.
+AT = datetime(2026, 12, 1, 12, tzinfo=UTC)
+NOW = AT.timestamp()
+CLOCK = MovableClock(AT)
 
 
 def learning(text: str) -> Learning:
@@ -37,8 +42,8 @@ def learning(text: str) -> Learning:
 def test_two_facts_from_one_quote_in_one_section_are_both_kept() -> None:
     learnings = [learning("Lives in Pune"), learning("Works at Northwind")]
 
-    assert apply(learnings, kept_out=no_vault) == ["added", "added"]
-    assert apply(learnings, kept_out=no_vault) == ["known", "known"]
+    assert apply(learnings, kept_out=no_vault, clock=CLOCK) == ["added", "added"]
+    assert apply(learnings, kept_out=no_vault, clock=CLOCK) == ["known", "known"]
     assert MemoryStore().entries("user") == ["Lives in Pune", "Works at Northwind"]
     assert len(daily.day(SAID.at.date())) == 2
 
@@ -53,10 +58,10 @@ def test_a_daily_record_alone_does_not_make_an_interrupted_memory_write_complete
     with monkeypatch.context() as failure:
         failure.setattr("atlas.memory.store.write_file", fail_write)
         with pytest.raises(OSError):
-            apply([learning("Works at Northwind")], kept_out=no_vault)
+            apply([learning("Works at Northwind")], kept_out=no_vault, clock=CLOCK)
 
     assert MemoryStore().entries("user") == []
-    assert apply([learning("Works at Northwind")], kept_out=no_vault) == ["added"]
+    assert apply([learning("Works at Northwind")], kept_out=no_vault, clock=CLOCK) == ["added"]
     assert MemoryStore().entries("user") == ["Works at Northwind"]
     assert len(daily.day(SAID.at.date())) == 1
 
@@ -71,7 +76,7 @@ def test_undo_cannot_remove_the_only_archived_copy_when_protected_rules_fill_the
     [moved] = archive.held()
 
     with pytest.raises(MemoryRefused, match="full"):
-        rep_word.restore(rep_word.undo_of_archived(moved), kept_out=no_vault)
+        rep_word.restore(rep_word.undo_of_archived(moved), kept_out=no_vault, at=AT)
 
     assert [each.line.text for each in archive.held()] == [NEW_FACT]
     assert store.entries("memory") == BOARD_RULES
@@ -106,16 +111,16 @@ def test_upkeep_never_keeps_vault_details_in_the_words_of_a_safe_learning() -> N
     said = replace(SAID, words="Mom moved to Goa; her phone is 9820012345")
     found = replace(learning("Mom moved to Goa"), said=said)
 
-    assert apply([found], kept_out=kept_out) == ["refused"]
+    assert apply([found], kept_out=kept_out, clock=CLOCK) == ["refused"]
     assert list(daily.newest_first()) == []
 
 
 def test_retry_does_not_reinstate_a_learning_the_user_removed() -> None:
     found = learning("Works at Northwind")
-    apply([found], kept_out=no_vault)
-    rep_word.remove_line("about", found.line, kept_out=no_vault)
+    apply([found], kept_out=no_vault, clock=CLOCK)
+    rep_word.remove_line("about", found.line, kept_out=no_vault, at=AT)
 
-    assert apply([found], kept_out=no_vault) == ["known"]
+    assert apply([found], kept_out=no_vault, clock=CLOCK) == ["known"]
     assert MemoryStore().entries("user") == []
 
 
@@ -144,9 +149,9 @@ def test_an_archived_new_value_does_not_complete_a_failed_replacement(
     with monkeypatch.context() as failure:
         failure.setattr("atlas.memory.store.write_file", fail_write)
         with pytest.raises(OSError):
-            apply([correction], kept_out=no_vault)
+            apply([correction], kept_out=no_vault, clock=CLOCK)
 
-    apply([correction], kept_out=no_vault)
+    apply([correction], kept_out=no_vault, clock=CLOCK)
 
     assert "Lives in Pune." not in held.entries("memory")
     assert [each.line.text for each in archive.held()] == [correction.line]
@@ -165,9 +170,9 @@ def test_retry_finishes_removing_the_old_archived_value_after_the_new_value_was_
     with monkeypatch.context() as failure:
         failure.setattr("atlas.memory.archive.take_out", fail_cleanup)
         with pytest.raises(OSError):
-            apply([found], kept_out=no_vault)
+            apply([found], kept_out=no_vault, clock=CLOCK)
 
-    apply([found], kept_out=no_vault)
+    apply([found], kept_out=no_vault, clock=CLOCK)
 
     assert MemoryStore().entries("user") == ["Lives in Bangalore"]
     assert archive.held() == []
@@ -190,6 +195,6 @@ def test_repeating_a_refused_archived_update_never_deletes_the_original() -> Non
         SAID,
     )
 
-    assert apply([found, found], kept_out=no_vault) == ["refused", "refused"]
+    assert apply([found, found], kept_out=no_vault, clock=CLOCK) == ["refused", "refused"]
 
     assert [each.line.text for each in archive.held()] == ["Lives in Pune."]

@@ -158,3 +158,23 @@ export function chatWaiting(replies: readonly (readonly CardPart[])[]): {
   }
   return { newest, singles, groups };
 }
+
+/** How the user has moved a chat's light: their aim and how many aims they have made, the same two
+ * as the chat's newest waiting thing arrived, and the group they picked with the aim it found. */
+export interface LightMoves {
+  target: string | null;
+  aims: number;
+  arrival: { target: string | null; aims: number };
+  picked: { group: string; at: string | null; aims: number } | null;
+}
+
+export function lightOwner(
+  { newest, singles, groups }: ReturnType<typeof chatWaiting>,
+  { target, aims, arrival, picked }: LightMoves,
+): ChatWaiting | null {
+  if (picked && picked.at === target && picked.aims === aims && groups.includes(picked.group))
+    return { kind: "group", id: picked.group };
+  const aimedSince = target !== arrival.target || aims !== arrival.aims;
+  if (target && aimedSince && singles.includes(target)) return { kind: "card", id: target };
+  return newest;
+}

@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { chmod, copyFile, mkdir, mkdtemp, readdir, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, win32 } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { PlanName } from "../../shared/self-hosting";
@@ -146,7 +146,12 @@ async function installClaudeCode(file: string, version: string, ports: InstallPo
 async function installCodex(archive: string, scratch: string, ports: InstallPorts) {
   const unpacked = join(scratch, "unpacked");
   await mkdir(unpacked);
-  const untarred = await ports.run("tar", ["-xzf", archive, "-C", unpacked]);
+  // A PC's own tar: Git's GNU tar, first on a Path that holds Git's Unix tools, reads `C:\…` as
+  // another computer's.
+  const tar = ports.computer.startsWith("win32")
+    ? win32.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "tar.exe")
+    : "tar";
+  const untarred = await ports.run(tar, ["-xzf", archive, "-C", unpacked]);
   if (untarred !== 0) throw new Error(`tar exited ${String(untarred)}`);
   const program = (await readdir(unpacked)).find((entry) => entry.startsWith("codex-"));
   if (!program) throw new Error("the Codex archive held no program");

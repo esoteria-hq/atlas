@@ -1,6 +1,8 @@
 """A chat that sent a progress update, kept working and wrote its result as plain words is told
 once that nobody saw them, and sends the result; words it still ends on are sent for it, so a
-result is never lost (docs/adr/2026-11-07-an-undelivered-result-is-reminded-once.md)."""
+result is never lost (docs/adr/2026-11-07-an-undelivered-result-is-reminded-once.md,
+docs/adr/2026-11-16-a-woken-runs-words-reach-the-user-only-through-send-to-user.md,
+docs/adr/2026-11-11-a-chat-tells-every-update-and-never-narrates-a-wait.md)."""
 
 import json
 import time

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_KEYS } from "../../src/shared/keys";
 
-describe("the first run's Screen Recording row (P19)", () => {
+describe("the first run's Screen Recording row", () => {
   it("is not optional on a Mac, and says what the look is for in 24 words or fewer", async () => {
     Object.assign(globalThis, {
       window: { atlas: { platform: "darwin", keys: { now: () => DEFAULT_KEYS } } },

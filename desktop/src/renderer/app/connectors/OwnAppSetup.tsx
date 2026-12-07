@@ -112,6 +112,7 @@ export function OwnAppSetup({
   );
 }
 
+/** The own app's steps, folded: for a user Google's cap on an unverified app turns away. */
 export function OwnAppInstead({ c, app }: { c: Connector; app: OwnClientApp }) {
   return (
     <details className="text-meta text-ink-2">

@@ -197,8 +197,10 @@ def set_status(learning: Learned, status: Status) -> None:
 
 def forget_holding(forgotten: Callable[[str], bool], learnings: Collection[str]) -> None:
     """Take out of every daily file each learning whose words or the words it was learned from
-    are `forgotten`, and the `learnings` named: the user's Forget. Only the memory writer calls
-    it, under its lock. Raises OSError when a file can't be rewritten."""
+    are `forgotten`, and the `learnings` named: the user's Forget. A learning that stays has each
+    `forgotten` field of where it came from emptied (who said it, a subject, a window's title); a
+    line that can't be read stays. Only the memory writer calls it, under its lock. Raises
+    OSError when a file can't be rewritten."""
     for on in days():
         path = paths.daily_file(on)
         lines = records(path.read_text(encoding="utf-8"))

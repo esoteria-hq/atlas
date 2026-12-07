@@ -2,9 +2,9 @@
 
 import json
 import sqlite3
-import time
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Any, cast
 
 from atlas import config
@@ -49,6 +49,8 @@ def reserve(
     connection: str,
     operation: str,
     minimum_units: int = 1,
+    *,
+    clock: Callable[[], datetime],
 ) -> tuple[tuple[allowances.ExecutionAllowance, str], config.ResearchRate, int]:
     rate, bound = config.research_rate(provider, operation)
     if bound < minimum_units:
@@ -56,7 +58,7 @@ def reserve(
     scope = allowances.execution_allowance.get()
     task = scope.task_id if scope else None
     root = allowances.root_task(database, task).id if task else None
-    now = time.time()  # noqa: TID251 - written before the clock rule
+    now = clock().timestamp()
     with transaction(database):
         used = database.execute(
             "SELECT COALESCE(SUM(COALESCE(r.provider_units,r.unit_bound)),0) "
@@ -86,7 +88,9 @@ def reserve(
         else:
             try:
                 reservation = allowances.reserve(
-                    bound * rate.usd_per_unit, profile=database, kind="paid_tool"
+                    bound * rate.usd_per_unit,
+                    profile=allowances.of_profile(database, clock),
+                    kind="paid_tool",
                 )
             except allowances.AllowanceExceeded as error:
                 refused = error

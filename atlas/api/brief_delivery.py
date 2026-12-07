@@ -5,7 +5,7 @@ import json
 import logging
 import sqlite3
 from collections.abc import Callable
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from functools import partial
 
 from atlas import config
@@ -38,10 +38,16 @@ MORNING_WINDOW = 7200
 # How close to its meeting a pre-meeting brief the queue keeps out is retried before it is stuck.
 LAST_CALL = 300
 # How long before its meeting the one pre-meeting brief is written (at once for a meeting accepted
-# later).
-AHEAD = 3600
+# later), by the user's lead. The day before is only a first meeting's (`FIRST_AHEAD`); a daily
+# meeting briefed a day ahead would be briefed before the one ahead of it had happened.
+AHEAD: dict[config.BriefLead, int] = {
+    "15_minutes": 900,
+    "30_minutes": 1800,
+    "60_minutes": 3600,
+    "day_before": 3600,
+}
 # How long before a first meeting with someone from outside the user's company its one brief is
-# written; a meeting that met before keeps `AHEAD`.
+# written when the user's lead is the day before; a meeting that met before keeps `AHEAD`.
 FIRST_AHEAD = 86400
 # Seconds between the delivery loop's passes.
 PASS_EVERY = 0.5
@@ -215,15 +221,13 @@ def premeetings(
     routine = routines.find(database, "brief:pre")
     if routine is None or not routine.enabled or routine.deleted:
         return
+    lead = config.brief_pre_lead()
     for meeting in current:
         remaining = (meeting.start - now).total_seconds()
-        if not meeting.accepted or meeting.all_day or not 0 < remaining <= FIRST_AHEAD:
+        if not 0 < remaining <= FIRST_AHEAD:
             continue
-        if brief_notes.leaves_out(database, "pre", meeting.attendees):
-            continue
-        if briefs.newest_pre(database, meeting.id):
-            continue
-        if remaining > AHEAD and not _first_outside(database, meeting):
+        due = pre_brief_at(database, meeting, lead)
+        if due is None or now < due:
             continue
         revision = database.execute(
             ("SELECT COUNT(*) FROM briefs WHERE kind='pre' AND meeting_id=? AND stale=1"),
@@ -251,6 +255,22 @@ def premeetings(
                 reject(agent, database, "pre", now, occurrence, str(error), meeting.id)
 
 
+def pre_brief_at(
+    database: sqlite3.Connection, meeting: Meeting, lead: config.BriefLead
+) -> datetime | None:
+    """When the one pre-meeting brief of `meeting` is written at the user's `lead`, as the brief
+    loop writes it and Routines' Coming up shows it (`routine_upcoming`); None for a meeting that
+    gets none: one not accepted, all-day, left out by the user's switch, or already briefed."""
+    if not meeting.accepted or meeting.all_day:
+        return None
+    if brief_notes.leaves_out(database, "pre", meeting.attendees):
+        return None
+    if briefs.newest_pre(database, meeting.id):
+        return None
+    first = lead == "day_before" and _first_outside(database, meeting)
+    return meeting.start - timedelta(seconds=FIRST_AHEAD if first else AHEAD[lead])
+
+
 def _first_outside(database: sqlite3.Connection, meeting: Meeting) -> bool:
     own = rep_addresses(database)
     if not any(outside(address, own) for address in meeting.attendees):
@@ -276,7 +296,7 @@ def morning(agent: Agent, database: sqlite3.Connection, now: datetime) -> None:
     if zone is None or routine is None or not routine.enabled or routine.deleted:
         return
     local = now.astimezone(zone)
-    slot = datetime.combine(local.date(), time.fromisoformat(config.brief_morning_time()), zone)
+    slot = morning_slot(local.date(), zone)
     key, since = "day:" + local.date().isoformat(), (now - slot).total_seconds()
     if since < 0:
         briefs.await_slot(database, key, slot.isoformat())
@@ -290,6 +310,12 @@ def morning(agent: Agent, database: sqlite3.Connection, now: datetime) -> None:
     except (ValueError, OSError) as error:
         if "queue is full" not in str(error):
             reject(agent, database, "morning", now, key, str(error))
+
+
+def morning_slot(day: date, zone: tzinfo) -> datetime:
+    """When the morning brief of the user's `day` is due: every day, weekends too, at their
+    morning time in `zone`."""
+    return datetime.combine(day, time.fromisoformat(config.brief_morning_time()), zone)
 
 
 def _missed_morning(

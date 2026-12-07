@@ -159,7 +159,7 @@ def test_checking_a_subagent_shows_its_recent_steps(fake_openai: FakeOpenAI, rpc
 def test_a_running_subagent_is_steered_without_starting_again(
     fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(delegation, "READ_WITHIN_SECONDS", 0.2)
+    monkeypatch.setattr(delegation, "READ_WITHIN_SECONDS", 0)
     cut = Hold()
     fake_openai.reply(_start("Compare Acme's renewals.", "first"), when=_parent)
     fake_openai.reply("On it.", when=_parent)
@@ -400,7 +400,7 @@ def _calls(body: Json) -> dict[str, Json]:
 def test_a_chat_stored_with_the_old_subagent_tools_steers_resumes_and_replays_as_named_now(
     fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(delegation, "READ_WITHIN_SECONDS", 0.2)
+    monkeypatch.setattr(delegation, "READ_WITHIN_SECONDS", 0)
     cut = Hold()
     started = {"subagent_type": "executor", "description": "Renewals"}
     first = {**started, "prompt": "Compare Acme's renewals."}

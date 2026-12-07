@@ -29,7 +29,7 @@ def sheets_answer(drive: DriveBox, request: httpx.Request, path: str) -> httpx.R
     titles: list[Json] = [{"properties": {"title": title}} for title in found.sheets]
     if titles and found.charts:
         titles[0]["charts"] = [{"chartId": n} for n in range(1, found.charts + 1)]
-    return httpx.Response(200, json={"sheets": titles})
+    return httpx.Response(200, json={"properties": {"title": found.name}, "sheets": titles})
 
 
 def not_found() -> httpx.Response:

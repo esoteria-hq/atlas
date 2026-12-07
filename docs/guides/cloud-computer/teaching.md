@@ -11,7 +11,7 @@ Demonstrations: the recording of the task's display, its page log, Finish and De
   publishes `demo.mp4` with `session.json` (times, page log) to `~/teach-sessions/teach-<UTC>-<uuid>/`
   in the home folder, its path in the answer's `session`; Delete (Discard) removes both. Its start
   gives the task to the user, and every answer says who holds the task (`control`), so the engine
-  hears it at once (`.scratch/state-machines/issues/14-cloud-computer-state.md`). Disconnect,
+  hears it at once. Disconnect,
   a control change and task deletion end the recording without resuming it. One still
   recording when the service stops, or found so at its start after a crash, is dropped
   (`cancelled`, its video gone); that drop, and a

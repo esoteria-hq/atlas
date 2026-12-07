@@ -107,6 +107,7 @@ def test_a_line_moved_in_from_the_users_email_names_that_email_as_its_source(
         "title": "Re: Pricing",
         "to": "Priya Shah",
         "channel": None,
+        "computer": None,
     }
     [fact] = files["business"]["lines"]
     assert (fact["text"], fact["source"]) == ("Pricing is $50 a seat", the_users_email)

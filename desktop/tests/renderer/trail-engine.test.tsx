@@ -11,6 +11,7 @@ import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
 import { wireRecord } from "./fake-trail-engine";
 import { openMainWindow, railTo, searchTo, actOf } from "./open-main-window";
+import { engineDoes } from "./open-session";
 import { row as rolodexRow, seconds } from "./rolodex-week";
 
 const DANA = rolodexRow("Dana Kim", "dana@keelmarine.com", {
@@ -353,6 +354,39 @@ describe("What Atlas did, from the engine", () => {
     );
   });
 
+  it("keeps a row raised through the visit however often the Trail is read again", async () => {
+    const engine = new FakeEngine();
+    engine.pages.follows = ["trail"];
+    engine.trail.records = records();
+    const { user } = await openTrail(engine);
+    const unseen = /^Emailed Priya Shah: Pilot terms, new$/;
+    await within(list()).findByRole("button", { name: unseen });
+
+    for (const person of ["Sam", "Lee"]) {
+      engine.trail.records = [
+        wireRecord({
+          id: `card:${person}`,
+          kind: "did",
+          at: now() - HOUR / 2,
+          text: `Emailed ${person}: Renewal`,
+          origin: "email_draft",
+          out: true,
+          by: { kind: "yes", name: null },
+          seen: true,
+        }),
+        ...engine.trail.records,
+      ];
+      engine.pages.changed(["trail"]);
+      await within(list()).findByRole("button", { name: new RegExp(`^Emailed ${person}`) });
+      await engineDoes(() => undefined);
+      expect(within(list()).getByRole("button", { name: unseen })).toBeInTheDocument();
+    }
+    expect(engine.trail.read).toEqual([]);
+
+    await railTo(user, "Home");
+    await waitFor(() => expect(engine.trail.read).toEqual(["card:pilot"]));
+  });
+
   it("the arrows walk into, through and out of a raised run of unseen rows", async () => {
     const engine = new FakeEngine();
     engine.trail.records = records();
@@ -480,7 +514,7 @@ describe("What Atlas did, from the engine", () => {
     expect(row).not.toHaveTextContent("$");
   });
 
-  it("the sidebar's What Atlas did and ⌥⌘I open the page, with no side panel (issue 76)", async () => {
+  it("the sidebar's What Atlas did and ⌥⌘I open the page, with no side panel", async () => {
     const engine = new FakeEngine();
     engine.trail.records = records();
     const { user } = await openMainWindow({ engine });
@@ -563,7 +597,7 @@ describe("What Atlas did, from the engine", () => {
     expect(await screen.findByText(/^Done today:/)).toHaveTextContent("Done today: 5");
   });
 
-  it("says what Atlas watches at Routines' foot: a connected app it reads, never nothing", async () => {
+  it("Routines names the apps routines can read: a connected app Atlas reads, never nothing", async () => {
     const engine = new FakeEngine();
     const google = (product: string, state: SourceHealth["state"]): SourceHealth => ({
       connection_id: "google",
@@ -591,23 +625,13 @@ describe("What Atlas did, from the engine", () => {
       });
     const { user } = await openMainWindow({ engine });
     await railTo(user, "Routines");
-
-    const line = await screen.findByText(/^Watching Google: Gmail and Calendar/);
-    expect(line).toBeVisible();
-    expect(screen.queryByText(/No sources are being monitored/)).toBeNull();
-    expect(line).not.toHaveTextContent(/routines? on/);
+    const reads = await screen.findByRole("region", { name: "What routines can read" });
+    expect(await within(reads).findByText("Gmail")).toBeVisible();
+    expect(within(reads).getByText("Calendar")).toBeVisible();
+    expect(within(reads).queryByText("Contacts")).toBeNull();
+    expect(within(reads).queryByText("Drive")).toBeNull();
+    expect(within(reads).queryByText("No apps connected yet.")).toBeNull();
     expect(document.querySelector("main .bg-done")).toBeNull();
-  });
-
-  it("on Routines, says nothing when Atlas watches no app (R49)", async () => {
-    const engine = new FakeEngine();
-    engine.handlers["source.list"] = (_params, { answer }) =>
-      answer({ catalogue: [], connections: [] });
-    const { user } = await openMainWindow({ engine });
-    await railTo(user, "Routines");
-    await screen.findByRole("heading", { level: 1, name: "Routines" });
-    await waitFor(() => expect(engine.calls).toContain("source.list"));
-    expect(screen.queryByText(/Not watching/)).toBeNull();
   });
 
   it("the doors hold this month's rows the engine's tally counts, read back to the 1st", async () => {
@@ -625,7 +649,7 @@ describe("What Atlas did, from the engine", () => {
       }),
     ];
     engine.trail.pageSize = 2;
-    engine.tally = {
+    engine.money.tally = {
       month: "this",
       figures: [
         { book: "grow", amount_cents: 4_000_000, currency: "USD", basis: "Acme pilot", how: "" },
@@ -673,7 +697,7 @@ describe("What Atlas did, from the engine", () => {
         },
       }),
     ];
-    engine.tally = { month: "this", figures: [], answers: 1 };
+    engine.money.tally = { month: "this", figures: [], answers: 1 };
     const { user } = await openTrail(engine);
 
     const answers = await screen.findByRole("button", { name: /^\d+ answers?$/ });

@@ -1,6 +1,6 @@
--- A meeting's write-up in parts (.scratch/brand-v5/spec.md, Meetings): read from the finished
--- write-up and its transcript by one model call, kept beside the write-up's Markdown. A reading
--- that failed is kept as failed, so it isn't asked again; its write-up shows as words.
+-- A meeting's write-up in parts: read from the finished write-up and its transcript by one model
+-- call, kept beside the write-up's Markdown. A reading that failed is kept as failed, so it isn't
+-- asked again; its write-up shows as words.
 CREATE TABLE write_up_parts (
     write_up_id TEXT PRIMARY KEY REFERENCES briefs (id) ON DELETE CASCADE,
     state TEXT NOT NULL CHECK (state IN ('ready', 'failed')),

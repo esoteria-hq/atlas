@@ -126,6 +126,7 @@ def main(argv: list[str]) -> int:
     args.log.parent.mkdir(parents=True, exist_ok=True)
     if refused := _go_down_together():
         _say(args.log, refused)
+    # Under pythonw the program gets a hidden console, which every program it starts then shares.
     hidden = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
     while True:
         _rotate(args.log)
