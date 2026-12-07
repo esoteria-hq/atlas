@@ -697,13 +697,13 @@ On Windows, `conformance/windows_app_driving.py` (run by `run.py`) does the same
 `windows-app-fixture/`, a WinForms app it builds with `dotnet build`, whose window opens without
 activating at the bottom of the z-order and shows the long text's first visible line in a label, so
 scrolling is read from the app itself. Posted keys and clicks land after the reply, so their effects
-are read back for up to 2 s. A second window of the fixture's, on a thread of its own, stops
-answering for 4.5 s on cue: an `app-screenshot`, an `app-state` and an `app-click` on it each answer
-`automation_failed` by about 3.25 s, the app's next request answers `app_not_responding` at once
-while a second copy of the fixture still answers, and the app answers normally within 2 s of the
-window, the snapshot taken before the stalled `app-state` still works, and the stalled click never
-lands. Stopped for 2.6 s, the window's `app-state` answers in time, `truncated`, with a snapshot
-later requests use. It also checks
+are read back for up to 2 s. Through `conformance/windows_stuck_app.py`, a second window of the
+fixture's, on a thread of its own, stops answering for 4.5 s on cue: an `app-screenshot`, an
+`app-state` and an `app-click` on it each answer `automation_failed` by about 3.25 s, the app's
+next request answers `app_not_responding` at once while a second copy of the fixture still answers,
+and the app answers normally within 2 s of the window, the snapshot taken before the stalled
+`app-state` still works, and the stalled click never lands. Stopped for 2.6 s, the window's
+`app-state` answers in time, `truncated`, with a snapshot later requests use. It also checks
 `modifiers_unsupported`, and through
 `conformance/windows_app_launch.py` launches and closes Notepad with `app-resolve`, by the name the Start menu shows (checking that `app-resolve` and `app-list`
 name it so) and by its executable. It launches Calculator by `calc.exe`, brings it to the front,

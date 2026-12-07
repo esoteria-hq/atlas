@@ -1,9 +1,9 @@
 """Drive an app in the background with the Windows helper's app-* commands, as ../contract.md says.
 
 The app is windows-app-fixture/, built here with the .NET SDK: a window behind every other that
-never activates; `window-text` reads it too (`windows_window_text.py`), and apps are launched
-by `windows_app_launch.py`. In CI, `insert-text` then types into a Notepad of its own in front
-(`windows_insert.py`).
+never activates; `window-text` reads it too (`windows_window_text.py`), its second window stops
+answering on cue (`windows_stuck_app.py`), and apps are launched by `windows_app_launch.py`. In
+CI, `insert-text` then types into a Notepad of its own in front (`windows_insert.py`).
 Without the .NET SDK the checks say so and skip the fixture. Posted keys and clicks land after the
 helper answers, so their effects are read back until they show, for up to two seconds.
 """
@@ -27,9 +27,11 @@ from typing import IO, Any, cast
 
 import windows_app_launch
 import windows_insert
+import windows_stuck_app
 import windows_window_text
 from mac_app_driving import CANVAS, REPLY_SECONDS, Report, find, jpeg_size, middle
 from windows_app_launch import NOTEPAD, eventually
+from windows_stuck_app import REQUEST_SECONDS
 
 HERE = Path(__file__).resolve().parent
 FIXTURE = HERE / "windows-app-fixture" / "AtlasAppFixture.csproj"
@@ -43,13 +45,6 @@ AX_PRESS = {"ok": True, "via": "ax_press"}
 UNICODE_TEXT = "a\u2014\u00e9\u00fc\u5317\u4eac\U0001f600"
 # subprocess.CREATE_NO_WINDOW, which Python defines on Windows alone.
 CREATE_NO_WINDOW = 0x08000000
-# The time an app-* request's waits on the app share, as ../contract.md sets it.
-REQUEST_SECONDS = 3
-# Past the helper's 3.25 s, under the 5 s after which Windows draws a ghost window over a hung one.
-STALL_SECONDS = 4.5
-SHORT_STALL_SECONDS = 2.6
-AUTOMATION_FAILED = {"ok": False, "error": "automation_failed"}
-NOT_RESPONDING = {"ok": False, "error": "app_not_responding"}
 
 
 def lines_of(stream: IO[bytes]) -> queue.Queue[bytes]:
@@ -227,6 +222,22 @@ class fixture:
         found, self.activated = self.activated, []
         return found
 
+    @contextlib.contextmanager
+    def copy(self) -> Generator[int]:
+        process = subprocess.Popen([self.exe], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        try:
+            lines = lines_of(cast(IO[bytes], process.stdout))
+            give_up = time.monotonic() + STARTS_SECONDS
+            while lines.get(timeout=max(0.0, give_up - time.monotonic())).strip() != b"ready":
+                pass
+            yield process.pid
+        finally:
+            cast(IO[bytes], process.stdin).close()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+
     def __exit__(self, *_: object) -> None:
         cast(IO[bytes], self.process.stdin).close()
         try:
@@ -301,7 +312,7 @@ def drive(session: Session, report: Report, pid: int) -> None:
     picture(session, report, target)
     refusals(session, report, pid, target, state)
     windows_window_text.window_text_cap(session, report, pid, target)
-    stuck_window(session, report, pid, target)
+    windows_stuck_app.stuck_window(session, report, cast(fixture, session.watch), pid, target)
     after = session.ask({"cmd": "frontmost"})
     report.check(
         "the app stayed in the background throughout",
@@ -553,134 +564,6 @@ def patient_typing(session: Session, report: Report, pid: int, target: dict[str,
         and seconds < REQUEST_SECONDS + 1
         and value == "late",
         {"reply": typed, "seconds": round(seconds, 2), "value": value},
-    )
-
-
-def stalled(
-    session: Session,
-    request: dict[str, Any],
-    then: dict[str, Any],
-    elsewhere: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    cast(fixture, session.watch).begin(f"stall {round(STALL_SECONDS * 1000)}")
-    began = time.monotonic()
-    reply = session.ask(request)
-    seconds = time.monotonic() - began
-    next_began = time.monotonic()
-    next_reply = session.ask(then)
-    next_seconds = time.monotonic() - next_began
-    other = session.ask(elsewhere) if elsewhere else {"ok": True}
-    time.sleep(max(0.0, began + STALL_SECONDS - time.monotonic()))
-    woken = eventually(lambda: session.ask(then), lambda reply: reply.get("ok") is True)
-    return {
-        "reply": reply,
-        "seconds": round(seconds, 2),
-        "next": {key: next_reply.get(key) for key in ("ok", "error")},
-        "next_seconds": round(next_seconds, 2),
-        "another_app": {key: other.get(key) for key in ("ok", "error")},
-        "once_it_answers": {key: woken.get(key) for key in ("ok", "error")},
-    }
-
-
-def answered_in_time(result: dict[str, Any]) -> bool:
-    return (
-        result["reply"] == AUTOMATION_FAILED
-        and REQUEST_SECONDS - 0.5 <= result["seconds"] < REQUEST_SECONDS + 1
-        and result["next"] == NOT_RESPONDING
-        and result["next_seconds"] < 1
-        and result["another_app"]["ok"] is True
-        and result["once_it_answers"]["ok"] is True
-    )
-
-
-@contextlib.contextmanager
-def another_copy(exe: str) -> Generator[int]:
-    process = subprocess.Popen([exe], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-    try:
-        lines = lines_of(cast(IO[bytes], process.stdout))
-        give_up = time.monotonic() + STARTS_SECONDS
-        while lines.get(timeout=max(0.0, give_up - time.monotonic())).strip() != b"ready":
-            pass
-        yield process.pid
-    finally:
-        cast(IO[bytes], process.stdin).close()
-        try:
-            process.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            process.kill()
-
-
-def stuck_window(session: Session, report: Report, pid: int, target: dict[str, Any]) -> None:
-    watch = cast(fixture, session.watch)
-    watch.begin("stuck")
-    windows = session.ask({"cmd": "app-state", "pid": pid}).get("windows", [])
-    shown = [each for each in windows if each.get("title") == "Atlas stuck fixture"]
-    if not report.check("the fixture's stuck window shows", len(shown) == 1, windows):
-        return
-    stuck = {"pid": pid, "window": shown[0]["id"]}
-    with another_copy(watch.exe) as other:
-        shot = stalled(
-            session,
-            {"cmd": "app-screenshot", **stuck},
-            {"cmd": "app-state", **target},
-            {"cmd": "app-state", "pid": other},
-        )
-    report.check(
-        "app-screenshot of a window whose app stops answering answers automation_failed within "
-        "4 s, the app's next request app_not_responding at once while another app still answers, "
-        "and the app answers again once its window does",
-        answered_in_time(shot),
-        shot,
-    )
-    state = session.ask({"cmd": "app-state", **stuck})
-    label = find(state, "Text", title="Stuck clicks 0")
-    if not report.check(
-        "app-state reads the stuck window while it answers", "id" in label, state.get("elements")
-    ):
-        return
-    after = {"cmd": "app-screenshot", **target}
-    read = stalled(session, {"cmd": "app-state", **stuck}, after)
-    report.check(
-        "app-state of a window whose app stops answering answers automation_failed within 4 s, "
-        "and the app's next request app_not_responding at once until it answers again",
-        answered_in_time(read),
-        read,
-    )
-    aimed = {"snapshot": state["snapshot"], "element": label["id"]}
-    moved = session.ask({"cmd": "app-move", **stuck, **aimed})
-    report.check(
-        "an app-state that returns after its request answered leaves the snapshot before it",
-        moved == EVENTS,
-        moved,
-    )
-    click = stalled(session, {"cmd": "app-click", **stuck, **middle(label)}, after)
-    report.check(
-        "app-click on a window whose app stops answering answers automation_failed within 4 s, "
-        "and the app's next request app_not_responding at once until it answers again",
-        answered_in_time(click),
-        click,
-    )
-    label_after = find(session.ask({"cmd": "app-state", **stuck}), "Text")
-    report.check(
-        "an app-click that returns after its request answered never clicks",
-        label_after.get("title") == "Stuck clicks 0",
-        label_after,
-    )
-    watch.begin(f"stall {round(SHORT_STALL_SECONDS * 1000)}")
-    began = time.monotonic()
-    short = session.ask({"cmd": "app-state", **stuck})
-    seconds = time.monotonic() - began
-    used = session.ask(
-        {"cmd": "app-move", **stuck, "snapshot": short.get("snapshot"), "element": 0}
-    )
-    report.check(
-        "app-state of a window that answers again just before its 3 s run out answers in time, "
-        "truncated, with a snapshot a later request uses",
-        short.get("ok") is True
-        and short.get("truncated") is True
-        and seconds < REQUEST_SECONDS + 0.25
-        and used == EVENTS,
-        {"seconds": round(seconds, 2), "reply": short, "move": used},
     )
 
 
