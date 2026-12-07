@@ -147,7 +147,7 @@ def test_history_read_while_a_forget_swaps_its_rewritten_repo_in_reads_the_new_o
     def swapping_mid_read(folder: Path, *args: str) -> str:
         if args[0] == "log" and not swapped:
             swapped.append("forget")
-            forget(lines=[], pages=[TOM], why="the user asked")
+            forget(lines=[], pages=[TOM], why="the user asked", today=TODAY)
             raise subprocess.CalledProcessError(128, ["git", *args])
         return real(folder, *args)
 
