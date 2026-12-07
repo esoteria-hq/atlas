@@ -10,6 +10,7 @@ import os
 import plistlib
 import shlex
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -25,6 +26,8 @@ from tests.scripts.install_harness import (
 )
 from tests.waits import HANG_GUARD
 
+SYNC = "uv sync --locked --no-dev --extra claude --no-binary-package claude-agent-sdk --color never"
+
 
 def test_a_first_install_sets_up_a_self_hosted_profile_and_starts_its_engine(
     tmp_path: Path,
@@ -39,7 +42,9 @@ def test_a_first_install_sets_up_a_self_hosted_profile_and_starts_its_engine(
     assert git(linux.install_dir / "code", "rev-parse", "HEAD") == git(
         linux.source, "rev-parse", "HEAD"
     )
-    assert "uv sync --locked --no-dev --extra claude" in linux.log()
+    assert SYNC in linux.log(), (
+        "the Agent SDK is built from its source, without the Claude Code its wheel carries"
+    )
     assert f"atlas setup --address http://127.0.0.1:8700 ATLAS_HOME={linux.atlas_home}" in (
         linux.log()
     )
@@ -48,6 +53,73 @@ def test_a_first_install_sets_up_a_self_hosted_profile_and_starts_its_engine(
     assert "systemctl --user enable atlas.service" in linux.log()
     assert "systemctl --user restart atlas.service" in linux.log()
     assert any("Settings › Model" in line for line in installed.stdout.splitlines())
+
+
+UV_SAYS = [
+    "Downloading cpython-3.12.13-linux-x86_64-gnu (download) (31.0MiB)",
+    " Downloaded cpython-3.12.13-linux-x86_64-gnu (download)",
+    "Resolved 120 packages in 1ms",
+    "Downloading numpy (5.2MiB)",
+    "Downloading onnxruntime (29.6MiB)",
+    "Downloading tiny (512.0KiB)",
+    " Downloaded numpy",
+    " Downloaded tiny",
+    " Downloaded onnxruntime",
+    "Prepared 96 packages in 10.48s",
+]
+MB_SO_FAR = [
+    "progress\tpackages\t32",
+    "progress\tpackages\t37",
+    "progress\tpackages\t38",
+    "progress\tpackages\t69",
+]
+
+
+def _install_while_uv_says(tmp_path: Path, said: str, **env: str) -> tuple[Computer, list[str]]:
+    linux = computer(tmp_path)
+    (tmp_path / "uv-says").write_text(said)
+    linux.env.update(UV_SAYS=str(tmp_path / "uv-says"), **env)
+    installed = linux.install("--from", str(linux.source), "--machine")
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    lines = installed.stdout.splitlines()
+    packages = lines.index(next(line for line in lines if line.startswith("step\tpackages\t")))
+    return linux, lines[packages + 1 : packages + 1 + len(MB_SO_FAR)]
+
+
+def test_the_packages_step_says_how_many_mb_it_has_downloaded_as_each_download_ends(
+    tmp_path: Path,
+) -> None:
+    linux, progress = _install_while_uv_says(tmp_path, "\n".join(UV_SAYS) + "\n")
+
+    assert progress == MB_SO_FAR
+    log = (linux.install_dir / "install.log").read_text()
+    assert "\n".join(UV_SAYS) in log, "uv's own lines go to install.log, as before"
+    assert "uv saw what it said in install.log while it ran" in linux.log(), (
+        "each line is handled as uv says it, not once uv ends"
+    )
+
+
+def test_the_mb_count_still_reads_uv_when_the_users_terminal_forces_colour(
+    tmp_path: Path,
+) -> None:
+    linux, progress = _install_while_uv_says(tmp_path, "\n".join(UV_SAYS) + "\n", FORCE_COLOR="1")
+
+    assert progress == MB_SO_FAR
+    assert "\x1b[" not in (linux.install_dir / "install.log").read_text()
+
+
+def test_uvs_last_line_reaches_install_log_without_a_newline(tmp_path: Path) -> None:
+    linux, _ = _install_while_uv_says(tmp_path, "\n".join(UV_SAYS))
+
+    assert f"{UV_SAYS[-1]}\n" in (linux.install_dir / "install.log").read_text()
+
+
+def test_the_locked_agent_sdk_has_a_source_download_to_build_from() -> None:
+    # The installer builds claude-agent-sdk from source (--no-binary-package), so a release
+    # with wheels only would stop every first install at "couldn't install Atlas's packages".
+    lock = tomllib.loads((Path(__file__).parents[2] / "uv.lock").read_text())
+    (sdk,) = [each for each in lock["package"] if each["name"] == "claude-agent-sdk"]
+    assert "sdist" in sdk, f"claude-agent-sdk {sdk['version']} has no source download in uv.lock"
 
 
 def test_the_linux_unit_runs_atlas_serve_on_loopback_and_restarts_it(tmp_path: Path) -> None:
@@ -92,6 +164,10 @@ def test_the_mac_launch_agent_runs_atlas_serve_at_login_and_keeps_it_alive(
     assert agent["RunAtLoad"] is True and agent["KeepAlive"] is True
     assert f"launchctl bootstrap gui/{os.getuid()} {plist_path}" in mac.log()
     assert not any(line.startswith("systemctl") for line in mac.log())
+    assert not any(line.startswith("launchctl bootout") for line in mac.log())
+    assert "Boot-out failed" not in (mac.install_dir / "install.log").read_text(), (
+        "a first install boots out no service launchd doesn't have"
+    )
 
 
 def test_running_it_again_updates_the_code_and_keeps_the_data(tmp_path: Path) -> None:
@@ -110,7 +186,7 @@ def test_running_it_again_updates_the_code_and_keeps_the_data(tmp_path: Path) ->
     assert [line for line in linux.log() if line.startswith("atlas setup")] == [
         f"atlas setup --address http://127.0.0.1:8722 ATLAS_HOME={linux.atlas_home}"
     ]
-    assert linux.log().count("uv sync --locked --no-dev --extra claude") == 2
+    assert linux.log().count(SYNC) == 2
     assert linux.log().count("systemctl --user restart atlas.service") == 2
     assert shlex.split(unit_lines(linux)["ExecStart"][0])[-1] == "8722"
 

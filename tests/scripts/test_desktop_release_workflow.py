@@ -47,6 +47,7 @@ def test_the_desktop_release_builds_only_a_tag_on_main() -> None:
     assert jobs["windows-engine"]["with"] == {
         "ref": source["with"]["ref"],
         "expected_commit": "${{ needs.builds.outputs.commit }}",
+        "install_only": True,
     }
 
 
@@ -293,19 +294,34 @@ def test_an_arm_pcs_release_is_built_and_checked_on_an_arm_pc_and_published() ->
     assert "win32-arm64" in release["jobs"]["promote"]["env"]["TARGETS"].split(",")
 
 
-def test_every_build_but_an_arm_pcs_runs_the_desktops_suite_the_x64_pcs_included() -> None:
-    # A PC's release can't ship with the desktop's tests failing on Windows; the x64 PC's build of
-    # the same commit runs them for the ARM PC's, whose runner is too slow for them.
+def test_the_release_checks_types_and_leaves_the_tests_to_the_merge_queue_on_every_computer() -> (
+    None
+):
+    # The tag is on main, whose merge queue ran the desktop's suite on Linux, a Mac and a PC for
+    # the same commit; the release packages, signs and checks what it packaged.
     release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
     steps = cast(list[dict[str, Any]], release["jobs"]["build"]["steps"])
-    [checks] = [s for s in steps if s.get("name") == "Check types and run the tests"]
+    [checks] = [s for s in steps if s.get("name") == "Check types"]
+    ci = yaml.safe_load((WORKFLOWS / "ci.yml").read_text())["jobs"]
 
     assert "if" not in checks
-    assert [line.strip() for line in checks["run"].splitlines()] == [
-        "bun run --cwd desktop typecheck",
-        'if [ "${{ matrix.os }}" != windows-11-arm ]; then bun run --cwd desktop test; fi',
-    ]
-    assert {"os": "windows-latest", "platform": "win32", "arch": "x64"} in _builds()
+    assert checks["run"] == "bun run --cwd desktop typecheck"
+    assert not any("desktop test" in step.get("run", "") for step in steps)
+    assert ci["mac-desktop"]["uses"] == "./.github/workflows/mac-desktop.yml"
+    assert ci["windows-desktop"]["uses"] == "./.github/workflows/windows-desktop.yml"
+
+
+def test_the_release_installs_the_engine_on_each_pc_and_leaves_its_tests_to_the_prs() -> None:
+    release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
+    engine = yaml.safe_load((WORKFLOWS / "windows-engine.yml").read_text())
+    steps = cast(list[dict[str, Any]], engine["jobs"]["engine"]["steps"])
+    [tests] = [s for s in steps if s.get("name") == "engine tests that hold on Windows"]
+    [install] = [s for s in steps if str(s.get("name", "")).startswith("install.ps1 installs")]
+
+    assert release["jobs"]["windows-engine"]["with"]["install_only"] is True
+    assert engine[True]["workflow_call"]["inputs"]["install_only"]["default"] is False
+    assert tests["if"] == "${{ !inputs.install_only }}"
+    assert "install_only" not in install["if"]
 
 
 def test_windows_signatures_are_checked_only_when_its_stamp_says_signed() -> None:

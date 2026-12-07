@@ -22,6 +22,7 @@ PROOFS = {
     "mac-commands": {"box": "mac-commands / box"},
     "native-helpers": {"mac": "native-helpers / mac", "windows": "native-helpers / windows"},
     "windows-desktop": {"tests": "windows-desktop / tests"},
+    "mac-desktop": {"tests": "mac-desktop / tests"},
 }
 
 
@@ -96,6 +97,7 @@ def test_conformance_exports_the_test_outcome_and_checked_out_commit() -> None:
     mac = workflow("mac-commands")
     helpers = workflow("helpers")
     windows_desktop = workflow("windows-desktop")
+    mac_desktop = workflow("mac-desktop")
     cases = (
         (cloud, "service", "scripts/check cloud-computer --shard=${{ matrix.shard }}/3"),
         (cloud, "conformance", "infra/cloud-computer/conformance/in-docker.sh --system"),
@@ -118,6 +120,7 @@ def test_conformance_exports_the_test_outcome_and_checked_out_commit() -> None:
             "desktop/native/conformance/windows-shortcuts/AtlasShortcutChecks.csproj",
         ),
         (windows_desktop, "tests", "bun run test"),
+        (mac_desktop, "tests", "bun run test"),
     )
     for spec, job, command in cases:
         steps = cast(list[dict[str, Any]], spec["jobs"][job]["steps"])
@@ -142,7 +145,9 @@ def test_conformance_exports_the_test_outcome_and_checked_out_commit() -> None:
             assert call[name]["value"] == "${{ jobs." + job + ".outputs." + name + " }}"
 
 
-@pytest.mark.parametrize("unreached", ["cloud-computer", "mac-commands", "windows-desktop"])
+@pytest.mark.parametrize(
+    "unreached", ["cloud-computer", "mac-commands", "windows-desktop", "mac-desktop"]
+)
 def test_a_suite_the_change_does_not_reach_needs_no_proof(
     successful: dict[str, Any], unreached: str
 ) -> None:

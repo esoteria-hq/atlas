@@ -40,6 +40,12 @@ export function rowStates(setUp: SetUp): RowState[] {
   );
 }
 
+export function downloadedWords(setUp: SetUp): string | undefined {
+  return setUp.phase === "running" && setUp.downloaded !== undefined
+    ? `${setUp.downloaded} MB downloaded`
+    : undefined;
+}
+
 export interface Failure {
   readonly says: string;
   readonly appleTools?: true;
