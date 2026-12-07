@@ -73,7 +73,7 @@ Each account's permission level and how a call finds its account, Auto Review (w
   Auto Review, in the user's own work outside Compose; anything else keeps its card. Never reads, search,
   a page fetched apart from the browser (`WebFetch`), memory,
   Atlas's own notes, drafts, a card the user decides, or a Subagent started or steered (`Task`,
-  `MessageSubagent`: each action the Subagent then takes is checked on its own,
+  `MessageSubagent`: each action the Subagent then takes goes through the same decision it would in the chat,
   `docs/adr/2026-12-07-a-subagents-start-and-new-direction-go-without-auto-review.md`). Every checked tool takes the retry
   fields (`request_approval`, `block_reason`), added in `added_fields.offered_parameters` and stripped before
   the handler (`ToolContext.dispatched` carries the call and whether it asks). The reviewer is the

@@ -23,9 +23,12 @@ needed their permission at all.
   Subagent at all (`subagent_types`). The reviewer never trusted the Task's prompt: a Subagent's
   reviews read the user's own chat (`auto_review_runs`, `auto_review_excerpt`). So checking the
   start added a second look at intent that the actions get anyway.
-- **The reviewer prompt stays whole** (`docs/guides/harness/auto-review.md`). It already allowed a
-  start by default, because "a subagent's later concrete actions remain inside Atlas's per-action
-  Auto Review loop". Its lines on a Subagent's start no longer come up.
+- **The reviewer prompt stays whole** (`atlas/harness/auto_review_prompt.txt`, edited only to swap
+  a name, as `docs/guides/harness/auto-review.md` says). It already allowed a start by default,
+  because "a subagent's later concrete actions remain inside Atlas's per-action Auto Review loop".
+  Its lines on a Subagent's start no longer come up. The reviewer's answer form
+  (`atlas/harness/auto_review_answer.py`), which names a Subagent's launch or steer prompt, stays
+  as it is for the same reason.
 - **Other agents work the same way.** Hermes gates a child's dangerous commands, not its
   `delegate_task`. Claude Code doesn't gate its Task tool.
 
