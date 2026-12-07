@@ -167,12 +167,12 @@ def _publish(
         return tool_error(moment.why)
     stuck_reason = args.get("stuck_reason")
     estimate = card_shapes.estimate(args.get("estimate"))
-    refused = _card_refusal(args, context, card.task_id, evidence, estimate)
-    if refused:
-        return tool_error(refused)
     source = "\n".join(
         [*evidence, execution_cards.given_words(context.database, context.session_id)]
     )
+    refused = _card_refusal(args, context, card.task_id, source, estimate)
+    if refused:
+        return tool_error(refused)
     title = card_headings.checked(args["title"], source)
     if title is not None and card_headings.holds_a_place(title):
         return tool_error(
@@ -347,7 +347,7 @@ def _card_refusal(
     args: JsonObject,
     context: ToolContext,
     card_id: str,
-    evidence: list[str],
+    source: str,
     estimate: card_estimates.Estimate | None,
 ) -> str | None:
     stuck_reason = args.get("stuck_reason")
@@ -402,15 +402,6 @@ def _card_refusal(
             "This work reaches an open deal, so it is worth that deal: leave out estimate, "
             "which is only for work with no deal behind it."
         )
-    source = "\n".join(
-        [
-            *evidence,
-            execution_cards.given_words(context.database, context.session_id),
-            f"${estimate.amount_cents / 100:,.2f}"
-            if estimate and estimate.currency == "USD"
-            else "",
-        ]
-    )
     your_move = args.get("your_move")
     words = [
         str(args["text"]),
@@ -419,7 +410,11 @@ def _card_refusal(
     ]
     if estimate is not None:
         words += [estimate.basis, estimate.how, estimate.source]
-    if card_headings.unwritten_dollars("\n".join(words), source):
+    unwritten = card_headings.unwritten_dollars("\n".join(words), source)
+    if unwritten and estimate is not None and estimate.currency == "USD":
+        guessed = f"${estimate.amount_cents / 100:,.2f}"
+        unwritten = card_headings.unwritten_dollars("\n".join(unwritten), guessed)
+    if unwritten:
         return (
             "The text names a dollar figure no evidence in this work writes as money; state only "
             "figures the sources write as an amount (with $, USD, a money label such as Amount "

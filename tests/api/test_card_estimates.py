@@ -4,6 +4,7 @@ arithmetic and sources), which never counts toward the Month line, What Atlas di
 routine's worth; work that reaches an open deal is worth that deal, so an estimate on it is
 refused."""
 
+import functools
 import json
 import uuid
 from contextlib import closing
@@ -171,6 +172,41 @@ def test_a_figure_in_mail_the_work_read_vouches_only_where_the_mail_writes_it_as
         [refused] = refusals(fake_openai)
         assert "dollar figure" in refused
         assert card["communication"] == RESULT["text"]
+
+
+@pytest.mark.parametrize("estimate", [None, ESTIMATE])
+def test_a_publish_reads_what_its_work_read_once_for_its_words_and_its_heading(
+    rpc: Rpc,
+    fake_openai: FakeOpenAI,
+    fake_google: FakeGoogle,
+    monkeypatch: pytest.MonkeyPatch,
+    estimate: JsonObject | None,
+) -> None:
+    body = "Budget: 48000 for the renewal.\n" + "Notes from the call. " * 20_000
+    fake_google.mailbox(ACCOUNT).add(Mail("t1", "Sam <sam@globex.com>", "Renewal", text=body))
+    said = {**RESULT, "title": "Globex's $48k renewal", "text": "Globex's renewal is $48k."}
+    if estimate is not None:
+        said = {**said, "text": "Globex could be a $40,000 deal.", "estimate": estimate}
+        said["evidence"] = EVIDENCE
+    fake_openai.reply(ToolCall("ReadEmailThread", {"account": ACCOUNT, "thread_id": "t1"}))
+    fake_openai.reply(ToolCall("PublishResultCard", said))
+    read = card_headings._read.__wrapped__  # pyright: ignore[reportPrivateUsage]
+    laid_out: list[str] = []
+
+    @functools.lru_cache(maxsize=2)
+    def counted(source: str) -> tuple[str, set[float]]:
+        laid_out.append(source)
+        return read(source)
+
+    monkeypatch.setattr(card_headings, "_read", counted)
+
+    card = settled(rpc, routine_run(rpc))
+
+    assert refusals(fake_openai) == []
+    assert card["communication"] == said["text"]
+    assert card["title"] == said["title"]
+    mail = [source for source in laid_out if "Notes from the call." in source]
+    assert len(mail) == 1, f"what the work read was laid out {len(mail)} times"
 
 
 def _notion_amount(name: str) -> JsonObject:
