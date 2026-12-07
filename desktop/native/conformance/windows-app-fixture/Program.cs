@@ -108,11 +108,12 @@ internal sealed class Fixture : Form
 
 // The first native insertion completes after the helper's send timeout: confirmation must read
 // the original effect, never send the insertion again. The first whole value is taken at once,
-// then answers nothing for 1.2 s, as an app's first drawing of a script it hasn't drawn yet (the
-// non-ASCII text's CJK and emoji) took up to 1.1 s on CI's runners: confirmation must wait for
-// the app's answer.
+// then answers nothing for 1.2 s, as an app's first drawing of a script it hasn't drawn yet can:
+// confirmation must wait for the app's answer. The Unanswered value is taken and then answers
+// nothing for 4 s: confirmation must give up within its own deadline.
 internal sealed class DelayedEdit : TextBox
 {
+    public const string Unanswered = "never answered";
     private bool delayed;
     private bool drawn;
 
@@ -123,8 +124,10 @@ internal sealed class DelayedEdit : TextBox
             delayed = true;
             Thread.Sleep(650);
         }
+        var written = message.Msg == 0x000C ? Marshal.PtrToStringUni(message.LParam) : null;
         base.WndProc(ref message);
-        if (message.Msg == 0x000C && !drawn)
+        if (written == Unanswered) Thread.Sleep(4000);
+        else if (written is not null && !drawn)
         {
             drawn = true;
             Thread.Sleep(1200);

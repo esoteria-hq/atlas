@@ -39,6 +39,11 @@ AX = {"ok": True, "via": "ax"}
 AX_PRESS = {"ok": True, "via": "ax_press"}
 # Each kind of text Atlas types: punctuation, accents, CJK and an emoji (two UTF-16 units).
 UNICODE_TEXT = "a\u2014\u00e9\u00fc\u5317\u4eac\U0001f600"
+# The value the fixture's field takes and then answers nothing for 4 s (DelayedEdit.Unanswered).
+UNANSWERED = "never answered"
+# How long a Win32 edit box's write and its read back take in all, and a margin for the request.
+WRITE_SECONDS = 2.0
+REQUEST_SECONDS = 0.4
 # subprocess.CREATE_NO_WINDOW, which Python defines on Windows alone.
 CREATE_NO_WINDOW = 0x08000000
 
@@ -283,6 +288,7 @@ def drive(session: Session, report: Report, pid: int) -> None:
     target = {"pid": pid, "window": window["id"]}
     typing(session, report, pid, target, {"snapshot": state["snapshot"]}, field, secret)
     unicode_typing(session, report, pid, target)
+    unanswered_write(session, report, pid, target)
     text_selection(session, report, pid, target)
     clicks(session, report, pid, target)
     values_and_scrolling(session, report, pid, target)
@@ -386,6 +392,23 @@ def unicode_typing(session: Session, report: Report, pid: int, target: dict[str,
         "app-type writes non-ASCII text as it was sent",
         typed == AX and value == UNICODE_TEXT * 2,
         {"reply": typed, "value": value},
+    )
+
+
+def unanswered_write(session: Session, report: Report, pid: int, target: dict[str, Any]) -> None:
+    state = session.ask({"cmd": "app-state", "pid": pid})
+    aimed = {
+        "snapshot": state.get("snapshot"),
+        "element": find(state, "Edit", title="Type here").get("id"),
+    }
+    began = time.monotonic()
+    reply = session.ask({"cmd": "app-set-value", **target, **aimed, "value": UNANSWERED})
+    seconds = time.monotonic() - began
+    report.check(
+        "app-set-value gives up on an app that never answers within its deadline",
+        reply == {"ok": False, "error": "not_confirmed"}
+        and seconds < WRITE_SECONDS + REQUEST_SECONDS,
+        {"reply": reply, "seconds": round(seconds, 2)},
     )
 
 
