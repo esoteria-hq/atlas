@@ -24,6 +24,12 @@ async def ask(asking: Asking, request: ModelRequest, task: Task) -> ModelReply:
     """The reply, its usage recorded under `task`. Raises ModelError when the call fails."""
     reply = await asking.transport.reply(request)
     record_usage(
-        asking.database, None, task=task, model=reply.model, usage=reply.usage, now=asking.now
+        asking.database,
+        None,
+        task=task,
+        model=reply.model,
+        usage=reply.usage,
+        now=asking.now,
+        call_id=reply.call_id,
     )
     return reply

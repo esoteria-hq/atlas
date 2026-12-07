@@ -99,7 +99,8 @@ class OutputSchema:
 @dataclass(frozen=True)
 class ModelRequest:
     """One call: the history as stored, the function tools the model may call (none: no
-    `tools` is sent), and the JSON its text must be (none: free text)."""
+    `tools` is sent), the JSON its text must be (none: free text), and whether it is a call of the
+    run's own (`runs_own`) or a side call."""
 
     instructions: str
     history: Sequence[Message]
@@ -110,7 +111,7 @@ class ModelRequest:
 
     picture: Picture | None = None
     cache_scope: str = field(kw_only=True)
-    runs_own: bool = field(default=False, kw_only=True)
+    runs_own: bool = field(kw_only=True)
     # An API with no way to forbid calls (Kimi's) gets a wrap-up call without its tools.
     calls_allowed: bool = field(default=True, kw_only=True)
     recorded_tool_outputs: Mapping[str, str] = field(default_factory=dict[str, str], kw_only=True)
@@ -151,21 +152,37 @@ class ReasoningThought:
     text: str
 
 
+@dataclass(frozen=True)
+class CallTraced:
+    """The call is traced as `call_id` (`store.traces`), which a correction that cuts it short
+    names."""
+
+    call_id: str
+
+
 type StreamPart = (
-    TextDelta | ReasoningStarted | ReasoningThought | ReasoningDone | ToolCallDone | ModelReply
+    CallTraced
+    | TextDelta
+    | ReasoningStarted
+    | ReasoningThought
+    | ReasoningDone
+    | ToolCallDone
+    | ModelReply
 )
 
 
 @dataclass(frozen=True)
 class ModelReply:
     """The finished reply of `model`: its text, the encrypted reasoning items to store with it,
-    the function calls it made, in order, and its usage."""
+    the function calls it made, in order, its usage, and the traced call that made it (`call_id`,
+    which recording its usage names; None when nothing traced it)."""
 
     model: str
     text: str
     reasoning_items: list[JsonObject] = field(default_factory=list[JsonObject])
     tool_calls: list[ToolCall] = field(default_factory=list[ToolCall])
     usage: Usage = Usage()
+    call_id: str | None = None
 
     def message(self) -> Message:
         """The reply as the assistant message stored and sent back with the history."""
@@ -309,12 +326,7 @@ class OpenAITransport:
             api = self._api
             logger.error("no model key on the server: %s is missing for %s", api.key_name, api.name)
             raise no_key(self._database, api)
-        tokens = input_tokens(request)
-        if tokens > self.usable_tokens(request.answer_tokens, REASONING_HEADROOM_TOKENS):
-            raise InputTooLarge(
-                "This input is too large for Atlas's model request budget. "
-                "Provide a smaller instruction or move source material into readable parts."
-            )
+        tokens = self._fitting(request)
         body = self.responses_body(request)
         policy = config.execution_policy()
         limits = self._limits(policy)
@@ -331,6 +343,8 @@ class OpenAITransport:
         try:
             traced = self._begun(body, request)
             sent = True
+            if traced is not None:
+                yield CallTraced(traced.id)
             async with asyncio.timeout_at(begin_by := limits.begin_by()):
                 events = await self._client.responses.create(**body, stream=True, timeout=read)
             watch = watched(events, limits, begin_by=begin_by, on_event=heard)
@@ -374,7 +388,7 @@ class OpenAITransport:
                             actual = usage.cost_usd if response.usage is not None else None
                             allowances.settle(reservation, actual)
                             reply, ending = replace(reply, usage=usage), "answered"
-                            yield reply
+                            yield replace(reply, call_id=traced.id if traced else None)
                             return
                         case _:
                             pass
@@ -424,6 +438,16 @@ class OpenAITransport:
             )
         except allowances.AllowanceExceeded as error:
             raise ModelError(str(error)) from error
+
+    def _fitting(self, request: ModelRequest) -> int:
+        """The input tokens `request` sends; InputTooLarge past what a call may carry."""
+        tokens = input_tokens(request)
+        if tokens > self.usable_tokens(request.answer_tokens, REASONING_HEADROOM_TOKENS):
+            raise InputTooLarge(
+                "This input is too large for Atlas's model request budget. "
+                "Provide a smaller instruction or move source material into readable parts."
+            )
+        return tokens
 
     def _limits(self, policy: config.ExecutionPolicy) -> Limits:
         return Limits.of(

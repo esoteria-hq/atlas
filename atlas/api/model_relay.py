@@ -42,7 +42,7 @@ from atlas.harness.openai_transport import (
 )
 from atlas.harness.relay_model import RelayModel
 from atlas.model_relay_route import MESSAGES_SUFFIX, PREFIX, SUFFIX
-from atlas.store import allowances, coding_job_tokens, traced_call, traces
+from atlas.store import allowances, coding_job_tokens, traces
 from atlas.store.coding_job_tokens import Holder
 from atlas.store.usage import Usage, record_usage
 
@@ -258,9 +258,14 @@ class _Relay:
         return self._clock().timestamp()
 
     def recorded(self, model: str, usage: Usage, traced: traces.Begun | None) -> None:
-        traced_call.last.set(traced.id if traced else None)
         record_usage(
-            self._database, None, task="coding_job", model=model, usage=usage, now=self.now()
+            self._database,
+            None,
+            task="coding_job",
+            model=model,
+            usage=usage,
+            now=self.now(),
+            call_id=traced.id if traced else None,
         )
 
 

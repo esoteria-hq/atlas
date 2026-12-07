@@ -108,6 +108,7 @@ async def rewrite(
         _ANSWER_TOKENS,
         output=_format(fields),
         cache_scope="draft_revising",
+        runs_own=False,
     )
     try:
         answer: object = json.loads((await ask(asking, request, "draft_revising")).text)

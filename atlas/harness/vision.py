@@ -70,6 +70,7 @@ class Looker:
             _ANSWER_TOKENS,
             picture=shown,
             cache_scope="vision",
+            runs_own=False,
         )
         try:
             reply = await self._transport.reply(request)
@@ -82,6 +83,7 @@ class Looker:
                 task="vision",
                 model=reply.model,
                 usage=reply.usage,
+                call_id=reply.call_id,
                 now=self._clock().timestamp(),
             )
         return reply.text

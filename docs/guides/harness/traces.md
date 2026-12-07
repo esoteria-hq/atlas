@@ -70,8 +70,8 @@ Run records, Traces of every model and tool call and how long they are kept, des
   (`trace_spans._usage_buckets`); a call recorded with more reasoning than output (a provider
   counting them apart, or a Gemini call recorded before its thinking counted as output) sends its
   answer bucket as 0, never negative, with a WARNING each time it is built. `record_usage` labels
-  the call it records (`traced_call.last`: the kind and stored reply), so side calls show under
-  the run they served. `atlas trace show <run>` prints a run call by call
+  the call it records (`call_id`, the `ModelReply.call_id` its transport traced: the kind and
+  stored reply), so side calls show under the run they served. `atlas trace show <run>` prints a run call by call
   (`atlas/trace_view.py`). A paid call that isn't a model's reply is traced the same way by
   `store/paid_calls.py`, with its kind and cost: a picture GenerateImage made (`image`, under its
   run, so `atlas trace show` lists it with its cost beside the run's model calls) and a voice
@@ -168,8 +168,9 @@ Run records, Traces of every model and tool call and how long they are kept, des
   `length`, of its own calls, not a side call's; `tool_failure`, a result that says it failed
   included; `stopped`; `corrected`, a call of its own the user's correction cut short in a run
   they didn't stop; `stalled`, `budget`). A traced call records as it begins whether it is its
-  run's own (`ModelRequest.runs_own`, set by the loop alone) and, once a correction cut it,
-  `redirected` (`traces.redirected`, as the run takes the correction); a call cut by a Stop, a
+  run's own (`ModelRequest.runs_own`, which every request sets and only the loop's sets true) and,
+  once a correction cut it, `redirected` (`traces.redirected`, as the run takes the correction,
+  naming the call by the id its stream's `CallTraced` gave); a call cut by a Stop, a
   time limit or the engine stopping is only `cut`. The user's thumbs on its reply mark the run that
   answered (`reply.rate`: 1 up, 0 down, off with None). Each mark goes to Langfuse as a score on
   the run's trace, a changed one replacing it. `atlas trace list --failed` is the failing runs,
