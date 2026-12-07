@@ -40,7 +40,10 @@ function socketOrigin(server: string): string | null {
   try {
     const url = new URL(server);
     if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    return `${url.protocol === "https:" ? "wss:" : "ws:"}//${url.host}`;
+    const scheme = url.protocol === "https:" ? "wss:" : "ws:";
+    // A CSP source can't name an IPv6 address, so an engine at one is allowed by its scheme alone.
+    if (url.hostname.startsWith("[")) return scheme;
+    return `${scheme}//${url.host}`;
   } catch {
     return null;
   }
