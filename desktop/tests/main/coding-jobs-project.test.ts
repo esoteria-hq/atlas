@@ -360,7 +360,6 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       writeFileSync(left, "");
       const old = new Date(Date.now() - 60_000);
       utimesSync(left, old, old);
-      utimesSync(usersOwn, old, old);
 
       reopen();
       reopen();

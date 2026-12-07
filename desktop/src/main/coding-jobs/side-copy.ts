@@ -175,24 +175,29 @@ const LEFT_LOCK_MS = 5_000;
 /** A ref named in capitals at the top of a git folder or a worktree's own (`HEAD`, `ORIG_HEAD`). */
 const TOP_REF_LOCK = /^[A-Z][A-Z_]*\.lock$/;
 
-/** Notes the ref locks in the project's git folder as a job's turn starts; what it returns, run
- * once nothing of the job runs, removes each lock the turn left: `packed-refs.lock`, a branch's or
- * tag's in `refs`, or a `HEAD.lock` (gc's reflog expiry takes every worktree's), which would keep
- * the user's git from packing refs, deleting a branch or committing. A lock there before the turn
- * is the user's git's and stays; one that appeared during it is removed once it is
- * `LEFT_LOCK_MS` old and unchanged. */
-export function locksLeft(common: string): () => Promise<void> {
-  const before = refLocks(common);
-  return async () => {
-    const made = [...refLocks(common)].filter(([place, at]) => before.get(place)?.id !== at.id);
-    const youngest = Math.max(0, ...made.map(([, at]) => at.mtimeMs));
-    const wait = Math.min(LEFT_LOCK_MS, youngest + LEFT_LOCK_MS - Date.now());
-    if (made.length > 0 && wait > 0) await new Promise((done) => setTimeout(done, wait));
-    for (const [place, at] of made) {
-      if (lockAt(place)?.id === at.id) rmSync(place, { force: true });
-    }
-  };
+/** The ref locks in the project's git folder now, each place's `Lock.id`: what a job's record keeps
+ * as its turn starts (`TurnLocks`). */
+export function refLocksNow(common: string): TurnLocks {
+  return Object.fromEntries([...refLocks(common)].map(([place, at]) => [place, at.id]));
 }
+
+/** Removes each ref lock a job's turn left, run once nothing of the job runs: `packed-refs.lock`, a
+ * branch's or tag's in `refs`, or a `HEAD.lock` (gc's reflog expiry takes every worktree's), which
+ * would keep the user's git from packing refs, deleting a branch or committing. A lock among
+ * `before` (`refLocksNow` as the turn started) is the user's git's and stays; one that appeared
+ * since is removed once it is `LEFT_LOCK_MS` old and unchanged. Running again ends the same. */
+export async function clearLocksLeft(common: string, before: TurnLocks): Promise<void> {
+  const made = [...refLocks(common)].filter(([place, at]) => before[place] !== at.id);
+  const youngest = Math.max(0, ...made.map(([, at]) => at.mtimeMs));
+  const wait = Math.min(LEFT_LOCK_MS, youngest + LEFT_LOCK_MS - Date.now());
+  if (made.length > 0 && wait > 0) await new Promise((done) => setTimeout(done, wait));
+  for (const [place, at] of made) {
+    if (lockAt(place)?.id === at.id) rmSync(place, { force: true });
+  }
+}
+
+/** Each ref lock's place in the project's git folder, and its `Lock.id`. */
+export type TurnLocks = Record<string, string>;
 
 interface Lock {
   /** The file's inode and when it was last written: another lock at the same place differs. */

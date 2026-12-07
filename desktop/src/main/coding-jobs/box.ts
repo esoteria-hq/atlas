@@ -227,7 +227,7 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
  * checkout's or another worktree's `index` made, or of C's `config`, which the job's git never
  * takes: one left would keep the user's git from staging or changing settings, and git holds
  * `index.lock` through the editor in `git commit -a`, so no sweep after the turn could tell a left
- * one from the user's at work, as it does a ref lock (`locksLeft`). No
+ * one from the user's at work, as it does a ref lock (`clearLocksLeft`). No
  * link is made anywhere in C: git outside the box appends a reflog through one, so a link to a file
  * of the user's would write it (the app also clears any after each turn, `clearLinks`). The user's
  * checkout is written by nothing. Denied first whatever an earlier rule allowed (a project in a

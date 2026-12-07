@@ -81,10 +81,11 @@ import { makeRepository } from "./clone";
 import {
   chooseSideCopy,
   clearLinks,
-  locksLeft,
+  clearLocksLeft,
   makeSideCopy,
   projectGit,
   publishSideCopy,
+  refLocksNow,
 } from "./side-copy";
 import { fromRepository, newest, openCodeEntries } from "./transcript";
 import {
@@ -308,6 +309,19 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     letIn();
   };
 
+  /** Removes the ref locks the job's turn left in its project (`turn_locks`), then forgets the
+   * turn's, unless a later turn noted its own meanwhile. Running again ends the same. */
+  const clearTurnLocks = async (kept: Kept) => {
+    const before = kept.turn_locks;
+    if (!kept.project || !before) return;
+    await clearLocksLeft(kept.project.common, before);
+    const now = live.get(kept.job_id)?.kept ?? read(kept.job_id);
+    if (now && JSON.stringify(now.turn_locks) === JSON.stringify(before)) {
+      delete now.turn_locks;
+      keep(now);
+    }
+  };
+
   const keepMessages = (jobId: string, messages: Record<string, unknown>[]) => {
     if (messages.length === 0) return;
     const lines = messages.map((message) => JSON.stringify(message)).join("\n");
@@ -463,7 +477,10 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       });
     }
     for (let ask = first; ;) {
-      const clearLocks = kept.project ? locksLeft(kept.project.common) : null;
+      if (kept.project) {
+        kept.turn_locks = refLocksNow(kept.project.common);
+        keep(kept);
+      }
       const outcome =
         kept.agent === "atlas"
           ? await served(turns, kept, state, binary, take(kept, ask))
@@ -471,7 +488,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       // What its turn left working outside its process group ends with the turn.
       await strays?.stop(placesOf(kept.job_id));
       if (kept.project) clearLinks(kept.project);
-      await clearLocks?.();
+      await clearTurnLocks(kept);
       kept.branch = await endedOn(run, kept, folderOf(kept.job_id));
       const commits = await commitsOf(kept, kept.branch);
       const ended = state.halted === null ? outcome : { ...outcome, ...HALTS[state.halted] };
@@ -559,9 +576,16 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
   if (existsSync(root)) {
     for (const name of readdirSync(root)) {
       const kept = read(name);
-      if (!kept || kept.end) continue;
-      if (kept.project) clearLinks(kept.project);
-      finish(kept, { state: "failed", error: QUIT }, false);
+      if (!kept) continue;
+      if (!kept.end) {
+        if (kept.project) clearLinks(kept.project);
+        finish(kept, { state: "failed", error: QUIT }, false);
+      }
+      clearTurnLocks(kept).catch((error: unknown) => {
+        console.warn(
+          `[coding-jobs] ${name}: clearing the ref locks it left failed: ${String(error)}`,
+        );
+      });
     }
   }
 
