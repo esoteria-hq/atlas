@@ -24,6 +24,9 @@ class TaskControls:
         if held != holder:
             self._held[task_id] = (holder, epoch + 1)
 
+    def wipe(self, task_id: str | None) -> None:
+        self._held.pop(task_id, None)
+
     def state(self, task_id: str | None) -> dict[str, Any]:
         """`task_id`'s control state, as the service answers it (`ControlState`)."""
         holder, epoch = self._held.get(task_id, (self.default, 0))

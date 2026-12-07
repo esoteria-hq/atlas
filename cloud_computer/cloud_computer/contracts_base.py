@@ -65,6 +65,17 @@ class ControlState(Contract):
     epoch: int
 
 
+def _not_shown(shown: bool) -> bool:
+    return not shown
+
+
+class ScreenControl(ControlState):
+    """Who holds the task's mouse and keyboard, and on the user's own computer whether its Chrome
+    is shown in a window now: left out once the user closed it, and always on a cloud computer."""
+
+    shown: bool = Field(default=False, exclude_if=_not_shown)
+
+
 class SessionRequest(Contract):
     """Who is asking: the engine's session and what started its run."""
 

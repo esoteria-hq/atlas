@@ -551,9 +551,9 @@ it("with Atlas's Chrome, the meeting's Screen draws nothing and says its window 
 
   const computer = within(await screen.findByRole("complementary", { name: "Screen" }));
   await waitFor(() =>
-    expect(computer.getByText(/Atlas's browser is open in its own/)).toBeVisible(),
+    expect(computer.getByText(/You have Atlas's browser, in its own window/)).toBeVisible(),
   );
-  expect(screen.getByText(/^Show Atlas's browser to sign in/)).toBeVisible();
+  expect(screen.getByText(/^Press Take over to open Atlas's browser and sign in/)).toBeVisible();
   expect(drawn).toHaveLength(0);
   expect(engine.calls).not.toContain("screen.open");
 });

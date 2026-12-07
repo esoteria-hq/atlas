@@ -31,6 +31,18 @@ def named() -> None:
     name_cloud_computer()
 
 
+def test_show_on_a_cloud_computer_is_refused_and_asks_it_nothing(
+    rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    session = rpc.call("session.create")["session_id"]
+
+    with pytest.raises(RpcError) as refused:
+        rpc.call("screen.show", {"session_id": session})
+
+    assert "Screen" in refused.value.message
+    assert fake_cloud_computer.requests == []
+
+
 def computer_updates(rpc: Rpc, count: int) -> list[Json]:
     found: list[Json] = []
 

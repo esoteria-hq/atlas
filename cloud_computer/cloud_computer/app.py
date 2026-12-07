@@ -15,7 +15,7 @@ from cloud_computer.activity import Activity
 from cloud_computer.answer_hiding import hide_held_fills
 from cloud_computer.browser import BrowserRefusal, NotAllowed
 from cloud_computer.browser_downloads import recover_downloads
-from cloud_computer.browser_errors import BrowserSurface
+from cloud_computer.browser_errors import TOOK_OVER, BrowserSurface
 from cloud_computer.browser_proxy import BrowserProxy
 from cloud_computer.browser_routes import add_browser_routes
 from cloud_computer.browsers import Browsers
@@ -56,7 +56,13 @@ from cloud_computer.feed_network import FeedNetwork
 from cloud_computer.feed_routes import add_feed_routes
 from cloud_computer.file_holds import FileHolds
 from cloud_computer.files import FileRefusal, NameTaken
-from cloud_computer.guard import BUSY, REP_HAS_CONTROL, add_guard, refusal_of
+from cloud_computer.guard import (
+    BUSY,
+    add_guard,
+    refusal_of,
+    refusal_while_the_user_holds,
+    took_over_while_acting,
+)
 from cloud_computer.idle_closing import ON_THIS_COMPUTER, IdleClosing
 from cloud_computer.idle_sleep_routes import add_idle_sleep_routes
 from cloud_computer.linkedin import LinkedInPace
@@ -67,7 +73,7 @@ from cloud_computer.rep_clock import RepClock
 from cloud_computer.rep_launch import open_for_rep
 from cloud_computer.repository_routes import add_repository_routes
 from cloud_computer.screen import ControlHeld, Tickets
-from cloud_computer.screen_routes import add_screen_routes
+from cloud_computer.screen_routes import add_screen_routes, hand_back_what_no_window_shows
 from cloud_computer.service import Service as _Service
 from cloud_computer.site_holds import SiteHolds
 from cloud_computer.storage import Storage
@@ -171,7 +177,7 @@ def create_app(
     app.add_middleware(NamesItsVersion)
     hide_held_fills(app, service.browsers.held_fill_values)
 
-    _error_handlers(app)
+    _error_handlers(app, service)
     _add_routes(app, service, storage, feed_network or FeedNetwork(), key_hash, release)
     add_tunnel_routes(app, proxy, key_hash)
     add_coding_routes(app, jobs)
@@ -247,6 +253,8 @@ def _lifespans(
 async def _lifespan(
     service: _Service, data_dir: Path, coding: CodingAgents
 ) -> AsyncGenerator[None]:
+    if service.this_computer:
+        await hand_back_what_no_window_shows(service)
     await asyncio.to_thread(drop_all_caches, data_dir)
     await asyncio.to_thread(recover_downloads, data_dir)
     await asyncio.to_thread(service.workspaces.empty_trash)
@@ -326,19 +334,23 @@ async def _launch_from_dock(service: _Service, task_id: str, app: DockApp) -> No
                 await service.computer.ready(display, app)
 
 
-def _error_handlers(app: FastAPI) -> None:
+def _error_handlers(app: FastAPI, service: _Service) -> None:
     @app.exception_handler(BrowserRefusal)
     async def refused(_: Request, error: BrowserRefusal) -> Response:
         refusal = (
             BrowserSurfaceRefusal(error=str(error))
             if isinstance(error, BrowserSurface)
+            else Refusal(error=took_over_while_acting(service))
+            if str(error) == TOOK_OVER
             else refusal_of(error)
         )
         return JSONResponse(refusal.model_dump(), status_code=error.status)
 
     @app.exception_handler(ControlHeld)
     async def control_held(_: Request, _error: ControlHeld) -> Response:
-        return JSONResponse(Refusal(error=REP_HAS_CONTROL).model_dump(), status_code=409)
+        return JSONResponse(
+            Refusal(error=refusal_while_the_user_holds(service)).model_dump(), status_code=409
+        )
 
     @app.exception_handler(FileRefusal)
     async def file_refused(_: Request, error: FileRefusal) -> Response:
@@ -360,7 +372,9 @@ def _parked_routes(app: FastAPI, service: _Service) -> None:
         """The user approved: send the parked page, taking a turn on the browser as a chat run
         would, and waiting while the user has control."""
         if service.control.holder == "rep":
-            return JSONResponse(Busy(error=REP_HAS_CONTROL).model_dump(), status_code=423)
+            return JSONResponse(
+                Busy(error=refusal_while_the_user_holds(service)).model_dump(), status_code=423
+            )
         asker = f"approval:{request.parked_id}"
         try:
             await service.turns.take(asker, "chat", run=False)

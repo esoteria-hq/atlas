@@ -17,6 +17,7 @@ from cloud_computer.contracts import (
     ControlState,
     HandBack,
     Refusal,
+    ScreenControl,
     ScreenTicket,
     ScreenTicketRequest,
     TaskSelection,
@@ -107,11 +108,34 @@ def _add_control_routes(app: FastAPI, service: ScreenService) -> None:
     """Who holds each task's mouse and keyboard, and the Take over and Hand back that move it."""
 
     @app.get("/screen/control")
-    def screen_control(task_id: str | None = None) -> ControlState:
+    def screen_control(task_id: str | None = None) -> ScreenControl:
         control = service.browsers.control(task_id)
-        return ControlState(holder=control.holder, epoch=control.epoch)
+        return ScreenControl(
+            holder=control.holder,
+            epoch=control.epoch,
+            shown=service.browsers.window_open(task_id),
+        )
 
     one_move_at_a_time: defaultdict[str | None, asyncio.Lock] = defaultdict(asyncio.Lock)
+
+    @app.post("/screen/show")
+    async def show(request: TaskSelection | None = None) -> Response:
+        """On the user's own computer, the task's Chrome in a window for the user to watch: Atlas
+        keeps holding it and working in it, and only Take over gives it to the user."""
+        task_id = request.task_id if request else None
+        if service.this_computer is None:
+            refusal = Refusal(error=SHOWN_ON_THE_SCREEN)
+            return JSONResponse(refusal.model_dump(), status_code=409)
+        async with one_move_at_a_time[task_id]:
+            service.this_computer.check_screen()
+            if service.browsers.keeps_what_atlas_typed(task_id):
+                refusal = Refusal(error=KEEPS_WHAT_ATLAS_TYPED)
+                return JSONResponse(refusal.model_dump(), status_code=409)
+            await service.browsers.show(task_id)
+            control = service.browsers.control(task_id)
+            return JSONResponse(
+                ControlState(holder=control.holder, epoch=control.epoch).model_dump()
+            )
 
     @app.post("/screen/take-over")
     async def take_over(request: TaskSelection | None = None) -> ControlState:
@@ -148,11 +172,12 @@ def _add_control_routes(app: FastAPI, service: ScreenService) -> None:
             return ControlState(holder=control.holder, epoch=control.epoch)
 
     async def hand_back_on_close(task_id: str | None, closed: Browser) -> None:
-        """The user closed `closed`'s window: Atlas holds the task again, unless a Take over since
-        shows it in another or a Hand back already gave it back."""
         async with one_move_at_a_time[task_id]:
             control = service.browsers.control(task_id)
-            if control.holder != "rep" or not service.browsers.showing(task_id, closed):
+            if not service.browsers.showing(task_id, closed):
+                return
+            if control.holder != "rep":
+                await service.browsers.hide(task_id)
                 return
             try:
                 await _handed_back(service, task_id, checked=False)
@@ -187,6 +212,8 @@ async def _kept_from_the_user(
     service: ScreenService, task_id: str | None, *, checked: bool
 ) -> None:
     if _window_closed_by_the_user(service, task_id):
+        if (closed := service.browsers.browser_of(task_id)) is not None:
+            await closed.managers.save(theirs=True)
         return
     async with service.browsers.select(task_id) as owner, owner.mutex:
         if _window_closed_by_the_user(service, task_id):
@@ -204,6 +231,20 @@ def _window_closed_by_the_user(service: ScreenService, task_id: str | None) -> b
     return service.this_computer is not None and service.browsers.window_closed(task_id)
 
 
+async def hand_back_what_no_window_shows(service: ScreenService) -> None:
+    await service.browsers.close_left_over()
+    for task_id in service.browsers.held_by_the_user_on_disk():
+        control = service.browsers.control(task_id)
+        control.hand_back_if_unchanged(control.epoch)
+        service.site_holds.hand_back(task_id)
+
+
+SHOWN_ON_THE_SCREEN = "This cloud computer is shown on the Screen in the app."
+KEEPS_WHAT_ATLAS_TYPED = (
+    "Atlas's browser can't be shown yet: its page holds something Atlas filled in that's waiting "
+    "for you, and opening the window reloads the page. Answer Atlas's card first. Take over "
+    "reloads it too: what Atlas filled in is dropped, and you do that step yourself."
+)
 UNCHECKED_ON_HAND_BACK = (
     "Atlas couldn't check the page before taking the browser back. You still have control; "
     "let the page finish loading, then hand it back again."

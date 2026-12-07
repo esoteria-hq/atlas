@@ -297,6 +297,7 @@ function ScreenKeys() {
   const state = useStore(screen.$screen);
   const holder = state.holder;
   const asked = waitsForRep(state, useNewestReply());
+  const words = placeWords(state.browser);
   return (
     <>
       {holder === "user" ? (
@@ -305,10 +306,27 @@ function ScreenKeys() {
           Hand back
         </Button>
       ) : (
-        <Button variant="yes" size="sm" onClick={() => void screen.takeOver(asked)}>
-          <Icon name="hand" size="xs" />
-          {placeWords(state.browser).takeOver}
-        </Button>
+        <>
+          {words.show && (
+            <Button
+              variant="quiet"
+              size="sm"
+              disabled={state.opening}
+              onClick={() => void screen.showBrowser()}
+            >
+              {words.show}
+            </Button>
+          )}
+          <Button
+            variant="yes"
+            size="sm"
+            disabled={state.opening}
+            onClick={() => void screen.takeOver(asked)}
+          >
+            <Icon name="hand" size="xs" />
+            {words.takeOver}
+          </Button>
+        </>
       )}
       <ScreenTeaching engine={engine} screen={screen} />
     </>

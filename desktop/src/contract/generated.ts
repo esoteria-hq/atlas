@@ -3542,6 +3542,13 @@ export interface ScreenTakeOverParams {
   task_id?: string | null;
 }
 
+/** The user asks to see Atlas's browser on their own computer, in `session_id`, to watch. */
+export interface ScreenShowParams {
+  request_key?: string | null;
+  session_id?: string | null;
+  task_id?: string | null;
+}
+
 export type ScreenStepEnding = "done" | "skipped" | "closed";
 
 /** Explicit Hand back resumes the session's selected waiting human-step task when requested. */
@@ -3587,6 +3594,11 @@ export interface ScreenEndingsResult {
 
 export interface ScreenStateParams {
   session_id: string;
+  /**
+   * The task the pane shows, whose window `shown` is read for; the chat's current task when left
+   * out or no longer the chat's.
+   */
+  task_id?: string | null;
 }
 
 export type ScreenHolder = "atlas" | "rep";
@@ -3607,6 +3619,11 @@ export interface ScreenStateResult {
   computer: ComputerUpdatePayload | null;
   holder: ScreenHolder;
   task_id: string | null;
+  /**
+   * Atlas's Chrome shows the chat's browser in a window now; false once the user closed it, and
+   * always on a cloud computer.
+   */
+  shown?: boolean;
   card_waiting: boolean;
   ask: string | null;
   browser?: BrowserPlace;
@@ -13743,6 +13760,13 @@ export interface RpcMethods {
    * when the profile has no cloud computer or it has no screen.
    */
   "screen.open": { params: ScreenOpenParams; result: ScreenOpenResult };
+  /**
+   * On a Self-hosted Atlas browsing in Atlas's Chrome, the chat's browser opens in its own window
+   * on the user's computer for them to watch: Atlas keeps holding it and working in it, and closing
+   * the window hides it again. Only screen.take_over gives it to the user. Refused (unavailable) on
+   * a cloud computer, whose Screen shows it, or where the computer has no screen.
+   */
+  "screen.show": { params: ScreenShowParams; result: ScreenControlResult };
   /**
    * A chat's Screen now, read by a window that opens the chat or reconnects: the cloud computer's
    * last update for it, whether the user holds it (Take over until Hand back) and for which task,

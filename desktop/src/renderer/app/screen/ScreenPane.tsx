@@ -86,7 +86,7 @@ export function ScreenBody({
           role="status"
           className="m-0 flex-none border-b border-hair-2 px-3.5 py-2 text-faint text-ink-3"
         >
-          {hiddenLine(state.holder, words, trouble)}
+          {hiddenLine(state, words, trouble)}
         </p>
       </div>
     );
@@ -125,9 +125,7 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
   const draws = drawsScreen(state);
   const { trouble, pasteNote } = useScreenDrawing(engine, screen, target, state.showing && draws);
   const words = placeWords(state.browser);
-  const status = draws
-    ? (trouble ?? pasteNote ?? state.text)
-    : hiddenLine(state.holder, words, trouble);
+  const status = draws ? (trouble ?? pasteNote ?? state.text) : hiddenLine(state, words, trouble);
   const tasks = useTasks({ sessionId: state.sessionId }).data?.tasks ?? [];
   const waiting = tasks.some(
     (t) =>
@@ -167,9 +165,26 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
               Hand back
             </Button>
           ) : (
-            <Button type="button" size="sm" onClick={() => void screen.takeOver(waiting)}>
-              {words.takeOver}
-            </Button>
+            <>
+              {words.show && (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={state.opening}
+                  onClick={() => void screen.showBrowser()}
+                >
+                  {words.show}
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                disabled={state.opening}
+                onClick={() => void screen.takeOver(waiting)}
+              >
+                {words.takeOver}
+              </Button>
+            </>
           )}
           <Button type="button" variant="ghost" size="sm" onClick={screen.close}>
             Close
@@ -187,6 +202,13 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
   );
 }
 
-function hiddenLine(holder: ScreenState["holder"], words: PlaceWords, trouble: string | null) {
-  return trouble ?? (holder === "user" ? words.userHolds : words.atlasHolds);
+function hiddenLine(
+  { holder, watching, opening }: Pick<ScreenState, "holder" | "watching" | "opening">,
+  words: PlaceWords,
+  trouble: string | null,
+) {
+  if (trouble) return trouble;
+  if (opening && words.opening) return words.opening;
+  if (holder === "user") return words.userHolds;
+  return (watching && words.watching) || words.atlasHolds;
 }

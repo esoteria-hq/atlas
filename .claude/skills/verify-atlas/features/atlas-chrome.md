@@ -15,13 +15,28 @@ key, WebSearch and WebFetch go through it.
   engine logs `a web search went through Atlas's Chrome: <n> results`.
 - `chrome-card`: an input that sends a form waits on its website card, as on the cloud computer.
 - `chrome-show`: the Screen draws no picture, says `Atlas's browser runs hidden on this computer.`
-  and offers `Show Atlas's browser`; pressed, a visible Chrome window opens on the same page,
-  with no Chrome warning bar ("unsupported command-line flag") above it, its tabs in a blue
-  tab group named `Atlas`, and the pane says `Atlas's browser is open in its own window. Atlas waits until you hand back.`;
-  `Hand back` closes it, and so does the user closing the window: on Linux and Windows that
-  Chrome exits; on a Mac the driver opens a tab in a minimised window and the service closes
-  that Chrome; either way no new window shows, and within a few seconds the pane says the browser runs hidden again (a Hand back with
-  the closed ending).
+  and offers `Show Atlas's browser` beside `Take over`. Show opens a visible Chrome window on the
+  same page once Atlas's step under way ends, with no Chrome warning bar ("unsupported
+  command-line flag") above it, its tabs in a blue tab group named `Atlas`; Atlas keeps holding
+  it and its steps go on there, minimised or not, and the pane says `Atlas's browser is open in
+  its own window for you to watch, and Atlas keeps working in it. To click or type there
+  yourself, press Take over first. The window closes once Atlas is done with it.` While the
+  window opens the pane says `Opening Atlas's browser…` with Show and Take over greyed. Show
+  while a send waits on its card is refused (`Atlas's browser can't be shown yet: …`) and the
+  send still goes once approved; another chat's steps go on while Show waits for a step under
+  way. Closing a watched window only hides it, with no hand-over, and the pane says the browser
+  runs hidden within a few seconds. A watched window closes within about a
+  minute of its run ending.
+- `chrome-take-over`: `Take over` (the pane's, or the main key of Atlas's sign-in card) gives
+  the user the window, the pane says `You have Atlas's browser, in its own window. Atlas waits
+  until you press Hand back.`, and a web step meanwhile is refused in words that say to press
+  Hand back in Atlas's browser pane. `Hand back` closes it, and so does the user closing the
+  window: on Linux and Windows that Chrome exits; on a Mac the driver opens a tab in a minimised
+  window and the service closes that Chrome; either way no new window shows, and within a few
+  seconds the pane says the browser runs hidden again (a Hand back with the closed ending).
+- `chrome-held-from-before`: a task the user still held when Atlas's Chrome's service stopped is
+  Atlas's again as it starts, and the engine ends the chat's hand-over within a second, the card
+  settled as Closed.
 - `chrome-entry`: a chat whose web step went through Atlas's Chrome names `Atlas's browser`
   beside its title, with no stage (never `Cloud computer · Awake`), and the side pane stays
   closed until the user opens it from there.
@@ -103,6 +118,13 @@ engine, service, Chrome and UI). There Chrome quits as its last window closes, a
 Windows, so closing every page over its debugging port is the user closing the window.
 `chrome-entry`, `chrome-show` and the closed window driven 2026-12-07 this way: runs
 `2026-12-07-10-00-15-35` (main) and `2026-12-07-10-25-45-34` (after).
+
+`chrome-show`, `chrome-take-over` and `chrome-held-from-before` driven 2026-12-08 the same way,
+with the scripted fixture's helper asked to open a page "slowly" (it waits 20 s on the page twice,
+reading it after each) so Show, the minimise (`xdotool windowminimize`) and Take over land while
+it works, and `pkill -9` of the service and its Chrome, then the service and `restart engine`,
+for the hold from before: runs `2026-12-07-19-27-50-35` (main) and `2026-12-07-19-43-20-35`
+(after).
 
 `chrome-gives-back` driven 2026-12-01 in the Tester's systemd container with Google
 Chrome, the app on run `2026-12-01-03-04-22-7647`; main kept 48 processes (4.1 GB summed RSS) and

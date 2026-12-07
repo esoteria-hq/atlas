@@ -232,6 +232,9 @@ async def _on_screen(connection: RpcConnection, params: SecureFormParams) -> Sec
     computer = _computer(connection)
     try:
         await computer.take_over(form.session_id, task.id)
+    except NoAnswer as error:
+        if not await computer.user_holds(task.id):
+            raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
     except CloudComputerError as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
     screen_hand_overs.taken(connection.database, form.session_id, task.id)

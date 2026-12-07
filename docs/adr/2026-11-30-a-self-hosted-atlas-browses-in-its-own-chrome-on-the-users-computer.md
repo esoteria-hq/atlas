@@ -59,9 +59,11 @@ DuckDuckGo's and Brave's bot walls and their results. Where a cloud computer is 
   (`chromium-browser` a script that runs it), and a snap can't write the profile in the hidden
   `~/.atlas`.
 - **Headless always; Take over shows it.** Atlas never opens a window while it works, in a chat or
-  in work nobody watches. The user's Take over (RequestTakeOver's card, or the Screen's "Show
-  Atlas's browser") restarts that task's Chrome visible on the same page, so the user can sign in
-  to a site or watch; Hand back hides it again. The saved sign-ins store carries what they signed
+  in work nobody watches. The user's Take over (RequestTakeOver's card, or the Screen's Take
+  over) restarts that task's Chrome visible on the same page, so the user can sign in to a site;
+  Hand back hides it again. The Screen's "Show Atlas's browser" shows it the same way for the user
+  to watch while Atlas keeps it (amended 2026-12-08:
+  `docs/adr/2026-12-08-showing-atlass-browser-lets-the-user-watch.md`). The saved sign-ins store carries what they signed
   in to every later browser. The Screen shows no picture of Atlas's Chrome: it says where the
   browser is and offers to show it. (Amended 2026-12-07.) Closing that window is a Hand back too,
   with the closed ending, which the engine ends itself once the service holds the browser again,

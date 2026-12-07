@@ -14,9 +14,11 @@ import {
   type ScreenStateResult,
 } from "../../contract/generated";
 import { type EngineClient, type EventOf, reason } from "../api";
+import { type Cancel, every } from "../lib/timers";
 import { SCREEN_ITEM, type SidePane } from "./side-pane";
 
 const PRESENCE_LASTS_MS = 60_000;
+const WATCHED_READ_MS = 2_000;
 
 export const asksToTakeOver = (tool: string) => tool === SCREEN_STEPS.takeOver;
 
@@ -51,6 +53,10 @@ export interface ScreenState {
    * any key, ends it. */
   ask: string | null;
   handedBack: boolean;
+  /** Atlas's browser was shown in its own window for the user to watch, Atlas still holding it. */
+  watching: boolean;
+  /** Show or Take over is waiting for Atlas's browser's window to open; its keys wait too. */
+  opening: boolean;
   /** Why taking over or handing back didn't go through. */
   problem: string | null;
 }
@@ -72,6 +78,8 @@ const EMPTY: ScreenState = {
   asked: false,
   ask: null,
   handedBack: false,
+  watching: false,
+  opening: false,
   problem: null,
 };
 
@@ -114,6 +122,9 @@ export interface Screen {
    * open
    * session's pane: taking over is then because Atlas asked. */
   signIn(sessionId: string, taskId?: string): void;
+  /** Atlas's browser opens in its own window on the user's computer for them to watch, Atlas
+   * still holding it. */
+  showBrowser(): Promise<void>;
   /** The user takes the cloud computer; `asked` when Atlas asked them to, for `step` when its card
    * says which (on its own session's computer). */
   takeOver(asked?: boolean, step?: AskedStep): Promise<void>;
@@ -131,7 +142,17 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
   const $endings = atom<Readonly<Record<string, HandBackEnding>>>({});
   const shown = (sessionId: string | null) =>
     pane.of(pane.$pane.get(), sessionId).showing?.kind === "screen";
-  const core: ScreenCore = { engine, pane, $screen, $endings, shown, revision: 0, heard: 0 };
+  const core: ScreenCore = {
+    engine,
+    pane,
+    $screen,
+    $endings,
+    shown,
+    revision: 0,
+    heard: 0,
+    opens: 0,
+    openingIn: null,
+  };
   const readEndings = (sessionId: string | null) => {
     if (!sessionId) return;
     engine.request("screen.endings", { session_id: sessionId }).then(
@@ -153,6 +174,7 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
   };
   const listen = () => [
     pane.$pane.listen(onPane),
+    readWhileWatching(core),
     engine.onState((state) => {
       if (state !== "open") return;
       readHolderThenEndings($screen.get().paneSessionId);
@@ -209,6 +231,7 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
           sessionId,
           paneSessionId: sessionId,
           showing: shown(sessionId),
+          opening: core.openingIn !== null && core.openingIn === sessionId,
         });
         readHolderThenEndings(sessionId);
       }
@@ -241,6 +264,7 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
       $screen.set({ ...$screen.get(), asked: true, taskId: taskId ?? $screen.get().taskId });
       pane.open(paneSessionId, SCREEN_ITEM);
     },
+    showBrowser: () => showBrowser(core),
     takeOver: (asked = false, step) => takeOver(core, asked, step),
     handBack: (ending = "done", step) => handBack(core, ending, step),
     start: () => {
@@ -262,6 +286,11 @@ interface ScreenCore {
   $endings: ReturnType<typeof atom<Readonly<Record<string, HandBackEnding>>>>;
   shown: (sessionId: string | null) => boolean;
   revision: number;
+  /** Counts the Shows and Take overs begun: only the latest clears `opening` as it answers. */
+  opens: number;
+  /** The chat whose browser the latest Show or Take over is opening, so coming back to it says
+   * Opening again. */
+  openingIn: string | null;
   heard: number;
 }
 
@@ -294,6 +323,7 @@ function computerUpdated(
     holder: held_by,
     asked: changedTask ? false : now.asked,
     handedBack: changedTask ? false : now.handedBack,
+    watching: changedTask || held_by === "user" ? false : now.watching,
   });
   if (place === "cloud_computer" && (browsing || (state === "ready" && task_id != null)))
     pane.offer(now.paneSessionId, SCREEN_ITEM);
@@ -302,7 +332,9 @@ function computerUpdated(
 function readState(core: ScreenCore, sessionId: string | null) {
   if (!sessionId) return;
   const { heard, revision } = core;
-  core.engine.request("screen.state", { session_id: sessionId }).then(
+  const { sessionId: following, taskId } = core.$screen.get();
+  const task = following === sessionId && taskId ? { task_id: taskId } : {};
+  core.engine.request("screen.state", { session_id: sessionId, ...task }).then(
     (read) => {
       const now = core.$screen.get();
       if (core.heard !== heard || core.revision !== revision || now.sessionId !== sessionId) return;
@@ -310,6 +342,25 @@ function readState(core: ScreenCore, sessionId: string | null) {
     },
     () => undefined,
   );
+}
+
+/** While Atlas's browser is shown for the user to watch, its chat's Screen is read every
+ * `WATCHED_READ_MS`, so the pane hears the user closed the window. */
+function readWhileWatching(core: ScreenCore): Cancel {
+  let reads: Cancel | null = null;
+  const follow = ({ watching }: ScreenState) => {
+    if (watching && !reads)
+      reads = every(WATCHED_READ_MS, () => readState(core, core.$screen.get().sessionId));
+    if (!watching && reads) {
+      reads();
+      reads = null;
+    }
+  };
+  const stop = core.$screen.listen(follow);
+  return () => {
+    stop();
+    reads?.();
+  };
 }
 
 function readPlace(core: ScreenCore, sessionId: string | null) {
@@ -325,7 +376,7 @@ function readPlace(core: ScreenCore, sessionId: string | null) {
 function readBack(
   core: ScreenCore,
   sessionId: string,
-  { computer, holder, task_id, card_waiting, ask, browser }: ScreenStateResult,
+  { computer, holder, task_id, card_waiting, ask, browser, shown }: ScreenStateResult,
 ) {
   if (computer) computerUpdated(core, sessionId, computer);
   const now = core.$screen.get();
@@ -334,6 +385,7 @@ function readBack(
     ...now,
     available: now.available || held,
     browser: browser ?? EMPTY.browser,
+    watching: !held && !!shown,
     taskId: task_id ?? now.taskId,
     holder: held ? "user" : now.holder,
     ask: ask ?? now.ask,
@@ -362,13 +414,53 @@ function aim(core: ScreenCore, step?: AskedStep) {
   $screen.set({ ...aimed, ask: step.key, taskId: step.taskId ?? aimed.taskId });
 }
 
+async function showBrowser(core: ScreenCore) {
+  const { $screen, engine } = core;
+  if ($screen.get().opening) return;
+  core.revision++;
+  const opened = ++core.opens;
+  const now = $screen.get();
+  core.openingIn = now.sessionId;
+  $screen.set({ ...now, problem: null, opening: true });
+  const stillThere = () => $screen.get().sessionId === now.sessionId;
+  try {
+    const result = await engine
+      .once("screen.show", { session_id: now.sessionId, task_id: now.taskId })
+      .then(answerOf);
+    if (!stillThere()) return;
+    core.revision++;
+    $screen.set({
+      ...$screen.get(),
+      holder: result.holder === "rep" ? "user" : "atlas",
+      watching: result.holder !== "rep",
+    });
+  } catch (error) {
+    if (!stillThere()) return;
+    $screen.set({ ...$screen.get(), problem: reason(error) });
+  } finally {
+    doneOpening(core, opened);
+  }
+}
+
+function doneOpening(core: ScreenCore, opened: number) {
+  if (core.opens !== opened) return;
+  const openedIn = core.openingIn;
+  core.openingIn = null;
+  const now = core.$screen.get();
+  if (now.opening && now.sessionId === openedIn) core.$screen.set({ ...now, opening: false });
+}
+
 async function takeOver(core: ScreenCore, asked: boolean, step?: AskedStep) {
   const { $screen, engine, pane } = core;
+  if ($screen.get().opening) return;
   aim(core, step);
   const revision = ++core.revision;
+  const opened = ++core.opens;
   const now = $screen.get();
   pane.open(now.paneSessionId, SCREEN_ITEM);
-  $screen.set({ ...$screen.get(), available: true, problem: null });
+  const opening = now.browser === "atlas_chrome";
+  core.openingIn = opening ? now.sessionId : null;
+  $screen.set({ ...$screen.get(), available: true, problem: null, opening });
   try {
     const result = await engine
       .once("screen.take_over", {
@@ -387,6 +479,8 @@ async function takeOver(core: ScreenCore, asked: boolean, step?: AskedStep) {
   } catch (error) {
     if (revision !== core.revision) return;
     $screen.set({ ...$screen.get(), problem: reason(error) });
+  } finally {
+    doneOpening(core, opened);
   }
 }
 
@@ -417,6 +511,7 @@ async function handBack(core: ScreenCore, ending: HandBackEnding, step?: AskedSt
             asked: false,
             ask: null,
             handedBack: true,
+            watching: false,
             problem:
               result.continuation === "refused"
                 ? "Control returned, but this task could not resume. Open its task details."
