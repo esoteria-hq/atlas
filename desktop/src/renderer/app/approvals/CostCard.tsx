@@ -121,7 +121,7 @@ export function CostEditor({
   onYes: (edits: CountEdits) => void;
   onCancel: () => void;
 }) {
-  const [typed, setTyped] = useDraftFields(String(spend.count));
+  const [typed, setTyped] = useDraftFields(String(spend.count), { names: { text: "How many" } });
   const count = Number(typed);
   const whole = Number.isInteger(count) && count >= 1 && count <= spend.most;
   const over = spend.balance !== null && count * spend.credits_each > spend.balance;

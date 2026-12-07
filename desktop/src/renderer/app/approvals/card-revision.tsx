@@ -5,6 +5,8 @@ import type { ApprovalCard, ApprovalEdits, ApprovalKind } from "../../../contrac
 import { EngineContext } from "../../api/engine-context";
 import { reason } from "../../api";
 import { Button } from "../../components/ui/button";
+import type { KeptOver } from "../../store/card-drafts";
+import { fieldLabel } from "./card-parts";
 
 export interface Revision {
   words: string;
@@ -97,46 +99,24 @@ export function RevisionBar({ revision, onUndo }: { revision: Revision; onUndo: 
   );
 }
 
-const YOURS: Record<string, string> = {
-  to: "To",
-  cc: "Cc",
-  bcc: "Bcc",
-  subject: "the subject",
-  body: "the body",
-  text: "the words",
-  files: "the files",
-};
 const AND = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
-function wordsOf(card: ApprovalCard, field: string): string {
-  const draft = card.email ?? card.slack ?? card.text_message;
-  const value: unknown = draft
-    ? Object.entries(draft).find(([name]) => name === field)?.[1]
-    : undefined;
-  return JSON.stringify(value ?? null);
-}
-
-/** Atlas's newer version took the place of `from` under the user's unsent `edits`: theirs stay in
- * the fields they changed, over Atlas's own change to the same field. */
-export function KeptYours({
-  from,
-  to,
-  edits,
-}: {
-  from: ApprovalCard;
-  to: ApprovalCard;
-  edits: ApprovalEdits;
-}) {
-  const changed = Object.keys(edits);
-  const both = changed.filter(
-    (field) => field !== "files" && wordsOf(from, field) !== wordsOf(to, field),
-  );
-  const named = (fields: string[]) => AND.format(fields.map((field) => YOURS[field] ?? field));
+/** Atlas's newer version took the place of the one under the user's unsent edits: theirs stay in the
+ * fields they changed (`kept`), over Atlas's own change to the same field, and the files they took
+ * off stay off (`filesOff`). Nothing shows when they had changed nothing. */
+export function KeptYours({ kept, filesOff }: { kept: KeptOver; filesOff: boolean }) {
+  const named = (fields: readonly string[]) =>
+    AND.format([...new Set(fields.map((field) => kept.names[field] ?? fieldLabel(field)))]);
+  const files = filesOff ? ["files"] : [];
+  const yours = [...kept.yours, ...files];
+  if (yours.length === 0 && kept.dropped.length === 0) return null;
   return (
     <p role="status" className="m-0 text-meta text-ink-2">
-      Atlas updated this draft.{" "}
-      {changed.length ? `Your changes to ${named(changed)} are kept.` : "Your edits are kept."}
-      {both.length > 0 && ` It changed ${named(both)} too; your words win.`}
+      Atlas updated this draft.
+      {yours.length > 0 && ` Your changes to ${named(yours)} are kept.`}
+      {kept.both.length > 0 && ` It changed ${named(kept.both)} too; your words win.`}
+      {kept.dropped.length > 0 &&
+        ` It no longer has ${named(kept.dropped)}, so your changes there are gone.`}
     </p>
   );
 }

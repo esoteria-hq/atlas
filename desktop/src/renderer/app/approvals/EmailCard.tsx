@@ -101,7 +101,6 @@ export function EmailInPlace({
   onSend,
   marked,
 }: InPlaceProps & { card: ApprovalCard; email: EmailDraft; off: FilesOff }) {
-  const [asOpened] = useState(email);
   const [writing, setWriting] = useState(false);
   const leave = useLeaveAfterPress(() => setWriting(false));
   const [ccOpen, setCcOpen] = useState(false);
@@ -120,10 +119,10 @@ export function EmailInPlace({
   const edits: EmailEdits = {};
   for (const field of ADDRESS_FIELDS) {
     const addresses = addressesIn(field);
-    if (addresses.join(", ") !== asOpened[field].join(", ")) edits[field] = addresses;
+    if (addresses.join(", ") !== email[field].join(", ")) edits[field] = addresses;
   }
-  if (draft.subject !== asOpened.subject) edits.subject = draft.subject;
-  if (draft.body !== asOpened.body) edits.body = draft.body;
+  if (draft.subject !== email.subject) edits.subject = draft.subject;
+  if (draft.body !== email.body) edits.body = draft.body;
   useReport({ edits, ready: true }, report);
   const field = (name: keyof typeof draft, label: string, placeholder?: string) => {
     const Field = name === "subject" ? InPlaceField : AddressField;

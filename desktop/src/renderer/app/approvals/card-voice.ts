@@ -17,9 +17,14 @@ import type { Decide } from "./ApprovalCardView";
 import { setAside } from "../../../shared/card-outcome";
 import { doing } from "./card-outcome";
 import { type LostApp, useLostApp } from "./lost-app";
-import { clearSubmittedDraft, draftSubmission, saveDraftFiles } from "../../store/card-drafts";
+import {
+  clearSubmittedDraft,
+  type KeptOver,
+  restoreDraft,
+  saveDraftFiles,
+} from "../../store/card-drafts";
 import { useRevision } from "./card-revision";
-import { filesMoved } from "./card-files";
+import { fileKeys, positionsOf } from "./card-files";
 import { spokenRuleOf } from "../../../shared/spoken-rule";
 
 export const takesVoice = (card: ApprovalCard): boolean =>
@@ -69,23 +74,27 @@ export function useCardVoice(
   editsNow?: { readonly current: () => ApprovalEdits | undefined },
 ) {
   const heard = useStore($heard)[currentCard.id];
-  const [restored] = useState(() => draftSubmission({ id: currentCard.id }));
-  const draft = useRef(restored);
+  const currentRevision = currentCard.content_revision ?? 1;
+  const [restored] = useState(() =>
+    restoreDraft({ id: currentCard.id, revision: currentRevision }),
+  );
+  const draft = useRef(restored.draft);
   const draftOwner = {
     current: () => draft.current,
     saved: (next: typeof draft.current) => {
       draft.current = next;
     },
   };
-  const currentRevision = currentCard.content_revision ?? 1;
-  const [editing, setEditing] = useState(() => (restored.snapshot?.fields ?? null) !== null);
-  const [takenOff, setTakenOff] = useState<readonly number[]>(() => restored.snapshot?.files ?? []);
-  const edited = editing || takenOff.length > 0;
-  const [editsOn, setEditsOn] = useState<ApprovalCard>(() => {
-    const saved = restored.snapshot?.revision ?? currentRevision;
-    return saved < currentRevision ? { ...currentCard, content_revision: saved } : currentCard;
+  const [editing, setEditing] = useState(() => (restored.draft.snapshot?.changed ?? null) !== null);
+  const [off, setOff] = useState<readonly string[]>(() => {
+    const saved = restored.draft.snapshot;
+    if (!saved?.earlier) return saved?.off ?? [];
+    const keys = fileKeys(currentCard);
+    return saved.earlier.files.flatMap((position) => keys[position] ?? []);
   });
-  const [updatedFrom, setUpdatedFrom] = useState<ApprovalCard | null>(null);
+  const [keptOver, setKeptOver] = useState<KeptOver | null>(null);
+  const [revisingFrom, setRevisingFrom] = useState<ApprovalCard | null>(null);
+  const [fresh, setFresh] = useState(0);
   const [adopting, setAdopting] = useState<number | null>(null);
   const onRevised = (revised: ApprovalCard, overEdits: boolean) => {
     if (!overEdits) return;
@@ -93,39 +102,40 @@ export function useCardVoice(
     draft.current = { ...draft.current, snapshot: null };
     setAdopting(revised.content_revision ?? 1);
   };
-  const editsOnRevision = editsOn.content_revision ?? 1;
   const {
     revision,
     revise: reviseAsShown,
     undo,
     forget,
-  } = useRevision(currentCard.id, editsOnRevision, onRevised);
+  } = useRevision(
+    currentCard.id,
+    (heard?.reviewedCard ?? currentCard).content_revision ?? 1,
+    onRevised,
+  );
   if (adopting !== null && currentRevision >= adopting) {
     setAdopting(null);
     setEditing(false);
-    setTakenOff([]);
-    setEditsOn(currentCard);
-    setUpdatedFrom(null);
-  } else if (
-    adopting === null &&
-    !(edited && revision?.working) &&
-    currentRevision !== editsOnRevision
-  ) {
-    setEditsOn(currentCard);
-    if (edited && currentCard.status === "pending") {
-      setUpdatedFrom(updatedFrom ?? editsOn);
-      setTakenOff(filesMoved(editsOn, currentCard, takenOff));
-    }
+    setOff([]);
+    setKeptOver(null);
+    setRevisingFrom(null);
+    setFresh(fresh + 1);
   }
-  if (updatedFrom !== null && !edited) setUpdatedFrom(null);
-  const shown = currentRevision === editsOnRevision ? currentCard : editsOn;
-  const card = currentCard.status === "pending" ? (heard?.reviewedCard ?? shown) : currentCard;
+  const rewriting = !!revision?.working || adopting !== null;
+  const card =
+    currentCard.status === "pending"
+      ? (heard?.reviewedCard ?? (rewriting ? revisingFrom : null) ?? currentCard)
+      : currentCard;
+  const takenOff = positionsOf(card, off);
+  const edited = editing || takenOff.length > 0;
+  if (keptOver !== null && !edited) setKeptOver(null);
   const [asking, setAsking] = useState(false);
   const waiting = takesVoice(card);
   const spokenYes = waiting && !!heard && heard.verb === "approve" && !heard.pressed;
   const refused = spokenYes && card.click_only;
-  const reviseOverEdits = (words: string, spoken: boolean) =>
+  const reviseOverEdits = (words: string, spoken: boolean) => {
+    setRevisingFrom(edited ? card : null);
     reviseAsShown?.(words, spoken, edited ? editsNow?.current() : undefined);
+  };
   const revise = reviseAsShown ? reviseOverEdits : null;
   const midChange = spokenYes && !refused && (edited || !!revision?.working);
   const unavailable = heard?.verb === "approve" && !!currentCard.review_problem;
@@ -192,23 +202,31 @@ export function useCardVoice(
     setEditing,
     edited,
     takenOff,
-    resetFiles: () => setTakenOff([]),
+    off,
+    resetFiles: () => setOff([]),
     takeOff: (position: number) => {
-      const files = [...takenOff, position];
+      const key = fileKeys(card)[position];
+      if (key === undefined) return;
+      const next = [...off, key];
       draft.current = saveDraftFiles({
         id: card.id,
         revision: card.content_revision ?? 1,
-        files,
+        off: next,
         draft: draft.current,
       });
-      setTakenOff(files);
+      setOff(next);
     },
     revision,
     revise,
     undo,
     forget,
-    /** The version the user's unsent edits were on when Atlas's newer ones took its place. */
-    updatedFrom,
+    /** What the open editor kept when Atlas's newer version took the place of the one under it. */
+    keptOver,
+    onKeptOver: setKeptOver,
+    /** An earlier build's draft this card can't use, to delete. */
+    dropped: restored.dropped,
+    /** Changes when the editor must start again from the card as it is. */
+    fresh,
     asking,
     setAsking,
     spoken,

@@ -41,26 +41,22 @@ export function filesNow(
   return { off, kept: { files: kept } };
 }
 
-/** The positions on `to` of the files the user took off `from`; a file `to` no longer has is
- * dropped, and one Atlas added stays on. */
-export function filesMoved(
-  from: ApprovalCard,
-  to: ApprovalCard,
-  takenOff: readonly number[],
-): number[] {
-  const before = filesOf(from);
-  const after = filesOf(to);
-  const moved = new Set<number>();
-  for (const position of takenOff) {
-    const file = before[position];
-    const at = after.findIndex(
-      (other, index) =>
-        !moved.has(index) && other.name === file?.name && other.source === file.source,
-    );
-    if (at >= 0) moved.add(at);
-  }
-  return [...moved].sort((a, b) => a - b);
+/** Each file on `card` by where it comes from, its name and which of the files alike it is, so a
+ * file the user took off stays the same file on a newer version of the card. */
+export function fileKeys(card: ApprovalCard): string[] {
+  const seen = new Map<string, number>();
+  return filesOf(card).map((file) => {
+    const alike = `${file.source}:${file.name}`;
+    const nth = seen.get(alike) ?? 0;
+    seen.set(alike, nth + 1);
+    return `${alike}#${nth}`;
+  });
 }
+
+/** The positions on `card` of the files the user took off (`off`, by `fileKeys`); a file `card` no
+ * longer has is gone from them, and one Atlas added stays on. */
+export const positionsOf = (card: ApprovalCard, off: readonly string[]): number[] =>
+  fileKeys(card).flatMap((key, position) => (off.includes(key) ? [position] : []));
 
 export function CardFiles({
   card,

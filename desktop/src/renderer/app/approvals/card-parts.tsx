@@ -72,7 +72,7 @@ export function Changed({ children, block = false }: { children: ReactNode; bloc
   );
 }
 
-const REVISED: Record<string, string> = {
+const FIELD_LABELS: Record<string, string> = {
   to: "To",
   cc: "Cc",
   bcc: "Bcc",
@@ -89,8 +89,11 @@ const REVISED: Record<string, string> = {
   files: "Files",
 };
 
+/** A card field's name as the card shows it. */
+export const fieldLabel = (field: string): string => FIELD_LABELS[field] ?? field;
+
 export function revisedLabels(changed: readonly string[] | undefined): string[] {
-  return [...new Set((changed ?? []).map((field) => REVISED[field] ?? field))];
+  return [...new Set((changed ?? []).map(fieldLabel))];
 }
 
 export function ChangedInRevision({ changed }: { changed: readonly string[] | undefined }) {
@@ -210,7 +213,7 @@ export function WordsEditor({
   onYes: (edits: WordsEdits) => void;
   onCancel: () => void;
 }) {
-  const [text, setText] = useDraftFields(words);
+  const [text, setText] = useDraftFields(words, { names: { text: label } });
   return (
     <div className="flex flex-col gap-2">
       {where}

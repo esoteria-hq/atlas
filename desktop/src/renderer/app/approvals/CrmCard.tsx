@@ -50,7 +50,8 @@ export function CrmEditor({
 }) {
   const proposed = Object.fromEntries(change.changes.map((each) => [each.field, each.new]));
   const initial: Record<string, string> = { ...proposed, note: change.note ?? "" };
-  const [draft, setDraft] = useDraftFields(initial);
+  const names = Object.fromEntries(change.changes.map((each) => [each.field, each.label]));
+  const [draft, setDraft] = useDraftFields(initial, { names: { ...names, note: "Note" } });
   const changed = (): CrmEdits => {
     const edits: CrmEdits = {};
     for (const each of change.changes)

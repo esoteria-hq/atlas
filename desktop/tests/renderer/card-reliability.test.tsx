@@ -423,7 +423,7 @@ it("takes a newer recipient under this editor's words, never another editor's", 
   );
   expect(await shown.findByRole("combobox", { name: "To" })).toHaveValue("newer@example.com");
   expect(shown.getByText(/^Atlas updated this draft/)).toHaveTextContent(
-    "Your changes to the body are kept.",
+    "Your changes to Body are kept.",
   );
   await page.user.click(shown.getByRole("button", { name: /^Send/ }));
   await waitFor(() => expect(engine.decisions).toHaveLength(1));

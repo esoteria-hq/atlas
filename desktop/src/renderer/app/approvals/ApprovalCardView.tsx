@@ -193,12 +193,8 @@ export function ApprovalCardView({
       {waiting && card.charge && card.kind !== "finance.buy" && !card.spend && (
         <ChargeShown charge={card.charge} />
       )}
-      {waiting && voice.updatedFrom && !deciding && (
-        <KeptYours
-          from={voice.updatedFrom}
-          to={card}
-          edits={{ ...inPlace?.draft?.edits, ...shown.filesKept }}
-        />
+      {waiting && voice.keptOver && !deciding && (
+        <KeptYours kept={voice.keptOver} filesOff={voice.takenOff.length > 0} />
       )}
       <VoiceBars voice={voice} waiting={waiting} />
       {waiting && inLink && !spoken && <WaitingInLink cardId={card.id} deciding={deciding} />}
@@ -411,12 +407,14 @@ function CardBody({
         id: card.id,
         revision: card.content_revision ?? 1,
         draft: voice.draftOwner,
-        files: voice.takenOff,
+        off: voice.off,
+        dropped: voice.dropped,
+        onKeptOver: voice.onKeptOver,
       }}
     >
       <fieldset ref={fields} disabled={deciding || !!spoken} className="m-0 min-w-0 border-0 p-0">
         {inPlace && face?.inPlace ? (
-          <Fragment key={card.content_revision ?? 1}>
+          <Fragment key={voice.fresh}>
             {face.inPlace({
               report: inPlace.report,
               onSend,
@@ -424,7 +422,7 @@ function CardBody({
             })}
           </Fragment>
         ) : editing && waiting && face?.editor ? (
-          <Fragment key={card.content_revision ?? 1}>
+          <Fragment key={voice.fresh}>
             {face.editor({
               disabled: deciding || !!spoken || !!card.review_problem,
               yes: yesKey(card),
