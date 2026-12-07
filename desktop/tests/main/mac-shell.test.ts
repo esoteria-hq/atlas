@@ -1,6 +1,5 @@
 // Commands that may change this computer, run as the user.
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -33,14 +32,13 @@ const say = WINDOWS
     };
 /** PowerShell takes a moment to start where sh doesn't. */
 const STARTS_SECONDS = WINDOWS ? 5 : 1;
-const env = WINDOWS
-  ? { ...process.env, ATLAS_TEST_USER: "rowan" }
-  : { PATH: "/usr/bin:/bin", ATLAS_TEST_USER: "rowan" };
 
 function shell(): MacShell {
   const made = macShell({
     home,
-    env,
+    env: WINDOWS
+      ? { ...process.env, ATLAS_TEST_USER: "rowan" }
+      : { PATH: "/usr/bin:/bin", ATLAS_TEST_USER: "rowan" },
     shell: WINDOWS
       ? shellOf("win32")
       : (command) => ({ program: "/bin/sh", args: ["-c", command] }),
@@ -53,33 +51,35 @@ function shell(): MacShell {
 /** What a command printed, its lines ended as on a Mac. */
 const printed = (output: string) => output.replaceAll("\r\n", "\n");
 
-// The first PowerShell a busy Windows runner starts takes 3 to over 15 s to print anything, the
-// next ones under 2 s. The tests time a command, not that first start, so it happens here.
-beforeAll(() => {
+// A busy runner's first PowerShell can take over 15 s to start, so no test's limit pays for it.
+beforeAll(async () => {
   if (!WINDOWS) return;
-  const { program, args } = shellOf("win32")(
-    `${say.folder}; ${say.user}; ${say.madeAndRead}; ${say.text("ready")}; ${say.wait(0)}`,
-  );
-  spawnSync(program, args, {
-    cwd: mkdtempSync(join(tmpdir(), "atlas-shell-first-")),
-    env,
-    timeout: 80_000,
-    windowsHide: true,
+  const first = await shell().handlers["commands.shell"]({
+    command: `${say.folder}; ${say.user}; ${say.madeAndRead}; ${say.text("ready")}`,
+    seconds: 80,
+    background: false,
+    cwd: null,
   });
+  if (first.exit_code !== 0 || !printed(first.output).includes("ready")) {
+    throw new Error(
+      `PowerShell's first start failed (exit code ${first.exit_code}, timed out ${first.timed_out}). It printed:\n${first.output}`,
+    );
+  }
 }, 90_000);
 
 afterEach(() => {
   for (const each of shells.splice(0)) each.stopAll();
 });
 
-/** The process id a command wrote to `file`, once it has. */
-function pidIn(file: string): number | undefined {
-  try {
-    const pid = Number(readFileSync(file, "utf8"));
-    return pid > 0 ? pid : undefined;
-  } catch {
-    return undefined;
-  }
+function pidWritten(file: string): Promise<number> {
+  return vi.waitFor(
+    () => {
+      const pid = existsSync(file) ? Number(readFileSync(file, "utf8")) : 0;
+      if (!(pid > 0)) throw new Error(`No process id in ${file} after 5 s.`);
+      return pid;
+    },
+    { timeout: 5_000 },
+  );
 }
 
 async function aliveAfterAMoment(pid: number): Promise<boolean> {
@@ -195,12 +195,12 @@ describe("commands that change the computer", { timeout: 20_000 }, () => {
     });
     await handlers["commands.shell"]({
       command: `${say.pidTo(join(folder, "back"))}; ${say.text("started")}; ${say.wait(30)}`,
-      seconds: 10,
+      seconds: 5,
       background: true,
       cwd: null,
     });
-    const fore = await vi.waitUntil(() => pidIn(join(folder, "fore")), { timeout: 10_000 });
-    const back = await vi.waitUntil(() => pidIn(join(folder, "back")), { timeout: 10_000 });
+    const fore = await pidWritten(join(folder, "fore"));
+    const back = await pidWritten(join(folder, "back"));
 
     stopAll();
 
