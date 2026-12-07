@@ -101,6 +101,7 @@ _CACHES = (
     "OptimizationHints",
     "optimization_guide_model_store",
 )
+_OPEN_THE_NEW_TAB_PAGE = 5
 _START_SECONDS = 30.0
 _CLOSE_SECONDS = 10.0
 _RUNTIME_ENVIRONMENT = frozenset(
@@ -281,6 +282,9 @@ class Chrome:
         saved: dict[str, Any] = json.loads(preferences.read_text()) if preferences.exists() else {}
         saved["credentials_enable_service"] = False
         saved.setdefault("profile", {})["password_manager_enabled"] = False
+        # Chrome's own default reopens the tabs of its last close beside the command line's; the
+        # task's page note is what a start reopens.
+        saved.setdefault("session", {})["restore_on_startup"] = _OPEN_THE_NEW_TAB_PAGE
         # Chrome ignores --force-webrtc-ip-handling-policy, so the profile keeps WebRTC off UDP.
         saved.setdefault("webrtc", {})["ip_handling_policy"] = "disable_non_proxied_udp"
         if self._languages:
