@@ -1,0 +1,257 @@
+"""A chat's messages on Atlas's Chrome: the next message carries on in the Chrome the previous one
+used, and chats never share one."""
+
+import base64
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import pytest
+
+from tests.api.cloud_computers import name_atlas_chrome, name_cloud_computer
+from tests.api.loop_passes import cloud_upkeep_passes
+from tests.api.rpc import Json, Rpc
+from tests.api.tool_runs import in_computer_use
+from tests.fakes.fake_cloud_computer import FakeCloudComputer
+from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
+from tests.fakes.side_calls import is_side_call
+from tests.waits import until
+
+PRICING = "https://acme.com/pricing"
+SIGN_IN = "https://app.acme-widgets.example/login"
+SIGN_IN_PAGE = (
+    "[4]<input type=email id=email />Email\n"
+    "[5]<input type=password id=password />Password\n"
+    "[6]<button />Sign in"
+)
+OPEN_PRICING = ToolCall("OpenUrl", {"url": PRICING})
+OPEN_SIGN_IN = ToolCall("OpenUrl", {"url": SIGN_IN})
+READ = ToolCall("ReadPageText", {})
+
+
+@pytest.fixture(autouse=True)
+def atlas_chrome(fake_cloud_computer: FakeCloudComputer) -> None:
+    name_atlas_chrome()
+    fake_cloud_computer.page(PRICING, title="Acme pricing", snapshot="The Team plan is $40.")
+    fake_cloud_computer.page(SIGN_IN, title="Sign in to Acme", snapshot=SIGN_IN_PAGE)
+
+
+@dataclass(frozen=True)
+class Sent:
+    """A message the user sent: its task, and the tasks its browser requests named."""
+
+    task: str
+    browsed_as: set[str]
+
+
+def _chat(body: Json) -> bool:
+    return not in_computer_use(body) and not is_side_call(body)
+
+
+def _messages(rpc: Rpc, session: str) -> set[str]:
+    listed = rpc.call("task.list", {"session_id": session})["tasks"]
+    return {task["id"] for task in listed if not task["parent_id"]}
+
+
+def _sending(rpc: Rpc, fake: FakeCloudComputer, session: str, doing: Callable[[], object]) -> Sent:
+    """What `doing` (the user sending a message, or answering one) led to: the message task it
+    added (or the newest one) and the tasks its requests to work in a browser named."""
+    before, asked = _messages(rpc, session), len(fake.requests)
+    doing()
+    [task] = (_messages(rpc, session) - before) or [_newest(rpc, session)]
+    return Sent(
+        task,
+        {
+            request.body["task_id"]
+            for request in fake.requests[asked:]
+            if request.path.startswith("/browser/")
+            and request.path not in {"/browser/release", "/browser/evidence"}
+        },
+    )
+
+
+def _newest(rpc: Rpc, session: str) -> str:
+    return rpc.call("task.list", {"session_id": session})["tasks"][-1]["id"]
+
+
+def _helped(fake_openai: FakeOpenAI, *calls: ToolCall, report: Hold | None = None) -> None:
+    start = {"subagent_type": "computerUse", "description": "The page", "prompt": "Do it."}
+    fake_openai.reply(ToolCall("Task", {**start, "run_in_background": False}), when=_chat)
+    for call in calls:
+        fake_openai.reply(call, when=in_computer_use)
+    fake_openai.reply(*([report] if report else []), "Status: done", when=in_computer_use)
+
+
+def _browse(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake: FakeCloudComputer, session: str, *calls: ToolCall
+) -> Sent:
+    """A message in `session`'s chat whose computerUse Subagent makes `calls`."""
+    _helped(fake_openai, *calls)
+    fake_openai.reply("Done.", when=_chat)
+    return _sending(rpc, fake, session, lambda: rpc.submit(session, "Next, please."))
+
+
+def test_a_chats_next_message_browses_in_the_chrome_its_previous_message_used(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    session = rpc.call("session.create")["session_id"]
+
+    first = _browse(fake_openai, rpc, fake_cloud_computer, session, OPEN_PRICING)
+    second = _browse(fake_openai, rpc, fake_cloud_computer, session, READ)
+    third = _browse(fake_openai, rpc, fake_cloud_computer, session, READ)
+
+    assert len({first.task, second.task, third.task}) == 3
+    assert first.browsed_as == second.browsed_as == third.browsed_as == {first.task}
+
+
+def test_two_chats_browse_in_chromes_of_their_own(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    one = rpc.call("session.create")["session_id"]
+    other = rpc.call("session.create")["session_id"]
+
+    in_one = _browse(fake_openai, rpc, fake_cloud_computer, one, OPEN_PRICING)
+    in_other = _browse(fake_openai, rpc, fake_cloud_computer, other, OPEN_PRICING)
+    one_again = _browse(fake_openai, rpc, fake_cloud_computer, one, READ)
+
+    assert in_one.browsed_as == one_again.browsed_as == {in_one.task}
+    assert in_other.browsed_as == {in_other.task}
+
+
+def test_after_a_stopped_message_the_next_one_browses_in_a_chrome_of_its_own(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    session = rpc.call("session.create")["session_id"]
+    stopping = Hold()
+    _helped(fake_openai, OPEN_PRICING)
+    fake_openai.reply(stopping, "Opened.", when=_chat)
+    rpc.call("prompt.submit", {"session_id": session, "text": "Open Acme's pricing"})
+    stopping.wait_reached()
+    rpc.call("session.interrupt", {"session_id": session})
+    stopping.release()
+    rpc.events_until_complete(session_id=session)
+
+    second = _browse(fake_openai, rpc, fake_cloud_computer, session, READ)
+
+    assert second.browsed_as == {second.task}
+
+
+def test_on_a_cloud_computer_each_message_browses_in_a_browser_of_its_own(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    name_cloud_computer()
+    session = rpc.call("session.create")["session_id"]
+
+    first = _browse(fake_openai, rpc, fake_cloud_computer, session, OPEN_PRICING)
+    second = _browse(fake_openai, rpc, fake_cloud_computer, session, READ)
+
+    assert (first.browsed_as, second.browsed_as) == ({first.task}, {second.task})
+
+
+def test_a_secure_form_on_the_next_message_fills_the_chrome_it_browses(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    session = rpc.call("session.create")["session_id"]
+    first = _browse(fake_openai, rpc, fake_cloud_computer, session, OPEN_SIGN_IN)
+    form = {
+        "origin": "https://app.acme-widgets.example",
+        "reason": "Sign in to Acme",
+        "login": True,
+        "fields": [
+            {"id": "username", "label": "Email", "kind": "username", "target": {"ref": 4}},
+            {"id": "password", "label": "Password", "kind": "password", "target": {"ref": 5}},
+        ],
+    }
+    fake_openai.reply(ToolCall("RequestUserForm", form), when=_chat)
+    events = rpc.submit(session, "Sign me in")
+    [asked] = [e["payload"]["form"] for e in events if e["type"] == "secure_form.card"]
+    fake_openai.reply("Signed in.", when=_chat)
+    values = {"username": "dana@acme.com", "password": "correct-horse-9"}
+
+    filled = _sending(
+        rpc,
+        fake_cloud_computer,
+        session,
+        lambda: rpc.call("secure_form.submit", {"form_id": asked["id"], "values": values}),
+    )
+    rpc.events_until_complete(session_id=session)
+
+    assert filled.browsed_as == {first.task}
+
+
+def test_a_saved_login_on_the_next_message_fills_the_chrome_it_browses(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
+    login = {"sites": ["https://acme.example"], "username": "dana", "password": "correct-horse-9"}
+    entry = rpc.call("vault.save_login", {"login": login})["id"]
+    session = rpc.call("session.create")["session_id"]
+    first = _browse(fake_openai, rpc, fake_cloud_computer, session, OPEN_SIGN_IN)
+    fields = [
+        {"reference": f"vault.{entry}.username", "ref": 4},
+        {"reference": f"vault.{entry}.password", "ref": 5},
+    ]
+    fake_openai.reply(ToolCall("FillVaultLogin", {"fields": fields}), when=_chat)
+    events = rpc.submit(session, "Sign in with my login")
+    [asked] = [e["payload"]["row"] for e in events if e["type"] == "saved_login.card"]
+    fake_openai.reply("Signed in.", when=_chat)
+
+    filled = _sending(
+        rpc,
+        fake_cloud_computer,
+        session,
+        lambda: rpc.call("saved_login.allow", {"row_id": asked["id"]}),
+    )
+    rpc.events_until_complete(session_id=session)
+
+    assert filled.browsed_as == {first.task}
+
+
+def test_hand_back_on_the_chrome_the_next_message_browses_carries_that_message_on(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    session = rpc.call("session.create")["session_id"]
+    first = _browse(fake_openai, rpc, fake_cloud_computer, session, OPEN_SIGN_IN)
+    fake_openai.reply(ToolCall("RequestTakeOver", {"reason": "Fill in the form"}), when=_chat)
+    fake_openai.reply("Over to you.", when=_chat)
+    rpc.submit(session, "Let me fill it in")
+    shown = {"session_id": session, "task_id": first.task}
+
+    rpc.call("screen.take_over", shown)
+    fake_openai.reply("Submitted.", when=_chat)
+    handed = rpc.call("screen.hand_back", {**shown, "continue_session": True})
+
+    assert handed["continuation"] == "queued"
+    rpc.events_until_complete(session_id=session)
+    screen = {
+        r.body["task_id"] for r in fake_cloud_computer.requests if r.path.startswith("/screen/")
+    }
+    assert screen == {first.task}
+
+
+def test_the_chrome_a_message_carries_on_in_is_renewed_while_it_runs(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    upkeep = cloud_upkeep_passes(monkeypatch)
+    session = rpc.call("session.create")["session_id"]
+    first = _browse(fake_openai, rpc, fake_cloud_computer, session, OPEN_PRICING)
+    reading = Hold()
+    _helped(fake_openai, READ, report=reading)
+    fake_openai.reply("Read.", when=_chat)
+    asked = len(fake_cloud_computer.requests)
+    rpc.call("prompt.submit", {"session_id": session, "text": "What does Team cost?"})
+    reading.wait_reached()
+
+    upkeep.wait()
+    [renewal, *_] = until(
+        lambda: [r for r in fake_cloud_computer.requests[asked:] if r.path == "/tasks/heartbeat"]
+    )
+    reading.release()
+    rpc.events_until_complete(session_id=session)
+
+    assert {"task_id": first.task, "epoch": 1} in renewal.body["tasks"]
