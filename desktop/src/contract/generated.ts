@@ -3614,6 +3614,11 @@ export interface ScreenStateResult {
   computer: ComputerUpdatePayload | null;
   holder: ScreenHolder;
   task_id: string | null;
+  /**
+   * Atlas's Chrome shows the chat's browser in a window now; false once the user closed it, and
+   * always on a cloud computer.
+   */
+  shown?: boolean;
   card_waiting: boolean;
   ask: string | null;
   browser?: BrowserPlace;

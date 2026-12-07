@@ -113,6 +113,7 @@ class Holder:
 
     held_by: HeldBy
     epoch: int
+    shown: bool = False
 
 
 @dataclass(frozen=True)

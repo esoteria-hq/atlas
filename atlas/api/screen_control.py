@@ -170,8 +170,7 @@ async def take_over(connection: RpcConnection, params: ScreenTakeOverParams) -> 
     try:
         await computer.take_over(heard_in, screen)
     except NoAnswer as error:
-        held = await computer.holder(screen)
-        if held is None or held.held_by != "user":
+        if not await computer.user_holds(screen):
             raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
     except CloudComputerError as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
@@ -377,11 +376,18 @@ async def state(connection: RpcConnection, params: ScreenStateParams) -> ScreenS
         screen_hand_overs.of_session(connection.database, session_id)
         or screen_hand_overs.HandOver()
     )
+    place = browser_place()
+    held = (
+        await computer.holder(_screen_of(connection, selected_task(connection, session_id, None)))
+        if computer and place == "atlas_chrome"
+        else None
+    )
     return ScreenStateResult(
-        browser=browser_place(),
+        browser=place,
         computer=computer_update(told) if told else None,
         holder="rep" if handed.holding else "atlas",
         task_id=handed.task_id if handed.holding else None,
+        shown=held is not None and held.shown,
         card_waiting=bool(
             approvals.waiting_in(connection.database, ["browser.send"], session_id=session_id)
         ),

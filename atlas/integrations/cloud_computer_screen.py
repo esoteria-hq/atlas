@@ -2,7 +2,7 @@
 
 import asyncio
 from collections import Counter
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Any, cast
 
@@ -28,7 +28,9 @@ def holder_of(control: dict[str, Any]) -> Holder | None:
     Hand back's answer, or `/screen/control`'s); None when it names no holder or epoch."""
     word, epoch = control.get("holder"), control.get("epoch")
     held_by = _HELD_BY.get(word) if isinstance(word, str) else None
-    return Holder(held_by, epoch) if held_by is not None and isinstance(epoch, int) else None
+    if held_by is None or not isinstance(epoch, int):
+        return None
+    return Holder(held_by, epoch, shown=control.get("shown") is True)
 
 
 def moved_holder(control: dict[str, Any]) -> Holder:
@@ -51,6 +53,22 @@ async def screen_holder(http: httpx.AsyncClient, task_id: str | None) -> Holder 
     except (httpx.HTTPError, ValueError):
         return None
     return holder_of(cast(dict[str, Any], answer)) if isinstance(answer, dict) else None
+
+
+LOST_ANSWER_LOOKS_APART = (0.0, 1.0, 2.0, 3.0)
+
+
+async def user_holds(
+    http: httpx.AsyncClient, task_id: str | None, wait: Callable[[float], Awaitable[None]]
+) -> bool:
+    """Whether the service says the user holds `task_id`'s browser, asked a few times apart: a
+    Take over whose answer was lost may still be moving it."""
+    for apart in LOST_ANSWER_LOOKS_APART:
+        await wait(apart)
+        held = await screen_holder(http, task_id)
+        if held is not None and held.held_by == "user":
+            return True
+    return False
 
 
 class HolderReads:
@@ -147,8 +165,8 @@ class Presses:
             if not self._under_way[session_id]:
                 del self._under_way[session_id]
 
-    def stamp(self) -> int:
-        return self._started
+    def stamp(self, session_id: str | None) -> int | None:
+        return None if session_id in self._under_way else self._started
 
-    def none_since(self, stamp: int, session_id: str | None) -> bool:
-        return self._started == stamp and session_id not in self._under_way
+    def none_since(self, stamp: int | None, session_id: str | None) -> bool:
+        return stamp == self._started and session_id not in self._under_way

@@ -599,8 +599,7 @@ class CloudComputer:
         return ticket
 
     async def show(self, session_id: str | None, task_id: str | None = None) -> Holder:
-        """Atlas's Chrome opens `task_id`'s browser in a window for the user to watch; who holds
-        it stays as it was."""
+        """Atlas's Chrome shows `task_id`'s browser for the user to watch; its holder stays."""
         return await self._control("/screen/show", task_id, session_id)
 
     async def take_over(self, session_id: str | None, task_id: str | None = None) -> Holder:
@@ -611,24 +610,25 @@ class CloudComputer:
     async def hand_back(
         self, session_id: str | None, task_id: str | None = None, *, declined: bool = False
     ) -> None:
-        """The user gives them back to Atlas; `session_id` hears it. `declined`: they skipped the
-        step, and the cloud computer checks no page."""
+        """The user gives them back to Atlas; `declined`: they skipped the step, no page checked."""
         async with self._presses.pressing(session_id):
             await self._control("/screen/hand-back", task_id, session_id, declined=declined)
 
     async def closed_by_the_user(self, session_id: str, task_id: str | None) -> Holder | None:
-        """Atlas, as Atlas's Chrome says it holds `task_id`'s handed-over browser again (its window
-        closed, or the service lost the hold), read with no Take over or Hand back pressed
-        meanwhile nor any of `session_id`'s under way: never a read from before a press."""
-        pressed = self._presses.stamp()
+        """Atlas, as Atlas's Chrome says it holds `task_id`'s handed-over browser again, read with
+        no Take over or Hand back begun meanwhile nor `session_id`'s under way as it began."""
+        pressed = self._presses.stamp(session_id)
         held = await screens.screen_holder(self._http, task_id)
         if held is None or held.held_by != "atlas":
             return None
         return held if self._presses.none_since(pressed, session_id) else None
 
     async def holder(self, task_id: str | None) -> Holder | None:
-        """Who holds `task_id`'s browser as the service says now; None when it doesn't answer."""
+        """Who holds `task_id`'s browser, and whether its window is open, as the service says."""
         return await screens.screen_holder(self._http, task_id)
+
+    async def user_holds(self, task_id: str | None) -> bool:
+        return await screens.user_holds(self._http, task_id, self._wait)
 
     async def _control(
         self, path: str, task_id: str | None, session_id: str | None, *, declined: bool = False
