@@ -111,12 +111,33 @@ def test_a_round_naming_an_area_with_no_tune_check_is_refused(
     assert "Sales has no Tune check" in said
 
 
-def _said(body: dict[str, Any]) -> str:
+def test_a_round_naming_no_work_area_is_refused(
+    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
+) -> None:
+    config.save_rep_timezone("UTC")
+    heartbeat_file.add("Watch Fieldline's pricing page", "marketing")
+    item = an_open_item("fieldline-pricing", "Fieldline's pricing page changed.")
+    for call in tune_round(item, area="legal"):
+        fake_openai.reply(call, when=is_round)
+
+    clock.now = at(9)
+
+    [said] = until(
+        lambda: [
+            _said(body, "legal")
+            for body in fake_openai.requests
+            if is_round(body) and _said(body, "legal")
+        ]
+    )
+    assert "'legal' is not a work area" in said
+
+
+def _said(body: dict[str, Any], word: str = "Tune") -> str:
     return next(
         (
             str(part["output"])
             for part in body.get("input", [])
-            if part.get("type") == "function_call_output" and "Tune" in str(part["output"])
+            if part.get("type") == "function_call_output" and word in str(part["output"])
         ),
         "",
     )
