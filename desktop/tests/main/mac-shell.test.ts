@@ -151,6 +151,7 @@ describe("commands that change the computer", { timeout: 90_000 }, () => {
     expect(started.job_id).toEqual(expect.any(String));
     expect(busy()).toBe(true);
 
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const checked = handlers["commands.check"]({
       job_id: started.job_id ?? "",
       seconds: PROCESS_SECONDS,
@@ -162,6 +163,7 @@ describe("commands that change the computer", { timeout: 90_000 }, () => {
     expect(printed(matched.output)).toContain("building\nbuilt");
     expect(matched.running).toBe(true);
 
+    vi.useRealTimers();
     writeFileSync(join(home, "finish"), "");
     const ended = await handlers["commands.check"]({
       job_id: started.job_id ?? "",
@@ -191,7 +193,7 @@ describe("commands that change the computer", { timeout: 90_000 }, () => {
     const { handlers, stopAll } = shell();
     const foreground = handlers["commands.shell"]({
       command: `${say.pidTo("fore")}; ${say.wait(120)}`,
-      seconds: PROCESS_SECONDS,
+      seconds: 120,
       background: false,
       cwd: null,
     });
@@ -250,13 +252,13 @@ describe("commands that change the computer", { timeout: 90_000 }, () => {
   it("stops a background job, and quitting stops every one", async () => {
     const { handlers, busy, stopAll } = shell();
     const one = await handlers["commands.shell"]({
-      command: say.wait(30),
+      command: say.wait(120),
       seconds: 0,
       background: true,
       cwd: null,
     });
     await handlers["commands.shell"]({
-      command: say.wait(30),
+      command: say.wait(120),
       seconds: 0,
       background: true,
       cwd: null,
