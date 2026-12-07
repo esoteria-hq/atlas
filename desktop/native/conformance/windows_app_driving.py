@@ -11,6 +11,7 @@ helper answers, so their effects are read back until they show, for up to two se
 from __future__ import annotations
 
 import base64
+import contextlib
 import json
 import os
 import queue
@@ -20,6 +21,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from collections.abc import Generator
 from pathlib import Path
 from typing import IO, Any, cast
 
@@ -45,7 +47,10 @@ CREATE_NO_WINDOW = 0x08000000
 REQUEST_SECONDS = 3
 # Past the helper's 3.25 s, under the 5 s after which Windows draws a ghost window over a hung one.
 STALL_SECONDS = 4.5
+# Long enough to leave app-state's walk no time, short enough that its request still answers.
+SHORT_STALL_SECONDS = 2.6
 AUTOMATION_FAILED = {"ok": False, "error": "automation_failed"}
+NOT_RESPONDING = {"ok": False, "error": "app_not_responding"}
 
 
 def lines_of(stream: IO[bytes]) -> queue.Queue[bytes]:
@@ -552,7 +557,12 @@ def patient_typing(session: Session, report: Report, pid: int, target: dict[str,
     )
 
 
-def stalled(session: Session, request: dict[str, Any], then: dict[str, Any]) -> dict[str, Any]:
+def stalled(
+    session: Session,
+    request: dict[str, Any],
+    then: dict[str, Any],
+    elsewhere: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     cast(fixture, session.watch).begin(f"stall {round(STALL_SECONDS * 1000)}")
     began = time.monotonic()
     reply = session.ask(request)
@@ -560,42 +570,67 @@ def stalled(session: Session, request: dict[str, Any], then: dict[str, Any]) -> 
     next_began = time.monotonic()
     next_reply = session.ask(then)
     next_seconds = time.monotonic() - next_began
-    until_stuck_window_answers(began)
-    woken = session.ask(then)
+    other = session.ask(elsewhere) if elsewhere else {"ok": True}
+    time.sleep(max(0.0, began + STALL_SECONDS - time.monotonic()))
+    woken = eventually(lambda: session.ask(then), lambda reply: reply.get("ok") is True)
     return {
         "reply": reply,
         "seconds": round(seconds, 2),
         "next": {key: next_reply.get(key) for key in ("ok", "error")},
         "next_seconds": round(next_seconds, 2),
+        "another_app": {key: other.get(key) for key in ("ok", "error")},
         "once_it_answers": {key: woken.get(key) for key in ("ok", "error")},
     }
-
-
-def until_stuck_window_answers(stalled_at: float) -> None:
-    time.sleep(max(0.0, stalled_at + STALL_SECONDS + 0.5 - time.monotonic()))
 
 
 def answered_in_time(result: dict[str, Any]) -> bool:
     return (
         result["reply"] == AUTOMATION_FAILED
         and REQUEST_SECONDS - 0.5 <= result["seconds"] < REQUEST_SECONDS + 1
-        and result["next"] == AUTOMATION_FAILED
+        and result["next"] == NOT_RESPONDING
         and result["next_seconds"] < 1
+        and result["another_app"]["ok"] is True
         and result["once_it_answers"]["ok"] is True
     )
 
 
+@contextlib.contextmanager
+def another_copy(exe: str) -> Generator[int]:
+    """A second fixture process, a different app to the helper; its pid while inside the block."""
+    process = subprocess.Popen([exe], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    try:
+        lines = lines_of(cast(IO[bytes], process.stdout))
+        give_up = time.monotonic() + STARTS_SECONDS
+        while lines.get(timeout=max(0.0, give_up - time.monotonic())).strip() != b"ready":
+            pass
+        yield process.pid
+    finally:
+        cast(IO[bytes], process.stdin).close()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+
+
 def stuck_window(session: Session, report: Report, pid: int, target: dict[str, Any]) -> None:
-    cast(fixture, session.watch).begin("stuck")
+    watch = cast(fixture, session.watch)
+    watch.begin("stuck")
     windows = session.ask({"cmd": "app-state", "pid": pid}).get("windows", [])
     shown = [each for each in windows if each.get("title") == "Atlas stuck fixture"]
     if not report.check("the fixture's stuck window shows", len(shown) == 1, windows):
         return
     stuck = {"pid": pid, "window": shown[0]["id"]}
-    shot = stalled(session, {"cmd": "app-screenshot", **stuck}, {"cmd": "app-state", **target})
+    with another_copy(watch.exe) as other:
+        shot = stalled(
+            session,
+            {"cmd": "app-screenshot", **stuck},
+            {"cmd": "app-state", **target},
+            {"cmd": "app-state", "pid": other},
+        )
     report.check(
         "app-screenshot of a window whose app stops answering answers automation_failed within "
-        "4 s, and the app's next request at once until it answers again",
+        "4 s, the app's next request app_not_responding at once while another app still answers, "
+        "and the app answers again once its window does",
         answered_in_time(shot),
         shot,
     )
@@ -609,7 +644,7 @@ def stuck_window(session: Session, report: Report, pid: int, target: dict[str, A
     read = stalled(session, {"cmd": "app-state", **stuck}, after)
     report.check(
         "app-state of a window whose app stops answering answers automation_failed within 4 s, "
-        "and the app's next request at once until it answers again",
+        "and the app's next request app_not_responding at once until it answers again",
         answered_in_time(read),
         read,
     )
@@ -623,7 +658,7 @@ def stuck_window(session: Session, report: Report, pid: int, target: dict[str, A
     click = stalled(session, {"cmd": "app-click", **stuck, **middle(label)}, after)
     report.check(
         "app-click on a window whose app stops answering answers automation_failed within 4 s, "
-        "and the app's next request at once until it answers again",
+        "and the app's next request app_not_responding at once until it answers again",
         answered_in_time(click),
         click,
     )
@@ -632,6 +667,22 @@ def stuck_window(session: Session, report: Report, pid: int, target: dict[str, A
         "an app-click that returns after its request answered never clicks",
         label_after.get("title") == "Stuck clicks 0",
         label_after,
+    )
+    watch.begin(f"stall {round(SHORT_STALL_SECONDS * 1000)}")
+    began = time.monotonic()
+    short = session.ask({"cmd": "app-state", **stuck})
+    seconds = time.monotonic() - began
+    used = session.ask(
+        {"cmd": "app-move", **stuck, "snapshot": short.get("snapshot"), "element": 0}
+    )
+    report.check(
+        "app-state of a window that answers again just before its 3 s run out answers in time, "
+        "truncated, with a snapshot a later request uses",
+        short.get("ok") is True
+        and short.get("truncated") is True
+        and seconds < REQUEST_SECONDS + 0.25
+        and used == EVENTS,
+        {"seconds": round(seconds, 2), "reply": short, "move": used},
     )
 
 

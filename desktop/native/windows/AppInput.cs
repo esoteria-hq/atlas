@@ -17,7 +17,6 @@ internal static class AppInput
     private const int HitVisited = 3000;
     private static readonly TimeSpan HitTime = TimeSpan.FromSeconds(2);
     private static readonly CacheRequest HitRequest = HitBounds();
-    private static readonly Dictionary<int, AutomationElement> Used = new();
 
     /// A single left click an element answers is a UI Automation press (`ax_press`: Invoke, else
     /// Toggle, else Select, on it or one of its three nearest ancestors), unless it is a field;
@@ -39,12 +38,12 @@ internal static class AppInput
         {
             for (var count = 0; count < clicks; count++)
                 if (Press(pid, target, button, deadline) is null) throw new Refusal("input_failed");
-            RememberUsed(pid, target, deadline);
+            AppMemory.RememberUsed(pid, target, deadline);
             return AppCommands.Via("ax_press");
         }
         if (clicks == 1 && target is not null && Press(pid, target, button, deadline) is { } pressed)
         {
-            RememberUsed(pid, pressed, deadline);
+            AppMemory.RememberUsed(pid, pressed, deadline);
             return AppCommands.Via("ax_press");
         }
         var clickedWindow = aimed?.Window ?? AppWindow.Resolve(pid, id);
@@ -53,11 +52,11 @@ internal static class AppInput
         {
             if (button != AppMouseButton.Left) throw new Refusal("input_failed");
             AppEdit.Select(pid, target, clickedPoint, null, clicks, deadline);
-            RememberUsed(pid, target, deadline);
+            AppMemory.RememberUsed(pid, target, deadline);
             return AppCommands.Via("ax");
         }
         AppPointer.Click(clickedWindow, clickedPoint, button, clicks, deadline);
-        if (target is not null) RememberUsed(pid, target, deadline);
+        if (target is not null) AppMemory.RememberUsed(pid, target, deadline);
         return AppCommands.Via("events");
     }
 
@@ -67,12 +66,12 @@ internal static class AppInput
     {
         AppTarget.App(pid);
         var field = (aim is null ? null : Element(pid, aim))
-            ?? (LastUsed(pid) is { } used && Alive(used) ? used : null)
+            ?? (AppMemory.LastUsed(pid) is { } used && Alive(used) ? used : null)
             ?? (AppWindow.Frontmost(pid) is { } window ? AppState.Focused(pid, window) : null)
             ?? throw new Refusal("no_focused_field");
         if (field.Current.IsPassword) throw new Refusal("secure_field");
         AppText.Insert(pid, field, text, deadline);
-        RememberUsed(pid, field, deadline);
+        AppMemory.RememberUsed(pid, field, deadline);
         return AppCommands.Via("ax");
     }
 
@@ -121,26 +120,18 @@ internal static class AppInput
         try { performed = action.TryPerform(pid, element, deadline); }
         catch (InvalidOperationException) { throw new Refusal("action_failed"); }
         if (!performed) throw new Refusal("action_unsupported");
-        if (action.Name == "Invoke") RememberUsed(pid, element, deadline);
+        if (action.Name == "Invoke") AppMemory.RememberUsed(pid, element, deadline);
         return AppCommands.Via("ax");
     }
 
-    public static void RememberUsed(int pid, AutomationElement element, Deadline deadline) =>
-        deadline.Keep(() => Used[pid] = element);
-
-    private static AutomationElement? LastUsed(int pid)
-    {
-        lock (Deadline.Memory) return Used.GetValueOrDefault(pid);
-    }
-
     public static AutomationElement? Element(int pid, Aim aim) =>
-        aim is Aim.Element element ? AppSnapshots.Element(pid, element.Snapshot, element.Id) : null;
+        aim is Aim.Element element ? AppMemory.Element(pid, element.Snapshot, element.Id) : null;
 
     /// The window app-key posts to: that of the element the app's last click, press or app-type
     /// used, else the control its thread keeps focus in, else its frontmost window.
     public static IntPtr KeyWindow(int pid)
     {
-        if (LastUsed(pid) is { } used && Alive(used) && OwnWindow(used) is { } own) return own;
+        if (AppMemory.LastUsed(pid) is { } used && Alive(used) && OwnWindow(used) is { } own) return own;
         var window = AppWindow.Resolve(pid, null);
         var focus = window.FocusedHandle();
         return focus != IntPtr.Zero ? focus : window.Handle;

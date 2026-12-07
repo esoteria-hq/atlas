@@ -14,7 +14,8 @@ internal static class AppState
     private const int MaxDepth = 40;
     private const int MaxText = 200;
     private const int WalkMs = 2_000;
-    /// What the walk leaves of the request's 3 s for the focused element and the snapshot.
+    /// What the walk leaves of the request's 3 s, for a call into the app that began just before
+    /// its end.
     private const int AfterWalkMs = 500;
     /// Control types drawn only to group others: left out unless they carry text or an action.
     private static readonly HashSet<ControlType> Layout = [ControlType.Pane, ControlType.Group, ControlType.Custom];
@@ -35,13 +36,13 @@ internal static class AppState
             ["scale"] = window.Scale,
             ["windows"] = new JsonArray(AppWindow.All(pid).Select(each => (JsonNode)each.Described()).ToArray()),
         };
+        var focused = Focused(pid, window)?.GetRuntimeId();
         AutomationElement root;
         try { root = AutomationElement.FromHandle(window.Handle).GetUpdatedCache(Request); }
         catch (ElementNotAvailableException) { throw new Refusal(windowId is null ? "no_window" : "window_not_found"); }
-        var walk = new Walk(window, menus, Math.Min(Environment.TickCount64 + WalkMs, deadline.At - AfterWalkMs));
+        var walk = new Walk(window, menus, Environment.TickCount64 + Math.Min(WalkMs, deadline.Remaining - AfterWalkMs));
         walk.Visit(root, null, 0);
-        var focused = Focused(pid, window)?.GetRuntimeId();
-        reply["snapshot"] = AppSnapshots.Save(pid, walk.Handles, deadline);
+        reply["snapshot"] = AppMemory.SaveSnapshot(pid, walk.Handles, deadline);
         reply["elements"] = walk.Listed;
         reply["truncated"] = walk.Truncated;
         if (focused is not null)
@@ -75,7 +76,7 @@ internal static class AppState
 
         public void Visit(AutomationElement element, int? parent, int depth)
         {
-            if (Handles.Count >= MaxElements || visited >= MaxVisited || Environment.TickCount64 >= endsAt)
+            if (Handles.Count >= MaxElements || visited >= MaxVisited)
             {
                 Truncated = true;
                 return;
@@ -100,6 +101,13 @@ internal static class AppState
             }
             catch (ElementNotAvailableException) { return; }
             if (depth >= MaxDepth) return;
+            // Each child is another call into the app; the element in hand, the window itself at
+            // the least, is listed however late.
+            if (Environment.TickCount64 >= endsAt)
+            {
+                Truncated = true;
+                return;
+            }
             try
             {
                 for (var child = Walker.GetFirstChild(element, Request); child is not null && !Truncated;
@@ -169,42 +177,5 @@ internal static class AppState
         ];
         foreach (var property in properties.Concat(AppAction.CachedProperties).Distinct()) request.Add(property);
         return request;
-    }
-}
-
-/// Each app's latest `app-state`: the elements its ids name. A newer state for the app replaces it.
-internal static class AppSnapshots
-{
-    private static readonly Dictionary<int, (string Token, List<AutomationElement> Elements)> Latest = new();
-
-    public static string Save(int pid, List<AutomationElement> elements, Deadline deadline)
-    {
-        var token = Guid.NewGuid().ToString("N")[..8];
-        deadline.Keep(() =>
-        {
-            foreach (var gone in Latest.Keys.Where(key => !Running(key)).ToList()) Latest.Remove(gone);
-            Latest[pid] = (token, elements);
-        });
-        return token;
-    }
-
-    /// `snapshot_expired` for a state that isn't the app's latest, `element_not_found` for an id
-    /// outside it or an element the app has since removed.
-    public static AutomationElement Element(int pid, string snapshot, int id)
-    {
-        (string Token, List<AutomationElement> Elements) saved;
-        lock (Deadline.Memory)
-            if (!Latest.TryGetValue(pid, out saved) || saved.Token != snapshot) throw new Refusal("snapshot_expired");
-        if (id >= saved.Elements.Count) throw new Refusal("element_not_found");
-        var element = saved.Elements[id];
-        try { _ = element.Current.ControlType; }
-        catch (ElementNotAvailableException) { throw new Refusal("element_not_found"); }
-        return element;
-    }
-
-    private static bool Running(int pid)
-    {
-        try { return !System.Diagnostics.Process.GetProcessById(pid).HasExited; }
-        catch { return false; }
     }
 }

@@ -23,37 +23,57 @@ internal static class AppCommands
         "app-list", "app-resolve", "app-state", "app-screenshot", "app-click", "app-drag",
         "app-move", "app-scroll", "app-key", "app-type", "app-set-value", "app-action", "app-wait",
     ];
-    private static readonly HashSet<string> NeverWaitOnAnApp = ["app-list", "app-resolve", "app-wait"];
-    /// Only the helper's one-at-a-time loop reads and writes it.
-    private static readonly Dictionary<int, Thread> Unfinished = new();
+    /// The worker of each app's request the helper stopped waiting for, by the app's pid and start
+    /// time, so a later app given the same pid isn't held back. Only the helper's one-at-a-time loop
+    /// reads and writes it.
+    private static readonly Dictionary<(int Pid, DateTime? Started), Thread> Abandoned = new();
     private const int LongestWait = 3000;
     private const int LongestText = 20000;
 
-    /// Every malformed field is `bad_request`, checked before the app is looked up. A UI Automation
-    /// provider that throws where no step names why (it hung, or broke) is `automation_failed`, and
-    /// so is an app that doesn't answer within the request's 3 s. The 3 s starts here, when the
-    /// helper's one-at-a-time loop takes the request up, not when main sent it.
+    /// Every malformed field is `bad_request`, checked before the app is looked up, and the app is
+    /// looked up before anything waits on it. A UI Automation provider that throws where no step
+    /// names why (it hung, or broke) is `automation_failed`, and so is an app that doesn't answer
+    /// within the request's 3 s. The 3 s starts here, when the helper's one-at-a-time loop takes the
+    /// request up, not when main sent it.
     public static JsonObject Handle(string cmd, JsonObject request)
     {
         var deadline = Deadline.Start();
-        if (NeverWaitOnAnApp.Contains(cmd)) return Reply(cmd, request, deadline);
-        int pid;
-        // Answered bad_request before any app is looked up.
-        try { pid = new Fields(request).Int("pid", 1, int.MaxValue); }
-        catch (Refusal) { return Reply(cmd, request, deadline); }
-        return Bounded(pid, () => Reply(cmd, request, deadline), deadline);
+        return Answered(() =>
+        {
+            var fields = new Fields(request);
+            switch (cmd)
+            {
+                case "app-list": return Apps.List();
+                case "app-resolve":
+                    var name = fields.OptionalString("name");
+                    var bundleId = fields.OptionalString("bundle_id");
+                    if ((name is null) == (bundleId is null)) throw Fields.Bad;
+                    return Apps.Resolve(name, bundleId, fields.Flag("launch"));
+                case "app-wait":
+                    // The reader pauses here; key events keep flowing from the hook thread.
+                    Wait(fields.Int("ms", 1, LongestWait));
+                    return new JsonObject { ["ok"] = true };
+            }
+            var pid = fields.Int("pid", 1, int.MaxValue);
+            var expected = fields.OptionalString("expected_bundle_id");
+            var work = Parse(cmd, pid, fields, deadline);
+            using var app = AppTarget.App(pid);
+            if (expected is not null
+                && !string.Equals(app.ProcessName + ".exe", expected, StringComparison.OrdinalIgnoreCase))
+                throw new Refusal("app_changed");
+            return Bounded((pid, Started(app)), () => Answered(work), deadline);
+        });
     }
 
-    /// UI Automation calls and PrintWindow wait on the app's thread with no timeout of their own.
-    /// An app keeps at most one worker the helper stopped waiting for: until it returns, the app's
-    /// next requests are refused rather than given another thread to block.
-    private static JsonObject Bounded(int pid, Func<JsonObject> work, Deadline deadline)
+    /// UI Automation calls and PrintWindow wait on the app's thread with no timeout of their own, so
+    /// the work runs on a worker of its own. An app keeps at most one worker the helper stopped
+    /// waiting for: until it returns, the app's next requests are `app_not_responding`, with nothing
+    /// done, rather than given another thread to block.
+    private static JsonObject Bounded((int Pid, DateTime? Started) app, Func<JsonObject> work, Deadline deadline)
     {
-        if (Unfinished.TryGetValue(pid, out var earlier))
-        {
-            if (earlier.IsAlive) return Failure("automation_failed");
-            Unfinished.Remove(pid);
-        }
+        foreach (var returned in Abandoned.Where(each => !each.Value.IsAlive).Select(each => each.Key).ToList())
+            Abandoned.Remove(returned);
+        if (Abandoned.ContainsKey(app)) return Failure("app_not_responding");
         JsonObject? reply = null;
         ExceptionDispatchInfo? thrown = null;
         var worker = new Thread(() =>
@@ -62,19 +82,28 @@ internal static class AppCommands
             catch (Exception error) { thrown = ExceptionDispatchInfo.Capture(error); }
         }) { IsBackground = true };
         worker.Start();
-        if (!worker.Join(deadline.WorkerWait))
+        if (!worker.Join(deadline.WorkerWait) && AppMemory.Abandon(deadline))
         {
-            deadline.Abandon();
-            Unfinished[pid] = worker;
+            Abandoned[app] = worker;
             return Failure("automation_failed");
         }
+        worker.Join();
         thrown?.Throw();
         return reply!;
     }
 
-    private static JsonObject Reply(string cmd, JsonObject request, Deadline deadline)
+    private static DateTime? Started(Process app)
     {
-        try { return Answer(cmd, new Fields(request), deadline); }
+        try { return app.StartTime; }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    private static JsonObject Answered(Func<JsonObject> answer)
+    {
+        try { return answer(); }
         catch (Refusal refusal) { return Failure(refusal.Code); }
         catch (ElementNotAvailableException) { return Failure("element_not_found"); }
         // ElementNotEnabledException is an InvalidOperationException.
@@ -93,41 +122,40 @@ internal static class AppCommands
             Thread.Sleep(Math.Max(1, (int)Math.Ceiling(milliseconds - elapsed.Elapsed.TotalMilliseconds)));
     }
 
-    private static JsonObject Answer(string cmd, Fields fields, Deadline deadline)
+    /// The command's own fields, all read before the app is looked up, and the work that answers it.
+    private static Func<JsonObject> Parse(string cmd, int pid, Fields fields, Deadline deadline)
     {
-        switch (cmd)
-        {
-            case "app-list": return Apps.List();
-            case "app-resolve":
-                var name = fields.OptionalString("name");
-                var bundleId = fields.OptionalString("bundle_id");
-                if ((name is null) == (bundleId is null)) throw Fields.Bad;
-                return Apps.Resolve(name, bundleId, fields.Flag("launch"));
-            case "app-wait":
-                // The reader pauses here; key events keep flowing from the hook thread.
-                Wait(fields.Int("ms", 1, LongestWait));
-                return new JsonObject { ["ok"] = true };
-        }
-        var pid = fields.Int("pid", 1, int.MaxValue);
         var window = fields.OptionalLong("window");
-        if (fields.OptionalString("expected_bundle_id") is string expected)
-        {
-            using var app = AppTarget.App(pid);
-            if (!string.Equals(app.ProcessName + ".exe", expected, StringComparison.OrdinalIgnoreCase))
-                throw new Refusal("app_changed");
-        }
         switch (cmd)
         {
-            case "app-state": return AppState.Read(pid, window, fields.Flag("menus"), deadline);
-            case "app-screenshot": return AppScreenshot.Take(pid, window);
+            case "app-state":
+            {
+                var menus = fields.Flag("menus");
+                return () => AppState.Read(pid, window, menus, deadline);
+            }
+            case "app-screenshot": return () => AppScreenshot.Take(pid, window);
             case "app-click":
+            {
                 var clicks = fields.OptionalLong("clicks") ?? 1;
                 if (clicks is < 1 or > 3) throw Fields.Bad;
-                return AppInput.Click(pid, window, fields.ReadAim(), fields.Button(), (int)clicks, deadline);
+                var aim = fields.ReadAim();
+                var button = fields.Button();
+                return () => AppInput.Click(pid, window, aim, button, (int)clicks, deadline);
+            }
             case "app-drag":
-                return AppPointer.Drag(pid, window, fields.Point("from"), fields.Point("to"), fields.Button(), deadline);
-            case "app-move": return AppPointer.Move(pid, window, fields.ReadAim(), deadline);
+            {
+                var from = fields.Point("from");
+                var to = fields.Point("to");
+                var button = fields.Button();
+                return () => AppPointer.Drag(pid, window, from, to, button, deadline);
+            }
+            case "app-move":
+            {
+                var aim = fields.ReadAim();
+                return () => AppPointer.Move(pid, window, aim, deadline);
+            }
             case "app-scroll":
+            {
                 var direction = fields.String("direction") switch
                 {
                     "up" => AppScrollDirection.Up,
@@ -138,18 +166,35 @@ internal static class AppCommands
                 };
                 var amount = fields.OptionalLong("amount") ?? 3;
                 if (amount is < 1 or > 50) throw Fields.Bad;
-                return AppPointer.Scroll(pid, window, fields.ReadAim(), direction, (int)amount, deadline);
+                var aim = fields.ReadAim();
+                return () => AppPointer.Scroll(pid, window, aim, direction, (int)amount, deadline);
+            }
             case "app-key":
+            {
                 var combo = KeyCombo.Parse(fields.String("key")) ?? throw new Refusal("unknown_key");
                 if (!combo.ReachesBackground) throw new Refusal("modifiers_unsupported");
-                return KeyCombo.Press(pid, combo, deadline);
+                return () => KeyCombo.Press(pid, combo, deadline);
+            }
             case "app-type":
+            {
                 var text = fields.String("text");
                 if (text.Length > LongestText) throw Fields.Bad;
-                return AppInput.Type(pid, text, fields.Has("element") ? fields.ReadAim() : null, deadline);
-            case "app-set-value": return AppInput.SetValue(pid, fields.ReadElementAim(), fields.Value(), deadline);
-            case "app-action": return AppInput.Action(pid, fields.ReadElementAim(), fields.String("action"), deadline);
-            default: return Failure("unknown_command");
+                var aim = fields.Has("element") ? fields.ReadAim() : null;
+                return () => AppInput.Type(pid, text, aim, deadline);
+            }
+            case "app-set-value":
+            {
+                var aim = fields.ReadElementAim();
+                var value = fields.Value();
+                return () => AppInput.SetValue(pid, aim, value, deadline);
+            }
+            case "app-action":
+            {
+                var aim = fields.ReadElementAim();
+                var action = fields.String("action");
+                return () => AppInput.Action(pid, aim, action, deadline);
+            }
+            default: throw new Refusal("unknown_command");
         }
     }
 
