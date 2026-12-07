@@ -13,11 +13,14 @@ from websockets.asyncio.server import ServerConnection, serve
 class FakeDeepgram:
     """Answers each connection with `script` once the client sends CloseStream, then hangs up.
 
-    `script` holds Results frames as (transcript, is_final). Set `hang_on_close` to never answer,
+    `script` holds Results frames as (transcript, is_final), or (transcript, is_final, ends) with
+    its last word ending `ends` seconds into the stream. Set `hang_on_close` to never answer,
     or `drop_after_audio` to send the script and fail the socket after that many audio frames.
     """
 
-    script: list[tuple[str, bool]] = field(default_factory=list[tuple[str, bool]])
+    script: list[tuple[str, bool] | tuple[str, bool, float]] = field(
+        default_factory=list[tuple[str, bool] | tuple[str, bool, float]]
+    )
     hang_on_close: bool = False
     drop_after_audio: int | None = None
     url: str = ""
@@ -28,8 +31,8 @@ class FakeDeepgram:
     connections: list[ServerConnection] = field(default_factory=list[ServerConnection])
 
     async def send_results(self, connection: ServerConnection) -> None:
-        for transcript, is_final in self.script:
-            await connection.send(results_frame(transcript, is_final))
+        for transcript, is_final, *ends in self.script:
+            await connection.send(results_frame(transcript, is_final, *ends))
 
     async def handle(self, connection: ServerConnection) -> None:
         self.connections.append(connection)
@@ -53,13 +56,25 @@ class FakeDeepgram:
                 return
 
 
-def results_frame(transcript: str, is_final: bool) -> str:
+def results_frame(transcript: str, is_final: bool, ends: float | None = None) -> str:
+    """One Results frame; with `ends`, its words, the last ending `ends` s into the stream."""
+    alternative: dict[str, Any] = {"transcript": transcript, "confidence": 0.99}
+    if ends is not None:
+        words = transcript.split()
+        alternative["words"] = [
+            {
+                "word": word,
+                "start": ends - 0.3 * (len(words) - at),
+                "end": ends - 0.3 * (len(words) - at - 1),
+            }
+            for at, word in enumerate(words)
+        ]
     return json.dumps(
         {
             "type": "Results",
             "is_final": is_final,
             "speech_final": is_final,
-            "channel": {"alternatives": [{"transcript": transcript, "confidence": 0.99}]},
+            "channel": {"alternatives": [alternative]},
         }
     )
 

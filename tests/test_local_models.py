@@ -5,13 +5,13 @@ import asyncio
 import hashlib
 import io
 import tarfile
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 
 import httpx
 import pytest
 
-from atlas import local_models, paths
+from atlas import local_models, paths, speech_models
 from atlas.speech_models import LocalModel, Pinned
 from tests.waits import HANG_GUARD
 
@@ -266,7 +266,7 @@ def _keep_trying(
     async def exercise() -> None:
         for second in range(0, int(until) + 1, 5):
             if second in pressed:
-                models.want(PARAKEET)
+                models.want(PARAKEET, float(second))
             await models.keep_ready(PARAKEET, desktop_on_line=True, now=float(second))
 
     asyncio.run(exercise())
@@ -331,17 +331,17 @@ def test_a_download_that_arrives_wrong_waits_an_hour(
     assert len(tried) == 2
 
 
-def test_a_press_skips_the_wait_once_between_the_engines_own_tries(
+def test_a_press_starts_a_try_once_30_s_have_passed_since_the_last(
     assets: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     tried: list[httpx.Request] = []
     _network_answering(monkeypatch, assets, tried, httpx.Response(503))
     models = local_models.LocalModels()
 
-    _keep_trying(models, until=25, pressed=(10, 15, 20))
+    _keep_trying(models, until=70, pressed=(10, 65))
 
-    assert len(tried) == 2
-    assert models.want(PARAKEET) is False
+    assert len(tried) == 3
+    assert models.want(PARAKEET, 70.0) is False
 
 
 def test_a_cut_download_goes_on_from_where_it_stopped(assets: dict[str, bytes]) -> None:
@@ -372,4 +372,103 @@ def test_a_cut_download_goes_on_from_where_it_stopped(assets: dict[str, bytes]) 
 
     asyncio.run(exercise())
     assert asked == [None, "bytes=3-"]
+    assert (paths.local_models_dir() / "parakeet.gguf").read_bytes() == body
+
+
+def _cut_then_ranged(
+    assets: dict[str, bytes], asked: list[str | None]
+) -> Callable[[httpx.Request], httpx.Response]:
+    """The host: Parakeet's first download cut after 3 bytes, then the rest when asked by range."""
+    body = assets["parakeet.gguf"]
+
+    class Cut(httpx.AsyncByteStream):
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            yield body[:3]
+            raise httpx.ReadError("the network went away")
+
+    def request(query: httpx.Request) -> httpx.Response:
+        name = Path(query.url.path).name
+        if name != "parakeet.gguf":
+            return httpx.Response(200, content=assets[name])
+        asked.append(query.headers.get("range"))
+        if query.headers.get("range") == "bytes=3-":
+            return httpx.Response(
+                206, content=body[3:], headers={"content-range": f"bytes 3-7/{len(body)}"}
+            )
+        return httpx.Response(200, stream=Cut())
+
+    return request
+
+
+def test_the_background_download_goes_on_from_a_cut_after_the_speaker_labels_install(
+    assets: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[str | None] = []
+    request = _cut_then_ranged(assets, asked)
+    monkeypatch.setattr(
+        local_models, "_network", lambda: httpx.AsyncClient(transport=httpx.MockTransport(request))
+    )
+    monkeypatch.setattr(speech_models, "LOCAL_MODELS", (PARAKEET, DIARIZER))
+    models = local_models.LocalModels()
+
+    async def exercise() -> None:
+        for now in (0.0, 30.0):
+            for model in (PARAKEET, DIARIZER):
+                await models.keep_ready(model, desktop_on_line=True, now=now)
+
+    asyncio.run(exercise())
+    assert asked == [None, "bytes=3-"]
+    assert (paths.local_models_dir() / "parakeet.gguf").read_bytes() == assets["parakeet.gguf"]
+
+
+def test_a_partial_the_host_wont_go_on_from_is_dropped_and_fetched_whole(
+    assets: dict[str, bytes],
+) -> None:
+    asked: list[str | None] = []
+    paths.local_models_dir().mkdir(parents=True, exist_ok=True)
+    (paths.local_models_dir() / "parakeet.gguf.partial").write_bytes(b"par")
+
+    def request(query: httpx.Request) -> httpx.Response:
+        name = Path(query.url.path).name
+        if name != "parakeet.gguf":
+            return httpx.Response(200, content=assets[name])
+        asked.append(query.headers.get("range"))
+        if query.headers.get("range"):
+            return httpx.Response(416)
+        return httpx.Response(200, content=assets[name])
+
+    async def exercise() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(request)) as client:
+            await local_models.install(PARAKEET, http=client)
+
+    asyncio.run(exercise())
+    assert asked == ["bytes=3-", None]
+    assert (paths.local_models_dir() / "parakeet.gguf").read_bytes() == assets["parakeet.gguf"]
+
+
+def test_a_resumed_copy_that_comes_out_wrong_is_fetched_whole_at_once(
+    assets: dict[str, bytes],
+) -> None:
+    asked: list[str | None] = []
+    paths.local_models_dir().mkdir(parents=True, exist_ok=True)
+    (paths.local_models_dir() / "parakeet.gguf.partial").write_bytes(b"XYZ")
+    body = assets["parakeet.gguf"]
+
+    def request(query: httpx.Request) -> httpx.Response:
+        name = Path(query.url.path).name
+        if name != "parakeet.gguf":
+            return httpx.Response(200, content=assets[name])
+        asked.append(query.headers.get("range"))
+        if query.headers.get("range") == "bytes=3-":
+            return httpx.Response(
+                206, content=body[3:], headers={"content-range": f"bytes 3-7/{len(body)}"}
+            )
+        return httpx.Response(200, content=body)
+
+    async def exercise() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(request)) as client:
+            await local_models.install(PARAKEET, http=client)
+
+    asyncio.run(exercise())
+    assert asked == ["bytes=3-", None]
     assert (paths.local_models_dir() / "parakeet.gguf").read_bytes() == body

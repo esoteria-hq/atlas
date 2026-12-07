@@ -43,18 +43,22 @@ const SERVER = { serverUrl: "https://atlas.esoteria.ai", token: "mac-key" };
 function openTake() {
   const failures: string[] = [];
   const partials: string[] = [];
+  const spokenTo: (number | undefined)[] = [];
   const heard: number[] = [];
   const take = voiceOpener(() => SERVER)(
     { takeId: "take-1", app: null },
     {
-      onPartial: (text) => partials.push(text),
+      onPartial: (text, spokenToMs) => {
+        partials.push(text);
+        spokenTo.push(spokenToMs);
+      },
       onHeard: (ms) => heard.push(ms),
       onFailure: (code) => failures.push(code),
     },
   );
   const socket = ServerSocket.opened.at(-1);
   if (!socket) throw new Error("no voice socket opened");
-  return { take, socket, failures, partials, heard };
+  return { take, socket, failures, partials, spokenTo, heard };
 }
 
 beforeEach(() => {
@@ -155,6 +159,35 @@ describe("the voice socket's events", () => {
       await vi.advanceTimersByTimeAsync(FINAL_TEXT_WITHIN_MS);
 
       await failed;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a partial says when its last word ends, when the engine says", async () => {
+    const { socket, partials, spokenTo } = openTake();
+
+    socket.says(JSON.stringify({ type: "transcript.partial", text: "Hi", spoken_to_ms: 1_600 }));
+    socket.says(JSON.stringify({ type: "transcript.partial", text: "Hi Sarah." }));
+
+    expect(partials).toEqual(["Hi", "Hi Sarah."]);
+    expect(spokenTo).toEqual([1_600, undefined]);
+  });
+
+  it("the wait for the final text stops once the text, a failure or a cancel comes", async () => {
+    vi.useFakeTimers();
+    try {
+      for (const end of ["final", "error", "cancel"] as const) {
+        const { take, socket } = openTake();
+        const stopped = take.stop().catch(() => "");
+        if (end === "final") socket.says(JSON.stringify({ type: "transcript.final", text: "Hi" }));
+        if (end === "error")
+          socket.says(JSON.stringify({ type: "error", code: "stt_unavailable" }));
+        if (end === "cancel") take.cancel();
+        await stopped;
+
+        expect(vi.getTimerCount()).toBe(0);
+      }
     } finally {
       vi.useRealTimers();
     }

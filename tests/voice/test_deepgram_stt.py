@@ -67,18 +67,18 @@ async def test_keeps_a_trailing_interim_deepgram_never_finalised() -> None:
     assert text == "Send it by Friday"
 
 
-async def test_partials_hear_the_running_text_as_it_changes() -> None:
-    fake = FakeDeepgram(script=[("Hi", False), ("Hi Sarah", True), ("thanks", False)])
-    heard: list[str] = []
+async def test_partials_hear_the_running_text_as_it_changes_and_when_its_last_word_ends() -> None:
+    fake = FakeDeepgram(script=[("Hi", False, 0.6), ("Hi Sarah", True, 1.25), ("thanks", False)])
+    heard: list[tuple[str, int | None]] = []
 
-    async def on_partial(text: str) -> None:
-        heard.append(text)
+    async def on_partial(text: str, spoken_to_ms: int | None) -> None:
+        heard.append((text, spoken_to_ms))
 
     async with running(fake):
         stream = await DeepgramStt(api_key="k", url=fake.url).open(on_partial)
         await stream.finish()
 
-    assert heard == ["Hi", "Hi Sarah", "Hi Sarah thanks"]
+    assert heard == [("Hi", 600), ("Hi Sarah", 1250), ("Hi Sarah thanks", None)]
 
 
 async def test_finish_gives_up_on_a_stalled_deepgram_and_keeps_what_it_heard() -> None:
