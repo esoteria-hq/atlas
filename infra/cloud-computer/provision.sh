@@ -14,6 +14,7 @@ DATA=/data
 OPT=/opt/cloud-computer
 ETC=/etc/cloud-computer
 HERE="$(cd "$(dirname "$0")" && pwd)"
+KEPT_RELEASES=3
 
 provision() {
   local source="$1" server="${2:-}"
@@ -314,7 +315,7 @@ service() {
   npm ci --omit=dev --no-audit --no-fund --loglevel=error --prefix "$release/coding_agent"
   chmod -R a+rX "$OPT"
   ln -sfn "$release" "$OPT/current"
-  ls -1d "$OPT"/releases/* | head -n -3 | xargs -r rm -rf
+  ls -1d "$OPT"/releases/* | head -n -"$KEPT_RELEASES" | xargs -r rm -rf
 }
 
 proxy() {

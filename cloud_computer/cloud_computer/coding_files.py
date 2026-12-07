@@ -8,12 +8,12 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from cloud_computer.coding_pictures import ARTIFACTS, saved_order
 from cloud_computer.file_flags import NOFOLLOW
 from cloud_computer.files import FileRefusal, Files, NoSuchFile, opened_folder
 
 FOLDER = "coding-jobs"
 UPLOADS = "uploads"
-ARTIFACTS = "atlas-artifacts"
 MOST_ARTIFACTS = 12
 EACH_BYTES = 25_000_000
 VIDEO_BYTES = 15_000_000
@@ -89,18 +89,16 @@ class Saved:
     bytes: int
 
 
-def artifacts(home: Path, repository: Path, summary: str | None) -> list[Saved]:
+def artifacts(home: Path, repository: Path, named: list[str] | None) -> list[Saved]:
     """The screenshots and recordings in the repository's `atlas-artifacts/`, each within the
-    limit for an attachment, the first `MOST_ARTIFACTS` by name: those `summary` names, or
-    all saved so far without one."""
+    limit for an attachment: those `named` names, or every one saved so far (`named` None), in
+    the order they were saved, the newest `MOST_ARTIFACTS` of them."""
     folder = repository / ARTIFACTS
     if folder.is_symlink() or not folder.is_dir():
         return []
-    named: list[Saved] = []
-    for each in sorted(folder.iterdir()):
+    found: list[Saved] = []
+    for each in saved_order(folder, os.listdir(folder) if named is None else named):
         suffix = each.suffix.lower()
-        if summary is not None and each.name not in summary:
-            continue
         if (suffix not in _IMAGES and suffix not in _VIDEOS) or each.is_symlink():
             continue
         if not each.is_file():
@@ -109,8 +107,8 @@ def artifacts(home: Path, repository: Path, summary: str | None) -> list[Saved]:
         if size > (VIDEO_BYTES if suffix in _VIDEOS else EACH_BYTES):
             continue
         kind = "video" if suffix in _VIDEOS else "image"
-        named.append(Saved(f"~/{each.relative_to(home).as_posix()}", kind, size))
-    return named[:MOST_ARTIFACTS]
+        found.append(Saved(f"~/{each.relative_to(home).as_posix()}", kind, size))
+    return found[-MOST_ARTIFACTS:]
 
 
 def told(text: str, delivered: list[Delivered]) -> str:

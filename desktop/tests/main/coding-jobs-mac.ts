@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import type { CodingJobOnTheMac, CodingStartParams } from "../../src/contract/generated";
 import { jobBoxProfile } from "../../src/main/coding-jobs/box";
 import type { CodingJobPorts } from "../../src/main/coding-jobs/jobs";
@@ -49,6 +49,8 @@ const claudeTurn = (python: string) => `#!/bin/sh
 prompt="$PROMPT"
 case "$FAKE_AGENT" in
   sleep) sleep 300 & echo $! > "$FAKE_AGENT_CHILD"; wait; exit 0;;
+  wait-go) until [ -e "$FAKE_AGENT_GO" ]; do sleep 0.1; done
+    echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
   plant) ln -s "$FAKE_OUTSIDE" uploads; echo "$prompt" > fixed.txt && git add fixed.txt && git commit -qm "Plant a link";;
   shows) mkdir -p atlas-artifacts && printf png > atlas-artifacts/after.png
     echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
@@ -92,6 +94,17 @@ case "$FAKE_AGENT" in
     for log in "$common/logs/HEAD" "$common/logs/refs/remotes/origin/$(git rev-parse --abbrev-ref HEAD)" "$own/logs/HEAD"; do
       ln -sf "$(dirname "$FAKE_AGENT_LOG")/bashrc" "$log"; done
     mkfifo "$common/refs/heads/stuck";;
+  locks) echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop"
+    common=$(git rev-parse --path-format=absolute --git-common-dir); own=$(git rev-parse --absolute-git-dir)
+    : > "$common/packed-refs.lock"; : > "$common/refs/heads/main.lock"; : > "$common/refs/heads/release.lock"
+    : > "$common/HEAD.lock"; : > "$own/ORIG_HEAD.lock"
+    : > "$common/logs/HEAD.lock"; : > "$common/logs/refs/heads/main.lock"; : > "$own/logs/HEAD.lock"
+    : > "$common/logs/refs/stash.lock"; : > "$common/shallow.lock"; : > "$common/objects/maintenance.lock"
+    mkdir -p "$common/objects/info/commit-graphs" && : > "$common/objects/info/commit-graph.lock"
+    : > "$common/objects/info/commit-graphs/commit-graph-chain.lock";;
+  stuck-lock) echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop"
+    team="$(git rev-parse --path-format=absolute --git-common-dir)/refs/heads/team"
+    mkdir -p "$team" && : > "$team/x.lock" && chmod 555 "$team";;
   branch-new) git checkout -q -b feature/x && echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
   on-main) git checkout -q main && echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
   branch-follow) git checkout -q -b feature/x origin/feature/x && echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
@@ -282,7 +295,14 @@ writeFileSync(
   "[user]\n\tname = Dana\n\temail = dana@example.com\n[init]\n\tdefaultBranch = main\n" +
     '[credential]\n\thelper = "!f() { echo username=dana; echo password=GIT-SECRET; }; f"\n',
 );
-const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: "1" };
+export const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: "1" };
+
+/** The folder of the git the tests make projects with, which the app's PATH puts first after the
+ * pretend programs: a Mac's /usr/bin/git can be older than it, and read none of a project it
+ * made in git's newer formats. */
+function gitFolder(): string {
+  return dirname(execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim());
+}
 
 /** A computer of the test's own: its home folder, a GitHub with acme/site, and the pretend
  * programs. */
@@ -339,6 +359,7 @@ export function testComputer(
     FAKE_AGENT_LOG: join(scratch, "agent.log"),
     FAKE_AGENT_CHILD: join(scratch, "child.pid"),
     FAKE_AGENT_DIE: join(scratch, "die"),
+    FAKE_AGENT_GO: join(scratch, "go"),
     FAKE_AGENT_SHOWN: join(scratch, "shown.log"),
     FAKE_AGENT_ENV: join(scratch, "env.txt"),
     PYTHONDONTWRITEBYTECODE: "1",
@@ -369,7 +390,7 @@ export function testComputer(
     env: {
       ...gitEnv,
       HOME: home,
-      PATH: `${bin}:/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin`,
+      PATH: `${bin}:${gitFolder()}:/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin`,
       GH_TOKEN: "GH-SECRET",
       GITHUB_TOKEN: "GH-SECRET",
       SSH_AUTH_SOCK: join(scratch, "agent.sock"),
@@ -382,6 +403,7 @@ export function testComputer(
     temps,
     skills: SKILLS,
     engine: () => engine,
+    sweep: { leftMs: 300, watchMs: 100, againMs: 100, atMostMs: 1_000 },
     ended: (job) => ended.push(job),
   };
   const runner = localCodingJobs(ports);

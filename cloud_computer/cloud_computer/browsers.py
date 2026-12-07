@@ -55,14 +55,14 @@ class OwnedBrowser:
     requests: int = 0
     session_id: str | None = None
     frozen: bool = False
-    frost: asyncio.Lock = field(default_factory=asyncio.Lock)
+    freeze_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     shown: bool = False
     form_waits_until: float = 0.0
 
     async def wait_unfrozen(self) -> None:
         """Through the freeze lock even when not frozen: a freeze already under way finishes
         first, so what follows never runs on pages frozen beneath it."""
-        async with self.frost:
+        async with self.freeze_lock:
             if self.frozen and self.browser.running:
                 await self.browser.set_pages_state("active")
                 self.frozen = False
@@ -306,9 +306,9 @@ class Browsers:
             return
         now = self._clock()
         for entry in list(self._owned.values()):
-            if entry.frozen or entry.frost.locked() or not self._idle(entry, now):
+            if entry.frozen or entry.freeze_lock.locked() or not self._idle(entry, now):
                 continue
-            async with entry.frost:
+            async with entry.freeze_lock:
                 if not entry.frozen and self._idle(entry, now) and self.may_freeze():
                     await entry.browser.set_pages_state("frozen")
                     entry.frozen = True

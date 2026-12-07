@@ -56,7 +56,7 @@ WEB_PORTS = frozenset({80, 443})
 @dataclass
 class _Carried:
     writer: asyncio.StreamWriter
-    credit: int = INITIAL_CREDIT
+    may_send: int = INITIAL_CREDIT
     credited: asyncio.Event = field(default_factory=asyncio.Event)
     to_site: asyncio.Queue[bytes | None] = field(
         default_factory=lambda: asyncio.Queue[bytes | None]()
@@ -127,7 +127,7 @@ class StandInMac:
             case Close(stream) if stream in self._streams:
                 self._streams[stream].to_site.put_nowait(None)
             case Credit(stream, granted) if stream in self._streams:
-                self._streams[stream].credit += granted
+                self._streams[stream].may_send += granted
                 self._streams[stream].credited.set()
             case Error(stream) if stream in self._streams:
                 self._streams.pop(stream).writer.close()
@@ -177,11 +177,11 @@ class StandInMac:
         try:
             while data := await reader.read(MAX_DATA):
                 while data:
-                    while carried.credit == 0:
+                    while carried.may_send == 0:
                         carried.credited.clear()
                         await carried.credited.wait()
-                    piece, data = data[: carried.credit], data[carried.credit :]
-                    carried.credit -= len(piece)
+                    piece, data = data[: carried.may_send], data[carried.may_send :]
+                    carried.may_send -= len(piece)
                     await self._send(Data(stream, piece))
         except OSError:
             await self._send(Error(stream, "connection_lost"))

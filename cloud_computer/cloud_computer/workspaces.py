@@ -19,7 +19,7 @@ from cloud_computer.files import FileRefusal, Files, opened_folder
 from cloud_computer.moving_in import MovingIn
 
 TRASH_DAYS = 30
-FOLDER = "folder"
+ASKED_IN_FILE = "folder"
 _TASK_FOLDER: TypeAdapter[str | None] = TypeAdapter(TaskFolder)
 
 
@@ -153,24 +153,24 @@ class Workspaces:
         if not OPENS_FOLDERS:
             root = self.task_root(task_id)
             root.mkdir(parents=True, exist_ok=True)
-            staged = root / f"{FOLDER}.{os.getpid()}"
+            staged = root / f"{ASKED_IN_FILE}.{os.getpid()}"
             staged.write_text(task_folder, encoding="utf-8")
-            os.replace(staged, root / FOLDER)
+            os.replace(staged, root / ASKED_IN_FILE)
             return
         with self._made_below_tasks_without_links(task_id) as root:
-            partial = f"{FOLDER}.{os.getpid()}"
+            partial = f"{ASKED_IN_FILE}.{os.getpid()}"
             with suppress(FileNotFoundError):
                 os.unlink(partial, dir_fd=root)
             flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | NOFOLLOW
             with os.fdopen(os.open(partial, flags, 0o660, dir_fd=root), "w") as file:
                 file.write(task_folder)
-            os.replace(partial, FOLDER, src_dir_fd=root, dst_dir_fd=root)
+            os.replace(partial, ASKED_IN_FILE, src_dir_fd=root, dst_dir_fd=root)
 
     def last_task_folder(self, task_id: str) -> str | None:
         """The task folder `task_id` last asked in; None if it never named one."""
         if task_id not in self._asked_in:
             try:
-                fd = os.open(self.task_root(task_id) / FOLDER, os.O_RDONLY | NOFOLLOW)
+                fd = os.open(self.task_root(task_id) / ASKED_IN_FILE, os.O_RDONLY | NOFOLLOW)
                 with os.fdopen(fd) as file:
                     kept = _TASK_FOLDER.validate_python(file.read(256))
             except (OSError, ValidationError):

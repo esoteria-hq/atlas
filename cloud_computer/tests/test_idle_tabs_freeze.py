@@ -56,7 +56,7 @@ def test_a_request_waits_out_a_freeze_under_way_and_finds_its_pages_running() ->
         entry = OwnedBrowser(
             None, cast(Browser, pages), Control(), cast(Turns, None), asyncio.Lock(), 0
         )
-        async with entry.frost:
+        async with entry.freeze_lock:
             request = asyncio.ensure_future(entry.wait_unfrozen())
             await asyncio.sleep(0.05)
             waited = not request.done()

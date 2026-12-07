@@ -65,7 +65,7 @@ from cloud_computer.browser_reading import Reading
 from cloud_computer.browser_references import References
 from cloud_computer.browser_regions import Regions
 from cloud_computer.browser_resources import Resources
-from cloud_computer.browser_run_code import LONGEST, Ran, answer, run_on
+from cloud_computer.browser_run_code import WORKER_KILLED_AFTER_SECONDS, Ran, answer, run_on
 from cloud_computer.browser_settle import Signals
 from cloud_computer.browser_sign_ins import BrowserSignIns
 from cloud_computer.browser_startup import ReadySession as BrowserSession
@@ -499,7 +499,7 @@ class Browser:
         page = await self._act(
             lambda s: run_on(s, code, self._give_up_after, ran, self.transfers.reassert, ours),
             attempt="pointer",
-            seconds=self._give_up_after + LONGEST,
+            seconds=self._give_up_after + WORKER_KILLED_AFTER_SECONDS,
         )
         return answer(page, ran[0] if ran else Ran())
 

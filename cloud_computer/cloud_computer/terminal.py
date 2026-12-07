@@ -44,7 +44,7 @@ from cloud_computer.workload_control import ENABLED, spawn_registered
 from cloud_computer.workspaces import Workspaces
 
 _CHUNK = 65_536
-LONGEST = 24 * 60 * 60
+LONGEST_MANAGED_SECONDS = 24 * 60 * 60
 _GUI: ContextVar[int | None] = ContextVar("terminal_display", default=None)
 _SUSPENDABLE: ContextVar[str | None] = ContextVar("suspendable_app", default=None)
 _TASK_FOLDER: TypeAdapter[str | None] = TypeAdapter(TaskFolder)
@@ -81,7 +81,8 @@ class Terminal(Protocol):
         self, request: ManagedRunRequest, time_limit: int, *, coding_job: bool = False
     ) -> ManagedCommand:
         """Start a managed command the service itself keeps longer than the terminal's hour
-        (a coding job's server), up to `LONGEST`; a `coding_job`'s sees logins as `run` says."""
+        (a coding job's server), up to `LONGEST_MANAGED_SECONDS`; a `coding_job`'s sees logins
+        as `run` says."""
         ...
 
     async def status(self, request: CommandStatusRequest) -> ManagedCommand: ...
@@ -440,8 +441,8 @@ class LocalTerminal:
     async def start_long(
         self, request: ManagedRunRequest, time_limit: int, *, coding_job: bool = False
     ) -> ManagedCommand:
-        if not 1 <= time_limit <= LONGEST:
-            raise FileRefusal(f"A long command runs at most {LONGEST} seconds.")
+        if not 1 <= time_limit <= LONGEST_MANAGED_SECONDS:
+            raise FileRefusal(f"A long command runs at most {LONGEST_MANAGED_SECONDS} seconds.")
         self._storage.admit()
         return self._commands.start(request, time_limit=time_limit, coding_job=coding_job)
 
