@@ -1,19 +1,29 @@
 // A provider's card in Settings, as Speech lists its local models and cloud services and Search its
-// providers: the name, what it costs (Free, or Your key), where what the user gives it goes (On
+// providers, Language its plans, keys and own model: the name, what it costs (Free, Your key, or
+// Your plan), where what the user gives it goes (On
 // this computer, or Sent to the provider), and the key its state calls for: Download with its size,
 // the download's progress with Cancel, a failure's sentence with Retry, why it can't run here, Set
 // up for a cloud service with no key, Use once it can be used, and a check with In use on the
 // chosen one. A keyed cloud service offers Test and Remove key, an installed local model Delete;
-// neither on the one in use. Props and callbacks only: the page maps its engine's data onto them.
+// neither on the one in use. A page that can change a provider's model or key offers Change beside
+// Use and on the one in use, and a sentence to act on shows under the card. Props and callbacks
+// only: the page maps its engine's data onto them.
 import { type ReactNode, useId, useState } from "react";
 import { Icon } from "../../components/icon";
 import { Chip } from "../../components/ui/chip";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
-import { notSaved, ROWS } from "./settings-parts";
+import { Commands, notSaved, ROWS } from "./settings-parts";
 
-/** What the provider costs the user: nothing, or their own account's bill. */
-export type ProviderCost = "free" | "your-key";
+/** What the provider costs the user: nothing, their own account's bill, or a plan they already
+ * pay for. */
+export type ProviderCost = "free" | "your-key" | "your-plan";
+
+const COST_WORDS: Record<ProviderCost, string> = {
+  free: "Free",
+  "your-key": "Your key",
+  "your-plan": "Your plan",
+};
 
 /** Where what the user gives it goes: it stays on this computer, or it is sent to a company. */
 export type ProviderWhere = { kind: "this-computer" } | { kind: "sent"; to: string };
@@ -56,6 +66,11 @@ export interface ProviderCardProps {
   onTest?: () => Promise<KeyCheck>;
   /** Remove key on a cloud service, Delete on a local model. */
   onRemove?: () => void;
+  /** Change, beside Use and on the chosen one: the page opens the provider's sheet again (another
+   * model, another key). */
+  onChange?: () => void;
+  /** A sentence to act on, under the card: a key refused, a plan's program signed out. */
+  problem?: string;
 }
 
 /** "714 MB", "1.4 GB", in the thousands a Mac's Finder counts in. */
@@ -107,7 +122,7 @@ export function ProviderCard(props: ProviderCardProps) {
           <b id={nameId} className="text-body font-medium text-ink">
             {name}
           </b>
-          <Chip>{cost === "free" ? "Free" : "Your key"}</Chip>
+          <Chip>{COST_WORDS[cost]}</Chip>
         </span>
         <span className="text-faint text-ink-3">
           {[
@@ -119,6 +134,11 @@ export function ProviderCard(props: ProviderCardProps) {
             .join(" · ")}
         </span>
         {said && <span className="text-faint text-ink-2">{said}</span>}
+        {props.problem && (
+          <span role="alert" className="text-faint text-ink-2">
+            <Commands words={props.problem} />
+          </span>
+        )}
         {tested && <output className="text-faint text-ink-2">{tested}</output>}
       </span>
       <span className="flex flex-wrap items-center gap-2">
@@ -140,10 +160,22 @@ function Keys({
   onSetup,
   onTest,
   onRemove,
+  onChange,
   test,
   testing,
 }: ProviderCardProps & { busy: boolean; test: () => void; testing: boolean }) {
   const cloud = where.kind === "sent";
+  const changeKey = onChange && (
+    <Button
+      size="sm"
+      variant="quiet"
+      aria-label={`Change ${name}`}
+      disabled={busy}
+      onClick={onChange}
+    >
+      Change
+    </Button>
+  );
   const testKey = cloud && onTest && (
     <Button
       size="sm"
@@ -223,6 +255,7 @@ function Keys({
             Use
           </Button>
           {testKey}
+          {changeKey}
           {onRemove && state.keyFrom !== "environment" && (
             <Button
               size="sm"
@@ -240,6 +273,7 @@ function Keys({
       return (
         <>
           {testKey}
+          {changeKey}
           <span className="flex items-center gap-1.5 text-meta font-medium text-ink">
             <Icon name="check" size="s" />
             In use

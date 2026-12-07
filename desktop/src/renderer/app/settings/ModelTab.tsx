@@ -21,7 +21,7 @@
 // subscription leaves the other; saving a key, or Stop using, switches the chats back from a
 // subscription (`model_key.leave_subscription`).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, Fragment, useState } from "react";
+import { type FormEvent, useState } from "react";
 import type {
   ModelKeySaveParams,
   ModelKeyView,
@@ -52,7 +52,7 @@ import { BackgroundModelSection } from "./BackgroundModelSection";
 import { type ChosenModel, choicesOf, ModelChoice, modelWords } from "./ModelChoice";
 import { accountWords, capital, chosenAccount, ForAtlasRow, PLAN_PROGRAM } from "./PlanAccount";
 import { SettingsFrame } from "./SettingsPage";
-import { FIELD, Group, NOTE, NotReady, Row, ROWS } from "./settings-parts";
+import { Commands, FIELD, Group, NOTE, NotReady, Row, ROWS } from "./settings-parts";
 
 /** The fewest characters of a key the engine takes (`store.model_keys.LEAST_KEY`): a shorter one
  * typed so far lists nothing with it. */
@@ -412,16 +412,6 @@ function ChatGptForm({ shown }: { shown: ModelKeyView }) {
       </Group>
     </form>
   );
-}
-
-export function Commands({ words }: { words: string }) {
-  return words
-    .split("`")
-    .map((part, index) => (
-      <Fragment key={`${index}:${part}`}>
-        {index % 2 === 1 ? <code className="font-mono">{part}</code> : part}
-      </Fragment>
-    ));
 }
 
 export function KeyForm({

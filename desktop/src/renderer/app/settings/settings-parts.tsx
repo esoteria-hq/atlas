@@ -3,7 +3,7 @@
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/SettingsFrame.tsx and
 // SettingsTabs.tsx `Row`.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useId, useState } from "react";
+import { Fragment, type ReactNode, useId, useState } from "react";
 import { failureWords } from "../../../shared/engine-client";
 import { Drawer } from "../../components/drawer";
 import { Icon, type IconName } from "../../components/icon";
@@ -269,4 +269,15 @@ export function BigKey({ children }: { children: string }) {
       {children}
     </kbd>
   );
+}
+
+/** The engine's words with each `command` in backticks set as code. */
+export function Commands({ words }: { words: string }) {
+  return words
+    .split("`")
+    .map((part, index) => (
+      <Fragment key={`${index}:${part}`}>
+        {index % 2 === 1 ? <code className="font-mono">{part}</code> : part}
+      </Fragment>
+    ));
 }

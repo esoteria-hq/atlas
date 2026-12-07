@@ -22,7 +22,7 @@ function open(overrides: Partial<KeySheetProps> = {}) {
   };
   const user = userEvent.setup();
   render(<KeySheet {...props} />);
-  const sheet = within(screen.getByRole("dialog", { name: "OpenAI key" }));
+  const sheet = within(screen.getByRole("dialog", { name: props.title ?? "OpenAI key" }));
   return { user, sheet, props };
 }
 
@@ -101,5 +101,60 @@ describe("a provider's key sheet", () => {
       "Atlas could not save that. Nothing changed.",
     );
     expect(props.onClose).not.toHaveBeenCalled();
+  });
+
+  it("tests a key typed before it is saved, when the page can", async () => {
+    const { user, sheet, props } = open({ testsTyped: true });
+    expect(sheet.queryByRole("button", { name: "Test" })).toBeNull();
+    await user.type(sheet.getByLabelText("OpenAI key"), KEY);
+    await user.click(sheet.getByRole("button", { name: "Test" }));
+    expect(props.onTest).toHaveBeenCalledWith(KEY);
+    expect(await sheet.findByText("Your key works.")).toBeVisible();
+    expect(sheet.getByLabelText("OpenAI key")).toHaveValue(KEY);
+  });
+
+  it("holds the page's own fields above the key, and saves with no key when one is optional", async () => {
+    const {
+      user,
+      sheet: dialog,
+      props,
+    } = open({
+      title: "My own model",
+      keyLabel: "Key",
+      keysAt: undefined,
+      note: "Only if your server asks for one.",
+      keyOptional: true,
+      checking: "Checking your model server…",
+      children: <input aria-label="Address" defaultValue="http://localhost:11434" />,
+      onSave: vi.fn(() => new Promise<never>(() => {})),
+    });
+    expect(dialog.getByLabelText("Address")).toHaveValue("http://localhost:11434");
+    expect(dialog.getByText("Only if your server asks for one.")).toBeVisible();
+    expect(dialog.queryByRole("link")).toBeNull();
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+    expect(props.onSave).toHaveBeenCalledWith("");
+    expect(dialog.getByRole("button", { name: "Checking your model server…" })).toBeDisabled();
+  });
+
+  it("keeps Save off until the page's own fields are ready", () => {
+    const { sheet } = open({ keyOptional: true, ready: false });
+    expect(sheet.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("sets a command in a refusal as code", async () => {
+    const { user, sheet } = open({
+      onSave: () => Promise.resolve({ works: false, said: "Run `ollama pull qwen3:4b` first." }),
+    });
+    await user.type(sheet.getByLabelText("OpenAI key"), KEY);
+    await user.click(sheet.getByRole("button", { name: "Save" }));
+    const alert = await sheet.findByRole("alert");
+    expect(within(alert).getByText("ollama pull qwen3:4b", { selector: "code" })).toBeVisible();
+  });
+
+  it("names Remove as the page asks", async () => {
+    const { user, sheet, props } = open({ saved: true, removeLabel: "Remove" });
+    await user.click(sheet.getByRole("button", { name: "Remove" }));
+    expect(props.onRemove).toHaveBeenCalledOnce();
+    expect(props.onClose).toHaveBeenCalledOnce();
   });
 });

@@ -182,4 +182,49 @@ describe("a provider's card", () => {
     const { card } = show({ ...PARAKEET, busy: true, onDownload: vi.fn() });
     expect(card.getByRole("button", { name: "Download Parakeet v2" })).toBeDisabled();
   });
+
+  it("says a plan the user pays for is theirs, and offers Use and Test", async () => {
+    const onUse = vi.fn();
+    const { user, card } = show({
+      name: "Claude",
+      detail: "Pro or Max, through Claude Code",
+      cost: "your-plan",
+      where: { kind: "sent", to: "Anthropic" },
+      state: { kind: "ready" },
+      onUse,
+      onTest: () => Promise.resolve({ works: true, said: "Claude Code is signed in." }),
+    });
+    expect(card.getByText("Your plan")).toBeVisible();
+    expect(keys(card)).toEqual(["Use Claude", "Test Claude key"]);
+    await user.click(card.getByRole("button", { name: "Use Claude" }));
+    expect(onUse).toHaveBeenCalledOnce();
+  });
+
+  it("says a problem to act on under the card, a command in it set as code", () => {
+    const { card } = show({
+      ...OPENAI,
+      problem: "Claude Code isn't signed in. Run `claude` once.",
+    });
+    const alert = card.getByRole("alert");
+    expect(alert).toHaveTextContent("Claude Code isn't signed in. Run claude once.");
+    expect(within(alert).getByText("claude", { selector: "code" })).toBeVisible();
+  });
+
+  it("offers Change beside Use and on the chosen one, when the page can change it", async () => {
+    const onChange = vi.fn();
+    const ready = show({ ...OPENAI, state: { kind: "ready" }, onUse: vi.fn(), onChange });
+    expect(keys(ready.card)).toEqual(["Use OpenAI", "Change OpenAI"]);
+    await ready.user.click(ready.card.getByRole("button", { name: "Change OpenAI" }));
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  it("offers Change on the chosen one, beside Test", () => {
+    const { card } = show({
+      ...OPENAI,
+      state: { kind: "chosen" },
+      onChange: vi.fn(),
+      onTest: () => Promise.resolve({ works: true, said: "" }),
+    });
+    expect(keys(card)).toEqual(["Test OpenAI key", "Change OpenAI"]);
+  });
 });
