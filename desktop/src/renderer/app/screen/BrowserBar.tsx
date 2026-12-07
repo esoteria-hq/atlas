@@ -132,7 +132,7 @@ export function BrowserBar({
             size="xs"
             className={cn(
               "pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3",
-              !secure && "invisible",
+              (!secure || editing) && "invisible",
             )}
           />
           {!editing && (
