@@ -634,20 +634,9 @@ class CloudComputer:
         return await screens.user_holds(self._http, task_id, self._wait)
 
     async def _control(
-        self,
-        path: str,
-        task_id: str | None,
-        session_id: str | None,
-        *,
-        declined: bool = False,
-        window: bool = False,
+        self, path: str, task_id: str | None, session_id: str | None, **flags: bool
     ) -> Holder:
-        body: dict[str, Any] = {
-            "task_id": task_id,
-            **({"declined": True} if declined else {}),
-            **({"window": True} if window else {}),
-        }
-        response = await self._send(path, body)
+        response = await self._send(path, screens.control_body(task_id, **flags))
         holder = screens.moved_holder(answered(response, response_object(response)))
         self.updates.control_moved(session_id, task_id, holder)
         return holder

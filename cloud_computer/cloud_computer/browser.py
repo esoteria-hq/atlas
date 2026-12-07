@@ -131,7 +131,6 @@ class Browser:
         own_downloads = downloads is None
         self.downloads, named = downloads or (data_dir / "downloads", "downloads")
         self.work = data_dir / "work" if own_downloads else None
-        self._shown = not headless
         self._chrome = Chrome(
             data_dir / "browser-profile",
             headless=headless,
@@ -280,8 +279,7 @@ class Browser:
                 session, NavigateToUrlEvent(url=url, event_timeout=self._give_up_after)
             )
             self._last_url = url
-        if self._shown:
-            await front_tab_in_front(session)
+        await front_tab_in_front(session)
 
     def when_window_closed(self, told: Callable[[], None]) -> None:
         """Tell `told` once the user closes this started Chrome's window: its last tab closes
