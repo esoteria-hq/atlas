@@ -112,9 +112,12 @@ export const KIND_ICON: Record<NeedKind, IconName> = {
 function useOpen(items: readonly Need[], picked: string | null, movedAtPick: UserMove) {
   const moved = useUserMove();
   const movedTo = moved ? ownCard(items, moved) : undefined;
-  const pickedNeed = items.find((need) => need.key === picked);
   if (movedTo && moved !== movedAtPick) return { need: movedTo, resting: false };
-  return { need: pickedNeed ?? items[0], resting: true };
+  return { need: restingNeed(items, picked), resting: true };
+}
+
+function restingNeed(items: readonly Need[], picked: string | null) {
+  return picked === null ? items[0] : items.find((need) => need.key === picked);
 }
 
 const ownCard = (items: readonly Need[], move: NonNullable<UserMove>) =>
@@ -290,7 +293,7 @@ export function NeedsList({
   const closed = (need: Need) => {
     setClosing(null);
     leave();
-    const restsOn = items.find((one) => one.key === pickedFromOutside) ?? items[0];
+    const restsOn = restingNeed(items, pickedFromOutside);
     const card = document.querySelector<HTMLElement>(`[data-need="${CSS.escape(need.key)}"]`);
     const wasAt = card?.getBoundingClientRect().top ?? null;
     const press = closedBy.current ?? notePress();
