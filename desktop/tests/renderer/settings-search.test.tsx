@@ -1,0 +1,105 @@
+// Settings › Search (web_search.get, .choose, .save_key, .test_key, .remove_key) on a self-hosted
+// Atlas: every provider as a card saying whether it searches, reads pages, or both; the free one in
+// use until the user sets up another; a key the provider takes kept and its provider in use, one it
+// refuses said in its words in the sheet, nothing kept; Test asking again; Remove key going back to
+// the free search. A hosted Atlas has no Search page: it searches on its server's keys.
+import { screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { FakeEngine } from "./fake-engine";
+import { openMainWindow, railTo } from "./open-main-window";
+import { ELSEWHERE } from "./settings-model-page";
+
+const EXA_KEY = "exa-the-users-own-key-0123";
+
+async function openSearch(engine = new FakeEngine()) {
+  const page = await openMainWindow({ engine, server: ELSEWHERE });
+  await railTo(page.user, "Settings");
+  await page.user.click(
+    within(screen.getByRole("navigation", { name: "Settings" })).getByRole("button", {
+      name: "Search",
+    }),
+  );
+  const section = within(await screen.findByRole("region", { name: "Search" }));
+  return { ...page, engine, section };
+}
+
+const card = (section: ReturnType<typeof within>, name: string) =>
+  within(section.getByRole("listitem", { name }));
+
+describe("Settings › Search", () => {
+  it("lists every provider with what it does, the free search in use", async () => {
+    const { section } = await openSearch();
+
+    const cards = within(await section.findByRole("list", { name: "Web search providers" }));
+    expect(cards.getAllByRole("listitem").map((each) => each.getAttribute("aria-current"))).toEqual(
+      ["true", null, null, null, null, null],
+    );
+    const free = card(section, "DuckDuckGo");
+    expect(free.getByText("Free")).toBeVisible();
+    expect(free.getByText("In use")).toBeVisible();
+    expect(card(section, "Brave Search").getByText(/Search only\./)).toBeVisible();
+    expect(card(section, "Exa").getByText(/Search and page reading\./)).toBeVisible();
+    expect(card(section, "Exa").getByText("Your key")).toBeVisible();
+    expect(card(section, "Exa").getByRole("button", { name: "Set up Exa" })).toBeVisible();
+  });
+
+  it("keeps a key the provider takes and searches with it", async () => {
+    const engine = new FakeEngine();
+    engine.webSearch.takes.add(EXA_KEY);
+    const { user, section } = await openSearch(engine);
+
+    await user.click(await section.findByRole("button", { name: "Set up Exa" }));
+    const sheet = within(screen.getByRole("dialog", { name: "Exa key" }));
+    expect(
+      sheet.getByText(/Atlas sends your searches and the pages it reads to Exa/),
+    ).toBeVisible();
+    await user.type(sheet.getByLabelText("Exa key"), EXA_KEY);
+    await user.click(sheet.getByRole("button", { name: "Save" }));
+
+    expect(screen.queryByRole("dialog", { name: "Exa key" })).toBeNull();
+    expect(await card(section, "Exa").findByText("In use")).toBeVisible();
+    expect(engine.webSearch.saved.get("exa")).toBe(EXA_KEY);
+    expect(
+      card(section, "DuckDuckGo").getByRole("button", { name: "Use DuckDuckGo" }),
+    ).toBeVisible();
+  });
+
+  it("says why a key was refused, in the sheet, and keeps nothing", async () => {
+    const { user, section, engine } = await openSearch();
+
+    await user.click(await section.findByRole("button", { name: "Set up Exa" }));
+    const sheet = within(screen.getByRole("dialog", { name: "Exa key" }));
+    await user.type(sheet.getByLabelText("Exa key"), "exa-a-wrong-key-0123");
+    await user.click(sheet.getByRole("button", { name: "Save" }));
+
+    expect(await sheet.findByRole("alert")).toHaveTextContent(
+      "Exa refused this key. Copy it again from https://dashboard.exa.ai/api-keys.",
+    );
+    expect(engine.webSearch.saved.size).toBe(0);
+    expect(engine.webSearch.picked).toBeNull();
+  });
+
+  it("tests a saved key again and goes back to the free search once it is removed", async () => {
+    const engine = new FakeEngine();
+    engine.webSearch.saved.set("exa", EXA_KEY);
+    engine.webSearch.picked = "free";
+    const { user, section } = await openSearch(engine);
+
+    const exa = card(section, "Exa");
+    await user.click(await exa.findByRole("button", { name: "Test Exa key" }));
+    expect(await exa.findByText(/Exa refused this key/)).toBeVisible();
+    await user.click(exa.getByRole("button", { name: "Remove Exa key" }));
+
+    expect(await card(section, "Exa").findByRole("button", { name: "Set up Exa" })).toBeVisible();
+    expect(engine.webSearch.saved.size).toBe(0);
+  });
+
+  it("isn't offered on a hosted Atlas", async () => {
+    const page = await openMainWindow({ engine: new FakeEngine() });
+    await railTo(page.user, "Settings");
+
+    const sections = within(screen.getByRole("navigation", { name: "Settings" }));
+    expect(sections.getByRole("button", { name: "Model" })).toBeVisible();
+    expect(sections.queryByRole("button", { name: "Search" })).toBeNull();
+  });
+});
