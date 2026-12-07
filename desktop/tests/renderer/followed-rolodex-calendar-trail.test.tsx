@@ -13,6 +13,10 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 const after = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+// How long a test leaves its page: past the 5 s a read stays fresh and the calendar's 30 s between
+// reads, and no longer, since Home reads again every fake second (ten minutes were 1,100 reads, 2
+// to 5 s on CI's Mac).
+const AWAY_MS = 60_000;
 
 const reads = (engine: FakeEngine, method: string) =>
   engine.requests.filter((request) => request.method === method).length;
@@ -40,7 +44,7 @@ it.each(PAGES)(
     const read = reads(engine, method);
 
     await railTo(user, "Home");
-    await after(10 * 60_000);
+    await after(AWAY_MS);
     await railTo(user, place);
     await settle();
 
@@ -68,7 +72,7 @@ it.each(PAGES)(
     const read = reads(engine, method);
 
     await railTo(user, "Home");
-    await after(10 * 60_000);
+    await after(AWAY_MS);
     await railTo(user, place);
     await after(1_000);
 

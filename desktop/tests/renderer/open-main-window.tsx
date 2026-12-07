@@ -133,8 +133,14 @@ export async function openMainWindow(options: MainWindowOptions = {}) {
    * `openSignIn`: the sign-in pages the window asked main to open in the user's browser; `compose`:
    * what the window last said of its screen.
    */
-  return { user: userEvent.setup(), engine, computer, openSignIn, compose, say };
+  return { user: userEvent.setup({ advanceTimers }), engine, computer, openSignIn, compose, say };
 }
+
+/** On a fake clock the user's every key and click moves it on, rather than waiting the real
+ * 20 ms `shouldAdvanceTime` takes to (several times that on a busy runner). */
+const advanceTimers = (ms: number): void => {
+  if (vi.isFakeTimers()) vi.advanceTimersByTime(ms);
+};
 
 function served({ sources = {}, served }: MainWindowOptions): Served {
   return {

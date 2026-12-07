@@ -11,7 +11,15 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
-import { CLAUDE_KEY, ELSEWHERE, offered, openModel, saves, typeModel } from "./settings-model-page";
+import {
+  CLAUDE_KEY,
+  ELSEWHERE,
+  offered,
+  openModel,
+  pasteKey,
+  saves,
+  typeModel,
+} from "./settings-model-page";
 
 const DEEPSEEK_KEY = "sk-deepseek-the-users-own-key";
 const GEMINI_KEY = "AIzaSy-the-users-own-gemini-key";
@@ -92,7 +100,7 @@ describe("Settings › Model", () => {
 
     await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "Anthropic");
     expect(form.getByRole("combobox", { name: "Model" })).toHaveValue("claude-sonnet-5-5");
-    await user.type(form.getByLabelText("Anthropic key"), CLAUDE_KEY);
+    await pasteKey(user, form, "Anthropic", CLAUDE_KEY);
     await user.click(form.getByRole("button", { name: "Save" }));
 
     expect(await section.findByText("Your own key")).toBeInTheDocument();
@@ -163,13 +171,13 @@ describe("Settings › Model", () => {
     const form = within(await section.findByRole("form", { name: "Your own key" }));
     await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "Gemini");
 
-    await user.type(form.getByLabelText("Gemini key"), "AIza-a-deleted-gemini-key");
+    await pasteKey(user, form, "Gemini", "AIza-a-deleted-gemini-key");
     await user.click(form.getByRole("button", { name: "Save" }));
     expect(await form.findByRole("alert")).toHaveTextContent("Gemini refused that key.");
     expect(engine.modelKey.saved).toBeNull();
 
     await user.clear(form.getByLabelText("Gemini key"));
-    await user.type(form.getByLabelText("Gemini key"), GEMINI_KEY);
+    await pasteKey(user, form, "Gemini", GEMINI_KEY);
     await user.click(form.getByRole("button", { name: "Save" }));
     expect(await section.findByText(/Gemini · gemini-3.5-flash-lite/)).toBeInTheDocument();
     expect(engine.modelKey.saved).toBe(GEMINI_KEY);
@@ -182,7 +190,7 @@ describe("Settings › Model", () => {
     const { user, section } = await openModel(engine);
     const form = within(await section.findByRole("form", { name: "Your own key" }));
     await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "Gemini");
-    await user.type(form.getByLabelText("Gemini key"), GEMINI_KEY);
+    await pasteKey(user, form, "Gemini", GEMINI_KEY);
     await user.click(form.getByRole("button", { name: "Save" }));
     expect(await section.findByText(/Gemini · gemini-3.5-flash-lite/)).toBeInTheDocument();
 
@@ -209,7 +217,7 @@ describe("Settings › Model", () => {
     const { user, section } = await openModel(engine);
     const form = within(await section.findByRole("form", { name: "Your own key" }));
     await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "Gemini");
-    await user.type(form.getByLabelText("Gemini key"), GEMINI_KEY);
+    await pasteKey(user, form, "Gemini", GEMINI_KEY);
     await user.click(form.getByRole("button", { name: "Save" }));
     expect(await section.findByText(/Gemini · gemini-3.5-flash-lite/)).toBeInTheDocument();
 
@@ -226,13 +234,13 @@ describe("Settings › Model", () => {
     const form = within(await section.findByRole("form", { name: "Your own key" }));
     await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "DeepSeek");
 
-    await user.type(form.getByLabelText("DeepSeek key"), "sk-a-revoked-deepseek-key");
+    await pasteKey(user, form, "DeepSeek", "sk-a-revoked-deepseek-key");
     await user.click(form.getByRole("button", { name: "Save" }));
     expect(await form.findByRole("alert")).toHaveTextContent("DeepSeek refused that key.");
     expect(engine.modelKey.saved).toBeNull();
 
     await user.clear(form.getByLabelText("DeepSeek key"));
-    await user.type(form.getByLabelText("DeepSeek key"), DEEPSEEK_KEY);
+    await pasteKey(user, form, "DeepSeek", DEEPSEEK_KEY);
     await user.click(form.getByRole("button", { name: "Save" }));
     expect(await section.findByText(/DeepSeek · deepseek-flash/)).toBeInTheDocument();
     expect(engine.modelKey.saved).toBe(DEEPSEEK_KEY);
@@ -245,7 +253,7 @@ describe("Settings › Model", () => {
     const form = within(await section.findByRole("form", { name: "Your own key" }));
 
     await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "OpenRouter");
-    await user.type(form.getByLabelText("OpenRouter key"), "sk-or-v1-revoked-key");
+    await pasteKey(user, form, "OpenRouter", "sk-or-v1-revoked-key");
     await user.click(form.getByRole("button", { name: "Save" }));
 
     expect(await form.findByRole("alert")).toHaveTextContent("OpenRouter refused that key.");
@@ -268,7 +276,7 @@ describe("Settings › Model", () => {
     const { user, section } = await openModel(engine);
     const form = within(await section.findByRole("form", { name: "Your own key" }));
     await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "Anthropic");
-    await user.type(form.getByLabelText("Anthropic key"), CLAUDE_KEY);
+    await pasteKey(user, form, "Anthropic", CLAUDE_KEY);
     await user.click(form.getByRole("button", { name: "Save" }));
     await section.findByText("Your own key");
 
@@ -618,7 +626,7 @@ describe("Settings › Model", () => {
 
       await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "Anthropic");
       expect(form.queryByRole("textbox", { name: "Address" })).toBeNull();
-      await user.type(form.getByLabelText("Anthropic key"), CLAUDE_KEY);
+      await pasteKey(user, form, "Anthropic", CLAUDE_KEY);
       await user.click(form.getByRole("button", { name: "Save" }));
 
       expect(await section.findByText(/Anthropic · claude-sonnet-5-5/)).toBeInTheDocument();

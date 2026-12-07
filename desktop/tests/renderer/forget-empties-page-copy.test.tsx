@@ -1,5 +1,5 @@
 // A Forget leaves none of the forgotten words in the page copy on this computer.
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { memoryShelf } from "./memory-shelf";
@@ -37,11 +37,17 @@ function engineThatKnows(): FakeEngine {
 }
 
 const kept = (shelf: ReturnType<typeof memoryShelf>) => JSON.stringify([...shelf.reads.values()]);
+/** The page copy writes a read a second after it lands: on the fake clock, not a real second. */
+const written = () => act(() => vi.advanceTimersByTimeAsync(1_000));
 
 describe("a Forget and the page copy", () => {
-  beforeEach(() => vi.stubGlobal("indexedDB", undefined));
+  beforeEach(() => {
+    vi.stubGlobal("indexedDB", undefined);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -53,7 +59,8 @@ describe("a Forget and the page copy", () => {
     await screen.findByRole("heading", { level: 1, name: "What Atlas knows" });
     await user.click(screen.getByRole("button", { name: "Everything Atlas knows" }));
     const about = await screen.findByRole("article", { name: "About you" });
-    await waitFor(() => expect(kept(shelf)).toContain(LINE), { timeout: 3000 });
+    await written();
+    await waitFor(() => expect(kept(shelf)).toContain(LINE));
 
     await user.click(within(about).getByRole("button", { name: `Forget: ${LINE}` }));
     await user.click(within(about).getByRole("button", { name: "Forget everywhere" }));
@@ -61,7 +68,8 @@ describe("a Forget and the page copy", () => {
       expect(statuses().some((said) => said.startsWith("Forgotten everywhere"))).toBe(true),
     );
 
-    await waitFor(() => expect(kept(shelf)).not.toContain(LINE), { timeout: 3000 });
+    await written();
+    expect(kept(shelf)).not.toContain(LINE);
   });
 
   it("Forget everything leaves what Atlas knew in no page read kept on this computer", async () => {
@@ -70,7 +78,8 @@ describe("a Forget and the page copy", () => {
     const { user } = await openMainWindow({ engine, pageCopy: shelf });
     await searchTo(user, "What Atlas knows");
     await screen.findByRole("heading", { level: 1, name: "What Atlas knows" });
-    await waitFor(() => expect(kept(shelf)).toContain(LINE), { timeout: 3000 });
+    await written();
+    await waitFor(() => expect(kept(shelf)).toContain(LINE));
 
     await railTo(user, "Settings");
     const tabs = screen.getByRole("navigation", { name: "Settings" });
@@ -82,6 +91,7 @@ describe("a Forget and the page copy", () => {
       expect(statuses().some((said) => said.startsWith("Forgotten:"))).toBe(true),
     );
 
-    await waitFor(() => expect(kept(shelf)).not.toContain(LINE), { timeout: 3000 });
+    await written();
+    expect(kept(shelf)).not.toContain(LINE);
   });
 });
