@@ -568,6 +568,7 @@ def test_a_counts_grouped_number_is_not_money(source: str, invented: str, figure
         "Renewal at A$ 48,000.",
         "Price: ¥48,000",
         json.dumps({"deal": {"amount": 48000, "currency": "EUR"}}),
+        json.dumps({"deal": {"amount": "48000", "currency": "EUR"}}),
         json.dumps({"Amount": 48000, "CurrencyIsoCode": "GBP"}, indent=1),
     ],
 )

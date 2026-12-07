@@ -469,9 +469,12 @@ def _as_written(field: object, name: str, money: _Money) -> object:
     if isinstance(field, bool) or not isinstance(field, int | float | str):
         return field
     if isinstance(field, str):
-        if not (money.cents and name.endswith("_decimal") and _DECIMAL.fullmatch(field)):
+        if not _DECIMAL.fullmatch(field):
             return field
-        amount: float = float(field) / 100
+        cents = money.cents and name.endswith("_decimal")
+        if not cents and money.currency in ("", "USD"):
+            return field
+        amount: float = float(field) / 100 if cents else float(field)
     elif money.cents and type(field) is int:
         if abs(field) >= _MOST_CENTS:
             return field
