@@ -131,6 +131,7 @@ from atlas.tools.tool_context import Delegator as Delegator
 from atlas.tools.tool_context import DispatchedCall as DispatchedCall
 from atlas.tools.tool_context import Look as Look
 from atlas.tools.tool_context import LookFailed as LookFailed
+from atlas.tools.tool_context import LookUnavailable as LookUnavailable
 from atlas.tools.tool_context import MemoryWrites as MemoryWrites
 from atlas.tools.tool_context import ReviewAnswer as ReviewAnswer
 from atlas.tools.tool_context import ReviewedCall as ReviewedCall
@@ -147,9 +148,7 @@ from atlas.tools.tool_outcome import invalid_arguments as invalid_arguments
 from atlas.tools.tool_outcome import outcome_of
 from atlas.tools.tool_outcome import parse_arguments as parse_arguments
 from atlas.tools.tool_outcome import tool_error as tool_error
-from atlas.tools.toolsets import (
-    ASK_USER_QUESTION as ASK_USER_QUESTION,
-)
+from atlas.tools.toolsets import ASK_USER_QUESTION as ASK_USER_QUESTION
 from atlas.tools.toolsets import BROWSER_ASK_USER as BROWSER_ASK_USER
 from atlas.tools.toolsets import CALL_DYNAMIC_TOOL as CALL_DYNAMIC_TOOL
 from atlas.tools.toolsets import CODING_AGENT as CODING_AGENT
