@@ -131,6 +131,7 @@ from atlas.tools.tool_context import Delegator as Delegator
 from atlas.tools.tool_context import DispatchedCall as DispatchedCall
 from atlas.tools.tool_context import Look as Look
 from atlas.tools.tool_context import LookFailed as LookFailed
+from atlas.tools.tool_context import LookUnavailable as LookUnavailable
 from atlas.tools.tool_context import MemoryWrites as MemoryWrites
 from atlas.tools.tool_context import ReviewAnswer as ReviewAnswer
 from atlas.tools.tool_context import ReviewedCall as ReviewedCall
