@@ -1,5 +1,4 @@
 // Every tab of Atlas's own Chrome is Atlas's: each window keeps its tabs in one group named Atlas.
-// A tab the user takes out of the group stays out.
 const TITLE = "Atlas";
 
 async function mark(tab) {

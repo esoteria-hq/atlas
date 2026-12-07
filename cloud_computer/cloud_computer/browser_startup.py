@@ -59,8 +59,7 @@ class ReadySession(BrowserSession):
     async def _cdp_create_new_page(
         self, url: str = "about:blank", background: bool = False, new_window: bool = False
     ) -> str:
-        """The driver opens a tab when its last one closes. In a window the user closed, that tab
-        opens minimized, out of their way, and the service hears the window closed."""
+        """The driver opens a tab when its last one closes."""
         told = self._window_closed
         manager = self.session_manager
         if told is None or manager is None or manager.get_all_page_targets():

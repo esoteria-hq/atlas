@@ -286,7 +286,6 @@ function useNewestReply(): Reply | null {
 
 const NO_SCREEN = atom<{ browser: BrowserPlace }>({ browser: "cloud_computer" });
 
-/** An item's name in the switcher: the Screen's is where Atlas browses. */
 function useItemName(): (item: PaneItem) => string {
   const screen = use(ScreenContext);
   const browser = useStore(screen?.$screen ?? NO_SCREEN).browser;

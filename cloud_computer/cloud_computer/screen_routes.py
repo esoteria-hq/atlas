@@ -132,11 +132,11 @@ def add_screen_routes(app: FastAPI, service: ScreenService, key_hash: str) -> No
         control = await _handed_back(service, task_id, checked=not (request and request.declined))
         return ControlState(holder=control.holder, epoch=control.epoch)
 
-    async def window_closed(task_id: str | None) -> None:
+    async def hand_back_on_close(task_id: str | None) -> None:
         if service.browsers.control(task_id).holder == "rep":
             await _handed_back(service, task_id, checked=False)
 
-    service.browsers.window_closed = window_closed
+    service.browsers.hand_back_on_close = hand_back_on_close
 
 
 async def _handed_back(service: ScreenService, task_id: str | None, *, checked: bool) -> Control:

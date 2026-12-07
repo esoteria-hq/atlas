@@ -423,8 +423,7 @@ def test_take_over_shows_the_tasks_chrome_on_its_page_and_hand_back_hides_it(
         assert profile_of(hidden) == profile_of(working)
 
 
-def close_every_page(data_dir: Path, task_id: str) -> None:
-    """What the user does closing the shown Chrome's window: each of its tabs closes."""
+def close_the_window_as_the_user_does(data_dir: Path, task_id: str) -> None:
     port = (profile_folder(data_dir, task_id) / "DevToolsActivePort").read_text().splitlines()[0]
     with urlopen(f"http://127.0.0.1:{port}/json/list", timeout=5) as listed:
         pages = [each["id"] for each in json.load(listed) if each["type"] == "page"]
@@ -441,7 +440,7 @@ def test_closing_the_shown_window_hands_the_task_back_and_closes_its_chrome(
         assert navigate(service, f"{pages}/pricing.html").status_code == 200
         assert service.post("/screen/take-over", json={"task_id": "here"}).status_code == 200
 
-        close_every_page(data_dir, "here")
+        close_the_window_as_the_user_does(data_dir, "here")
 
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline and (
@@ -460,8 +459,7 @@ def test_closing_the_shown_window_hands_the_task_back_and_closes_its_chrome(
 
 
 def tab_groups(data_dir: Path, task_id: str) -> list[dict[str, Any]]:
-    """Each tab of the task's Chrome with the title of the group it sits in, as Chrome's own
-    tab groups say (read through the extension that keeps them, as no other way reads them)."""
+    """Chrome's tab groups read only through the extension that keeps them."""
     port, route = (
         (profile_folder(data_dir, task_id) / "DevToolsActivePort").read_text().splitlines()
     )

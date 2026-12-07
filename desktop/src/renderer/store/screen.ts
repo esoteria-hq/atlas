@@ -19,9 +19,7 @@ import { SCREEN_ITEM, type SidePane } from "./side-pane";
 
 const PRESENCE_LASTS_MS = 60_000;
 
-// While the user holds Atlas's Chrome, how often the window asks whether they closed its window,
-// which gives it back on that computer: the pane then ends the hand-over as a closed Screen.
-const WINDOW_CHECK_MS = 3_000;
+const CLOSED_WINDOW_CHECK_MS = 3_000;
 
 export const asksToTakeOver = (tool: string) => tool === SCREEN_STEPS.takeOver;
 
@@ -177,7 +175,7 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
       )
         $screen.set({ ...now, handedBack: false, ask: event.payload.tool_call_id });
     }),
-    every(WINDOW_CHECK_MS, () => {
+    every(CLOSED_WINDOW_CHECK_MS, () => {
       const now = $screen.get();
       if (now.holder !== "user" || now.browser !== "atlas_chrome" || !now.sessionId) return;
       engine.request("screen.state", { session_id: now.sessionId }).then(
@@ -305,7 +303,6 @@ function computerUpdated(
     asked: changedTask ? false : now.asked,
     handedBack: changedTask ? false : now.handedBack,
   });
-  // Atlas's Chrome draws no picture, so its work alone opens nothing: the user opens it.
   if (place === "cloud_computer" && (browsing || (state === "ready" && task_id != null)))
     pane.offer(now.paneSessionId, SCREEN_ITEM);
 }

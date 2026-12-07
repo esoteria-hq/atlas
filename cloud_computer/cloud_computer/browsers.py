@@ -125,8 +125,7 @@ class Browsers:
         self._legacy_screen = screen_socket
         self._desktop = desktop
         self.launcher: Callable[[str, DockApp], Awaitable[None]] | None = None
-        # On the user's own computer: hands a task back once the user closed its shown window.
-        self.window_closed: Callable[[str | None], Awaitable[None]] | None = None
+        self.hand_back_on_close: Callable[[str | None], Awaitable[None]] | None = None
         self._handing_back: set[asyncio.Task[None]] = set()
         self._controls: dict[str | None, Control] = {}
         self._downloads: dict[str | None, tuple[Path, str]] = {}
@@ -286,9 +285,7 @@ class Browsers:
                 self._hand_back_when_closed(entry.browser, task_id)
 
     def _hand_back_when_closed(self, browser: Browser, task_id: str | None) -> None:
-        """The user closing a shown window hands its task back (`window_closed`), as Hand back
-        does, rather than the driver opening the window again."""
-        handing_back = self.window_closed
+        handing_back = self.hand_back_on_close
         if handing_back is None:
             return
 
@@ -576,7 +573,7 @@ class Browsers:
         return Browser(
             self.root(task_id),
             headless=self._headless and not shown,
-            marks_tabs=shown,
+            groups_tabs_as_atlas=shown,
             user_agent=self._user_agent,
             chrome=self._chrome,
             task_id=task_id,
