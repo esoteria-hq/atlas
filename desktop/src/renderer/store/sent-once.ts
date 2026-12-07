@@ -110,16 +110,12 @@ export async function openedChat(
   }
 }
 
-/** `ask`'s answer, asked again while the connection fails before it: at once when the connection
- * is still open (Atlas didn't answer in time), else once it opens again; `stillAsking` throws to
- * give up. */
 async function answered<T>(
   engine: EngineClient,
   ask: () => Promise<T>,
   stillAsking: () => void,
 ): Promise<T> {
   for (;;) {
-    // A lost connection leaves "open" before it fails its requests: only a timeout asks at once.
     if (engine.state !== "open") await nextOpen(engine);
     stillAsking();
     try {
