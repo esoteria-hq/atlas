@@ -155,14 +155,15 @@ def test_every_tool_that_reaches_an_account_or_a_mac_says_what_it_needs() -> Non
         for module in Path(atlas.tools.__file__).parent.glob("*.py")
         if _REACHES.search(module.read_text())
     }
-    registered = declarations._REGISTERED_IN  # pyright: ignore[reportPrivateUsage] - the test reads where every tool registered
+    registered = {
+        name: declarations.registered_in(name) for name in declarations.registered_names()
+    }
     checked = [name for name, path in registered.items() if path in reaching]
     undeclared = sorted(
         f"{name} ({registered[name]})"
         for name in checked
         if (tool := declarations.declared_now(name)) is not None
-        and tool.needs is None
-        and not tool.needs_nothing
+        and tool.needs is declarations.Undeclared.NEEDS
     )
     assert len(checked) > 60
     assert undeclared == [], (
