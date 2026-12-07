@@ -302,7 +302,9 @@ class OpenAITransport:
             yield await claude_subscription.once(request, body, self._database)
             return
         if codex_subscription.serves(request, self._database):
-            yield await codex_subscription.once(request, self.responses_body(request))
+            yield await codex_subscription.once(
+                request, self.responses_body(request), self._database
+            )
             return
         if self._own is not None and (own := self._own.transport()) is not None:
             async for part in self._own.stream(own, request, heard):

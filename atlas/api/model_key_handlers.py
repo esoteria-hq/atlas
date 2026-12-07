@@ -25,6 +25,7 @@ from atlas.api.contracts.model_key import (
     ModelListView,
     ModelProviderView,
     ModelUse,
+    PlanAccountView,
     SubscriptionProgramView,
     SubscriptionView,
 )
@@ -53,6 +54,7 @@ from atlas.harness import (
 )
 from atlas.harness.model_server import ServerUnfit, ServerUnreached
 from atlas.harness.model_tries import ModelCantRun, ModelUnfit, ModelUnreached
+from atlas.harness.subscription_choice import Found, PlanAccount
 from atlas.model_providers import (
     PROVIDERS,
     AddressRefused,
@@ -221,10 +223,13 @@ async def _use_claude(
 ) -> ModelKeyView:
     database = connection.database
     try:
-        token = model_keys.checked_token(params.token) if params.token else None
+        token = model_keys.checked_sign_in(params.token, params.sign_in)
     except KeyRefused as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
-    match await claude_subscription.check(token or claude_subscription.sign_in_token(database)):
+    if params.sign_in == "atlas":
+        subscription_choice.signed_in_again("claude")
+    sign_in = token or params.sign_in or claude_subscription.signed_in_with(database)
+    match await claude_subscription.check(sign_in):
         case "signed-in":
             pass
         case "unreached" as found:
@@ -233,7 +238,11 @@ async def _use_claude(
             raise RpcError(RpcErrorCode.INVALID_PARAMS, claude_subscription.SIGN_IN_WORDS[found])
     try:
         model_keys.choose_subscription(
-            database, "claude", token, now=connection.accounts.clock().timestamp()
+            database,
+            "claude",
+            token,
+            sign_in=params.sign_in,
+            now=connection.accounts.clock().timestamp(),
         )
     except VaultUnavailable as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
@@ -246,7 +255,10 @@ async def _use_chatgpt(
 ) -> ModelKeyView:
     if params.token is not None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "Only a Claude subscription takes a token.")
-    checked = await codex_subscription.check()
+    if params.sign_in == "atlas":
+        subscription_choice.signed_in_again("chatgpt")
+    sign_in = params.sign_in or codex_subscription.signed_in_with(connection.database)
+    checked = await codex_subscription.check(sign_in)
     match checked.found:
         case "signed-in":
             pass
@@ -257,6 +269,7 @@ async def _use_chatgpt(
     model_keys.choose_subscription(
         connection.database,
         "chatgpt",
+        sign_in=sign_in,
         version=checked.version,
         now=connection.accounts.clock().timestamp(),
     )
@@ -276,27 +289,42 @@ async def leave_subscription(
 
 
 async def programs(connection: RpcConnection, _: ModelKeyProgramsParams) -> ModelKeyProgramsView:
-    """Claude Code and Codex on the engine's computer, each as it says itself (Claude Code signed
-    in with the token the user pasted, when there is one), and the commands that install and sign
-    in each there, in its own shell (`plan_installs`,
-    docs/adr/2026-12-05-a-plan-for-atlas-on-another-computer-is-set-up-there.md)."""
-    token = claude_subscription.sign_in_token(connection.database)
-    claude, chatgpt = await asyncio.gather(
-        claude_subscription.program(token), codex_subscription.program()
+    """Claude Code and Codex on the engine's computer, each as it says itself, from its own
+    sign-in (Claude Code's with the token the user pasted, when the subscription signs in with
+    one) and from the one it keeps for Atlas alone, and as whom; and the commands that install and
+    sign in each there, in its own shell (`plan_installs`,
+    docs/adr/2026-12-05-a-plan-for-atlas-on-another-computer-is-set-up-there.md,
+    docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md)."""
+    own = claude_subscription.signed_in_with(connection.database)
+    claude, claude_atlas, chatgpt, chatgpt_atlas = await asyncio.gather(
+        claude_subscription.program("program" if own == "atlas" else own),
+        claude_subscription.program("atlas"),
+        codex_subscription.program("program"),
+        codex_subscription.program("atlas"),
     )
     on = plan_installs.computer()
     return ModelKeyProgramsView(
         claude=SubscriptionProgramView(
-            state=claude,
+            state=subscription_choice.state(claude),
+            account=_account(claude),
+            atlas=_account(claude_atlas),
             install=plan_installs.install("claude", on),
             sign_in=plan_installs.sign_in("claude", claude_subscription.users_claude(), on),
         ),
         chatgpt=SubscriptionProgramView(
-            state=chatgpt,
+            state=subscription_choice.state(chatgpt),
+            account=_account(chatgpt),
+            atlas=_account(chatgpt_atlas),
             install=plan_installs.install("chatgpt", on),
             sign_in=plan_installs.sign_in("chatgpt", codex_subscription.users_codex(), on),
         ),
     )
+
+
+def _account(found: Found) -> PlanAccountView | None:
+    if not isinstance(found, PlanAccount):
+        return None
+    return PlanAccountView(email=found.email, plan=found.plan)
 
 
 def view(connection: RpcConnection) -> ModelKeyView:
@@ -344,7 +372,7 @@ def _subscription(database: sqlite3.Connection) -> SubscriptionView | None:
     return SubscriptionView(
         name=on,
         since=chosen.chosen_at if chosen else None,
-        token=chosen is not None and chosen.token,
+        sign_in=chosen.sign_in if chosen else "program",
         in_config=in_config is not None,
         note=codex_program.version_note(chosen.version) if chosen else None,
     )

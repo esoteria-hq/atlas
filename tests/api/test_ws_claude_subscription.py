@@ -11,7 +11,7 @@ from typing import cast
 
 import pytest
 
-from atlas import config
+from atlas import config, paths
 from atlas.harness import claude_sign_in, claude_subscription, claude_turns, own_model
 from atlas.store.db import connect
 from tests.api.keyless_engine import keyless_engine
@@ -53,8 +53,12 @@ def providers() -> Iterator[FakeProviders]:
     own_model.use_http(None)
 
 
-def _use(rpc: Rpc, token: str | None = None) -> dict[str, object]:
-    asked = {"name": "claude", **({"token": token} if token else {})}
+def _use(rpc: Rpc, token: str | None = None, sign_in: str | None = None) -> dict[str, object]:
+    asked = {
+        "name": "claude",
+        **({"token": token} if token else {}),
+        **({"sign_in": sign_in} if sign_in else {}),
+    }
     return rpc.call("model_key.use_subscription", asked)
 
 
@@ -96,7 +100,7 @@ def test_choosing_it_with_claude_code_signed_in_runs_the_chats_on_it(
     shown = _use(rpc)
 
     assert shown["use"] == "claude-subscription"
-    assert _subscription(shown)["token"] is False
+    assert _subscription(shown)["sign_in"] == "program"
     assert _subscription(shown)["in_config"] is False
     [check] = fake_claude.calls
     assert check.options.tools == [] and check.options.mcp_servers == {}
@@ -173,7 +177,7 @@ def test_a_pasted_setup_token_signs_it_in_and_is_kept_sealed_for_each_turn(
     shown = _use(rpc, f"  {TOKEN}\n")
 
     assert shown["use"] == "claude-subscription"
-    assert _subscription(shown)["token"] is True
+    assert _subscription(shown)["sign_in"] == "token"
     [check] = fake_claude.calls
     assert check.options.env["CLAUDE_CODE_OAUTH_TOKEN"] == TOKEN
     assert TOKEN not in json.dumps([shown, rpc.call("model_key.get", {})])
@@ -198,7 +202,7 @@ def test_checking_again_without_a_token_keeps_the_one_pasted(
 
     shown = _use(rpc)
 
-    assert _subscription(shown)["token"] is True
+    assert _subscription(shown)["sign_in"] == "token"
     assert fake_claude.calls[1].options.env["CLAUDE_CODE_OAUTH_TOKEN"] == TOKEN
 
 
@@ -290,7 +294,150 @@ def test_chosen_in_config_yaml_settings_shows_it_and_cant_stop_it(
     assert shown["subscription"] == {
         "name": "claude",
         "since": None,
-        "token": False,
+        "sign_in": "program",
         "in_config": True,
         "note": None,
     }
+
+
+def _atlas_s_own_folder() -> None:
+    """What the desktop's sign-in for Atlas alone leaves: Atlas's own folder for Claude Code."""
+    paths.plan_sign_in_dir("claude").mkdir(parents=True, mode=0o700)
+
+
+def test_a_sign_in_just_for_atlas_runs_every_turn_from_atlas_s_own_folder(
+    rpc: Rpc, fake_claude: FakeClaude
+) -> None:
+    atlas_folder = str(paths.plan_sign_in_dir("claude"))
+    _atlas_s_own_folder()
+    _checked(fake_claude)
+
+    shown = _use(rpc, sign_in="atlas")
+
+    assert _subscription(shown)["sign_in"] == "atlas"
+    [check] = fake_claude.calls
+    assert check.options.env["CLAUDE_CONFIG_DIR"] == atlas_folder
+    assert check.options.env["CLAUDE_SECURESTORAGE_CONFIG_DIR"] == atlas_folder, (
+        "Claude Code names its Keychain entry for this folder, never the terminal's"
+    )
+    assert ON_CLAUDE in _chat(rpc, fake_claude)
+    assert fake_claude.sessions[0].options.env["CLAUDE_CONFIG_DIR"] == atlas_folder
+    assert fake_claude.sessions[0].options.env["CLAUDE_SECURESTORAGE_CONFIG_DIR"] == atlas_folder
+
+    _checked(fake_claude)
+    assert _subscription(_use(rpc))["sign_in"] == "atlas", "checking again keeps Atlas's own"
+    _checked(fake_claude)
+    back = _use(rpc, sign_in="program")
+
+    assert _subscription(back)["sign_in"] == "program"
+    assert "CLAUDE_CONFIG_DIR" not in fake_claude.calls[-1].options.env, (
+        "Claude Code's own sign-in is the folder the engine's environment names"
+    )
+
+
+def test_the_account_for_atlas_alone_signed_out_mid_chat_says_sign_in_again_from_settings(
+    rpc: Rpc, fake_claude: FakeClaude
+) -> None:
+    _atlas_s_own_folder()
+    _checked(fake_claude)
+    _use(rpc, sign_in="atlas")
+    fake_claude.signed_in = False
+
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Who is Dana?")
+
+    assert events[-1]["payload"]["error"] == claude_subscription.SIGN_IN_WORDS["atlas-signed-out"]
+
+
+def test_a_sign_in_just_for_atlas_replaces_a_pasted_token(
+    rpc: Rpc, fake_claude: FakeClaude
+) -> None:
+    fake_claude.accepts = {TOKEN}
+    _checked(fake_claude)
+    _use(rpc, TOKEN)
+    _atlas_s_own_folder()
+    _checked(fake_claude)
+
+    shown = _use(rpc, sign_in="atlas")
+
+    assert _subscription(shown)["sign_in"] == "atlas"
+    assert not fake_claude.calls[-1].options.env.get("CLAUDE_CODE_OAUTH_TOKEN")
+    with closing(connect()) as database:
+        assert database.execute("SELECT token FROM model_subscription").fetchone()[0] is None
+    with pytest.raises(RpcError):
+        _use(rpc, TOKEN, sign_in="atlas")
+
+
+def test_atlas_s_own_claude_signed_out_says_sign_in_again_from_settings(
+    rpc: Rpc, fake_claude: FakeClaude
+) -> None:
+    _atlas_s_own_folder()
+    fake_claude.signed_in = False
+    _checked(fake_claude)
+
+    with pytest.raises(RpcError) as refused:
+        _use(rpc, sign_in="atlas")
+
+    assert "Use a different account" in refused.value.message
+    assert "Run `claude` once" not in refused.value.message
+
+
+def test_atlas_s_own_folder_gone_is_signed_out_and_claude_code_never_starts(
+    rpc: Rpc, fake_claude: FakeClaude
+) -> None:
+    """Started on Atlas's own folder when it isn't there, Claude Code would make it afresh, open to
+    other programs, and on a Mac sign in again from the Keychain entry it keeps for that folder:
+    the account Forget everything was told to forget."""
+    with pytest.raises(RpcError) as refused:
+        _use(rpc, sign_in="atlas")
+
+    assert refused.value.message == claude_subscription.SIGN_IN_WORDS["atlas-signed-out"]
+    assert fake_claude.calls == []
+
+    _atlas_s_own_folder()
+    _checked(fake_claude)
+    _use(rpc, sign_in="atlas")
+    paths.plan_sign_in_dir("claude").rmdir()
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Who is Dana?")
+
+    assert events[-1]["payload"]["error"] == claude_subscription.SIGN_IN_WORDS["atlas-signed-out"]
+    assert fake_claude.sessions == []
+    assert not paths.plan_sign_in_dir("claude").exists()
+
+
+def test_atlas_s_own_claude_on_an_api_key_says_sign_in_again_from_settings(
+    rpc: Rpc, fake_claude: FakeClaude
+) -> None:
+    """`claude` and its /login would sign in the user's terminal, not Atlas's own folder."""
+    _atlas_s_own_folder()
+    fake_claude.api_key_source = "/login managed key"
+    _checked(fake_claude)
+
+    with pytest.raises(RpcError) as refused:
+        _use(rpc, sign_in="atlas")
+
+    assert refused.value.message == claude_subscription.SIGN_IN_WORDS["atlas-api-account"]
+    assert "Use a different account" in refused.value.message
+    assert "/login" not in refused.value.message
+
+
+def test_the_account_for_atlas_alone_with_claude_code_gone_says_install_it_and_sign_in_in_settings(
+    rpc: Rpc, fake_claude: FakeClaude, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Running `claude` to sign in would sign in the user's terminal, not Atlas's own folder."""
+    _atlas_s_own_folder()
+    _checked(fake_claude)
+    _use(rpc, sign_in="atlas")
+    (tmp_path / "bin" / "claude").unlink()
+    monkeypatch.setattr(claude_subscription, "INSTALL_PLACES", ())
+
+    events = rpc.submit(rpc.call("session.create")["session_id"], "Who is Dana?")
+    with pytest.raises(RpcError) as refused:
+        _use(rpc, sign_in="atlas")
+
+    said = claude_subscription.SIGN_IN_WORDS["atlas-not-installed"]
+    assert events[-1]["payload"]["error"] == said
+    assert refused.value.message == said
+    assert "Use a different account" in said
+    assert "`claude`" not in said

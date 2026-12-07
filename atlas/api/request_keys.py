@@ -178,6 +178,11 @@ async def _carried(
         return _refused(request_id, RpcErrorCode.INTERNAL_ERROR, BROKE), True
 
 
+def _not_finished(answer: Answer) -> bool:
+    """Ended not finished (`NOT_FINISHED`): its outcome is unknown as a break's is."""
+    return isinstance(answer, RpcFailure) and answer.error.code == RpcErrorCode.NOT_FINISHED
+
+
 def _runs_again(accepted: answered_requests.Accepted, method: str, fingerprint: str) -> bool:
     return (
         method in RUN_AGAIN_WHEN_UNKNOWN
@@ -262,6 +267,7 @@ async def answer_once(
         else:
             answered_requests.accept(database, request_key, method, sent, now=clock().timestamp())
         answer, broke = await _carried(request_id, method, carry_out)
+        broke = broke or _not_finished(answer)
         if isinstance(answer, RpcSuccess):
             answered_requests.answer(database, request_key, "done")
         elif again and not broke:

@@ -152,7 +152,11 @@ it. For it alone:
   kept it never runs again;
 - a run again that it turns down before it begins (already running, work that wouldn't stop,
   memory it can't read) keeps the outcome unknown and is answered as unknown, since the run
-  before it may have deleted some. Only a first run turned down is kept as turned down.
+  before it may have deleted some. Only a first run turned down is kept as turned down;
+- one that ends not finished (`NOT_FINISHED`, from 2026-12-07: a plan's account for Atlas alone
+  not signed out, a folder that won't delete, old copies left on the disk) counts as one that
+  broke, for its key and the desktop's, but answers in words that say what is left, which the app
+  shows as they are (docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md).
 
 The request-keys model (`formal/request_keys`) checks this: nothing runs under a key once its
 outcome is kept, a key is kept as turned down only when nothing ran under it, and Forget

@@ -27,7 +27,10 @@ paused. The developer decided on 2026-11-29 to ship it.
   Stop. A message the user sends while Claude works is taken in once the step going finishes, and
   a fresh session reads it.
 - **Atlas never reads, copies or imitates the login.** Nothing of the session is kept on disk
-  (`--no-session-persistence`).
+  (`--no-session-persistence`). Amended 2026-12-07: Atlas asks Claude Code who it is signed in
+  as (`claude auth status --json`) and shows the email and plan it prints, and an account for
+  Atlas alone is Claude Code's own sign-in in a folder of the profile's that only Claude Code
+  opens (`docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md`).
 - **Claude Code gets none of the engine's keys.** The SDK starts `claude` with the engine's whole
   environment and `options.env` over it, and can't remove a variable, so every variable is set
   empty there but what `claude` needs to find the user's login and run: `PATH`, `HOME`, `USER`,

@@ -6,6 +6,7 @@ import type {
   PlanProgram,
   PlanStep,
   SetUp,
+  SignInFolder,
 } from "../../src/shared/self-hosting";
 
 type Bridge = NonNullable<AtlasBridge["selfHosting"]>;
@@ -19,6 +20,8 @@ export class FakeSelfHosting {
   /** The plans whose sign-in page the window opened again, and whose sign-in it stopped. */
   readonly openedAgain: PlanName[] = [];
   readonly cancelled: PlanName[] = [];
+  /** Each sign-in the window started, and the folder it signs in to. */
+  readonly signIns: [PlanName, SignInFolder][] = [];
   /** How many times the window pressed Try again and Not now on a failed update. */
   updatesAgain = 0;
   updatesPutOff = 0;
@@ -31,9 +34,10 @@ export class FakeSelfHosting {
     PlanName,
     { going: Promise<PlanStep>; end: (step: PlanStep) => void }
   >();
-  /** Every plan sign-in the window started, in order. */
-  readonly signInsStarted: PlanName[] = [];
-  private readonly signingIn = new Map<PlanName, (step: PlanStep) => void>();
+  private readonly signingIn = new Map<
+    PlanName,
+    { folder: SignInFolder; end: (step: PlanStep) => void }
+  >();
 
   /** The installer moved, as main tells the window; a done or failed one ends the run. */
   says(state: SetUp): void {
@@ -60,8 +64,9 @@ export class FakeSelfHosting {
 
   /** The user finished (or didn't) the program's sign-in in the browser. */
   signInEnds(name: PlanName, step: PlanStep = "done"): void {
-    if (step === "done") this.plans[name] = "signed-in";
-    this.signingIn.get(name)?.(step);
+    const signing = this.signingIn.get(name);
+    if (step === "done" && signing?.folder !== "atlas") this.plans[name] = "signed-in";
+    signing?.end(step);
     this.signingIn.delete(name);
   }
 
@@ -101,9 +106,9 @@ export class FakeSelfHosting {
       this.installing.set(name, { going, end });
       return going;
     },
-    signInPlan: (name) => {
-      this.signInsStarted.push(name);
-      return new Promise((resolve) => this.signingIn.set(name, resolve));
+    signInPlan: (name, folder = "program") => {
+      this.signIns.push([name, folder]);
+      return new Promise((end) => this.signingIn.set(name, { folder, end }));
     },
     openPlanSignIn: async (name) => {
       this.openedAgain.push(name);

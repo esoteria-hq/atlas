@@ -301,7 +301,9 @@ describe("the rep's name and Account", () => {
     await user.click(within(drawer).getByRole("button", { name: "Forget everything" }));
 
     await waitFor(() =>
-      expect(statuses()).toContain("Atlas could not forget that. Nothing was deleted."),
+      expect(within(drawer).getByRole("alert").textContent).toBe(
+        "Atlas could not forget that. Nothing was deleted.",
+      ),
     );
     expect(engine.requests.filter((r) => r.method === "rep.forget")).toHaveLength(0);
   });

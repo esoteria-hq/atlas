@@ -91,4 +91,21 @@ What Forget everything clears and keeps, each table's fate, and the hold that ke
   file through `published_files.delete`, the Docs (the user's own too), Canvases and read stamps
   left naming none, and the drafts Atlas saved and invites it sent. What stays is the one list in
   `store.forget_for_next_tester`'s first lines. Running it again ends the same
-  (`tests/api/test_forget_everything_command.py`). The command signs nobody out.
+  (`tests/api/test_forget_everything_command.py`). The command signs nobody out of Atlas or the
+  user's apps. Both ways sign the plans' programs out of the accounts signed in for Atlas alone
+  (`harness.plan_sign_outs`: `claude auth logout`, `codex logout`, each on its folder under
+  `plans/`), delete `plans/`, and drop a plan chosen on an account for Atlas alone
+  (`store.model_keys.forget_plan_for_atlas`), so the chats run on the user's own key or Atlas's
+  AI, or with neither Settings asks which AI to use, rather than move to the account the user's
+  terminal signs in to; a plan on the program's own sign-in or a pasted token stays, and so does
+  one config.yaml names, still on Atlas's own folder, which then says to sign in again. A Claude
+  folder kept because its sign-out failed is marked (`paths.plan_sign_out_due`), so nothing starts
+  Claude Code there until it signs out or the user signs in again. The logins the user's terminal uses stay. A Claude Code sign-out that
+  fails or can't start (Claude Code gone) keeps its folder, since on a Mac Claude Code keeps the
+  login in a Keychain entry named for it; Codex keeps its whole login in its folder, so that goes
+  even when `codex logout` fails. A folder that won't delete stays too. Either ends Forget
+  everything not finished (`Forgetting.not_finished`, raised as `NotFinished` after the steps
+  after it and the disk wipe have run, with the disk's words too when that also failed). The app
+  gets `NOT_FINISHED` and shows its words as they are, saying which account may still be signed
+  in and why; running it again under the same request key signs out and deletes what is left
+  (docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md).

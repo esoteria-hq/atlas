@@ -5,9 +5,9 @@
 // each program says whether it is signed in. The engine checks again when the user picks the plan
 // (`model_key.use_subscription`); this is only what the first launch shows before then.
 import { type ChildProcess, execFile, spawn } from "node:child_process";
-import { accessSync, constants } from "node:fs";
-import { join } from "node:path";
-import type { PlanName, PlanProgram, PlanStep } from "../../shared/self-hosting";
+import { accessSync, chmodSync, constants, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import type { PlanName, PlanProgram, PlanStep, SignInFolder } from "../../shared/self-hosting";
 import { isRecord, readJson } from "../../shared/narrow";
 import type { Environment } from "../login-environment";
 import { programFile } from "./plan-installs";
@@ -25,6 +25,10 @@ interface Program {
    * output, its error output and its exit code. */
   signedIn(status: { out: string; err: string; code: number | null }): boolean;
   readonly signIn: readonly string[];
+  /** The variables naming the folder its sign-in lives in, which Atlas's own sign-in sets to
+   * its folder: for Claude Code on a Mac, the Keychain entry's too, so it is never the
+   * terminal's (`claude_subscription._signed`). */
+  readonly folderVariables: readonly string[];
   /** The hosts its sign-in page is on: the one address Open again opens. */
   readonly signInHosts: readonly string[];
 }
@@ -53,6 +57,7 @@ const PROGRAMS: Record<PlanName, Program> = {
       );
     },
     signIn: ["auth", "login", "--claudeai"],
+    folderVariables: ["CLAUDE_CONFIG_DIR", "CLAUDE_SECURESTORAGE_CONFIG_DIR"],
     signInHosts: ["claude.ai"],
   },
   chatgpt: {
@@ -67,12 +72,15 @@ const PROGRAMS: Record<PlanName, Program> = {
     // "Logged in using ChatGPT", on either output as versions differ.
     signedIn: ({ out, err, code }) => code === 0 && /\bChatGPT\b/.test(`${out}\n${err}`),
     signIn: ["login"],
+    folderVariables: ["CODEX_HOME"],
     signInHosts: ["auth.openai.com"],
   },
 };
 
 export interface PlanPorts {
   readonly home: string;
+  /** This computer's Atlas folder (`atlas-home.ts`), where an account for Atlas alone signs in. */
+  readonly atlasHome: string;
   /** The folder the installers' absolute places resolve under: "/" in the app, a throwaway
    * folder in a test, which this computer's own programs must never answer. */
   readonly root: string;
@@ -85,8 +93,10 @@ export interface PlanPorts {
 export interface PlanPrograms {
   check(name: PlanName): Promise<PlanProgram>;
   install(name: PlanName): Promise<PlanStep>;
-  /** Starts the program's own sign-in, which opens the browser; resolves once it ends. */
-  signIn(name: PlanName): Promise<PlanStep>;
+  /** Starts the program's own sign-in, which opens the browser; resolves once it ends. From
+   * `folder` "atlas", it signs in to Atlas's own folder for an account for Atlas alone, so the
+   * login the user's terminal uses stays as it is. */
+  signIn(name: PlanName, folder?: SignInFolder): Promise<PlanStep>;
   /** Opens the sign-in page of a sign-in going, again. */
   openAgain(name: PlanName): Promise<void>;
   cancel(name: PlanName): void;
@@ -117,6 +127,21 @@ export function findProgram(
   const places = pc ? [join(".local", "bin", file)] : program.places;
   const placed = places.map((place) => join(place.startsWith("/") ? root : home, place));
   return [...onPath, ...placed].find(runnable) ?? null;
+}
+
+/** Atlas's own folder for the plan's program to sign in to an account for Atlas alone: the
+ * engine's `paths.plan_sign_in_dir`, which runs every turn from it once the user chooses it. */
+export function planSignInFolder(atlasHome: string, name: PlanName): string {
+  return join(atlasHome, "plans", name);
+}
+
+/** Makes `folder` and plans/ above it the user's alone (0700), as the engine's credentials/ is:
+ * the programs keep their logins there. A plans/ an older Atlas made open is closed too. */
+function sealedFolder(folder: string): void {
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  if (process.platform === "win32") return;
+  chmodSync(dirname(folder), 0o700);
+  chmodSync(folder, 0o700);
 }
 
 function runnable(path: string): boolean {
@@ -192,10 +217,17 @@ export function planPrograms(ports: PlanPorts): PlanPrograms {
     return going;
   };
 
-  const signIn = async (name: PlanName): Promise<PlanStep> => {
-    const env = await ports.environment();
-    const file = findProgram(name, env, ports.home, ports.root);
+  const signIn = async (name: PlanName, folder: SignInFolder = "program"): Promise<PlanStep> => {
+    const own = await ports.environment();
+    const file = findProgram(name, own, ports.home, ports.root);
     if (!file) return "failed";
+    let env = own;
+    if (folder === "atlas") {
+      const atlas = planSignInFolder(ports.atlasHome, name);
+      sealedFolder(atlas);
+      env = { ...own };
+      for (const variable of PROGRAMS[name].folderVariables) env[variable] = atlas;
+    }
     signIns.get(name)?.child.kill();
     return new Promise<PlanStep>((resolve) => {
       const child = spawn(file, [...PROGRAMS[name].signIn], {

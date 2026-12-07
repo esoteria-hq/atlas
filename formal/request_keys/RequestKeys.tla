@@ -157,7 +157,8 @@ Hear ==
             ELSE IF a.reply \in {"unknown", "status_unknown"}
             THEN /\ lost' = FALSE /\ UNCHANGED <<key, done>>
             \* command: a refusal lets the key go; so does one that broke, but for a method the
-            \* engine runs again (RUN_AGAIN_WHEN_UNKNOWN, command's runsAgain), whose key stays.
+            \* engine runs again (RUN_AGAIN_WHEN_UNKNOWN, command's runsAgain), whose key stays,
+            \* as it does for one that ended not finished (NOT_FINISHED, "broke" here too).
             ELSE IF a.reply \in {"refused", "status_refused"} \/ (a.reply = "broke" /\ ~again)
             THEN /\ key' = NoKey /\ lost' = FALSE /\ UNCHANGED done
             \* askLost: not_received keeps the key for its hold (RequestKeys.unreceived): the
@@ -248,9 +249,11 @@ Refuse(k) ==
     /\ UNCHANGED <<sock, open, closed, toEngine, key, made, lost, pending, presses, done, kept,
                    ran, restarts, again, cutOff>>
 
-(* The handler raises (-32603). One that runs again stays unknown, whether or not it ran, and *)
-(* may run again with no restart. Any other is stored refused: that rule takes a handler that *)
-(* raised for one that changed nothing, so here one breaks only before it ran.                *)
+(* The handler raises (-32603), or a method that runs again ends not finished (NOT_FINISHED, *)
+(* Forget everything saying what it left), which answer_once counts as a break. One that     *)
+(* runs again stays unknown, whether or not it ran, and may run again with no restart. Any   *)
+(* other is stored refused: that rule takes a handler that raised for one that changed       *)
+(* nothing, so here one breaks only before it ran.                                           *)
 Break(k) ==
     /\ IF again THEN going[k] \in {"accepted", "ran"} ELSE going[k] = "accepted"
     /\ going' = [going EXCEPT ![k] = "none"]

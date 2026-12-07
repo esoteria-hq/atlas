@@ -6,6 +6,7 @@ import type {
   PlanProgram,
   PlanStep,
   SetUp,
+  SignInFolder,
 } from "../../shared/self-hosting";
 import { edge, event, invoke } from "../edge";
 
@@ -25,8 +26,9 @@ declare module "../bridge" {
       plan(name: PlanName): Promise<PlanProgram>;
       /** Installs the plan's program at the version Atlas pins. */
       installPlan(name: PlanName): Promise<PlanStep>;
-      /** The program's own sign-in, which opens the browser; resolves once it ends. */
-      signInPlan(name: PlanName): Promise<PlanStep>;
+      /** The program's own sign-in, which opens the browser; resolves once it ends. From
+       * `folder` "atlas", to Atlas's own folder, for an account for Atlas alone. */
+      signInPlan(name: PlanName, folder?: SignInFolder): Promise<PlanStep>;
       /** Opens the sign-in going in the browser again. */
       openPlanSignIn(name: PlanName): Promise<void>;
       /** Stops the sign-in going. */
@@ -50,7 +52,7 @@ export const selfHostingEdge = edge("selfHosting", {
   getAppleTools: invoke("atlas:self-hosting-apple-tools"),
   plan: invoke("atlas:self-hosting-plan", 1),
   installPlan: invoke("atlas:self-hosting-install-plan", 1),
-  signInPlan: invoke("atlas:self-hosting-sign-in-plan", 1),
+  signInPlan: invoke("atlas:self-hosting-sign-in-plan", 2),
   openPlanSignIn: invoke("atlas:self-hosting-open-plan-sign-in", 1),
   cancelPlanSignIn: invoke("atlas:self-hosting-cancel-plan-sign-in", 1),
   engineUpdateNow: invoke("atlas:self-hosting-engine-update-now"),

@@ -7,19 +7,20 @@ import uuid
 from pathlib import Path
 from typing import Any, cast
 
-from atlas.harness import codex_program, codex_subscription
+from atlas.harness import codex_program, codex_subscription, subscription_choice
 from atlas.harness.claude_history import one_shot
 from atlas.harness.codex_app_server import CodexBroke, Connection
 from atlas.harness.codex_turns import (
     AT_ITS_LIMIT,
-    FAILURES,
     NOT_FINISHED,
     error_kind,
+    failure,
     refused_words,
     usage_of,
 )
 from atlas.harness.model_errors import ModelError, YourKeyNeeded
 from atlas.harness.openai_transport import ModelReply, ModelRequest
+from atlas.store.model_keys import SignInFolder
 from atlas.store.sessions import JsonObject, ToolCall
 from atlas.store.usage import Usage
 
@@ -28,23 +29,28 @@ logger = logging.getLogger(__name__)
 _BUSY = 429
 
 
-async def reply(request: ModelRequest, body: dict[str, Any], codex: Path) -> ModelReply:
-    """The request's reply from Codex, `codex` the user's own, and `body` the Responses API call the
-    request makes (`responses_body`), whose instructions and input Codex is told. Raises
-    YourKeyNeeded when Codex is gone or isn't signed in with ChatGPT, and ModelError for anything
-    else that kept Codex from answering: a retryable one when the plan is at its limit."""
+async def reply(
+    request: ModelRequest, body: dict[str, Any], codex: Path, sign_in: SignInFolder
+) -> ModelReply:
+    """The request's reply from Codex, `codex` the user's own, signed in from the folder `sign_in`
+    names, and `body` the Responses API call the request makes (`responses_body`), whose
+    instructions and input Codex is told. Raises YourKeyNeeded when Codex is gone or isn't signed in
+    with ChatGPT, and ModelError for anything else that kept Codex from answering: a retryable one
+    when the plan is at its limit."""
     answer = _answer_tool(request)
     schema = _schema(request, answer)
+    if subscription_choice.atlas_folder_gone("chatgpt", sign_in):
+        words = codex_subscription.SIGN_IN_WORDS["atlas-signed-out"]
+        raise YourKeyNeeded(words, cause="Atlas's own Codex folder is gone")
     folder = codex_subscription.work_folder()
     try:
-        async with codex_program.opened(codex, Path(folder.name)) as opened:
-            if (words := refused_words(opened.account)) is not None:
+        async with codex_program.opened(codex, Path(folder.name), sign_in) as opened:
+            if (words := refused_words(opened.account, sign_in)) is not None:
                 raise YourKeyNeeded(words, cause=f"Codex is signed in as {opened.account}")
-            model, text, usage = await _turn(opened, request, body, schema)
+            model, text, usage = await _turn(opened, request, body, schema, sign_in)
     except OSError as gone:
-        raise YourKeyNeeded(
-            codex_subscription.NOT_INSTALLED, cause="Codex is not installed"
-        ) from gone
+        said = codex_subscription.not_installed(sign_in)
+        raise YourKeyNeeded(said, cause="Codex is not installed") from gone
     except CodexBroke as broke:
         logger.warning("a call on Codex failed: %s", broke)
         raise ModelError(NOT_FINISHED) from broke
@@ -64,6 +70,7 @@ async def _turn(
     request: ModelRequest,
     body: dict[str, Any],
     schema: JsonObject | None,
+    sign_in: SignInFolder,
 ) -> tuple[str, str, Usage]:
     connection = opened.connection
     thread, model = await codex_program.start_thread(opened, [], str(body["instructions"]))
@@ -95,7 +102,7 @@ async def _turn(
             case {"method": "thread/tokenUsage/updated", "params": {"tokenUsage": {**reported}}}:
                 usage += usage_of(cast(JsonObject, reported.get("last") or {}))
             case {"method": "turn/completed", "params": {"turn": {**ended}}}:
-                _finished(request, cast(JsonObject, ended))
+                _finished(request, cast(JsonObject, ended), sign_in)
                 return model, words, usage
             case _:
                 pass
@@ -110,13 +117,13 @@ async def _decline(connection: Connection, method: str, asked: object) -> None:
         await connection.refuse(asked, codex_program.DECLINED)
 
 
-def _finished(request: ModelRequest, turn: JsonObject) -> None:
+def _finished(request: ModelRequest, turn: JsonObject, sign_in: SignInFolder) -> None:
     if turn.get("status") == "completed":
         return
-    failure = turn.get("error")
-    kind = error_kind(cast(JsonObject, failure)) if isinstance(failure, dict) else None
+    error = turn.get("error")
+    kind = error_kind(cast(JsonObject, error)) if isinstance(error, dict) else None
     logger.warning("a call on Codex for %s failed: %s %s", request.cache_scope, turn, kind)
-    said, why = FAILURES.get(kind or "", (NOT_FINISHED, "other"))
+    said, why = failure(kind, sign_in)
     if why == "your_key":
         raise YourKeyNeeded(said, cause=f"Codex refused the call: {kind}")
     raise ModelError(said, status=_BUSY if said == AT_ITS_LIMIT else None)

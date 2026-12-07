@@ -16,12 +16,11 @@ from claude_agent_sdk import (
     ResultMessage,
     SystemMessage,
 )
-from pydantic import SecretStr
 
 from atlas import paths
 from atlas.harness import claude_subscription, claude_turns
 from atlas.harness.claude_history import one_shot
-from atlas.harness.claude_subscription import NOT_INSTALLED
+from atlas.harness.claude_subscription import ClaudeSignIn
 from atlas.harness.model_errors import ModelError, YourKeyNeeded
 from atlas.harness.openai_transport import ModelReply, ModelRequest
 from atlas.store.sessions import JsonObject, ToolCall
@@ -32,13 +31,13 @@ _BUSY = 429
 
 
 async def reply(
-    request: ModelRequest, body: dict[str, Any], claude: Path, token: SecretStr | None
+    request: ModelRequest, body: dict[str, Any], claude: Path, sign_in: ClaudeSignIn
 ) -> ModelReply:
-    """The request's reply from Claude, `claude` the user's own Claude Code, signed in with `token`
-    (from `claude setup-token`) when the user pasted one, and `body` the Responses API call the
-    request makes (`responses_body`), whose instructions and input Claude is told. Raises
-    YourKeyNeeded when Claude Code is gone or isn't signed in, and ModelError for anything else that
-    kept Claude from answering: a retryable one when the plan is at its limit."""
+    """The request's reply from Claude, `claude` the user's own Claude Code, signed in as `sign_in`
+    says (`claude_subscription.signed_in_with`), and `body` the Responses API call the request makes
+    (`responses_body`), whose instructions and input Claude is told. Raises YourKeyNeeded when
+    Claude Code is gone or isn't signed in, and ModelError for anything else that kept Claude from
+    answering: a retryable one when the plan is at its limit."""
     answer = _answer_tool(request)
     schema = _schema(request, answer)
     folder = tempfile.TemporaryDirectory(prefix="atlas-claude-")
@@ -47,7 +46,7 @@ async def reply(
     model, error, result = "claude", None, None
     try:
         async with claude_turns.open_session(
-            _options(instructions, schema, claude, token)
+            _options(instructions, schema, claude, sign_in)
         ) as client:
             await client.query(one_shot(cast(list[JsonObject], body["input"])))
             async for message in client.receive_response():
@@ -62,13 +61,14 @@ async def reply(
                     case _:
                         pass
     except CLINotFoundError as gone:
-        raise YourKeyNeeded(NOT_INSTALLED, cause="Claude Code is not installed") from gone
+        said = claude_subscription.not_installed(sign_in)
+        raise YourKeyNeeded(said, cause="Claude Code is not installed") from gone
     except ClaudeSDKError as failed:
         logger.warning("a call on Claude failed: %s", type(failed).__name__)
         raise ModelError(claude_turns.NOT_FINISHED) from failed
     finally:
         folder.cleanup()
-    return _replied(request, result, error, model, answer)
+    return _replied(request, result, error, model, answer, sign_in)
 
 
 def _replied(
@@ -77,6 +77,7 @@ def _replied(
     error: str | None,
     model: str,
     answer: str | None,
+    sign_in: ClaudeSignIn,
 ) -> ModelReply:
     if result is None or result.is_error or error is not None:
         logger.warning(
@@ -85,7 +86,7 @@ def _replied(
             result.subtype if result else "no result",
             error,
         )
-        raise _failure(result, error)
+        raise _failure(result, error, sign_in)
     usage = claude_turns.usage_of(result.usage or {})
     if request.output is None and answer is None:
         return ModelReply(model, result.result or "", usage=usage)
@@ -98,13 +99,14 @@ def _replied(
     return ModelReply(model, "", tool_calls=[call], usage=usage)
 
 
-def _failure(result: ResultMessage | None, error: str | None) -> ModelError:
-    if error == "authentication_failed":
-        return YourKeyNeeded(claude_turns.NOT_SIGNED_IN, cause="Claude Code is not signed in")
-    if error in ("billing_error", "rate_limit"):
-        return ModelError(claude_turns.AT_ITS_LIMIT, status=_BUSY)
+def _failure(result: ResultMessage | None, error: str | None, sign_in: ClaudeSignIn) -> ModelError:
+    said, why = claude_turns.failure(error, sign_in)
+    if why == "your_key":
+        return YourKeyNeeded(said, cause="Claude Code is not signed in")
+    if why == "model_busy":
+        return ModelError(said, status=_BUSY)
     status = result.api_error_status if result else None
-    return ModelError(claude_turns.NOT_FINISHED, status=status)
+    return ModelError(said, status=status)
 
 
 def _answer_tool(request: ModelRequest) -> str | None:
@@ -124,7 +126,7 @@ def _schema(request: ModelRequest, answer: str | None) -> JsonObject | None:
 
 
 def _options(
-    instructions: Path, schema: JsonObject | None, claude: Path, token: SecretStr | None
+    instructions: Path, schema: JsonObject | None, claude: Path, sign_in: ClaudeSignIn
 ) -> ClaudeAgentOptions:
     return ClaudeAgentOptions(
         system_prompt={"type": "file", "path": str(instructions)},
@@ -133,7 +135,7 @@ def _options(
         setting_sources=[],
         max_turns=1 if schema is None else 2,
         output_format=None if schema is None else {"type": "json_schema", "schema": schema},
-        env=claude_subscription.environment(token),
+        env=claude_subscription.environment(sign_in),
         extra_args={"no-session-persistence": None},
         cwd=paths.atlas_home(),
         cli_path=claude,

@@ -7,6 +7,9 @@
 // token in `takesTokens` is pasted (kept only in `token`); the ChatGPT subscription once their
 // Codex (`codex`) is found signed in with ChatGPT, named when it isn't the version Atlas was
 // proven with (`codexNote`). Choosing one leaves the other; saving a key or leaving switches back.
+// Each program says the account it is signed in to (`claudeAccount`, `codexAccount`; a pasted token
+// names none), and the account it keeps for Atlas alone, once the user signed one in there
+// (`claudeForAtlas`, `codexForAtlas`); a subscription chosen on that one says so (`sign_in`).
 // The user's own model server is kept once one of `servers` answers at its address with the model,
 // its `/v1` address and `serverNotes` beside it; any other is refused in the engine's words.
 // A provider's models are listed from `lists` for a key it takes, typed or saved, and a server's
@@ -18,7 +21,9 @@ import {
   type ModelPlan,
   type ModelProviderName,
   type ModelProviderView,
+  type PlanAccountView,
   RPC_ERROR_CODES,
+  type SignIn,
   type SubscriptionName,
 } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
@@ -49,6 +54,13 @@ const CODEX_WORDS: Record<Exclude<Codex, "signed-in">, string> = {
     "Codex isn't signed in. Run `codex login` once on this computer and sign in with ChatGPT, then try again. On a server, run `codex login --device-auth`.",
   "api-key":
     "Codex here is signed in with an API key, not a ChatGPT plan. Run `codex logout`, then `codex login` and sign in with ChatGPT, then try again.",
+};
+
+const ATLAS_SIGNED_OUT: Record<SubscriptionName, string> = {
+  claude:
+    "The Claude account you signed in to for Atlas alone is signed out. In Settings › Model, choose Use a different account and sign in again.",
+  chatgpt:
+    "The ChatGPT account you signed in to for Atlas alone is signed out. In Settings › Model, choose Use a different account and sign in again.",
 };
 
 const NOW = 1_791_550_000;
@@ -122,6 +134,14 @@ export class FakeModelKey {
   token: string | null = null;
   /** What the check finds of the user's own Codex. */
   codex: Codex = "signed-in";
+  /** The accounts Claude Code and Codex are signed in to, as each says. */
+  claudeAccount: PlanAccountView = { email: "dana@example.com", plan: "Claude Max 20x" };
+  codexAccount: PlanAccountView = { email: "dana@example.com", plan: "ChatGPT Plus" };
+  /** The account each keeps for Atlas alone; null until the user signs one in there. */
+  claudeForAtlas: PlanAccountView | null = null;
+  codexForAtlas: PlanAccountView | null = null;
+  /** Where the chosen subscription signs in from. */
+  signIn: SignIn = "program";
   /** What Settings says of the user's Codex when it isn't the version Atlas was proven with. */
   codexNote: string | null = null;
   /** Atlas's key file holds a model key: with no gateway naming a plan, Atlas's AI runs on it. */
@@ -254,6 +274,7 @@ export class FakeModelKey {
         subscription: null,
       };
       this.token = null;
+      this.signIn = "program";
       answer(structuredClone(this.view));
     },
     "model_key.remove": (_params, { answer }) => {
@@ -262,11 +283,21 @@ export class FakeModelKey {
       this.view = { ...this.atlasKey(), ...(on && this.onSubscription(on)) };
       answer(structuredClone(this.view));
     },
-    "model_key.use_subscription": ({ name, token }, { answer, refuse }) => {
-      const words = name === "chatgpt" ? this.codexRefusal() : this.refusal(token ?? null);
+    "model_key.use_subscription": ({ name, token, sign_in }, { answer, refuse }) => {
+      const kept = this.view.subscription?.name === name ? this.signIn : "program";
+      const from: SignIn = token ? "token" : (sign_in ?? kept);
+      const forAtlas = name === "claude" ? this.claudeForAtlas : this.codexForAtlas;
+      const words =
+        from === "atlas"
+          ? forAtlas
+            ? null
+            : ATLAS_SIGNED_OUT[name]
+          : name === "chatgpt"
+            ? this.codexRefusal()
+            : this.refusal(from === "token" ? (token ?? this.token) : null);
       if (words) return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: words });
-      if (name === "chatgpt") this.token = null;
-      else if (token) this.token = token;
+      this.token = name === "claude" && from === "token" ? (token ?? this.token) : null;
+      this.signIn = from;
       this.view = { ...this.view, ...this.onSubscription(name) };
       answer(structuredClone(this.view));
     },
@@ -274,17 +305,27 @@ export class FakeModelKey {
       answer({
         claude: {
           state: this.claude,
+          account:
+            this.claude !== "signed-in"
+              ? null
+              : this.view.subscription?.name === "claude" && this.signIn === "token"
+                ? { email: null, plan: null }
+                : this.claudeAccount,
+          atlas: this.claudeForAtlas,
           install: "curl -fsSL https://claude.ai/install.sh | bash",
           sign_in: "claude setup-token",
         },
         chatgpt: {
           state: this.codex === "api-key" ? "signed-out" : this.codex,
+          account: this.codex === "signed-in" ? this.codexAccount : null,
+          atlas: this.codexForAtlas,
           install: "curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release 0.172.0",
           sign_in: "codex login --device-auth",
         },
       }),
     "model_key.leave_subscription": (_params, { answer }) => {
       this.token = null;
+      this.signIn = "program";
       this.view =
         this.saved !== null
           ? { ...this.view, use: "own-key", subscription: null }
@@ -295,8 +336,7 @@ export class FakeModelKey {
 
   private refusal(token: string | null): string | null {
     if (this.claude === "missing") return NOT_INSTALLED;
-    const signIn = token ?? this.token;
-    if (signIn) return this.takesTokens.has(signIn) ? null : TOKEN_REFUSED;
+    if (token) return this.takesTokens.has(token) ? null : TOKEN_REFUSED;
     return this.claude === "signed-out" ? NOT_SIGNED_IN : null;
   }
 
@@ -310,7 +350,7 @@ export class FakeModelKey {
       subscription: {
         name,
         since: NOW,
-        token: name === "claude" && this.token !== null,
+        sign_in: this.signIn,
         in_config: false,
         note: name === "chatgpt" ? this.codexNote : null,
       },

@@ -27,11 +27,17 @@ from atlas.model_providers import (
     server_address,
 )
 from atlas.store.db import transaction
+from atlas.store.forgetting import Forgetting, Phase, Step
 from atlas.store.vault import sealing_key
 
 type PlanKey = RunsOn
 type ModelUse = Literal["atlas-key", "own-key", "needs-key", "key-refused"]
 type SubscriptionName = Literal["claude", "chatgpt"]
+# Where the chosen plan's program signs in from: its own folder, the login the user's terminal
+# uses too, or Atlas's own folder for it (`paths.plan_sign_in_dir`), an account for Atlas alone.
+type SignInFolder = Literal["program", "atlas"]
+# How the chosen plan signs in: from a folder, or for Claude with a token `claude setup-token` gave.
+type SignIn = SignInFolder | Literal["token"]
 
 LEAST_KEY = SHORTEST_MASKED
 MOST_KEY = 4096
@@ -62,7 +68,7 @@ class OwnKey:
 class Subscription:
     name: SubscriptionName
     chosen_at: float
-    token: bool
+    sign_in: SignIn
     version: str | None = None
 
 
@@ -283,32 +289,70 @@ def choose_subscription(
     name: SubscriptionName,
     token: SecretStr | None = None,
     *,
+    sign_in: SignInFolder | None = None,
     version: str | None = None,
     now: float,
 ) -> Subscription:
-    """Replaces any other choice. For Claude, `token` None keeps the token saved before or Claude
-    Code's own sign-in; choosing ChatGPT forgets that token. Raises KeyRefused for a token that
-    isn't one or one given for ChatGPT, and VaultUnavailable."""
+    """Replaces any other choice. For Claude, `token` (kept sealed) signs in on its own; else
+    `sign_in` names the folder the program signs in from, forgetting any token; with neither, the
+    sign-in saved before stays, else the program's own folder. Choosing ChatGPT keeps the `version`
+    of Codex the check found. Raises KeyRefused for a token that isn't one, one given for ChatGPT or
+    with a folder, and VaultUnavailable."""
     if token is not None and name != "claude":
         raise KeyRefused("Only a Claude subscription takes a sign-in token.")
+    token = checked_sign_in(token, sign_in)
     version = version if name == "chatgpt" else None
-    plain = checked_token(token).get_secret_value() if token is not None else None
+    plain = token.get_secret_value() if token is not None else None
     sealed = _sealed_token(sealing_key(database), plain) if plain is not None else None
+    # Keep how this subscription signed in before unless the user said how now.
+    keep = token is None and sign_in is None
+    atlas = 1 if sign_in == "atlas" else 0
     with transaction(database):
         database.execute(
-            "INSERT INTO model_subscription (id, name, chosen_at, token, version)"
-            " VALUES (1, ?, ?, ?, ?)"
+            "INSERT INTO model_subscription (id, name, chosen_at, token, version, atlas_sign_in)"
+            " VALUES (1, ?, ?, ?, ?, ?)"
             " ON CONFLICT (id) DO UPDATE SET name = excluded.name,"
             " chosen_at = excluded.chosen_at, version = excluded.version,"
-            " token = CASE WHEN model_subscription.name = excluded.name"
-            " THEN coalesce(excluded.token, model_subscription.token) ELSE excluded.token END",
-            (name, now, sealed, version),
+            " token = CASE WHEN ? AND model_subscription.name = excluded.name"
+            " THEN model_subscription.token ELSE excluded.token END,"
+            " atlas_sign_in = CASE WHEN ? AND model_subscription.name = excluded.name"
+            " THEN model_subscription.atlas_sign_in ELSE excluded.atlas_sign_in END",
+            (name, now, sealed, version, atlas, keep, keep),
         )
     if plain is not None:
         remember(plain)
     chosen = subscription(database)
     assert chosen is not None
     return chosen
+
+
+def checked_sign_in(token: SecretStr | None, sign_in: SignInFolder | None) -> SecretStr | None:
+    """The token checked (`checked_token`), None with none. Raises KeyRefused for one given with a
+    folder too: a pasted token signs Claude in on its own."""
+    if token is None:
+        return None
+    if sign_in is not None:
+        raise KeyRefused("A pasted token signs Claude in on its own: choose one or the other.")
+    return checked_token(token)
+
+
+def forget_plan_for_atlas(forgetting: Forgetting) -> None:
+    """Forget everything takes a plan chosen on an account for Atlas alone, whose sign-in it signs
+    out (`harness.plan_sign_outs`), so no chat runs on it again, and none moves to the account the
+    user's terminal signs in to: the chats run on the user's own key or Atlas's AI, or Atlas asks
+    again which AI to use. One config.yaml's `model:` line names stays, Atlas's own folder still
+    chosen, which then says to sign in again
+    (docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md)."""
+    in_config = str(config.setting("model")).removesuffix("-subscription")
+    with transaction(forgetting.database):
+        forgetting.database.execute(
+            "DELETE FROM model_subscription WHERE atlas_sign_in = 1 AND name != ?", (in_config,)
+        )
+
+
+FORGETTING = (
+    Step("a plan on an account for Atlas alone", Phase.AFTER_EVERY_RUN, forget_plan_for_atlas),
+)
 
 
 def checked_token(token: SecretStr) -> SecretStr:
@@ -325,12 +369,13 @@ def checked_token(token: SecretStr) -> SecretStr:
 def subscription(database: sqlite3.Connection) -> Subscription | None:
     """None when the user hasn't chosen a subscription."""
     row = database.execute(
-        "SELECT name, chosen_at, token, version FROM model_subscription"
+        "SELECT name, chosen_at, token, version, atlas_sign_in FROM model_subscription"
     ).fetchone()
     if row is None or row[0] not in ("claude", "chatgpt"):
         return None
     name = cast(SubscriptionName, row[0])
-    return Subscription(name, float(row[1]), token=row[2] is not None, version=row[3])
+    sign_in: SignIn = "token" if row[2] is not None else "atlas" if row[4] else "program"
+    return Subscription(name, float(row[1]), sign_in=sign_in, version=row[3])
 
 
 def subscription_token(database: sqlite3.Connection) -> SecretStr | None:
