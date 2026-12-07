@@ -20,6 +20,8 @@ from pathlib import Path
 
 from atlas import __version__, paths, trace_view
 from atlas.release import release_build
+from atlas.sign_in_return import ADMIN_LINK_PREFIX, SHARE_PREFIX
+from atlas.source_event_route import PROVIDERS
 from atlas.store import run_search, traces
 from atlas.store.runs import Run
 from atlas.store.sessions import Session
@@ -38,6 +40,12 @@ TRACE_BYTES = 10 * 1000 * 1000
 MOST_RUNS = 500
 # Room kept for README.txt, written last since it names what the cap left out.
 _README_ROOM = 64 * 1024
+# The last part of an admin link, a share's address or an event route, each a secret; the log's
+# own `/connect/…` is none.
+_SECRET_IN_A_PATH = re.compile(
+    f"({re.escape(ADMIN_LINK_PREFIX)}|{re.escape(SHARE_PREFIX)}|/events/(?:{'|'.join(PROVIDERS)})/)"
+    r"(?!…)[^\s/?#\"']+"
+)
 # A key file's value shorter than this is no secret worth masking (`export SHORT=1`).
 _SHORTEST_SECRET = 8
 
@@ -369,6 +377,7 @@ def _masked(text: str, secrets: tuple[str, ...]) -> bytes:
     home = str(Path.home())
     if home != "/":
         text = re.sub(re.escape(home) + r"(?![\w-]|\.[\w-])", "~", text)
+    text = _SECRET_IN_A_PATH.sub(r"\1[REDACTED]", text)
     return redact(text).encode()
 
 

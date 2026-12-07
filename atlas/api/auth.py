@@ -4,6 +4,7 @@ import hmac
 import logging
 import math
 import os
+import re
 import time
 from collections.abc import Callable
 
@@ -29,6 +30,7 @@ logger = logging.getLogger(__name__)
 
 # The most refusals the log names one by one in a minute; past it they are only counted.
 REFUSALS_LOGGED_A_MINUTE = 10
+_PLAIN_PART = re.compile(r"[A-Za-z0-9_.-]{0,40}")
 
 
 def save_token(token: str) -> None:
@@ -81,8 +83,8 @@ def _why_refused(presented: str | None) -> str | None:
 
 
 class _Refusals:
-    """Each refused request on a line of the log: its method, path (never its query, which can
-    carry a code) and address, and why, never what it presented. At most
+    """Each refused request on a line of the log: its method, the route its path would reach
+    (`_first_part`) and its address, and why, never what it presented. At most
     `REFUSALS_LOGGED_A_MINUTE` a minute, so a flood can't fill the log; the rest are counted, and
     the count is said before the next line."""
 
@@ -110,10 +112,20 @@ class _Refusals:
         logger.warning(
             "Refused %s %s from %s: %s",
             scope.get("method", "WS"),
-            scope["path"],
+            _first_part(scope["path"]),
             client[0] if client else "an unknown address",
             why,
         )
+
+
+def _first_part(path: str) -> str:
+    """Only the first part of `path` (`/connect/…`): an admin link, a share or an event route
+    carries its secret in a later part, and a path's text is the sender's, so beyond a plain
+    first part it could forge a line of the log."""
+    first, _, rest = path.removeprefix("/").partition("/")
+    if not _PLAIN_PART.fullmatch(first):
+        return "an unusual path"
+    return f"/{first}/…" if rest else f"/{first}"
 
 
 class RequireProfileToken:
