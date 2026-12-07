@@ -9,6 +9,7 @@ import type { EngineClient } from "../../api";
 import { useState } from "react";
 import type { ChatQuestionAnswer, TaskView } from "../../../contract/generated";
 import { refreshQuestionAnswer } from "../../store/question-answers";
+import { ANSWERED_QUESTIONS } from "../../api/chat-pages";
 import { useEngine } from "../../api/engine-context";
 import { kept } from "../../api/page-copy";
 import { useRepZone } from "../../api/settings";
@@ -41,7 +42,7 @@ function useDismissed() {
   return dismissed;
 }
 
-const answeredKey = (sessionId: string | null) => ["answered-questions", sessionId] as const;
+const answeredKey = (sessionId: string | null) => [ANSWERED_QUESTIONS, sessionId] as const;
 
 function useAnswered(sessionId: string | null): readonly ChatQuestionAnswer[] {
   const engine = useEngine();
