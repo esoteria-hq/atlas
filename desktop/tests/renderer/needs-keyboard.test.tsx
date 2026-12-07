@@ -77,6 +77,9 @@ async function openNeedsYou() {
   await railTo(page.user, /^Needs you/);
   const invite = await screen.findByRole("region", { name: INVITE.summary });
   await waitFor(() => expect(invite.closest(".dotlight")).not.toBeNull());
+  // The page change gives focus to the page a frame on, from the rail key that was pressed: let it,
+  // or it lands after a test has moved focus back to that key.
+  await act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
   act(() => (document.activeElement as HTMLElement | null)?.blur());
   return { ...page, invite };
 }

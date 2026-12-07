@@ -618,7 +618,10 @@ describe("Home's Today's output", () => {
       });
     const scrolled = vi.fn();
     Object.defineProperty(HTMLElement.prototype, "scrollTo", {
-      value: scrolled,
+      // This page's moves only: an earlier test's page, gone, may still be ending a smooth one.
+      value(this: HTMLElement, to: ScrollToOptions) {
+        if (this.isConnected) scrolled(to);
+      },
       configurable: true,
       writable: true,
     });

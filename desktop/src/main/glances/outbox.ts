@@ -31,6 +31,7 @@ export interface GlanceOutboxOptions {
 
 export class GlanceOutbox {
   private sending: Promise<void> | null = null;
+  private sendingNext: Promise<void> | null = null;
   private held = false;
   private timer: ReturnType<typeof setInterval> | undefined;
   private stopListening: (() => void) | undefined;
@@ -72,9 +73,15 @@ export class GlanceOutbox {
   }
 
   /** Sends everything held, oldest first, a batch at a time, while the switch is on and the engine
-   * answers; one send at a time, a call meanwhile joining it. Never throws. */
+   * answers; one send at a time, a call meanwhile sending once more after it, as the send under way
+   * may already have found the engine away or nothing to send. Never throws. */
   send(): Promise<void> {
-    this.sending ??= this.sendAll()
+    if (this.sending)
+      return (this.sendingNext ??= this.sending.then(() => {
+        this.sendingNext = null;
+        return this.send();
+      }));
+    this.sending = this.sendAll()
       .catch((error: unknown) => console.warn(`[glances] couldn't send: ${String(error)}`))
       .finally(() => {
         this.sending = null;
