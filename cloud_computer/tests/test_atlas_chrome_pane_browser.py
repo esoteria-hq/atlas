@@ -28,6 +28,8 @@ from tests.test_this_computer import TASK, navigate, on_this_computer
 from tests.test_this_computer_gives_memory_back import on_this_computer as with_runs_ending
 from tests.test_this_computer_window import in_the_page
 
+LOOKER = {**TASK, "epoch": 1}
+
 
 def address_stays(data_dir: Path, url: str, seconds: float) -> None:
     deadline = time.monotonic() + seconds
@@ -150,3 +152,33 @@ def test_a_viewer_opens_a_closed_tasks_chrome_on_its_page_and_form(
             machine.now += 2 * MINUTE
             checks.run()
             assert closed(caplog) == ["done", "done"]
+
+
+def test_a_pixel_target_seen_before_the_pane_changed_the_layout_is_looked_at_again_not_used(
+    data_dir: Path, pages: str
+) -> None:
+    with on_this_computer(data_dir, proxy=local_proxy()) as service:
+        assert service.post("/tasks/claim", json=LOOKER).status_code == 200
+        opened = service.post("/browser/navigate", json={**LOOKER, "url": f"{pages}/canvas.html"})
+        assert opened.status_code == 200, opened.text
+        with watching(service) as viewer:
+            layout_becomes(data_dir, "here", "900x600@1")
+            observed = service.post("/browser/observe", json=LOOKER)
+            assert observed.status_code == 200, observed.text
+            assert observed.json()["width"] == 900
+
+            viewer.send(View(width=1000, height=700, scale=2, keys="pc"))
+            layout_becomes(data_dir, "here", "1000x700@1")
+            target = {
+                **LOOKER,
+                "observation_id": observed.json()["observation_id"],
+                "x": 80,
+                "y": 70,
+            }
+            stale = service.post("/browser/pixel-evidence", json=target)
+            again = service.post("/browser/observe", json=LOOKER)
+
+    assert stale.status_code == 409, stale.text
+    assert "LocatePageTarget" in stale.json()["error"]
+    assert again.status_code == 200, again.text
+    assert again.json()["width"] == 1000
