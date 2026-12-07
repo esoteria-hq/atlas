@@ -171,6 +171,27 @@ it("turns a make that ended with nothing into Atlas's own words, and Try again r
   expect(engine.calls.filter((method) => method === "prompt.submit")).toHaveLength(1);
 });
 
+it("keeps an unfinished make and Try again after leaving Make", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const engine = new FakeEngine();
+  const { user } = await openMake(engine);
+  await user.type(makeBox(), "a deck for the Acme renewal{Enter}");
+  const run = await engine.nextRun();
+  makeTask(engine, run.sessionId, "running");
+  await act(() => vi.advanceTimersByTimeAsync(1_100));
+  run.complete("I wrote the outline.");
+  makeTask(engine, run.sessionId, "completed");
+  await act(() => vi.advanceTimersByTimeAsync(1_100));
+  expect(await screen.findByText("I wrote the outline.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+
+  await railTo(user, "Home");
+  await railTo(user, "Make");
+
+  expect(await screen.findByText("I wrote the outline.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+});
+
 it("says Atlas has a question while the make's chat waits on the answer, offers the chat alone, and keeps it after the user leaves", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();
