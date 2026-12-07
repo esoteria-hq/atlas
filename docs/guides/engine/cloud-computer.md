@@ -14,7 +14,8 @@ How the engine reaches the user's cloud computer: paying at a checkout, filling 
   no Screen to stream; `screen.show` shows its browser in its own window for the user to watch,
   Atlas keeping it, and Take over gives it to them there), and `computer.update` and
   `screen.state` carry `browser: "atlas_chrome"` for the desktop (`screen.state` also says
-  whether the chat's window is open, `shown`, from `/screen/control`)
+  whether the window of `task_id`, else the chat's current task, is open, `shown`, from
+  `/screen/control`)
   (`tests/api/test_atlas_chrome.py` records what the engine asks it). The user closing the shown
   window hands the task back on the service; the engine's `closed_windows` loop
   (`screen_control.hand_back_closed_windows`, every second while a chat's hand-over holds) reads

@@ -21,8 +21,9 @@ which opens the window for the user to watch while Atlas keeps it, and says clic
 over (`PlaceWords.watching`), beside Take over, which gives the user the browser until Hand back.
 While either waits for the window, the pane says "Opening Atlas's browser…" and both keys wait
 (`ScreenState.opening`, `PlaceWords.opening`). The watching line follows `screen.state`'s
-`shown`, read every two seconds while the window is shown (`readWhileWatching`), so it goes once
-the user closes the window; a refused Show says why in the pane.
+`shown`, read every two seconds while the window is shown (`readWhileWatching`) for the pane's
+own task, so it goes once the user closes the window; a read begun before Show answered is
+dropped. A refused Show says why in the pane.
 The user closing a window they took over ends the hand-over in the engine,
 which keeps `closed` for the waiting ask and tells the chat Atlas holds it; the app sends no Hand
 back. Following a chat reads its Screen before its endings, so a chat opened within the second

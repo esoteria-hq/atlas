@@ -20,16 +20,19 @@ Three hand-overs stayed held for days.
 - **Show reopens the page, so it waits for what the page holds.** Showing restarts the task's Chrome
   on the address of the tab in front, which reloads it. While that page holds something Atlas filled
   in that waits for the user (a send held for its card, a Secure Form's values, a form waiting for
-  its fill), Show is refused in words that say to answer Atlas's card first or press Take over. Show
-  and Take over wait for the task's step under way without holding the lock every task's browser
-  shares, so other chats' steps go on meanwhile, and the pane says "Opening Atlas's browser…" with
-  its keys waiting until the window is up.
+  its fill), Show is refused in words that say to answer Atlas's card first, and that Take over
+  reloads it too, dropping what Atlas filled in. Take over itself isn't refused, so the user can
+  always do the step themselves. Show and Take over wait for the task's step under way without
+  holding the lock every task's browser shares, so other chats' steps go on meanwhile, and the pane
+  says "Opening Atlas's browser…" with its keys waiting until the window is up.
 - **A watched window keeps drawing.** Chrome stops drawing a minimised or covered window's pages and
   slows their timers, so a shown Chrome starts with that turned off
   (`--disable-backgrounding-occluded-windows`, `--disable-renderer-backgrounding`,
   `--disable-background-timer-throttling`). A watched page is never frozen while its window is open.
-  Once its run lets go of the browser, the idle check closes it as it closes a hidden one, and a
-  watched window the user hasn't taken over can be closed to make room for another task's Chrome.
+  Once its run lets go of the browser, the idle check closes it as it closes a hidden one; a window
+  shown after its run had ended waits for a later run to let go, or for the idle minutes counted
+  from the Show, so it isn't closed while the user reads it. A watched window the user hasn't taken
+  over can be closed to make room for another task's Chrome.
 - **Closing a watched window only hides it.** The service restarts nothing and hands nothing back;
   Atlas's next step starts Chrome hidden again on the tab that was in front. Closing a window the
   user took over is still a Hand back with the closed ending, and on a Mac that close still saves
