@@ -3,8 +3,8 @@ free one, DuckDuckGo in Atlas's own Chrome with pages read by plain requests fir
 providers the user turns on with a key of their own. What each does (search, reading pages, or
 both) is data here, so the tools, the Test and the settings page read one table.
 
-The user's pick is the profile's `web_search:` (config.yaml); each key is the engine's environment
-or, given since the engine started, the profile's key file, under the provider's `key_name`. A
+The user's pick is the profile's `web_search:` (config.yaml); each key is kept and read under the
+provider's `key_name` as every provider key a user brings is (`atlas.provider_keys`). A
 profile that picked nothing searches as it always has: through the server's Tavily key when there
 is one (a hosted Atlas), else the free way.
 
@@ -14,7 +14,7 @@ is one (a hosted Atlas), else the free way.
 from dataclasses import dataclass
 from typing import Literal
 
-from atlas import config, key_file
+from atlas import config, provider_keys
 
 type ProviderId = Literal["free", "tavily", "perplexity", "exa", "brave", "firecrawl"]
 type Does = Literal["search", "pages"]
@@ -110,14 +110,6 @@ def choose(provider: ProviderId) -> None:
 
 
 def key(provider: WebProvider) -> str | None:
-    """The user's key for `provider`: the engine's environment's, else the key file's, which holds
-    a key given since the engine started; None without one."""
-    if provider.key_name is None:
-        return None
-    from atlas.credential_values import remember
-
-    found = config.secret(provider.key_name) or key_file.values({provider.key_name}).get(
-        provider.key_name
-    )
-    remember(found)
-    return found or None
+    """The user's key for `provider` (`provider_keys.value`); None for the free one or without
+    one."""
+    return provider_keys.value(provider.key_name) if provider.key_name else None
