@@ -1,18 +1,16 @@
 // The Rolodex, the Calendar, What Atlas did and Routines' Coming up are read once, then only when
 // the engine names them.
 import { act } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ChangedPage } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo, settle } from "./open-main-window";
+import { openMainWindow, railTo, settle, userOnTheClock } from "./open-main-window";
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.setSystemTime(new Date(2026, 10, 10, 12));
 });
-// The clock goes back to real in dom-setup's clean-up, after the one fake frame that stops jsdom's
-// frame timer: switched in this file first, that timer would stay on the fake clock.
+// The clock goes back to real in dom-setup's clean-up (`userOnTheClock`).
 
 const after = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 // How long a test leaves its page: past the 5 s a read stays fresh and the calendar's 30 s between
@@ -32,8 +30,7 @@ const PAGES = [
 
 async function openOn(engine: FakeEngine, place: string) {
   const window = await openMainWindow({ engine, served: { meetings: "engine" } });
-  // Each click moves the fake clock on, rather than waiting for its next real 20 ms step.
-  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const user = userOnTheClock();
   await railTo(user, place);
   await after(1_000);
   return { ...window, user };

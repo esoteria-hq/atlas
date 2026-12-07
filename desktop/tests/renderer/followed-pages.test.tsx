@@ -1,14 +1,14 @@
 // Pages the engine follows are read once, then only when the engine says they changed.
 import { act, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { eventually } from "./eventually";
 import { atlasWork } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { tellEach } from "./fake-socket";
-import { openMainWindow, railTo, settle } from "./open-main-window";
+import { openMainWindow, railTo, settle, userOnTheClock } from "./open-main-window";
 
+// The clock goes back to real in dom-setup's clean-up (`userOnTheClock`).
 beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
-afterEach(() => vi.useRealTimers());
 
 const cardReads = (engine: FakeEngine) =>
   engine.requests.filter(
@@ -18,6 +18,9 @@ const cardReads = (engine: FakeEngine) =>
   ).length;
 
 const after = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+// How long a test leaves its page: past the 5 s a read stays fresh, and no longer, since Home
+// reads the cards again every fake second (ten minutes were 600 reads, over 5 s on CI's Mac).
+const AWAY_MS = 60_000;
 
 it("doesn't read the cards on a timer once the engine says it follows them", async () => {
   const engine = new FakeEngine();
@@ -45,7 +48,8 @@ it("reads the cards every second from an engine that doesn't follow them", async
 it("shows a new card once the engine says the cards changed", async () => {
   const engine = new FakeEngine();
   engine.pages.follows = ["cards"];
-  const { user } = await openMainWindow({ engine });
+  await openMainWindow({ engine });
+  const user = userOnTheClock();
   await railTo(user, "Needs you");
 
   atlasWork(
@@ -62,7 +66,8 @@ it("shows a new card once the engine says the cards changed", async () => {
 it("opens a followed page without asking the engine again", async () => {
   const engine = new FakeEngine();
   engine.pages.follows = ["cards"];
-  const { user } = await openMainWindow({ engine });
+  await openMainWindow({ engine });
+  const user = userOnTheClock();
   await after(1_000);
   const read = cardReads(engine);
 
@@ -100,13 +105,14 @@ it.each([["connections", "Connectors", "connector.list"]] as const)(
   async (page, place, method) => {
     const engine = new FakeEngine();
     engine.pages.follows = [page, "model", "browser"];
-    const { user } = await openMainWindow({ engine });
+    await openMainWindow({ engine });
+    const user = userOnTheClock();
     await railTo(user, place);
     await after(1_000);
     const read = reads(engine, method);
 
     await railTo(user, "Home");
-    await after(10 * 60_000);
+    await after(AWAY_MS);
     await railTo(user, place);
     await settle();
 
@@ -157,7 +163,8 @@ it("reads the routines only when the engine names them once it follows them, a r
       },
     ],
   });
-  const { user } = await openMainWindow({ engine });
+  await openMainWindow({ engine });
+  const user = userOnTheClock();
   await railTo(user, "Routines");
   await after(1_000);
   const read = reads(engine, "routine.list");
@@ -174,7 +181,8 @@ it("reads the routines only when the engine names them once it follows them, a r
 
 it("reads the routines on its timer from an engine that doesn't follow them", async () => {
   const engine = new FakeEngine();
-  const { user } = await openMainWindow({ engine });
+  await openMainWindow({ engine });
+  const user = userOnTheClock();
   await railTo(user, "Routines");
   await after(1_000);
   const read = reads(engine, "routine.list");
@@ -193,7 +201,8 @@ const readsOf = (engine: FakeEngine) => MONEY_READS.map((method) => reads(engine
 it("doesn't read a followed page again when money changes: the engine names it itself", async () => {
   const engine = new FakeEngine();
   engine.pages.follows = ["cards", "routines", "trail", "money"];
-  const { user } = await openMainWindow({ engine });
+  await openMainWindow({ engine });
+  const user = userOnTheClock();
   await railTo(user, "Routines");
   await railTo(user, "Home");
   await after(1_000);

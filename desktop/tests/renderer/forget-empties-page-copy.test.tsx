@@ -1,11 +1,10 @@
 // A Forget leaves none of the forgotten words in the page copy on this computer.
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { memoryShelf } from "./memory-shelf";
 import { NO_MEMORY_FILES } from "./fake-memory-engine";
-import { openMainWindow, railTo, searchTo, statuses } from "./open-main-window";
+import { openMainWindow, railTo, searchTo, statuses, userOnTheClock } from "./open-main-window";
 
 const LINE = "Lives in Pune.";
 
@@ -40,17 +39,13 @@ function engineThatKnows(): FakeEngine {
 const kept = (shelf: ReturnType<typeof memoryShelf>) => JSON.stringify([...shelf.reads.values()]);
 /** The page copy writes a read a second after it lands: on the fake clock, not a real second. */
 const written = () => act(() => vi.advanceTimersByTimeAsync(1_000));
-/** The user, each click moving the fake clock on rather than waiting for its next real step. */
-const onTheClock = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 
 describe("a Forget and the page copy", () => {
   beforeEach(() => {
     vi.stubGlobal("indexedDB", undefined);
     vi.useFakeTimers({ shouldAdvanceTime: true });
   });
-  // The clock goes back to real in dom-setup's clean-up, after the one fake frame that stops
-  // jsdom's frame timer: switched here first, that timer would stay on the fake clock, and later
-  // tests in this window would get no animation frame.
+  // The clock goes back to real in dom-setup's clean-up (`userOnTheClock`).
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
@@ -60,7 +55,7 @@ describe("a Forget and the page copy", () => {
     const shelf = memoryShelf();
     const engine = engineThatKnows();
     await openMainWindow({ engine, pageCopy: shelf });
-    const user = onTheClock();
+    const user = userOnTheClock();
     await searchTo(user, "What Atlas knows");
     await screen.findByRole("heading", { level: 1, name: "What Atlas knows" });
     await user.click(screen.getByRole("button", { name: "Everything Atlas knows" }));
@@ -82,7 +77,7 @@ describe("a Forget and the page copy", () => {
     const shelf = memoryShelf();
     const engine = engineThatKnows();
     await openMainWindow({ engine, pageCopy: shelf });
-    const user = onTheClock();
+    const user = userOnTheClock();
     await searchTo(user, "What Atlas knows");
     await screen.findByRole("heading", { level: 1, name: "What Atlas knows" });
     await written();
