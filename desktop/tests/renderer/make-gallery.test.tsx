@@ -192,6 +192,40 @@ it("keeps an unfinished make and Try again after leaving Make", async () => {
   expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
 });
 
+it("keeps the original tile on a refused retry and replaces it only when Atlas accepts a retry", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const engine = new FakeEngine();
+  const { user } = await openMake(engine);
+  await user.type(makeBox(), "a deck for the Acme renewal{Enter}");
+  const original = await engine.nextRun();
+  original.complete("I wrote the outline.");
+  makeTask(engine, original.sessionId, "completed");
+  await act(() => vi.advanceTimersByTimeAsync(1_100));
+
+  const submit = engine.handlers["prompt.submit"];
+  engine.handlers["prompt.submit"] = (_params, exchange) =>
+    exchange.refuse({ code: -32602, message: "This retry was refused." });
+  await user.click(await screen.findByRole("button", { name: "Try again" }));
+  expect(engine.calls.filter((method) => method === "prompt.submit")).toHaveLength(1);
+  await user.type(makeBox(), "{Enter}");
+  await act(() => vi.advanceTimersByTimeAsync(1_100));
+  expect(engine.calls.filter((method) => method === "prompt.submit")).toHaveLength(2);
+  expect(screen.getByText("I wrote the outline.")).toBeVisible();
+  expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
+
+  engine.handlers["prompt.submit"] = submit;
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  await user.type(makeBox(), " with next steps{Enter}");
+  const retry = await engine.nextRun();
+  retry.complete("I wrote the revised outline.");
+  makeTask(engine, retry.sessionId, "completed");
+  await act(() => vi.advanceTimersByTimeAsync(1_100));
+  expect(await screen.findByText("I wrote the revised outline.")).toBeVisible();
+  expect(screen.queryByText("I wrote the outline.")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Dismiss" }));
+  expect(screen.queryByText("I wrote the revised outline.")).toBeNull();
+});
+
 it("says Atlas has a question while the make's chat waits on the answer, offers the chat alone, and keeps it after the user leaves", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();
