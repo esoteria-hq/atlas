@@ -20,11 +20,12 @@ _MACHINE = re.compile(
     r"\b(?:detected|generated|processed|pending|reminder|notification|fyi|approval|approve)\b",
     re.IGNORECASE,
 )
-_DOLLARS = re.compile(r"\$\s?(?P<digits>\d[\d,]*(?:\.\d+)?)(?:\s?(?P<scale>[kKmMbB]))?\b")
+_DOLLARS = re.compile(r"\$[^\S\n]?(?P<digits>\d[\d,]*(?:\.\d+)?)(?:[^\S\n]?(?P<scale>[kKmMbB]))?\b")
 _FIGURE = re.compile(
-    r"(?P<sign>\$\s?|\bUSD\s?)?(?<![\w.])(?<![^\"]:)(?P<digits>\d+(?:,\d{3})*(?:\.\d+)?)"
-    r"\s?(?P<scale>[kKmMbB](?![a-zA-Z]))?"
-    r"(?P<word>\s?(?i:dollars|usd)\b)?(?![\w:])"
+    r"(?P<sign>\$[^\S\n]?|\bUSD[^\S\n]?)?(?<![\w.])(?<![^\"]:)"
+    r"(?P<digits>\d+(?:,\d{3})*(?:\.\d+)?)"
+    r"[^\S\n]?(?P<scale>[kKmMbB](?![a-zA-Z]))?"
+    r"(?P<word>[^\S\n]?(?i:dollars|usd)\b)?(?![\w:])"
 )
 _SCALE = {"k": 1_000, "m": 1_000_000, "b": 1_000_000_000}
 _DATE = re.compile(

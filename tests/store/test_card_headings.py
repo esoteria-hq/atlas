@@ -225,6 +225,12 @@ def test_a_space_after_the_dollar_sign_still_vouches() -> None:
     assert unwritten_dollars("Renewal worth $3,000", "Renewal at $ 2000") == ["$3,000"]
 
 
+def test_a_scale_on_the_next_line_never_scales_a_figure() -> None:
+    assert unwritten_dollars("The fee is $480\nM&A review is next", "Fee: $480 flat") == []
+    assert unwritten_dollars("A $480M deal", "Fee: $480\nM&A review is next") == ["$480M"]
+    assert unwritten_dollars("A $480M deal", "Fee: 480\nM&A review is next") == ["$480M"]
+
+
 @pytest.mark.parametrize(
     "source",
     [
