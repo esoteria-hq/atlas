@@ -1,9 +1,11 @@
 """A receiver's refusal of a notice, kept for Admins (`store.notices`) and logged, never with the
 notice's content, then answered as the receiver always answered it. One past the hour's most kept
-is neither kept nor logged."""
+on its route is neither kept nor logged, only counted: the count is said before the route's next
+line."""
 
 import logging
 import sqlite3
+from collections import Counter
 from collections.abc import Callable
 from datetime import datetime
 from typing import Protocol
@@ -13,6 +15,9 @@ from starlette.responses import JSONResponse
 from atlas.store import notices
 
 logger = logging.getLogger(__name__)
+
+# How many refusals each provider's route had past the hour's most, since its last line.
+_dropped: Counter[tuple[str, str]] = Counter()
 
 
 def refuse(
@@ -49,8 +54,19 @@ def note(
     except sqlite3.Error:
         logger.exception("Could not keep a refused %s notice", provider)
         kept = True
-    if kept:
-        logger.warning("%s notice refused on route %s: %s %s", provider, route, reason, detail)
+    on = "unknown routes" if status == notices.UNKNOWN_ROUTE else f"route {route}"
+    if not kept:
+        _dropped[provider, on] += 1
+        return
+    if dropped := _dropped.pop((provider, on), 0):
+        logger.warning(
+            "%d more refused %s notices on %s were dropped, past the %d an hour kept",
+            dropped,
+            provider,
+            on,
+            notices.MOST_AN_HOUR,
+        )
+    logger.warning("%s notice refused on route %s: %s %s", provider, route, reason, detail)
 
 
 class Refuser(Protocol):
