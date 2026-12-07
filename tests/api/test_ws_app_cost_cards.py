@@ -1,9 +1,4 @@
-"""An app action that spends the rep's credits waits on a cost card: `RunAppAction` on one of
-Hunter's finders proposes a `credits.spend` card whose work is the app action (the app, the action,
-what it runs on, the estimate and the rep's balance) and returns at once, spending nothing; Approve
-runs that exact call once, without the model, and records what came back, the credits spent and
-the balance after; Dismiss spends nothing; it can't be edited; a restart never runs it twice. An
-exact cost over the balance proposes no card; an "up to" one proposes it with a warning."""
+"""An app action that spends the user's credits waits on a cost card."""
 
 import json
 import time
@@ -28,8 +23,7 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 from tests.fakes.mcp_vendors import serve_hunter_tools
 from tests.waits import HANG_GUARD
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -45,8 +39,6 @@ FIND_PRIYA = {
 
 @pytest.fixture
 def hunter(rpc: Rpc, browser: TestClient, fake_hunter: FakeMcpVendor) -> FakeMcpVendor:
-    """Rowan's Hunter, connected, its server listing some of Hunter's tools, a found email costing
-    a credit; its requests start empty after."""
     serve_hunter_tools(fake_hunter)
     fake_hunter.charge("Email-Finder", 1)
     connect_app(rpc, browser, fake_hunter, ROWAN)
@@ -55,7 +47,6 @@ def hunter(rpc: Rpc, browser: TestClient, fake_hunter: FakeMcpVendor) -> FakeMcp
 
 
 def propose(fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json) -> tuple[str, list[Json]]:
-    """A chat run in which the model calls RunAppAction once; the session and its events."""
     fake_openai.reply(ToolCall("RunAppAction", arguments, call_id="call-1"))
     fake_openai.reply("It's waiting for your approval.")
     session_id = rpc.call("session.create")["session_id"]
@@ -63,7 +54,6 @@ def propose(fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json) -> tuple[str, li
 
 
 def output_of(fake_openai: FakeOpenAI, call_id: str) -> str:
-    """What the tool call `call_id` gave back to the model."""
     return str(result_item(fake_openai, call_id)["output"])
 
 
@@ -72,7 +62,6 @@ def tool_output(fake_openai: FakeOpenAI) -> Json:
 
 
 def run_until_completed(rpc: Rpc, task_id: str) -> None:
-    """Wait until the task of a routine's run completes."""
     deadline = time.monotonic() + HANG_GUARD
     while rpc.call("execution.get", {"task_id": task_id})["card"]["task"]["status"] != "waiting":
         assert time.monotonic() < deadline
@@ -80,7 +69,6 @@ def run_until_completed(rpc: Rpc, task_id: str) -> None:
 
 
 def called(hunter: FakeMcpVendor, tool: str) -> list[Json]:
-    """The arguments of each call of `tool` Hunter was sent."""
     return [arguments for name, arguments in hunter.tool_calls if name == tool]
 
 
@@ -339,8 +327,7 @@ def test_a_call_cut_off_by_a_restart_is_unknown_and_never_run_again(
 def test_a_chat_task_leaves_the_card_waiting_and_runs_it_only_on_approve(
     fake_openai: FakeOpenAI, rpc: Rpc, hunter: FakeMcpVendor
 ) -> None:
-    """The rep's request carries out most actions at once, but never a spend of their credits
-    (docs/adr/2026-10-11-spending-credits-and-launching-a-campaign-still-wait-for-the-rep.md)."""
+    """docs/adr/2026-10-11-spending-credits-and-launching-a-campaign-still-wait-for-the-rep.md"""
     session_id, events = propose(fake_openai, rpc, FIND_PRIYA)
 
     with closing(connect()) as database:
@@ -396,7 +383,6 @@ def test_what_came_back_reaches_the_session_with_its_next_message(
 
     rpc.submit(session_id, "What did Hunter find?")
 
-    # A chat card that spends: its outcome wakes Atlas (`api/chat_wakes.py`).
     told = woken_told(fake_openai.requests)
     assert "The user pressed Approve on your card to spend" in told
     assert "priya@acme.com" in told
@@ -429,12 +415,10 @@ def test_a_long_answer_is_kept_as_its_start_and_saved_whole_for_atlas_to_read(
 
 
 def press(fake_openai: FakeOpenAI, rpc: Rpc, tool: str, arguments: Json) -> Json:
-    """A Compose press in which the model calls `tool` once: what it gave back to the model."""
     fake_openai.reply(ToolCall(tool, arguments, call_id="press-1"))
     fake_openai.reply("Done.")
     rpc.call("compose.submit", {"instruction": "Add Priya's email", "screen": {}})
     rpc.events_until_complete()
-    # A press soon after another continues its session, whose earlier calls come first.
     *_, output = (
         item
         for item in conversation(fake_openai.requests[-1])
@@ -450,7 +434,6 @@ def test_compose_neither_offers_nor_runs_what_spends_credits(
     refused = press(fake_openai, rpc, "RunAppAction", FIND_PRIYA)
 
     assert "Email-Finder" not in [a["action"] for a in searched["actions"]]
-    # Refused as not run, naming what it would do, with chat as the way to it.
     assert refused["error"].startswith("Not run: Email-Finder would spend the user's credits")
     assert "Atlas's chat" in refused["error"]
     assert rpc.call("approval.list")["cards"] == []
@@ -460,9 +443,6 @@ def test_compose_neither_offers_nor_runs_what_spends_credits(
 def test_in_a_chat_a_cost_card_holds_the_turn_and_its_outcome_wakes_atlas(
     fake_openai: FakeOpenAI, rpc: Rpc, hunter: FakeMcpVendor
 ) -> None:
-    """The payment card (`.scratch/chat-cards/issues/09-money-cards-end-the-turn.md`):
-    nothing else with an effect starts while it waits; the user's approval, with what it spent,
-    wakes Atlas to reply."""
     fake_openai.reply(ToolCall("RunAppAction", FIND_PRIYA, call_id="call-1"))
     fake_openai.reply(ToolCall("RunAppAction", FIND_PRIYA, call_id="call-2"))
     fake_openai.reply("It's waiting for your approval.")

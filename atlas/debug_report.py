@@ -32,9 +32,7 @@ OTHER_LOG_TAIL = 1024 * 1024
 # The desktop keeps four logs of 5 MB at most (desktop/src/main/log-file.ts).
 DESKTOP_LOG_TAIL = 20 * 1024 * 1024
 CRASHES_WITHIN = timedelta(days=14)
-# The most of a chat's Trace a report carries, as `traces.run_size` sums it; written out it runs a
-# fifth larger and zipped about a quarter of that. Masking it takes most of the report's time,
-# about 3 MB a second when measured, so this keeps a long chat's report to about 2 seconds.
+# The most of a chat's Trace a report carries, as `traces.run_size` sums it, so masking stays short.
 TRACE_BYTES = 10 * 1000 * 1000
 MOST_RUNS = 500
 # Room kept for README.txt, written last since it names what the cap left out.
@@ -102,12 +100,9 @@ def chat_trace(
     database: sqlite3.Connection, session: Session, key_file: Path, most_bytes: int = TRACE_BYTES
 ) -> Chat:
     """The newest runs of `session` whose Trace fits in `most_bytes`, at most `MOST_RUNS`, as
-    `trace.txt` and `trace.json`, oldest first: a bug is nearly always in what just happened, and a
-    long chat's whole Trace runs to hundreds of megabytes. Each run is sized before it is read, so
-    no run is read only to be left out. When the newest run alone is past `most_bytes`, it goes in
-    as `trace.txt` alone, its middle cut out past `most_bytes`. Each run is masked with
-    `key_file`'s values as it is read, so masking never holds the GIL, and so the engine's event
-    loop, for more than a run. Reads the database, so call it on the thread that owns `database`."""
+    `trace.txt` and `trace.json`, oldest first; a newest run alone past `most_bytes` goes in as
+    `trace.txt` with its middle cut. Each run is masked as it is read. Reads the database, so call
+    it on the thread that owns `database`."""
     search = run_search.Search(session_id=session.id)
     newest = run_search.found(database, search, limit=MOST_RUNS, from_start=False)
     fitting = _newest_that_fit(database, newest, most_bytes)
@@ -221,8 +216,6 @@ def tail_of_gzip(body: bytes, most: int = DESKTOP_LOG_TAIL) -> str:
 
 
 def _newest_that_fit(database: sqlite3.Connection, newest: list[Run], most_bytes: int) -> list[Run]:
-    """The runs of `newest` before the first that would take their Trace past `most_bytes`,
-    oldest first."""
     fitting: list[Run] = []
     room = most_bytes
     for run in newest:
@@ -235,8 +228,6 @@ def _newest_that_fit(database: sqlite3.Connection, newest: list[Run], most_bytes
 
 
 def _cut_in_the_middle(text: str, most: int) -> str:
-    """`text`, or its first and last whole lines up to `most` characters in all, with a line
-    between saying how much was cut. No line is split, so a secret on one is still masked."""
     if len(text) <= most:
         return text
     head = text[: most // 2]
@@ -307,8 +298,6 @@ def _from_a_whole_line(data: bytes, *, cut: bool) -> str:
 
 
 def _crashes(folder: Path, made: datetime) -> Missing:
-    """The desktop's crash reports, named but left on this computer: a minidump holds a piece of
-    the crashed process's memory, which can't be masked or read before it goes on a public issue."""
     since = (made - CRASHES_WITHIN).timestamp()
     try:
         times = [
@@ -346,8 +335,6 @@ def _key_file_values(path: Path) -> tuple[str, ...]:
 
 
 def _masked(text: str, secrets: tuple[str, ...]) -> bytes:
-    """`text` with the key file's values and credential shapes masked, and the user's home folder
-    written `~`: its name is usually theirs, and the report goes on a public issue."""
     for secret in secrets:
         text = text.replace(secret, "[REDACTED]")
     home = str(Path.home())

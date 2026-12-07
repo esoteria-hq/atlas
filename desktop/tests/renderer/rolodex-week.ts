@@ -1,16 +1,10 @@
-// The spec's example week as the Rolodex's people, on Friday Oct 9 2026 (NOW in people-fixtures):
-// Maya sells at Northwind. Sam from Growthly pitched her; Rosa wrote Thursday and hasn't had an
-// answer; Maya wrote Dan the pricing and Leo the pilot, neither answered; Priya answered (from her
-// Gmail too); Jordan is Maya's colleague; Elena, a client, went quiet in September; Tom is a past
-// client. Each is a seed (fake-rolodex-pages.ts `PersonSeed`) the fake engine puts in as their
-// page (`engine.rolodexPages.fromRows`).
+// An example week as the Rolodex's people, on Friday Oct 9 2026 (NOW in people-fixtures).
 import type { PersonSeed } from "./fake-rolodex-pages";
 
 /** Unix seconds at `hour` on a day of 2026 (`month` from 0), on this computer's clock. */
 export const seconds = (month: number, day: number, hour = 10, minute = 0) =>
   new Date(2026, month, day, hour, minute).getTime() / 1000;
 
-/** Someone as a test seeds them: no one Atlas knows anything of beyond `fields`. */
 export function row(
   name: string | null,
   email: string,
@@ -88,10 +82,9 @@ export const TOM = row("Tom Berg", "tom@litware.com", {
   last_touch_at: seconds(5, 15),
 });
 
-/** Everyone in the week's Rolodex, last in touch first. */
+/** Last in touch first. */
 export const WEEK = [SAM, ROSA, DAN, PRIYA, LEO, JORDAN, ELENA, TOM];
 
-/** Someone the user wrote in August who never answered. */
 export const NINA = row("Nina Patel", "nina@fabrikam.com", {
   company: "Fabrikam",
   tab: null,

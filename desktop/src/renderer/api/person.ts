@@ -1,6 +1,4 @@
-// The reminders the user sets about someone from their Rolodex page (old Atlas
-// apps/desktop/src/renderer/lib/api/crm.ts reminders), by their address: a note to the user, never
-// sent to them.
+// The reminders the user sets about someone from their Rolodex page: notes to the user, never sent.
 import { useQuery } from "@tanstack/react-query";
 import { kept } from "./page-copy";
 import { useSources } from "./sources";
@@ -21,7 +19,7 @@ export interface PersonReminder {
 export type ReminderAsk = { email: string } & ({ text: string } | { day: string; what: string });
 
 /** The reminders still to come about someone, soonest first; kept, so their Rolodex page opens
- * with them (ESO-484). */
+ * with them. */
 export function useReminders(email: string | null) {
   const sources = useSources();
   return useQuery({

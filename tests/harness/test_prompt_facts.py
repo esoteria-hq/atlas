@@ -4,8 +4,6 @@ from tests.harness.test_prompt import RULES, prompt, section
 
 
 def test_the_rules_never_invent_a_fact_or_a_persons_name() -> None:
-    # An address is no name, so a run on the main instructions (first discovery's drafts) writes
-    # the handle.
     rules = section(prompt(), RULES)
 
     assert (

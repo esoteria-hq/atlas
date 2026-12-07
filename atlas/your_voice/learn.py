@@ -1,13 +1,6 @@
 """Learning the user's voice: their own words from mail they sent and the edits they made to
-Atlas's drafts before those went, described by the model in a few lines saved to YOUR_VOICE.md
-(atlas.memory.your_voice), which the GetUserVoice tool reads fresh on every call.
-
-Learned on install (the engine's first start with mail connected and no voice), at once when a
-mail account is connected, and again on an engine start or a chat or Compose submit once the
-voice is 30 days old; one learning at a time, and a due one not tried again within the hour
-after a try; none starts while Forget everything runs. The user's word on the voice (lines put
-their way, lines taken off as "Not me") outlasts every learning (`your_voice.save`). Pattern: old
-Atlas's `style_mine` tool and its `email-drafting-voice.md`.
+Atlas's drafts before those went, described by the model in a few lines saved to YOUR_VOICE.md.
+Pattern: old Atlas's `style_mine` tool and its `email-drafting-voice.md`.
 """
 
 import asyncio
@@ -66,19 +59,14 @@ FORMAT = OutputSchema(
 )
 REFRESH_AFTER = timedelta(days=30)
 _RETRY_AFTER = timedelta(hours=1)
-# The user's newest threads read per account, and the most of their messages sent to the model.
 _THREADS = 15
 _MESSAGES = 20
 _MESSAGE_CHARS = 1500
-# Drafts the user changed before they went, newest first: the most read (some changed only who
-# they went to), and the most whose words changed sent to the model.
 _EDITED_READ = 30
 _EDITED = 10
 _ANSWER_TOKENS = 600
-# Usage needs a session id; learning the voice belongs to none.
 _NO_SESSION = "your-voice"
-# Where a reply's quoted history starts: Gmail's "On … wrote:" (which it may wrap over lines), a
-# quote mark, Outlook's rule or header.
+# A reply's quoted history: Gmail's "On … wrote:" (maybe wrapped), a quote mark, Outlook's header.
 _QUOTED = re.compile(
     r"^(On\s.{0,300}?\bwrote:|>|-+ ?Original Message ?-+|_{10,}|From: )", re.MULTILINE | re.DOTALL
 )
@@ -140,8 +128,6 @@ class YourVoice:
             await asyncio.gather(asyncio.wrap_future(self._learning), return_exceptions=True)
 
     def _start(self) -> None:
-        """Start learning, unless Forget everything is running (`forget_hold`): it deletes the
-        voice and the drafts it would read, so the voice is learned at a start or submit after."""
         if not forget_hold.free():
             return
         self._tried_at = self._using.clock().timestamp()
@@ -149,7 +135,6 @@ class YourVoice:
         self._learning = asyncio.run_coroutine_threadsafe(self._learn_until_current(), loop)
 
     async def _learn_until_current(self) -> None:
-        """Learn, and once more when a mail account was connected meanwhile."""
         while True:
             self._again = False
             await self._learn()
@@ -168,6 +153,7 @@ class YourVoice:
                 _ANSWER_TOKENS,
                 output=FORMAT,
                 cache_scope="your_voice",
+                runs_own=False,
             )
             reply = await self._transport.reply(request)
         except (ModelError, ProviderError) as error:
@@ -180,6 +166,7 @@ class YourVoice:
             task="your_voice",
             model=reply.model,
             usage=reply.usage,
+            call_id=reply.call_id,
             now=now,
         )
         try:
@@ -191,8 +178,6 @@ class YourVoice:
             your_voice.save("\n".join(lines), at=now)
 
     async def _sent_words(self) -> list[str]:
-        """The user's own words from their newest sent emails, every mail account, newest first,
-        each numbered for the model."""
         written: list[str] = []
         for reach in reachable(self._using):
             if len(written) >= _MESSAGES:
@@ -209,8 +194,6 @@ class YourVoice:
         return [f"--- Email {n} ---\n{text}" for n, text in enumerate(written[:_MESSAGES], 1)]
 
     def _edited_drafts(self) -> list[str]:
-        """Atlas's newest drafts whose words the user changed before they went, each as Atlas
-        wrote it and as it was sent."""
         cards = approvals.sent_after_edits(
             self._using.database, ("email.send", "slack.send"), limit=_EDITED_READ
         )
@@ -228,14 +211,11 @@ def _before_and_after(card: Card) -> tuple[str, str]:
 
 
 def _words(card: Card, payload: JsonObject) -> str:
-    """A draft's words as its card showed them to the user."""
     text = slack_sends.shown(payload) if card.kind == "slack.send" else str(payload["body"])
     return text.strip()[:_MESSAGE_CHARS]
 
 
 def _theirs(thread: MailThread, reach: Reach) -> list[str]:
-    """The user's own words in each message they sent in the thread, newest first: never an
-    unsent draft, which may be Atlas's words."""
     mine = [
         message
         for message in reversed(thread.sent())
@@ -246,8 +226,6 @@ def _theirs(thread: MailThread, reach: Reach) -> list[str]:
 
 
 def _once_each(written: list[str]) -> list[str]:
-    """Each email's words once: the same words sent again (a template, a test) are one email,
-    never a habit that recurs."""
     seen: set[str] = set()
     kept: list[str] = []
     for words in written:
@@ -259,7 +237,6 @@ def _once_each(written: list[str]) -> list[str]:
 
 
 def _habits(value: object) -> list[str]:
-    """The model's lines, each on one line, any naming an email address dropped."""
     if not isinstance(value, list):
         return []
     lines = (one_line(line) for line in cast(list[object], value))

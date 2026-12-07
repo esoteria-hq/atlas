@@ -1,39 +1,40 @@
-// Routine setup and edits: the user's sentence, Atlas's reading of it by the writing-routines skill,
-// and Save, which saves it at once (`routine.save`; no proposal, no yes after the click). The words
-// are kept until it saves.
+// Routine setup and edits: the user's sentence, Atlas's reading of it, and Save, which saves it at
+// once.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { clearSetupDraft, useSetupDraft } from "../../store/routine-setup-drafts";
+import { clearSetupDraft, type SetupSeed, useSetupDraft } from "../../store/routine-setup-drafts";
 import {
   type Routine,
+  type RoutineSuggestion,
+  type RoutineTemplate,
   type RoutineToSave,
   endsSaid,
   filtersSaid,
-  useRoutineSuggestions,
+  useRoutineTemplates,
+  useRoutinesZone,
   watchingSaid,
 } from "../../api/routines";
 import { AskFrame } from "../../components/ask-frame";
 import { Drawer } from "../../components/drawer";
 import { Icon } from "../../components/icon";
 import { Mark } from "../../components/mark";
-import { useOffline } from "../../store/reach";
+import { useOutOfReach } from "../../store/reach";
 import { Tabs } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { PromptField } from "../../components/ui/prompt-field";
 import { attempt } from "../../lib/attempt";
 import { LIST, Named, ROW } from "./RoutineRows";
-import { type RoutineTemplate, TEMPLATES } from "./routine-templates";
-import { cadenceOf } from "./routine-words";
+import { cadenceOf, suggestionReading, suggestionSentence } from "./routine-words";
 import { useRoutineReading } from "./use-routine-reading";
 import { Facts } from "../person";
 
 type Start = "say" | "templates";
 
 type RoutineFormProps = {
-  /** The routine Edit changes; none for a new one. */
   edit?: Routine;
   start?: Start;
-  /** The save; null once Atlas has it, else the words it answered with. */
+  seed?: SetupSeed;
+  suggestion?: RoutineSuggestion;
   onSave: (routine: RoutineToSave) => Promise<string | null>;
   onClose: () => void;
 };
@@ -49,8 +50,7 @@ export function NewRoutine(props: RoutineFormProps) {
         {profile.isError && <Button onClick={() => void profile.refetch()}>Try again</Button>}
       </Drawer>
     );
-  // A new form for each Profile and routine, so each starts from its own kept setup.
-  const form = `${profile.data}:${props.edit?.id ?? "new"}`;
+  const form = `${profile.data}:${props.edit?.id ?? props.suggestion?.id ?? "new"}`;
   return <RoutineForm key={form} {...props} profile={profile.data} />;
 }
 
@@ -67,13 +67,15 @@ async function setupProfile() {
 function RoutineForm({
   edit,
   start = "say",
+  seed,
+  suggestion,
   onSave,
   onClose,
   profile,
 }: RoutineFormProps & { profile: string }) {
-  const offline = useOffline();
+  const out = useOutOfReach();
   const [tab, setTab] = useState<Start>(edit ? "say" : start);
-  const sheet = useRoutineSheet(edit, onSave, onClose, profile);
+  const sheet = useRoutineSheet(edit, onSave, onClose, profile, seed, suggestion);
   return (
     <Drawer
       title={edit ? "Edit routine" : "New routine"}
@@ -90,7 +92,7 @@ function RoutineForm({
               disabled={!sheet.ready}
               aria-busy={sheet.busy || undefined}
               title={
-                offline
+                out
                   ? "Atlas hasn't answered yet. Save it when it's back."
                   : !sheet.typed
                     ? "Say what it does and when it runs."
@@ -112,8 +114,6 @@ function RoutineForm({
           onPick={setTab}
           tabs={[
             { key: "say", label: "Describe it" },
-            // One way to templates (R49): a link to the app map's "templates" anchor opens this
-            // tab from the page's say box.
             { key: "templates", label: "Templates" },
           ]}
         />
@@ -132,20 +132,29 @@ function RoutineForm({
   );
 }
 
-/** The sentence, Atlas's reading of it, the name, and the save. */
 function useRoutineSheet(
   edit: Routine | undefined,
   onSave: (routine: RoutineToSave) => Promise<string | null>,
   onClose: () => void,
   profile: string,
+  seed?: SetupSeed,
+  suggestion?: RoutineSuggestion,
 ) {
-  const offline = useOffline();
-  const { text, setText, name, setName } = useSetupDraft(edit, profile);
+  const out = useOutOfReach();
+  const [known] = useState(() => {
+    const reading = suggestion && suggestionReading(suggestion);
+    return suggestion && reading ? { sentence: suggestionSentence(suggestion), reading } : null;
+  });
+  const [opened] = useState<SetupSeed | undefined>(() =>
+    known && suggestion
+      ? { sentence: known.sentence, name: suggestion.name, slot: `suggestion:${suggestion.id}` }
+      : seed,
+  );
+  const { text, setText, name, setName } = useSetupDraft(edit, profile, opened);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const typed = text.trim();
-  // An edit is read as the change to the saved routine, against the instruction Atlas keeps.
-  const read = useRoutineReading(typed, edit?.id);
+  const read = useRoutineReading(typed, edit?.id, known);
   const reading = read.reading;
   const shownName = name ?? reading?.name ?? "";
   const ready =
@@ -162,30 +171,28 @@ function useRoutineSheet(
     name: shownName,
     setName,
     busy,
-    /** What Atlas answered when it didn't save. */
     refusal,
-    ready: ready && !offline,
-    /** New words: Atlas reads them afresh, and names them again. */
+    ready: ready && !out,
     say: (words: string) => {
       setText(words);
-      setName(null);
+      if (!known) setName(null);
       setRefusal(null);
     },
-    /** A template keeps its own name (the user's to change), the one Atlas's matching
-     * suggestion goes by, so saving it hides that suggestion. */
     pick: (template: RoutineTemplate) => {
       setText(template.sentence);
       setName(template.name);
       setRefusal(null);
     },
     save: async () => {
-      if (!ready || offline || !reading || !reading.scheduleSaid) return;
+      if (!ready || out || !reading || !reading.scheduleSaid) return;
       setBusy(true);
       setRefusal(null);
-      const saved = await attempt(onSave(toSave(edit, shownName, reading)));
+      const saved = await attempt(
+        onSave({ ...toSave(edit, shownName, reading), suggestion: suggestion?.id }),
+      );
       if (saved.ok && saved.value) setRefusal(saved.value);
       else if (saved.ok) {
-        clearSetupDraft(profile, edit?.id ?? null);
+        clearSetupDraft(profile, edit?.id ?? null, opened?.slot);
         onClose();
       }
       setBusy(false);
@@ -194,7 +201,6 @@ function useRoutineSheet(
   };
 }
 
-/** Describe it: one sentence, and what Atlas read it as. */
 function Describe({
   sheet,
   editing,
@@ -236,9 +242,6 @@ function Describe({
   );
 }
 
-/** What Atlas read the sentence as: its name (the user's to change), when it runs (with the pages
- * it watches), what it does in the user's words and its end date, and what stands in Create's way.
- * The instruction Atlas writes for its runs is never shown. */
 function Reading({
   read,
   name,
@@ -249,6 +252,7 @@ function Reading({
   onName: (name: string) => void;
 }) {
   const reading = read.reading;
+  const zone = useRoutinesZone();
   return (
     <>
       <span className="label">Atlas read it as</span>
@@ -292,7 +296,7 @@ function Reading({
               { term: "What it does", value: reading.description },
               ...(reading.trigger?.kind === "once"
                 ? []
-                : [{ term: "Ends", value: endsSaid(reading.endsAt) ?? "When you stop it" }]),
+                : [{ term: "Ends", value: endsSaid(reading.endsAt, zone) ?? "When you stop it" }]),
             ]}
           />
           {reading.problem && (
@@ -310,14 +314,12 @@ function Reading({
   );
 }
 
-/** The templates, each by its short description, or by what Atlas saw while it suggests the
- * routine of that name; picking one fills its whole sentence for Atlas to read. */
 function Templates({ onPick }: { onPick: (template: RoutineTemplate) => void }) {
-  const seen = new Map(useRoutineSuggestions().data?.map((s) => [s.name, s.evidence]));
+  const templates = useRoutineTemplates().data ?? [];
   return (
     <ul aria-label="Templates" className={LIST}>
-      {TEMPLATES.map((template) => (
-        <li key={template.name}>
+      {templates.map((template) => (
+        <li key={template.id}>
           <button
             data-raw="row"
             type="button"
@@ -325,7 +327,9 @@ function Templates({ onPick }: { onPick: (template: RoutineTemplate) => void }) 
             className={`${ROW} w-full text-left [@media(hover:hover)]:hover:bg-paper-3`}
           >
             <Mark icon="repeat" />
-            <Named name={template.name}>{seen.get(template.name) ?? template.description}</Named>
+            <Named name={template.name}>
+              {template.suggestion?.evidence ?? template.description}
+            </Named>
             <Icon name="right" size="s" />
           </button>
         </li>
@@ -334,7 +338,6 @@ function Templates({ onPick }: { onPick: (template: RoutineTemplate) => void }) 
   );
 }
 
-/** What Save sends: the routine as Atlas read it, under the name shown. */
 function toSave(
   edit: Routine | undefined,
   name: string,

@@ -4,14 +4,7 @@ device line that the desktop answers with a Helper command (`atlas/api/contracts
 desktop/native/contract.md). Only a chat's userComputerUse Subagent is given them
 (docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md). A task's
 first call goes to the computer the user used last, and every later one to the computer that
-answered it, since an app's `pid` names it on that computer alone. A request's first call into
-an app the user doesn't always allow waits on its app permission card first
-(`mac_app_permission`).
-Clicks, typing, keys, drags, set values and actions change something: Auto Review checks each
-before it runs (`AsItRuns`, `USERS_COMPUTER_INPUT`), and the floor keeps destructive keys,
-protected or unknown click/action/value targets and coordinate-only drags on their card
-(`floor.app_input_clear`,
-`mac_app_steps.aimed_element`)."""
+answered it, since an app's `pid` names it on that computer alone."""
 
 import json
 from collections.abc import Callable
@@ -19,7 +12,6 @@ from dataclasses import dataclass, field
 from typing import Any, cast
 
 from atlas import files_computer
-from atlas.devices.devices import Answered
 from atlas.pictures import Picture
 from atlas.tools.arguments import text
 from atlas.tools.mac_app_permission import FIND_IT_FIRST, app_of
@@ -37,18 +29,15 @@ from atlas.tools.registry import (
     register,
     tool_error,
 )
+from atlas.tools.services import DeviceAnswer
 from atlas.tools.status_line import on_your
 from atlas.tools.toolsets import USERS_APPS
 from atlas.tools.untrusted import FROM_OTHERS
 
-# The computer has this long to answer, a little past the desktop's own longest wait on its
-# Helper: a minute for a command sent before the Helper first answers, as its first start on a new
-# Windows PC took 3.8-26 s; 5 s (12 s to open an app) once it has (desktop/src/main/helper/
-# client.ts). The desktop answers every command within that, so this only ends a call when the
-# desktop itself is stuck. A wait's own pause comes on top.
+# A little past the desktop's own longest wait on its Helper (a minute, desktop/src/main/helper/
+# client.ts), so this only ends a call when the desktop itself is stuck.
 _ANSWER_S = 65
 _CANVAS = (1280, 800)
-# What the look at a window is told it sees, before the question.
 _WINDOW_PICTURE = (
     "This is one window of an app on the user's own computer, drawn at the top-left of a "
     "1280×800 canvas; the rest is black. When your answer points at something, give its canvas "
@@ -66,8 +55,6 @@ _VIA = {
 
 @dataclass(frozen=True)
 class _Field:
-    """An argument the model gives, passed on under its own name: of `kind`, as `words` say it."""
-
     kind: type[Any] | tuple[type[Any], ...]
     words: str
     schema: JsonObject
@@ -102,8 +89,7 @@ _AIM = {"element": _ELEMENT, "snapshot": _SNAPSHOT, "x": _X, "y": _Y}
 
 @dataclass(frozen=True)
 class _Spec:
-    """One tool: the method it asks, its arguments (those `own` read by the tool, never asked),
-    which it needs, whether it changes something and what its result says."""
+    """One tool. Its `own` arguments are read by the tool and never sent in the ask."""
 
     name: str
     method: str
@@ -119,7 +105,6 @@ class _Spec:
 
 
 def _params(spec: _Spec, args: JsonObject) -> JsonObject | str:
-    """The ask's params from the model's arguments, or what is wrong with them."""
     params: JsonObject = {}
     for name, given in spec.fields.items():
         value = args.get(name)
@@ -144,7 +129,6 @@ def _params(spec: _Spec, args: JsonObject) -> JsonObject | str:
 
 
 def _aim_refusal(params: JsonObject) -> str | None:
-    """Why an action's aim isn't one: an element with its snapshot, or x and y on the canvas."""
     element = "element" in params or "snapshot" in params
     point = "x" in params or "y" in params
     if element == point:
@@ -190,9 +174,9 @@ def _handler(spec: _Spec) -> Callable[[JsonObject, ToolContext], Any]:
 
 
 async def _looked(
-    args: JsonObject, result: JsonObject, reply: Answered, context: ToolContext
+    args: JsonObject, result: JsonObject, reply: DeviceAnswer, context: ToolContext
 ) -> str:
-    """The window's picture, looked at in a side call: only the answer reaches the model."""
+    """Only the side call's answer reaches the model, never the window's picture."""
     if context.look_at is None:
         return tool_error("Atlas can't look at pictures outside a run.")
     question = (
@@ -221,7 +205,6 @@ async def _looked(
 
 
 def _pruned(value: object) -> Any:
-    """`value` with every null left out, as the Helper leaves out what it doesn't know."""
     if isinstance(value, dict):
         fields = cast(JsonObject, value)
         return {name: _pruned(each) for name, each in fields.items() if each is not None}
@@ -510,14 +493,10 @@ def _schema(spec: _Spec) -> JsonObject:
     }
 
 
-# What the reviewer is told an input that changes something in an app on the user's own computer
-# does.
 USERS_COMPUTER_INPUT = "acts in an app on the user's own computer"
 
 
 def _on_the_users_computer(words: Words) -> Step:
-    """A step that names the computer whose apps Apps drives (`files_computer.apps_word`), a Mac
-    unless a Windows app is the user's."""
     verb, rest = words
     return Step(
         words,
@@ -534,7 +513,6 @@ for _spec in _SPECS:
         namespace="computer",
         status=lambda _: on_your(files_computer.apps_word()),
         step=_on_the_users_computer(_spec.step),
-        # An input that changes something in the app, which Auto Review checks as it runs.
         effects=Effects(
             users_computer_input=_spec.changes,
             auto_review=AsItRuns(USERS_COMPUTER_INPUT) if _spec.changes else None,

@@ -1,8 +1,4 @@
-// A card that spends money or credits (`ApprovalCard.charge`): what it pays, the shop, the exact
-// amount and the payment method, as the engine's passkey challenge names them, and beside a
-// website Pay button's amount the page's total when it says another (shown, never signed); and,
-// when its Approve found no passkey on this computer, the offer to add one, after which it
-// approves again and Touch ID asks (.scratch/approvals-auto-review/issues/11-purchases-need-a-passkey.md).
+// A card that spends money or credits (`ApprovalCard.charge`): what it pays, where, how much, how.
 import { use, useState } from "react";
 import type { CardCharge } from "../../../contract/generated";
 import { EngineContext } from "../../api/engine-context";
@@ -12,8 +8,6 @@ import { addPasskey, NONE_YET, windowPasskeys } from "../../store/card-passkeys"
 import { Lines } from "./card-parts";
 
 export function ChargeShown({ charge }: { charge: CardCharge }) {
-  // A cancel pays nothing, and a Pay of no amount Atlas could read can't go (its card offers no
-  // yes, `refused` saying why): neither has an amount or a way to pay but "Not known".
   if (charge.cancels || charge.refused)
     return (
       <div className="flex flex-col gap-1">
@@ -33,12 +27,9 @@ export function ChargeShown({ charge }: { charge: CardCharge }) {
   );
 }
 
-/** Adding this computer's passkey: ready to press (with why the last press didn't add one), or
- * under way. */
 type Adding = { kind: "ready"; problem: string | null } | { kind: "adding" };
 
-/** "No passkeys yet": Add passkey makes and registers this computer's, then `onAdded` approves
- * again. */
+/** Add passkey registers this computer's passkey, then calls `onAdded` to approve again. */
 export function AddPasskeyBar({ onAdded }: { onAdded: () => void }) {
   const engine = use(EngineContext);
   const [adding, setAdding] = useState<Adding>({ kind: "ready", problem: null });

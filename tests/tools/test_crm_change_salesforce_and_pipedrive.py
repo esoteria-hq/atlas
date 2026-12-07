@@ -1,6 +1,7 @@
 """Requested Salesforce and Pipedrive changes retain each CRM's validation and read-back, over the
 Rolodex pages linking their records."""
 
+from datetime import date
 from typing import Any
 
 import pytest
@@ -70,7 +71,7 @@ def test_salesforce_moves_the_pilot_on_and_its_close_date_in_one_request_when_re
     assert (deal.stage, deal.crm_stage, deal.close) == (
         "negotiating",
         "Negotiation/Review",
-        "2026-11-30",
+        date(2026, 11, 30),
     )
 
 
@@ -78,7 +79,7 @@ def test_salesforce_moves_the_pilot_on_and_its_close_date_in_one_request_when_re
 def test_a_salesforce_stage_labelled_apart_from_its_api_name_is_asked_for_by_label(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_salesforce: FakeSalesforce
 ) -> None:
-    # An admin relabelled two stages; StageName still holds each one's API name.
+    # StageName holds a stage's API name, whatever label an admin gives it.
     fake_salesforce.org.change("OpportunityStage", "01JNW00000STG01AAA", MasterLabel="Qualifying")
     fake_salesforce.org.change("OpportunityStage", "01JNW00000STG07AAA", MasterLabel="Negotiating")
 
@@ -235,7 +236,6 @@ def test_a_change_pipedrive_forbids_fails_with_its_words_not_asking_to_reconnect
     assert result.get("error")
     assert "You don't have permission to edit this person." in result["error"]
     assert "connect" not in result["error"].lower()
-    # Pipedrive refused who is asking, not the values: not a refusal of the change's fields.
     assert "refused the change" not in result["error"]
 
 
@@ -243,7 +243,6 @@ def test_a_change_pipedrive_forbids_fails_with_its_words_not_asking_to_reconnect
 def test_a_title_pipedrive_refuses_403_fails_as_its_refusal_of_the_field(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_pipedrive: FakePipedrive
 ) -> None:
-    # The company turned contact sync off after Atlas read Priya: Pipedrive refuses her title 403.
     fake_pipedrive.refuse_changes(
         "Contact sync fields can't be set without contact sync", status=403
     )
@@ -267,8 +266,7 @@ def test_a_title_pipedrive_refuses_403_fails_as_its_refusal_of_the_field(
 def test_a_change_outside_atlass_scopes_asks_to_connect_pipedrive_again(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_pipedrive: FakePipedrive
 ) -> None:
-    # Pipedrive's answer to a request its app's scopes don't cover
-    # (pipedrive.readme.io/docs/marketplace-scopes-and-permissions-explanations).
+    # Pipedrive's answer to a request its app's scopes don't cover.
     fake_pipedrive.refuse_changes("Scope and URL mismatch", status=403)
 
     _, _events = run_change(

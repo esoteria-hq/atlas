@@ -8,9 +8,7 @@ import { useKeysHealth } from "./use-keys-health";
 export interface ComposeKey {
   /** One keycap a key: ["⌥", "Space"]. */
   caps: string[];
-  /** "⌥Space". */
   name: string;
-  /** "Hold" or "Tap", as a hint starts: "Hold ⌥ Space and say…". */
   how: "Hold" | "Tap";
 }
 
@@ -26,7 +24,7 @@ export function composeKeyOf(choices: KeyChoices): ComposeKey {
   };
 }
 
-/** Dictate's key as a hint draws it ("Hold fn to dictate"); null on the web, which has none. */
+/** Dictate's key as a hint draws it; null on the web, which has none. */
 export function dictateKeyOf(choices: KeyChoices): ComposeKey | null {
   if (onTheWeb()) return null;
   const key = choices.dictate;
@@ -47,11 +45,8 @@ function useKeyChoices(): KeyChoices {
   return choices;
 }
 
-/** The user's Compose key now, and again whenever they choose another. While the keys are in
- * trouble, ⌥ Space still works as a tap (shared/key-health.ts says so in every case), so every
- * printed invitation says Tap, never Hold (R119, D10): one change, every screen true. Null while
- * another app holds it (`KeysHealth.taken`), so no invitation names a key that never reaches
- * Atlas, as Dictate's names none while every key of it is held. */
+/** The user's Compose key, live. Tap while the keys are in trouble, as ⌥ Space then works only as a
+ * tap; null while another app holds it. */
 export function useComposeKey(): ComposeKey | null {
   const key = composeKeyOf(useKeyChoices());
   const health = useKeysHealth();
@@ -67,5 +62,4 @@ export function useDictateKey(): ComposeKey | null {
   return now && dictateKeyOf(now);
 }
 
-/** "hold ⌥Space", "tap ⌃⌥K": the key in a sentence. */
 export const composeKeyWords = (key: ComposeKey): string => `${key.how.toLowerCase()} ${key.name}`;

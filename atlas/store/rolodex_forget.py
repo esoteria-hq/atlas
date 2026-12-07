@@ -1,15 +1,14 @@
 """Forgetting in the Rolodex, and taking it away: what the user forgets leaves the pages and every
-commit (History is rewritten, so no copy stays), Forget everything deletes the folder with all
-the Rolodex keeps in the database (`FORGETTING`), and Export holds its files
-(.scratch/rolodex-wiki/spec.md, Forget and Export). Whoever is Left out stays Left out by their
-handles alone through either forget (docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md).
-A forget leaves every page it keeps a page, and every change in History whose it was, and takes
-nothing of someone else of the same name nor of Atlas's own rules
+commit, Forget everything deletes the folder, and Export holds its files. Whoever is Left out stays
+Left out (docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md), and a forget takes nothing
+of anyone else
 (docs/adr/2026-11-16-a-forget-takes-what-names-them-and-nothing-of-anyone-else.md)."""
 
 import ctypes
+import datetime
 import os
 import re
+import sqlite3
 import sys
 import tempfile
 from bisect import bisect_right
@@ -41,6 +40,7 @@ from atlas.store.rolodex_pages import (
     RULES,
     Refused,
     commit_all,
+    edit_day,
     ensure_folder,
     first_rules,
     git,
@@ -62,16 +62,12 @@ from atlas.store.rolodex_top_block import (
 )
 
 _NOTE_LINK = re.compile(r"raw/[0-9]{4}/[0-9]{2}/[a-z0-9][a-z0-9._-]*\.md")
-# A top block's fields a value can't be taken out of: the mapping holding one that is forgotten
-# goes whole (a deal, a promise), and at the top they are kept, emptied of the words.
 _NEEDED = frozenset(
     {"kind", "name", "stage", "who", "what", "source", "by", "account", "record", "owner"}
 )
 _PAGE_KINDS: tuple[str, ...] = get_args(Kind)
 _FORGOT = "Forgot what the user asked"
 _SINCE_FORGOTTEN = "A change since forgotten"
-# The lines of a commit's message History reads who made it and its ask from (`rolodex_pages`
-# writes them, `By: user` and `Ask: <task>`): code's words, kept whatever is forgotten.
 _WHOSE = re.compile(r"(?:By|Ask): \S+")
 
 
@@ -80,29 +76,13 @@ def forget(
     lines: Sequence[str],
     pages: Sequence[str],
     why: str,
+    today: datetime.date,
     patterns: Sequence[re.Pattern[str]] = (),
 ) -> int:
-    """Every line holding any of `lines` (as whole words, case aside) or found by one of
-    `patterns` (a forgotten topic's, `Topic.line_pattern`) leaves every file, and the
-    files at `pages` go whole with what names them (their names, handles and paths, so every
-    line about them goes too) and the source notes they cite or that name them, now and from
-    every commit.
-
-    Someone Left out whose page goes, or one of whose handles is forgotten, stays Left out by
-    those handles alone (`rolodex_forgotten.left_out_record`, written after the rewrite), since
-    honouring an opt-out matters more than forgetting; how many such records were kept.
-
-    Every page kept still passes its top block's check: an `overview` holding the words goes
-    whole (code writes a fresh one), a group left with no member and a deal page whose company or
-    entry goes go as a page in `pages` does, with every line linking to them, and a forget that
-    would leave a page failing the check raises `Refused`, naming the page, with nothing
-    forgotten.
-
-    The folder's history is written again without them; changes keep their order, who made them
-    and their ask, but not their ids, so an undo named before this one is refused. A change
-    whose why held the words says "A change since forgotten". Every reading's held copy is
-    dropped before anything is forgotten (`rolodex_held.drop_all`).
-    """
+    """Every line holding any of `lines` or found by one of `patterns`, and the files at `pages`
+    with what names them, leave every file now and in every commit; how many Left out records were
+    kept. Raises `Refused`, with nothing forgotten, when a kept page would fail its top block's
+    check. Changes lose their ids, so an undo named before this one is refused."""
     folder = ensure_folder()
     with one_change_at_a_time():
         texts = [_said(text) for text in lines if text.strip()] + list(patterns)
@@ -129,17 +109,15 @@ def forget(
             _write_whole(folder, file, text)
         commit_all(folder, by="user", why=f"{_FORGOT}: {' '.join(why.split())}")
         _rewrite_history(folder, dropped, what)
-        _keep_left_out(folder, kept, why="Kept Left out by address after a forget")
-        # The index is made again from nothing, so no forgotten words stay in its file.
+        _keep_left_out(folder, kept, why="Kept Left out by address after a forget", today=today)
         paths.rolodex_index().unlink(missing_ok=True)
     rebuild_index()
     return len(kept)
 
 
-def forget_everything() -> int:
-    """The Rolodex gone: its folder, its history and its index, every reading's held copy, but
-    for who is Left out, kept by their handles alone so Atlas never writes to them; how many were
-    kept."""
+def forget_everything(today: datetime.date) -> int:
+    """The Rolodex gone but for who is Left out, kept by their handles alone, written `today`;
+    how many were kept."""
     with one_change_at_a_time():
         rolodex_held.drop_all()
         kept = [
@@ -153,7 +131,9 @@ def forget_everything() -> int:
         return 0
     folder = ensure_folder()
     with one_change_at_a_time():
-        _keep_left_out(folder, kept, why="Kept Left out by address through Forget everything")
+        _keep_left_out(
+            folder, kept, why="Kept Left out by address through Forget everything", today=today
+        )
     rebuild_index()
     return len(kept)
 
@@ -173,13 +153,6 @@ type Words = re.Pattern[str]
 
 @dataclass(frozen=True)
 class _Forgotten:
-    """What a forget takes out: whatever holds one of `texts`, and whatever holds one of `names`
-    (the names of the pages it forgets) but in a kept page that goes by one of them or a line
-    linking such a page (`namesakes`, their links), since that is someone else of the same name.
-    Lines in `keep` (Atlas's own rules, in RULES.md) are never taken, nor anything of a page in
-    `records`, which only keeps someone Left out by their address (`only_left_out`), what a
-    forget keeps."""
-
     texts: tuple[Words, ...]
     names: tuple[Words, ...] = ()
     namesakes: frozenset[str] = frozenset()
@@ -187,7 +160,6 @@ class _Forgotten:
     records: frozenset[str] = frozenset()
 
     def at(self, path: str) -> "_Forgotten":
-        """What is forgotten in the file at `path`."""
         if path in self.records:
             return _Forgotten(())
         if path in self.namesakes:
@@ -211,9 +183,6 @@ type Kept = tuple[Sequence[str], dict[str, Any]]
 
 
 def _left_out_kept(folder: Path, pages: Sequence[str], what: _Forgotten) -> list[Kept]:
-    """The Left out records a forget keeps: each Left out page forgotten, by all its handles,
-    and each Left out page one of whose handles is forgotten, by those handles; why and source
-    without the forgotten words."""
     kept: list[Kept] = []
     for path, top in _pages(folder, "people"):
         if top.left_out is None or path in what.records:
@@ -225,8 +194,6 @@ def _left_out_kept(folder: Path, pages: Sequence[str], what: _Forgotten) -> list
 
 
 def _pages(folder: Path, kind_folder: str) -> list[tuple[str, TopBlock]]:
-    """Every page of `kind_folder` (people, companies, groups) that can be read: its path and
-    top block."""
     found: list[tuple[str, TopBlock]] = []
     for file in sorted((folder / kind_folder).glob("*.md")):
         path = file.relative_to(folder).as_posix()
@@ -243,8 +210,6 @@ def _left_out_of(top: TopBlock) -> dict[str, Any]:
 
 
 def _left_out_without(left_out: dict[str, Any], what: _Forgotten) -> dict[str, Any]:
-    """Who is Left out stays Left out, by whoever left them out: only the words of why and
-    where go."""
     return {
         key: (
             "forgotten" if key != "by" and isinstance(value, str) and what.holds(value) else value
@@ -254,8 +219,6 @@ def _left_out_without(left_out: dict[str, Any], what: _Forgotten) -> dict[str, A
 
 
 def _left_without_what_they_need(folder: Path, dropped: set[str], what: _Forgotten) -> set[str]:
-    """The group pages every member of which is forgotten, with no member each no group; and the
-    deal pages whose company or entry is forgotten, each a page of a deal no company holds."""
     groups = {
         path
         for path, top in _pages(folder, "groups")
@@ -274,13 +237,10 @@ def _left_without_what_they_need(folder: Path, dropped: set[str], what: _Forgott
 
 
 def _links_to(path: str) -> Words:
-    """What a link to the page at `path` holds, with or without its .md, from any folder."""
     return re.compile(rf"(?<![\w-]){re.escape(path.removesuffix('.md'))}(?:\.md)?(?![\w-])")
 
 
-def _keep_left_out(folder: Path, kept: Sequence[Kept], *, why: str) -> None:
-    """Write each kept Left out record at a free path named by its first handle, as one commit of
-    the user's, part of their forget. Held under `one_change_at_a_time` by the caller."""
+def _keep_left_out(folder: Path, kept: Sequence[Kept], *, why: str, today: datetime.date) -> None:
     if not kept:
         return
     for handles, left in kept:
@@ -289,8 +249,8 @@ def _keep_left_out(folder: Path, kept: Sequence[Kept], *, why: str) -> None:
         while path.exists():
             path, n = folder / "people" / f"{slug}-{n}.md", n + 1
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(left_out_record(handles, left), encoding="utf-8", newline="\n")
-    commit_all(folder, by="user", why=why)  # the user's forget keeps them, not Atlas's reading
+        path.write_text(left_out_record(handles, left, today), encoding="utf-8", newline="\n")
+    commit_all(folder, by="user", why=why)
 
 
 @dataclass(frozen=True)
@@ -300,9 +260,6 @@ class _Naming:
 
 
 def _naming(folder: Path, path: str) -> _Naming:
-    """What names the page at `path`: a link to it and, from its top block, its handles (a
-    company's domains, and any address or link at one) and its names, but a name that is only
-    how one of its handles reads ("sales" for sales@acme.io), which names no one."""
     file = folder / path
     links = (_links_to(path),)
     if not file.is_file():
@@ -324,9 +281,6 @@ def _names_of(top: TopBlock) -> list[str]:
 
 
 def _said(text: str) -> Words:
-    """Where `text` is said: a handle however it is written, as the Rolodex compares handles (a
-    phone "+1 (415) 555-0123" as "+1 415 555 0123" or "+14155550123"), other words as whole
-    words."""
     if not is_handle(text):
         return whole_words(text)
     handle = normal_handle(text)
@@ -339,7 +293,6 @@ def _said(text: str) -> Words:
 
 
 def _records(folder: Path, dropped: set[str]) -> frozenset[str]:
-    """The kept pages that only keep someone Left out by their address (`only_left_out`)."""
     return frozenset(
         path
         for path, top in _pages(folder, "people")
@@ -350,12 +303,10 @@ def _records(folder: Path, dropped: set[str]) -> frozenset[str]:
 
 
 def _domain(domain: str) -> Words:
-    """A company's domain wherever it is, a link to a page on it among them, but in an address."""
     return re.compile(rf"(?<![\w.@-]){re.escape(domain)}(?![\w-]|\.\w)", re.I)
 
 
 def _namesakes_kept(folder: Path, dropped: set[str], what: _Forgotten) -> _Forgotten:
-    """`what`, knowing the kept pages that go by a forgotten page's name: someone else's."""
     namesakes = {
         path
         for kind_folder in FOLDERS
@@ -381,8 +332,6 @@ def _notes_holding(folder: Path, what: _Forgotten) -> set[str]:
 
 
 def _files_without(folder: Path, dropped: set[str], what: _Forgotten) -> dict[Path, str]:
-    """What each kept file the forget changes will hold. Raises Refused, before anything is
-    written, when a page that passes its top block's check would no longer pass it."""
     scrubbed: dict[Path, str] = {}
     for file in sorted(folder.rglob("*.md")):
         path = file.relative_to(folder).as_posix()
@@ -404,8 +353,6 @@ def _files_without(folder: Path, dropped: set[str], what: _Forgotten) -> dict[Pa
 
 
 def _write_whole(folder: Path, file: Path, text: str) -> None:
-    """`text` at `file` whole or not at all, so a reader that takes no lock never finds the page
-    cut off; written beside `folder` first, so a stop leaves nothing in it."""
     with tempfile.NamedTemporaryFile(
         "w",
         encoding="utf-8",
@@ -427,8 +374,6 @@ def _problem(text: str, path: str) -> str:
 
 
 def _scrubbed(text: str, what: _Forgotten) -> str:
-    """`text` without what is forgotten: a page's top block with those values taken out (so it
-    stays a top block, written as it was when none is), and every other line holding one gone."""
     if not what.patterns():
         return text
     raw, body = split_page(text)
@@ -441,8 +386,6 @@ def _scrubbed(text: str, what: _Forgotten) -> str:
 
 
 def _lines_without(text: str, what: _Forgotten) -> str:
-    """`text` without each line holding what is forgotten, and without the lines a name spans
-    when it runs over a line break ("Tom" ending one, "Reed" starting the next)."""
     lines = text.splitlines(keepends=True)
     ends = list(accumulate(len(line) for line in lines))
     gone = {i for i, line in enumerate(lines) if what.holds(line)}
@@ -455,7 +398,6 @@ def _lines_without(text: str, what: _Forgotten) -> str:
 
 
 def _top_without(raw: str, what: _Forgotten) -> str | None:
-    """`raw` without what is forgotten, as it was when nothing is; None when it is no mapping."""
     try:
         fields: object = top_fields(raw)
     except yaml.YAMLError:
@@ -474,7 +416,6 @@ def _top_without(raw: str, what: _Forgotten) -> str | None:
             kept[key] = value
             continue
         if key == "overview":
-            # Code's own summary of the page's words: a fresh one is written at the next read.
             continue
         cleaned = _value_without(value, what)
         if cleaned is not None:
@@ -487,8 +428,6 @@ def _top_without(raw: str, what: _Forgotten) -> str | None:
 
 
 def _value_without(value: object, what: _Forgotten) -> object:
-    """`value`, which holds what is forgotten, without it; None when nothing of it is left. What
-    holds none of it stays as written, a null among them."""
     if isinstance(value, str):
         return None if what.holds(value) else value
     if isinstance(value, list):
@@ -515,7 +454,6 @@ def _value_without(value: object, what: _Forgotten) -> object:
 
 
 def _holds_within(value: object, what: _Forgotten) -> bool:
-    """Whether any text inside `value`, a mapping's keys among them, holds what is forgotten."""
     if isinstance(value, str):
         return what.holds(value)
     if isinstance(value, list):
@@ -529,8 +467,6 @@ def _holds_within(value: object, what: _Forgotten) -> bool:
 
 
 def _rewrite_history(folder: Path, dropped: set[str], what: _Forgotten) -> None:
-    """The folder's repo made again from a filtered copy of its history, so no object of the old
-    one stays; its files are then the rewritten head's."""
     exported = git_bytes(folder, "fast-export", "--all", "--signed-tags=strip", "--reencode=yes")
     stream = _filtered(exported, dropped, what)
     with tempfile.TemporaryDirectory(dir=folder.parent) as scratch:
@@ -546,10 +482,7 @@ def _rewrite_history(folder: Path, dropped: set[str], what: _Forgotten) -> None:
 
 
 def _swap(one: Path, other: Path) -> None:
-    """`one` and `other` exchanged in one step, so a reader that takes no lock finds the old repo
-    or the new one and never no `.git` (issue 05: two renames left a moment with none): Linux's
-    renameat2 on the engine's server, macOS's renamex_np where the developer runs it. Windows has
-    no such exchange, so there the old repo is moved aside first and that moment comes back."""
+    """Windows has no atomic exchange, so there the old repo is moved aside first."""
     if sys.platform == "win32":
         aside = one.with_name(one.name + "-old")
         os.replace(other, aside)
@@ -577,9 +510,6 @@ _RENAME_SWAP = 2  # stdio.h on macOS
 
 
 def _filtered(stream: bytes, dropped: set[str], what: _Forgotten) -> bytes:
-    """A fast-export stream with dropped paths gone (their blobs unwritten, their changes and
-    deletions both), and every blob (as forgotten at the paths it is at) and commit message
-    without what is forgotten, each commit still whose it was (`_message_without`)."""
     kept_marks = _marks_in_use(stream, dropped)
     out = bytearray()
     i = 0
@@ -605,7 +535,6 @@ def _filtered(stream: bytes, dropped: set[str], what: _Forgotten) -> bytes:
 
 
 def _marks_in_use(stream: bytes, dropped: set[str]) -> dict[bytes, set[str]]:
-    """Each blob a kept path holds in some commit, and the paths it is at."""
     used: dict[bytes, set[str]] = {}
     i = 0
     while i < len(stream):
@@ -636,7 +565,6 @@ def _data_command(data: bytes) -> bytes:
 
 
 def _changes_path(line: bytes) -> str | None:
-    """The path a fast-export file change (M or D) names; None for any other line."""
     if line.startswith(b"M "):
         return line.split(b" ", 3)[3].decode("utf-8").strip('"')
     if line.startswith(b"D "):
@@ -653,17 +581,13 @@ def _scrubbed_bytes(data: bytes, what: _Forgotten) -> bytes:
 
 
 def _message_without(data: bytes, what: _Forgotten) -> bytes:
-    """A commit's message without what is forgotten, read as History reads it: a why (its first
-    line) that held them says only that the change was since forgotten, the trailers saying who
-    made the change and its ask stay, and every other line holding them goes, the user's word
-    and a line of a why that only reads like a trailer among them."""
     try:
         why, *rest = data.decode("utf-8").split("\n")
     except UnicodeDecodeError:
         return data
     if what.holds(why):
         why = _FORGOT if why.startswith(_FORGOT) else _SINCE_FORGOTTEN
-    # Who made it and its ask are the message's last paragraph (git's trailers), never its why.
+    # Git's trailers are the message's last paragraph.
     trailers = max((i for i, line in enumerate(rest) if not line.strip()), default=len(rest))
     kept = [
         line
@@ -674,14 +598,9 @@ def _message_without(data: bytes, what: _Forgotten) -> bytes:
 
 
 def _forget_the_rolodex(forgetting: Forgetting) -> None:
-    """The Rolodex's folder and index, what the user said to forget (the "don't relearn" markers
-    among it), its envelopes, list of people to read, readings, notes, files handed in and the
-    old Rolodex's tables, but for who is Left out, kept by address alone so Atlas never writes to
-    them. Who the old tables leave out is carried onto a page first, if it never was."""
     database = forgetting.database
-    with suppress(Refused):  # every page is written before the log that marks them
-        carry_over(database, today=forgetting.today)
-    forgetting.kept_left_out = forget_everything()
+    _carry_over_who_is_left_out(database, forgetting.today, forgetting.now)
+    forgetting.kept_left_out = forget_everything(edit_day(forgetting.now))
     rolodex_forgotten.forget_all(database)
     rolodex_envelopes.forget_all(database)
     rolodex_to_read.forget_all(database)
@@ -689,6 +608,13 @@ def _forget_the_rolodex(forgetting: Forgetting) -> None:
     rolodex_notes.forget_all(database)
     rolodex_uploads.forget_all()
     forget_old_tables(database)
+
+
+def _carry_over_who_is_left_out(
+    database: sqlite3.Connection, today: datetime.date, now: float
+) -> None:
+    with suppress(Refused):
+        carry_over(database, today=today, now=now)
 
 
 FORGETTING = (Step("Rolodex", Phase.AFTER_THE_SESSIONS, _forget_the_rolodex),)

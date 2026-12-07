@@ -1,8 +1,4 @@
-// A meeting's questions in the capsule: the offer to record (a card over the capsule, for a call
-// that holds the microphone or a meeting about to start with when, where and who) and the
-// two-hour check-in, asked in the capsule itself. Each runs a line out with the minute it waits,
-// after which main settles it: an offer as Not now (a meeting's first reminder asked once more as
-// it starts), a check-in by stopping the take.
+// A meeting's questions in the capsule: the offer to record, and the two-hour check-in.
 import { useEffect, useState } from "react";
 import type { CapsuleView, OfferedMeeting } from "../../../preload/bridge";
 import { initials } from "../rolodex/people-words";
@@ -14,7 +10,6 @@ type CheckIn = Extract<CapsuleView, { kind: "meeting-check-in" }>;
 
 const answer = (yes: boolean) => window.atlas.capsule.act({ kind: "meeting-answer", yes });
 
-/** The offer's card: a meeting about to start with its invite, else the call that holds the mic. */
 export function MeetingOffer({ view }: { view: Offer }) {
   return (
     <div className="sheet" data-kind="meeting-offer">
@@ -36,8 +31,6 @@ export function MeetingOffer({ view }: { view: Offer }) {
           </span>
         </div>
       )}
-      {/* The card's grammar (P28): Not now first, the main key last, both inside the sheet; the
-          red dot is the record glyph. Its minute runs out as the sheet's bottom hairline. */}
       <div className="offer-keys">
         <button type="button" className="sheet-key-words" onClick={() => answer(false)}>
           Not now
@@ -96,7 +89,6 @@ function StartingSoon({ title, meeting }: { title: string; meeting: OfferedMeeti
   );
 }
 
-/** "Still in the meeting?" in the capsule itself: the take's clock, Keep and Stop, and its line. */
 export function MeetingCheckIn({ view }: { view: CheckIn }) {
   const now = useNow();
   return (
@@ -104,7 +96,6 @@ export function MeetingCheckIn({ view }: { view: CheckIn }) {
       <span className="check-in-dot" aria-hidden="true" />
       <span className="check-in-clock">{clockOf(now - view.startedAt)}</span>
       <span className="check-in-ask">Still in the meeting?</span>
-      {/* The bar's own keys (P35): Stop quiet first, Keep last as the main key. */}
       <span className="check-in-keys">
         <button
           type="button"
@@ -129,8 +120,6 @@ export function MeetingCheckIn({ view }: { view: CheckIn }) {
   );
 }
 
-/** "4:03 to 4:33 PM": the word "to", never a dash, and one meridiem when both times share it
- * (P28). */
 export function meetingTimes(start: number, end: number): string {
   const time = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
   const parts = (at: number) => time.formatToParts(at);
@@ -146,20 +135,17 @@ export function meetingTimes(start: number, end: number): string {
   return `${first} to ${time.format(end)}`;
 }
 
-/** The clock, a second at a time. */
 function useNow(): number {
   const [now, setNow] = useState(Date.now);
   useEffect(() => every(1_000, () => setNow(Date.now())), []);
   return now;
 }
 
-/** "Starts in 2 min", rounded up; "Starting now" once it has. */
 function startsIn(start: number, now: number): string {
   const minutes = Math.ceil((start - now) / 60_000);
   return minutes > 0 ? `Starts in ${minutes} min` : "Starting now";
 }
 
-/** "2:00:14", or "4:09" under an hour. */
 function clockOf(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1_000));
   const [h, m, s] = [Math.floor(seconds / 3_600), Math.floor(seconds / 60) % 60, seconds % 60];
@@ -167,7 +153,6 @@ function clockOf(ms: number): string {
   return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
 }
 
-/** "Dana Ruiz", "Dana Ruiz and Mark Kim", "Dana Ruiz and 3 others". */
 function whoWords(people: readonly string[]): string {
   const [first = "", second] = people;
   if (people.length === 1) return first;

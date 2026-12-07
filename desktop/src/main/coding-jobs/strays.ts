@@ -1,9 +1,5 @@
-// What a coding job on this Mac left running outside its process group: a process it started that
-// left the group and lost its parent (a server started with `setsid`, a daemon that forked twice)
-// and so isn't found by its family (`../mac-commands/family.ts`). It is told apart from the Mac's
-// other processes by working in the job's folder or its temporary folder with launchd as its
-// parent, which no process the user started from a shell or an app has; it is ended with the job, whatever ended it
-// (.scratch/coding-agents/issues/28-the-mac-box-holds.md).
+// What a coding job on this Mac left running outside its process group: a process that left the
+// group and lost its parent, told apart by working in the job's folders with launchd as its parent.
 import { execFile, execFileSync } from "node:child_process";
 
 /** Ends every stray of the job whose folders are really at `folders`. */
@@ -38,8 +34,6 @@ export function stopStraysNow(folders: readonly string[]): void {
   for (const pid of straysOf(folders, workingIn, parents)) kill(pid);
 }
 
-/** The processes whose working folder is in one of `folders` (from lsof's `-F pn` lines) and
- * whose parent is launchd (from ps's `pid ppid` lines). */
 function straysOf(folders: readonly string[], workingIn: string, parents: string): number[] {
   const parentOf = new Map<number, number>();
   for (const line of parents.split("\n")) {

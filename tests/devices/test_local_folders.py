@@ -154,7 +154,6 @@ SHARED = json.loads(
 def test_each_name_the_mac_app_shares_is_off_limits_at_any_depth(
     off_limits: local_folders.OffLimits, tmp_path: Path, name: str
 ) -> None:
-    # The Mac app's Files reads the same list (desktop/tests/main/mac-files-secrets.test.ts).
     assert off_limits(str(tmp_path / "home" / name))
     assert off_limits(str(tmp_path / "home" / "Documents" / "project" / name / "inside"))
 
@@ -176,6 +175,8 @@ def test_each_name_the_mac_app_shares_at_a_root_is_off_limits_only_there(
         "home/Documents/dotfiles/.bashrc",
         "home/Documents/project/.docker/Dockerfile",
         "home/Documents/project/.config/app.yaml",
+        "home/snap/chromium/common/Downloads/report.pdf",
+        "home/snap/project/common/chromium/notes.md",
         "atlas-home/documents/project/.atlas/notes.md",
     ],
 )
@@ -195,7 +196,27 @@ def test_names_like_a_secret_place_below_an_open_folder_are_not_off_limits(
         "home/Documents/copy/.config/BraveSoftware/Default/Login Data",
         "home/Documents/copy/.config/Bitwarden/data.json",
         "home/Documents/copy/.local/share/keyrings/login.keyring",
+        "home/.local/share/kwalletd/kdewallet.kwl",
+        "home/.thunderbird/profile/logins.json",
+        "home/Documents/copy/.pki/nssdb/key4.db",
+        "home/.local/share/pki/nssdb/key4.db",
+        "home/.config/mozilla/firefox/profile/logins.json",
+        "home/Documents/old-laptop/.local/share/pki/nssdb/key4.db",
         "home/Desktop/.config/autostart/notes.desktop",
+        "home/snap/chromium/common/chromium/Default/Cookies",
+        "home/snap/firefox/common/.mozilla/firefox/profile/logins.json",
+        "home/.var/app/com.google.Chrome/config/google-chrome/Default/Login Data",
+        "home/.var/app/org.chromium.Chromium/config/chromium/Default/Cookies",
+        "home/.var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser/Default/Login Data",
+        "home/.var/app/com.microsoft.Edge/config/microsoft-edge/Default/Login Data",
+        "home/.var/app/com.vivaldi.Vivaldi/config/vivaldi/Default/Login Data",
+        "home/.var/app/com.opera.Opera/config/opera/Login Data",
+        "home/.var/app/com.github.Eloston.UngoogledChromium/config/chromium/Default/Cookies",
+        "home/.var/app/io.github.ungoogled_software.ungoogled_chromium/config/chromium/Local State",
+        "home/.var/app/com.bitwarden.desktop/config/Bitwarden/data.json",
+        "home/.var/app/org.keepassxc.KeePassXC/config/keepassxc/keepassxc.ini",
+        "home/.var/app/org.mozilla.firefox/.mozilla/firefox/profile/logins.json",
+        "home/Documents/old-laptop/.var/app/com.google.Chrome/config/google-chrome/Local State",
     ],
 )
 def test_on_linux_where_its_browsers_and_keyring_keep_sign_ins_is_off_limits(
@@ -204,6 +225,20 @@ def test_on_linux_where_its_browsers_and_keyring_keep_sign_ins_is_off_limits(
     off_limits = local_folders.OffLimits.of("linux", tmp_path / "home", account_home=tmp_path)
 
     assert off_limits(str(tmp_path / where))
+
+
+@pytest.mark.parametrize(
+    "where",
+    [
+        "home/.var/app/org.gnome.TextEditor/config/notes.txt",
+        "home/.var/app/org.libreoffice.LibreOffice/config/libreoffice/4/user/registrymodifications.xcu",
+        "home/Documents/site/config/chromium/flags.json",
+    ],
+)
+def test_on_linux_other_flatpak_apps_files_are_not_off_limits(tmp_path: Path, where: str) -> None:
+    off_limits = local_folders.OffLimits.of("linux", tmp_path / "home", account_home=tmp_path)
+
+    assert not off_limits(str(tmp_path / where))
 
 
 def test_atlas_own_folder_is_off_limits_but_the_documents_mounted_in_it(

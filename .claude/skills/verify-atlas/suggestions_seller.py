@@ -513,7 +513,7 @@ SELLER = World(
     ),
     pre_brief=(
         "kestrel-pilot-review",
-        "Pre-meeting brief: Kestrel Labs pilot review",
+        "Kestrel Labs pilot review",
         "# Kestrel Labs pilot review\n\nElena Marsh (champion) and Tomás Rivera (CFO, signs). "
         "You sent the success criteria two days ago; the intro to Luis for the technical review "
         "is still open.\n\n# Goal\nAgree the pilot's start date and get the order form signed.",

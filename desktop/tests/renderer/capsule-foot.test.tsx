@@ -1,6 +1,4 @@
-// The answer's foot (FIX-SPEC-PILL P22, P17 with P38, P18, P21 as FIX-SPEC-PILL-2 amends them): its
-// left holds one thing, by precedence (a Connect key, the Tab hint, the ask-more hint, else the
-// look); a settled answer drops its Tab hint and its ✕ comes to full strength.
+// The answer's foot: its left holds one thing by precedence; a settled answer drops its Tab hint.
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { CapsuleView } from "../../src/preload/bridge";
@@ -14,7 +12,7 @@ const answer = (extra: Partial<Extract<CapsuleView, { kind: "answer" }>> = {}): 
   ...extra,
 });
 
-describe("a settled answer and the ask-more hint (P22)", () => {
+describe("a settled answer and the ask-more hint", () => {
   it("prints how to ask more, the sheet's one invitation", () => {
     const capsule = openCapsule();
     capsule.view(answer({ askMore: true }));
@@ -43,7 +41,7 @@ const looked = {
   label: "Atlas looked at amplitude.com",
 } as const;
 
-describe("the look row (P17 with P38, P18)", () => {
+describe("the look row", () => {
   it("sits in the foot's left when nothing else is there, one row, no key", () => {
     openCapsule().view(answer({ seen: looked }));
     const row = document.querySelector(".sheet-seen");
@@ -92,7 +90,7 @@ describe("the look row (P17 with P38, P18)", () => {
   });
 });
 
-describe("the answer's paint mark (P25)", () => {
+describe("the answer's paint mark", () => {
   it("tells main the frame the whole answer is on the sheet, once", async () => {
     const painted: string[] = [];
     const capsule = openCapsule();
@@ -107,7 +105,7 @@ describe("the answer's paint mark (P25)", () => {
   });
 });
 
-describe("the Connect card, compact (P20)", () => {
+describe("the Connect card, compact", () => {
   it("prints its line and puts Connect {name} first in the foot's left, a quiet key", async () => {
     const capsule = openCapsule();
     capsule.view(
@@ -126,7 +124,7 @@ describe("the Connect card, compact (P20)", () => {
   });
 });
 
-describe("the door, one and never two (P47)", () => {
+describe("the door, one and never two", () => {
   it("is a glyph key before Copy and close while the answer fits", async () => {
     const capsule = openCapsule();
     capsule.view(answer({ openable: true }));

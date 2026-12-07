@@ -1,17 +1,11 @@
-// The Documents list (old Atlas apps/desktop/src/renderer/views/atlas/DocumentsScreen.tsx
-// `DocList`): R101, one list of rows. The tabs first (they filter everything, so they sit above
-// everything), then Today and Earlier today, then the earlier days (Everything by day, a kind's tab
-// as its one group), each a two-line row: the title, then the document's first line in the third
-// ink. No row is raised at rest; unread is weight (500 ink against 400 ink-2, as on What Atlas
-// did), named `<title>, unread` to a screen reader (R136), which also hears once of each unread one that lands while
-// the list is open, and what each list keeps under it.
-// More than `LONG_LIST` earlier rows draw only what is in view (DocumentsLong.tsx), in the same look.
+// The Documents list: the kind tabs, then Today, Earlier today and the earlier days.
 import { useEffect, useRef } from "react";
 import type { DocSummary, DocumentsList } from "../../api/documents";
 import { usePassingStatus } from "../../components/toast";
 import { Section, Tabs } from "../../components/page";
 import { isLong, KeepsPlace } from "../../components/long-list";
 import { clockOf, shortWhenOf } from "../../lib/time";
+import { useMinute } from "../../lib/use-now";
 import { HomeRows } from "../home";
 import { DocRow, Keeps } from "./doc-rows";
 import { DocumentsLong } from "./DocumentsLong";
@@ -26,7 +20,6 @@ import {
 } from "./documents-words";
 import { useRovingList } from "../../components/use-roving-list";
 
-/** How many of today's documents lead under Today; the rest of today is Earlier today. */
 const TODAY_ROWS = 3;
 
 export function DocumentList({
@@ -41,15 +34,11 @@ export function DocumentList({
   onOpen: (id: string) => void;
 }) {
   const said = useArrivals(list.documents);
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
-  const now = new Date();
-  // Today's three newest lead; the rest of today and every earlier day are listed below. The tab
-  // filters them all.
+  const now = useMinute();
   const today = list.documents
     .filter((doc) => doc.forDate === list.today && inTab(doc, tab))
     .slice(0, TODAY_ROWS);
   const earlier = list.documents.filter((doc) => !today.includes(doc));
-  // A kind with nothing in it hides, except the tab the rep is on.
   const tabs = DOC_TABS.map((t) => ({
     ...t,
     count: list.documents.filter((doc) => inTab(doc, t.key)).length,
@@ -65,10 +54,7 @@ export function DocumentList({
       <p className="sr-only" role="status" aria-live="polite">
         {said}
       </p>
-      {/* R101: the tabs filter everything, so they sit above everything. */}
       <Tabs tabs={tabs} current={tab} onPick={onTab} label="Kinds of document" />
-      {/* One list the arrows walk (R54): Today's rows first, then the rows under every day, one
-          Tab stop for them all; ArrowDown from rest enters it. */}
       <div ref={rowsRef} onKeyDown={onRowKey} onFocus={onRowFocus} className="contents">
         <Section label="Today">
           {today.length === 0 ? (
@@ -108,9 +94,6 @@ export function DocumentList({
   );
 }
 
-/** The words for unread documents that landed since the list opened: the ones it opened with are
- * known, so they're never said; each arrival is said once, and its words then go as a toast's do
- * (`usePassingStatus`). */
 function useArrivals(documents: readonly DocSummary[]): string {
   const known = useRef<ReadonlySet<string>>(new Set(documents.map((doc) => doc.id)));
   const [said, say] = usePassingStatus();
@@ -156,7 +139,6 @@ function KindGroup({
   );
 }
 
-/** The rows of one group (`DocRow`). */
 function Rows({
   docs,
   when,

@@ -1,6 +1,4 @@
-// The line a start key shows at rest (DESIGN-ROUND-START-TILES 7.1, rulings 2 and 3): a start the
-// user finishes draws the gap; a whole start shows the longest of its every word, its first
-// sentence, a chosen break or its most whole words that fits, and nothing ever ends in typed dots.
+// The line a start key shows at rest.
 import { describe, expect, it } from "vitest";
 import { AREAS, type Starter } from "../../src/renderer/app/work/areas";
 import { lineCandidates, lineText, startLine } from "../../src/renderer/app/work/start-line";
@@ -71,7 +69,6 @@ describe("startLine", () => {
     ]);
     const deals = row("Quiet big deals chased");
     expect(lineCandidates(deals).map((line) => line.form)).toEqual(["whole", "break", "break"]);
-    // Whole words (rule 4) only for a start with no chosen breaks.
     const served = { say: "Look at the pipeline and tell me how much of it slips.", whole: true };
     const forms = lineCandidates(served).map((line) => line.form);
     expect(forms[0]).toBe("whole");

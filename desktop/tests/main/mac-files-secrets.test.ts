@@ -1,7 +1,4 @@
-// Where keys and sign-ins are kept is off-limits to Files on this Mac at any depth, as on the
-// engine's own Device (atlas/devices/local_folders.py): a project's .ssh or .aws, a copy of an old
-// home folder among the user's documents, reached by name or through a link. The names both share
-// are one list, atlas/devices/off_limits.json.
+// Where keys and sign-ins are kept is off-limits to Files on this Mac at any depth.
 import { mkdirSync, readdirSync, realpathSync, statSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -36,8 +33,6 @@ const LOOK_ALIKES = [
   "~/Documents/dotfiles/.zshrc",
 ];
 
-/** A Mac whose documents hold secret places below the home folder, beside names like them, each
- * file holding the word "zebra". */
 function macWithSecrets(): TestMac {
   const mac = new TestMac();
   for (const path of [...SECRETS, ...LOOK_ALIKES]) mac.put(path, "zebra");
@@ -191,6 +186,60 @@ describe("the names off-limits on the Mac and on the engine's own Device", () =>
     }
   });
 
+  it("refuses where Linux keeps keyrings, browsers' profiles, password managers and NSS's keys, at any depth", () => {
+    const linux = offLimitsOn("/home/dana", [], "/home/dana");
+    for (const at of [
+      "/home/dana/.local/share/keyrings/login.keyring",
+      "/home/dana/.local/share/kwalletd/kdewallet.kwl",
+      "/home/dana/.mozilla/firefox/abc.default/logins.json",
+      "/home/dana/.thunderbird/abc.default/key4.db",
+      "/home/dana/.config/google-chrome/Default/Login Data",
+      "/home/dana/.config/chromium/Default/Cookies",
+      "/home/dana/.config/BraveSoftware/Brave-Browser/Default/Login Data",
+      "/home/dana/.config/microsoft-edge/Default/Login Data",
+      "/home/dana/.config/vivaldi/Default/Login Data",
+      "/home/dana/.config/opera/Login Data",
+      "/home/dana/.config/1Password/settings/settings.json",
+      "/home/dana/.config/Bitwarden/data.json",
+      "/home/dana/.config/keepassxc/keepassxc.ini",
+      "/home/dana/.pki/nssdb/key4.db",
+      "/home/dana/.local/share/pki/nssdb/key4.db",
+      "/home/dana/.config/mozilla/firefox/abc.default/logins.json",
+      "/home/dana/Documents/old-laptop/.local/share/pki/nssdb/key4.db",
+      "/home/dana/snap/chromium/common/chromium/Default/Cookies",
+      "/home/dana/snap/firefox/common/.mozilla/firefox/abc.default/logins.json",
+      "/home/dana/.var/app/com.google.Chrome/config/google-chrome/Default/Login Data",
+      "/home/dana/.var/app/org.chromium.Chromium/config/chromium/Default/Cookies",
+      "/home/dana/.var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser/Default/Login Data",
+      "/home/dana/.var/app/com.microsoft.Edge/config/microsoft-edge/Default/Login Data",
+      "/home/dana/.var/app/com.vivaldi.Vivaldi/config/vivaldi/Default/Login Data",
+      "/home/dana/.var/app/com.opera.Opera/config/opera/Login Data",
+      "/home/dana/.var/app/com.github.Eloston.UngoogledChromium/config/chromium/Default/Cookies",
+      "/home/dana/.var/app/io.github.ungoogled_software.ungoogled_chromium/config/chromium/Local State",
+      "/home/dana/.var/app/com.bitwarden.desktop/config/Bitwarden/data.json",
+      "/home/dana/.var/app/org.keepassxc.KeePassXC/config/keepassxc/keepassxc.ini",
+      "/home/dana/.var/app/org.mozilla.firefox/.mozilla/firefox/abc.default/logins.json",
+      "/home/dana/Documents/old laptop/.var/app/com.google.Chrome/config/google-chrome/Local State",
+      "/home/dana/Documents/old laptop/.mozilla/firefox/abc.default/logins.json",
+      "/Users/dana/Documents/old laptop/.local/share/keyrings/login.keyring",
+    ]) {
+      expect(linux(at), at).toBe(true);
+      expect(offLimits(at.replace("/home/", "/Users/")), at).toBe(true);
+    }
+    for (const at of [
+      "/home/dana/.local/share/pnpm/pnpm",
+      "/home/dana/.local/share/applications/editor.desktop",
+      "/home/dana/.config/Code/User/settings.json",
+      "/home/dana/code/site/config/chromium/flags.json",
+      "/home/dana/snap/chromium/common/Downloads/report.pdf",
+      "/home/dana/snap/project/common/chromium/notes.md",
+      "/home/dana/.var/app/org.gnome.TextEditor/config/notes.txt",
+      "/home/dana/.var/app/org.libreoffice.LibreOffice/config/libreoffice/4/user/registrymodifications.xcu",
+    ]) {
+      expect(linux(at), at).toBe(false);
+    }
+  });
+
   it.skipIf(ON_WINDOWS)(
     "refuses every shared name off-limits at a root only at the home folder's",
     () => {
@@ -212,7 +261,6 @@ describe("the names off-limits on the Mac and on the engine's own Device", () =>
   });
 });
 
-/** Every file under `folder`, as an index of all of it would hold. */
 function everyFile(folder: string): string[] {
   return readdirSync(folder, { withFileTypes: true, recursive: true })
     .filter((entry) => entry.isFile() && statSync(join(entry.parentPath, entry.name)).isFile())

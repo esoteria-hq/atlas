@@ -1,7 +1,5 @@
 """A coding job's end that brings nothing new ends the woken turn in silence ("If it is stale,
-irrelevant, already handled, or a duplicate … just stay silent"): it is not reminded it owes a
-reply, as a click's wake is,
-and the words it ends on alone are not sent for it."""
+irrelevant, already handled, or a duplicate … just stay silent")."""
 
 import pytest
 
@@ -30,8 +28,6 @@ def named(picked: str) -> None:
 
 
 def _allowed_on_its_card(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, str]:
-    """A launch Auto Review held, allowed on its card: the job starts under a turn that already
-    answered, so its end wakes the chat with a hidden turn. The chat's session and the job's id."""
     review(fake_openai, blocked("Nobody asked for this coding job.", None))
     retry = {**LAUNCH, "request_approval": True, "block_reason": "Nobody asked for it."}
     fake_openai.reply(coding_agent(LAUNCH, "first"))
@@ -60,8 +56,6 @@ def test_a_jobs_end_with_nothing_new_brings_no_message(
     fake_cloud_computer.finish_coding_job(job_id, summary="Fixed.")
     events = rpc.events_until_complete(session_id=session)
 
-    # One call: its words alone end the turn, with no reminder (`UNSENT_WAKE_REPLY`) that a click's
-    # wake owes a reply, which would have made a second.
     woken = fake_openai.requests[asked:]
     assert len(woken) == 1
     assert WOKEN in task_note(woken[0])

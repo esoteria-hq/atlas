@@ -109,7 +109,6 @@ def test_short_distinct_overlapping_replies_are_kept(reply: str) -> None:
 
 
 def test_short_unmatched_overlaps_are_not_assumed_to_be_echo() -> None:
-    # Live 2026-10-20 on laptop speakers: "twelve" under "12", "one hundred dollars" under "$100".
     far = [word(1, "a"), word(1.3, "12"), word(1.6, "seat"), word(3, "it's"), word(3.3, "$100")]
     mic = [
         word(1.35, "twelve"),
@@ -136,7 +135,6 @@ def test_short_unmatched_overlaps_are_not_assumed_to_be_echo() -> None:
 
 
 def said(at: float, line: str) -> list[dict[str, object]]:
-    """A line's words, one every 0.4 s from `at`."""
     return [word(at + 0.4 * i, text) for i, text in enumerate(line.split())]
 
 
@@ -149,7 +147,6 @@ def stereo(far: list[dict[str, object]], mic: list[dict[str, object]]) -> dict[s
 
 
 def test_two_people_talking_at_once_read_as_two_whole_lines() -> None:
-    # Live 2026-10-23: crosstalk came out a word a line, "He / We / bought a new couch. I / don't".
     far = said(1, "He bought a new couch. I told him.")
     mic = said(1.2, "We don't know about that one yet.")
 
@@ -174,7 +171,6 @@ def test_a_pause_still_starts_a_new_line_and_a_long_stretch_breaks_at_a_sentence
 
 
 def test_what_the_rep_said_to_atlas_during_the_call_is_left_out() -> None:
-    # Live 2026-10-20 a Talk to Atlas question became a meeting turn and an open question.
     mic = [
         word(2, "Send"),
         word(2.3, "the"),

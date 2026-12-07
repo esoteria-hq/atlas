@@ -1,6 +1,4 @@
-// A voice memo Atlas sent shows as its memo: Play speaks its stretches one after
-// another, pausing and playing again carry on from where it was, a pressed word plays from there,
-// a memo too long for its stretches says so, and a voice that can't speak says why.
+// A voice memo Atlas sent shows as its memo.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -9,7 +7,6 @@ import { engineDoes, openSessionPage, sessionLog } from "./open-session";
 const FIRST = "Your day starts with the Acme call at nine.";
 const SECOND = "Then lunch with Jo, then the board deck.";
 
-/** The audio each stretch played: the words its bytes were made from, in the order played. */
 let played: string[] = [];
 const audioOf = new Map<string, string>();
 
@@ -38,7 +35,6 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
-/** Atlas answered with a voice memo of two stretches. */
 async function memoSent(engine: FakeEngine, truncated = false) {
   engine.voiceMemos.memo = { segments: [FIRST, SECOND], truncated };
   const page = await openSessionPage(engine);
@@ -86,7 +82,6 @@ describe("a voice memo", () => {
     expect(
       await within(memo()).findByRole("button", { name: "Play voice memo" }),
     ).toBeInTheDocument();
-    // Each stretch was spoken once: the second was fetched while the first played.
     expect(
       engine.requests
         .filter(({ method }) => method === "voice_memo.audio")

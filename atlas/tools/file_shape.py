@@ -1,9 +1,4 @@
-"""A file a tool's arguments name in the file shape (`file_sources.SHAPE`): the shape an argument
-gives (`named`) and how its card's line says it (`said`), who asks for it (`asking`: the run's
-connections, session and task), the files an argument names pinned for a card (`pinned`), and a
-file's bytes for a tool's private work (`file_bytes`): through file sources, except that a file
-on the cloud computer alone is read as the run's other cloud computer reads are, with the task's
-projects and ended by Stop."""
+"""A file a tool's arguments name in the file shape (`file_sources.SHAPE`)."""
 
 import hashlib
 from pathlib import PurePosixPath
@@ -14,7 +9,7 @@ from atlas.connections.files import FileContent
 from atlas.connections.reach import Reach
 from atlas.integrations.cloud_computer import CloudComputerError
 from atlas.integrations.cloud_computer_config import whole_cloud_computer
-from atlas.tools.cloud_computer_asks import ask_whole_cloud_computer, or_stop
+from atlas.tools.cloud_computer_asks import ask_whole_cloud_computer, computer_client, or_stop
 from atlas.tools.connected import using
 from atlas.tools.registry import JsonObject, ToolContext
 
@@ -29,7 +24,6 @@ def named(given: object) -> JsonObject | None:
     return None
 
 
-# How a card line says where a file comes from, by the way the file shape names it.
 _SOURCES = {
     "message_file_id": "A file you sent",
     "published_id": "A file Atlas made",
@@ -65,8 +59,8 @@ async def pinned(
     context: ToolContext, given: list[object], near: Reach | None = None
 ) -> list[JsonObject]:
     """Each file `given` names, pinned by file sources as a card will name it, a file in one of
-    several connections looked for in `near` first. Raises file_sources.Refused, before any
-    card, for one that can't be named."""
+    several connections looked for in `near` first. Raises file_sources.Refused, before any card,
+    for one that can't be named."""
     asked = asking(context, near)
     shapes = [cast(JsonObject, each) if isinstance(each, dict) else {} for each in given]
     return [await file_sources.pin(shape, asked) for shape in shapes]
@@ -76,8 +70,8 @@ async def file_bytes(
     shape: JsonObject, context: ToolContext, *, most_bytes: int | None = None
 ) -> FileContent:
     """The file `shape` names and its bytes, read now; with `most_bytes`, a larger file is refused
-    (before it is read, where its size is known first). An `expected_digest` beside the shape
-    must match. Raises file_sources.Refused in the model's words, and Stopped."""
+    (before it is read, where its size is known first). Raises file_sources.Refused in the model's
+    words, and Stopped."""
     if file_sources.way_of(shape) == "path":
         path = str(shape["path"]).strip()
         found = await _cloud_computer_file(path, shape.get("expected_digest"), context)
@@ -94,7 +88,7 @@ async def file_bytes(
 async def _cloud_computer_file(
     path: str, expected_digest: object, context: ToolContext
 ) -> FileContent:
-    if whole_cloud_computer(context.cloud_computer) is None:
+    if whole_cloud_computer(computer_client(context)) is None:
         raise file_sources.Refused(
             f"This profile has no cloud computer, so there is no file at {path}."
         )

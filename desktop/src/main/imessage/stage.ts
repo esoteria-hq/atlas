@@ -1,21 +1,15 @@
-// The files an approved text carries, staged on this Mac where Messages sends them from: Atlas's own
-// folder in Messages' attachments (~/Library/Messages/Attachments/Atlas/<card>/<name>). Messages is
-// sandboxed and fails a file anywhere else as Not Delivered, so nothing is written, or sent, from
-// anywhere else: a card's folder is a plain folder there, never a link out, and each file a regular
-// file, its name made safe (no folders, no leading dot), its chunks kept under a hidden name until
-// the last puts it in place. Staged copies stay, since the conversation points at them. Pattern
-// source: imsg (MIT, openclaw/imsg): copy into Messages' attachments, then check chat.db.
+// The files an approved text carries, staged in Atlas's own folder in Messages' attachments:
+// Messages is sandboxed and fails a file anywhere else as Not Delivered. Pattern source: imsg (MIT,
+// openclaw/imsg).
 import { appendFile, lstat, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import type { ImessageStageParams, ImessageStageResult } from "../../contract/generated";
 import { type DeviceHandlers, DeviceRefused } from "../device/asks";
 
-/** Atlas's own folder in Messages' attachments, in the home folder `home`. */
 export const atlasAttachments = (home: string): string =>
   join(home, "Library", "Messages", "Attachments", "Atlas");
 
 export interface StagePorts {
-  /** Atlas's own folder in Messages' attachments. */
   folder: string;
 }
 
@@ -58,7 +52,6 @@ async function stage(root: string, params: ImessageStageParams): Promise<Imessag
   const bytes = Buffer.from(params.data, "base64");
   if (params.offset === 0) {
     await rm(partial, { force: true });
-    // Never through a link someone left at the partial's name.
     await writeFile(partial, bytes, { flag: "wx" });
   } else {
     const sofar = await lstat(partial).catch(() => null);
@@ -77,7 +70,6 @@ async function stage(root: string, params: ImessageStageParams): Promise<Imessag
   return { path: target };
 }
 
-/** Refused for a link (to a folder elsewhere) or a file where a folder of Atlas's should be. */
 async function plainFolder(path: string): Promise<void> {
   if (!(await lstat(path)).isDirectory()) {
     throw new DeviceRefused(

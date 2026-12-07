@@ -1,18 +1,12 @@
-// A read shown as itself (FIX-SPEC-AREAS 4.2): a document Atlas wrote, its title, then its own first
-// lines rising from the tile's foot (the line Atlas wrote with it, wrapped to fill the inset with no
-// ellipsis while a line of room is left (fix round 13), then up to three of its points).
-// The meta row: the document mark, its age, `New` while it is unread. Raised: where it came from,
-// when there is a source. It opens the document.
+// A read shown as itself: a document Atlas wrote, its title and first lines; it opens the document.
 import type { DocSummary } from "../../../api/documents";
 import { Icon } from "../../../components/icon";
 import { agoOf } from "../../../lib/time";
 import { NEW } from "./board-words";
 import { BoardTile, CoverFace, PeekFace } from "./Tile";
 
-/** The most of a document's points the peek holds. */
 const MOST_POINTS = 3;
 
-/** The document's own lines for the peek: its line, then its points. */
 export const linesOf = (doc: Pick<DocSummary, "line" | "points">): string[] =>
   [doc.line, ...(doc.points ?? []).slice(0, MOST_POINTS)].filter((line) => line.trim() !== "");
 
@@ -56,7 +50,6 @@ export function ReadTile({
           ))}
         </PeekFace>
       ) : (
-        // No empty peek (E-3): a read with no lines of its own is Make's cover.
         <CoverFace
           title={doc.title}
           kind="document"

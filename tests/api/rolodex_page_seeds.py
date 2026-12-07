@@ -1,6 +1,4 @@
-"""Rolodex pages for the API's tests: any page as a reading writes it, and Priya at Acme on Acme's
-open $40,000 pilot, read from HubSpot, with Sam at Globex on no deal, which the tests of a card's
-worth share."""
+"""Rolodex pages for the API's tests."""
 
 from datetime import UTC, datetime
 from typing import Any
@@ -9,7 +7,6 @@ import yaml
 
 from atlas.store.rolodex_pages import Change, read, write
 
-# The pilot's key, as a card's worth names its deal.
 PILOT = "companies/acme.md#Acme pilot"
 NOTE = "raw/2026/10/hs-18273645.md"
 

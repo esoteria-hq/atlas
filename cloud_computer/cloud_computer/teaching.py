@@ -1,9 +1,6 @@
-"""Explicit silent human demonstrations, recorded as video, and
-published to the home folder for Atlas to learn from; private takeover never grants observation
-(docs/adr/2026-11-02-teaching-records-the-screen.md). One still recording when
-the service stops, or found so at its start after a crash, is dropped,
-and the task it gave the user goes back to Atlas (`_give_back`). The user's
-Discard only deletes the recording: the user keeps the task."""
+"""Explicit silent human demonstrations, recorded as video and published to the home folder for
+Atlas to learn from; private takeover never grants observation
+(docs/adr/2026-11-02-teaching-records-the-screen.md)."""
 
 import asyncio
 import hashlib
@@ -25,7 +22,6 @@ from cloud_computer.contracts import ControlState, TeachingCapture, TeachingRequ
 from cloud_computer.files import Conflict, FileRefusal, NoSuchFile
 from cloud_computer.storage import Storage
 
-# The recording, private until Stop publishes it with its session file in the home folder.
 VIDEO = "demo.mp4"
 SESSIONS = "teach-sessions"
 # How early ffmpeg, given whole seconds, may finish a recording that ran to its limit.
@@ -90,8 +86,6 @@ class Teaching:
             await self._admit(owner)
             assert owner.display is not None
             await owner.control.take_over_safely()
-            # As at Take over, what Atlas's private fills typed is the user's from now on: no
-            # Hand back's page check follows a give-back (`_give_back`).
             await owner.browser.suspend_dialogs()
             async with owner.mutex:
                 self._browsers.leases.validate(request.task_id, request.epoch)
@@ -121,8 +115,6 @@ class Teaching:
         return self.status(request)
 
     async def _admit(self, owner: OwnedBrowser) -> None:
-        """Refuses teaching before it takes the screen: storage at its reserve, no display of the
-        task's own, or the user still holding it."""
         self._storage.admit()
         async with owner.mutex:
             if owner.display is None:
@@ -133,8 +125,6 @@ class Teaching:
                 )
 
     async def _record(self, request: TeachingRequest) -> None:
-        """The capture: ffmpeg grabs the task's own display as video while the user holds
-        it, and the task's browser pages are logged; nothing is checked or cut out."""
         process: asyncio.subprocess.Process | None = None
         record = self._read(request.id, request.task_id)
         video = self._folder(request.id) / VIDEO
@@ -169,7 +159,6 @@ class Teaching:
         except (BrowserRefusal, FileRefusal, OSError, ValueError) as error:
             record.update(status="captured", partial=True, detail=str(error))
         finally:
-            # Stop or Discard pressed while it wraps up must not cut the save short.
             await to_the_end(self._wrap_up(request.id, record, process, video))
 
     async def _wrap_up(
@@ -179,8 +168,6 @@ class Teaching:
         process: asyncio.subprocess.Process | None,
         video: Path,
     ) -> None:
-        """Closes the video and saves how the recording ended; one that won't play is never
-        published (`playable`)."""
         if process is not None:
             await _finish_encoder(process)
         record["ended_at"] = time.time()
@@ -193,7 +180,6 @@ class Teaching:
         self._save(identity, record)
 
     async def _follow(self, request: TeachingRequest, record: dict[str, Any]) -> None:
-        """The user still holds the screen; the page each tab is on, logged as it changes."""
         async with self._browsers.select(request.task_id, create=False) as owner:
             self._browsers.leases.validate(request.task_id, request.epoch)
             if owner.control.holder != "rep" or owner.control.epoch != record["control_epoch"]:
@@ -209,8 +195,6 @@ class Teaching:
         self._save(request.id, record)
 
     def _publish(self, identity: str, record: dict[str, Any]) -> None:
-        """Puts a finished recording and its session file in the home folder's teach-sessions,
-        where Atlas's learning turn reads it."""
         video = self._folder(identity) / VIDEO
         if (
             record.get("session")
@@ -251,9 +235,7 @@ class Teaching:
     def status(self, request: TeachingRequest) -> TeachingCapture:
         """Retained status never allocates a display or restarts observation."""
         record = self._read(request.id, request.task_id)
-        if record["status"] == "recording" and request.id not in self._jobs:
-            # Its recorder ended without saving how (`_wrap_up` failed); the user still holds
-            # the task, as after Stop, until their Hand back.
+        if self._recorder_died(request.id, record):
             record.update(
                 status="captured",
                 partial=True,
@@ -291,10 +273,8 @@ class Teaching:
         return self.status(request)
 
     async def delete(self, request: TeachingRequest, *, give_back: bool = False) -> None:
-        """Idempotently stop the encoder before removing the recording, published or not. The
-        user's Discard leaves the task with whoever holds it; `give_back`
-        (the engine's restart dropping one it cut off) gives back one still recording
-        (`_give_back`)."""
+        """Idempotently stop the encoder before removing the recording, published or not; with
+        `give_back`, a task still recording goes back to Atlas."""
         try:
             self._read(request.id, request.task_id)
         except NoSuchFile:
@@ -334,23 +314,26 @@ class Teaching:
             if json.loads(path.read_text())["status"] == "recording":
                 await self._discard(path.parent, STOPPED, give_back=True)
 
-    async def _stop_recorder(self, folder: Path) -> None:
+    def _recorder_died(self, identity: str, record: dict[str, Any]) -> bool:
+        """Still marked recording with no recorder: one that ended without saving how
+        (`_wrap_up` failed). Settled as it is read, since that happens while the service runs."""
+        return record["status"] == "recording" and identity not in self._jobs
+
+    async def _stop_recorder(self, folder: Path) -> bool:
+        """Whether it was still recording, read before the recorder's own wrap-up saves it as
+        captured."""
+        recording = json.loads((folder / "state.json").read_text())["status"] == "recording"
         if identity := next((i for i in self._jobs if self._folder(i) == folder), None):
             job = self._jobs[identity]
             job.cancel()
             await asyncio.gather(job, return_exceptions=True)
+        return recording
 
     async def _discard(self, folder: Path, detail: str | None = None, *, give_back: bool) -> None:
-        """Stops the recorder, then `_discarded`, giving the task back only for one still
-        recording; whether it was is read before the recorder's own wrap-up saves it as
-        captured."""
-        unfinished = json.loads((folder / "state.json").read_text())["status"] == "recording"
-        await self._stop_recorder(folder)
+        unfinished = await self._stop_recorder(folder)
         self._discarded(folder, detail, give_back=give_back and unfinished)
 
     def _discarded(self, folder: Path, detail: str | None, *, give_back: bool) -> None:
-        """Removes the demonstration's recording, published or not, and marks it `cancelled`;
-        with `give_back`, the task goes back to Atlas (`_give_back`)."""
         path = folder / "state.json"
         record = json.loads(path.read_text())
         for member in folder.iterdir():
@@ -365,17 +348,8 @@ class Teaching:
             record.update(partial=True, detail=detail)
         _write(path, record)
         if give_back:
-            self._give_back(record)
-
-    def _give_back(self, record: dict[str, Any]) -> None:
-        """Atlas takes back the task an unfinished demonstration gave the user, unless control
-        switched since its start: the user then holds it by their own Take over, which only their
-        Hand back ends. Take over ends a recording before it switches, and Atlas holding the task
-        never inputs while the user holds it, so this needs no wait for input to drain."""
-        control = self._browsers.control(record["task_id"])
-        held_since_start = control.epoch == record.get("control_epoch")
-        if control.holder == "rep" and held_since_start:  # allow-word: rep - the service's word
-            control.hand_back()
+            control = self._browsers.control(record["task_id"])
+            control.hand_back_if_unchanged(record.get("control_epoch"))
 
 
 def how_it_ended(deadline: float, now: float) -> dict[str, Any]:
@@ -420,7 +394,6 @@ async def _finish_encoder(process: asyncio.subprocess.Process) -> None:
 
 
 def _latest(pages: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Each tab's newest logged page."""
     newest: dict[int, dict[str, Any]] = {}
     for page in pages:
         newest[page["tab"]] = page

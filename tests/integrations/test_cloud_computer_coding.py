@@ -1,6 +1,5 @@
-"""The engine starts, reads, follows up and cancels a coding job on the cloud computer through the
-service's coding routes, held to the wire the service publishes (`tests/conftest.py` fails a test
-whose exchange the service would refuse or never answer)."""
+"""The engine starts, reads, follows up and cancels a coding job through the cloud computer's
+coding routes."""
 
 import pytest
 

@@ -1,7 +1,4 @@
-// Builder C, A-R18 and S-7 (audit/FIX-SPEC-AREAS.md, audit/RULINGS-AREAS.md): whenever Atlas is
-// stopped, Home's order under the box is Stopping Atlas, then Today; with no stop, Today stays
-// first. Stopping Atlas draws three rows at most before Today, then `All N` at
-// its label. First run is unchanged: neither is shown.
+// Whenever Atlas is stopped, Home's order under the box is Stopping Atlas, then Today.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -15,7 +12,6 @@ const EMAIL = (() => {
   return email;
 })();
 
-/** `count` cards that failed with nothing gone: each stops Atlas, so Home shows it. */
 function stuckCards(engine: FakeEngine, count: number) {
   for (let i = 0; i < count; i++) {
     const card = {
@@ -31,12 +27,10 @@ function stuckCards(engine: FakeEngine, count: number) {
   }
 }
 
-/** Seven things in Today's output: unread reports Atlas wrote this morning. */
 function sevenToday(engine: FakeEngine) {
   for (let i = 0; i < 7; i++) report(engine, `Report ${i}.md`, `routine-${i}`, 5 + i);
 }
 
-/** Whether `a` comes before `b` in the document. */
 const before = (a: Element, b: Element) =>
   (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
@@ -64,7 +58,6 @@ describe("Home's order under the box", () => {
     const today = await output();
     await within(today).findByRole("button", { name: /^Report 0/ });
     expect(screen.queryByRole("region", { name: "Stopping Atlas" })).toBeNull();
-    // Today is the first section under the box.
     const sections = [...screen.getByRole("main").querySelectorAll("section[aria-labelledby]")];
     expect(sections[0]).toBe(today);
   });
@@ -76,7 +69,6 @@ describe("Home's order under the box", () => {
     await openMainWindow({ engine });
     const stopping = await screen.findByRole("region", { name: "Stopping Atlas" });
     await within(stopping).findAllByRole("button", { name: /^Email to sam/ });
-    // Rows and the open card together: three of the five, never a fourth.
     const drawn = stopping.querySelectorAll("[data-need-row], [data-need]");
     expect(drawn).toHaveLength(3);
     expect(within(stopping).getByRole("button", { name: /^All 5/ })).toBeInTheDocument();

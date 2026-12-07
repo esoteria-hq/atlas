@@ -1,8 +1,5 @@
-"""Atlas's Docker image in CI: a pull request that touches it builds it on each chip's own GitHub
-machine and starts it once, and never logs in or pushes; only a published release on main
-publishes it, both chips under one name at ghcr.io/esoteria-hq/atlas, and only the engine's own
-`v<version>` release, never a desktop release's `desktop-v<version>`; only the jobs that push may
-write packages. The Dockerfile pins each base by digest and runs Atlas as a user of its own."""
+"""Atlas's Docker image in CI: a pull request builds it and never pushes; only the engine's own
+release on main publishes it."""
 
 import re
 import subprocess
@@ -116,7 +113,6 @@ def test_a_release_pushes_nothing_until_its_tag_is_on_main_and_its_image_has_sta
 
 
 def _runs_for(tag: str) -> bool:
-    """Whether the release job starts for a release tagged `tag`: its `if`, as Actions reads it."""
     condition = workflow(RELEASES)["jobs"]["build"].get("if")
     if condition is None:
         return True
@@ -126,7 +122,6 @@ def _runs_for(tag: str) -> bool:
 
 
 def _checked(tag: str, tmp_path: Path) -> subprocess.CompletedProcess[str]:
-    """The release's tag check run on a checkout of engine 0.1.10 that is on main."""
     [check] = [
         s for s in steps(workflow(RELEASES)["jobs"]["build"]) if "--is-ancestor" in s.get("run", "")
     ]
@@ -185,8 +180,7 @@ def test_the_dockerfile_pins_each_base_by_digest_and_runs_atlas_as_its_own_user(
 
 
 def test_the_guide_mounts_documents_where_the_image_reads_them_outside_its_volume() -> None:
-    # A mount inside the volume makes Docker create the folders above it as root, and the profile
-    # becomes one the image's user can't write (paths.mounted_documents reads ATLAS_DOCUMENTS).
+    # A mount inside the volume makes Docker create the folders above it as root.
     dockerfile = (ROOT / "Dockerfile").read_text()
     [atlas_home] = re.findall(r"\bATLAS_HOME=(\S+)", dockerfile)
     [documents] = re.findall(r"\bATLAS_DOCUMENTS=(\S+)", dockerfile)

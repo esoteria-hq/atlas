@@ -1,21 +1,17 @@
-"""News of the run's coding jobs, worded for the model: how each ended, with its branch, the
-commits it made, its pull request (or why nothing was pushed), where its full transcript was
-written, the screenshots and recordings its summary names and its coding agent's summary.
-Taken once (`store.coding_jobs`), on the newest tool result while the run works or in the Task
-note of the run woken to hear it, as a background command's news is (`command_news`)."""
+"""News of the run's coding jobs, worded for the model: how each ended, with its branch, the commits
+it made, its pull request (or why nothing was pushed), where its full transcript was written, the
+screenshots and recordings its summary names and its coding agent's summary."""
 
 import sqlite3
 
 from atlas import files_computer
-from atlas.coding_agent_kinds import AGENT_NAMES, MAC
+from atlas.coding_agent_kinds import MAC
 from atlas.coding_job_results import Result
 from atlas.store import coding_jobs, tasks
 from atlas.store.coding_jobs import Job
 from atlas.text_security import redact
 from atlas.tools.registry import SEND_TO_USER
 
-# The request in the Task note of a run woken by its coding job's end, which owes no
-# reply.
 WOKEN = (
     "[Atlas note, not from the user] A coding job has ended, above. Pick the work back up: review "
     "the result, then either keep going or wrap up (a job the user stopped ends that work). If "
@@ -25,17 +21,13 @@ WOKEN = (
     "irrelevant, already handled, or a duplicate, and the user was not waiting on it, just stay "
     f"silent and end the turn with no {SEND_TO_USER} rather than narrating it."
 )
-# The most jobs the Task note names, newest first; `CodingAgent` list finds the rest.
 NAMED_IN_THE_NOTE = 20
-# The most commits named one by one.
 _COMMITS_NAMED = 10
-# Runs in a row no chat started before the run is told it may be running away.
 RUNAWAY = 20
 RUNAWAY_NOTICE = (
     " Runaway notice: this job has now run {runs} times in a row with nobody in a chat starting"
     " any of them. Don't send it more work on your own; tell the user and let them decide."
 )
-# Who started a job's run, by its session's source.
 _STARTERS: dict[str, str] = {
     "chat": "a chat with the user",
     "compose": "Compose",
@@ -43,13 +35,10 @@ _STARTERS: dict[str, str] = {
     "event": "a Wake-up",
     "round": "the hourly Round",
 }
-# What the run does with a question the coding agent ended its turn on (round-2 decision 4).
 _ASKS = (
     "\nIt ended its turn asking the user: {question}\nAsk the user with a question card"
     " (SendToUser widget) in their words, then send their answer to this job with reply."
 )
-# A Mac job's push that took commits of the user's own the remote didn't have yet: its Work branch
-# started on top of them. Information for the user, never a refusal.
 _USERS_COMMITS = (
     "\nAtlas's push also took {count} of the user's own commits that weren't on the remote yet: the"
     " Work branch started on top of them."
@@ -62,16 +51,12 @@ _ATLAS_PUSHES = (
     " sign-in, so a push it tried itself fails, which says nothing of the remote."
 )
 
-# Every end told: the message that tells the user lists the job, so its card shows whenever the
-# job is named, its result included.
 _LIST_IT = (
     "\nIf you tell the user about it, list its job_id in SendToUser coding_jobs, so its card shows"
     " under your words."
 )
 
 
-# Each Task note of a chat with coding jobs names them, so the ids SendToUser coding_jobs takes are
-# at hand whenever the user asks about one, not only at its launch and end.
 _CHATS_JOBS = (
     "<coding_jobs>\nThis chat's coding jobs; list one in SendToUser coding_jobs whenever you talk"
     " about it, so its card shows:"
@@ -81,7 +66,7 @@ _CHATS_JOBS = (
 def in_the_chat(connection: sqlite3.Connection, session_id: str) -> str:
     """The chat's coding jobs (launched or watched in it) that aren't archived, the newest
     `NAMED_IN_THE_NOTE`, one line each with its id, title and state, for its Task note; "" for a
-    chat with none. Archiving leaves a job out of lists."""
+    chat with none."""
     listed = [job for job in coding_jobs.in_the_chat(connection, session_id) if not job.archived_at]
     if not listed:
         return ""
@@ -93,25 +78,19 @@ def in_the_chat(connection: sqlite3.Connection, session_id: str) -> str:
 
 
 def take(connection: sqlite3.Connection, task_id: str) -> list[str]:
-    """One line for each coding job whose end the task's run hasn't been told, and for each job
-    its chat watches whose run ended untold, now counted as told. In the transaction that writes
-    them into the conversation."""
+    """One line for each coding job whose end the task's run hasn't been told, and for each job its
+    chat watches whose run ended untold, now counted as told."""
     own = coding_jobs.take_news(connection, task_id)
     task = tasks.find(connection, task_id)
     watched = coding_jobs.take_watched(connection, task.session_id) if task else []
     return [
-        f"{coding_jobs.NEWS_LEAD}{job.title}” {coding_jobs.news_names(job.job_id)}"
-        f" {AGENT_NAMES.get(job.agent, job.agent)})"
-        f" {_ended(job, job.result, watched=job in watched)}{_LIST_IT}]"
+        coding_jobs.news_line(job, _ended(job, job.result, watched=job in watched) + _LIST_IT)
         for job in [*own, *watched]
         if job.result is not None
     ]
 
 
 def _started_by(job: Job, *, watched: bool) -> str:
-    """Who started the run that ended (a run you did not start is not
-    the answer to your last reply), and the runaway notice after `RUNAWAY` runs in a row nobody
-    watched."""
     said = ""
     if watched:
         by = _STARTERS.get(job.run_by or "", "Atlas's own work")
@@ -147,9 +126,9 @@ def _ended(job: Job, result: Result, *, watched: bool = False) -> str:
     if job.place == MAC and (result.pr_url or result.not_pushed):
         said += _ATLAS_PUSHES
     if result.transcript and job.place == MAC:
-        said += f"\nTranscript: {result.transcript}" + files_computer.coding_said(
-            " on the user's Mac (JSONL, the coding agent's own events, one a line; its final"
-            " report is near the end)."
+        said += (
+            f"\nTranscript: {result.transcript} on the user's {files_computer.coding_computer()}"
+            " (JSONL, the coding agent's own events, one a line; its final report is near the end)."
         )
     elif result.transcript:
         said += (
@@ -161,7 +140,7 @@ def _ended(job: Job, result: Result, *, watched: bool = False) -> str:
         said += f"\nChanges: +{counted.added} −{counted.removed}, {counted.files} files."
     if result.artifacts:
         where = (
-            files_computer.coding_said("the user's Mac")
+            f"the user's {files_computer.coding_computer()}"
             if job.place == MAC
             else "the cloud computer"
         )

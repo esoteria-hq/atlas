@@ -1,8 +1,8 @@
 """What a Finance card shows of each Xero change (`xero_actions`): the record as its guard read it
 now (the contacts already named so, the contact an invoice is for, the invoice to email) in a few
-words and labelled lines, the change, the money involved and what the rep should know before
-approving; and what the rep is told once Xero made it. Xero's amounts arrive as Atlas's money
-(`xero.in_money`); the rep's arguments give theirs as `{amount_minor, currency}`."""
+words and labelled lines, the change, the money involved and what the user should know before
+approving; and what the user is told once Xero made it. Xero's amounts arrive as Atlas's money
+(`xero.in_money`); the user's arguments give theirs as `{amount_minor, currency}`."""
 
 import re
 from datetime import UTC, datetime
@@ -170,7 +170,6 @@ def _shown(amount: object) -> str:
 
 
 def _sum(amounts: list[Json]) -> Json | None:
-    """The amounts' total, when they share one currency; None otherwise."""
     currencies = {str(a["currency"]) for a in amounts}
     if len(currencies) != 1:
         return None

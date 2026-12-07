@@ -1,6 +1,6 @@
-"""A held card's keys as the engine names them (.scratch/card-parity/issues/04-chat-keys.md,
-05-paused-by-your-rule.md): Allow once only beside Always allow, else Allow; and a card the
-user's own Ask first rule paused offers no Always allow, refused if pressed anyway."""
+"""A held card's keys as the engine names them: Allow once only beside Always allow, else Allow;
+and a card the user's own Ask first rule paused offers no Always allow, refused if pressed
+anyway."""
 
 import sqlite3
 from collections.abc import Iterator
@@ -29,8 +29,6 @@ def database() -> Iterator[sqlite3.Connection]:
 
 
 def _note(database: sqlite3.Connection) -> Card:
-    """A note addition on the user's Mac, held by its Needs approval level: clear of the floor,
-    so Always allow may carry such additions out from then on."""
     return approvals.create_card(
         database,
         session_id="session-1",
@@ -70,7 +68,6 @@ def _reviewed(database: sqlite3.Connection, rule: str | None) -> Card:
 
 
 def _paused(database: sqlite3.Connection, card: Card, verdict: dict[str, Any]) -> None:
-    """`card` kept for the user by a block carrying `verdict`."""
     block = auto_review_blocks.record(
         database,
         session_id="session-1",
@@ -126,7 +123,6 @@ def test_a_card_the_users_ask_first_rule_paused_offers_no_always_allow(
 
 
 def _crm_change(database: sqlite3.Connection) -> Card:
-    """A CRM change in the user's connected HubSpot, held by its Needs approval level."""
     hubspot = save_connection(
         database, provider="hubspot", address="maya@acme.com", name="Maya", scopes=(), now=0
     )
@@ -165,7 +161,6 @@ def test_a_card_a_block_kept_without_the_users_rule_still_offers_always_allow(
 
 
 def _held_by_review(database: sqlite3.Connection, tool: str, arguments: dict[str, Any]) -> Card:
-    """An Auto Review card holding a call of `tool` with `arguments`."""
     return approvals.create_card(
         database,
         session_id="session-1",
@@ -208,7 +203,6 @@ def test_an_auto_review_card_holding_a_delete_on_the_cloud_computer_says_no_risk
 def test_an_auto_review_card_holding_a_file_moved_to_the_trash_has_no_risk_line(
     database: sqlite3.Connection,
 ) -> None:
-    """The Trash gives it back, so it isn't a change that can't be undone."""
     card = _held_by_review(
         database, "mac_file_change", {"action": "trash", "path": "~/Documents/Acme.pdf"}
     )
@@ -268,7 +262,6 @@ def test_a_card_asking_to_use_an_app_on_the_mac_has_no_risk_line(
 
 
 def _share(database: sqlite3.Connection) -> Card:
-    """Atlas's card to share a file it made with Dana: an access change, which the floor keeps."""
     return approvals.create_card(
         database,
         session_id="session-1",

@@ -1,7 +1,5 @@
 """What each approval card is worth: Atlas's figure, kept as it was worked out when the card was
-proposed (`worth`), and the rep's own figure for it (approval.value), kept beside it. The rep's
-replaces Atlas's wherever a card's worth is read (`worth_of_cards`, the month's tally in
-`month_worth`); forgetting it brings Atlas's back. A card with neither is an answer."""
+proposed, and the user's own figure for it, kept beside it."""
 
 import sqlite3
 from datetime import UTC
@@ -15,7 +13,7 @@ _COLUMNS = "card_id, said_by, deal_id, amount_cents, currency, book, basis, how,
 
 def shown_figure_condition(row: str) -> str:
     """The SQL test that `row`, a card_worth row's name in a query, is its card's one figure as it
-    reads: the rep's when they gave one, else Atlas's."""
+    reads: the user's when they gave one, else Atlas's."""
     return (
         f"({row}.said_by = 'rep' OR NOT EXISTS (SELECT 1 FROM card_worth said"
         f" WHERE said.card_id = {row}.card_id AND said.said_by = 'rep'))"
@@ -44,13 +42,12 @@ def keep(database: sqlite3.Connection, card_id: str, worth: Worth, *, now: float
 
 
 def forget_reps(database: sqlite3.Connection, card_id: str) -> None:
-    """Forget the rep's own figure for the card: Atlas's, if it kept one, is the card's again."""
+    """Forget the user's own figure for the card: Atlas's, if it kept one, is the card's again."""
     with transaction(database):
         database.execute("DELETE FROM card_worth WHERE card_id = ? AND said_by = 'rep'", (card_id,))
 
 
 def said_on(database: sqlite3.Connection, deal_id: str, amount_cents: int) -> list[str]:
-    """The cards the user gave this figure on this deal, by id."""
     rows = database.execute(
         "SELECT card_id FROM card_worth WHERE said_by = 'rep' AND deal_id = ? AND amount_cents = ?"
         " ORDER BY card_id",
@@ -60,7 +57,7 @@ def said_on(database: sqlite3.Connection, deal_id: str, amount_cents: int) -> li
 
 
 def atlas_figure(database: sqlite3.Connection, card_id: str) -> Worth | None:
-    """Atlas's own figure for the card, whatever the rep said."""
+    """Atlas's own figure for the card, whatever the user said."""
     row = database.execute(
         f"SELECT {_COLUMNS} FROM card_worth WHERE card_id = ? AND said_by = 'atlas'", (card_id,)
     ).fetchone()
@@ -68,7 +65,7 @@ def atlas_figure(database: sqlite3.Connection, card_id: str) -> Worth | None:
 
 
 def worth_of_cards(database: sqlite3.Connection, card_ids: list[str]) -> dict[str, Worth]:
-    """The worth of each of these cards that has one, by card id: the rep's figure where they
+    """The worth of each of these cards that has one, by card id: the user's figure where they
     gave one, else Atlas's."""
     placeholders = ", ".join("?" for _ in card_ids)
     rows = database.execute(
@@ -81,9 +78,8 @@ def worth_of_cards(database: sqlite3.Connection, card_ids: list[str]) -> dict[st
 
 def worth_of_work(database: sqlite3.Connection, task_id: str) -> Worth | None:
     """What an Atlas card's work is worth, from the Rolodex, never the model: the open deal the
-    first approval card it prepared reaches, else the largest open deal of someone on the app item
-    it is about or the meeting a brief is for; None when it reaches no open deal. Only its
-    approval cards count toward the month, each once it goes out."""
+    first approval card it prepared reaches, else the largest open deal of someone it is about;
+    None when it reaches no open deal."""
     from atlas import config
     from atlas.store import app_items, execution_cards, worth
 
@@ -101,7 +97,6 @@ def worth_of_work(database: sqlite3.Connection, task_id: str) -> Worth | None:
 
 
 def _on_the_meeting(database: sqlite3.Connection, task_id: str) -> list[str]:
-    """Who is on the meeting a brief's work is for: its invite's attendees; none for other work."""
     from atlas.store import meetings
 
     row = database.execute(

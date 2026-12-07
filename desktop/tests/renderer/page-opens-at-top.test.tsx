@@ -1,9 +1,4 @@
-// A page you open starts at its top, with its title in view; a page you come back to returns to
-// where you left it (R1 to R7, FABLE-CRITERIA item 3). The
-// window has one `main` for every page, so before this rule a page opened from a scrolled page
-// arrived at that page's scroll, cut to its own height (Sales after Connectors at 840x560: 790.5,
-// its title at -774.5). The fake main below cuts its scroll to the drawn page's height as a
-// browser does, so a test sees the scroll a person would.
+// A page you open starts at its top, with its title in view.
 import { useStore } from "@nanostores/react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { atom, type WritableAtom } from "nanostores";
@@ -23,26 +18,18 @@ import { ROW_CLEAR_PX } from "../../src/renderer/lib/scroll-into-view";
 import { useStartingScroll } from "../../src/renderer/lib/starting-scroll";
 import { nextFrame } from "../../src/renderer/lib/timers";
 
-/** The pane main shows at 840x560. */
 const SEEN = 495;
 const HEAD = 40;
 const box = (top: number, height: number) =>
   ({ top, bottom: top + height, height, left: 0, right: 800, width: 800, x: 0, y: top }) as DOMRect;
 
-/** Where each of the Rolodex's rows sits in its content, px from its top. */
 const ROW_AT: Record<string, number> = { "Ana Ruiz": 470, "Nina Patel": 520 };
 
-/** What each test's pages do as they arrive, set before the walk. */
 const world = {
-  /** Where the Calendar's open meeting sits in its content, px from its top. */
   headAt: 300,
-  /** The scroll main stood at when the arriving page's first layout ran. */
   firstLayout: [] as number[],
-  /** Heights the arriving page draws, in turn, one per `grow()`. */
   heights: [] as number[],
-  /** A page that sets its own scroll as it arrives (R3). */
   own: null as null | ((main: HTMLElement) => void),
-  /** A Rolodex row no longer listed (the person forgotten while their page was open). */
   gone: null as string | null,
 };
 let grow: () => void = () => undefined;
@@ -64,7 +51,6 @@ function Sheet({
   );
 }
 
-/** A page that draws a frame of each height in `world.heights`, one more each `grow()`. */
 function Growing({ title }: { title: string }) {
   const [at, setAt] = useState(0);
   useLayoutEffect(() => {
@@ -75,7 +61,6 @@ function Growing({ title }: { title: string }) {
   );
 }
 
-/** Notes main's scroll at the arriving page's first layout: what its first paint would show. */
 function Arriving({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const main = document.querySelector("main");
@@ -129,7 +114,6 @@ const PAGES: Partial<Record<Section, () => ReactNode>> = {
   trail: () => <Sheet title="What Atlas did" height={1400} />,
 };
 
-/** As Shell draws it: first in main, ahead of the page. */
 function StartingScroll({ main, visit }: { main: RefObject<HTMLElement | null>; visit: number }) {
   useStartingScroll(main, visit);
   return null;
@@ -152,12 +136,9 @@ function Window({ $nav }: { $nav: WritableAtom<NavState> }) {
   );
 }
 
-/** Lays main out as a browser does: its scroll is cut to the drawn page's height, and the open
- * meeting's head stands where the scroll puts it. */
 function layOut() {
   const main = screen.getByRole("main");
   let scroll = 0;
-  // The drawn page's height, or further down where an element placed absolutely in main ends.
   const height = () =>
     Math.max(
       Number(main.querySelector<HTMLElement>("[data-height]")?.dataset.height ?? SEEN),
@@ -226,7 +207,7 @@ afterEach(() => {
   delete document.documentElement.dataset.keyboard;
 });
 
-describe("a page you open starts at its top (R1, R2)", () => {
+describe("a page you open starts at its top", () => {
   it("opened by a rail key from a page scrolled to its end: scroll 0 before its first paint, before the focus call, and at rest", async () => {
     world.heights = [1316];
     const { page, go } = open("connectors");
@@ -248,8 +229,6 @@ describe("a page you open starts at its top (R1, R2)", () => {
   });
 
   it("a page that draws a waiting frame first is still at its top after its full draw", async () => {
-    // A waiting frame taller than the pane, then the whole page, as Sales first draws 1285 tall
-    // and then 1556 (DIAGNOSE-COMEBACK-ORDER, correction (c)).
     world.heights = [1014, 1316];
     const { page, go } = open("connectors");
     await frames();
@@ -297,9 +276,7 @@ describe("a page you open starts at its top (R1, R2)", () => {
   });
 });
 
-describe("a page you come back to returns to where you left it (R4, R5, R6)", () => {
-  /** Calendar left at 82 for its meeting (opened by pointer: no row noted), the meeting settling
-   * at its own scroll, then back by Command-[ or Escape up the meeting's crumb. */
+describe("a page you come back to returns to where you left it", () => {
   async function meetingWalk(
     walk: { go: (section: Section, id?: string) => void; $nav: WritableAtom<NavState> },
     how: "history" | "crumb",
@@ -379,7 +356,6 @@ describe("a page you come back to returns to where you left it (R4, R5, R6)", ()
     expect(page.scroll()).toBe(700);
   });
 
-  /** The Rolodex left at 40 on Ana Ruiz's row for Nina Patel's page, which is scrolled to 300. */
   async function leaveTheList() {
     const walk = open("rolodex");
     await frames();
@@ -409,7 +385,7 @@ describe("a page you come back to returns to where you left it (R4, R5, R6)", ()
     expect(page.scroll()).toBe(40);
   });
 
-  it("where the place given back is not whole at the scroll left, the least move makes it whole with 12 px clear (R6)", async () => {
+  it("where the place given back is not whole at the scroll left, the least move makes it whole with 12 px clear", async () => {
     world.headAt = 520;
     const walk = open("home");
     walk.go("calendar");
@@ -447,8 +423,6 @@ describe("a page you come back to returns to where you left it (R4, R5, R6)", ()
     page.main.scrollTop = 821;
     go("connectors");
     await frames();
-    // Needs you in the real app at 1280x800: whole at its first layout, 1244 for a moment as it
-    // lays itself out again with a read of the scroll between, then whole.
     world.own = (main) => {
       const sheet = main.querySelector<HTMLElement>("[data-height]");
       if (!sheet) return;
@@ -468,9 +442,8 @@ describe("a page you come back to returns to where you left it (R4, R5, R6)", ()
     page.main.scrollTop = 547;
     go("connectors");
     await frames();
-    // Needs you by Forward in the real app at 1280x800: its first layout 38 px taller above the
-    // rows in view, then settled. A browser keeps the rows in view still as content above them
-    // shrinks, moving the scroll with it, unless the pane's overflow-anchor is none.
+    // A browser keeps the rows in view still as content above them shrinks, unless the pane's
+    // overflow-anchor is none.
     world.own = (main) => {
       if (getComputedStyle(main).getPropertyValue("overflow-anchor") !== "none")
         main.scrollTop -= 38;
@@ -503,7 +476,7 @@ describe("a page you come back to returns to where you left it (R4, R5, R6)", ()
   );
 });
 
-describe("what already sets its own scroll keeps it (R3, R7)", () => {
+describe("what already sets its own scroll keeps it", () => {
   it("a page that scrolls itself as it arrives (a chat holding its end) rests where it put itself", async () => {
     world.heights = [1316];
     world.own = (main) => {
@@ -545,7 +518,7 @@ describe("what already sets its own scroll keeps it (R3, R7)", () => {
     expect(page.scroll()).toBe(450);
   });
 
-  it("the page already open, opened again by its rail key, keeps its scroll (R7: as today)", async () => {
+  it("the page already open, opened again by its rail key, keeps its scroll", async () => {
     const { page, go } = open("connectors");
     await frames();
     page.main.scrollTop = 600;
@@ -554,7 +527,7 @@ describe("what already sets its own scroll keeps it (R3, R7)", () => {
     expect(page.scroll()).toBe(600);
   });
 
-  it("a page whose own scroll call runs after R1's is left alone by later effects", async () => {
+  it("a page whose own scroll call runs after the page's first is left alone by later effects", async () => {
     world.heights = [1316];
     const { page, go } = open("connectors");
     await frames();

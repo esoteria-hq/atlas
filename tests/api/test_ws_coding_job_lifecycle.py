@@ -1,8 +1,4 @@
-"""Every coding job ends once and is heard: a job whose launching turn failed is still followed and
-its end handed to the chat; the card's Stop pressed as the job finishes keeps that end as any read
-of it does, its work pushed and its pull request opened; a job whose end a later turn of the chat
-was handed stays reachable by that chat's follow-ups, dump and work view; and a job's model token
-that lapsed while the job still runs comes back once the engine sees it working again."""
+"""Every coding job ends once and is heard."""
 
 import time
 from datetime import timedelta
@@ -25,7 +21,7 @@ from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_github import FakeGitHub
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, task_note
 from tests.fakes.reviewer import blocked, review
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 type Json = dict[str, Any]
 
@@ -113,8 +109,6 @@ def test_stop_on_the_card_as_the_job_finishes_keeps_its_end_with_its_pull_reques
 
 
 def _allowed_on_its_card(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, str]:
-    """A launch Auto Review held, allowed on its card, so its job runs under a turn that had
-    already answered. The chat's session and the job's id."""
     review(fake_openai, blocked("Nobody asked for this coding job.", None))
     retry = {**LAUNCH, "request_approval": True, "block_reason": "Nobody asked for it."}
     fake_openai.reply(coding_agent(LAUNCH, "first"))
@@ -149,7 +143,6 @@ def test_a_job_handed_to_a_later_turn_takes_that_chats_follow_up_dump_and_work_v
     replied = output(fake_openai, "more")
     assert (replied["job_id"], replied["state"]) == (job_id, "working"), replied
     [sent] = _requests(fake_cloud_computer, "/coding/reply")
-    # The task the cloud computer holds the job for is the one that launched it.
     assert sent["from_task_id"] == launch["task_id"]
     dumped = output(fake_openai, "dump")
     assert dumped["path"] == f"~/coding-jobs/{job_id}.transcript.jsonl", dumped
@@ -173,19 +166,13 @@ def test_a_lapsed_token_comes_back_once_the_engine_sees_its_job_working_again(
     token = launch["model_relay"]["token"]
     fake_openai.reply("Still on it.")
 
-    # The engine can't read the job for 16 minutes: its token lapses meanwhile.
     fake_cloud_computer.down = True
     clock.now += timedelta(minutes=16)
     assert relay_status(browser, token) == 401
 
-    # Read working again, the job's own token works again: nothing else reaches its agent.
     fake_cloud_computer.down = False
-    deadline = time.monotonic() + HANG_GUARD
-    while relay_status(browser, token) != 200:
-        assert time.monotonic() < deadline, "the lapsed token was never renewed"
-        time.sleep(0.2)
+    until(lambda: relay_status(browser, token) == 200)
 
-    # Its end ends the token for good.
     fake_openai.reply("The login fix is done.")
     fake_cloud_computer.finish_coding_job(launch["job_id"], summary="Fixed.")
     rpc.events_until_complete(session_id=session)

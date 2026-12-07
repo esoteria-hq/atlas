@@ -1,12 +1,9 @@
-// The fake engine's Documents methods, as the engine answers them: the list with each one's
-// preview and the user's own today, a document, and marking one read. The documents stay on the
-// engine (`documents`).
+// The fake engine's Documents methods, as the engine answers them, over the engine's `documents`.
 import { dayKeyOf } from "../../src/renderer/lib/time";
 import type { FakeEngine } from "./fake-engine";
 
 type DocumentMethod = "document.get" | "document.list" | "document.read";
 
-/** These methods over `engine.documents`. */
 export function documentHandlers(engine: FakeEngine): Pick<FakeEngine["handlers"], DocumentMethod> {
   return {
     "document.list": (_, { answer }) =>

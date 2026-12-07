@@ -1,4 +1,4 @@
-"""Microsoft's people for the rep (Graph /me/people): contacts, people they work or write with,
+"""Microsoft's people for the user (Graph /me/people): contacts, people they work or write with,
 and their company's directory, by relevance."""
 
 from typing import Any

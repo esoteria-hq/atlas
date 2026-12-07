@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from cloud_computer import private_fill
+from cloud_computer import browser_private_input, private_fill
 from cloud_computer.app import create_app
 from cloud_computer.checkout import CHANGED, LEFT_SITE, NO_FIELDS, UNCHECKED
 from cloud_computer.keys import hash_of
@@ -90,6 +90,21 @@ def test_the_pointer_glides_onto_pay_before_its_click(service: TestClient, pages
     assert int(moves[1]) >= 8
 
 
+def test_a_pointer_that_cant_glide_onto_pay_still_clicks_it(
+    service: TestClient, pages: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def stuck(*_: object) -> None:
+        raise RuntimeError("The pointer couldn't move.")
+
+    monkeypatch.setattr(browser_private_input, "glide_onto", stuck)
+    page = open_checkout(service, f"{pages}/checkout.html")
+    pay = ref_of(page, "Pay $20.00")
+
+    paid = fill_and_pay(service, pay, recorded(service, pay))
+
+    assert paid["outcome"] == "confirmed", paid
+
+
 def test_card_fields_inside_a_same_origin_frame_are_filled(service: TestClient, pages: str) -> None:
     page = open_checkout(service, f"{pages}/checkout-frame.html")
     pay = ref_of(page, "Pay $20.00")
@@ -104,7 +119,6 @@ def test_card_fields_inside_a_same_origin_frame_are_filled(service: TestClient, 
 def test_card_fields_in_a_cross_origin_frame_are_left_to_the_rep(
     service: TestClient, pages: str
 ) -> None:
-    # Reading can inspect this empty frame, but checkout cannot fill cross-origin card fields.
     opened = service.post(
         "/browser/navigate", json={**OWNER, "url": f"{pages}/checkout-cross-origin.html"}
     )
@@ -162,7 +176,6 @@ def test_a_checkout_that_left_its_site_gets_no_card_typed_or_paid(
     pay = ref_of(page, "Pay $20.00")
     digest = recorded(service, pay)
 
-    # The checkout was on another site as payment began, and has loaded this page since.
     def first_look(url: str) -> str:
         return pages.replace("127.0.0.1", "localhost")
 
@@ -214,6 +227,32 @@ def test_a_declined_card_answers_the_sites_words_and_leaves_no_card_on_the_page(
     assert after.status_code == 200, after.json()
 
 
+def test_a_country_list_is_chosen_and_a_two_digit_year_is_typed_short(
+    service: TestClient, pages: str
+) -> None:
+    page = open_checkout(service, f"{pages}/checkout-lists.html")
+    pay = ref_of(page, "Pay $90.00")
+
+    paid = fill_and_pay(service, pay, recorded(service, pay))
+
+    assert paid["outcome"] == "confirmed", paid
+    snapshot = str(paid["page"]["snapshot"])
+    assert "Card ending 4242, expiring 04/31, billed in US." in snapshot
+
+
+def test_a_declined_card_is_cleared_from_its_field_and_any_field_the_page_copied_it_into(
+    service: TestClient, pages: str
+) -> None:
+    page = open_checkout(service, f"{pages}/checkout-lists.html")
+    pay = ref_of(page, "Pay $90.00")
+
+    paid = fill_and_pay(service, pay, recorded(service, pay), DECLINED)
+
+    assert paid["outcome"] == "declined", paid
+    snapshot = str(service.post("/browser/snapshot", json=OWNER).json()["snapshot"])
+    assert "Card 0 long, again 0 long, email dana@acme.com" in snapshot
+
+
 def test_a_page_still_holding_a_privately_typed_code_comes_back_without_a_picture(
     service: TestClient, pages: str
 ) -> None:
@@ -236,7 +275,6 @@ def test_the_card_is_in_no_log_answer_evidence_or_file(
     pages: str, data_dir: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.DEBUG)
-    # Logging every protocol frame slows Chrome's answers past the tests' usual patience.
     app = create_app(data_dir=data_dir, key_hash=hash_of(KEY), headless=True, give_up_after=20)
     with TestClient(app, headers={"Authorization": f"Bearer {KEY}"}) as service:
         answers = _pay_at_every_checkout(service, pages)
@@ -252,13 +290,10 @@ def test_the_card_is_in_no_log_answer_evidence_or_file(
     for text in [*answers, *logged, *files]:
         for number in ("4242424242424242", "4000000000000002", "4242-not-a-card"):
             assert re.search("[ -]?".join(number), text) is None, text[:500]
-        # A synthetic four-digit code can prefix an opaque hexadecimal Chrome session ID.
-        # Match complete values; the full card-number checks above still scan every character.
         assert re.search(rf"(?<![\w#\[]){CVC}(?![\w\]])", text) is None, text[:500]
 
 
 def _pay_at_every_checkout(service: TestClient, pages: str) -> list[str]:
-    """Every answer of paying at each test checkout, and of reading it afterwards."""
     answers: list[str] = []
     for url, card in [
         ("checkout.html", CARD),

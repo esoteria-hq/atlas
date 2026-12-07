@@ -1,8 +1,5 @@
-// Forget on What Atlas knows (docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md):
-// a line's words taken out of everywhere Atlas keeps them, History and the Rolodex included, with
-// no Undo, so Forget first says plainly what it keeps (a "don't relearn" marker) and asks again;
-// "Forgotten" only once Atlas checked every store, else where the words still are. Don't relearn
-// lists the markers, each with Remove, after which Atlas may learn that topic again.
+// Forget on What Atlas knows: a line's words taken out of everywhere Atlas keeps them
+// (docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md).
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { MEMORY_KEY, type PointKind, type ShownLine, useMemoryMarkers } from "../../api/memory";
@@ -14,7 +11,7 @@ import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
 import { LINE, LINES, OFF, SectionHead, THIRD } from "./memory-parts";
 
-/** The overview's kinds whose lines are in USER.md or MEMORY.md, which Forget reaches. */
+/** The overview's kinds whose lines live in USER.md or MEMORY.md, which Forget reaches. */
 export const FORGETTABLE: ReadonlySet<PointKind> = new Set<PointKind>([
   "about",
   "context",
@@ -26,8 +23,6 @@ export const FORGETTABLE: ReadonlySet<PointKind> = new Set<PointKind>([
 const ASKS =
   "Forget this everywhere, history and the Rolodex included? There's no Undo. Atlas keeps only a short marker of the topic so it isn't learned again.";
 
-/** Forget, then the ask that says what it keeps, then the words forgotten everywhere: named by
- * the line's stored words, labelled by the words the page shows. */
 export function ForgetLine({
   line: { text, shown },
   disabled,
@@ -89,8 +84,6 @@ export function ForgetLine({
   );
 }
 
-/** Don't relearn: what the user had Atlas forget, as its markers, each with Remove; nothing when
- * there are none. */
 export function DontRelearn() {
   const sources = useSources();
   const queries = useQueryClient();

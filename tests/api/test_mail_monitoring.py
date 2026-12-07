@@ -1,6 +1,5 @@
 """A schedule that watches a mailbox asks it, by code, whether mail from whom it watches came in
-since its last run, before waking the model: nothing new finishes quiet with no model call, as a
-watched page or feed does; new mail wakes the run with what came."""
+since its last run, before waking the model."""
 
 from fastapi.testclient import TestClient
 
@@ -60,7 +59,6 @@ def test_a_mailbox_watch_wakes_the_model_only_for_new_mail_from_whom_it_watches(
 
 
 def _watching(rpc: Rpc, connection: str, sent_by: list[str]) -> str:
-    """A schedule watching the mailbox for mail from `sent_by`; its id."""
     return rpc.call(
         "routine.save",
         {
@@ -94,7 +92,6 @@ def test_the_users_own_reply_in_a_watched_thread_wakes_nothing_but_the_senders_n
     )
     _run(rpc, routine_id)
 
-    # The user's reply, as Atlas's send from their mailbox is too.
     mailbox.add(
         Mail(
             "t-1",

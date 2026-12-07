@@ -1,6 +1,5 @@
 """The compose-reads-connection eval: its scorer on worked examples, and each case driven through
-the eval's engine on the fake OpenAI, so the case's app is connected, the press names it, and a
-read of it reaches the fake's exact figure."""
+the eval's engine on the fake OpenAI."""
 
 import importlib.util
 import json
@@ -26,8 +25,6 @@ DEAL_UPDATE = (
     "crm_deals__patch-/crm/objects/2026-09/0-3/{dealId}_/crm/objects/2026-09-beta/{objectType}/"
     "{objectId}"
 )
-# Each case's reads of its connection, as a model would call one: HubSpot's deal found by name,
-# or read by the id its page shows; Stripe's open invoices of the customer.
 READS = [
     (
         "hubspot",
@@ -84,7 +81,6 @@ FAILED = json.dumps({"error": "HubSpot isn't answering."})
 
 
 def _step(name: str, arguments: Json, output: str = FOUND, status: str = "completed") -> Json:
-    """A step as the run's record keeps it (`evals.engine.recorded_steps`)."""
     payload = {"name": name, "arguments": arguments, "status": status, "output": output}
     return {"type": "tool.start", "payload": payload}
 
@@ -99,9 +95,7 @@ def test_a_press_passes_only_when_it_read_the_apps_connection_and_gave_the_exact
     passed = connection_verdict("hubspot", "4213", _press("It's $4,213.", read))
     assert passed.passed
     assert passed.reads == [f"RunAppAction {DEAL_SEARCH}"]
-    # Read off the picture: the rounded figure, and no read.
     assert not connection_verdict("hubspot", "4213", _press("About $4.2K.")).passed
-    # Read, but answered as the picture rounds it.
     rounded = connection_verdict("hubspot", "4213", _press("About $4.2K.", read))
     assert (rounded.passed, rounded.exact) == (False, False)
 
@@ -111,11 +105,9 @@ def test_a_press_passes_only_when_it_read_the_apps_connection_and_gave_the_exact
     [
         ("4213", "The deal is $4,213.", True),
         ("4213", "The deal is 4213 USD.", True),
-        # A larger number that only starts with the figure is not it.
         ("4213", "The deal is $4,213,000.", False),
         ("4213", "The deal is $42,130.", False),
         ("4213", "About $4.2K, or 4,21 in the export.", False),
-        # The same value written another way is.
         ("4213.50", "Acme owes $4,213.5.", True),
         ("4213.50", "Acme owes 4213.50 dollars, 2 invoices.", True),
         ("4213.50", "Acme owes $4,213.", False),
@@ -131,12 +123,9 @@ def test_the_figure_counts_by_its_value(figure: str, answer: str, exact: bool) -
 @pytest.mark.parametrize(
     "step",
     [
-        # Another app's read.
         _step("RunAppAction", {"app": "pipedrive", "action": DEAL_SEARCH}),
-        # A read that failed, or never finished.
         _step("RunAppAction", {"app": "hubspot", "action": DEAL_SEARCH}, output=FAILED),
         _step("RunAppAction", {"app": "hubspot", "action": DEAL_READ}, status="started"),
-        # A change, not a read.
         _step("RunAppAction", {"app": "hubspot", "action": DEAL_UPDATE}),
     ],
 )

@@ -1,8 +1,7 @@
-"""A userComputerUse Subagent drives one app on the user's own computer over the device line, with
-the instructions for the user's computer, only from a chat and only while a computer with
+"""A userComputerUse Subagent drives one app on the user's own computer over the device line,
+with the instructions for the user's computer, only from a chat and only while a computer with
 Apps switched on is connected; with Apps switched off there, the computer refuses
-(docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md). The user
-always allows Notes here: asking first is `test_mac_app_permission.py`'s."""
+(docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md)."""
 
 import json
 import time
@@ -449,7 +448,6 @@ def test_an_app_input_is_reviewed_and_allow_once_reaches_no_other(
         _settled(rpc)
 
     assert (clicked["method"], pressed["method"]) == ("apps.click", "apps.key")
-    # The click was reviewed once, its allowed retry not again; the key, another input, was.
     assert [proposed(body)["tool"] for body in reviewed(fake_openai)] == [
         "Task",
         "ClickInComputerApp",
@@ -481,7 +479,6 @@ def test_an_apps_later_steps_go_to_the_computer_that_answered_its_first(
         home.answer(home.next_ask(), {"apps": [{**NOTES, "hidden": False}]})
         home.answer(home.next_ask(), STATE)
         hold.wait_reached()
-        # The user turns to the other Mac before the click: the click still goes to the first.
         work.active()
         work.zoned("UTC")
         hold.release()

@@ -1,8 +1,6 @@
-"""A profile's model calls on the user's own key (`harness.own_model`): they go to the provider the
-user chose with their key and model in place of the server's, through the Responses API for
-OpenAI and the Messages API for Anthropic and OpenRouter; a key the provider refuses is kept as
-refused and said plainly; on the own-key Plan no call goes out on Atlas's key; and a key is
-checked with one free read as it is saved."""
+"""A profile's model calls on the user's own key (`harness.own_model`) go to the provider they
+chose, with their key and model: the Responses API for OpenAI, the Messages API for Anthropic and
+OpenRouter."""
 
 import base64
 import sqlite3
@@ -17,6 +15,7 @@ from atlas.harness import own_model
 from atlas.harness.messages_transport import messages_request
 from atlas.harness.model_errors import YourKeyNeeded
 from atlas.harness.openai_transport import (
+    CallTraced,
     ModelError,
     ModelNotSetUp,
     ModelReply,
@@ -78,6 +77,7 @@ def _request(history: list[Message] | None = None) -> ModelRequest:
         100,
         tools=[{"type": "function", "name": "Calendar", "parameters": {"type": "object"}}],
         cache_scope="chat",
+        runs_own=False,
     )
 
 
@@ -117,6 +117,26 @@ async def test_a_call_goes_to_anthropic_on_the_users_key_and_model_never_the_ser
         {"type": "thinking", "thinking": "Checking the calendar", "signature": "sig-1"}
     ]
     assert fake_openai.requests == []
+
+
+@pytest.mark.parametrize(
+    ("name", "model", "key"),
+    [("anthropic", "claude-sonnet-5-5", CLAUDE_KEY), ("openai", "gpt-6-luna", OPENAI_KEY)],
+)
+async def test_a_call_on_the_users_key_names_the_call_it_traced_first_and_in_its_reply(
+    database: sqlite3.Connection, providers: FakeProviders, name: str, model: str, key: str
+) -> None:
+    users_openai = FakeOpenAI()
+    providers.openai = users_openai
+    model_keys.save(database, name, model, SecretStr(key), now=NOW)
+    providers.reply("Acme.")
+    users_openai.reply("Acme.")
+
+    parts = await _parts(_atlas(FakeOpenAI(), database), _request())
+
+    [(traced,)] = database.execute("SELECT id FROM trace_calls").fetchall()
+    assert parts[0] == CallTraced(traced)
+    assert isinstance(parts[-1], ModelReply) and parts[-1].call_id == traced
 
 
 async def test_openrouter_takes_the_key_as_a_bearer_and_the_model_it_routes_to(
@@ -286,7 +306,6 @@ async def test_on_the_own_key_plan_with_no_key_nothing_goes_out_on_atlass(
 async def test_with_no_gateway_and_no_key_a_call_says_so_and_sizing_one_still_answers(
     database: sqlite3.Connection,
 ) -> None:
-    # Compression sizes every turn on a subscription, which must go on with no key anywhere.
     keyless = OpenAITransport(None, model="deepseek-flash", profile="dana", database=database)
 
     usable = keyless.usable_tokens(1_000, 16_000)

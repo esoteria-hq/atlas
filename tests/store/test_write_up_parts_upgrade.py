@@ -1,6 +1,5 @@
-"""A profile's write-ups read into parts before promises named the user and risks said their
-basis read back in the new shape: the user's own promises as "user", each with no condition, and
-each risk as Atlas's own reading, on the meeting's page and in the meeting's kept wake-up."""
+"""A profile's write-ups read into parts before promises named the user read back in the new
+shape."""
 
 import json
 import shutil
@@ -71,7 +70,6 @@ def test_stored_parts_read_back_with_the_user_named_and_risks_as_atlass_reading(
 
 
 def old_parts(connection: sqlite3.Connection) -> None:
-    """A meeting written up and read into parts the way they were kept before the change."""
     with db.transaction(connection):
         connection.execute(
             "INSERT INTO sessions(id,source,model,started_at,last_activity_at)"

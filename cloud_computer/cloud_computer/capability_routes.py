@@ -84,8 +84,7 @@ def add_computer_routes(
 
 
 def add_file_routes(app: FastAPI, workspaces: Workspaces, storage: Storage) -> None:
-    """Atlas's files in the downloads and work folders (`files.py`), off the event loop; and
-    moving the old folders into the home folder, one move at a time (`moving_in.py`)."""
+    """File and move-in routes: file work runs off the event loop, moves one at a time."""
     moving = asyncio.Lock()
 
     @app.post("/home/move-in")

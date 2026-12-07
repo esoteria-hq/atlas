@@ -90,7 +90,6 @@ def _queued(
     task_id: str | None,
     now: float,
 ) -> str | None:
-    """`task_id`, or, when the queue had no room for the work, the Observation says so."""
     if task_id is None:
         observations.waiting(database, observation, why="the task queue is full", now=now)
     return task_id

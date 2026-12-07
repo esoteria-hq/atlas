@@ -1,7 +1,4 @@
-"""Atomically maintain the outcome document, what each item's Next check keeps of the work
-writing it (`next_check_authority`) and the routines Atlas made for each item, and give the
-first open item work Atlas started itself writes its card (`execution_cards.claim`); withdrawing
-one of an item's live cards is `item_cards`'."""
+"""Atomically maintain an Open item's outcome document, Next check and routines."""
 
 import json
 import sqlite3
@@ -60,11 +57,6 @@ async def invoke(
 
 
 def _on_mail_left_asleep(operation: JsonObject, context: ToolContext) -> str | None:
-    """A refusal for a new item that work Atlas started itself (a Wake-up, a round, a check) rests
-    on mail the Decision model left asleep as no person's
-    (`ambient_decision.left_asleep_unwritten`): twice live, the Wake-up for a watched PR's merge
-    opened an item on the Sentry alert the stop had dropped, though its instructions said not to.
-    The user's own work may open one on anything."""
     if operation.get("action") != "add" or rep_directed(context):
         return None
     refs = cast(list[dict[str, str]], operation.get("source_refs") or [])
@@ -97,8 +89,6 @@ def _invoke(
                 return tool_error("A source event cannot resume paused or stopped monitoring.")
         result = maintain(args, context, rep_directed=rep_directed(context), stopped=left)
         parsed = json.loads(result)
-        # Every item's Next check keeps what the work writing it runs with, however it was made:
-        # first discovery's included.
         if args.get("action") not in {"read", "search", "get"} and isinstance(
             parsed.get("item"), dict
         ):
@@ -109,7 +99,6 @@ def _invoke(
             )
             if item.status == "open" and not rep_directed(context):
                 execution_cards.claim(context.database, context.task.id, item.id)
-                # A new item is this work's too; one the call named, dispatch held before it ran.
                 open_item_runs.touch(
                     context.database, context.task, [item.id], now=context.clock().timestamp()
                 )
@@ -138,7 +127,7 @@ def _stop_routines(
 
 
 def rep_directed(context: ToolContext) -> bool:
-    """Whether the rep is directing this work: their chat or Compose, or their own discussion of a
+    """Whether the user is directing this work: their chat or Compose, or their own discussion of a
     card. Atlas-started work, including a workflow admitted for an event, is not."""
     if context.trigger in {"chat", "compose"}:
         return True
@@ -150,20 +139,12 @@ def rep_directed(context: ToolContext) -> bool:
 
 @dataclass(frozen=True)
 class _Setter:
-    """The work writing an item: its run, whose root's limits, end date and origin the item's
-    Next check keeps, and the time."""
-
     database: sqlite3.Connection
     task: tasks.Task
     now: float
 
 
 def _keep_authority(item: open_items.Item, setter: _Setter) -> None:
-    """The item's Next check keeps what the work writing it runs with
-    (`next_check_authority.keep`): its root's limits (but its own check's), the end date of the
-    goal that work serves (`open_item_scope.ends_at`) and, from the first writer, whose work it
-    finishes. ValueError, changing nothing, for a Next check past that end date, for work of a
-    goal that changed, or for limits too large or holding a credential."""
     database, task = setter.database, setter.task
     root = tasks.root(database, task)
     kept = next_check_authority.of(database, item.id)

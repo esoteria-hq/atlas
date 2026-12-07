@@ -1,10 +1,5 @@
 """The routine block ("This routine"): a routine's definition as each of its runs reads it, once,
-in the context tier of its instructions: its four fields (name, when it runs, what it is for, its
-end date), who set it up (the user; Atlas finishing a request of the user's; Atlas following up
-its own wake-up), its id, by which the run changes or ends it with `UpdateRoutine`, and,
-with a cloud computer, its task folder, where the run updates its document and publishes each
-result (`SearchPublishedFiles` finds it). It names no other tools, no accounts and no changes: a
-run has chat's tools (docs/adr/2026-10-29-routine-runs-get-chats-tools.md)."""
+in the context tier of its instructions (docs/adr/2026-10-29-routine-runs-get-chats-tools.md)."""
 
 import json
 import re
@@ -25,7 +20,6 @@ from atlas.store import (
 
 type Json = dict[str, object]
 
-# The most of a request or a change the block quotes; the run's task note has it whole.
 _QUOTED_CHARS = 300
 
 
@@ -82,8 +76,6 @@ def _set_up_by(
 def _request(
     database: sqlite3.Connection, routine_id: str, continued: tasks.Task | None
 ) -> tuple[str, float]:
-    """The user's request the routine finishes, and when they made it: the continued task's first
-    direction, else the request recorded when the routine was scheduled."""
     if continued is not None:
         root = tasks.root(database, continued)
         directions = task_directions.user_directions(database, root, began_with_theirs=True)
@@ -96,8 +88,6 @@ def _request(
 
 
 def _change_of(task: tasks.Task) -> str:
-    """A wake-up's change as its first message names it, without the label saying whose words
-    they are."""
     kept = [line for line in task.instruction.splitlines() if not line.startswith("[")]
     return " ".join(kept).removeprefix("What changed: ")
 
@@ -122,8 +112,6 @@ def _runs(database: sqlite3.Connection, routine: routines.Routine, zone: ZoneInf
 
 
 def _on_github(trigger: Json) -> str:
-    """When GitHub starts it: its events in its Repository, on its pull request, about its users,
-    on its CI branch."""
     events = ", ".join(str(each) for each in cast(list[object], trigger.get("events") or []))
     where = str(trigger.get("repo"))
     where += f" pull request #{trigger['pr']}" if trigger.get("pr") else ""
@@ -134,8 +122,6 @@ def _on_github(trigger: Json) -> str:
 
 
 def _filtered(trigger: Json) -> str:
-    """The messages an email or Slack routine waits for, by its `sent_by` and `about` filters;
-    "" when it has neither."""
     sent_by = [str(each) for each in cast(list[object], trigger.get("sent_by") or [])]
     about = trigger.get("about")
     if not sent_by and not about:
@@ -146,7 +132,6 @@ def _filtered(trigger: Json) -> str:
 
 
 def _watch(database: sqlite3.Connection, watch: Json) -> str:
-    """A watched page, feed or topic on the web as the block names it."""
     if watch.get("kind") == "page":
         return f"the page {watch.get('url')}"
     if watch.get("kind") == "web":
@@ -161,7 +146,6 @@ def _watch(database: sqlite3.Connection, watch: Json) -> str:
 
 
 def _objects(value: object) -> list[Json]:
-    """The objects of a list of them."""
     if not isinstance(value, list):
         return []
     return [cast(Json, each) for each in cast(list[object], value) if isinstance(each, dict)]

@@ -1,6 +1,4 @@
-"""pages.changed for What Atlas did (and Home's Results, which read the same Trail): a result
-that went names it and nothing more, looking at it marks nothing seen, one that can't be read
-names nothing until it can, and its slower cadence comes round on the engine's clock."""
+"""pages.changed for What Atlas did (and Home's Results, which read the same Trail)."""
 
 from datetime import timedelta
 
@@ -53,7 +51,6 @@ def test_what_atlas_did_that_cant_be_read_names_nothing_until_it_can(
 def test_what_atlas_did_is_looked_at_again_once_the_engines_clock_reaches_its_cadence(
     rpc: Rpc, clock: MovableClock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # An hour, which no test waits out in real time: only moving the clock brings the look.
     monkeypatch.setattr(page_changes, "TRAIL_EVERY", 3600.0)
     assert until(named_since(rpc, "trail"))
     settled(rpc)

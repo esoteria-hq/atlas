@@ -1,8 +1,6 @@
 """Atomic routine occurrence admission, bounded catch-up and nonoverlapping execution, each
 routine on its clock: the user's time zone wherever they are, unless they named another, and at
-its timing (an exact routine's run starts at its time, a flexible one's within its window,
-`schedules.starts_at`). A run reads its routine once (the routine block) and a first message
-built when it starts."""
+its timing (`schedules.starts_at`)."""
 
 import json
 import math
@@ -132,11 +130,9 @@ def enqueue(
 
 def first_message(database: sqlite3.Connection, task: tasks.Task, now: float) -> None:
     """Build a routine run's first message as it starts, once: why it started, the chat it came
-    from (a pointer the run may open, never the chat itself), the change that started it and those
-    that joined it while it waited, what earlier runs recorded as of `now`
-    (saying when that was shortened) and, for a check, the Open item it follows up. A run started
-    again later (a retry, a resumed run) keeps the message it started with. Work no routine
-    admission recorded is left as it is."""
+    from, the change that started it and those that joined it, what earlier runs recorded as of
+    `now` and, for a check, the Open item it follows up. A run started again later keeps the
+    message it started with."""
     start = routines.start_of(database, task.id)
     routine = routines.of_task(database, task.id)
     if start is None or start.built_at is not None or routine is None:
@@ -186,8 +182,6 @@ def _opening(
     now: float | None = None,
     zone: ZoneInfo | None = None,
 ) -> str:
-    """The first message's opening lines; before the run starts (`now` None), only why it was
-    admitted, which the message built at its start replaces."""
     started = f" started at {_at(now, zone)}" if now is not None else " was admitted"
     return f"This run of {routine.name}{started} because {because}." + (
         f"\n{what_changed}" if what_changed else ""
@@ -195,8 +189,6 @@ def _opening(
 
 
 def _came_from(database: sqlite3.Connection, routine_id: str) -> str | None:
-    """Where the routine came from when the user asked for it in a chat: that chat's id, which
-    the run opens with ReadTranscript only when it needs earlier detail."""
     chat = routines.asked_in(database, routine_id)
     if chat is None:
         return None
@@ -207,8 +199,6 @@ def _came_from(database: sqlite3.Connection, routine_id: str) -> str | None:
 
 
 def _attached(changes: list[str]) -> str | None:
-    """The changes that joined the run while it waited to start, as many as fit in
-    `_CHANGE_CHARS`, then how many more there were."""
     if not changes:
         return None
     shown: list[str] = []
@@ -243,7 +233,6 @@ def _because(occurrence: str | None, event: bool) -> str:
         return "a source it watches changed"
     if occurrence is None:
         return "the user pressed Run now"
-    # An occurrence of work Atlas no longer starts, such as the retired 8pm pass's `reconcile:`.
     return "Atlas started it itself"
 
 
@@ -253,8 +242,6 @@ def _what_changed(
     change: str | None,
     now: float,
 ) -> str | None:
-    """The change that started the run: Atlas's own line naming it, or the event's own data,
-    labelled as data."""
     if change is not None:
         return change
     if payload is None:
@@ -270,8 +257,6 @@ def _what_changed(
     )
 
 
-# The most of an event's own data, and of the changes that joined the run, a run's first message
-# carries.
 _CHANGE_CHARS = 12_000
 
 
@@ -280,7 +265,6 @@ def _at(moment: float, zone: ZoneInfo | None) -> str:
 
 
 def _past_its_end(routine: routines.Routine, now: float) -> bool:
-    """Whether the routine's end date has come: no run of it starts from then on."""
     return routine.ends_at is not None and now >= routine.ends_at
 
 
@@ -301,11 +285,6 @@ def _record_run(
     occurrence: str | None,
     memory_scope: str,
 ) -> None:
-    """In the caller's transaction: the run's occurrence and its Atlas card, and the run made
-    ready. Its inherited limits stay the routine's (`inherited_scope`), never task authority,
-    where they would read as the user's words. An Open
-    item check's card belongs to its item, and so does the card of a routine Atlas scheduled for
-    exactly one open item (`open_item_routines`)."""
     check = _is_check(database, routine.id)
     database.execute(
         "INSERT INTO routine_runs VALUES (?,?,?,?,NULL)",
@@ -336,8 +315,6 @@ def _record_run(
         "UPDATE tasks SET status='ready',owner=NULL,lease_until=0 WHERE id=?", (task_id,)
     )
     routine_memory.stage(database, task_id, {})
-    # An Open item's check finishes quietly unless it shows something; a routine's run says
-    # itself whether it is quiet (`UpdateRoutineProgress`, `PublishResultCard`).
     database.execute(
         "UPDATE routine_progress SET quiet=? WHERE task_id=?",
         (check, task_id),
@@ -402,9 +379,6 @@ def tick(agent: Agent, database: sqlite3.Connection, now: float) -> None:
 def _keeping_the_reps_clock(
     database: sqlite3.Connection, routine: routines.Routine, zone: str, now: float
 ) -> routines.Routine:
-    """A routine that follows the rep, its clock moved to `zone` if the rep's moved: the next run
-    at the schedule's next time there, unless it is due already (it runs, then moves on in the new
-    zone). A one-off keeps its moment, as a calendar event does."""
     if not routine.follows_rep or routine.timezone == zone:
         return routine
     next_at = routine.next_at

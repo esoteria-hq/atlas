@@ -7,7 +7,8 @@ from typing import Any
 
 import pytest
 import yaml
-from ci_changes import JOBS, SUITES
+from ci_changes import SUITES
+from ci_jobs import JOBS
 from release import ROOT
 
 # The workflows only a merge candidate runs through ci.yml: each suite, and the native helpers.
@@ -19,7 +20,6 @@ def ci_jobs() -> dict[str, dict[str, Any]]:
 
 
 def gate_passes(results: dict[str, Any], *, event: str = "pull_request") -> bool:
-    """Whether ci's `check` step passes on these `needs` results."""
     steps = ci_jobs()["check"]["steps"]
     script = next(step["run"] for step in steps if step.get("name") == "every job passed")
     done = subprocess.run(
@@ -36,7 +36,6 @@ def gate_passes(results: dict[str, Any], *, event: str = "pull_request") -> bool
 
 
 def needs(outcome: str, **others: str) -> dict[str, Any]:
-    """`needs` with `changes` saying every test job runs, and each job `outcome` unless named."""
     results: dict[str, Any] = {
         "changes": {"result": "success", "outputs": dict.fromkeys((*JOBS, *SUITES), "true")},
         "python-static": {"result": "success", "outputs": {}},

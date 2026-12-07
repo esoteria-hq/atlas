@@ -1,12 +1,5 @@
-"""What became of a card, decided once from its stored state (`card_outcome`): where it stands
-(waiting, working, went, saved, expired, cancelled by the user's new message, denied, dismissed,
-withdrawn, failed, can't tell) and the reason behind it, kept as structure, never read back out of
-its words: how long an expired card waited (`card_expiries`), a card the user's new message
-cancelled (`card_cancellations`), an email saved to a mailbox's Drafts, naming the mailbox, and a
-website card the user chose to send themselves, by where its hand-over stands
-(`screen_hand_overs`, `screen_endings`).
-The model's line (`harness.approval_outcomes`) and the card on the wire (`api.outcome_views`) both
-read it, and so does every list of the cards the user turned down (`dismissed_by_the_user`)."""
+"""What became of a card, decided once from its stored state (`card_outcome`): where it stands and
+the reason behind it, kept as structure, never read back out of its words."""
 
 import sqlite3
 from collections.abc import Sequence
@@ -17,14 +10,10 @@ from atlas.card_kinds import CardKind, facts
 from atlas.store import approvals, screen_endings, screen_hand_overs
 from atlas.store.approvals import Card
 
-# waiting: for the user. working: approved and under way, or in the user's hands as they send it
-# themselves. went: done, or handed on to the provider. handed_back: one they took to send
-# themselves and handed back, which nothing has confirmed went. saved: an email kept in the
-# mailbox's Drafts instead of sent. expired, cancelled (by the user's new
-# message), withdrawn: Atlas withdrew it. denied: the user's no to an action Atlas held (an app
-# permission's Don't allow among them). dismissed: the user's no to any other card, or one they
-# took to send themselves that didn't end done. failed: nothing went. cant_tell: Atlas can't tell
-# whether it went.
+# working: approved and under way, or in the user's hands. went: done or handed to the provider.
+# handed_back: the user took it to send and handed it back, unconfirmed. saved: kept in Drafts.
+# withdrawn: by Atlas. denied: the user's no to a held action. dismissed: their no to any other
+# card. cant_tell: Atlas can't tell whether it went.
 type OutcomeState = Literal[
     "waiting",
     "working",
@@ -40,15 +29,11 @@ type OutcomeState = Literal[
     "cant_tell",
 ]
 
-# What every email saved to Drafts before its mailbox was kept said ("Saved to your Gmail
-# Drafts."), whichever mailbox it was.
-_UNNAMED_MAILBOX = "Gmail"
-
 
 @dataclass(frozen=True)
 class Expired:
-    """Nobody answered it in time. `waited` is how long it waited, in seconds; None for a card
-    the release before expired after the upgrade, which kept none."""
+    """Nobody answered it in time. `waited` is how long it waited, in seconds; None when it wasn't
+    kept."""
 
     waited: float | None
 
@@ -66,23 +51,18 @@ class SavingToDrafts:
 
 @dataclass(frozen=True)
 class SavedToDrafts:
-    """Saved to `mailbox`'s Drafts ("Gmail", "Outlook"); nothing was sent."""
-
     mailbox: str
 
 
 @dataclass(frozen=True)
 class SentYourself:
-    """The user chose to send it themselves on the Screen (Send it myself), so Atlas never does:
-    `holding` while the chat's hand-over still holds it, then how their Hand back ended it
-    (`screen_endings`: done, skipped, closed); `unknown` for a card set aside before either was
-    kept."""
+    """The user chose to send it themselves on the Screen (Send it myself): `holding` while the
+    chat's hand-over still holds it, then how their Hand back ended it; `unknown` for a card set
+    aside before either was kept."""
 
     stage: Literal["holding", "done", "skipped", "closed", "unknown"]
 
 
-# Where each stage leaves the card: under way in the user's hands, handed back with nothing
-# confirming it went, or closed without going.
 _SENT_YOURSELF: dict[str, OutcomeState] = {
     "holding": "working",
     "done": "handed_back",
@@ -91,8 +71,6 @@ _SENT_YOURSELF: dict[str, OutcomeState] = {
     "unknown": "dismissed",
 }
 
-# Why a card closed other than at the user's plain no: Atlas withdrew it itself, or the user is
-# sending it themselves.
 type Ending = Expired | Cancelled | SentYourself
 type Reason = Ending | SavingToDrafts | SavedToDrafts
 
@@ -103,7 +81,6 @@ class Outcome:
     reason: Reason | None = None
 
 
-# The user's no, whatever the card held.
 THE_USERS_NO: frozenset[OutcomeState] = frozenset({"denied", "dismissed"})
 
 
@@ -113,8 +90,7 @@ def card_outcome(card: Card, ending: Ending | None = None) -> Outcome:
     drafts = card.outcome or {}
     if drafts.get("saving_to_drafts"):
         if card.status == "dismissed":
-            mailbox = drafts.get("mailbox")
-            return Outcome("saved", SavedToDrafts(str(mailbox or _UNNAMED_MAILBOX)))
+            return Outcome("saved", SavedToDrafts(str(drafts["mailbox"])))
         return Outcome(_by_status(card), SavingToDrafts())
     if card.status == "dismissed":
         if isinstance(ending, SentYourself):
@@ -161,17 +137,13 @@ def dismissed_by_the_user(
 
 
 def endings(database: sqlite3.Connection, cards: Sequence[Card]) -> dict[str, Ending]:
-    """Why each of `cards` that closed other than at the user's plain no closed, by card id: one
-    Atlas withdrew expired or was cancelled by the user's new message (the later of the two for a
-    card kept as both, brought back between them before Bring back forgot an ending,
-    `approvals.undismiss`); one the user chose to send themselves, how far its hand-over got
-    (`sent_yourself`)."""
+    """Why each of `cards` that closed other than at the user's plain no closed, by card id:
+    expired or cancelled for one Atlas withdrew (the later, for one kept as both), or how far its
+    hand-over got for one the user chose to send themselves."""
     return {**_withdrawn(database, cards), **sent_yourself(database, cards)}
 
 
 def sent_yourself(database: sqlite3.Connection, cards: Sequence[Card]) -> dict[str, SentYourself]:
-    """Each of `cards` the user chose to send themselves, by card id, at its stage: held while its
-    chat's hand-over still asks for it, else ended as its Hand back kept it."""
     yours = [
         card
         for card in cards
@@ -203,7 +175,6 @@ def _withdrawn(database: sqlite3.Connection, cards: Sequence[Card]) -> dict[str,
         f" WHERE card_id IN ({marks}) ORDER BY 2",
         (*withdrawn, *withdrawn),
     ).fetchall()
-    # In time order, so the later one stands.
     return {
         card_id: Expired(waited) if why == "expired" else Cancelled()
         for card_id, _at, waited, why in rows

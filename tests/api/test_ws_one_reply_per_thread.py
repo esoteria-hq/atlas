@@ -33,7 +33,6 @@ def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
 
 
 def run(fake_openai: FakeOpenAI, rpc: Rpc, call: ToolCall) -> list[Json]:
-    """A chat run of its own in which the model makes `call` once; the run's events."""
     fake_openai.reply(call)
     fake_openai.reply("Done.")
     session_id = rpc.call("session.create")["session_id"]
@@ -87,9 +86,7 @@ def test_a_newer_reply_on_the_same_thread_replaces_the_one_still_waiting(
 def test_a_newer_reply_says_what_changed_in_this_revision(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    """The "Changed in this revision" on a redraft
-    (`docs/specs/2026-10-30-details-on-draft-cards.md`): the fields the newer reply
-    changed from the one it replaced; none on a first draft."""
+    """ "Changed in this revision" (docs/specs/2026-10-30-details-on-draft-cards.md)."""
     first = proposed(run(fake_openai, rpc, reply("call-1", "Tuesday at 10 works.")))
     [drafted] = rpc.call("approval.list")["cards"]
     assert (drafted["id"], drafted["changed_in_revision"]) == (first["id"], [])
@@ -125,7 +122,6 @@ def test_a_reply_the_user_changed_stays_and_the_newer_one_is_not_proposed(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
     first = proposed(run(fake_openai, rpc, reply("call-1", "Tuesday at 10 works.")))
-    # The user had Atlas reword it (approval.revise): what it shows now is theirs.
     with connect() as database:
         changed = {**first_payload(database, first["id"]), "body": "Tuesday at 11."}
         approvals.revise(database, first["id"], changed)
@@ -213,7 +209,6 @@ def test_a_reply_the_user_has_open_in_its_editor_stays_and_the_newer_one_is_not_
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
     first = proposed(run(fake_openai, rpc, reply("call-1", "Tuesday at 10 works.")))
-    # The user opened the card's editor and is typing: their words live only in the app.
     held = rpc.call(
         "approval.editing", {"approval_id": first["id"], "editor": "editor-1", "editing": True}
     )

@@ -1,10 +1,7 @@
-"""Asking the run's cloud computer from a tool: what the browser, terminal and file tools share.
-A wait on it ends at once when the rep presses Stop (`Stopped`), and its refusals come back as
-`CloudComputerError` in words for the model."""
+"""Asking the run's cloud computer from a tool: what the browser, terminal and file tools share."""
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from typing import cast
 
 from atlas.config import cloud_capabilities, has_cloud_computer
 from atlas.integrations.cloud_computer import Asker, CloudComputer, CloudComputerError
@@ -21,7 +18,7 @@ type Ask[T] = Callable[[CloudComputer, Asker], Awaitable[T]]
 
 
 class Stopped(Exception):
-    """The rep pressed Stop while Atlas waited on its cloud computer."""
+    """The user pressed Stop while Atlas waited on its cloud computer."""
 
 
 def saved_secrets(context: ToolContext) -> dict[str, str]:
@@ -33,10 +30,16 @@ def saved_secrets(context: ToolContext) -> dict[str, str]:
         return {}
 
 
+def computer_client(context: ToolContext) -> CloudComputer | None:
+    """The run's cloud computer as the client its asks go through; None when the run has none."""
+    computer = context.cloud_computer
+    return computer if isinstance(computer, CloudComputer) else None
+
+
 async def ask_cloud_computer[T](context: ToolContext, ask: Ask[T]) -> T:
-    """`ask` of the run's cloud computer, given up on when the rep presses Stop (`Stopped`).
-    Raises CloudComputerError with its reason in words for the model."""
-    computer = cast(CloudComputer | None, context.cloud_computer)
+    """`ask` of the run's cloud computer, given up on when the user presses Stop (`Stopped`). Raises
+    CloudComputerError with its reason in words for the model."""
+    computer = computer_client(context)
     if computer is None:
         raise CloudComputerError(NO_CLOUD_COMPUTER)
     if context.reviewed_card_id:
@@ -48,10 +51,8 @@ async def ask_cloud_computer[T](context: ToolContext, ask: Ask[T]) -> T:
     ):
         raise Stopped
     if has_cloud_computer():
-        # A whole cloud computer's storage and home folder; Atlas's Chrome has neither.
         limits = cloud_capabilities()
         asker = run_asker(context)
-        # Waking is heard where the asker asks: a computerUse Subagent's, in its parent's chat.
         await or_stop(
             context,
             computer.configure_storage(
@@ -69,7 +70,7 @@ async def ask_whole_cloud_computer[T](context: ToolContext, ask: Ask[T]) -> T:
     """`ask_cloud_computer`, for an ask only a whole cloud computer answers (its commands,
     files, repositories, feeds and coding jobs): never sent to Atlas's Chrome, which only
     browses, but refused with CloudComputerError saying so."""
-    if context.cloud_computer is not None and not has_cloud_computer():
+    if computer_client(context) is not None and not has_cloud_computer():
         raise CloudComputerError(NO_WHOLE_CLOUD_COMPUTER)
     return await ask_cloud_computer(context, ask)
 
@@ -91,7 +92,7 @@ def run_asker(context: ToolContext) -> Asker:
 
 
 async def or_stop[T](context: ToolContext, waiting: Awaitable[T]) -> T:
-    """`waiting`'s result, unless the rep presses Stop first (`Stopped`, and it is cancelled)."""
+    """`waiting`'s result, unless the user presses Stop first (`Stopped`, and it is cancelled)."""
     asked = asyncio.ensure_future(waiting)
     if context.stopped is None:
         return await asked
@@ -99,7 +100,6 @@ async def or_stop[T](context: ToolContext, waiting: Awaitable[T]) -> T:
     try:
         await asyncio.wait({asked, stop}, return_when=asyncio.FIRST_COMPLETED)
     except asyncio.CancelledError:
-        # The call was cancelled: the ask goes with it, never left polling on its own.
         asked.cancel()
         raise
     finally:

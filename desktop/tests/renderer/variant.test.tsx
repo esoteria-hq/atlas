@@ -1,5 +1,4 @@
-// Taste sets (FIX-SPEC-R5 R30): a build that is not packaged shows a kept "b" or "c"; a packaged
-// build is "a" whatever is kept, and keeps nothing.
+// Taste sets: a build that is not packaged shows a kept "b" or "c".
 import { afterEach, expect, it, vi } from "vitest";
 import { setVariant, variant } from "../../src/renderer/lib/variant";
 
@@ -24,7 +23,7 @@ it("a packaged build is always a, and keeps nothing", () => {
   expect(variant("home")).toBe("b");
 });
 
-it("a build that is not packaged also shows a kept d (R60); packaged, still a", () => {
+it("a build that is not packaged also shows a kept d; packaged, still a", () => {
   vi.stubEnv("DEV", true);
   setVariant("needs", "d");
   expect(variant("needs")).toBe("d");

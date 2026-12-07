@@ -1,8 +1,4 @@
-"""The Lessons offer cards made so far (`lessons.offer`, `approvals.lesson_offers`), read back from
-`approvals` itself: what each offered and what became of it (`made`), which the Lessons review
-holds a new offer to (`store.lesson_offers`), and which waiting ones reached their end time
-(`past_end`). Nothing else keeps them, so a Dismiss, a Bring back or an expiry needs no second
-record kept in step."""
+"""The Lessons offer cards made so far, read back from `approvals` itself."""
 
 import sqlite3
 from typing import cast
@@ -12,9 +8,7 @@ from atlas.store.lesson_offers import Before, OfferKind, OfferState
 
 
 def made(database: sqlite3.Connection) -> list[Before]:
-    """Every offer made, oldest first: waiting while its card waits (set aside with Not now
-    included), answered once the user pressed either key, and ended seen or unseen once its end
-    time took it with nobody answering."""
+    """Every offer made, oldest first."""
     rows = database.execute(
         "SELECT id, json_extract(payload, '$.offer'), json_extract(payload, '$.subject'),"
         " created_at, status, decided_by FROM approvals WHERE kind = 'lessons.offer'"
@@ -35,9 +29,8 @@ def made(database: sqlite3.Connection) -> list[Before]:
 
 
 def past_end(database: sqlite3.Connection, now: float) -> list[tuple[str, float]]:
-    """The offers still waiting past the end of the user's working day they came in, as every card
-    Atlas brings on its own ends (docs/adr/2026-11-05-every-card-atlas-brings-ends-on-time.md),
-    each with how long it waited; one set aside with Not now waits for its morning."""
+    """Offers waiting past their working day; one set aside with Not now waits for its morning
+    (docs/adr/2026-11-05-every-card-atlas-brings-ends-on-time.md)."""
     day = working_day.current()
     rows = database.execute(
         "SELECT id, created_at FROM approvals WHERE kind = 'lessons.offer' AND status = 'pending'"

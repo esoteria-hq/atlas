@@ -1,12 +1,6 @@
-// Coding jobs on this Mac: each one long-running job in an Atlas folder of its own, its repository
-// cloned there with the user's own GitHub sign-in onto its Work branch, its coding agent run there
-// as one process group, its branch pushed and its pull request opened with the user's own `gh`, and
-// how it ended told to the engine until the engine heard it; its push and sign-ins are
-// coding-jobs-push.test.ts', and the files and coding skills it is handed
-// coding-jobs-handed.test.ts'. A pretend coding agent and a pretend `gh` stand in for the real
-// ones (coding-jobs-mac.ts), and a local bare repository for GitHub
+// Coding jobs on this Mac, each in an Atlas folder of its own
 // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -17,7 +11,7 @@ import {
   files,
   git,
   JOB,
-  mac,
+  testComputer,
   STANDS_IN_FOR_A_MAC,
   START,
   stopRunners,
@@ -29,7 +23,7 @@ afterEach(stopRunners);
 
 describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000 }, () => {
   it("clones into its own Atlas folder, pushes its Work branch, opens its pull request and tells the engine", async () => {
-    const { home, scratch, github, runner, ended } = mac();
+    const { home, scratch, github, runner, ended } = testComputer();
 
     const started = await runner.handlers["coding.start"](START);
     await until(() => ended.length === 1);
@@ -52,13 +46,10 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
       transcript: `~/Atlas/coding-jobs/${JOB}/transcript.jsonl`,
     });
     expect(end?.commits?.map((each) => each.subject)).toEqual(["Fix the login loop"]);
-    // Pushed with the user's own sign-in onto the Work branch, never anywhere else.
     expect(git(github, "rev-parse", `refs/heads/${BRANCH}`)).toBe(end?.commits?.[0]?.sha);
     expect(git(github, "rev-parse", "refs/heads/main")).not.toBe(end?.commits?.[0]?.sha);
     const gh = readFileSync(join(scratch, "gh.log"), "utf8");
     expect(gh).toContain(`pr create --repo acme/site --head ${BRANCH} --title Fix the login loop`);
-    // Claude Code ran as a live session in the job's repository under the user's own sign-in,
-    // told the brief.
     const agent = readFileSync(join(scratch, "agent.log"), "utf8");
     expect(agent).toContain(
       "-p --input-format stream-json --output-format stream-json --verbose" +
@@ -71,7 +62,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
   });
 
   it("hands Atlas's coding agent a key of each run's own for its relay, never the token, on a command line or on disk", async () => {
-    const { home, scratch, runner, ended, commands } = mac();
+    const { home, scratch, runner, ended, commands } = testComputer();
     const relay = { base_url: "https://atlas.example.com/model-relay/dana/v1" };
 
     await runner.handlers["coding.start"]({
@@ -89,15 +80,12 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
     await until(() => ended.length === 2);
 
     expect(ended.map((each) => each.state)).toEqual(["done", "done"]);
-    // Each run of its server got a key of its own for the app's forwarder, which holds the token.
     const keys = readFileSync(join(scratch, "token.log"), "utf8").trim().split("\n");
     expect(keys).toHaveLength(2);
     expect(new Set(keys).size).toBe(2);
     expect(keys.join("\n")).not.toContain("secret-token");
-    // Anyone listing processes sees the command lines: no token in any of them.
     expect(commands.some((command) => command.includes("' serve --hostname 127.0.0.1"))).toBe(true);
     expect(commands.join("\n")).not.toContain("secret-token");
-    // Nor in anything the job keeps in its folder.
     const folder = join(home, "Atlas", "coding-jobs", JOB);
     const kept = files(folder).filter((path) => !path.startsWith("repo/.git/"));
     for (const path of kept) {
@@ -107,7 +95,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
 
   it("is refused, making nothing, where its box can't be made, and never runs unboxed", async () => {
     const refused = "Coding jobs on Linux run inside bubblewrap, which isn't installed.";
-    const { home, runner, ended, commands } = mac("commit", {
+    const { home, runner, ended, commands } = testComputer("commit", {
       box: () => ({ around: () => ({ refused }), holdsAll: true }),
     });
 
@@ -119,7 +107,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
   });
 
   it("writes nothing outside its folder", async () => {
-    const { home, runner, ended } = mac();
+    const { home, runner, ended } = testComputer();
     writeFileSync(join(home, "notes.md"), "mine");
     const before = files(home);
 
@@ -132,7 +120,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
   });
 
   it("is stopped with its coding agent's whole process group, and says so", async () => {
-    const { scratch, runner, ended } = mac("sleep");
+    const { scratch, runner, ended } = testComputer("sleep");
 
     await runner.handlers["coding.start"](START);
     await until(() => existsSync(join(scratch, "child.pid")));
@@ -147,21 +135,20 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
     expect(runner.busy()).toBe(false);
   });
 
-  // A start past the jobs one coding agent runs at once waits its turn, as on the cloud computer.
   const THIRD = "job-0123456789abcdef0123456b";
-  const startJob = (runner: ReturnType<typeof mac>["runner"], jobId: string) =>
+  const startJob = (runner: ReturnType<typeof testComputer>["runner"], jobId: string) =>
     runner.handlers["coding.start"]({ ...START, job_id: jobId, work_branch: `atlas/${jobId}` });
-  const runningTwo = async (runner: ReturnType<typeof mac>["runner"]) => {
+  const runningTwo = async (runner: ReturnType<typeof testComputer>["runner"]) => {
     const second = "job-0123456789abcdef0123456a";
     for (const jobId of [JOB, second])
       expect((await startJob(runner, jobId)).state).toBe("working");
     return [JOB, second] as const;
   };
-  const stateOf = async (runner: ReturnType<typeof mac>["runner"], jobId: string) =>
+  const stateOf = async (runner: ReturnType<typeof testComputer>["runner"], jobId: string) =>
     (await runner.handlers["coding.status"]({ job_id: jobId })).state;
 
   it("takes a start past the jobs it runs at once, which waits its turn and starts by itself when one ends", async () => {
-    const { home, runner, ended } = mac("sleep");
+    const { home, runner, ended } = testComputer("sleep");
     const [first, second] = await runningTwo(runner);
 
     const waiting = await startJob(runner, THIRD);
@@ -184,7 +171,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
   });
 
   it("never starts a job stopped while it waits", async () => {
-    const { home, runner, ended } = mac("sleep");
+    const { home, runner, ended } = testComputer("sleep");
     const [first] = await runningTwo(runner);
     expect((await startJob(runner, THIRD)).state).toBe("waiting");
 
@@ -202,7 +189,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
   });
 
   it("ends at once, its key refused, when Claude Code would retry for minutes", async () => {
-    const { scratch, runner, ended } = mac("refused");
+    const { scratch, runner, ended } = testComputer("refused");
 
     await runner.handlers["coding.start"](START);
     await until(() => existsSync(join(scratch, "child.pid")));
@@ -219,7 +206,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
   });
 
   it("says what the coding agent wrote when it failed without saying why", async () => {
-    const { runner, ended } = mac("crash");
+    const { runner, ended } = testComputer("crash");
 
     await runner.handlers["coding.start"](START);
     await until(() => ended.length === 1);
@@ -229,7 +216,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
   });
 
   it("tells its end again after each hello until the engine heard it", async () => {
-    const { runner, ended } = mac();
+    const { runner, ended } = testComputer();
     await runner.handlers["coding.start"](START);
     await until(() => ended.length === 1);
 
@@ -252,7 +239,6 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
     },
   };
   const folder = (home: string) => join(home, "Atlas", "coding-jobs", JOB);
-  /** The job's messages as OpenCode kept them, by type: one `idle` a turn. */
   const kinds = (home: string) =>
     readFileSync(join(folder(home), "transcript.jsonl"), "utf8")
       .trim()
@@ -262,7 +248,7 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
   it.runIf(STANDS_IN_FOR_A_MAC)(
     "takes a steer at its next step, so its one turn changes course, and its end carries its change counts and artifacts",
     async () => {
-      const { home, scratch, github, runner, ended } = mac();
+      const { home, scratch, github, runner, ended } = testComputer();
 
       const started = await runner.handlers["coding.start"]({ ...ATLAS, prompt: "Work SLOW" });
       await until(() => existsSync(join(scratch, "opencode.pid")));
@@ -297,7 +283,7 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
   it.runIf(STANDS_IN_FOR_A_MAC)(
     "says how far it got while it works: its change counts and every artifact saved so far",
     async () => {
-      const { home, scratch, runner, ended } = mac();
+      const { home, scratch, runner, ended } = testComputer();
 
       await runner.handlers["coding.start"]({ ...ATLAS, prompt: "Work SLOW" });
       await until(() => existsSync(join(scratch, "opencode.pid")));
@@ -334,9 +320,103 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
   );
 
   it.runIf(STANDS_IN_FOR_A_MAC)(
+    "keeps each screenshot an earlier turn's summary named at the end of a later turn, once, until it's gone",
+    async () => {
+      const { home, runner, ended } = testComputer();
+      const saved = join(folder(home), "repo", "atlas-artifacts");
+      const shots = (end: number) =>
+        ended[end]?.artifacts?.map((each) => each.path.slice(each.path.lastIndexOf("/") + 1));
+      const turn = async (prompt: string) => {
+        const before = ended.length;
+        const relay = ATLAS.relay;
+        await runner.handlers["coding.reply"]({ job_id: JOB, prompt, relay, mode: "queue" });
+        await until(() => ended.length === before + 1);
+      };
+
+      await runner.handlers["coding.start"]({
+        ...ATLAS,
+        prompt: "Fix the heading\nSHOT heading.png",
+      });
+      await until(() => ended.length === 1);
+      await turn("Fix the footer\nSHOT footer.png");
+      await turn("Fix the heading again\nSHOT heading.png");
+      rmSync(join(saved, "footer.png"));
+      await turn("Tidy up");
+
+      expect(ended.map((each) => each.state)).toEqual(["done", "done", "done", "done"]);
+      expect(shots(0)).toEqual(["heading.png"]);
+      expect(shots(1)).toEqual(["heading.png", "footer.png"]);
+      expect(shots(2)).toEqual(["footer.png", "heading.png"]);
+      expect(shots(3)).toEqual(["heading.png"]);
+    },
+  );
+
+  it.runIf(STANDS_IN_FOR_A_MAC)(
+    "keeps the screenshots its earlier turns named when Atlas quit during a later one",
+    async () => {
+      const { home, runner, reopen, ended } = testComputer();
+      const record = join(folder(home), "job.json");
+      await runner.handlers["coding.start"]({
+        ...ATLAS,
+        prompt: "Fix the heading\nSHOT heading.png",
+      });
+      await until(() => ended.length === 1);
+      await runner.handlers["coding.reply"]({
+        job_id: JOB,
+        prompt: "Carry on SLOW",
+        relay: ATLAS.relay,
+        mode: "queue",
+      });
+      await until(() => JSON.parse(readFileSync(record, "utf8")).end === null);
+      // What's on disk the moment Atlas quits: this runner, unlike a quit app, goes on to end the
+      // turn.
+      const asAtlasQuit = readFileSync(record, "utf8");
+      runner.stopAll();
+      await until(() => ended.length === 2);
+      writeFileSync(record, asAtlasQuit);
+
+      const status = await reopen().handlers["coding.status"]({ job_id: JOB });
+
+      expect(status).toMatchObject({ state: "failed" });
+      expect(status.error).toContain("quit while the job worked");
+      expect(status.artifacts?.map((each) => each.path)).toEqual([
+        `~/Atlas/coding-jobs/${JOB}/repo/atlas-artifacts/heading.png`,
+      ]);
+    },
+  );
+
+  it.runIf(STANDS_IN_FOR_A_MAC)(
+    "keeps the twelve newest pictures its summary names, in the order they were saved",
+    async () => {
+      const { home, scratch, runner, ended } = testComputer();
+      const names = [..."abcdefghijklm"].map((letter) => `shot-${letter}.png`);
+
+      await runner.handlers["coding.start"]({ ...ATLAS, prompt: "Work SLOW" });
+      await until(() => existsSync(join(scratch, "opencode.pid")));
+      const saved = join(folder(home), "repo", "atlas-artifacts");
+      mkdirSync(saved);
+      names.forEach((name, older) => {
+        writeFileSync(join(saved, name), "png");
+        utimesSync(join(saved, name), 1_000_000 - older, 1_000_000 - older);
+      });
+      await runner.handlers["coding.reply"]({
+        job_id: JOB,
+        prompt: `Show them\nSAY ${names.join(" ")}`,
+        mode: "steer",
+      });
+      await until(() => ended.length === 1);
+
+      expect(ended[0]?.state).toBe("done");
+      expect(
+        ended[0]?.artifacts?.map((each) => each.path.slice(each.path.lastIndexOf("/") + 1)),
+      ).toEqual([..."lkjihgfedcba"].map((letter) => `shot-${letter}.png`));
+    },
+  );
+
+  it.runIf(STANDS_IN_FOR_A_MAC)(
     "answers its messages and steps for its Open view, read live from OpenCode while it works and as kept after",
     async () => {
-      const { scratch, runner, ended } = mac();
+      const { scratch, runner, ended } = testComputer();
       const read = () => runner.handlers["coding.transcript"]({ job_id: JOB });
 
       await runner.handlers["coding.start"]({ ...ATLAS, prompt: "Work SLOW" });
@@ -415,9 +495,6 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
     ]);
   });
 
-  /** A job of Atlas's coding agent started with `relay` on a Mac whose app reaches a stand-in
-   * engine, which answers every call and keeps what reached it; `call` makes one model call the
-   * way OpenCode would, through what the job's OpenCode was configured with. */
   const throughTheRelay = async (
     relay: (engine: string) => CodingRelay,
     call: (baseURL: string, key: string) => Promise<Response>,
@@ -436,7 +513,7 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
     const address = engine.address();
     const engineUrl = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
     try {
-      const { scratch, runner } = mac("commit", { engine: engineUrl });
+      const { scratch, runner } = testComputer("commit", { engine: engineUrl });
       await runner.handlers["coding.start"]({
         ...ATLAS,
         prompt: "Work SLOW",
@@ -518,7 +595,7 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
   it.runIf(STANDS_IN_FOR_A_MAC)(
     "is interrupted by a follow-up that takes the stopped turn's place",
     async () => {
-      const { home, scratch, runner, ended } = mac();
+      const { home, scratch, runner, ended } = testComputer();
 
       await runner.handlers["coding.start"]({ ...ATLAS, prompt: "Work SLOW" });
       await until(() => existsSync(join(scratch, "opencode.pid")));
@@ -538,7 +615,7 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
   it.runIf(STANDS_IN_FOR_A_MAC)(
     "is stopped with its server, its turn interrupted first so its messages are kept",
     async () => {
-      const { home, scratch, runner, ended } = mac();
+      const { home, scratch, runner, ended } = testComputer();
 
       await runner.handlers["coding.start"]({ ...ATLAS, prompt: "Work SLOW" });
       await until(() => existsSync(join(scratch, "opencode.pid")));

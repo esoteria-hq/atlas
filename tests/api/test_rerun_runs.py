@@ -1,6 +1,6 @@
 """Rerun a whole run: today's harness from the run's recorded start, on a throwaway copy of the
 profile, each tool answered from the Trace; where it asks for something the Trace never recorded,
-it stops and says what it wanted. Nothing of the rep's is touched."""
+it stops and says what it wanted."""
 
 import asyncio
 import json
@@ -54,9 +54,7 @@ def test_a_run_rerun_the_same_way_follows_its_path_from_the_trace(
 
     assert [(step.name, step.recorded) for step in again.steps] == [("UpdateMemory", True)]
     assert (again.diverged, again.recorded_answer, again.answer) == (None, "Saved.", "Saved again.")
-    # What the Rerun's own calls cost, apart from the rep's.
     assert again.cost_usd > 0
-    # The Rerun's first call sent the message the run answered, at the time it was sent.
     first = fake_openai.requests[before]
     said = [
         item["content"]
@@ -205,7 +203,6 @@ def test_a_rerun_matches_a_tool_with_empty_arguments(
 def test_a_rerun_matches_a_call_whose_recorded_arguments_were_scrubbed(
     fake_openai: FakeOpenAI, tmp_path: Path
 ) -> None:
-    # The Trace keeps "secret: teams" as "secret: [REDACTED]"; the same call still matches it.
     search = {"query": "the secret: teams"}
     fake_openai.reply(ToolCall("session_search", search, call_id="search-old"))
     fake_openai.reply("Nothing about it.")
@@ -359,7 +356,6 @@ def test_runs_that_start_with_the_same_tools_keep_them_once(fake_openai: FakeOpe
     first_start, second_start = starts
     assert first_start is not None and second_start is not None
     assert first_start.state["catalog"] == second_start.state["catalog"]
-    # The tool catalog, most of a start, is one text that both runs name, not part of two.
     catalog = len(json.dumps(first_start.state["catalog"], ensure_ascii=False))
     assert len([length for length in lengths if length >= catalog]) == 1
 
@@ -394,6 +390,4 @@ def test_a_rerun_of_an_open_items_check_reads_the_prompt_the_check_read(
 
     _rerun(fake_openai, run, tmp_path)
 
-    # Its task's type kept, it is the check it was, never Atlas's own work on the main
-    # instructions.
     assert _instructions(fake_openai)[-1] == checked

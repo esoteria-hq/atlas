@@ -350,8 +350,6 @@ describe("the installer's command line on each computer", () => {
 });
 
 describe("the installer the app carries", () => {
-  // The release carries it in its resources, where Windows's uninstaller runs it too
-  // (scripts/windows-release.mjs); a development run uses the repository's.
   const app = { resources: "/Atlas/resources", appPath: "/code/atlas/desktop" };
 
   it("is install.ps1 in a packaged Windows app's resources", () => {

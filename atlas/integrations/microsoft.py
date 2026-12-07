@@ -3,7 +3,7 @@ account a sign-in belongs to, and the link a company's IT admin approves Atlas w
 
 One sign-in asks for every Microsoft 365 product at once
 (docs/adr/2026-10-09-google-and-microsoft-through-their-own-apis.md). Microsoft's default consent
-policy sends several of these to a company admin; the rep is then told so, with the admin's link.
+policy sends several of these to a company admin; the user is then told so, with the admin's link.
 """
 
 from typing import Any
@@ -18,7 +18,7 @@ GRAPH = "https://graph.microsoft.com/v1.0"
 _AUTHORITY = "https://login.microsoftonline.com"
 _GRAPH_SCOPE = "https://graph.microsoft.com/"
 
-# Each product the rep sees, and the scope that gives Atlas full use of it.
+# Each product the user sees, and the scope that gives Atlas full use of it.
 PRODUCTS: tuple[tuple[str, str], ...] = (
     ("Outlook", "Mail.ReadWrite"),
     ("Calendar", "Calendars.ReadWrite"),

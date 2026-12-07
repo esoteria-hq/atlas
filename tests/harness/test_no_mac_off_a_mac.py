@@ -1,8 +1,5 @@
 """On a Self-hosted Atlas off a Mac with no Mac app, nothing the model reads says the user's
-computer is a Mac: every surface's frozen prompt (the chat's tool catalog with it), the tools it
-pins, and the namespace GetDynamicTools lists the Files tools in. A Mac-only feature may be named
-as such ("on a Mac"), never as the user's own. Live, DeepSeek told a Linux user "your Mac" in 7 of
-8 chats when the tool names and the prompt said Mac (run 2026-12-04-09-20-24-1514939)."""
+computer is a Mac."""
 
 import json
 import re
@@ -25,13 +22,10 @@ from atlas.tools.toolsets import TOOLSETS, tools_in
 from tests.api.own_coding_agents import switch_on
 from tests.harness.run_kinds import prompt_of
 
-# What tells the model the user's computer is a Mac: a Mac said other than as "a Mac", a Mac
-# tool's name, the Mac's namespace, Spotlight, iCloud or macOS.
 A_MAC_OF_THEIRS = re.compile(
     r".{0,60}(?:(?<!\b[Aa] )\bMac(?:s|'s)?\b|\w*[a-z]Mac[A-Z]\w*|\bMac[A-Z]\w*|id=\"mac\""
     r"|\"namespace\": \"mac\"|Spotlight|iCloud|macOS).{0,40}"
 )
-# Each surface that talks to the user or reads their files: its trigger, toolset and surface.
 SURFACES: dict[str, tuple[Trigger, str, Surface | None]] = {
     "chat": ("chat", "chat", None),
     "compose": ("compose", "compose", None),
@@ -44,7 +38,6 @@ SURFACES: dict[str, tuple[Trigger, str, Surface | None]] = {
 
 
 def _engine_device(database: sqlite3.Connection) -> None:
-    """The engine's own Device as a Linux engine remembers it, with Files on."""
     devices.seen(
         database,
         ENGINE_DEVICE_ID,
@@ -122,8 +115,6 @@ def test_off_a_mac_the_capability_line_each_turn_says_no_mac(toolset: str) -> No
 
 
 def _reaches_off_a_mac(name: str) -> bool:
-    """Whether a call of tool `name` can reach anything with no Mac app: it needs no Device, or
-    Files, which the engine's own Device answers."""
     needs = needs_of(name)
     return not isinstance(needs, OnTheMac) or (
         needs.connector == "mac_files" and not needs.macs_only
@@ -149,8 +140,6 @@ def test_off_a_mac_no_tool_a_run_can_reach_says_the_users_computer_is_a_mac(tool
 def test_the_coding_job_and_contacts_cues_name_the_users_computer(
     platform: str | None, computer: str
 ) -> None:
-    # On a Mac the user's "do it on my Mac" and "my Mac's contacts" still steer Atlas (a Mac user
-    # loses nothing); off a Mac the same cue names the computer.
     files_computer.engine_reads_on(platform)
     coding = next(tool for tool in definitions("chat") if tool["name"] == "CodingAgent")
     with closing(connect()) as database:

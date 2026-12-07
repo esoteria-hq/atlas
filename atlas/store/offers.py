@@ -1,9 +1,4 @@
-"""Times the rep offered by email (Find a time's "Offer these times"): each offer's email card, its
-times, the guest the rep named to choose for the group (if any), the thread once the email went,
-the replies already read (so a run reads them all again only once a new one comes), and how it
-ended. The engine's
-`calendar.offers` job follows the open ones every 15 minutes, and rests while there are none
-until a new offer makes it due. An offer is followed for 14 days."""
+"""Times the user offered by email (Find a time's "Offer these times")."""
 
 import json
 import sqlite3
@@ -13,10 +8,9 @@ from datetime import datetime, timedelta
 from typing import Literal
 
 from atlas.store.db import transaction
+from atlas.store.jobs import NEVER
 
 JOB = "calendar.offers"
-# When the resting job would run next: never, until an offer makes it due.
-RESTING = 253402300799.0
 FOLLOWED_FOR = timedelta(days=14)
 
 type Ended = Literal["picked", "expired", "not_sent"]
@@ -38,7 +32,7 @@ class Offer:
     seen: list[str]
     booking_card_id: str | None
     ended: Ended | None
-    # The guest who may choose the time for everyone, when the rep named one.
+    # The guest who may choose the time for everyone, when the user named one.
     decides_for_group: str | None
 
 
@@ -164,7 +158,7 @@ def rest_while_idle(database: sqlite3.Connection) -> None:
         database.execute(
             "UPDATE jobs SET next_run_at = ? WHERE id = ?"
             " AND NOT EXISTS (SELECT 1 FROM offers WHERE ended IS NULL)",
-            (RESTING, JOB),
+            (NEVER, JOB),
         )
 
 

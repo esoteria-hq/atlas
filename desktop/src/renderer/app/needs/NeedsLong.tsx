@@ -1,15 +1,9 @@
-// Needs you's groups as one long list (`components/long-list.tsx`), drawn only where the user
-// looks: each group's heading (pinned while its rows scroll under it), the open card, and each
-// line as its share of the sheet the lines sit on, so the page looks as the short list does. The
-// open card stays drawn wherever the list scrolls, so what the user began in it stays; to a screen
-// reader it and the lines are one list of every card.
+// Needs you's groups as one long list, drawn only where the user looks.
 import type { ReactNode } from "react";
 import { type Need, needCounts, type NeedWhen, WHEN_WORDS, WHENS } from "../../api/needs";
 import { ListItem, LongList, SheetSlice } from "../../components/long-list";
 import { cn } from "../../lib/utils";
 
-/** A group's heading, pinned as its rows scroll under it, so a long group never loses which group
- * it is. */
 export function GroupHead({ when, count }: { when: NeedWhen; count: number }) {
   const words = WHEN_WORDS[when];
   return (
@@ -23,8 +17,6 @@ export function GroupHead({ when, count }: { when: NeedWhen; count: number }) {
   );
 }
 
-/** A part of the list: a group's heading, the open card, or a line; `last` ends a group that
- * another follows. */
 type Part =
   | { kind: "head"; key: string; when: NeedWhen; count: number }
   | { kind: "open"; key: string; need: Need; last: boolean }
@@ -55,7 +47,6 @@ function partsOf(items: readonly Need[], open: Need | undefined): Part[] {
   });
 }
 
-/** The space between groups, as the short list's (`gap-8`, `pb-8` here). */
 const GROUP_GAP = 32;
 
 export function NeedsLong({
@@ -73,8 +64,6 @@ export function NeedsLong({
 }) {
   const draw = (part: Part) => {
     if (part.kind === "head") return <GroupHead when={part.when} count={part.count} />;
-    // The short list's gaps: under a heading and between a sheet and the open card, and between
-    // groups.
     if (part.kind === "open")
       return (
         <ul role="presentation" className={cn("m-0 list-none p-0 pt-3", part.last && "pb-8")}>

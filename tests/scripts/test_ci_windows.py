@@ -9,21 +9,18 @@ import re
 
 import pytest
 import yaml
-from ci_changes import READ_BY_DESKTOP, is_engine_side
+from ci_jobs import READ_BY_DESKTOP, is_engine_side
 from release import ROOT
 
 from tests.scripts.test_ci_workflows import WORKFLOWS, ci_jobs, jobs_of, triggers
 
-# Each computer's workflow, runner and shards; the Mac is the one the desktop release builds on.
-DESKTOP_SUITES = [
-    ("windows-desktop.yml", "windows-latest", 4),
-    ("mac-desktop.yml", "macos-15", 2),
-]
+# Each computer's workflow and runner; the Mac is the one the desktop release builds on.
+DESKTOP_SUITES = [("windows-desktop.yml", "windows-latest"), ("mac-desktop.yml", "macos-15")]
 
 
-@pytest.mark.parametrize(("name", "runner", "shards"), DESKTOP_SUITES)
+@pytest.mark.parametrize(("name", "runner"), DESKTOP_SUITES)
 def test_a_pr_runs_the_desktops_suite_on_each_computer_when_the_desktop_or_a_file_it_reads_changes(
-    name: str, runner: str, shards: int
+    name: str, runner: str
 ) -> None:
     workflow = WORKFLOWS / name
     paths = {path.removesuffix("**") for path in triggers(workflow)["pull_request"]["paths"]}
@@ -31,9 +28,9 @@ def test_a_pr_runs_the_desktops_suite_on_each_computer_when_the_desktop_or_a_fil
 
     assert {"desktop/", *READ_BY_DESKTOP} <= paths
     assert job["runs-on"] == runner
-    assert job["strategy"]["matrix"]["shard"] == list(range(1, shards + 1))
+    assert "strategy" not in job
     assert job["steps"][-1] == {
-        "run": f"bun run test --shard=${{{{ matrix.shard }}}}/{shards}",
+        "run": "bun run test",
         "id": "tested",
         "working-directory": "desktop",
     }

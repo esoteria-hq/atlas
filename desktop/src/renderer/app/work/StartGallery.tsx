@@ -1,12 +1,11 @@
-// `Start something` (FIX-SPEC-AREAS 4.3, 5 item 7, A-R9 to A-R12; the Work redesign): the area's
-// starters as one list, a card at the head of the page's right column (on day one, across the page
-// as a grid), the page's one offer of its starts. R24's segmented control above them (`All`, then
-// the area's kinds that have a listed starter; none with one kind). Order: pinned, new, used,
-// table; one that needs an app comes last. Then up to three connect keys. Over 24 listed starters,
-// the `Find` field over the tabs, the first 12 and `All N` at the label's right end. The page
-// orders the starters (starter-order.ts). Until `skill.list` answers, one row of breathing cells. A
-// whole starter that only reads starts on the press; an unfinished one, or one that acts in another
-// app, goes into the box (S-6).
+// `Start something`: the area's starters as one list, a card at the head of the page's right column
+// (on day one, across the page as a grid), the page's one offer of its starts. A segmented control
+// above them (`All`, then the area's kinds that have a listed starter; none with one kind). Order:
+// pinned, new, used, table; one that needs an app comes last. Then up to three connect keys. Over
+// 24 listed starters, the `Find` field over the tabs, the first 12 and `All N` at the label's right
+// end. The page orders the starters (starter-order.ts). Until `skill.list` answers, one row of
+// breathing cells. A whole starter that only reads starts on the press; an unfinished one, or one
+// that acts in another app, goes into the box.
 import { type ReactNode, useState } from "react";
 import type { ArtifactView, SessionListEntry } from "../../../contract/generated";
 import type { Connector } from "../../api/connectors";
@@ -25,13 +24,6 @@ import type { Subject } from "./starter-subject";
 import { StarterSearch, filterStarters } from "./StarterSearch";
 import { StarterTile } from "./StarterTile";
 import { ALL_KINDS, allOf, GALLERY_NAME, MORE_KINDS, SECTION, TABS_NAME } from "./work-words";
-
-/** Make's grid: 200 px columns that fill the wide frame (3 at 840, 4 at 1280, 5 at 1440). */
-export const GRID = "m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4 p-0";
-
-/** A cover's edge at rest: Make's own (`COVER_AT_REST`, app/make/PieceTile.tsx), which Make's page
- * folder does not export and this pass may not change. */
-export const COVER_AT_REST = "shadow-(--shadow-card)";
 
 /** Past this many listed starters the `Find` field shows and the list is cut. */
 export const MANY_STARTERS = 24;
@@ -63,29 +55,22 @@ export function StartGallery({
   onChoose,
 }: {
   area: Area;
-  /** The area's listed starters, in gallery order (`orderStarters`). */
   starters: readonly ListedStarter[];
   connectors: readonly Connector[];
-  /** The apps the board already invites the user to connect: no connect tile repeats them. */
   invitedOnBoard?: ReadonlySet<string>;
   documents: readonly DocSummary[];
-  /** The user's chats, and every published file: what a start last made (V-R5). */
+  /** The user's chats, and every published file: what a start last made. */
   chats?: readonly Pick<SessionListEntry, "id" | "starter">[];
   files?: readonly ArtifactView[];
-  /** A start's true subject today (starter-subject.ts). */
   subjectOf?: (starterId: string) => Subject | null;
   pinned: readonly string[];
   isNew: (id: string) => boolean;
-  /** `skill.list` has not answered yet. */
   loading: boolean;
-  /** Atlas can't be reached, or its model is off. */
   waits: boolean;
   /** Across the page in the left column's place (day one), its starts a grid. */
   wide?: boolean;
   onPin: (starter: ListedStarter) => void;
-  /** A whole starter that only reads: start it. */
   onStart: (starter: ListedStarter) => void;
-  /** An unfinished starter, or one that acts in another app: into the box. */
   onChoose: (starter: ListedStarter) => void;
 }) {
   const navigator = useNavigator();
@@ -105,8 +90,8 @@ export function StartGallery({
   const found = many ? filterStarters(ofKind, find) : ofKind;
   const cut = many && !all ? found.slice(0, CUT_STARTS) : found;
   const connects = connectTilesFor(area, starters, connectors, invitedOnBoard);
-  // The one app a start works through (its 40 px mark leads the tile, V-R5), or the app it waits
-  // on. The app a start works through or waits on (V-R5): its named app; else, for one that needs a
+  // The one app a start works through (its 40 px mark leads the tile), or the app it waits
+  // on. The app a start works through or waits on: its named app; else, for one that needs a
   // kind of app, the connected one of that kind, or the one it waits on.
   const appOf = (one: ListedStarter): Connector | null => {
     if (one.app) return connectors.find((c) => (c.connector ?? c.id) === one.app) ?? null;
@@ -148,7 +133,7 @@ export function StartGallery({
           snug
         />
       )}
-      {/* All N by the pointer leaves focus here, never on a key (S-72 ruling 1). */}
+      {/* All N by the pointer leaves focus here, never on a key. */}
       <ul className={wide ? WIDE_LIST : LIST} aria-label={GALLERY_NAME} tabIndex={-1}>
         {cut.map((one) => (
           <StarterTile
@@ -179,7 +164,7 @@ export function StartGallery({
 }
 
 /** Until `skill.list` answers: four rows a key's height, breathing, after 300 ms
- * (DESIGN-ROUND-START-TILES 7.2). */
+ *. */
 function LoadingStarts() {
   const shown = useShownAfter(SKELETON_AFTER_MS);
   return (

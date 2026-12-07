@@ -32,7 +32,7 @@ A key that acts takes only a fresh press (`docs/adr/2026-11-12-a-key-that-acts-t
 `components/fresh-press-guard.ts`, put on the window by the main window, the capsule and a Canvas
 (`tests/renderer/fresh-press-guard-inventory.test.ts` holds that list), refuses before anything
 hears them a held Return's repeats on a control that acts (button, link, menu item, option,
-switch, checkbox), in a one-line field and in a field marked `data-acts-on-return` (PromptField,
+switch, checkbox), in a one-line field and in a field marked with its `actsOnReturn` (PromptField,
 the meeting write-up box, a draft's words); a held ⌘ or Ctrl+Return anywhere; a held Return's
 repeats landing elsewhere than where it went down; and a held Space's repeats on a control that
 acts, or a Space let go on a key it did not go down on. Everything else passes: a held Return or
@@ -40,7 +40,7 @@ Shift+Return types new lines in a text area or a document (Shift+Return in a mar
 held Space types, pages or moves a slider, other keys repeat, and the Screen taken over forwards
 every key on every platform (`screen-view.ts` marks it `data-keys-pass`;
 `tests/renderer/fresh-press-guard.test.tsx`, `screen-take-over-keys.test.tsx`). A new multi-line
-field that sends or acts on a plain Return carries `data-acts-on-return`, and so does anything else
+field that sends or acts on a plain Return spreads `actsOnReturn`, and so does anything else
 that takes focus and acts on a plain Return itself (the Connectors tile presses its key): the
 inventory reads a key handler through a name imported from another file too
 (`tests/renderer/return-reach.ts`), and fails on such an element unmarked.
@@ -109,11 +109,12 @@ until it names it again, neither when its page opens nor on its timer; an engine
 names none, and those reads keep their five seconds and timers. A naming reads again only what a
 page has asked for: a read restored from the copy that no page has asked for yet has no read to
 read it by (`readable`, `api/read-again.ts`), so it is marked stale and waits for its page. Followed: `cards`, `documents`,
-`connections`, `money`, `routines` (its 4 s / 5 min timer until followed), `rolodex`
-(`peopleQuery`, `rolodexListQuery` without words), `calendar` (`meetingsQuery` inside the current
-month; other months keep 30 s) and `trail` (`trailQuery` without words, `homeResultsQuery`); the
-engine also names `chats`, which the rail's session list (a nanostore, not a query) reads again
-on. Two stores keep their list in the copy as a query no page reads, written as it changes and
+`connections`, `money`, `routines` (its 4 s / 5 min timer until followed), `upcoming` (Routines'
+Coming up: the meetings Atlas keeps for the days ahead, the brief settings and the routines),
+`rolodex` (`peopleQuery`, `rolodexListQuery` without words), `calendar` (`meetingsQuery` inside
+the current month; other months keep 30 s) and `trail` (`trailQuery` without words,
+`homeResultsQuery`); the engine also names `chats`, which the rail's session list (a nanostore,
+not a query) reads again on. Two stores keep their list in the copy as a query no page reads, written as it changes and
 opened from until Atlas first answers: the cards (`approvalListQuery`) and the rail's chats
 (`chatListQuery`), which a deleted chat leaves at once, as a decided card leaves the cards
 (`keepNow` writes the shorter list at once, not a second on). Needs you says cards from the copy

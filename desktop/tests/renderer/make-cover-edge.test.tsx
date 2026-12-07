@@ -1,7 +1,4 @@
-// A cover's edge at rest (REVIEW-FINAL): a cover is paper on the page's paper, so its hairline was
-// too faint to read as a tile's edge; it wears the card's own line. A picture keeps the hairline;
-// a picture that failed is a cover and wears a cover's edge. The li's clip margin lets the cell draw
-// its edge, its raise and the keyboard's outline on all four sides (DESIGN-ROUND-START-TILES 7.5).
+// A cover's edge at rest wears the card's own line.
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { waitFor } from "@testing-library/react";
@@ -23,7 +20,7 @@ it("draws a cover's edge with the card's own line, a picture's with the hairline
   expect(cell("Wide.png")).toHaveClass("shadow-(--shadow-line)");
 });
 
-it("rings a white picture's cell inside on all four sides at rest, in the line token (V-R24)", async () => {
+it("rings a white picture's cell inside on all four sides at rest, in the line token", async () => {
   const engine = new FakeEngine();
   publish(engine, { name: "Open pipeline by account.png", kind: "image" });
   await openMake(engine);
@@ -34,7 +31,7 @@ it("rings a white picture's cell inside on all four sides at rest, in the line t
   expect(ring).toHaveAttribute("aria-hidden", "true");
 });
 
-it("gives a piece's li a clip margin beside its content-visibility, so its edge, raise and outline draw whole (7.5, ruling 1)", async () => {
+it("gives a piece's li a clip margin beside its content-visibility, so its edge, raise and outline draw whole", async () => {
   const engine = new FakeEngine();
   publish(engine, { name: "Plan.pptx", kind: "office" });
   publish(engine, { name: "Wide.png", kind: "image" });
@@ -44,7 +41,6 @@ it("gives a piece's li a clip margin beside its content-visibility, so its edge,
     const li = tile.closest("li");
     expect(li).toHaveClass("[content-visibility:auto]", "[overflow-clip-margin:8px]");
   }
-  // A picture whose bytes fail is a cover and wears a cover's edge, by classes alone.
   const picture = tiles().find((tile) => tile.getAttribute("aria-label")?.startsWith("Wide.png"));
   const cell = picture?.querySelector("[data-tile-cell]");
   expect(cell).toHaveClass("group/cell", "has-[[data-cover]]:shadow-(--shadow-card)");
@@ -53,12 +49,11 @@ it("gives a piece's li a clip margin beside its content-visibility, so its edge,
   );
 });
 
-/** Files whose `[content-visibility:auto]` needs no clip margin, with the reason. */
 const CONTAINED_AS_IS: Record<string, string> = {
   "meeting/TranscriptTab.tsx": "a line of words: it draws nothing outside its own box",
 };
 
-it("holds every content-visibility under app/ to a clip margin or a step-out when raised (7.5, ruling 1)", () => {
+it("holds every content-visibility under app/ to a clip margin or a step-out when raised", () => {
   const APP = join(__dirname, "..", "..", "src", "renderer", "app");
   const strings = globSync("**/*.{ts,tsx}", { cwd: APP }).flatMap((file) =>
     [

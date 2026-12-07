@@ -1,11 +1,7 @@
-// Home's greeting (old Atlas apps/desktop/src/renderer/lib/greeting.ts `greetingsFor`,
-// `pickGreeting`; paper/format.ts `firstOf`): one line drawn from those true of this moment, its
-// part of the day and its weekday, fresh each time Home opens; a user new to Atlas is welcomed to
-// it instead. Three fixed lines by the hour said "Good morning" at 1am and the same words
-// forever (live 2026-10-22).
+// Home's greeting: one line true of this moment, its part of the day and its weekday, on the
+// user's clock.
+import { hourIn, weekdayIn } from "../../lib/time";
 
-/** The five parts of the day: night until 5, morning until noon, afternoon until 5, evening until
- * 10, late after. 11pm is a long evening; 2am is something else. */
 export type DayPart = "night" | "morning" | "afternoon" | "evening" | "late";
 
 export function dayPartAt(hour: number): DayPart {
@@ -16,8 +12,13 @@ export function dayPartAt(hour: number): DayPart {
   return "late";
 }
 
-/** Every part but night: past midnight the date has turned, but 1am Tuesday is still the user's
- * Monday night, so no weekday line greets it. */
+/** The part of the day and the weekday `now` falls on, on the clock of `zone`, else this
+ * computer's. */
+export const momentIn = (now: Date, zone: string | null | undefined) => ({
+  part: dayPartAt(hourIn(now, zone)),
+  day: weekdayIn(now, zone),
+});
+
 const DAYLIGHT: readonly DayPart[] = ["morning", "afternoon", "evening", "late"];
 const TONIGHT: readonly DayPart[] = ["evening", "late", "night"];
 
@@ -30,24 +31,17 @@ const FRI = 5;
 const SAT = 6;
 
 interface Line {
-  /** The line for a user Atlas can't name yet; absent, the line always names them. */
   plain?: string;
-  /** The line naming the user at `{name}`; absent, the line never names anyone. */
   named?: string;
-  /** The parts of the day it is true in; absent, every one. */
   parts?: readonly DayPart[];
-  /** The weekdays it is true on, 0 for Sunday; absent, every day. */
   days?: readonly number[];
 }
 
-// R103: only the hour or the weekday, said plainly; a livelier set is a copy round of its own.
 const LINES: readonly Line[] = [
-  // The hour. Past ten and through the night it is still the user's evening.
   { plain: "Good morning", named: "Good morning, {name}", parts: ["morning"] },
   { plain: "Good afternoon", named: "Good afternoon, {name}", parts: ["afternoon"] },
   { plain: "Good evening", named: "Good evening, {name}", parts: TONIGHT },
 
-  // The day of the week.
   { plain: "Happy Monday", named: "Happy Monday, {name}", days: [MON], parts: DAYLIGHT },
   { plain: "Happy Tuesday", named: "Happy Tuesday, {name}", days: [TUE], parts: DAYLIGHT },
   { plain: "Happy Wednesday", named: "Happy Wednesday, {name}", days: [WED], parts: DAYLIGHT },
@@ -60,9 +54,6 @@ const LINES: readonly Line[] = [
 const TITLE = /^(dr|mr|mrs|ms|mx|miss|prof|sir|dame|rev|fr)\.?$/i;
 const SUFFIX = /^(jr|sr|ii|iii|iv|phd|md|esq|cpa|mba)\.?$/i;
 
-/** The name Atlas greets the rep by: titles skipped, "Avery, Jordan" is Jordan, "Jordan Avery,
- * Jr." is Jordan, a word's trailing punctuation dropped (an initial keeps its dot), and a name
- * that is only a title stays whole. */
 export function firstOf(name: string): string {
   const all = name.replace(/\s+/g, " ").trim();
   const [before, after] = all.split(/\s*,\s*/, 2);
@@ -76,14 +67,15 @@ export function firstOf(name: string): string {
   return words.find((word) => !TITLE.test(word)) ?? all;
 }
 
-/** Every greeting true of `now` for the user, each ending once: what Home may say. A `firstVisit`
- * is welcomed as one, never as a return (a return greeting met a brand-new user, live
- * 2026-10-24). */
-export function homeGreetings(now: Date, name: string | null, firstVisit = false): string[] {
+export function homeGreetings(
+  now: Date,
+  name: string | null,
+  firstVisit = false,
+  zone?: string | null,
+): string[] {
   const first = name ? firstOf(name) : "";
   if (firstVisit) return [first ? `Welcome to Atlas, ${first}.` : "Welcome to Atlas."];
-  const part = dayPartAt(now.getHours());
-  const day = now.getDay();
+  const { part, day } = momentIn(now, zone);
   return LINES.flatMap((line) => {
     if (line.parts && !line.parts.includes(part)) return [];
     if (line.days && !line.days.includes(day)) return [];
@@ -92,14 +84,14 @@ export function homeGreetings(now: Date, name: string | null, firstVisit = false
   });
 }
 
-/** The greeting `draw` (in [0, 1), fixed for one visit to Home) lands on among those true of
- * `now`: "Good morning, Dana.", "Good evening, Dana.", "Happy Friday, Dana." */
+/** The greeting `draw` (in [0, 1), fixed for one visit) lands on among those true of `now`. */
 export function homeGreeting(
   now: Date,
   name: string | null,
   draw: number,
   firstVisit = false,
+  zone?: string | null,
 ): string {
-  const lines = homeGreetings(now, name, firstVisit);
+  const lines = homeGreetings(now, name, firstVisit, zone);
   return lines[Math.min(lines.length - 1, Math.floor(draw * lines.length))] ?? "Hello.";
 }

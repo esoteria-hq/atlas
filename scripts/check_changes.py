@@ -5,17 +5,18 @@ and each of its topic files in `docs/guides/` 10,000 words, a guide never a syml
 words say "user", not "rep".
 Older files break both in places, so a change fails only when it makes a file, function or guide
 cross its limit or grow further past it, adds a line that says "rep", adds words a user reads that
-name the server's insides (`user_facing_words`), adds a lint suppression that doesn't name its
-rule and say why (`suppressions`), adds a comment excusing a stopgap that names no record of why
-it stays (`workaround_comments`), changes a prompt's words without recording them in its sources
-file (`prompt_sources`), edits or deletes a migration the base holds, loosens an enforced
-boundary without an ADR (`boundary_moves`), says a phrase `glossary_words.json` avoids
-(`glossary_words`), points into the gitignored `.scratch/` (`scratch_links`), or adds a desktop
-comment line past 100 characters (`comment_width`). It also fails a change that raises the total
-of desktop/page-effects.json or leaves a line there for a file that is gone, so page code's
-effects only go down. The base is where this branch left `origin/main`
-(CI's PR checkout, fetched two deep, uses the merge commit's first parent); uncommitted and
-untracked files count as changes.
+name the server's insides (`user_facing_words`), adds a lint suppression that doesn't name its rule
+and say why (`suppressions`), adds a comment or desktop test title naming a Linear issue or a spec's
+code, or a comment making an excuse or telling history with no record of why it stays
+(`workaround_comments`), changes a prompt's words without recording them in its sources file
+(`prompt_sources`), edits or deletes a migration the base holds, loosens an enforced boundary
+without an ADR (`boundary_moves`), says a phrase `glossary_words.json` avoids (`glossary_words`),
+points into the gitignored `.scratch/` (`scratch_links`), adds a desktop comment line past 100
+characters (`comment_width`), or adds a test's own deadline loop beside `tests/waits.py`'s `until`
+(`hand_rolled_waits`). It also fails a change that raises the total of
+desktop/page-effects.json or leaves a line there for a file that is gone, so page code's effects
+only go down. The base is where this branch left `origin/main` (CI's PR checkout, fetched two deep,
+uses the merge commit's first parent); uncommitted and untracked files count as changes.
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ from typing import cast
 import boundary_moves
 import comment_width
 import glossary_words
+import hand_rolled_waits
 import prompt_sources
 import scratch_links
 import suppressions
@@ -39,7 +41,7 @@ import workaround_comments
 
 FILE_LIMIT = 800
 FUNCTION_LIMIT = 100
-SIZED = (".py", ".ts", ".tsx", ".mjs", ".ps1", ".sh")
+SIZED = (".py", ".ts", ".tsx", ".mjs", ".js", ".ps1", ".sh")
 GUIDE = "AGENTS.md"
 # A guide is measured in words, so joining its wrapped lines makes no room: 800 lines at this
 # repo's 13 words a line.
@@ -53,7 +55,7 @@ MAKE_ROOM = (
 # A guide's detail, a file per topic that the guide's map names (scripts/check_docs.py).
 TOPIC_FILES = "docs/guides/"
 SPLIT_TOPIC = "split it by topic into files of their own, each named in its guide's map"
-WORDED = (".py", ".ts", ".tsx", ".mjs", ".md", ".css", ".html", ".yaml", ".yml", ".sh")
+WORDED = (".py", ".ts", ".tsx", ".mjs", ".js", ".md", ".css", ".html", ".yaml", ".yml", ".sh")
 SKIPPED = (
     ".scratch/",
     "desktop/src/contract/generated.ts",
@@ -110,11 +112,14 @@ class Repo:
         return self.git("rev-parse", "--verify", "-q", "HEAD^1", check=False).strip() or None
 
     def added_lines(self, base: str) -> dict[str, list[tuple[int, str]]]:
-        """Each changed file's added lines (number in the new file, text); untracked files whole."""
+        """Each changed file's added lines (number in the new file, text); untracked files whole.
+        A moved file's lines are added only where the move changed them."""
         added: dict[str, list[tuple[int, str]]] = {}
         path = ""
         number = 0
-        diff = self.git("diff", "--unified=0", "--no-color", "--no-renames", "--no-ext-diff", base)
+        diff = self.git(
+            "diff", "--unified=0", "--no-color", "--find-renames", "--no-ext-diff", base
+        )
         for line in diff.splitlines():
             if line.startswith("+++ "):
                 path = line[6:] if line.startswith("+++ b/") else ""
@@ -325,6 +330,7 @@ def problems(root: Path, base: str | None = None) -> list[str] | None:
         + glossary_words.problems(root, added)
         + scratch_links.problems(added)
         + comment_width.problems(added)
+        + hand_rolled_waits.problems(root, added)
         + suppressions.problems(root, code)
         + workaround_comments.problems(root, code)
         + prompt_sources.problems(root, added, changed | set(added))

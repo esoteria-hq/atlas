@@ -20,7 +20,7 @@ class Round:
     started_at: float
     note: str
     noted_at: float | None
-    # The (connection_id, product) pairs its first message listed, which its note may name.
+    # The (connection_id, product) pairs its first message listed.
     apps: tuple[tuple[str, str], ...] = ()
 
 
@@ -33,21 +33,16 @@ def _round(row: tuple[Any, ...]) -> Round:
 
 
 def done(database: sqlite3.Connection, occurrence: str) -> bool:
-    """Whether the slot `occurrence` already had its round."""
     found = database.execute("SELECT 1 FROM rounds WHERE occurrence=?", (occurrence,)).fetchone()
     return found is not None
 
 
-# The waits a round is still at work through, which end by themselves: a command, a busy
-# provider, a place in the queue, a retry. Waiting on its own Subagents counts through theirs.
 _AT_WORK = sorted(waits.AT_WORK - {waits.CHILDREN})
 
 
 def at_work(database: sqlite3.Connection) -> bool:
-    """Whether a round, or a Subagent of one, is ready, running or waiting on something that ends
-    by itself. A round brings no card, so nothing would show a wait on the user (a sign-in, its
-    allowance, a Check-in): a round left so, or waiting only on Subagents left so, doesn't hold
-    the next round back."""
+    """Whether a round, or a Subagent of one, is ready, running or waiting on something that ends by
+    itself; one waiting on the user doesn't hold the next round back."""
     marks = ",".join("?" for _ in _AT_WORK)
     found = database.execute(
         f"SELECT 1 FROM tasks t WHERE t.status IN {TASKS.sql('unfinished')} "
@@ -60,7 +55,6 @@ def at_work(database: sqlite3.Connection) -> bool:
 
 
 def since(database: sqlite3.Connection, moment: float) -> bool:
-    """Whether a round's slot came at or after `moment`."""
     found = database.execute("SELECT 1 FROM rounds WHERE slot_at>=? LIMIT 1", (moment,)).fetchone()
     return found is not None
 
@@ -81,9 +75,6 @@ def record(
 
 @dataclass(frozen=True)
 class Slot:
-    """One Round slot that didn't run: skipped while it was current, or missed while Atlas wasn't
-    running, and why."""
-
     occurrence: str
     slot_at: float
     state: str
@@ -93,7 +84,7 @@ class Slot:
 def skipped(
     database: sqlite3.Connection, occurrence: str, slot_at: float, reason: str, *, now: float
 ) -> None:
-    """The slot is passed by for `reason` for now; kept once, its reason the latest, gone if the
+    """Record the slot passed by for `reason` for now; kept once, its reason the latest, gone if the
     slot's Round still runs."""
     database.execute(
         "INSERT INTO round_slots(occurrence,slot_at,state,reason,recorded_at)"
@@ -113,7 +104,6 @@ def missed(database: sqlite3.Connection, occurrence: str, slot_at: float, *, now
 
 
 def known(database: sqlite3.Connection, occurrence: str) -> bool:
-    """Whether the slot already ran, or was recorded as skipped or missed."""
     return done(database, occurrence) or (
         database.execute("SELECT 1 FROM round_slots WHERE occurrence=?", (occurrence,)).fetchone()
         is not None
@@ -151,7 +141,6 @@ def ran(database: sqlite3.Connection, *, since: float, until: float) -> list[Rou
 
 
 def last(database: sqlite3.Connection) -> Round | None:
-    """The latest round, by its slot."""
     row = database.execute(f"SELECT {_ROUND} FROM rounds ORDER BY slot_at DESC LIMIT 1").fetchone()
     return _round(row) if row else None
 
@@ -179,9 +168,6 @@ def of_run(database: sqlite3.Connection, task: tasks.Task | None) -> Round | Non
 
 @dataclass(frozen=True)
 class Work:
-    """Atlas's work still in progress: its card's heading, where it stands and the Open item it
-    belongs to (its card's, its check's, or the item its routine was scheduled for)."""
-
     task_id: str
     title: str
     status: str
@@ -211,8 +197,6 @@ def note(database: sqlite3.Connection, task_id: str, text: str, now: float) -> N
 
 
 def sessions(database: sqlite3.Connection) -> list[str]:
-    """The sessions of every round: what it read across the user's apps and what it saved or
-    noted, which Forget everything forgets. A round brings no card, so nothing kept needs them."""
     rows = database.execute(
         "SELECT DISTINCT session_id FROM tasks WHERE parent_id IS NULL AND trigger='round'"
     ).fetchall()
@@ -220,8 +204,8 @@ def sessions(database: sqlite3.Connection) -> list[str]:
 
 
 def forget_notes(database: sqlite3.Connection) -> None:
-    """Forget everything: every round's note goes, so the next round opens with none. The rounds
-    stay, so no slot that ran is replayed."""
+    """Every round's note goes, so the next round opens with none; the rounds stay, so no slot that
+    ran is replayed."""
     database.execute("UPDATE rounds SET note='',noted_at=NULL")
 
 

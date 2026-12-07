@@ -11,8 +11,7 @@ from tests.api.rpc import Json, Rpc
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, Hold, Reasoning, ToolCall, conversation
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -27,7 +26,6 @@ def _history(rpc: Rpc, session_id: str) -> list[Json]:
 
 
 def _remember_the_nordics(fake_openai: FakeOpenAI, rpc: Rpc) -> str:
-    """A session whose one reply wrote, called two tools (one fails), then answered."""
     fake_openai.reply(
         Reasoning("enc-1"),
         "Saving that.",
@@ -69,7 +67,6 @@ def test_the_history_shows_a_reply_with_its_words_and_tool_steps_in_order(
             "ok": True,
             "summary": "Entry added.",
             "at": OCT_9_3PM,
-            # Only a show_info_cards step shows cards.
             "info_cards": [],
         },
         {
@@ -85,7 +82,6 @@ def test_the_history_shows_a_reply_with_its_words_and_tool_steps_in_order(
                 "verbatim from the intended entry."
             ),
             "at": OCT_9_3PM,
-            # Only a show_info_cards step shows cards.
             "info_cards": [],
         },
         {"kind": "text", "text": "Got it: you cover the Nordics."},
@@ -190,7 +186,6 @@ def test_a_client_that_joins_mid_run_gets_the_tool_steps_so_far(
                 "ok": True,
                 "summary": "Entry added.",
                 "at": OCT_9_3PM,
-                # Only a show_info_cards step shows cards.
                 "info_cards": [],
             },
         ],

@@ -1,12 +1,5 @@
-"""ZeroBounce and FullEnrich, on the Find people shelf through their APIs with a key the rep pastes,
-each switched off until its vendor permits apps like Atlas: missing from the Connectors page and its
-key refused with nothing sent. Once on, Atlas tests a key with the app's free credits read before
-keeping it only in the key file: ZeroBounce's as its `api_key` query parameter, never logged, a key
-it answers with -1 credits refused in words; FullEnrich's as the bearer, a key it refuses refused
-in its words. A ZeroBounce check, batch check or email find and a FullEnrich enrichment (priced by
-what each contact asks for) or search (held to 100 rows) wait on a cost card with their estimates
-and the credits left; reading an enrichment's results runs at once; a webhook, another key, the
-warm-up API, file and rule deletes and a key read are refused with nothing sent."""
+"""ZeroBounce and FullEnrich, on the Find people shelf through their APIs with a key the user
+pastes, each switched off until its vendor permits apps like Atlas."""
 
 import json
 import logging
@@ -37,7 +30,6 @@ NAMES = {"zerobounce": "ZeroBounce", "fullenrich": "FullEnrich"}
 
 @pytest.fixture
 def switched_on(monkeypatch: pytest.MonkeyPatch) -> None:
-    """ZeroBounce's and FullEnrich's entries as they will be once each permits apps like Atlas."""
     switched_on = tuple(
         replace(app, switched_off=None) if app.id in KEYS else app for app in apps.APPS
     )
@@ -45,12 +37,10 @@ def switched_on(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def add_key(rpc: Rpc, app: str, key: str) -> Json:
-    """Paste `key` in the app's drawer and press Connect."""
     return rpc.call("connection.add_key", {"connector": app, "key": key, "settings": {}})
 
 
 def tile(rpc: Rpc, app: str) -> Json | None:
-    """The app's tile as the Connectors list has it; None when it isn't there."""
     connectors = rpc.call("connector.list")["connectors"]
     return next((c for c in connectors if c["id"] == app), None)
 
@@ -199,8 +189,6 @@ def test_a_key_either_refuses_is_refused_in_words_kept_nowhere_and_never_logged(
 def zerobounce(
     rpc: Rpc, fake_api_apps: dict[str, FakeRestVendor], switched_on: None
 ) -> FakeRestVendor:
-    """Priya's ZeroBounce, switched on and connected with her key; its requests start empty
-    after."""
     fake = fake_api_apps["zerobounce"]
     fake.give_key(ZEROBOUNCE_KEY, PRIYA)
     assert add_key(rpc, "zerobounce", ZEROBOUNCE_KEY)["refused"] is None
@@ -213,8 +201,6 @@ def zerobounce(
 def fullenrich(
     rpc: Rpc, fake_api_apps: dict[str, FakeRestVendor], switched_on: None
 ) -> FakeRestVendor:
-    """Priya's FullEnrich, switched on and connected with her key; its requests start empty
-    after."""
     fake = fake_api_apps["fullenrich"]
     fake.give_key(FULLENRICH_KEY, PRIYA)
     assert add_key(rpc, "fullenrich", FULLENRICH_KEY)["refused"] is None
@@ -224,7 +210,6 @@ def fullenrich(
 
 
 def proposed(fake_openai: FakeOpenAI, rpc: Rpc, app: str, action: str, arguments: Json) -> Json:
-    """The card a chat run proposes when the model calls `action` of `app` with `arguments`."""
     called = {"app": app, "action": action, "arguments": arguments}
     fake_openai.reply(ToolCall("RunAppAction", called, call_id="call-1"))
     fake_openai.reply("It's waiting for your approval.")
@@ -233,7 +218,6 @@ def proposed(fake_openai: FakeOpenAI, rpc: Rpc, app: str, action: str, arguments
 
 
 def call(fake_openai: FakeOpenAI, rpc: Rpc, app: str, action: str, arguments: Json) -> Json:
-    """What RunAppAction gave back to the model when it called `action` of `app`."""
     result, _ = run_tool(
         fake_openai, rpc, "RunAppAction", {"app": app, "action": action, "arguments": arguments}
     )
@@ -337,8 +321,7 @@ def test_a_fullenrich_enrichment_waits_on_a_cost_card_priced_by_what_each_contac
         "credits.spend",
         "Run postContactBulkEnrich in FullEnrich",
     )
-    # Anna's work email 1 and mobile 10, Ben's personal email 3: up to 14, charged only on what
-    # FullEnrich finds.
+    # FullEnrich charges only for what it finds.
     assert (card["app_action"]["estimated_credits"], card["app_action"]["up_to"]) == (14.0, True)
     assert card["app_action"]["balance"] == FULLENRICH_CREDITS
     assert nothing_yet == []
@@ -350,7 +333,6 @@ def test_a_fullenrich_enrichment_waits_on_a_cost_card_priced_by_what_each_contac
 
 
 def search(fake_openai: FakeOpenAI, rpc: Rpc, app: str, query: str) -> dict[str, Json]:
-    """Each action SearchAppActions offers for `query` in `app`, by its id."""
     result, _ = run_tool(fake_openai, rpc, "SearchAppActions", {"query": query, "app": app})
     return {found["action"]: found for found in result["actions"]}
 
@@ -445,13 +427,11 @@ def test_a_fullenrich_enrichment_naming_a_webhook_is_refused_with_nothing_sent(
 @pytest.mark.parametrize(
     ("app", "action", "arguments"),
     [
-        # ZeroBounce's Warmup API sends email from the rep's mailboxes.
+        # ZeroBounce's Warmup API sends email from the user's mailboxes.
         ("zerobounce", "addWarmupSendingAccount", {"from_address": "priya@acme.com"}),
         ("zerobounce", "updateWarmupEngagementRule", {"from_address": "priya@acme.com"}),
-        # Its bulk files are never deleted, nor its allow and block rules.
         ("zerobounce", "deleteFile", {"file_id": "aaaaaaaa-0000"}),
         ("zerobounce", "deleteFilter", {"rule": "block", "target": "domain", "value": "acme.com"}),
-        # FullEnrich's read of its key.
         ("fullenrich", "checkKey", {}),
     ],
 )

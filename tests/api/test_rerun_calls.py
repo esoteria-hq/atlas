@@ -1,5 +1,5 @@
 """Rerun one model call: the recorded request sent again exactly, or with other instructions, and
-both answers shown; nothing of the rep's is changed."""
+both answers shown; nothing of the user's is changed."""
 
 import asyncio
 from contextlib import closing
@@ -29,7 +29,6 @@ def _asked(body: dict[str, Any]) -> dict[str, Any]:
 
 
 def held_counts() -> tuple[int, ...]:
-    """How many runs, calls, usage rows, messages and Trace texts the profile holds."""
     with closing(connect()) as database:
         return tuple(
             database.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
@@ -38,8 +37,6 @@ def held_counts() -> tuple[int, ...]:
 
 
 def _number(run: runs.Run, nth: int) -> int:
-    """The number `atlas trace show` gives the run's `nth` own model call (its side calls, such
-    as the title's, are numbered among them)."""
     with closing(connect()) as database:
         calls = traces.calls(database, run.id)
     own = [number for number, call in enumerate(calls, start=1) if call.kind == "run"]
@@ -91,7 +88,6 @@ def test_a_call_rerun_with_other_instructions_changes_only_them(
         )
 
     sent, recorded = fake_openai.requests[-1], fake_openai.requests[0]
-    # Only the instructions change; the session context stays the first message, as recorded.
     assert sent["instructions"] == "Cite the source."
     assert {**_asked(sent), "instructions": recorded["instructions"]} == _asked(recorded)
 
@@ -127,7 +123,6 @@ def test_a_call_number_the_run_does_not_have_is_refused(fake_openai: FakeOpenAI)
 def test_a_call_rerun_goes_to_the_api_of_the_model_its_trace_recorded(
     fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # A Trace from before a switch to DeepSeek is sent again to OpenAI, its own model's API.
     import yaml
 
     from atlas import paths, rerun_command
@@ -156,7 +151,6 @@ def test_a_call_rerun_goes_to_the_api_of_the_model_its_trace_recorded(
 
 
 def _paid_call_number(run: runs.Run, kind: str) -> int:
-    """The number `atlas trace show` gives the run's call of `kind`."""
     with closing(connect()) as database:
         calls = traces.calls(database, run.id)
     [number] = [number for number, call in enumerate(calls, start=1) if call.kind == kind]
@@ -190,7 +184,6 @@ def test_a_speech_call_is_not_rerun_and_says_why(fake_openai: FakeOpenAI) -> Non
     chat(fake_openai, "When does Acme renew?")
     run = _the_run()
     with closing(connect()) as database:
-        # Speech recorded in a run, as `paid_calls` records any paid call made inside one.
         token = runs.current.set(runs.Running(database, run.id, run.session_id or ""))
         try:
             spoken = paid_calls.begin(

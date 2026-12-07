@@ -15,17 +15,9 @@ from atlas.store.rolodex_readings import ReadingKind
 # A first-fill reading that failed waits this long before the next starts, so a reading that
 # can't run (the model unreachable) doesn't start again on every pass.
 AFTER_A_FAILURE = timedelta(hours=1)
-# The least time between two first-fill readings.
 _BETWEEN_FILLS = timedelta(minutes=1)
-# A first-fill reading that got nowhere (every source owed as far back as when it began, with the
-# Mac as it was) waits this long before the next starts, unless a source is connected or the Mac
-# comes or goes: a source it can't read isn't tried again on every pass.
 _AFTER_NO_PROGRESS = timedelta(days=1)
-# The readings handed the Rolodex notes waiting: every kind but Glances', which reads Glances
-# alone, so no other work goes uncapped.
 _GIVEN_NOTES: tuple[ReadingKind, ...] = ("first_fill", "nightly", "documents", "upload")
-# How much Glance text one reading of Glances is handed, in characters (always at least one
-# Glance); the rest waits for the next, which starts once it ends, until all are read.
 _GLANCE_CHARS = 60_000
 
 
@@ -36,22 +28,11 @@ def hour_due(
     read: list[Connection],
     *,
     fill_next: bool,
-    fill_left: bool = False,
+    carries_fill: bool = False,
 ) -> bool | None:
-    """Whether this hour's reading is due, and if so whether it is the day's: none began since
-    the hour did, the envelopes of each source read back were looked at since, so it is
-    handed what came before it, and something is new up to the hour: someone waiting to be
-    read had new mail or meetings kept since the last hourly reading began, or was left
-    beyond a full batch or by a reading that didn't complete, a Rolodex note is still pending
-    from before the hour, including an earlier batch's remainder, or it is the day's and a
-    source code can't watch (a CRM, Slack) is connected. It is the day's from the reading
-    time, as an instant (the clocks may skip it), until an hourly reading that began since
-    completed: one that failed is the day's again the next hour. While the first fill's next
-    reading may start (`fill_next`), only the day's is due: that reading is handed the new
-    people and notes. Once the first fill can't pay for a reading while a mail and calendar
-    source still owes one (`fill_left`), anyone still waiting is something new. A
-    note-triggered reading waits for the next hour if any kind of reading already began this
-    hour. None when it isn't due."""
+    """Whether this hour's reading is due, and if so whether it is the day's; None when it isn't
+    due. It is the day's from the reading time, as an instant (the clocks may skip it), until an
+    hourly reading that began since completed."""
     hour = local.replace(minute=0, second=0, microsecond=0).timestamp()
     since = rolodex_readings.last_began(database, "nightly")
     if since is not None and since >= hour:
@@ -77,7 +58,7 @@ def hour_due(
         to_read.new_between(database, since or 0.0, hour)
         or to_read.left_waiting(database, hour)
         or notes_due
-        or (fill_left and to_read.waiting(database) > 0)
+        or (carries_fill and to_read.waiting(database) > 0)
     )
     return days if new else None
 
@@ -92,7 +73,7 @@ def glances_due(database: sqlite3.Connection, local: datetime) -> glances.NewSin
         return None
     last = rolodex_readings.last_ended(database, "glances")
     if last is not None and last[0] >= hour and last[1] != "completed":
-        return None  # one that failed this hour waits for the next
+        return None
     return glances.since(database, read_to, chars=_GLANCE_CHARS)
 
 

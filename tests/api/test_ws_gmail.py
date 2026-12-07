@@ -20,7 +20,6 @@ type Json = dict[str, Any]
 
 
 def run_tool(fake_openai: FakeOpenAI, rpc: Rpc, name: str, arguments: Json) -> Json:
-    """A chat run in which the model calls `name` once: what the tool gave back to the model."""
     fake_openai.reply(ToolCall(name, arguments, call_id="call-1"))
     fake_openai.reply("Done.")
     session_id = rpc.call("session.create")["session_id"]
@@ -127,8 +126,8 @@ def test_email_search_days_begin_at_midnight_where_the_rep_is(
     def at(day: int, hour: int) -> int:
         return int(datetime(2026, 10, day, hour, tzinfo=kolkata).timestamp() * 1000)
 
-    # Early on 1 October in Kolkata is still 30 September in California, where Gmail would read
-    # a bare date.
+    # Early on 1 October in Kolkata is still 30 September in California, where Gmail reads a bare
+    # date.
     fake_google.mailbox("rowan@example.com").add(
         Mail("t1", "Priya <priya@acme.com>", "Early", received=at(1, 5)),
         Mail("t2", "Priya <priya@acme.com>", "Next morning", received=at(2, 6)),
@@ -313,8 +312,6 @@ def test_a_mailbox_that_cant_be_searched_is_named_and_the_others_still_answer(
 def a_kolkata_user_with_an_email_dated_in_utc(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
-    # The live case of 2026-11-03: a user in Kolkata read "07:41 UTC" in a result about an email
-    # whose Date header was on UTC.
     config.save_rep_timezone("Asia/Kolkata")
     connect_google(rpc, browser, fake_google, "rowan@example.com")
     fake_google.mailbox("rowan@example.com").add(

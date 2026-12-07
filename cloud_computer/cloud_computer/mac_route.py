@@ -1,10 +1,5 @@
-"""The Mac route: the proxy's connections carried as streams over the one tunnel a Mac attached.
-
-Each connection Chrome makes is a stream with its own id, opened, carried and closed by the
-frames in tunnel_frames.py, as docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md
-lays them out. Each direction of a stream sends only as much `data` as the other end has granted,
-so nothing here buffers more of a stream than the credit it gave. When the tunnel ends, every
-stream on it fails at once, and so does every later open.
+"""The Mac route: the proxy's connections carried as streams over the one tunnel a Mac attached
+(docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md).
 """
 
 import asyncio
@@ -64,7 +59,6 @@ class MacRoute:
             await self.send(Open(stream.id, host, port))
             await stream.opened
         except BaseException:
-            # Given up on (the proxy's deadline, or Chrome went away): the Mac drops it too.
             if stream.id in self._streams:
                 self._abandon(stream)
             raise
@@ -82,13 +76,17 @@ class MacRoute:
             case _:
                 stream = self._streams.get(frame.stream)
                 if stream is None:
-                    if frame.stream >= self._next:
+                    if not self._finished_here(frame.stream):
                         await self.send(Error(frame.stream, "protocol_error"))
-                    # Otherwise it was sent before the Mac heard this end finish the stream.
                     return
                 if (reason := stream.heard(frame)) is not None:
                     self.forget(stream, ConnectionResetError(f"The Mac's stream broke: {reason}."))
                     await self.send(Error(stream.id, reason))
+
+    def _finished_here(self, stream: int) -> bool:
+        """A stream this end opened and has since finished: the Mac may have sent its frame
+        before it heard."""
+        return stream < self._next
 
     def end(self) -> None:
         """The tunnel is gone: every stream fails now, and every later open at once."""
@@ -109,7 +107,6 @@ class MacRoute:
             stream.fail(failure)
 
     def _abandon(self, stream: "_Stream") -> None:
-        # Nothing waits on the open any longer, so nothing should hear how it ended.
         stream.opened.cancel()
         self.forget(stream, ConnectionResetError("The connection was given up on."))
         task = asyncio.get_running_loop().create_task(self.lost(stream.id))
@@ -123,8 +120,6 @@ class MacRoute:
 
 
 class _Stream:
-    """One connection over the tunnel, as the proxy's Upstream."""
-
     def __init__(self, route: MacRoute, stream: int) -> None:
         self.id = stream
         self.opened: asyncio.Future[None] = asyncio.get_running_loop().create_future()
@@ -132,26 +127,21 @@ class _Stream:
         self._inbound: deque[bytes] = deque()
         self._arrived = asyncio.Event()
         self._credited = asyncio.Event()
-        # What the Mac may still send before this end grants more, and what it has consumed
-        # since this end last granted.
-        self._window = INITIAL_CREDIT
-        self._consumed = 0
-        # What this end may still send before the Mac grants more.
-        self._credit = INITIAL_CREDIT
+        self._mac_may_send = INITIAL_CREDIT
+        self._read_since_grant = 0
+        self._we_may_send = INITIAL_CREDIT
         self._their_close = False
         self._our_close = False
         self._failure: Exception | None = None
 
     def heard(self, frame: Frame) -> Reason | None:
-        """Takes in a frame from the Mac on this stream; the reason to end the stream when the
-        frame doesn't fit it."""
         match frame:
             case Opened() if not self.opened.done():
                 self.opened.set_result(None)
             case Data(_, data) if self.opened.done() and not self._their_close:
-                if len(data) > self._window:
+                if len(data) > self._mac_may_send:
                     return "credit_exceeded"
-                self._window -= len(data)
+                self._mac_may_send -= len(data)
                 self._inbound.append(data)
                 self._arrived.set()
             case Close() if self.opened.done() and not self._their_close:
@@ -160,7 +150,7 @@ class _Stream:
                 if self._our_close:
                     self._route.forget(self)
             case Credit(_, granted):
-                self._credit += granted
+                self._we_may_send += granted
                 self._credited.set()
             case Error(_, reason):
                 self._route.forget(self, _failure(reason, before_opened=not self.opened.done()))
@@ -177,9 +167,9 @@ class _Stream:
         self._credited.set()
 
     async def read(self) -> bytes:
-        if self._consumed and not self._their_close and self._failure is None:
-            granted, self._consumed = self._consumed, 0
-            self._window += granted
+        if self._read_since_grant and not self._their_close and self._failure is None:
+            granted, self._read_since_grant = self._read_since_grant, 0
+            self._mac_may_send += granted
             await self._route.send(Credit(self.id, granted))
         while not self._inbound and not self._their_close and self._failure is None:
             self._arrived.clear()
@@ -189,19 +179,19 @@ class _Stream:
         if not self._inbound:
             return b""
         data = self._inbound.popleft()
-        self._consumed += len(data)
+        self._read_since_grant += len(data)
         return data
 
     async def write(self, data: bytes) -> None:
         left = memoryview(data)
         while left:
-            while self._credit == 0 and self._failure is None:
+            while self._we_may_send == 0 and self._failure is None:
                 self._credited.clear()
                 await self._credited.wait()
             if self._failure is not None:
                 raise self._failure
-            piece = bytes(left[: min(self._credit, MAX_DATA)])
-            self._credit -= len(piece)
+            piece = bytes(left[: min(self._we_may_send, MAX_DATA)])
+            self._we_may_send -= len(piece)
             await self._route.send(Data(self.id, piece))
             left = left[len(piece) :]
 
@@ -214,7 +204,6 @@ class _Stream:
             self._route.forget(self)
 
     async def close(self) -> None:
-        """Ends the stream; unless both ends had closed it, the Mac is told it broke."""
         finished = self._our_close and self._their_close
         if finished or self._failure is not None:
             return
@@ -223,8 +212,6 @@ class _Stream:
 
 
 def _failure(reason: Reason, *, before_opened: bool) -> Exception:
-    """What the Mac's `reason` reads as to the proxy, which tells Chrome as it would have heard
-    reaching the site itself: refusals as a refused connection, a name as a name not resolved."""
     if not before_opened:
         return ConnectionResetError(f"The Mac's connection to the site broke: {reason}.")
     match reason:

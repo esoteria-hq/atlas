@@ -1,8 +1,6 @@
 """A provider's shipped catalogue of API methods: a method as Atlas offers it, finding one by the
-rep's words (`words`, which the apps' search matches by too), and a call's URL from its
-parameters. Each provider's catalogue module loads its own and says which methods only read and
-which Atlas never calls; an app of the apps table reached through its API has its catalogue
-loaded by `api_apps`, its sheet saying what runs."""
+user's words (`words`, which the apps' search matches by too), and a call's URL from its
+parameters."""
 
 import re
 from collections.abc import Iterable, Mapping
@@ -29,7 +27,7 @@ class Method:
     parameters: dict[str, Json]
     # The request body's fields, one level, as "type: what it is".
     body: dict[str, str] | None
-    # The product the rep ticks for it on the provider's consent page ("Tasks").
+    # The product the user ticks for it on the provider's consent page ("Tasks").
     product: str
     hints: str
     # Runs at once: it changes nothing.
@@ -38,17 +36,16 @@ class Method:
     refused: str | None
     # A word for search to match, such as Google's API name ("sheets").
     family: str = ""
-    # Runs at once too: it changes only what the rep alone sees (their labels, folders).
+    # Runs at once too: it changes only what the user alone sees (their labels, folders).
     own: bool = False
-    # For a method that makes a file: the answer's field holding the new file's id, and its link
-    # with {} for the id. Made where only the rep can see it, it runs at once.
+    # For a method that makes a file: the answer's field holding its id, and its link with {} for
+    # it.
     makes: tuple[str, str] | None = None
     # For a method that edits a file: the parameter naming it. Edits to a file Atlas made, while
     # nobody else can see it, run at once.
     edits: str = ""
-    # For a method the provider refuses on a file Atlas didn't make (a Drive comment, which
-    # drive.file alone lets Atlas write): the parameter naming the file, and what the model is told
-    # when it names another file. Such a call is refused before any card.
+    # For a method the provider refuses on a file Atlas didn't make (a Drive comment): the parameter
+    # naming the file, and what the model is told when it names another.
     made_only: tuple[str, str] | None = None
     # For a method whose request body is one JSON value rather than fields (Nutshell's JSON Patch
     # operations): the argument holding it. And the content type its body is sent as.
@@ -96,7 +93,7 @@ class BadCall(ValueError):
 
 
 def search(methods: Iterable[Method], query: str, *, limit: int) -> list[Method]:
-    """The methods that best match the rep's words, best first; never one Atlas refuses."""
+    """The methods that best match the user's words, best first; never one Atlas refuses."""
     wanted = words(query)
     scored: list[tuple[float, str, Method]] = []
     for method in methods:
@@ -107,8 +104,6 @@ def search(methods: Iterable[Method], query: str, *, limit: int) -> list[Method]
         score = sum(3.0 if word in named else 1.0 if word in described else 0.0 for word in wanted)
         if score:
             scored.append((score, method.id, method))
-    # On a tie: reading before changing, listing before getting one, the broader method first
-    # (transcripts.list before transcripts.entries.list).
     scored.sort(
         key=lambda entry: (
             -entry[0],
@@ -154,7 +149,6 @@ def request(method: Method, parameters: Json) -> tuple[str, Json]:
 
 
 def _climbs(value: str) -> bool:
-    """Whether a path parameter would step out of its place in the URL."""
     return not value or any(part in ("", ".", "..") for part in value.split("/"))
 
 

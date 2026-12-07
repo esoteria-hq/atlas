@@ -1,8 +1,8 @@
-// An area's board (FIX-SPEC-AREAS 4.2, 5 item 6, 6): the area's own shelves of tiles, each tile a
-// small live picture of the user's own work, between `Atlas noticed` and `Start something`. The
-// page wraps the board in its one roving grid (`useRovingList({ columns: true })`), so every tile
-// is one `button` that carries no keys (A-R6), and arrows walk across shelves. A shelf with nothing
-// is not drawn; an area with nothing on its board draws nothing at all.
+// An area's board: the area's own shelves of tiles, each tile a small live picture of the user's
+// own work, between `Atlas noticed` and `Start something`. The page wraps the board in its one
+// roving grid (`useRovingList({ columns: true })`), so every tile is one `button` that carries no
+// keys, and arrows walk across shelves. A shelf with nothing is not drawn; an area with
+// nothing on its board draws nothing at all.
 import { useStore } from "@nanostores/react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -16,6 +16,7 @@ import { useProspectLists } from "../../../api/prospect-lists";
 import { allPublishedQuery } from "../../../api/published-files";
 import { useGuestPages, useListRows } from "../../../api/rolodex-pages";
 import { useRoutines } from "../../../api/routines";
+import { useRepZone } from "../../../api/settings";
 import { useNow } from "../../../lib/use-now";
 import { useReachNow } from "../../../store/reach";
 import { useAddedHere } from "../added-here";
@@ -43,14 +44,12 @@ import { SalesBoard } from "./SalesBoard";
 
 export interface AreaBoardProps {
   area: Area;
-  /** The area's share of what the window reads (`useArea`). */
   view: AreaView;
 }
 
 /** How many of each Rolodex list a board reads: a shelf shows a row of them and counts the rest. */
 const BOARD_ROWS = 24;
 
-/** The day from `now` to midnight, the window `Today` reads (ms). */
 function restOfDay(now: number): [number, number] {
   const day = new Date(now);
   const start = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
@@ -66,6 +65,7 @@ export function useBoardReads(
 ): BoardReads {
   const engine = useEngine();
   const now = useNow(60_000);
+  const zone = useRepZone();
   const chats = useStore(useChatStores().sessions.$sessions).sessions.filter(
     (chat) => chat.area === area.id,
   );
@@ -75,7 +75,6 @@ export function useBoardReads(
   const campaigns = useCampaigns().data ?? [];
   const files = useQuery(allPublishedQuery(engine)).data?.files ?? [];
   const documentsRead = useDocuments().data;
-  // `Today` is Operations' and Sales' (A-R25): the calendar is read only there.
   const [from, to] = restOfDay(now);
   const meetingsRead = useMeetings(from, to, area.id === "operations" || area.id === "sales").data;
   // Atlas's open items are Operations' alone, read only while it is open.
@@ -102,6 +101,7 @@ export function useBoardReads(
   return {
     area,
     now,
+    zone,
     chats,
     working,
     progress,
@@ -132,18 +132,15 @@ function pictureOf(read: ReturnType<typeof useFinancePicture>): PictureRead | nu
 }
 
 /** How many tiles `area`'s board draws now; 0 when it draws nothing. The page reads it for day one
- * (A-R4: no need, nothing noticed, nothing on the board and nothing done). */
+ * (no need, nothing noticed, nothing on the board and nothing done). */
 export function useBoardTiles(props: AreaBoardProps): number {
   return boardCount(boardShelves(useBoardReads(props)));
 }
 
-/** Whether `area`'s board holds any tile now (A-R23): the page then never says it has nothing to
- * show, and day one (A-R4) is only a page whose board is empty too. */
 export function useBoardHolds(area: Area): boolean {
   return boardHolds(useBoardReads({ area, view: useArea(area.id) }));
 }
 
-/** The reads whose work ended since the last draw: they open into their place (4.2, 7). */
 function useArrived(shelves: BoardShelves, reads: BoardReads): ReadonlySet<string> {
   const runningNow = shelves.underWay.map((chat) => chat.id).join(" ");
   const [last, setLast] = useState(runningNow);
@@ -167,7 +164,6 @@ export function AreaBoard(props: AreaBoardProps) {
   return <BoardView reads={reads} shelves={shelves} offline={offline} arrived={arrived} />;
 }
 
-/** The area's shelves, in its order (RULINGS-AREAS S-9). */
 export function BoardView(props: BoardProps) {
   const id = props.reads.area.id;
   return (

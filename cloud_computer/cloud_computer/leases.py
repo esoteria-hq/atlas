@@ -14,9 +14,7 @@ from cloud_computer.file_flags import NOFOLLOW
 
 
 def _one_at_a_time[**P, R](change: Callable[P, R]) -> Callable[P, R]:
-    """A change of fences, done whole before the next starts. Requests for one task arrive
-    together (a sync route runs in a worker thread beside the event loop): two claims shared one
-    temporary file, and a claim that read before a Stop could write over it."""
+    """FastAPI runs a sync route in a worker thread, so two requests can change fences at once."""
 
     @functools.wraps(change)
     def locked(*args: P.args, **kwargs: P.kwargs) -> R:
@@ -27,6 +25,7 @@ def _one_at_a_time[**P, R](change: Callable[P, R]) -> Callable[P, R]:
 
 
 _CHANGING = threading.RLock()
+_CEILING = "ceiling-month"
 
 
 class Leases:
@@ -34,15 +33,14 @@ class Leases:
         self._folder = folder
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
 
-    def awake(self) -> None:
-        """The service starting: claims are taken again. A ceiling's quiesce is followed by an
-        ordinary stop, and the broker wakes a machine only while it has hours left (an admin may
-        raise them mid-month), so a ceiling marker never outlasts that stop."""
-        (self._folder / "ceiling-month").unlink(missing_ok=True)
+    def lift_hour_ceiling(self) -> None:
+        """The service starting lifts the ceiling the last quiesce set, whether the broker
+        started the machine or the service restarted after a crash."""
+        (self._folder / _CEILING).unlink(missing_ok=True)
 
     @_one_at_a_time
     def quiesce(self) -> None:
-        (self._folder / "ceiling-month").write_text(time.strftime("%Y-%m", time.gmtime()))
+        (self._folder / _CEILING).write_text(time.strftime("%Y-%m", time.gmtime()))
         for file in self._folder.glob("*.json"):
             record = json.loads(file.read_text())
             record["stopped"] = True
@@ -51,7 +49,7 @@ class Leases:
             temporary.replace(file)
 
     def _available(self) -> None:
-        marker = self._folder / "ceiling-month"
+        marker = self._folder / _CEILING
         if marker.exists() and marker.read_text() == time.strftime("%Y-%m", time.gmtime()):
             raise RepTookOver("The computer hour allowance is exhausted. Its work is paused.")
 
@@ -105,9 +103,9 @@ class Leases:
             raise RepTookOver("This task execution was superseded or stopped.")
 
     def validate_parked(self, task_id: str | None, *, sending: bool) -> None:
-        """The rep decides a page its task parked while that task waits for them, so no live
+        """The user decides a page its task parked while that task waits for them, so no live
         lease is asked for. A deleted task's page is gone, and a stopped task's is never sent
-        (it may still be shown to the rep, or let go of)."""
+        (it may still be shown to the user, or let go of)."""
         self._available()
         if task_id is None:
             return
@@ -119,13 +117,7 @@ class Leases:
 
     def validate_artifact(self, task_id: str | None, epoch: int | None) -> None:
         """Authenticated read/immutable publication retains Stop; it never renews execution.
-
-        Only an older execution is superseded, or a deleted task's. The engine starts each
-        execution at a new epoch and tells this fence only when that execution first acts here,
-        so one reading before it acts is the task's own: a task woken by its coding job's end
-        reading the job, or a new message's task, never heard of here, attaching a job's file.
-        Every Stop and deletion received leaves a record, so a task with none has nothing to
-        fence."""
+        Only an older execution is superseded, or a deleted task's."""
         self._available()
         if task_id is None:
             return

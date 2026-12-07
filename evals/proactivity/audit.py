@@ -12,19 +12,13 @@ from tests.fakes.side_calls import is_side_call
 
 
 class AuditTransport(httpx.AsyncBaseTransport):
-    """Observe actual calls and canonical tool outputs; never manufacture a model reply."""
-
     def __init__(
         self, upstream: httpx.AsyncBaseTransport, base_url: str = "https://api.openai.com/v1"
     ) -> None:
-        """`base_url` is the Model API's (`atlas.harness.model_apis`): only its Responses
-        endpoint is let through."""
         self.upstream = upstream
         self.base_url = base_url
         self._responses = httpx.URL(f"{base_url}/responses")
         self.records: list[dict[str, Any]] = []
-        # Words a run's model call holds, and for how many seconds: each holds once, so that run
-        # stays at work while other work arrives (verify-atlas's `hold-run`).
         self.holds: list[tuple[str, float]] = []
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:

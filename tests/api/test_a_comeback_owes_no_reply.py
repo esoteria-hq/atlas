@@ -1,7 +1,4 @@
-"""A Comeback is news, not a click: it owes no reply, so it may end without a message, its words
-alone stay private and nothing reminds it to reply, and the chat shows nothing new; its note says
-which Open item came due, how long ago the user last wrote, how often Atlas wrote there on its
-own since, what it last said and when it last came back, and the chat's other open items
+"""A Comeback is news, not a click
 (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 from contextlib import closing
@@ -60,7 +57,6 @@ def test_a_comeback_that_sends_nothing_shows_nothing_and_is_never_told_to_reply(
     config.save_rep_timezone("UTC")
     session, item = chat_with_item(fake_openai, rpc, at(9).timestamp())
     before = rpc.call("session.history", {"session_id": session})["messages"]
-    # Words alone are told once they reached nobody (`UNSENT_COMEBACK`), and it ends quietly.
     fake_openai.reply("", when=_reminded)
     fake_openai.reply(words, when=is_comeback)
 
@@ -83,8 +79,6 @@ FLIPS = "One thing changed since my take, and it flips it: the Harbour dropped t
 def test_a_comebacks_news_written_as_words_is_sent_once_it_is_told_nobody_saw_it(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    # Live re-drive 2026-11-16 (P2 GHEN-cb1-forced): the news was its final words, no SendToUser,
-    # and its row ended "done, nothing".
     config.save_rep_timezone("UTC")
     session, item = chat_with_item(fake_openai, rpc, at(9).timestamp())
     fake_openai.reply(ToolCall("SendToUser", {"content": FLIPS, "end_turn": True}), when=_reminded)
@@ -103,9 +97,6 @@ def test_a_comebacks_news_written_as_words_is_sent_once_it_is_told_nobody_saw_it
 def test_a_comebacks_closing_words_after_its_message_never_show(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    # Live runs 2026-11-16 (D-r2-cb1, D-r2-cb2, D-r3-cb1): the nudge went without end_turn, the
-    # item was written, the run ended on bare words, was told nobody saw them, ended on bare words
-    # again, and those showed in the chat and headed the notification.
     config.save_rep_timezone("UTC")
     session, item = chat_with_item(fake_openai, rpc, at(9).timestamp())
     fake_openai.reply(ToolCall("SendToUser", {"content": NUDGE}), when=is_comeback)

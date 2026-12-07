@@ -1,11 +1,7 @@
 """The atlas CLI: profile API, worker, migration, compaction, Forget everything, retirement, runs'
 Traces and Reruns, the cache report, the prompt a kind of run sends, the Rolodex's accuracy, the
 cloud computer's setup and challenge counts and the Profile's Atlas-supplied Instantly workspace.
-
-A command loads only what it runs: the modules a command needs are imported where it runs, and
-of the modules that add their own commands (`COMMAND_MODULES`) only the one named is loaded, all
-of them when none is (`atlas`, `atlas --help`). Loading the whole engine first made every command
-wait about two seconds before it began (`atlas trace` among them)."""
+A command loads only the modules it runs."""
 
 import argparse
 import faulthandler
@@ -71,7 +67,6 @@ def main(argv: Sequence[str] | None = None) -> None:
 
 
 def _own_command(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
-    """A command one of `COMMAND_MODULES` adds, run by its module."""
     if args.command == "slack-event":
         from datetime import UTC, datetime
 
@@ -115,7 +110,6 @@ def _own_command(args: argparse.Namespace, parser: argparse.ArgumentParser) -> N
 
 
 def _builtin(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
-    """A service this module starts itself, or else one of the profile's own commands."""
     if args.command == "serve":
         _serve(args)
     elif args.command == "worker":
@@ -146,17 +140,18 @@ def _builtin(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
 
 
 def _profile_command(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
-    """One of the profile's own commands, run once on its home."""
     from contextlib import closing
 
     from atlas.store import db
 
     if args.command == "retire":
+        import time
+
         from atlas.store import retirement
 
         connection = db.connect()
         try:
-            retirement.retire(connection)
+            retirement.retire(connection, now=time.time())  # noqa: TID251 - a developer command, stamped with real time
         finally:
             connection.close()
     elif args.command == "migrate":
@@ -226,10 +221,6 @@ def _profile_command(args: argparse.Namespace, parser: argparse.ArgumentParser) 
 
 
 def _model() -> None:
-    """What scripts/install.sh says in place of choosing a model when the profile's chats already
-    run on one that works: the user's plan with its program on this computer, else their own key
-    that wasn't refused, while no model problem is raised (`model_holds.raised`). Nothing when
-    none does, so the installer says how to choose one."""
     from contextlib import closing
 
     from atlas.harness import claude_subscription, codex_subscription, subscription_choice
@@ -252,9 +243,6 @@ def _model() -> None:
 
 
 def _setup(address: str, parser: argparse.ArgumentParser) -> None:
-    """A self-hosted Atlas: a new token for this profile, and client.json marking the server as
-    the user's own engine, so the app connects with no Esoteria sign-in and leaves out what only
-    Esoteria's gateway backs. A token from before stops working."""
     import secrets
 
     from atlas.api import auth
@@ -286,7 +274,6 @@ def _cloud_computer(args: argparse.Namespace, parser: argparse.ArgumentParser) -
         from atlas.challenges_command import print_challenges
         from atlas.integrations.cloud_computer_config import whole_cloud_computer
 
-        # Atlas's Chrome keeps no challenge counts; only a whole cloud computer does.
         asyncio.run(print_challenges(whole_cloud_computer(cloud_computer_from_config())))
         return
     if args.action == "docker":
@@ -330,7 +317,6 @@ def _atlas_chrome(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
 
 
 def _serve(args: argparse.Namespace) -> None:
-    """The profile's engine, with all of Atlas's own work."""
     from atlas import config, log_lines
     from atlas.api import engine_stop
     from atlas.api.app import create_app
@@ -339,7 +325,6 @@ def _serve(args: argparse.Namespace) -> None:
 
     if args.profile:
         config.serve_as(args.profile)
-    # The engine's own lines (connected, refreshed, executed a card) go to the journal.
     log_lines.configure(profile=config.profile_name())
     # systemd's watchdog aborts a hung engine (SIGABRT): every thread's stack reaches the journal.
     faulthandler.enable()
@@ -356,8 +341,6 @@ def _serve(args: argparse.Namespace) -> None:
 
 
 async def _worker_watched(worker: "Worker", providers: "Providers", clock: "Clock") -> None:
-    """The worker's looks, and under systemd's watchdog the outbound check beside them, which pings
-    it while the worker's providers still reach out (`atlas.integrations.outbound_watchdog`)."""
     import asyncio
     from datetime import timedelta
 
@@ -377,7 +360,6 @@ async def _worker_watched(worker: "Worker", providers: "Providers", clock: "Cloc
     await asyncio.gather(worker.run(), outbound_watchdog.keep_watching(watchdog, wait))
 
 
-# The commands this module adds itself.
 BUILTIN_COMMANDS = frozenset(
     {
         "serve",
@@ -403,9 +385,6 @@ BUILTIN_COMMANDS = frozenset(
 
 
 def _parser(argv: Sequence[str] = ()) -> argparse.ArgumentParser:
-    """The `atlas` command and its subcommands: of those `COMMAND_MODULES` add, the one `argv`
-    names, none for a command of this module's own, or all of them when it names neither first
-    (`atlas`, `atlas --help`, a typo), so its help and its error list every command."""
     first = next((arg for arg in argv if not arg.startswith("-")), None)
     wanted: set[str] = set(COMMAND_MODULES)
     if first in BUILTIN_COMMANDS:
@@ -503,8 +482,6 @@ class _Commands(Protocol):
 
 
 def _reports(commands: _Commands) -> None:
-    """The commands that read or set what this profile's database holds about Atlas's own work:
-    the cache and cost reports, and the Lessons review made due now."""
     cache = commands.add_parser(
         "cache", help="how much of the input sent to the model came from the prompt cache"
     )
@@ -521,8 +498,6 @@ def _reports(commands: _Commands) -> None:
 
 
 def _add_cloud_computer_command(commands: "CommandParsers") -> None:
-    """`atlas cloud-computer`: set, challenges and docker; and `atlas chrome`: set-up, and
-    cant-start, the installer's note of why its Chrome can't start."""
     cloud_computer = commands.add_parser("cloud-computer", help="this profile's cloud computer")
     cloud_actions = cloud_computer.add_subparsers(dest="action", required=True)
     cloud_actions.add_parser(
@@ -565,8 +540,6 @@ def _add_cloud_computer_command(commands: "CommandParsers") -> None:
 
 
 def _add_guest_commands(commands: "CommandParsers") -> None:
-    """The commands the builder runs as the profile's user to tell it of an invited guest's
-    free week: its Model allowance, and when the week started."""
     commands.add_parser(
         "model-allowance",
         help="whether this invited guest's Model allowance is used up (the builder, as the"

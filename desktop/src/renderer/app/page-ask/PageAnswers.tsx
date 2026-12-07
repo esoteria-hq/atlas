@@ -1,7 +1,4 @@
-// What both page asks draw (old Atlas apps/desktop/src/renderer/paper/page-ask.tsx `Answer` and
-// `Chips`, and paper/prompt.tsx `AskParts`): the box, the suggestions, and the answers. Each answer
-// follows the rep's question in ink, beside a still orb: what Atlas is doing while it reads,
-// markdown once it lands, the places it looked, and Continue in a chat and Copy.
+// What both page asks draw: the box, the suggestions, and the answers.
 import { type FormEvent, type KeyboardEvent, type RefObject, useRef } from "react";
 import type { Place } from "../../api/page-ask";
 import { AskFrame, AskSend } from "../../components/ask-frame";
@@ -33,7 +30,6 @@ const PLACES: Record<Place, { icon: IconName; label: string }> = {
   web: { icon: "globe", label: "The web" },
 };
 
-/** The page's box: Atlas's orb, the field named by its words, and Ask Atlas. */
 export function PageAskBox({
   spec,
   field,
@@ -48,7 +44,6 @@ export function PageAskBox({
   field: RefObject<HTMLTextAreaElement | null>;
   text: string;
   busy: boolean;
-  /** The foot box's teal ring at rest. */
   ring?: boolean;
   onText: (text: string) => void;
   onAsk: () => void;
@@ -75,12 +70,6 @@ export function PageAskBox({
   );
 }
 
-/** The suggestions not yet asked here, three at most, on one line: a suggestion the line can't hold
- * whole keeps its room unseen, so it is measured where it stands, and is neither reached nor said
- * (a phrase cut short can't be said as shown). The first is always shown, its words cut with an
- * ellipsis on a line too narrow for them. Each shown one is a say phrase while it can be asked:
- * said, it asks its question here at once, as its click does. What they show is reported once a
- * visit, and the one picked, by click or by voice (api/suggestion-reports.ts). */
 export function Suggestions({
   page,
   chips,
@@ -88,7 +77,6 @@ export function Suggestions({
   disabled,
   onAsk,
 }: {
-  /** The page they are shown on, which names where they were shown. */
   page: PageRef;
   chips: readonly AskChip[];
   asks: readonly Ask[];
@@ -109,18 +97,14 @@ export function Suggestions({
   useSaid(disabled ? [] : shown.map((chip) => chipPhrase(chip, () => pick(chip, "voice", onAsk))));
   if (left.length === 0) return null;
   return (
-    // Brand v5, voice first: what to say here, in quotes; each is also a key for a user who clicks.
     <div
       ref={line}
       role="group"
       aria-label="Things to say"
-      // Clipped 4 px out, so a focused suggestion's ring (2 px, 2 px off) shows whole; what lies
-      // past the line's end is only ever a cut suggestion, which is invisible.
       className="relative flex flex-nowrap items-center gap-x-1 overflow-clip text-meta text-ink-3 [overflow-clip-margin:4px]"
     >
       <span className="mr-1 flex-none">Say</span>
       {left.map((chip, i) => {
-        // Its dot goes with it, so a line never starts or ends on one.
         const cut = i >= shown.length;
         return (
           <span
@@ -152,8 +136,6 @@ export function Suggestions({
   );
 }
 
-/** A suggestion as a say phrase: its label said asks its whole question, at once, as its click
- * does; a label cut short ("Who do I know at…?") is matched by the whole question. */
 export function chipPhrase(chip: AskChip, onAsk: (question: string) => void): Sayable {
   return {
     words: chip.label,
@@ -164,7 +146,6 @@ export function chipPhrase(chip: AskChip, onAsk: (question: string) => void): Sa
   };
 }
 
-/** The answers on the page, and the newest read out once it lands. */
 export function Answers({ asks, source }: { asks: readonly Ask[]; source: PageAskSpec["source"] }) {
   const newest = asks.at(-1);
   return (

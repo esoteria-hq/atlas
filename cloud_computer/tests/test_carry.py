@@ -60,7 +60,6 @@ def test_a_copy_carried_to_the_trash_is_private(tmp_path: Path) -> None:
 def test_a_file_carried_into_the_home_folder_keeps_its_permissions_and_modified_time(
     tmp_path: Path,
 ) -> None:
-    """The commands read it there as they did where it was."""
     source, home = tmp_path / "source", tmp_path / "home"
     source.mkdir()
     home.mkdir()

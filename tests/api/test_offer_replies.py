@@ -1,7 +1,4 @@
-"""Reading the replies to offered times: every reply since the offer is read each time a new one
-comes, with whose agreement the time needs and who may choose for the group; only a clear pick
-proposes the booking card. One guest's yes of two waits for the other; a hedge, a request for
-other times, a split or an unreadable answer books nothing and says so on the offer's stuck card."""
+"""Reading the replies to offered times."""
 
 import time
 from datetime import datetime
@@ -37,7 +34,6 @@ RAJ = "raj@contoso.com"
 
 
 def reads(fake_openai: FakeOpenAI) -> list[str]:
-    """What each read of the replies was sent, in order."""
     return [str(conversation(r)) for r in fake_openai.side_requests if is_offer_pick_call(r)]
 
 
@@ -79,8 +75,7 @@ def test_one_guests_yes_of_two_books_nothing_until_the_other_agrees_too(
     assert datetime.fromisoformat(booking["calendar"]["start"]) == WED_11
     assert booking["calendar"]["attendees"] == [ELENA, RAJ]
     first, second = reads(fake_openai)
-    assert ELENA in first and RAJ in first  # both must agree
-    # Every reply since the offer, oldest first: Elena's yes is read again beside Raj's.
+    assert ELENA in first and RAJ in first
     assert second.index("Wednesday works for me.") < second.index("Same here.")
 
 

@@ -24,8 +24,6 @@ def chat(body: Json) -> bool:
 
 
 def lines(events: list[Json]) -> list[str | None]:
-    """What the Status line said, in order; None where it was cleared. The same words sent again
-    (only `on_cloud_computer` changed) count once."""
     said: list[str | None] = []
     for event in events:
         if event["type"] not in {"status_line.set", "status_line.cleared"}:
@@ -52,7 +50,6 @@ def test_the_line_atlas_sets_shows_until_its_next_one_and_clears_when_the_turn_e
     events = rpc.submit(session, "When does Acme renew?")
 
     assert lines(events) == ["is reading the Acme thread", "is checking the renewal date", None]
-    # Cleared before the turn's end reaches the client.
     assert [event["type"] for event in events[-2:]] == ["status_line.cleared", "message.complete"]
 
 
@@ -72,8 +69,6 @@ def test_without_a_line_of_its_own_each_step_shows_a_phrase_for_its_kind_of_work
 
     events = rpc.submit(session, "When does Acme renew?")
 
-    # A message leaves the line as it is: nothing before the first step, and the calendar's line
-    # stays through the send. A second search is the same kind of work, so its line stays too.
     assert lines(events) == [
         "is thinking back",
         "is digging around",
@@ -103,9 +98,6 @@ def test_a_line_atlas_set_stands_through_later_steps(
 def test_handing_browsing_to_a_helper_reads_as_atlas_on_its_computer(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # The line reads "On its computer" for a Task to computerUse. The helper takes no step of
-    # its own here, so
-    # the line comes from the chat's hand-off alone.
     hand_off = {
         "subagent_type": "computerUse",
         "description": "Acme's pricing",
@@ -126,8 +118,6 @@ def test_handing_browsing_to_a_helper_reads_as_atlas_on_its_computer(
 
 
 def on_its_computer(events: list[Json]) -> list[tuple[str | None, bool]]:
-    """What the Status line said and whether the run was on the cloud computer, each time either
-    changed; a cleared line is (None, False)."""
     return [
         (event["payload"]["text"], event["payload"]["on_cloud_computer"])
         if event["type"] == "status_line.set"
@@ -140,7 +130,6 @@ def on_its_computer(events: list[Json]) -> list[tuple[str | None, bool]]:
 def test_a_hand_off_to_a_helper_is_on_the_cloud_computer_whatever_words_atlas_set(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # The header lights from the chat's running computerUse helpers, not from the status words.
     hand_off = {
         "subagent_type": "computerUse",
         "description": "Acme's pricing",

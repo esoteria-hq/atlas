@@ -1,6 +1,5 @@
-"""At most the day's limit of notices ring for cards Atlas brought unasked (.scratch/proactivity/
-spec.md); a card with a specific urgent reason rings past it, and urgency says how soon a card
-needs the user."""
+"""At most the day's limit of notices ring for cards Atlas brought unasked; a card with a
+specific urgent reason rings past it."""
 
 from contextlib import closing
 from datetime import UTC, datetime

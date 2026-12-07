@@ -1,7 +1,4 @@
-// The Glance watcher over a fake helper, for a window of an app's site or a mail app: a mail page
-// or mail app goes only when it names an account the user connected there and no other address;
-// any other page of an app goes unless its address names a workspace or account the user didn't
-// connect (decision B).
+// The Glance watcher over a fake helper, for a window of an app's site or a mail app.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Glance } from "../../src/contract/generated";
 import { GlanceTally } from "../../src/main/glances/tally";
@@ -15,9 +12,7 @@ describe("the Glance watcher", () => {
   let tally: GlanceTally;
   let watcher: GlanceWatcher;
   let ids = 0;
-  /** Whether a Compose or Dictate press is under way. */
   let pressing = false;
-  /** The user's accounts on each app they connected, as the engine lists them. */
   let connected: ConnectedAccounts = new Map();
 
   const start = (platform = "darwin") => {
@@ -39,7 +34,6 @@ describe("the Glance watcher", () => {
     });
     return watcher;
   };
-  /** Switched on, and the first read of what's in front done. */
   const running = async () => {
     start().switched(true);
     await vi.advanceTimersByTimeAsync(PAUSE_MS);
@@ -387,7 +381,6 @@ describe("the Glance watcher", () => {
         ]);
       });
 
-      /** The front window is each of `urls` in turn, titled `title`; the addresses kept. */
       async function sent(title: string, ...urls: string[]): Promise<(string | null)[]> {
         for (const [at, url] of urls.entries()) {
           helper.front = page({ title, url });

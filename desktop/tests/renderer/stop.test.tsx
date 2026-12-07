@@ -80,7 +80,6 @@ describe("stop", () => {
     const run = await engine.nextRun();
     await engineDoes(() => run.send("Saving that."));
 
-    // The stop cut the model call short after it had asked for a step, which never ran.
     await engineDoes(() => {
       run.toolStart(
         "call-1",
@@ -115,21 +114,18 @@ describe("stop", () => {
 
   it("a refused stop's toast sits above the message box, clear of the Stop key", async () => {
     const boxTop = window.innerHeight - 64;
-    // The message box spans the window's foot under the toast.
     const toastFoot = await refusedStopToastFoot({ x: 370, y: boxTop, width: 760, height: 48 });
     expect(toastFoot).toBeLessThanOrEqual(boxTop);
   });
 
   it("a toast beside the message box, over the side pane, stays at the window's foot", async () => {
     const boxTop = window.innerHeight - 64;
-    // The side pane is open: the message box ends left of the toast, which sits over the pane.
     const toastFoot = await refusedStopToastFoot({ x: 16, y: boxTop, width: 560, height: 48 });
     expect(toastFoot).toBeGreaterThan(boxTop + 48);
   });
 });
 
-/** Where the toast a refused Stop shows ends, with the message box drawn at `drawn`: jsdom lays
- * nothing out, so the box is placed where the window would draw it. */
+/** jsdom lays nothing out, so the message box is placed where the window would draw it. */
 async function refusedStopToastFoot(drawn: {
   x: number;
   y: number;
@@ -152,6 +148,5 @@ async function refusedStopToastFoot(drawn: {
   const told = await screen.findByText("Atlas couldn't stop this work. Try again.");
   const host = told.closest("[aria-live]");
   if (!(host instanceof HTMLElement)) throw new Error("The toast is outside the toast host.");
-  // The host is fixed to the window, so its foot is `bottom` above the window's.
   return window.innerHeight - parseFloat(getComputedStyle(host).bottom);
 }

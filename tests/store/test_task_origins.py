@@ -1,6 +1,5 @@
-"""How work started and whose words direct it: each task's origin (the user's request, a routine
-they accepted, a later check finishing a user's task, Atlas's own work), who made each routine,
-and the user's own directions apart from the instructions Atlas or a routine began a run with."""
+"""How work started and whose words direct it: each task's origin, who made each routine, and the
+user's own directions."""
 
 import json
 import sqlite3
@@ -74,7 +73,6 @@ def test_a_check_atlas_schedules_to_finish_the_users_task_continues_that_task(
     assert execution_cards.origin(database, check.id) == execution_cards.WorkOrigin(
         "task_continuation", routine.id, request.id
     )
-    # An Open item's check finishing the user's task keeps that task's authority (#A7).
     assert not execution_cards.atlas_initiated(database, check.id)
 
 
@@ -140,7 +138,6 @@ def test_old_release_authority_inserts_still_work_and_cannot_mint_typed_approval
     database: sqlite3.Connection,
 ) -> None:
     request = asked(database, "Draft a note to Acme")
-    # The released writer names these three columns; rollback must retain that exact SQL shape.
     database.execute(
         "INSERT INTO task_authority (task_id,instruction,created_at) VALUES (?,?,?)",
         (request.id, "send it", NOW + 1),
@@ -155,7 +152,6 @@ def test_routines_made_before_their_origin_was_kept_take_it_from_where_they_came
     tmp_path: Path,
 ) -> None:
     added = "202610161804_routines_remember_who_made_them.sql"
-    # Each reads the origin the added migration keeps, so it runs after it.
     reads_it = ["202611151400_next_checks_live_on_the_item.sql", "202611181201_round_work_kept.sql"]
     old = tmp_path / "old-migrations"
     old.mkdir()
@@ -187,8 +183,6 @@ def test_routines_made_before_their_origin_was_kept_take_it_from_where_they_came
 
 
 def _scheduled_before_origins(database: sqlite3.Connection, task: tasks.Task) -> routines.Routine:
-    """A routine Atlas scheduled from `task` as an engine before this change saved one: its
-    automation and first origin, with no origin of its own."""
     routine = saved_routine(database, "Look again later")
     root = tasks.root(database, task)
     database.execute(

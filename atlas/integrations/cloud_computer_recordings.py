@@ -1,10 +1,6 @@
 """What the Screen records of a task on the cloud computer: a requested recording's retained status
-and its stop, and a demonstration the user teaches. A demonstration starting, or a recording
-pausing on a frame it couldn't take safely, gives the task to the user on the cloud computer
-itself, and a restart's delete of a demonstration still recording gives it back; each answer
-says who holds the task (`control`), or that delete reads it after, and every session on it
-hears that at once
-(.scratch/state-machines/issues/14-cloud-computer-state.md)."""
+and its stop, and a demonstration the user teaches; each answer says who holds the task
+(`control`)."""
 
 from collections.abc import Awaitable, Callable
 from typing import Any, cast

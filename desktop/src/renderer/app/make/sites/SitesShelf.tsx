@@ -1,19 +1,13 @@
-// Make's `Sites and apps` (FIX-SPEC-CODING-1 C1-R4): one tile a project, above Make's `Today`,
-// inside Make's one roving grid. Drawn only when the jobs across chats are read and hold at least
-// one project; with the read absent (today: V79), refused or empty, nothing is drawn: no label, no
-// empty line, no door. One row of the grid, then `All N`, which opens the rest here (`Fewer` folds
-// them), as every shelf. No count and no badge.
+// Make's `Sites and apps`: one tile a project, above Make's `Today`, inside Make's one roving grid.
 import { useState } from "react";
 import { useAllCodingJobs } from "../../../api/coding-jobs";
 import { SectionLabel } from "../../../components/page";
 import { useColumns } from "../../../lib/use-columns";
 import { useNavigator } from "../../../store/nav";
+import { GRID } from "../PieceTile";
 import { type Project, projectsOf, siteFileIds } from "./sites";
 import { SITE_WORDS } from "./site-words";
 import { SiteTile } from "./SiteTile";
-
-/** Make's own grid: 200 px columns that fill the page. */
-const GRID = "m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4 p-0";
 
 /** The ids of the files the shelf draws on its sites, or `null` while the shelf is not drawn. */
 export function useSiteFiles(): ReadonlySet<string> | null {

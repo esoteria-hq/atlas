@@ -1,8 +1,6 @@
 """Revoke task families before deletion; retry cloud cleanup and owed Stops without waking a
 sleeping machine, nor knocking on one the broker wakes once a call found it asleep and no word of
-it being ready came since, and give an owed Stop up rather than try it forever. A deleted chat's
-paid Sales quotes settle first (`sales_quotes.settle_chat`): their money and supplier records are
-the Atlas balance's and outlive it."""
+it being ready came since, and give an owed Stop up rather than try it forever."""
 
 import asyncio
 import logging
@@ -70,7 +68,7 @@ async def forget_session(
     *,
     using: Using,
 ) -> None:
-    """Delete a stored session as the rep's Delete does: stop and revoke its task families, settle
+    """Delete a stored session as the user's Delete does: stop and revoke its task families, settle
     its paid Sales quotes, then delete its messages and saved results and the files sent in it,
     and drop it from the live registry and the pictures kept for it (`sent_pictures`). An Open
     item whose due check a Comeback there took is checked again (`comebacks.hand_back`)."""
@@ -88,7 +86,7 @@ async def forget_session(
                 preserve_routines=True,
             )
     sales_quotes.settle_chat(database, session_id, now=now)
-    stored.delete_session(database, session_id)
+    stored.delete_session(database, session_id, now=now)
     message_files.delete_session(database, session_id)
     comebacks.hand_back(database, held, now=now)
     sessions.forget(session_id)
@@ -106,7 +104,7 @@ async def delete_task(
     using: Using,
     preserve_routines: bool = False,
 ) -> bool:
-    """Delete a task as the rep's Delete does: first stop it as Stop does, its campaigns and their
+    """Delete a task as the user's Delete does: first stop it as Stop does, its campaigns and their
     provider queues included, since deleting the task takes away the Stop button with it, and
     a hand-over under it ends with it."""
     ids = tasks.stop(database, task_id, now=now, cancel_routines=not preserve_routines)
@@ -127,8 +125,6 @@ async def delete_task(
             await session.aclose()
     for campaign_id in campaign_ids:
         await campaign_controls.pause(campaign_id, using)
-    # Its coding jobs go with the task's row: their Stops are sent while they are still kept, and
-    # one a Mac still owes outlives it, since that Mac may be away.
     await coding_job_stops.send(database, computer, None, now)
     with transaction(database):
         owed_mac_coding_stops.keep(database, ids)
@@ -136,7 +132,7 @@ async def delete_task(
     for task in family:
         if not tasks.list_tasks(database, task.session_id):
             sales_quotes.settle_chat(database, task.session_id, now=now)
-            stored.delete_session(database, task.session_id)
+            stored.delete_session(database, task.session_id, now=now)
             sessions.forget(task.session_id)
             sent_pictures.forget(task.session_id)
     await retry_cleanup(database, computer, now)
@@ -183,12 +179,6 @@ async def retry_cleanup(
 async def _send_each[Row](
     rows: Sequence[Row], send: Callable[[Row], Awaitable[bool]], budget: Budget | None
 ) -> None:
-    """`send` each of `rows`, `AT_ONCE` at a time, the next as one ends, until none is left, one
-    found the machine asleep (`send` gives False), or `budget` is spent, the ones already sent
-    then answering; with no budget (None, a delete's own), the rows are the first `AT_ONCE` due
-    (`_how_many`), sent at once. Each counts as use on the machine and keeps it awake, so a queue
-    a reset left goes in minutes, not one at a time for hours. An error `send` raises stops the
-    sends still going before it is raised, so none outlives the caller."""
     pending = iter(rows)
     spent = _never_spent if budget is None else budget.spent_from_now()
     asleep = False
@@ -214,8 +204,6 @@ def _never_spent() -> bool:
 
 
 def _how_many(budget: Budget | None) -> int:
-    """How many due rows a send reads: all of them (-1) for the upkeep's `budget`, the first
-    `AT_ONCE` without one."""
     return AT_ONCE if budget is None else -1
 
 
@@ -226,14 +214,9 @@ async def retry_revocations(
     now: float,
     budget: Budget | None = None,
 ) -> None:
-    """Send the owed Stops due by `now` by `budget` (`_send_each`). No Stop is tried forever:
-    each counts as use on the cloud computer and resets its idle clock, so one sent every pass
-    kept a machine awake for days (2026-11-03, a Round's Stop it refused 13,360 times).
-    One the machine refuses is given up at once, since retrying a deleted or
-    protected item never helps; one
-    that fails otherwise after `STOP_TRIES`, each wait longer. The machine lets a task's claim
-    lapse by itself within 90 s of its last renewal, so a given-up Stop leaves nothing held. One
-    waiting for the machine to wake isn't tried and doesn't count."""
+    """Send the owed Stops due by `now` by `budget` (`_send_each`). No Stop is tried forever: one
+    the machine refuses is given up at once, one that fails otherwise after `STOP_TRIES`, each
+    wait longer. One waiting for the machine to wake isn't tried and doesn't count."""
     if computer is None:
         return
     rows = database.execute(

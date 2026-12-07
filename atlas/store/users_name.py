@@ -1,7 +1,5 @@
 """The user's name as Account shows it, and as Atlas's prompts name them so a draft is signed with
-it: the one they typed in Account; else the name of the Account they signed in to Atlas with, as
-the gateway last named it (`store.sign_in_name`); else None. A connected
-mailbox's account name is no source."""
+it."""
 
 import sqlite3
 

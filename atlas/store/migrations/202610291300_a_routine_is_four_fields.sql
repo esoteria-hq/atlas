@@ -1,13 +1,12 @@
--- A routine is four fields: name, instruction, trigger and end date
--- (.scratch/routines-rework/issues/04-routine-is-four-fields.md). The trigger is saved whole in
+-- A routine is four fields: name, instruction, trigger and end date. The trigger is saved whole in
 -- trigger_json (a schedule with the pages and feeds it watches, a one-off time, or an app event),
--- the end date in ends_at. Expand only: requirements_json, monitoring_json, workflow_json,
--- delivery and deliver_at stay for the release before, which still reads them, and are dropped
--- once no kept release does. An event trigger is also written to requirements_json in the shape
--- that release reads (`routines.save`), which keeps the table's CHECK letting an event routine
--- with no next run stay on. The instruction those settings are written into goes in a column of
--- its own, converted_instruction, which a routine runs by until it is next saved (`routines.save`
--- clears it); instruction stays as the release before wrote it, and routine_proposals as it is.
+-- the end date in ends_at. Expand only: requirements_json, monitoring_json, workflow_json, delivery
+-- and deliver_at stay for the release before, which still reads them, and are dropped once no kept
+-- release does. An event trigger is also written to requirements_json in the shape that release
+-- reads (`routines.save`), which keeps the table's CHECK letting an event routine with no next run
+-- stay on. The instruction those settings are written into goes in a column of its own,
+-- converted_instruction, which a routine runs by until it is next saved (`routines.save` clears
+-- it); instruction stays as the release before wrote it, and routine_proposals as it is.
 ALTER TABLE routines ADD COLUMN trigger_json TEXT NOT NULL DEFAULT '{}';
 ALTER TABLE routines ADD COLUMN ends_at REAL;
 ALTER TABLE routines ADD COLUMN converted_instruction TEXT;

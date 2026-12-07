@@ -29,7 +29,6 @@ def _asked(
 
 
 def _step(*calls: tuple[str, Mapping[str, object]]) -> list[Message]:
-    """One model step making `calls`, then each call's result."""
     made = [ToolCall(f"call_{next(_ids)}", name, json.dumps(args)) for name, args in calls]
     results = [
         Message(
@@ -52,7 +51,6 @@ def _reads(count: int) -> list[Message]:
 
 
 def _reminded(history: list[Message], reminder: str) -> list[Message]:
-    """`history` with `reminder` written on its newest tool result, as the run writes it."""
     newest = history[-1]
     return [*history[:-1], replace(newest, notes=(StoredNote(news=reminder),))]
 
@@ -63,7 +61,6 @@ SAID = ("SendToUser", {"content": "Looking into Acme now."})
 def test_a_turn_opened_with_two_calls_and_no_send_is_told_to_acknowledge() -> None:
     assert due([_asked(), *_reads(1)], delegates=True) == ""
     assert due([_asked(), *_reads(2)], delegates=True) == START_OF_TURN_ACK
-    # Two calls in one step count as two.
     two = _step(("WebSearch", {"query": "Acme"}), ("WebFetch", {"url": "https://acme.test"}))
     assert due([_asked(), *two], delegates=True) == START_OF_TURN_ACK
 
@@ -72,7 +69,6 @@ def test_an_acknowledgement_or_a_reaction_first_needs_no_acknowledgement_reminde
     assert due([_asked(), *_step(SAID), *_reads(6)], delegates=True) == ""
     reacted = _step(("ReactToMessage", {"message_address": "t1u", "reaction": "👍"}))
     assert due([_asked(), *reacted, *_reads(2)], delegates=True) == ""
-    # An attachment alone is not the acknowledgement.
     attached = _step(("SendToUser", {"type": "attachment", "url": "file:///data/home/a.png"}))
     assert due([_asked(), *attached, *_reads(2)], delegates=True) == START_OF_TURN_ACK
 
@@ -86,7 +82,6 @@ def test_more_than_six_calls_since_the_last_send_bring_one_update_reminder() -> 
 
 
 def test_every_reminder_keeps_a_turn_asked_to_be_spoken_silent_until_its_memo() -> None:
-    # The voice-memo silence clause closes each reminder.
     for reminder in (START_OF_TURN_ACK, SEND_TO_USER_SILENCE, DELEGATING_SEND_TO_USER_SILENCE):
         assert reminder.endswith("then that first SendToUser is the memo.")
 
@@ -112,13 +107,10 @@ def test_a_message_sent_while_atlas_works_opens_a_turn_of_its_own() -> None:
 
 
 def test_turns_nobody_opened_get_no_reminder() -> None:
-    # A wake after the turn ended with a send (a Subagent's report coming back).
     ended = _step(("SendToUser", {"content": "On it.", "end_turn": True}))
     assert due([_asked(), *ended, *_reads(9)], delegates=True) == ""
-    # A wake after a turn that ended on words.
     answered = [Message("assistant", "Acme is fine.")]
     assert due([_asked(), *_step(SAID), *answered, *_reads(9)], delegates=True) == ""
-    # A card's hidden wake, Atlas's own words, a compaction's summary.
     for opening in (
         _asked("The user pressed Send.", hidden=True),
         _asked("A change Atlas noticed.", from_atlas=True),

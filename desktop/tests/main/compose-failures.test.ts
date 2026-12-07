@@ -1,5 +1,4 @@
-// A press whose run failed says why, with the one key that fixes it (V13):
-// Atlas's model off, busy or too slow, else that Atlas couldn't finish it.
+// A press whose run failed says why, with the one key that fixes it.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OPEN_ATLAS, OPEN_MODEL } from "../../src/main/compose/capsule-words";
 import { composeHarness } from "./compose-harness";

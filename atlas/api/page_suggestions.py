@@ -1,21 +1,4 @@
-"""What Atlas suggests the user ask on a page (`page.suggest`; .scratch/atlas-suggestions/spec.md,
-.scratch/personal-suggestions/spec.md): code looks up, one call writes. Code first reads the page's
-ground (`api.page_grounds`: who the user is, their day, the page's subject by its id, what was asked
-there); one small structured call then writes up to three things Atlas would do, each in the user's
-words and resting on a fact in the page or its ground, none when nothing there earns one (a page
-that shows no words, or a recorded meeting whose reading found nothing decided or promised,
-`page_ground.earns_nothing`, is never sent). The answer is kept by the page, the user's day and the
-parts of the ground a suggestion can rest on (`page_ground.keyed`), so a page asks again when what
-it shows changes, a day begins, or such a fact changes (a promise done, a draft sent, a meeting
-starting or ending, a memory line changed), never for colour alone. A suggestion the user ignored
-where the page shows it (`store.suggestion_events.IGNORED`) is never returned there, and Atlas is
-told not to offer it; what they picked lately anywhere is in the ground. A list page (one with no
-subject) asks again at most every 30 minutes (`LIST_ASKS_EVERY`): in between it is answered from
-what was last kept for a list of its kind and title, whatever its lines have become. Without a
-model there are none; a call that fails is refused as unavailable (the page keeps what it showed)
-and nothing is kept, so the next visit asks again. The page and its ground are material, never
-instructions. The call is recorded in `usage` as task
-`rolodex`."""
+"""What Atlas suggests the user ask on a page (`page.suggest`): code looks up, one call writes."""
 
 from __future__ import annotations
 
@@ -56,9 +39,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _ANSWER_TOKENS = 600
-# The most of one line of the page sent: what it says, never a whole pasted email or table.
 _LINE_CHARS = 500
-# The longest the page waits on the call; its suggestions are simply absent after.
 _WITHIN = 45.0
 # A list page (one with no subject) asks again at most this often: in between, a list of the same
 # kind and title is answered from what was last kept for it, whatever its lines have become.
@@ -180,6 +161,7 @@ async def suggest(
         _ANSWER_TOKENS,
         output=FORMAT,
         cache_scope="rolodex",
+        runs_own=False,
     )
     try:
         reply = await asyncio.wait_for(model.transport.reply(request), _WITHIN)
@@ -189,13 +171,12 @@ async def suggest(
             task="rolodex",
             model=reply.model,
             usage=reply.usage,
+            call_id=reply.call_id,
             now=now.timestamp(),
         )
         asks = page_suggestions.suggestions(parsed(reply.text).get("asks"))
     except Exception as error:
         logger.exception("suggesting asks for a page failed")
-        # Refused, not answered with none: the page keeps what it showed rather than taking an
-        # empty answer as Atlas's (ESO-484).
         raise RpcError(
             RpcErrorCode.UNAVAILABLE, "Atlas couldn't suggest asks for this page just now."
         ) from error
@@ -208,8 +189,6 @@ async def suggest(
 
 
 def _list_key(page: SuggestedPage) -> str | None:
-    """The key a list page's latest suggestions are kept under, by its kind and title alone; None
-    for a page with a subject."""
     if page.subject is not None:
         return None
     named = json.dumps(["list", page.kind, page.title], ensure_ascii=False)
@@ -217,8 +196,6 @@ def _list_key(page: SuggestedPage) -> str | None:
 
 
 def _key(page: SuggestedPage, day: str, ground: PageGround) -> str:
-    """The kept answer's key: what the page is and shows, the user's day, and what of the ground a
-    suggestion can rest on."""
     subject = page.subject.model_dump() if page.subject else None
     named = json.dumps(
         [page.kind, page.title, page.lines, subject, day, keyed(ground)], ensure_ascii=False

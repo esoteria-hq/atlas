@@ -1,5 +1,4 @@
-"""A topic page made in a chat through the Rolodex's page tools: counted by the index read,
-found by a search with its people and companies, and read whole like any page
+"""A topic page made in a chat is counted, found and read like any page
 (docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md)."""
 
 from tests.api.rpc import Rpc

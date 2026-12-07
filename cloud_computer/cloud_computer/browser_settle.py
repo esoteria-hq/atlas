@@ -1,14 +1,5 @@
 """After input, wait until the page in front is quiet, and say what the input changed.
 
-A probe in its own isolated world (`atlas-page-probe`), which the page's scripts cannot see,
-counts changes in the page and its same-site frames and names its document. One look before an
-action and the look that ends its settling give the action's `PageChange`. Settling ends once
-the document is parsed, nothing in it changed for `QUIET` seconds since the input, and the tab
-has no fresh request or download of this action in flight; at most `IN_PAGE` seconds past the
-input or a new document's parse, and `NEW_PAGE` while a new document is still on its way, as
-browser-use waits. It never raises (but on cancellation) and never
-fails the action: a page that won't settle is read as it stands.
-
 The probe and the settling rule are adapted from browser-use 1.0.5's `ax.py` (MIT,
 `THIRD_PARTY_NOTICES.md`).
 """
@@ -23,6 +14,7 @@ from dataclasses import dataclass
 
 from cloud_computer.browser_startup import ReadySession
 from cloud_computer.contracts import PageChange
+from cloud_computer.credentials import ONE_WAIT_SHARE_OF_TIME_LEFT
 
 QUIET = 0.08
 IN_PAGE = 0.8
@@ -32,10 +24,6 @@ FRESH_REQUEST = 1.5
 _LOOK_SECONDS = 2.0
 _WORLD = "atlas-page-probe"
 
-# The probe keeps its state in its own world's `window`. An attribute rewritten with the value
-# it had changes nothing, and a style write counts only as the first on its element in 200 ms,
-# so an animation goes quiet while a menu shown by style.display is a change. A same-site frame
-# the probe hasn't seen (a frame navigated) is a change too; other sites' frames can't be seen.
 PROBE = r"""(() => {
   let state = window.__atlasProbe;
   const first = !state;
@@ -93,8 +81,7 @@ PROBE = r"""(() => {
 
 @dataclass(frozen=True)
 class Look:
-    """The page in front as the probe saw it: its tab, address and document, how many changes
-    the probe has counted in it and how long ago the last was, and whether it is parsed."""
+    """The page in front as the probe saw it."""
 
     target: str
     url: str
@@ -106,9 +93,8 @@ class Look:
 
 @dataclass(frozen=True)
 class Traffic:
-    """The tab's requests as its observer last heard them: how many are in flight that started
-    under `FRESH_REQUEST` seconds ago, seconds since one last started or ended, and whether a
-    request for a new top document is still in flight."""
+    """The tab's requests as its observer last heard them; `fresh` counts those started under
+    `FRESH_REQUEST` seconds ago."""
 
     fresh: int
     quiet_for: float
@@ -169,8 +155,7 @@ def change_between(before: Look | None, after: Look | None, *, opening: bool) ->
 
 @dataclass
 class Operation:
-    """One action's settling: the look before it, when its input ended, and the look and traffic
-    its settling ended on."""
+    """One action's settling."""
 
     session: ReadySession
     signals: Signals
@@ -198,8 +183,6 @@ class Operation:
         )
 
     def _busy(self) -> tuple[bool, bool]:
-        """Whether requests or a download still hold the page, and whether a new top document
-        is on its way."""
         traffic = self.signals.traffic()
         opening = bool(traffic and traffic.opening)
         held = bool(traffic and (traffic.fresh or traffic.quiet_for < QUIET or opening))
@@ -208,8 +191,7 @@ class Operation:
     async def _wait(self, until: Callable[[], bool]) -> Look | None:
         start = time.monotonic()
         since = self.input_ended if self.input_ended is not None else start
-        # Half of what is left stays for reading the page, as the privacy check leaves it.
-        longest = start + max(self.deadline - start, 0) / 2
+        longest = start + max(self.deadline - start, 0) * ONE_WAIT_SHARE_OF_TIME_LEFT
         parsed: tuple[str, float] | None = None
         seen: Look | None = None
         while True:
@@ -245,10 +227,6 @@ class Operation:
         opening: bool,
         longest: float,
     ) -> float:
-        """When settling gives up: `IN_PAGE` after the input on the same document or after a
-        new document's parse (a page that keeps animating is read then), `NEW_PAGE` while one is
-        on its way or between documents, and never past `longest`, however long a new document
-        takes to parse."""
         before = self.before
         if opening or (current is None and before is not None):
             return min(start + NEW_PAGE, longest)
@@ -277,7 +255,7 @@ def operating(operation: Operation) -> Generator[None]:
 async def settled(until: Callable[[], bool] = lambda: False) -> None:
     """Wait for the page to settle after the input just sent, or until `until` holds, inside the
     running action (before its new-tab watch looks for what the input opened); nothing outside
-    one."""
+    one. Never raises but on cancellation; a page that won't settle is read as it stands."""
     operation = _OPERATION.get()
     if operation is not None:
         await operation.settle(until)

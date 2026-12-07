@@ -1,17 +1,9 @@
-"""Atlas's catalogue of Stripe's API, the allow-list (`.scratch/finance-connections/catalogue.md`,
-Stripe): what the rep may read (customers, invoices and whether they're paid, charges, payment
-intents, refunds, disputes, subscriptions, payment links, products, prices and the balance) and
-the changes each made on a Finance card (a customer, an invoice made with its lines, finalized,
-sent or voided, a payment link, a refund whole or part, a subscription cancelled or moved to
-another price). Each action's scope is the Stripe App permission it needs.
-
-Never in it: payouts, transfers, top-ups, balance transactions, payment intents made, confirmed or
-captured, payment methods, a customer's balance, credit notes, coupons, products or prices made,
-anything deleted, and anything of Issuing.
-
-Atlas's arguments name ids as `<record>_id` and money as `{amount_minor, currency}`; Stripe's are
-renamed here (`customer`, `charge`, an amount's minor units and lowercase currency). What each
-change's card shows, and the words once it is made, are in `stripe_cards`.
+"""Atlas's catalogue of Stripe's API, the allow-list: what the user may read and the changes each
+made on a Finance card (a customer, an invoice made, finalized, sent or voided, a payment link, a
+refund, a subscription cancelled or moved to another price); each action's scope is the Stripe App
+permission it needs. Never in it: payouts, transfers, top-ups, payment intents made, payment
+methods, anything deleted, and anything of Issuing. What each change's card shows is in
+`stripe_cards`.
 """
 
 from datetime import UTC, datetime
@@ -46,7 +38,7 @@ _STRIPE_NAMES = {
     "product_id": "product",
     "price_id": "price",
 }
-# An invoice is due this many days after it is sent when the rep doesn't say.
+# An invoice is due this many days after it is sent when the user doesn't say.
 _DUE_IN_DAYS = 30
 
 
@@ -55,8 +47,6 @@ def _object(properties: Json, *required: str) -> Json:
 
 
 def _stripe_names(arguments: Json) -> Json:
-    """Atlas's arguments as Stripe names them (so a read's path names `{customer}`, not
-    `{customer_id}`); a list's `created_after` day as `created[gte]`."""
     named = {_STRIPE_NAMES.get(name, name): value for name, value in arguments.items()}
     after = named.pop("created_after", None)
     if after:
@@ -143,7 +133,6 @@ async def _invoice_create(send: Send, arguments: Json) -> Json:
 
 
 def _invoice_line(line: Json) -> Json:
-    """An invoice line as Stripe's add_lines takes it: a price and quantity, or a whole amount."""
     if line.get("price_id"):
         row = {"pricing": {"price": line["price_id"]}, "quantity": line.get("quantity") or 1}
         return {"description": line.get("description"), **row}
@@ -189,7 +178,7 @@ async def _subscription_cancel(send: Send, arguments: Json) -> Json:
 
 
 async def _subscription_price_change(send: Send, arguments: Json) -> Json:
-    """The item moved to the new price, keeping its quantity unless the rep gave one: Stripe
+    """The item moved to the new price, keeping its quantity unless the user gave one: Stripe
     otherwise resets it to 1."""
     path = _path("/v1/subscriptions/{id}", id=str(arguments["subscription_id"]))
     quantity = arguments.get("quantity")

@@ -1,19 +1,13 @@
-// A reload (⌘R, or a page process that died) opens the window where it was, not on Home: live
-// 2026-11-03 a reload mid-task landed on Home and the user had to find their chat again.
+// A reload (⌘R, or a page process that died) opens the window where it was, not on Home.
 import { act, cleanup, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { FakeDocuments } from "./fake-documents";
 import { FakeEngine } from "./fake-engine";
+import { atMidday } from "./midday";
 import { openMainWindow, railTo } from "./open-main-window";
 import { openFromRail, sessionLog } from "./open-session";
 
-// A fixed clock: a document written three hours before now is today's at any hour the suite runs
-// (ESO-920: at 00:00 to 03:00 UTC it was yesterday, so Home had nothing today and drew no Today).
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date(2026, 11, 4, 12));
-});
-afterEach(() => vi.useRealTimers());
+atMidday();
 
 function seeded() {
   const engine = new FakeEngine();

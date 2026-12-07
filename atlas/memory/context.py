@@ -15,26 +15,20 @@ from atlas.memory.store import (
 )
 
 _LEFT_OUT = "[Only the first part of this store is shown; the rest was left out.]"
-# A forgotten line the session was shown, in its frozen prompt or a note: the chat is told once
-# the user forgot it (docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md).
+# docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md
 _FORGOTTEN = (
     "[Forgotten: the user had Atlas forget what you knew about “{topic}” after this chat began."
     " Your instructions may still hold it: don't use it, bring it up or save it again.]"
 )
 
-# How a Task note's copy of the changed memory begins; Forget everything drops every note holding
-# one (`Agent.rebuild_prompts`).
+# How a Task note's copy of the changed memory begins.
 MEMORY_CHANGED = "[Memory changed since this chat began."
-# A store's block as a prompt or a note holds it (`store._render_block`): from its header line to
-# the blank line, or the end of <memory_context>, after it.
 _HEADERS = "|".join(map(re.escape, BLOCK_HEADERS.values()))
 _BLOCK = re.compile(
     rf"^(?:{_HEADERS}) \[.*?(?=\n\n|\n</memory_context>|\Z)", re.MULTILINE | re.DOTALL
 )
 
 
-# A memory line as a block shows it (`layout.render`, evidence in words): after its bullet, a
-# card field's label, the line's words, then when and where it was learned.
 _SHOWN_LINE = re.compile(
     r"^\s*-\s+(?:\*\*(?P<label>[^*]+?):\*\*\s*)?(?P<words>.*?)"
     r"(?:\s\((?:you said|heard|inferred from what you said)\b.*, [A-Z][a-z]{2} \d{1,2}, \d{4}\))?$"
@@ -101,12 +95,8 @@ def current_memory_context(
     told: Sequence[str] = (),
 ) -> str:
     """Each store that isn't as the session was last told it (the user's profile first), as it is
-    now, read `as_of`: last told by the newest of its earlier Task notes that named the store
-    (`told`, their reference contexts, oldest first), else by the frozen prompt, so a change is
-    told once and a store put back as the chat began is told too; a store emptied since says
-    EMPTY; then, for each topic the user had Atlas forget that the session was shown (`forgotten`,
-    the markers' labels) and no note has named yet, not to use it. "" when nothing is news. A
-    Task note carries it when it is written."""
+    now, read `as_of`, then each topic the user had Atlas forget that the session was shown and no
+    note has named yet; "" when nothing is news."""
     latest = snapshot or memory_snapshot()
     blocks: list[str] = []
     for target in PROMPT_ORDER:

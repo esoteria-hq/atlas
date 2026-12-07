@@ -1,6 +1,5 @@
-"""How the driver reaches a page of the run's app (`app-page.mjs`): while the app is starting or
-reopening on its DevTools port it keeps trying until the command's timeout, then names why;
-anything else fails at once."""
+"""How the driver reaches a page of the run's app (`app-page.mjs`): it keeps trying while the app
+starts, then names why."""
 
 import subprocess
 from pathlib import Path
@@ -9,7 +8,6 @@ from tests.waits import HANG_GUARD
 
 MODULE = (Path(__file__).resolve().parents[2] / ".claude/skills/verify-atlas/app-page.mjs").as_uri()
 
-# A clock that moves only when the driver pauses, and an app whose connections a test scripts.
 FAKES = """
 import assert from 'node:assert/strict';
 let clock = 0;

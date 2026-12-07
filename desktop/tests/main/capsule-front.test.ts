@@ -1,5 +1,4 @@
-// A click on the capsule leaves the app the user was in at the front
-// (.scratch/capsule-click-activates-atlas/issues/01-a-click-on-the-sheet-makes-atlas-the-active-app.md).
+// A click on the capsule leaves the app the user was in at the front.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CapsuleFront } from "../../src/main/capsule-front";
 import { HelperClient } from "../../src/main/helper/client";
@@ -11,8 +10,6 @@ const ATLAS = 4242;
 const TEXT_EDIT = 501;
 const BROWSER = 777;
 
-/** A Mac whose front app is `front`, answering the helper's `frontmost` and `activate` as macOS
- * would, with Atlas's windows focused or not. */
 function aMac(atFirst: number) {
   const child = new FakeHelperChild();
   const mac = { front: atFirst, focused: false, activated: [] as number[] };

@@ -1,8 +1,4 @@
-"""A Rolodex reading never stops every later reading for good: one the loop guard would pause ends
-failed, since a reading is in no list where anyone could press Continue, and its batch settles; one
-that waits on a card the user can decide stops holding up other readings, its people still held,
-and once its batch settles its people's Touches come even while that other reading works; and a
-page that doesn't exist yet is an answer, not a failed call."""
+"""A Rolodex reading never stops every later reading for good."""
 
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
@@ -61,19 +57,15 @@ def test_a_reading_the_loop_guard_stops_ends_failed_and_the_next_one_begins(
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
-    """Live 2026-11-16 (run 2026-11-16-15-17-24-11287): the first fill read one thread seven
-    times, the loop guard paused it for a Continue nobody can press, and two days later no other
-    reading had begun, its people still given to it."""
     config.save_rep_timezone("UTC")
     mail_from_priya(fake_google)
     for _ in range(7):
-        fake_openai.reply(READ_PRIYA)  # the model reads the same thread over and over
+        fake_openai.reply(READ_PRIYA)
 
     connect_google(rpc, browser, fake_google, "dana@example.com")
 
     wait_until(lambda: ended("first_fill") == ["failed"])
     assert _reading_tasks() == [("first_fill", "failed", None)]
-    # Back on the list, and no try counted: a reading that didn't complete is no one's try.
     wait_until(lambda: to_read() == [("priya@northwind.com", None, 0, 0)])
     assert rpc.call("rolodex.pages")["first_fill"]["done"] is False
 
@@ -90,8 +82,6 @@ def test_a_reading_waiting_on_its_delete_card_holds_up_no_other_reading(
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
-    """A reading's write deleting a page waits on the floor's card, which the user decides on
-    Needs you; until they do, the reading's people stay held and the next reading begins."""
     config.save_rep_timezone("UTC")
     old = PRIYA_PAGE.replace("priya@northwind.com", "priya.old@northwind.com")
     write([Change("people/priya-old.md", old)], by="atlas", why="reading")
@@ -138,9 +128,8 @@ def test_a_batch_settled_while_another_reading_works_brings_its_touches_once_tha
     fake_openai: FakeOpenAI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """ESO-581: a batch that settled on a pass where a reading was at work lost its Touches
-    refresh, and with the clock held still none came after."""
     passes = Passes(monkeypatch, "atlas.api.rolodex_reading.note_fills")
+    settles = Passes(monkeypatch, "atlas.api.rolodex_batches.settle_ended")
     old = PRIYA_PAGE.replace("priya@northwind.com", "priya.old@northwind.com")
     write([Change("people/priya-old.md", old)], by="atlas", why="reading")
     page = read("people/priya-old.md")
@@ -180,6 +169,7 @@ def test_a_batch_settled_while_another_reading_works_brings_its_touches_once_tha
     [card] = rpc.call("approval.list")["cards"]
     rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
     wait_until(lambda: to_read() == [("priya@northwind.com", "kept", 0, 0)])
+    settles.wait()
     assert "## Touches" not in _page_text("people/priya-shah.md"), "not while a reading works"
 
     working.release()
@@ -199,9 +189,6 @@ def _page_text(path: str) -> str:
 def test_reading_a_page_that_isnt_there_yet_is_no_failed_call(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_openai: FakeOpenAI
 ) -> None:
-    """RULES.md has a reading look before it makes a page; three looks at pages that don't exist
-    yet were counted as three failures ("ReadRolodexFile has failed 3 times on this task. This
-    looks like a loop")."""
     mail_from_priya(fake_google)
     for number, path in enumerate(
         ("people/priya-shah.md", "companies/northwind.md", "people/priya.md")

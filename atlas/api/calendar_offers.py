@@ -1,13 +1,5 @@
 """Find a time's "Offer these times" and a meeting's "Send the link", drafted by the engine as email
-cards on Approvals: never a background chat, so the card is always there when the answer is.
-
-An offer's email lists each time on the rep's clock with its zone, exactly, and asks the guest
-named to pick for everyone, by name, to pick; one cheap side call may write the words around them
-in the rep's voice, and when it fails, drops a time or never names that guest the plain draft goes
-instead. The offer is recorded for the `calendar.offers` job (`offer_replies`), which
-follows the thread once the email went. Each card sits in a hidden session of its own (source
-`job`), which no chat list shows; the booking card joins its offer's. The side call is recorded
-in `usage` as task `rolodex`."""
+cards on Approvals: never a background chat, so the card is always there when the answer is."""
 
 import asyncio
 import logging
@@ -38,7 +30,6 @@ from atlas.time_zones import time_label
 
 logger = logging.getLogger(__name__)
 
-# The longest the rep waits on the side call before the plain draft goes instead.
 _WRITE_WITHIN = 30.0
 _ANSWER_TOKENS = 800
 
@@ -61,7 +52,7 @@ FORMAT = OutputSchema("offer_email", strict_object(subject=text(), body=text()))
 
 
 class Refused(ValueError):
-    """The email can't be drafted as asked; the message tells the rep why."""
+    """The email can't be drafted as asked; the message tells the user why."""
 
 
 async def offer(
@@ -211,8 +202,6 @@ def _plain_offer(
 
 
 def _picker(names: Sequence[str | None], params: CalendarOfferParams) -> str | None:
-    """Who picks the time for everyone, as the email calls them: their first name, else their
-    address; None when every guest must agree."""
     if params.decides_for_group is None:
         return None
     at = params.guests.index(params.decides_for_group)
@@ -227,7 +216,6 @@ async def _written_offer(
     params: CalendarOfferParams,
     times: list[str],
 ) -> tuple[str, str] | None:
-    """The side call's subject and body; None when it fails or leaves out a time as given."""
     voice = your_voice.prompt_block()
     called = {
         guest: f"{name} <{guest}>" if name else guest
@@ -254,6 +242,7 @@ async def _written_offer(
         _ANSWER_TOKENS,
         output=FORMAT,
         cache_scope="rolodex",
+        runs_own=False,
     )
     try:
         reply = await asyncio.wait_for(model.transport.reply(request), _WRITE_WITHIN)
@@ -263,6 +252,7 @@ async def _written_offer(
             task="rolodex",
             model=reply.model,
             usage=reply.usage,
+            call_id=reply.call_id,
             now=using.clock().timestamp(),
         )
         answer = parsed(reply.text)
@@ -275,7 +265,6 @@ async def _written_offer(
         return None
     picker = _picker(names, params)
     if picker is not None and picker not in body:
-        # An email that never says who picks leaves every guest answering for themselves.
         return None
     return subject, body
 
@@ -286,7 +275,6 @@ def _nobody_left_out(addresses: Sequence[str]) -> None:
 
 
 def _first_name(using: Using, address: str) -> str | None:
-    """The first name on the person's Rolodex page; None without a page."""
     name = name_of(parseaddr(address)[1] or address)
     return name.split()[0] if name and name.split() else None
 
@@ -301,7 +289,6 @@ def _signature(reach: Reach) -> str:
 
 
 def _mail_reach(using: Using, connection_id: object) -> Reach:
-    """The meeting's own account when it sends mail, else the rep's first that does."""
     own = reach_by_id(using, str(connection_id)) if connection_id else None
     if own is not None and own.does("mail") and own.allows("mail"):
         return own

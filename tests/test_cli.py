@@ -222,7 +222,6 @@ def test_serve_on_a_unix_socket_answers_the_profiles_requests(
         "---\nname: health-check\ndescription: Check the profile's health\n---\n"
         "Read the profile's health endpoint.\n"
     )
-    # The transport smoke test admits a real package; the full shipped library has its own tests.
     entrypoint = (
         "from atlas import paths; "
         "paths.bundled_skills_dir = lambda: paths.atlas_home() / 'bundled-skills'; "
@@ -262,7 +261,6 @@ def _get_when_listening(
 
 
 def _stop_server(process: "subprocess.Popen[bytes]") -> None:
-    """Reap this test's server even when startup or graceful termination cannot finish."""
     if process.poll() is None:
         process.terminate()
     try:
@@ -291,6 +289,7 @@ def test_cache_reports_the_share_of_input_read_from_the_cache_least_cached_first
             model="gpt-6-luna",
             usage=Usage(input_tokens=750, cached_tokens=250),
             now=now,
+            call_id=None,
         )
         record_usage(
             database,
@@ -299,9 +298,16 @@ def test_cache_reports_the_share_of_input_read_from_the_cache_least_cached_first
             model="gpt-6-luna",
             usage=Usage(input_tokens=200, cached_tokens=1_000),
             now=now,
+            call_id=None,
         )
         record_usage(
-            database, None, task="title", model="gpt-6-luna", usage=Usage(input_tokens=40), now=now
+            database,
+            None,
+            task="title",
+            model="gpt-6-luna",
+            usage=Usage(input_tokens=40),
+            now=now,
+            call_id=None,
         )
 
     main(["cache", "--days", "1"])

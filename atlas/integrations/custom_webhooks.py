@@ -14,7 +14,7 @@ class Binding:
     generation: int
     secret: str
     fields: tuple[dict[str, Any], ...]
-    # The generation the rep last switched the workflow on with; until then a delivery is a test.
+    # The generation the user last switched the workflow on with; until then a delivery is a test.
     armed: int = 0
 
 

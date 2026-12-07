@@ -14,6 +14,7 @@ from atlas.api import google_observers, graph_observers
 from atlas.integrations.google_event_bindings import WHOLE_DRIVE
 from atlas.store import db
 from tests.api.google_accounts import connect_microsoft
+from tests.api.loop_passes import Passes
 from tests.api.model_calls import wait_calls
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc
@@ -42,7 +43,6 @@ def test_a_page_too_long_for_one_pass_resumes_where_it_stopped(
     fake_openai: FakeOpenAI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # No time at all for a page: each pass reads one item, then keeps its place.
     monkeypatch.setattr(google_observers, "READ_FOR", 0.0)
     fake_google.answer(
         "GET", "www.googleapis.com", "/drive/v3/changes/startPageToken", {"startPageToken": "1"}
@@ -86,7 +86,11 @@ def test_a_page_too_long_for_one_pass_resumes_where_it_stopped(
 
 
 def test_a_notice_channel_google_refuses_waits_its_back_off_before_it_is_asked_again(
-    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_openai: FakeOpenAI
+    rpc: Rpc,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+    fake_openai: FakeOpenAI,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     fake_google.answer(
         "POST",
@@ -107,9 +111,10 @@ def test_a_notice_channel_google_refuses_waits_its_back_off_before_it_is_asked_a
             for call in fake_google.calls("www.googleapis.com")
         )
 
-    # Asked once, then waiting the minute's back-off on the test's unmoving clock.
+    looks = Passes(monkeypatch, "atlas.api.source_observers.receive_promises")
     until(lambda: asked() >= 1)
-    assert quiet_for(3, lambda: asked() > 1)
+    looks.wait(more=3)
+    assert asked() == 1
 
 
 def test_an_outlook_page_too_long_for_one_pass_resumes_where_it_stopped(
@@ -118,7 +123,6 @@ def test_an_outlook_page_too_long_for_one_pass_resumes_where_it_stopped(
     clock: MovableClock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # No time at all for a page: each pass reads one message, then keeps its place.
     monkeypatch.setattr(graph_observers, "READ_FOR", 0.0)
     messages = ("po-a", "po-b", "po-c")
     fake_openai.reply("Connection assessed quietly.")
@@ -159,7 +163,6 @@ def test_an_outlook_page_too_long_for_one_pass_resumes_where_it_stopped(
         reads = Counter(
             name for name in messages for _ in fake_microsoft.calls("/me/messages/" + name)
         )
-        # A message read again on a later pass would be read more often than the last one.
         assert set(reads) == set(messages) and len(set(reads.values())) == 1, reads
 
 
@@ -170,8 +173,6 @@ def test_two_outlook_subscriptions_share_one_passs_time_so_neither_is_cut_off(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    # ESO-384 review: each subscription had its own reading time inside the one step, so the
-    # second began with too little left, was cut off and lost its place, every pass.
     import asyncio
     import logging
 
@@ -186,9 +187,6 @@ def test_two_outlook_subscriptions_share_one_passs_time_so_neither_is_cut_off(
     looked: list[tuple[str, str]] = []
 
     class SlowForTheReader:
-        """`graph_current` as the reader sees it: its reads are slow and counted; a Wake-up's own
-        read of the message is neither."""
-
         def __getattr__(self, name: str) -> Any:
             return getattr(graph_current, name)
 

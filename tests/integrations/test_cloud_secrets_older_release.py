@@ -1,6 +1,5 @@
-"""A cloud computer still on the release before secrets for commands (until it next sleeps)
-refuses a request carrying them unread; the command is asked again without them, so commands keep
-working before that machine updates
+"""A cloud computer on the release before secrets for commands refuses them, so the command is
+asked again without them
 (docs/adr/2026-11-02-the-cloud-computers-commands-get-the-users-secrets.md)."""
 
 import json

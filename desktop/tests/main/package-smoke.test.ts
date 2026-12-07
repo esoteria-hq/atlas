@@ -1,5 +1,4 @@
-// The packaged-app probe: it reports the release identity the package carries, and an identity
-// file in another shape fails the probe instead of reporting.
+// The packaged-app probe: it reports the release identity the package carries.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

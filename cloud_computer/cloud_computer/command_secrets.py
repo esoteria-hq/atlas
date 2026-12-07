@@ -1,11 +1,6 @@
 """The user's secrets for commands, as one command's request carries them from the engine: each set
 in that command's environment, with `ATLAS_SECRET_NAMES` naming them.
-The machine keeps none at rest: a managed command's receipt leaves them out of
-its fingerprint, and nothing logs them. A name the runtime sets itself, or one no variable can
-have, is refused, as are these limits passed: 100 secrets, 32 KiB each, 96 KiB together,
-and a value under 8 characters, which masking would miss
-(docs/adr/2026-11-02-the-cloud-computers-commands-get-the-users-secrets.md). The engine's
-`store.cloud_secrets` holds the same rules. `hidden` keeps them out of what is saved to disk."""
+Why: docs/adr/2026-11-02-the-cloud-computers-commands-get-the-users-secrets.md."""
 
 import re
 from collections.abc import Iterable
@@ -13,7 +8,6 @@ from collections.abc import Iterable
 NAMES_VARIABLE = "ATLAS_SECRET_NAMES"
 MOST_SECRETS = 100
 LEAST_VALUE = 8
-# What a secret's value becomes in text saved to disk, as the engine masks it.
 HIDDEN = "[REDACTED]"
 MOST_VALUE = 32 * 1024
 MOST_TOGETHER = 96 * 1024
@@ -48,8 +42,7 @@ _PROXIES = frozenset({"http_proxy", "https_proxy", "no_proxy", "pip_index_url"})
 
 
 def checked(secrets: dict[str, str]) -> dict[str, str]:
-    """`secrets` when every name and size may go in a command's environment; ValueError says why
-    not."""
+    """`secrets` when every name and size may go in a command's environment, else ValueError."""
     if len(secrets) > MOST_SECRETS:
         raise ValueError(f"At most {MOST_SECRETS} secrets go with a command.")
     together = 0
@@ -77,16 +70,14 @@ def checked(secrets: dict[str, str]) -> dict[str, str]:
 
 
 def environment(secrets: dict[str, str] | None) -> dict[str, str]:
-    """The variables `secrets` add to a command's environment: each by its name, and the names
-    together; none for a command carrying none."""
     if not secrets:
         return {}
     return {**secrets, NAMES_VARIABLE: ",".join(sorted(secrets))}
 
 
 def hidden(text: str, values: Iterable[str]) -> str:
-    """`text` with each of the secrets' `values` replaced by `HIDDEN`, longest first so a value
-    holding another is replaced whole."""
+    """`text` with each value replaced by `HIDDEN`, longest first so a value holding another goes
+    whole."""
     for value in sorted(values, key=len, reverse=True):
         text = text.replace(value, HIDDEN)
     return text

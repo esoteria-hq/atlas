@@ -1,7 +1,4 @@
-// An area's page (FIX-SPEC-AREAS 5, A-R1 to A-R4, A-R23): the order of its parts, day one's focus in
-// the box, the account that never says there is nothing beside a board that holds something, Needs
-// you's two rows, the first run, a failed read of what needs the user, the walk from the box, and a
-// press that fills the box bringing it into view (DESIGN-ROUND-START-TILES 7.7, Ruling A).
+// An area's page.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { brought } from "../../src/renderer/lib/scroll-into-view";
@@ -14,8 +11,6 @@ import { wireRecord } from "./fake-trail-engine";
 import { railTo } from "./open-main-window";
 import { must } from "./board-fixtures";
 
-// The board is Builder B's; here it holds a tile, or a `Money` shelf, only when a test says so
-// (A-R23, the end review's Finance 1). The area's own money is a test's too.
 const board = vi.hoisted(() => ({ holds: false, money: false, figures: false }));
 vi.mock("../../src/renderer/app/work/board", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/renderer/app/work/board")>()),
@@ -96,10 +91,8 @@ it("on day one says it has nothing yet, holds focus in the box and shows Start s
   expect(main().textContent).not.toContain("Atlas noticed");
   await waitFor(() => expect(document.activeElement).toBe(box()));
   expect(box()).toHaveAttribute("placeholder", "Ask about a deal, a buyer or who to reach");
-  // The box's keycaps are the page's one invitation: no example sentence beside them (A-R3).
   expect(main().querySelectorAll("[data-ask-cue]")).toHaveLength(1);
   expect(main().querySelector("[data-ask-cue]")?.closest("form")).not.toBeNull();
-  // No example sentence beside the keys (A-R3): a start's own words are only on its tile (V-R5).
   const outside = [...main().querySelectorAll("*")].filter(
     (el) => !el.closest("[data-start-gallery]") && el.childElementCount === 0,
   );
@@ -109,7 +102,7 @@ it("on day one says it has nothing yet, holds focus in the box and shows Start s
   expect(main().textContent).not.toMatch(/\bjobs?\b/i);
 });
 
-it("draws its parts in the order of A-R1: box, Needs you, Atlas noticed, Start something", async () => {
+it("draws its parts in order: box, Needs you, Atlas noticed, Start something", async () => {
   const engine = engineWith();
   stuck(engine, ["a"]);
   engine.work.suggestions = [quiet("deals-gone-cold", "Acme pilot has gone quiet.")];
@@ -119,7 +112,6 @@ it("draws its parts in the order of A-R1: box, Needs you, Atlas noticed, Start s
   const form = box()?.closest("form");
   const needs = within(main()).getByText("Needs you");
   expect(form?.compareDocumentPosition(needs)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  // Not day one: nothing takes focus on arrival.
   expect(document.activeElement).not.toBe(box());
 });
 
@@ -128,10 +120,8 @@ it("shows two needs at most, what stops Atlas first, then All N at its label", a
   stuck(engine, ["a", "b", "c"]);
   const { user } = await open(engine, "Sales");
   await within(main()).findByRole("button", { name: "All 3" });
-  // A-R68: the label says it; the account does not say it again.
   expect(main().querySelector("[data-area-account]")).toBeNull();
   expect(labels()[0]).toMatch(/^Needs you/);
-  // The rest is `All N` at the label's right end, as Home's, not a row under the list (S-2, F2).
   const all = within(main()).getByRole("button", { name: "All 3" });
   const label = within(main()).getByText("Needs you").closest("div");
   expect(label?.contains(all)).toBe(true);
@@ -144,8 +134,6 @@ it("shows two needs at most, what stops Atlas first, then All N at its label", a
   expect(screen.getByRole("heading", { level: 1, name: "Needs you" })).toBeVisible();
 });
 
-// Run 2026-11-13-15-41-19-20: Finance, stopped on one thing, said it had nothing to show while its
-// needs were still being read (main's 208acd5b9, restated on the new page).
 it("says nothing of the area while its needs are being read, never a false nothing to show", async () => {
   const engine = engineWith();
   engine.handlers["approval.list"] = () => undefined;
@@ -164,12 +152,10 @@ it("says nothing of the area while what Atlas did is being read", async () => {
     { name: "Cash for the next 13 weeks" },
   );
   expect(within(main()).queryByText("Atlas has nothing to show here yet.")).toBeNull();
-  // Day one is not judged yet: the box does not take focus and the start chips wait.
   expect(document.activeElement).not.toBe(box());
   expect(main().querySelector("[data-start-chips]")).toBeNull();
 });
 
-// Main's 10e544aaa, restated: day one's arrival now puts focus in the box (A-R4), not on a row.
 it("on day one, the page picked again in the rail holds focus in the box again, as an arrival does", async () => {
   const { user } = await open(engineWith(), "Finance");
   await waitFor(() => expect(document.activeElement).toBe(box()));
@@ -177,18 +163,16 @@ it("on day one, the page picked again in the rail holds focus in the box again, 
   await waitFor(() => expect(document.activeElement).toBe(box()));
 });
 
-it("does not repeat Needs you in the account: no sentence and no line with nothing else (A-R68)", async () => {
+it("does not repeat Needs you in the account: no sentence and no line with nothing else", async () => {
   const engine = engineWith();
   stuck(engine, ["a"]);
   await open(engine, "Sales");
   await waitFor(() => expect(labels()[0]).toMatch(/^Needs you/));
-  // With nothing done this week and no money, there is no account line at all: not the stop,
-  // not "nothing to show".
   expect(main().querySelector("[data-area-account]")).toBeNull();
   expect(within(main()).queryByText("Atlas has nothing to show here yet.")).toBeNull();
 });
 
-it("keeps what Atlas did this week once Needs you says the rest (A-R68)", () => {
+it("keeps what Atlas did this week once Needs you says the rest", () => {
   expect(accountSentences({ stopped: 1, ready: 2, actsThisWeek: 3, needsShown: true })).toEqual([
     "Atlas did 3 things here this week.",
   ]);
@@ -197,7 +181,7 @@ it("keeps what Atlas did this week once Needs you says the rest (A-R68)", () => 
   ]);
 });
 
-it("says nothing is here only beside an empty board, and gives the box no focus then (A-R23)", async () => {
+it("says nothing is here only beside an empty board, and gives the box no focus then", async () => {
   board.holds = true;
   await open(engineWith(), "Marketing");
   await within(main()).findByText("A read");
@@ -206,12 +190,11 @@ it("says nothing is here only beside an empty board, and gives the box no focus 
     { name: "A plan for the quarter" },
   );
   expect(within(main()).queryByText("Atlas has nothing to show here yet.")).toBeNull();
-  // No sentence and no money: the whole account line is not drawn.
   expect(main().querySelector("[data-area-money]")).toBeNull();
   expect(document.activeElement).not.toBe(box());
 });
 
-it("draws the work on the left and Start something at the head of the right column, seen on arrival (ESO-170)", async () => {
+it("draws the work on the left and Start something at the head of the right column, seen on arrival", async () => {
   board.holds = true;
   const engine = engineWith();
   stuck(engine, ["a"]);
@@ -291,6 +274,24 @@ it("never says there is nothing here above Done", async () => {
   expect(main().querySelector("[data-area-account]")).toBeNull();
 });
 
+it("says when Atlas did each thing under Done on the user's own clock, not this computer's", async () => {
+  const engine = engineWith();
+  engine.rep.timezone = { name: "Pacific/Auckland", device_id: null }; // allow-word: rep
+  engine.trail.records = [
+    wireRecord({
+      id: "a1",
+      kind: "did",
+      at: Date.UTC(2026, 10, 2, 6, 35) / 1000,
+      text: "Sent the recap",
+      area: "sales",
+    }),
+  ];
+  await open(engine, "Sales");
+  const row = await within(main()).findByRole("button", { name: /^Sent the recap/ });
+  await waitFor(() => expect(row).toHaveTextContent("7:35 pm"));
+  expect(row).not.toHaveTextContent("6:35 am");
+});
+
 it("draws the account's words with no orb beside them: Work's pages wear no dots", async () => {
   await open(engineWith(), "Sales");
   const account = await within(main()).findByText("Atlas has nothing to show here yet.");
@@ -304,7 +305,7 @@ it("says nothing is here once, beside an empty board", async () => {
   await waitFor(() => expect(document.activeElement).toBe(box()));
 });
 
-it("asks for email only when the whole profile is in first run, by Home's own test (R209)", async () => {
+it("asks for email only when the whole profile is in first run, by Home's own test", async () => {
   const engine = engineWith({ mail: false });
   engine.discovery = { ...engine.discovery, state: "waiting" };
   await open(engine, "Marketing");
@@ -315,7 +316,7 @@ it("asks for email only when the whole profile is in first run, by Home's own te
   expect(box()).toBeNull();
 });
 
-it("says only that the read failed when what needs the user can't be read (S17)", async () => {
+it("says only that the read failed when what needs the user can't be read", async () => {
   const engine = engineWith();
   engine.handlers["execution.list"] = (_params, { refuse }) =>
     refuse({ code: -32603, message: "Temporary read failure." });
@@ -333,11 +334,10 @@ it("walks down from the box into the tiles below it with ArrowDown", async () =>
   await waitFor(() => expect(document.activeElement).toBe(box()));
   await user.keyboard("{ArrowDown}");
   expect(document.activeElement).toBe(first);
-  // The day-one box sits inside the page, before the region the tiles are in.
   expect(first.closest("[role='region']")).toHaveAttribute("aria-label", "Operations");
 });
 
-it("asks the engine for none of the methods it does not offer yet (S24)", async () => {
+it("asks the engine for none of the methods it does not offer yet", async () => {
   const engine = engineWith();
   await open(engine, "Sales");
   await within(main()).findByText("Atlas has nothing to show here yet.");
@@ -358,7 +358,6 @@ it("says the area's money once: on the Money shelf when it is drawn, else in the
   board.money = true;
   await open(engineWith(), "Finance");
   await within(main()).findByText("Grow $9,600");
-  // The shelf says it; the account carries no money, and with nothing else, no line.
   expect(main().querySelector("[data-area-money]")).toBeNull();
   expect(main().querySelector("[data-area-account]")).toBeNull();
 });
@@ -372,13 +371,12 @@ it("keeps the account's money on a page with no Money shelf", async () => {
   expect(main().querySelector("[data-area-money]")).toHaveTextContent("Grow");
 });
 
-describe("a press that fills the box brings the box into view (DESIGN-ROUND-START-TILES 7.7, Ruling A)", () => {
+describe("a press that fills the box brings the box into view", () => {
   afterEach(() => {
     brought.watch = null;
     vi.unstubAllGlobals();
   });
 
-  /** A rectangle, as the window would lay it out (the test draws no layout). */
   const rect = (top: number, bottom: number) =>
     ({
       top,
@@ -391,8 +389,6 @@ describe("a press that fills the box brings the box into view (DESIGN-ROUND-STAR
       y: top,
     }) as DOMRect;
 
-  /** Opens `area`, lays the pane out as 768 px tall and the box's frame at `frame`, and watches
-   * what is asked to come into view and every focus of the box. */
   async function opened(area: string, frame: [number, number], engine = engineWith()) {
     const { user } = await open(engine, area);
     await within(main()).findByRole("list", { name: "What Atlas does here" });
@@ -433,7 +429,6 @@ describe("a press that fills the box brings the box into view (DESIGN-ROUND-STAR
 
   it("does the same from the keyboard, with Space", async () => {
     const { user, columns } = await opened("Sales", ABOVE);
-    // Keyboard-led, as after a Tab: a key that is not lit does nothing from a key (STOP-LINE).
     await user.keyboard("{Tab}");
     within(main()).getByRole("button", { name: "People to sell to" }).focus();
     await user.keyboard(" ");

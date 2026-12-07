@@ -1,16 +1,12 @@
-"""Playing a voice memo over the socket: `voice_memo.segments` cuts the memo's
-words into stretches (a short first one so it starts soon, then longer ones, at most five; the
-words past them aren't spoken), and `voice_memo.audio` answers one stretch's speech, made by
-Deepgram's Aura-2 the first time it is asked for, costed then, and kept, so an unplayed memo costs
-nothing and a replayed one nothing more
-(docs/adr/2026-11-04-atlas-speaks-voice-memos-with-deepgram-aura-2.md)."""
+"""Playing a voice memo over the socket, spoken by Deepgram's Aura-2.
+
+See docs/adr/2026-11-04-atlas-speaks-voice-memos-with-deepgram-aura-2.md."""
 
 from __future__ import annotations
 
 import asyncio
 import base64
 import re
-import time
 from collections.abc import Callable
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -46,7 +42,6 @@ LATER_CHARACTERS = 1_500
 MOST_SEGMENTS = 5
 
 _WORD = re.compile(r"\S+\s*")
-# One stretch made at a time per memo stretch, so a double press pays once.
 _making: dict[tuple[str, str, int, str], asyncio.Lock] = {}
 
 
@@ -67,7 +62,6 @@ def segments(text: str) -> tuple[list[str], bool]:
             cut.append(current.strip())
             current = ""
         else:
-            # A word longer than a whole stretch is cut inside it.
             cut.append(piece[:limit])
             pieces[index] = piece[limit:]
         if len(cut) == MOST_SEGMENTS:
@@ -97,7 +91,7 @@ async def memo_audio(
         audio = voice_memo_audio.kept(database, *key)
         if audio is None:
             audio = await _speak(database, cut[params.segment], voice, connection.accounts.clock)
-            voice_memo_audio.keep(database, *key, audio, now=time.time())  # noqa: TID251 - written before the clock rule
+            voice_memo_audio.keep(database, *key, audio, now=connection.now())
     _making.pop(key, None)
     return VoiceMemoAudioResult(
         data=base64.b64encode(audio).decode(), media_type=deepgram_speak.MEDIA_TYPE
@@ -107,12 +101,10 @@ async def memo_audio(
 async def _speak(
     database: sqlite3.Connection, text: str, voice: str, clock: Callable[[], datetime]
 ) -> bytes:
-    """`text` spoken, its cost reserved before and settled after, and recorded as a side call
-    (`paid_calls`) that `atlas cost` and the spend alarm read, as GenerateImage's is. A side call
-    has no session, so it outlives the chat: it records the memo's length and voice, never its
-    words, which go with the chat."""
     try:
-        reservation = allowances.reserve(deepgram_speak.cost(text), profile=database)
+        reservation = allowances.reserve(
+            deepgram_speak.cost(text), profile=allowances.of_profile(database, clock)
+        )
     except allowances.AllowanceExceeded as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
     traced = paid_calls.begin(
@@ -150,7 +142,6 @@ async def _speak(
 
 
 def _memo(database: sqlite3.Connection, params: VoiceMemoParams) -> SentMessage:
-    """The voice memo the SendToUser call names in that chat, once it was sent."""
     if find_session(database, params.session_id) is None:
         raise RpcError(RpcErrorCode.SESSION_NOT_FOUND, "No such chat.")
     history = display_history(database, params.session_id)

@@ -14,6 +14,7 @@ from atlas.store.usage import Usage
 from atlas.tools.password_manager import password_manager
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.sign_in_code import sign_in_code
+from tests.fakes.fake_cloud_computer import Unasked
 
 NOW = 1_800_000_000.0
 
@@ -28,9 +29,8 @@ NOW = 1_800_000_000.0
         (password_manager, {"action": "connect", "manager": "bitwarden"}),
     ],
 )
-# A run the chat's own helpers woke ("children") is still the user's turn
-# (docs/adr/2026-11-18-the-chat-its-helpers-wake-is-still-the-users-turn.md,
-# tests/tools/test_users_chat.py).
+# A run the chat's own helpers woke is still the user's turn
+# (docs/adr/2026-11-18-the-chat-its-helpers-wake-is-still-the-users-turn.md).
 @pytest.mark.parametrize("carried_on", ["background-command", "provider", "recovery"])
 async def test_sign_ins_are_refused_after_the_users_turn_ended(
     tool: Callable[[JsonObject, ToolContext], Awaitable[str]],
@@ -70,7 +70,7 @@ async def test_sign_ins_are_refused_after_the_users_turn_ended(
                 database, run.id, ending="waiting", detail=carried_on, usage=Usage(), now=NOW - 10
             )
         context = ToolContext(
-            "chat", MemoryStore(), database, trigger="chat", task=task, cloud_computer=object()
+            "chat", MemoryStore(), database, trigger="chat", task=task, cloud_computer=Unasked()
         )
 
         refused = json.loads(await tool(arguments, context))

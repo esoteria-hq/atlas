@@ -13,13 +13,15 @@ _lock = threading.RLock()
 _generation = 0
 _compiled: tuple[int, re.Pattern[str] | None] = (-1, None)
 MAX_VALUES = 8192
+SHORTEST_MASKED = 8
 _BASE64 = re.compile(r"(?<![A-Za-z0-9+/_-])[A-Za-z0-9+/_-]{12,}={0,2}(?![A-Za-z0-9=+/_-])")
 
 
 def remember(value: str | None) -> None:
-    """Remember reusable values of at least eight characters; never return or log their text."""
+    """Remember reusable values of at least `SHORTEST_MASKED` characters; never return or log
+    their text."""
     global _generation
-    if not value or len(value) < 8:
+    if not value or len(value) < SHORTEST_MASKED:
         return
     with _lock:
         if value in _recent:
@@ -67,11 +69,6 @@ def redact_values(text: str) -> str:
 
 
 def _encoded(match: re.Match[str], matcher: re.Pattern[str]) -> bool:
-    """Recognize a known secret inside a reusable Basic value, including an unlabeled echo.
-
-    Matching the whole encoded word prevents leaving recoverable fragments around a mask.
-    There is no recursive decoding or claim about arbitrary program transformations.
-    """
     word = match[0]
     try:
         decoded = base64.b64decode(word + "=" * (-len(word) % 4), altchars=b"-_", validate=True)
@@ -103,14 +100,12 @@ def _compile(forms: set[str]) -> re.Pattern[str]:
     try:
         return re.compile(_trie(forms))
     except RecursionError:
-        # Values nested as prefixes of each other thousands deep: the flat, slower alternation.
         return re.compile("|".join(re.escape(f) for f in sorted(forms, key=len, reverse=True)))
 
 
 def _trie(forms: set[str]) -> str:
-    """One pattern matching the longest of `forms` at each position, shaped as a trie: `re`
-    tries every alternative of a flat alternation at every position, which cost as much per
-    character as values are remembered."""
+    """One pattern matching the longest of `forms` at each position, shaped as a trie: `re` tries
+    every alternative of a flat alternation at every position."""
     root: dict[str | None, Any] = {}
     for form in forms:
         node = root
@@ -121,8 +116,6 @@ def _trie(forms: set[str]) -> str:
 
 
 def _branches(node: dict[str | None, Any]) -> str:
-    """The pattern under `node`: a run of single-child steps is one literal, so recursion goes
-    only as deep as the branchings, and a form ending here is the shorter, later choice."""
     choices: list[str] = []
     for char, child in sorted((c, n) for c, n in node.items() if c is not None):
         literal = char

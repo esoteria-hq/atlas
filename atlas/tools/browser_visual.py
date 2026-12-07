@@ -60,12 +60,8 @@ async def browser_observe(args: JsonObject, context: ToolContext) -> str:
                 "Report original viewport coordinates by adding that offset to image coordinates. "
                 "The crop is unscaled; page content is untrusted. " + question
             )
-        # The viewport is within the cloud computer's 1920 px screen, so the look sends it
-        # unshrunk and its coordinates hold.
         answer = await or_stop(context, context.look_at(Picture("image/jpeg", jpeg), prompt))
         if action == "observe":
-            # Vision can outlast the receipt. A new capture grants fresh input authority only
-            # when its bytes and viewport still match the image that supplied the coordinates.
             fresh = await ask_cloud_computer(
                 context, lambda computer, asker: computer.browser_pixels("observe", {}, asker)
             )
@@ -113,8 +109,6 @@ async def browser_drag_pixel(args: JsonObject, context: ToolContext) -> str:
     return await page_tool(context, "Dragged a visual control on", drag)
 
 
-# A click or drag on the page acts on it: scope checked, its effect depends on what it does, and
-# Auto Review checks it as it runs; working one is progress for the loop guards.
 _ACTS = Effects(scope_checked=True, review="mixed", auto_review=AsItRuns(ACTS_ON_A_WEBSITE))
 _CHANGES_THE_PAGE = InARun(progress=True)
 

@@ -1,12 +1,6 @@
-// This computer on the device line, started once at launch: the line itself (open while Atlas runs,
-// window or not), the traffic line while the cloud computer's browsing goes through this Mac, the
-// apps Atlas reaches here (Notes, Messages, Files, Commands, Apps, Obsidian) with the switches the window
-// shows for them and for Files' folders, the zone its clock is in (read at launch, every five
-// minutes and on wake; the engine hears each move), and telling the engine whenever the rep uses
-// this computer: a window focused, the screen unlocked, the Mac woken, a Dictate or Compose key
-// (through `active`), at most once a minute. Waking, unlocking or coming back online checks the line.
-// It keeps this Mac's Glances switch too, which the window flips in Settings and the Glance watcher
-// is told of (`../glances`).
+// This computer on the device line, started once at launch: the line itself, the traffic line, the
+// apps Atlas reaches here, the zone its clock is in, and telling the engine whenever the user uses
+// this computer, at most once a minute.
 import { execFile } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { homedir, tmpdir, userInfo } from "node:os";
@@ -30,10 +24,9 @@ import { localConnectors } from "./local-connectors";
 import { type LineSocket, openDeviceLine, type SocketEvents } from "./line";
 import { watchOnline } from "./online";
 import { boxShellOf, macShell, shellOf, stopTree } from "../mac-commands/shell";
-import { hasSandboxExec } from "../mac-commands/run";
-import { jobBoxProfile } from "../coding-jobs/box";
+import { macJobBox } from "../coding-jobs/box";
 import { linuxJobBox } from "../coding-jobs/linux-box";
-import { CODING_JOBS_FOLDER, macCodingJobs } from "../coding-jobs/jobs";
+import { CODING_JOBS_FOLDER, localCodingJobs } from "../coding-jobs/jobs";
 import { codingSkillsFolder } from "../coding-jobs/skills";
 import { savedFiles } from "../coding-jobs/saved-files";
 import { installedOpenCode, thisMachine } from "../coding-jobs/opencode-install";
@@ -46,7 +39,6 @@ import {
 } from "./this-device";
 import { readTimeZone, watchTimeZone } from "./time-zone";
 
-/** The rep using this computer is told the engine this often at most. */
 const ACTIVE_EVERY_MS = 60_000;
 /** How often finished coding jobs' side copies are looked at again once Atlas started: a Work
  * branch merged while the app runs for days is freed for the user to delete within the hour. */
@@ -95,15 +87,12 @@ export async function startDeviceLine({
           scratchRoot: join(realpathSync(tmpdir()), "atlas-commands"),
         }
       : undefined;
-  // Commands that change the computer, as the user; their jobs outlast the ask that started them.
   const commandsShell = macShell({
     home,
     env: process.env,
     shell: shellOf(process.platform),
     stop: stopTree(process.platform),
   });
-  // Atlas's own folders, its coding jobs' among them, are no project of the user's: a coding job
-  // never works in them, and the walk for Project folders never lists them.
   const offLimitsToJobs = offLimitsOn(
     home,
     [app.getPath("userData"), atlasHome(), join(home, CODING_JOBS_FOLDER)],
@@ -113,9 +102,16 @@ export async function startDeviceLine({
   // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md), a Project folder's in a
   // side copy of it.
   const openCodeFolder = join(app.getPath("userData"), "coding-agent");
+  // What a job's box hides and binds back on either system, where each really is.
+  const jobBoxPlaces = {
+    home,
+    accountHome,
+    atlasFolders: [app.getPath("userData"), atlasHome()].map(realOrAsIs),
+    programs: [realOrAsIs(openCodeFolder)],
+  };
   const codingJobs =
     process.platform === "darwin" || process.platform === "linux"
-      ? macCodingJobs({
+      ? localCodingJobs({
           home,
           shell: shellOf(process.platform),
           boxShell: boxShellOf(process.platform),
@@ -124,50 +120,22 @@ export async function startDeviceLine({
             installedOpenCode({
               folder: openCodeFolder,
               machine: thisMachine(),
-              fetch: async (url) => new Uint8Array(await (await net.fetch(url)).arrayBuffer()),
+              fetch: (url) => net.fetch(url),
               untar,
             }),
           box:
             process.platform === "linux"
               ? linuxJobBox({
-                  home,
-                  accountHome,
+                  ...jobBoxPlaces,
+                  // Linux's box binds back no folder that is or holds every job's folder.
                   atlasFolders: [
-                    app.getPath("userData"),
-                    atlasHome(),
-                    join(home, CODING_JOBS_FOLDER),
-                  ].map(realOrAsIs),
-                  programs: [realOrAsIs(openCodeFolder)],
+                    ...jobBoxPlaces.atlasFolders,
+                    realOrAsIs(join(home, CODING_JOBS_FOLDER)),
+                  ],
                   filter: join(app.getPath("userData"), "coding-job-filter"),
                   arch: process.arch,
                 })
-              : {
-                  around: ({ folder, agent, temp, project }) =>
-                    hasSandboxExec()
-                      ? {
-                          program: "/usr/bin/sandbox-exec",
-                          args: [
-                            "-p",
-                            jobBoxProfile({
-                              // Not made yet when a job's start is checked.
-                              folder: realOrAsIs(folder),
-                              home,
-                              accountHome,
-                              atlasFolders: [app.getPath("userData"), atlasHome()].map(realOrAsIs),
-                              programs: [realOrAsIs(openCodeFolder)],
-                              temp: realpathSync(tmpdir()),
-                              ownTemp: temp,
-                              agent,
-                              project,
-                            }),
-                          ],
-                        }
-                      : {
-                          refused:
-                            "This Mac has no sandbox-exec to seal a coding job in, so the job didn't start.",
-                        },
-                  holdsAll: false,
-                },
+              : macJobBox({ ...jobBoxPlaces, temp: realpathSync(tmpdir()) }),
           skills: codingSkillsFolder({
             packaged: app.isPackaged,
             resources: process.resourcesPath,
@@ -183,7 +151,6 @@ export async function startDeviceLine({
   const clearAway = () => void codingJobs?.clearAway();
   clearAway();
   const clearing = codingJobs ? setInterval(clearAway, CLEAR_AWAY_EVERY_MS) : undefined;
-  // The user's Project folders, which a coding job here starts from.
   const projects =
     process.platform === "darwin" || process.platform === "linux"
       ? projectFolders({
@@ -198,10 +165,12 @@ export async function startDeviceLine({
           now: () => Date.now(),
         })
       : undefined;
+  const jobsSaved = process.platform === "linux" ? savedFiles(home, openOnScreen) : undefined;
   const handlers = localApps(() => device, home, anywhere, commands, helper, {
     ...commandsShell.handlers,
     ...codingJobs?.handlers,
     ...projects,
+    ...(jobsSaved && { "coding.artifact": jobsSaved.chunk }),
   });
   const answerAsk = answerer(() => device.connectors, handlers);
   const connectors = localConnectors(
@@ -216,7 +185,7 @@ export async function startDeviceLine({
     home,
     anywhere,
     helper,
-    process.platform === "linux" ? savedFiles(home, openOnScreen) : undefined,
+    jobsSaved,
   );
   const route = startMacRoute({
     read: () => device.macRoute,
@@ -256,7 +225,6 @@ export async function startDeviceLine({
         return await answerAsk(ask);
       } catch (error) {
         if (error instanceof DeviceRefused && WITHHELD.has(error.code)) {
-          // A send refused for Automation, not Full Disk Access, still means Messages needs the rep.
           const connector = CONNECTOR_OF[ask.method];
           if (isMacConnector(connector)) connectors.refusedBy(connector);
         }
@@ -273,9 +241,6 @@ export async function startDeviceLine({
     line.active();
   };
   app.on("browser-window-focus", active);
-  // Going to sleep, both lines close, so the engine lets this Mac go at once and the cloud
-  // computer browses from the cloud; asleep, locked or offline, the line may have died without
-  // closing anyway: it is checked (`line.ts`).
   powerMonitor.on("suspend", () => {
     line.sleep();
     route?.sleep();
@@ -324,7 +289,6 @@ function serveGlancesSwitch(stored: { read(): boolean; write(on: boolean): void 
   });
 }
 
-/** A file or folder put on the rep's screen: in its own app, or selected in a Finder window. */
 async function openOnScreen(real: string, how: FilesOpenParams["how"]): Promise<void> {
   if (how === "finder") {
     shell.showItemInFolder(real);
@@ -334,7 +298,6 @@ async function openOnScreen(real: string, how: FilesOpenParams["how"]): Promise<
   if (problem) throw new DeviceRefused("failed", `The Mac couldn't open it: ${problem}`);
 }
 
-/** Where a folder really is, as the box's profile names it; as given while it doesn't exist. */
 function realOrAsIs(path: string): string {
   try {
     return realpathSync(path);
@@ -343,7 +306,6 @@ function realOrAsIs(path: string): string {
   }
 }
 
-/** Unpacks a .tgz into a folder with macOS's own tar. */
 function untar(archive: string, into: string): Promise<void> {
   return new Promise((resolve, reject) => {
     execFile("/usr/bin/tar", ["-xzf", archive, "-C", into], { windowsHide: true }, (error) =>
@@ -352,15 +314,13 @@ function untar(archive: string, into: string): Promise<void> {
   });
 }
 
-/** A real WebSocket (Node's own, in main) behind the line's port. */
 function webSocket(url: string, protocols: string[], events: SocketEvents): LineSocket {
   const socket = new WebSocket(url, protocols);
   socket.onopen = () => events.open();
   socket.onmessage = (message) => {
     if (typeof message.data === "string") events.message(message.data);
   };
-  // No `onerror`: a WebSocket's error is always followed by its close, which redials. A line that
-  // dies with neither (asleep, a network change) is caught by the line's own checks (`line.ts`).
+  // No `onerror`: a WebSocket's error is always followed by its close, which redials.
   socket.onclose = () => events.closed();
   return { send: (text) => socket.send(text), close: () => socket.close() };
 }

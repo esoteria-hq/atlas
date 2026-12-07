@@ -1,7 +1,7 @@
-"""Microsoft's shipped catalogue of Graph v1.0 operations on the rep's own mail, calendar, files,
+"""Microsoft's shipped catalogue of Graph v1.0 operations on the user's own mail, calendar, files,
 contacts, To Do, OneNote and Teams (`catalogues/microsoft.json`, built by
 `scripts/build_microsoft_catalogue.py`), and an Excel workbook's worksheets, ranges and tables
-(`microsoft_workbooks`), with which only read, which change only what the rep sees (their mail's
+(`microsoft_workbooks`), with which only read, which change only what the user sees (their mail's
 flags, folders and categories), which edit a workbook (the file each names by its drive and item,
 and the eTag each was worked out from), and what Atlas never does: deleting (moving mail to
 Deleted Items included), and mailbox settings, inbox rules or calendar sharing. Outbound mail
@@ -25,7 +25,7 @@ _CATALOGUE = Path(__file__).resolve().parent / "catalogues" / "microsoft.json"
 _READS = re.compile(r"(getSchedule|findMeetingTimes|delta)$")
 _ACCESS = re.compile(r"(mailboxSettings|messageRules|calendarPermissions)", re.IGNORECASE)
 _DELETES = re.compile(r"delete", re.IGNORECASE)
-# Changes to the rep's own mail that nobody else sees: read or flagged, categories, folders.
+# Changes to the user's own mail that nobody else sees: read or flagged, categories, folders.
 _OWN = frozenset(
     {
         "me.UpdateMessages",

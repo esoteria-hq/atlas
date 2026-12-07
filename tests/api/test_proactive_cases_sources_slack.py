@@ -1,7 +1,6 @@
 """Proof suite, sources: every way Slack tells Atlas of a change, and every way a delivery is
 refused, kept once or held (docs/specs/2026-10-15-atlas-event-workflows.md,
-docs/guides/engine/proactive-work.md). Each row is what is delivered, what Slack hears, the rows the
-Wake-up inbox keeps, how many Wake-ups ran and what the first was told."""
+docs/guides/engine/proactive-work.md)."""
 
 import pytest
 from fastapi.testclient import TestClient

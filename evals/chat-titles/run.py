@@ -34,7 +34,6 @@ def module(name: str) -> ModuleType:
 
 
 async def answer_to(opener: str, model: str, openai: AsyncOpenAI) -> str:
-    """The model's raw answer to the title call for a chat opened with `opener`."""
     from atlas import config
     from atlas.harness.openai_transport import OpenAITransport
     from atlas.harness.titles import title_request

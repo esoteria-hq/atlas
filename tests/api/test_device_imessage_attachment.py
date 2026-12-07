@@ -1,6 +1,4 @@
-"""imessage_attachment opens a file a text carries, read from the user's Mac a chunk at a time: a
-picture is looked at in a side call (only the answer reaches the model), any other file goes onto
-the cloud computer for other tools, both marked as other people's words."""
+"""imessage_attachment opens a file a text carries, read from the user's Mac a chunk at a time."""
 
 import base64
 import io

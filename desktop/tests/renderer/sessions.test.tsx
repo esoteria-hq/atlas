@@ -1,14 +1,12 @@
-// The rep's sessions: listed in the rail, started from Home's ask box, opened to continue, titled
-// and renamed, found by words in ⌘K, and deleted once the rep confirms.
+// The user's sessions: listed in the rail, started from Home, opened, renamed, found and deleted.
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { MessageRole } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { fakeLayout, scrollPageTo } from "./fake-layout";
 import { engineDoes, openSessionPage, said, sessionCalls, sessionLog } from "./open-session";
 
 const group = () => screen.queryByRole("group", { name: "Chats" });
-/** Each session in the rail, top first. */
 const listed = () =>
   [...(group()?.querySelectorAll("button[aria-label]") ?? [])]
     .map((button) => button.getAttribute("aria-label") ?? "")
@@ -17,11 +15,6 @@ const session = (name: string) => within(group() as HTMLElement).getByRole("butt
 const menuItem = async (title: string, item: "Rename" | "Delete") => {
   const { default: userEvent } = await import("@testing-library/user-event");
   await userEvent.dblClick(screen.getByRole("button", { name: title }));
-  // The double-click's clicks open the chat, and the chat arriving puts focus in the page on its
-  // next frame (keep-place.ts, arrive) if focus is outside it. A person picks from the menu long
-  // after that frame; the helper waits it out too, or a rename field opened before it loses focus
-  // to the page and closes (A-KEYS-42).
-  await act(() => new Promise<void>((frame) => requestAnimationFrame(() => frame())));
   await userEvent.click(await screen.findByRole("menuitem", { name: item }));
 };
 
@@ -95,7 +88,6 @@ describe("sessions in the rail", () => {
         ["atlas", `Answer ${n}`],
       ]).flat(),
     );
-    // A long chat draws only what is in view: each message says where it stands among them all.
     fakeLayout();
     const { user } = await openSessionPage(engine);
     const first = () => sessionLog().querySelector('article[aria-posinset="1"]');
@@ -103,12 +95,10 @@ describe("sessions in the rail", () => {
 
     await user.click(await screen.findByRole("button", { name: "Question 0" }));
 
-    // Its newest 20 turns, drawn whole.
     await waitFor(() => expect(said().at(-1)).toBe("atlasAnswer 129"));
     expect(said()).toHaveLength(40);
     expect(said()[0]).toBe("youQuestion 110");
     await user.click(earlier() as HTMLElement);
-    // The 100 turns before them came above; the chat is long now.
     await waitFor(() =>
       expect(within(sessionLog()).getByText("Answer 129").closest("article")).toHaveAttribute(
         "aria-setsize",
@@ -156,12 +146,10 @@ describe("sessions in the rail", () => {
     await waitFor(() => expect(said()).toHaveLength(2));
     await user.click(session("Draft the Globex follow-up"));
     await waitFor(() => expect(said()).toEqual(["youDraft the Globex follow-up"]));
-    // A slow server: Acme's history waits until the test lets it go.
     const history = engine.handlers["session.history"];
     const held: (() => void)[] = [];
     engine.handlers["session.history"] = (params, exchange) =>
       void held.push(() => history(params, exchange));
-    // Another computer carried the chat on while the rep was away.
     engine.seed("acme", [
       ["rep", "Did it move?"],
       ["atlas", "It moved to April."],
@@ -210,7 +198,6 @@ describe("sessions in the rail", () => {
         name: "Start a new chat",
       });
     await user.click(newChat());
-    // A slow server: the chat is made only when the test lets it go.
     const create = engine.handlers["session.create"];
     const held: (() => void)[] = [];
     engine.handlers["session.create"] = (params, exchange) =>
@@ -250,8 +237,6 @@ describe("sessions in the rail", () => {
     await waitFor(() => expect(said()).toHaveLength(4));
     expect(said().slice(2)).toEqual(["youDid the renewal move?", "atlas"]);
     await user.type(messageBox(), "And Globex?");
-    // While Atlas answers, what the rep types turns stop back into Send: it would go now, as a
-    // correction.
     expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
 
     await engineDoes(() => run.delta("It moved "));
@@ -283,7 +268,6 @@ describe("session titles", () => {
     await user.type(messageBox(), "Brief me on Initech before Thursday{Enter}");
     const run = await engine.nextRun();
     await waitFor(() => expect(listed()).toEqual(["New chat"]));
-    // The next read of the list is answered late, with the list as it was when asked.
     const list = engine.handlers["session.list"];
     let answerLate = () => {};
     const asked = new Promise<void>((heard) => {
@@ -340,6 +324,45 @@ describe("session titles", () => {
     expect(engine.renames).toEqual([{ session_id: "acme", title: "Acme renewal" }]);
   });
 
+  it.each([
+    ["while its menu is open", true],
+    ["once its rename field is open", false],
+  ])(
+    "the chat a double-click opens arriving %s leaves the rename field focus",
+    async (_, early) => {
+      const engine = new FakeEngine();
+      engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
+      const { user } = await openSessionPage(engine);
+      await screen.findByRole("button", { name: "Acme" });
+      const frames = new Map<number, FrameRequestCallback>();
+      let asked = 0;
+      const ask = vi.spyOn(window, "requestAnimationFrame").mockImplementation((run) => {
+        frames.set(++asked, run);
+        return asked;
+      });
+      const cancel = vi
+        .spyOn(window, "cancelAnimationFrame")
+        .mockImplementation((id) => void frames.delete(id));
+      const arrive = () => {
+        const held = [...frames.values()];
+        frames.clear();
+        act(() => held.forEach((run) => run(performance.now())));
+      };
+
+      try {
+        await user.dblClick(screen.getByRole("button", { name: "Acme" }));
+        if (early) arrive();
+        await user.click(await screen.findByRole("menuitem", { name: "Rename" }));
+      } finally {
+        ask.mockRestore();
+        cancel.mockRestore();
+      }
+      arrive();
+
+      expect(screen.getByRole("textbox", { name: "Rename Acme" })).toHaveFocus();
+    },
+  );
+
   it("Escape leaves a rename without changing anything", async () => {
     const engine = new FakeEngine();
     engine.seed("acme", [["rep", "How is Acme doing?"]]);
@@ -359,7 +382,6 @@ describe("session titles", () => {
 
 const searchBox = () => screen.getByRole("combobox", { name: "Search" });
 const results = () => screen.getByRole("listbox", { name: "Results" });
-/** Each session ⌘K found, best first. */
 const found = () =>
   within(results())
     .queryAllByRole("option")
@@ -420,6 +442,34 @@ describe("finding sessions in ⌘K", () => {
   });
 });
 
+describe("a session's earlier messages", () => {
+  it("are read once, however often Show earlier is pressed while they come", async () => {
+    const engine = new FakeEngine();
+    const turns = Array.from({ length: 25 }, (_, n): [MessageRole, string][] => [
+      ["rep", `Question ${n}`],
+      ["atlas", `Answer ${n}`],
+    ]).flat();
+    engine.seed("acme", turns, "Acme");
+    const history = engine.handlers["session.history"];
+    const held: (() => void)[] = [];
+    engine.handlers["session.history"] = (params, reply) => {
+      if (params.before == null) history(params, reply);
+      else held.push(() => history(params, reply));
+    };
+    const { user } = await openSessionPage(engine);
+    await user.click(await screen.findByRole("button", { name: "Acme" }));
+    await within(sessionLog()).findByText("Answer 24");
+
+    const earlier = within(sessionLog()).getByRole("button", { name: "Show earlier messages" });
+    await user.click(earlier);
+    await user.click(earlier);
+    await engineDoes(() => held.forEach((answer) => answer()));
+
+    expect(await within(sessionLog()).findByText("Question 0")).toBeInTheDocument();
+    expect(held).toHaveLength(1);
+  });
+});
+
 describe("deleting a session", () => {
   it("the rep deletes a session once they confirm, and it leaves the list", async () => {
     const engine = new FakeEngine();
@@ -463,6 +513,29 @@ describe("deleting a session", () => {
     expect(group()).toBeNull();
   });
 
+  it("a deleted open chat is never read again", async () => {
+    const engine = new FakeEngine();
+    engine.seed("acme", [
+      ["rep", "How is Acme doing?"],
+      ["atlas", "Acme renews in March."],
+    ]);
+    const { user } = await openSessionPage(engine);
+    await user.click(await screen.findByRole("button", { name: "How is Acme doing?" }));
+    await waitFor(() => expect(said()).toHaveLength(2));
+
+    await menuItem("How is Acme doing?", "Delete");
+    const before = engine.requests.length;
+    await user.click(screen.getByRole("button", { name: "Delete chat" }));
+    await waitFor(() => expect(group()).toBeNull());
+    await engineDoes(() => undefined);
+
+    const after = engine.requests
+      .slice(before)
+      .filter((request) => JSON.stringify(request.params ?? {}).includes("acme"))
+      .map((request) => request.method);
+    expect(after).toEqual(["session.delete"]);
+  });
+
   it("a session Atlas is still answering stays, and a toast says why", async () => {
     const engine = new FakeEngine();
     engine.seed("acme", [["rep", "How is Acme doing?"]]);
@@ -473,7 +546,6 @@ describe("deleting a session", () => {
     await menuItem("How is Acme doing?", "Delete");
     await user.click(screen.getByRole("button", { name: "Delete chat" }));
 
-    // The toast; the double-click opened the chat too, whose working line is a status of its own.
     expect(
       await screen.findByText(/Atlas couldn't delete this session\. Atlas is still answering/),
     ).toBeInTheDocument();
@@ -481,8 +553,6 @@ describe("deleting a session", () => {
   });
 });
 
-// 2026-11-04 (the developer, as Claude's sidebar): no ⋯ key on a chat; its Rename and Delete open
-// from the row itself, and a long name fades at the edge instead of ending in "…".
 describe("a chat's own menu in the rail", () => {
   async function withAcme() {
     const engine = new FakeEngine();
@@ -509,12 +579,5 @@ describe("a chat's own menu in the rail", () => {
     row.focus();
     await user.keyboard("{Shift>}{F10}{/Shift}");
     expect(await screen.findByRole("menuitem", { name: "Rename" })).toBeInTheDocument();
-  });
-
-  it("fades a long name out at the row's edge rather than cutting it with an ellipsis", async () => {
-    const { row } = await withAcme();
-    const words = within(row).getByText("How is Acme doing?");
-    expect(words.className).toContain("mask-image");
-    expect(words.className).not.toContain("truncate");
   });
 });

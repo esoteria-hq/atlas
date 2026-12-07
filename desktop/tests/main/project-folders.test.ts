@@ -1,8 +1,4 @@
-// The user's Project folders found in a made-up home folder (`coding.projects`): each git project's
-// name, `~/` path, branch and the GitHub repository its origin names, by https or ssh; never what
-// is hidden, in ~/Library, off-limits, a dependency folder, behind a link or inside another
-// project; nothing in a folder macOS keeps Atlas out of; and a walk that stops at its depth, its
-// count and its time.
+// The user's Project folders found in a made-up home folder (`coding.projects`).
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -14,6 +10,7 @@ import {
   findProjectFolders,
   type ProjectFolderPorts,
   projectFolders,
+  remoteOf,
 } from "../../src/main/project-folders/find";
 import { ON_WINDOWS } from "./posix-only";
 
@@ -34,8 +31,6 @@ function put(path: string, contents: string): void {
   writeFileSync(path, contents);
 }
 
-/** A git project at `path` in `home`: its HEAD on `branch` (a commit when null), and `origin`'s
- * address in its config when given. */
 function project(
   home: string,
   path: string,
@@ -102,7 +97,12 @@ describe("a project folder", () => {
             origin: { kind: "github", repo: "esoteria/site" },
           },
           { name: "sketch", path: "~/code/sketch", branch: "main", origin: { kind: "none" } },
-          { name: "wiki", path: "~/code/wiki", branch: "main", origin: { kind: "other" } },
+          {
+            name: "wiki",
+            path: "~/code/wiki",
+            branch: "main",
+            origin: { kind: "other", address: "https://gitlab.com/esoteria/wiki.git" },
+          },
           {
             name: "cli",
             path: "~/Developer/tools/cli",
@@ -116,22 +116,60 @@ describe("a project folder", () => {
     },
   );
 
-  it("never sends a remote's address, its sign-in or a host only like GitHub's", async () => {
-    const home = newHome();
-    project(home, "code/signed", {
-      origin: "https://rowan:ghp_SECRETTOKEN0123@github.com/esoteria/signed",
-    });
-    project(home, "code/lookalike", { origin: "https://github.com.example.net/esoteria/x.git" });
-    project(home, "code/alias", { origin: "git@github-work:esoteria/alias.git" });
+  it.skipIf(ON_WINDOWS)(
+    "sends a remote elsewhere by its address, never its sign-in, a home folder's as ~/",
+    async () => {
+      const home = newHome();
+      project(home, "code/signed", {
+        origin: "https://rowan:ghp_SECRETTOKEN0123@github.com/esoteria/signed",
+      });
+      project(home, "code/hosted", {
+        origin: "https://rowan:glpat-SECRETTOKEN0123@gitlab.example.com/esoteria/hosted.git",
+      });
+      project(home, "code/lookalike", { origin: "https://github.com.example.net/esoteria/x.git" });
+      project(home, "code/alias", { origin: "git@github-work:esoteria/alias.git" });
+      project(home, "code/local", { origin: join(home, "remotes/local.git") });
+      project(home, "code/elsewhere", { origin: "/srv/git/elsewhere.git" });
+      project(home, "code/blank", { origin: "" });
+      project(home, "code/long", { origin: `https://example.com/${"x".repeat(1100)}.git` });
 
-    const found = await findProjectFolders(portsFor(home));
+      const found = await findProjectFolders(portsFor(home));
 
-    expect(JSON.stringify(found)).not.toContain("ghp_SECRETTOKEN0123");
-    expect(found.folders.map(({ name, origin }) => [name, origin])).toEqual([
-      ["alias", { kind: "other" }],
-      ["lookalike", { kind: "other" }],
-      ["signed", { kind: "github", repo: "esoteria/signed" }],
-    ]);
+      expect(JSON.stringify(found)).not.toContain("SECRETTOKEN0123");
+      expect(found.folders.map(({ name, origin }) => [name, origin])).toEqual([
+        ["alias", { kind: "other", address: "git@github-work:esoteria/alias.git" }],
+        ["blank", { kind: "none" }],
+        ["elsewhere", { kind: "other", address: "/srv/git/elsewhere.git" }],
+        ["hosted", { kind: "other", address: "https://gitlab.example.com/esoteria/hosted.git" }],
+        ["local", { kind: "other", address: "~/remotes/local.git" }],
+        ["long", { kind: "none" }],
+        ["lookalike", { kind: "other", address: "https://github.com.example.net/esoteria/x.git" }],
+        ["signed", { kind: "github", repo: "esoteria/signed" }],
+      ]);
+    },
+  );
+
+  it.each([
+    ["https://user:p@ss@gitlab.com/a/b.git", "https://gitlab.com/a/b.git"],
+    ["https://u:p%40q@host.example/a", "https://host.example/a"],
+    ["HTTPS://glpat-TOKEN@host.example/x", "HTTPS://host.example/x"],
+    ["https://oauth2:glpat-xyz@gitlab.com/a/b", "https://gitlab.com/a/b"],
+    ["ssh://git:hunter2@host.example/a", "ssh://host.example/a"],
+    ["git+ssh://u:pw@host.example/a", "git+ssh://host.example/a"],
+    ["ssh://u:pw@[::1]:22/a", "ssh://[::1]:22/a"],
+    ["https://host.example/a?private_token=abc", "https://host.example/a"],
+    ["https://u:pw@host.example/a.git?token=abc&x=1", "https://host.example/a.git?x=1"],
+    [
+      "https://host.example/a?ref=main&access_key=k&X-Amz-Signature=s",
+      "https://host.example/a?ref=main",
+    ],
+    ["https://host.example/a?ref=main", "https://host.example/a?ref=main"],
+    ["git@host.example:a/b.git", "git@host.example:a/b.git"],
+    ["file:///srv/x.git", "file:///srv/x.git"],
+    ["/srv/git/x.git", "/srv/git/x.git"],
+    ["../x.git", "../x.git"],
+  ])("names a remote at %s as %s, without its sign-in", (url, address) => {
+    expect(remoteOf(url)).toEqual({ kind: "other", address });
   });
 
   it.skipIf(ON_WINDOWS)(

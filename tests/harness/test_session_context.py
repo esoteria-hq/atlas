@@ -1,6 +1,4 @@
-"""Every session of one kind sends the model the same instructions and tools, its own context
-(the day it started, memory, the Rolodex's index, its own instructions) going as its first
-message, so the model API's prompt cache serves the shared start to the next session
+"""Every session of one kind sends the same instructions and tools, its own context going first
 (docs/adr/2026-11-05-the-session-context-is-the-first-message.md)."""
 
 from contextlib import closing
@@ -29,14 +27,9 @@ class Kind(NamedTuple):
     toolset: str
     subagent_type: str | None = None
     surface: str | None = None
-    # Whether its run reads the trigger's own instructions (a routine's, an assignment), which
-    # then go in its session context; the others leave them out.
     reads_its_job: bool = True
 
 
-# A chat, the main instructions' job, a routine's run, a brief, an Open item's check, a Subagent,
-# a Compose press, the Coordinator (its own job and its hourly Round), the Rolodex reading, the
-# tidy-up, a card's value, a Wake-up and first discovery, each started twice.
 KINDS = [
     Kind("chat", "chat"),
     Kind("job", "chat"),
@@ -109,15 +102,12 @@ def _context(body: dict[str, Any]) -> str:
 async def test_two_sessions_of_a_kind_send_the_same_instructions_and_tools(
     fake_openai: FakeOpenAI, isolated_home: Path, kind: Kind
 ) -> None:
-    # A card's value is judged by its own collaborator, answered apart from the runs, and the
-    # Coordinator's own job by the fixture's "Nothing to decide.", recorded as a side call.
     isolated = kind.toolset == "financial"
     if kind.toolset != "coordinator":
         fake_openai.reply("Done.", isolated=isolated)
         fake_openai.reply("Done.", isolated=isolated)
     remember(isolated_home, user="Name: Dana.", memory="Sells Atlas Cloud to Acme.")
     await _start(fake_openai, "first", MONDAY, kind, CHECK_ACME)
-    # The next day, the user's memory changed and the session has another job to do.
     remember(isolated_home, memory="Sells Atlas Cloud to Acme and Globex.")
     await _start(fake_openai, "second", MONDAY + timedelta(days=1), kind, CHECK_GLOBEX)
 
@@ -157,7 +147,6 @@ async def test_the_memory_a_session_started_with_goes_in_its_context_not_its_ins
     [body] = fake_openai.requests
     assert "Sells Atlas Cloud to Acme." in _context(body)
     assert "Sells Atlas Cloud to Acme." not in body["instructions"]
-    # The user's own words still come after it, as the conversation.
     assert conversation(body)[-1]["role"] == "user"
 
 

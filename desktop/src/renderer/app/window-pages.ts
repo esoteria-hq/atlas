@@ -1,24 +1,16 @@
-// The main window's pages, found by the build: a folder under app/ with a `page.ts` names the
-// places it draws, each with its view and how it loads, and adds them to `Places` (shell/nav.ts).
-// Vite collects those files, so a new page adds its folder's file and edits no shared list. tsc
-// fails an id on one side only and a place that isn't a page; the UI map test fails a place given
-// another id's page; the window checks the files as it loads, a mistake failing with words that
-// name the fix.
+// The main window's pages, found by the build from each folder's `page.ts` under app/.
 import type { ComponentType } from "react";
 import { isRecord } from "../../shared/narrow";
 import { lazyPage } from "./lazy-page";
 import type { Section } from "./shell/nav";
 
-/** How a page loads: `first-chunk` with the window, its view imported by its `page.ts` (Home, Needs
- * you, the session and the takeovers); `lazy` when first wanted, or while the window is idle after
- * its first frame (`lazy-page.ts`), its view a dynamic import. */
 export type PageView =
   | { loads: "first-chunk"; view: ComponentType }
   | { loads: "lazy"; view: () => Promise<ComponentType> };
 
-/** What a folder's `page.ts` exports as `pages`: each place it draws, by its id, with its view. The
- * file adds the same ids to `Places`, so tsc rejects an id on one side only (and, by `Places`'s
- * index, a place that isn't a `PageView`). */
+/**
+ * What a folder's `page.ts` exports as `pages`; it adds the same ids to `Places` (shell/nav.ts).
+ */
 export type PageFile = Partial<Record<Section, PageView>>;
 
 const VIEW_SHAPE =
@@ -32,9 +24,8 @@ function isPageView(value: unknown): value is PageView {
   );
 }
 
-/** Each place with the one page that draws it, from the `page.ts` files Vite found (by their path
- * from app/), in the files' order. Throws, naming the fix, when a file exports no pages, a page has
- * no view, or two files draw one place. */
+/** Each place with the one page that draws it; throws, naming the fix, on a file with no pages, a
+ * page with no view, or two files drawing one place. */
 export function readPageFiles(
   files: Readonly<Record<string, unknown>>,
 ): ReadonlyMap<string, PageView> {
@@ -58,8 +49,7 @@ export function readPageFiles(
   return new Map([...pages].map(([id, { page }]) => [id, page]));
 }
 
-/** A lazy view shared by two places (a person and a company) is one component, so React keeps it
- * going between them as it did when one switch case drew both. */
+// One lazy component per view, so React keeps a view shared by two places going between them.
 const lazyViews = new Map<() => Promise<ComponentType>, ComponentType>();
 
 function drawn(page: PageView): ComponentType {
@@ -77,10 +67,7 @@ const VIEWS: ReadonlyMap<string, ComponentType> = new Map(
   ),
 );
 
-/** The view that draws `id`. tsc holds every place to a page, the UI map test holds each `page.ts`'s
- * places to its own `pages`, and Vite reads every `page.ts` under app/, so this throws only for a
- * place added to `Places` from a file of another name. The list of places is a type, so the lookup
- * can't be typed total. */
+/** The view that draws `id`; throws for a place added to `Places` from a file not named page.ts. */
 export function pageView(id: Section): ComponentType {
   const view = VIEWS.get(id);
   if (!view)

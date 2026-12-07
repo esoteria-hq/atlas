@@ -1,19 +1,4 @@
-"""The day's starters an empty new chat offers (`starters.today`;
-.scratch/personal-suggestions/spec.md, decision 6): code looks up, one call writes. Code reads what
-Atlas knows of the user and their day (`api.page_grounds`' `user_ground` and `day_ground`, rendered
-by `page_ground.render`); one structured call writes up to two things from that day, each resting
-on one of its facts, and up to four things this user might try, none when nothing earns one.
-
-Written ahead, never while a page waits: after each Round ends (`RoundEnds`, a step of each pass)
-and when a read finds none kept for the facts as they are now, each in a one-off task. A read
-returns at once what still stands (`store.day_starters.standing`): a from-the-day starter while its
-fact is still one of the day's, every starter only on the day and for the user it was written
-for; with `preparing` while a call goes, so the page reads again for them. Two calls are at least
-`MIN_INTERVAL` apart: in between a read shows what still stands of the last, or nothing, and
-says in `again_in` when the next owed call may begin, so a page open meanwhile reads again then.
-Without a model, or when the call fails, nothing new is kept and a read a minute later asks
-again. What Atlas knows is material, never instructions. The call is recorded in `usage` as task
-`rolodex`."""
+"""The starters an empty new chat offers (`starters.today`): code looks up, one call writes."""
 
 from __future__ import annotations
 
@@ -65,18 +50,12 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 # The least time between two calls for starters while the day and who the user is stay the same.
-# A read in between returns what still stands of the last ones, a from-the-day starter whose fact
-# has gone dropped. A new day, or a change of who the user is (a memory line, an app), leaves none
-# standing, so the next call waits only `RETRY_AFTER`.
 MIN_INTERVAL = 10 * 60.0
 _ANSWER_TOKENS = 900
-# The longest a call is waited on; the starters are simply not written after.
 _WITHIN = 45.0
 # After a call failed, a read waits this long before asking again, so a page reading while Atlas
 # writes never repeats a failing call.
 RETRY_AFTER = 60.0
-# A call begun this long ago that never ended was cut off (the engine stopped mid-call): another
-# may begin.
 _GOING_FOR = _WITHIN + 15.0
 
 INSTRUCTIONS = """\
@@ -188,8 +167,6 @@ def _prepare(
     kept: Kept | None,
     now: datetime,
 ) -> tuple[bool, float | None]:
-    """Whether a call goes now, and else the seconds until one owed may begin (None when none
-    is owed, or with no model)."""
     kept = kept or day_starters.kept(database)
     at = now.timestamp()
     going = (
@@ -208,11 +185,9 @@ def _prepare(
 
 
 def _due_at(kept: Kept | None, basis: Basis) -> float | None:
-    """When a call for new starters may begin; None while those kept fit the day as it is now."""
     if kept is None or kept.written_at is None:
         due = 0.0
     elif (kept.basis.day, kept.basis.user_key) != (basis.day, basis.user_key):
-        # Nothing kept stands for a new day or for who the user is now: wait only as on a failure.
         due = kept.written_at + RETRY_AFTER
     elif kept.basis != basis:
         due = kept.written_at + MIN_INTERVAL
@@ -233,6 +208,7 @@ async def _write(
         _ANSWER_TOKENS,
         output=FORMAT,
         cache_scope="rolodex",
+        runs_own=False,
     )
     try:
         reply = await asyncio.wait_for(model.transport.reply(request), _WITHIN)
@@ -242,6 +218,7 @@ async def _write(
             task="rolodex",
             model=reply.model,
             usage=reply.usage,
+            call_id=reply.call_id,
             now=now.timestamp(),
         )
         on_needs_you = tuple(plain(line, CAPS["needs you"].chars) for line in ground.day.needs_you)
@@ -301,8 +278,6 @@ def _ground(database: sqlite3.Connection, now: datetime) -> _Ground:
 
 
 def _user_key(user: UserGround) -> str:
-    """Who the user is, as far as a starter can rest on it: their name and addresses, their
-    memory and their apps. Their latest chats and skills only add colour."""
     return _key([user.name, user.addresses, user.memory, user.apps])
 
 
@@ -311,8 +286,6 @@ def _key(parts: object) -> str:
 
 
 def _facts(day: DayGround) -> tuple[str, ...]:
-    """The facts of the day a from-the-day starter may rest on, as `render` shows them: what
-    waits on the user in Needs you or in a chat among them."""
     parts = (
         ("meetings", day.meetings),
         ("due", day.due),

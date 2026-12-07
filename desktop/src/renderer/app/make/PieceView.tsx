@@ -1,13 +1,13 @@
-// An opened piece (FIX-SPEC-R6 S13; REDESIGN-R6 5.4), in place of the gallery with the box above:
-// over it `Ask about this`, which puts focus in that box, whose words go to the piece's chat; the
-// piece as a plain sheet on the paper ground at the left, as large as fits; at the right its
-// details (what was asked, the chat that made it, when, the drive it is saved in), under its
-// versions when it has two or more; under them R5's three-key foot, More at the left (Open the
-// chat, Save to Drive, Delete) and Download as the one black key, which ⌘Return presses, and beside
-// the keys the page's one invitation, to say what to change. Delete takes two presses in place, 4 s
-// apart at most; no dialog, and no Undo, since the engine keeps no deleted file. Escape closes it
-// (Rule B), and so does the Close key in the ground's corner. No Show in Finder: a piece is kept
-// by the engine, on no folder of this computer.
+// An opened piece, in place of the gallery with the box above: over it `Ask about this`, which puts
+// focus in that box, whose words go to the piece's chat; the piece as a plain sheet on the paper
+// ground at the left, as large as fits; at the right its details (what was asked, the chat that
+// made it, when, the drive it is saved in), under its versions when it has two or more; under them
+// a three-key foot, More at the left (Open the chat, Save to Drive, Delete) and Download as the
+// one black key, which ⌘Return presses, and beside the keys the page's one invitation, to say what
+// to change. Delete takes two presses in place, 4 s apart at most; no dialog, and no Undo, since
+// the engine keeps no deleted file. Escape closes it (Rule B), and so does the Close key in the
+// ground's corner. A piece is kept by the engine, on no folder of this computer, so Show in Finder
+// (Show in folder off a Mac) comes only once Download saved a copy, and shows that copy.
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";
 import { type ReactNode, useEffect, useId, useState } from "react";
@@ -28,8 +28,10 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { useComposeKey } from "../../lib/compose-key";
 import { pastWhenOf } from "../../lib/time";
+import { useMinute } from "../../lib/use-now";
 import { after } from "../../lib/timers";
 import { attempt } from "../../lib/attempt";
+import { showInFolderWord } from "../../lib/platform";
 import { useNavigator } from "../../store/nav";
 import { bringOpenedIntoView } from "../../lib/scroll-into-view";
 import { useReach } from "../../store/reach";
@@ -48,7 +50,6 @@ import { MAKE_WORDS } from "./make-words";
 import type { Piece } from "./pieces";
 import { Versions } from "./Versions";
 
-/** How long Delete for good waits for its second press. */
 export const DELETE_AGAIN_MS = 4_000;
 
 export function PieceView({
@@ -62,22 +63,18 @@ export function PieceView({
   canvas,
 }: {
   piece: Piece;
-  /** The version shown; the newest on open. */
   selected: string;
   onSelect: (id: string) => void;
   changing: boolean;
   onClose: () => void;
-  /** The piece is gone: back to the gallery. */
   onDeleted: () => void;
   /** `Ask about this`: focus to the box, whose words go to the piece's chat. */
   onAsk: () => void;
-  /** Atlas's own Canvas worked in place (S34, Builder C's), drawn in place of the plain one. */
+  /** Atlas's own Canvas worked in place, drawn in place of the plain one. */
   canvas?: ReactNode;
 }) {
   const shown = piece.versions.find((one) => one.id === selected) ?? piece.versions[0];
   const titleId = useId();
-  // F2: the foot (Download, the one main key, and the printed invitation) is in view as a version
-  // shows, once its layout has settled; the picture above is sized to leave it room.
   const shownId = shown?.id;
   useEffect(
     () =>
@@ -142,15 +139,13 @@ export function PieceView({
           </aside>
         </div>
         <div data-piece-foot="">
-          <Foot file={shown} piece={piece} onDeleted={onDeleted} />
+          <Foot key={shown.id} file={shown} piece={piece} onDeleted={onDeleted} />
         </div>
       </section>
     </OpenLayer>
   );
 }
 
-/** The version in its own viewer: a picture whole, as large as fits; anything else as the file
- * views draw it (a deck's pages, a sheet's grid, a Canvas live, a Doc to edit). */
 function Shown({ file }: { file: ArtifactView }) {
   if (file.kind === "image") return <Picture file={file} />;
   return <FileBody file={openFile(file)} />;
@@ -168,7 +163,7 @@ function Picture({ file }: { file: ArtifactView }) {
           ref={attach}
           alt={file.name}
           data-piece-picture=""
-          // F2: as large as fits with room under it for the foot (Download and the printed
+          // As large as fits with room under it for the foot (Download and the printed
           // invitation) at 1280x800 and up; the live session found 320 px too little.
           className="max-h-[calc(100dvh-400px)] max-w-full object-contain"
         />
@@ -195,6 +190,7 @@ function Picture({ file }: { file: ArtifactView }) {
  * Then when it was made, and the drive it is saved in once saved there. */
 function Details({ piece, file }: { piece: Piece; file: ArtifactView }) {
   const made = piece.made;
+  const now = useMinute();
   const chat = useStore(useChatStores().sessions.$sessions).sessions.find(
     (one) => one.id === chatOf(file),
   );
@@ -211,7 +207,7 @@ function Details({ piece, file }: { piece: Piece; file: ArtifactView }) {
           ["Name", file.name] as [string, string],
           ...(chat?.title ? [[MAKE_WORDS.madeBy, chat.title] as [string, string]] : []),
         ]),
-    [MAKE_WORDS.madeAt, pastWhenOf(file.created_at * 1000)],
+    [MAKE_WORDS.madeAt, pastWhenOf(file.created_at * 1000, now)],
     ...(file.drive_file
       ? [[MAKE_WORDS.savedIn, DRIVE[file.drive_file.provider]] as [string, string]]
       : []),
@@ -242,7 +238,6 @@ function Details({ piece, file }: { piece: Piece; file: ArtifactView }) {
   );
 }
 
-/** More, then Download; and the piece's invitation beside them. */
 function Foot({
   file,
   piece,
@@ -257,11 +252,18 @@ function Foot({
   const navigator = useNavigator();
   const offline = useStore(useReach().$reach) === "offline";
   const [saving, setSaving] = useState(false);
+  const [copy, setCopy] = useState<string | null>(null);
   const opened = openFile(file);
   const download = async () => {
     setSaving(true);
-    await downloadFile(sources, opened);
+    const saved = await downloadFile(sources, opened);
     setSaving(false);
+    if (saved) setCopy(saved);
+  };
+  const showDownload = window.atlas.files.showDownload;
+  const showCopy = async (path: string) => {
+    if (!(await showDownload?.(path).catch(() => false)))
+      toast("Atlas couldn't find the copy in your Downloads.");
   };
   const saveToDrive = async () => {
     const placed = await attempt(sources.saveFileToDrive(file.id));
@@ -301,6 +303,11 @@ function Foot({
         </>
       }
     >
+      {copy && showDownload && (
+        <Button size="sm" variant="ghost" onClick={() => void showCopy(copy)}>
+          {showInFolderWord()}
+        </Button>
+      )}
       <CardMainKey disabled={saving || offline} onClick={() => void download()}>
         <Icon name="download" size="xs" />
         {MAKE_WORDS.download}
@@ -309,8 +316,6 @@ function Foot({
   );
 }
 
-/** The page's one invitation while a piece is open: "Hold ⌥ Space and say it", heard as "Say
- * what to change". */
 function SayIt() {
   const key = useComposeKey();
   if (!key) return null;
@@ -329,8 +334,6 @@ function SayIt() {
   );
 }
 
-/** The foot's More key. Delete changes the key's own label to Delete for good for 4 s, the menu
- * closed and focus left on the key; a second press within them deletes. */
 function MoreKey({
   items,
   onDelete,

@@ -14,15 +14,10 @@ type Counts = Mapping[str, int]
 
 @dataclass(frozen=True)
 class JobKind:
-    """One kind of job. `run` is handed the profile's database, providers and clock (no Stop, no
-    tool step) and returns its counts; raising fails the run. `longest_run` is how long a run of
-    it may honestly take, which every kind states and explains: the worker renews the job's
-    `lease` every third of it while the run goes on, up to `longest_run`, when it cancels the run
-    and records it cut off. The lease runs out only when the worker stopped renewing (a crash),
-    and only then may another worker take the job; a run whose job another worker took is
-    cancelled too. A worker stopping cancels its run, so `run` must let cancellation through.
-    `every`, when given, says how often the job runs (the rep's config.yaml), asked at every
-    look; None keeps its row's."""
+    """One kind of job. `run` is handed the profile's database, providers and clock and returns
+    its counts; raising fails the run, and it must let cancellation through. The worker renews
+    `lease` every third of it up to `longest_run`, then cancels the run. `every`, when given, says
+    how often the job runs (the user's config.yaml); None keeps its row's."""
 
     run: Callable[[Using], Awaitable[Counts]]
     longest_run: timedelta

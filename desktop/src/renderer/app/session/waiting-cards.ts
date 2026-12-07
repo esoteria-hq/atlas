@@ -1,8 +1,4 @@
-// The cards in a chat still waiting on the user: an approval card not yet decided, or a card a
-// call of Atlas's asked for that still asks (a sign-in, a connection, an MCP App, a Secure Form, a
-// secret). A long chat keeps each one's message drawn (`LongChat.tsx`), and a chat that opens on
-// its newest page reads earlier pages until each one's message is in, a helper's waiting Take over
-// card's too, so the voice and the light reach every card waiting, however far up it was asked.
+// The cards in a chat still waiting on the user, read in however far up the chat they were asked.
 import { useStore } from "@nanostores/react";
 import { useEffect } from "react";
 import {
@@ -15,8 +11,6 @@ import { useApprovals } from "../../store/approvals";
 import type { TranscriptMessage } from "../../store/chat";
 import { underReply } from "../../store/reply";
 
-/** Whether a reply holds a card still waiting on the user: an approval card not yet decided, or
- * a card its calls asked for that still asks (`asking`, by the asking call). */
 export function holdsWaitingCard(message: TranscriptMessage, asking: ReadonlySet<string>): boolean {
   if (message.role !== "atlas") return false;
   if (message.parts.some((part) => part.kind === "approval" && part.card.status === "pending"))
@@ -24,7 +18,6 @@ export function holdsWaitingCard(message: TranscriptMessage, asking: ReadonlySet
   return underReply(message).callIds.some((call) => asking.has(call));
 }
 
-/** The calls whose asked cards in this chat still ask the user, read as each reply's cards are. */
 export function useAskingCalls(sessionId: string | null): ReadonlySet<string> {
   return new Set([
     ...askingIn("saved_login", useAskedCards("saved_login", sessionId)),
@@ -40,9 +33,7 @@ function askingIn<Name extends AskedCardName>(name: Name, cards: AskedCards[Name
   return cards.filter(asks).map((card) => card.tool_call_id);
 }
 
-/** Reads the chat's earlier pages, one at a time, while a card waiting in it was asked in a
- * message not yet read in, as far as the chat store looks for each (`readEarlierFor`). Not while
- * the chat opens or Atlas works in it: a card its run asks for now lands in the reply on screen. */
+/** Reads earlier pages one at a time until each waiting card's message is in; only while idle. */
 export function useWaitingCardsRead({
   sessionId,
   messages,
@@ -53,11 +44,8 @@ export function useWaitingCardsRead({
 }: {
   sessionId: string | null;
   messages: TranscriptMessage[];
-  /** Where the chat's earlier pages end (`ChatState.older`); null when all of it is read in. */
   older: number | null;
-  /** The Task calls that started helpers whose Take over still waits (`waitingHandOverCalls`). */
   handOverCalls: readonly string[];
-  /** The chat has opened and no run goes in it. */
   idle: boolean;
   readEarlierFor: (cards: readonly string[]) => void;
 }) {

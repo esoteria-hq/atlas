@@ -59,7 +59,7 @@ internal static class AppState
             var focus = window.FocusedHandle();
             return focus == IntPtr.Zero ? null : AutomationElement.FromHandle(focus);
         }
-        catch { return null; } // a provider that fails names no focused element
+        catch { return null; }
     }
 
     private sealed class Walk(AppWindow window, bool menus, DateTime deadline)
@@ -95,7 +95,7 @@ internal static class AppState
                     Listed.Add(fields);
                 }
             }
-            catch (ElementNotAvailableException) { return; } // gone since its parent listed it
+            catch (ElementNotAvailableException) { return; }
             if (depth >= MaxDepth) return;
             try
             {

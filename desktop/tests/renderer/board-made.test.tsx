@@ -1,6 +1,6 @@
-// `Made` (RULINGS-AREAS S-3): a piece the engine says is this area's is drawn with Make's own tile;
-// one another area holds is not; a sheet goes to `Lists`, never both; on Sales a campaign's chat
-// counts as Sales' when the engine names no area.
+// `Made`: a piece the engine says is this area's is drawn with Make's own tile; one another area
+// holds is not; a sheet goes to `Lists`, never both; on Sales a campaign's chat counts as Sales'
+// when the engine names no area.
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -47,7 +47,7 @@ describe("Made", () => {
     expect(shelves.made.map((p) => p.id)).toEqual(["deck"]);
   });
 
-  it("puts a sheet on Finance in Made as one List tile, with or without a row, never in Reads (S-23)", () => {
+  it("puts a sheet on Finance in Made as one List tile, with or without a row, never in Reads", () => {
     for (const documents of [
       [],
       [doc("cash-doc", { session: "chat-f", area: "finance", file: "cash" })],
@@ -85,7 +85,7 @@ describe("Made", () => {
     await user.click(screen.getByRole("button", { name: /^Launch deck.pptx/ }));
     expect(navigator.$nav.get()).toMatchObject({ section: "make", view: { piece: "deck" } });
   });
-  it("draws a written document with no document row in Made, once, as a cover (S-22)", () => {
+  it("draws a written document with no document row in Made, once, as a cover", () => {
     const reads = emptyReads("marketing", {
       files: [
         file("pic", "Banner.png", "chat-m", { area: "marketing" }),
@@ -123,7 +123,6 @@ describe("Made", () => {
     ];
     expect(new Set(ids).size).toBe(ids.length);
     expect(shelves.made.map((p) => p.id).sort()).toEqual(["brief", "deck", "pic", "sheet"]);
-    // Marketing draws no `Lists`: its sheet is a List tile among the pieces, its row left out (S-23).
     expect(shelves.lists).toEqual([]);
     expect(shelves.reads.map((d) => d.id).sort()).toEqual(["loose", "plan-doc"]);
   });
@@ -150,7 +149,7 @@ describe("Made", () => {
     expect(boardShelves(reads).lists.map((p) => p.id)).toEqual(["sheet"]);
   });
 
-  it("draws a picture whose bytes cannot be read as Make's cover, never an empty cell (F3, E-3)", async () => {
+  it("draws a picture whose bytes cannot be read as Make's cover, never an empty cell", async () => {
     const reads = emptyReads("sales", {
       campaigns: [campaign("c1")],
       files: [file("pic", "Globex renewal banner.png", "chat-c1", SALES)],
@@ -164,7 +163,7 @@ describe("Made", () => {
     expect(container.querySelector("[data-shelf=made]")).toHaveTextContent("Globex renewal banner");
   });
 
-  it("puts pictures first, then the newest (A-R37)", () => {
+  it("puts pictures first, then the newest", () => {
     const reads = emptyReads("marketing", {
       files: [
         file("deck-new", "Launch deck.pptx", "chat-m", {

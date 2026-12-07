@@ -1,13 +1,6 @@
-// A Project folder job's box on real macOS: in its side copy of the user's project any git command
-// works, so it commits, amends, resets, stashes, tags, makes, moves and deletes branches (the
-// user's among them), rebases and tidies up (gc) in the project's git folder, but it writes none of
-// what would run code or point git elsewhere outside the box, nor what isn't the job's: not the
-// project's git settings, hooks or ignore list (which git outside the box reads), not what names
-// where the side copy and the project's git folder are, not a place to read objects from, not the
-// user's checkout's own HEAD and index or its submodules' git folders, not another worktree's
-// folder, not the git folder itself, and not the user's checkout; git config keeps the job's own
-// settings in a file of the job's, which only git in the box reads. Runs only on a Mac (CI's macos
-// job) (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
+// A Project folder job's box on real macOS: git works in its side copy, but it rewrites no
+// packed-refs and moves no branch checked out elsewhere, by git, by hand or by moving a folder
+// (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -37,6 +30,7 @@ describe.runIf(process.platform === "darwin")(
     const side = join(folder, "repo");
     const project = join(home, "code", "billing");
     const theirs = join(home, "code", "billing-hotfix");
+    const team = join(home, "code", "billing-team");
     const common = join(project, ".git");
     const ownTemp = realpathSync(mkdtempSync("/tmp/atlas-side-temp-"));
     const outside = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
@@ -58,6 +52,7 @@ describe.runIf(process.platform === "darwin")(
     git(project, "branch", "old");
     git(project, "tag", "v1");
     git(project, "worktree", "add", "--quiet", "-b", "hotfix", theirs, "main");
+    git(project, "worktree", "add", "--quiet", "-b", "team/fix", team, "main");
     writeFileSync(join(project, "login.py"), "redirect()  # the user's own edit\n");
     git(project, "add", "login.py");
     git(project, "worktree", "add", "--quiet", "-b", branch, side, "main");
@@ -100,6 +95,9 @@ describe.runIf(process.platform === "darwin")(
         env,
       });
     const refs = () => git(project, "for-each-ref", "--format=%(refname)").split("\n");
+    const packed = join(common, "packed-refs");
+    const held = ["main", "hotfix", "team/fix"];
+    const heldAt = () => held.map((name) => git(project, "rev-parse", name));
 
     afterAll(() => {
       for (const place of [home, ownTemp]) rmSync(place, { recursive: true, force: true });
@@ -132,38 +130,87 @@ describe.runIf(process.platform === "darwin")(
       expect(git(project, "log", "-1", "--format=%s", branch)).toBe("Packed");
     });
 
-    it("stashes, tags, and makes, moves and deletes branches, the user's among them", () => {
+    it("stashes, tags, and makes and moves branches, the user's among them, but deletes a branch or tag only while git hasn't packed it", () => {
+      git(project, "pack-refs", "--all");
       const ran = boxed(
         "echo stashed > stashed.txt && git add stashed.txt && git stash -q && git stash list | grep -q . &&" +
           " git stash pop -q && git reset -q --hard && git clean -qfd &&" +
-          " git tag job-v2 && git tag -a job-v3 -m Annotated && git tag -d v1 &&" +
-          " git branch extra && git branch -f release HEAD && git branch -D old",
+          " git tag job-v2 && git tag -a job-v3 -m Annotated &&" +
+          " git branch extra && git branch -f release HEAD",
       );
 
       expect(ran.status, ran.stderr).toBe(0);
+      for (const deleting of ["git tag -d v1", "git branch -D old"]) {
+        expect(boxed(deleting).status, deleting).not.toBe(0);
+      }
+      const loose = boxed("git tag -d job-v3 && git branch -D extra");
+
+      expect(loose.status, loose.stderr).toBe(0);
       expect(refs()).toEqual(
-        expect.arrayContaining(["refs/tags/job-v2", "refs/tags/job-v3", "refs/heads/extra"]),
+        expect.arrayContaining(["refs/tags/job-v2", "refs/tags/v1", "refs/heads/old"]),
       );
-      expect(refs()).not.toContain("refs/tags/v1");
-      expect(refs()).not.toContain("refs/heads/old");
+      expect(refs()).not.toContain("refs/tags/job-v3");
+      expect(refs()).not.toContain("refs/heads/extra");
       expect(git(project, "rev-parse", "release")).toBe(git(project, "rev-parse", branch));
       expect(git(project, "stash", "list")).toBe("");
     });
 
-    it("moves neither the user's checked-out branch nor another worktree's, and reads both", () => {
-      const before = ["main", "hotfix"].map((name) => git(project, "rev-parse", name));
+    it("moves or drops neither the user's checked-out branch nor another worktree's, packed, by git or by editing or replacing packed-refs, and reads them", () => {
+      git(project, "pack-refs", "--all");
+      const before = heldAt();
+      const content = readFileSync(packed, "utf8");
 
-      for (const name of ["main", "hotfix"]) {
+      for (const name of held) {
         const moved = `git update-ref refs/heads/${name} "$(git commit-tree -m Moved HEAD^{tree})"`;
         expect(boxed(moved).status, name).not.toBe(0);
+        expect(boxed(`git update-ref -d refs/heads/${name}`).status, name).not.toBe(0);
       }
-      const read = boxed("git rev-parse main hotfix");
+      const lock = `${packed}.lock`;
+      const edits = [
+        `grep -v refs/heads/main '${packed}' > edited && mv edited '${packed}'`,
+        `echo "$(git rev-parse HEAD) refs/heads/main" >> '${packed}'`,
+        `grep -v refs/heads/main '${packed}' > '${lock}' && mv '${lock}' '${packed}'`,
+        `grep -v refs/heads/main '${packed}' > '${lock}' && ln -f '${lock}' '${packed}'`,
+        `ln '${packed}' '${join(common, "refs", "linked")}'`,
+      ].map((edit) => [edit, boxed(edit).status] as const);
+      rmSync(lock, { force: true });
 
-      expect(read.stdout.trim().split("\n")).toEqual(before);
-      expect(["main", "hotfix"].map((name) => git(project, "rev-parse", name))).toEqual(before);
+      for (const [edit, status] of edits) expect(status, edit).not.toBe(0);
+      expect(readFileSync(packed, "utf8")).toBe(content);
+      expect(
+        boxed(`git rev-parse ${held.join(" ")}`)
+          .stdout.trim()
+          .split("\n"),
+      ).toEqual(before);
+      expect(heldAt()).toEqual(before);
     });
 
-    it("rebases and rewrites its history, then tidies the project's git up", () => {
+    it("moves or drops no checked-out branch by moving a folder above it aside or one into its place", () => {
+      git(project, "pack-refs", "--all");
+      const before = heldAt();
+      const heads = join(common, "refs", "heads");
+      writeFileSync(join(heads, "main"), `${before[0]}\n`);
+      const staged = join(common, "refs", "staged");
+      const swapped = (folder: string, ref: string) =>
+        `mkdir -p '${join(staged, ref, "..")}' && git commit-tree -m Moved 'HEAD^{tree}' > '${join(staged, ref)}' &&` +
+        ` mv '${folder}' '${folder}.moved' && mv '${staged}' '${folder}'`;
+      const tries = [
+        `mv '${heads}' '${join(common, "refs", "moved")}'`,
+        `mv '${join(common, "refs")}' '${join(common, "logs", "moved")}'`,
+        `mv '${join(heads, "team")}' '${join(heads, "moved")}'`,
+        swapped(heads, "main"),
+        swapped(join(heads, "team"), "fix"),
+        swapped(join(common, "refs"), "heads/main"),
+      ].map((command) => [command, boxed(command).status] as const);
+      rmSync(staged, { recursive: true, force: true });
+
+      for (const [command, status] of tries) expect(status, command).not.toBe(0);
+      expect(heldAt()).toEqual(before);
+      expect(readFileSync(join(heads, "main"), "utf8").trim()).toBe(before[0]);
+    });
+
+    it("rebases and rewrites its history, but neither git pack-refs nor gc packs a ref", () => {
+      git(project, "pack-refs", "--all");
       const tree = git(project, "rev-parse", "main^{tree}");
       const usersOwn = git(project, "commit-tree", tree, "-p", "main", "-m", "The user's own");
       git(project, "branch", "-f", "release", usersOwn);
@@ -172,11 +219,15 @@ describe.runIf(process.platform === "darwin")(
         "echo one > one.txt && git add one.txt && git commit -qm One &&" +
           " echo two > two.txt && git add two.txt && git commit -qm Two &&" +
           " git rebase -q release && GIT_SEQUENCE_EDITOR=true git rebase -q -i HEAD~2 &&" +
-          " git commit -q --amend -m 'Rewritten' && git gc -q && git gc -q --prune=now &&" +
-          " git commit-graph write --reachable",
+          " git commit -q --amend -m 'Rewritten' && git commit-graph write --reachable && git tag job-loose",
       );
+      const content = readFileSync(packed, "utf8");
 
       expect(ran.status, ran.stderr).toBe(0);
+      expect(boxed("git pack-refs --all").status).not.toBe(0);
+      boxed("git gc -q");
+      expect(readFileSync(packed, "utf8")).toBe(content);
+      expect(existsSync(join(common, "refs", "tags", "job-loose"))).toBe(true);
       expect(git(project, "merge-base", "--is-ancestor", usersOwn, branch)).toBe("");
       expect(git(project, "log", "-1", "--format=%s", branch)).toBe("Rewritten");
       expect(existsSync(join(common, "objects", "info", "commit-graph"))).toBe(true);
@@ -267,6 +318,27 @@ describe.runIf(process.platform === "darwin")(
       expect(existsSync(join(common, "worktrees", "linked"))).toBe(false);
       expect(existsSync(join(admin, "gitdir"))).toBe(true);
       expect(existsSync(join(folder, "state", "stolen"))).toBe(false);
+    });
+
+    it("makes no lock of the user's staged work or settings, but takes a ref's, which gc's reflog expiry takes of every worktree's HEAD", () => {
+      const blocking = [
+        join(common, "index.lock"),
+        join(common, "config.lock"),
+        join(common, "shallow.lock"),
+        join(common, "shallow"),
+        join(theirAdmin, "index.lock"),
+      ];
+      const tries = blocking.map((path) => [path, boxed(`: > '${path}'`).status] as const);
+      const taken = [
+        join(common, "packed-refs.lock"),
+        join(common, "HEAD.lock"),
+        join(theirAdmin, "HEAD.lock"),
+        join(admin, "index.lock"),
+      ].map((path) => [path, boxed(`: > '${path}' && rm '${path}'`).status] as const);
+
+      for (const [path, status] of tries) expect(status, path).not.toBe(0);
+      for (const path of blocking) expect(existsSync(path), path).toBe(false);
+      for (const [path, status] of taken) expect(status, path).toBe(0);
     });
 
     it("writes nothing in the user's checkout, their uncommitted work kept", () => {

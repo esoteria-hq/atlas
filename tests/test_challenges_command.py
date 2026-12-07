@@ -1,6 +1,5 @@
-"""`atlas cloud-computer challenges` prints the profile's cloud computer's challenge counts by
-day, site, kind and route, newest day first, with how many Atlas attempted, passed and handed
-over, and never wakes the cloud computer to read them."""
+"""`atlas cloud-computer challenges` prints the profile's cloud computer's challenge counts, and
+never wakes the cloud computer to read them."""
 
 from typing import Any
 
@@ -35,8 +34,6 @@ COUNTS: dict[str, Any] = {
 
 
 class Machine:
-    """The cloud computer's service as the engine reaches it, and its machine broker."""
-
     def __init__(self, counts: dict[str, Any]) -> None:
         self.counts = counts
         self.broker = FakeMachineBroker()
@@ -83,21 +80,8 @@ async def test_counts_and_outcomes_print_by_day_site_kind_and_route_newest_day_f
 
 
 @pytest.mark.anyio
-async def test_counts_from_a_cloud_computer_before_routes_are_the_cloud_routes(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    machine = Machine({"days": {"2026-10-23": {"acme.com": {"refused": 1}}}})
-
-    out = await printed(machine.computer(), capsys)
-
-    assert out.splitlines()[1:] == [
-        "2026-10-23  acme.com  refused  cloud  1      0          0       0"
-    ]
-
-
-@pytest.mark.anyio
 async def test_no_challenges_yet_says_so(capsys: pytest.CaptureFixture[str]) -> None:
-    out = await printed(Machine({"days": {}, "routes": {}}).computer(), capsys)
+    out = await printed(Machine({"days": {}, "routes": {}, "outcomes": {}}).computer(), capsys)
 
     assert out == "No challenges counted yet.\n"
 

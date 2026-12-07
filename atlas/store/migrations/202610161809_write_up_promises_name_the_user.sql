@@ -1,8 +1,8 @@
--- A write-up's parts name the person Atlas works for "user" (.scratch/instructions-rewrite/spec.md,
--- What changes 3): a meeting's promises keep "user" for the user's own, and each keeps the
--- condition or hedge it was made with. Each risk says its basis: raised in the meeting, with the
--- words, or Atlas's own reading; a risk kept before said neither, so it reads as Atlas's. The
--- kept wake-up for a written-up meeting carries the same parts and changes with them.
+-- A write-up's parts name the person Atlas works for "user": a meeting's promises keep "user" for
+-- the user's own, and each keeps the condition or hedge it was made with. Each risk says its basis:
+-- raised in the meeting, with the words, or Atlas's own reading; a risk kept before said neither,
+-- so it reads as Atlas's. The kept wake-up for a written-up meeting carries the same parts and
+-- changes with them.
 CREATE TABLE meeting_promises_named (
     write_up_id TEXT NOT NULL REFERENCES briefs (id) ON DELETE CASCADE,
     position INTEGER NOT NULL,

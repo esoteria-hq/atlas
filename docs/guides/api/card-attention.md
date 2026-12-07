@@ -17,7 +17,7 @@ reason}` keeps their one-tap reason on each, or on none
 (`card_dismissals.reason`, read by `card_dismissals.reason_of`), the last one given; a new
 dismissal starts with none, and `stop_bringing` also writes that Preference from the heading of the
 work's card. It is refused, saying why, for a card not dismissed, one Atlas withdrew itself
-(`withdrawn_reason` stays Atlas's), a chat's card and a card of work the user asked for (ESO-156).
+(`withdrawn_reason` stays Atlas's), a chat's card and a card of work the user asked for.
 A stuck card's Dismiss leaves it failed and keeps its dismissal, so it takes a reason too; What
 Atlas did's Dismissed list leaves it out, since Bring back can't make it wait again. Not now sets the card aside until the first 8am
 after now in the user's time zone (`execution_attention.next_morning`, `config.rep_timezone()`, UTC
@@ -120,7 +120,7 @@ for an app already connected and working (`stuck_cards.connector_refusal`, as `A
 is): the model picks Try again. Stop is
 `task.stop`, on every stuck card whatever its work's state (`stuck_cards.stopped`): the card
 leaves, notices settled; a `raise_card` card's key raises no card again until that thing goes well
-(`stopped_checks`, cleared by `withdraw`), and a connection's card stays off until its trouble
+(`stopped_checks`, cleared by `release`), and a connection's card stays off until its trouble
 clears. Try again is never the fix of work no Try again could carry on (its routine stopped or
 past its deadline, as an expired routine's unfinished run is: `stuck_cards.carries_on`): that
 work reaches the user as a result card saying it ended before it finished and what it got done

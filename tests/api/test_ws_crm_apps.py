@@ -1,9 +1,4 @@
-"""Attio, Close, folk and Streak, the CRMs that sign in through their MCP servers: each on the CRM
-shelf, signing in on its own page as its live metadata lays it out with the scopes its entry asks;
-a change the rep asks for in one runs at once and Atlas gives back the app's answer as it came
-(Attio's in TOON); each one's reads run at once and anything else it lists is a change; and each
-one's documented deletes, merges, member and permission tools are refused by name with nothing
-sent."""
+"""Attio, Close, folk and Streak, the CRMs that sign in through their MCP servers."""
 
 from typing import Any
 from urllib.parse import urlsplit
@@ -26,8 +21,6 @@ PRIYA = VendorUser("priya@acme.com", name="Priya Rao", team="1001")
 
 @pytest.fixture
 def attio(rpc: Rpc, browser: TestClient, fake_crm_apps: dict[str, FakeMcpVendor]) -> FakeMcpVendor:
-    """Priya's Attio, connected, its server listing some of Attio's tools; its requests start
-    empty after."""
     fake = fake_crm_apps["attio"]
     serve_attio_tools(fake)
     connect_app(rpc, browser, fake, PRIYA)
@@ -52,7 +45,6 @@ def test_a_note_the_rep_asks_for_in_attio_is_added_at_once_and_attios_answer_com
 ) -> None:
     result, step = run_tool(fake_openai, rpc, "RunAppAction", NOTE_ON_PRIYA)
 
-    # It ran on its receipt: what the app answered comes back with the receipt's own fields.
     assert {key: result[key] for key in ("message", "source", "response")} == {
         "message": "Done: create-note in Attio (Your Attio account).",
         "source": expected_source(rpc, "attio", "Your Attio account", "create-note"),
@@ -68,8 +60,7 @@ def test_a_note_the_rep_asks_for_in_attio_is_added_at_once_and_attios_answer_com
 @pytest.mark.parametrize(
     ("app", "page", "scopes", "account"),
     [
-        # Attio asks the three scopes its metadata lists; its `whoami` answers in TOON, so the
-        # connection is the rep's one Attio account.
+        # Attio asks the three scopes its metadata lists; its `whoami` answers in TOON.
         ("attio", "https://app.attio.com/oidc/authorize", "mcp offline_access openid", ""),
         # Close's updates exist only at its destructive level.
         (
@@ -107,9 +98,7 @@ def test_each_crm_signs_in_on_its_own_page_asking_its_scopes(
     assert connection["address"] == account
 
 
-# Each app's documented tools that delete, merge, or touch members or permissions
-# (docs.attio.com/mcp/overview, developer.close.com/mcp/tools, developer.folk.app/mcp/tools,
-# 2026-10-12), plus voice-agent changes, broad automation and unsolicited feedback.
+# Tools each vendor's MCP docs say delete, merge, or touch members or permissions.
 NEVER_RUN = [
     ("attio", "Attio", "merge-records"),
     ("attio", "Attio", "delete-comment"),
@@ -150,7 +139,6 @@ def test_each_crms_deletes_merges_members_and_permissions_are_refused_by_name_wi
 
 @pytest.fixture
 def close(rpc: Rpc, browser: TestClient, fake_crm_apps: dict[str, FakeMcpVendor]) -> FakeMcpVendor:
-    """Priya's Close, connected, its server listing some of Close's tools."""
     fake = fake_crm_apps["close"]
     serve_close_tools(fake)
     connect_app(rpc, browser, fake, PRIYA)
@@ -220,7 +208,6 @@ def test_moving_acme_to_negotiation_in_close_runs_at_once_and_closes_answer_come
         {"app": "Close", "action": "update_opportunity", "arguments": move},
     )
 
-    # It ran on its receipt: what the app answered comes back with the receipt's own fields.
     assert {key: result[key] for key in ("message", "source", "response")} == {
         "message": "Done: update_opportunity in Close (Your Close account).",
         "source": expected_source(rpc, "close", "Your Close account", "update_opportunity"),
@@ -238,8 +225,6 @@ CREATE_CONTACT = (
 def test_a_change_named_by_its_api_path_is_listed_by_what_its_app_says_it_does(
     fake_openai: FakeOpenAI, rpc: Rpc, attio: FakeMcpVendor
 ) -> None:
-    # Such a card, its row and the card list read "Run crm contacts post /crm/objects/…" and
-    # "Ask one of your apps" (ESO-524).
     attio.add_tool(
         CREATE_CONTACT,
         {"id": "101"},

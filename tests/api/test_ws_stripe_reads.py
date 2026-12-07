@@ -1,7 +1,4 @@
-"""Reading Stripe at once in chat: "has Acme paid?" answered from its invoices, amounts in each
-currency's own decimals (a yen invoice has none), the balance, a charge's refunds; the actions
-listed are Atlas's own Stripe catalogue, and an ask off it or to move money (a payout) is refused
-before Stripe hears of it. Every read keeps within Stripe's limits."""
+"""Reading Stripe at once in chat."""
 
 from typing import Any
 
@@ -45,7 +42,6 @@ OPEN_YEN: Json = {
 
 @pytest.fixture(autouse=True)
 def acme(rpc: Rpc, fake_stripe: FakeStripe) -> FakeStripe:
-    """Esoteria's Stripe, connected by a restricted key, billing Acme."""
     switch_finance(stripe=True)
     fake_stripe.add_account(ACME)
     fake_stripe.add_key(KEY, ACME.id)

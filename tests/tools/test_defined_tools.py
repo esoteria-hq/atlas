@@ -49,8 +49,6 @@ CORE = {
     "ReadPageElements",
     "Shell",
 }
-# The browser tools defined up front where a run drives the browser itself: Compose, and a
-# Subagent. A run that can start Subagents hands driving to a computerUse one.
 DRIVING = {
     "OpenUrl",
     "ClickElement",
@@ -60,8 +58,7 @@ DRIVING = {
     "ListDownloads",
     "WaitForPage",
 }
-# Handing the user the screen, defined in the user's own conversation: it holds it, and a
-# Subagent's type withholds it
+# Handing the user the screen stays in their own conversation
 # (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md).
 HANDS_OVER = {BROWSER_ASK_USER}
 
@@ -81,8 +78,6 @@ def _defined(toolset: str) -> set[str]:
     [
         (
             "compose",
-            # Compose looks at the screen and does its own work: it starts no Subagent. It keeps
-            # the user's standing checks, as their chat does.
             {
                 ASK_USER_QUESTION,
                 "UpdateOpenItems",
@@ -102,8 +97,7 @@ def _defined(toolset: str) -> set[str]:
                 "PublishResultCard",
             },
         ),
-        # A brief can't ask the user: nobody is in its run
-        # (docs/adr/2026-11-04-built-in-briefs-get-a-routines-tools.md).
+        # A brief can't ask the user (docs/adr/2026-11-04-built-in-briefs-get-a-routines-tools.md).
         ("brief", {"UpdateRoutine", LEAVE_LOGIN_CARD, "SetBriefCategory"}),
         (
             "discussion",
@@ -127,8 +121,6 @@ def _defined(toolset: str) -> set[str]:
                 *HANDS_OVER,
             },
         ),
-        # A Subagent also defines driving the user's own apps, which only a userComputerUse
-        # one is permitted.
         ("child", DRIVING | HANDS_OVER | DRIVES_THE_USERS_COMPUTER),
     ],
 )
@@ -160,12 +152,7 @@ ON_THE_CLOUD_COMPUTER = frozenset(
 )
 
 
-# The 21 always-sent tools, the two dynamic tools among them
-# (.scratch/atlas-harness-v2/spec.md, Tools, Always sent (21)), the web tools, which a sales
-# agent researching accounts and people reaches for in most chats, and the news tools, whose
-# stories show as headline cards only when the chat calls them itself
-# (docs/adr/2026-11-07-a-chat-sends-its-news-tools.md): a feed the user added needs nothing more,
-# Hacker News and Reddit are sent while switched on or connected.
+# A chat sends its news tools itself (docs/adr/2026-11-07-a-chat-sends-its-news-tools.md).
 CHAT_ALWAYS_SENT = {
     "SendToUser",
     "ReactToMessage",
@@ -191,7 +178,6 @@ CHAT_ALWAYS_SENT = {
     "WebSearch",
     "WebFetch",
     "ReadFeed",
-    # Left out when the chat is pinned while Reddit isn't connected (`registry.unserved_sent`).
     "SearchReddit",
     "ListSubredditPosts",
 }
@@ -211,8 +197,6 @@ def test_a_chat_defines_exactly_the_28_always_sent_tools(monkeypatch: pytest.Mon
 
 
 def test_a_chat_sends_hacker_news_story_tools_until_it_is_switched_off() -> None:
-    # Found only through GetDynamicTools, they lost to WebFetch on hn.algolia.com or a Subagent,
-    # and neither shows a story as its card (verify run 2026-11-07-09-39-24-17491).
     assert {tool["name"] for tool in assemble_tools("chat")[0]} == CHAT_ALWAYS_SENT | HACKER_NEWS
 
     config.save_public_research("hacker_news", False)
@@ -223,7 +207,6 @@ def test_a_chat_sends_hacker_news_story_tools_until_it_is_switched_off() -> None
 def test_a_chat_without_a_cloud_computer_still_sends_its_screenshot_and_shell(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # A tool that can't run here stays listed and answers with what to do instead.
     monkeypatch.setattr(config, "has_cloud_computer", lambda: False)
     monkeypatch.setenv("TAVILY_API_KEY", "test-key")
 
@@ -292,8 +275,6 @@ def test_compose_and_atlas_s_first_runs_only_look_at_the_screen(toolset: str) ->
 def test_atlas_s_first_runs_on_a_connection_are_offered_nothing_that_waits_on_the_user(
     toolset: str,
 ) -> None:
-    # A recording can wait on a sign-in or Take over; these runs end once they know what needs
-    # the user, and leave a later check to ask.
     def offered(toolset: str) -> set[str]:
         tools, catalog = assemble_tools(toolset)
         return {tool["name"] for tool in [*tools, *catalog]}
@@ -305,7 +286,6 @@ def test_atlas_s_first_runs_on_a_connection_are_offered_nothing_that_waits_on_th
 
 
 def test_only_a_computer_use_subagent_drives_the_screen() -> None:
-    # Every Subagent starts from the "child" toolset; its type's manifest decides what it drives.
     driving = {"ClickElement", "OpenUrl", "Computer"}
     assert driving <= set(TOOLSETS["child"])
     for subagent_type in ("executor", "knowledgeWork", "userComputerUse", "routineRun"):
@@ -359,8 +339,7 @@ def test_a_routines_run_never_holds_the_users_sign_ins_and_leaves_a_login_card(
 def test_only_the_users_chat_asks_for_a_secret_and_the_rest_name_the_missing_key(
     toolset: str,
 ) -> None:
-    """Helpers and routine runs can't send a secret request: they carry on without the
-    key and name it in their result, and the user's chat asks
+    """Only the user's chat asks for a secret
     (docs/adr/2026-11-02-the-cloud-computers-commands-get-the-users-secrets.md)."""
     assert "RequestSecret" not in TOOLSETS[toolset]
     for subagent_type in ("executor", "knowledgeWork", "computerUse"):
@@ -376,8 +355,6 @@ def test_only_the_users_chat_asks_for_a_secret_and_the_rest_name_the_missing_key
     )
 
 
-# A folder the home folder replaced (`work/`, `downloads/`, `shared/`, `projects/`), written
-# bare rather than as `~/downloads/`, or named in words ("the work folder", "downloads folder").
 OLD_FOLDER = re.compile(
     r"(?<![\w~/.-])(?:work|downloads|shared|projects)/"
     r"|\b(?:work|downloads|shared|projects) (?:or \w+ )?folders?\b"

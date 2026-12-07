@@ -1,6 +1,5 @@
-// Files anywhere on this Mac for chat (files.search, files.list): answered from a home folder made
-// for the test, with Spotlight answering as an index of everything in it would, never reaching where
-// passwords and sign-ins are kept (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md).
+// Files anywhere on this Mac for chat (files.search, files.list)
+// (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md). allow-word: rep
 import { chmodSync, mkdirSync, readFileSync, symlinkSync, utimesSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
@@ -545,7 +544,6 @@ describe("Atlas started with a stand-in home folder", () => {
     expect(standIn("/Volumes/T7/acme.txt")).toBe(true);
     expect(standIn("/Users/dana/files-home/Documents/brief.md")).toBe(false);
     expect(standIn("/System/Volumes/Data/Users/dana/files-home/Documents/brief.md")).toBe(false);
-    // The user's own Atlas reaches the whole Mac, as ever.
     expect(own("/Users/dana/outside/decoy.txt")).toBe(false);
     expect(own("/Volumes/T7/acme.txt")).toBe(false);
   });
@@ -606,7 +604,8 @@ describe("a drive macOS keeps Atlas out of", () => {
 
 describe("reading a file for its preview beside the chat", () => {
   it("gives the whole file where Atlas may reach it, and nothing past the preview's size", async () => {
-    const { MOST_PREVIEWED, readOnThisMac } = await import("../../src/main/mac-files/anywhere");
+    const { readOnThisMac } = await import("../../src/main/mac-files/anywhere");
+    const { MOST_PREVIEWED } = await import("../../src/shared/mac-file-kinds");
     const mac = new TestMac();
     mac.put("~/Documents/notes.md", "# Acme", T);
     const read = await readOnThisMac(mac.ports, "~/Documents/notes.md");

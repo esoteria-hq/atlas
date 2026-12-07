@@ -1,15 +1,6 @@
-"""The Rolodex's folder: a git repo of markdown pages Atlas writes, and the only way into it.
+"""The Rolodex's folder: a git repo of markdown pages Atlas writes, and the only way into it."""
 
-Every change is checked and then committed whole, one at a time across processes: a page's top
-block must pass its check, a handle sits on one page, a write names the version it read, every
-file and word of it can be kept, Left out or labels change only on the user's word, and no page
-brings back a person or company the user said to forget, nor any file a line they forgot
-(`rolodex_forgotten`), unless the user's word asks for it. A change that deletes a page takes its
-line out of index.md in the same commit (`index_entry`), so the index never links to a page that
-is gone and an undo puts both back. History and undo are the repo's commits (`rolodex_history`)
-(.scratch/rolodex-wiki/spec.md, The folder, Guardrails code keeps).
-"""
-
+import datetime
 import hashlib
 import os
 import re
@@ -52,13 +43,10 @@ _FIRST_INDEX = "# Rolodex\n\n## People\n\n## Companies\n\n## Groups\n"
 _FIRST_LOG = "# Log\n"
 BY = "By"
 USERS_WORD = "Users-Word"
-# The user's ask a change belongs to: every commit of one ask is one change to undo.
 ASK = "Ask"
-# The Rolodex reading (its task) that made a change.
 READING = "Reading"
-# A change History leaves out (`write(in_history=False)`): code's upkeep the page doesn't show.
 UNSHOWN = "Unshown: yes"
-# A folder's repo has its first commit once its branch is kept, loose or packed.
+# Git keeps a branch loose or in packed-refs; either way the repo has its first commit.
 _STARTED = ("refs/heads/main", "packed-refs")
 _GIT_ENV = {
     "GIT_CONFIG_GLOBAL": os.devnull,
@@ -73,8 +61,8 @@ _GIT_ENV = {
 
 @dataclass(frozen=True)
 class Change:
-    """One file a change writes: its path in the folder, its whole new text (None deletes it),
-    and the version it was read at (None for a file that must not exist yet)."""
+    """One file a change writes: `text` None deletes it; `base` is the version it was read at, None
+    for a file that must not exist yet."""
 
     path: str
     text: str | None
@@ -83,8 +71,6 @@ class Change:
 
 @dataclass(frozen=True)
 class Page:
-    """One file of the folder as it stands: its text, its version, and a page's top block."""
-
     path: str
     text: str
     version: str
@@ -93,8 +79,6 @@ class Page:
 
 @dataclass(frozen=True)
 class Commit:
-    """One change as History shows it: who made it (atlas or user), why, when and what."""
-
     id: str
     at: str
     by: str
@@ -104,19 +88,25 @@ class Commit:
 
 
 class Refused(Exception):
-    """A change the guardrails turned away, with why, in words the model acts on; `to_user` is
-    the same said to the user, for a refusal they can meet themselves (History's Undo)."""
+    """A change the guardrails turned away, with why in words the model acts on; `to_user` says it
+    to the user, for a refusal they can meet themselves (History's Undo)."""
 
     def __init__(self, why: str, *, to_user: str | None = None) -> None:
         super().__init__(why)
         self.to_user = to_user
 
 
+def edit_day(now: float) -> datetime.date:
+    """The day `now` falls on in this computer's time zone, which dates an edited page's
+    `updated`."""
+    return datetime.datetime.fromtimestamp(now).date()
+
+
 def ensure_folder() -> Path:
     """The folder, made on first use with RULES.md, index.md and log.md as its first commit, and
-    made so again when a stop left it without that commit (in `git init` or after it). A held
-    copy (a worktree, whose `.git` is a file) is made whole by `rolodex_held.hold`."""
+    made so again when a stop left it without that commit."""
     folder = paths.rolodex_dir()
+    # A held copy is a git worktree, whose `.git` is a file naming the Rolodex's repo.
     if (folder / ".git").is_file() or any((folder / ".git" / ref).is_file() for ref in _STARTED):
         return folder
     with one_change_at_a_time():
@@ -134,7 +124,6 @@ def ensure_folder() -> Path:
 
 
 def first_rules() -> str:
-    """The RULES.md Atlas ships: what a page is for and how readings and lint keep them."""
     return (Path(__file__).parent / "rolodex_rules.md").read_text(encoding="utf-8")
 
 
@@ -159,8 +148,7 @@ def version_of(text: str) -> str:
 
 
 def made() -> bool:
-    """Whether the folder exists yet: reads find nothing until the first change makes it. A held
-    copy's `.git` is a file naming the Rolodex's repo."""
+    """Whether the folder exists yet: reads find nothing until the first change makes it."""
     return (paths.rolodex_dir() / ".git").exists()
 
 
@@ -198,18 +186,11 @@ def write(
     """Check every change, then write them all as one commit; raises Refused, writing nothing.
     A text's line ends are written as `\n`, so a file's version is git's.
 
-    `users_word` is the user's own words that allow a change to Left out or labels; the caller
-    has made sure the user said them. `ask` names the user's ask this commit is part of: `undo`
-    of any commit of one ask puts back every commit of it; `reading` the Rolodex reading (its
-    task) making it (`changed_by`). A page keeps the Touches section it
-    had, whatever the change says there, unless `touches`: code keeping that section
-    (`rolodex_touches`). A page
-    whose words the change writes carries its Uncertainties line, and a quote it adds is in the
-    source note its line cites (`rolodex_page_checks`), unless `from_code`: a page code makes
-    from what it verified itself, or an undo putting back what the folder held. An undo names in
-    `undoing` the marks the deletes it puts back left (`rolodex_forgotten.left_by`): those it
-    lifts, and the only ones. A change not `in_history` is one History leaves out: code's upkeep
-    of a page that shows the user nothing to undo (an overview saying nothing).
+    `users_word`: the user's own words allowing a change to Left out or labels, checked by the
+    caller. `ask`: the user's ask this commit is part of, undone whole. A page keeps its Touches
+    section unless `touches`. `from_code` skips the Uncertainties and quote checks, for a page code
+    verified itself or an undo. `undoing`: the forgotten marks this undo lifts, and the only ones.
+    History leaves out a change not `in_history`.
     """
     _given(changes, why=why, users_word=users_word, ask=ask)
     changes = [_unix_lines(change) for change in changes]
@@ -251,9 +232,8 @@ def write(
 
 
 def check(changes: Sequence[Change], *, why: str, users_word: str | None = None) -> None:
-    """Every check `write(changes, why=why, users_word=users_word)` makes, writing nothing:
-    raises Refused as that write would, so a change that waits on the user's card is refused
-    before it rather than on their yes. A later change to the folder can still refuse it."""
+    """Every check `write` would make, writing nothing: raises Refused as that write would. A later
+    change to the folder can still refuse it."""
     _given(changes, why=why, users_word=users_word, ask=None)
     changes = [_unix_lines(change) for change in changes]
     folder = ensure_folder()
@@ -287,9 +267,6 @@ def _prepared(
     from_code: bool,
     undoing: Collection[int] | None = None,
 ) -> tuple[list[Change], list[int]]:
-    """`changes` checked and as they will be written (each page keeping its Touches unless
-    `touches`, index.md following the pages they delete), with the forgotten marks the user's
-    word, or the undo of the deletes that left them (`undoing`), lifts; raises Refused."""
     tops = _checked(folder, changes, users_word)
     written = {change.path: change.text for change in changes}
     if problems := deal_pages.entry_problems(
@@ -306,7 +283,6 @@ def _prepared(
 
 
 def changed_by(reading: str) -> set[str]:
-    """The files the changes a Rolodex reading (its task, `write(reading=)`) made wrote."""
     if not made():
         return set()
     said = f"--grep=^{READING}: {re.escape(reading)}$"
@@ -327,7 +303,7 @@ def search(words: str, limit: int = 20) -> page_index.Found:
 
 
 def listed(kind: str | None = None) -> list[IndexedPage]:
-    """Every page's top block from the index, by name; `kind` person, company or group for one
+    """Every page's top block from the index, by name; `kind` (person, company or group) for one
     kind."""
     if not _readable():
         return []
@@ -337,8 +313,7 @@ def listed(kind: str | None = None) -> list[IndexedPage]:
 
 def person_names(handles: Collection[str]) -> dict[str, str]:
     """The name on the person page holding each of `handles` (each as `normal_handle` gives it),
-    by the handle: the index's handles, not every page's top block read for each card a list
-    shows (live on a full Rolodex, most of a 200-card list's three seconds)."""
+    by the handle."""
     if not _readable() or not handles:
         return {}
     with _index() as index:
@@ -350,7 +325,6 @@ def indexed(path: str) -> IndexedPage | None:
 
 
 def indexed_at(paths: Collection[str]) -> dict[str, IndexedPage]:
-    """The indexed pages at `paths`, by path, read at once (ESO-185: 1,600 reads a money look)."""
     if not _readable() or not paths:
         return {}
     with _index() as index:
@@ -375,7 +349,7 @@ def links(path: str) -> tuple[list[str], list[str]]:
 
 
 def ties() -> dict[str, set[str]]:
-    """Each page and the pages it is linked with, either way, read in one go."""
+    """Each page and the pages it is linked with, either way."""
     if not _readable():
         return {}
     with _index() as index:
@@ -387,9 +361,6 @@ def ties() -> dict[str, set[str]]:
 
 
 def _index_following(folder: Path, changes: Sequence[Change]) -> list[Change]:
-    """`changes`, index.md without the line of each page they delete and the lines carrying it
-    on: the index line written with them, else the file as it stands, then written in the same
-    commit."""
     gone = {change.path for change in changes if change.text is None and is_page_path(change.path)}
     written = next((change for change in changes if change.path == INDEX), None)
     text = text_in(folder, INDEX) if written is None else written.text
@@ -404,7 +375,6 @@ def _index_following(folder: Path, changes: Sequence[Change]) -> list[Change]:
 
 
 def rebuild_index() -> None:
-    """The index read again from every page (after it was deleted, or to be sure)."""
     folder = ensure_folder()
     with one_change_at_a_time():
         index = page_index.open_index(paths.rolodex_index())
@@ -414,16 +384,13 @@ def rebuild_index() -> None:
             index.close()
 
 
-# The index every read inside `one_read` shares; None outside one.
 _ONE_READ: ContextVar[sqlite3.Connection | None] = ContextVar("rolodex_one_read", default=None)
 
 
 @contextmanager
 def one_read() -> Generator[None]:
-    """Every read of the Rolodex inside shares one open, current index, for a reader that reads
-    it many times at once: opening it is a lock, a git read and a commit (live 2026-10-26 a card
-    list of 145 cards opened it 365 times, ~6 s of an 8 s list). Reads only: a change inside
-    still takes the lock itself, and a read after it may not see it."""
+    """Every Rolodex read inside shares one open, current index. Reads only: a change inside still
+    takes the lock itself, and a read after it may not see it."""
     if _ONE_READ.get() is not None or not made():
         yield
         return
@@ -439,8 +406,6 @@ def one_read() -> Generator[None]:
 
 
 def _readable() -> bool:
-    """Whether the index can be read: inside `one_read`, without looking at the folder again for
-    every read (a stat each, most of what naming 1,600 research steps' pages cost, ESO-185)."""
     return _ONE_READ.get() is not None or made()
 
 
@@ -553,7 +518,6 @@ def _protected(
         return
     was_left_out = old.left_out if old else None
     now_left_out = new.left_out if new else None
-    # A Left out page deleted in a merge is checked with the page its handles move to.
     if (
         old is not None
         and was_left_out is not None
@@ -571,8 +535,6 @@ def _protected(
 
 
 def _left_out_stays(left_out: dict[str, TopBlock], tops: dict[str, TopBlock | None]) -> None:
-    """Every handle of a Left out page stays on a Left out page: its own, or the one a merge in
-    the same change moves it to. A Left out page with no handle is never deleted this way."""
     for path, old in left_out.items():
         if tops.get(path) is None and not old.handles:
             raise Refused(f"{path} is Left out: only the user's own words delete it")
@@ -613,13 +575,7 @@ def _not_forgotten(
     users_word: str | None,
     undoing: Collection[int] | None,
 ) -> list[int]:
-    """Refuse a page that would bring back a person or company the user said to forget, and any
-    file that would bring back a line they forgot or newly name a person they forgot, whatever
-    path writes it, unless the user's own word asks for it or an undo puts back the delete that
-    left the mark (`undoing`); the marks that word lifts, or an undo's own (naming a person on
-    another page lifts nothing). A record that only keeps someone Left out by
-    their address is written and lifts nothing, and no Left out (its why, or a page holding
-    nothing else) is looked in for a forgotten line, so an opt-out is never refused
+    """Refuse what would bring back a person, company or line the user said to forget
     (docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md)."""
     lifted: list[int] = []
     with closing(db.open_database()) as database:
@@ -659,7 +615,6 @@ def _not_forgotten(
 
 
 def _kept(index: sqlite3.Connection, top: TopBlock) -> list[str]:
-    """Those of a page's handles (a company's domains) a page the Rolodex keeps holds."""
     if top.kind == "person":
         return [h for h in top.handles if page_index.page_for_handle(index, h)]
     held = {
@@ -684,8 +639,8 @@ def allowed(path: str) -> None:
 
 
 def _can_be_kept(what: str, words: str | None, *, by_git: bool = False) -> None:
-    """Refuse words a file can't hold (half of a surrogate pair, which UTF-8 has no bytes for)
-    and, in a commit's own words, a NUL, which no git command carries."""
+    """Refuse a lone surrogate, which UTF-8 can't encode, and a NUL in a commit's words, which git
+    can't carry."""
     try:
         (words or "").encode("utf-8")
     except UnicodeEncodeError as error:
@@ -732,8 +687,6 @@ def text_in(folder: Path, path: str) -> str | None:
 def _commit(
     folder: Path, *, by: str, why: str, marks: Mapping[str, str | None], shown: bool = True
 ) -> str:
-    """Commit what is staged as `by`'s change; `marks` are its other trailers, each said only
-    when it has a value, and UNSHOWN when History leaves it out."""
     message = why.strip().replace("\n", " ") or "change"
     trailers = [f"{BY}: {by}", *(f"{key}: {value}" for key, value in marks.items() if value)]
     if not shown:
@@ -759,10 +712,8 @@ def git(folder: Path, *args: str) -> str:
 
 
 def git_bytes(folder: Path, *args: str, given: bytes | None = None) -> bytes:
-    """`git` with `given` on its input and its output as bytes (fast-export, fast-import)."""
     result = subprocess.run(
-        # Git for Windows refuses a path past 260 characters unless told otherwise; with it, the
-        # longest name is Windows's to allow, as for every other file Atlas writes.
+        # Git for Windows refuses a path past 260 characters without core.longpaths.
         [paths.program("git"), "-c", "core.longpaths=true", "-C", str(folder), *args],
         input=given,
         capture_output=True,
@@ -773,8 +724,8 @@ def git_bytes(folder: Path, *args: str, given: bytes | None = None) -> bytes:
 
 
 def commit_all(folder: Path, *, by: str, why: str) -> str:
-    """Commit everything changed in the folder as one change of `by`'s; its id. Held under
-    `one_change_at_a_time` by the caller."""
+    """Commit everything changed in the folder as one change of `by`'s; its id. The caller holds
+    `one_change_at_a_time`."""
     git(folder, "add", "-A")
     git(folder, "commit", "-q", "--allow-empty", "-m", why, "-m", f"{BY}: {by}")
     return git(folder, "rev-parse", "HEAD").strip()

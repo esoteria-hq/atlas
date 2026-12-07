@@ -1,10 +1,7 @@
-"""Discovery says a tool is not_connected when nothing the rep connected can serve it, so the model
-tells the rep what to connect instead of calling it to find out."""
+"""Discovery says a tool is not_connected when nothing the user connected can serve it."""
 
 import json
 import re
-import subprocess
-import sys
 from collections.abc import Iterator
 from contextlib import closing
 from dataclasses import replace
@@ -18,67 +15,15 @@ from atlas import files_computer
 from atlas.devices.devices import ENGINE_DEVICE_ID, Devices, Line
 from atlas.memory.store import MemoryStore
 from atlas.store.db import connect
+from atlas.tools import declarations
 from atlas.tools.discovery_tools import get_dynamic_tools
 from atlas.tools.registry import JsonObject, ToolContext, definitions, namespace_of
 from atlas.tools.toolsets import TOOLSETS
 
-# Reaching an account or a Mac: a tool whose module does this needs something connected.
 _REACHES = re.compile(
     r"\b(selected_connection|reach_from|reachable_from|reach_for|reachable|ask_mac)\(|"
     r"devices\.ask\("
 )
-# Tools in those modules that work with nothing connected: what they read or change is Atlas's own.
-_NEED_NOTHING = {
-    "WriteDocument",  # a document Atlas writes; mail or Drive is reached only for a source
-    "CheckDocument",  # a document Atlas published
-    "UpdateCampaign",  # the campaign plans Atlas keeps; a sender or CRM is chosen, not reached
-    "ReadProspectList",  # the prospect lists Atlas kept
-    "EditProspectList",  # keeps rows on those lists, Apollo's or Clay's research alike
-    "ProposeSalesQuote",  # Atlas's own work; a campaign's sending mailbox is checked, not reached
-    # Its `from` copies a file the user sent or Atlas made, which needs no Mac connected.
-    "CopyToCloudComputer",
-    "GetDynamicTools",  # discovery itself, which reads connections to say what's connected
-    "CallDynamicTool",
-}
-# Every registration as it happens, in a fresh interpreter: the tool, the module that registered
-# it (a loop's helper included), and whether it said what it needs.
-_RECORD = """
-import importlib.machinery, json, sys
-seen = {}
-
-def recording(real):
-    def register(name, *args, needs=None, **kwargs):
-        seen[name] = [sys._getframe(1).f_globals["__name__"], needs is not None]
-        real(name, *args, needs=needs, **kwargs)
-    return register
-
-class Registry(importlib.machinery.PathFinder):
-    # Wraps register as the registry finishes loading, before any tool module imports it.
-    @classmethod
-    def find_spec(cls, name, path=None, target=None):
-        if name != "atlas.tools.registry":
-            return None
-        spec = super().find_spec(name, path, target)
-        run = spec.loader.exec_module
-        def exec_module(module):
-            run(module)
-            module.register = recording(module.register)
-        spec.loader.exec_module = exec_module
-        return spec
-
-sys.meta_path.insert(0, Registry)
-import atlas.api.app
-print(json.dumps(seen))
-"""
-
-
-def _registrations() -> dict[str, tuple[str, bool]]:
-    done = subprocess.run(
-        [sys.executable, "-c", _RECORD], capture_output=True, text=True, check=True
-    )
-    return {
-        name: (module, declared) for name, (module, declared) in json.loads(done.stdout).items()
-    }
 
 
 def _catalog() -> list[JsonObject]:
@@ -90,17 +35,22 @@ def _catalog() -> list[JsonObject]:
 
 
 @pytest.fixture
-def nothing_connected() -> Iterator[ToolContext]:
-    catalog = _catalog()
+def devices() -> Iterator[Devices]:
     with closing(connect()) as database:
-        yield ToolContext(
-            "discovery",
-            MemoryStore(),
-            database,
-            devices=Devices(database),
-            tool_catalog=catalog,
-            offered=frozenset(tool["name"] for tool in catalog),
-        )
+        yield Devices(database)
+
+
+@pytest.fixture
+def nothing_connected(devices: Devices) -> ToolContext:
+    catalog = _catalog()
+    return ToolContext(
+        "discovery",
+        MemoryStore(),
+        devices.database,
+        devices=devices,
+        tool_catalog=catalog,
+        offered=frozenset(tool["name"] for tool in catalog),
+    )
 
 
 def _availability(name: str, context: ToolContext) -> JsonObject:
@@ -148,19 +98,14 @@ def test_a_mac_tool_with_no_mac_on_the_line_is_not_connected(
     assert availability["macs"] == []
 
 
-class _Line:
-    """A Device's line that nothing in these tests asks."""
+class _Line: ...
 
 
-# What a Mac's Atlas alone does: open or change a file (`OnTheMac("mac_files", macs_only=True)`).
 @pytest.mark.parametrize("name", ["OpenMacFile", "EditMacFiles", "CopyFromCloudComputer"])
 def test_a_mac_only_tool_with_only_the_engines_own_device_on_the_line_is_not_connected(
-    name: str, nothing_connected: ToolContext
+    name: str, nothing_connected: ToolContext, devices: Devices
 ) -> None:
-    # A Self-hosted Linux engine beside a Mac that sleeps: its own Device reads files, but opens
-    # or changes none.
     files_computer.engine_reads_on("linux", beside_a_mac=True)
-    devices = cast(Devices, nothing_connected.devices)
     devices.attach(
         ENGINE_DEVICE_ID,
         name="framework",
@@ -177,9 +122,8 @@ def test_a_mac_only_tool_with_only_the_engines_own_device_on_the_line_is_not_con
 
 @pytest.mark.parametrize("name", ["OpenMacFile", "EditMacFiles", "CopyFromCloudComputer"])
 def test_a_mac_only_tool_with_a_mac_on_the_line_is_served_by_that_mac(
-    name: str, nothing_connected: ToolContext
+    name: str, nothing_connected: ToolContext, devices: Devices
 ) -> None:
-    devices = cast(Devices, nothing_connected.devices)
     devices.attach(
         "mac-1",
         name="Maya's MacBook",
@@ -210,22 +154,25 @@ def test_a_tool_that_needs_nothing_connected_has_no_connection_hint(
 
 def test_every_tool_that_reaches_an_account_or_a_mac_says_what_it_needs() -> None:
     reaching = {
-        f"atlas.tools.{module.stem}"
+        f"atlas/tools/{module.name}"
         for module in Path(atlas.tools.__file__).parent.glob("*.py")
         if _REACHES.search(module.read_text())
     }
-    registered = _registrations()
-    checked = [name for name, (module, _) in registered.items() if module in reaching]
+    registered = {
+        name: declarations.registered_in(name) for name in declarations.registered_names()
+    }
+    checked = [name for name, path in registered.items() if path in reaching]
     undeclared = sorted(
-        f"{name} ({registered[name][0]})"
+        f"{name} ({registered[name]})"
         for name in checked
-        if not registered[name][1] and name not in _NEED_NOTHING
+        if (tool := declarations.declared_now(name)) is not None
+        and tool.needs is declarations.Undeclared.NEEDS
     )
     assert len(checked) > 60
     assert undeclared == [], (
         f"{undeclared} reach an account or a Mac but declare no needs=: register each with "
         "needs=Account(<kind>) or needs=OnTheMac(...), with its row= on the Connectors page for an "
-        "Account, or add it to _NEED_NOTHING here with why."
+        "Account, or needs=None for a tool that works with nothing connected."
     )
 
 
@@ -243,9 +190,6 @@ def test_a_tool_that_keeps_atlas_own_rows_needs_nothing_connected(
 def test_the_catalog_says_which_files_each_search_reaches_before_its_cut(
     nothing_connected: ToolContext, platform: str | None, computer: str
 ) -> None:
-    # "Search my files" weighed SearchFiles off the catalog's cut descriptions, which never said it
-    # searches Atlas's own files, not the user's Mac (verify-atlas run 2026-12-04-14-13-06-55623).
-    # Off a Mac the warning names the user's computer, and survives the cut too.
     files_computer.engine_reads_on(platform)
     listed = json.loads(get_dynamic_tools({}, replace(nothing_connected, tool_catalog=_catalog())))
     short = {

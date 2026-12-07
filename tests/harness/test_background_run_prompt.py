@@ -1,7 +1,5 @@
-"""A routine's run, a brief's and an Open item's check read the chat's prompt: the chat's sections
-without those only a live chat needs, their own run section first after who Atlas is, and the
-chat's blocks with the user's memory and the Rolodex's index. Task helpers keep their own short
-prompt, with no memory."""
+"""A routine's run, a brief's and an Open item's check read the chat's prompt, without the
+sections only a live chat needs."""
 
 import re
 from collections.abc import Callable
@@ -27,9 +25,7 @@ RUN_HEADINGS = {
     "brief": "## Brief run",
     "openItemCheck": "## Open item check",
 }
-# The chat's sections a run nobody watches leaves out.
 LIVE_CHAT_ONLY = ["## How a turn works", "## Files and visuals", "## Asking for decisions"]
-# The chat's sections a run reads as the chat does.
 SHARED = [
     "## Who you are",
     "## User communication style",
@@ -96,9 +92,7 @@ def test_a_background_run_reads_the_chats_sections_with_its_run_section_first(
         assert section not in headings, section
     assert "Every Friday, list the deals that slipped." in text
     assert "<dynamic_tool_catalog>" in text and "<agent_skills>" in text
-    # No SendToUser exists in the run, so the closing lines don't name it.
     assert "SendToUser is the only user-visible output" not in text
-    # The instructions end as the chat's do; the run's job closes its session context.
     instructions, context = session_context.split(text)
     assert instructions.endswith("include mcpDetails.description on CallDynamicTool.")
     job = "Every Friday, list the deals that slipped."
@@ -124,7 +118,6 @@ def test_a_routine_run_keeps_what_only_a_routine_is_told() -> None:
     text = run_prompt("routineRun")
 
     assert "This run manages its own routine with UpdateRoutine" in text
-    # The chat's own Never send and Rolodex sections, said once.
     assert text.count("Never send email or messages unasked") == 1
     assert text.count("The Rolodex is your page on each person") == 1
 
@@ -171,8 +164,6 @@ def test_no_run_reads_soul_md(isolated_home: Path) -> None:
     (isolated_home / "SOUL.md").write_text("You are Dana's deal desk. Bullet points only.\n")
     tools, catalog = kind_tools(kind("discussion"))
 
-    # A card's discussion still reads the main instructions; they open with who Atlas is, in the
-    # chat's words, never a SOUL.md.
     text = build_system_prompt(
         kind=kind("discussion"),
         trigger="chat",
@@ -187,7 +178,6 @@ def test_no_run_reads_soul_md(isolated_home: Path) -> None:
 
 
 def _keeps(text: str) -> str:
-    """The list of what Atlas keeps, at the head of a prompt's Memory section."""
     start = text.index("What you keep, and where")
     return text[start : text.index("\n\n", start)]
 
@@ -225,7 +215,6 @@ def test_the_chat_names_every_record_atlas_keeps_and_how_each_is_reached() -> No
 
 
 def test_a_run_is_told_only_of_the_records_its_tools_reach() -> None:
-    # A routine's run has no UpdateStandingChecks: only the user's chat changes them.
     keeps = _keeps(run_prompt("routineRun"))
 
     assert "Open items (OPEN_ITEMS.md)" in keeps
@@ -246,7 +235,6 @@ def test_only_the_round_names_the_open_items(trigger: str, toolset: str) -> None
     )
 
     keeps = _keeps(text)
-    # The Coordinator reads no Open items list: what it decides comes in its reports.
     assert ("Open items (OPEN_ITEMS.md)" in keeps) == (toolset == "round")
     assert "its index.md follows <memory_context>" in keeps
     assert ("Standing checks (HEARTBEAT.md)" in keeps) == (toolset == "round")
@@ -257,7 +245,6 @@ def test_the_coordinator_is_sent_its_deciding_tools_and_no_tool_search() -> None
 
     sent = {tool["name"] for tool in tools}
     assert {"ShowReport", "DropReport", "MarkReportStuck", "RewriteReportRoutine"} <= sent
-    # A change in the user's apps never waits for it, so it has no tool for one.
     assert not sent & {"LookIntoNotice", "DismissNotice", "UpdateOpenItems"}
     assert not sent & {"GetDynamicTools", "CallDynamicTool"}
 
@@ -353,7 +340,6 @@ def test_a_routine_run_is_told_them_too() -> None:
 
 
 def wake_prompt(toolset: str = "wake_up") -> str:
-    """A Wake-up's prompt, as the engine builds one (trigger event, surface wake, a root run)."""
     prompt, _ = prompt_of(None, "wake", trigger="event", toolset=toolset)
     return prompt
 
@@ -387,8 +373,6 @@ def test_a_wake_up_reads_the_chats_prompt_with_its_own_sections_first(toolset: s
         assert section not in headings, section
     assert "<task>" not in text
     assert "SendToUser is the only user-visible output" not in text
-    # Its seven steps, word for word, with the bar said where the chat's prompt has no
-    # "Acting before you're asked".
     steps = _v2_section(text, "## Looking into a change")
     assert "2. Check what it undoes." in steps and "7. If something broke" in steps
     assert "only if it clears the bar: found money" in steps
@@ -407,10 +391,8 @@ def test_a_wake_up_is_told_only_of_the_keeping_it_can_do() -> None:
     people = _v2_section(text, "## People and companies")
     where = _v2_section(text, "## Where things go")
 
-    # What it learns of the user waits in Heard, and nobody is there to hear of a save.
     assert "In this run what you learn waits in Heard, not yet kept" in memory
     assert "Mention the save in passing" not in memory
-    # It changes no Rolodex page: what it found goes in a note.
     assert "LeaveRolodexNote" in people and "UpdateRolodex" not in people
     assert "Keep what you learn in its place, in this run:" in where
     for absent in ("ProposeRuleChange", "UpdateStandingChecks", "UpdateBriefNotes"):
@@ -449,18 +431,15 @@ def test_the_settle_and_the_one_time_cleanup_read_their_own_prompt(
     text = _job_prompt(surface, "tidy_up")
 
     assert heading in text
-    # Not the hourly round's, which tells it to go over every Open item and write a round note.
     for absent in ("## The hourly tidy-up", "WriteRoundNote", "# Doing rounds", "UpdateRoutine"):
         assert absent not in text, absent
 
 
-# What the user's chat alone is told of coming back to it, which only it is
+# What only the user's chat is told of coming back to it
 # (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md).
 COMEBACK_WORDS = ("that check brings you back to this chat", "When you come back to a quiet chat")
 
 
-# What the user's chat alone is told of LESSONS.md, read there only with UpdateLessons
-# (.scratch/proactivity-lessons/spec.md, How Atlas reads the lessons).
 LESSONS_WORDS = ("read them with UpdateLessons", "remove the lesson with UpdateLessons")
 
 

@@ -13,10 +13,9 @@ on:
         required: false
         type: boolean
         default: false
-# A dry run publishes nothing, so it never waits behind a release, nor holds one up.
 concurrency:
-  group: desktop-release${{ inputs.dry_run && '-dry-run' || '' }}
-  cancel-in-progress: false
+  group: ${{ inputs.dry_run && format('desktop-release-dry-run-{0}', github.ref) || 'desktop-release' }}
+  cancel-in-progress: ${{ inputs.dry_run }}
 permissions:
   contents: read
 jobs:
@@ -27,7 +26,43 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       include: ${{ steps.pick.outputs.include }}
+      commit: ${{ steps.source.outputs.commit }}
+      tag: ${{ steps.version.outputs.tag }}
     steps:
+      - name: Require a desktop release tag
+        if: ${{ !inputs.dry_run }}
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^desktop-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Name a pushed desktop-vX.Y.Z tag, or choose a dry run"
+            exit 1
+          fi
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        id: source
+        with:
+          ref: ${{ inputs.dry_run && github.sha || format('refs/tags/{0}', inputs.tag) }}
+          fetch-depth: ${{ inputs.dry_run && 1 || 0 }}
+      - name: Validate release source
+        id: version
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          desktop_version="$(python3 -c 'import json; print(json.load(open("desktop/package.json"))["version"])')"
+          tag="desktop-v$desktop_version"
+          if [[ "$DRY_RUN" != true ]]; then
+            engine_version="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+            if [[ "$RELEASE_TAG" != "$tag" || "$RELEASE_TAG" != "desktop-v$engine_version" ]]; then
+              echo "::error::$RELEASE_TAG must match desktop $desktop_version and engine $engine_version"
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor HEAD origin/main; then
+              echo "::error::$RELEASE_TAG isn't on main"
+              exit 1
+            fi
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - id: pick
         env:
           DRY_RUN: ${{ inputs.dry_run }}
@@ -53,12 +88,16 @@ jobs:
         shell: bash
     env:
       ATLAS_DESKTOP_UPDATE_URL: ${{ inputs.dry_run && 'https://dry-run.invalid/atlas' || vars.ATLAS_DESKTOP_UPDATE_URL }}
-      RELEASE_TAG: ${{ inputs.tag }}
+      RELEASE_TAG: ${{ needs.builds.outputs.tag }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
         with:
-          ref: ${{ inputs.dry_run && github.sha || inputs.tag }}
-          fetch-depth: 0 # origin/main's history, to find the tag's commit in
+          ref: ${{ inputs.dry_run && github.sha || format('refs/tags/{0}', inputs.tag) }}
+      - &verify_source
+        name: Verify the checked-out release commit
+        env:
+          EXPECTED_COMMIT: ${{ needs.builds.outputs.commit }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: 24
@@ -66,19 +105,6 @@ jobs:
         if: matrix.platform == 'win32'
         with:
           dotnet-version: '10.0.x'
-      - name: Name the dry run's version
-        if: ${{ inputs.dry_run }}
-        run: echo "RELEASE_TAG=desktop-v$(node -p 'require("./desktop/package.json").version')" >> "$GITHUB_ENV"
-      - name: Validate tag identity
-        if: ${{ !inputs.dry_run }}
-        run: |
-          test -n "$RELEASE_TAG" || { echo "::error::Name the desktop-vX.Y.Z tag to release, or choose a dry run"; exit 1; }
-          node -e 'const v=require("./desktop/package.json").version; if(process.env.RELEASE_TAG!==`desktop-v${v}`) throw Error("Tag must match package version");'
-          engine_version="$("$(command -v python3 || command -v python)" -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
-          test "$RELEASE_TAG" = "desktop-v$engine_version" || { echo "::error::Engine version $engine_version does not match $RELEASE_TAG"; exit 1; }
-          test "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
-          # Only what main holds reaches users; a tag on an unmerged branch is refused.
-          git merge-base --is-ancestor HEAD origin/main || { echo "::error::$RELEASE_TAG isn't on main"; exit 1; }
       - uses: ./.github/actions/desktop-packages
         with:
           kept: false
@@ -193,14 +219,16 @@ jobs:
             desktop/dist/${{ matrix.platform }}-${{ matrix.arch }}/release.json
           if-no-files-found: error
   # Atlas installed for real on an x64 and an ARM PC. The engine's tests that hold on Windows ran
-  # on an x64 PC for each PR that reached them; a run of windows-engine by hand runs them on both.
+  # on an x64 PC for each PR that reached them, and on both PCs in windows-engine's nightly run.
   windows-engine:
+    needs: builds
     uses: ./.github/workflows/windows-engine.yml
     with:
-      ref: ${{ inputs.dry_run && github.sha || inputs.tag }}
+      ref: ${{ inputs.dry_run && github.sha || format('refs/tags/{0}', inputs.tag) }}
+      expected_commit: ${{ needs.builds.outputs.commit }}
       install_only: true
   promote:
-    needs: [build, windows-engine]
+    needs: [builds, build, windows-engine]
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     environment: desktop-release
@@ -212,7 +240,8 @@ jobs:
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ format('refs/tags/{0}', inputs.tag) }}
+      - *verify_source
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
       - uses: actions/download-artifact@v4
         with:

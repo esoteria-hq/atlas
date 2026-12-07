@@ -14,7 +14,6 @@ PUBLISH = (ROOT / ".claude/skills/verify-atlas/publish.mjs").as_uri()
 
 
 def _node(script: str) -> subprocess.CompletedProcess[str]:
-    # A PATH holding node alone: no `gh`, so a publish that ought to refuse never reaches GitHub.
     node = shutil.which("node")
     assert node, "the verify-atlas tests need node"
     with tempfile.TemporaryDirectory() as only_node:

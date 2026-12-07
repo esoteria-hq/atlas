@@ -9,13 +9,13 @@ from contextlib import closing
 
 import pytest
 
+from atlas.file_locks import LockFile, Mode
 from atlas.store import forget_hold, jobs, memory_upkeep
 from atlas.store.db import connect
-from tests.waits import HANG_GUARD, quiet_for, until
+from tests.waits import HANG_GUARD, until
 
 
 def _a_run_going(database: sqlite3.Connection) -> jobs.Claim:
-    """The upkeep's run, claimed as its worker claims it."""
     claim = jobs.claim_due_job(database, now=1000, leases={memory_upkeep.JOB: 300})
     assert claim is not None
     return claim
@@ -39,8 +39,6 @@ def test_a_live_forget_holds_every_process_cuts_off_the_run_and_releases_on_erro
         assert jobs.find_job(other, memory_upkeep.JOB).next_run_at <= 2000
 
 
-# Work asking whether it may start, as `free` asks (the lock file's lock, shared), held until it
-# is told to go on.
 _ASKING = (
     "import sys\n"
     "from atlas import paths\n"
@@ -56,11 +54,17 @@ _ASKING = (
 def test_forget_everything_waits_out_work_asking_whether_it_may_start(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The engine and `atlas worker` each ask at every pass whether work may start, sharing the
-    lock, so neither holds the other back, and Forget everything waits for an asker rather than
-    refusing as if another Forget everything ran. Its patience is long here, so a loaded machine
-    can't fail the test."""
     monkeypatch.setattr(forget_hold, "PATIENCE", HANG_GUARD)
+    refused = threading.Event()
+
+    class Asked(LockFile):
+        def take(self, mode: Mode = "exclusive", *, wait: bool = True) -> bool:
+            taken = super().take(mode, wait=wait)
+            if mode == "exclusive" and not taken:
+                refused.set()
+            return taken
+
+    monkeypatch.setattr(forget_hold, "LockFile", Asked)
     asker = subprocess.Popen(
         [sys.executable, "-c", _ASKING], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
     )
@@ -76,7 +80,8 @@ def test_forget_everything_waits_out_work_asking_whether_it_may_start(
         assert forget_hold.free()
         forgetting = threading.Thread(target=forget_everything)
         forgetting.start()
-        assert quiet_for(0.2, took.is_set)
+        assert refused.wait(HANG_GUARD)
+        assert not took.is_set()
         asker.stdin.write("go\n")
         asker.stdin.flush()
         forgetting.join(HANG_GUARD)

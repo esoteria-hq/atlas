@@ -1,9 +1,4 @@
-"""Prospect lists from chat: `FindApolloProspects` keeps people found in Apollo (free) as a named
-list, `ReadProspectList` reads a list a page at a time (kept, has an email, fits by its research
-answer) or names the user's lists, `EditProspectList` drops or keeps rows by number, name or rule
-(Atlas's own record, so no card); someone the user left out is never kept. A list is the unit
-every later step takes, by its id or name, so hundreds of people never pass through the model:
-tools answer with a count, a page of rows and the list's id."""
+"""Prospect lists from chat."""
 
 import json
 from dataclasses import asdict
@@ -246,7 +241,7 @@ def _lists(context: ToolContext) -> str:
 
 
 def no_list_named(context: ToolContext, named: str) -> str:
-    """For the model: no list is called `named`, and the rep's lists (the newest 20)."""
+    """For the model: no list is called `named`, and the user's lists (the newest 20)."""
     names = ", ".join(f"“{listed.name}”" for listed in prospect_lists(context.database)[:20])
     return f"No prospect list is called {named}. " + (
         f"The user's lists: {names}." if names else "The user has none yet."
@@ -268,7 +263,6 @@ def _search(args: JsonObject) -> PeopleSearch:
 
 
 def _named(search: PeopleSearch) -> str:
-    """A name for a list the model didn't name, from what it searched for."""
     who = ", ".join(search.titles[:2]) or search.keywords or "People"
     where = ", ".join((*search.person_locations, *search.company_locations)[:2])
     return f"{who} in {where}" if where else who
@@ -283,7 +277,6 @@ def named_list(listed: ProspectList) -> dict[str, Any]:
     return {"list_id": listed.id, "list": listed.name}
 
 
-# Atlas's own lookups' lists, by the word the model reads: Atlas's suppliers are never named.
 _SOURCES = {"blitz": "atlas"}
 
 
@@ -509,6 +502,7 @@ register(
     "ReadProspectList",
     _LIST,
     prospect_list,
+    needs=None,
     namespace="atlas",
     step=("read", "a prospect list"),
     status="reading",
@@ -518,6 +512,7 @@ register(
     "EditProspectList",
     _KEEP,
     prospects_keep,
+    needs=None,
     namespace="atlas",
     step=("keep", "prospects on a list"),
     effects=Effects(acts=True, made_or_sent=True),

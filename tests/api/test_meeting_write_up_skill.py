@@ -1,9 +1,4 @@
-"""The post-meeting write-up a ready transcript starts follows the bundled `meeting-write-up`:
-topics under bold headings, then a Next Steps list giving each action, its owner and why, with
-a routine run's tools whatever the skill's `sources` name, and the follow-up drafted to a card
-(docs/adr/2026-11-04-built-in-briefs-get-a-routines-tools.md). A personal copy of the skill
-replaces the whole default (.scratch/skills-upgrade/spec.md, the one merge). A meeting Atlas
-didn't record is written up in the chat from the user's own record of it."""
+"""The post-meeting write-up a ready transcript starts follows the bundled `meeting-write-up`."""
 
 import base64
 import hashlib
@@ -24,7 +19,7 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation, prompt_sent
 from tests.fakes.google_calendar import Event
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 TOPICS_THEN_NEXT_STEPS = """\
 **Pilot Scope**
@@ -42,8 +37,6 @@ def app_options() -> dict[str, Any]:
 def write_up_run(
     rpc: Rpc, client: TestClient, fake_openai: FakeOpenAI, *steps: ToolCall | str
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Record a call whose transcript is then ready, its run taking `steps`: the write-up kept
-    and its run's first request."""
     rpc.call("brief.configure", {"morning": False, "pre": False})
     recording_id = str(uuid4())
     rpc.call(
@@ -68,7 +61,6 @@ def write_up_run(
 
 
 def answer(fake_openai: FakeOpenAI, call_id: str) -> Any:
-    """What the run's call `call_id` gave back to the model."""
     return next(
         json.loads(item["output"])
         for request in fake_openai.requests
@@ -103,8 +95,6 @@ def test_a_write_up_groups_the_meeting_by_topic_then_lists_next_steps(
     assert "Never send the full transcript." in told
     assert "**Next Steps**\n- Send the building the new move date (Dana)" in told
     assert "read its remaining pages with ReadBriefTranscript until next_offset is null" in told
-    # A figure the machine transcript garbled stays as heard and unsure everywhere it is used,
-    # the follow-up too (issue 41 of .scratch/verification-2026-11-03).
     assert "A transcript is speech turned into text by machine" in told
     assert "give it as heard and say it is unsure wherever it appears" in told
     assert "In the Follow-up, leave it for the user to confirm" in told
@@ -117,7 +107,6 @@ def test_a_write_up_of_a_call_on_the_speakers_is_not_told_about_the_audio(
     fake_openai: FakeOpenAI,
     meeting_transcriber: FakeMeetingTranscriber,
 ) -> None:
-    # The meeting's page alone suggests headphones; a write-up is about the call, not its sound.
     meeting_transcriber.speaker_bleed = True
 
     _, request = write_up_run(rpc, client, fake_openai, TOPICS_THEN_NEXT_STEPS)
@@ -148,8 +137,8 @@ def test_a_personal_write_up_replaces_the_default_layout_but_not_the_runs_tools(
     told = prompt_sent(request)
     assert "List only the promises made, newest first." in told
     assert "**Next Steps**" not in told
-    # This copy's only source is the CRM, but a brief's run has a routine run's tools whatever its
-    # skill names (docs/adr/2026-11-04-built-in-briefs-get-a-routines-tools.md).
+    # A brief's run has a routine run's tools
+    # (docs/adr/2026-11-04-built-in-briefs-get-a-routines-tools.md).
     assert "does not exist" not in json.dumps(answer(fake_openai, "mail"))
 
 
@@ -183,12 +172,7 @@ def test_a_write_up_run_drafts_its_follow_up_to_a_card_that_sends_nothing(
     )
 
     assert "error" not in answer(fake_openai, "draft")
-    # The write-up is kept while its follow-up's card is still on its way to Approvals.
-    end = time.monotonic() + HANG_GUARD
-    while not (cards := rpc.call("approval.list")["cards"]):
-        assert time.monotonic() < end, "the follow-up's card never came"
-        time.sleep(0.05)
-    [card] = cards
+    [card] = until(lambda: rpc.call("approval.list")["cards"])
     assert "priya@northwind.com" in json.dumps(card)
     assert not [r for r in fake_google.requests[sent_before:] if r.url.path.endswith("/send")]
 
@@ -222,15 +206,11 @@ def test_a_chat_asking_to_write_up_a_meeting_atlas_never_recorded_is_sent_to_the
     session = rpc.call("session.create")["session_id"]
     rpc.submit(session, "Write up my Acme pilot review")
 
-    # Not "the transcript is not ready yet": there is no recording to wait for, and the user's own
-    # record of the meeting is where its write-up comes from.
     refused = answer(fake_openai, "post")["error"]
     assert "Atlas didn't record this meeting" in refused
     assert "not ready" not in refused
     assert "Records Atlas didn't make" in refused
     assert rpc.call("document.list")["documents"] == []
-    # That section sends a meeting with people from outside to Granola's or Gong's notes first,
-    # and the write-up says which record it was written from.
     records = load("meeting-write-up")["content"].split("## Records Atlas didn't make")[1]
     assert "references/granola.md" in records
     assert "references/gong.md" in records

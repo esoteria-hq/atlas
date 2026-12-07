@@ -1,15 +1,10 @@
-"""`CodingAgent`'s actions that ask one job where it runs: `get` (how it stands), `reply` (more
-work, the replying run then waiting on it as after a launch, taking over an ended job an earlier
-task launched), `cancel`, `dump` (its full transcript to a file), `delete` and
-`publish_repository` (a new project's work made a Repository on the user's GitHub). A job on the
-user's Mac is asked there (`coding_on_the_mac`). `heard` keeps what a receipt says, a launch's
-included (`coding_job_launch`)."""
+"""`CodingAgent`'s actions that ask one job where it runs."""
 
 import contextlib
 import json
 
 from atlas import files_computer
-from atlas.coding_agent_kinds import KINDS, MAC, CodingAgentName, NoModel
+from atlas.coding_agent_kinds import KINDS, LONGEST_JOB, MAC, CodingAgentName, NoModel
 from atlas.coding_job_results import ENDED, Result
 from atlas.connections import coding_job_github
 from atlas.connections.coding_job_github import REPOSITORY_NAME, NotMade, NotPushed
@@ -38,11 +33,11 @@ from atlas.tools.cloud_computer_asks import (
     STOPPED,
     Stopped,
     ask_whole_cloud_computer,
+    computer_client,
     saved_secrets,
 )
 from atlas.tools.coding_agent_choice import secrets_for, switched_off
 from atlas.tools.coding_job_views import (
-    LONGEST_JOB,
     READ_ALLOWANCE,
     reply_mode,
     shown,
@@ -53,7 +48,6 @@ from atlas.tools.connected import using
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 
-# What a follow-up's mode did, as the run tells the user.
 _SENT: dict[ReplyMode, str] = {
     "queue": "queued after its current turn",
     "steer": "steered into its running turn at its next step",
@@ -124,11 +118,10 @@ def without_a_model(
 
 
 async def reply(args: JsonObject, context: ToolContext) -> str:
-    """Send the job more work as `mode` says: after its current turn (queue), into its running
-    turn at its next step (steer), or ending that turn first (interrupt; the legacy
-    `interrupt: true` too). A job whose turn ended works again, given a fresh token, and is the
-    replying task's from then on, so that run is woken when the follow-up ends, as after a
-    launch."""
+    """Send the job more work as `mode` says: after its current turn (queue), into its running turn
+    at its next step (steer), or ending that turn first (interrupt; the legacy `interrupt: true`
+    too). A job whose turn ended works again, given a fresh token, and is the replying task's from
+    then on, so that run is woken when the follow-up ends, as after a launch."""
     job = named_job(args, context, acts=True)
     if isinstance(job, str):
         return job
@@ -247,10 +240,10 @@ async def dump(args: JsonObject, context: ToolContext) -> str:
 
 
 async def delete(args: JsonObject, context: ToolContext) -> str:
-    """Delete, only after the user said yes in a question card: a job still working is
-    stopped first, its folder and files removed where it ran; its pull request and, for a
-    Project folder's job, the branch it ended on in the project stay. A job on a Mac that didn't
-    remove its folder isn't deleted, so asking again finishes it."""
+    """Delete, only after the user said yes in a question card: a job still working is stopped
+    first, its folder and files removed where it ran; its pull request and, for a Project folder's
+    job, the branch it ended on in the project stay. A job on a Mac that didn't remove its folder
+    isn't deleted, so asking again finishes it."""
     job = named_job(args, context, acts=True)
     if isinstance(job, str):
         return job
@@ -266,7 +259,7 @@ async def delete(args: JsonObject, context: ToolContext) -> str:
     if job.place == MAC:
         if (refused := await coding_on_the_mac.remove(job, context)) is not None:
             return refused
-    elif isinstance(context.cloud_computer, CloudComputer):
+    elif computer_client(context) is not None:
         folder = f"{NEW_REPOSITORIES}/{job.job_id}"
         with contextlib.suppress(CloudComputerError, Stopped):
             await ask_whole_cloud_computer(
@@ -278,10 +271,8 @@ async def delete(args: JsonObject, context: ToolContext) -> str:
     pull_request = f" Its pull request {kept.pr_url} stays open." if kept and kept.pr_url else ""
     ended_on = (job.result.branch if job.result else None) or f"atlas/{job.job_id}"
     branch = (
-        files_computer.coding_said(
-            " Its folder on the user's Mac is removed; its branch {ended_on} stays in the project"
-            " {repo}."
-        ).format(ended_on=ended_on, repo=job.repo)
+        f" Its folder on the user's {files_computer.coding_computer()} is removed; its branch"
+        f" {ended_on} stays in the project {job.repo}."
         if job.folder is not None
         else ""
     )
@@ -292,10 +283,10 @@ async def delete(args: JsonObject, context: ToolContext) -> str:
 
 
 async def publish_repository(args: JsonObject, context: ToolContext) -> str:
-    """publish_repository: a new project's repository made private on the user's GitHub,
-    with the name they picked in a question card, and its work pushed as its `main`; its later
-    runs' work comes as pull requests there. Once per job. Never public: the user makes a
-    Repository public on GitHub themselves."""
+    """publish_repository: a new project's repository made private on the user's GitHub, with the
+    name they picked in a question card, and its work pushed as its `main`; its later runs' work
+    comes as pull requests there. Once per job. Never public: the user makes a Repository public on
+    GitHub themselves."""
     job = named_job(args, context, acts=True)
     if isinstance(job, str):
         return job
@@ -314,16 +305,15 @@ async def publish_repository(args: JsonObject, context: ToolContext) -> str:
         )
     if job.place == MAC:
         return tool_error(
-            files_computer.coding_said(
-                "Atlas can't publish a new project on a Mac: it stays in its folder there (its"
-                " card's Open shows it), where the user can publish it with"
-                " `gh repo create --private --source . --push`. Tell the user plainly."
-            )
+            "Atlas can't publish a new project on a"
+            f" {files_computer.coding_computer()}: it stays in its folder there (its card's Open"
+            " shows it), where the user can publish it with"
+            " `gh repo create --private --source . --push`. Tell the user plainly."
         )
     if not job.ended:
         return tool_error("It is still working: publish it once its run has ended.")
-    lines = reachable(using(context), "repositories")
-    if not lines or not isinstance(context.cloud_computer, CloudComputer):
+    lines, computer = reachable(using(context), "repositories"), computer_client(context)
+    if not lines or computer is None:
         return tool_error(
             "GitHub isn't connected, so there's nowhere to publish it. Ask with AskToConnect"
             " (connector github), once; after they connect, confirm with them before publishing."
@@ -336,7 +326,7 @@ async def publish_repository(args: JsonObject, context: ToolContext) -> str:
                 job.job_id, owner
             ),
         )
-        work = await job_driver(context.cloud_computer, job.agent, context).work(receipt, owner)
+        work = await job_driver(computer, job.agent, context).work(receipt, owner)
     except CloudComputerError as error:
         return tool_error(str(error))
     except Stopped:
@@ -381,8 +371,6 @@ async def publish_repository(args: JsonObject, context: ToolContext) -> str:
 
 
 def _owner(job: Job, context: ToolContext) -> Asker:
-    """The task the job runs as, as the cloud computer knows the job's owner: the one that
-    launched it or took it over, whichever later turn of its chat was handed its end."""
     task = tasks.find(context.database, job.runs_as)
     assert task is not None
     folder = task_folders.folder_of(context.database, task.session_id, now=context.clock())
@@ -398,10 +386,10 @@ def job_driver(computer: CloudComputer, agent: str, context: ToolContext) -> Cod
 async def heard(job: Job, receipt: CodingJobReceipt, context: ToolContext) -> Result:
     """How the receipt says the job stands, kept as the run's own reading; a job done in a picked
     Repository has its work pushed and its pull request opened first (no card: the check was the
-    launch). When GitHub or the cloud computer can't take that now, the end isn't kept, so the
-    next recovery pass tries again and tells the run."""
-    computer = context.cloud_computer
-    assert isinstance(computer, CloudComputer)
+    launch). When GitHub or the cloud computer can't take that now, the end isn't kept, so the next
+    recovery pass tries again and tells the run."""
+    computer = computer_client(context)
+    assert computer is not None
     agent = job_driver(computer, job.agent, context)
     result = agent.result(receipt)
     if result.ended:

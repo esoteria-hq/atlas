@@ -61,7 +61,6 @@
     "src/renderer/app/page-ask/use-suggested-asks.ts": 1,
     "src/renderer/app/rolodex/RolodexPage.tsx": 1,
     "src/renderer/app/routines/RoutineCards.tsx": 2,
-    "src/renderer/app/routines/RoutineSheets.tsx": 1,
     "src/renderer/app/routines/use-routine-changes.ts": 2,
     "src/renderer/app/routines/use-routine-reading.ts": 1,
     "src/renderer/app/screen/screen-stream.ts": 1,

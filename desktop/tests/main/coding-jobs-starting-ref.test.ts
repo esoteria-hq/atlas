@@ -1,14 +1,11 @@
-// Where a coding job on this Mac in a cloned Repository starts, as on the cloud computer: its Work
-// branch from the origin's branch its start names, its pull request into that branch; from a tag
-// or commit the Repository has, its pull request into the default branch; and a ref it hasn't
-// fails the job before its coding agent runs.
+// Where a coding job on this Mac in a cloned Repository starts, as on the cloud computer.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   BRANCH,
   git,
-  mac,
+  testComputer,
   STANDS_IN_FOR_A_MAC,
   START,
   stopRunners,
@@ -17,8 +14,6 @@ import {
 
 afterEach(stopRunners);
 
-/** Pushes a `release` branch a commit ahead of `main` to the test's GitHub, tagged `v1.0`; its
- * commit. */
 function released(scratch: string, github: string): string {
   const seed = join(scratch, "seed");
   git(seed, "checkout", "--quiet", "-b", "release");
@@ -35,7 +30,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
   { timeout: 30_000 },
   () => {
     it("starts from the branch its start names and opens its pull request into it", async () => {
-      const { scratch, github, runner, ended } = mac("commit");
+      const { scratch, github, runner, ended } = testComputer("commit");
       const release = released(scratch, github);
 
       await runner.handlers["coding.start"]({ ...START, starting_ref: "release" });
@@ -50,7 +45,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("starts from a tag the Repository has and opens its pull request into its default branch", async () => {
-      const { scratch, github, runner, ended } = mac("commit");
+      const { scratch, github, runner, ended } = testComputer("commit");
       const release = released(scratch, github);
 
       await runner.handlers["coding.start"]({ ...START, starting_ref: "v1.0" });
@@ -64,7 +59,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("fails before its coding agent runs when the Repository has no such ref, saying so", async () => {
-      const { scratch, github, runner, ended } = mac("commit");
+      const { scratch, github, runner, ended } = testComputer("commit");
 
       await runner.handlers["coding.start"]({ ...START, starting_ref: "nope" });
       await until(() => ended.length === 1);

@@ -1,6 +1,5 @@
 """Subagent types and each type's manifest: the tools it gets and, for every tool it lacks, the
-reason (docs/specs/2026-11-01-subagents.md). Every tool of the catalog is in exactly one group of
-every manifest."""
+reason (docs/specs/2026-11-01-subagents.md)."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -27,8 +26,8 @@ from atlas.tools.toolsets import (
 type SubagentType = Literal[
     "executor", "knowledgeWork", "computerUse", "userComputerUse", "watchVideo", "videoReview"
 ]
-# The types Atlas's background work runs as, started for the Coordinator, never by a model's
-# `Task` (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md).
+# Started for the Coordinator, never by a model's `Task`
+# (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md).
 type BackgroundType = Literal["routineRun", "openItemCheck", "brief", "financial"]
 BACKGROUND_TYPES: tuple[BackgroundType, ...] = ("routineRun", "openItemCheck", "brief", "financial")
 SUBAGENT_TYPES: tuple[SubagentType, ...] = (
@@ -39,22 +38,15 @@ SUBAGENT_TYPES: tuple[SubagentType, ...] = (
     "watchVideo",
     "videoReview",
 )
-# The types whose work is on the cloud computer's screen: a hand-off to one is Atlas on its
-# computer, as the Status line says, and the desktop's chat follows
-# it (`scripts/gen_contracts.py` sends it as `SCREEN_STEPS.helpers`).
 ON_THE_CLOUD_COMPUTER: frozenset[SubagentType] = frozenset({"computerUse"})
 
 
 def _work_tools(cloud_computer: bool) -> str:
-    """The work tools an executor or knowledgeWork has on this profile."""
     shell = "the cloud computer's shell and files, " if cloud_computer else ""
     return f"{shell}web search, the user's connected apps and Atlas's research sources"
 
 
 def _executor(cloud_computer: bool, browser: bool) -> str:
-    """The executor, saying only what it has on this profile, and where the work it lacks
-    the tools for goes: browser work to computerUse wherever Atlas browses, desktop work too on a
-    cloud computer."""
     browser_work = (
         ", and browser and desktop work to computerUse"
         if cloud_computer
@@ -79,8 +71,6 @@ def _executor(cloud_computer: bool, browser: bool) -> str:
 
 
 def _knowledge_work(cloud_computer: bool) -> str:
-    """knowledgeWork, the one type with skills and the document tools, with what it has on this
-    profile."""
     return (
         "A background Subagent for office deliverables: decks, spreadsheets, documents, Notion "
         "pages, emails, Slack messages and reports. It makes PowerPoint, Word, Excel, PDF, CSV and "
@@ -101,9 +91,7 @@ def _knowledge_work(cloud_computer: bool) -> str:
     )
 
 
-# The types the model may start, each with what the main agent is told it is for (`Task`'s
-# descriptions, docs/specs/2026-11-01-subagents.md), as a profile with a cloud computer
-# reads them; `offered_in` says each as this profile has it.
+# Each type's purpose as `Task` describes it (docs/specs/2026-11-01-subagents.md).
 OFFERED_TYPES: dict[SubagentType, str] = {
     "executor": _executor(cloud_computer=True, browser=True),
     "knowledgeWork": _knowledge_work(cloud_computer=True),
@@ -159,22 +147,17 @@ OFFERED_TYPES: dict[SubagentType, str] = {
         "asked for, tell the user what you need from the user's computer instead."
     ),
 }
-# The types that take a video, and the most an attachment of any type may be: one call carries
-# them whole (Gemini's inline data).
 VIDEO_TYPES = frozenset({"watchVideo", "videoReview"})
 MOST_ATTACHED_BYTES = 20_000_000
-# The arguments' key the tool hands delegation the attachments under, read and checked.
 MEDIA = "_media"
-# The types offered only in the user's own chat, where they are there to confirm what it does:
-# never a routine, a round, a Wake-up or an Open item's check (docs/specs/2026-11-01-subagents.md).
+# Offered only in the user's own chat (docs/specs/2026-11-01-subagents.md).
 ONLY_IN_CHAT: frozenset[SubagentType] = frozenset({"userComputerUse"})
 
 
 def offered_in(toolset: str) -> dict[SubagentType, str]:
     """The types a run of `toolset` may start, with what each is for: those `ONLY_IN_CHAT` in the
-    user's chat alone, the video types only once their model has its key, and computerUse only
-    while the profile has a browser for it to drive (its cloud computer's, or Atlas's Chrome).
-    The executor and knowledgeWork say only what they have on this profile."""
+    user's chat alone, the video types only once their model has its key, and computerUse only while
+    the profile has a browser for it to drive (its cloud computer's, or Atlas's Chrome)."""
     videos, computer, browser = watches_videos(), has_cloud_computer(), has_browser()
     said: dict[SubagentType, str] = {
         **OFFERED_TYPES,
@@ -208,9 +191,8 @@ class Manifest:
         return next((each.reason for each in self.withheld if tool in each.tools), None)
 
 
-# The catalog in groups by what the tools are for; a manifest gives or withholds whole groups.
-# Handing the user the screen is talking to them: computerUse can't talk to the user
-# or hand off the screen (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md).
+# computerUse can't talk to the user or hand off the screen
+# (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md).
 _TALKS_TO_THE_USER = frozenset(
     {
         *TALKS_IN_CHAT,
@@ -299,7 +281,6 @@ _PRIVATE_MESSAGES = frozenset(
         "ListChangedComputerDocuments",
     }
 )
-# Not CopyToCloudComputer, which changes nothing there and copies a chat's or Atlas's file too.
 _USER_COMPUTER_CHANGES = frozenset(
     {
         "OpenMacFile",
@@ -311,8 +292,6 @@ _USER_COMPUTER_CHANGES = frozenset(
         "DraftMacMail",
     }
 )
-# Canvases stay knowledgeWork's: Atlas's WriteCanvas says to load the canvas skill first, and
-# only knowledgeWork carries skills.
 _DOCUMENTS = frozenset(
     {
         *("WriteDocument", "CheckDocument"),
@@ -321,17 +300,14 @@ _DOCUMENTS = frozenset(
     }
 )
 _SEALED = frozenset({"SubmitFinancialFindings", "SearchFinancialFindings", "ReadRolodexUpload"})
-# What computerUse keeps beside its browser: the cloud computer's files and shell.
 _COMPUTER_FILES = frozenset(
     {
         *("Read", "SearchFiles", "WriteFile", "EditFile", "Shell", "AwaitShell"),
         "SearchPublishedFiles",
     }
 )
-# An executor's work, every tool by name: the reads, research, files, shell and the ordinary
-# edits a user's request covers. executor and knowledgeWork get these; a registered tool in no
-# group reaches no Subagent and fails tests/tools/test_subagent_manifests.py. Why a list by name,
-# not a fact on each tool's register: docs/adr/2026-11-14-tools-are-found-by-folder.md.
+# A list by name, not a fact on each tool's register
+# (docs/adr/2026-11-14-tools-are-found-by-folder.md).
 _WORK = frozenset(
     {
         *("AppendNotionPage", "AwaitShell", "CallDynamicTool", "CheckCampaignMailbox"),
@@ -456,10 +432,6 @@ _NO_TOOLS = (
 
 
 def _common() -> tuple[tuple[str, frozenset[str]], ...]:
-    """The groups the working types (executor, knowledgeWork, computerUse, userComputerUse) all
-    withhold, in order: the first that names a tool gives its reason. The recordings are the
-    tools' own declarations (`browser_state.on_the_screen`), asked once the tools have
-    registered."""
     return (
         (_ONLY_THE_PARENT_TALKS, _TALKS_TO_THE_USER),
         (
@@ -483,9 +455,6 @@ def _common() -> tuple[tuple[str, frozenset[str]], ...]:
 
 
 def _browser() -> frozenset[str]:
-    """The browser and the screen a computerUse Subagent drives: every tool that works the cloud
-    computer's screen (`browser_state.on_the_screen`) but its recordings, the user's sign-ins and
-    handing the user the screen."""
     on_it = on_the_screen("page input", "browser", "desktop", "screenshot")
     return on_it - USERS_SIGN_INS - _TALKS_TO_THE_USER
 
@@ -550,9 +519,6 @@ def manifests(catalog: frozenset[str]) -> dict[SubagentType | BackgroundType, Ma
     }
 
 
-# What a readonly Subagent still lacks of the tools that change nothing outside Atlas: a draft
-# in the user's mailbox, a file handed on, a file written, patched, copied, exported or
-# deleted, and a picture made.
 _LEAVES_SOMETHING = frozenset(
     {
         *("SaveEmailDraft", "PublishFile"),
@@ -561,9 +527,6 @@ _LEAVES_SOMETHING = frozenset(
     }
 )
 _READONLY = "A readonly Subagent changes nothing; the main agent makes any change itself."
-# What a readonly Subagent keeps though it could change something, told in its prompt to modify
-# nothing: its commands look (on the user's
-# Mac only ever, in its sealed box), and Auto Review still checks each on the cloud computer.
 _READONLY_KEEPS = frozenset({"Shell", "AwaitShell"})
 
 
@@ -580,7 +543,6 @@ def readonly_manifest(manifest: Manifest, changes: Callable[[str], bool]) -> Man
 def _manifest(
     catalog: frozenset[str], gives: frozenset[str], *groups: tuple[str, frozenset[str]]
 ) -> Manifest:
-    """`gives` of `catalog`, and the rest withheld by the first group that names it."""
     gives, placed, withheld = gives & catalog, gives & catalog, list[Withheld]()
     for reason, tools in groups:
         if lacked := (tools & catalog) - placed:

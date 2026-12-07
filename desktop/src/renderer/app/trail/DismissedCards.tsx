@@ -15,6 +15,7 @@ import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { shortWhenOf } from "../../lib/time";
+import { useMinute } from "../../lib/use-now";
 import { useApprovals } from "../../store/approvals";
 
 export function DismissedCards() {
@@ -36,6 +37,7 @@ export function DismissedCards() {
 const NOT_BROUGHT_BACK = "Atlas couldn't bring it back.";
 
 function DismissedRow({ card }: { card: DismissedCard }) {
+  const now = useMinute();
   const engine = useEngine();
   const queries = useQueryClient();
   const approvals = useApprovals();
@@ -56,7 +58,6 @@ function DismissedRow({ card }: { card: DismissedCard }) {
             setProblem(NOT_BROUGHT_BACK);
             return;
           }
-          // Its work was stopped, so nothing comes back to show until Atlas has looked again.
           if (brought === "check")
             toast(
               `Atlas is looking at “${card.heading}” again. You'll get a fresh card if it still needs you.`,
@@ -81,7 +82,7 @@ function DismissedRow({ card }: { card: DismissedCard }) {
         />
         <span className="min-w-0 flex-1 truncate text-ink">{card.heading}</span>
         <span className="flex-none text-meta text-ink-3 tabular-nums">
-          {shortWhenOf(card.dismissed_at * 1000)}
+          {shortWhenOf(card.dismissed_at * 1000, now)}
         </span>
         <Button size="sm" variant="quiet" disabled={busy} onClick={() => void bringBack()}>
           Bring back

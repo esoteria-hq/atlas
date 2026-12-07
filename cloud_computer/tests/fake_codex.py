@@ -1,28 +1,11 @@
 #!/usr/bin/env python3
-"""A stand-in for Codex: `codex app-server [-c KEY=VALUE]…`, JSON-RPC lines on standard
-input and output as Codex's app server speaks them (initialize, account/login/start, thread/start,
-thread/resume, turn/start, turn/interrupt; turn/started, item/completed, turn/completed, error),
-and `codex login --device-auth`.
-
-It signs in as Codex's app server does: with the sign-in kept in `$CODEX_HOME/auth.json` when the
-credential store is `file`, else an API key its client signs it in with (`account/login/start`);
-a key in its environment is never read; a thread started before that sign-in completed fails, as
-Codex's does. A key holding "refused" gets OpenAI's 401 on every call:
-it says it is reconnecting, again and again, for a minute, before the turn fails. Otherwise each
-turn commits a file in its working folder with the message's first line as the commit's subject
-and ends with a final message saying how it signed in, whether a brief came as developer
-instructions, the thread it started or took up again, the skills in `$CODEX_HOME/skills/atlas`,
-the OpenAI address it was given, whether the repository holds an AGENTS.md, its model, how many
-images the message showed and whether it was steered. A message holding SLOW starts a long command
-instead: a turn told meanwhile joins it (the turn then commits that message's words), and
-`turn/interrupt` stops it, the thread kept. A message holding CRASH starts a long command and the
-app server dies mid-turn once the file `$HOME/fake-crash` appears, saying nothing more. Threads
-are kept in `CODEX_HOME`, as Codex keeps its own, so resuming one it never started fails, and each
-thread it opens copies its environment to `CODEX_HOME/shell_snapshots`, as Codex 0.167.0 does.
-
-The device sign-in prints the address to open and a one-time code, then waits until the file
-`$CODEX_HOME/fake-device-approved` appears (the user entered the code), keeps a sign-in in
-`auth.json` and says so.
+"""A stand-in for Codex: `codex app-server`, JSON-RPC lines as Codex's app server speaks them, and
+`codex login --device-auth`. A key holding "refused" gets OpenAI's 401 for a minute; a message
+holding SLOW starts a long command a later turn joins, CRASH dies mid-turn once `$HOME/fake-crash`
+appears, and with `$HOME/fake-dies-at-once` the app server exits before it answers anything; the
+device sign-in waits for `$CODEX_HOME/fake-device-approved`. As Codex's app server
+does, it never reads a key from its environment, fails a thread started before its sign-in
+completed, and fails resuming a thread it never started.
 """
 
 from __future__ import annotations
@@ -158,7 +141,6 @@ class Server:
         self.completed(turn, "completed")
 
     def slow(self, turn: str) -> tuple[str, dict[str, Any] | None]:
-        """A long command, until a turn told meanwhile joins it or an interrupt stops it."""
         started = {"type": "commandExecution", "id": f"c{turn}", "command": "sleep 600"}
         say({"method": "item/started", "params": {"item": {**started, "status": "inProgress"}}})
         deadline = time.monotonic() + 600
@@ -184,7 +166,6 @@ class Server:
         return "waited", None
 
     def refuse(self, turn: str, words: str) -> None:
-        """OpenAI's 401 on every call, retried for a minute as Codex reconnects."""
         message = f"unexpected status 401 Unauthorized: {words}"
         for attempt in range(1, 300):
             error = {"message": f"Reconnecting... {attempt % 5 + 1}/5 ({message})"}
@@ -201,8 +182,7 @@ class Server:
 
 
 def snapshot(home: Path, thread: str) -> None:
-    """Its environment copied to `$CODEX_HOME/shell_snapshots`, as Codex's shell snapshot does
-    for each thread."""
+    """Its environment copied to `$CODEX_HOME/shell_snapshots`, as Codex does for each thread."""
     folder = home / "shell_snapshots"
     folder.mkdir(exist_ok=True)
     exported = "".join(
@@ -212,7 +192,6 @@ def snapshot(home: Path, thread: str) -> None:
 
 
 def crash(turn: str) -> None:
-    """A long command, until the app server dies mid-turn."""
     started = {"type": "commandExecution", "id": f"c{turn}", "command": "sleep 600"}
     say({"method": "item/started", "params": {"item": {**started, "status": "inProgress"}}})
     while not (Path(os.environ["HOME"]) / "fake-crash").exists():
@@ -225,7 +204,6 @@ def words(given: list[dict[str, Any]]) -> str:
 
 
 def commit(server: Server, subject: str) -> None:
-    """One command that commits a file, as Codex reports it."""
     turn = server.turns
     command = f"echo {turn} >> work.txt && git add work.txt && git commit -qm '{subject}'"
     started = {"id": f"item_{turn}a", "type": "commandExecution", "command": command}
@@ -255,6 +233,8 @@ def main() -> int:
     if arguments[:2] == ["login", "--device-auth"]:
         return device_sign_in(home)
     assert arguments[0] == "app-server", arguments
+    if (Path(os.environ["HOME"]) / "fake-dies-at-once").exists():
+        return 1
     settings = dict(
         arguments[at + 1].split("=", 1) for at, flag in enumerate(arguments) if flag == "-c"
     )

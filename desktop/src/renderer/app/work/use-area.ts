@@ -1,7 +1,7 @@
-// One area's share of what the window already reads (FIX-SPEC-R6 S4): its needs, its acts, its
-// routine suggestions, its apps, its starters and its money. `areaView` is the pure part, for the
-// tests; `useArea` and `useAreas` (the Work page's four) feed it the queries the app already has.
-// `useAreaNeeds` reads only the needs, for the rail's counts and pause marks.
+// One area's share of what the window already reads: its needs, its acts, its routine suggestions,
+// its apps, its starters and its money. `areaView` is the pure part, for the tests; `useArea` and
+// `useAreas` (the Work page's four) feed it the queries the app already has. `useAreaNeeds` reads
+// only the needs, for the rail's counts and pause marks.
 import type { FinancialSummary, SkillView } from "../../../contract/generated";
 import { type Connector, useConnectors } from "../../api/connectors";
 import { useAreaFinancial } from "../../api/financial";
@@ -9,6 +9,7 @@ import { type Need, useNeeds } from "../../api/needs";
 import { type RoutineSuggestion, useRoutineSuggestions } from "../../api/routines";
 import { type TrailRecord, useTrail } from "../../api/trail";
 import { useSkills } from "../../api/skills";
+import { useNow } from "../../lib/use-now";
 import { areaOfAct, areaOfConnector, areaOfSuggestion, needsIn } from "./area-of";
 import { type AreaMoney, areaMoney } from "./area-money";
 import { useEveryAreaStarts } from "./area-starts";
@@ -23,14 +24,13 @@ import {
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** The most need rows an area page shows (R159); its board leaves those out. */
+/** The most need rows an area page shows; its board leaves those out. */
 export const MOST_NEEDS = 2;
 
 export interface AreaView {
   needs: Need[];
   /** What Atlas is stopped on here (Now, not held). */
   stopped: Need[];
-  /** What is here ready for the user's yes. */
   ready: Need[];
   /** This area's acts on the Trail's first page, newest first. */
   acts: TrailRecord[];
@@ -52,14 +52,14 @@ export interface AreaReads {
   startsOf?: (id: AreaId) => readonly Starter[];
   /** The area's own money (`financial.summary { area }`). */
   summary: FinancialSummary | null | undefined;
-  now?: number;
+  now: number;
 }
 
 export function areaView(id: AreaId, reads: AreaReads): AreaView {
   const area = areaById(id);
   const needs = needsIn(id, reads.needs);
   const acts = reads.acts.filter((record) => areaOfAct(record) === id);
-  const since = (reads.now ?? Date.now()) - WEEK_MS;
+  const since = reads.now - WEEK_MS;
   const mine = reads.connectors.filter((c) => areaOfConnector(c) === id);
   return {
     needs,
@@ -78,17 +78,19 @@ export function areaView(id: AreaId, reads: AreaReads): AreaView {
 }
 
 /** Every area's reads but money: the needs, the Trail's first page, the routine suggestions, the
- * connectors and the skills (`skill.list`, S6). `counted` once the needs and the Trail's first
+ * connectors and the skills (`skill.list`). `counted` once the needs and the Trail's first
  * page are read, so a count drawn from them is true. */
 function useAreaReads(): { reads: Omit<AreaReads, "summary">; counted: boolean } {
-  const { items, loaded } = useNeeds();
+  const { items, bothListsRead } = useNeeds();
   const connectors = useConnectors().data?.connectors ?? [];
   const trail = useTrail();
   const suggestions = useRoutineSuggestions().data ?? [];
   const skills = useSkills().data ?? [];
   const startsOf = useEveryAreaStarts(AREAS);
+  const now = useNow(60_000);
   return {
     reads: {
+      now,
       startsOf: (id) => {
         const area = areaById(id);
         return area ? startsOf(area).starters : [];
@@ -99,7 +101,7 @@ function useAreaReads(): { reads: Omit<AreaReads, "summary">; counted: boolean }
       suggestions,
       skills,
     },
-    counted: loaded && !trail.isPending,
+    counted: bothListsRead && !trail.isPending,
   };
 }
 
@@ -120,6 +122,6 @@ export function useAreas(ids: readonly AreaId[]): { views: AreaView[]; counted: 
 /** What needs the user in each area, by the area page's own rule, from the needs alone (the
  * rail): nothing until the needs are read. */
 export function useAreaNeeds(): (id: AreaId) => Need[] {
-  const { items, loaded } = useNeeds();
-  return (id) => (loaded ? needsIn(id, items) : []);
+  const { items, bothListsRead } = useNeeds();
+  return (id) => (bothListsRead ? needsIn(id, items) : []);
 }

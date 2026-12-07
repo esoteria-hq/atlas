@@ -21,8 +21,6 @@ def chat(body: Json) -> bool:
 
 
 def handed_over(fake_openai: FakeOpenAI, asked: str, *steps: tuple[str, Json] | str) -> None:
-    """The chat, asked `asked`, hands it to a computerUse Subagent it doesn't wait for, whose
-    model steps are `steps`: a call (`call-<n>`, numbered among the calls) or words."""
     start = {"subagent_type": "computerUse", "description": "The page", "prompt": asked}
     fake_openai.reply(ToolCall("Task", start), when=chat)
     fake_openai.reply("On it in the browser.", when=chat)
@@ -38,7 +36,6 @@ def handed_over(fake_openai: FakeOpenAI, asked: str, *steps: tuple[str, Json] | 
 
 
 def stopped_running(rpc: Rpc) -> Json:
-    """The Subagent's task once it stops running: finished, or paused by a guardrail."""
     deadline = time.monotonic() + HANG_GUARD
     while True:
         [child] = [task for task in rpc.call("task.list")["tasks"] if task["parent_id"]]
@@ -51,8 +48,6 @@ def stopped_running(rpc: Rpc) -> Json:
 def browsed(
     fake_openai: FakeOpenAI, rpc: Rpc, asked: str, *calls: tuple[str, Json], then: str = "Done."
 ) -> Json:
-    """The rep asks `asked` and the chat's computerUse Subagent makes `calls`, then says `then`:
-    its task once it stops running."""
     handed_over(fake_openai, asked, *calls, then)
     rpc.submit(rpc.call("session.create")["session_id"], asked)
     return stopped_running(rpc)
@@ -240,7 +235,6 @@ def test_browser_stagnation_counts_survive_an_execution_quantum(
     rpc.submit(rpc.call("session.create")["session_id"], asked)
     task = stopped_running(rpc)
 
-    # Its run yielded at the quantum and carried on from its checkpoint.
     assert task["checkpoint_generation"] == 1
     assert "the catalog remains unchanged" in task["checkpoint"]
     assert len([r for r in fake_cloud_computer.requests if r.path == "/browser/scroll"]) == 5

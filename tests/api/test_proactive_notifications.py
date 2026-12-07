@@ -19,8 +19,6 @@ from tests.waits import HANG_GUARD
 
 @pytest.fixture(autouse=True)
 def nobody_asked(fake_openai: FakeOpenAI) -> None:
-    """Auto Review holds each invitation and comment here on its card, which these tests read
-    (`test_ws_sends_now.py`: one the user asked for goes after review)."""
     hold_what_reaches_people(fake_openai)
 
 
@@ -212,7 +210,6 @@ def comment(account: str, words: str) -> ToolCall:
 
 
 def reviewing(rpc: Rpc, owner: str | None = None) -> tuple[Json, Json]:
-    """The card once its work waits on a pending review, and that review card."""
     deadline = time.monotonic() + HANG_GUARD
     while True:
         drafts = rpc.call("approval.list")["cards"]

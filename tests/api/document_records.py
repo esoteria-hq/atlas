@@ -1,6 +1,4 @@
-"""What Atlas wrote, recorded for the Documents tests the way the engine records it: a piece of work
-in a session of its own, a file it published (sent to the user, unless a test says it was a draft
-on the way), a routine's run, and a brief edition with the reads its run made."""
+"""What Atlas wrote, recorded for the Documents tests the way the engine records it."""
 
 import hashlib
 import json
@@ -8,7 +6,7 @@ import uuid
 from contextlib import closing
 from datetime import datetime
 
-from atlas.store import canvases, published_files, routines, sessions, tasks
+from atlas.store import brief_titles, canvases, published_files, routines, sessions, tasks
 from atlas.store.db import connect, transaction
 from atlas.store.sessions import Source
 
@@ -161,12 +159,16 @@ def brief(
     starts_at: str | None = None,
     reads: tuple[tuple[str, object, bool], ...] = (),
     title: str | None = None,
+    meeting_title: str | None = None,
     body: str = "Words",
 ) -> str:
     """A written brief edition whose run made `reads` (tool, answer, finished), in order; its id.
-    Its title is `title`, else its kind and day."""
+    Its title is `title`, else its kind and `meeting_title`'s, else its kind and day."""
     task = work("event", "Write the brief", at)
     identity = uuid.uuid4().hex
+    titled = (
+        f"{kind} {for_date}" if meeting_title is None else brief_titles.title(kind, meeting_title)
+    )
     with closing(connect()) as database:
         for number, (tool, answer, finished) in enumerate(reads):
             call = f"call-{number}"
@@ -176,15 +178,16 @@ def brief(
         with transaction(database):
             database.execute(
                 "INSERT INTO briefs(id,kind,occurrence,meeting_id,starts_at,for_date,title,"
-                "created_at,task_id,skill_id,skill_version,body) "
-                "VALUES(?,?,?,NULL,?,?,?,?,?,'s','1',?)",
+                "meeting_title,created_at,task_id,skill_id,skill_version,body) "
+                "VALUES(?,?,?,NULL,?,?,?,?,?,?,'s','1',?)",
                 (
                     identity,
                     kind,
                     identity,
                     starts_at,
                     for_date,
-                    title or f"{kind} {for_date}",
+                    title or titled,
+                    meeting_title,
                     at.timestamp(),
                     task.id,
                     body,

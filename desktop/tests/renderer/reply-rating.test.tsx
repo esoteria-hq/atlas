@@ -1,6 +1,4 @@
-// The rep's thumbs on Atlas's answers, on the Session page: Good answer and Bad answer under a
-// finished answer, pressed as the engine keeps them, taken off with a second press, and taken back
-// when the engine refuses.
+// The user's thumbs on Atlas's answers, on the Session page.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { RpcMethods } from "../../src/contract/generated";
@@ -10,13 +8,11 @@ import { engineDoes, openFromRail, openSessionPage, said, sessionLog } from "./o
 const thumb = (name: "Good answer" | "Bad answer") =>
   within(sessionLog()).getByRole("button", { name });
 
-/** Every rating the desktop sent, in order. */
 const ratings = (engine: FakeEngine) =>
   engine.requests.flatMap((request) =>
     request.method === "reply.rate" ? [request.params as RpcMethods["reply.rate"]["params"]] : [],
   );
 
-/** The rep asks about Acme on a fresh session and Atlas answers. */
 async function answered(engine: FakeEngine) {
   const page = await openSessionPage(engine);
   await page.user.type(page.messageBox(), "How is Acme doing?{Enter}");

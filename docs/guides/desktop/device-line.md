@@ -217,7 +217,12 @@ line and failed check on its head commit (a check run's failure, time-out or fai
 commit status's failure or error), each with GitHub's own id (a check's: its name and that commit)
 and time (`at`, ISO 8601: written, submitted, or a check's completed or else started; null when
 GitHub gave none), oldest first, every word and link without sign-ins (`withoutSignIns`); a job it doesn't have, or one
-with no pull request, is `not_found`, and gh failing is `failed`, so the engine asks later. Stop (taken with Commands off), a day's time limit and quitting
+with no pull request, is `not_found`, and gh failing is `failed`, so the engine asks later.
+`coding.artifact` (Linux alone, whose window has no Files) answers as `files.read` does for a
+screenshot or recording a job saved in its repository's `atlas-artifacts/`, which the website's
+`mac_file.read` asks of the computer a Linux job ran on, and for nothing else: no link followed,
+only a plain file (a named pipe refused at once), none bigger than a job's status names (25 MB
+for a screenshot, 15 MB for a recording), its SHA-256 worked out once (`saved-files.ts`). Stop (taken with Commands off), a day's time limit and quitting
 end its process group and any process it left working in its folder or its temporary folder
 (`strays.ts`); a follow-up
 told as a turn ends takes one more turn before the job ends, and one told while it is being
@@ -435,25 +440,25 @@ accounts are `connection.list`'s, read over Compose's connection when it opens a
 `connections.changed`, none known until it answers or after a read fails (`UNREAD`), when a page
 that isn't mail goes only if its address names no workspace or account. A mail page (`MAIL_PAGES`:
 Gmail, Outlook on the web but for `/calendar`) is dropped unless its title or address names one of
-the user's accounts on that app and no other address (ESO-240), so a mailbox that doesn't say which
+the user's accounts on that app and no other address, so a mailbox that doesn't say which
 account it is never leaves. A mail app's window is held to the same rule against the user's Google
 and Microsoft accounts: a Mac mail app by its bundle id, or by its name when the helper knows no
 bundle id, since a Mac app has no address (`MAIL_APPS`: Apple Mail, Outlook for Mac, Superhuman,
 Mimestream, Spark and Spark Classic, Airmail, HEY, Canary Mail and Thunderbird), and a mail site
-that is no app Atlas connects by its host (`MAIL_SITES`: `mail.superhuman.com`, `app.hey.com`)
-(ESO-567, ESO-572). A new mail app is one entry in either list. In Apple Mail and Outlook for Mac
+that is no app Atlas connects by its host (`MAIL_SITES`: `mail.superhuman.com`, `app.hey.com`).
+A new mail app is one entry in either list. In Apple Mail and Outlook for Mac
 only a mailbox window's title names the account (`Inbox – <address>` with an en or em dash, Apple
 Mail's counts after it, or `Inbox • <address>`, the mailbox's name holding no colon): a message
 opened in its own window is titled by its subject, so it stays on the Mac whatever address the
 subject names, unless the subject has a mailbox title's very shape (`Invoice – <address>`), which
-the title alone can't tell apart (ESO-571). Apple Mail titles a mailbox by
+the title alone can't tell apart. Apple Mail titles a mailbox by
 its account's description, `Google` or `iCloud` unless the user named it by its address, so
 most of its windows name no address and stay on the Mac, a connected account's included: that is
 the rule leaning to keeping, not a lost Glance. Any other page of an app goes unless its address
-names a workspace or account the user didn't connect on that app (decision B; ESO-580): Slack's
+names a workspace or account the user didn't connect on that app: Slack's
 team id (`app.slack.com/client/T…`) or workspace host against the connection's `workspace` id or
-address, HubSpot's portal id (the path's second part) against its `crm_account` id (`PAGE_SIGNS`;
-ESO-566), a Linear page's workspace key (`linear.app/<key>/…`; ESO-568) against its `workspace`
+address, HubSpot's portal id (the path's second part) against its `crm_account` id (`PAGE_SIGNS`),
+a Linear page's workspace key (`linear.app/<key>/…`) against its `workspace`
 address, and an address in Google's `authuser=` or `/u/<address>/` or Microsoft's `login_hint=`
 (`ACCOUNT_PARAMS`) against the connected addresses. An address in its title never counts; a page
 with no sign (GitHub's, Notion's, Google Calendar's) goes, as does a page of an app the user

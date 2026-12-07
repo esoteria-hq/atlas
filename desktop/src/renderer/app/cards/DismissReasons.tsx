@@ -1,10 +1,4 @@
-// The reasons a dismissed card of Atlas's own work asks for in its place, for a few seconds (ESO-156):
-// one tap each, kept beside the dismissal (`trail.dismiss_reason`) for what Atlas learns; Stop
-// bringing these is also a rule in the user's Preferences. Pressing none leaves the Dismiss as it
-// was. `ReasonPlace` is put around a card where Needs you and Home draw it (and work a notice
-// opened): while the store asks about that card it draws the reasons instead, and otherwise it
-// hands the card, or a card group, the place its Dismiss offers them in. A chat's cards are never
-// put in one, so they never ask.
+// The reasons a dismissed card of Atlas's own work asks for in its place, for a few seconds.
 import { useStore } from "@nanostores/react";
 import { createContext, type KeyboardEvent, type ReactNode, use } from "react";
 import type { ApprovalCard, CardDismissReason } from "../../../contract/generated";
@@ -27,7 +21,6 @@ import { type Decide, DecideContext } from "../approvals/ApprovalCardView";
 import { focusFree } from "../shell/keep-place";
 import { useCardRequest } from "./use-card-request";
 
-/** Each reason's words. */
 export const REASON_WORDS: Record<CardDismissReason, string> = {
   not_useful: "Not useful",
   already_handled: "Already handled",
@@ -48,18 +41,17 @@ const THANKS: Record<CardDismissReason, string> = {
   stop_bringing: "Got it. Atlas won't bring cards like this.",
 };
 
-/** Where the card inside was drawn, for its Dismiss to ask why there; null outside Needs you and
- * Home (a chat, a card opened on its own). */
+/**
+ * Where the card inside was drawn, for its Dismiss to ask why there; null outside Needs you and
+ * Home.
+ */
 export const ReasonPlaceContext = createContext<Place | null>(null);
 
 export function ReasonPlace({ place, children }: { place: Place; children: ReactNode }) {
   const asked = useStore($whyDismissed);
   const decide = use(DecideContext);
-  // A listed card whose Dismiss was refused is drawn as itself, its problem said, never asked about.
   const kept = place.list !== "needs" || !!place.need.leaving;
   if (asked && kept && asksAt(asked, place)) return <DismissReasons asked={asked} />;
-  // An approval card's Dismiss, pressed or spoken, goes through here: it asks why at the press,
-  // waiting or stuck. One card of a group asks in a place of its own beside the group, which stays.
   const offering: Decide = (cardId, decision, ...rest) => {
     const need = place.list === "needs" && place.need.from === "approval" ? place.need : null;
     const parts = need ? (need.group ?? [need.part]) : [];
@@ -83,7 +75,6 @@ export function ReasonPlace({ place, children }: { place: Place; children: React
   );
 }
 
-/** Whether a Dismiss of `card` takes it off: it waits, or its yes failed and it is stuck. */
 const dismissable = (card: ApprovalCard) => card.status === "pending" || !!card.stuck;
 
 function DismissReasons({ asked }: { asked: Asking }) {
@@ -99,7 +90,6 @@ function DismissReasons({ asked }: { asked: Asking }) {
     }, NOT_KEPT);
   const escape = (event: KeyboardEvent) => {
     if (event.key !== "Escape") return;
-    // The card it stands for is gone: Escape ends the row and closes nothing around it.
     event.stopPropagation();
     endWhy();
   };
@@ -109,12 +99,10 @@ function DismissReasons({ asked }: { asked: Asking }) {
       role="group"
       aria-label={label}
       className="flex flex-col gap-2"
-      // The Dismiss key that held focus went with its card: the reasons take it, by the rule.
       ref={(node) => {
         if (node && focusFree(node.closest("main")))
           node.querySelector<HTMLElement>("button")?.focus();
       }}
-      // Under the pointer the row waits, so a reason is never taken away mid-aim.
       onPointerEnter={() => holdWhy(true)}
       onPointerLeave={() => holdWhy(false)}
       onKeyDown={escape}

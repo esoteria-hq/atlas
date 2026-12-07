@@ -1,7 +1,5 @@
 """A held action through a custom connection the user named ("Company CRM") is held by that
-connection: while it needs reconnecting the user's yes is refused by its name, a yes its server
-turns back waits again with a Connect card for that connection in its chat, and only that
-connection's Reconnect settles the card."""
+connection."""
 
 import json
 from collections.abc import Iterator
@@ -162,7 +160,6 @@ def test_a_change_its_server_signs_atlas_out_of_asks_to_reconnect_it_and_settles
 
 
 def signed_out_and_back(rpc: Rpc, server: Server, fake_openai: FakeOpenAI) -> Json:
-    """A held change whose yes Company CRM's server signed Atlas out of, waiting again."""
     saved = connect(rpc)
     card = card_of(prepare_change(rpc, fake_openai, saved))
     server.business_status = 401

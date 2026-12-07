@@ -117,6 +117,8 @@ enabled?: false, focused?: true, selected?: true, frame?, actions?}`: `id` is wh
   (`ax_press`), using `WM_COMMAND`/`BN_CLICKED` for native Buttons so Invoke cannot focus the app;
   dragging a Button refuses with `input_failed`, since its mouse-down activates
   the app. Native handles are checked against the requested process before messages are sent.
+  A busy app gets up to 2 s after an EDIT write's own 500 ms send to answer its readback, and
+  2 s in all for a request's `WM_COMMAND` Button presses.
 - `app-scroll`: `amount` steps, each a tenth of the scroll area's visible size. The scroll area
   at the aim (or holding it) has its scroll bar moved (`ax`), else its page actions run, a page
   per 10 steps (`ax`), else a scroll wheel of 3 lines a step is posted (`events`).
@@ -174,8 +176,8 @@ On Windows (how it does each: "How Windows does it", below):
   threw or timed out where no other code says why. `accessibility_denied` and
   `screen_recording_denied` never happen: Windows asks for neither.
 
-Windows' commands were ported from old Atlas's helper (`.scratch/dictate/issues/10-windows-helper-dictate-commands.md`,
-`.scratch/compose/issues/12-windows.md`). There `insert-text` and `paste` also refuse with
+Windows' commands were ported from old Atlas's helper.
+There `insert-text` and `paste` also refuse with
 `elevated_window` when the front window runs as administrator, which drops whatever Atlas sends
 (old Atlas ADR-1419): the text then stays on the clipboard. Windows reports `click` points and
 `capture`'s `bounds` in physical pixels; main turns them into Electron's points.
@@ -466,8 +468,7 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   the helper.
 - `capture`, the URL: the `AXURL` of the first `AXWebArea` under the window, read through
   Accessibility so no Automation prompt appears (old Atlas asked each browser over AppleScript).
-  Measured in Arc; the other browsers are checked by hand
-  (`.scratch/compose/issues/14-live-on-a-real-mac.md`).
+  Measured in Arc; the other browsers are checked by hand.
 - `capture`, the selection: the focused element's `AXSelectedText`. A Chromium browser doesn't
   answer that for web content (old Atlas ADR-760), so in a supported browser, when it comes back
   empty and secure input is off, a ⌘C round trip: snapshot every pasteboard item and type, post
@@ -734,8 +735,8 @@ beside the persistent JSON-lines helper. These modes never accept JSON hotkey re
   keeps cloud speaker labels. It refuses audio whose rate is not 16 kHz.
 - `browser-url` (Windows): HTTPS address of the foreground browser, or empty; read through UI
   Automation without changing focus. Mac detection uses fixed, named-browser AppleScripts.
-- `passkey-create <keyPath>` (Mac): makes this computer's passkey for approving purchases
-  (`.scratch/approvals-auto-review/issues/11-purchases-need-a-passkey.md`), a CryptoKit P-256 key
+- `passkey-create <keyPath>` (Mac): makes this computer's passkey for approving purchases,
+  a CryptoKit P-256 key
   in the Secure Enclave whose every use needs Touch ID or the Mac's password
   (`.privateKeyUsage` + `.userPresence`), and writes the enclave's wrapped blob, useless on any
   other Mac, to `keyPath` (0600; its folder 0700). CryptoKit keeps no keychain item, so the

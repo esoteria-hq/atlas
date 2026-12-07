@@ -58,11 +58,9 @@ def save_cloud_computer(address: str, key: str) -> None:
 
 def set_up_atlas_chrome(port: int) -> str:
     """Give the profile Atlas's Chrome on this computer at `port`: its key in the profile's
-    credentials, made once and kept after; the key's SHA-256 in hex in Atlas's Chrome's folder
-    (`key.sha256`, the folder 0700) for its service; and config.yaml's `atlas_chrome:` line. What
-    said its Chrome couldn't start goes: the installer sets it up once its Chrome has started. The
-    address it returns. Running it again ends the same as once. ValueError for a port that isn't
-    one, before anything is written."""
+    credentials, made once and kept after, the key's SHA-256 for its service, and config.yaml's
+    `atlas_chrome:` line; the address it returns. ValueError for a port that isn't one, before
+    anything is written."""
     if not 0 < port < 65536:
         raise ValueError(f"{port} isn't a port, 1 to 65535.")
     key_file = paths.atlas_chrome_key()
@@ -79,7 +77,6 @@ def set_up_atlas_chrome(port: int) -> str:
 
 
 def _write_private(path: Path, text: str) -> None:
-    """`text` at `path`, readable by the profile's own user only (0600), replaced whole."""
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     staged = path.with_name(path.name + ".tmp")
     fd = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)

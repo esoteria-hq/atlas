@@ -16,8 +16,6 @@ ASKED = "Can you send the Q4 numbers for the board pack by Thursday? The board m
 
 
 def asleep_email(thread: str, *, at: float, scores: dict[str, float]) -> str:
-    """An email on `thread` with its words and a list's marks, left asleep by the Decision model
-    with `scores`, as `ambient_decision` keeps its verdict; its row."""
     version = uuid.uuid4().hex
     context: dict[str, object] = {
         "message": {

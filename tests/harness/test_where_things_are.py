@@ -14,10 +14,6 @@ from tests.harness.run_kinds import built, kind, own_tools
 
 STARTED = datetime(2026, 10, 31, 9, 30, tzinfo=UTC)
 HEADING = "# Where things are"
-# The runs read here, as the API starts them (trigger, toolset, surface, type): a card's discussion
-# reads the main instructions in a chat (the user's chat is told its folder in its <task> block,
-# tests/harness/test_chat_v2_prompt.py) and first discovery in an event; a routine's run and a
-# Wake-up read the chat's.
 RUNS: dict[str, tuple[Trigger, str, Surface | None, str | None]] = {
     "discussion": ("job", "discussion", "chat", None),
     "first_discovery": ("event", "first_discovery", None, None),
@@ -33,8 +29,6 @@ def prompt(
     task_folder: str | None = "chats/Acme renewal",
     without: Collection[str] = (),
 ) -> str:
-    """`run`'s prompt with every tool its kind has on a profile with a cloud computer (or none),
-    less `without`."""
     if cloud_computer and not has_cloud_computer():
         name_cloud_computer()
     trigger, toolset, surface, subagent_type = RUNS[run]
@@ -97,7 +91,6 @@ def test_a_job_or_event_works_at_the_top_of_the_home_folder() -> None:
     assert "This task works at the top of the home folder, ~/." in prompt(
         "first_discovery", task_folder="~"
     )
-    # A Wake-up reads the chat's prompt, which names its folder where Shell starts.
     assert "Shell starts at the top of the home folder, ~/ in /data/home" in prompt(
         "wake_up", task_folder="~"
     )

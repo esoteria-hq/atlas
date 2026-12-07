@@ -1,7 +1,4 @@
-// A meeting with many guests (issue 54): past six, its guests are one line, a few faces, the names
-// Atlas knows, "and N others" and the count, never the user, with See all opening everyone in a
-// side panel, grouped and searchable; on the meeting's page, in the Calendar and on an invite's
-// card. A small meeting still shows each guest.
+// A meeting with many guests.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -13,7 +10,6 @@ import { FakePeople } from "./fake-people";
 import { entryOf, pageOf } from "./fake-rolodex-pages";
 import { openMainWindow, railTo } from "./open-main-window";
 
-/** Friday Oct 9 2026, 9:30 am. */
 const NOW = new Date(2026, 9, 9, 9, 30);
 const at = (hour: number, minute = 0) => new Date(2026, 9, 9, hour, minute);
 
@@ -31,12 +27,9 @@ const MARCUS: Person = {
   company: "Globex",
   relationship: "client",
 };
-/** The user, as `rep.get` knows them. */
 const JORDAN = { name: "Jordan Avery", addresses: ["jordan@keel.com"] };
 const STRANGERS = Array.from({ length: 10 }, (_, i) => `guest${i + 1}@example.org`);
 
-/** A town hall: the user, ten guests Atlas knows only by address, and Marcus and Priya, organized
- * by Marcus. */
 const TOWN_HALL: Meeting = {
   id: "town-hall",
   title: "Partner town hall",
@@ -61,7 +54,6 @@ const SMALL: Meeting = {
   attendees: ["jordan@keel.com", "priya@acme.com", "guest1@example.org"],
 };
 
-/** The engine's Rolodex with Priya and Marcus, whose pages open by their address. */
 function rolodex() {
   const engine = new FakeEngine();
   for (const [person, slug] of [
@@ -91,7 +83,6 @@ const sources = (meetings: Meeting[]) => ({
   rep: async () => JORDAN,
 });
 
-/** Opens a meeting's page from the Calendar's day, as the user would. */
 async function openMeeting(meeting: Meeting) {
   const page = await openMainWindow({ engine: rolodex(), sources: sources([TOWN_HALL, SMALL]) });
   await railTo(page.user, "Calendar");
@@ -112,7 +103,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("a meeting with many guests", () => {
-  it("shows three rows, the people Atlas knows first, never the user, and the rest under one fold (R98)", async () => {
+  it("shows three rows, the people Atlas knows first, never the user, and the rest under one fold", async () => {
     await openMeeting(TOWN_HALL);
     const rows = await waitFor(() => {
       const found = within(guests()).getAllByRole("listitem");
@@ -184,7 +175,6 @@ describe("a meeting with many guests", () => {
       return found;
     });
     expect(within(faces).getByRole("button", { name: /Priya Shah/ })).toBeInTheDocument();
-    // Someone with no Rolodex page prints the address whole, as given (RULINGS-R5-VERDICT D5).
     expect(faces).toHaveTextContent("guest1@example.org");
     expect(within(faces).queryByRole("button", { name: "See all" })).not.toBeInTheDocument();
   });

@@ -1,8 +1,4 @@
-"""Chat runs commands that change the user's computer (`mac_shell`): each computer's
-Execution setting decides whether the user is asked (Ask every time, the default: the command's
-card, whose Always allow and Never change the setting), not asked (Always allow: Auto Review checks
-it as it runs) or refused (Never allow); the code floor refuses a deleting command in every mode;
-a background job is checked and stopped (.scratch/mac-run-and-change/issues/03)."""
+"""Chat runs commands that change the user's computer (`mac_shell`)."""
 
 import json
 import time
@@ -40,7 +36,6 @@ def waiting_card(rpc: Rpc) -> Json:
 
 
 def settled_result(rpc: Rpc) -> Json:
-    """What the command gave back, as its card keeps it once it ran."""
     deadline = time.monotonic() + HANG_GUARD
     while True:
         cards = rpc.call("approval.list", {"include_recent": True})["cards"]
@@ -88,7 +83,6 @@ def test_asking_every_time_shows_the_commands_card_and_allow_once_runs_it(
 def test_a_commands_card_names_the_computer_it_goes_to(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, platform: str, computer: str
 ) -> None:
-    # Every card said "your Mac" while a Mac app was the user's, wherever the command went.
     with mac_on_the_line(client, "mac_commands", device_id="pc-1", platform=platform):
         start_run(fake_openai, rpc, "RunComputerCommand", {"command": INSTALL})
         rpc.events_until_complete()
@@ -116,7 +110,6 @@ def test_a_command_on_a_pc_comes_back_naming_the_pc_as_the_computer_never_a_mac(
 def test_a_call_by_the_old_name_run_mac_command_still_runs_on_the_computer(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    # A past chat's call, or a model still using the name it was given, keeps working.
     with mac_on_the_line(client, "mac_commands", device_id="pc-1", platform="windows") as pc:
         rpc.call("mac_execution.set", {"device_id": "pc-1", "mode": "always"})
         start_run(fake_openai, rpc, "RunMacCommand", {"command": "hostname"})
@@ -180,7 +173,6 @@ def test_allow_once_on_a_blocked_command_runs_it_on_the_computer_it_was_blocked_
         fake_openai.reply("It waits for you.")
         rpc.submit(rpc.call("session.create")["session_id"], "Publish the package")
         card = waiting_card(rpc)
-        # The user then works on another computer, one set to Never allow, and allows the card.
         with mac_on_the_line(client, "mac_commands", device_id="pc-2", name="Work PC") as pc:
             rpc.call("mac_execution.set", {"device_id": "pc-2", "mode": "never"})
             fake_openai.reply("Published.")
@@ -205,7 +197,6 @@ def test_never_on_the_card_runs_nothing_and_never_allow_refuses_from_then_on(
         assert mode(rpc) == "never"
         cards = rpc.call("approval.list", {"include_recent": True})["cards"]
         [never] = [c for c in cards if c["id"] == card["id"]]
-        # Execution is in the Commands drawer, not Settings.
         assert never["problem"] == (
             "You chose Never allow for commands on that computer, so nothing ran, and none will"
             " until Execution is changed in the Commands drawer (Connectors, Add an app, the"

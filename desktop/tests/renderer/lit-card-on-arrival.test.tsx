@@ -1,9 +1,5 @@
-// R205 (WALK-B1, W1): at 840x560 a chat with an older single letter and a newer group of two
-// arrived at its top, the lit group a screen down, so nothing in view was lit and a spoken yes
-// could act on a card the user could not see. A chat now arrives with its lit card in view, its
-// heading and its main key both inside the window, nearest its newest turn; when the two cannot
-// fit, the newest turn wins. And a spoken verb acts only while the lit card's main key is in
-// view; else it is refused with the words the app already has, "This one needs a click.".
+// A chat arrives with its lit card in view, and a spoken verb acts only while that card's main key
+// shows.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -55,13 +51,8 @@ const letter = (id: string, to: string, minutesAgo: number): ApprovalCard => ({
   category: "answer",
 });
 
-/** The window's size, as the walk had it: 840x560. */
 const WINDOW = { width: 840, height: 560 };
 
-/** Where each part of the open case sits down the chat's content at 840x560 (px from its top), as
- * the walk measured the lit group (y 679 to 864 in a 560 px window) and the older letter above
- * it: `older` and `group` are each card's outer frame, `heading` and `key` the group's title and
- * its Send all 2, `olderKey` the older letter's Send. `end` is how far the page scrolls. */
 interface Layout {
   older: [number, number];
   olderKey: [number, number];
@@ -82,8 +73,6 @@ const OPEN_CASE: Layout = {
 const box = (top: number, bottom: number) =>
   ({ top, bottom, height: bottom - top, left: 0, right: 600, width: 600, x: 0, y: top }) as DOMRect;
 
-/** Lays the open case out as the window draws it at 840x560: `main` scrolls the page as one
- * (under 900 px), and each part's box is where it sits less how far the page is scrolled. */
 function layOut(layout: Layout) {
   const scrolled = new WeakMap<Element, number>();
   const top = (element: Element) => scrolled.get(element) ?? 0;
@@ -133,7 +122,6 @@ function layOut(layout: Layout) {
   });
 }
 
-/** Puts the page's scroll back as it was when the test began. */
 function undoLayout() {
   for (const name of ["scrollTop", "scrollHeight", "clientHeight"] as const)
     Reflect.deleteProperty(HTMLElement.prototype, name);
@@ -149,9 +137,6 @@ afterEach(() => {
   undoLayout();
 });
 
-/** The open case (seed-open-case.py's chat): an older single letter, then a newer group of two,
- * both waiting. The chat is left for Home, laid out at 840x560, and opened again from the rail,
- * as the walk opened it from the folded menu. */
 async function arriveAtOpenCase(layout: Layout = OPEN_CASE, via: "rail" | "palette" = "rail") {
   const engine = new FakeEngine();
   const page = await openMainWindow({ engine });
@@ -193,7 +178,6 @@ async function arriveAtOpenCase(layout: Layout = OPEN_CASE, via: "rail" | "palet
   return { ...page, engine, group, older };
 }
 
-/** Whether `element` shows whole inside the 560 px window. */
 const inWindow = (element: Element) => {
   const { top, bottom } = element.getBoundingClientRect();
   return top >= 0 && bottom <= WINDOW.height;
@@ -201,7 +185,7 @@ const inWindow = (element: Element) => {
 
 const pageScroll = () => (document.querySelector("main") as HTMLElement).scrollTop;
 
-describe("a chat arrives with its lit card in view (R205)", () => {
+describe("a chat arrives with its lit card in view", () => {
   it("at 840x560 the open case arrives with the lit group's heading and Send all 2 in the window", async () => {
     const { group } = await arriveAtOpenCase();
     await waitFor(() => expect(document.querySelector(".dotlight")?.contains(group)).toBe(true));
@@ -209,12 +193,9 @@ describe("a chat arrives with its lit card in view (R205)", () => {
     const sendAll = within(group).getByRole("button", { name: "Send all 2" });
     await waitFor(() => expect(inWindow(sendAll)).toBe(true));
     expect(inWindow(heading)).toBe(true);
-    // Nearest the newest turn: here the chat's end holds both, so it arrives at its end.
     expect(pageScroll()).toBe(OPEN_CASE.end);
   });
 
-  // Walk of PR #310 (verify run 2026-11-13-06-16-53-19): opened from ⌘K at 840x560, the chat
-  // stood at its top with the lit card a screen down, though the rail's way in placed it.
   it("at 840x560 a chat opened from ⌘K arrives with its lit card in the window too", async () => {
     const { group } = await arriveAtOpenCase(OPEN_CASE, "palette");
     await waitFor(() => expect(document.querySelector(".dotlight")?.contains(group)).toBe(true));
@@ -224,10 +205,8 @@ describe("a chat arrives with its lit card in view (R205)", () => {
   });
 
   it("stands nearest the newest turn that still holds the lit card's heading", () => {
-    // The lit card's heading 300 px down, its key at 460; the page could scroll to 900.
     const pane = { seen: 560, end: 900 };
     expect(arrivalTarget({ heading: 300, key: 460 }, pane, 8)).toBe(300 - 8);
-    // The end holds both: it arrives there.
     expect(arrivalTarget({ heading: 1000, key: 1200 }, pane, 8)).toBe(900);
   });
 
@@ -237,11 +216,10 @@ describe("a chat arrives with its lit card in view (R205)", () => {
   });
 });
 
-describe("a spoken verb acts only while the lit card's main key is in view (R205)", () => {
+describe("a spoken verb acts only while the lit card's main key is in view", () => {
   it("is refused for the older letter, lit with its Send out of view, and nothing is heard", async () => {
     const { say, older } = await arriveAtOpenCase();
     await waitFor(() => expect(pageScroll()).toBe(OPEN_CASE.end));
-    // A press on the older letter's words lights it; the page stays put, its Send above the top.
     fireEvent.pointerDown(within(older).getByText("Any thoughts on the proposal?"));
     await waitFor(() => expect(document.querySelector(".dotlight")?.contains(older)).toBe(true));
     const send = within(older).getByRole("button", { name: /^Send$/ });
@@ -266,11 +244,7 @@ describe("a spoken verb acts only while the lit card's main key is in view (R205
   });
 });
 
-// VERIFY-FIX-R205 2(a): the open case's lit thing is the group, which no spoken yes lands on (only a
-// click sends it). With no lit card, "send it" took the no-card path and went into the chat as the
-// user's own message. A verb said to a lit group is refused as a lit card's is, and never posted.
-describe("a spoken verb and a lit card group (R205)", () => {
-  /** Arrives at the open case, puts the page where `scrollTop` says, and says "send it". */
+describe("a spoken verb and a lit card group", () => {
   async function sayToGroup(scrollTop: number) {
     const { say, group, engine } = await arriveAtOpenCase();
     await waitFor(() => expect(pageScroll()).toBe(OPEN_CASE.end));
@@ -301,11 +275,7 @@ describe("a spoken verb and a lit card group (R205)", () => {
   });
 });
 
-// VERIFY-FIX-R205, side note: after the older letter had been lit and the chat was left and
-// opened again, a press on the letter's words no longer lit it until a reload. The letter was
-// still the voice layer's aim from before, so the press aimed at what was already aimed at and
-// changed nothing; the chat's newest thing kept the light.
-describe("a chat opened again, and a press on a card lit before (R189, R194)", () => {
+describe("a chat opened again, and a press on a card lit before", () => {
   it("lights the older letter again on a press on its words", async () => {
     const { user, older } = await arriveAtOpenCase();
     fireEvent.pointerDown(within(older).getByText("Any thoughts on the proposal?"));
@@ -318,7 +288,6 @@ describe("a chat opened again, and a press on a card lit before (R189, R194)", (
     const again = await screen.findByRole("region", {
       name: "Email to lee@hooli.com: Following up",
     });
-    // Opened again, the newest thing takes the light (R189).
     await waitFor(() => expect(document.querySelector(".dotlight")?.contains(group)).toBe(true));
 
     fireEvent.pointerDown(within(again).getByText("Any thoughts on the proposal?"));

@@ -2,6 +2,7 @@
 (`private_fill.preflight`) and paying at a recorded checkout with a one-time card
 (`checkout.pay`), all typed by the service itself."""
 
+import contextlib
 from collections.abc import Awaitable, Callable
 
 from browser_use.browser.events import ClickElementEvent
@@ -85,9 +86,6 @@ class PrivateInput:
             )
 
     def _marker(self, session: ReadySession, site: str) -> private_fill.MarkField:
-        """Marks a snapshot's numbered element on `session`'s page as `MARK_ELEMENT` does, while
-        the page is on `site`."""
-
         async def mark_element(ref: int, key: str, kind: str) -> str:
             node = await self._element(session, ref)
             return await call_on(
@@ -117,12 +115,12 @@ class PrivateInput:
         async def click() -> None:
             await self._dispatched(session, ClickElementEvent(node=button))
 
-        async def approach() -> None:
-            await glide_onto(session, button)
+        async def glide_if_you_can() -> None:
+            with contextlib.suppress(Exception):
+                await glide_onto(session, button)
 
         site = private_fill.page_origin(await page.get_url())
         if not site:
-            # With no site to hold it to, the card would be typed unchecked.
             return CheckoutOutcome(outcome="take_over", detail=checkout.UNCHECKED)
         paid = await checkout.pay(
             card,
@@ -132,7 +130,7 @@ class PrivateInput:
             hushed=session.held_fills.typing(page._target_id),  # pyright: ignore[reportPrivateUsage] - browser_use's page keeps its target id private
             click=click,
             give_up_after=self._give_up_after,
-            approach=approach,
+            approach=glide_if_you_can,
         )
         if paid.outcome == "take_over":
             return paid
@@ -144,7 +142,6 @@ class PrivateInput:
         jpeg: str | None = None
         try:
             async with within(self._give_up_after):
-                # The read hides what the private fill typed; a picture would show it plainly.
                 await self._check_capture()
                 jpeg = await page.screenshot(format="jpeg", quality=JPEG_QUALITY)
         except Exception:  # noqa: BLE001 - the page afterwards stands without a picture of it

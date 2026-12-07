@@ -1,6 +1,5 @@
-"""Each model reaches its own API: the client goes to that API's address with its key, and the
-transport asks Kimi and DeepSeek only for what their Responses APIs take (their efforts, no
-encrypted reasoning, no summaries), resends their reasoning text whole, and reads their errors."""
+"""Each model reaches its own API with its key, and the transport asks Kimi and DeepSeek only for
+what their Responses APIs take."""
 
 import re
 from contextlib import closing
@@ -47,6 +46,7 @@ def _request(
         effort,
         100,
         cache_scope="chat",
+        runs_own=False,
         reasoning_summary="auto" if summary else "none",
     )
 
@@ -337,7 +337,6 @@ async def test_deepseeks_reasoning_text_is_kept_in_the_calls_trace(fake_openai: 
 
 
 def _tool_turn(reasoning_model: str | None) -> list[Message]:
-    """A turn whose look-up was called by `reasoning_model` (None: no model's reasoning)."""
     called = Message(
         "assistant",
         "",
@@ -358,8 +357,7 @@ def _tool_turn(reasoning_model: str | None) -> list[Message]:
 async def test_deepseek_is_sent_a_placeholder_thought_before_calls_another_model_made(
     earlier: str | None, fake_openai: FakeOpenAI
 ) -> None:
-    # DeepSeek refuses calls without its reasoning text, and an empty one, with a 400
-    # (scripts/probe_model.py): a task begun on Luna would never finish on DeepSeek.
+    # DeepSeek refuses a call without its reasoning text, or with an empty one, with a 400.
     fake_openai.reply("1 December.")
     transport = OpenAITransport(fake_openai.client(), model=DEEPSEEK, profile="dana")
 
@@ -417,8 +415,7 @@ async def test_a_deepseek_call_costs_what_deepseek_charges_when_it_took_the_call
 async def test_deepseek_is_told_a_stable_anonymous_id_for_each_profile(
     fake_openai: FakeOpenAI,
 ) -> None:
-    # DeepSeek keeps each `user` id's prompt cache and scheduling apart
-    # (api-docs.deepseek.com/quick_start/rate_limit).
+    # DeepSeek keeps each `user` id's prompt cache and scheduling apart.
     for _ in range(3):
         fake_openai.reply("Acme.")
     for profile in ("dana", "dana", "sam"):
@@ -444,14 +441,13 @@ async def test_other_apis_are_told_no_user_id(model: str, fake_openai: FakeOpenA
 async def test_an_api_out_of_credit_says_so_plainly_is_not_retried_and_is_logged(
     fake_openai: FakeOpenAI, caplog: pytest.LogCaptureFixture
 ) -> None:
-    # DeepSeek's answer to an empty balance (api-docs.deepseek.com/quick_start/error_codes).
+    # DeepSeek's answer to an empty balance.
     fake_openai.fail(402, message="Insufficient Balance")
     transport = OpenAITransport(fake_openai.client(), model=DEEPSEEK, profile="dana")
 
     with pytest.raises(ModelError) as raised:
         await transport.reply(_request())
 
-    # The user isn't asked to top anything up: it's the server's account (developer, 2026-11-04).
     assert str(raised.value) == (
         "Atlas's AI service is out of credit. That's on our side, not something you did."
     )
@@ -463,7 +459,7 @@ async def test_an_api_out_of_credit_says_so_plainly_is_not_retried_and_is_logged
 async def test_deepseeks_maximum_context_length_error_is_a_context_overflow(
     fake_openai: FakeOpenAI,
 ) -> None:
-    # Its words, from scripts/probe_model.py on 2026-10-25.
+    # DeepSeek's own words, as scripts/probe_model.py read them.
     said = (
         "This model's maximum context length is 1048576 tokens. However, you requested 1380105 "
         "tokens (1380005 in the messages, 100 in the completion)."

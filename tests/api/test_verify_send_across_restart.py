@@ -1,7 +1,5 @@
 """The verify-atlas scenario of a chat's send an engine restart cuts off
-(`.claude/skills/verify-atlas/send_across_restart.py`): what the fixture keeps as the send lands
-brings the restarted engine the same Gmail, so its start-up look finds the send in Sent, and the
-wake that follows has its scripted reply."""
+(`.claude/skills/verify-atlas/send_across_restart.py`)."""
 
 import importlib.util
 import json
@@ -27,7 +25,6 @@ ADDRESS = "dana@verification.example"
 
 
 def _scenario() -> ModuleType:
-    """The scenario's module, its sibling `card_tour` importable as the fixture has it."""
     sys.path.insert(0, str(SKILL))
     try:
         specification = importlib.util.spec_from_file_location(
@@ -65,7 +62,6 @@ def test_a_send_cut_off_by_a_restart_is_found_in_sent_and_its_chat_is_told(
         held.wait_reached()
     assert (tmp_path / scenario.SAVED).exists()
 
-    # The restarted fixture: a fresh fake Google, given back what the first one kept.
     restarted = FakeGoogle()
     assert scenario.restore(restarted, fake_openai, tmp_path)
     asked = len(fake_openai.requests)
@@ -82,6 +78,5 @@ def test_a_send_cut_off_by_a_restart_is_found_in_sent_and_its_chat_is_told(
             ]
         )
     assert len(told) == 1
-    # The one send that landed before the restart, and none after it.
     assert len(restarted.sent(ADDRESS)) == 1
     assert not [r for r in restarted.requests if r.url.path.endswith("/messages/send")]

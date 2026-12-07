@@ -1,10 +1,9 @@
-// Apostrophes and quotes as the rep types them: Messages, Notes and most editors write curly ones
-// (’ “ ”) where the rep types straight ones (' "), so the rep's words are matched with either alike.
+// Apostrophes and quotes as the user types them: Messages, Notes and most editors write curly ones
+// where the user types straight ones, so words are matched with either alike.
 
 const SINGLE = /[‘’‚‛ʼ]/g;
 const DOUBLE = /[“”„‟]/g;
 
-/** `text` with every curly apostrophe and quote straight. */
 export function plainQuotes(text: string): string {
   return text.replace(SINGLE, "'").replace(DOUBLE, '"');
 }

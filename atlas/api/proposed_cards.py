@@ -1,10 +1,6 @@
 """The API's desk for the card a run's call proposed (`DeskCards`, the production adapter of
 `tools.tool_context.CardDesk`): it applies the action decision on that card
-(`tools.actions.apply_proposed`). A typed "send it" (`tools.typed_yes`) decides its draft card
-as the user's typed yes on the approval desk and carries it out as any yes is, the step's result
-saying it is on its way or why it can't go; once the decision on any other card is applied, one
-reply card waits per thread (`one_reply.keep_one_reply`), the Rolodex's followers hear of any
-change, and the sends that went at once are looked for (`ApprovalDesk.look_for_sent`)."""
+(`tools.actions.apply_proposed`)."""
 
 import json
 

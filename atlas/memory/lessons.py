@@ -1,22 +1,6 @@
 """LESSONS.md: what Atlas noticed from what the user did with the cards it brought unasked, and its
-one writer (.scratch/proactivity-lessons/spec.md, LESSONS.md). Three sections in a fixed order,
-one lesson a line, each line's evidence in an HTML comment at its end (since, checked, seen, acted
-on, dismissed, the cards it rests on, who last wrote it), shown in words wherever it is read. The
-file is the record; its change log (`memories/lessons.jsonl`) keeps every add, update, remove and
-undo with the words before, so Undo puts a line back exactly and the Lessons review knows what the
-user removed.
-
-Every write goes through `edit` or `undo`, under the file's own lock, all of a batch or none: a
-line's words are one line of at most 200 characters, no heading or comment, no threat, no
-credential and on no topic the user forgot, and new words read right both to the model, about
-"the user", and on the page, where "the user" is shown as "you" (`addressing.as_you`); no two
-lines say the same words, so a line's words are its address in the file, the log, Undo and
-Forget; the lines take at most 3,000 characters, counted
-as memory's cap is, and a write past it is refused "full" unless it frees room, never dropped;
-only the review adds a line or gives one evidence, and the user corrects or removes. Each change is
-in the log before the file holds it: a user's Remove the log lost would let the review learn the
-line again. Forget's purge, holding memory's snapshot lock, takes the words out here too
-(`forget_holding`), and Forget everything empties the file and deletes its log and copies."""
+one writer. Three sections in a fixed order, one lesson a line, each line's evidence in an HTML
+comment at its end."""
 
 import json
 import logging
@@ -39,9 +23,7 @@ from atlas.memory.threats import first_threat_message
 logger = logging.getLogger(__name__)
 
 type Section = Literal["bring_less", "keep_bringing", "how_to_bring"]
-# Who wrote a line or made a change: the Lessons review, Atlas in the user's chat at their word
-# (`UpdateLessons`), the user on the page, or the user's yes on a Lessons offer
-# (`approvals.lesson_offers`), which takes a lesson out once they made it their rule.
+# Who wrote a line: the Lessons review, Atlas in the user's chat, the user's page, an offer's yes.
 type By = Literal["review", "chat", "page", "offer"]
 type Operation = Literal["add", "update", "remove", "undo"]
 # Why an edit or an Undo wasn't made; nothing was written.
@@ -73,13 +55,10 @@ CAP = 3_000
 MOST_WORDS = 200
 LAPSES_AFTER_DAYS = 35
 _BY: tuple[By, ...] = get_args(By.__value__)
-# An instruction that brings the user something reads on the page as one to Atlas in the user's
-# own voice ("Bring you drafted replies rarely"), as a live review wrote it.
 _BRINGS_THE_USER = re.compile(
     r"\b(?:bring|show|send|give|tell|offer|hand|surface)(?:s|ing)?\s+the\s+user\b(?!['’]s)",
     re.IGNORECASE,
 )
-# "They" left on the page beside "you": `as_you` turns only one it can tell is the user.
 _THEY = frozenset(
     {"they", "their", "theirs", "themselves", "themself", "they're", "they've", "they'll", "they'd"}
 )
@@ -285,11 +264,8 @@ def edit(
     edits: Sequence[Edit], *, by: By, now: datetime, forgotten: Callable[[str], bool]
 ) -> Lessons:
     """Make `edits` in order, all or none, under the file's lock, and return the file as it now
-    reads. An edit the file already shows (the same line added again, a line corrected to its own
-    words) is no change and logs nothing, so a review run again ends the same. The review's edits
-    are as of `now`, when it read the file: one whose words say again what the user took out
-    after that is refused "removed", so a Remove made while it thought stands. Raises
-    LessonsRefused, having written nothing but a copy of text outside the layout."""
+    reads. An edit the file already shows is no change and logs nothing. Raises LessonsRefused,
+    having written nothing but a copy of text outside the layout."""
     with file_lock(paths.lessons_file()):
         before = _read_locked(now)
         lines = list(before.lines)
@@ -308,13 +284,9 @@ def edit(
 
 
 def undo(change_id: str, *, by: By, now: datetime, forgotten: Callable[[str], bool]) -> Lessons:
-    """Put back what `change_id` changed, under the file's lock: an add's line taken out, an
-    update's earlier line in its place, a removed line where it stood (below the line it sat
-    under, else at its place in its section). A line the review removed comes back checked as of
-    `now`: the user's word that it holds is fresh evidence, so it doesn't lapse again. Refused
-    "not_undoable" for no such change, an Undo or one undone already, "changed" when the file no
-    longer holds what the change left, "forgotten" when the words put back are on a topic the user
-    has since forgotten."""
+    """Put back what `change_id` changed, under the file's lock. Refused "not_undoable" for no
+    such change, an Undo or one undone already, "changed" when the file no longer holds what the
+    change left, "forgotten" when the words put back are on a topic the user has since forgotten."""
     with file_lock(paths.lessons_file()):
         before = _read_locked(now)
         log = _log()
@@ -351,11 +323,8 @@ def history(since: datetime | None = None) -> list[Change]:
 
 
 def removed_by_user() -> list[Change]:
-    """The user's changes that took a line's words out (in chat, on the page or by an offer's
-    yes: a Remove, a correction, whose words before go, or an Undo of the review's add or update)
-    still standing, oldest first: not undone, and no line of those words added or put back since.
-    Each `was` is the line as taken out, its evidence with it, and `at` when; the review adds it
-    again only on cards from after."""
+    """The user's changes that took a line's words out, still standing (not undone, and no line
+    of those words added since), oldest first."""
     log = _log()
     undone = {change.undoes for change in log if change.undoes}
     standing: list[Change] = []
@@ -434,8 +403,6 @@ def forget_all() -> bool:
 
 
 def _read_locked(now: datetime) -> Lessons:
-    """The file, read under its lock for a write. Text outside the layout is copied aside first
-    (`LESSONS.md.bak.<time>`), so Forget finds it, and the write refused."""
     path = paths.lessons_file()
     raw = read_raw(path)
     if raw is None:
@@ -450,7 +417,6 @@ def _read_locked(now: datetime) -> Lessons:
 def _apply(
     lines: list[Lesson], each: Edit, by: By, now: datetime, forgotten: Callable[[str], bool]
 ) -> Change | None:
-    """Make one edit on `lines`, saying what changed; None when the file already shows it."""
     if isinstance(each, Add | Replace) and by != "review":
         raise LessonsRefused("review_only", "Only the weekly review adds a lesson.")
     _check_why(each.why)
@@ -488,7 +454,6 @@ def _apply(
 
 
 def _commit(before: Lessons, lines: list[Lesson], changes: list[Change]) -> Lessons:
-    """Write `changes` to the log, waiting for the disk, then the file; nothing when none."""
     after = Lessons(_ordered(lines))
     if not changes:
         return before
@@ -510,8 +475,6 @@ def _commit(before: Lessons, lines: list[Lesson], changes: list[Change]) -> Less
 
 
 def _checked(words: str, forgotten: Callable[[str], bool], was: str | None = None) -> str:
-    """`words` as a line may say them, or the refusal; words a line holds already (`was`) keep
-    their place though they wouldn't be written today."""
     words = words.strip()
     if not words or words.splitlines() != [words]:
         raise LessonsRefused("layout", "A lesson is one sentence on one line.")
@@ -531,7 +494,6 @@ def _checked(words: str, forgotten: Callable[[str], bool], was: str | None = Non
 
 
 def _reads_as_you(words: str) -> bool:
-    """Whether the page, saying the line to the user, says "you" for them and nothing else."""
     if _BRINGS_THE_USER.search(words):
         return False
     shown = as_you(words)
@@ -564,7 +526,6 @@ def _section(name: str) -> Section:
 
 
 def _addressed(lines: list[Lesson], line: str) -> int:
-    """The index of the one line `line` names, or the refusal."""
     at, ambiguous = find_unique_match([each.words for each in lines], line.strip())
     if ambiguous:
         raise LessonsRefused("ambiguous", "Those words are in several lessons; quote one whole.")
@@ -583,8 +544,6 @@ def _at(lines: list[Lesson], words: str) -> int | None:
 
 
 def _place(lines: list[Lesson], section: Section, below: str | None, index: int | None) -> int:
-    """Where a line goes in `section`: under the line saying `below` while it is there, else at
-    `index` in the section, else at the section's end."""
     same = [i for i, line in enumerate(lines) if line.section == section]
     if below is not None and (above := _at(lines, below)) is not None and above in same:
         return above + 1
@@ -606,7 +565,6 @@ def _ordered(lines: list[Lesson]) -> tuple[Lesson, ...]:
 
 
 def _key(words: str) -> str:
-    """A line's words as two lines are compared: case, spacing and end stop aside."""
     return " ".join(words.casefold().split()).rstrip(". ")
 
 
@@ -622,7 +580,6 @@ def _render(lines: Sequence[Lesson], *, evidence: bool = True) -> str:
 
 
 def _parse(raw: str) -> tuple[tuple[Lesson, ...], list[str]]:
-    """The file's lessons, and its lines the layout can't place."""
     by_heading: dict[str, Section] = {h.casefold(): key for key, h in SECTIONS.items()}
     lines: list[Lesson] = []
     outside: list[str] = []
@@ -674,18 +631,15 @@ def _evidence_text(line: Lesson) -> str:
 
 
 def _words_of(written: str) -> str:
-    """A written line's words, its bullet and evidence aside."""
     found = _LINE.match(written.strip())
     return found["words"] if found else written
 
 
 def _copies() -> list[Path]:
-    """The copies kept of the file when a write found text outside its layout."""
     path = paths.lessons_file()
     return sorted(path.parent.glob(f"{path.name}.bak.*"))
 
 
-# A log record's fields that hold a line's words, which Forget matches.
 _WORDED = ("line", "was", "why")
 
 
@@ -756,8 +710,6 @@ def _change(fields: dict[str, object]) -> Change | None:
 
 
 def _forget_in_log(holds: Callable[[str], bool]) -> None:
-    """Rewrite the log's records holding forgotten words to keep only their id, time and that
-    something was forgotten."""
     path = paths.lessons_log_file()
     raw = read_raw(path)
     if raw is None:

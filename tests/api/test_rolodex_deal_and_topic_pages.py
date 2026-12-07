@@ -1,8 +1,7 @@
-"""Deal pages and Topic pages over /ws as the app reads them: each on a list of its own beside
-People and Companies, a deal page read with its stage, amount and close from its company's entry
-(their one home), and a topic page with its people and companies
+"""Deal pages and Topic pages over /ws as the app reads them
 (docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md)."""
 
+import datetime
 from typing import Any
 
 import pytest
@@ -10,6 +9,8 @@ import pytest
 from atlas.store.rolodex_pages import Change, write
 from atlas.store.rolodex_people import update_deal
 from tests.api.rpc import Rpc
+
+TODAY = datetime.date(2026, 10, 23)
 
 type Json = dict[str, Any]
 
@@ -138,7 +139,7 @@ def test_deals_and_topics_each_have_a_list_of_their_own(rpc: Rpc) -> None:
 
 
 def test_a_deal_page_reads_its_stage_from_its_companys_entry(rpc: Rpc) -> None:
-    update_deal("companies/northwind.md#Northwind pilot", why="the CRM", stage="won")
+    update_deal("companies/northwind.md#Northwind pilot", why="the CRM", stage="won", today=TODAY)
 
     page = rpc.call("rolodex.page", {"path": "deals/northwind-pilot.md"})["page"]
 

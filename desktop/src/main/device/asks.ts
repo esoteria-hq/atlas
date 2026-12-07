@@ -1,5 +1,5 @@
-// What this computer does when the engine asks over the device line: each method belongs to an app
-// the rep switches on here, and an ask for an app switched off is refused before anything is read.
+// What this computer does when the engine asks over the device line: an ask for an app switched
+// off here is refused before anything is read.
 import type {
   DeviceAsk,
   DeviceMethods,
@@ -8,7 +8,7 @@ import type {
   DeviceResult,
 } from "../../contract/generated";
 
-/** An ask this computer won't or can't do; `message` says why in the rep's words. */
+/** An ask this computer won't or can't do; `message` says why in the user's words. */
 export class DeviceRefused extends Error {
   constructor(
     readonly code: DeviceRefusalCode,
@@ -20,12 +20,10 @@ export class DeviceRefused extends Error {
 
 export type DeviceMethod = keyof DeviceMethods;
 
-/** How this computer does each method, given its params. */
 export type DeviceHandlers = {
   [M in DeviceMethod]: (params: DeviceMethods[M]["params"]) => Promise<DeviceMethods[M]["result"]>;
 };
 
-/** Each app as the rep knows it. */
 export const CONNECTOR_NAMES: Record<DeviceConnector, string> = {
   apple_notes: "Apple Notes",
   imessage: "iMessage",
@@ -38,7 +36,6 @@ export const CONNECTOR_NAMES: Record<DeviceConnector, string> = {
   mac_glances: "Glances",
 };
 
-/** The app each method reaches. */
 export const CONNECTOR_OF: Record<DeviceMethod, DeviceConnector> = {
   "obsidian.search": "obsidian",
   "obsidian.read": "obsidian",
@@ -69,14 +66,14 @@ export const CONNECTOR_OF: Record<DeviceMethod, DeviceConnector> = {
   "files.open": "mac_files",
   "files.change": "mac_files",
   "files.write": "mac_files",
-  // The user's Claude Code or Codex setup is files on this Mac, read after its card
+  // Read after its card
   // (docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md).
   "coding_tools.read": "mac_files",
   "commands.run": "mac_commands",
   "commands.shell": "mac_commands",
   "commands.check": "mac_commands",
   "commands.stop": "mac_commands",
-  // A coding job on this Mac is approved under Commands' Execution setting
+  // Approved under Commands' Execution setting
   // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
   "coding.start": "mac_commands",
   "coding.reply": "mac_commands",
@@ -84,13 +81,12 @@ export const CONNECTOR_OF: Record<DeviceMethod, DeviceConnector> = {
   "coding.status": "mac_commands",
   "coding.dump": "mac_commands",
   "coding.transcript": "mac_commands",
-  // Removing a job's folder tells a Project folder's git its side copy is gone, a change.
   "coding.remove": "mac_commands",
-  // A read of the user's Project folders, which a coding job on this Mac starts from.
   "coding.projects": "mac_commands",
   // A read of a coding job's pull request with the user's own gh, for news GitHub sends no webhook
   // of (a Repository the user didn't pick).
   "coding.pull_request": "mac_commands",
+  "coding.artifact": "mac_commands",
   "apps.list": "mac_apps",
   "apps.resolve": "mac_apps",
   "apps.permissions": "mac_apps",
@@ -134,7 +130,6 @@ export function answerer(
   };
 }
 
-/** The handler for `method`, taking that method's params; undefined where this computer has none. */
 function handlerFor<M extends DeviceMethod>(
   handlers: Partial<DeviceHandlers>,
   method: M,

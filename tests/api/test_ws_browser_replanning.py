@@ -31,7 +31,6 @@ def test_click_then_preplanned_type_replans_before_typing_into_a_changed_page(
         ToolCall("Task", start, call_id="start"),
         when=chat,
     )
-    # The computerUse Subagent plans both inputs in one step.
     fake_openai.reply(
         ToolCall("ClickElement", {"ref": 21}, call_id="open-form"),
         ToolCall(

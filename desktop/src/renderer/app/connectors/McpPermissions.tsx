@@ -1,7 +1,6 @@
 // Permission information stays readable before a hosted app is switched on.
 import type { McpAuth, McpPresetView } from "../../../contract/generated";
 
-/** How a hosted app signs Atlas in, in words; a custom connector's Manage says it too. */
 export const AUTHENTICATION: Readonly<Record<McpAuth, string>> = {
   oauth: "Sign in with the provider",
   bearer: "Provider access token",

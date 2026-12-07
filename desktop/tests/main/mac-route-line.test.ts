@@ -1,7 +1,4 @@
-// The traffic line: while routing through this Mac is switched on, main keeps WS /mac-route open
-// with the token (redialling on the rule every line to Atlas keeps), and opens each stream the cloud
-// computer asks for to a public site on a web port, resolved here and connected to exactly the
-// address resolved, within the credit each end grants. Switching off closes it.
+// The traffic line: while routing through this Mac is on, main keeps WS /mac-route open.
 import { createServer, type Server, type Socket, connect as tcpConnect } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { version } from "../../package.json";
@@ -23,14 +20,14 @@ import {
 import { IDLE_MS, MAX_STREAMS } from "../../src/main/mac-route/streams";
 
 const SERVER = { serverUrl: "https://dana.atlas.example.com", token: "user-token" };
-/** Past its credit, the bytes a stream may have read before its pause took: a few socket reads
- * (Node reads 64 KiB at a time, Bun 256 KiB; about 0.8 MiB in all under bun test). One that never
- * pauses reads the whole 16 MiB download. */
+/**
+ * Node reads a socket 64 KiB at a time and Bun 256 KiB: about 0.8 MiB past the credit under bun
+ * test.
+ */
 const STILL_READING = 2 * 1024 * 1024;
 const EXAMPLE = "93.184.216.34";
 
-/** Waits for `done`, turning the event loop rather than any timer, so a test's fake clock stays
- * where the test put it. */
+/** Waits by turning the event loop, not a timer, so a test's fake clock stays put. */
 async function until(done: () => boolean) {
   for (let turns = 0; turns < 100_000 && !done(); turns++) {
     await new Promise((resolve) => setImmediate(resolve));
@@ -64,7 +61,6 @@ class FakeServerSocket implements TrafficSocket {
   drops(code = 1006) {
     this.events.closed(code);
   }
-  /** The frames sent on `stream`, data run together. */
   on(stream: number) {
     return this.sent.filter((frame) => "stream" in frame && frame.stream === stream);
   }
@@ -75,8 +71,6 @@ class FakeServerSocket implements TrafficSocket {
   }
 }
 
-/** A public site, really listening on loopback, that the fake connector reaches whatever address
- * the Mac connects to. */
 class Site {
   readonly server: Server;
   readonly sockets: Socket[] = [];
@@ -98,7 +92,6 @@ class Site {
   received(): string {
     return Buffer.concat(this.got).toString();
   }
-  /** The site's end of the one connection the Mac opened. */
   first(): Socket {
     const socket = this.sockets[0];
     if (!socket) throw new Error("the Mac never connected");
@@ -114,7 +107,6 @@ function aMac({
   random = (): number => 0,
 } = {}) {
   const sockets: FakeServerSocket[] = [];
-  /** The Mac's own end of each connection it opened to a site. */
   const siteSockets: Socket[] = [];
   const connected: { address: string; port: number }[] = [];
   const stored = { on, writes: 0 };
@@ -327,7 +319,6 @@ describe("the switch", () => {
         [0.9, 2_750],
       ] as const) {
         const mac = aMac({ on: true, random: () => random });
-        // Failed dials first: the engine's close starts the waits again.
         mac.latest().drops();
         vi.advanceTimersByTime(1_000);
         mac.latest().drops();
@@ -351,7 +342,6 @@ describe("the switch", () => {
     mac.latest().drops(REPLACED);
     vi.advanceTimersByTime(1_000);
     expect(mac.latest().url).toBe("wss://dana.atlas.example.com/mac-route?resume=1");
-    // Refused while the newer Mac carries the route: the line never opens.
     mac.latest().drops(1006);
     vi.advanceTimersByTime(2_000 - 1);
     expect(mac.sockets).toHaveLength(2);
@@ -632,8 +622,6 @@ describe("the streams", () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
     const read = ours();
     await new Promise((resolve) => setTimeout(resolve, 100));
-    // With no credit it sends nothing more and reads no more: what it read past the credit is the
-    // read that ran out of it, and the rest of the download waits with the site.
     expect(line.dataOn(1).length).toBe(INITIAL_CREDIT);
     expect(ours()).toBe(read);
     expect(read - INITIAL_CREDIT).toBeLessThan(STILL_READING);

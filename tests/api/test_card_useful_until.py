@@ -1,8 +1,4 @@
-"""A card can set its own moment (.scratch/card-lifecycle/spec.md, "A card's end time"), through the
-engine with a fake model and a fake clock: the run that makes a card of Atlas's own work says it is
-useful only until a moment, with why; OPEN_ITEMS.md's Live card line shows when and why, and the
-card leaves within minutes of that moment as gone unanswered, its item still open. A moment
-already past is refused for the run to decide again."""
+"""A card can set its own moment, through the engine with a fake model and a fake clock."""
 
 import json
 import time
@@ -28,7 +24,6 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.waits import HANG_GUARD
 
-# The test clock's 15:00 UTC on 9 October is 11:00 in New York; Kush's call is at 13:00 there.
 CALL = datetime(2026, 10, 9, 17, 0, tzinfo=UTC)
 ASKED = {"questions": [{"question": "Send Kush the agenda?", "options": ["Yes", "No"]}]}
 WHY = "before Kush's 1 pm call"

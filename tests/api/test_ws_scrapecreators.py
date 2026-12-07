@@ -1,4 +1,4 @@
-"""A rep-funded public source connection, requested reads and separate provider-unit costs."""
+"""A user-funded public source connection, requested reads and separate provider-unit costs."""
 
 import json
 from collections.abc import Iterator
@@ -529,7 +529,7 @@ def test_a_linkedin_routine_reads_a_public_target_its_instruction_doesnt_name_as
             for item in conversation(fake_openai.requests[-1])
             if item.get("type") == "function_call_output"
         }
-        # No LinkedIn or provider term limits unattended public reads to named targets
+        # Not limited to named targets
         # (docs/adr/2026-10-11-public-linkedin-routines-select-exact-api-targets.md).
         assert "error" not in outputs["outside"]
         assert [request.url.path for request in requests] == ["/v1/linkedin/company"]

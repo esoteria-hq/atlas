@@ -1,6 +1,4 @@
-/* A PDF's pages (old Atlas apps/desktop/src/renderer/styles/pdf-preview.css): quiet, scrollable
-   pages that keep the file's own type, with pdf.js's text layer over each page so its words can
-   be selected. ASCII-only comments. */
+/* A PDF's pages, with pdf.js's text layer over each so its words select. ASCII-only comments. */
 .pdf-reader {
   position: relative;
   display: flex;

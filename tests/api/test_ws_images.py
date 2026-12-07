@@ -1,6 +1,5 @@
-"""Pictures Atlas makes with OpenAI's image model when the user asks for one: published as
-the task's file, shown in the chat, costed as a model call
-(.scratch/image-and-video/spec.md)."""
+"""Pictures Atlas makes with OpenAI's image model when the user asks for one: published as the
+task's file, shown in the chat, costed as a model call."""
 
 import io
 import json
@@ -19,6 +18,7 @@ from atlas.store.db import connect
 from tests.api.rpc import Json, Rpc
 from tests.api.test_ws_message_files import send, upload
 from tests.api.tool_runs import permitted_capabilities, run_tool, tool_output
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 from tests.fakes.fake_openai import Usage as ModelUsage
 from tests.fakes.fake_openai_images import PNG, FakeImages, Usage
@@ -28,7 +28,6 @@ _NO_TOKENS = ModelUsage(input_tokens=0, output_tokens=0)
 
 
 def _picture(kind: str) -> bytes:
-    """A small real picture of `kind` (JPEG, GIF), as the engine checks a sent picture's bytes."""
     made = io.BytesIO()
     Image.new("RGB", (8, 8), "white").save(made, format=kind)
     return made.getvalue()
@@ -117,12 +116,9 @@ def test_a_picture_costs_what_its_usage_costs_at_the_models_list_price(
 
 
 def test_a_pictures_cost_counts_toward_a_free_weeks_model_allowance_and_a_paid_lookup_doesnt(
-    fake_openai: FakeOpenAI, rpc: Rpc, images: FakeImages
+    fake_openai: FakeOpenAI, rpc: Rpc, images: FakeImages, clock: MovableClock
 ) -> None:
-    # A picture is made on Esoteria's OpenAI key, so the builder counts it against an invited
-    # guest's Model allowance; a paid lookup's hold (`paid_tool`) isn't model spend, and the Atlas
-    # balance's own lookups are its ledger's (`atlas_balance`), which limits them
-    # (docs/adr/2026-11-25-the-builder-enforces-a-free-weeks-model-allowance.md).
+    # Model spend (docs/adr/2026-11-25-the-builder-enforces-a-free-weeks-model-allowance.md).
     images.made(usage=Usage(text_in=40, picture_out=4_000))
     fake_openai.reply(
         ToolCall("GenerateImage", {"description": ICON}, call_id="call-1"), usage=_NO_TOKENS
@@ -133,7 +129,8 @@ def test_a_pictures_cost_counts_toward_a_free_weeks_model_allowance_and_a_paid_l
     rpc.submit(session, "Make me an icon for my notes app")
 
     with closing(connect()) as database:
-        allowances.settle(allowances.reserve(2.0, profile=database, kind="paid_tool"), 2.0)
+        profile = allowances.ExecutionAllowance(database, None, clock)
+        allowances.settle(allowances.reserve(2.0, profile=profile, kind="paid_tool"), 2.0)
         assert model_spend.spent_since(database, 0) == pytest.approx(0.1202)
 
 
@@ -181,7 +178,6 @@ def test_a_picture_openai_refuses_leaves_a_warning_in_its_run(
 
 
 def _costs_of_one_picture(fake_openai: FakeOpenAI, rpc: Rpc) -> Json:
-    """A turn in which the model asks for one picture of ICON: the task's costs."""
     fake_openai.reply(
         ToolCall("GenerateImage", {"description": ICON}, call_id="call-1"), usage=_NO_TOKENS
     )
@@ -214,8 +210,7 @@ def test_a_picture_whose_answer_says_no_usage_stays_uncertain_at_its_most(
     assert costs["reserved_or_uncertain_usd"] == pytest.approx(openai_images.most_cost(ICON, 0))
 
 
-# What a picture of ICON is held at: its 78 characters as text tokens at $5 and 10,000 picture
-# tokens made at $30, per million.
+# ICON's 78 characters as text tokens at $5 and 10,000 picture tokens at $30, per million.
 _MOST = (78 * 5.00 + 10_000 * 30.00) / 1e6
 
 
@@ -230,8 +225,6 @@ def test_a_picture_delivered_without_usage_counts_at_what_it_was_held_at(
         [run] = runs.recent(database)
         shown = trace_view.shown(database, run)
         spent = run_metrics.said(database, "dana", since=0, until=4e9)
-    # It was delivered, so it was charged: the run's Trace and the spend alarm count it at its
-    # hold, as the task's spending keeps it uncertain at that hold.
     [call] = [line for line in shown.splitlines() if "gpt-image-2" in line]
     assert f"${_MOST:.4f}" in call
     assert "atlas.spend_cents:30|c|#profile:dana" in spent
@@ -323,7 +316,6 @@ def test_without_openais_key_atlas_offers_no_pictures(
 
 
 def _output(body: Json, call_id: str) -> Json:
-    """What the call `call_id` gave back, as the request `body` carries it."""
     [item] = (
         each
         for each in conversation(body)

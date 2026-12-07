@@ -1,12 +1,4 @@
-"""Direct document generation, rendered inspection and immutable task-result publication. A
-document starts from a loaded skill's template or any file in the file shape, which never changes
-itself: what is made is always a new published file, and a spreadsheet, document or deck whose
-checks passed is also placed as a Drive file when the user asked for it in their drive
-(`save_to_drive`, `drive_files.place_published`). An edit from a
-published file whose Google Drive file or OneDrive Excel workbook is still in the rep's drive, made
-by other work, points to editing that file in place instead (`drive_follow_ups.before_edit`); one
-whose OneDrive Word or PowerPoint Drive file is, under the same name, starts from that file as it
-is now and, once its new file is published, replaces its content (`drive_replacing`)."""
+"""Direct document generation, rendered inspection and immutable task-result publication."""
 
 import asyncio
 import base64
@@ -64,9 +56,9 @@ def guard(context: ToolContext) -> None:
 
 
 async def source_bytes(source: dict[str, str] | None, context: ToolContext) -> bytes:
-    """The bytes of the file `source` names: a loaded skill's template (`skill`, `file_path`) or
-    any file in the file shape (`{id}`, as calls made before it named a published file, still
-    does); its name is set on `source` for the worker. Raises ValueError and Stopped."""
+    """The bytes of the file `source` names: a loaded skill's template (`skill`, `file_path`) or any
+    file in the file shape (`{id}`, as calls made before it named a published file, still does); its
+    name is set on `source` for the worker. Raises ValueError and Stopped."""
     if not source:
         return b""
     if name := source.get("skill"):
@@ -84,13 +76,10 @@ async def source_bytes(source: dict[str, str] | None, context: ToolContext) -> b
     return found.content
 
 
-# The arguments that say where the file goes, or what Atlas says of it, not what it is.
 _NOT_THE_FILE = frozenset({"save_to_drive", "drive_account", "google_format", "summary"})
 
 
 def _checked(args: JsonObject, context: ToolContext) -> DocumentSpec:
-    """The document asked for, its name safe and any overwrite one Atlas makes. Raises
-    ValidationError and ValueError."""
     spec = DocumentSpec.model_validate({k: v for k, v in args.items() if k not in _NOT_THE_FILE})
     if Path(spec.name).name != spec.name or "\\" in spec.name:
         raise ValueError("Choose a safe output filename.")
@@ -129,7 +118,6 @@ def _checked(args: JsonObject, context: ToolContext) -> DocumentSpec:
 async def _started(
     spec: DocumentSpec, context: ToolContext, current: Current | None, *, from_current: bool
 ) -> bytes:
-    """What the document starts from: `current`, the Drive file as it is now, else its source."""
     if current is None or not from_current:
         return await source_bytes(spec.source, context)
     if spec.source is not None:
@@ -208,17 +196,12 @@ async def create(
 
 
 def _a_storyboard_inspected(spec: DocumentSpec, context: ToolContext) -> bool:
-    """Whether an inspection reads a storyboard Atlas made, which its checks never fail for its
-    plan lines, as CheckDocument's don't: the deck's builder inspects it for its layouts."""
     published = (spec.source or {}).get("published_id") if spec.mode == "inspect" else None
     kept = document_sources.of(context.database, published) if published else None
     return bool(kept and kept.get("storyboard"))
 
 
 def _inspected(spec: DocumentSpec, result: Generated) -> str:
-    """An inspection's result: what its pages showed and a deck's layouts. It publishes nothing:
-    published, the user's template became a file Atlas made, which any other chat found and read
-    (SearchPublishedFiles, CheckDocument)."""
     return json.dumps(
         {
             "inspected": spec.name,
@@ -233,8 +216,6 @@ def _inspected(spec: DocumentSpec, result: Generated) -> str:
 async def _overwritten(
     spec: DocumentSpec, content: bytes, source: bytes, context: ToolContext
 ) -> dict[str, Any] | None:
-    """`content` written over the cloud computer's text file `spec` overwrites, only while that
-    file is still `source`: what was written. None when `spec` overwrites nothing."""
     if not spec.overwrite:
         return None
     assert spec.source is not None
@@ -260,8 +241,6 @@ def _published(
     context: ToolContext,
     pictures: dict[int, bytes],
 ) -> PublishedFile:
-    """`content` as the task's new published file, its source (for a file Atlas made, a deck's
-    slide pictures kept with it) and its checks with their preview kept beside it."""
     task = context.task
     assert task is not None
     file = published_files.publish(
@@ -289,8 +268,6 @@ def _published(
     return file
 
 
-# What of a document's request is its source: the content it is built from and the template it
-# starts from, never how it was asked for (mode, overwrite, replacements, the drive).
 _BUILT_FROM = ("title", "blocks", "sheets", "slides", "content", "font_size", "storyboard")
 
 
@@ -312,12 +289,6 @@ class _LeftAlone:
 
 
 async def _weekly(spec: DocumentSpec, context: ToolContext) -> _Carried | _LeftAlone | None:
-    """A routine making again the Word file it made before in the user's OneDrive: that file as
-    it is now, and the new content with the user's edits since carried in (lines they added kept,
-    lines they deleted not brought back, their wording kept), to replace it in place under its
-    revision check (.scratch/files-and-documents/issues/14). Leave that file alone when their
-    changes cannot be carried safely; the new version stays in Atlas. Private copies from a
-    refused rebuild do not replace the last placed version as the merge base. None otherwise."""
     task = context.task
     if spec.mode != "create" or Path(spec.name).suffix.lower() != ".docx" or task is None:
         return None
@@ -411,19 +382,17 @@ def _words(content: bytes) -> _Words:
     )
 
 
-# The blocks a user's edit to a line is carried into: a table, a picture or a page break has no
-# line of its own.
 _WORDED = frozenset({"paragraph", "heading"})
 
 
 def carried_edits(
     base: list[str], theirs: list[str], ours: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
-    """`ours` (the new blocks) with the user's edits from `base` (what Atlas made last) to
-    `theirs` (the file as the user left it), each read as its paragraphs' words, carried into
-    the paragraphs and headings: a line they reworded takes their words, a line they added goes
-    after the line it followed, a line they deleted is left out. Raise ValueError when a changed
-    paragraph no longer has its old words in the rebuilt source, so a merge would be ambiguous."""
+    """`ours` (the new blocks) with the user's edits from `base` (what Atlas made last) to `theirs`
+    (the file as the user left it), each read as its paragraphs' words, carried into the paragraphs
+    and headings: a line they reworded takes their words, a line they added goes after the line it
+    followed, a line they deleted is left out. Raise ValueError when a changed paragraph no longer
+    has its old words in the rebuilt source, so a merge would be ambiguous."""
     merged = [dict(block) for block in ours]
 
     def at(text: str) -> int | None:
@@ -461,11 +430,9 @@ def carried_edits(
 
 def kept_source(spec: DocumentSpec, made: str) -> dict[str, Any]:
     """The source kept beside the file `made` that Atlas made: its content, and what it started
-    from: the skill template, or for a deck built from another deck (the user's template, or its
-    own earlier version), the deck `made` itself, whose masters, colours and logos are that
-    deck's and which a rebuild empties of its slides. Kept without it, an edit rebuilt the deck
-    on python-pptx's blank one. Another file in the file shape is the user's, read as it is when
-    used."""
+    from: the skill template, or for a deck built from another deck (the user's template, or its own
+    earlier version), the deck `made` itself, whose masters, colours and logos are that deck's and
+    which a rebuild empties of its slides."""
     kept: dict[str, Any] = {
         key: value for key, value in spec.model_dump().items() if key in _BUILT_FROM
     }
@@ -477,9 +444,6 @@ def kept_source(spec: DocumentSpec, made: str) -> dict[str, Any]:
 
 
 def _as_a_deck_rebuilds(kept: dict[str, Any], published: str) -> dict[str, Any]:
-    """A kept source as a rebuild starts from it. A deck's starts on the deck `published` itself
-    when it kept no start file (one saved before decks kept theirs rebuilt on python-pptx's blank
-    deck), and keeps no font size, which a deck refuses (every file kept 11 then)."""
     if not kept.get("slides"):
         return kept
     return {
@@ -489,9 +453,6 @@ def _as_a_deck_rebuilds(kept: dict[str, Any], published: str) -> dict[str, Any]:
 
 
 def _rebuilt(args: JsonObject, kept: dict[str, Any]) -> JsonObject | str:
-    """A `WriteDocument` of a file Atlas made, as the request that rebuilds it from its source:
-    the content the edit gives replaces the source's, and each replacement changes every place
-    in the source's words it is found; one found nowhere says so."""
     given = {k: args[k] for k in _BUILT_FROM if k in args}
     if "sheets" in given:
         given["sheets"] = _merged_sheets(kept.get("sheets") or [], given["sheets"])
@@ -509,8 +470,6 @@ def _rebuilt(args: JsonObject, kept: dict[str, Any]) -> JsonObject | str:
 
 
 def _merged_sheets(kept: list[Any], given: object) -> list[Any]:
-    """A workbook's sheets with the edit's laid over them by name: its cells over the kept ones,
-    its rows only when it gives rows; a sheet the source hasn't is added."""
     merged = [dict(cast(dict[str, Any], each)) for each in kept]
     by_name = {sheet.get("name"): sheet for sheet in merged}
     for each in cast(list[Any], given) if isinstance(given, list) else []:
@@ -526,8 +485,6 @@ def _merged_sheets(kept: list[Any], given: object) -> list[Any]:
     return merged
 
 
-# The words a reader sees in a document's source, which a replacement changes: never a
-# picture's data, a block's kind or the template's path.
 _SHOWN = ("title", "content")
 _SHOWN_IN = {
     "blocks": ("text", "rows"),
@@ -537,8 +494,6 @@ _SHOWN_IN = {
 
 
 def _replaced(source: dict[str, Any], old: str, new: str) -> dict[str, Any] | None:
-    """`source` with every `old` in the words it shows made `new`; None when `old` is in none of
-    them."""
     found = False
 
     def words(each: Any) -> Any:
@@ -579,8 +534,6 @@ async def edit(args: JsonObject, context: ToolContext) -> str:
         else None
     )
     if kept is not None:
-        # A file Atlas made is rebuilt from its source, never patched
-        # (.scratch/files-and-documents/issues/12).
         rebuilt = _rebuilt(args, _as_a_deck_rebuilds(kept, str(published)))
         if isinstance(rebuilt, str):
             return tool_error(rebuilt)
@@ -618,8 +571,6 @@ async def inspect(args: JsonObject, context: ToolContext) -> str:
             ),
         )
         guard(context)
-        # A question's answer is never the file's checks: one about slide 2 failed slides 1 and
-        # 3, and the correct deck went to the user marked Unfinished (PR #262's third run).
         if not question:
             document_checks.save(
                 context.database,
@@ -632,7 +583,6 @@ async def inspect(args: JsonObject, context: ToolContext) -> str:
                 "id": file.id,
                 "verification": result.verification.model_dump(),
                 **layouts_said(result),
-                # What document_edit changes and rebuilds from, for a file Atlas made.
                 **({"source": source} if source is not None else {}),
             },
             ensure_ascii=False,
@@ -715,8 +665,6 @@ async def write(args: JsonObject, context: ToolContext) -> str:
 
 
 def _a_new_file(args: JsonObject) -> bool:
-    """Whether the call writes a new file in Atlas's own documents (no `overwrite`), Atlas's own
-    private work; an overwrite of a file Atlas reaches still goes through the scope check."""
     return args.get("overwrite") in (None, False)
 
 
@@ -752,6 +700,7 @@ register(
     },
     write,
     makes_file=True,
+    needs=None,
     namespace="atlas",
     step=("write", "a document"),
     effects=Effects(scope_checked=True, private_work=_a_new_file, acts=True, made_or_sent=True),
@@ -786,6 +735,7 @@ register(
         },
     },
     inspect,
+    needs=None,
     namespace="atlas",
     step=("read", "a document"),
     status="reading",

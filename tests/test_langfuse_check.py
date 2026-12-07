@@ -1,8 +1,5 @@
-"""`atlas langfuse check`: a canary run that Atlas's own span builder made goes to the Langfuse this
-profile copies its Traces to, with the keys in its key file, and is read back with its user,
-session, environment, release and token buckets; a score, a test set item and the trace itself
-are written and removed. Each step says whether it passed, and nothing the check made is left
-there."""
+"""`atlas langfuse check`: a canary run goes to the profile's Langfuse, is read back, then
+removed."""
 
 import asyncio
 from pathlib import Path
@@ -54,8 +51,6 @@ def test_every_step_passes_against_a_langfuse_that_takes_what_atlas_sends() -> N
 
 
 class _ForgetsReleases(FakeLangfuse):
-    """A Langfuse that files every span without the release it was sent with."""
-
     def observations(self, request: httpx.Request) -> list[Json]:
         return [{**seen, "release": None} for seen in super().observations(request)]
 

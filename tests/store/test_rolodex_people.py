@@ -26,6 +26,8 @@ from atlas.store.rolodex_people import (
     update_deal,
 )
 
+TODAY = datetime.date(2026, 10, 23)
+
 PRIYA = """---
 kind: person
 name: Priya Shah
@@ -75,8 +77,16 @@ def test_many_addresses_are_named_at_once_by_the_address_as_given() -> None:
 def test_leaving_out_someone_known_or_new_holds_at_once() -> None:
     assert left_out_pages() == []
 
-    leave_out("priya@northwind.com", by="them", why="asked to stop", source="raw/2026/10/r.md")
-    path = leave_out("tom@fabrikam.com", by="them", why="unsubscribed", source="provider")
+    leave_out(
+        "priya@northwind.com",
+        by="them",
+        why="asked to stop",
+        source="raw/2026/10/r.md",
+        today=TODAY,
+    )
+    path = leave_out(
+        "tom@fabrikam.com", by="them", why="unsubscribed", source="provider", today=TODAY
+    )
 
     assert path == "people/tom.md"
     left = left_out_of(["Priya@Northwind.com", "tom@fabrikam.com", "lena@x.com"])
@@ -89,12 +99,10 @@ def test_leaving_out_someone_known_or_new_holds_at_once() -> None:
 
 
 def test_left_out_holds_however_their_number_or_address_is_written() -> None:
-    # Audit 2026-11-16 (issue 12): a number Left out as one way of writing it wasn't found
-    # written another, so a text could reach someone who asked to stop.
     config.save_rep_timezone("America/Los_Angeles")
-    leave_out("+1 (415) 555-0199", by="them", why="STOP", source="imessage")
-    leave_out("415-555-0177", by="them", why="STOP", source="raw/2026/10/s.md")
-    leave_out("tom@fabrikam.com", by="them", why="unsubscribed", source="provider")
+    leave_out("+1 (415) 555-0199", by="them", why="STOP", source="imessage", today=TODAY)
+    leave_out("415-555-0177", by="them", why="STOP", source="raw/2026/10/s.md", today=TODAY)
+    leave_out("tom@fabrikam.com", by="them", why="unsubscribed", source="provider", today=TODAY)
 
     written = [
         "(415) 555-0199",
@@ -128,9 +136,16 @@ def test_a_handle_another_page_holds_is_refused_however_it_is_written(handle: st
 
 def test_leaving_out_by_the_user_needs_their_words() -> None:
     with pytest.raises(Refused, match="user's own words"):
-        leave_out("priya@northwind.com", by="user", why="no", source="chat")
+        leave_out("priya@northwind.com", by="user", why="no", source="chat", today=TODAY)
 
-    leave_out("priya@northwind.com", by="user", why="no", source="chat", users_word="stop her")
+    leave_out(
+        "priya@northwind.com",
+        by="user",
+        why="no",
+        source="chat",
+        users_word="stop her",
+        today=TODAY,
+    )
 
     page = read("people/priya-shah.md")
     assert page is not None and page.top is not None and page.top.left_out == "user"
@@ -174,8 +189,8 @@ def test_a_pages_crm_links_name_the_account_word_and_record() -> None:
 def test_linking_a_crm_record_writes_it_on_the_page_once() -> None:
     crm = {"account": "hubspot:1", "record": "contact:10", "owner": "user"}
 
-    assert link_crm("people/priya-shah.md", crm, why="HubSpot contact 10 changed")
-    assert not link_crm("people/priya-shah.md", crm, why="again")
+    assert link_crm("people/priya-shah.md", crm, why="HubSpot contact 10 changed", today=TODAY)
+    assert not link_crm("people/priya-shah.md", crm, why="again", today=TODAY)
 
     (link,) = crm_links_of("people/priya-shah.md")
     assert link.record_id == "10"
@@ -185,8 +200,12 @@ def test_linking_a_crm_record_writes_it_on_the_page_once() -> None:
 def test_a_crm_person_gets_a_minimal_page_when_none_holds_their_address() -> None:
     crm = {"account": "hubspot:1", "record": "contact:77", "owner": "user"}
 
-    path = crm_person("lena@contoso.com", name="Lena Park", crm=crm, why="campaign contact")
-    known = crm_person("PRIYA@northwind.com", name="P", crm=crm, why="campaign contact")
+    path = crm_person(
+        "lena@contoso.com", name="Lena Park", crm=crm, why="campaign contact", today=TODAY
+    )
+    known = crm_person(
+        "PRIYA@northwind.com", name="P", crm=crm, why="campaign contact", today=TODAY
+    )
 
     assert (path, known) == ("people/lena-park.md", "people/priya-shah.md")
     page = read(path)
@@ -209,6 +228,7 @@ def test_a_deal_takes_new_fields_and_drops_emptied_ones() -> None:
         amount=42000.5,
         next_step=None,
         close=datetime.date(2026, 11, 30),
+        today=TODAY,
     )
 
     deal = deal_by_key("companies/northwind.md#Pilot")
@@ -220,10 +240,10 @@ def test_a_deal_takes_new_fields_and_drops_emptied_ones() -> None:
         "USD",
         None,
     )
-    assert deal.close == "2026-11-30"
-    assert not update_deal("companies/northwind.md#Pilot", why="again", stage="won")
+    assert deal.close == datetime.date(2026, 11, 30)
+    assert not update_deal("companies/northwind.md#Pilot", why="again", stage="won", today=TODAY)
     with pytest.raises(Refused, match="no deal"):
-        update_deal("companies/northwind.md#Other", why="x", stage="won")
+        update_deal("companies/northwind.md#Other", why="x", stage="won", today=TODAY)
 
 
 def test_a_page_write_retries_once_when_the_page_changed_meanwhile(
@@ -241,7 +261,7 @@ def test_a_page_write_retries_once_when_the_page_changed_meanwhile(
     monkeypatch.setattr(rolodex_pages, "write", changed_once)
     crm = {"account": "hubspot:1", "record": "contact:11", "owner": "user"}
 
-    assert link_crm("people/priya-shah.md", crm, why="linked")
+    assert link_crm("people/priya-shah.md", crm, why="linked", today=TODAY)
     assert len(calls) == 2
 
 
@@ -271,8 +291,6 @@ def _version(path: str) -> str | None:
 
 
 def test_a_new_amount_is_said_on_the_deals_people_and_its_index_lines_in_one_change() -> None:
-    # Live 2026-11-07 (L case 2) while the Acme pilot was the user's $30,000, Acme's page said it
-    # but Priya's page and the index still said 40,000.
     on_the_pilot = "next_step: send terms, people: [people/priya-shah],"
     write(
         [
@@ -297,10 +315,10 @@ def test_a_new_amount_is_said_on_the_deals_people_and_its_index_lines_in_one_cha
     )
     before = {path: _text(path) for path in ("people/priya-shah.md", rolodex_pages.INDEX)}
 
-    assert update_deal("companies/northwind.md#Pilot", why="HubSpot deal 4 changed", amount=42000)
+    assert update_deal(
+        "companies/northwind.md#Pilot", why="HubSpot deal 4 changed", amount=42000, today=TODAY
+    )
 
-    # Her page's words and the index's lines for her and Northwind say the new amount; a quote,
-    # and another deal's figure on the index, stay as they were.
     assert _text("people/priya-shah.md").endswith(SAID_ON_PRIYA.format("42,000"))
     assert _text(rolodex_pages.INDEX) == INDEX_SAYS.format("42,000 USD", "42,000 USD")
     (change, *_) = history()
@@ -309,7 +327,6 @@ def test_a_new_amount_is_said_on_the_deals_people_and_its_index_lines_in_one_cha
         "people/priya-shah.md",
         rolodex_pages.INDEX,
     }
-    # Undo puts every one of them back.
     rolodex_history.undo(change.id, by="user", why="Undo, from History")
     assert {path: _text(path) for path in before} == before
 
@@ -336,8 +353,6 @@ def _words(path: str) -> str:
 
 
 def test_a_new_amount_leaves_another_deals_equal_figure_as_it_was() -> None:
-    # Audit 2026-11-16 (issue 09): the renewal's new amount rewrote the 2025 contract's $40,000 on
-    # Northwind's page and Priya's.
     write(
         [
             Change("companies/northwind.md", TWO_DEALS, _version("companies/northwind.md")),
@@ -352,9 +367,8 @@ def test_a_new_amount_leaves_another_deals_equal_figure_as_it_was() -> None:
     )
     words = {path: _words(path) for path in ("companies/northwind.md", "people/priya-shah.md")}
 
-    assert update_deal("companies/northwind.md#2026 renewal", why="CRM", amount=45000)
+    assert update_deal("companies/northwind.md#2026 renewal", why="CRM", amount=45000, today=TODAY)
 
-    # The words can't tell which $40,000 is the renewal's, so none of them is rewritten.
     renewal = deal_by_key("companies/northwind.md#2026 renewal")
     contract = deal_by_key("companies/northwind.md#2025 contract")
     assert (renewal and renewal.amount, contract and contract.amount) == (45000.0, 40000.0)
@@ -362,8 +376,6 @@ def test_a_new_amount_leaves_another_deals_equal_figure_as_it_was() -> None:
 
 
 def test_the_users_figure_reaches_a_deal_whose_page_lacks_its_uncertainties_line() -> None:
-    # Audit 2026-11-16 (issue 09): the whole update was refused, so the user's figure from a card
-    # never reached the deal.
     old = NORTHWIND.replace("Uncertainties: none.\n", "The pilot is for $30,000.\n")
     write(
         [Change("companies/northwind.md", old, _version("companies/northwind.md"))],
@@ -372,16 +384,16 @@ def test_the_users_figure_reaches_a_deal_whose_page_lacks_its_uncertainties_line
         from_code=True,
     )
 
-    assert update_deal("companies/northwind.md#Pilot", why="You said", by="user", amount=25000)
+    assert update_deal(
+        "companies/northwind.md#Pilot", why="You said", by="user", amount=25000, today=TODAY
+    )
 
     deal = deal_by_key("companies/northwind.md#Pilot")
     assert deal is not None and deal.amount == 25000.0
-    # Its words wait for the reading that gives the page its Uncertainties line.
     assert _words("companies/northwind.md").endswith("The pilot is for $30,000.\n")
 
 
 def test_a_new_amount_reaches_a_deal_that_lists_one_person_twice() -> None:
-    # Audit 2026-11-16 (issue 09): "a change names each file once".
     twice = "next_step: send terms, people: [people/priya-shah, people/priya-shah],"
     write(
         [
@@ -400,7 +412,7 @@ def test_a_new_amount_reaches_a_deal_that_lists_one_person_twice() -> None:
         why="reading",
     )
 
-    assert update_deal("companies/northwind.md#Pilot", why="CRM", amount=42000)
+    assert update_deal("companies/northwind.md#Pilot", why="CRM", amount=42000, today=TODAY)
 
     assert _text("people/priya-shah.md").endswith(SAID_ON_PRIYA.format("42,000"))
 
@@ -432,8 +444,6 @@ def _top(path: str) -> str:
 
 
 def test_a_code_rewrite_keeps_every_field_it_does_not_change_as_written() -> None:
-    # Fix brief 2026-11-16 (item 2): a rewrite read the top block with yaml.safe_load, so
-    # `title: 007` came back 7, `+14155550199` lost its plus and `next_step: 1:30` read 90.
     write(
         [Change("people/james-bond.md", BOND), Change("companies/contoso.md", CONTOSO)],
         by="atlas",
@@ -441,14 +451,16 @@ def test_a_code_rewrite_keeps_every_field_it_does_not_change_as_written() -> Non
     )
     crm = {"account": "hubspot:1", "record": "contact:7", "owner": "user"}
 
-    assert link_crm("people/james-bond.md", crm, why="CRM")
+    assert link_crm("people/james-bond.md", crm, why="CRM", today=TODAY)
     linked = _top("people/james-bond.md")
     assert ("'007'" in linked, "'+14155550199'" in linked) == (True, True)
 
-    leave_out("james@mi6.example", by="them", why="asked to stop", source="raw/2026/10/r.md")
+    leave_out(
+        "james@mi6.example", by="them", why="asked to stop", source="raw/2026/10/r.md", today=TODAY
+    )
     left = _top("people/james-bond.md")
     assert ("'007'" in left, "'+14155550199'" in left) == (True, True)
 
-    assert update_deal("companies/contoso.md#Pilot", why="CRM", amount=45000)
+    assert update_deal("companies/contoso.md#Pilot", why="CRM", amount=45000, today=TODAY)
     deal = deal_by_key("companies/contoso.md#Pilot")
     assert deal and (deal.amount, deal.next_step) == (45000.0, "1:30")

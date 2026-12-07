@@ -3,9 +3,6 @@
 //   node scripts/install-hk.mjs [dir]     puts hk in dir, ~/.hk/bin by default, and prints its path
 //   node scripts/install-hk.mjs --path    prints where the hooks find it, installed or not
 //   node scripts/install-hk.mjs --version prints the pinned version
-//
-// The sync-main skill runs it; .githooks/* call hk by that path, so a git client started without
-// the shell's PATH still finds it.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

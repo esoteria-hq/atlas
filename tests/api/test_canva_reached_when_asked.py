@@ -1,7 +1,5 @@
-"""Canva's terms (Developer Terms §5.1) ask that scheduled or background reads be the rep's choice,
-never on by default: beyond work the rep asked for, Atlas reaches Canva only in a routine the rep
-saved whose instruction names their Canva, never in one that doesn't or in work Atlas started
-itself, and refuses with nothing sent to Canva."""
+"""Canva's terms (Developer Terms §5.1) ask that scheduled or background reads be the user's
+choice, never on by default."""
 
 import json
 from contextlib import closing
@@ -29,7 +27,6 @@ REFUSED = (
 def canva(
     rpc: Rpc, browser: TestClient, fake_vendor_mcp_apps: dict[str, FakeMcpVendor]
 ) -> FakeMcpVendor:
-    """Priya's Canva, connected, answering a search of her designs; its requests start empty."""
     fake = fake_vendor_mcp_apps["canva"]
     fake.add_tool("search-designs", {"items": [{"title": "Acme pitch"}]})
     connect_app(rpc, browser, fake, PRIYA)
@@ -38,7 +35,6 @@ def canva(
 
 
 def routine(rpc: Rpc, *, names_canva: bool) -> str:
-    """A routine the rep saves that lists their designs every Monday, naming Canva or not."""
     return rpc.call(
         "routine.save",
         {
@@ -52,7 +48,6 @@ def routine(rpc: Rpc, *, names_canva: bool) -> str:
 
 
 def run_searching_canva(rpc: Rpc, fake_openai: FakeOpenAI, routine_id: str) -> dict[str, object]:
-    """The routine run once, its model searching Canva: what the search gave back."""
     fake_openai.reply(ToolCall("RunAppAction", SEARCH, call_id="call-1"))
     fake_openai.reply("Done.")
     task = settled(rpc, rpc.call("routine.run", {"routine_id": routine_id})["task_id"])

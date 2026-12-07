@@ -1,6 +1,4 @@
-// The rail in the sidebar mockup's look (ESO-415): its rows, keys and menus draw the rail's own
-// glyphs at a 1.7 stroke, every menu it opens wears the menus' rail look, Home is a house with its
-// door, the Work menu is named at its top, and the open rail's chats are their names alone.
+// The rail in the sidebar mockup's look.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

@@ -1,6 +1,4 @@
-// The rep's sessions in the rail (old Atlas's Shell `RailSessions`): at most 15, opening one and
-// Back, New chat, and a name in bold once Atlas finished a reply the user hasn't seen. Renaming and deleting are
-// in sessions.test.tsx.
+// The user's sessions in the rail (ported from old Atlas's Shell `RailSessions`).
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -36,7 +34,6 @@ describe("sessions in the rail", () => {
         .map((button) => button.getAttribute("aria-label")?.split(",")[0]);
     await waitFor(() => expect(names()).toEqual(["Globex", "Acme"]));
 
-    // A Comeback's message: stored with no event to any chat open on screen.
     engine.stored.store("acme", "atlas", "Acme's renewal moved to April.");
     await engineDoes(() => engine.pages.changed(["chats"]));
 
@@ -132,8 +129,6 @@ describe("sessions in the rail", () => {
     expect(said()[0]).toBe("youAnd Globex?");
   });
 
-  // Live 2026-11-06: a message Atlas sent was read, the user moved on before Atlas finished, and
-  // the chat later turned bold as if unread.
   it("counts a message Atlas sent as seen once it was on screen, though the user left before Atlas finished", async () => {
     const engine = new FakeEngine();
     engine.seed("globex", [["rep", "And Globex?"]], "Globex");
@@ -146,7 +141,6 @@ describe("sessions in the rail", () => {
     await waitFor(() => expect(said()).toContain("atlasVirat Kohli, for one-day cricket."));
     await user.click(row("Globex"));
     await waitFor(() => expect(said()).toEqual(["youAnd Globex?"]));
-    // Writing there reads the list again, with the message Atlas sent in the chat left.
     await user.type(messageBox(), "Any news?{Enter}");
     await engine.nextRun();
     await waitFor(() => expect(said()).toContain("youAny news?"));
@@ -154,7 +148,6 @@ describe("sessions in the rail", () => {
     expect(row("Best player")).not.toHaveAccessibleDescription();
   });
 
-  // Live 2026-10-22 a chat read as new while Atlas was still working in it.
   it("marks a session new only once Atlas finishes its reply, its name in bold and no word", async () => {
     const engine = new FakeEngine();
     engine.seed(
@@ -184,12 +177,10 @@ describe("sessions in the rail", () => {
       description: "Something new",
     });
     expect(within(acme).getByText("Acme")).toHaveClass("font-bold");
-    // Bold alone: a reply is new, not Atlas stopped on the user, so no pause bars (ESO-415); no word.
     expect(acme.querySelector('[data-icon="pause"]')).toBeNull();
     expect(acme).toHaveTextContent(/^Acme$/);
   });
 
-  // Issue 77: never the start of the message cut with "…", as in Claude.
   it("names a chat New chat in muted ink until the model's name lands, which fades in", async () => {
     const engine = new FakeEngine();
     const { user, messageBox } = await openSessionPage(engine);
@@ -246,7 +237,7 @@ describe("sessions in the rail", () => {
   });
 });
 
-describe("the rail's foot never moves, and a folded rail reaches the chats (R81)", () => {
+describe("the rail's foot never moves, and a folded rail reaches the chats", () => {
   it("with fifteen chats only the chats scroll: the rail does not, and the foot stays in it", async () => {
     const engine = new FakeEngine();
     for (let i = 1; i <= 15; i++) engine.seed(`s${i}`, [["rep", `Question ${i}`]], `Session ${i}`);
@@ -259,7 +250,6 @@ describe("the rail's foot never moves, and a folded rail reaches the chats (R81)
     expect(nav).not.toHaveClass("overflow-auto");
     const chats = sessionsGroup().closest("[data-rail-chats]");
     expect(chats).toHaveClass("min-h-0", "flex-1", "overflow-y-auto");
-    // The label and New chat stay above the part that scrolls; the foot is outside it.
     expect(chats?.contains(screen.getByRole("button", { name: "Start a new chat" }))).toBe(false);
     const foot = nav.querySelector("[data-rail-foot]");
     expect(foot).toHaveClass("flex-none");

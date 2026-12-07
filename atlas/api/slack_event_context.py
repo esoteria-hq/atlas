@@ -1,6 +1,5 @@
 """Read Slack's visible conversation again while its original signed binding stays current: the
-Slack family's fresh-read adapter (`fresh_reads`), which only reads. Its fresh read is what
-proves Slack's source health (the `slack` position)."""
+Slack family's fresh-read adapter (`fresh_reads`), which only reads."""
 
 import sqlite3
 from typing import Any, cast

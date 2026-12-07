@@ -1,12 +1,4 @@
-"""Sharing a file or Canvas, the user's action (.scratch/files-and-documents/issues/20 and 21):
-`share.create`, `share.list` and `share.revoke` from the Share button, and `GET /shared/<link>`,
-which the gateway forwards without a token, as it does an admin link, naming in `x-atlas-viewer`
-the email the website's sign-in proved, if anyone signed in (`atlas.gateway.shares`). A link opens
-for anyone holding it until it ends; a share with named people opens only for them, signed in; a
-revoked or ended one opens nothing. The link is the whole of its authority, never logged. A
-shared Canvas's page only frames the Canvas, drawn sealed at `?drawn=1`, so that what the Canvas
-runs can't take its viewer to another site: the frame may hold only this site's pages, and
-`?drawn=1` asked for other than as a frame (`Sec-Fetch-Dest`) answers the framing page."""
+"""Sharing a file or Canvas: `share.create`, `share.list`, `share.revoke` and the shared page."""
 
 import html
 import os
@@ -62,7 +54,6 @@ class Connection(Protocol):
 UNREACHABLE = "Links need Atlas to be reachable from the internet."
 
 
-# A share's page loads nothing and runs nothing.
 _POLICY = "default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"
 
 
@@ -175,7 +166,6 @@ def add_share_routes(
 
 
 def _download(file: published_files.PublishedFile) -> Response:
-    """The kept file, opened once without following a link, streamed in chunks."""
     try:
         descriptor = no_follow.open_file(paths.published_dir() / file.id, os.O_RDONLY)
     except OSError:
@@ -205,7 +195,6 @@ def _download(file: published_files.PublishedFile) -> Response:
 
 
 def _canvas(database: sqlite3.Connection, canvas_id: str, link: str, *, drawn: bool) -> Response:
-    """A shared Canvas at its newest version: drawn sealed, or the page framing that."""
     found = canvases.find(database, canvas_id)
     kit = canvas_pages.runtime()
     if found is None or found.current is None:

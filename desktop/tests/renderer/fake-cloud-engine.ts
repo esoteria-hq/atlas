@@ -1,5 +1,4 @@
-// Retained cloud results, GitHub scope and how the cloud computer's asks ended in desktop behavior
-// tests.
+// The fake cloud engine: retained results, GitHub scope and how the cloud computer's asks ended.
 import {
   RPC_ERROR_CODES,
   type ArtifactDriveResult,
@@ -45,9 +44,16 @@ export class FakeCloudEngine {
    * (`SessionUpdates.told`); `screen.endings` and `screen.state` answer it without its page or
    * task. */
   readonly computerTold = new Map<string, ComputerUpdatePayload>();
-  /** Where Atlas browses, as `screen.state` says it; unset, it says nothing, as an engine from
-   * before it. */
+  /** Where Atlas browses, as `screen.state` says it; `computer.update` names it only when it is
+   * Atlas's Chrome. Unset, neither names one: the cloud computer. */
   browser: BrowserPlace | undefined = undefined;
+  /** `payload` as the engine sends it to `sessionId`, naming Atlas's Chrome when it browses there,
+   * kept as what that chat was last told. */
+  sent(sessionId: string, payload: ComputerUpdatePayload): ComputerUpdatePayload {
+    const named = this.browser === "atlas_chrome" ? { browser: this.browser, ...payload } : payload;
+    this.computerTold.set(sessionId, named);
+    return named;
+  }
   readonly handlers: Pick<
     FakeEngine["handlers"],
     | "screen.endings"
@@ -105,8 +111,6 @@ export class FakeCloudEngine {
         name: this.downloadNames.get(id) ?? file.name,
       });
     },
-    // The engine has no pages for any file here; one in `stillDrawing` answers once that its
-    // pages are still being drawn, as the engine does past its wait.
     "artifact.preview": ({ id }, { refuse }) => {
       if (this.stillDrawing.delete(id))
         return refuse({

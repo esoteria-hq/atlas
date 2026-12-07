@@ -1,14 +1,6 @@
-// How the user's own coding agents run a coding job on this Mac, as one live session each, and how
-// what they print reads: the parts of the cloud computer's drivers a Mac job needs, ported
-// (cloud_computer/cloud_computer/claude_code.py and codex.py). Each job is one process that stays
-// up while it works, told JSON lines on its standard input: Claude Code in its stream-json input
-// mode, Codex as its app server. A message told while it is idle starts a turn, one told while a
-// turn works reaches that turn at its next step (a steer), and each program's own interrupt stops
-// the running turn and keeps the session. The user's Claude Code and Codex run under the user's
-// own sign-in and settings here, never Atlas's (Codex with no kept sign-in on the OpenAI API key in
-// their environment, in memory alone, `codexLaunch`); Atlas's coding skills reach Claude Code as a plugin
-// in the job's folder (`skills.ts`). Atlas's coding agent is OpenCode's server instead, one per job
-// (`opencode.ts`) (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
+// How the user's own coding agents run a coding job on this Mac, one live session each, ported from
+// the cloud computer's drivers (cloud_computer/cloud_computer/claude_code.py and codex.py)
+// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import type {
   CodingToolStep,
   CodingTranscriptEntry,
@@ -18,18 +10,13 @@ import type {
 import { isRecord, readJson } from "../../shared/narrow";
 import { boxShellOf } from "../mac-commands/shell";
 import { asEntries, type Said, said as message, step, target } from "./transcript";
-import { computerWordOf } from "../../shared/computer-word";
+import { COMPUTER } from "../computer-word";
 
-const COMPUTER = computerWordOf(process.platform);
-
-/** A line a coding agent printed or is told. */
 export type Line = Record<string, unknown>;
 
 /** A job's process, as its command line is built. Paths are real paths on this Mac. */
 export interface SessionSpec {
-  /** The coding agent's program. */
   binary: string;
-  /** The repository it works in. */
   repository: string;
   /** The JSON lines it prints are added to this file, anything else to `log`. */
   output: string;
@@ -37,7 +24,6 @@ export interface SessionSpec {
   /** Its session (Claude Code's, named before the first turn) or thread to take up again. */
   session: string | null;
   resume: boolean;
-  /** The job's own instructions, beside the coding agent's. */
   brief: string;
   /** Atlas's coding skills in the job's folder, as a plugin (`skills/<name>/SKILL.md`); none when
    * the app carries none. */
@@ -65,16 +51,13 @@ export interface Outcome {
   state: "done" | "failed" | "stopped";
   error: string | null;
   trouble: MacCodingTrouble | null;
-  /** The session or thread a follow-up takes up again. */
   session: string | null;
   /** Its last words to the user: its summary of the turn. */
   summary: string;
 }
 
 export interface Program {
-  /** What the user calls it. */
   name: string;
-  /** Its command on the user's PATH. */
   command: string;
   /** A new session's id, for one that is named before its first turn. */
   newSession(): string | null;
@@ -109,8 +92,6 @@ export interface Program {
  * gone, as the cloud computer's drivers write it (cloud_computer/cloud_computer/own_agents.py). */
 const NOT_INSTALLED = { type: "atlas", subtype: "not_installed" };
 
-/** Shell that, when the user's own coding agent's program is gone, adds `NOT_INSTALLED` to the
- * output and ends the process. */
 function installedOrMark(spec: SessionSpec): string {
   const marker = quoted(JSON.stringify(NOT_INSTALLED));
   return `[ -x ${quoted(spec.binary)} ] || { echo ${marker} >>${quoted(spec.output)}; exit 3; }; `;
@@ -124,12 +105,10 @@ function notInstalled(name: string): Outcome {
   return ended("failed", `${name} isn't installed on this ${COMPUTER}.`, "not_installed", null);
 }
 
-/** A word quoted for sh. */
 export function quoted(word: string): string {
   return `'${word.replace(/'/g, `'\\''`)}'`;
 }
 
-/** The JSON objects among a file's lines. */
 export function jsonLines(text: string): Line[] {
   return text
     .split("\n")
@@ -137,9 +116,7 @@ export function jsonLines(text: string): Line[] {
     .filter(isRecord);
 }
 
-/** Claude Code's flags for a job's live session, as the cloud computer's driver gives them
- * (claude_code.py `flags`), and Atlas's coding skills as a plugin. */
-function claudeFlags(spec: SessionSpec): string[] {
+export function claudeFlags(spec: SessionSpec): string[] {
   return [
     "-p",
     "--input-format",
@@ -245,10 +222,6 @@ const claudeCode: Program = {
 /** The model Claude Code names on a message it made up itself (an API error's), not the model's. */
 const SYNTHETIC = "<synthetic>";
 
-/** Claude Code's events as messages, as the cloud computer's driver reads them (claude_code.py
- * `messages`): each message echoed as it took it, its replies (one reply's events joined by its
- * id), each tool's status from its result, and its result's words when its last reply didn't say
- * them; a turn ended on an error is the coding agent's, with no words. */
 function claudeEntries(said: Line[]): CodingTranscriptEntry[] {
   const kept: Said[] = [];
   const tools = new Map<string, CodingToolStep>();
@@ -308,7 +281,6 @@ function textOf(given: Line[]): string {
     .join("\n");
 }
 
-/** The last message's words, when the coding agent said it. */
 function finalText(kept: Said[]): string | null {
   const last = kept.at(-1);
   if (!last || last.role !== "assistant") return null;
@@ -327,16 +299,12 @@ function claudeKeyRefused(said: Line[]): boolean {
   );
 }
 
-/** The ids of the requests a job sends Codex: its thread's, its sign-in by key and each turn's. */
 const THREAD = "thread";
 const LOGIN = "login";
 const TURN = "turn-";
-/** The lines a Codex process's command line writes before Codex's own: the sign-in it starts on,
- * the user's own or a key from their environment. */
 const SIGNED_IN = "signed_in";
 const BY_SIGN_IN = { type: "atlas", subtype: SIGNED_IN, by: "sign_in" };
 const BY_KEY = { type: "atlas", subtype: SIGNED_IN, by: "key" };
-/** What Codex is told when it asks its client anything: the job runs it without asking. */
 const NOT_ASKED =
   "Atlas runs you without asking: decide yourself, or end your turn with your question for the" +
   " user in your last message.";
@@ -360,9 +328,8 @@ const codex: Program = {
       `cd ${quoted(spec.repository)} && exec ${launcher(codexLaunch(spec))}`;
     return { command, env: {} };
   },
-  // Approvals never asked and Codex's own sandbox off: the job's box is the guard
-  // (cloud_computer/cloud_computer/codex.py). A thread asked for while Codex still signs in by
-  // key fails ("application network permission was revoked"), so it waits for that sign-in.
+  // Codex's own approvals and sandbox are off, as the job's box is the guard; a thread asked for
+  // while Codex still signs in by key fails, so it waits for that sign-in.
   opening: (spec, said) => {
     if (!marked(said, BY_SIGN_IN) && !marked(said, BY_KEY)) return null;
     const signedIn = said.some((event) => event["method"] === "account/login/completed");
@@ -495,7 +462,6 @@ function codexLaunch(spec: SessionSpec): string {
     `if [ -n "$k" ] && ! ${codex} login status >/dev/null 2>&1; then`,
     `  echo ${quoted(JSON.stringify(BY_KEY))} >>${output}`,
     `  set -- -c 'cli_auth_credentials_store="ephemeral"'`,
-    // The key escaped for JSON.
     '  k="${k//\\\\/\\\\\\\\}"; k="${k//\\"/\\\\\\"}"',
     "else",
     `  k=; echo ${quoted(JSON.stringify(BY_SIGN_IN))} >>${output}; set --`,
@@ -506,8 +472,6 @@ function codexLaunch(spec: SessionSpec): string {
   ].join("\n");
 }
 
-/** Why Codex refused the key it was signed in with: its answer to the sign-in, or the sign-in's
- * end; null while it hasn't. */
 function codexKeyRefused(said: Line[]): string | null {
   const answer = codexAnswer(said, LOGIN);
   if (answer !== null && isRecord(answer["error"])) {
@@ -519,9 +483,6 @@ function codexKeyRefused(said: Line[]): string | null {
   return String(params["error"] ?? "it couldn't sign in");
 }
 
-/** Codex's events as messages, as the cloud computer's driver reads them (codex.py `messages`):
- * each message it took, and its reasoning, commands, edits, tool calls and searches under the reply
- * its next words to the user close; a failed turn is the coding agent's, with no words. */
 function codexEntries(said: Line[]): CodingTranscriptEntry[] {
   const kept: Said[] = [];
   let open = false;
@@ -590,8 +551,6 @@ function codexEntries(said: Line[]): CodingTranscriptEntry[] {
 /** What a call OpenAI refused looks like in Codex's errors: its sign-in was refused. */
 const CODEX_REFUSED = "401 Unauthorized";
 
-/** The user's own coding agents, each a live session of their program; Atlas's coding agent is a
- * server of the job's own (`opencode.ts`). */
 export type OwnAgent = Exclude<MacCodingAgent, "atlas">;
 
 export const PROGRAMS: Record<OwnAgent, Program> = {
@@ -616,12 +575,10 @@ function firstString(said: Line[], key: string): string | null {
   return null;
 }
 
-/** Codex's answer to the job's request `request`. */
 function codexAnswer(said: Line[], request: string): Line | null {
   return said.find((event) => event["id"] === request && !("method" in event)) ?? null;
 }
 
-/** The thread Codex answered the job's thread request with. */
 function codexThread(said: Line[]): string | null {
   const answer = codexAnswer(said, THREAD);
   const result = answer && isRecord(answer["result"]) ? answer["result"] : null;
@@ -644,7 +601,6 @@ function codexCompleted(said: Line[]): Set<string> {
   );
 }
 
-/** The turn Codex has started and not ended. */
 function codexRunning(said: Line[]): string | null {
   const completed = codexCompleted(said);
   const started = [...said].reverse().find((event) => event["method"] === "turn/started");
@@ -665,7 +621,6 @@ function codexError(event: Line): string {
   return "";
 }
 
-/** Codex's last message to the user: an agent message item. */
 function codexSummary(said: Line[]): string {
   for (const event of [...said].reverse()) {
     const params = isRecord(event["params"]) ? event["params"] : null;

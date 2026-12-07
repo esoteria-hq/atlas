@@ -1,6 +1,4 @@
-"""Reading a write-up's answer into parts: promises keep their conditions, risks say whether
-someone in the meeting raised them, and nothing is shown as said that the transcript doesn't
-say; the moments worth finding are the transcript's, two at most and each short."""
+"""Reading a write-up's answer into parts."""
 
 from atlas.api.write_up_parts import checked
 from atlas.store.write_ups import Promise, Risk, Unbacked, Unread
@@ -155,7 +153,6 @@ def test_a_moment_is_kept_only_when_the_transcript_says_it_two_at_most() -> None
         },
     )
 
-    # The transcript's words back each moment kept; the second has none, and two is the most.
     assert parts.moments == [
         "Where did Priya say the budget freezes?",
         "Where did Priya promise the board date?",
@@ -189,5 +186,4 @@ def test_a_long_moment_is_left_out() -> None:
         },
     )
 
-    # Said word for word, a moment stays short.
     assert parts.moments == ["Where did Priya say the budget freezes?"]

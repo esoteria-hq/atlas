@@ -109,7 +109,7 @@ def test_session_deletion_is_requeued_after_an_inflight_export(
 
             sending = asyncio.create_task(export())
             await asyncio.wait_for(langfuse.entered.wait(), timeout=HANG_GUARD)
-            delete_session(database, session)
+            delete_session(database, session, now=using.clock().timestamp())
             await copy(using)
             assert not langfuse.live
             langfuse.release.set()
@@ -158,6 +158,7 @@ def test_forget_everything_is_requeued_after_an_inflight_job_export(
                         "low",
                         100,
                         cache_scope="trace-race",
+                        runs_own=False,
                     )
                 )
             finally:
@@ -201,7 +202,7 @@ def test_session_deletion_is_requeued_after_an_inflight_score_write(
             run_marks.mark(database, run.id, run_marks.THUMBS, 0, now=datetime.now(UTC).timestamp())
             sending = asyncio.ensure_future(copy(using))
             await asyncio.wait_for(langfuse.entered.wait(), timeout=HANG_GUARD)
-            delete_session(database, session)
+            delete_session(database, session, now=using.clock().timestamp())
             await copy(using)
             langfuse.release.set()
             await sending
@@ -240,7 +241,7 @@ def test_session_deletion_is_requeued_after_an_inflight_dataset_save(
                     )
                 )
                 await asyncio.wait_for(langfuse.entered.wait(), timeout=HANG_GUARD)
-                delete_session(database, session)
+                delete_session(database, session, now=using.clock().timestamp())
                 await copy(using)
                 langfuse.release.set()
                 expected = pytest.raises(LangfuseUnavailable) if uncertain else nullcontext()
@@ -316,7 +317,7 @@ def test_session_deletion_is_requeued_after_an_inflight_coding_job_export(
             copy = trace_copy.copier(http=langfuse.client)
             sending = asyncio.ensure_future(copy(using))
             await asyncio.wait_for(langfuse.entered.wait(), timeout=HANG_GUARD)
-            delete_session(database, session)
+            delete_session(database, session, now=using.clock().timestamp())
             await copy(using)
             langfuse.release.set()
             await sending

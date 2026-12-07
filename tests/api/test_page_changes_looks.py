@@ -1,7 +1,4 @@
-"""The engine's looks at what each page shows: a long look never holds the engine, a client
-hears which pages to follow once the engine has looked at them, an engine whose looks can't
-open the database still starts, and every page read from the database alone reads on a busy
-profile."""
+"""The engine's looks at what each page shows."""
 
 import threading
 import time
@@ -14,8 +11,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas.api import executions, page_changes
-from atlas.store.db import connect
+from atlas.store.db import connect, transaction
 from tests.api import heavy_profile as seed
+from tests.api.document_records import card_of_run, routine, run_of
 from tests.api.page_change_cases import (
     FROM_THE_DATABASE,
     all_named,
@@ -35,8 +33,6 @@ from tests.waits import quiet_for, until
 def test_a_long_look_never_holds_the_engine(
     rpc: Rpc, client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Reading the cards working for a second and a half each look, as a busy profile's took three
-    # seconds before their names were read from the Rolodex's index.
     reading = executions.cards_listed
     looks: list[tuple[float, float]] = []
 
@@ -48,21 +44,17 @@ def test_a_long_look_never_holds_the_engine(
         return reading(*asked)
 
     monkeypatch.setattr(executions, "cards_listed", slowly)
-    # Read every look, though nothing changes.
     monkeypatch.setattr(page_changes, "STILL_EVERY", 0.0)
     rpc.event()
 
     turns = client.portal.call(turns_through_a_look, looks)  # pyright: ignore[reportOptionalMemberAccess] - the client is open
 
-    # Chat replies, sockets and every request wait while the loop is held. Read on the loop, a
-    # look holds it the whole 1.5 s and it comes back not once while the look is open.
     watched = [(began, ended) for began, ended in looks if began > turns[0]]
     assert all(any(began < turn < ended for turn in turns) for began, ended in watched)
 
 
 @pytest.fixture
 def card_looks(monkeypatch: pytest.MonkeyPatch) -> Callable[[int], None]:
-    """Wait for completed looks at the cards page, including looks that reuse its last read."""
     read = page_changes.PageChanges._read  # pyright: ignore[reportPrivateUsage] - observe reused reads too
     completed = 0
 
@@ -83,7 +75,6 @@ def card_looks(monkeypatch: pytest.MonkeyPatch) -> Callable[[int], None]:
 
 
 def _settled(looks: Callable[[int], None], reads: list[float]) -> int | None:
-    """How many reads there were, once two looks have reused the previous read."""
     read = len(reads)
     looks(2)
     return read if len(reads) == read else None
@@ -95,9 +86,6 @@ def test_a_page_is_read_again_only_once_the_database_changed_or_a_minute_passed(
     request: pytest.FixtureRequest,
     card_looks: Callable[[int], None],
 ) -> None:
-    # Reading a busy profile's cards took about 430 ms. Read every second while a desktop was
-    # connected, they held the engine at 50-100% CPU, and its calls to Google missed their
-    # deadlines (ESO-601).
     reading = executions.cards_listed
     reads: list[float] = []
 
@@ -111,17 +99,14 @@ def test_a_page_is_read_again_only_once_the_database_changed_or_a_minute_passed(
     assert until(lambda: reads)
     read = len(reads)
 
-    # Several passes come and go with nothing changed: the cards aren't read again.
     card_looks(3)
     assert len(reads) == read
 
     with closing(connect()) as database:
         seed.waiting_cards(database, now=clock().timestamp(), count=1)
     assert until(lambda: len(reads) > read)
-    # The engine settles what the new card brought; then the cards rest again.
     read = until(lambda: _settled(card_looks, reads))
 
-    # What the time of day changes (a card fading at its day's end) is told within a minute.
     clock.now = clock.now + timedelta(seconds=page_changes.STILL_EVERY)
     assert until(lambda: len(reads) > read)
 
@@ -136,7 +121,6 @@ def test_a_page_slow_to_read_rests_before_its_next_read_however_often_the_databa
     reads: list[float] = []
 
     def slow(*asked: Any) -> object:
-        # Each read takes a second on the engine's clock.
         clock.now = clock.now + timedelta(seconds=1)
         reads.append(time.monotonic())
         return reading(*asked)
@@ -156,11 +140,43 @@ def test_a_page_slow_to_read_rests_before_its_next_read_however_often_the_databa
     assert until(lambda: len(reads) > read)
 
 
+def test_a_card_shown_while_the_cards_are_read_is_told_at_the_next_look(
+    clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+    card_looks: Callable[[int], None],
+) -> None:
+    reading = executions.cards_listed
+    add_during_read = threading.Event()
+    routine_id = routine("Partner portal", clock.now)
+    run = run_of(routine_id, clock.now)
+    card_of_run(run, routine_id, clock.now)
+
+    def shows_a_card_once_read(*asked: Any) -> object:
+        shown = reading(*asked)
+        if add_during_read.is_set():
+            with closing(connect()) as database, transaction(database):
+                database.execute("UPDATE execution_cards SET visible=1 WHERE task_id=?", (run.id,))
+            add_during_read.clear()
+        return shown
+
+    monkeypatch.setattr(executions, "cards_listed", shows_a_card_once_read)
+    rpc: Rpc = request.getfixturevalue("rpc")
+    rpc.event()
+    card_looks(2)
+    rpc.received()
+
+    add_during_read.set()
+    clock.now = clock.now + timedelta(seconds=page_changes.STILL_EVERY)
+    assert until(lambda: not add_during_read.is_set())
+    card_looks(3)
+
+    assert "cards" in pages_told(rpc)(), "the card shown during a read waited past the next look"
+
+
 def test_a_client_hears_which_pages_to_follow_once_the_engine_has_looked_at_them(
     slow_first_look: list[float], rpc: Rpc
 ) -> None:
-    # A client that read a page before the engine's first look at it would miss a change made
-    # between its read and that look, which is where the look starts.
     first = rpc.event()
     heard = time.monotonic()
 
@@ -177,15 +193,12 @@ def test_an_engine_whose_looks_cant_open_the_database_starts_and_names_each_page
 
     looks_cant_open.set()
 
-    # A client may have read any of them meanwhile.
     assert until(all_named(rpc, FROM_THE_DATABASE))
 
 
 def test_every_page_read_from_the_database_alone_reads_on_a_busy_profile(
     rpc: Rpc, clock: MovableClock, looks_often: None, caplog: pytest.LogCaptureFixture
 ) -> None:
-    # Each is read through a connection that can't write (`PRAGMA query_only`): a read that
-    # writes fails there every look, and its page is never named again.
     rpc.event()
     now = clock().timestamp()
     with closing(connect()) as database:

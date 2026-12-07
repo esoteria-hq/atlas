@@ -1,12 +1,10 @@
 """Info cards on the wire: what Atlas found, shown under its reply in a chat
 by a message that listed their ids or a `ShowInfoCards` step that worked: a headline it read, a
-product it recommends, a shipment whose tracking page it read. Nothing to approve; each opens
-`url`, the http or https page it came from, in the user's browser. Every word is what Atlas read,
-never worked out by the desktop."""
+product it recommends, a shipment whose tracking page it read."""
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class HeadlineCard(BaseModel):
@@ -16,13 +14,16 @@ class HeadlineCard(BaseModel):
 
     kind: Literal["headline"]
     title: str
-    # Who published it: "TechCrunch", "Hacker News".
-    source: str
+    source: str = Field(description='Who published it: "TechCrunch", "Hacker News".')
     url: str
-    # When it was published, Unix seconds; null when the page didn't say.
-    published_at: float | None
-    # Why it matters to the user, as Atlas read it: "Acme is in your pipeline ($22,500)".
-    why: str | None
+    published_at: float | None = Field(
+        description="When it was published, Unix seconds; null when the page didn't say."
+    )
+    why: str | None = Field(
+        description=(
+            'Why it matters to the user, as Atlas read it: "Acme is in your pipeline ($22,500)".'
+        )
+    )
 
 
 class ProductCard(BaseModel):
@@ -32,14 +33,11 @@ class ProductCard(BaseModel):
 
     kind: Literal["product"]
     name: str
-    # As the page shows it: "$219.00".
-    price: str
+    price: str = Field(description='As the page shows it: "$219.00".')
     seller: str
     url: str
-    # Out of 5 stars; null when the page showed none.
-    rating: float | None
-    # "in stock"; null when the page didn't say.
-    availability: str | None
+    rating: float | None = Field(description="Out of 5 stars; null when the page showed none.")
+    availability: str | None = Field(description='"in stock"; null when the page didn\'t say.')
 
 
 class ShipmentCard(BaseModel):
@@ -48,13 +46,15 @@ class ShipmentCard(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["shipment"]
-    # What is shipping, and to whom: "Demo kit to Dana at Acme".
-    item: str
+    item: str = Field(description='What is shipping, and to whom: "Demo kit to Dana at Acme".')
     carrier: str
     status: str
     url: str
-    # When it arrives, as the tracking page says: "today by 7 PM"; null when it doesn't.
-    arrival: str | None
+    arrival: str | None = Field(
+        description=(
+            'When it arrives, as the tracking page says: "today by 7 PM"; null when it doesn\'t.'
+        )
+    )
 
 
 type InfoCard = HeadlineCard | ProductCard | ShipmentCard

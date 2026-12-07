@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 # The container's first process: the virtual screen the app's window opens on, and the container's
-# end once nobody uses it. `verify` touches /tmp/atlas-verify-used with each command; after
-# ATLAS_VERIFY_IDLE_MINUTES (60) minutes with none, and no driver command running, this exits and
-# the container stops (`verify` starts it with --rm, so it goes too, the run's profile with it).
+# end once nobody uses it.
 Xvfb :99 -screen 0 1920x1200x24 -nolisten tcp &
 touch /tmp/atlas-verify-used
 minutes=${ATLAS_VERIFY_IDLE_MINUTES:-60}

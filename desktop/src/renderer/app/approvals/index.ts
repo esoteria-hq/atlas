@@ -1,4 +1,4 @@
-// Approval cards: everything Atlas would send or change, waiting for the rep's yes.
+// Approval cards: everything Atlas would send or change, waiting for the user's yes.
 export { ApprovalCardView, type Decide, DecideContext } from "./ApprovalCardView";
 export { CardGroupView } from "./CardGroupView";
 export { ReceiptCard } from "./ReceiptCard";

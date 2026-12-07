@@ -1,9 +1,4 @@
-"""What the model can call. Tools register themselves; toolsets decide which ones a run sees.
-
-Every module in this folder is imported here, so a new tool is a new file: its `register` call
-is its declaration, and anything that imports atlas.tools sees every tool
-(docs/adr/2026-11-14-tools-are-found-by-folder.md).
-"""
+"""What the model can call (docs/adr/2026-11-14-tools-are-found-by-folder.md)."""
 
 import ast
 import importlib
@@ -12,16 +7,13 @@ import os
 import pkgutil
 import traceback
 
+from atlas.tools.declarations import DeclarationRefused
+
 
 def _cannot_import(name: str, error: BaseException) -> str:
-    """Why the start stops at the module `name`: its file, the error, and the line it came from."""
-    # Imported only now, so the folder's modules still load (and register) in name order.
-    from atlas.tools.declarations import DeclarationRefused
-
     spec = importlib.util.find_spec(name)
     file = spec.origin if spec and spec.origin else name
     here = os.path.dirname(__file__)
-    # Frames a failed import passes through on its way to the tool file's own line.
     machinery = (
         os.path.dirname(importlib.__file__),
         __file__,
@@ -54,7 +46,6 @@ def _cannot_import(name: str, error: BaseException) -> str:
 
 
 def _registers_a_tool(path: str) -> bool:
-    """Whether the Python file at `path` calls `register(` or `registry.register(`."""
     with open(path, encoding="utf-8") as file:
         text = file.read()
     if "register(" not in text:
@@ -75,8 +66,6 @@ def _registers_a_tool(path: str) -> bool:
 
 
 def _tool_files_in_subfolders(folders: list[str]) -> list[str]:
-    """Files below a subfolder of the tools folders that register a tool, which start never
-    imports (`pkgutil.iter_modules` lists only the folder's own modules and packages)."""
     found: list[str] = []
     for folder in folders:
         for entry in os.scandir(folder):
@@ -93,8 +82,6 @@ def _tool_files_in_subfolders(folders: list[str]) -> list[str]:
 
 
 def _import_every_module() -> None:
-    """Import each module in the folder in name order, so its tools register; stop at the first
-    one that can't be, or at a tool file in a subfolder."""
     if misplaced := _tool_files_in_subfolders(list(__path__)):
         raise ImportError(
             f"{misplaced[0]} registers a tool from a subfolder of atlas/tools/, whose modules"

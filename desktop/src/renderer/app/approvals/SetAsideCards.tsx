@@ -1,7 +1,7 @@
 // Needs you's Set aside list: the cards the user put off with Not now,
 // approval cards and Atlas's own, newest first, each its heading, when it comes back and Bring it
-// back now. Live 2026-10-20 a card set aside was nowhere until 8am, so a rep who changed their
-// mind had no way to it. A refusal says why on its row, which stays. None set aside: nothing drawn.
+// back now, so a user who changes their mind has a way to it. A refusal says why on its row,
+// which stays. None set aside: nothing drawn.
 import { answerOf } from "../../api";
 import { useStore } from "@nanostores/react";
 import {
@@ -27,7 +27,6 @@ import { type Approvals, useApprovals } from "../../store/approvals";
 const SET_ASIDE = ["set-aside-cards"];
 
 interface Aside {
-  /** An approval card's, or an Atlas card's (its work's id). */
   card: "approval" | "atlas";
   id: string;
   heading: string;
@@ -36,23 +35,20 @@ interface Aside {
 
 export function useSetAside() {
   const engine = useEngine();
-  // Read again whenever the waiting cards change: a Not now takes one off them and onto here.
-  const waiting = useStore(useApprovals().$approvals).parts.map((part) => part.card.id);
-  const works = (useExecutionCards().data?.cards ?? []).map((work) => work.id);
+  const waitingIds = useStore(useApprovals().$approvals).parts.map((part) => part.card.id);
+  const workIds = (useExecutionCards().data?.cards ?? []).map((work) => work.id);
   const queries = useQueryClient();
   return useQuery({
-    queryKey: [...SET_ASIDE, waiting.join(","), works.join(",")],
+    queryKey: [...SET_ASIDE, waitingIds.join(","), workIds.join(",")],
     queryFn: async ({ queryKey }): Promise<Aside[]> => {
       const [approvals, works] = await Promise.all([
         engine.request("approval.list", { set_aside: true }),
-        // Only each card's heading shows here, so the least of each discussion and follow-ups.
         engine.requestNewer(
           "execution.list",
           { set_aside: true, discussion: "newest", followups: "live" },
           { set_aside: true },
         ),
       ]);
-      // The page copy keeps the newest list alone: the lists read for other cards go.
       const newest = hashKey(queryKey);
       queries.removeQueries({
         queryKey: SET_ASIDE,
@@ -73,15 +69,12 @@ export function useSetAside() {
         })),
       ];
     },
-    // Kept (ESO-484: the section drew 0.4 s after the page on every launch), and drawn from the
-    // last list while the cards changing reads it again.
     ...kept,
     placeholderData: () => lastSetAside(queries),
     refetchInterval: 5000,
   });
 }
 
-/** The newest list of set-aside cards the window holds. */
 function lastSetAside(queries: QueryClient): Aside[] | undefined {
   const at = (key: QueryKey) => queries.getQueryState(key)?.dataUpdatedAt ?? 0;
   const [newest] = queries

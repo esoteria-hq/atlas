@@ -1,5 +1,4 @@
-// Atlas's SendToUser widget in a chat: the question card with its options, its help line, a box for
-// the user's own words only when Atlas allowed them, and a pick answered as the user's next message
+// Atlas's SendToUser widget in a chat
 // (docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md).
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
@@ -65,7 +64,6 @@ it("a widget shows as a question card with its options and its help line", async
       .map((option) => option.textContent),
   ).toEqual(["AFounders", "BSales leaders", "CDelete the list"]);
   expect(within(card).getByText("Your list has 40 people.")).toBeInTheDocument();
-  // No allowCustom: only its options answer it.
   expect(within(card).queryByRole("textbox")).toBeNull();
 });
 
@@ -80,7 +78,6 @@ it("a single pick immediately goes as the user's next message", async () => {
   expect(engine.calls).toContain("task.answer");
 });
 
-// The own-answer box opens from "Something else…" (the user, 2026-11-06).
 it("with allowCustom the user may write their own answer behind Something else", async () => {
   const { card, engine, user } = await asked({ ...WHO_FIRST, allow_custom: true });
 
@@ -125,7 +122,6 @@ it("several widget picks wait for Answer", async () => {
   expect(run.prompt).toBe("Founders\nSales leaders");
 });
 
-// Live 2026-11-03 the picks filled the own-answer box ("MarcusPriya"), and typing there edited them.
 it("several picks stay out of the own-answer box, and words written there go with them", async () => {
   const { card, engine, user } = await asked({
     ...WHO_FIRST,
@@ -147,7 +143,6 @@ it("several picks stay out of the own-answer box, and words written there go wit
   expect(run.prompt).toBe("Founders\nSales leaders\nCFOs too");
 });
 
-// Live 2026-11-03 Answer with nothing picked looked pressable and did nothing at all.
 it("Answer waits, unpressable, until something is picked", async () => {
   const { card, engine, user } = await asked({ ...WHO_FIRST, multi_select: true });
   expect(within(card).getByRole("button", { name: "Answer" })).toBeDisabled();

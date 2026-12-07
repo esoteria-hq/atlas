@@ -1,5 +1,4 @@
-// Fixtures for the work areas' tests (FIX-SPEC-R6 S1 to S4, S23): connectors, cards waiting on
-// the user, Atlas's own stuck work and Trail records, each as small as the rules read.
+// Fixtures for the work areas' tests.
 import type { ApprovalCard, ExecutionCard } from "../../src/contract/generated";
 import type { Connector } from "../../src/renderer/api/connectors";
 import type { Need } from "../../src/renderer/api/needs";
@@ -84,7 +83,6 @@ export const act = (id: string, extra: Partial<TrailRecord> = {}): TrailRecord =
   ...extra,
 });
 
-/** An engine whose skills back every starter, with a mailbox unless `mail` is false. */
 export function engineWith({ mail = true }: { mail?: boolean } = {}) {
   const engine = new FakeEngine();
   engine.skills.entries = AREAS.flatMap((area) => area.starters.map((s) => engineSkill(s.skill)));
@@ -93,16 +91,12 @@ export function engineWith({ mail = true }: { mail?: boolean } = {}) {
   return engine;
 }
 
-/** Opens the main window on the area the rail names `label`. */
 export async function open(
   engine: FakeEngine,
   label: string,
   options: Omit<Parameters<typeof openMainWindow>[0], "engine"> = {},
 ) {
   const opened = await openMainWindow({ engine, ...options });
-  // Waits for the rail: a window given a page copy draws once that copy is read, which can land
-  // after openMainWindow settles (as searchTo waits for its key).
-  await screen.findByRole("navigation", { name: "Atlas" });
   await railTo(opened.user, label);
   await screen.findByRole("heading", { level: 1, name: label });
   return opened;

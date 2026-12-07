@@ -20,7 +20,6 @@ from tests.fakes.fake_microsoft import FakeMicrosoft, OneDriveFile
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.waits import HANG_GUARD
 
-# Made files are looked at before they may go to the drive.
 pytestmark = pytest.mark.usefixtures("pages_look_fine")
 
 type Json = dict[str, Any]
@@ -90,7 +89,6 @@ def weekly_routine(rpc: Rpc, browser: TestClient, fake_microsoft: FakeMicrosoft)
     )["routine"]["id"]
 
 
-# A weekly report with a title, a heading, a table and words Markdown would escape.
 REPORT: list[Json] = [
     {"kind": "heading", "text": "Pipeline", "level": 1},
     {"text": "Acme_Corp: *hot* lead"},

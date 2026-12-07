@@ -1,16 +1,17 @@
-"""`atlas trace list` and `atlas trace show`, spawned as an Admin runs them on the server, over runs
-the engine recorded: each run and how it ended, a run still in its stage, the trigger asked for, and
-each call as sent with what it answered, thought and paid for."""
+"""`atlas trace list` and `atlas trace show`, spawned as an Admin runs them on the server, over
+runs the engine recorded."""
 
 import os
 import subprocess
 import sys
 from contextlib import closing
+from datetime import UTC, datetime
 from pathlib import Path
 
 from atlas.store import runs
 from atlas.store.db import connect
 from atlas.store.sessions import create_session
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, Reasoning, ToolCall, task_note
 from tests.test_cost_report import researched
 from tests.trace_command_cases import atlas, chat, woke, write_up_read
@@ -84,7 +85,6 @@ def test_trace_show_prints_each_call_as_sent_and_what_it_answered(
     printed = atlas(isolated_home, "trace", "show", run.id)
 
     first, second = fake_openai.requests
-    # The run's second call sent its first call's instructions again: printed once, then named.
     assert printed.count(first["instructions"].splitlines()[0]) == 1
     assert "instructions: as call 1" in printed
     assert "Remember that I cover the Nordics" in printed
@@ -92,13 +92,11 @@ def test_trace_show_prints_each_call_as_sent_and_what_it_answered(
     assert 'answered call UpdateMemory call-1: {"action": "write"' in printed
     assert "result call-1:" in printed and "Saved." in printed
     assert "s, worked: Entry added." in printed.split("    ran ", 1)[1].splitlines()[0]
-    # The call's own tools line, not a listed skill's (video-tools: ...).
     assert "UpdateMemory" in printed.split("\n  tools: ", 1)[1].splitlines()[0]
     assert task_note(second).splitlines()[0] in printed
 
 
 def test_trace_show_says_what_the_runs_paid_research_cost(isolated_home: Path) -> None:
-    # Live 2026-11-07 a run's Tavily searches showed in no run's Trace.
     with closing(connect()) as database:
         create_session(database, "money-1", source="chat", model="gpt-6-luna", now=1.0)
         running = runs.begin(
@@ -112,8 +110,9 @@ def test_trace_show_says_what_the_runs_paid_research_cost(isolated_home: Path) -
             model="gpt-6-luna",
             now=1.0,
         )
-        researched(database, running, None, 1)
-        researched(database, running, None, 2)
+        clock = MovableClock(datetime.fromtimestamp(1.0, UTC))
+        researched(database, running, None, 1, clock)
+        researched(database, running, None, 2, clock)
 
     printed = atlas(isolated_home, "trace", "show", running.id)
 
@@ -133,8 +132,6 @@ def test_trace_show_refuses_a_run_it_does_not_have(isolated_home: Path) -> None:
 def test_a_meetings_write_up_reading_is_its_own_side_call_listed_and_shown(
     fake_openai: FakeOpenAI, isolated_home: Path
 ) -> None:
-    # Live 2026-11-07 the call reading a write-up into parts had no Trace anyone could list, and
-    # its cost was logged as the Rolodex's.
     write_up_read(fake_openai)
 
     listed = atlas(isolated_home, "trace", "list", "--jobs")

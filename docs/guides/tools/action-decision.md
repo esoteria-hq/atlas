@@ -185,8 +185,8 @@ routine results/questions on Approvals.
   file's save card, `drive_files`) captures it itself. Tested at dispatch in
   `tests/tools/test_dispatch_proposed_cards.py`.
 
-- A card reaching people goes now only as `action_decision.sends.goes_now` decides (ticket 05).
-  An email, Slack message or text is split in two (harness v2 ticket 08):
+- A card reaching people goes now only as `action_decision.sends.goes_now` decides.
+  An email, Slack message or text is split in two:
   DraftExternalMessage (`external_messages`, `platform` email, slack or imessage, each with its
   direct send's own fields) leaves its draft card waiting, and SendEmail, SendSlackMessage
   and SendIMessage (`sends.direct_sends`) make the same card and send it now; with Drafts off
@@ -339,7 +339,7 @@ routine results/questions on Approvals.
   what it says cut off or disconnected, what it lets go of when dismissed, how its edits are
   checked: one `Carrying` per kind, a kind with none failing type checking), and each kind's `KindFacts.editable` (`atlas.card_kinds`) is what the
   user may change on it
-  (`approvals.edited` checks each change; on an email, Slack or text card `files`, which of its
+  (`approvals.carrying.edited` checks each change; on an email, Slack or text card `files`, which of its
   card files stay, `docs/guides/tools/files.md`); `approvals.revising` keeps a change the user asked for
   in words (the model rewrites only `revising.revisable`'s fields, never who a card reaches) as
   that edit on the still-pending card, with the version before for Undo. Every such change (in

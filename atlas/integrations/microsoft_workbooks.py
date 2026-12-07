@@ -1,11 +1,7 @@
 """Graph v1.0's Excel workbook operations Atlas offers in Microsoft's catalogue, written here rather
-than built from Graph's description (`scripts/build_microsoft_catalogue.py` leaves the workbook's
-thousands out): a workbook's worksheets, a range's cells and a worksheet's used range, and its
-tables' rows, to read; and, as edits of the workbook, a worksheet added, a range's cells written,
-new cells inserted and a table row added. Each edit names the workbook's eTag it was worked out
-from (`If-Match`), which Atlas compares with the workbook's eTag now before sending it: Graph
-documents no If-Match on workbook calls, so without that a rep's own edit made since Atlas read
-the cells could be written over (.scratch/drive-files/spec.md, "Follow-up changes")."""
+than built from Graph's description: a workbook's worksheets, ranges and tables to read, and edits
+of it. Each edit names the workbook's eTag it was worked out from (`If-Match`), which Atlas compares
+with the eTag now before sending it: Graph documents no If-Match on workbook calls."""
 
 from typing import Any
 

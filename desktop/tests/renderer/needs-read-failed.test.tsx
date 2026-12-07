@@ -1,6 +1,4 @@
-// R144 (D-c3, RULINGS-R5-VERDICT gate walk): when the cards' read has failed, Needs you says so
-// (`Atlas couldn't read its cards.`), whatever else it still holds, and draws under it what it does
-// hold: a blank page is never an answer.
+// When the cards' read has failed, Needs you says so and draws what it still holds.
 import { act, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -12,7 +10,6 @@ import { openMainWindow, railTo } from "./open-main-window";
 
 const ACCOUNT = "dana@northwind.io";
 
-/** A post whose send failed: a stuck card the approvals read still holds. */
 const POST: ApprovalCard = {
   ...structuredClone(PRICING_DRAFT),
   id: "card-post",
@@ -66,10 +63,7 @@ it("says nothing failed once both reads arrive", async () => {
   expect(document.body.textContent).not.toContain("Atlas couldn't read its cards.");
 });
 
-// R147 (N1, checkpoint 21): once the cards have been read, a failed refresh prints nothing at once;
-// only after 5 s with no read succeeding does the title row say `This may be out of date.`, and the
-// next read that succeeds clears it. The full `couldn't read` line is only for cards never read.
-describe("a refresh that fails after the cards were read (R147)", () => {
+describe("a refresh that fails after the cards were read", () => {
   afterEach(() => vi.useRealTimers());
 
   async function readThenFail() {
@@ -105,7 +99,6 @@ describe("a refresh that fails after the cards were read (R147)", () => {
     expect(line).not.toBeNull();
     expect(line?.closest("[role=status]")).not.toBeNull();
     expect(document.querySelector("[data-read-failed]")).toBeNull();
-    // The cards stay drawn under it, and no card moves for it: it is in the title row.
     expect(list).toHaveTextContent("Post in #deals");
     const titleRow = screen.getByRole("heading", { name: "Needs you", level: 1 }).parentElement
       ?.parentElement;
@@ -135,10 +128,7 @@ describe("a refresh that fails after the cards were read (R147)", () => {
   });
 });
 
-// R180 (H1, the re-walk verdict): `Atlas couldn't read its cards.` is said only after a read has
-// failed on an open connection. While the socket is still opening nothing has been read or refused:
-// the page says nothing and draws no row until both reads are in.
-describe("a socket slow to open (R180)", () => {
+describe("a socket slow to open", () => {
   afterEach(() => vi.useRealTimers());
 
   it("says nothing while the socket opens, and draws the cards once it is open", async () => {
@@ -181,9 +171,7 @@ describe("a socket slow to open (R180)", () => {
   });
 });
 
-// R2 (merge B1): main's cards page is followed (pages.changed): no read on a timer while it is.
-// R147's lines hold there too, as one mechanism keyed to main's reach, with a retry and backoff.
-describe("on a followed cards page, keyed to main's reach (R2)", () => {
+describe("on a followed cards page, keyed to main's reach", () => {
   afterEach(() => vi.useRealTimers());
   const stale = () =>
     screen.queryByText("This may be out of date. Atlas will refresh it when it can.");
@@ -208,8 +196,6 @@ describe("on a followed cards page, keyed to main's reach (R2)", () => {
       reads += 1;
       refuse({ code: -32603, message: "Temporary read failure." });
     };
-    // The engine names the page changed: one read, which fails. No timer reads it while followed,
-    // so only the retry reads again.
     await act(async () => engine.pages.changed(["cards"]));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(6000);
@@ -226,7 +212,7 @@ describe("on a followed cards page, keyed to main's reach (R2)", () => {
     expect(stale()).toBeNull();
   });
 
-  it("the approvals list's failed refresh is tried again, not left stale until the next connect (R176)", async () => {
+  it("the approvals list's failed refresh is tried again, not left stale until the next connect", async () => {
     const { engine } = await followedThenFail();
     const good = engine.handlers["approval.list"];
     let reads = 0;

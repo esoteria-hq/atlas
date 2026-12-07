@@ -1,6 +1,5 @@
 """Website challenges retain verified evidence; Atlas tries a captcha itself before Take over,
-and hands over only a challenge that blocks necessary work: the computerUse Subagent that met it
-reports it blocked, and the run that started it hands the user the screen."""
+and hands over only a challenge that blocks necessary work."""
 
 import pytest
 
@@ -69,9 +68,7 @@ def test_a_challenge_is_reported_on_the_step(
 def test_the_chat_looking_at_a_refused_page_hands_the_user_the_screen_itself(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """The chat holds Take over, as the main agent holds the request for help
-    (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md): its own look at a page names it
-    as the chat's step, not a report to make."""
+    """The chat holds Take over (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md)."""
     name_cloud_computer()
     challenge = Challenge("refused", "HTTP 403")
     fake_cloud_computer.page(SITE, title="Acme portal", snapshot="", challenge=challenge)

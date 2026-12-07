@@ -14,7 +14,6 @@ def run(*command: str) -> str:
 
 
 def obsolete_package(folder: Path) -> None:
-    """Install our own obsolete test package, never an untrusted vendor binary."""
     package = folder / "package"
     (package / "DEBIAN").mkdir(parents=True)
     (package / "DEBIAN/control").write_text(
@@ -36,7 +35,6 @@ def obsolete_package(folder: Path) -> None:
 
 
 def verify(provision: Path, source: Path) -> dict[str, object]:
-    """Real dpkg, apt, official repository and public command; no mocked package manager."""
     if os.geteuid() != 0 or not Path("/etc/cloud-computer/conformance").is_file():
         raise RuntimeError("Requires a root-owned disposable conformance guest")
     if run("uname", "-m") != "x86_64":

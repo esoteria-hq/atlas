@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from atlas.harness.wall_clock import utc_now
 from atlas.store.db import connect, migrate, open_database, transaction
 from tests.waits import HANG_GUARD
 
@@ -71,7 +72,7 @@ def test_migrating_twice_changes_nothing_the_second_time(tmp_path: Path) -> None
         "202610091200_seed_jobs.sql",
         "CREATE TABLE jobs (name TEXT); INSERT INTO jobs VALUES ('reply-watch');",
     )
-    with closing(open_database()) as db:  # without the real migrations, which make jobs too
+    with closing(open_database()) as db:
         migrate(db, folder)
 
         applied = migrate(db, folder)
@@ -94,8 +95,6 @@ def test_a_failing_migration_is_rolled_back_and_runs_again_next_time(tmp_path: P
         applied = migrate(db, folder)
 
     assert caught.value.__notes__ == ["while applying migration 202610091300_broken.sql"]
-    # Each migration is its own transaction: the one before the failure stayed applied, and the
-    # failed one left nothing behind (its retry creates `notes` again).
     assert applied == ["202610091300_broken.sql"]
 
 
@@ -189,7 +188,6 @@ def test_usage_upgrade_keeps_categories_from_either_preceding_branch(
     previous = tmp_path / "previous"
     previous.mkdir()
     for migration in MIGRATIONS.glob("*.sql"):
-        # A preceding branch stopped before the request-scope rebuild, so held nothing after it.
         if migration.name == "202610101459_preserve_usage_categories.sql" or (
             migration.name >= "202610110003_usage_for_request_scope.sql"
         ):
@@ -204,7 +202,6 @@ def test_usage_upgrade_keeps_categories_from_either_preceding_branch(
         categories: dict[str, Task] = {"wiki": "llm_wiki", "cloud": "vision", "rolodex": "rolodex"}
         category = categories[prior]
         session_id = None if prior == "rolodex" else "legacy"
-        # Written as that branch's code wrote it: today's has columns its database lacked.
         database.execute(
             "INSERT INTO usage (session_id, task, model, input_tokens, cached_tokens,"
             " cache_write_tokens, output_tokens, reasoning_tokens, cost_usd, created_at)"
@@ -217,7 +214,13 @@ def test_usage_upgrade_keeps_categories_from_either_preceding_branch(
         ).fetchall() == [(category, 0.125)]
         for task in ("llm_wiki", "vision", "request_scope"):
             record_usage(
-                database, "legacy", task=task, model="gpt-6-luna", usage=Usage(cost_usd=0.25), now=2
+                database,
+                "legacy",
+                task=task,
+                model="gpt-6-luna",
+                usage=Usage(cost_usd=0.25),
+                now=2,
+                call_id=None,
             )
         assert len(model_calls(database, "legacy")) == (3 if prior == "rolodex" else 4)
         assert migrate(database) == []
@@ -230,15 +233,11 @@ def test_removing_dollar_limits_preserves_existing_tasks_steps_and_costs(tmp_pat
     from atlas.store.sessions import Message, add_message, create_session
 
     retired = "202610112359_remove_task_spending_limit.sql"
-    # A later rebuild of the tasks table copies its columns in order, so on any real profile it
-    # ran after the limit was gone: the old profile lacks it too, and it runs after the removal.
     rebuilds = sorted(
         source.name
         for source in MIGRATIONS.glob("*.sql")
         if source.name > retired and "CREATE TABLE tasks_rebuilt" in source.read_text()
     )
-    # So does a column added to the table after the last rebuild, which a rebuild never copies,
-    # and every migration after it, which may read it.
     later = sorted(source.name for source in MIGRATIONS.glob("*.sql") if source.name > rebuilds[-1])
     added = [
         name for name in later if "ALTER TABLE tasks ADD COLUMN" in (MIGRATIONS / name).read_text()
@@ -277,7 +276,7 @@ def test_removing_dollar_limits_preserves_existing_tasks_steps_and_costs(tmp_pat
         assert tasks.start_step(database, parent, "read", "WebSearch", '{"query":"Acme"}')
         tasks.complete_step(database, parent, "read", '{"summary":"Found pricing"}')
         token = allowances.execution_allowance.set(
-            allowances.ExecutionAllowance(database, child.id)
+            allowances.ExecutionAllowance(database, child.id, utc_now)
         )
         try:
             allowances.settle(allowances.reserve(10), 6)
@@ -315,7 +314,6 @@ def test_continuity_upgrade_keeps_originals_and_only_wakes_safe_legacy_iteration
     with closing(open_database()) as database:
         migrate(database, previous)
         create_session(database, "legacy", source="chat", model="gpt-6-luna", now=1)
-        # Historical rows must use their historical schema, before today's writer can run.
         original, artifact, summary = 1, 2, 3
         database.executemany(
             "INSERT INTO messages(id,session_id,role,content,summary,created_at) "
@@ -367,9 +365,6 @@ def test_continuity_upgrade_keeps_originals_and_only_wakes_safe_legacy_iteration
 
 
 def test_a_write_outside_a_transaction_lands_at_once_and_holds_nothing_open() -> None:
-    """On 2026-10-22 one write outside `transaction` left a profile's engine inside a transaction
-    Python's sqlite3 opened for it and nothing closed: it held the write lock, every other writer
-    waited, and its own writes were lost when it restarted."""
     with closing(connect()) as engine, closing(connect()) as worker:
         engine.execute("UPDATE jobs SET every_seconds = every_seconds")
 
@@ -379,11 +374,6 @@ def test_a_write_outside_a_transaction_lands_at_once_and_holds_nothing_open() ->
 
 
 def test_a_block_on_another_thread_is_refused_and_the_open_transaction_lands_alone() -> None:
-    """A connection is used by one thread at a time. On 2026-11-18 an eval served a sign-in's
-    return on a second event loop's thread while the engine's loop held a transaction on the
-    same connection: the sign-in's blocks nested into it as savepoints, the engine's COMMIT
-    ended them all, and saving the connection failed with "no such savepoint: nested". The
-    second thread's block is refused before it writes, and the engine's transaction is its own."""
     with closing(open_database()) as database:
         database.execute("CREATE TABLE said (word TEXT)")
         engine_began, sign_in_inside, engine_committed = (threading.Event() for _ in range(3))
@@ -422,10 +412,6 @@ def test_a_block_on_another_thread_is_refused_and_the_open_transaction_lands_alo
 def test_a_migration_that_reads_before_it_writes_runs_while_the_engine_writes(
     tmp_path: Path,
 ) -> None:
-    """A deploy migrates a profile's database while its engine runs. On 2026-11-16 a migration
-    that read before it wrote failed with "database is locked": the engine wrote in between, and
-    a transaction that began reading can't write after another writer moved on. The migration
-    takes the write lock first, so the engine's write waits for it instead."""
     folder = tmp_path / "migrations"
     write_migration(
         folder,
@@ -462,7 +448,7 @@ def test_a_migration_that_reads_before_it_writes_runs_while_the_engine_writes(
         "202610091300_count_after_reading.sql",
     ]
     assert counted == [(1,)]
-    assert engine_wrote == [False]  # it waited behind the migration, as it does behind any write
+    assert engine_wrote == [False]
 
 
 def test_mail_first_fills_seen_done_before_the_list_are_filled_again() -> None:
@@ -471,7 +457,6 @@ def test_mail_first_fills_seen_done_before_the_list_are_filled_again() -> None:
     with closing(connect()) as database:
         rolodex_readings.saw_fill(database, "google dana@example.com", 1.0, 1)
         rolodex_readings.saw_fill(database, "imessage", 0.0, 1)
-        # As a profile that had them before this migration was applied finds it.
         database.execute(
             "DELETE FROM applied_migrations WHERE name = ?",
             ("202610241600_mail_first_fills_read_again.sql",),
@@ -494,9 +479,6 @@ def test_the_copy_tests_take_holds_what_migrating_an_empty_database_builds(
 
 
 def _contents(database: sqlite3.Connection) -> dict[str, object]:
-    """Every object's definition and every table's rows; of the migrations applied, their names,
-    not when. A row's moment within the migrating itself (a migration stamping the time it ran)
-    reads as that, not as the moment."""
     first, last = (
         datetime.fromisoformat(at).timestamp()
         for at in database.execute(

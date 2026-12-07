@@ -1,6 +1,4 @@
-"""The speech of each voice memo stretch once it has been made, by the chat, the SendToUser call
-that sent the memo, the stretch's number and the voice that spoke it: playing it again reads it
-here. A memo whose stretch was made twice at once keeps the first."""
+"""The speech of each voice memo stretch once it has been made."""
 
 import sqlite3
 

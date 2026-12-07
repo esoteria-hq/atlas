@@ -311,8 +311,6 @@ describe("a Dictate take", () => {
     ]);
     expect(take.helper.inserted).toEqual(["Hi Sarah, see you Tuesday."]);
     expect(take.voice.outcome).toBe("typed");
-    // Never dead air: the bead thinks from release until the words land, then the check (P4).
-    // Dictate never shows what it heard: the words land in the app (D2).
     expect(take.capsule.views).toEqual([
       { kind: "listening" },
       { kind: "working", going: false, line: null },
@@ -498,8 +496,8 @@ describe("a Dictate take", () => {
     expect(take.helper.pastes).toBe(1);
     expect(take.clipboard.text).toBe("Thanks!");
     expect(take.voice.outcome).toBe("pasted");
-    // Many apps never tell the Mac which field has the cursor, so a note here would show after
-    // nearly every paste that worked; ⌘V still has the words if one didn't.
+    // Many apps never tell the Mac which field has the cursor, so a note would show after nearly
+    // every good paste.
     expect(take.capsule.views).not.toContainEqual(expect.objectContaining({ kind: "notice" }));
   });
 
@@ -639,7 +637,6 @@ describe("a Dictate take", () => {
     await settle();
     take.micLive();
     take.controller.handle({ kind: "begin", latched: false });
-    // Nine silent chunks and the start tone's: the mic itself gives nothing.
     for (let i = 0; i < 9; i++) take.audio(0, 0, 0, 0);
     take.audio(9000, -9000, 9000, -9000);
     take.controller.handle({ kind: "finish" });

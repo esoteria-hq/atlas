@@ -1,9 +1,5 @@
-// D-b1 (VERIFY-R5b; Rule C.5): closing Home's stopping card at 840x560 sometimes left focus on
-// nothing. The cause: the list put focus back on the row from the next animation frame, and when
-// that frame came before React had drawn the row (a loaded window, a short Home's longer render),
-// there was no row yet to focus, nothing tried again, and the card holding focus was removed.
-// Here no frame ever finds what it looks for (as on the bad tries, where it came too early): focus
-// must still land on the card on open and back on its row on close, from React's own commit.
+// Closing Home's stopping card puts focus on its row from React's commit, never from an animation
+// frame.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -16,7 +12,6 @@ const EMAIL = (() => {
   return email;
 })();
 
-/** A window `height` px tall, as `matchMedia` answers for it. */
 function windowOf(height: number) {
   vi.stubGlobal("matchMedia", (query: string) => {
     const max = /max-height: (\d+)px/.exec(query);
@@ -32,8 +27,6 @@ afterEach(() => vi.unstubAllGlobals());
 
 it("puts focus on the opened card, then back on its row after Escape, on a short Home", async () => {
   windowOf(560);
-  // The frame that came before React committed what the open or close set found nothing: here no
-  // frame comes at all once the window is up.
   const frames = () => vi.stubGlobal("requestAnimationFrame", () => 0);
   const engine = new FakeEngine();
   for (let i = 0; i < 2; i++) {

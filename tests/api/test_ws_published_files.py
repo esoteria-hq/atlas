@@ -16,9 +16,7 @@ from tests.api.tool_runs import run_tool
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
-# Files named on MEDIA lines, as a chat without SendToUser names them; a chat that talks
-# through SendToUser attaches them instead
-# (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# Files on MEDIA lines (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -41,8 +39,6 @@ def test_published_file_survives_chat_deletion_without_cloud_reads(
     read = rpc.call("artifact.read", {"id": file["id"]})
     assert base64.b64decode(read["data"]) == b"name,total\nAtlas,42\n"
     assert read["eof"] is True
-    # Chat deletion may stop and release its run after returning. Only that exact task's cleanup
-    # may contact the cloud computer; every file read must still stay local.
     assert all(
         request.path in {"/browser/release", "/tasks/stop"}
         and request.body.get("session_id") == called.session_id
@@ -146,10 +142,7 @@ def test_a_published_file_says_where_on_the_cloud_computer_it_came_from(
 def test_an_office_file_is_published_with_a_pdf_copy_of_its_pages(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # The first chat on a cloud computer with no old folders: its first ask (the write) sends the
-    # move list, which moves none of its folders, so its work/ is in its task folder.
     name_cloud_computer()
-    # What LibreOffice leaves behind once it has converted the deck, run in the chat's folder.
     fake_cloud_computer.file(
         "~/chats/Make the deck/.atlas-previews/Acme deck.pdf", b"%PDF-1.7 pages"
     )
@@ -164,7 +157,6 @@ def test_an_office_file_is_published_with_a_pdf_copy_of_its_pages(
     # LibreOffice 7.4, the cloud computer's, refuses a `--` before the file and converts nothing.
     assert " -- " not in runs[0]["command"]
     assert runs[0]["folder"] == "chats/Make the deck"
-    # A new chat's work/ is in its task folder, where the command starts: nothing is uploaded.
     assert runs[0]["command"].endswith(" './work/Acme deck.pptx'")
     assert not [r for r in fake_cloud_computer.requests if r.path == "/files/upload"]
     [deck] = rpc.call("artifact.list")["files"]
@@ -178,9 +170,6 @@ def test_an_old_tasks_office_file_gets_a_pdf_copy_from_where_the_move_put_it(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
     name_cloud_computer()
-    # The task had old folders, which its first ask's move list moved (~/earlier/<title>/), as
-    # the answer says: only the cloud computer's file routes read work/ there for the task, and
-    # nothing is at the chat folder's work/ for a command to convert.
     fake_cloud_computer.old_task_folders = True
     fake_cloud_computer.file("work/Acme deck.pptx", b"old slides")
     fake_cloud_computer.file("~/chats/Old deck/.atlas-previews/Acme deck.pdf", b"%PDF old")
@@ -194,7 +183,6 @@ def test_an_old_tasks_office_file_gets_a_pdf_copy_from_where_the_move_put_it(
     [deck] = rpc.call("artifact.list")["files"]
     _converts_the_published_bytes(fake_cloud_computer, run["command"], deck["id"])
     assert fake_cloud_computer.content("work/Acme deck.pptx") == b"old slides"
-    # The same command removes the copy it converted, done or not, leaving only the PDF.
     assert fake_cloud_computer.content(f".atlas-previews/{deck['id']}/Acme deck.pptx") is None
     pages = rpc.call("artifact.preview", {"id": deck["id"]})
     assert base64.b64decode(pages["data"]) == b"%PDF old"
@@ -203,8 +191,6 @@ def test_an_old_tasks_office_file_gets_a_pdf_copy_from_where_the_move_put_it(
 def test_an_office_file_gets_its_pdf_copy_from_the_published_bytes_until_the_move_is_answered(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # Without the move-in's answer the engine can't know whether the task's work/ moved, so it
-    # converts the published bytes, which are the same file wherever it is.
     name_cloud_computer()
     fake_cloud_computer.refuse_next("/home/move-in", 503, "The cloud computer is starting.")
     fake_cloud_computer.file("~/chats/Make the deck/.atlas-previews/Acme deck.pdf", b"%PDF")
@@ -222,7 +208,6 @@ def test_an_office_file_gets_its_pdf_copy_from_the_published_bytes_until_the_mov
 def test_an_old_tasks_upload_is_removed_when_its_conversion_gets_no_answer(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # A command that times out is stopped before its own `rm` runs, so the copy goes by another.
     name_cloud_computer()
     fake_cloud_computer.old_task_folders = True
     fake_cloud_computer.file("work/Acme deck.pptx", b"old slides")
@@ -240,8 +225,6 @@ def test_an_old_tasks_upload_is_removed_when_its_conversion_gets_no_answer(
 def _converts_the_published_bytes(
     fake_cloud_computer: FakeCloudComputer, command: str, file_id: str
 ) -> None:
-    """The command converts the copy of the published bytes the engine put in the task folder's
-    previews, so it reads the same file wherever the cloud computer found it."""
     copy = f".atlas-previews/{file_id}/Acme deck.pptx"
     assert f" './{copy}';" in command
     uploads = [r.body for r in fake_cloud_computer.requests if r.path == "/files/upload"]
@@ -267,8 +250,6 @@ def test_an_office_file_in_the_home_folder_gets_a_pdf_copy_in_its_task_folder(
     converted: str,
 ) -> None:
     name_cloud_computer()
-    # The fake answers a path as the engine sends it; the cloud computer reads one relative to
-    # the task folder sent with it.
     fake_cloud_computer.file(named, b"slides")
     fake_cloud_computer.file("~/chats/Make the deck/.atlas-previews/Acme deck.pdf", b"%PDF pages")
     fake_openai.reply(ToolCall("PublishFile", {"path": named}))
@@ -331,7 +312,6 @@ def test_a_file_in_a_projects_moved_folder_named_on_a_media_line_is_the_cloud_co
             [("p-acme", "Acme pilot"), ("p-q3", "Q3 (2)"), ("p-downloads", "Downloads")],
         )
         database.commit()
-    # The cloud computer had a `downloads` of its own, so that Project moved to `Downloads (1)`.
     fake_cloud_computer.moved_folders = {"p-downloads": "Downloads (1)"}
     before = rpc.call("artifact.list")
     fake_openai.reply(ToolCall("WriteFile", {"path": "leads.csv", "content": "Acme"}))
@@ -350,10 +330,8 @@ def test_a_file_in_a_projects_moved_folder_named_on_a_media_line_is_the_cloud_co
 
     rpc.submit(session_id, "Find the Acme plan")
 
-    # Before moving in, no folder of the home folder's top is a moved Project's.
     assert before["home_projects"] == []
     listed = rpc.call("artifact.list", {"session_id": session_id})
-    # The desktop tells these folders from the Mac's by the same names.
     assert listed["home_projects"] == ["Acme pilot", "Downloads (1)", "Q3 (2)"]
     assert sorted(f["source_path"] for f in listed["files"]) == [
         "~/Acme pilot/plan.pdf",
@@ -421,8 +399,6 @@ def test_a_file_named_in_another_spelling_is_the_file_already_published(
 def test_a_media_line_retyping_a_published_files_name_publishes_nothing_more(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # Seen 2026-10-20: Atlas published work/ABM_Prospecting_Phase1_Checkpoint.xlsx and named
-    # MEDIA:work/ABMProspectingPhase1Checkpoint.xlsx; the engine then tried to publish that path.
     name_cloud_computer()
     fake_cloud_computer.file("work/ABM_Checkpoint.csv", b"name,total\n")
     fake_openai.reply(ToolCall("PublishFile", {"path": "work/ABM_Checkpoint.csv"}, call_id="c1"))

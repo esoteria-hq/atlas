@@ -1,6 +1,5 @@
-"""Upload a file to Drive or OneDrive: UploadFile puts a file from the cloud computer (a
-Mac file brought over included) into the rep's connected drive and gives its link, in chat only
-(.scratch/mac-files/issues/07-upload-a-file-to-drive-or-onedrive.md)."""
+"""Upload a file to Drive or OneDrive: UploadFile puts a file from the cloud computer (a Mac file
+brought over included) into the user's connected drive and gives its link, in chat only."""
 
 from fastapi.testclient import TestClient
 

@@ -1,8 +1,5 @@
-"""The cloud computer's lifecycle as the user sees it is one declared set
-(`atlas.computer_lifecycle`), the stage the machine broker last said, and every session the
-engine told about the cloud computer hears each change, not only the one that woke it, the
-computer's state pushed to every window
-(.scratch/state-machines/issues/14-cloud-computer-state.md)."""
+"""The cloud computer's lifecycle is one declared set (`atlas.computer_lifecycle`), heard by
+every session told of it."""
 
 import asyncio
 import logging
@@ -61,7 +58,6 @@ async def test_each_stage_the_broker_says_reaches_every_session_told_before(
         waker=broker,
     )
     computer.listen(lambda session, update: heard.append((session, update)))
-    # Another chat used the cloud computer before, on a page of its own.
     computer.updates.tell("other-chat", ComputerUpdate("ready", "Acme", "https://acme.test"))
     try:
         await computer.wake_recovery.status("chat")
@@ -78,9 +74,6 @@ async def test_each_stage_the_broker_says_reaches_every_session_told_before(
 
 
 class BrokerAtHand(MachineBroker):
-    """The server's machine broker, answered in-process for the profile `alice`, keeping each
-    stage it answers."""
-
     def __init__(self, broker: Broker) -> None:
         super().__init__(Path("unused.sock"))
         self._broker = broker
@@ -105,14 +98,11 @@ async def test_the_lifecycle_shown_follows_the_broker_and_the_cloud_computer_as_
     at_hand = BrokerAtHand(broker)
 
     def cloud_computer(request: httpx.Request) -> httpx.Response:
-        # Recovery: the cloud computer checked its tasks and is awake.
         return httpx.Response(200, json={"operation_id": fleet.identity, "phase": "awake"})
 
     waits: list[float] = []
 
     async def wait(seconds: float) -> None:
-        # Between the engine's asks the machine moves on: it boots back from sleep into the
-        # recovery phase, then finishes it.
         waits.append(seconds)
         if len(waits) == 1:
             fleet.phase = phase
@@ -131,7 +121,6 @@ async def test_the_lifecycle_shown_follows_the_broker_and_the_cloud_computer_as_
     )
 
     def no_tasks(task_ids: list[str]) -> list[dict[str, object]]:
-        # The machine had none: its recovery reports itself awake before asking.
         return []
 
     computer.recovery_authority = no_tasks
@@ -152,17 +141,12 @@ async def test_the_lifecycle_shown_follows_the_broker_and_the_cloud_computer_as_
 async def test_a_sleep_the_broker_decides_itself_reaches_every_session_told_before(
     tmp_path: Path,
 ) -> None:
-    """The broker's watch puts an idle cloud computer to sleep with no engine asking; every window
-    that was told Ready hears Sleeping as it happens, not at its next status read, the
-    computer's run state pushed on the live state streamed to every window. A step's wake right
-    after starts it again."""
     fleet = PretendFleet()
     broker = Broker(fleet, Records(tmp_path / "records.json"), fleet.probe, idle=fleet)
     await broker.answer(Caller(None), {"op": "create", "profile": "alice"})
     fleet.boot("i-0001")
 
     async def wait(seconds: float) -> None:
-        # Between a wake's asks, the machine it started finishes booting.
         fleet.boot("i-0001")
 
     heard: list[tuple[str, ComputerUpdate]] = []
@@ -181,7 +165,6 @@ async def test_a_sleep_the_broker_decides_itself_reaches_every_session_told_befo
         wait=wait,
     )
     computer.listen(listen)
-    # The engine follows the broker from its start (its own work's loop).
     following = asyncio.create_task(computer.follow_broker())
     await asyncio.sleep(0)
     try:
@@ -194,7 +177,6 @@ async def test_a_sleep_the_broker_decides_itself_reaches_every_session_told_befo
         await asyncio.wait_for(other_told_asleep.wait(), HANG_GUARD)
         asleep = {s: computer_update(heard_by(heard, s)[-1]) for s in ("chat", "other-chat")}
 
-        # The user's next step needs the computer: it wakes again from sleep.
         await computer.wake_recovery.awake("chat")
     finally:
         following.cancel()
@@ -211,9 +193,6 @@ async def test_a_sleep_the_broker_decides_itself_reaches_every_session_told_befo
 
 
 class FollowsScripted(FakeMachineBroker):
-    """A broker whose follows answer `script` in order (a stage it decided, or a line that
-    breaks), keeping the stamp each ask names; then none answers."""
-
     def __init__(self, *script: Decided | Exception) -> None:
         super().__init__()
         self._script = list(script)
@@ -234,9 +213,6 @@ class FollowsScripted(FakeMachineBroker):
 async def test_the_engine_names_the_last_stage_it_heard_and_says_a_broken_line_once(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Each follow names the stamp of the last stage heard, so the broker answers one decided
-    between asks at once. An older broker refusing `follow`, or one restarting, is logged once
-    each time the line breaks, then dialled again quietly."""
     refused = ValueError("A profile may only wake its own cloud computer.")
     broker = FollowsScripted(
         refused, refused, refused, Decided(Waking("sleeping"), "boot-1"), OSError(), OSError()
@@ -269,9 +245,6 @@ async def test_the_engine_names_the_last_stage_it_heard_and_says_a_broken_line_o
 
 
 async def idle_asleep(tmp_path: Path) -> tuple[PretendFleet, Broker]:
-    """The server's broker over a machine its watch put to sleep idle: the service held the sleep
-    first, and keeps that hold on its disk, so the machine boots again still holding it until a
-    wake releases it."""
     fleet = PretendFleet()
     broker = Broker(fleet, Records(tmp_path / "records.json"), fleet.probe, idle=fleet)
     await broker.answer(Caller(None), {"op": "create", "profile": "alice"})
@@ -285,14 +258,9 @@ async def idle_asleep(tmp_path: Path) -> tuple[PretendFleet, Broker]:
 async def test_an_early_wake_from_an_idle_sleep_follows_its_start_to_ready(
     tmp_path: Path,
 ) -> None:
-    """The user types in a chat whose cloud computer slept idle: the early wake starts it, and the
-    chat hears Starting, then Ready once it has booted, never Sleeping while it runs. The
-    broker's status read of the booted machine says sleeping until a wake releases its hold, and
-    this wake set the start off (run 2026-11-11-06-24-04-20, ticket 22)."""
     fleet, broker = await idle_asleep(tmp_path)
 
     async def wait(seconds: float) -> None:
-        # Between the early wake's asks, the machine it started finishes booting.
         fleet.boot("i-0001")
 
     heard: list[tuple[str, ComputerUpdate]] = []
@@ -326,9 +294,6 @@ async def test_an_early_wake_from_an_idle_sleep_follows_its_start_to_ready(
 async def test_a_status_read_while_a_step_wakes_it_from_an_idle_sleep_says_the_start(
     tmp_path: Path,
 ) -> None:
-    """The Screen opens on another chat while a step wakes the cloud computer from an idle sleep,
-    after the machine has booted and before the wake's next ask releases its hold: that chat
-    hears the start's stage, not Sleeping, and neither chat ever goes back to Sleeping."""
     fleet, broker = await idle_asleep(tmp_path)
     opened: list[str] = []
 

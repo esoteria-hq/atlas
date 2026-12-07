@@ -1,7 +1,7 @@
 """The user's Rolodex in the evals that read it: three companies, each with its people, its open
 deal and a sign of risk, so an account review takes a read of every page."""
 
-from atlas.store.rolodex_pages import Change
+from atlas.store.rolodex_pages import Change, write
 
 
 def _person(name: str, title: str, company: str, note: str) -> Change:
@@ -50,7 +50,4 @@ PAGES = [
 
 
 def fill() -> None:
-    """Write the pages into the profile's Rolodex (imported here, as the profile is the case's)."""
-    from atlas.store.rolodex_pages import write
-
     write(PAGES, by="atlas", why="eval case")

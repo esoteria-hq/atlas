@@ -1,13 +1,10 @@
-// What Atlas looked at for a press, named (FIX-SPEC-PILL P17's pure function, with P18's reasons as
-// FIX-SPEC-PILL-2 P-R203 orders them): the page's host or the app's name, never the window's
-// title; and when it did not look, why. A never-look reason outranks every other, so `Allow`
-// never shows where allowing would change nothing.
+// What Atlas looked at for a press, named: the page's host or the app's name.
 import { describe, expect, it } from "vitest";
 import { seenOf, seenRow } from "../../src/main/compose/seen";
 
 const picture = { media_type: "image/jpeg" as const, data: "/9j/picture" };
 
-describe("seenOf (P17, P-R203)", () => {
+describe("seenOf", () => {
   it("names a browser page by its host, www dropped, in lower case", () => {
     expect(
       seenOf({ app: "Google Chrome", url: "https://WWW.Amplitude.com/chart/1", image: picture }),
@@ -63,7 +60,7 @@ describe("seenOf (P17, P-R203)", () => {
     });
   });
 
-  it("a never-look page is named by its host (F1), never its browser, and outranks Screen Recording", () => {
+  it("a never-look page is named by its host, never its browser, and outranks Screen Recording", () => {
     expect(
       seenOf({
         app: "Google Chrome",
@@ -74,7 +71,7 @@ describe("seenOf (P17, P-R203)", () => {
   });
 });
 
-describe("the name is what the rule is about (REVIEW-1-3 F1)", () => {
+describe("the name is what the rule is about", () => {
   it("names a native sign-in refusal without a host as this window, not the whole browser", () => {
     const seen = seenOf({ app: "Google Chrome", noImage: "blocked_app" });
     expect(seen).toEqual({ state: "unseen", name: null, why: "blocked_app" });

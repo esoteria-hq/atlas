@@ -141,7 +141,6 @@ def app_options() -> dict[str, Any]:
 def test_a_brief_routines_runs_name_the_document_each_wrote(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    # Live 2026-10-22 a brief's Open the result went to Approvals, where no brief is.
     config.save_rep_timezone("Asia/Kolkata")
     fake_openai.reply("Today: call Acme first.")
     run = rpc.call("brief.generate", {"kind": "morning"})
@@ -274,7 +273,6 @@ def test_routines_switch_stops_waiting_automatic_briefs_but_allows_explicit_requ
     from datetime import UTC, datetime
 
     config.save_rep_timezone("Asia/Kolkata")
-    # A brief's run has a routine run's tools and can't ask, so it waits by getting stuck.
     stalls(fake_openai)
     clock.now = datetime(2026, 10, 10, 0, 30, tzinfo=UTC)
     end = time.monotonic() + HANG_GUARD

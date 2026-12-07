@@ -1,9 +1,4 @@
-// What needs the user, handed to main for outside Atlas's window (ESO-101 D3, D4): the Dock's badge,
-// the menu bar's count and its first few lines (main/needs.ts). A yes or a Not now pressed there,
-// or on a notification's keys, comes back here and goes at once through the window's own decide,
-// as a click on the card does, even with no card on screen (store/voice.ts; no Undo since
-// 2026-10-30). Only a card a click alone may approve is offered a yes outside the window: money and
-// a routine's rule change open Atlas (`actableOf(card).clickOnly`).
+// What needs the user, handed to main for the Dock's badge and the menu bar.
 import { useEffect, useRef } from "react";
 import type { ApprovalCard, NotificationTarget } from "../../../contract/generated";
 import { type Need, needCounts, needWords, useNeeds } from "../../api/needs";
@@ -21,7 +16,6 @@ const target = (session: string, execution: string | null = null): NotificationT
   card_id: null,
 });
 
-/** A line of the menu bar's list. */
 export function menuItemOf(need: Need): NeedsMenuItem {
   const base = {
     key: need.key,
@@ -30,8 +24,6 @@ export function menuItemOf(need: Need): NeedsMenuItem {
     title: needWords(need).title,
   };
   if (need.from === "approval" && need.group)
-    // A card group's line opens the group: its keys decide one exact card, which a line saying
-    // "3 emails to send" isn't.
     return {
       ...base,
       cardId: null,
@@ -59,7 +51,6 @@ export function menuItemOf(need: Need): NeedsMenuItem {
   };
 }
 
-/** The list as main shows it. */
 export function summaryOf(items: readonly Need[]): NeedsSummary {
   const { stops, all } = needCounts(items);
   return {
@@ -74,10 +65,8 @@ export function summaryOf(items: readonly Need[]): NeedsSummary {
   };
 }
 
-/** The approval cards waiting, under Now or not, each card of a group among them. */
 function cardsOf(items: readonly Need[], now: boolean): string[] {
   return items.flatMap((need) =>
-    // A card a blocker holds rings no notice of its own (R70): it is quiet under its blocker.
     need.from === "approval" && (need.when === "now" && !need.heldBy) === now
       ? (need.group ?? [need.part]).map((part) => part.card.id)
       : [],
@@ -85,9 +74,8 @@ function cardsOf(items: readonly Need[], now: boolean): string[] {
 }
 
 export function NeedsOutside() {
-  const { items, loaded } = useNeeds();
+  const { items, bothListsRead } = useNeeds();
   const summary = summaryOf(items);
-  // Handed over only when what it says changes, not on every render.
   const sent = useRef("");
   const cards = useRef<ApprovalCard[]>([]);
   useEffect(() => {
@@ -95,14 +83,13 @@ export function NeedsOutside() {
   });
   useEffect(() => {
     const said = JSON.stringify(summary);
-    if (!loaded || said === sent.current) return;
+    if (!bothListsRead || said === sent.current) return;
     sent.current = said;
     window.atlas.alerts.publishNeeds?.(summary);
   });
   useEffect(() => {
     const stops = [
       window.atlas.alerts.onNeedsAct?.(({ cardId, contentRevision, verb }) => {
-        // An approval card's decision goes at once, from here as from a click on it.
         const reviewedCard = cards.current.find((card) => card.id === cardId);
         if (
           !reviewedCard ||

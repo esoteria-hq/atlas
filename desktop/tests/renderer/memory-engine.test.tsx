@@ -1,16 +1,13 @@
-// What Atlas knows read from the engine (memory.overview, memory.files): the overview's lines and
-// every section's, each with where it came from, what left Facts, Recently learned, and
-// the parts the engine couldn't read named on the page.
+// What Atlas knows read from the engine (memory.overview, memory.files).
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { eventually } from "./eventually";
 import { FakeEngine } from "./fake-engine";
 import { NO_MEMORY_FILES } from "./fake-memory-engine";
 import { openMainWindow, searchTo } from "./open-main-window";
+import { engineDoes } from "./open-session";
 
-/** Friday Oct 9 2026, 9:30 am. */
 const NOW = new Date(2026, 9, 9, 9, 30);
-/** Unix seconds on a day of October 2026. */
 const on = (day: number, hour = 9, minute = 0) =>
   new Date(2026, 9, day, hour, minute).getTime() / 1000;
 const ACME_CHAT = { kind: "chat" as const, title: "Acme renewal" };
@@ -283,6 +280,20 @@ it("an engine that can't read memory at all says so", async () => {
   await openKnows(engine);
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Atlas couldn't read Memory.");
+});
+
+it("reads Memory again once the window's own socket opens again", async () => {
+  const engine = engineThatKnows();
+  engine.whatAtlasKnows.failing = true;
+  await openKnows(engine);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Atlas couldn't read Memory.");
+  engine.whatAtlasKnows.failing = false;
+
+  await engineDoes(() => engine.drop());
+  await engineDoes(() => window.dispatchEvent(new Event("online")));
+
+  expect(await screen.findByRole("button", { name: /^Acme renews in May\./ })).toBeInTheDocument();
+  expect(screen.queryByText(/Atlas couldn't read Memory/)).toBeNull();
 });
 
 it("counts the lines Atlas keeps, not its log, and says the rep's own word plainly", async () => {

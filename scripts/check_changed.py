@@ -1,21 +1,6 @@
 """What CI's pull request run would check of this branch's change, the part that fits a push.
 
-`.githooks/pre-push` (hk.pkl) and the Stop hook run this through `scripts/check changed`. The
-change is every file that differs from where the branch left `origin/main`, uncommitted and
-untracked files included. What it runs is CI's own plan for that change
-(`ci_changes.push_plan`): python-static's checks on the changed files, and of each other job the
-pull request would run, its static checks and the test files the change touched, with those
-`affected_tests` adds when they are a handful. It then says what it left to CI
-(`ci_changes.left_to_ci`). Every check runs, all at once, each one's output shown as it ends, so
-one push shows every failure.
-
-The desktop's checks run the Bun on PATH, else the pinned one `scripts/install-bun.mjs` put in
-~/.bun/bin; with neither they fail, saying that command.
-
-One run goes at a time across every worktree of the clone (a lock in its shared git folder), so
-several agents pushing at once don't fill the Mac.
-
-    scripts/check changed [--base=<commit>]    compare with <commit> instead of origin/main
+scripts/check changed [--base=<commit>]    compare with <commit> instead of origin/main
 """
 
 from __future__ import annotations
@@ -30,29 +15,27 @@ import time
 import tomllib
 from collections.abc import Callable, Generator
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
 import affected_tests
 import check_changes
 import check_docs
-import ci_changes
+import ci_jobs
 import desktop_packages
-from ci_changes import TESTS, Check
+from ci_jobs import TESTS, Check
 
 # More test files than this beyond the ones the change touched are left to CI.
 AFFECTED_LIMIT = 5
-# A test check with more files than this is left to CI: a test file takes 4 s at the median
-# (tests/durations.json), so 20 keep a push under two minutes, and a branch changing more is a
-# sweep the Mac shouldn't run on every push.
+# A test check with more files than this is left to CI, so a push stays under two minutes.
 TESTS_LIMIT = 20
 DESKTOP_CHECKS = (Check.DESKTOP_STATIC, Check.DESKTOP_TESTS)
 
 
 def plan(changed: list[str], typed: tuple[str, ...]) -> dict[Check, list[str]]:
     """Each check the change runs, with the changed files it runs on, in the order they report."""
-    return ci_changes.push_plan(changed, typed)
+    return ci_jobs.push_plan(changed, typed)
 
 
 def typed_folders(root: Path) -> tuple[str, ...]:
@@ -77,7 +60,6 @@ class Change:
         return [path.removeprefix(prefix) for path in self.files if (self.root / path).exists()]
 
 
-# A check's answer: whether it passed, and what it said.
 Ran = tuple[bool, str]
 
 
@@ -126,8 +108,6 @@ def _python(*tool: str) -> Callable[[Change], Ran]:
 
 
 def _whole(*command: str) -> Callable[[Change], Ran]:
-    """A check of the engine as a whole, which the change's files can move the answer of."""
-
     def run(change: Change) -> Ran:
         return _run([sys.executable, *command], change.root)
 
@@ -135,12 +115,10 @@ def _whole(*command: str) -> Callable[[Change], Ran]:
 
 
 def _imports(change: Change) -> Ran:
-    """`lint-imports`, the script beside the Python running this (its module has no `-m` entry)."""
     return _run([str(Path(sys.executable).parent / "lint-imports")], change.root)
 
 
 def _formal(change: Change) -> Ran:
-    """A changed model still passes and catches its breaks (TLC, through `scripts/formal.py`)."""
     return _run([sys.executable, "scripts/formal.py", "check"], change.root)
 
 
@@ -155,8 +133,6 @@ def _python_tests(change: Change) -> Ran:
 
 
 def _desktop(*arguments: str, files: bool = True) -> Callable[[Change], Ran]:
-    """A desktop check: Bun with `arguments`, and the change's desktop files when `files`."""
-
     def run(change: Change) -> Ran:
         named = change.existing("desktop/")
         if files and not named:
@@ -166,7 +142,6 @@ def _desktop(*arguments: str, files: bool = True) -> Callable[[Change], Ran]:
                 False,
                 "bun is missing: node scripts/install-bun.mjs (it installs to ~/.bun/bin)\n",
             )
-        # The scripts Bun runs call `bun` by name, so they find this one too.
         path = os.pathsep.join([str(change.bun.parent), os.environ.get("PATH", "")])
         command = [str(change.bun), *arguments, *(named if files else [])]
         return _run(command, change.root / "desktop", {**os.environ, "PATH": path})
@@ -186,7 +161,6 @@ RUNS: dict[Check, Callable[[Change], Ran]] = {
     Check.CLOCK_READS: _whole("scripts/check_clock_reads.py"),
     Check.FORMAL_COVERS: _whole("scripts/formal.py", "covers"),
     Check.FORMAL: _formal,
-    # What CI's desktop-static job runs: types, lint, format, tokens, brand and Markdown.
     Check.DESKTOP_STATIC: _desktop("run", "--silent", "checks", files=False),
     Check.PYTHON_TESTS: _python_tests,
     Check.DESKTOP_TESTS: _desktop("run", "--silent", "test"),
@@ -307,13 +281,18 @@ def main() -> int:
     if base is None:
         print("check changed: no origin/main and no parent to compare with; nothing checked")
         return 0
-    with holding(lock_path(root), f"the check of {root} (pid {os.getpid()})"):
-        changed = changed_files(repo, base)
-        checks = plan(changed, typed_folders(root))
-        if checks:
-            checks = with_tests(checks, root, base)
+    changed = changed_files(repo, base)
+    checks = plan(changed, typed_folders(root))
+    if checks:
+        checks = with_tests(checks, root, base)
+    gate = (
+        nullcontext()
+        if checks.keys() <= {Check.CHANGE_RULES, Check.DOCS}
+        else holding(lock_path(root), f"the check of {root} (pid {os.getpid()})")
+    )
+    with gate:
         failed = run_all(checks, root, base)
-    left = ci_changes.left_to_ci(changed)
+    left = ci_jobs.left_to_ci(changed)
     if left:
         print(f"check changed: CI also runs {'; '.join(left)}")
     if failed:

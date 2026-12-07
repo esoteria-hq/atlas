@@ -17,10 +17,10 @@ type ArtifactKind = Literal[
     "pdf", "office", "text", "markdown", "image", "video", "canvas", "doc", "other"
 ]
 # How a read of a published file with a Drive file went: the Drive file as it is now, or the
-# version Atlas made because the drive couldn't be read (`stale`) or the rep removed the file from
+# version Atlas made because the drive couldn't be read (`stale`) or the user removed the file from
 # it (`removed`). None on a file with no Drive file.
 type DriveState = Literal["current", "stale", "removed"]
-# Why a spreadsheet, document or deck isn't in the rep's Atlas folder: its placement failed (no
+# Why a spreadsheet, document or deck isn't in the user's Atlas folder: its placement failed (no
 # drive_file then, and the file keeps Save to Drive), the folder was shared, so it went to the top
 # of the drive, or Atlas last found its Drive file removed from the drive (`removed`: the card says
 # so instead of opening it).
@@ -43,10 +43,10 @@ class ArtifactVerification(BaseModel):
 
 
 class DriveFileView(BaseModel):
-    """A published file's Drive file, the rep's own file in their Atlas folder.
+    """A published file's Drive file, the user's own file in their Atlas folder.
 
     `account` is the connection's account it is in, `app` what it opens in (Google Sheets), and
-    `link` its web link, which opens only in the rep's browser.
+    `link` its web link, which opens only in the user's browser.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -61,12 +61,20 @@ class ArtifactView(BaseModel):
     id: str
     task_id: str
     session_id: str
-    # Only for a Subagent's file: the session of the chat (or other work) that started its
-    # Subagents (`published_files.root_sessions`). Make keeps a file's saves together by it. A
-    # file without it is its own session's; left out so a card's files cost no more to send.
-    root_session_id: str | None = Field(default=None, exclude_if=_none)
-    # The work area of the chat (or other work) it was made in; null for none.
-    area: WorkArea | None = None
+    root_session_id: str | None = Field(
+        default=None,
+        exclude_if=_none,
+        description=(
+            "Only for a Subagent's file: the session of the chat (or other work) that started "
+            "its Subagents (`published_files.root_sessions`). Make keeps a file's saves together "
+            "by it. A file without it is its own session's; left out so a card's files cost no "
+            "more to send."
+        ),
+    )
+    area: WorkArea | None = Field(
+        default=None,
+        description="The work area of the chat (or other work) it was made in; null for none.",
+    )
     reply_id: int | None
     name: str
     kind: ArtifactKind
@@ -75,16 +83,30 @@ class ArtifactView(BaseModel):
     digest: str
     created_at: float
     verification: ArtifactVerification | None = None
-    # Where on the cloud computer it was published from, which a chat's MEDIA: line names.
-    source_path: str | None = None
+    source_path: str | None = Field(
+        default=None,
+        description=(
+            "Where on the cloud computer it was published from, which a chat's MEDIA: line names."
+        ),
+    )
     drive_file: DriveFileView | None = None
     drive_problem: ArtifactDriveProblem | None = None
-    # A deck's storyboard: its plan for the user to approve, never the deck. Its card in the chat
-    # says so; Documents and What Atlas did never list it (`published_files.delivered`).
-    storyboard: bool = False
-    # The Doc or Canvas this file is one version of: each save of a Doc and each version of a
-    # Canvas is a file of its own, and Make's gallery shows the ones that share this once.
-    version_of: str | None = None
+    storyboard: bool = Field(
+        default=False,
+        description=(
+            "A deck's storyboard: its plan for the user to approve, never the deck. Its "
+            "card in the chat says so; Documents and What Atlas did never list it "
+            "(`published_files.delivered`)."
+        ),
+    )
+    version_of: str | None = Field(
+        default=None,
+        description=(
+            "The Doc or Canvas this file is one version of: each save of a Doc and each "
+            "version of a Canvas is a file of its own, and Make's gallery shows the ones "
+            "that share this once."
+        ),
+    )
 
 
 class ArtifactListParams(BaseModel):
@@ -99,10 +121,14 @@ class ArtifactListResult(BaseModel):
     used_bytes: int
     limit_bytes: int
     warning: bool
-    # The folders old Projects moved to at the cloud computer's home folder's top, exactly as it
-    # named them (`Acme`, `Downloads (1)`): a `~/` path into one is the cloud computer's, not the
-    # Mac's (`home_paths.in_home_folder`).
-    home_projects: list[str] = []
+    home_projects: list[str] = Field(
+        default=[],
+        description=(
+            "The folders old Projects moved to at the cloud computer's home folder's top, "
+            "exactly as it named them (`Acme`, `Downloads (1)`): a `~/` path into one is "
+            "the cloud computer's, not the Mac's (`home_paths.in_home_folder`)."
+        ),
+    )
 
 
 class ArtifactParams(BaseModel):
@@ -183,7 +209,7 @@ class ArtifactSheetsResult(BaseModel):
 
 
 class DrivePlaceView(BaseModel):
-    """Where a saved file is in the rep's drive: whose, and its link."""
+    """Where a saved file is in the user's drive: whose, and its link."""
 
     model_config = ConfigDict(extra="forbid")
     provider: AccountProvider
@@ -194,7 +220,7 @@ type DriveSaveRefusal = Literal["no_drive", "file_missing", "place_failed"]
 
 
 class ArtifactDriveResult(BaseModel):
-    """A published file saved to the rep's Drive or OneDrive: where it is, or why it isn't."""
+    """A published file saved to the user's Drive or OneDrive: where it is, or why it isn't."""
 
     model_config = ConfigDict(extra="forbid")
     place: DrivePlaceView | None = None

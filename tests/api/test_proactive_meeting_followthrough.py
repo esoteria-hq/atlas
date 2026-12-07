@@ -249,8 +249,6 @@ def test_a_check_rereads_its_meeting_and_leaves_the_user_s_own_job_to_them(
     meeting_transcriber: FakeMeetingTranscriber,
     clock: MovableClock,
 ) -> None:
-    # Live 2026-10-24: a check on the user's own promise from a call tried the work itself, was
-    # refused its own meeting, and brought a Paused card with Try again.
     _, recording, item, _ = follow_meeting(
         rpc, browser, client, fake_google, fake_openai, meeting_transcriber, clock
     )

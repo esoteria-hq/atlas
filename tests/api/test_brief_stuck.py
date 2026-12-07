@@ -25,7 +25,6 @@ from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.google_calendar import Event
 from tests.waits import until
 
-# The user's Google account.
 USER = "user@example.com"
 
 
@@ -36,7 +35,6 @@ def app_options() -> dict[str, Any]:
 
 @pytest.fixture
 def passes(monkeypatch: pytest.MonkeyPatch) -> Passes:
-    """The brief delivery loop's passes."""
     return Passes(monkeypatch, "atlas.api.brief_delivery.morning")
 
 
@@ -45,8 +43,6 @@ def needing(rpc: Rpc) -> list[dict[str, Any]]:
 
 
 def busy_task(now: float) -> str:
-    """Unfinished chat work that fills a queue of one: Atlas's own, waiting for its Atlas
-    mailboxes to get ready (work waiting on the user never takes a place)."""
     with closing(db.connect()) as database:
         sessions.create_session(database, "busy", source="chat", model="gpt-5", now=now)
         message = sessions.add_message(database, "busy", sessions.Message("user", "Busy"), now=now)
@@ -142,7 +138,6 @@ def test_a_write_up_that_fails_is_stuck_and_the_meeting_says_so_until_tried_agai
     until(lambda: write_up_state() == "ready")
     [document] = wait_documents(rpc, 1)
     assert document["kind"] == "post"
-    # Tried again and written: the stuck notice no Device claimed is never shown.
     notified = rpc.call("notification.claim", {"device_id": "brief-device"})["notifications"]
     assert [n["kind"] for n in notified if n["task_id"] == card["id"]] == []
 
@@ -198,7 +193,6 @@ def test_a_pre_meeting_brief_the_queue_kept_out_until_the_meeting_is_near_is_stu
             datetime(2026, 10, 10, 16, 1, tzinfo=UTC),
         )
     )
-    # Retried while there is time: an hour out, still nothing to show.
     clock.now = datetime(2026, 10, 10, 14, 1, tzinfo=UTC)
     assert until(lambda: rpc.call("calendar.list", _window(clock))["meetings"])
     assert needing(rpc) == []
@@ -217,7 +211,6 @@ def _window(clock: MovableClock) -> dict[str, str]:
 def connected_calendar(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_openai: FakeOpenAI, clock: Any
 ) -> str:
-    """Google connected with one prepared meeting on its calendar; the connection's id."""
     rpc.call("brief.configure", {"morning": False})
     account = connect_google(rpc, browser, fake_google, USER)
     fake_google.calendar(USER).add(
@@ -255,8 +248,6 @@ def test_a_removed_calendar_is_one_stuck_card_until_a_calendar_is_back(
     again = connect_google(rpc, browser, fake_google, USER)
     until(lambda: needing(rpc) == [])
     passes.wait()
-    # The same account back keeps its meetings and their briefs: no second brief of the Acme
-    # call, no model call for one (ESO-333), and the call coming up wakes no run to prepare it.
     assert pre_briefs() == [("Acme call", 0)]
     assert len(fake_openai.requests) == 1
     with closing(db.connect()) as database:
@@ -278,7 +269,6 @@ def test_a_meeting_over_before_the_calendar_came_back_keeps_its_brief(
     connect_google(rpc, browser, fake_google, USER)
     until(lambda: needing(rpc) == [])
     passes.wait()
-    # The new connection's calendar read starts now, after the call: its brief stays.
     assert pre_briefs() == [("Acme call", 0)]
 
 
@@ -348,7 +338,6 @@ def test_the_calendar_card_names_the_provider_of_a_calendar_since_removed(
 
 
 def pre_briefs() -> list[tuple[str, int]]:
-    """Each pre-meeting brief's meeting title and whether it is stale, oldest first."""
     with closing(db.connect()) as database:
         return [
             (json.loads(snapshot)["title"], stale)

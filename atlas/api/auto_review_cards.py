@@ -10,16 +10,18 @@ too (`allow_alike`); its Deny lets the held card go. Cards never expire."""
 
 import asyncio
 import sqlite3
-import time
+from collections.abc import Callable
+from datetime import datetime
 
 from atlas.approvals import approvals
 from atlas.approvals.approvals import DecidedBy
 from atlas.authority import AuthorityChanged
+from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.store import action_reviews, auto_review_blocks, auto_review_rules
 from atlas.store.approvals import Card, JsonObject, find_card, heard
 from atlas.store.auto_review_blocks import Decision
 from atlas.store.mac_app_grants import MAC_APP_CARD
-from atlas.tools.auto_review_calls import AUTO_REVIEW_CARD, works_a_screen
+from atlas.tools.auto_review_calls import works_a_screen
 
 # What the work hears of its allowed card, beside the card in its Task note.
 RETRY_NOW = (
@@ -27,7 +29,6 @@ RETRY_NOW = (
     "the exact same {tool} call again now, with the same arguments; it runs without another "
     "review."
 )
-# How often an allowed card looks again whether the run that made it has ended.
 _WHILE_RUNNING = 0.1
 
 NO_RULE = (
@@ -66,7 +67,6 @@ def save_rule(database: sqlite3.Connection, card: Card, *, now: float) -> None:
 
 
 def _replaced(database: sqlite3.Connection, card: Card) -> auto_review_rules.AutoReviewRule | None:
-    """The user's saved Allow rule `card`'s sentence rewords, while it is still saved."""
     replaces = card.payload.get("replaces")
     kept = auto_review_rules.auto_review_rules(database).allow_automatically
     return next((each for each in kept if each.text == replaces), None)
@@ -95,8 +95,6 @@ def allow_alike(
     caller carries each out."""
     block = auto_review_blocks.of_card(database, card.id)
     if block is None or (works_a_screen(block.tool) and block.site is None):
-        # A screen input whose site couldn't be known (an app's, on the user's computer
-        # always) lets no other card go.
         return []
     allowed: list[Card] = []
     for card_id in auto_review_blocks.alike_waiting(database, card.id):
@@ -126,25 +124,29 @@ def let_go(database: sqlite3.Connection, card: Card, *, now: float) -> None:
 
 def retried_in_its_run(card: Card) -> bool:
     """Whether `card` is the Auto Review card of a call its run makes again once allowed (one
-    only Atlas's run can make, or a Subagent's, `IN_RUN`), holding no card of its own; or a card
-    asking to use an app on the user's Mac, whose call its run makes again once allowed."""
+    only Atlas's run can make, or a Subagent's, `RETRIED_IN_ITS_RUN_KEY`), holding no card of
+    its own; or a card asking to use an app on the user's Mac, whose call its run makes again
+    once allowed."""
     return card.kind == MAC_APP_CARD or (
         card.kind == AUTO_REVIEW_CARD
         and card.payload.get("holds") is None
         and (
             card.payload.get("tool") in auto_review_blocks.RETRIED_IN_ITS_RUN
-            or card.payload.get(auto_review_blocks.IN_RUN) is True
+            or card.payload.get(auto_review_blocks.RETRIED_IN_ITS_RUN_KEY) is True
         )
     )
 
 
 async def carry_run_on(
-    database: sqlite3.Connection, card: Card, outcome: JsonObject | None = None
+    database: sqlite3.Connection,
+    card: Card,
+    outcome: JsonObject | None = None,
+    *,
+    clock: Callable[[], datetime],
 ) -> Card:
     """The allowed card done, once the run that made it has ended, saying to make the call again
     (`outcome`, else `RETRY_NOW`); publishing it readies the work waiting on it
     (`action_reviews.settle`)."""
-    # The task's status lives in the database, which nothing signals: look again shortly.
     task = action_reviews.task_for(database, card.id)
     while task is not None and task.status == "running":
         await asyncio.sleep(_WHILE_RUNNING)  # noqa: TID251 - polls a state that nothing signals
@@ -152,7 +154,5 @@ async def carry_run_on(
     said = outcome or {"said": RETRY_NOW.format(tool=card.payload["tool"])}
     done = approvals.cards.finish(database, card.id, "sent", outcome=said)
     if task is not None and task.parent_id is not None:
-        # A Subagent's card waits in the user's chat, but only the Subagent makes the call again:
-        # it hears this through its own task, and Atlas's next turn there never does.
-        heard(database, card.id, now=time.time())  # noqa: TID251 - written before the clock rule
+        heard(database, card.id, now=clock().timestamp())
     return done or card

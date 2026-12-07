@@ -1,9 +1,6 @@
 """Words a user reads never name the server's insides (desktop/AGENTS.md, User-facing words): a key
-file or a key's name, a server path, a stack trace, an HTTP code, the model's company. Live
-2026-11-07 Settings › Vault said "the server's key file has no Vault key". `check_changes` runs
-this on the lines a change adds to where users' words are written; a log line, an admin's cause,
-a comment, a docstring and a string that is only a name (a key's own name in code) may name them,
-and so may a line marked `allow-word: internals` (a quotation).
+file or a key's name, a server path, a stack trace, an HTTP code, the model's company.
+`check_changes` runs this on the lines a change adds where users' words are written.
 """
 
 from __future__ import annotations
@@ -13,8 +10,7 @@ import re
 import tokenize
 from pathlib import Path
 
-# Where what users read is written; tool descriptions (atlas/tools) are the model's, contracts the
-# developer's, and the server's own commands (infra, scripts) the admin's.
+# Where what users read is written; tool descriptions, contracts and the admin's commands aren't.
 USER_FACING = (
     "desktop/src/renderer/",
     "atlas/api/",
@@ -30,8 +26,7 @@ INTERNALS = re.compile(
 )
 # A line for the log or the admin, or a comment, may name them.
 FOR_THE_ADMIN = re.compile(r"\blog(?:ger|ging)?\.|\bcause=|\bprint\(|^\s*(?:#|//|\*|/\*)")
-# A quoted name alone ("ATLAS_VAULT_KEY", a placeholder the user types their own name over) is
-# code, not words.
+# A quoted name alone ("ATLAS_VAULT_KEY") is code, not words.
 QUOTED_NAME = re.compile(r"""(["'`])[A-Za-z_][A-Za-z0-9_.-]*\1""")
 ALLOW = "allow-word: internals"
 _SKIP = {tokenize.NL, tokenize.COMMENT, tokenize.ENCODING}
@@ -64,8 +59,6 @@ _JSX_TEXT = re.compile(r">([^<>{}]+)<")
 
 
 def _screen_words(line: str) -> str:
-    """A line of the desktop's screens as the user may read it: its strings and JSX text, but a
-    quoted name alone; never its code."""
     strings = [
         s.group(0) for s in _SCREEN_STRING.finditer(line) if not QUOTED_NAME.fullmatch(s.group(0))
     ]
@@ -73,7 +66,6 @@ def _screen_words(line: str) -> str:
 
 
 def _python_words(file: Path) -> dict[int, list[str]]:
-    """Each line's words in the file's strings, but docstrings and strings that are only a name."""
     try:
         tokens = [
             token
@@ -89,7 +81,7 @@ def _python_words(file: Path) -> dict[int, list[str]]:
         before = tokens[index - 1].type if index else None
         after = tokens[index + 1].type if index + 1 < len(tokens) else None
         if token.type == tokenize.STRING and before in _STARTS and after == tokenize.NEWLINE:
-            continue  # a docstring
+            continue
         if QUOTED_NAME.fullmatch(token.string.lstrip("rbfuRBFU")):
             continue
         for number in range(token.start[0], token.end[0] + 1):

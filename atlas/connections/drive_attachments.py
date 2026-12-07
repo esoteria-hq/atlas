@@ -1,10 +1,4 @@
-"""A file Atlas made that is in the rep's Drive, as an email attaches it: the Office file it is now
-in the Drive (`drive_reading.office_file`, Download's read), read once when the card is made and
-kept as a hidden version of the published file (`copy_of`), so the card opens, and Send attaches,
-exactly the bytes the rep reviewed whatever they change after. A Drive that can't be read leaves
-the version Atlas made attached, its entry marked `stale` or `removed` for the card to say so.
-Attaching only reads the Drive file; it never shares it
-(.scratch/drive-files/spec.md, "Email attachments")."""
+"""A file Atlas made that is in the user's Drive, as an email attaches it."""
 
 import hashlib
 
@@ -16,9 +10,7 @@ from atlas.store.approvals import JsonObject
 
 
 async def as_attached(using: Using, entry: JsonObject) -> JsonObject:
-    """`entry`, a file file sources pinned, as an email attaches it: a published file with a Drive
-    file pinned to its version now, with that read's `drive_state`; any other file as it is.
-    Raises Refused when Atlas no longer keeps the version it would attach."""
+    """Raises Refused when Atlas no longer keeps the version it would attach."""
     if entry.get("source") != "published":
         return entry
     file = published_files.find(using.database, str(entry["published_id"]))

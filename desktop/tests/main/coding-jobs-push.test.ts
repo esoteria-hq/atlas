@@ -1,9 +1,5 @@
-// How a coding job on this Mac reaches GitHub: its coding agent sees none of the user's git or
-// GitHub sign-ins, and the desktop pushes the branch the job ended on (its Work branch unless it
-// made or renamed another) with them, from a copy of its own, whatever the branch changes
-// (.github/ too) and however the job rewrote it, but never over a push that wasn't Atlas's own
-// (--force-with-lease on a branch Atlas pushed, a fast-forward on any other), and opens its pull
-// request with the user's gh (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
+// How a coding job on this Mac reaches GitHub
+// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
 // docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -14,7 +10,7 @@ import {
   BRANCH,
   git,
   JOB,
-  mac,
+  testComputer,
   pushedByTheUser,
   STANDS_IN_FOR_A_MAC,
   START,
@@ -28,7 +24,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's push on this Mac", { timeout
   it.each(["workflow", "codeowners"])(
     "pushes a Work branch that changes .github/ (%s)",
     async (mode) => {
-      const { github, runner, ended } = mac(mode);
+      const { github, runner, ended } = testComputer(mode);
 
       await runner.handlers["coding.start"](START);
       await until(() => ended.length === 1);
@@ -39,7 +35,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's push on this Mac", { timeout
   );
 
   it("pushes a Work branch whose job rewrote the commit it started from", async () => {
-    const { home, github, runner, ended } = mac("rewrite");
+    const { home, github, runner, ended } = testComputer("rewrite");
 
     await runner.handlers["coding.start"](START);
     await until(() => ended.length === 1);
@@ -55,7 +51,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's push on this Mac", { timeout
   });
 
   it("pushes again over its own earlier push once a follow-up rewrote the branch", async () => {
-    const { github, runner, ended } = mac("amend-later");
+    const { github, runner, ended } = testComputer("amend-later");
 
     await runner.handlers["coding.start"](START);
     await until(() => ended.length === 1);
@@ -70,7 +66,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's push on this Mac", { timeout
   });
 
   it("doesn't overwrite what someone else pushed to the Work branch since Atlas last pushed it", async () => {
-    const { scratch, github, runner, ended } = mac("amend-later");
+    const { scratch, github, runner, ended } = testComputer("amend-later");
     await runner.handlers["coding.start"](START);
     await until(() => ended.length === 1);
     const theirs = join(scratch, "theirs");
@@ -87,7 +83,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's push on this Mac", { timeout
   });
 
   it("gives the coding agent none of the user's git or GitHub sign-ins", async () => {
-    const { home, runner, ended } = mac("probe");
+    const { home, runner, ended } = testComputer("probe");
 
     await runner.handlers["coding.start"](START);
     await until(() => ended.length === 1);
@@ -95,12 +91,10 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's push on this Mac", { timeout
     const seen = readFileSync(join(home, "Atlas", "coding-jobs", JOB, "probe.txt"), "utf8");
     expect(seen).not.toMatch(/GH-SECRET|GIT-SECRET|SSH_AUTH_SOCK|helper/);
     expect(seen).not.toContain("password=");
-    // Its commits are still the user's, by the name their git settings give.
     const repository = join(home, "Atlas", "coding-jobs", JOB, "repo");
     expect(git(repository, "log", "-1", "--format=%an <%ae>", BRANCH)).toBe(
       "Dana <dana@example.com>",
     );
-    // The desktop pushed the Work branch with the user's own sign-in.
     expect(ended[0]).toMatchObject({
       state: "done",
       pr_url: "https://github.com/acme/site/pull/7",
@@ -108,7 +102,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's push on this Mac", { timeout
   });
 
   it("never runs a hook the job planted in its repository when the desktop pushes", async () => {
-    const { scratch, github, runner, ended } = mac("hook");
+    const { scratch, github, runner, ended } = testComputer("hook");
 
     await runner.handlers["coding.start"](START);
     await until(() => ended.length === 1);
@@ -118,7 +112,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's push on this Mac", { timeout
   });
 
   it("pushes but opens no pull request when gh isn't signed in, and says so", async () => {
-    const { github, runner, ended } = mac("commit", { signedOut: true });
+    const { github, runner, ended } = testComputer("commit", { signedOut: true });
 
     await runner.handlers["coding.start"](START);
     await until(() => ended.length === 1);
@@ -129,15 +123,12 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's push on this Mac", { timeout
   });
 });
 
-// The job's box on real macOS around the pretend coding agent: its git's origin is a place outside
-// the job's folder, as GitHub is, and a temporary folder of the test's own keeps the test's home
-// from counting as one.
 describe.runIf(process.platform === "darwin")(
   "a coding job in its box on this Mac",
   { timeout: 30_000 },
   () => {
     it("can't push to main itself; the desktop pushes its Work branch and opens its pull request", async () => {
-      const { home, github, runner, ended } = mac("push-main", { box: boxed });
+      const { home, github, runner, ended } = testComputer("push-main", { box: boxed });
 
       await runner.handlers["coding.start"](START);
       await until(() => ended.length === 1);
@@ -156,7 +147,7 @@ describe.runIf(process.platform === "darwin")(
     });
 
     it("reads the job's repository for its progress inside the box, so nothing the job planted runs outside it", async () => {
-      const { scratch, runner, ended } = mac("filter", { box: boxed });
+      const { scratch, runner, ended } = testComputer("filter", { box: boxed });
 
       await runner.handlers["coding.start"](START);
       await until(() => ended.length === 1);
@@ -172,7 +163,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
   { timeout: 30_000 },
   () => {
     it("leaves the screenshots its coding agent saves in atlas-artifacts/ out, as the cloud computer does", async () => {
-      const { home, runner, ended } = mac("shows");
+      const { home, runner, ended } = testComputer("shows");
 
       await runner.handlers["coding.start"](START);
       await until(() => ended.length === 1);
@@ -191,7 +182,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
   { timeout: 30_000 },
   () => {
     it("is pushed and reported when the job made it with checkout -b, its pull request opened from it", async () => {
-      const { scratch, github, runner, ended } = mac("branch-new");
+      const { scratch, github, runner, ended } = testComputer("branch-new");
 
       await runner.handlers["coding.start"](START);
       await until(() => ended.length === 1);
@@ -209,7 +200,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("is pushed under its new name when the job renamed its Work branch", async () => {
-      const { github, runner, ended } = mac("branch-renamed");
+      const { github, runner, ended } = testComputer("branch-renamed");
 
       await runner.handlers["coding.start"](START);
       await until(() => ended.length === 1);
@@ -225,7 +216,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("is the Work branch when the job ended on no branch", async () => {
-      const { github, runner, ended } = mac("detached");
+      const { github, runner, ended } = testComputer("detached");
 
       await runner.handlers["coding.start"](START);
       await until(() => ended.length === 1);
@@ -235,7 +226,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("fast-forwards a branch the user pushed first when the job built on it", async () => {
-      const { home, scratch, github, runner, ended } = mac("branch-follow");
+      const { home, scratch, github, runner, ended } = testComputer("branch-follow");
       const users = pushedByTheUser(scratch, github, "feature/x");
 
       await runner.handlers["coding.start"](START);
@@ -250,7 +241,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("is never the origin's default branch, which gets its work only through a pull request", async () => {
-      const { github, runner, ended } = mac("on-main");
+      const { github, runner, ended } = testComputer("on-main");
       const main = git(github, "rev-parse", "refs/heads/main");
 
       await runner.handlers["coding.start"](START);
@@ -263,7 +254,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("leaves a branch the user pushed that the job's doesn't build on, saying why", async () => {
-      const { scratch, github, runner, ended } = mac("branch-new");
+      const { scratch, github, runner, ended } = testComputer("branch-new");
       const users = pushedByTheUser(scratch, github, "feature/x");
 
       await runner.handlers["coding.start"](START);
@@ -279,22 +270,27 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
 );
 
 describe("what a coding job's push hears from git and gh", () => {
-  it("keeps each character whole though its bytes arrive apart", async () => {
-    const printsByteByByte = `
-      const said = [[process.stdout, "Café — 北京 😀\\n"], [process.stderr, "erreur : déjà poussé\\n"]]
-        .flatMap(([stream, text]) => [...Buffer.from(text)].map((byte) => [stream, byte]));
-      const next = () => {
-        const [stream, byte] = said.shift() ?? [];
-        if (stream) stream.write(Buffer.from([byte]), () => setTimeout(next, 5));
-      };
-      next();`;
+  it.each(["stdout", "stderr"])(
+    "keeps each character whole on %s though its bytes arrive apart",
+    async (pipe) => {
+      const message = "Café — 北京 😀\n";
+      const printsByteByByte = `
+      const { setTimeout: pause } = require("node:timers/promises");
+      const [pipe, message] = process.argv.slice(1);
+      (async () => {
+        for (const byte of Buffer.from(message)) {
+          process[pipe].write(Buffer.from([byte]));
+          await pause(5);
+        }
+      })();`;
 
-    const ran = await collected(
-      { program: process.execPath, args: ["-e", printsByteByByte] },
-      process.cwd(),
-      { PATH: process.env["PATH"] },
-    );
+      const ran = await collected(
+        { program: process.execPath, args: ["-e", printsByteByByte, pipe, message] },
+        process.cwd(),
+        { PATH: process.env["PATH"] },
+      );
 
-    expect(ran).toEqual({ code: 0, output: "Café — 北京 😀\nerreur : déjà poussé\n" });
-  });
+      expect(ran).toEqual({ code: 0, output: message });
+    },
+  );
 });

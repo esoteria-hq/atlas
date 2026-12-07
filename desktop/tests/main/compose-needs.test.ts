@@ -1,6 +1,4 @@
-// "What needs me?" said with the Compose key over any app (ESO-101): the capsule says how many
-// things need the user, and puts the first in front of them: an approval card to decide there, by a
-// click or by voice with Undo, or the first thing named for Needs you. Never sent as a request.
+// "What needs me?" said with the Compose key over any app.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CapsuleView } from "../../src/preload/bridge";
 import { asksWhatNeedsMe } from "../../src/main/compose/controller";

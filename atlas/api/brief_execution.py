@@ -1,21 +1,6 @@
 """Admit built-in brief routines with the effective skill and a saved routine's tools
 (docs/adr/2026-11-04-built-in-briefs-get-a-routines-tools.md): the skill says what to read, not
-which tools the run gets. A meeting write-up is also told the rep's newest verdicts on earlier
-write-ups and whether to update the deal in the user's CRM (`_crm`); one that may not, switched
-off or a rewrite, is given no EditCrmRecord (`atlas.tools.write_up_crm`). A rewrite names the
-write-up it replaces. The effective skill is the user's own
-version when they have one, which holds every lasting change they asked for in that brief. The
-source data a brief run is handed carries no internal id, and its instructions say never to write
-one, a Rolodex page's path, a skill or a tool: a brief names things the way the user does. They
-also ask every brief, whatever its skill, for its card's worth (`SetBriefCategory`), and a morning
-brief for its headline with it. The source data comes headed with how the brief came (on its
-schedule, asked for, asked for again) and when it was gathered, and an earlier edition cut short
-says so. A write-up of a recording with no speech is a short note saying so, written without a
-model run. A write-up of a meeting Atlas didn't record is written from the user's notes of it in
-their meeting-notes app (`notes`, `api.meeting_notes`), which the run reads itself. A meeting's
-brief due on its schedule whose meeting met before under its title with its people is handed the
-brief the user was last given of it (`last_time`), so it can say what changed since, or that
-nothing did."""
+which tools the run gets."""
 
 import json
 import sqlite3
@@ -30,6 +15,7 @@ from atlas.harness.agent import Agent
 from atlas.skills.catalog import load
 from atlas.store import (
     brief_notes,
+    brief_titles,
     briefs,
     meetings,
     rolodex_people,
@@ -49,7 +35,6 @@ SKILLS: dict[BriefKind, str] = {
     "pre": "meeting-brief",
     "post": "meeting-write-up",
 }
-TITLES = {"morning": "Morning brief", "pre": "Pre-meeting brief", "post": "Post-meeting brief"}
 NO_SPEECH = "No speech was captured in this recording, so there is nothing to write up."
 
 
@@ -75,7 +60,7 @@ def ensure(database: sqlite3.Connection, now: float) -> None:
         routines.save(
             database,
             routine_id=identity,
-            name=TITLES[kind],
+            name=brief_titles.TITLES[kind],
             instruction=instruction,
             schedule=routine.schedule if routine else None,
             timezone=routine.timezone if routine else str(config.rep_timezone() or "UTC"),
@@ -107,7 +92,7 @@ def admit(
     """Admit one durable Task per occurrence; reject ineligible inputs or unavailable skills.
     `replaces` makes a write-up the rewrite of that one, which Undo puts back, and a pre-meeting
     brief the one that stands in for that one. `stuck` admits an
-    occurrence Atlas couldn't start in time, whatever the queue: it waits on the rep's Try again
+    occurrence Atlas couldn't start in time, whatever the queue: it waits on the user's Try again
     with that reason instead of starting. `notes` writes up a meeting Atlas didn't record from the
     user's notes in that app."""
     zone = config.rep_timezone()
@@ -148,8 +133,6 @@ def admit(
             now,
             edition,
         )
-        # Only a brief due on its schedule is set against the last one: one the user asked for is
-        # the whole brief, never a line saying nothing changed.
         if (
             kind == "pre"
             and meeting
@@ -175,12 +158,10 @@ def admit(
                 zone=str(zone) if zone else None,
             )
             + json.dumps(source, ensure_ascii=False),
-            # Every brief is a brief Subagent, and Run now runs one as its
-            # schedule does: nobody is in the run either way. An automatic one reports to the
-            # Coordinator (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md); one the
-            # user asked for is their own work and shows at once.
+            # An automatic brief reports to the Coordinator
+            # (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md).
             subagent_type="brief",
-            description=TITLES[kind],
+            description=brief_titles.TITLES[kind],
             allowed_tools=tools,
         )
         task = tasks.current(database, session_id)
@@ -201,9 +182,6 @@ def _keep_what_it_is_of(
     record: dict[str, Any] | None,
     replaces: str | None,
 ) -> None:
-    """In the caller's transaction: a write-up keeps the transcript it was written from and the
-    write-up it rewrites; a pre-meeting brief the meeting's brief it stands in for, gone from its
-    documents once this one is written."""
     if kind == "post" and record:
         database.execute(
             "UPDATE briefs SET transcript_json=?, replaces=?, source_recording_id=? WHERE id=?",
@@ -234,8 +212,6 @@ def heading(
 def _check_admissible(
     database: sqlite3.Connection, kind: BriefKind, *, automatic: bool, stuck: str | None
 ) -> None:
-    """Room in the queue, unless the occurrence is admitted stuck, and an automatic one's routine
-    switched on."""
     if not stuck and tasks.queued_count(database) >= config.execution_policy().queued_tasks:
         raise ValueError("The task queue is full; try again shortly.")
     routine = routines.find(database, "brief:" + kind)
@@ -265,8 +241,6 @@ def _check_meeting(
 def _check_recording(
     kind: BriefKind, record: dict[str, Any] | None, notes: NotesApp | None
 ) -> None:
-    """A write-up is of Atlas's own recording of the meeting, once its transcript is ready, or of
-    the user's notes of a meeting Atlas didn't record."""
     if kind != "post" or (notes and not record):
         return
     if not record:
@@ -278,8 +252,6 @@ def _check_recording(
 
 
 def _from_notes(notes: NotesApp) -> str:
-    """The run's instruction to read a meeting Atlas didn't record from the user's Meeting-notes
-    app: an instruction of Atlas's own, never in the source material, which is evidence."""
     return (
         f"\n\nAtlas didn't record this meeting. The user's notes and transcript of it are in"
         f" {notes.name} (app `{notes.app}` in SearchAppActions): find this meeting there by its"
@@ -306,11 +278,6 @@ def _write_up(
     instruction: str,
     meeting: dict[str, Any] | None,
 ) -> tuple[str, frozenset[str] | None]:
-    """A brief run's instruction with what a write-up is told besides its skill, and the tools
-    its run is narrowed to: a write-up that may not change the CRM (`_crm`) is given none of
-    `write_up_crm.WITHHELD`, whose fence refuses its other CRM changes; None keeps every tool.
-    One that may is told the deals it could update and who already waits on a card
-    (`_deals_told`)."""
     if kind != "post":
         return instruction, None
     crm = _crm(database, edition)
@@ -322,9 +289,8 @@ def _write_up(
 
 
 def _crm(database: sqlite3.Connection, edition: str) -> Literal["on", "off", "rewrite"]:
-    """What a write-up does in the user's CRM: update the deal the meeting was about, as its skill
-    says ("on"), once per meeting ("rewrite" changes nothing more), unless the user switched it
-    "off" (docs/adr/2026-11-09-a-write-up-updates-the-deal-in-the-crm.md)."""
+    """What a write-up does in the user's CRM
+    (docs/adr/2026-11-09-a-write-up-updates-the-deal-in-the-crm.md)."""
     if not brief_notes.updates_crm(database):
         return "off"
     return "rewrite" if edition == "rewrite" else "on"
@@ -348,11 +314,6 @@ _CRM_TOLD = {
 
 
 def _deals_told(database: sqlite3.Connection, attendees: list[str]) -> str:
-    """What the Rolodex says of the deals a write-up could update, counted, so the rule for
-    more than one holds whatever the model reads first: the open deals with a CRM link at the
-    companies of the attendees from outside the user's company. With several, one is updated
-    only when the call names it. Also each of those attendees whose CRM change already waits on
-    the user's card, which the run must not propose again (`write_up_crm.waiting_people`)."""
     user = rolodex_people.rep_addresses(database)
     outside = [a.strip().lower() for a in attendees if rolodex_people.outside(a, user)]
     deals = rolodex_people.open_crm_deals_at(outside)
@@ -391,7 +352,6 @@ def _deals_told(database: sqlite3.Connection, attendees: list[str]) -> str:
 
 
 def _deal_said(deal: rolodex_people.Deal) -> str:
-    """A deal as the user knows it: its name, then its stage, amount and close date as known."""
     known = [
         deal.crm_stage or deal.stage,
         f"{deal.currency or ''} {deal.amount:,.0f}".strip() if deal.amount is not None else "",
@@ -401,7 +361,6 @@ def _deal_said(deal: rolodex_people.Deal) -> str:
 
 
 def _verdicts(database: sqlite3.Connection) -> str:
-    """The rep's newest verdicts on write-ups, in their words, for the next write-up to heed."""
     verdicts = write_ups.recent_verdicts(database)
     if not verdicts:
         return ""
@@ -428,20 +387,20 @@ def _unspoken(
     *,
     automatic: bool,
 ) -> BriefRunResult:
-    """The write-up of a recording with no speech: its short note, a Task stored finished, which
-    no model runs and the write-up reader never reads into parts (live 2026-10-18 a 13-second
-    empty recording got a whole write-up saying nothing)."""
     session_id = uuid.uuid4().hex
     source = "event" if automatic else "chat"
     sessions.create_session(database, session_id, source=source, model="", now=now.timestamp())
     message_id = sessions.add_message(
-        database, session_id, sessions.Message("user", TITLES["post"]), now=now.timestamp()
+        database,
+        session_id,
+        sessions.Message("user", brief_titles.TITLES["post"]),
+        now=now.timestamp(),
     )
     task = tasks.written(
         database,
         session_id,
         message_id,
-        instruction=TITLES["post"],
+        instruction=brief_titles.TITLES["post"],
         trigger=source,
         toolset="brief",
         result=NO_SPEECH,
@@ -467,12 +426,13 @@ def retain(
     skill: dict[str, Any],
 ) -> BriefRunResult:
     identity = uuid.uuid4().hex
-    title = TITLES[kind] + (": " + meeting["title"] if meeting else "")
+    meeting_title = meeting["title"] if meeting else None
+    title = brief_titles.title(kind, meeting_title)
     database.execute(
         (
             "INSERT INTO "
-            "briefs(id,kind,occurrence,meeting_id,starts_at,for_date,title,created_at,task_id,skill_id,skill_version)"
-            " VALUES(?,?,?,?,?,?,?,?,?,?,?)"
+            "briefs(id,kind,occurrence,meeting_id,starts_at,for_date,title,meeting_title,"
+            "created_at,task_id,skill_id,skill_version) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)"
         ),
         (
             identity,
@@ -482,6 +442,7 @@ def retain(
             meeting.get("start") if meeting else None,
             day,
             title,
+            meeting_title,
             now.timestamp(),
             task.id,
             skill["id"],
@@ -500,7 +461,6 @@ def retain(
         ),
         (task.id, "brief:" + kind, title, now.timestamp(), "{}", "brief:" + identity),
     )
-    # A Task that already ended (a failure kept, a note written without a run) is never queued.
     if task.status not in TASKS.group("ran_to_an_end"):
         database.execute(
             ("UPDATE tasks SET status='ready',owner=NULL,lease_until=0 WHERE id=?"), (task.id,)
@@ -525,7 +485,7 @@ def reject(
         session_id = uuid.uuid4().hex
         agent.run(
             session_id,
-            TITLES[kind],
+            brief_titles.TITLES[kind],
             trigger="event",
             toolset="proactive",
             allowed_tools=frozenset(),
@@ -563,7 +523,6 @@ def context(
         "edition": edition,
         "invite": _without_ids(meeting),
         "recording": {
-            # Whether the mic heard the speakers is the meeting page's line, not the write-up's.
             **_without_ids(
                 {k: v for k, v in record.items() if k not in ("turns", "speaker_bleed")}
             ),
@@ -587,7 +546,7 @@ def context(
             if d["skill_id"] == skill["id"] and d["skill_version"] == skill["version"]
         ],
     }
-    title = TITLES[kind] + (": " + meeting["title"] if meeting else "")
+    title = brief_titles.title(kind, meeting["title"] if meeting else None)
     instruction = (
         BRIEF_INSTRUCTIONS
         + (MORNING_HEADLINE if kind == "morning" else "")
@@ -602,9 +561,7 @@ def context(
     return title, instruction, source
 
 
-# What every brief is told before its skill. The card's worth (`SetBriefCategory`) is asked
-# once, by the brief Subagent's own prompt (`background_run_text.brief_run`), so a personal skill
-# can't leave it out.
+# What every brief is told before its skill.
 BRIEF_INSTRUCTIONS = (
     "Write the complete brief in Markdown; your final answer is saved as the brief. Follow the"
     " skill below.\n"
@@ -619,21 +576,17 @@ BRIEF_INSTRUCTIONS = (
     " own records. Put a source's status in plain words (\"hasn't answered the invite\"),"
     " never its raw value."
 )
-# A morning brief's heading is what the day is about, given with its card's worth
-# (.scratch/home-today-output/issues/11); a meeting's brief is headed by its meeting.
+# A morning brief's heading is what the day is about, given with its card's worth.
 MORNING_HEADLINE = (
     " When you call SetBriefCategory, also give its headline: one line on what today is about."
     " It stays on Home all day, so name a time of day as a clock time (by 12:00, the 7 pm call),"
     " never as before noon, this morning or tonight."
 )
-# The earlier editions a brief is handed, newest first, each cut at so many characters.
 _EDITIONS = 2
 _EDITION_CHARS = 8000
 
 
 def _last_time(brief: dict[str, Any]) -> dict[str, Any]:
-    """The brief the user was given the last time a repeating meeting met, for this one to say
-    what changed since (`skills/meeting-brief`, step 12)."""
     return {
         "meeting_started": brief["starts_at"],
         "brief": brief["body"][:_EDITION_CHARS],
@@ -643,7 +596,6 @@ def _last_time(brief: dict[str, Any]) -> dict[str, Any]:
 
 
 def _without_ids(value: Any) -> Any:
-    """`value` without its internal ids: every `id`, `…_id` and `…_ids` key, at any depth."""
     if isinstance(value, dict):
         return {
             key: _without_ids(each)
@@ -667,8 +619,6 @@ def stop_automatic(agent: Agent, database: sqlite3.Connection, kind: BriefKind, 
             (kind,),
         ).fetchall():
             ids = tasks.stop(database, row[0], now=now, cancel_routines=False)
-            # Revoke the edition before interrupting it: its final event must not turn a
-            # settings pause into a permanent Stop of the future work it already saved.
             database.executemany(
                 "UPDATE tasks SET owner=NULL,lease_until=0 WHERE id=?", [(each,) for each in ids]
             )

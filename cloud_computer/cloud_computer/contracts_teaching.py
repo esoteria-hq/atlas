@@ -25,29 +25,10 @@ class TeachingDelete(TeachingRequest):
     give_back: bool = False
 
 
-class TeachingFrame(_Contract):
-    at: float = Field(ge=0, le=600)
-    jpeg: str = Field(max_length=700000)
-
-
-class TeachingActivity(_Contract):
-    at: float = Field(ge=0, le=600)
-    kind: Literal["input"]
-
-
 class TeachingCapture(_Contract):
     status: Literal["recording", "captured", "cancelled"]
     partial: bool
     detail: str | None
-    # No longer sent: teaching records video (`session`), and input is not logged. Kept so an
-    # engine reading them still parses.
-    frames: list[TeachingFrame] = Field(default_factory=list[TeachingFrame], max_length=40)
-    activity: list[TeachingActivity] = Field(
-        default_factory=list[TeachingActivity], max_length=2000
-    )
-    # Where Stop published the recording in the home folder: `~/teach-sessions/<name>`, holding
-    # demo.mp4 and session.json (its times and the pages the task's browser was on).
+    # Where Stop published the recording: `~/teach-sessions/<name>` (demo.mp4, session.json).
     session: str | None = None
-    # Who holds the task now: a demonstration starting gives it to the user, who keeps it until
-    # their Hand back.
     control: ControlState | None = None

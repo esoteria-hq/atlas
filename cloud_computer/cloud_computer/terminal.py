@@ -1,14 +1,4 @@
-"""The terminal: commands Atlas runs on its cloud computer, for files and data.
-
-A command runs in `bash -c` in its task folder (a request naming none: its old work folder), with
-its output (both streams, as they come) kept up to 1 MB. A command still running at its timeout,
-or when its session's run is stopped, is killed with everything it started (its own process
-group).
-
-On the cloud computer the terminal is its own Linux user, so commands run in `terminal-runner`
-(`run_runner`), a process of that user listening on a local socket, and the service reaches it
-through `RunnerTerminal`. In development and tests, `LocalTerminal` runs them in the service.
-"""
+"""The terminal: commands Atlas runs on its cloud computer, for files and data."""
 
 import asyncio
 import contextlib
@@ -19,8 +9,9 @@ import shlex
 import signal
 from collections.abc import Callable
 from contextvars import ContextVar
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Protocol, cast
+from typing import Annotated, Any, Protocol, cast
 
 from pydantic import AfterValidator, TypeAdapter
 
@@ -53,16 +44,14 @@ from cloud_computer.workload_control import ENABLED, spawn_registered
 from cloud_computer.workspaces import Workspaces
 
 _CHUNK = 65_536
-# The longest the service may keep a command running (`start_long`): a coding job's turn.
-LONGEST = 24 * 60 * 60
+LONGEST_MANAGED_SECONDS = 24 * 60 * 60
 _GUI: ContextVar[int | None] = ContextVar("terminal_display", default=None)
 _SUSPENDABLE: ContextVar[str | None] = ContextVar("suspendable_app", default=None)
-# The runner checks a task folder again: it binds it writable, so it must stay in the home folder.
 _TASK_FOLDER: TypeAdapter[str | None] = TypeAdapter(TaskFolder)
-# The runner checks the secrets again: the service's user, which forwards them, is the browser's.
 _SECRETS: TypeAdapter[dict[str, str]] = TypeAdapter(
     Annotated[dict[str, str], AfterValidator(command_secrets.checked)]
 )
+_APPS_A_PERSON_LOGS_IN_FROM = frozenset({"terminal"})
 
 
 class Terminal(Protocol):
@@ -92,7 +81,8 @@ class Terminal(Protocol):
         self, request: ManagedRunRequest, time_limit: int, *, coding_job: bool = False
     ) -> ManagedCommand:
         """Start a managed command the service itself keeps longer than the terminal's hour
-        (a coding job's server), up to `LONGEST`; a `coding_job`'s sees logins as `run` says."""
+        (a coding job's server), up to `LONGEST_MANAGED_SECONDS`; a `coding_job`'s sees logins
+        as `run` says."""
         ...
 
     async def status(self, request: CommandStatusRequest) -> ManagedCommand: ...
@@ -127,7 +117,7 @@ class Terminal(Protocol):
 
 
 class LocalTerminal:
-    """Runs commands as this process's own user, in `work`, on the rep's clock."""
+    """Runs commands as this process's own user, in `work`, on the user's clock."""
 
     def __init__(
         self, work: Path, *, sandbox: bool = False, rep_clock: RepClock | None = None
@@ -152,7 +142,6 @@ class LocalTerminal:
 
     @property
     def workspaces(self) -> Workspaces:
-        """The home folder and the tasks' old folders this terminal's commands reach."""
         return self._workspaces
 
     async def repository(self, request: RepositoryRequest) -> dict[str, str]:
@@ -260,12 +249,6 @@ class LocalTerminal:
         secrets: dict[str, str] | None = None,
         coding_job: bool = False,
     ) -> tuple[asyncio.subprocess.Process, int | None]:
-        """Start `command`. Given its task's task folder, it starts there with `HOME` the home
-        folder and the CLI logins, whatever started the task (never a
-        repository transfer), but for a coding job's command only its coding agents' own folders
-        of the logins (`seen_logins`); otherwise in the task's old work folder, with the CLI
-        logins only when asked for. The user's `secrets` its request carries are in its
-        environment, never in a repository transfer's."""
         transfer = repository_terminal.INPUT.get()
         if folder is not None:
             work = self._workspaces.task_folder(folder)
@@ -359,10 +342,8 @@ class LocalTerminal:
         path: str | None,
         folder: str | None = None,
     ) -> ManagedCommand:
-        """Open a native app on the task's display. Given its task folder, in the home folder as
-        its commands run, starting there, with `path` named as the file routes name it (`~/...`
-        or relative to the task folder) and the office apps' own settings kept with the task's
-        plumbing (`APP_FILES`); otherwise in its old `/work` and `/downloads`."""
+        """Open a native app on the task's display: given its task folder, in the home folder as
+        its commands run; otherwise in its old `/work` and `/downloads`."""
         if not self._sandbox or not 100 <= display <= 107:
             raise FileRefusal("Native apps require the Linux task sandbox and owned display.")
         if folder is not None:
@@ -416,9 +397,7 @@ class LocalTerminal:
             command_id=command_id,
             command=command,
             timeout=3600,
-            # Only a person types in the native Terminal (automation refuses it as a surface):
-            # it is where the user finishes a login during Take over.
-            cli_logins=app == "terminal",
+            cli_logins=app in _APPS_A_PERSON_LOGS_IN_FROM,
             folder=folder,
         )
         token = _GUI.set(display)
@@ -432,7 +411,6 @@ class LocalTerminal:
             _SUSPENDABLE.reset(quiet)
 
     def _in_home(self, task_id: str, folder: str, path: str) -> Path:
-        """`path` as the file routes resolve it for the task; refused outside the home folder."""
         found = self._workspaces.files(task_id, folder).in_home(path)
         if found is None:
             raise FileRefusal("Open a file in the home folder.")
@@ -463,8 +441,8 @@ class LocalTerminal:
     async def start_long(
         self, request: ManagedRunRequest, time_limit: int, *, coding_job: bool = False
     ) -> ManagedCommand:
-        if not 1 <= time_limit <= LONGEST:
-            raise FileRefusal(f"A long command runs at most {LONGEST} seconds.")
+        if not 1 <= time_limit <= LONGEST_MANAGED_SECONDS:
+            raise FileRefusal(f"A long command runs at most {LONGEST_MANAGED_SECONDS} seconds.")
         self._storage.admit()
         return self._commands.start(request, time_limit=time_limit, coding_job=coding_job)
 
@@ -511,7 +489,7 @@ class LocalTerminal:
 
 class RunnerTerminal:
     """Runs commands in `terminal-runner`, the terminal user's process, over its socket; each ask
-    carries the rep's clock, which the runner checks again before it keeps it."""
+    carries the user's clock, which the runner checks again before it keeps it."""
 
     def __init__(self, socket: Path, *, rep_clock: RepClock | None = None) -> None:
         self._socket = socket
@@ -614,10 +592,7 @@ class RunnerTerminal:
         await self._ask({"op": "recover"})
 
     async def aclose(self) -> None:
-        """Closing a service connection keeps managed work in the independent runner alive.
-
-        Explicit task Stop, deletion and machine quiesce own command termination.
-        """
+        """Closing the connection leaves managed work running in the runner."""
 
     async def _ask(self, request: dict[str, object]) -> dict[str, object]:
         reader, writer = await asyncio.open_unix_connection(self._socket, limit=2 * OUTPUT_LIMIT)
@@ -659,7 +634,7 @@ async def _serve_runner(socket: Path, terminal: LocalTerminal) -> None:
                         int(request["display"]),
                         app,
                         request.get("path"),
-                        _TASK_FOLDER.validate_python(request.get("folder")),
+                        _rechecked(request).folder,
                     )
                 ).model_dump()
             elif operation == "forget":
@@ -706,14 +681,15 @@ async def _serve_runner(socket: Path, terminal: LocalTerminal) -> None:
                 await terminal.stop(str(request["session_id"]), str(only) if only else None)
                 reply = {}
             else:
+                rechecked = _rechecked(request)
                 ran = await terminal.run(
                     str(request["session_id"]),
                     str(request["command"]),
                     int(request["time_limit"]),
                     request.get("task_id"),
                     cli_logins=request.get("cli_logins") is True,
-                    folder=_TASK_FOLDER.validate_python(request.get("folder")),
-                    secrets=_SECRETS.validate_python(request.get("secrets") or {}),
+                    folder=rechecked.folder,
+                    secrets=rechecked.secrets,
                     coding_job=request.get("coding_job") is True,
                 )
                 reply = ran.model_dump()
@@ -726,17 +702,31 @@ async def _serve_runner(socket: Path, terminal: LocalTerminal) -> None:
             writer.close()
 
     server = await asyncio.start_unix_server(answer, path=socket, limit=70_000_000)
-    # The service's user reaches it through their shared group; nobody else can.
     os.chmod(socket, 0o660)
     async with server:
         await server.serve_forever()
+
+
+@dataclass(frozen=True)
+class _Rechecked:
+    folder: str | None
+    secrets: dict[str, str]
+
+
+def _rechecked(request: dict[str, Any]) -> _Rechecked:
+    """A request's task folder and secrets checked again by the runner: it binds the folder
+    writable, so it must stay in the home folder, and the service forwarding both runs as the
+    browser's user."""
+    return _Rechecked(
+        _TASK_FOLDER.validate_python(request.get("folder")),
+        _SECRETS.validate_python(request.get("secrets") or {}),
+    )
 
 
 async def _read(
     process: asyncio.subprocess.Process,
     on_output: Callable[[bytes, bool], None] | None = None,
 ) -> tuple[bytes, bool]:
-    """The process's output up to OUTPUT_LIMIT, read to its end, and whether more was dropped."""
     assert process.stdout is not None
     kept = bytearray()
     cut = False

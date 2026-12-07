@@ -1,5 +1,4 @@
-// R107: no unread dot on the folded rail. Unread is weight, as on rows: the Chats mark goes to
-// ink at the heavier stroke while a chat is unread, and `Chats, 1 unread` stays its name.
+// No unread dot on the folded rail. Unread is weight, as on rows.
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { SessionListEntry } from "../../src/contract/generated";

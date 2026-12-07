@@ -1,23 +1,16 @@
-// Starting a piece (FIX-SPEC-R6 S11; REDESIGN-R6 5.3): a piece is a chat. The ask goes to Atlas in
-// a chat of its own without leaving the page, as `askInBackground` does, with the kind and ratio
-// written into its first words and the reference pictures sent first, as the composer sends them.
-// Unlike `askInBackground` it says nothing in a toast: the making tile is the answer. The make is
-// recorded at once (`made-here`), so its tile leads the grid the moment it starts.
+// Starting a piece: the ask goes to Atlas in a chat of its own without leaving the page.
 import type { QueryClient } from "@tanstack/react-query";
 import type { CanvasSelection } from "../../../contract/generated";
-import { type EngineClient, reason } from "../../api";
+import type { RequestKey } from "../../../shared/request-keys";
+import { ASKED_AGAIN_MS, type EngineClient, reason } from "../../api";
 import { sendFiles } from "../../store/chat-files";
 import { submitOnce } from "../../store/sent-once";
 import { askOf, type MakeKind, type Ratio } from "./kinds";
-import { markFailed, placeSession, recordMade } from "./made-here";
-
-/** The same make pressed again this soon is the same press. */
-const ASKED_AGAIN_MS = 5_000;
+import { markFailed, placeSession, recordOrResume } from "./made-here";
 
 export interface PieceTo {
   engine: EngineClient;
   queries: QueryClient;
-  /** The rail's chats, read again once the chat exists. */
   refreshChats: () => void;
 }
 
@@ -26,55 +19,82 @@ export interface PieceAsk {
   ratio: Ratio;
   words: string;
   files: readonly File[];
+  /** The make whose Try again brought these words back, so they make anew. */
+  after?: string;
 }
 
-/** Starts the piece and returns its record's id; null, and nothing sent, while Atlas can't be
- * reached or with no words. The chat's id arrives on the record when the engine makes it. */
-export function startPiece(to: PieceTo, ask: PieceAsk): string | null {
-  const { engine, queries } = to;
+/** The makings this window started, by request key: the same make pressed again shares its
+ * making and sends nothing; one that failed is let go, so pressing again carries it on. */
+const makings = new Map<string, Promise<void>>();
+
+/**
+ * Starts the piece; false, and nothing sent, offline or with no words. The make's record goes by
+ * its request key, so the same make pressed again in its hold starts nothing more.
+ */
+export function startPiece(to: PieceTo, ask: PieceAsk): boolean {
   const words = ask.words.trim();
-  if (!words || engine.state !== "open") return null;
+  if (!words || to.engine.state !== "open") return false;
   const text = askOf(ask.kind, words, ask.ratio);
-  const id = crypto.randomUUID();
-  recordMade(queries, {
+  const files = ask.files.map((file) => [file.name, file.size, file.lastModified]);
+  to.engine
+    .command(
+      "make a piece",
+      { text, files, after: ask.after },
+      (key) => makingUnder(key.value, () => make(to, key, { ...ask, words, text })),
+      { repeatMs: ASKED_AGAIN_MS },
+    )
+    .then(to.refreshChats, () => undefined);
+  return true;
+}
+
+function makingUnder(id: string, start: () => Promise<void>): Promise<void> {
+  const going = makings.get(id);
+  if (going) return going;
+  const making = start();
+  makings.set(id, making);
+  making.catch(() => makings.delete(id));
+  return making;
+}
+
+/** Records the make under its key and sends it; only this, the press that owns the making, marks
+ * its tile failed. */
+async function make(
+  { engine, queries }: PieceTo,
+  key: RequestKey,
+  ask: PieceAsk & { text: string },
+): Promise<void> {
+  const id = key.value;
+  recordOrResume(queries, {
     id,
     session: null,
     kind: ask.kind.id,
     ratio: ask.ratio,
-    words,
+    words: ask.words,
     files: ask.files.map((file) => file.name),
     startedAt: Date.now(),
   });
-  const files = [...ask.files];
-  engine
-    .command(
-      "make a piece",
-      { text, id },
-      async (key) => {
-        const { session_id } = await engine.once("session.create", {}, { under: key });
-        placeSession(queries, id, session_id);
-        const sent = files.length ? await sendFiles(engine, session_id, files) : [];
-        const fileIds = sent.flatMap((file) => (file.id ? [file.id] : []));
-        await submitOnce(
-          engine,
-          { session_id, text, ...(fileIds.length ? { file_ids: fileIds } : {}) },
-          { current: () => true, id: key.value },
-        );
-      },
-      { repeatMs: ASKED_AGAIN_MS },
-    )
-    .then(to.refreshChats, (error: unknown) => markFailed(queries, id, reason(error)));
-  return id;
+  try {
+    const { session_id } = await engine.once("session.create", {}, { under: key });
+    placeSession(queries, id, session_id);
+    const sent = ask.files.length ? await sendFiles(engine, session_id, ask.files) : [];
+    const fileIds = sent.flatMap((file) => (file.id ? [file.id] : []));
+    await submitOnce(
+      engine,
+      { session_id, text: ask.text, ...(fileIds.length ? { file_ids: fileIds } : {}) },
+      { current: () => true, id },
+    );
+  } catch (error) {
+    markFailed(queries, id, reason(error));
+    throw error;
+  }
 }
 
-/** Words for a piece's own chat, sent there in the background without leaving the page (S13): a
- * change asked of an open piece. False, and nothing sent, while Atlas can't be reached. */
+/** Sends a change to an open piece's chat in the background; false, and nothing sent, offline. */
 export function sendToPiece(
   to: Pick<PieceTo, "engine">,
   session: string,
   text: string,
   onFailed: (why: string) => void,
-  /** The part of the piece's Canvas the user pointed at, sent with the words (S34). */
   selection: CanvasSelection | null = null,
 ): boolean {
   const { engine } = to;
@@ -84,7 +104,6 @@ export function sendToPiece(
       "change a piece",
       { session, text },
       async (key) => {
-        // The engine takes a message only in a chat open on this connection.
         await engine.request("session.resume", { session_id: session });
         await submitOnce(
           engine,

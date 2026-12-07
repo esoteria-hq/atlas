@@ -44,7 +44,6 @@ def test_visual_pointer_variants_produce_the_requested_page_outcome(
 
 
 def visual_target(service: TestClient, pages: str, query: str = "") -> dict[str, object]:
-    """Observe the isolated visual fixture under a live task execution."""
     assert service.post("/tasks/claim", json=OWNER).status_code == 200
     opened = service.post(
         "/browser/navigate", json={**OWNER, "url": f"{pages}/visual-pointer.html{query}"}
@@ -104,7 +103,6 @@ def test_a_visual_click_on_a_child_follows_its_checked_related_tab(
 def pointer_request(
     service: TestClient, pages: str, target_kind: str
 ) -> tuple[str, dict[str, object]]:
-    """Prepare the public checked request for either supported pointer boundary."""
     if target_kind == "visual":
         target = {**visual_target(service, pages), "mode": "right"}
         evidence = service.post("/browser/pixel-evidence", json=target)
@@ -155,7 +153,6 @@ def test_take_over_drains_a_pressed_pointer_before_returning_control(
         assert takeover.status_code == 200, takeover.text
         assert released.is_set(), "Take over returned with an automation button held"
         result = action.result(timeout=5)
-    # Take over drains an in-flight writer before granting human input.
     assert result.status_code in (200, 409, 503), result.text
 
 

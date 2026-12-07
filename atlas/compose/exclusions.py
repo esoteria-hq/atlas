@@ -16,7 +16,6 @@ from atlas.store.rolodex_rules import is_address
 from atlas.store.sessions import Message, active_history, user_message
 from atlas.tool_names import current_name
 
-# The page tools whose result names the person a press looked up.
 _LOOKUPS = frozenset({"SearchRolodex", "ReadRolodexFile"})
 _QUESTION = re.compile(
     r"^(what|who|why|when|where|how|summari[sz]e|explain|read|tell me|show me|find|look)\b", re.I
@@ -38,9 +37,8 @@ def filter_draft(
     *,
     press_id: int | None = None,
 ) -> str:
-    """Refuse drafts to a Left out recipient identified in this press or its Rolodex lookup.
-    Information questions can still discuss them. The user's next press checks current exclusions,
-    carrying the earlier recipient only for a revision of that draft."""
+    """Refuse drafts to a Left out recipient identified in this press or its Rolodex lookup;
+    information questions can still discuss them."""
     left_out = left_out_pages() if text else []
     if not left_out:
         return text
@@ -107,13 +105,10 @@ def filter_draft(
         looked_up = person.path in looked_up_paths and not explicit
         if not addressed and (question or not (mentioned or looked_up)):
             continue
-        # The page keeps why about "the user" ("the user said not to email him"), said to them
-        # as a sentence of its own.
         said = as_you(held.why, on_a_page=True).rstrip(".") if held.why else ""
         why = f" {said[:1].upper()}{said[1:]}." if said else ""
         refused = f"{held.name} is left out of every draft.{why} Atlas won't draft to them."
-        # Their own asking not to be written to is the one leave-out the user can't lift.
-        if held.by != "them":
+        if held.user_can_lift:
             first = held.name.split()[0]
             refused += f" You can change it by telling Atlas to write to {first} again."
         return refused
@@ -151,7 +146,6 @@ def _greeted(person: _Person, text: str, first_names: Counter[str]) -> bool:
 
 
 def _looked_up(history: list[Message]) -> set[str]:
-    """The person pages the press's lookups landed on: a search finding one page, a page read."""
     paths = set[str]()
     for message in history:
         if message.role != "tool" or current_name(message.tool_name or "") not in _LOOKUPS:

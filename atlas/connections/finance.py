@@ -1,8 +1,4 @@
-"""Finance providers' clients ("finance": an action of the provider's catalogue, as the user), made
-from the provider's integration (`integrations.finance_apps`): one way for a provider reached
-through its MCP server (`finance_mcp`) and one for a provider reached through its REST API
-(`finance_api`), whose requests keep within its limits and whose changes are made once by the
-Finance card's id."""
+"""Finance providers' clients: an action of the provider's catalogue, as the user."""
 
 from collections.abc import Awaitable, Callable
 from typing import Any, cast
@@ -15,13 +11,10 @@ from atlas.integrations.finance_catalogue import ActionKind, Catalogue, FinanceA
 from atlas.integrations.finance_mcp import FinanceMcp
 
 type Json = dict[str, Any]
-# One action as the rep, through the line: given the action, its arguments and the card's id.
 type _Call = Callable[[Line, str, Json, str | None], Awaitable[Json]]
 
 
 class _Finance:
-    """A finance provider's `Finance` clients over its catalogue, whatever reaches it."""
-
     def __init__(self, name: str, catalogue: Catalogue, call: _Call) -> None:
         self._name = name
         self._catalogue = catalogue
@@ -60,7 +53,6 @@ class _Finance:
 
 
 def mcp_clients(finance: FinanceMcp) -> Clients:
-    """The clients of a finance provider reached through its MCP server: finance work only."""
 
     async def call(line: Line, action: str, arguments: Json, once: str | None) -> Json:
         http = line.http
@@ -72,10 +64,8 @@ def mcp_clients(finance: FinanceMcp) -> Clients:
 
 
 def api_clients(finance: FinanceApi) -> Clients:
-    """The clients of a finance provider reached through its REST API: finance work only, each
-    request within the provider's limits for the account (and, where it limits them, no more in
-    flight at once), a change made once by `once`, each request given which account it is in when
-    the connection says (QuickBooks' company address, Xero's organisation: `FinanceApi.at`)."""
+    """Each request keeps within the provider's limits for the account, and a change is made once
+    by `once`."""
 
     async def call(line: Line, action: str, arguments: Json, once: str | None) -> Json:
         http = line.http
@@ -102,7 +92,6 @@ def api_clients(finance: FinanceApi) -> Clients:
 
 
 def clients(provider: str) -> Clients:
-    """The clients of the finance app `provider`, by how its integration reaches it. Raises
-    KeyError for a provider that isn't a finance app."""
+    """Raises KeyError for a provider that isn't a finance app."""
     finance = FINANCE_APPS[provider]
     return mcp_clients(finance) if isinstance(finance, FinanceMcp) else api_clients(finance)

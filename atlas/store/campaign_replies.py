@@ -10,6 +10,7 @@ from atlas.campaign_types import Campaign
 from atlas.store import campaigns, left_out, rolodex_people, tasks
 from atlas.store.db import transaction
 from atlas.store.prospects import list_rows
+from atlas.store.rolodex_pages import edit_day
 from atlas.store.rolodex_rules import is_address
 
 CATEGORIES = (
@@ -107,9 +108,6 @@ def _opted_out(
     *,
     now: float,
 ) -> None:
-    """Leave the person who asked to stop out for good: their Rolodex page (made when they have
-    none), and with it their name at their company as the campaign found them, so a later
-    campaign that finds them by name drops them before any lookup."""
     listed = campaign.plan.prospect_list_id
     rows = list_rows(database, listed, limit=10000).rows if listed else []
     found = next((row.prospect for row in rows if row.prospect.email.casefold() == sender), None)
@@ -118,6 +116,7 @@ def _opted_out(
         by="them",
         why=quote,
         source=f"campaign {campaign.id} reply {event_id}",
+        today=edit_day(now),
         name=(found.name.strip() or None) if found else None,
     )
     if found and found.name.strip() and found.company.strip():

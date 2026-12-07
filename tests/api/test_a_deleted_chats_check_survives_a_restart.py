@@ -1,7 +1,6 @@
 """A chat deleted while its Comeback works hands the item's check back even when the engine stops
-between stopping the Comeback and handing the check back: the next engine hands it back, so the
-check is not left due with its row taken by a stopped turn (formal/wake_ups: NoCheckLeftBehind;
-docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
+between stopping the Comeback and handing the check back
+(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 from collections.abc import Generator
 from contextlib import closing, contextmanager
@@ -33,8 +32,6 @@ def engine(fake: FakeOpenAI, clock: MovableClock) -> Generator[Rpc]:
 
 
 def _forget_session_until_its_first_await(session: str, comeback: str, now: float) -> None:
-    """What `task_cleanup.forget_session` has written when it first awaits: the chat's Comeback
-    rows named (`comebacks.leaving`) and its Comeback stopped (`delete_task`'s `tasks.stop`)."""
     with closing(connect()) as database:
         comebacks.leaving(database, session)
         tasks.stop(database, comeback, now=now, cancel_routines=False)
@@ -54,8 +51,6 @@ def test_a_check_a_deleted_chats_comeback_took_comes_back_after_a_restart(
         comeback = turn_of(item)
         assert comeback is not None
         _forget_session_until_its_first_await(session, comeback.id, clock().timestamp())
-    # The engine stopped there, its run cut off: the rest of forget_session, its hand-back
-    # among it, never ran.
     fake_openai.fallback_reply("", when=is_comeback)
 
     clock.now = at(9, 10)

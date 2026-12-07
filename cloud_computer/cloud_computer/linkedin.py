@@ -1,10 +1,4 @@
-"""LinkedIn at a person's pace, so LinkedIn has no reason to restrict the rep's account.
-
-Actions on LinkedIn's sites happen at least `pace` seconds apart (a random wait in that range),
-pages opened there (navigate, click, back, keys) are counted per day, up to `daily_pages`, and
-only a chat run may use them at all: a job or event never opens LinkedIn by itself. The day's
-count is kept in the data folder, so a restart doesn't reset it.
-"""
+"""LinkedIn at a person's pace, so LinkedIn has no reason to restrict the user's account."""
 
 import asyncio
 import json

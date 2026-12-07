@@ -1,6 +1,4 @@
-"""What the routine filter tests share (tests/api/test_routine_filters_*.py): the engine's options,
-an email or Slack routine saved with its filters, a new email in a connected Gmail account, the
-about checks asked, and whether a change's run was the routine's."""
+"""What the routine filter tests share (tests/api/test_routine_filters_*.py)."""
 
 import json
 from typing import Any
@@ -18,7 +16,6 @@ from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.side_calls import is_about_check_call
 
 INSTRUCTION = "Prepare only the invoice handoff"
-# The mailbox test_google_events' `gmail_door` connects.
 WATCHED = "rep@acme.com"  # allow-word: rep - the address gmail_door connects
 
 
@@ -127,7 +124,6 @@ def gmail_account(
     return account, door
 
 
-# Exchange's own checks on a message whose From was forged.
 SPOOFED = (
     "spf=fail smtp.mailfrom=spoof.example; dmarc=fail action=quarantine header.from=contoso.com"
 )

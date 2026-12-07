@@ -1,6 +1,5 @@
-"""What a chat message says of its coding jobs: a message that talks about a job carries its card,
-and none holds a job's id or the folders it works in (`coding_job_mentions`). The cases are the
-live runs' (ticket 33)."""
+"""What a chat message says of its coding jobs: it carries the job's card, and never its id or
+folders (`coding_job_mentions`)."""
 
 import asyncio
 import hashlib
@@ -26,7 +25,6 @@ TITLE = "Build a wc-style line, word and character counter in Python"
 
 
 def _chat_with_a_job(database: sqlite3.Connection, *, place: Place = CLOUD_COMPUTER) -> ToolContext:
-    """A chat whose turn launched a coding job: the user's ask, the launch and its result."""
     sessions.create_session(database, "s-1", source="chat", model="m", now=1.0)
     sessions.add_message(database, "s-1", Message("user", "Build me a wc tool."), now=1.0)
     launch = ToolCall(
@@ -61,8 +59,6 @@ def _send(context: ToolContext, content: str, **more: object) -> dict[str, objec
 
 
 def test_a_file_sent_with_words_about_the_job_goes_when_it_lists_the_job() -> None:
-    # Cloud run 2026-11-12-19-59-41-9036: the README attached with coding_jobs was refused as not
-    # listing the job.
     with closing(connect()) as database:
         context = _chat_with_a_job(database)
         job = coding_jobs.find(database, JOB)
@@ -91,8 +87,6 @@ def test_a_file_sent_with_words_about_the_job_goes_when_it_lists_the_job() -> No
 
 
 def test_a_message_holding_a_mac_jobs_temporary_folder_sends_nothing() -> None:
-    # Mac run 2026-11-12-19-49-46-84518, case 5: "Temp directory: /private/tmp/atlas-6d30ecdca95c"
-    # reached the user.
     with closing(connect()) as database:
         context = _chat_with_a_job(database, place=MAC)
 
@@ -103,7 +97,6 @@ def test_a_message_holding_a_mac_jobs_temporary_folder_sends_nothing() -> None:
 
 
 def _next_turn(database: sqlite3.Connection, words: str, *, hidden: bool = False) -> int:
-    """The user's next message, or a hidden wake written as theirs, opening a turn."""
     shown = DisplayMetadata(hidden=True, from_atlas=True) if hidden else DisplayMetadata()
     return sessions.add_message(
         database, "s-1", Message("user", words, display_metadata=shown), now=10.0
@@ -111,8 +104,6 @@ def _next_turn(database: sqlite3.Connection, words: str, *, hidden: bool = False
 
 
 def test_the_job_in_a_turn_that_did_no_coding_work_is_any_job() -> None:
-    # Mac run 2026-11-12-19-49-46-84518, case 6: a note to a prospect about her new job was refused
-    # as naming the chat's coding job.
     with closing(connect()) as database:
         context = _chat_with_a_job(database)
         _next_turn(database, "Draft a note to Dana Lee congratulating her on the move to Acme.")
@@ -134,9 +125,6 @@ def test_a_coding_job_or_its_title_counts_in_any_turn() -> None:
 
 
 def test_the_job_in_a_turn_that_asked_after_the_job_goes_with_its_card() -> None:
-    # Cloud run 2026-11-12-19-59-41-9036: "how's it going?" answered "Still working — the job is
-    # on its license pass" with no card. A send in a turn that worked on the job shows its card,
-    # listed or not.
     with closing(connect()) as database:
         context = _chat_with_a_job(database)
         _next_turn(database, "how's it going?")
@@ -173,3 +161,46 @@ def test_the_job_in_a_turn_woken_by_the_jobs_end_goes_with_its_card() -> None:
         sent = _send(context, "The job is done: all 15 tests pass.")
 
         assert sent == {"sent": True, "coding_jobs": [JOB]}
+
+
+def _a_second_job(database: sqlite3.Connection) -> str:
+    first = coding_jobs.find(database, JOB)
+    assert first is not None
+    other = Job(
+        "job-0a1b2c3d4e5f60718293a4b5",
+        first.task_id,
+        "atlas",
+        CLOUD_COMPUTER,
+        "",
+        "Lint",
+        None,
+        3.0,
+        None,
+    )
+    coding_jobs.started(database, other, give_up_at=3600.0)
+    return other.job_id
+
+
+def test_the_job_whose_end_a_tool_results_news_told_goes_with_its_card_and_no_other() -> None:
+    with closing(connect()) as database:
+        context = _chat_with_a_job(database)
+        other = _a_second_job(database)
+        coding_jobs.observed(database, JOB, Result("done", summary="15 tests pass."), now=5.0)
+        _next_turn(database, "Keep going on the counter.")
+        step = ToolCall("call-read", "ReadFile", "{}")
+        sessions.add_message(database, "s-1", Message("assistant", "", tool_calls=[step]), now=11.0)
+        read = sessions.add_message(
+            database,
+            "s-1",
+            Message("tool", "{}", tool_call_id="call-read", tool_name="ReadFile"),
+            now=11.0,
+        )
+        job = coding_jobs.find(database, JOB)
+        assert job is not None
+        for line in coding_job_news.take(database, job.task_id):
+            sessions.add_note(database, read, StoredNote(news=line), now=11.0)
+
+        sent = _send(context, "The job is done: all 15 tests pass.")
+
+        assert sent == {"sent": True, "coding_jobs": [JOB]}
+        assert other not in json.dumps(sent)

@@ -1,7 +1,4 @@
-// Needs you's line (REDESIGN-R5 section 4, FIX-SPEC-R5 R5): Atlas is its subject. It says what
-// stops Atlas, then what is ready for a yes, then the money; after the user's act takes a Now item
-// off, "Atlas is working again." for 2 s; the "Show me the next one" hint stays registered but is
-// printed only while no card is open.
+// Needs you's line: Atlas is its subject.
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { $openNeed, type Need } from "../../src/renderer/api/needs";
@@ -55,7 +52,6 @@ describe("the line", () => {
     expect(line).not.toHaveTextContent(/done today/);
   });
 
-  // R59: what stops Atlas is said once, in ink; the rest stays grey; the waiting head is not.
   it("draws the stopped head in ink at weight 500, the rest grey, the waiting head plain", () => {
     const { unmount } = render(<NeedsLine items={items(1, 16)} />);
     const head = screen.getByText("Atlas is stopped on 1 thing.");
@@ -71,7 +67,6 @@ describe("the line", () => {
 
   it("says Atlas is working again for 2 s after a Now item leaves, never on the first read", () => {
     vi.useFakeTimers();
-    // The first one on this computer has had its 4 s (R30).
     firstUnblock();
     const { rerender } = render(<NeedsLine items={items(1, 2)} />);
     expect(screen.getByRole("status")).not.toHaveTextContent("Atlas is working again.");
@@ -86,7 +81,7 @@ describe("the line", () => {
     );
   });
 
-  it("the first time on this computer, says it for 4 s (R30)", () => {
+  it("the first time on this computer, says it for 4 s", () => {
     vi.useFakeTimers();
     const { rerender } = render(<NeedsLine items={items(1, 2)} />);
     rerender(<NeedsLine items={items(0, 2)} />);
@@ -103,7 +98,7 @@ describe("the line", () => {
     expect(screen.getByRole("status")).not.toHaveTextContent("Atlas is working again.");
   });
 
-  it("keeps “Show me the next one” registered, printed only while no card prints its words (R82)", () => {
+  it("keeps “Show me the next one” registered, printed only while no card prints its words", () => {
     const drafts = WAITING.slice(0, 2).map(
       (card) =>
         ({
@@ -119,14 +114,11 @@ describe("the line", () => {
     const hint = screen.getByText("“Show me the next one”").closest("div.hidden, div");
     expect(phrasesSaid("Show me the next one")).toHaveLength(1);
     const shownBy = phrasesSaid("Show me the next one")[0]?.owner;
-    // An open card that prints no words (a group, a card out of reach) leaves the cue drawn.
     act(() => $openNeed.set(WAITING[0]?.id ?? null));
     expect(hint?.closest(".hidden")).toBeNull();
-    // A card that prints its own words takes the screen's one invitation.
     act(() => $printedCardWords.set(1));
     expect(screen.getByText("“Show me the next one”").closest(".hidden")).not.toBeNull();
     expect(phrasesSaid("Show me the next one")).toHaveLength(1);
-    // Hidden, the phrase is the same registered phrase, heard and acted on as before.
     expect(phrasesSaid("Show me the next one")[0]?.owner).toBe(shownBy);
     expect(phrasesSaid("Show me the next one")[0]?.clickOnly).toBe(false);
     act(() => $printedCardWords.set(0));
@@ -134,8 +126,6 @@ describe("the line", () => {
   });
 });
 
-// R59: the Now group's label says "Atlas is stopped" in ink behind the pause mark; the Today
-// group's "ready for your yes" is read, not drawn.
 describe("the group labels", () => {
   it("a stopped label wears the pause mark and ink; a plain one neither", async () => {
     const { SectionLabel } = await import("../../src/renderer/components/page");

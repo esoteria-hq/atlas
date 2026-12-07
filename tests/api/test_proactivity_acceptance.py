@@ -1,9 +1,4 @@
-"""The rebuilt proactivity's acceptance story (.scratch/proactivity/spec.md, "Required acceptance
-tests"), through the engine: a failing CI check is found and carded on its Open item; a new failure
-of the same problem joins that card instead of making another; Not now keeps it set aside while the
-news still lands on it; Stop stops the item; the fix is checked, the card withdrawn and the item
-closed into CLOSED_ITEMS.md. And what the user was already told is in front of the next run, so a
-reworded repeat can be told apart."""
+"""The rebuilt proactivity's acceptance story, through the engine."""
 
 import json
 import time
@@ -59,14 +54,12 @@ def test_a_failing_ci_check_is_one_card_from_finding_to_fixed(
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI
 ) -> None:
     ambient(rpc, browser)
-    # 1 Found: the failure is diagnosed and carded on its Open item.
     fake_openai.reply(ToolCall("UpdateOpenItems", file_call(CI)))
     fake_openai.reply(ToolCall("PublishResultCard", on_its_item(FOUND)))
     first = wake_up(rpc, browser, "one", time.time())
     item = added_item(fake_openai.requests[-1])
     assert live(item) == [first["id"]]
 
-    # 2 Same problem: a second card for the item is refused, and the news joins the first.
     start = len(fake_openai.requests)
     fake_openai.reply(ToolCall("PublishResultCard", {**FOUND, "open_item": item}))
     fake_openai.reply(
@@ -80,19 +73,16 @@ def test_a_failing_ci_check_is_one_card_from_finding_to_fixed(
     )
     assert live(item) == [first["id"]]
 
-    # 3 Not now: the card is set aside, and still holds its item's one card.
     rpc.call("execution.attention", {"task_id": first["id"], "action": "not_now"})
     assert live(item) == []
     with closing(connect()) as database:
         held = execution_cards.item_card(database, item, besides="another-run", now=time.time())
     assert held == first["id"]
 
-    # 4 Stopped: the user stops it; its block says so and only they resume it.
     rpc.call("execution.attention", {"task_id": first["id"], "action": "back_now"})
     rpc.call("execution.attention", {"task_id": first["id"], "action": "stop_tracking"})
     assert "- Tracking: stopped (The user stopped it.)" in paths.open_items_file().read_text()
 
-    # 5 Resolved: once the fix is checked, the item closes into CLOSED_ITEMS.md with why.
     session = rpc.call("session.create")["session_id"]
     closed = perform(
         fake_openai,

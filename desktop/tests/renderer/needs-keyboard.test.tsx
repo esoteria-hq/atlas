@@ -1,6 +1,4 @@
-// The keyboard on Needs you (REDESIGN-R5 3.3, FIX-SPEC-R5 R3): from rest ArrowDown lands on the
-// open card, the arrows walk the rows, Return opens a row as the one lit card, Escape closes it to
-// its row with focus and the raise there and nothing lit; ⌘Return presses only a lit card's main key.
+// The keyboard on Needs you.
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -8,6 +6,8 @@ import { CardFrame, CardMainKey } from "../../src/renderer/components/card-frame
 import { $arrived, $unlit, litNow, show } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, rowOf } from "./open-main-window";
+import { wait } from "./open-session";
+import { CLOSE_MS, FOCUS_WAIT_MS } from "../../src/renderer/app/needs/NeedsList";
 
 const NOW = Date.UTC(2026, 9, 9, 15, 0) / 1000;
 
@@ -75,10 +75,10 @@ async function openNeedsYou() {
   for (const card of [INVITE, EMAIL]) engine.cards.set(card.id, structuredClone(card));
   const page = await openMainWindow({ engine });
   await railTo(page.user, /^Needs you/);
-  await screen.findByRole("region", { name: INVITE.summary });
-  // At rest: nothing focused.
+  const invite = await screen.findByRole("region", { name: INVITE.summary });
+  await waitFor(() => expect(invite.closest(".dotlight")).not.toBeNull());
   act(() => (document.activeElement as HTMLElement | null)?.blur());
-  return page;
+  return { ...page, invite };
 }
 
 const lit = () => document.querySelectorAll(".dotlight");
@@ -91,7 +91,6 @@ describe("Needs you by keyboard", () => {
     await user.keyboard("{ArrowDown}");
     const row = screen.getByRole("button", { name: rowOf(EMAIL.summary) });
     expect(document.activeElement).toBe(row);
-    // Walking the raise lights nothing new: the invite is still the open card.
     expect(screen.getByRole("region", { name: INVITE.summary })).toBeInTheDocument();
 
     await user.keyboard("{Enter}");
@@ -102,12 +101,9 @@ describe("Needs you by keyboard", () => {
     expect(lit()[0]?.contains(email)).toBe(true);
 
     fireEvent.keyDown(email, { key: "Escape" });
-    // It fades (150 ms) before it becomes its row.
     const closing = email.closest("[data-need]") as HTMLElement;
     expect(closing).toHaveClass("animate-close");
     await waitFor(() => expect(screen.queryByRole("region", { name: EMAIL.summary })).toBeNull());
-    // Rule A.5 (RULINGS-R5-VERDICT, bar 8.3 amended): the page goes back to its arrival state, the
-    // invite open and lit again, and the keyboard's place stays on the row it closed.
     const again = await screen.findByRole("region", { name: INVITE.summary });
     await waitFor(() =>
       expect(document.activeElement).toBe(
@@ -119,16 +115,31 @@ describe("Needs you by keyboard", () => {
     expect($unlit.get().size).toBe(0);
   });
 
+  it("a card closing keeps focus the user moved while it closed, never pulling it to its row", async () => {
+    const { invite } = await openNeedsYou();
+    act(() => invite.focus());
+    expect(invite).toHaveFocus();
+    vi.useFakeTimers();
+
+    fireEvent.keyDown(invite, { key: "Escape" });
+    expect(invite.closest("[data-need]")).toHaveClass("animate-close");
+    const elsewhere = screen.getByRole("button", { name: /^Needs you/ });
+    act(() => elsewhere.focus());
+
+    await wait(CLOSE_MS);
+    expect(screen.queryByRole("region", { name: INVITE.summary })).toBeNull();
+    await wait(FOCUS_WAIT_MS);
+    expect(elsewhere).toHaveFocus();
+  });
+
   it("a shut list leaves a card outside it lit, and leaving the page lets its cards in again", async () => {
     const { user } = await openNeedsYou();
     await user.keyboard("{ArrowDown}");
     fireEvent.keyDown(screen.getByRole("region", { name: INVITE.summary }), { key: "Escape" });
     await waitFor(() => expect($unlit.get().size).toBe(2));
-    // A card open elsewhere on the page (a chat's, a routine's) still takes its word.
     expect(litNow([EMAIL.id, INVITE.id], [EMAIL.id, INVITE.id, "card-elsewhere"])).toBe(
       "card-elsewhere",
     );
-    // Unmounting the list clears its ids.
     await railTo(user, "Calendar");
     await waitFor(() => expect($unlit.get().size).toBe(0));
   });
@@ -187,7 +198,6 @@ describe("⌘Return on a card", () => {
     expect(held.yes).not.toHaveBeenCalled();
   });
 
-  // R39: a held chord repeats; only its first keydown presses.
   it("presses nothing on a repeat", () => {
     const { yes } = card(true);
     fireEvent.keyDown(screen.getByRole("button", { name: "Not now" }), {
@@ -205,9 +215,6 @@ describe("⌘Return on a card", () => {
   });
 });
 
-// R39 with the window: on a card lit by arrival, one ⌘Return with the keyboard's place inside it
-// presses its yes once; from the page's rest it presses nothing; and the chord's repeats press
-// nothing on the card that opens next. Every press here is on the fake engine's cards.
 describe("⌘Return held on Needs you", () => {
   it("presses the arrival-lit card once, nothing from rest, and no repeat lands on the next card", async () => {
     const engine = new FakeEngine();
@@ -217,12 +224,10 @@ describe("⌘Return held on Needs you", () => {
     const invite = await screen.findByRole("region", { name: INVITE.summary });
     await waitFor(() => expect($arrived.get()).toBe(INVITE.id));
 
-    // From rest (focus on the page), nothing.
     act(() => (document.activeElement as HTMLElement | null)?.blur());
     fireEvent.keyDown(document.body, { key: "Enter", metaKey: true });
     expect(engine.decisions).toEqual([]);
 
-    // With the keyboard's place inside it: once.
     act(() => invite.focus());
     fireEvent.keyDown(invite, { key: "Enter", metaKey: true });
     fireEvent.keyDown(invite, { key: "Enter", metaKey: true, repeat: true });
@@ -230,9 +235,7 @@ describe("⌘Return held on Needs you", () => {
       expect(engine.decisions).toMatchObject([{ approval_id: INVITE.id, decision: "approve" }]),
     );
 
-    // The next card opens; the chord still held repeats on it: nothing.
     const email = await screen.findByRole("region", { name: EMAIL.summary });
-    // Lit, so a press would reach it.
     act(() => show(EMAIL.id));
     await waitFor(() => expect(email.closest(".dotlight")).not.toBeNull());
     act(() => email.focus());

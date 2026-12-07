@@ -1,12 +1,4 @@
-// Signed out (old Atlas apps/desktop/src/renderer/views/atlas/SeatLockedScreen.tsx; old Atlas
-// ADR-623): the server refused this computer's sign-in, or it was never signed in (then Welcome to
-// Atlas: the orb, what Atlas is, Continue with Google leading in ink over Continue with Microsoft,
-// the browser going straight to that provider), so Atlas has stopped here. A takeover with Sign in, which signs this computer in
-// through the rep's browser (main/browser-sign-in.ts) and opens Atlas again with its new key, and
-// Check again, which asks the server again. The window goes back where it belongs once the server
-// takes the sign-in (see useReachChanges). A self-hosted Atlas has no Esoteria sign-in to go
-// through: it asks for `atlas setup` again, then Check again. Where Atlas can run on this computer,
-// Welcome has one key, Get started, which sets Atlas up here, and no sign-in
+// Signed out and Welcome: the server refused this computer's sign-in, or it was never signed in
 // (docs/adr/2026-12-05-welcome-has-one-key-and-onboarding-offers-the-mail.md).
 import { useStore } from "@nanostores/react";
 import { useState } from "react";
@@ -28,12 +20,8 @@ import { useScreenMeta } from "../shell/screen-meta";
 import { landingPlace } from "../onboarding";
 import { focusOnShow } from "../shell/keep-place";
 
-/** Where signing in stands: nothing pressed yet (null), asking the server ("checking"), waiting
- * for the browser ("waiting"), or how the last try ended: the server's verdict, or "failed"
- * when the sign-in itself broke, which offers it again. */
 type Step = SignInVerdict | "checking" | "waiting" | "failed" | null;
 
-/** Welcome's keys: the browser goes straight to the provider's own sign-in. */
 const PROVIDERS: readonly (readonly [SignInProvider, string])[] = [
   ["google", "Google"],
   ["microsoft", "Microsoft"],
@@ -88,7 +76,6 @@ export function SignedOut() {
     selfHosted,
   });
   const [step, setStep] = useState<Step>(null);
-  // Its first key takes focus as the screen shows, not each time its keys are drawn anew.
   const [firstKey] = useState(focusOnShow);
 
   const check = async () => {
@@ -103,7 +90,6 @@ export function SignedOut() {
     navigator.go("settingUpHere");
   };
 
-  // A start or reopen main couldn't do leaves no browser to wait on: the try failed.
   const signIn = async (provider?: SignInProvider) => {
     setStep("waiting");
     const started = await attempt(window.atlas.signIn.start(provider));
@@ -173,7 +159,6 @@ export function SignedOut() {
                   onClick={() => void signIn(provider)}
                 >
                   {primary ? (
-                    // The mark keeps its own white ground on the ink key.
                     <span className="grid size-6 flex-none place-items-center rounded-full bg-white [&_svg]:size-4">
                       <ProviderMark provider={provider} />
                     </span>

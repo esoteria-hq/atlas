@@ -1,7 +1,4 @@
-// What Atlas noticed about one meeting (old Atlas apps/desktop/src/renderer/views/atlas/
-// CalendarData.ts `meetLine`; old Atlas ADR-1854, ADR-1914): one sentence and its one move. Before
-// the call, where its brief stands; after it, whether it was written up or why it wasn't. The
-// meeting's own page says more (`pageLine`).
+// What Atlas noticed about one meeting: one sentence and its one move.
 import { clockAt } from "../../../shared/clock-words";
 import type { Meeting } from "../../api/meetings";
 import { cap } from "../../lib/words";
@@ -10,15 +7,12 @@ import { type DocKey, LANDING_MS, outside } from "./meeting-docs";
 
 export interface MeetingLine {
   text: string;
-  /** Its one move: opening one of the meeting's documents. */
   act?: { label: string; doc: DocKey };
 }
 
-/** How an ended call is said, by its whole name: "Acme check-in yesterday". */
 export const endedSaid = (m: Meeting, now: number, live: boolean) =>
   `${meetingName(m)} ${whenWord(m, now, live)}`;
 
-/** `live`: the rep joined it from Atlas, so it is on now. */
 export function meetingLine(m: Meeting, now: number, live: boolean): MeetingLine {
   const at = whenWord(m, now, live);
   const title = meetingName(m);
@@ -55,12 +49,10 @@ export function meetingLine(m: Meeting, now: number, live: boolean): MeetingLine
   };
 }
 
-/** After the call: written up, being written, or why it wasn't. */
 function afterLine(m: Meeting, now: number, said: string): MeetingLine {
   if (m.writeUp?.state === "drafting") {
     return { text: `${said}. Atlas is writing it up from the recording.` };
   }
-  // Nobody spoke: the engine's write-up, when there is one, is only the note saying so.
   if (m.unwritten === "no_speech") return { text: `${said}. It was recorded, but nobody spoke.` };
   if (m.writeUp?.state === "ready") {
     return { text: `${said}. It's written up.` };

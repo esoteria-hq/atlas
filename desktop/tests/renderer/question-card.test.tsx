@@ -1,14 +1,12 @@
-// A question card on Approvals (issue card-parity 08): lettered options, one pick or its letter key
-// answering a single-choice question after the click's Undo (0 in tests), "Something else…" opening
-// the user's own words with Answer, and a multi-select question's picks waiting for Done.
+// A question card on Approvals.
 import { act, fireEvent, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { AskedQuestion } from "../../src/contract/generated";
+import { SAY_OUT_OF_REACH_MS } from "../../src/shared/reach";
 import { FakeEngine } from "./fake-engine";
 import { atlasWork } from "./fake-atlas-work";
-import { openMainWindow, railTo, shownCard, signIn } from "./open-main-window";
+import { openMainWindow, railTo, settle, shownCard, signIn, undoRunsOut } from "./open-main-window";
 
-/** Approvals with one piece of work waiting on `question`; every answer it was sent. */
 async function asking(question: AskedQuestion) {
   const engine = new FakeEngine();
   atlasWork(
@@ -30,7 +28,6 @@ async function asking(question: AskedQuestion) {
   return { ...page, card, shown: within(card), answers };
 }
 
-/** The card's keys, as their words, in order: none of its options. */
 const keysOf = (card: HTMLElement) => {
   const options = within(card).queryByRole("group");
   return within(card)
@@ -123,7 +120,7 @@ it("off-chat spoken Done keeps its Undo and spoken provenance", async () => {
     await user.click(shown.getByRole("button", { name: "A new list" }));
     await say("Done");
     expect(answers).toEqual([]);
-    await act(() => vi.advanceTimersByTimeAsync(5_100));
+    await undoRunsOut();
     await waitFor(() =>
       expect(answers).toEqual([
         {
@@ -140,8 +137,6 @@ it("off-chat spoken Done keeps its Undo and spoken provenance", async () => {
   }
 });
 
-// R192 (merge B2): out of reach, a question card's answers and Skip wait as main keys do, on RN2's
-// 2 s clock; a drop shorter than that leaves them as they were.
 it("out of reach for 2 s, its answers and Skip wait; before that they stay", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
@@ -171,13 +166,12 @@ it("out of reach for 2 s, its answers and Skip wait; before that they stay", asy
     signIn.verdict = "unreachable";
     engine.refusing = true;
     await act(async () => engine.drop());
-    await act(() => vi.advanceTimersByTimeAsync(1_900));
+    await act(() => vi.advanceTimersByTimeAsync(SAY_OUT_OF_REACH_MS / 2));
     expect(answers().every((key) => !(key as HTMLButtonElement).disabled)).toBe(true);
     expect(skip()).toBeEnabled();
-    await act(() => vi.advanceTimersByTimeAsync(200));
+    await act(() => vi.advanceTimersByTimeAsync(SAY_OUT_OF_REACH_MS / 2));
     expect(answers().every((key) => (key as HTMLButtonElement).disabled)).toBe(true);
     expect(skip()).toBeDisabled();
-    // Nothing false is said meanwhile: no problem line on the card.
     expect(card.queryByText(/could not be read/)).toBeNull();
   } finally {
     signIn.verdict = "signed-in";
@@ -185,18 +179,16 @@ it("out of reach for 2 s, its answers and Skip wait; before that they stay", asy
   }
 });
 
-// F4 (SAFETY-READ-B1): a question's letter keys act on a fresh press only; a held letter's repeats
-// answer nothing.
 it("a held letter's repeats answer nothing; its fresh press answers once", async () => {
   const { shown, answers } = await asking(LISTS);
   const option = shown.getByRole("button", { name: "Q4 Outbound" });
   option.focus();
   for (let i = 0; i < 5; i++) fireEvent.keyDown(option, { key: "b", repeat: true });
-  await new Promise((done) => setTimeout(done, 100));
+  await settle();
   expect(answers).toEqual([]);
   fireEvent.keyDown(option, { key: "b" });
   for (let i = 0; i < 5; i++) fireEvent.keyDown(option, { key: "b", repeat: true });
   await waitFor(() => expect(answers).toHaveLength(1));
-  await new Promise((done) => setTimeout(done, 100));
+  await settle();
   expect(answers).toHaveLength(1);
 });

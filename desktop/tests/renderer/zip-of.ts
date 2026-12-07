@@ -1,6 +1,4 @@
-// A zip made in a test, as LinkedIn's download is one: each file deflated (or stored), with the
-// local headers, central directory and end record a zip reader walks. CRCs are left at zero: the
-// window's reader doesn't check them.
+// A zip made in a test, as LinkedIn's download is one.
 
 /** The zip of `files` (path to text), as a File called `name`. */
 export async function zipOf(
@@ -15,6 +13,7 @@ export async function zipOf(
     const raw = new TextEncoder().encode(text);
     const data = deflate ? await deflated(raw) : raw;
     const pathBytes = new TextEncoder().encode(path);
+    // CRCs are left at zero: the window's zip reader doesn't check them.
     const local = header(30, pathBytes, (v) => {
       v.setUint32(0, 0x04034b50, true);
       v.setUint16(8, deflate ? 8 : 0, true);

@@ -1,8 +1,9 @@
 """A Mac attaches a tunnel and the cloud computer's browsing goes through it: sites see the Mac's
 far end while it is attached and the cloud's own address again once it goes, every open
 connection moving at once; a newer tunnel replaces an older one; a tunnel that drops fails its
-connections at once. A stand-in Mac (`tests/fake_mac.py`) plays the far end with real sockets."""
+connections at once."""
 
+import asyncio
 import os
 import re
 import socket
@@ -11,6 +12,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any, cast
 from urllib.parse import urlsplit
 
 import pytest
@@ -18,7 +20,8 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from cloud_computer.browser_proxy import BrowserProxy
-from cloud_computer.tunnel_frames import Reason
+from cloud_computer.mac_route import MacRoute
+from cloud_computer.tunnel_frames import Data, Error, Frame, Opened, Reason, decode, encode
 from tests.conftest import ASKER, KEY, local_proxy, service_on
 from tests.fake_mac import FakeMac
 
@@ -45,7 +48,6 @@ def test_a_tunnel_without_the_profiles_key_is_refused(
 
 
 def seen_from(page: str) -> str:
-    """The address the address-echo page says it was asked from."""
     found = re.search(r"Seen from (\S+)", page)
     assert found, page
     return found.group(1)
@@ -71,7 +73,6 @@ def test_sites_see_the_tunnels_far_end_while_attached_and_the_direct_path_after(
 
 
 def stream_seen(service: TestClient, wanted: Callable[[str], bool]) -> str:
-    """The address the open address-stream page shows, once it is one `wanted`."""
     deadline = time.monotonic() + 10
     while True:
         snapshot = service.post("/browser/snapshot", json=ASKER).json()["snapshot"]
@@ -85,7 +86,6 @@ def stream_seen(service: TestClient, wanted: Callable[[str], bool]) -> str:
 def test_a_page_open_across_a_route_change_reconnects_on_the_new_route(
     service: TestClient, pages: str
 ) -> None:
-    # The page holds one connection open and asks again on a new one only when it is closed.
     service.post("/browser/navigate", json={"url": f"{pages}/address-stream.html", **ASKER})
     stream_seen(service, lambda _: True)
 
@@ -118,7 +118,6 @@ def test_a_second_tunnel_replaces_the_first_which_is_told_why(
 
 
 def _tunnel_through(proxy: BrowserProxy, site: str) -> socket.socket:
-    """A CONNECT to `site` through the proxy, as Chrome opens one, answered or not."""
     connection = socket.create_connection(("127.0.0.1", proxy.port), timeout=5)
     connection.sendall(f"CONNECT {site} HTTP/1.1\r\n\r\n".encode())
     return connection
@@ -157,7 +156,7 @@ def test_challenges_met_through_the_tunnel_name_and_are_counted_with_the_mac_rou
 
     assert page["challenge"]["route"] == "mac"
     routes = service.get("/challenges").json()["routes"]
-    [day] = routes["mac"]  # the service's day, even past midnight UTC
+    [day] = routes["mac"]
     assert routes == {"mac": {day: {"127.0.0.1": {"cloudflare": 1}}}}
 
 
@@ -183,7 +182,6 @@ def test_a_site_the_mac_couldnt_open_names_the_reason_chrome_would(
 
 @pytest.fixture
 def echo() -> Iterator[str]:
-    """A site that sends back every byte it is sent, then closes once its caller has."""
 
     class Echo(socketserver.BaseRequestHandler):
         def handle(self) -> None:
@@ -231,3 +229,23 @@ def test_the_tunnel_answers_a_ping(service: TestClient) -> None:
             time.sleep(0.05)
 
     assert mac.pongs == [7]
+
+
+def test_a_frame_late_for_a_finished_stream_is_dropped_and_one_never_opened_refused() -> None:
+    sent: list[Frame] = []
+
+    async def send(raw: bytes) -> None:
+        sent.append(decode(raw))
+
+    async def frames_answered() -> list[Frame]:
+        route = MacRoute(send)
+        opening = asyncio.ensure_future(route.open("example.com", 443))
+        await asyncio.sleep(0)
+        await route.received(encode(Opened(1)))
+        route.forget(cast(Any, await opening))
+        sent.clear()
+        await route.received(encode(Data(1, b"late")))
+        await route.received(encode(Data(9, b"stray")))
+        return sent
+
+    assert asyncio.run(frames_answered()) == [Error(9, "protocol_error")]

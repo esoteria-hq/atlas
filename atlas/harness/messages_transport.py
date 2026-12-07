@@ -1,18 +1,14 @@
-"""The Messages API's transport, for a user's own Anthropic or OpenRouter key: the call the
-Responses API's transport would send (`OpenAITransport.responses_body`), said again as a Messages
-API request (`messages_request`), streamed back as the same parts
-(docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md).
-
-A thinking block is stored as the reasoning item it came as and sent back unchanged with its
-assistant turn, to the same model only, as the Messages API asks of a turn with tool use."""
+"""The Messages API's transport, for a user's own Anthropic or OpenRouter key
+(docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md)."""
 
 import asyncio
 import json
 import logging
 import sqlite3
 import time
-from collections.abc import AsyncGenerator, AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator, Callable
 from dataclasses import dataclass, replace
+from datetime import datetime
 from typing import Any, cast
 
 import anthropic
@@ -31,6 +27,7 @@ from atlas.harness.model_errors import (
 )
 from atlas.harness.openai_transport import (
     REASONING_HEADROOM_TOKENS,
+    CallTraced,
     ModelReply,
     ModelRequest,
     ReasoningDone,
@@ -48,7 +45,6 @@ from atlas.store.usage import Usage
 
 logger = logging.getLogger(__name__)
 
-# Atlas's efforts as the Messages API's `output_config.effort` takes them.
 _EFFORTS: dict[Effort, str] = {
     "none": "low",
     "minimal": "low",
@@ -59,11 +55,8 @@ _EFFORTS: dict[Effort, str] = {
     "max": "max",
 }
 _THINKING = ("thinking", "redacted_thinking")
-# Stop reasons of a reply cut off before it finished: its output limit, or the model's context
-# window filled while it wrote.
 _OUTPUT_LIMITS = ("max_tokens", "model_context_window_exceeded")
-# The status each error a stream can carry after answering 200 stands for (Anthropic's error
-# types; OpenRouter sends the same), so a busy or failing provider is tried again.
+# Anthropic's error types, which OpenRouter sends too, as HTTP statuses.
 _STREAM_ERRORS = {
     "invalid_request_error": 400,
     "authentication_error": 401,
@@ -150,6 +143,7 @@ def _blocks(item: JsonObject) -> list[tuple[str, JsonObject]]:
         case {"type": "function_call_output", "call_id": str() as call_id}:
             result = {"type": "tool_result", "tool_use_id": call_id, "content": item["output"]}
             return [("user", result)]
+        # The Messages API wants a tool turn's thinking blocks back unchanged, to the same model.
         case {"type": str() as kind} if kind in _THINKING:
             return [("assistant", item)]
         case _:
@@ -209,9 +203,11 @@ class MessagesTransport:
         budget: int,
         database: sqlite3.Connection | None,
         name: str,
+        clock: Callable[[], datetime],
     ) -> None:
         """`shape` is a Responses API transport of the same model, which writes the body this
-        one says again; `name` is the provider as the logs name it."""
+        one says again; `name` is the provider as the logs name it; `clock` stamps what a call
+        costs."""
         self.model = model
         self._client = client
         self._shape = shape
@@ -219,6 +215,7 @@ class MessagesTransport:
         self._budget = budget
         self._database = database
         self._name = name
+        self._clock = clock
 
     def usable_tokens(self, answer_tokens: int, reasoning_tokens: int) -> int:
         return self._budget - answer_tokens - reasoning_tokens
@@ -241,8 +238,8 @@ class MessagesTransport:
     async def stream(
         self, request: ModelRequest, *, heard: Heard = None
     ) -> AsyncGenerator[StreamPart]:
-        """As `OpenAITransport.stream`: text deltas, reasoning and function calls in order, then
-        one ModelReply. Raises ModelError; ModelNotSetUp when the provider refuses the key or the
+        """As `OpenAITransport.stream`: text deltas, reasoning and function calls in order, then one
+        ModelReply. Raises ModelError; ModelNotSetUp when the provider refuses the key or the
         account has no credit; ContextOverflow before any delta for a request too large."""
         body = self._shape.responses_body(request)
         sent = messages_request(
@@ -253,14 +250,24 @@ class MessagesTransport:
         tokens = input_tokens(request)
         if tokens > self.usable_tokens(request.answer_tokens, REASONING_HEADROOM_TOKENS):
             raise InputTooLarge(_TOO_LONG_FOR_USER)
-        reservation = allowances.reserve(0.0, profile=self._database)
-        traced = traces.begin(self._database, sent, model=self.model, now=time.time())  # noqa: TID251 - a Trace's times are the real clock's, as the Responses transport's
+        reservation = allowances.reserve(
+            0.0, profile=allowances.of_profile(self._database, self._clock)
+        )
+        traced = traces.begin(
+            self._database,
+            sent,
+            model=self.model,
+            now=time.time(),  # noqa: TID251 - a Trace's times are the real clock's, as the Responses transport's
+            runs_own=request.runs_own,
+        )
         reply = ModelReply(self.model, text="")
         thoughts: list[str] = []
         failure: tuple[int | None, str | None, str] | None = None
         first_token: float | None = None
         ending: traces.CallStatus = "cut"
         try:
+            if traced is not None:
+                yield CallTraced(traced.id)
             async with self._client.messages.stream(**sent) as events:
                 async for event in _watched(events, limits, heard):
                     if first_token is None:
@@ -287,7 +294,10 @@ class MessagesTransport:
                 failure = (None, "refusal", f"{self._name} declined")
                 raise ModelError(_DECLINED, retryable=False)
             usage = self._usage(final.usage)
-            reply, ending = replace(reply, usage=usage), "answered"
+            reply, ending = (
+                replace(reply, usage=usage, call_id=traced.id if traced else None),
+                "answered",
+            )
             allowances.settle(reservation, usage.cost_usd)
             yield reply
         except TimeoutError as error:
@@ -334,8 +344,6 @@ _TOO_LONG_FOR_USER = (
 
 
 async def _watched(events: AsyncIterator[Any], limits: Limits, heard: Heard) -> AsyncIterator[Any]:
-    """`events` as they come, raising TimeoutError when the first takes longer than the wait for
-    a first token, or any later one longer than the longest silence a call may keep."""
     wait = limits.first_token
     thinking = False
     while True:
@@ -374,8 +382,6 @@ def _parts(event: Any) -> list[StreamPart]:
 
 
 def _status(error: anthropic.APIStatusError) -> int:
-    """The HTTP status `error` stands for: the response's, or, for an error event sent mid-stream
-    after a 200, the one its type names."""
     if error.status_code != 200:
         return error.status_code
     sent: object = error.body

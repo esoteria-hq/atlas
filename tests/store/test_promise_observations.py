@@ -1,6 +1,5 @@
 """Promises reach proactive Atlas from the Rolodex's pages: each item of a person's `owes` is
-observed once per version, with its source note; one that leaves its page after Atlas followed it
-is observed once more as closed, unless the outcome tracking it already settled it."""
+observed once per version."""
 
 import sqlite3
 
@@ -23,7 +22,6 @@ def pending(database: sqlite3.Connection) -> list[observations.Observation]:
 
 
 def observe(database: sqlite3.Connection) -> list[tuple[str, str]]:
-    """Receives what is pending, as the observer does; the promises and versions it received."""
     found = pending(database)
     for observation in found:
         observations.receive(database, observation, NOW)
@@ -123,7 +121,6 @@ def test_a_promise_never_followed_or_kept_before_the_pages_closes_nothing(
 def test_only_a_promise_in_touch_or_due_this_month_is_followed(
     database: sqlite3.Connection,
 ) -> None:
-    # The first fill reads years back: an old promise no one is in touch about isn't followed.
     keep(
         person("Dan Reyes", "dan@acme.com", owes=[DECK], last_touch="2026-10-01"),
         person("Ana Ruiz", "ana@acme.com", owes=[DECK], last_touch="2026-08-01"),

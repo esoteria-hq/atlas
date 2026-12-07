@@ -1,5 +1,4 @@
-// The desktop's timings for the Trace: sent in order, held while the engine is out of reach and sent
-// once it is back, never more than it holds.
+// The desktop's timings for the Trace.
 import { EventEmitter } from "node:events";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -37,7 +36,6 @@ class FakeLine implements BeatLine {
   }
 }
 
-// A Beats made without a tally counts into Atlas's home folder: this run's own, never the Mac's.
 const home = process.env["ATLAS_HOME"];
 process.env["ATLAS_HOME"] = mkdtempSync(join(tmpdir(), "beats-home-"));
 afterAll(() => {
@@ -115,11 +113,7 @@ describe("timings the engine refuses", () => {
   });
 });
 
-// The desktop updates on its own schedule: an engine still on the contract before errors kept
-// 4,000 characters refuses a batch holding a longer one as invalid (-32602).
 describe("an engine that keeps 300 characters of an error", () => {
-  /** An engine refusing any batch with a detail over `most` characters, as `DesktopBeatsParams`
-   * did; how many batches it was sent, refused ones too. */
   const engineKeeping = (line: FakeLine, most: number) => {
     const answered = line.once.bind(line);
     let tries = 0;
@@ -205,7 +199,6 @@ describe("timings whose sending failed before the engine answered", () => {
     const beats = new Beats(line, { now: () => 6_000_000 });
     const answered = line.once.bind(line);
     let lost = 1;
-    // The engine keeps the batch, but its answer is lost on the way back.
     line.once = async (method, params) => {
       const kept = await answered(method, params);
       if (lost-- > 0) throw new EngineError(null, "connection closed");
@@ -219,14 +212,11 @@ describe("timings whose sending failed before the engine answered", () => {
     line.become("open");
     await settle();
 
-    // The same batch again is the same intent, so the engine answers it from its key.
     const kinds = line.sent.map((batch) => batch.map((beat) => beat.kind));
     expect(kinds).toEqual([["compose.sent"], ["compose.sent"], ["compose.typed"]]);
   });
 });
 
-// FIX-SPEC-QUEUE Q2 (Q-R1): every beat is counted on this computer at the one door, first, whether
-// it reaches the engine or not.
 describe("the speech count's door", () => {
   type Counted = [kind: string, detail: string, atMs: number];
   const counter = () => {
@@ -277,13 +267,9 @@ describe("the speech count's door", () => {
   });
 });
 
-// An error the main window logs reaches the Trace under the chat open in it then, with enough of
-// its stack to read; any other error (main's own, another window's) under no chat. Every other
-// beat stays a short word.
 describe("an error the desktop logs", () => {
   const stack = `TypeError: cannot read 'rows' password="private words"\n${"    at render (Chat.tsx:12)\n".repeat(200)}`;
 
-  /** A window's page as the log hears it: its console's messages. */
   const page = () => {
     const contents = new EventEmitter();
     return {
@@ -293,7 +279,6 @@ describe("an error the desktop logs", () => {
     };
   };
 
-  /** The log, its errors as beats, and the main window's page showing `open`'s chat. */
   const desktop = (open: () => string | null) => {
     const line = new FakeLine();
     const beats = new Beats(line, { now: () => 10_000_000 });

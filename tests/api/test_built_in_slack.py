@@ -40,7 +40,6 @@ STATE = re.compile(r"v1\.[a-z][a-z0-9-]*\.[0-9a-f]{64}\.8700")
 
 @pytest.fixture
 def built_in(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The Mac download's key file: Esoteria's desktop app with Slack."""
     monkeypatch.setenv("SLACK_DESKTOP_CLIENT_ID", DESKTOP_CLIENT_ID)
 
 
@@ -84,8 +83,6 @@ def _consent(rpc: Rpc, **relayed: int) -> tuple[str, dict[str, str]]:
 
 
 def _bounce(client: TestClient, code: str, state: str) -> tuple[int, str]:
-    """What Esoteria's page does with Slack's return: the browser sent on to the engine's root
-    with the same code and state. Its status and words."""
     with browser_beside(client) as browser:
         page = browser.get("/", params={"code": code, "state": state})
     return page.status_code, page.text

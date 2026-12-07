@@ -1,7 +1,5 @@
-"""A brief shows what it was written from (`.scratch/documents/spec.md`): what its run actually
-opened, each named the way the user knows it (a Rolodex page by its name), never an id or a path
-and never the model's words. Search hits are skimmed, not read, a source note is the email or
-meeting it notes rather than a source of its own, and a read that didn't finish read nothing."""
+"""A brief shows what it was written from: what its run actually opened, each named the way the
+user knows it (a Rolodex page by its name), never an id or a path and never the model's words."""
 
 import json
 from datetime import UTC, datetime
@@ -16,7 +14,6 @@ WROTE = datetime(2026, 10, 9, 1, 0, tzinfo=UTC)
 
 
 def a_brief(*reads: tuple[str, object, bool]) -> str:
-    """A morning brief whose run made `reads` (tool, answer, finished), in order; its id."""
     return brief("morning", for_date="2026-10-09", at=WROTE, reads=reads)
 
 
@@ -50,7 +47,6 @@ ACME = "---\nkind: company\nname: Acme\nupdated: 2026-10-08\n---\n\nUncertaintie
 
 
 def page(path: str) -> dict[str, str]:
-    """What rolodex_read answers for `path`."""
     return {"path": path, "version": "v1", "text": "…", "message": f"Read {path}."}
 
 
@@ -74,7 +70,7 @@ def test_a_brief_shows_what_its_run_opened_by_name_never_an_id_or_a_search_hit(
     brief = a_brief(
         ("SearchEmailThreads", SEARCH, True),
         ("ReadEmailThread", THREAD, True),
-        ("ReadEmailThread", THREAD, True),  # read twice, one source
+        ("ReadEmailThread", THREAD, True),
         ("ListCalendarEvents", CALENDAR, True),
         ("ReadRolodexFile", page("people/priya-shah.md"), True),
         ("ReadRolodexFile", page("raw/2026/10/gm-18c2.md"), True),

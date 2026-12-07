@@ -1,5 +1,4 @@
-// The Mac's menu bar, the Dock's badge and the main window's right click, as templates: what each
-// says and which keys it shows, for the state given.
+// The Mac's menu bar, the Dock's badge and the main window's right click, as templates.
 import type { MenuItemConstructorOptions } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -14,8 +13,6 @@ import { contextMenuTemplate } from "../../src/main/context-menu";
 
 vi.mock("electron", () => ({ app: {}, ipcMain: {}, Menu: {}, clipboard: {} }));
 
-/** The Go list the window gives (renderer/app/shell/nav.ts `GO_MENU`): all five areas are drawn
- * (R208). */
 const GO: GoItem[] = [
   { page: "home", label: "Home", key: "1" },
   { page: "approvals", label: "Needs you", key: "2" },
@@ -60,7 +57,6 @@ function bar(state: Partial<AppMenuState> = {}) {
   return { menus, menu, item, click, ports };
 }
 
-/** Clicks a menu item the way the menu bar does, failing plainly when it isn't there. */
 function press(item: MenuItemConstructorOptions | undefined) {
   if (typeof item?.click !== "function") throw new Error("no such menu item, or it does nothing");
   (item.click as () => void)();
@@ -104,7 +100,7 @@ describe("the menu bar", () => {
     expect(ports.open).toHaveBeenCalledWith("settings");
   });
 
-  it("goes to the rail's pages with the keys the window gave, which never move (S3)", () => {
+  it("goes to the rail's pages with the keys the window gave, which never move", () => {
     const { menu, ports } = bar();
     const pages = menu("View").slice(0, 10);
     expect(pages.map((each) => [each.label, each.accelerator])).toEqual([
@@ -119,7 +115,6 @@ describe("the menu bar", () => {
       ["Rolodex", "CmdOrCtrl+9"],
       ["Routines", "CmdOrCtrl+0"],
     ]);
-    // A key whose page the window did not give has no item, so it does nothing.
     const keys = bar({ go: GO.filter((g) => g.page !== "marketing") })
       .menu("View")
       .map((each) => each.accelerator);
@@ -128,7 +123,7 @@ describe("the menu bar", () => {
     expect(ports.open).toHaveBeenCalledWith("sales");
   });
 
-  it("holds Home, Needs you, Calendar, Rolodex and Routines before the window gives its list (R199)", () => {
+  it("holds Home, Needs you, Calendar, Rolodex and Routines before the window gives its list", () => {
     const { menu, ports } = bar({ go: FIXED_GO });
     const pages = menu("View").slice(0, 5);
     expect(pages.map((each) => [each.label, each.accelerator])).toEqual([
@@ -158,7 +153,7 @@ describe("the menu bar", () => {
     ).toEqual([{ page: "sales", label: "Sales", key: "4" }]);
   });
 
-  it("names every item that navigates by id, and each id's click goes there (R68)", () => {
+  it("names every item that navigates by id, and each id's click goes there", () => {
     const { menus, ports } = bar({ back: true, forward: true });
     const byId = new Map<string, MenuItemConstructorOptions>();
     const walk = (items: MenuItemConstructorOptions[]) => {
@@ -189,14 +184,14 @@ describe("the menu bar", () => {
     expect(ports.command.mock.calls.flat()).toEqual(["back", "forward"]);
   });
 
-  it("dims Back and Forward while the window has nowhere to go (R68)", () => {
+  it("dims Back and Forward while the window has nowhere to go", () => {
     expect(bar().item("View", "Back").enabled).toBe(false);
     expect(bar().item("View", "Forward").enabled).toBe(false);
     expect(bar({ back: true }).item("View", "Back").enabled).toBe(true);
     expect(bar({ forward: true }).item("View", "Forward").enabled).toBe(true);
   });
 
-  it("lists Documents after Routines, with no key (R45)", () => {
+  it("lists Documents after Routines, with no key", () => {
     const { menu, item, click, ports } = bar();
     const labels = shown(menu("View"));
     expect(labels.indexOf("Documents")).toBe(labels.indexOf("Routines") + 1);
@@ -210,7 +205,6 @@ describe("the menu bar", () => {
     expect(item("View", "Back").accelerator).toBe("CmdOrCtrl+[");
     expect(item("View", "Forward").accelerator).toBe("CmdOrCtrl+]");
     expect(item("View", "Toggle Sidebar").accelerator).toBe("Ctrl+Cmd+S");
-    // The window hears ⌘K itself: the menu shows the key and never takes it.
     expect(item("Edit", "Search…")).toMatchObject({
       accelerator: "CmdOrCtrl+K",
       registerAccelerator: false,

@@ -7,7 +7,6 @@ from tests.harness.test_prompt import RULES, headings, prompt, section
 def test_the_financial_evaluator_reads_the_same_rules_after_its_identity() -> None:
     text = prompt("financial", zone=None)
 
-    # The routine-run layout: the run first, then the rules and the role.
     assert headings(text)[:3] == ["# Financial run", RULES, "# Financial research"]
     run = section(text, "# Financial run")
     assert "You never carry out the card's work, change the user's records, or send" in run
@@ -30,9 +29,6 @@ def test_the_financial_evaluator_classifies_by_the_settled_money_rulings() -> No
         "Grow for the increase and Save for the base when the renewal was at risk",
         "a supplier discount won and a fee or penalty avoided are Save",
         "Billing that was missed, once found, is Grow",
-        # A possible $70,000 pilot read as Answer in 1 run of 10 (ESO-280): "possible future
-        # revenue, not money gained". Saying only Grow then read the Acme renewal nudge as Grow,
-        # 3 runs of 3: the deal's book decides, as the glossary's Grow / Save says.
         "Work toward a possible sale (a reply, discovery questions, a proposal, a follow-up) "
         "takes the category of the deal it moves forward",
         "Grow for new business, Save for keeping a customer (a renewal, an expansion, or a deal "

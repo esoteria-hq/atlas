@@ -25,8 +25,6 @@ it("keeps Home usable and says it is investigating rather than implying nothing 
 });
 
 it("asking for the user's email, Home offers the one key that connects it", async () => {
-  // Live 2026-10-24 Home said "Connect your email so I can look for useful work." with nothing
-  // to press.
   const engine = new FakeEngine();
   engine.discovery = {
     state: "waiting",
@@ -40,16 +38,12 @@ it("asking for the user's email, Home offers the one key that connects it", asyn
   const { user } = await openMainWindow({ engine });
   expect(await screen.findByText("Connect your email and Atlas starts looking.")).toBeVisible();
 
-  // The key draws once the Account and connectors are read (ConnectMail, merged from main), which
-  // can land after the sentence under load: wait for it (merge B2; failed 2 of 2 full runs).
   await user.click(await screen.findByRole("button", { name: "Connect email" }));
 
   expect(await screen.findByRole("dialog", { name: "Connect Google" })).toBeVisible();
 });
 
 it("with mail already connected, Home never asks for it, though the check hasn't started", async () => {
-  // Live 2026-11-03 Home said "Connect your email…" with Gmail connected, where the check never
-  // started (the engine's `waiting` is "not started", not "no mail").
   const engine = new FakeEngine();
   engine.rep = { ...engine.rep, mailbox: { provider: "google", address: "rep@acme.com" } };
   engine.discovery = {
@@ -62,14 +56,12 @@ it("with mail already connected, Home never asks for it, though the check hasn't
     accounts: [],
   };
   await openMainWindow({ engine });
-  // Nothing needs the user and nothing today: Home's empty line (R29).
   expect(await screen.findByText("Atlas hasn't found anything yet today.")).toBeVisible();
   expect(screen.queryByText(/Connect your email/)).toBeNull();
   expect(screen.queryByRole("button", { name: "Connect email" })).toBeNull();
 });
 
 it("a finished check that found nothing leaves Home as any day's, with no note of it", async () => {
-  // The rep, 2026-10-20: "Looking at the 30 days before you connected email…" stayed on Home.
   const engine = new FakeEngine();
   engine.discovery = {
     state: "empty",
@@ -83,7 +75,6 @@ it("a finished check that found nothing leaves Home as any day's, with no note o
     ],
   };
   await openMainWindow({ engine });
-  // Nothing needs the user and nothing today: Home's empty line (R29).
   expect(await screen.findByText("Atlas hasn't found anything yet today.")).toBeVisible();
   expect(screen.queryByText(/30 days before you connected/i)).toBeNull();
   expect(screen.queryByText(/nothing requiring action/i)).toBeNull();
@@ -175,8 +166,6 @@ it("records a normal result as seen only when its Home card enters a visible vie
   vi.unstubAllGlobals();
 });
 
-// First run (FIX-SPEC-R5 R30, REDESIGN-R5 14): nothing connected and nothing today, Home is the
-// orb, one sentence and Connect email as its one main key; no ask box, no doors, no sections.
 it("first run is one sentence and one key, twelve words or fewer", async () => {
   const engine = new FakeEngine();
   engine.discovery = {
@@ -199,7 +188,6 @@ it("first run is one sentence and one key, twelve words or fewer", async () => {
   expect(keys[0]).toHaveAttribute("data-main-key");
   expect(within(main).queryByRole("textbox")).toBeNull();
   expect(main.textContent).not.toMatch(/What did you do today|Hold/);
-  // Words as words.js counts them: every text node shown, a run of letters is a word.
   const shown = [...main.querySelectorAll("h1, p, button")]
     .filter((node) => !node.closest("[hidden]"))
     .map((node) => node.textContent ?? "")
@@ -227,8 +215,6 @@ it("while the first look runs, Home is the orb at work and its words alone", asy
   expect(within(main).queryByRole("textbox")).toBeNull();
 });
 
-// R87: one voice per place. Home's discovery lines have Atlas as their subject, as every page line
-// does; "I" belongs to Atlas's messages in a chat.
 it("says every discovery state with Atlas as its subject, never I", () => {
   const states = ["waiting", "investigating", "ready", "partial", "retry", "paused"] as const;
   const lines = states.map((state) =>

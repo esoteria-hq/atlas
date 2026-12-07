@@ -1,9 +1,6 @@
 """The questions Atlas asks the user, as their task steps keep them: in a chat a SendToUser widget,
 one question with 1 to 6 options (docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md);
-elsewhere (Compose, a wake-up's or Open item check's card) an AskUserQuestion of 1 to 3 questions;
-and a step stored under the old `ask_user`, which reads as the latter. One reader for every shape,
-so the card, the answer and the notes read a question the same way, preserving each widget
-option's description and style."""
+elsewhere an AskUserQuestion of 1 to 3 questions."""
 
 import json
 import sqlite3
@@ -16,7 +13,6 @@ SEND_TO_USER = "SendToUser"
 ASK_USER_QUESTION = "AskUserQuestion"
 WIDGET = "widget"
 
-# How a question is answered: one of its options, the user's own words, or a file they attach.
 type AnswerKind = Literal["choice", "text", "file"]
 ANSWER_KINDS: tuple[AnswerKind, ...] = ("choice", "text", "file")
 type OptionStyle = Literal["default", "primary", "danger"]
@@ -24,10 +20,8 @@ OPTION_STYLES: tuple[OptionStyle, ...] = ("default", "primary", "danger")
 
 MOST_QUESTIONS = 3
 FEWEST_OPTIONS, MOST_OPTIONS = 2, 4
-# A widget: one question with 1 to 6 options.
 FEWEST_WIDGET_OPTIONS, MOST_WIDGET_OPTIONS = 1, 6
 
-# A stored task step that asked the user a question, for a `WHERE` on `task_steps`.
 _ASKED_BY = ", ".join(f"'{name}'" for name in (ASK_USER_QUESTION, *old_names(SEND_TO_USER)))
 ASKED = (
     f"(name IN ({_ASKED_BY}) OR (name='{SEND_TO_USER}' AND CASE WHEN json_valid(arguments) "
@@ -43,8 +37,8 @@ class OptionDetails:
 
 @dataclass(frozen=True)
 class Question:
-    """One question as the user sees it: its options' labels, and for each the words a pick
-    answers with (`values`, the labels unless the widget gave its own)."""
+    """One question as the user sees it; `values` are the words each pick answers with, the labels
+    unless the widget gave its own."""
 
     question: str
     options: list[str]
@@ -69,10 +63,7 @@ class Question:
 
 
 def questions_asked(arguments: dict[str, Any]) -> list[Question] | None:
-    """The questions a question step asks, or None when they are out of shape: a SendToUser
-    widget's one question, else an AskUserQuestion's 1 to 3, each a non-empty question with 2 to
-    4 non-empty options for a choice, or none for a text or file answer (a question that names no
-    answer kind is a choice with options, text without)."""
+    """The questions a question step asks, or None when they are out of shape."""
     if arguments.get("type") == WIDGET:
         widget = read_widget(arguments.get("widget"))
         return [widget] if isinstance(widget, Question) else None
@@ -154,10 +145,8 @@ def _question(item: object) -> Question | None:
 
 
 def newest(database: sqlite3.Connection, task_id: str) -> tuple[str, dict[str, Any]] | None:
-    """The question the task still waits on: its newest question step, its call id and its
-    arguments, while no model call of the task came after it. The answer is the user's next
-    message, so a later call (one that read the answer, or a Connect card it led to) means the
-    question was answered."""
+    """The question the task still waits on: its newest question step's call id and arguments,
+    while no model call of the task came after it."""
     row = database.execute(
         f"SELECT call_id,arguments FROM task_steps WHERE task_id=? AND {ASKED} "
         "AND status='completed' ORDER BY rowid DESC LIMIT 1",
@@ -173,7 +162,6 @@ def newest(database: sqlite3.Connection, task_id: str) -> tuple[str, dict[str, A
 
 
 def _called_since(database: sqlite3.Connection, task_id: str, call_id: str) -> bool:
-    """Whether a model call of the task made calls after the result of `call_id` was kept."""
     return (
         database.execute(
             "SELECT 1 FROM messages WHERE task_id=? AND role='assistant' "

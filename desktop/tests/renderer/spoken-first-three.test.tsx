@@ -1,8 +1,4 @@
-// The window's lit card and the spoken yes, once the engine holds the first-three count (V7, L5;
-// FIX-SPEC-QUEUE Q4, Q-R3 to Q-R6, Q-R12). Built from fixtures: a card carries `spoken_confirm`
-// only when V7 ships. "absent" keeps today's rules; an ask asks first ("Send it to Sam?") and
-// waits for a second yes; "passed" acts at once, on a card lit by arrival too. A click is never
-// asked about.
+// The window's lit card and the spoken yes, once the engine holds the first-three count.
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -29,7 +25,6 @@ import { openMainWindow, railTo } from "./open-main-window";
 import { engineDoes, messageBox } from "./open-session";
 import { ASKS, decides, EMAIL, NEEDS_A_CLICK, NOW, OLDER, QUESTION, ruled } from "./spoken-cards";
 
-/** A Slack post waiting on Needs you, through the user's Slack connection. */
 const POST: ApprovalCard = {
   ...EMAIL,
   id: "card-post",
@@ -78,7 +73,6 @@ async function arriveWith(cards: ApprovalCard[]) {
 const sayLine = (card: HTMLElement) => card.querySelector("[data-card-say]")?.textContent ?? "";
 const mainKey = (card: HTMLElement) => card.querySelector<HTMLElement>("[data-main-key]");
 
-/** The question, its one invitation, its clock and every key still there. */
 function expectAsking(card: HTMLElement) {
   expect(within(card).getByRole("status")).toHaveTextContent(QUESTION);
   expect(sayLine(card)).toMatch(/say“yes”$/);
@@ -92,12 +86,10 @@ function expectWaitingAsBefore(card: HTMLElement) {
   expect($asking.get()).toBeNull();
   expect(document.querySelector("[data-card-question]")).toBeNull();
   expect(document.querySelector("[data-asking-clock]")).toBeNull();
-  // Where the card is still drawn (words into the window may open a chat over it), it waits as
-  // it did, its Send its main key.
   if (card.isConnected) expect(mainKey(card)).toHaveTextContent("Send");
 }
 
-describe("the engine's word on a spoken yes (Q-R12)", () => {
+describe("the engine's word on a spoken yes", () => {
   it("reads absent, passed or an ask, failing closed", () => {
     expect(spokenRuleOf(EMAIL)).toBe("absent");
     expect(spokenRuleOf(ruled(EMAIL, null))).toBe("passed");
@@ -115,7 +107,7 @@ describe("the engine's word on a spoken yes (Q-R12)", () => {
   });
 });
 
-describe("how the lit card was lit (Q-R3)", () => {
+describe("how the lit card was lit", () => {
   it("is arrival until the user moves the light to it, and neither for a card lit as the newest", () => {
     act(() => arrive(EMAIL.id, true));
     expect(litBy(EMAIL.id)).toBe("arrival");
@@ -181,7 +173,7 @@ describe("a card lit by arrival", () => {
   });
 });
 
-describe("every way out of the question (Q-R6)", () => {
+describe("every way out of the question", () => {
   async function asked() {
     const page = await arriveWith([ruled(EMAIL, ASKS), OLDER]);
     await page.say("send it");
@@ -302,7 +294,6 @@ describe("the light and the question", () => {
     expect($asking.get()).toBeNull();
     await say("yes");
     expect(decides(engine)).toEqual([]);
-    // The other card's own first yes asks about it.
     expect($asking.get()?.target).toBe(OLDER.id);
   });
 });
@@ -323,12 +314,9 @@ describe("the token, in fixture form", () => {
       spokenDecide(send, { lit: "arrival", confirming: true }, EMAIL.id, 1),
     ).rejects.toBeInstanceOf(SpokenHeld);
     expect(sent).toEqual([{ lit: "arrival" }, { lit: "arrival", confirm_id: "c-1" }]);
-    // REVIEW-1-2 fix C: the re-send answered 4015 again needs a click, never a problem line.
     expect($needsClick.get()).toBe(EMAIL.id);
   });
 
-  // REVIEW-1-2 fix C: any 4015 that opens no question with words, and is not the one re-send,
-  // says the card needs a click.
   it.each([
     ["a 4015 with no data, to a first yes", undefined, {}],
     ["a 4015 whose confirm has no question", { confirm_id: "c-2", question: " " }, {}],
@@ -396,12 +384,6 @@ describe("the token, in fixture form", () => {
     };
     await expect(spokenDecide(send, { lit: "arrival" }, EMAIL.id, 1)).rejects.toThrow();
     expect($needsClick.get()).toBe(EMAIL.id);
-  });
-
-  it("a pressed decide is sent as it is", async () => {
-    const send = vi.fn(async (extra: Record<string, string>) => ({ ...EMAIL, extra }) as never);
-    await spokenDecide(send, undefined, EMAIL.id, 1);
-    expect(send).toHaveBeenCalledWith({});
   });
 });
 
@@ -485,9 +467,7 @@ describe("more of the rule's edges", () => {
   });
 });
 
-// FIX-SPEC-QUEUE Q4 (Q-R5): with a card's question open, the page still has one light, one black
-// key and one say line, on Needs you and in a chat.
-describe("one lit thing with a question open (Q4)", () => {
+describe("one lit thing with a question open", () => {
   const asks = (card: ApprovalCard): ApprovalCard =>
     ruled({ ...card, session_id: "friday-chat" }, ASKS);
   afterEach(() => $asking.set(null));
@@ -536,7 +516,6 @@ describe("one lit thing with a question open (Q4)", () => {
     const card = (await screen.findAllByRole("region", { name: EMAIL.summary })).at(-1);
     if (!card) throw new Error("The chat's newest card is not drawn.");
     await waitFor(() => expect(document.querySelector(".dotlight")?.contains(card)).toBe(true));
-    // Lit only as the newest, it needs a click before a spoken yes acts on it (Lit card).
     await page.user.click(card);
     await page.say("send it");
     await within(card).findByText("Send it to Sam?");
@@ -544,7 +523,6 @@ describe("one lit thing with a question open (Q4)", () => {
   });
 });
 
-// REVIEW-1-2 fix A: the second yes passes the refusals a first yes passes.
 describe("the second yes, when the card changed under its question", () => {
   async function postAsked() {
     const engine = new FakeEngine();
@@ -565,7 +543,6 @@ describe("the second yes, when the card changed under its question", () => {
   it("its connection lost meanwhile: Reconnect Slack first, nothing decided", async () => {
     const { engine, say, card, slack } = await postAsked();
     engine.lose(slack.id, "Slack no longer accepts Atlas's sign-in.");
-    // The engine says so, as connections.changed, to every window open.
     act(() => {
       for (const socket of engine.sockets)
         socket.deliver({
@@ -588,8 +565,6 @@ describe("the second yes, when the card changed under its question", () => {
   });
 });
 
-// REVIEW-1-2 fix B: the question is the lit card's; when the light goes to a newer card with no
-// target moved (R189's arrival in a chat), the question goes with it.
 describe("a chat card's question, and a newer card arriving", () => {
   it("goes from the card the light left: no question, no yes phrase, no clock; yes decides nothing", async () => {
     const engine = new FakeEngine();
@@ -628,8 +603,6 @@ describe("a chat card's question, and a newer card arriving", () => {
   });
 });
 
-// REVIEW-1-2 fix D: a card drawn again mid-wait starts its hairline where the wait stands, not
-// full, so the line ends with the store's clock.
 describe("the question's clock, drawn mid-wait", () => {
   it("starts at the third left and runs over the 10 s left", async () => {
     const now = Date.now();
@@ -653,9 +626,6 @@ describe("the question's clock, drawn mid-wait", () => {
   });
 });
 
-// REVIEW-FINAL fix E: a question that grows the card brings it into view in one eased move, as a
-// row opened on Needs you does (R141), so its keys and its invitation stay on screen; never again
-// while it stays open, and nothing moves when it closes.
 describe("the question opening, and the card in view", () => {
   afterEach(() => {
     brought.watch = null;

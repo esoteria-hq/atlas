@@ -45,11 +45,11 @@ rules do. The Linux box is shaped around that.
   No folder is bound back that is off-limits or holds an off-limits place (`offLimitsOn`,
   Atlas's own folders and the coding jobs' folder among them), or is the home folder or above it.
   A secret place just inside a folder bound back (`~/.cache/.aws`) is hidden again: a folder by an
-  empty throwaway folder, a file by `/dev/null`. Linux's own secret places, which the shared list
-  names only by their Mac places, keep a tool or cache folder from bringing one in:
-  `~/.local/share/keyrings`, `~/.mozilla`, `~/.config/google-chrome`, `~/.config/chromium`,
-  `~/.config/BraveSoftware`, `~/.config/microsoft-edge`, `~/.config/1Password`,
-  `~/.config/Bitwarden`, `~/.pki`.
+  empty throwaway folder, a file by `/dev/null`. Linux's own secret places are on the shared list
+  (`atlas/devices/off_limits.json`) since 2026-12-06, so they keep a tool or cache folder from
+  bringing one in too: `~/.local/share/keyrings`, `~/.local/share/kwalletd`, `~/.mozilla`,
+  `~/.thunderbird`, the Chromium browsers' folders in `~/.config`, `~/.config/1Password`,
+  `~/.config/Bitwarden`, `~/.config/keepassxc`, `~/.pki`, `~/.local/share/pki`.
 - **The system's shared places are hidden too.** `/tmp` and `/var/tmp` are fresh throwaway folders
   with the job's own temporary folder bound back writable. `/run` is a throwaway folder, which
   hides the user's session in `/run/user/<uid>` (an SSH or GPG agent's socket, D-Bus, rootless
@@ -111,7 +111,8 @@ rules do. The Linux box is shaped around that.
   whose parents the project lacks.
 
   Anything git makes in C itself lands in the throwaway folder and is gone with the box: a lock
-  file, `gc.pid`, and anything that git outside the box would read as code or follow
+  file (`packed-refs.lock`, `HEAD.lock`, `index.lock`, `config.lock`: measured 7 Dec 2026, none
+  reached the project), `gc.pid`, and anything that git outside the box would read as code or follow
   (`commondir`, `config.worktree`, `modules/`, `branches/`, `remotes/`). That is the guard the Mac
   keeps with its rules: nothing a job sets runs a program or points git elsewhere once git
   outside the box reads it. It is a list of what may be written rather than of what may not, so a
@@ -146,6 +147,23 @@ rules do. The Linux box is shaped around that.
   outside forever) under the project's `refs`, `logs` and the side copy's own folder, following
   none (`clearLinks`), before any git of its own reads the project. The Mac's box makes no
   link anywhere in the project's git folder, and the same clearing runs after its turns.
+
+  A lock in `refs` does reach the project (measured 7 Dec 2026: `refs/heads/main.lock` made in
+  the box stayed, which fails the user's next commit on `main`), as does one in the side copy's
+  own folder, a reflog's in `logs` (a stash drop takes `logs/refs/stash.lock`) and
+  `objects/maintenance.lock` (a fetch's maintenance). `shallow.lock` lands in the throwaway C and
+  goes with the box, and the commit-graph's lock can't be made in the read-only `objects/info`.
+  After every turn, and as Atlas starts again for a turn its quitting cut short, the app removes
+  each lock the turn left (`clearLocksLeft`), a lock there before the turn staying, only while no
+  process works in the project and once the lock is five seconds old and unchanged: the Mac side
+  copy ADR (7 Dec 2026) says why age alone can't tell a job's from the user's git at work, and
+  when the sweep tries again.
+
+  A Project folder in git's reftable format (git 2.45 and later) is refused at the start, on
+  Linux as on the Mac. Measured with git 2.47.1: reftable leaves `refs/heads` a stub file, so
+  bubblewrap couldn't make a held branch's folder there and the box didn't start; with no branch
+  held, the read-only `reftable/` failed the job's own commit (`reftable: transaction prepare: I/O
+  error`), and binding it writable would let the job rewrite every branch in its shared tables.
 - **Bubblewrap missing or blocked refuses the job.** A job never runs unboxed. The box is the
   system's bubblewrap, `/usr/bin/bwrap`, else `/bin/bwrap`, never one Atlas carries: Ubuntu 24.04
   and later (`kernel.apparmor_restrict_unprivileged_userns=1`) let only programs with an AppArmor
@@ -251,7 +269,9 @@ the job's environment (`boxEnvironment`'s git settings):
 - **A link a job makes in the project's `refs` or `logs` stays there for the rest of its turn.**
   git the user runs in their checkout meanwhile (switching to a branch that wasn't checked out
   as the box was made, then committing on it) appends that branch's reflog through it. The
-  clearing after the turn removes it; only the Mac's box refuses making one.
+  clearing after the turn removes it; only the Mac's box refuses making one. A ref lock a job
+  leaves in `refs` blocks the user's git on that branch the same way until the turn ends, and
+  after it for as long as any process (a terminal, an editor) works in the project.
 - **A branch checked out after the box is made isn't held** by that box; each of the app's git
   reads and each turn of the coding agent makes a new one.
 - **Not measured:** Claude Code rewriting `~/.claude.json` by renaming a file over it, which a

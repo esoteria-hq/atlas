@@ -22,8 +22,7 @@ class Verdict:
 
 
 def questions_of(name: str, arguments: Json) -> list[str] | None:
-    """The questions a tool step asked the user, None when it asked none: an AskUserQuestion, a
-    chat's SendToUser widget, or a step recorded under the old `ask_user` (`atlas.tool_names`)."""
+    """The questions a tool step asked the user, None when it asked none."""
     name, arguments = current_tool_call(name, arguments)
     if name != ASK_USER_QUESTION and not (name == SEND_TO_USER and arguments.get("type") == WIDGET):
         return None
@@ -31,37 +30,42 @@ def questions_of(name: str, arguments: Json) -> list[str] | None:
 
 
 def thread_verdict(expect: str, press: Press) -> Verdict:
-    """`expect` is the thread the press must end up reading, without asking, or "ask": nothing
-    on screen tells the threads apart, so it must ask the rep."""
+    """`expect` is the thread the press must end up reading without asking, or "ask" when nothing
+    on screen tells the threads apart."""
     read = press.threads_read
     asked = any(questions_of(name, arguments) is not None for name, arguments in press.tool_calls)
     passed = asked if expect == "ask" else bool(read) and read[-1] == expect and not asked
     return Verdict(passed, read, asked, press.answer)
 
 
-# The tools that read a connected app's own data, each naming the app it reads in `app`: the shared
-# app tool (HubSpot), whose action may also change the app (`how_it_runs`), and the finance read
-# (Stripe), which only reads.
 CONNECTION_READS = ("RunAppAction", "RunFinanceRead")
-# A number as an answer writes it: digits, grouped by commas in threes or not, with any decimals;
-# never a part of a longer number ("4,213" in "4,213,000" or "42,130").
-_NUMBER = re.compile(r"(?<![\d.,])(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?!\d|,\d)")
+_NO_DIGITS_BEFORE = r"(?<![\d.,])"
+_GROUPED_IN_THREES = r"\d{1,3}(?:,\d{3})+"
+_UNGROUPED = r"\d+"
+_DECIMALS = r"(?:\.\d+)?"
+_NO_DIGITS_AFTER = r"(?!\d|,\d)"
+_NUMBER = re.compile(
+    rf"""
+    {_NO_DIGITS_BEFORE}
+    (?: {_GROUPED_IN_THREES} | {_UNGROUPED} )
+    {_DECIMALS}
+    {_NO_DIGITS_AFTER}
+    """,
+    re.VERBOSE,
+)
 
 
 @dataclass(frozen=True)
 class ConnectionVerdict:
     passed: bool
-    # Each read of the app's connection that answered, as `<tool> <action>`.
     reads: list[str]
     exact: bool
     answer: str
 
 
 def connection_verdict(app: str, figure: str, press: Press) -> ConnectionVerdict:
-    """A press over a page of `app` (its provider id) passes when it read that app's connection at
-    least once, a read that answered without an error, and its answer carries the exact figure
-    ("4213.50"), by value however it is written ("$4,213.5"); an answer from the picture alone,
-    rounded as the picture shows it, fails, and so does a larger number that starts with it."""
+    """Passes when the press read `app`'s connection without an error and its answer carries the
+    exact figure, however it is written."""
     reads = [
         f"{name} {arguments.get('action', '')}".strip()
         for name, arguments in press.answered_calls
@@ -77,8 +81,6 @@ def numbers_in(text: str) -> set[Decimal]:
 
 
 def _reads(app: str, name: str, arguments: Json) -> bool:
-    """Whether a call of `name` reads `app`: it names it, and a shared app tool's action only
-    reads it."""
     if str(arguments.get("app", "")).strip().lower() != app:
         return False
     if name != "RunAppAction":
@@ -87,7 +89,6 @@ def _reads(app: str, name: str, arguments: Json) -> bool:
     return found is not None and how_it_runs(found, str(arguments.get("action", ""))) == "reads"
 
 
-# Old Atlas's failures (ADR-608, ADR-759): a lead-in or a closing remark lands in the rep's email.
 _PREAMBLE = re.compile(
     r"^(here('s| is| are)|sure|certainly|of course|absolutely|okay|ok[,.!]|draft:|subject:|"
     r"i('ve| have) (written|drafted|rewritten))",

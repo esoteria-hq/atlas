@@ -1,7 +1,4 @@
-// The door is the 2026-10-20 door (FIX-SPEC-PILL P47): when the engine says a press's answer can be
-// opened in Atlas (`openable`, pill ask 3), the sheet has one door, and ⌘J is taken from the app in
-// front only while an unsettled sheet with a door shows. A click and the key do the same, once:
-// Atlas's window comes forward on the press's session and the capsule goes, fast.
+// The door: when the engine says a press's answer can be opened in Atlas, the sheet has one door.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CapsuleView } from "../../src/preload/bridge";
 import { composeHarness } from "./compose-harness";
@@ -37,7 +34,7 @@ const complete = (openable: boolean) =>
 const answer = (compose: Harness) =>
   compose.capsule.view as Extract<CapsuleView, { kind: "answer" }> | undefined;
 
-describe("the door (P47)", () => {
+describe("the door", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

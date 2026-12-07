@@ -1,9 +1,9 @@
-// A list shown as itself (FIX-SPEC-AREAS 4.2, A-R13): a sheet Atlas published, its first three rows
-// by its first three columns as a small grid, the first row medium, each cell cut with an ellipsis.
-// The meta row: the grid mark, `N rows` (`N+ rows` when the sheet was cut), its age. Raised: its
-// age and its versions, as Make's tile says them. It opens as Make opens a piece. The sheet's cells
-// are read only once the tile is within a screen of view (Make's near-view rule), and kept.
-// A sheet Atlas published sits on `Lists` after the lists Atlas fills (`FilledListTile`).
+// A list shown as itself: a sheet Atlas published, its first three rows by its first three columns
+// as a small grid, the first row medium, each cell cut with an ellipsis. The meta row: the grid
+// mark, `N rows` (`N+ rows` when the sheet was cut), its age. Raised: its age and its versions, as
+// Make's tile says them. It opens as Make opens a piece. The sheet's cells are read only once the
+// tile is within a screen of view (Make's near-view rule), and kept. A sheet Atlas published sits
+// on `Lists` after the lists Atlas fills (`FilledListTile`).
 import { useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
 import { type AtlasSources, useSources } from "../../../api/sources";
@@ -16,22 +16,18 @@ import { type Piece, titleOf } from "../../make";
 import { rowsWords } from "./board-words";
 import { BoardTile, CoverFace, PeekFace, WaitingFace } from "./Tile";
 
-/** The peek's size: three rows by three columns. */
 export const PEEK_ROWS = 3;
 export const PEEK_COLUMNS = 3;
 
-/** A sheet as the peek needs it. */
 export interface PeekSheet {
   rows: string[][];
   truncated: boolean;
 }
 
-/** The first `PEEK_ROWS` rows by `PEEK_COLUMNS` columns. */
 export const peekOf = (rows: readonly (readonly string[])[]): string[][] =>
   rows.slice(0, PEEK_ROWS).map((row) => row.slice(0, PEEK_COLUMNS).map((cell) => cell ?? ""));
 
-/** A sheet's rows, from the engine (`artifact.sheets`). A CSV the engine keeps as text may answer
- * none: then the tile is a cover (RULINGS-AREAS S-27 (3)); the desktop parses nothing here. */
+/** A sheet's rows from the engine (`artifact.sheets`); a CSV kept as text may answer none. */
 export const sheetQuery = (sources: Pick<AtlasSources, "fileSheets">, id: string) => ({
   queryKey: ["board-sheet", id] as const,
   queryFn: async (): Promise<PeekSheet | null> => {
@@ -64,8 +60,6 @@ export function ListTile({
   const age = agoOf(face.created_at * 1000, new Date(now));
   const sheet = read.data ?? null;
   const rows = sheet ? peekOf(sheet.rows) : [];
-  // No empty peek (E-3): the peek and its count appear only with real rows. Until the read answers,
-  // the title and its room (M-21); Make's cover only once it answered with no rows or failed.
   const waiting = read.isPending;
   const count = rows.length > 0 && sheet ? rowsWords(sheet.rows.length, sheet.truncated) : null;
   const caption = [age, versionsWords(piece.versions.length)].filter(Boolean).join(" · ");
@@ -109,9 +103,6 @@ export function ListTile({
         ) : waiting ? (
           <WaitingFace title={title} />
         ) : (
-          // No empty peek (E-3): the peek and its count appear only with real rows. Until the read
-          // answers, the title and its room (M-21); Make's cover only once it answered with no rows
-          // or failed.
           <CoverFace title={title} kind="list" meta={<span>{age}</span>} />
         )}
       </span>

@@ -1,7 +1,5 @@
-// The computer waking from sleep, or its screen unlocked: a moment the OS may have killed an
-// engine socket without a close. Every window hears it (`atlas:wake`, `window.atlas.power`), and
-// so do main's own connections, so each checks its socket at once (`EngineClient.checkNow`)
-// rather than waiting out its heartbeat.
+// The computer waking from sleep, or its screen unlocked: a moment the OS may have killed an engine
+// socket without a close, so every window and main's connections check theirs at once.
 import { BrowserWindow, powerMonitor } from "electron";
 import { tell } from "./answer";
 import { powerEdge } from "../preload/edges/power";

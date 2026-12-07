@@ -1,7 +1,4 @@
-"""Which cards a lesson may never rest on (`store.lesson_bounds`): one whose starting change the
-Decision model was sure is a buyer's, about money or something the user asked to watch, one on an
-Open item the user's own work opened, and one on an Open item with a deadline. A marginal card
-(a podcast invitation the model scored low on all of them) may."""
+"""Which cards a lesson may never rest on (`store.lesson_bounds`)."""
 
 import json
 from contextlib import closing
@@ -21,7 +18,6 @@ SURE = 0.7
 
 
 def scored(task_id: str, scores: dict[str, float]) -> None:
-    """The Decision model's scores for the change that started `task_id`'s work."""
     with closing(connect()) as database, transaction(database):
         row = wake_up_rows.first_of(database, task_id)
         assert row is not None
@@ -33,7 +29,6 @@ def scored(task_id: str, scores: dict[str, float]) -> None:
 
 
 def on_item(task_id: str, *, by: str, deadline: float | None = None) -> None:
-    """`task_id`'s card on an Open item the work of `by` (a task id) opened."""
     with closing(connect()) as database, transaction(database):
         values: dict[str, object] = {
             "goal_key": f"goal-{task_id}",

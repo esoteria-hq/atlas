@@ -25,7 +25,6 @@ def test_model_receives_guidance_for_complex_work_without_full_guide_injection(
     rpc.submit(rpc.call("session.create")["session_id"], "Ready?")
     instructions = prompt_sent(fake_openai.requests[-1])
 
-    # The chat's Skills section says it in one sentence with the same triggers.
     assert CONNECTOR_GUIDE_FIRST in instructions
     assert "# Hunter task procedures" not in instructions
 
@@ -34,7 +33,6 @@ def test_every_builtin_connector_has_a_loadable_usage_guide(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     guides = ["using-" + c.id.replace("_", "-") for c in connectors()]
-    # A few loads a turn, so no turn's results pass what one turn shows the model.
     for turn in range(0, len(guides), 10):
         fake_openai.reply(
             *(ToolCall("Skill", {"name": g}, call_id=g) for g in guides[turn : turn + 10])

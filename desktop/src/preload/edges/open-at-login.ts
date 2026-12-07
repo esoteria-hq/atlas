@@ -1,11 +1,9 @@
-// window.atlas.openAtLogin: whether Atlas starts when the user signs in to this computer. Main
-// answers in main/open-at-login.ts (`answerOpenAtLogin`).
+// window.atlas.openAtLogin: whether Atlas starts at sign-in. Main answers in main/open-at-login.ts.
 import { edge, invoke } from "../edge";
 
 declare module "../bridge" {
   interface AtlasBridge {
-    /** Whether Atlas starts when the user signs in to this computer (main/open-at-login.ts). Absent
-     * at the website. */
+    /** Whether Atlas starts when the user signs in to this computer; absent at the website. */
     openAtLogin?: {
       /** On or off; null where this Atlas can't (development, a test profile). */
       read(): Promise<boolean | null>;

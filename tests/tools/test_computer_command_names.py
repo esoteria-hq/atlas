@@ -1,7 +1,4 @@
-"""The Commands tools run on a Mac and on a Windows PC alike, so their names say computer: with
-RunMacCommand in its tool list, the model told a Windows user "your Mac". Their old names still
-reach them wherever one is kept: a past chat's call, a card, an Auto Review rule, a call through
-CallDynamicTool naming the "mac" namespace they were in."""
+"""The Commands tools run on a Mac and on a Windows PC alike, so their names say computer."""
 
 import json
 from contextlib import closing

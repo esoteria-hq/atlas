@@ -58,7 +58,6 @@ def turn_back(database: sqlite3.Connection, card: Card, *, now: float) -> Card |
     return back
 
 
-# What a Connect card under a returned chat card says it needs the app for, by the card's family.
 _WHY: Final[dict[Family, str]] = {
     "draft": "to send this draft",
     "held_action": "to carry out this action",
@@ -68,11 +67,6 @@ _WHY: Final[dict[Family, str]] = {
 def _ask_to_connect(
     database: sqlite3.Connection, card: Card, lost: connections.Connection, *, now: float
 ) -> None:
-    """A chat's returned card gets a connect card in that chat, under the reply holding
-    the card's call, one waiting per app in a chat: a
-    custom connection's asks to reconnect that connection, named as the user named it. It carries
-    no task: connecting settles it and wakes nothing, since the card's own fresh yes is what sends
-    it."""
     if card.session_id not in sessions.in_chats(database, [card.session_id]):
         return
     server = custom_mcp.get(database, lost.id).url if lost.custom else ""

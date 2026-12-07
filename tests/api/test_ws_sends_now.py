@@ -1,10 +1,4 @@
-"""Sends pick the draft card or send now (.scratch/approvals-auto-review/issues/05, harness v2
-ticket 08), over /ws with a scripted reviewer: an email, Slack message or text waits on its draft
-card (DraftExternalMessage) unless Atlas sent it directly (SendEmail, SendSlackMessage,
-SendIMessage) or the user turned the account's drafts off, and every send now goes through Auto
-Review, whose block brings the draft card with its reason; an invitation goes once Auto
-Review lets it; Always allow skips the review, Needs approval and the floor keep the card; and the
-user's rules reach Atlas's instructions every run."""
+"""Sends pick the draft card or send now, over /ws with a scripted reviewer."""
 
 import json
 from contextlib import closing
@@ -92,7 +86,6 @@ def _asked_of_the_reviewer(fake_openai: FakeOpenAI) -> str:
 
 
 def _task_note(request: Json) -> Json:
-    """The trusted state of the Task note the request carries."""
     for item in request["input"]:
         content = item.get("content")
         text = content if isinstance(content, str) else json.dumps(content)
@@ -135,7 +128,6 @@ def test_atlas_reads_the_send_rules_and_the_users_rules_every_run(
         "allow_automatically": [RULE],
         "ask_first": ["Ask before emailing Globex"],
     }
-    # The rules sit in the run's Task note, never in the instructions a session's cache shares.
     assert RULE not in prompt_sent(request)
 
 
@@ -177,7 +169,6 @@ def test_the_same_rule_doesnt_cover_slack_whose_block_brings_its_draft_card(
     first = _output(fake_openai, "call-1")
     assert first["approval_id"] == card["id"]
     assert REASON in first["message"] and "draft card" in first["message"]
-    # A retry asking for approval finds the draft already waiting: no second card, no review.
     assert "approval_id" not in _output(fake_openai, "call-2")
     assert len(reviewed(fake_openai)) == 1
     assert all(p.text != "Acme signed!" for p in fake_slack.content(ESOTERIA).posts)
@@ -238,7 +229,6 @@ def test_a_send_now_to_eleven_people_or_with_a_private_file_link_keeps_its_card_
 def test_a_keyed_drafts_off_is_answered_before_its_update(
     fake_openai: FakeOpenAI, rpc: Rpc, gmail: str
 ) -> None:
-    # Fix brief 2026-11-16 (item 6): under its request key the card's update went out first.
     [card] = _cards(_chat(fake_openai, rpc, _draft(TO_SAM)))
     rpc.received()
 
@@ -261,14 +251,12 @@ def test_send_without_a_draft_from_now_on_turns_drafts_off_and_the_next_send_goe
     review(fake_openai, allowed("The user asked for this email."))
     to_priya = {**TO_SAM, "to": ["priya@acme.com"]}
 
-    # Atlas drafted it, but the account's drafts are off: it goes now, after review.
     events = _chat(fake_openai, rpc, _draft(to_priya, "call-2"))
 
     assert _cards(events) == []
     [sent] = fake_google.sent(ACCOUNT)
     assert sent.message["To"] == "priya@acme.com"
     assert len(reviewed(fake_openai)) == 1
-    # Atlas is told which account's drafts are off.
     assert f"{ACCOUNT} · email" in json.dumps(fake_openai.requests[-2]["input"], ensure_ascii=False)
 
 
@@ -330,7 +318,7 @@ def test_an_invite_the_user_asked_for_goes_after_review_with_no_card(
 def test_an_email_whose_to_joins_people_with_semicolons_goes_to_each_on_the_users_send(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
-    """A mail app's To box takes people joined by ";" as well as ",", and so does the model."""
+    """A mail app's To box takes people joined by ";" as well as ","."""
     joined = {**TO_SAM, "to": "sam@acme.com; priya@acme.com", "cc": ["dana@acme.com;raj@acme.com"]}
 
     [card] = _cards(_chat(fake_openai, rpc, _draft(joined)))
@@ -395,7 +383,6 @@ def test_the_same_invite_from_a_routine_nobody_asked_for_it_in_gets_its_card(
     assert fake_google.calendar(ACCOUNT).changes == []
     [card] = rpc.call("approval.list")["cards"]
     assert (card["kind"], card["auto_review_reason"]) == ("calendar.change", REASON)
-    # The reviewer read the firing routine's saved instruction, named by the engine.
     assert "tell me what's on my calendar today" in _asked_of_the_reviewer(fake_openai)
 
 
@@ -440,7 +427,6 @@ def test_a_draft_card_waits_for_the_users_send_even_under_a_rule_covering_it(
     assert (card["kind"], card["status"]) == ("email.send", "pending")
     assert reviewed(fake_openai) == []
     assert fake_google.sent(ACCOUNT) == []
-    # Drafting doesn't end the turn: the model hears the draft waits and carries on.
     assert _output(fake_openai, "call-1")["approval_id"] == card["id"]
 
 
@@ -448,8 +434,6 @@ def test_an_old_send_call_goes_to_its_draft_card_or_its_direct_send_by_its_send_
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
     _rule(rpc)
-    # The reviewer names the Allow rule it applied: Auto Review's own ALLOW never lets a send
-    # other than the waiting draft go beside it (`sends.changed_draft_needs_review`).
     review(fake_openai, allowed("The user's rule covers this follow-up.", allow_rule=RULE))
     to_priya = {**TO_SAM, "to": ["priya@acme.com"]}
 
@@ -471,8 +455,6 @@ def test_an_old_send_call_goes_to_its_draft_card_or_its_direct_send_by_its_send_
 def test_a_send_switched_off_before_the_send_tools_were_renamed_stays_off(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle, gmail: str
 ) -> None:
-    """The user's Off for Send email, kept under the old send tool's name, still holds the direct
-    send and the draft card alike."""
     with closing(connect()) as database:
         permission_levels.set_permission(database, gmail, "email_send", enabled=False, now=1.0)
 

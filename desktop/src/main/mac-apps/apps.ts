@@ -1,6 +1,4 @@
-// Apps on this computer (`apps.*`): each ask one of the Helper's app-* commands, which drive one app
-// in the background (native/contract.md, "Driving one app in the background"), and each Helper
-// failure refused in the user's words, a missing Accessibility or Screen Recording by name
+// Apps on this computer (`apps.*`), each ask one of the Helper's app-* commands
 // (docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md).
 import type { DeviceMethods, DeviceRefusalCode } from "../../contract/generated";
 import { type DeviceHandlers, DeviceRefused } from "../device/asks";
@@ -18,12 +16,10 @@ import {
 
 export type AppsMethod = Extract<keyof DeviceMethods, `apps.${string}`>;
 
-/** The Helper as Apps uses it: one request, its reply. */
 export interface AppsHelper {
   request(request: HelperRequest): Promise<HelperReply>;
 }
 
-/** The Helper command each ask is. */
 const COMMANDS: Record<AppsMethod, string> = {
   "apps.list": "app-list",
   "apps.resolve": "app-resolve",
@@ -42,7 +38,6 @@ const COMMANDS: Record<AppsMethod, string> = {
 };
 
 const SETTINGS = "System Settings, Privacy & Security";
-/** Each Helper failure as the engine is told it: its code there, and why in the user's words. */
 const REFUSALS: Record<string, [DeviceRefusalCode, string]> = {
   accessibility_denied: [
     "accessibility_denied",
@@ -111,9 +106,8 @@ const ATLAS_ITSELF: [DeviceRefusalCode, string] = [
   "That's Atlas itself: it never drives its own window.",
 ];
 
-/** Each ask as its Helper command. Atlas's own window is never one of them: an app's pid that
- * is Atlas's (`process.pid`, the app with the Dock icon) is left out of the list, found by no
- * name, and refused, so nothing driving apps can read or press Atlas's own cards. */
+/** Each ask as its Helper command; Atlas's own app (`process.pid`) is never listed, found or
+ * driven, so nothing driving apps can read or press Atlas's own cards. */
 export function macApps(helper: AppsHelper): Pick<DeviceHandlers, AppsMethod> {
   const ask =
     <M extends AppsMethod>(
@@ -141,7 +135,6 @@ export function macApps(helper: AppsHelper): Pick<DeviceHandlers, AppsMethod> {
       if (resolved.app.pid === process.pid) throw new DeviceRefused(...ATLAS_ITSELF);
       return resolved;
     }),
-    // `permissions` answers Input Monitoring too, which Apps doesn't use.
     "apps.permissions": ask("apps.permissions", readPermissions),
     "apps.state": ask("apps.state", readState),
     "apps.screenshot": ask("apps.screenshot", readScreenshot),
@@ -165,8 +158,6 @@ export async function appsAccess(helper: AppsHelper): Promise<"allowed" | "needs
     : "needs_permission";
 }
 
-/** The ask's params as the Helper takes them: a field left null left out, a drag's `start` and
- * `end` its `from` and `to`. */
 function fields(params: object): Record<string, unknown> {
   const given = Object.entries(params).filter(([, value]) => value !== null && value !== undefined);
   return Object.fromEntries(

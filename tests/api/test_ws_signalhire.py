@@ -1,10 +1,5 @@
-"""SignalHire, reached through its MCP server with a key the rep pastes as its bearer, switched on
-since SignalHire permitted apps like Atlas in writing (2026-10-20). Atlas tests a key with a free
-read of its balance before keeping it only in the key file, and refuses one SignalHire refuses in
-its words; its tools are listed and called with the key as any MCP app's are; its search is held
-to 25; a contact reveal waits on a cost card, and only the rep's Approve sends
-`spend_credits_confirmed`, never a call Atlas makes on its own; a tool it adds that Atlas never
-runs is refused by name."""
+"""SignalHire, reached through its MCP server with a key the user pastes as its bearer, switched
+on since SignalHire permitted apps like Atlas in writing (2026-10-20)."""
 
 import base64
 from pathlib import Path
@@ -29,7 +24,6 @@ CONFIRMED = "spend_credits_confirmed"
 
 @pytest.fixture
 def signalhire(fake_prospecting_apps: dict[str, FakeMcpVendor]) -> FakeMcpVendor:
-    """SignalHire's MCP server, taking Priya's key, listing some of its tools."""
     fake = fake_prospecting_apps["signalhire"]
     fake.give_key(KEY, PRIYA)
     serve_signalhire_tools(fake)
@@ -38,25 +32,21 @@ def signalhire(fake_prospecting_apps: dict[str, FakeMcpVendor]) -> FakeMcpVendor
 
 @pytest.fixture
 def connected(rpc: Rpc, signalhire: FakeMcpVendor) -> FakeMcpVendor:
-    """Priya's SignalHire, connected with her key; its requests start empty after."""
     assert add_key(rpc, KEY)["refused"] is None
     signalhire.requests.clear()
     return signalhire
 
 
 def add_key(rpc: Rpc, key: str) -> Json:
-    """Paste `key` in SignalHire's drawer and press Connect."""
     return rpc.call("connection.add_key", {"connector": "signalhire", "key": key, "settings": {}})
 
 
 def tile(rpc: Rpc) -> Json | None:
-    """SignalHire's tile as the Connectors list has it; None when it isn't there."""
     connectors = rpc.call("connector.list")["connectors"]
     return next((c for c in connectors if c["id"] == "signalhire"), None)
 
 
 def called(fake: FakeMcpVendor, tool: str) -> list[Json]:
-    """The arguments of each call of `tool` the server was sent."""
     return [arguments for name, arguments in fake.tool_calls if name == tool]
 
 
@@ -174,7 +164,6 @@ def test_a_contact_reveal_waits_on_a_cost_card_and_only_its_approval_confirms_th
     settled = updates_until_settled(rpc)[-1]
 
     shown = card["app_action"]
-    # The credit is spent only on a match; the model's own confirmation never reaches the card.
     assert (shown["estimated_credits"], shown["up_to"], shown["balance"]) == (2.0, True, 2380.0)
     assert shown["runs_on"] == [{"name": "Items", "value": '["u-1", "u-2"]'}]
     assert [tool for tool, _ in proposed] == ["check_balance"]

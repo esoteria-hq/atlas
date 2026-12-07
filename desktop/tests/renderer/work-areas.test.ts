@@ -1,13 +1,10 @@
-// The areas table (FIX-SPEC-R6 S1; FIX-SPEC-AREAS 8.2, RULINGS-AREAS S-6): five areas, all drawn,
-// every starter well formed with a kind its area lists and an `acts` flag, the seven that act in
-// another app marked, and `startersFor` lists only what the profile can back.
+// The areas table.
 import { globSync, readFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { AREAS, areaById, areaLabel, DRAWN, startersFor } from "../../src/renderer/app/work/areas";
 import { connector } from "./work-fixtures";
 
-/** A skill as the engine lists it: `<origin>:<path>` id, its front matter name. */
 const skill = (name: string, extra: { enabled?: boolean; problem?: string | null } = {}) => ({
   id: `bundled:${name}`,
   name,
@@ -17,7 +14,7 @@ const skill = (name: string, extra: { enabled?: boolean; problem?: string | null
 const ALL_SKILLS = AREAS.flatMap((area) => area.starters.map((s) => skill(s.skill)));
 
 describe("the areas table", () => {
-  it("holds five areas, all drawn, in table order (R208)", () => {
+  it("holds five areas, all drawn, in table order", () => {
     expect(AREAS.map((area) => area.id)).toEqual([
       "make",
       "sales",
@@ -66,7 +63,7 @@ describe("the areas table", () => {
     }
   });
 
-  it("marks exactly the seven that act in another app, and fails a row without the flag (S-6)", () => {
+  it("marks exactly the seven that act in another app, and fails a row without the flag", () => {
     const all = AREAS.flatMap((area) => area.starters);
     for (const starter of all) expect(typeof Reflect.get(starter, "acts")).toBe("boolean");
     expect(all.filter((s) => s.acts).map((s) => s.title)).toEqual([
@@ -78,7 +75,6 @@ describe("the areas table", () => {
       "Receipts still missing",
       "Today's standup run",
     ]);
-    // An acting starter is a whole sentence: it waits in the box for Return.
     for (const starter of all.filter((s) => s.acts)) expect(starter.whole).toBe(true);
   });
 
@@ -188,8 +184,6 @@ describe("startersFor", () => {
 });
 
 describe("area names come from the table alone", () => {
-  // Other lists with their own names: the connectors' business categories and the engine's
-  // connector shelves, which are not areas.
   const ALLOWED = [
     "app/work/areas.ts",
     "app/connectors/connector-categories.ts",
@@ -210,10 +204,7 @@ describe("area names come from the table alone", () => {
   });
 });
 
-describe("a start's list key is its title (steward S-68, A-KEYS-7 ruling 1)", () => {
-  // keep-place notes the start that was left by its list key, `starter:<title>`; two starts with one
-  // title on one page would share a key. Starts come only from the table (`startersFor`): there is
-  // no start the user makes, so no count suffix is needed while this holds.
+describe("a start's list key is its title", () => {
   it.each(AREAS.filter((area) => area.starters.length > 0).map((area) => [area.id, area] as const))(
     "%s: no two starts in the table share a title",
     (_, area) => {

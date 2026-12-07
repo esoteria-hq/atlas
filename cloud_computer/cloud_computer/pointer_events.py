@@ -60,11 +60,8 @@ class Pointer:
 
     @asynccontextmanager
     async def held(self, button: Literal["left", "right"], count: int = 1) -> AsyncGenerator[None]:
-        """Press once, then release the latest attempted point even if delivery is uncertain.
-
-        Release drains through repeated cancellation. No new movement is sent by cleanup;
-        the endpoint remains uncertain if a press/move/release response is lost.
-        """
+        """Press once, then release at the latest attempted point even if delivery is uncertain;
+        a lost press, move or release response leaves the endpoint uncertain."""
         assert self._button is None
         self._button = button
         try:
@@ -101,10 +98,8 @@ class Pointer:
                 self._button = None
 
 
-# How often a hold checks that Atlas still has the page.
 _HOLD_CHECK_SECONDS = 0.1
-# How many times the pointer follows a target its glide moved before the press checks refuse.
-REAIMS = 2
+MOST_REAIMS = 2
 
 
 async def click_sequence(
@@ -119,14 +114,12 @@ async def click_sequence(
     aim: Callable[[], Awaitable[tuple[float, float] | None]] | None = None,
 ) -> None:
     """Check before move (0) and every press; partial refusals require outcome reconciliation.
-    Mode `hold` keeps the button down for `hold` seconds, checking `still` (that Atlas keeps
-    control) throughout; a refusal mid-hold lets go at once and is an uncertain outcome.
-    `aim` says where the target went when the glide moved it (a menu the pointer passed over
-    opened above it), None while it stays; the pointer follows it there, as a person's eye
-    does, a few times at most, and the checks before the press judge where it ended."""
+    Mode `hold` keeps the button down for `hold` seconds, checking `still` throughout; a refusal
+    mid-hold lets go at once and is an uncertain outcome. `aim` says where the target went when
+    the glide moved it, None while it stays; the pointer follows it a few times at most."""
     await check(0)
     await pointer.glide(x, y)
-    for _ in range(REAIMS):
+    for _ in range(MOST_REAIMS):
         if aim is None or (moved := await aim()) is None:
             break
         still()

@@ -1,6 +1,5 @@
-"""How each app with events describes its items for an Atlas card's about line (`app_items`): the
-title, state, people and link it reads from what the app sent. A description returns None when the
-app sent too little to say; the item then falls back to its app, title and link."""
+"""How each app with events describes its items for an Atlas card's about line: the title, state,
+people and link it reads from what the app sent."""
 
 from __future__ import annotations
 
@@ -19,17 +18,11 @@ type Json = dict[str, Any]
 
 @dataclass(frozen=True)
 class AppItem:
-    # The app as the rep knows it: "Linear".
     app: str
-    # "ENG-412 · API key for staging"
     title: str
-    # Where it stands in its app: "In Progress"; None when the app says nothing of it.
     state: str | None
-    # The people on it, by name, else address.
     people: tuple[str, ...]
-    # Opens the item in its app or the browser; None when the app gave no way to.
     link: str | None
-    # Its short reference in its app ("ENG-412", "atlas#12", "1042"); None when it has none.
     ref: str | None = None
 
 
@@ -41,7 +34,6 @@ _MOST_PEOPLE = 6
 
 
 def first_text(found: object, keys: tuple[str, ...]) -> str | None:
-    """The first non-empty text under any of `keys` in `found`, searching nested records."""
     if isinstance(found, dict):
         record = cast(Json, found)
         for key in keys:
@@ -55,7 +47,6 @@ def first_text(found: object, keys: tuple[str, ...]) -> str | None:
 
 
 def fallback(app: str, observation: Observation) -> AppItem | None:
-    """Any app's item as its app, title and link, from the record it sent."""
     record = _current(observation.context)
     title = first_text(record, _TITLE_KEYS)
     if title is None:
@@ -120,8 +111,6 @@ def _mail(app: str, observation: Observation, address: str | None) -> AppItem | 
         mail_id = message.get("provider_id") or observation.resource.rsplit("/", 1)[-1]
         link = f"https://outlook.office.com/mail/deeplink/read/{quote(str(mail_id), safe='')}"
     people = _people(message.get("sender"))
-    # An email has no number of its own: the about line names it by its subject, else its sender
-    # (live 2026-11-25 an invoice's card read only "Gmail").
     ref = _line(subject) if isinstance(subject, str) and subject.strip() else None
     return _item(
         app, subject or "(no subject)", None, people, link, ref or next(iter(people), None)
@@ -183,7 +172,6 @@ def _github(app: str, observation: Observation, _address: str | None) -> AppItem
     title = f"{name}#{number} · {issue.get('title')}" if name else issue.get("title")
     state = "Merged" if pull.get("merged") else issue.get("state")
     people = _people(issue.get("user"), *cast(list[Json], issue.get("assignees") or []))
-    # Its repository by name alone beside its number: "storefront#12".
     ref = f"{str(name).rsplit('/', 1)[-1]}#{number}" if name and number else None
     return _item(app, title, state, people, issue.get("html_url"), ref)
 
@@ -219,7 +207,6 @@ def _crm(app: str, observation: Observation, address: str | None) -> AppItem | N
 
 
 def _finance(app: str, observation: Observation, _address: str | None) -> AppItem | None:
-    """Stripe, QuickBooks and Xero records: an invoice, or Stripe's charge, refund or payment."""
     record = cast(Json, observation.context.get("current_record") or {})
     kind, _, record_id = observation.resource.removeprefix("finance:").partition(":")
     customer = record.get("customer_name") or cast(Json, record.get("CustomerRef") or {}).get(
@@ -244,8 +231,6 @@ def _stripe_path(kind: str) -> str:
 
 
 def _declared(app: str, observation: Observation, _address: str | None) -> AppItem | None:
-    """A record a declared watch reads (a money app's transaction or expense, a CRM's lead,
-    person, deal or opportunity), in whatever words its app answers with."""
     record = _record(observation.context.get("current_record"))
     who = record.get("counterpartyName") or record.get("merchant_name") or record.get("merchant")
     first, last = record.get("first_name"), record.get("last_name")

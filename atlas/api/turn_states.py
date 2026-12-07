@@ -1,8 +1,8 @@
 """A chat's turn state (`contracts.turns`), built from what the engine knows of it: the run going
 in this process and whether the user's Stop was taken, its newest task as stored (its status and
-what it waits on, `store.waits`), and the held actions' approval cards waiting in the chat. Nothing
-of it is stored; a live chat's `TurnTeller` sends it whenever it changes
-(docs/adr/2026-11-10-the-engine-sends-each-chats-turn-state.md)."""
+what it waits on, `store.waits`), and the held actions' approval cards waiting in the chat.
+
+See docs/adr/2026-11-10-the-engine-sends-each-chats-turn-state.md."""
 
 import asyncio
 import sqlite3
@@ -30,8 +30,6 @@ FRESH_FOR = 90.0
 # How often the engine says again that a turn is at work, well inside `FRESH_FOR`.
 SAY_AGAIN_EVERY = 30.0
 
-# What each wait on the user waits for, by the task's wait; any other wait on the user is a card's
-# decision (an approval card, a stuck card's fix).
 _WAITS_FOR: dict[waits.Wait, TurnWait] = {
     waits.ANSWER: "answer",
     waits.RECONCILIATION: "check",
@@ -41,7 +39,6 @@ _WAITS_FOR: dict[waits.Wait, TurnWait] = {
     waits.CONNECT: "sign_in",
 }
 
-# How the turn ended, by each status of the tasks' `finished` group.
 _ENDINGS: dict[TaskStatus, TurnEnding] = {
     "completed": "answered",
     "stopped": "stopped",
@@ -95,8 +92,6 @@ def facts_by(database: sqlite3.Connection) -> FactsOf:
 
 
 def _helpers_held(database: sqlite3.Connection, task: tasks.Task) -> bool:
-    """Whether `task` waits on its helpers and every one of them still going waits on the user's
-    Hand back."""
     if task.status != "waiting" or task.wait_reason != waits.CHILDREN:
         return False
     going = [
@@ -146,10 +141,6 @@ def _live(facts: TurnFacts, stop_asked: bool, permission_waits: bool) -> Turn:
 
 
 def _stored(facts: TurnFacts) -> Turn:
-    """Between runs: what the task waits on when it waits on anything but Atlas's own work (a
-    question the run asked stands over its cards, as `task_endings.finished` has it), else a held
-    action's card still waiting in the chat, whichever turn raised it (a turn that answered and
-    left its card for the user's yes), else how the task stands."""
     task = facts.task
     if task is None or task.superseded:
         return TurnIdle(state="idle", ended=None)
@@ -168,8 +159,6 @@ def _stored(facts: TurnFacts) -> Turn:
 
 
 def _waiting(wait: str | None) -> Turn:
-    """A task waiting on the user or held, as what it waits on means for the user
-    (`waits.WAIT_MEANINGS`); a wait the table doesn't know is held, so Stop still ends it."""
     match waits.meaning(wait):
         case "approval" | "question" | "stuck":
             on = _WAITS_FOR.get(wait, "card") if waits.declared(wait) else "card"
@@ -247,6 +236,6 @@ class TurnTeller:
         try:
             loop = asyncio.get_running_loop()
         except RuntimeError:
-            return  # off the loop: the next tell on it says it again
+            return
         # real clock: a keepalive, whose freshness the desktop counts in real time
         self._again = loop.call_later(SAY_AGAIN_EVERY, lambda: self.tell(fresh=True))

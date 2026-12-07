@@ -1,12 +1,6 @@
 """Sites that stand in the cloud computer's way: Cloudflare's check, a CAPTCHA, or the page itself
-refused (403, 429). Each page read is checked in the page (`DETECT`); one that lands on a
-challenge is reported with the page and counted per site per day in the data folder's
-`challenges.json` and by the route it was met on, so admins can see which sites need the
-user's own connection (the Mac route) or a residential address. Reading the same challenged
-page again doesn't count it twice. Atlas tries a challenge itself, but after `MOST_TRIES` clicks,
-holds or drags it still stands, another is refused and the run is told to hand the user the
-Screen (docs/adr/2026-10-29-captchas-are-attempted-before-take-over.md).
-"""
+refused (403, 429). Atlas tries one `MOST_TRIES` times before the user's Take over
+(docs/adr/2026-10-29-captchas-are-attempted-before-take-over.md)."""
 
 import copy
 import json
@@ -21,12 +15,9 @@ from urllib.parse import urlsplit
 from cloud_computer.browser_errors import BrowserRefusal
 from cloud_computer.contracts import Challenge, ChallengeCounts, ChallengeOutcome, DayCounts
 
-# Input that could get past a challenge: a click, hold or drag ("pointer"), or typing ("keys",
-# which a page with a challenge widget beside its form takes for other reasons too).
+# Input that could get past a challenge: a click, hold or drag ("pointer"), or typing ("keys").
 type Attempt = Literal["pointer", "keys"] | None
 
-# How many clicks, holds or drags on a challenge that still stands Atlas makes before it hands the
-# user the Screen: a real try and one more, never a loop.
 MOST_TRIES = 2
 
 
@@ -34,12 +25,7 @@ class TriedEnough(BrowserRefusal):
     status = 409
 
 
-# Run in the page: what of a challenge it shows, in the page and every frame it can read.
-# Cloudflare's own check page first (it often answers 403 too), then a CAPTCHA widget (HUMAN's
-# is its Press & Hold button), then the page's own status. A widget counts only when the user
-# would see it: invisible ones (score-only reCAPTCHA, its corner badge, the frames ad networks
-# load on news sites) ask nothing of anyone.
-# A frame it can't read (another site's) is judged by where it comes from and whether it shows.
+# Runs in the page and its frames; Cloudflare's check often answers 403, so it comes first.
 DETECT = """() => {
   const title = document.title || "";
   const documents = [document];
@@ -94,7 +80,6 @@ DETECT = """() => {
 
 
 def challenge_in(found: str) -> Challenge | None:
-    """The challenge `DETECT`'s answer shows, if any."""
     seen = json.loads(found)
     if seen.get("cloudflare"):
         return Challenge(kind="cloudflare", detail=str(seen.get("title") or "Cloudflare"))
@@ -105,8 +90,6 @@ def challenge_in(found: str) -> Challenge | None:
     return None
 
 
-# A person is asked to pass these, so Atlas tries them before handing the user the Screen; a
-# refused page asks nothing anyone could try.
 _PASSABLE = frozenset({"cloudflare", "captcha"})
 
 
@@ -116,19 +99,15 @@ def _site(url: str) -> str:
 
 @dataclass
 class _Met:
-    """The challenge the page last read showed, and what has come of it so far."""
-
     url: str
     challenge: Challenge
     attempted: bool = False
     handed_over: bool = False
-    # Clicks, holds and drags after which the page still showed it.
     tries: int = 0
 
 
 class ChallengeLog:
-    """The challenges met by one browser, and what came of them, in its data folder's
-    `challenges.json`."""
+    """The challenges one browser met, and what came of them, in its `challenges.json`."""
 
     def __init__(self, data_dir: Path, *, clock: Callable[[], float] = time.time) -> None:
         self._file = data_dir / "challenges.json"
@@ -136,12 +115,9 @@ class ChallengeLog:
         self._met: _Met | None = None
 
     def saw(self, url: str, challenge: Challenge | None, *, after: Attempt = None) -> None:
-        """A page read at `url` showed `challenge` (or none), counted on the route it was seen
-        on unless it is the same challenged page read again. Read `after` input Atlas made on a
-        challenge a person is asked to pass, that input counts it attempted; read clear on the
-        same site after an attempt, and before any Take over, it counts as passed. Each
-        challenge counts at most once per outcome, however many tries it took; a pointer try
-        after which it still stands counts towards `MOST_TRIES` (`may_try`)."""
+        """A page read at `url` showed `challenge` (or none). Each challenge counts at most once
+        per outcome: attempted when read `after` input on it, passed when its site reads clear
+        after an attempt and before any Take over."""
         met = self._met
         if after and met and not met.attempted and met.challenge.kind in _PASSABLE:
             met.attempted = True
@@ -178,15 +154,12 @@ class ChallengeLog:
             )
 
     def handed_over(self) -> None:
-        """The user took over the Screen: a challenge a person is asked to pass, on the page
-        last read, counts as handed over to them."""
         met = self._met
         if met and not met.handed_over and met.challenge.kind in _PASSABLE:
             met.handed_over = True
             self._count(met, "handed_over")
 
     def counts(self) -> ChallengeCounts:
-        """Counted before challenges had routes, they were all met on the Cloud route."""
         try:
             counts = ChallengeCounts.model_validate_json(self._file.read_text())
         except (OSError, ValueError):
@@ -208,7 +181,6 @@ class ChallengeLog:
 
 
 def add_counts(into: ChallengeCounts, more: ChallengeCounts) -> None:
-    """Add `more`'s counts to `into`'s, as every browser's are read together."""
     _add(into.days, more.days)
     for route, days in more.routes.items():
         _add(into.routes.setdefault(route, {}), days)

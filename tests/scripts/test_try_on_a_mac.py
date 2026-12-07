@@ -1,8 +1,5 @@
-"""The Mac test of the Docker cloud computer (`infra/cloud-computer/try-on-a-mac.sh`) shows
-`atlas cloud-computer docker`'s lines as they come and a line every so often while it works, and
-that line stops with the script, a Ctrl-C included. It knows Atlas has answered from the chat
-itself, the Screen showing or not. Its steps run as written, their waits shortened, with stand-ins
-for `uv` and the app's driver."""
+"""The Mac test of the Docker cloud computer (`infra/cloud-computer/try-on-a-mac.sh`) shows its
+lines as they come and stops with the script."""
 
 import contextlib
 import os
@@ -18,8 +15,6 @@ from tests.waits import HANG_GUARD, quiet_for, until
 SCRIPT = ROOT / "infra" / "cloud-computer" / "try-on-a-mac.sh"
 RUN = "run-1"
 
-# The chat's text as the driver saves it, cut from a real run's (2026-11-29): Atlas browsed, so
-# the Screen shows beside the chat and its reply's keys step aside.
 QUESTION = "    - article: Open example.com in your browser and tell me its page title.\n"
 ANSWER = "    - article:\n      - paragraph: The page title is Example Domain.\n"
 SCREEN = '  - complementary "Screen":\n    - button "Take over"\n'
@@ -30,15 +25,12 @@ def chat(messages: str, key: str) -> str:
 
 
 def function(text: str, name: str) -> str:
-    """The script's definition of `name`: one line, or up to the `}` that closes it."""
     found = re.search(rf"^{name}\(\)\s+\{{.*?(?: \}}$|\n\}}$)", text, re.MULTILINE | re.DOTALL)
     assert found, f"try-on-a-mac.sh no longer defines {name}()"
     return found.group(0)
 
 
 def steps(tmp_path: Path, then: str, **waits: str) -> Path:
-    """A script with every step try-on-a-mac.sh defines, running `then`, each wait in `waits`
-    (`sleep 30`) cut to its stand-in; the driver of the app does nothing."""
     text = SCRIPT.read_text()
     names = re.findall(r"^(\w+)\(\)\s+\{", text, re.MULTILINE)
     defined = "\n".join(function(text, name) for name in names)
@@ -55,8 +47,6 @@ def steps(tmp_path: Path, then: str, **waits: str) -> Path:
 
 
 def connecting(tmp_path: Path, uv: str) -> tuple[subprocess.Popen[str], Path, Path]:
-    """The script's connect step running in a process group of its own, as a terminal runs it;
-    what it printed goes to the screen file and the report to its own."""
     script = steps(tmp_path, "connect\necho connected", **{"sleep 30": "sleep 1"})
     fakes, screen = tmp_path / "bin", tmp_path / "screen"
     fakes.mkdir()
@@ -78,8 +68,6 @@ def ticks(screen: Path) -> int:
 
 
 def asking(tmp_path: Path, before: str, after: str) -> subprocess.CompletedProcess[str]:
-    """The script asks Atlas in a chat the driver shows as `before` when it sends and as `after`
-    from then on."""
     shots = tmp_path / ".verify" / RUN / "evidence" / "try-on-a-mac"
     shots.mkdir(parents=True)
     (shots / "ask-before.aria.txt").write_text(before)

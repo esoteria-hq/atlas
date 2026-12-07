@@ -118,9 +118,8 @@ def readable_for_task(
     database: sqlite3.Connection, task: tasks.Task, file_id: str
 ) -> message_files.MessageFile | None:
     """For a Subagent, a file its chat reads itself: one uploaded in the chat it works for and
-    wholly arrived (`message_files.in_session`, as the chat's own reads take it), such as the
-    template deck a deck's builder starts from; never another chat's. Else retained input, which
-    may be read only by its owning card's task family or discussion."""
+    wholly arrived; never another chat's. Else retained input, readable only by its owning card's
+    task family or discussion."""
     if task.parent_id:
         sent = message_files.in_session(database, tasks.root(database, task).session_id, file_id)
         if sent is not None:

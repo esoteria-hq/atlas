@@ -1,7 +1,4 @@
-"""Sessions begun before the file tools: they keep the tools they were given, so the Drive tools'
-old names still answer them, and a long result there keeps its start without pointing at
-read_file, which those sessions don't have. A chat an older engine pinned under its own names
-takes its whole toolset back; a Subagent keeps its narrowing."""
+"""Sessions begun before the file tools."""
 
 import time
 from contextlib import closing
@@ -23,7 +20,6 @@ from tests.waits import HANG_GUARD
 
 
 def _old_session(fake_openai: FakeOpenAI, rpc: Rpc, tools: list[dict[str, Any]]) -> str:
-    """A session whose first run pinned `tools`, as one begun before the file tools did."""
     fake_openai.reply("Hi.")
     session_id: str = rpc.call("session.create")["session_id"]
     rpc.submit(session_id, "Hi")
@@ -45,7 +41,6 @@ def test_the_drive_tools_old_names_still_answer_a_session_given_them(
     searched = ask(fake_openai, rpc, session_id, "files_search", {"query": "contract"})
     read = ask(fake_openai, rpc, session_id, "file_read", {"file_id": "d1"})
 
-    # They reach the Drive tools, which say nothing is connected, rather than "does not exist".
     assert searched["error"].startswith("No files are connected.")
     assert read["error"].startswith("No Google or Microsoft account is connected for files.")
 
@@ -80,7 +75,6 @@ def test_a_session_without_read_file_keeps_a_long_pages_start_and_saves_nothing(
 
 
 def _offered(body: dict[str, Any]) -> tuple[set[str], str]:
-    """The tools a request sends, and the catalog its prompt lists."""
     catalog = prompt_sent(body).partition("<dynamic_tool_catalog>")[2]
     return {tool["name"] for tool in body["tools"]}, catalog.partition("</dynamic_tool_catalog>")[0]
 
@@ -92,8 +86,6 @@ def test_a_chat_an_older_engine_pinned_with_few_tools_gets_its_whole_toolset_bac
     session_id: str = rpc.call("session.create")["session_id"]
     rpc.submit(session_id, "Hi")
     first = _offered(fake_openai.requests[-1])
-    # As an engine rolled back past this one leaves it: the few tools both know, under the
-    # older engine's names, and no catalog.
     with closing(connect()) as connection:
         kept = [t for t in frozen_tools(connection, session_id) if t["name"] == "SendToUser"]
         freeze_tools(connection, session_id, [*kept, _tool("feed_read")])
@@ -142,7 +134,6 @@ def test_a_subagent_pinned_with_an_old_name_keeps_its_narrowing(
 
 
 def _subagent(rpc: Rpc) -> dict[str, Any]:
-    """The chat's Subagent, once every task has finished."""
     deadline = time.monotonic() + HANG_GUARD
     listed = rpc.call("task.list")["tasks"]
     while not all(task["status"] == "completed" for task in listed):

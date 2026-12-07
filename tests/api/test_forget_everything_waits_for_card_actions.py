@@ -5,6 +5,7 @@ runs writes nothing then and is carried out once it has finished, unless its car
 Forget everything deleted (docs/adr/2026-11-09-engine-services-declare-what-they-need.md)."""
 
 import asyncio
+import logging
 import threading
 import time
 import uuid
@@ -17,7 +18,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas.api import app as engine_app
-from atlas.api import background_loops
+from atlas.api import approval_cards, background_loops
 from atlas.api.group_presses import GroupPresses
 from atlas.one_off_tasks import OneOffTasks
 from atlas.store import forget_everything
@@ -48,9 +49,6 @@ NEW_PAGE = "people/dana-lee.md"
 
 @pytest.fixture
 def action_held(monkeypatch: pytest.MonkeyPatch) -> dict[str, threading.Event]:
-    """The card's action, carried out through the tools, held partway: a second after it was
-    reached it writes a Rolodex page (`quiet` set when none of Forget everything's steps ran in
-    that second), then carries out the card as it would have."""
     held = {
         "reached": threading.Event(),
         "steps_ran": threading.Event(),
@@ -106,25 +104,18 @@ def test_a_card_action_going_as_forget_everything_starts_leaves_nothing_it_wrote
     rpc.call("rep.forget")  # allow-word: rep - the method's name
 
     assert action_held["wrote"].wait(HANG_GUARD)
-    # Nothing was deleted while the action wrote, and nothing it wrote is left.
     assert action_held["quiet"].is_set()
     assert read(NEW_PAGE) is None
 
 
 @pytest.fixture
 def other(client: TestClient) -> Iterator[Rpc]:
-    """A second window on the engine, for what the user does while the first waits on Forget
-    everything."""
     with client.websocket_connect("/ws") as socket:
         yield Rpc(socket)
 
 
 @dataclass
 class Carried:
-    """Each card's action carried out through the tools, by card id; each time one asked to begin
-    writing (`OneOffTasks.writing`), and Forget everything holding. The action of the card `hold`
-    names stays partway, inside its write, until `let_go` is set."""
-
     cards: list[str] = field(default_factory=list[str])
     asked: threading.Semaphore = field(default_factory=lambda: threading.Semaphore(0))
     holding: threading.Event = field(default_factory=threading.Event)
@@ -163,7 +154,6 @@ def carried(monkeypatch: pytest.MonkeyPatch) -> Carried:
 
 
 def _delete_card(rpc: Rpc, fake_openai: FakeOpenAI, path: str, text: str, name: str) -> Json:
-    """A chat where the user asks Atlas to delete `name`'s Rolodex page, held on its card."""
     write([Change(path, text)], by="atlas", why="reading")
     page = read(path)
     assert page is not None
@@ -185,8 +175,6 @@ def _delete_card(rpc: Rpc, fake_openai: FakeOpenAI, path: str, text: str, name: 
 
 
 def _ended(card_id: str) -> Card:
-    """The card once it has ended, as the engine stored it."""
-
     def found() -> Card | None:
         with closing(connect()) as database:
             card = find_card(database, card_id)
@@ -196,8 +184,6 @@ def _ended(card_id: str) -> Card:
 
 
 def _forget_held(monkeypatch: pytest.MonkeyPatch, *, deletes: bool) -> threading.Event:
-    """Forget everything held at its first step until the event returned is set; it deletes
-    nothing when not `deletes`, so the card stays as one it keeps."""
     go_on = threading.Event()
 
     async def held(_forgetting: Forgetting) -> None:
@@ -240,8 +226,13 @@ def test_a_card_approved_while_forget_everything_is_refused_at_its_limit_is_carr
     carried: Carried,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Long enough for the second decision to reach the engine while Forget everything waits.
-    monkeypatch.setattr(background_loops, "STOPS_WITHIN", 5.0)
+    limit = threading.Event()
+
+    async def at_the_limit(going: list[asyncio.Future[Any]]) -> set[asyncio.Future[Any]]:
+        assert await asyncio.to_thread(limit.wait, HANG_GUARD)
+        return {each for each in going if not each.done()}
+
+    monkeypatch.setattr(background_loops, "still_going", at_the_limit)
     first = _delete_card(other, fake_openai, "people/raj-mehta.md", RAJ, "Raj")
     second = _delete_card(other, fake_openai, NEW_PAGE, DANA, "Dana")
     fake_openai.reply("Raj is gone.")
@@ -253,9 +244,9 @@ def test_a_card_approved_while_forget_everything_is_refused_at_its_limit_is_carr
     forgetting = rpc.send("rep.forget")  # allow-word: rep - the method's name
     assert carried.holding.wait(HANG_GUARD)
     decide(other, second, "approve")
-    # The first's write and the second's, refused while Forget everything waits.
     assert carried.asked.acquire(timeout=HANG_GUARD)
     assert carried.asked.acquire(timeout=HANG_GUARD)
+    limit.set()
     with pytest.raises(RpcError, match="nothing was forgotten"):
         rpc.answer(forgetting)
     carried.let_go.set()
@@ -275,6 +266,7 @@ def test_a_card_whose_chat_forget_everything_deleted_is_not_carried_out_after_it
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    caplog.set_level(logging.INFO, logger=approval_cards.__name__)
     go_on = _forget_held(monkeypatch, deletes=True)
     card = _delete_card(other, fake_openai, "people/raj-mehta.md", RAJ, "Raj")
     fake_openai.reply("Raj is gone.")
@@ -286,16 +278,14 @@ def test_a_card_whose_chat_forget_everything_deleted_is_not_carried_out_after_it
     go_on.set()
     assert rpc.answer(forgetting)["sessions"] == 1
 
-    # Its chat went, and the card with it: nothing carries it out after.
-    assert quiet_for(1.0, lambda: carried.cards)
+    until(lambda: carried.cards or "went with Forget everything" in caplog.text)
+    assert carried.cards == []
     with closing(connect()) as database:
         assert find_card(database, card["id"]) is None
     assert "executing approval card" not in caplog.text
 
 
 def _contact(session: str, email: str) -> Card:
-    """A held action in `session` adding `email` to HubSpot, a change that sends nothing, so it
-    shares a group with others alike."""
     with closing(connect()) as database:
         return create_card(
             database,
@@ -327,8 +317,7 @@ def test_a_press_whose_cards_went_with_forget_everything_is_let_go(
     carried: Carried,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A card group's press decided as Forget everything deletes its chat holds none of its
-    cards after, though none of them settles (formal/card_group_press, NoPressHeldForever)."""
+    """Found by formal/card_group_press (NoPressHeldForever)."""
     presses: list[GroupPresses] = []
     pressing = GroupPresses.pressing
 

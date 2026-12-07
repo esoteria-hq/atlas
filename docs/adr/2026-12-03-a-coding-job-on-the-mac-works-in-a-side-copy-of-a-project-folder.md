@@ -28,6 +28,70 @@ nothing. And OpenCode refused to read a file in the job's own temporary folder t
 ended on (The push), OpenCode reads and lists outside the repository (the box guards it as it guards
 the shell), and the job's brief says these as facts (Consequences).
 
+Amended on 6 Dec 2026, the developer's call: the box no longer writes the project's `packed-refs`,
+as a Linux box doesn't (it binds the file read-only). With it writable, a job could drop or
+hand-edit a branch the user or another job has checked out whose ref is only packed, with `git
+update-ref -d` or by editing the file. Now nothing in a Mac job rewrites `packed-refs`, and its
+brief says what that costs in the Linux job's words. `packed-refs.lock` stays
+makeable: every ref deletion takes it, the ones that never touch `packed-refs` too. With the lock
+unmakeable as well (a folder in its place, git 2.43 on Linux), `git stash pop` and `drop` reported
+an error and left `refs/stash` behind, and an interactive rebase reported errors; with
+`packed-refs` alone read-only, a stash, a rebase and a merge succeed and only branch and tag
+deletion, `pack-refs` and `gc` fail.
+
+Measured on CI's macOS runner the same day (mac-commands run 47644451529, Homebrew's git 2.56.1
+and Xcode's 2.50.1): the sandbox refuses every way onto `packed-refs`, renaming the lock or any
+copy onto it (`mv`, Perl's `rename`), `ln -f` over it and a hard link to it, so its content never
+changed. Deleting a branch or tag git has packed, `update-ref -d` of a packed-only `main` and `git
+pack-refs` fail; deleting one only loose succeeds, as these gits rewrite `packed-refs` only when
+the ref is in it (Linux's git 2.43 fails those too); `git gc` packs no ref, and Xcode's fails at
+it while Homebrew's reports the error and exits 0. A stash popped and dropped and an interactive
+rebase succeed. The brief now says deleting a branch or tag can fail and gc packs no refs, true of
+both boxes. The same run found a way round the held refs: the sandbox checks a renamed folder's own
+path, not those of what it holds, so `mv refs/heads` (or `refs`) aside dropped the user's loose
+`main` and another worktree's branch, and moving a folder made elsewhere into its place moved
+`main`, packed or loose. The box now also denies writing `refs`, `refs/heads` and each folder from
+there down to a held branch, as a Linux box binds each onto itself.
+
+Amended on 7 Dec 2026, two edges left after the Linux box. **A lock a job left** blocked the user's
+git: a job that dies mid-write, or a hostile one, can leave `packed-refs.lock` (the user's `git
+pack-refs` and deleting a packed branch then fail), a branch's lock in `refs` (committing on it
+fails, the user's checked-out `main` too) or a `HEAD.lock`, and likewise a reflog's lock in
+`logs/` (a stash drop, a reflog expiry), `shallow.lock`, the commit-graph's lock or
+`objects/maintenance.lock`. After each turn, with nothing of the job running, the app removes
+each such lock that wasn't there as the turn started (`clearLocksLeft`): `packed-refs.lock`,
+`shallow.lock`, any in `refs` and `logs` (the git folder's and each worktree's own), a capitalised
+one (`HEAD.lock`, `ORIG_HEAD.lock`) at the git folder's top or in a worktree's own folder,
+`objects/info/commit-graph.lock`, `commit-graphs/commit-graph-chain.lock` and
+`objects/maintenance.lock`. Age alone can't tell the user's git at work: git holds a ref lock, its
+file closed, for as long as a hook of the user's runs (`reference-transaction`, measured 7 Dec
+2026: a user's commit whose hook slept 8 s lost `refs/heads/main.lock` to the first sweep and
+failed), through a reflog expiry and through `update-ref --stdin`. So the app removes a lock only
+while no process but Atlas's has its working folder or an open file in the project's checkout,
+its git folder or any of its worktrees' checkouts (`working.ts`: `/proc` on Linux, `lsof` on the
+Mac; about 16 ms over 641 processes on Linux), and only once the lock is five seconds old and
+stayed unchanged for a second it watched it. While anything works there it removes nothing and
+looks again 5 s later, twice as long each time up to 5 minutes, until it can, the job's next turn
+ends or Atlas starts again; a terminal left open in the project holds the sweep back as long.
+One there before the turn stays whatever its age. A lock the user's git can hold for long can't be
+told apart that way (git holds `index.lock` through the editor in `git commit -a`), so the box denies making the
+user's checkout's `index.lock`, the git folder's `config.lock` and another worktree's `index.lock`,
+none of which the job's git takes, and `shallow` and `shallow.lock`, which only a fetch changing
+the project's depth takes (measured with strace on git 2.43: `fetch --depth`, `--deepen`; a plain
+fetch in a full or a shallow project takes neither), so a full project never turns shallow under
+the user, as on Linux. `HEAD.lock`, the reflogs' locks and the commit-graph's stay makeable, as
+gc's reflog expiry, a stash drop and `commit-graph write` take them. A sweep's failure (a lock it
+can't remove) is logged and never holds the job's end. The locks there as the turn started are
+kept in the job's record (`turn_locks`), which the box can't write, until the sweep ends, so a
+turn cut short by Atlas quitting gets the same sweep as Atlas starts again; starting again twice
+ends as once. A later turn keeps the start an unswept turn noted, so its end sweeps both. **A
+project in git's reftable format** (git 2.45 and later,
+`extensions.refStorage = reftable`) keeps every ref in shared tables in `reftable/`, where the
+held-branch and `packed-refs` rules protect nothing. Measured with git 2.47.1 in the Linux box:
+with `reftable/` read-only the job's own commit fails (`reftable: transaction prepare: I/O error`),
+and writable it would let a job rewrite any branch. `coding.start` refuses such a project, on the
+Mac and Linux alike (below).
+
 A Self-hosted Atlas can't connect GitHub, so a Mac job could only start a new project. The user's
 code is already on their Mac, with branches never pushed and their local setup. A clone would miss
 all of that; the user's checkout would collide with their open files and uncommitted work. A
@@ -44,7 +108,18 @@ user's checkout stays as it was.
   project's current commit) and the branch its pull request goes into.
 - **Checked before anything is made.** `coding.start` refuses a folder outside the home folder,
   off-limits, Atlas's own or holding Atlas's coding jobs, one with no `.git`, a project whose git
-  folder is any of those, a starting ref with no commit, and a project with no commit yet. A linked
+  folder is any of those, a starting ref with no commit, a project with no commit yet, and one
+  whose git keeps its refs in any format but files ("~/code/site keeps its branches in git's
+  reftable format, where Atlas can't keep a coding job from moving the branches the user has
+  checked out, so nothing started."), read from the project's config as text before git runs, so
+  a git older than 2.45, which reads no reftable project, says the same. The config is read where
+  git finds it, following a `.git` that is a link or a `gitdir:` file and a config that is a link,
+  as git does (git 2.43 follows both and stops at the unknown extension, measured 7 Dec 2026); a
+  project whose config Atlas can't read is refused ("~/code/site keeps git settings Atlas can't
+  read, so nothing started."), never taken for plain files, and nothing the config names runs to
+  find out. Any other project git can't read is refused with git's reason on one line. git 2.47.1's `git refs migrate` refuses a project with worktrees
+  (measured), so one can't turn reftable while a job's side copy is in it; a later git that
+  allows it would find the job's next turn unguarded. A linked
   worktree of the user's own is taken: its project's git folder is what git names.
 - **The side copy.** The app runs, outside the box, `git worktree add -b atlas/<job id> <job
   folder>/repo <base>` with hooks and the file system monitor off, then reads the copy's own folder
@@ -55,10 +130,10 @@ user's checkout stays as it was.
   from a file of the app's in the job folder (`core.excludesFile` through `GIT_CONFIG_*`), so the
   app writes neither the user's `.git/config` nor the `info/exclude` the project shares; the same
   settings turn git's own tidying off (`gc.auto`, `maintenance.auto`), which would repack the
-  user's whole git folder unasked; the job may still run `git gc` itself.
+  user's whole git folder unasked; a job's own `git gc` fails (6 Dec 2026, above).
 - **The box.** After denying all of the checkout and the project's git folder (the last matching
-  rule wins), the box allows the whole git folder but the folder itself, so any git command works
-  there, then denies three kinds of place (`box.ts`, `projectGitRules`):
+  rule wins), the box allows the whole git folder but the folder itself, so git works there as
+  anywhere, then denies three kinds of place (`box.ts`, `projectGitRules`):
   - What would run code or point git elsewhere once git outside the box reads it (the app's reads
     and push, the user's own git, with the user's sign-ins): `config` and `config.worktree` (a
     setting runs a program: a hooks path, a file system monitor, a filter), `hooks/`, `info/` (the
@@ -75,20 +150,24 @@ user's checkout stays as it was.
   - What isn't the job's: the user's checkout's own `HEAD` and `index` (its branch and staged
     work), and every other worktree's `HEAD`, `index` and `modules/` (the user's other checkouts,
     other jobs' side copies). Their logs and `HEAD.lock` stay writable: gc's reflog expiry writes
-    them. And the loose ref of each branch one of them has checked out as the box is made
+    them. The `index.lock` of each, and the git folder's `config.lock`, are denied (7 Dec 2026,
+    above). And the loose ref of each branch one of them has checked out as the box is made
     (`ProjectGit.held`, read from each worktree's `HEAD`): added 5 Dec 2026, after a Linux job
     briefed to commit on the user's checked-out `main` ran `git update-ref refs/heads/main`, which
     git allows though it refuses a second checkout, and left the user's files a staged reversal of
     its commit. Denying the path also refuses the rename of `main.lock` onto it and making a loose
-    ref over a packed-only branch. `packed-refs` stays writable, so `update-ref -d` or a hand edit
-    of it can still move or drop a packed-only one. The launch words tell the model never to brief
-    a job onto such a branch.
+    ref over a packed-only branch. With it `refs`, `refs/heads` and each folder down to the branch
+    (6 Dec 2026, above), so no folder holding its ref is moved aside or replaced. And
+    `packed-refs` (6 Dec 2026, above), so neither `update-ref -d` nor a hand edit of it moves or
+    drops a packed-only one. The launch words tell the model
+    never to brief a job onto such a branch.
   - A link anywhere in the git folder (`file-write-create` of a `SYMLINK`): added 6 Dec 2026,
     after a review on Linux replaced the user's checkout's `logs/HEAD` with a link to `~/.bashrc`,
     which git outside the box appends a line naming a branch to as the user switches to it. After
     every turn, and as Atlas starts again after quitting mid-turn, the app also removes every link,
     pipe or socket under the project's `refs/`, `logs/` and the side copy's own folder, following
-    none (`clearLinks`), before any git of its own reads the project.
+    none (`clearLinks`), before any git of its own reads the project. After every turn it then
+    removes each ref lock the turn left (`clearLocksLeft`, 7 Dec 2026, above).
 
   The user's checkout's files stay unwritable: the side copy exists so the user's open work is
   never touched. The box reads the project's git folder.
@@ -114,7 +193,7 @@ user's checkout stays as it was.
   `packed-refs`; the 3 Dec box wrote only new objects, the job's own ref, its lock and log, and the
   side copy's own folder, so a job couldn't stash, tag or make a second branch. Changed 4 Dec 2026
   (above): a job may move or delete the user's other branches, tags and stashes in the project, and
-  rewrite or remove its objects. That is the trade the developer chose: the box, not git rules, is
+  rewrite or remove its objects. Since 6 Dec 2026 it deletes no branch or tag (above). That is the trade the developer chose: the box, not git rules, is
   the boundary, and what it keeps out of reach is the user's sign-ins and private files.
 - **The push.** The app fetches the branch the job ended on into its bare copy from the project's
   git folder, never through the side copy. The target is `origin` as the user's git names it, read outside the
@@ -244,14 +323,25 @@ user's checkout stays as it was.
   is free within the hour while Atlas runs.
 - **A follow-up to a job whose side copy was cleared away** makes it again from the Work branch,
   or from where the job first started when the branch is gone.
-- **Refs kept in git's newer reftable format** live in `reftable/`, which the box now writes too
-  (changed 4 Dec 2026: the 3 Dec box's rules named loose ref files, so a commit there failed).
-  Unmeasured: the git 2.43 measured has no reftable.
+- **A project in git's reftable format gets no job** (7 Dec 2026, above): the user who wants one
+  there converts it back with `git refs migrate --ref-format=files`. The 4 Dec box wrote
+  `reftable/` like the rest, which held no branch.
+- **A lock the user's own git left before a turn stays**, as does one a job made in the last
+  moments of a turn cut short by Atlas quitting; the user removes it as git's message says.
+- **A lock a job left stays while anything works in the project** (7 Dec 2026, above): a
+  terminal or an editor open in the checkout holds the sweep back, and the user's git on that
+  branch meets the lock until it's gone or they remove it as git's message says.
+- **A job can't change a project's depth on the Mac or on Linux:** `fetch --depth`, `--deepen`
+  and `--unshallow` fail in its box.
 - **Proven on a Mac only by CI:** `desktop/tests/main/coding-jobs-box-project.test.ts` holds the box
-  to these rules (a commit, an amend, a reset, a stash, tags, branches made, moved and deleted, a
-  rebase, an interactive rebase, gc, `commit-graph write` and `git config` into the job's own
-  settings succeed; the project's settings, hooks, ignore
-  list, a submodule's settings, the copy's `gitdir` and `commondir`, a lock, alternates, the user's
+  to these rules (a commit, an amend, a reset, a stash, tags, branches made and moved, a rebase,
+  an interactive rebase, `commit-graph write` and `git config` into the job's own settings
+  succeed, deleting a loose branch or tag too; deleting a packed branch or tag, `pack-refs`,
+  `update-ref -d` of a checked-out branch, and replacing, renaming the lock onto, linking or
+  appending to `packed-refs` fail, and `gc` packs no ref; moving `refs`, `refs/heads` or a folder
+  above a checked-out branch aside or another into its place fails; the project's settings, hooks,
+  ignore list, a submodule's settings, the copy's `gitdir` and `commondir`, a lock, the user's
+  checkout's or another worktree's `index.lock`, the settings' `config.lock`, alternates, the user's
   checkout's `HEAD` and `index`, another worktree's folder and state, moving a branch another
   worktree has checked out, moving the git folder,
   `objects/`, `objects/info/` or `worktrees/`, and the checkout are refused). The strace

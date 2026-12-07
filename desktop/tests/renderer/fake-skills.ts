@@ -31,7 +31,6 @@ export class FakeSkills {
   entries: SkillReadResult[] = [];
   readonly handlers: Handlers = {
     "skill.list": (_params, { answer }) => {
-      // The engine never lists a bare id: a fixture that did would hide a desktop matching ids.
       const bare = this.entries.find((skill) => !skill.id.includes(":"));
       if (bare) throw new Error(`skill ${bare.id}: the engine's ids are <origin>:<path>`);
       answer({

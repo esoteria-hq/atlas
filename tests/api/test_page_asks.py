@@ -1,6 +1,5 @@
 """Asking about a Rolodex page or a document (page.ask, page.history): Atlas answers from that
-page's own text, keeps the conversation on the page, and never lists it as an ordinary chat. The
-old person screen's asks, by a Rolodex id, find no page."""
+page's own text, keeps the conversation on the page, and never lists it as an ordinary chat."""
 
 import io
 from datetime import UTC, datetime
@@ -29,7 +28,6 @@ def ask_about_page(rpc: Rpc, page: Json, text: str) -> Json:
 
 
 def dan() -> Json:
-    """Dan's Rolodex page, as the ask box names it."""
     write_page(
         "people/dan-ortiz.md",
         "Agreed a pilot in November.",
@@ -122,8 +120,7 @@ def docx_saying(words: str) -> bytes:
         ("chat", "Acme proposal.docx", docx_saying("Acme pays 14,000 USD."), "14,000 USD"),
         ("routine", "Pipeline check.md", "# Pipeline check\n\nAcme moved to Proposal.", "Proposal"),
     ],
-    # Named, not by their content: the .docx made at collection carries the time it was made, so
-    # xdist's workers collecting in different seconds disagreed on the tests' names.
+    # Named ids: the .docx carries the time it was made, and xdist's workers must collect one name.
     ids=["chat-html", "chat-docx", "routine-markdown"],
 )
 def test_every_file_document_answers_from_its_words(
@@ -135,8 +132,6 @@ def test_every_file_document_answers_from_its_words(
     content: str | bytes,
     words: str,
 ) -> None:
-    """Live 2026-11-06: a chat's file, a routine report and a .docx all answered "Atlas cannot
-    find this document." (results-D1, D:unmapped:documents:ask-about-a-file)."""
     clock.now = MADE
     task = run_of(routine("Pipeline check", MADE), MADE) if made_by == "routine" else None
     file_id = published(task or work("chat", "Dashboard creation", MADE), name, MADE, content)
@@ -199,8 +194,6 @@ def test_forget_everything_forgets_what_the_rep_asked_on_a_page(
     assert rpc.call("page.history", {"page": page}) == {"asks": [], "session_id": None}
 
 
-# The user, 2026-11-06: an answer is a card's tag; a reply in a chat or a page's ask box is no
-# record of What Atlas did and none of the month's answers.
 def test_an_answer_on_a_page_is_no_record_of_what_atlas_did(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:

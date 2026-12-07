@@ -33,7 +33,6 @@ def lost_slack(database: sqlite3.Connection) -> connections.Connection:
 def lost_custom(
     database: sqlite3.Connection, name: str = "Company CRM", url: str = "https://crm.example/mcp"
 ) -> connections.Connection:
-    """A custom connection the user named `name` on Connectors, which stopped letting Atlas in."""
     saved = custom_mcp.save(database, name=name, url=url, auth="oauth", tools=[], now=1)
     account = connections.find_connection(database, saved.id)
     assert account is not None
@@ -220,7 +219,6 @@ def test_a_returned_cards_connect_card_waits_for_its_own_connection_of_two_at_on
 
 
 def reconnect(database: sqlite3.Connection, lost: connections.Connection, *, now: float) -> None:
-    """The user's Reconnect on Connectors: the same custom connection saved again."""
     saved = custom_mcp.get(database, lost.id)
     custom_mcp.save(
         database,

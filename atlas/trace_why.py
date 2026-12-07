@@ -1,8 +1,8 @@
 """`atlas trace why`: for each change matching what an Admin asks (an email's sender, subject
 words or id; a Slack message's words; a Linear issue; a file; one kind of source), what Atlas did
 with it: passed over and why, or kept as an Observation with how its row of the Wake-up inbox
-ended (`wake_up_ends`) and the run to read; and, when nothing matches, what having no record means
-(.scratch/proactivity-explained/spec.md, One answer for Admins)."""
+ended (`wake_up_ends`) and the run to read; and, when nothing matches, what having no record
+means."""
 
 import sqlite3
 from collections.abc import Sequence

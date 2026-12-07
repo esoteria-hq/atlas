@@ -1,9 +1,6 @@
-"""The verify-atlas skill's chat seed and the card tour's scripted chats run through the engine as
-a model's would: Atlas's messages, one SendToUser widget waiting on the user's answer (read back
-as the picked option's value), the Status line while a turn works, words and a file sent into
-that turn, and a reaction as a whole reply
-(docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md,
-docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md)."""
+"""The verify-atlas skill's chat seed and the card tour's scripted chats run through the engine
+as a model's would (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md,
+docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md)."""
 
 import base64
 import hashlib
@@ -55,7 +52,6 @@ def card_tour(fake: FakeOpenAI, issue: str = "issue-1") -> ModuleType:
 
 
 def attach(rpc: Rpc, session: str, name: str, content: bytes) -> str:
-    """A text file the user attaches in the chat, sent as the desktop sends it."""
     file_id = rpc.call(
         "message_file.start",
         {"session_id": session, "name": name, "media_type": "text/plain", "size": len(content)},
@@ -96,7 +92,6 @@ def test_a_pick_on_the_seeded_question_reaches_the_model_as_its_value(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     ids = seeded(monkeypatch, capsys)
-    # Opened as the desktop opens a chat from the rail, so its events reach this client.
     rpc.call("session.resume", {"session_id": ids["session_id"]})
     question = rpc.call("task.questions", {"task_id": ids["task_id"]})["question_id"]
     fake_openai.reply(
@@ -172,7 +167,6 @@ def test_the_tour_working_chat_holds_its_status_line_and_takes_words_and_a_file_
     events = rpc.events_until_complete(session_id=session)
 
     assert joined["status"] == "steered"
-    # The line the held turn shows, until the result clears it.
     assert [event["text"] for event in of("status_line.set", events)][0] == (
         "is reading the Acme renewal thread"
     )
@@ -220,9 +214,6 @@ def test_the_tour_helper_chat_says_a_helper_is_on_it_then_gives_its_result(
 def test_a_seeded_task_is_never_up_for_the_engine_to_run(
     seed: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A seed writes a task already finished or waiting. Were it seen half written, the engine
-    would take it up as work to run (`tasks.ready`): it did once, and an unasked chat wrote eight
-    near-duplicate documents."""
     seen: list[str] = []
     finish = tasks.finish
 
@@ -255,7 +246,6 @@ def test_every_meeting_decision_in_the_tour_wakes_a_reply_that_finishes(
     session = rpc.call("session.create")["session_id"]
     events = rpc.submit(session, tour.CHATS["meetings"])
     cards = [request["card"] for request in of("approval.request", events)]
-    # Each card the turn left (the fixture holds all four; here Auto Review may allow some).
     assert len(cards) >= 2
 
     for card in cards:
@@ -295,7 +285,6 @@ def test_the_tour_connect_chat_shows_a_card_for_an_app_a_run_without_client_ids_
     rpc.submit(session, tour.CHATS["connect"])
 
     [card] = rpc.call("connect_card.list", {"session_id": session})["cards"]
-    # The productivity fixture's server sets up only Google and Linear, with no client IDs.
     assert Providers().connectable(card["connector"])
 
 
@@ -317,8 +306,7 @@ def test_the_tour_connect_chat_finishes_after_not_now_without_exhausting_its_scr
 def test_the_tour_follow_ups_chat_leaves_one_card_group_sent_with_one_press(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_openai: FakeOpenAI
 ) -> None:
-    """docs/adr/2026-11-09-one-card-for-many-approvals.md: three follow-ups from one account in
-    one chat are one card group, and its Send all sends all three."""
+    """One card group (docs/adr/2026-11-09-one-card-for-many-approvals.md)."""
     connect_google(rpc, browser, fake_google, ADDRESS)
     tour = card_tour(fake_openai)
     session = rpc.call("session.create")["session_id"]

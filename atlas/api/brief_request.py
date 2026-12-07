@@ -1,9 +1,5 @@
 """Verify live meeting context before an authenticated on-demand brief request; asking again for
-a meeting whose brief is stuck tries that same brief again. A chat's request first takes the brief
-that already stands (`standing`): today's morning brief, a meeting's own, verified on the live
-calendar first, so a cancelled meeting's old brief is never handed back. A request while that
-brief is still on its way joins it (`going`): Run now pressed again, or pressed while the
-scheduled brief is being written, writes no second brief beside it."""
+a meeting whose brief is stuck tries that same brief again."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -65,8 +61,6 @@ def stands(body: str, task: tasks.Task) -> bool:
 
 @dataclass(frozen=True)
 class _Newest:
-    """The newest brief of what is asked, and its task."""
-
     brief: dict[str, Any]
     task: tasks.Task
 
@@ -80,15 +74,12 @@ class _Newest:
 
 
 async def _asked(using: Using, params: BriefParams) -> str | None:
-    """The meeting asked about, a pre-meeting brief's verified on the live calendar first."""
     if params.kind == "pre" and params.meeting_id:
         return await _verified(using, params)
     return params.meeting_id
 
 
 def _newest(using: Using, kind: BriefKind, meeting_id: str | None) -> _Newest | None:
-    """The newest brief of what is asked and its task: today's morning brief, the meeting's
-    newest pre-meeting brief, or the write-up of its latest recording."""
     database = using.database
     if kind == "morning":
         zone = config.rep_timezone()
@@ -114,11 +105,8 @@ def _newest(using: Using, kind: BriefKind, meeting_id: str | None) -> _Newest | 
 
 async def meeting_of(using: Using, given: str) -> str:
     """Atlas's id of the meeting a chat names, by Atlas's own id or by the event_id
-    ListCalendarEvents gives for it: a meeting Atlas keeps on any connected calendar account, the
-    selected one first, else one read live on the selected account's primary calendar and kept
-    (live 2026-11-09: Google's id was refused though that meeting's brief was written). Which
-    account a pre-meeting brief may be for is `_verified`'s. Raises ValueError saying where to
-    get an id, or what the calendar said when it couldn't be read."""
+    ListCalendarEvents gives for it. Raises ValueError saying where to get an id, or what the
+    calendar said when it couldn't be read."""
     if meetings.meeting(using.database, given):
         return given
     selected = calendar.selected(using, None)
@@ -144,9 +132,6 @@ _NO_CALENDAR = "Briefs follow a connected calendar; ask the user to connect one 
 
 
 def _not_on(account: str) -> str:
-    """Said as a refusal is, what didn't happen and the next step (live 2026-11-11: a
-    refusal read as a setting to change was worked around with a brief written inline, and the
-    user was never told none was saved)."""
     return (
         f"No brief was made, and none is saved: briefs follow only {account}'s primary calendar, "
         "and that meeting isn't on it. If the meeting is in another of the user's accounts, tell "
@@ -158,7 +143,6 @@ def _not_on(account: str) -> str:
 
 
 async def _verified(using: Using, params: BriefParams) -> str:
-    """The meeting a pre-meeting brief is for, its invite checked on the selected calendar now."""
     meeting = meetings.meeting(using.database, params.meeting_id) if params.meeting_id else None
     selected = calendar.selected(using, None)
     if selected is None:
@@ -173,8 +157,6 @@ async def _verified(using: Using, params: BriefParams) -> str:
 
 
 def _latest_write_up(database: sqlite3.Connection, meeting_id: str) -> str | None:
-    """The meeting's newest write-up, when it was written from the meeting's latest recording: a
-    meeting recorded again gets the newest recording's write-up, not the old one."""
     row = database.execute(
         "SELECT id, source_recording_id FROM briefs WHERE kind='post' AND meeting_id=?"
         " AND stale=0 AND refused=0 ORDER BY created_at DESC, rowid DESC LIMIT 1",

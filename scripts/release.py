@@ -1,14 +1,7 @@
 """Builds a server release from the committed tree: dist/atlas-<commit>.tar.gz, stamped RELEASE.
-
-Holds what the server runs (engine, config, lockfile, server infra, runtime skills), what it hands
-each cloud computer as it boots (the cloud computer's service and provisioning), the website's
-build under `web/` (`bun run web:build`, which the gateway serves) and the Canvas compiler under
-`canvas/` (its script, the kit's sources it checks against, the desktop's pinned TypeScript and
-React types, and the kit's runtime a shared Canvas's page carries;
-docs/adr/2026-10-31-canvases-compile-on-the-server.md), never the desktop app, tests or docs.
-Refuses uncommitted changes to what ships, the desktop's sources too when it builds the website:
-the server runs only git's code. `--no-website` leaves the website and the compiler out (the CI
-server job, which never serves them).
+Never the desktop app, tests or docs; refuses uncommitted changes to what ships. `--no-website`
+leaves the website and the Canvas compiler out
+(docs/adr/2026-10-31-canvases-compile-on-the-server.md).
 """
 
 import io
@@ -89,8 +82,7 @@ def canvas_compiler(root: Path) -> list[tuple[Path, str]]:
     desktop = root / "desktop"
     modules = desktop / "node_modules"
     files = [(desktop / "canvas" / "compile.mjs", "canvas/compile.mjs")]
-    # The kit's runtime a shared Canvas's page carries (atlas/api/canvas_pages.py), built with
-    # the website.
+    # The kit's runtime a shared Canvas's page carries, built with the website.
     runtime = desktop / "out" / "canvas" / "runtime.js"
     if runtime.is_file():
         files.append((runtime, "canvas/runtime.js"))

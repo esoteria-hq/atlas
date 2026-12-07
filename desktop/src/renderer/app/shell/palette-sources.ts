@@ -1,5 +1,4 @@
-// Where ⌘K's rows come from: one hook per kind of thing it finds. A page that joins ⌘K (Memory,
-// Settings) adds its hook here.
+// Where ⌘K's rows come from: one hook per kind of thing it finds.
 import { useSources } from "../../api/sources";
 import { useStore } from "@nanostores/react";
 import { useMeetings } from "../../api/meetings";
@@ -24,6 +23,7 @@ import {
   useEveryAreaStarts,
   useStartStarter,
 } from "../work";
+import { useMinute } from "../../lib/use-now";
 import { EVERY_PAGE } from "./nav";
 import type { PaletteRow } from "./palette-rows";
 
@@ -36,7 +36,6 @@ const ALSO: Partial<Record<string, string>> = {
 
 function usePageRows(): PaletteRow[] {
   const { backs } = useSources();
-  // Documents are proactivity's: none to go to until this Atlas writes them.
   const pages = EVERY_PAGE.filter(
     (page) => backs.proactivity || backs.briefs || page.section !== "documents",
   );
@@ -46,15 +45,12 @@ function usePageRows(): PaletteRow[] {
     label: page.label,
     icon: page.icon,
     to: { section: page.section },
-    // An area is found by its other names too (S18): Sales by outreach, Make by visuals.
     also: isAreaId(page.section)
       ? DRAWN.find((area) => area.id === page.section)?.also.join(" ")
       : ALSO[page.section],
   }));
 }
 
-/** What a test proves Atlas does in each drawn area, by its title (S18): Return starts it as the
- * area page does; one that needs an app says so and opens its connect steps. */
 function useStarterRows(): PaletteRow[] {
   const skills = useSkills().data ?? [];
   const connectors = useConnectors().data?.connectors ?? [];
@@ -87,14 +83,10 @@ function useSessionRows(): PaletteRow[] {
     label: sessionName(session),
     icon: "chat",
     to: { section: "session", opts: { id: session.id } },
-    // A chat still unnamed ("New chat") is found by its first message.
     also: session.title ? undefined : session.preview,
   }));
 }
 
-/** The people whose Rolodex pages hold the words typed, as the engine finds them, whoever they
- * are: by name, their company beside it, found by their address too; and the deals' and topics'
- * pages. Each opens its page. */
 function usePeopleRows(typed: string): PaletteRow[] {
   const found = useRolodexFind(typed, PEOPLE_FOUND).data?.pages ?? [];
   const others = found.flatMap((page): PaletteRow[] =>
@@ -120,19 +112,15 @@ function usePeopleRows(typed: string): PaletteRow[] {
       sub: page.company_name ?? undefined,
       also: page.emails[0],
       icon: "people",
-      // Their Rolodex page is the one holding their address (rolodex.page by handle).
       to: { section: "person", opts: { id: page.emails[0] || page.path } },
     }));
   return [...people, ...others];
 }
 
-/** The most people ⌘K asks the engine for. */
 const PEOPLE_FOUND = 20;
 
-/** Today's meetings, each opening its page. */
 function useMeetingRows(): PaletteRow[] {
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
-  const [from, to] = dayWindow(new Date());
+  const [from, to] = dayWindow(useMinute());
   const meetings = useMeetings(from, to).data?.meetings ?? [];
   return meetings.map((m) => ({
     key: `meeting:${m.id}`,
@@ -144,7 +132,6 @@ function useMeetingRows(): PaletteRow[] {
   }));
 }
 
-/** Memory's short lists and each memory file's section. */
 const MEMORY_ROWS: readonly PaletteRow[] = [
   { label: "What Atlas remembers", tab: null },
   ...SECTIONS.map((s) => ({
@@ -159,7 +146,6 @@ const MEMORY_ROWS: readonly PaletteRow[] = [
   to: { section: "memory" as const, ...(tab ? { opts: { tab } } : {}) },
 }));
 
-/** Settings' tabs, each with its own icon, then Connectors, as Settings lists them. */
 const SETTINGS_ROWS: readonly PaletteRow[] = [
   ...TABS.map(([tab, label, icon]) => ({
     key: `settings:${tab}`,
@@ -177,14 +163,11 @@ const SETTINGS_ROWS: readonly PaletteRow[] = [
   },
 ];
 
-/** Make's pieces the typed words find, under `Made`, five at most, newest first (S18): found by
- * name or what was asked, from what the window already holds; Return opens the piece on Make. */
 export function useMadeRows(typed: string): PaletteRow[] {
   const queries = useQueryClient();
   const navigator = useNavigator();
-  // Read as ⌘K opens when the window holds no gallery yet (Make not opened, the read ahead not in);
-  // the rows come in when it answers. Its files are an input, so the rows are found again when
-  // they arrive (the compiler keeps a call's answer while its inputs stay the same).
+  // Passed `files` though `queries` holds it: the React compiler keeps an answer while its inputs
+  // stay.
   const files = useQuery({ ...allPublishedQuery(useEngine()), select: (read) => read.files }).data;
   return piecesForPalette(queries, typed, files).map((piece) => ({
     key: `made:${piece.id}`,
@@ -196,7 +179,6 @@ export function useMadeRows(typed: string): PaletteRow[] {
   }));
 }
 
-/** Every row ⌘K can find for what was typed, before ranking. */
 export function usePaletteRows(typed: string): PaletteRow[] {
   return [
     ...usePageRows(),

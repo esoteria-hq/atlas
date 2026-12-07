@@ -4,30 +4,26 @@
 // at a project's .git, at its depth, its count and its time. Each project's HEAD and config are
 // read as text, never by running git: a project's config can name programs git would run.
 import { constants, type Dirent } from "node:fs";
-import { open, readdir, realpath } from "node:fs/promises";
+import { open, readdir, realpath, stat } from "node:fs/promises";
 import { basename, join, relative, resolve } from "node:path";
-import type {
-  CodingProjectsResult,
-  GuardedFolder,
-  ProjectFolder,
-  ProjectOrigin,
+import {
+  type CodingProjectsResult,
+  type GuardedFolder,
+  LONGEST_ADDRESS,
+  LONGEST_BRANCH,
+  LONGEST_NAME,
+  LONGEST_PATH,
+  LONGEST_REPO,
+  MOST_PROJECT_FOLDERS,
+  type ProjectFolder,
+  type ProjectOrigin,
 } from "../../contract/generated";
+import { withoutSignIns } from "../coding-jobs/push";
 import type { DeviceHandlers } from "../device/asks";
 
-/** How far the walk goes: a project five folders under the home folder at most (ghq's
- * `~/ghq/github.com/owner/name` is four), 200 projects (the contract's bound), five seconds (a
- * question in chat waits on it; the engine waits 30). */
 const MOST_DEPTH = 5;
-const MOST_PROJECT_FOLDERS = 200;
 const MOST_MS = 5_000;
-/** The contract's bounds, which a project past them would break for the whole answer. */
-const LONGEST_NAME = 255;
-const LONGEST_PATH = 1024;
-const LONGEST_BRANCH = 255;
-const LONGEST_REPO = 201;
-/** git's own files are small; a bigger one is read only this far. */
 const MOST_GIT_FILE_BYTES = 64 * 1024;
-/** Folders that hold what a project depends on or builds, never the user's own projects. */
 const DEPENDENCIES = new Set([
   "node_modules",
   "venv",
@@ -53,12 +49,11 @@ const GUARDED = new Map<string, GuardedFolder>([
   ["Documents", "documents"],
   ["Downloads", "downloads"],
 ]);
-/** A GitHub address, https or ssh, with or without a user, a port or `.git`: its owner and name. */
 const GITHUB =
   /^(?:(?:https?|git|ssh|git\+ssh):\/\/(?:[^@/]+@)?(?:www\.|ssh\.)?github\.com(?::\d+)?\/|(?:[^@/:]+@)?github\.com:\/?)([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/i;
 
 export interface ProjectFolderPorts {
-  /** The user's home folder, where it really is: `~` in every path sent. */
+  /** The user's home folder, where it really is; paths sent name it `~`. */
   home: string;
   /** The computer's system, which keeps folders of its own in the home folder. */
   platform: NodeJS.Platform;
@@ -90,7 +85,6 @@ export async function findProjectFolders(ports: ProjectFolderPorts): Promise<Cod
       if (ports.now() - started >= MOST_MS) return ended(true);
       const entries = await entriesOf(folder);
       const git = entries.find((entry) => entry.name === ".git");
-      // A home folder kept in git (the user's dotfiles) is no project: the walk goes on inside it.
       if (git && depth > 0) {
         const found = await projectAt(folder, git, ports);
         if (found) folders.push(found);
@@ -121,7 +115,6 @@ function isSkipped(name: string): boolean {
   return name.startsWith(".") || DEPENDENCIES.has(name);
 }
 
-/** A folder's entries by name; none when it can't be read. */
 async function entriesOf(folder: string): Promise<Dirent[]> {
   try {
     const entries = await readdir(folder, { withFileTypes: true });
@@ -131,9 +124,6 @@ async function entriesOf(folder: string): Promise<Dirent[]> {
   }
 }
 
-/** The project at `folder`, whose `.git` is git's folder, or a file naming it (a linked worktree);
- * null when git's folder isn't found or is off-limits, or the project is past the contract's
- * bounds. */
 async function projectAt(
   folder: string,
   git: Dirent,
@@ -142,34 +132,81 @@ async function projectAt(
   const name = basename(folder);
   const path = `~/${relative(ports.home, folder)}`;
   if (name.length > LONGEST_NAME || path.length > LONGEST_PATH) return null;
-  const gitFolder = git.isDirectory()
-    ? join(folder, ".git")
-    : git.isFile()
-      ? await named(folder, gitDirOf(await textOf(join(folder, ".git"))), ports)
-      : null;
-  if (gitFolder === null) return null;
-  // A linked worktree's own folder names the project's, where its config is.
-  const common = await textOf(join(gitFolder, "commondir"));
-  const shared = common === null ? gitFolder : await named(gitFolder, common.trim(), ports);
-  if (shared === null) return null;
-  return {
-    name,
-    path,
-    branch: branchOf(await textOf(join(gitFolder, "HEAD"))),
-    origin: originOf(await textOf(join(shared, "config"))),
-  };
+  const gitFolders = await gitFoldersOf(folder, git, ports.offLimits);
+  if (gitFolders === null) return null;
+  const { own, shared } = gitFolders;
+  const found = shownFrom(ports.home, originOf(await textOf(join(shared, "config"))));
+  // An address past the contract's bound would refuse the whole answer, so the project drops it.
+  const origin: ProjectOrigin =
+    found.kind === "other" && found.address.length > LONGEST_ADDRESS ? { kind: "none" } : found;
+  return { name, path, branch: branchOf(await textOf(join(own, "HEAD"))), origin };
 }
 
-/** Where `to` (from `from`) really is, unless it isn't there or is off-limits. */
+/** A project's git folder (`own`) and the one it shares with every worktree of it (`shared`),
+ * found by reading its `.git` (`git`, what that is) and `commondir` as text; null when it has none
+ * Atlas may read. */
+async function gitFoldersOf(
+  folder: string,
+  git: Pick<Dirent, "isDirectory" | "isFile">,
+  offLimits: (real: string) => boolean,
+): Promise<{ own: string; shared: string } | null> {
+  const dotGit = await named(folder, ".git", offLimits);
+  if (dotGit === null) return null;
+  const own = git.isDirectory()
+    ? dotGit
+    : git.isFile()
+      ? await named(folder, gitDirOf(await textOf(dotGit)), offLimits)
+      : null;
+  if (own === null) return null;
+  // A linked worktree's own folder names the project's, where its config is.
+  const common = await textOf(join(own, "commondir"));
+  const shared = common === null ? own : await named(own, common.trim(), offLimits);
+  return shared === null ? null : { own, shared };
+}
+
+/** How a project's git keeps its branches (`extensions.refStorage`: `files`, or since git 2.45
+ * `reftable`), read as text from the config where git finds it, through a `.git` or a config that
+ * is a link as git follows them, so it is known even where this computer's git is too old to read
+ * the project at all; `files` when its config says none; null when it has no config Atlas may
+ * read. */
+export async function refStorageOf(
+  folder: string,
+  offLimits: (real: string) => boolean,
+): Promise<string | null> {
+  const git = await stat(join(folder, ".git")).catch(() => null);
+  const found = git === null ? null : await gitFoldersOf(folder, git, offLimits);
+  const real = found === null ? null : await named(found.shared, "config", offLimits);
+  const config = real === null ? null : await textOf(real);
+  if (config === null) return null;
+  let inExtensions = false;
+  let format = "files";
+  for (const line of config.split(/\r?\n/)) {
+    // A key may follow its section's name on the same line.
+    const section = /^\s*\[\s*([A-Za-z0-9.-]+)(\s+"[^"]*")?\s*\](.*)$/.exec(line);
+    if (section) inExtensions = section[1]?.toLowerCase() === "extensions" && !section[2];
+    const value = inExtensions
+      ? /^\s*refstorage\s*=\s*(?:"([^"]*)"|([^\s#;]*))/i.exec(section ? (section[3] ?? "") : line)
+      : null;
+    if (value) format = (value[1] ?? value[2] ?? "").toLowerCase() || "files";
+  }
+  return format;
+}
+
+/** An origin in a folder of the home folder as the user reads it, `~/…`. */
+function shownFrom(home: string, origin: ProjectOrigin): ProjectOrigin {
+  if (origin.kind !== "other" || !origin.address.startsWith(`${home}/`)) return origin;
+  return { kind: "other", address: `~/${origin.address.slice(home.length + 1)}` };
+}
+
 async function named(
   from: string,
   to: string | null,
-  ports: ProjectFolderPorts,
+  offLimits: (real: string) => boolean,
 ): Promise<string | null> {
   if (!to) return null;
   try {
     const real = await realpath(resolve(from, to));
-    return ports.offLimits(real) ? null : real;
+    return offLimits(real) ? null : real;
   } catch {
     return null;
   }
@@ -179,8 +216,7 @@ function gitDirOf(gitFile: string | null): string | null {
   return /^gitdir:\s*(.+?)\s*$/m.exec(gitFile ?? "")?.[1] ?? null;
 }
 
-/** A file of git's as text, never through a link and never anything but a plain file (a pipe
- * would hold the walk); null when it can't be read. */
+// Never through a link, and only a plain file: a pipe would hold the walk.
 async function textOf(path: string): Promise<string | null> {
   try {
     const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -197,15 +233,14 @@ async function textOf(path: string): Promise<string | null> {
   }
 }
 
-/** The branch HEAD names; null for a HEAD on a commit, or one that can't be read. */
 function branchOf(head: string | null): string | null {
   const branch = /^ref:\s*refs\/heads\/(\S+)\s*$/m.exec(head ?? "")?.[1];
   return branch && branch.length <= LONGEST_BRANCH ? branch : null;
 }
 
-/** Where `origin` is, from git's config: its first `url`, as GitHub's owner/name when it is a
- * GitHub address. Sections and keys are named without case; a value may be quoted and followed by
- * a comment. */
+// Where `origin` is: GitHub's owner/name, or the address elsewhere without its sign-in; none when
+// its url is empty, as git pushes nowhere then. git's config names sections and keys without case;
+// a value may be quoted and followed by a comment.
 function originOf(config: string | null): ProjectOrigin {
   let inOrigin = false;
   for (const line of (config ?? "").split(/\r?\n/)) {
@@ -221,13 +256,14 @@ function originOf(config: string | null): ProjectOrigin {
   return { kind: "none" };
 }
 
-/** Where a remote's address is: GitHub's owner/name when it is a GitHub address (https or ssh),
- * else elsewhere. */
 export function remoteOf(url: string): ProjectOrigin {
-  const [, owner, name] = GITHUB.exec(url.trim()) ?? [];
+  const address = url.trim();
+  if (!address) return { kind: "none" };
+  const elsewhere: ProjectOrigin = { kind: "other", address: withoutSignIns(address) };
+  const [, owner, name] = GITHUB.exec(address) ?? [];
   if (!owner || !name || [owner, name].some((part) => part === "." || part === "..")) {
-    return { kind: "other" };
+    return elsewhere;
   }
   const repo = `${owner}/${name}`;
-  return repo.length <= LONGEST_REPO ? { kind: "github", repo } : { kind: "other" };
+  return repo.length <= LONGEST_REPO ? { kind: "github", repo } : elsewhere;
 }

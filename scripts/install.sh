@@ -6,10 +6,7 @@
 #   curl -fsSL …/install.sh | bash -s -- --from ~/code/atlas --cloud-computer docker
 #
 # It never asks anything, so a program (the Mac app's first launch) can run it as a person does.
-# On Linux with no systemd user session (a container, WSL without systemd) it starts the engine
-# and Atlas's Chrome itself, and `atlas-service start` in its folder starts them after a restart.
-# Running it again updates the code and its packages and restarts the engine; the profile's data
-# and keys are never replaced. Written for macOS's /bin/bash 3.2 and both BSD and GNU tools.
+# Written for macOS's /bin/bash 3.2 and both BSD and GNU tools.
 #
 # Exit codes: 0 done; 1 a step failed (its lines are in install.log); 2 a flag it doesn't know;
 # 3 a program it needs is missing; 4 this computer isn't one it supports; 5 another install is

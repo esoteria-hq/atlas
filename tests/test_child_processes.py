@@ -1,6 +1,5 @@
 """Every program the engine starts gets `paths.program_environment()`, never the engine's own
-environment, which holds the server's keys (the Vault's among them): a child that inherited it
-could hand them to anything it runs or parses."""
+environment, which holds the server's keys."""
 
 import ast
 import os
@@ -14,13 +13,10 @@ from atlas import paths
 from atlas.harness import claude_subscription
 
 ATLAS = Path(__file__).resolve().parents[1] / "atlas"
-# The calls that start a program, by module and name, and by name on an event loop.
 STARTS = {
     ("subprocess", name) for name in ("run", "Popen", "call", "check_call", "check_output")
 } | {("asyncio", name) for name in ("create_subprocess_exec", "create_subprocess_shell")}
 LOOP_STARTS = {"subprocess_exec", "subprocess_shell"}
-# The os module's own ways to start a program, which always pass the whole environment or take
-# one apart from `env=`.
 OS_STARTS = ("system", "popen", "exec", "spawn", "posix_spawn", "fork")
 
 
@@ -29,7 +25,6 @@ def test_a_program_the_engine_starts_gets_no_secret_of_the_engines(
 ) -> None:
     for name in ("ATLAS_VAULT_KEY", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "TAVILY_API_KEY"):
         monkeypatch.setenv(name, "a-secret-value-12345")
-    # What a program sees of the engine's own: its language, or on Windows its temporary folder.
     seen = "TEMP" if sys.platform == "win32" else "LANG"
     monkeypatch.setenv(seen, "en_US.UTF-8")
 
@@ -62,8 +57,7 @@ def test_a_program_the_engine_starts_on_windows_finds_windows_and_the_users_fold
 def test_the_users_claude_code_gets_no_secret_of_the_engines(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The Agent SDK starts `claude` itself, with the engine's environment and `env` over it, so
-    # what it must not see is emptied there.
+    # The Agent SDK hands `claude` the engine's environment under `env`; Atlas blanks secrets there.
     for name in ("ATLAS_VAULT_KEY", "OPENAI_API_KEY", "GOOGLE_CLIENT_SECRET", "ANTHROPIC_API_KEY"):
         monkeypatch.setenv(name, "a-secret-value-12345")
     monkeypatch.setenv("LC_CTYPE", "UTF-8")
@@ -76,7 +70,6 @@ def test_the_users_claude_code_gets_no_secret_of_the_engines(
 
 
 def _problem(node: ast.AST) -> str | None:
-    """What's wrong with `node` as a way to start a program, if anything."""
     if isinstance(node, ast.ImportFrom) and node.module in ("subprocess", "asyncio"):
         hidden = [alias.name for alias in node.names if (node.module, alias.name) in STARTS]
         return f"imports {hidden} by name, out of this check's sight" if hidden else None

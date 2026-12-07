@@ -6,6 +6,7 @@ from dataclasses import dataclass, field, replace
 from typing import cast
 
 from atlas.harness.openai_transport import (
+    CallTraced,
     ModelReply,
     ReasoningDone,
     ReasoningStarted,
@@ -46,19 +47,21 @@ def safe_call(call: ToolCall) -> ToolCall:
 @dataclass
 class SoFar:
     """What a model call has finished so far, which a stop or a correction that cuts it short
-    keeps; its reply once the whole of it has arrived."""
+    keeps; its reply once the whole of it has arrived, and the traced call it is (None: nothing
+    traced it)."""
 
-    # The model making the call, which wrote its reasoning.
     model: str
+    call_id: str | None = None
     text: str = ""
     reasoning: list[JsonObject] = field(default_factory=list[JsonObject])
     calls: list[ToolCall] = field(default_factory=list[ToolCall])
-    # A reasoning item has started and not finished.
     reasoning_open: bool = False
     reply: ModelReply | None = None
 
     def add(self, part: object) -> None:
         match part:
+            case CallTraced(call_id=call_id):
+                self.call_id = call_id
             case TextDelta(text=text):
                 self.text += text
             case ReasoningStarted():

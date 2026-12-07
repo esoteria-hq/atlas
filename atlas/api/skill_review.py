@@ -2,21 +2,7 @@
 Atlas looks back over what the user asked it for in the week before and saves skills itself
 (docs/adr/2026-11-26-the-skill-review-saves-skills-itself.md).
 
-A daily look back turns recurring workflows into skills and retires changes that don't help, and
-a reusable task is saved as a skill on Atlas's own, then mentioned: the user is never asked,
-and What Atlas did's Undo is their control. One side call, given the week's
-requests (each session the user's own words started, as it went: the user's words, Atlas's messages,
-the skills it loaded and its steps, with what went wrong in its runs; those where a skill fell short
-first, as Perplexity's skill improvement reads its sessions,
-docs/adr/2026-11-25-the-skill-review-reads-each-conversation-as-it-went.md), the user's own skills
-and what was offered before, answers with at most two suggestions: a new skill for work
-the user asked for three or more times, or an update to one of their own skills they kept
-correcting. Code keeps only a suggestion whose requests are real (three or more for a new skill; two
-or more that loaded the skill for an update), whose name is free (a new skill) or the user's own (an
-update, saved only over the version the review read), and that wasn't saved or offered before, and
-saves each at once (`atlas.approvals.skill_suggestions.save_now`), recorded on What Atlas did with
-its Undo, never on a card. A week with fewer than two requests makes no model call. The chat's
-in-the-moment save stays (the skill-authoring skill)."""
+See docs/adr/2026-11-25-the-skill-review-reads-each-conversation-as-it-went.md."""
 
 import json
 import logging
@@ -52,14 +38,11 @@ MOST_A_WEEK = 2
 # Requests that make a new skill worth offering, and corrected runs that make an update worth it.
 NEW_AFTER = 3
 UPDATE_AFTER = 2
-# How much of a request the review reads: each moment cut, a request's first moments, and the
-# week's requests in all, past which a request is read by the user's first words alone.
 _MESSAGE_CHARS = 600
 _STEP_CHARS = 160
 _MOMENTS_A_REQUEST = 60
 _MESSAGES_A_REQUEST = 6
 _WEEK_CHARS = 120_000
-# What went wrong, in the words the review reads.
 _WENT_WRONG: dict[Mark, str] = {
     "thumbs_down": "thumbs down on a reply",
     "corrected": "the user cut in on a run to correct it",
@@ -71,7 +54,6 @@ _WENT_WRONG: dict[Mark, str] = {
     "budget": "a run ran out of its budget",
     "length": "a reply was cut at its length",
 }
-# A skill of the user's as the review reads it.
 _RECIPE_CHARS = 4_000
 _ANSWER_TOKENS = 6_000
 TITLE = "Skill review"
@@ -209,6 +191,7 @@ class SkillReview:
             _ANSWER_TOKENS,
             output=FORMAT,
             cache_scope="skill_review",
+            runs_own=False,
         )
         reply = await self._transport.reply(request)
         record_usage(
@@ -217,11 +200,11 @@ class SkillReview:
             task="skill_review",
             model=reply.model,
             usage=reply.usage,
+            call_id=reply.call_id,
             now=self._clock().timestamp(),
         )
         by_id = {request.session_id: request for request in requests}
         names = {skill.name for skill in skills}
-        # Each of the user's skills as the review read it, the only version an update saves over.
         read = {skill.name: skill.version for skill in own}
         kept: list[dict[str, Any]] = []
         for answered in _answered(reply.text):
@@ -248,7 +231,6 @@ class SkillReview:
         return {"requests": len(requests), "saved": saved, "not_saved": len(kept) - saved}
 
     def _session(self, now: float) -> str:
-        """A session of Atlas's own the week's records sit in, never a chat."""
         session_id = uuid.uuid4().hex
         sessions.create_session(
             self._database, session_id, source="job", model=language_model().model, now=now
@@ -257,9 +239,6 @@ class SkillReview:
         return session_id
 
     def _read(self, requests: list[Request]) -> list[dict[str, Any]]:
-        """The week's requests as the review reads them: those where a skill fell short first,
-        then those where something went wrong, then the rest, each oldest first; each as it went,
-        until the week's reading is spent, and past it by the user's first words alone."""
         seen = [_as_seen(request) for request in requests]
         ordered = sorted(
             seen, key=lambda request: (not request.fell_short, not request.marks, request.at)
@@ -292,7 +271,6 @@ class SkillReview:
 
 
 def _the_chat(request: Request) -> list[str]:
-    """The request's first moments, one line each, cut to size."""
     lines: list[str] = []
     for moment in request.moments[:_MOMENTS_A_REQUEST]:
         match moment.who:
@@ -308,9 +286,6 @@ def _the_chat(request: Request) -> list[str]:
 
 
 def _as_seen(request: Request) -> Request:
-    """The request without the steps that only keep Atlas's own records (the Status line, its
-    to-do list, a change to its Open items), which are never the work a recipe sets, and without
-    its failed-step mark when none of the steps left failed."""
     steps = [
         moment
         for moment in request.moments
@@ -322,15 +297,11 @@ def _as_seen(request: Request) -> Request:
 
 
 def _call(step: Moment) -> tuple[str, dict[str, Any]]:
-    """The tool a step called and its arguments, a call through CallDynamicTool as the tool it
-    calls, as the step line reads it."""
     name, arguments = concrete_call(step.tool, step.arguments)
     return name, parse_arguments(arguments) or {}
 
 
 def _step_line(step: Moment) -> str:
-    """A step as the user's step line words it ("Looked up Acme in your Rolodex"), a failed one
-    with what its result said."""
     did = step_words(*_call(step)).did
     if not step.failed:
         return f"step: {did}"[:_STEP_CHARS]
@@ -369,9 +340,6 @@ def _kept(
     read: dict[str, str],
     offered: set[tuple[str, str]],
 ) -> dict[str, Any] | None:
-    """The skill a suggestion saves, or None when code can't stand behind it: too few real
-    requests, a new skill's name taken, an update to no skill of the user's the review read
-    (`read`, their versions as it read them), or one saved or offered before."""
     action = cast(SkillAction, answered.get("action"))
     description = str(answered.get("description") or "").strip()
     body = str(answered.get("body") or "").strip()

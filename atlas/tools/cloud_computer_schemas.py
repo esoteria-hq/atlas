@@ -5,7 +5,6 @@ registers."""
 from atlas.tools.registry import JsonObject
 from atlas.tools.sign_in_order import SIGN_IN_ORDER
 
-# Page text returned at once; longer results are retained for the file tools.
 SHORT_CHARS = 12_000
 FULL_CHARS = 48_000
 
@@ -17,8 +16,6 @@ def _schema(description: str, properties: JsonObject, required: list[str]) -> Js
     }
 
 
-# How to work a page or a screen, which GetDynamicTools returns with every browser and computer tool
-# (`discovery_tools`), so it reaches the model once it is on one rather than in every prompt.
 WORKING_RULES = (
     "Chrome and web canvases use browser tools, not Computer. "
     "After a browser-surface refusal, switch to ReadPageElements; use LocatePageTarget and "

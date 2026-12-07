@@ -1,11 +1,5 @@
-// A long chat draws only the messages in view (`app/session/LongChat.tsx`), as Atlas's other long
-// lists do: a chat of hundreds of messages draws a screenful and a few spare, follows Atlas's reply
-// while the user reads at the end, leaves them where they are once they've scrolled up, keeps the
-// message they read in place when earlier ones load above, and still ends on its task progress and
-// asks, keeps every waiting card drawn, and says to a screen reader only what is new. Laid out as
-// a 600px page of 60px lines (`fake-layout.ts`); a chat of 60 messages or fewer draws every one,
-// as the other chat tests show.
-import { screen, within } from "@testing-library/react";
+// A long chat draws only the messages in view (`app/session/LongChat.tsx`).
+import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type {
   ApprovalCard,
@@ -22,14 +16,11 @@ import { fakeLayout, scrollPageTo } from "./fake-layout";
 import { openMainWindow } from "./open-main-window";
 import { engineDoes, messageBox, openFromRail, sessionLog } from "./open-session";
 
-/** A screenful (600 / 60) and the spare either side. */
 const SCREENFUL_AND_SPARE = 40;
 const SCREEN = 600;
-/** A line of a message: 60 characters, 60px tall. */
 const LINE = 60;
 const linesOf = (words: string) => Math.max(1, Math.ceil(words.length / LINE));
 
-/** Atlas's words, streamed in four pieces of two lines each. */
 const STREAMED = Array.from(
   { length: 4 },
   (_, n) => `Acme's renewal, part ${n}: the buyer moved it to April after the pricing review. `,
@@ -37,7 +28,6 @@ const STREAMED = Array.from(
 
 type Said = [MessageRole, string, HistoryPart[]?];
 
-/** `turns` questions and answers, oldest first; with `asking`, a last question not yet answered. */
 function chat(turns: number, { asking = false } = {}): Said[] {
   const said = Array.from({ length: turns }, (_, n): Said[] => [
     ["rep", `Question ${n}`],
@@ -46,19 +36,14 @@ function chat(turns: number, { asking = false } = {}): Said[] {
   return asking ? [...said, ["rep", "What changed at Acme?"]] : said;
 }
 
-/** Lays the page out: a long chat's messages where its list puts them, a chat drawn whole one
- * message under another, each as many lines tall as its words take. */
 const layOut = () =>
   fakeLayout({
     screen: SCREEN,
     heightOf: (box) => linesOf(box.textContent ?? "") * LINE,
-    // The log's messages sit in the FE pass's reading column (R63), its one child (merge B1, P6).
     stack: '[role="log"] > [data-log-column]',
     fitted: true,
   });
 
-/** Opens the chat at its newest message. These tests are of a long chat drawn, not of its pages
- * (chat-first-page.test.tsx): its newest page holds `newest` turns, all of it unless a test says. */
 async function openLongChat(
   messages: Said[],
   prepare: (engine: FakeEngine) => void = () => {},
@@ -71,36 +56,33 @@ async function openLongChat(
   newestPageOf(engine, newest);
   const page = await openMainWindow({ engine });
   await openFromRail("Acme");
-  // It opens at its newest message, shown once the chat has scrolled there.
   const last = messages.at(-1)?.[1] ?? "";
   await eventually(() => {
     const shown = messageNow(last);
     expect(shown).toBeVisible();
     expect(onScreen(shown)).toBe(true);
   });
+  // Legend List takes a scroll made in the frame it first shows as its own placement and follows
+  // the end again; a person can't scroll that soon, so the test waits that frame out too.
+  await frame();
   return { ...page, engine };
 }
 
-/** The engine answers a chat's newest page with `turns` turns, whatever the window asks for. */
+const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+
 function newestPageOf(engine: FakeEngine, turns: number) {
   const history = engine.handlers["session.history"];
   engine.handlers["session.history"] = (params, reply) =>
     history({ ...params, turns: params.before == null ? turns : params.turns }, reply);
 }
 
-/** Scrolls the page to `top` until the message saying `words` is drawn there and the user reads
- * above the chat's end: a scroll that lands while the list still settles where it opened isn't
- * the user's to the list, which takes the page back to its end and keeps following it. */
-const scrollToRead = (top: number, words: string) =>
-  eventually(async () => {
-    // eslint-disable-next-line tests/wait-reads-at-once -- the scroll is tried again with its check
-    await scrollPageTo(top);
-    const found = messageNow(words);
-    if (showsEnd(page())) throw new Error("The list took the page back to its end");
-    return found;
-  });
+async function scrollToRead(top: number, words: string) {
+  await scrollPageTo(top);
+  const found = await message(words);
+  expect(showsEnd(page())).toBe(false);
+  return found;
+}
 
-/** The messages the log drew. */
 const drawn = () => [...sessionLog().querySelectorAll("article")];
 
 /** The message saying `words`, drawn now, read at once. */
@@ -113,7 +95,6 @@ function messageNow(words: string) {
 /** The message saying `words`, once drawn. */
 const message = (words: string) => eventually(() => messageNow(words));
 
-/** Where a message starts on the screen (px from its top). */
 const topOf = (element: Element) => element.getBoundingClientRect().top;
 
 const onScreen = (element: Element) => topOf(element) >= 0 && topOf(element) < SCREEN;
@@ -154,7 +135,6 @@ describe("a long chat", () => {
 
   it("follows Atlas's reply as it streams while the user reads at the end", async () => {
     const { engine } = await openLongChat(chat(100, { asking: true }));
-    // Atlas starts its reply while the user reads above; they come back down to its end.
     await scrollToRead(page().scrollTop - 20 * LINE, "Question 92");
     const run = engine.continueElsewhere("acme");
     await engineDoes(() => run.delta(STREAMED[0] ?? ""));
@@ -162,7 +142,6 @@ describe("a long chat", () => {
 
     for (const words of STREAMED.slice(1)) await engineDoes(() => run.delta(words));
 
-    // The reply is taller than half the screen now, and its newest words end on screen.
     const reply = await message(STREAMED.join("").trim());
     const { bottom, height } = reply.getBoundingClientRect();
     expect(height).toBeGreaterThan(SCREEN / 2);
@@ -195,7 +174,6 @@ describe("a long chat", () => {
   });
 
   it("keeps the message the user reads in place when earlier ones load above it", async () => {
-    // 130 turns: the chat opens on its newest 100, the first 30 waiting above.
     const { user } = await openLongChat(chat(130), undefined, { newest: 100 });
     const reading = await scrollToRead(0, "Question 30");
     const readingAt = topOf(reading);
@@ -213,7 +191,6 @@ describe("a long chat", () => {
   });
 
   it("keeps the message the user reads in place when the chat grows long under it", async () => {
-    // 60 messages, drawn whole, one under another; the user reads Question 10, 30px down.
     layOut();
     const engine = new FakeEngine();
     engine.seed("acme", chat(30), "Acme");
@@ -235,11 +212,9 @@ describe("a long chat", () => {
     layOut();
     const engine = new FakeEngine();
     engine.seed("acme", chat(35), "Acme");
-    // The chat opens on its newest 20 turns, 40 messages drawn whole, 30 waiting above.
     const { user } = await openMainWindow({ engine });
     await openFromRail("Acme");
     await message("Answer 34");
-    // Under the earlier messages' key, the user reads Question 15, 30px down.
     await scrollPageTo(30);
     expect(topOf(await message("Question 15"))).toBe(30);
 
@@ -271,7 +246,6 @@ describe("a long chat", () => {
     );
     await openLongChat(said, (engine) => engine.cards.set(card.id, structuredClone(card)));
 
-    // Ninety turns up, the card is drawn, so the voice and the light reach it as in a short chat.
     expect(
       await within(sessionLog()).findByRole("region", { name: card.summary }),
     ).toBeInTheDocument();
@@ -282,13 +256,11 @@ describe("a long chat", () => {
   it("says only what is new to a screen reader, not messages drawn again as it scrolls", async () => {
     const { engine } = await openLongChat(chat(100));
 
-    // The log isn't live: what it draws again as the user scrolls is no news.
     expect(sessionLog()).toHaveAttribute("aria-live", "off");
     await scrollToRead(0, "Question 0");
 
     await engineDoes(() => engine.atlasSaid("acme", "Acme signed the renewal."));
 
-    // Atlas's new words are said, once, by the chat's polite live region.
     await eventually(() =>
       expect(
         [...document.querySelectorAll('[aria-live="polite"]')].filter((region) =>
@@ -338,5 +310,38 @@ describe("a long chat", () => {
     expect(await within(sessionLog()).findByRole("textbox", { name: "Your message" })).toHaveValue(
       "Question 99 And Globex?",
     );
+  });
+
+  it("keeps a message the user pressed in as they left it, however far the chat scrolls", async () => {
+    const card: ApprovalCard = {
+      ...structuredClone(PRICING_DRAFT),
+      id: "card-sent",
+      session_id: "acme",
+      status: "sent",
+      summary: "Email to dana@acme.com: Renewal terms",
+    };
+    const said = chat(100).map(([role, words]): Said =>
+      words === "Answer 98"
+        ? [
+            role,
+            words,
+            [
+              { kind: "approval", card },
+              { kind: "text", text: words },
+            ],
+          ]
+        : [role, words],
+    );
+    const { user } = await openLongChat(said, (engine) => engine.cards.set(card.id, card));
+    const answered = await message("Answer 98");
+    await user.click(within(answered).getByRole("button", { name: "Show the card" }));
+    const end = page().scrollTop;
+
+    await scrollToRead(0, "Question 0");
+    await scrollPageTo(end);
+
+    expect(
+      within(await message("Answer 98")).getByRole("button", { name: "Hide the card" }),
+    ).toHaveAttribute("aria-expanded", "true");
   });
 });

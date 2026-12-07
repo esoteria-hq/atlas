@@ -1,7 +1,5 @@
 """Long source data a task reads (a tool result, a long request, a Subagent's report) bounded for
-the model: the whole of it is kept as a saved result in the task's session, which `Read`
-and `SearchFiles` open. Retained sources from before saved results stay readable within
-authenticated task visibility (`read`, `source_lines`)."""
+the model: the whole of it is kept as a saved result in the task's session."""
 
 import hashlib
 import logging
@@ -23,11 +21,7 @@ from atlas.text_security import redact
 
 logger = logging.getLogger(__name__)
 
-# Past this many UTF-8 bytes a source is saved and the model gets its start, end and where it is:
-# Live 2026-11-05..10, results up to the 80,000 before went whole and were resent every step.
 SOURCE_BYTES = 40_000
-# The start and end such a source is sent as, in UTF-8 bytes like the limit: a text of Japanese
-# mail is three bytes a character.
 _HEAD_BYTES, _TAIL_BYTES = 20_000, 4_000
 READ_CHARS = 32_000
 REPORT_CHARS = 12_000
@@ -45,7 +39,6 @@ def bounded(
 
 
 def _chars_within(text: str, size: int) -> int:
-    """How many of `text`'s first characters fit in `size` UTF-8 bytes."""
     return len(text.encode()[:size].decode(errors="ignore"))
 
 
@@ -58,9 +51,8 @@ def preview(
     now: float,
     room: int,
 ) -> str:
-    """A short start and end of `text` within `room` characters, the whole of it saved, whatever
-    its size: for a result that would take one model response's results past their shared
-    limit. With too little room for a start and end, only where it is saved."""
+    """A short start and end of `text` within `room` characters, the whole of it saved; with too
+    little room for a start and end, only where it is saved."""
     head, tail = (4_000, 1_000) if room >= 6_000 else (0, 0)
     return _reference(database, task, label, redact(text), now=now, head=head, tail=tail)
 
@@ -103,13 +95,12 @@ def _reference(
     except OSError:
         logger.exception("couldn't save %s; retained in the database instead", label)
         return _retained(database, task, label, text, now=now, head=head, tail=tail)
-    path = f"saved/{saved.name}.txt"
+    path = saved_results.saved_path(saved.name)
     size = f"{len(text):,} characters, {len(saved.lines):,} lines"
     header = f"[Saved result: {label}; {path}; {size}."
     if not head:
         reading = "Read reads any part and SearchFiles finds words in it.]"
         return f"{header} None of it is shown here; {reading}"
-    # The start is whole saved lines, so the offset reads on from exactly where it stops.
     shown = lines_within(saved.lines, head)
     rest = "\n".join(saved.lines[shown:])
     if len(rest) <= tail:
@@ -157,13 +148,13 @@ def _retained(
             (source_id, task.id, label, text, now, sources_json(current_sources())),
         )
     header = f"[Saved result: {label}; source_id={source_id}; {len(text)} characters."
-    reading = f"Read with path saved/{source_id}.txt reads any part.]"
+    reading = f"Read with path {saved_results.saved_path(source_id)} reads any part.]"
     if not head:
         return f"{header} None of it is shown here; {reading}"
     return (
         f"{header} Only the start and the end are below; {reading}\n"
         + text[:head]
-        + f"\n[Middle left out; read it from saved/{source_id}.txt]\n"
+        + f"\n[Middle left out; read it from {saved_results.saved_path(source_id)}]\n"
         + (text[-tail:] if tail else "")
     )
 

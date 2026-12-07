@@ -52,6 +52,7 @@ async def inspect(asking: Asking, evidence: JsonObject) -> JsonObject:
         1200,
         output=_FORMAT,
         cache_scope="mcp_effects",
+        runs_own=False,
     )
     try:
         decoded: object = json.loads((await ask(asking, request, "request_scope")).text)

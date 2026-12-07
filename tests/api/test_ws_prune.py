@@ -1,7 +1,6 @@
-"""Compression prunes before it summarizes (.scratch/context-and-cache/spec.md, Compression and
-context size): old tool results become one line and where they are saved, and a repeat becomes a
-stub, without a model call; when that is enough, nothing is summarized. One model response's
-tool results together stay under 200,000 characters."""
+"""Compression prunes before it summarizes: old tool results become one line and where they are
+saved, and a repeat becomes a stub, without a model call; when that is enough, nothing is
+summarized."""
 
 import re
 from contextlib import closing
@@ -20,7 +19,6 @@ from tests.fakes.side_calls import is_compression_call
 
 @pytest.fixture(autouse=True)
 def key(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The server holds a Tavily key, so chat offers WebFetch."""
     monkeypatch.setenv(KEY_NAME, KEY)
 
 

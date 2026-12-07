@@ -1,6 +1,4 @@
-"""What the Rolodex reading hands the memory upkeep (`atlas.memory.handover`): a "you said" line
-from the user's own email, kept once, waiting until the upkeep took it, and moved into memory with
-the email as its evidence; a pass run again before it marked the line taken adds nothing twice."""
+"""What the Rolodex reading hands the memory upkeep (`atlas.memory.handover`)."""
 
 from contextlib import closing
 from dataclasses import replace
@@ -19,7 +17,6 @@ from atlas.store.db import connect
 
 
 def no_vault(_: list[str]) -> None:
-    """The profile's Vault holds nothing, so memory refuses no line for it."""
     return None
 
 
@@ -48,9 +45,8 @@ def test_a_handed_line_moves_into_memory_once_with_the_email_as_evidence() -> No
     said = replace(handed.said, status="you_said")
     learning = Learning("fact", "always", "add", "Pricing is $50 a seat", "facts", None, said)
 
-    assert apply([learning], kept_out=no_vault) == ["added"]
-    # A pass that died before marking the line taken reads it again: nothing is added twice.
-    assert apply([learning], kept_out=no_vault) == ["known"]
+    assert apply([learning], kept_out=no_vault, clock=lambda: EMAIL.at) == ["added"]
+    assert apply([learning], kept_out=no_vault, clock=lambda: EMAIL.at) == ["known"]
     taken(waiting(30))
 
     assert waiting(30) == []

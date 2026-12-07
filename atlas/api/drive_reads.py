@@ -1,7 +1,6 @@
 """A published file's Download, preview pages and sheet grid read from its Drive file as it is now
 (`connections.drive_reading`), for `artifact.read`, `artifact.preview` and `artifact.sheets`; the
-version Atlas made, marked `stale` or `removed`, when it can't be. A read that comes in chunks
-takes them all from what its first chunk read (`Views`), so a download never mixes two versions."""
+version Atlas made, marked `stale` or `removed`, when it can't be."""
 
 import hashlib
 import sqlite3
@@ -20,7 +19,6 @@ from atlas.store.drive_files import DriveFile
 from atlas.store.published_files import PublishedFile
 
 type Form = Literal["office", "pages"]
-# The most chunked reads one socket keeps open at once; an abandoned one gives way to a new one.
 _MOST_OPEN = 4
 
 

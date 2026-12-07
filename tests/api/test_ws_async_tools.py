@@ -12,14 +12,12 @@ from atlas.tools.registry import ToolContext
 from tests.api.rpc import Rpc
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
 type AsyncHandler = Callable[[dict[str, Any], ToolContext], Awaitable[str]]
 
-# The tests' clock (tests/api/conftest.py), which stamps each tool step.
 STEP_AT = datetime(2026, 10, 9, 15, 0, tzinfo=UTC).timestamp()
 
 _LOOK_UP = "look_up_deal"
@@ -27,9 +25,6 @@ _LOOK_UP = "look_up_deal"
 
 @pytest.fixture
 def offer_async_tool(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[AsyncHandler], None]]:
-    """Register `look_up_deal` with the given async handler and offer it in chat, for this test
-    only: the registry is the process's, so the tool is taken out again afterwards."""
-
     def offer(handler: AsyncHandler) -> None:
         schema = {"description": "Look up a deal.", "parameters": {"type": "object"}}
         registry.register(

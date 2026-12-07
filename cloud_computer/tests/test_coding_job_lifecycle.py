@@ -1,8 +1,5 @@
 """A coding job of Atlas's coding agent ends once and never hangs (a stand-in for OpenCode's server,
-`tests/fake_opencode.py`): a follow-up told while the job's end is being written is told after
-it, never lost; an unexpected error in its watch ends it failed; a cancel never turns an end that
-came first into stopped, and one before its repository was ready shows no commits; what it saves
-hides the values of its secrets; and its errors say what happened in plain words."""
+`tests/fake_opencode.py`)."""
 
 import asyncio
 import json
@@ -22,6 +19,7 @@ from cloud_computer.coding_agents import CodingSetup
 from cloud_computer.coding_receipts import Receipts
 from cloud_computer.files import FileRefusal
 from cloud_computer.keys import hash_of
+from cloud_computer.opencode import OpenCode
 from tests.conftest import KEY
 
 STAND_IN = Path(__file__).parent / "fake_opencode.py"
@@ -97,7 +95,6 @@ def _ended(service: TestClient, job_id: str, within: float = 20) -> dict[str, An
 def _held_once(
     monkeypatch: pytest.MonkeyPatch, step: str, *, seconds: float = 1.5
 ) -> threading.Event:
-    """Hold the first call of `Receipts.<step>` for `seconds`; the event is set as it starts."""
     started = threading.Event()
     original: Step = getattr(Receipts, step)
 
@@ -130,6 +127,35 @@ def test_a_follow_up_told_while_the_jobs_end_is_written_is_told_after_it(
     told = [entry["text"] for entry in transcript["entries"] if entry["role"] == "user"]
     assert told == ["Fix the header", "Also fix the footer"]
     assert transcript["entries"][-1]["role"] == "assistant"
+
+
+def test_a_follow_up_that_starts_a_turn_as_the_last_one_settles_is_waited_for(
+    service: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settled = threading.Event()
+    news = OpenCode.news
+
+    async def held(self: OpenCode, session: str, quiet: float) -> Any:
+        said = await news(self, session, quiet)
+        if said not in (None, "stepped") and not settled.is_set():
+            settled.set()
+            await asyncio.sleep(1.5)
+        return said
+
+    monkeypatch.setattr(OpenCode, "news", held)
+    _start(service, "job-7", "Fix the header")
+    assert settled.wait(20)
+
+    queued = {**OWNER, "job_id": "job-7", "text": "SLOW then the footer", "mode": "queue"}
+    assert service.post("/coding/reply", json=queued).json()["state"] == "working"
+    time.sleep(3)
+
+    assert _status(service, "job-7")["state"] == "working"
+    steered = {**OWNER, "job_id": "job-7", "text": "Fix the footer", "mode": "steer"}
+    assert service.post("/coding/reply", json=steered).status_code == 200
+    job = _ended(service, "job-7")
+    assert job["state"] == "done", job["error"]
+    assert [c["subject"] for c in job["commits"]] == ["Fix the header", "Fix the footer"]
 
 
 def test_an_unexpected_error_in_the_watch_ends_the_job_failed(
@@ -174,7 +200,6 @@ def test_a_cancel_before_the_repository_is_ready_shows_no_commits(
     assert cancelled.status_code == 200, cancelled.text
     job = cancelled.json()
     assert job["state"] == "stopped"
-    # The repository's own history is not the job's work.
     assert (job["commits"], job["changes"], job["work"]) == ([], None, None)
 
 

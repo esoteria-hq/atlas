@@ -1,24 +1,6 @@
-"""What the user said to forget from the Rolodex (`rolodex_forgotten`), each a mark of its kind:
-a person (the names and handles their page had, or an address the user forgot alone), a company
-(its page's names and domains), a group, a deal page or a topic page (its page's names, the topic
-page's kept as `topic_page`, never `topic`, the marker's), or a line (its words). The list of
-people to read (`rolodex_to_read`) leaves forgotten addresses out, and the folder's one writer
-(`rolodex_pages.write`) writes no page that would bring one back (`brought_back`): a person or
-company page holding one of its handles or domains, or going by one of its names however written
-and no page kept through the forget; nor any file holding a forgotten line it didn't hold before
-(`words_brought_back`) or newly naming a forgotten person (`people_named`). UpdateMemory keeps
-them out of memory too (`named_in`, a person by a full name or handle). The user's own word
-writes it anyway and lifts the mark (`lift`); naming them on another page lifts none. Left out
-is the exception, so an opt-out always holds: a record that only keeps someone Left out by their
-address (`only_left_out`) brings no one back, and no Left out is searched for a forgotten line
-(`outside_left_out`) (docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md).
-
-A topic mark is the "don't relearn" marker a line the user forgot on What Atlas knows keeps
-instead of its words: the topic of each wording the line had (`atlas.forgotten_topics`), one
-marker per Forget (`keep_marker`). Memory, the memory upkeep and the Rolodex's writer keep nothing
-on any of them either, and the user sees the marker on What Atlas knows (`markers`) and can
-remove it, all its topics at once (`lift`)
-(docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md)."""
+"""What the user said to forget from the Rolodex, each a mark of its kind
+(docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md,
+docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md)."""
 
 import datetime
 import json
@@ -44,14 +26,11 @@ from atlas.store.rolodex_top_block import (
     split_page,
 )
 
-# Every forgotten person's handle, for a query that leaves them out.
 FORGOTTEN_HANDLES = (
     "SELECT h.value FROM rolodex_forgotten f, json_each(f.handles) h WHERE f.kind = 'person'"
 )
 
 type Kind = Literal["person", "company", "group", "deal", "topic_page", "words", "topic"]
-# The mark each kind of page leaves: its own kind, but a topic page's, as `topic` is the "don't
-# relearn" marker's.
 _MARK_OF: dict[PageKind, Kind] = {
     "person": "person",
     "company": "company",
@@ -63,9 +42,8 @@ _MARK_OF: dict[PageKind, Kind] = {
 
 @dataclass(frozen=True)
 class Forgotten:
-    """One thing forgotten: a person's names as written and handles as the Rolodex compares them
-    (`normal_handle`), a company's names and domains (as `handles`), a line's words (its one
-    name), or a topic's label (its one name)."""
+    """One thing forgotten: a person's names and handles (`normal_handle`), a company's names and
+    domains (as `handles`), or a line's words or a topic's label (its one name)."""
 
     names: tuple[str, ...]
     handles: tuple[str, ...]
@@ -100,9 +78,8 @@ def of_topics(topics: Sequence[Topic]) -> Forgotten:
 
 @dataclass(frozen=True)
 class Marker:
-    """A "don't relearn" marker as What Atlas knows lists it: its id, the labels of the topics
-    one Forget keeps out (the forgotten wording's first, then every other wording's) and when it
-    was kept (Unix seconds)."""
+    """A "don't relearn" marker as What Atlas knows lists it: its topics' labels, the forgotten
+    wording's first, and when it was kept in Unix seconds."""
 
     id: int
     topics: tuple[str, ...]
@@ -118,9 +95,9 @@ def markers(database: sqlite3.Connection) -> list[Marker]:
 
 
 def keep_marker(database: sqlite3.Connection, topics: Sequence[Topic], *, now: float) -> Marker:
-    """The one marker of a Forget whose wordings have `topics`, the forgotten wording's first. A
-    marker already holding that first topic (the same line forgotten again, from any of its
-    wordings) is kept, gaining any topic it lacks, so forgetting again keeps the one marker."""
+    """The one marker of a Forget whose wordings have `topics`, the forgotten wording's first; a
+    marker already holding that first topic gains any topic it lacks, so forgetting again keeps
+    the one marker."""
     wanted = of_topics(topics).names
     with transaction(database):
         kept = next((each for each in markers(database) if wanted[0] in each.topics), None)
@@ -186,10 +163,7 @@ def mark(database: sqlite3.Connection, people: Sequence[Forgotten], *, now: floa
 
 def left_by(database: sqlite3.Connection, deleted: Sequence[Forgotten]) -> tuple[int, ...]:
     """The marks a delete on the user's word left for the pages it took, which named what
-    `deleted` name (`mark` keeps each just so): those an undo of that delete lifts. No mark of
-    just what a page names stands while the page does (the folder's writer refuses or lifts it),
-    and a forget takes its page out of History, so such a mark is that delete's, never a
-    forget's."""
+    `deleted` name: those an undo of that delete lifts."""
     wanted = {(each.kind, json.dumps(each.names), json.dumps(each.handles)) for each in deleted}
     rows = database.execute("SELECT id, kind, names, handles FROM rolodex_forgotten ORDER BY id")
     return tuple(int(i) for i, kind, names, handles in rows if (kind, names, handles) in wanted)
@@ -210,16 +184,9 @@ def brought_back(
     kept: Collection[str],
     before: TopBlock | None = None,
 ) -> BroughtBack:
-    """What a person or company page with top block `top` would bring back of its own kind,
-    `kept` being those of its handles (a company's domains) some page already holds and `before`
-    the page as the folder holds it, if it does. A page holding a marked handle brings that mark
-    back; one going by a marked name (`goes_by`) brings it back unless it is a kept page: one
-    sharing a handle with another page kept, not forgotten, or one that already went by that name
-    at a handle it keeps, since the same person may be reached at a new handle. A page that takes
-    the name only now, a record of an address alone grown into a page among them, is no kept page.
-    The user's word lifts a mark matched by a handle, or by a name on a page with no handle: a
-    namesake at a new handle the user asked for is someone else, and the forgotten one stays
-    forgotten."""
+    """What a person or company page with top block `top` would bring back of its own kind: a
+    marked handle, or a marked name unless the page is kept. `kept` are its handles some page
+    already holds, and `before` the page as the folder holds it, if it does."""
     marked = [each for each in _marks(database) if each.kind == _MARK_OF[top.kind]]
     own = set(identity(top))
     forgotten = {handle for each in marked for handle in each.handles}
@@ -241,9 +208,6 @@ def brought_back(
 
 
 def goes_by(names: Collection[str], marked: Collection[str]) -> bool:
-    """Whether a page going by `names` goes by one of the `marked` names, however it is written:
-    a name of two words or more by all its words, in any order, among others ("Reed, Tom" and
-    "Tom A. Reed" go by "Tom Reed"); a name of one word by that word alone."""
     words = [set(_WORD.findall(name.casefold())) for name in names]
     for name in marked:
         wanted = set(_WORD.findall(name.casefold()))
@@ -272,9 +236,8 @@ def forgotten_words(database: sqlite3.Connection) -> list[tuple[int, re.Pattern[
 def words_brought_back(
     database: sqlite3.Connection, path: str, text: str, before: str | None
 ) -> tuple[int, ...]:
-    """The forgotten lines the file at `path` would hold as `text` and didn't as `before` (the
-    file as it was, if any): the marks a write of it would bring back. What keeps someone Left
-    out is not looked in (`outside_left_out`)."""
+    """The forgotten lines the file at `path` would hold as `text` and didn't as `before`: the
+    marks a write of it would bring back. What keeps someone Left out is not looked in."""
     now, was = outside_left_out(path, text), outside_left_out(path, before or "")
     return tuple(
         mark_id
@@ -290,11 +253,9 @@ def people_named(
     text: str,
     before: str | None,
 ) -> tuple[int, ...]:
-    """The forgotten people the file at `path` would name as `text` and didn't as `before`, read
-    as memory reads them (`named_in`: a full name or a handle, never a first name alone), each but
-    a name a page the Rolodex keeps goes by (`index`), or the page itself (a company named like
-    them forgets no one, and `brought_back` judges a person page by its name). What keeps someone
-    Left out is not looked in (`outside_left_out`)."""
+    """The forgotten people the file at `path` would name as `text` and didn't as `before`, as
+    `named_in` reads them, each but a name a kept page goes by, or the page itself. What keeps
+    someone Left out is not looked in."""
     top = top_of(path, text)
     kept = [
         str(name)
@@ -308,10 +269,6 @@ def people_named(
 
 
 def outside_left_out(path: str, text: str) -> str:
-    """The file at `path` as `text` without what keeps someone Left out, where a forgotten line
-    is never looked for: a person page's `left_out` (by, source, why) and its "Left out:" lines,
-    or all of a page that holds nothing else, however it is named. An opt-out may say anything
-    and is never refused for it; it lifts nothing either."""
     top = top_of(path, text)
     if top is None or top.kind != "person" or top.left_out is None:
         return text
@@ -325,11 +282,8 @@ def outside_left_out(path: str, text: str) -> str:
 def named_in(
     database: sqlite3.Connection, text: str, kept_names: Collection[str]
 ) -> tuple[int, ...]:
-    """The marks `text`, kept somewhere other than the Rolodex (memory), would bring back: a
-    forgotten line it holds, a forgotten handle or domain, a forgotten company's name, or a
-    forgotten person's full name (`_identifying`), each but a name a kept page goes by
-    (`kept_names`: Atlas can't tell which of two namesakes words mean, so a kept one may be
-    named), or any of a marker's topics (`Topic.holds`)."""
+    """The marks `text`, kept somewhere other than the Rolodex, would bring back, each but a name
+    a kept page goes by (`kept_names`)."""
     return naming(database, kept_names)(text)
 
 
@@ -357,23 +311,17 @@ def naming(
 
 
 def _identifying(each: "_Mark") -> list[str]:
-    """The names that tell a mark's person apart in words: their full names, never a first name or
-    nickname alone ("Sam" is many people); a company's names and a line's words, all."""
     if each.kind != "person":
         return each.names
     return [name for name in each.names if len(name.split()) > 1]
 
 
 def only_left_out(top: TopBlock, text: str) -> bool:
-    """Whether a person page is only what keeps someone Left out, named by one of its handles
-    (`_left_out_only`). A forgotten person who asks not to be written to (or whom the user leaves
-    out) keeps this much, so every send still finds them Left out, and nothing more."""
+    """Whether a person page is only what keeps someone Left out, named by one of its handles."""
     return _left_out_only(top, text) and normal_handle(top.name) in top.handles
 
 
 def _left_out_only(top: TopBlock, text: str) -> bool:
-    """Whether a person page holds nothing but its name, handles and Left out, its body only its
-    heading and why."""
     if top.kind != "person" or top.left_out is None:
         return False
     if set(top.fields) - {"kind", "name", "handles", "left_out", "updated"}:
@@ -394,7 +342,6 @@ def top_of(path: str, text: str | None) -> TopBlock | None:
 
 
 def _scalars(value: object) -> list[str]:
-    """Every text, number and date in a top block's `value`, one to a line."""
     if isinstance(value, Mapping):
         return [s for v in cast("Mapping[object, object]", value).values() for s in _scalars(v)]
     if isinstance(value, list):
@@ -402,16 +349,19 @@ def _scalars(value: object) -> list[str]:
     return [] if value is None else [str(value)]
 
 
-def left_out_record(handles: Sequence[str], left_out: Mapping[str, object]) -> str:
-    """The page that keeps someone Left out by `handles` alone (`only_left_out`): named by the
-    first, holding them and `left_out` ({by, source, why}), its body its heading and why."""
+def left_out_record(
+    handles: Sequence[str], left_out: Mapping[str, object], today: datetime.date
+) -> str:
+    """The page that keeps someone Left out by `handles` alone (`only_left_out`) written `today`:
+    named by the first, holding them and `left_out` ({by, source, why}), its body its heading and
+    why."""
     name = handles[0].strip()
     fields = {
         "kind": "person",
         "name": name,
         "handles": [handle.strip() for handle in handles],
         "left_out": dict(left_out),
-        "updated": datetime.date.today(),  # noqa: TID251 - written before the clock rule
+        "updated": today,
     }
     top = yaml.safe_dump(fields, sort_keys=False, allow_unicode=True)
     why = " ".join(str(left_out.get("why") or "").split())
@@ -427,9 +377,6 @@ def is_forgotten(database: sqlite3.Connection, handle: str) -> bool:
 def asked(
     database: sqlite3.Connection, marks: Sequence[int], users_word: str | None
 ) -> tuple[int, ...]:
-    """Of `marks` a write would bring back, those the user's word asks back: none without a word,
-    else those it names (`named_in`: the forgotten line, a handle, a name), so their word about
-    one thing brings back nothing else they said to forget."""
     named = set(named_in(database, users_word, ())) if users_word else set[int]()
     return tuple(mark_id for mark_id in marks if mark_id in named)
 
@@ -437,7 +384,8 @@ def asked(
 def unasked(
     database: sqlite3.Connection, marks: Sequence[int], users_word: str | None
 ) -> tuple[int, ...]:
-    """Of `marks`, those the user's word doesn't ask back (`asked`)."""
+    """Of `marks`, those the user's word doesn't name, so their word about one thing brings back
+    nothing else they said to forget."""
     taken = asked(database, marks, users_word)
     return tuple(mark_id for mark_id in marks if mark_id not in taken)
 
@@ -456,13 +404,11 @@ def name_of(database: sqlite3.Connection, marks: Sequence[int]) -> str:
 
 
 def lift(database: sqlite3.Connection, marks: Sequence[int]) -> None:
-    """The user brought these back."""
     with transaction(database):
         database.executemany("DELETE FROM rolodex_forgotten WHERE id = ?", [(m,) for m in marks])
 
 
 def forget_all(database: sqlite3.Connection) -> None:
-    """Forget everything: not even what the user said to forget is kept."""
     with transaction(database):
         database.execute("DELETE FROM rolodex_forgotten")
 

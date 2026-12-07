@@ -1,8 +1,5 @@
 """A schedule that watches the web for a topic asks Perplexity's monitor for that watch what it
-found that's new, before waking the model: the first run records what it found quietly, a run
-that found nothing new finishes quiet with no model call, and a new finding wakes the run with
-what came. Atlas drives each run itself, so the monitor is paused again after every run, however
-the run ended."""
+found that's new, before waking the model."""
 
 from typing import Any
 
@@ -36,7 +33,6 @@ SERIES_A = Finding(
 
 
 def _watching(rpc: Rpc, query: str = QUERY, routine_id: str | None = None) -> str:
-    """A schedule watching the web for `query`; its id."""
     return rpc.call(
         "routine.save",
         {

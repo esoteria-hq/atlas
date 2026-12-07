@@ -1,6 +1,6 @@
 // A researched figure (the financial engine's) read as a figure's line is designed (a receipt's; a
 // card shows the figure as its tag, a label; how it was worked out is under the card's Details,
-// FigureSource.tsx, R131): the amount, its book and what the money is for ("$14,000 Grow ·
+// FigureSource.tsx): the amount, its book and what the money is for ("$14,000 Grow ·
 // Contoso's Q1 expansion"), How? opening how it was worked out, where its numbers came from, what
 // it assumes, when it counts, how sure Atlas is and its history.
 // With no figure Atlas can stand behind, the line is Answer, grey and alone
@@ -12,14 +12,12 @@ import { BOOK, BookMark } from "../../components/book-mark";
 import { FinancialHistory } from "./FinancialHistory";
 import { FoldLayer } from "../../components/open-layer";
 
-/** Whether the researched figure is one a card can show: eligible, Grow or Save, with an amount. */
 export const hasFigure = (value: FinancialView): boolean =>
   value.eligible &&
   (value.category === "grow" || value.category === "save") &&
   value.amount_cents !== null &&
   !!value.currency;
 
-/** The researched figure as a card shows it: the amount, and its cadence when it recurs. */
 export const financialAmount = (value: FinancialView): string =>
   `${preciseMoney(value.amount_cents ?? 0, value.currency ?? "USD")}${
     value.cadence && value.cadence !== "once" ? `/${value.cadence}` : ""
@@ -51,7 +49,6 @@ export function FinancialLine({ value }: { value: FinancialView }) {
             {open ? "Hide" : "How?"}
           </button>
         )}
-        {/* Open, How? is a layer (R138): Escape folds it first, focus back on How?. */}
         {open && <FoldLayer onClose={() => setOpen(false)} back={how} />}
       </p>
       {open && <FinancialHow value={value} />}
@@ -80,8 +77,6 @@ export function FinancialHow({ value }: { value: FinancialView }) {
   );
 }
 
-/** What research assumes, read on: each sentence as it ends, a phrase with no stop of its own
- * followed by "; " (never "price.; No cost"). */
 const assumed = (assumptions: readonly string[]): string =>
   assumptions
     .map((each) => each.trim())
@@ -94,17 +89,13 @@ function Row({ label, words, children }: { label: string; words?: string; childr
   return (
     <>
       <dt className="text-ink-3">{label}</dt>
-      {/* A long word (a link, an address) wraps inside its box, never into the pane beside it. */}
       <dd className="m-0 min-w-0 text-ink-2 [overflow-wrap:anywhere]">{children ?? words}</dd>
     </>
   );
 }
 
-/** A card with no figure: Answer, grey and alone. A label, not a filled bar: live 2026-10-20 the
- * bar a figure sits in read as a box to type into when it held only "Answer". */
+/** Answer, grey and alone (docs/adr/2026-10-18-grow-and-save-show-only-beside-a-figure.md). */
 export function AnswerLine() {
-  // Plain words, no fill: in a filled box it read as a field to type in (ESO-101
-  // C3). The rule is unchanged: no dollar, Answer, and no dot (only Grow and Save wear one).
   return (
     <div className="text-meta">
       <p className="m-0 font-medium text-answer">Answer</p>

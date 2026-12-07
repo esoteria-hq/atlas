@@ -9,10 +9,8 @@ on:
   workflow_dispatch:
   workflow_call:
     outputs:
-      tests-1:
-        value: ${{ jobs.tests.outputs.tests-1 }}
-      tests-2:
-        value: ${{ jobs.tests.outputs.tests-2 }}
+      tests:
+        value: ${{ jobs.tests.outputs.tests }}
   pull_request:
     # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
@@ -48,22 +46,15 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Two shards on two Macs, dealt by each file's time (desktop/scripts/test.mjs), as the Linux
-  # desktop job splits them: one Mac took about 7.5 minutes in a release's build.
+  # One Mac, as windows-desktop runs one PC: about 7.5 minutes in a release's build, beside the
+  # merge queue's engine shards.
   tests:
     if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
-    name: tests (${{ matrix.shard }}/2)
     # The Mac the desktop release builds on.
     runs-on: macos-15
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
-    # Each shard sets only its own output, as cloud-computer.yml's service shards do.
     outputs:
-      tests-1: ${{ matrix.shard == 1 && steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
-      tests-2: ${{ matrix.shard == 2 && steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
+      tests: ${{ steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         id: source
@@ -71,6 +62,6 @@ jobs:
         with:
           node-version: 24
       - uses: ./.github/actions/desktop-packages
-      - run: bun run test --shard=${{ matrix.shard }}/2
+      - run: bun run test
         id: tested
         working-directory: desktop

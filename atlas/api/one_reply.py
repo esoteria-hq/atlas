@@ -1,10 +1,4 @@
-"""One reply card waits per conversation thread (`approvals.thread_replies`), across every run: once
-a step's reply cards stay for the user, the reply still waiting on each one's thread is withdrawn,
-saying it was replaced, unless that one is the user's (they changed it, or have it open in their
-editor: `thread_replies.theirs`), which then stays and the step's newer reply there is withdrawn
-instead. Every card of the step is decided before any is withdrawn, so a
-step is never left half done. The step's result tells the model which, and what else already waits
-about those threads and their people (`store.related_work`)."""
+"""One reply card waits per conversation thread, across every run."""
 
 import json
 from dataclasses import dataclass
@@ -23,10 +17,6 @@ from atlas.tools.registry import ToolContext, tool_error
 
 @dataclass(frozen=True)
 class _Decided:
-    """What becomes of one of the step's new reply cards: `theirs`, the user's replies on its
-    thread (changed, or open in their editor), which keep its place; else `older`, the replies it
-    replaces."""
-
     card: Card
     theirs: list[Card]
     older: list[Card]
@@ -68,7 +58,6 @@ def keep_one_reply(desk: ApprovalDesk, output: str, context: ToolContext) -> str
         )
     for each in decided:
         if not each.theirs and each.older:
-            # The newer card says what it changed from the one it replaced.
             card_redrafts.record(context.database, each.card.id, each.older[0].payload)
             desk.published(each.card)
     if decided and all(each.theirs for each in decided):
@@ -98,13 +87,10 @@ def keep_one_reply(desk: ApprovalDesk, output: str, context: ToolContext) -> str
     return json.dumps(said, ensure_ascii=False)
 
 
-# What the newer reply says once the user's own reply stays in its place.
 _THEIRS_STAYS = "Atlas kept your version of the reply on this thread instead."
 
 
 def _decide(context: ToolContext, desk: ApprovalDesk, card: Card, made: list[Card]) -> _Decided:
-    """Before anything is withdrawn: the waiting replies on `card`'s thread that the step didn't
-    make, split into the user's (changed, or open in their editor) and the rest."""
     besides = {each.id for each in made}
     older = [
         each
@@ -123,7 +109,6 @@ def _each_once(found: Any) -> list[Card]:
 
 
 def _also_waiting(context: ToolContext, kept: list[Card], *, besides: set[str]) -> JsonObject:
-    """What else waits about the threads and people the step's kept cards reach."""
     facts: JsonObject = {}
     for card in kept:
         found = related_work.about(

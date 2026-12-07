@@ -1,8 +1,5 @@
-// The Mac's own Contacts (`mac_contacts`), read through the Helper's Contacts framework commands
-// (FindContacts): people found by name, number or email, each number as the
-// card writes it (the engine reads one without its country in the user's region, not the Mac's);
-// names for the handles a text names; and whether macOS lets Atlas in, its prompt shown only when
-// the user switches Contacts on. Nothing is written.
+// The Mac's own Contacts (`mac_contacts`), read through the Helper's Contacts commands; nothing is
+// written.
 import type { ContactsFindResult, MacContact, MacContactPhone } from "../../contract/generated";
 import { type DeviceHandlers, DeviceRefused } from "../device/asks";
 import type { HelperRequest } from "../helper/client";

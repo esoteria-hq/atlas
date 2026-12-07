@@ -1,10 +1,4 @@
-"""Proof suite, routine schedules (.scratch/one-inbox/issues/04-proactivity-proof-suite.md):
-a schedule's next run is its time on the user's clock, or the zone the user named, across
-daylight saving (docs/adr/2026-10-12-the-reps-clock-follows-their-computer.md); a malformed one
-is refused. A scheduled routine runs at its time and not before, once per occurrence; a run
-later than its catch-up window (`max_delay_seconds`) is skipped and told on one "didn't run"
-card; a one-off keeps its moment and runs however late; a routine switched off, stopped or
-past its end runs nothing (docs/guides/engine/routines.md)."""
+"""Proof suite, routine schedules (docs/adr/2026-10-12-the-reps-clock-follows-their-computer.md)."""
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -39,18 +33,13 @@ def app_options(decision_model: FakeTypeSafe) -> dict[str, Any]:
     return {"observe_sources": True, "decider": decision_model, "run_briefs": False}
 
 
-# Schedules: where a saved routine's next run lands.
-
-
 @dataclass(frozen=True)
 class Schedule:
     id: str
     cron: str
-    # The user's saved zone (None: unknown, so UTC), and the zone the user named on the trigger.
     user: str | None
     named: str | None
     now: datetime
-    # The next run, as a wall-clock time in `zone`.
     zone: str
     at: tuple[int, ...]
     xfail: str = ""
@@ -164,7 +153,6 @@ SCHEDULES = [
         "Europe/Berlin",
         (2026, 10, 10, 9),
     ),
-    # Daylight saving: the run keeps its wall-clock time on the far side of the change.
     Schedule(
         "new-york-after-fall-back",
         "0 9 * * 0",
@@ -261,22 +249,16 @@ def test_a_malformed_schedule_is_refused_and_nothing_is_saved(trigger: Json, rpc
     )
 
 
-# Firing: whether a saved routine runs as the clock moves.
-
-
 @dataclass(frozen=True)
 class Firing:
     id: str
     trigger: Json
-    # The clock's moves, in order, each a UTC moment; the case checks after the last.
     moves: tuple[datetime, ...]
     runs: int
-    # Whether the routine's "didn't run" card is on Home after the moves (None: not checked).
     missed: bool | None = False
     user: str = "UTC"
     max_delay: int = 3600
     enabled: bool = True
-    # Done to the routine after it is saved, before the moves.
     then: Literal["", "stop", "switch_off", "delete"] = ""
     ends_at: datetime | None = None
     xfail: str = ""
@@ -407,8 +389,6 @@ def test_a_scheduled_routine_runs_at_its_time_and_not_before(
     for moment in row.moves:
         before = routine_runs()
         clock.now = moment
-        # Each move settles: the scheduler's tick has seen it (a due routine moves on) and any
-        # run it started has ended.
         until(lambda moment=moment: _ticked(rpc, saved["id"], moment))
         until(lambda: at_rest(rpc.call("task.list")["tasks"]))
         assert routine_runs() >= before
@@ -427,7 +407,6 @@ def test_a_scheduled_routine_runs_at_its_time_and_not_before(
 
 
 def _ticked(rpc: Rpc, routine_id: str, moment: datetime) -> bool:
-    """Whether the scheduler has seen `moment`: the routine is no longer due at or before it."""
     listed = [r for r in rpc.call("routine.list")["routines"] if r["id"] == routine_id]
     if not listed:
         return True

@@ -1,6 +1,6 @@
 // What a piece of work is worth, in its book (a receipt's, a routine's month; a card shows the
-// figure as its tag, a label; how it was worked out is under the card's Details, FigureSource.tsx,
-// R131): the dot, the figure, the book's word and what it rests on; "How?" opens the arithmetic and
+// figure as its tag, a label; how it was worked out is under the card's Details, FigureSource.tsx):
+// the dot, the figure, the book's word and what it rests on; "How?" opens the arithmetic and
 // where the numbers came from (show where and how each piece of work gets its dollars). The user's
 // own figure reads "You said".
 import { useRef, useState } from "react";
@@ -37,7 +37,6 @@ export function WorthLine({ worth }: { worth: Worth }) {
             {open ? "Hide" : "How?"}
           </button>
         )}
-        {/* Open, How? is a layer (R138): Escape folds it first, focus back on How?. */}
         {open && <FoldLayer onClose={() => setOpen(false)} back={how} />}
       </p>
       {open && <WorthHow worth={worth} />}

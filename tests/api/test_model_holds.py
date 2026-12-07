@@ -1,7 +1,5 @@
 """While Atlas's AI model can't be called for anyone (its key missing or refused, its account out
-of credit), work waits instead of failing: no stuck card or notice per run, one problem for the
-health line, and every held run goes on by itself once the model works again (live 2026-10-25:
-a missing key made a stuck card of each of ~1,450 runs)."""
+of credit), work waits instead of failing."""
 
 import json
 import time
@@ -28,13 +26,10 @@ type Json = dict[str, Any]
 
 @pytest.fixture
 def linear_clock(clock: MovableClock) -> MovableClock:
-    """The engine runs on the tests' movable clock, so a minute of it goes by at once: on the
-    wall clock, held work waited a real minute to try the model again."""
     return clock
 
 
 def held(rpc: Rpc, session: str | None = None) -> list[Json]:
-    """The tasks waiting for the model, once there are any."""
     deadline = time.monotonic() + HANG_GUARD
     while True:
         found = [
@@ -49,8 +44,6 @@ def held(rpc: Rpc, session: str | None = None) -> list[Json]:
 
 
 def kept_cause() -> str | None:
-    """Why the model can't be called in the server's words, kept beside the user's words for
-    Esoteria's Slack (`atlas.builder`)."""
     with closing(connect()) as database:
         found = model_holds.problem(database)
     return found.cause if found else None
@@ -64,7 +57,6 @@ def until(done: Any, what: str) -> None:
 
 
 def reported(rpc: Rpc) -> str | None:
-    """What the user's health line says (`model.health`)."""
     return rpc.call("model.health")["problem"]
 
 
@@ -73,7 +65,6 @@ def held_count(rpc: Rpc, count: int) -> None:
 
 
 def wake_up(browser: TestClient, clock: MovableClock, issue: str) -> None:
-    """A Linear issue changed: a Wake-up nobody asked for starts on it."""
     event = json.loads(body(when=clock.now.timestamp()))
     event["data"]["id"] = issue
     assert post(browser, json.dumps(event).encode(), delivery=issue).status_code == 200
@@ -105,7 +96,6 @@ def test_background_work_meeting_it_tells_the_user_only_once_the_model_failed_a_
         fake_openai.fail(402, message="Insufficient Balance")
         wake_up(browser, clock, issue)
         held_count(rpc, seen)
-        # Esoteria's Slack reads the cause from the first sighting; the user's line waits.
         assert "out of credit" in (kept_cause() or "")
         assert reported(rpc) is None, f"sighting {seen}, {seen * 20 - 20} s after the first"
         clock.now += timedelta(seconds=20)
@@ -164,7 +154,6 @@ def test_held_work_goes_on_by_itself_once_the_model_works_again(
     fake_openai.fail(402, message="Insufficient Balance")
     fake_openai.fail(402, message="Insufficient Balance")
     first, second = (rpc.call("session.create")["session_id"] for _ in range(2))
-    # Each reply says it is held, so the chat says it will answer later rather than that it failed.
     for session, words in ((first, "Research Acme"), (second, "Research Globex")):
         done = rpc.submit(session, words)[-1]["payload"]
         assert (done["status"], done["reason"], done["held"]) == ("error", "model_off", True)
@@ -223,8 +212,6 @@ def test_on_atlass_plan_without_its_key_work_waits_and_only_the_server_names_the
 
         assert done["status"] == "error"
         assert held(rpc, session)[0]["status"] == "waiting"
-        # The user reads plain words; which key is missing is the server's log's (developer,
-        # 2026-11-04: "these things shouldn't be shown to the user").
         problem = rpc.call("model.health")["problem"] or ""
         assert problem == (
             "Atlas's model isn't set up on its server yet. "
@@ -255,8 +242,6 @@ def test_a_refused_key_holds_the_work_in_plain_words_and_only_the_server_names_t
 
 
 def outcomes(task_id: str) -> list[str]:
-    """How each of the task's runs reads on the Admin's run line (`atlas trace list`), oldest
-    first."""
     with closing(connect()) as database:
         return [
             trace_view.came_to(run, run.ending or "running")
@@ -267,9 +252,6 @@ def outcomes(task_id: str) -> list[str]:
 def test_held_work_reads_still_waiting_only_until_it_goes_on(
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """Live 2026-11-27: an hour of DeepSeek out of credit left a run a minute per profile reading
-    "still waiting: model" (176 of them), though every held task went on once it was topped up.
-    Each minute's try is a run of its own, and its outcome was decided once, as it ended."""
     ambient(rpc, browser)
     for issue in ISSUES[:2]:
         fake_openai.fail(402, message="Insufficient Balance")

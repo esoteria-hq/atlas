@@ -35,7 +35,6 @@ def test_the_users_chat_and_compose_read_no_soul_and_fixed_safety_sections(
     rpc.events_until_complete()
     rpc.submit(rpc.call("session.create")["session_id"], "Help with my deal")
 
-    # Their v2 prompts read no SOUL.md; their safety sections are fixed.
     for prompt in (prompt_sent(request) for request in fake_openai.requests):
         assert CUSTOM not in prompt
         assert prompt.startswith("PRIORITY: refuse remotely objectionable")

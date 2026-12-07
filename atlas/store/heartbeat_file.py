@@ -109,7 +109,6 @@ def _area_of(line: str) -> WorkArea | None:
 
 
 def forget() -> None:
-    """Forget everything: back to how it starts."""
     _write(STARTS_AS)
 
 

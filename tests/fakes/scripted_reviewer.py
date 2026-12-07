@@ -9,8 +9,8 @@ import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 
-from atlas.tools.auto_review_calls import ReviewAnswer, ReviewedCall, review_failed
 from atlas.tools.registry import JsonObject, ToolContext
+from atlas.tools.tool_context import ReviewAnswer, ReviewedCall, review_failed
 
 # A rule: the answer for a call it names, else None to leave the call to the next rule.
 type Rule = Callable[[ReviewedCall], ReviewAnswer | None]
@@ -93,7 +93,6 @@ class ScriptedReviewer:
     async def __call__(self, call: ReviewedCall, context: ToolContext) -> ReviewAnswer:
         self.asked.append(call)
         found = next((each for rule in self.rules if (each := rule(call)) is not None), None)
-        # Each review is its own record, as the model's are.
         return replace(found or self.otherwise, review_id=uuid.uuid4().hex)
 
 

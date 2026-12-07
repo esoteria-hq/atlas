@@ -1,7 +1,4 @@
-"""File sources through their entry points: a file named in the file shape is pinned with what a
-card shows and fetched as it was pinned, for private work at once; a shape naming no file or
-several, and a message file of another session, are refused in the model's words; a card's files
-are weighed as far as their sizes are known before it, and fetched together after Send."""
+"""A file named in the file shape is pinned with what a card shows and fetched as it was pinned."""
 
 import hashlib
 from collections.abc import Iterator
@@ -25,7 +22,6 @@ NOTES = b"Acme renews in March."
 
 
 def sent_in(using: Using, session_id: str, name: str, content: bytes) -> str:
-    """A file the rep sent in `session_id`, wholly arrived."""
     database = using.database
     file = message_files.start(database, session_id, name, "text/plain", len(content), now=0)
     message_files.write(database, file.id, 0, content)
@@ -87,7 +83,7 @@ async def test_a_file_atlas_made_and_no_longer_keeps_is_gone(using: Using) -> No
 @pytest.mark.parametrize(
     "name, media_type",
     [
-        # The common table makes a .ts a video stream; Atlas reads it as TypeScript.
+        # Python's mimetypes table makes a .ts a video stream; Atlas reads it as TypeScript.
         ("app.ts", "text/plain"),
         ("deals.csv", "text/csv"),
         ("call.webm", "video/webm"),
@@ -113,7 +109,6 @@ async def test_a_file_over_the_most_is_refused_before_it_is_fetched(using: Using
 
 
 def test_pinned_files_over_a_cards_most_say_what_they_come_to_as_far_as_sizes_are_known() -> None:
-    # A Doc's PDF has no size until it is made, after Approve.
     entries: list[dict[str, Any]] = [{"size": 3 * MB}, {"size": None}, {"size": 2 * MB}]
 
     assert file_sources.total_over(entries, 4 * MB) == "5 MB"
@@ -121,7 +116,6 @@ def test_pinned_files_over_a_cards_most_say_what_they_come_to_as_far_as_sizes_ar
 
 
 async def pinned(using: Using, name: str, content: bytes) -> dict[str, Any]:
-    """A file the rep sent in chat-1, pinned as a card keeps it."""
     file_id = sent_in(using, "chat-1", name, content)
     return await file_sources.pin({"message_file_id": file_id}, Asking(using, "chat-1"))
 

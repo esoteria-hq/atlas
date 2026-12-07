@@ -9,7 +9,7 @@ on:
     # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     # No paths-ignore: the merge waits on `check`, so a PR CI skipped could never merge. A change
-    # only to notes runs python-static alone (scripts/ci_changes.py counts `.scratch/` as docs).
+    # only to notes runs python-static alone (scripts/ci_jobs.py counts `.scratch/` as docs).
 
 # A PR's newer push replaces its older run; a queued change runs to the end.
 concurrency:
@@ -468,8 +468,8 @@ jobs:
     permissions:
       contents: read
 
-  # The desktop's tests on Windows PCs, four shards of about 2 minutes beside the Linux jobs: free
-  # on GitHub's machines for a public repository.
+  # The desktop's tests on a Windows PC, about 6 minutes beside the Linux jobs: free on GitHub's
+  # machines for a public repository.
   windows-desktop:
     needs: changes
     if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.windows-desktop == 'true' }}
@@ -477,8 +477,8 @@ jobs:
     permissions:
       contents: read
 
-  # The desktop's tests on Macs, two shards of about 4 minutes beside the Linux jobs, so the
-  # desktop release, which runs no tests, builds a commit the Mac suite passed on.
+  # The desktop's tests on a Mac, about 7.5 minutes beside the Linux jobs, so the desktop release,
+  # which runs no tests, builds a commit the Mac suite passed on.
   mac-desktop:
     needs: changes
     if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.mac-desktop == 'true' }}
@@ -582,12 +582,8 @@ jobs:
               "mac-commands / box": $mac.box,
               "native-helpers / mac": $native.mac,
               "native-helpers / windows": $native.windows,
-              "windows-desktop / tests (1/4)": $windows_desktop["tests-1"],
-              "windows-desktop / tests (2/4)": $windows_desktop["tests-2"],
-              "windows-desktop / tests (3/4)": $windows_desktop["tests-3"],
-              "windows-desktop / tests (4/4)": $windows_desktop["tests-4"],
-              "mac-desktop / tests (1/2)": $mac_desktop["tests-1"],
-              "mac-desktop / tests (2/2)": $mac_desktop["tests-2"]
+              "windows-desktop / tests": $windows_desktop.tests,
+              "mac-desktop / tests": $mac_desktop.tests
             } | [to_entries[] | select($runs[.key | split(" / ")[0]] != "false") |
               select(.value != $sha) |
               "ci: \(.key) has no passing test result for \($sha)"] | join("\n")' <<< "$RESULTS")

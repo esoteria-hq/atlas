@@ -1,7 +1,5 @@
 """The calls Atlas makes beside a run (a chat's title, a summary, Auto Review, a side model's
-answer) on the user's Claude subscription: each is one Claude session with no tools, its words,
-JSON or answer tool's call returned as the call's reply and its usage kept at no cost; a call
-Claude can't make (a look at a picture) still needs an API key, and says so
+answer) on the user's Claude subscription
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md)."""
 
 import asyncio
@@ -75,7 +73,6 @@ def _until(condition: Callable[[], bool]) -> None:
 
 
 def _transport() -> OpenAITransport:
-    """The profile's transport with no key at all, as a Self-hosted Atlas on the plan has it."""
     return OpenAITransport(None, model=config.language_model().model, profile="dana")
 
 
@@ -95,7 +92,6 @@ def test_a_chat_gets_its_title_from_claude_with_no_tools_and_no_key(
     _until(lambda: _title_of(rpc, session) == TITLE)
     [title] = [call for call in fake_claude.calls if _titling(call)]
     assert "Who is Dana at Acme?" in title.prompt
-    # No tool of Claude Code's or Atlas's, none of the user's settings, no key of the engine's.
     options = title.options
     assert options.tools == [] and options.mcp_servers == {} and options.strict_mcp_config
     assert options.setting_sources == [] and options.env["ANTHROPIC_API_KEY"] == ""
@@ -124,6 +120,7 @@ def test_a_call_that_asks_for_json_gets_claudes_json(fake_claude: FakeClaude) ->
         100,
         output=OutputSchema("routine_about", schema),
         cache_scope="routine_about",
+        runs_own=False,
     )
 
     reply = _reply(request)
@@ -138,7 +135,7 @@ def test_a_call_that_asks_for_json_gets_claudes_json(fake_claude: FakeClaude) ->
 def test_claude_failing_a_call_fails_it_as_a_model_error(fake_claude: FakeClaude) -> None:
     fake_claude.answer(None)
     request = ModelRequest(
-        "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title"
+        "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title", runs_own=False
     )
 
     with pytest.raises(ModelError) as failed:
@@ -152,7 +149,7 @@ def test_a_call_on_claude_signed_out_is_the_users_to_fix_and_names_the_subscript
 ) -> None:
     fake_claude.signed_in = False
     request = ModelRequest(
-        "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title"
+        "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title", runs_own=False
     )
 
     with pytest.raises(ModelNotSetUp) as failed:
@@ -171,6 +168,7 @@ def test_a_look_at_a_picture_still_needs_an_api_key(fake_claude: FakeClaude) -> 
         200,
         picture=Picture("image/png", "iVBORw0KGgo="),
         cache_scope="vision",
+        runs_own=False,
     )
 
     with pytest.raises(ModelNotSetUp, match="this still needs an AI key"):
@@ -195,7 +193,6 @@ def test_choosing_the_plan_in_settings_sends_the_next_review_to_claude_with_no_r
     )
     rules = RuleSentences(allow_automatically=(), ask_first=())
     with closing(connect()) as database:
-        # As the engine makes it at start: no reviewer key, and the plan not yet chosen.
         reviewer = auto_review.reviewer(None, database)
         before = asyncio.run(auto_review.check(reviewer, action, excerpt, rules))
         model_keys.choose_subscription(database, "claude", now=time.time())
@@ -226,7 +223,6 @@ def test_an_action_auto_review_blocks_on_claude_becomes_its_card(
     [card] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
     assert (card["kind"], card["status"]) == ("auto_review.action", "pending")
     [review] = [call for call in fake_claude.calls if reviewing(call)]
-    # The answer tool's arguments, asked for as Claude Code's structured output.
     assert review.options.output_format is not None
     assert "blocked_effect" in json.dumps(review.options.output_format["schema"])
     assert "UpdateRoutine" in review.prompt

@@ -1,7 +1,7 @@
 """Forgetting in the Rolodex: what the user forgets goes from the pages and from every commit, so
-History holds no copy; Forget everything deletes the folder; Export gives it whole. Someone Left
-out stays Left out by their addresses alone, whatever is forgotten."""
+History holds no copy; Forget everything deletes the folder; Export gives it whole."""
 
+import datetime
 import os
 import subprocess
 import sys
@@ -17,6 +17,8 @@ from atlas.store.rolodex_forgotten import only_left_out
 from atlas.store.rolodex_history import history
 from atlas.store.rolodex_pages import Change, listed, page_for_handle, read, write
 from atlas.store.rolodex_people import LeftOut, left_out_pages
+
+TODAY = datetime.date(2026, 10, 23)
 
 TOM = """---
 kind: person
@@ -55,7 +57,9 @@ def test_a_forgotten_line_is_in_no_file_and_no_commit() -> None:
         why="reading",
     )
 
-    forget(lines=["told the user he is leaving Northwind"], pages=[], why="the user asked")
+    forget(
+        lines=["told the user he is leaving Northwind"], pages=[], why="the user asked", today=TODAY
+    )
 
     page = read("people/tom-reed.md")
     assert page is not None
@@ -72,7 +76,12 @@ def test_forgetting_a_page_takes_it_and_its_source_notes_out_of_every_commit() -
         why="reading",
     )
 
-    forget(lines=["tom@northwind.com", "Tom Reed"], pages=["people/tom-reed.md"], why="forget Tom")
+    forget(
+        lines=["tom@northwind.com", "Tom Reed"],
+        pages=["people/tom-reed.md"],
+        why="forget Tom",
+        today=TODAY,
+    )
 
     assert read("people/tom-reed.md") is None
     assert read("raw/2026/10/gm-7.md") is None
@@ -89,7 +98,7 @@ def test_export_is_the_folders_files_and_forget_everything_deletes_it() -> None:
     assert {"RULES.md", "index.md", "log.md"} <= set(exported)
     assert not any(".git" in path for path in exported)
 
-    assert forget_everything() == 0
+    assert forget_everything(TODAY) == 0
 
     assert not paths.rolodex_dir().exists()
     assert not paths.rolodex_index().exists()
@@ -114,7 +123,7 @@ def test_forget_everything_says_so_when_a_file_holding_forgotten_text_cant_be_de
     page = paths.rolodex_dir() / "people" / "tom-reed.md"
 
     with _undeletable(page), pytest.raises(PermissionError):
-        forget_everything()
+        forget_everything(TODAY)
 
 
 def test_forgetting_a_page_alone_takes_its_name_handles_and_notes_from_everywhere() -> None:
@@ -135,14 +144,14 @@ def test_forgetting_a_page_alone_takes_its_name_handles_and_notes_from_everywher
         why="reading about Tom Reed",
     )
 
-    forget(lines=[], pages=["people/tom-reed.md"], why="the user asked")
+    forget(lines=[], pages=["people/tom-reed.md"], why="the user asked", today=TODAY)
 
     everything = _everything_in_git()
     assert "Tom Reed" not in everything and "tom@northwind.com" not in everything
     assert "people/tom-reed" not in everything
     assert read("raw/2026/10/gm-7.md") is None
     company = read("companies/acme.md")
-    assert company is not None and company.top is not None  # still a valid page
+    assert company is not None and company.top is not None
     assert "Founded 2010." in company.text
     assert listed("company")[0].path == "companies/acme.md"
 
@@ -155,7 +164,7 @@ def test_forgetting_matches_whole_words_only() -> None:
     )
     write([Change("people/al.md", al), Change("companies/acme.md", acme)], by="atlas", why="r")
 
-    forget(lines=[], pages=["people/al.md"], why="the user asked")
+    forget(lines=[], pages=["people/al.md"], why="the user asked", today=TODAY)
 
     company = read("companies/acme.md")
     assert company is not None
@@ -183,7 +192,6 @@ def _left_out_pages() -> None:
 
 
 def _only_left_out(address: str) -> LeftOut:
-    """Who holds `address`, whose page must be only their addresses and Left out."""
     holder = page_for_handle(address)
     assert holder is not None
     page = read(holder)
@@ -196,7 +204,7 @@ def _only_left_out(address: str) -> LeftOut:
 def test_forgetting_someone_left_out_keeps_their_addresses_left_out_and_nothing_else() -> None:
     _left_out_pages()
 
-    kept = forget(lines=[], pages=["people/jane-roe.md"], why="forget her")
+    kept = forget(lines=[], pages=["people/jane-roe.md"], why="forget her", today=TODAY)
 
     assert kept == 1
     left = _only_left_out("jane@old.com")
@@ -205,7 +213,6 @@ def test_forgetting_someone_left_out_keeps_their_addresses_left_out_and_nothing_
     everything = _everything_in_git()
     assert "Jane Roe" not in everything and "Old Co" not in everything
     assert read("people/jane-roe.md") is None
-    # Someone else Left out stays as they were.
     still = read("people/sam-lee.md")
     assert still is not None and still.top is not None and still.top.left_out == "user"
 
@@ -213,15 +220,14 @@ def test_forgetting_someone_left_out_keeps_their_addresses_left_out_and_nothing_
 def test_forgetting_an_address_of_someone_left_out_keeps_that_address_left_out() -> None:
     _left_out_pages()
 
-    kept = forget(lines=["jane@old.com"], pages=[], why="forget her old address")
+    kept = forget(lines=["jane@old.com"], pages=[], why="forget her old address", today=TODAY)
 
     assert kept == 1
     assert _only_left_out("jane@old.com").handles == ("jane@old.com",)
     jane = read("people/jane-roe.md")
     assert jane is not None and jane.top is not None
     assert (jane.top.handles, jane.top.left_out) == (("jane@new.com",), "them")
-    # A name forgotten alone leaves the page Left out by its addresses.
-    assert forget(lines=["Jane Roe"], pages=[], why="forget the name") == 0
+    assert forget(lines=["Jane Roe"], pages=[], why="forget the name", today=TODAY) == 0
     assert page_for_handle("jane@new.com") == "people/jane-roe.md"
 
 
@@ -229,7 +235,7 @@ def test_forget_everything_keeps_only_who_is_left_out_by_their_addresses() -> No
     _left_out_pages()
     write([Change("people/tom-reed.md", TOM)], by="atlas", why="reading")
 
-    assert forget_everything() == 2
+    assert forget_everything(TODAY) == 2
 
     assert [page.path for page in listed()] == ["people/jane-old-com.md", "people/sam-x-com.md"]
     assert _only_left_out("jane@new.com").handles == ("jane@old.com", "jane@new.com")

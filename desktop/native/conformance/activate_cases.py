@@ -1,5 +1,5 @@
 """`activate`: only its refusals are asked, as a real one would take the front from whoever runs
-the conformance. Windows hasn't built it, so it answers `unknown_command`."""
+the conformance."""
 
 from collections.abc import Callable
 from typing import Any

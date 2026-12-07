@@ -1,7 +1,4 @@
-"""A file on the rep's Mac goes to an email, Slack, a text or an edit: CopyToCloudComputer takes it
-from the Mac its machineId names over the device line and uploads it onto the cloud computer,
-where Shell, Read and the attachment and document tools take it by path
-(.scratch/mac-files/issues/06-mac-files-go-elsewhere-and-get-edited.md)."""
+"""A file on the user's Mac goes to an email, Slack, a text or an edit."""
 
 import base64
 import hashlib

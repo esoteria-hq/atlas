@@ -17,10 +17,6 @@ if TYPE_CHECKING:
 
 
 def _take(connection: TaskConnection, task: tasks.Task, params: TaskAnswerParams) -> str:
-    """Claim the exact question, and return the answer as the model and the task's direction read
-    it: tied to the question it settles, as the blocking path records it, since mid-run it can
-    land many steps after the question. The work's cards stay: a refinement isn't a new direction
-    and independent work, a card waiting for a yes among it, carries on."""
     claimed = (
         chat_questions.consume(connection.database, task, params.question_id)
         if params.question_id

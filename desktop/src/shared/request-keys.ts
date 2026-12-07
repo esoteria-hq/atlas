@@ -1,6 +1,4 @@
-// The Client's request keys: one per user intent (a method and its params), made when the request
-// is first sent and kept until its answer comes, and for a while after an answer that was lost, so
-// a second press, a second window or a Try again sends the same key and the engine runs it once
+// The Client's request keys, one per user intent
 // (docs/adr/2026-11-09-one-request-key-per-user-intent.md).
 
 /** Where the keys are kept, as one string: the window's `localStorage` (`keptRequestKeys`),
@@ -11,7 +9,6 @@ export interface KeyStore {
   write(value: string): void;
 }
 
-/** The key one user intent's requests go under. */
 export class RequestKey {
   readonly kind = "request key";
   constructor(readonly value: string) {}
@@ -23,21 +20,20 @@ export class Intent {
   constructor(readonly name: string) {}
 }
 
-/** An intent and the key it goes under, as `keyFor` hands them out. */
 export interface Ticket {
   readonly intent: Intent;
   readonly key: RequestKey;
 }
 
-/** One request whose answer was lost, and the method it was. */
 export interface Lost extends Ticket {
   readonly method: string;
 }
 
-/** A key the Client holds for an intent: its method, until when, and whether its answer was lost. */
 interface Held {
   key: string;
   method: string;
+  /** When the intent was first pressed under this key. */
+  pressedAt: number;
   until: number;
   lost: boolean;
 }
@@ -46,7 +42,10 @@ interface Held {
  * much later is a new intent. */
 export const KEPT_MS = 10 * 60_000;
 
-/** The same params in any key order make the same intent. */
+/** How long after a start's first press the same press again is the same intent: a double press
+ * starts one thing, and pressing again later starts another. */
+export const ASKED_AGAIN_MS = 5_000;
+
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
   if (value === null || typeof value !== "object") return value;
@@ -78,6 +77,8 @@ const isHeld = (value: unknown): value is Held =>
   typeof value.key === "string" &&
   "method" in value &&
   typeof value.method === "string" &&
+  "pressedAt" in value &&
+  typeof value.pressedAt === "number" &&
   "until" in value &&
   typeof value.until === "number" &&
   "lost" in value &&
@@ -91,10 +92,8 @@ export class RequestKeys {
     private readonly now: () => number = Date.now,
   ) {}
 
-  /** The intent of `method` with `params` and its key: the one held for it, or a new one held
-   * from now. Another intent of the same method whose answer was lost is let go: the user moved
-   * on, so a switch turned on (answer lost), off, then on again turns on again rather than being
-   * answered as the first on was. */
+  /** The intent of `method` with `params` and its key: the one held for it, or a new one; another
+   * intent of the same method whose answer was lost is let go, as the user moved on. */
   keyFor(method: string, params: unknown): Ticket {
     const intent = `${method}:${digest(JSON.stringify(canonical(params)))}`;
     const held = Object.fromEntries(
@@ -102,21 +101,23 @@ export class RequestKeys {
         ([each, was]) => each === intent || !was.lost || was.method !== method,
       ),
     );
-    const key = held[intent]?.key ?? crypto.randomUUID();
-    const lost = held[intent]?.lost ?? false;
-    held[intent] = { key, method, until: this.now() + KEPT_MS, lost };
+    const was = held[intent];
+    const now = this.now();
+    const key = was?.key ?? crypto.randomUUID();
+    const pressedAt = was?.pressedAt ?? now;
+    held[intent] = { key, method, pressedAt, until: now + KEPT_MS, lost: was?.lost ?? false };
     this.write(held);
     return { intent: new Intent(intent), key: new RequestKey(key) };
   }
 
   /** The engine answered the request sent under the ticket's key: the intent pressed again is
-   * a new one, after `repeatMs` (the same press twice in that time is one
-   * intent). */
+   * a new one, `repeatMs` after its first press (pressed again in that time, it is the same
+   * intent, however often). */
   settled({ intent, key }: Ticket, repeatMs = 0): void {
     const held = this.read();
     const was = held[intent.name];
     if (was?.key !== key.value) return;
-    if (repeatMs > 0) held[intent.name] = { ...was, until: this.now() + repeatMs, lost: false };
+    if (repeatMs > 0) held[intent.name] = { ...was, until: was.pressedAt + repeatMs, lost: false };
     this.write(
       Object.fromEntries(
         Object.entries(held).filter(([each]) => each !== intent.name || repeatMs > 0),
@@ -156,14 +157,12 @@ export class RequestKeys {
     this.write(held);
   }
 
-  /** The requests whose answers were lost, to ask about. */
   lostKeys(): Lost[] {
     return Object.entries(this.read()).flatMap(([intent, { key, method, lost }]) =>
       lost ? [{ intent: new Intent(intent), key: new RequestKey(key), method }] : [],
     );
   }
 
-  /** Every key held, past ones dropped. */
   private read(): Record<string, Held> {
     let held: Record<string, Held> = this.memory;
     try {

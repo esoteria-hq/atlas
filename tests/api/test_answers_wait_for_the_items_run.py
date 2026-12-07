@@ -1,6 +1,5 @@
 """The user's Send on a card of Atlas's own work resumes that work only once no other run is at
-work on its Open item: pressed while a later Wake-up works the same item, the resumed run waits for
-it at pickup, then carries on after it (docs/adr/2026-11-15-one-run-per-open-item.md)."""
+work on its Open item (docs/adr/2026-11-15-one-run-per-open-item.md)."""
 
 import json
 import time
@@ -26,8 +25,6 @@ LATER = "The later change is read."
 
 
 def an_item_citing(account: str, issue: str) -> str:
-    """The pilot's Open item, citing the Linear issue `issue` (not the one the first change is
-    on), by id."""
     with closing(connect()) as database:
         return open_items.add(
             database,
@@ -49,7 +46,6 @@ def an_item_citing(account: str, issue: str) -> str:
 
 
 def resumed(request: Json) -> bool:
-    """A request of the work carrying on once the user's Send went."""
     return "comment-confirming" in json.dumps(request.get("input"))
 
 

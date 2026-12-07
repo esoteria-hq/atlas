@@ -1,5 +1,4 @@
-// What needs the user, outside Atlas's window (ESO-101): the Dock's badge, the menu bar's count and
-// list, an everyday card's yes and Not now from there (at once, no Undo), and its keys on a notification.
+// What needs the user, outside Atlas's window.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MenuItemConstructorOptions } from "electron";
 import { createNeeds, type NeedsPorts } from "../../src/main/needs";
@@ -57,7 +56,6 @@ const PAY: NeedsSummary["items"][number] = {
   title: "Buy the SaaStr ticket",
   cardId: "c-pay",
   contentRevision: 1,
-  // Money: a click in Atlas only.
   yesWord: null,
   open: { card: "c-pay" },
 };
@@ -67,7 +65,6 @@ function needsHere() {
     acts: [] as unknown[],
     opened: [] as unknown[],
   };
-  // No words beside the menu bar's icon: there is no port to put them there.
   const ports: NeedsPorts = {
     act: (act) => done.acts.push(act),
     openCard: (card) => done.opened.push({ card }),
@@ -90,7 +87,6 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("what needs the user, outside the window", () => {
   it("counts what holds Atlas up inside the menu, never beside the icon, and clears as the user acts", () => {
-    // The user, 2026-11-07: the menu bar shows Atlas's icon alone, no number beside it.
     const { needs: list } = needsHere();
     list.set({ ringing: [], quiet: [], count: 7, now: 3, items: [SLACK, PAY] });
     expect(labels(list.menu())[0]).toBe("7 things need you · 3 now");
@@ -110,7 +106,6 @@ describe("what needs the user, outside the window", () => {
       "separator",
     ]);
     expect(labels(submenu(rows[1]))).toEqual(["Open in Needs you", "separator", "Send", "Not now"]);
-    // A card that spends money only opens Atlas.
     expect(labels(submenu(rows[2]))).toEqual(["Open in Needs you"]);
     submenu(rows[2])[0]?.click?.({} as never, undefined, {} as never);
     expect(done.opened).toEqual([{ card: "c-pay" }]);

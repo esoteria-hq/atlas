@@ -1,7 +1,5 @@
-// Compose on this computer: its gesture and controller over the helper and capsule both keys
-// share, its own connection to the engine (which carries each press's timings, `../beats.ts`), the system shortcut that holds the key, Esc and Tab,
-// Atlas's own window, which a press over it hands the words to (atlas-window.ts), and on a
-// verify-atlas run the words said through its bridge call (../verify-run.ts).
+// Compose on this computer: its gesture and controller, its own connection to the engine, and
+// Atlas's own window, which a press over it hands the words to.
 import { currentNeeds } from "../needs";
 import type { ConnectionState, EngineClient } from "../../shared/engine-client";
 import { PLAN_WORDS, isPlanVerdict } from "../../shared/sign-in-verdict";
@@ -56,7 +54,6 @@ export function startCompose(shared: {
   capsule: CapsuleWindow;
   escape: KeyPort;
   tab: KeyPort;
-  /** ⌘J for the door (P47). */
   door?: KeyPort;
   pasteKey: PasteKey;
   dictate: Pick<DictateOnMic, "busy" | "cancel" | "recovering">;
@@ -66,14 +63,8 @@ export function startCompose(shared: {
 }): Compose {
   const client = composeConnection(readConnection);
   const beats = new Beats(client);
-  // An error the desktop logs reaches the Trace as a beat, its first 4,000 characters, never the
-  // whole log: one the main window logged under the chat open in it then, any other under none.
   beatErrors({ onError: onLoggedError }, beats.beat, chatOf);
-  // Compose's socket is main's own: its opening and dialling again feed the one connection state
-  // the tray and the window read, beside the window's chat socket, and a socket that won't stay
-  // open may be a refused sign-in, so it asks.
   shared.signIn.follow(client, readConnection);
-  // The server answering its check means Atlas is back: a dial waiting its turn goes now.
   const checkConnection = () => {
     if (client.state !== "open")
       void shared.signIn.check(readConnection()).then((verdict) => {
@@ -82,7 +73,6 @@ export function startCompose(shared: {
   };
   const firstCheck = setTimeout(checkConnection, 1_000);
   const checks = setInterval(checkConnection, 10_000);
-  // So does the network coming back.
   const online = watchOnline({
     isOnline: () => net.isOnline(),
     cameBack: () => client.reachable(),
@@ -125,8 +115,6 @@ export function startCompose(shared: {
     resetGesture: () => gesture.reset(),
     beadAtKeyDown: shared.beadAtKeyDown,
     teach: shared.teach,
-    // The look row's no-window case and its `Allow` (P18): the same pages Settings' This Mac
-    // rows open.
     accessibilityOn: async () => (await shared.helper.grants())?.accessibility === true,
     openSettings: (page) =>
       void shell.openExternal(
@@ -139,7 +127,6 @@ export function startCompose(shared: {
     beat: beats.beat,
     needsNow: currentNeeds,
   });
-  // Atlas's main window taking focus puts a waiting capsule card away (P-R199 a).
   app.on("browser-window-focus", (_event, win) => {
     if (win.webContents === mainWindowPage()) controller.atlasCameForward();
   });

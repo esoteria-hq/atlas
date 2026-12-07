@@ -1,7 +1,4 @@
-// The files on an email or Slack card: each a chip that opens beside the chat (a HEIC or TIFF as
-// the picture the engine draws of it), with ✕ while the card waits that takes it off this send. Send then sends the positions of the files still shown
-// as the card's edit (none when the rep took none off), a spoken yes waits for a press meanwhile,
-// and a decided card shows the files it went with and no ✕.
+// The files on an email or Slack card.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ApprovalCard, EmailDraft, SlackMessage } from "../../src/contract/generated";
@@ -208,7 +205,6 @@ describe("an email card's files", () => {
 
       const attached = within(card(scanned)).getByRole("list", { name: "Attached" });
       await user.click(within(attached).getByRole("button", { name: "Open scan.tif" }));
-      // Large in the middle of the window, never beside the chat.
       const viewer = await screen.findByRole("dialog", { name: "scan.tif" });
       const scan = await within(viewer).findByRole("img", { name: "scan.tif" });
       expect(screen.queryByRole("complementary", { name: "Preview" })).toBeNull();

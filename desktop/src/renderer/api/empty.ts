@@ -1,6 +1,4 @@
-// The nothing server (see source-map.ts): what a group reads where nothing backs it, so its page
-// shows its empty state and never invented people, and a change fails with the page saying
-// Atlas couldn't.
+// The nothing server (see source-map.ts): what a group reads where nothing backs it.
 import { dayKeyOf } from "../lib/time";
 import type { Reads } from "./source-map";
 

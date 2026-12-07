@@ -30,8 +30,6 @@ PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentatio
 def test_a_template_looked_at_is_never_a_file_another_chat_finds(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Inspected, the user's template was published as a file Atlas made, which SearchPublishedFiles
-    # and CheckDocument then read from any other chat (seen live).
     template = (TEMPLATES / "dark.pptx").read_bytes()
     first = rpc.call("session.create")["session_id"]
     sent = upload(rpc, first, "brand-template.pptx", template, PPTX, chunk=1 << 16)
@@ -64,8 +62,6 @@ def _master(content: bytes) -> bytes:
 def test_a_deck_saved_before_decks_kept_their_start_rebuilds_on_its_own_look(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # A deck saved before its start file was kept, with the font size every file kept then:
-    # an edit rebuilt it on the blank deck, or refused the font size a deck can't take.
     def read(result: dict[str, Any]) -> bytes:
         return base64.b64decode(rpc.call("artifact.read", {"id": result["file"]["id"]})["data"])
 
@@ -110,8 +106,6 @@ def test_a_deck_saved_before_decks_kept_their_start_rebuilds_on_its_own_look(
 def test_a_check_question_never_replaces_a_decks_own_checks(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # A question about slide 2 failed slides 1 and 3 and was saved as the deck's checks, so the
-    # correct deck went to the user marked Unfinished (PR #262's third run).
     def asked_a_question(body: Json) -> bool:
         return is_vision_call(body) and "Is slide 2" in json.dumps(body)
 
@@ -154,8 +148,6 @@ def test_a_check_question_never_replaces_a_decks_own_checks(
 def test_a_deck_with_placeholder_text_left_is_unfinished_though_its_look_passed(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # PR #276's real-app run: the last slide kept "[quantities]" placeholders, its look passed it,
-    # and the deck went out as finished.
     deck = {
         "name": "order.pptx",
         "slides": [

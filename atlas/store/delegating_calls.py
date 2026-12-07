@@ -1,5 +1,5 @@
 """The Task call that started a Subagent, from its delegation key: its parent's task id and the
-call's id (`harness.delegation.Delegations._start`)."""
+call's id."""
 
 import sqlite3
 

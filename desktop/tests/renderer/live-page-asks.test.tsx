@@ -1,6 +1,4 @@
-// The ask box on a Rolodex page and on a document, as a packaged build wires it: each asks the
-// engine about that page (page.ask) and opens with what was asked there before (page.history).
-// Asks on list pages stay hidden until the engine answers about them.
+// The ask box on a Rolodex page and on a document, as a packaged build wires it.
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -75,6 +73,31 @@ it("asks the engine on a Rolodex page, and keeps what was asked there", async ()
   expect(engine.requests.filter((r) => r.method === "page.ask")).toHaveLength(1);
 });
 
+it("opens again with only what Atlas kept: an ask whose task failed is gone the next time", async () => {
+  const engine = engineWithDana();
+  const keeps = engine.handlers["page.ask"];
+  engine.handlers["page.ask"] = (params, exchange) =>
+    params.text === "Send her the deck"
+      ? exchange.answer({
+          text: "Task failed: Atlas couldn't reach Gmail.",
+          status: "complete",
+          session_id: engine.pageAsks.sessionOf(params.page),
+        })
+      : keeps(params, exchange);
+  const { user } = await openDana(engine);
+
+  const box = await screen.findByRole("textbox", { name: BOX });
+  await user.type(box, "Send her the deck{Enter}");
+  await within(answers()).findByText("Task failed: Atlas couldn't reach Gmail.");
+  await user.type(box, "What did we agree last time?{Enter}");
+  await within(answers()).findByText("Dana asked for the renewal terms in writing.");
+
+  await railTo(user, "Home");
+  await openDanaAgain(user);
+  expect(await within(answers()).findByText("What did we agree last time?")).toBeInTheDocument();
+  expect(within(answers()).queryByText("Send her the deck")).toBeNull();
+});
+
 it("asks the engine about a document at its foot, by the document's id", async () => {
   const engine = new FakeEngine();
   engine.pageAsks.reply = "Call Acme first, before noon.";
@@ -107,14 +130,12 @@ it("asks the engine about a document at its foot, by the document's id", async (
   expect(engine.requests.find((r) => r.method === "page.history")?.params).toEqual({
     page: { kind: "document", id: "morning-doc" },
   });
-  // What Atlas suggests there is asked by the document's id too.
   expect(engine.pageAsks.suggested.find((page) => page.kind === "document")?.subject).toEqual({
     kind: "document",
     id: "morning-doc",
   });
 });
 
-// No card shows the routine there (the user, 2026-11-06): Atlas's answer confirms it.
 it("a routine Atlas saves answering a typed question is confirmed in its answer, with no card", async () => {
   const engine = engineWithDana();
   engine.pageAsks.reply = "Saved: I'll check in with Dana every Monday at 9.";

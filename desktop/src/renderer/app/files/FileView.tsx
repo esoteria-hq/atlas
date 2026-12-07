@@ -1,11 +1,4 @@
-// A file Atlas made, open beside the Trail's list (old Atlas apps/desktop/src/renderer/views/atlas/
-// TrailPaper.tsx `FileView`): what it is and who it was for, when it was made and its size, its
-// preview, and its keys (FileKeys.tsx). A PDF shows its pages; a workbook its sheet grid; another
-// Office file, or a workbook the engine can't read, the view-only PDF Atlas makes of it (with no
-// PDF copy, a sent workbook's words); a web page runs sealed; a text file its words; a recording
-// plays. A Drive file's grid or pages are the file as it is now in the rep's Drive, and say in one
-// line when they are the version Atlas made instead. A preview that can't be drawn says so, with
-// Retry.
+// A file Atlas made, open beside the Trail's list: what it is, its preview and its keys.
 import { useQueryClient } from "@tanstack/react-query";
 import { lazy, type ReactNode, Suspense, useEffect, useId, useState } from "react";
 import type { DriveState } from "../../../contract/generated";
@@ -14,6 +7,7 @@ import { Icon } from "../../components/icon";
 import { Skeleton } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { whenOf } from "../../lib/time";
+import { useMinute } from "../../lib/use-now";
 import { CanvasFrame } from "./CanvasFrame";
 import { DocPane } from "./DocPane";
 import { FileKeys } from "./FileKeys";
@@ -30,6 +24,7 @@ const PdfPages = lazy(() => import("./PdfPages"));
 export function FileView({ id, onClose }: { id: string; onClose: () => void }) {
   const titleId = useId();
   const file = useFile(id);
+  const now = useMinute();
   const open = file.data;
   if (file.isError) {
     return (
@@ -61,14 +56,12 @@ export function FileView({ id, onClose }: { id: string; onClose: () => void }) {
       </Card>
     );
   }
-  const made = whenOf(new Date(open.at));
+  const made = whenOf(new Date(open.at), now);
   const when = [made.charAt(0).toUpperCase() + made.slice(1), open.bytes && sizeOf(open.bytes)]
     .filter(Boolean)
     .join(" · ");
   return (
     <Card titleId={titleId} label={fileHead(open)} title={open.name} when={when} onClose={onClose}>
-      {/* Its keys under its name, in view before the preview (round 8 sweep: they sat below the
-          fold under a long PDF). */}
       <FileKeys file={open} />
       <FileBody file={open} />
       {open.verification && (
@@ -126,8 +119,6 @@ function Card({
   );
 }
 
-/** A file's preview by its kind, as the Trail and the side pane draw it. */
-/** `zoom`: a PDF's or Office file's pages offer zoom keys (the chat's preview pane leaves them out). */
 export function FileBody({ file, zoom = true }: { file: OpenFile; zoom?: boolean }) {
   if (file.kind === "image" || file.kind === "video" || file.kind === "audio")
     return <MediaPreview file={file} />;
@@ -154,8 +145,6 @@ export function FileBody({ file, zoom = true }: { file: OpenFile; zoom?: boolean
 
 const isWorkbook = (name: string) => /\.xlsx?$/i.test(name);
 
-/** A workbook's sheet grid; if the engine can't read its sheets, its PDF pages instead, or its
- * words when Atlas has no PDF copy of it (`noPdfCopy`). */
 function WorkbookPreview({ file }: { file: OpenFile }) {
   const sheets = useFileSheets(file.id);
   if (sheets.isPending) {
@@ -181,9 +170,6 @@ function WorkbookPreview({ file }: { file: OpenFile }) {
   );
 }
 
-/** The one line a Drive file's preview shows when it is the version Atlas made, not the file as
- * it is now: the Drive couldn't be read, or the rep removed the file from it, which the file's
- * card learns by reading its files again. */
 function DriveLine({ file, state }: { file: OpenFile; state?: DriveState | null }) {
   const client = useQueryClient();
   useEffect(() => {
@@ -204,7 +190,6 @@ function DriveLine({ file, state }: { file: OpenFile; state?: DriveState | null 
 
 function PdfPreview({ file, zoom = true }: { file: OpenFile; zoom?: boolean }) {
   const pdf = useFilePdf(file.id);
-  // pdf.js refusing the bytes is a failure to show, as much as a read that failed.
   const [refused, setRefused] = useState(false);
   const onFailed = () => setRefused(true);
   const retry = () => {
@@ -212,11 +197,9 @@ function PdfPreview({ file, zoom = true }: { file: OpenFile; zoom?: boolean }) {
     void pdf.refetch();
   };
 
-  // A read again of pages already drawn (a Drive file's removal noticed) keeps them in view.
   if (pdf.isFetching && !(pdf.data && !refused))
     return <PreviewWaiting office={file.kind === "office"} />;
   if (pdf.isError || refused || !pdf.data) {
-    // An Office file Atlas kept shows its words instead, with one calm line saying why.
     const words = file.kind === "office" && file.retained;
     const drawn = isDeck(file.name) ? "these slides" : "these pages";
     return (

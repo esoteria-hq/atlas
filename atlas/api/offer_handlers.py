@@ -1,5 +1,4 @@
-"""Find a time's offer and a meeting's link email: JSON-RPC handlers. Each answers with the card it
-drafted, then every client hears of it as approval.request, as of a card a chat proposed."""
+"""Find a time's offer and a meeting's link email: JSON-RPC handlers."""
 
 from __future__ import annotations
 

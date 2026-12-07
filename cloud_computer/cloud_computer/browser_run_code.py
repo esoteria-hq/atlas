@@ -1,19 +1,6 @@
 """browser_run_code, a computerUse tool: one async Playwright function on the task's page,
-run by `run_code/worker.mjs` in a Node process of its own, through an allow-list.
-
-The worker connects to the task's Chrome, finds the page in front by its target, and gives the
-script only proxies made inside its vm context. Each input it makes is checked here as the step
-tools check theirs: a click, Enter or Space that would press a control reading as a send, pay,
-buy, book or delete (`PRESSES`, `pressed_send`) is refused (policy_denied), and the Subagent
-presses that one with ClickElement, where its card is; typing into a credential field is refused
-in the worker (`SENSITIVE_ELEMENT`, `FOCUSED`). Node's permission model keeps the process from
-other processes and workers. It reads its own folder and Playwright's platform metadata, and writes
-only to a temporary folder.
-A call runs at most 30 seconds and returns at most 256 KB. Take over stops it: its typing and
-presses ask first whether the user took over, and a worker still going a moment after the user
-did is ended.
-docs/adr/2026-11-02-browser-scripts-run-through-an-allow-list.md
-"""
+run by `run_code/worker.mjs` in a Node process of its own, through an allow-list
+(docs/adr/2026-11-02-browser-scripts-run-through-an-allow-list.md)."""
 
 import asyncio
 import contextlib
@@ -36,21 +23,20 @@ from cloud_computer.browser_pixels import AT_POINT
 from cloud_computer.browser_startup import ReadySession
 from cloud_computer.contracts import Page, RunCodeAnswer
 from cloud_computer.credentials import FOCUSED, SENSITIVE_ELEMENT
+from cloud_computer.human_input import CHECK_EVERY, KeyPace
 from cloud_computer.parking import PRESSES, pressed_key, pressed_send, typed_key
 
 logger = logging.getLogger(__name__)
 WORKER = Path(__file__).resolve().parent.parent / "run_code"
 SECONDS = 30
 MOST_BYTES = 256 * 1024
-# The worker's own deadline is SECONDS; this one is for a worker that can't keep it, and the most
-# a script adds to its step's budget (`Browser.run_code`).
-LONGEST = SECONDS + 5
+STDIO_BYTES = 64 * 1024
+_LINE_BYTES = 2 * MOST_BYTES
+WORKER_KILLED_AFTER_SECONDS = SECONDS + 5
 _SEND = (
     "{doing} would press {label}, which sends or changes something for someone else: stop the "
     "script before it and press that one with ClickElement, so it goes through its card."
 )
-# How often the service sees whether the user took over, and how long a worker then has to stop
-# by itself (its typing stops at its next check) before it is ended.
 _WATCH_EVERY = 0.1
 _STOPS_WITHIN = 1.0
 _TOOK_OVER = (
@@ -82,12 +68,9 @@ async def run_on(
     after: Callable[[], Awaitable[None]],
     ours: Callable[[], bool],
 ) -> None:
-    """Run `code` on the page in front of `session`, adding what it came to to `ran`, then `after`
-    (downloads to the task's own folder again: the worker's Playwright moves them). A filled
-    sign-in or payment field on the page refuses it before it starts, as it refuses a picture;
-    one Atlas filled from the Vault too, since a script's reads (ariaSnapshot) print values.
-    RepTookOver, in the worker's words (how much typing went in), once `ours` says the user took
-    over."""
+    """Run `code` on the page in front of `session`, adding what it came to to `ran`, then `after`.
+    A filled sign-in or payment field refuses it before it starts; RepTookOver once `ours` says
+    the user took over."""
     await check_capture(session, give_up_after)
     target = session.agent_focus_target_id
     if session.cdp_url is None or target is None:
@@ -125,6 +108,8 @@ async def run_code(cdp_url: str, target: str, code: str, ours: Callable[[], bool
         "focused": FOCUSED,
         "at_point": AT_POINT,
         "holds_focus": HOLDS_FOCUS,
+        "pace": _pace(KeyPace()),
+        "stdio_bytes": STDIO_BYTES,
     }
     process = await asyncio.create_subprocess_exec(
         node,
@@ -140,10 +125,10 @@ async def run_code(cdp_url: str, target: str, code: str, ours: Callable[[], bool
         stderr=asyncio.subprocess.PIPE,
         cwd=scratch,
         env={"PATH": os.environ.get("PATH", ""), "HOME": scratch, "TMPDIR": scratch},
-        limit=2 * MOST_BYTES,
+        limit=_LINE_BYTES,
     )
     try:
-        async with asyncio.timeout(LONGEST):
+        async with asyncio.timeout(WORKER_KILLED_AFTER_SECONDS):
             return await _until_taken_over(_converse(process, call, ours), ours)
     except _TooLong:
         return Ran(
@@ -171,8 +156,6 @@ async def run_code(cdp_url: str, target: str, code: str, ours: Callable[[], bool
 async def _until_taken_over(
     conversing: Coroutine[None, None, Ran], ours: Callable[[], bool]
 ) -> Ran:
-    """What the worker came to; once the user took over, what it came to by stopping itself
-    within `_STOPS_WITHIN` seconds, or else that it was ended (the caller kills it)."""
     talk = asyncio.ensure_future(conversing)
     try:
         while not talk.done() and ours():
@@ -191,7 +174,6 @@ async def _until_taken_over(
 async def _converse(
     process: asyncio.subprocess.Process, call: dict[str, object], ours: Callable[[], bool]
 ) -> Ran:
-    """Hand the worker its call, answer its questions, and read its one answer."""
     assert process.stdin is not None and process.stdout is not None
     process.stdin.write((json.dumps(call) + "\n").encode())
     await process.stdin.drain()
@@ -210,8 +192,17 @@ async def _converse(
     )
 
 
-class _TooLong(Exception):
-    """The worker wrote a line longer than the service reads."""
+def _pace(pace: KeyPace) -> dict[str, object]:
+    """How the worker types, in its milliseconds: as `human_input.type_text` does."""
+    return {
+        "hold": [round(each * 1000) for each in pace.hold],
+        "gap": [round(each * 1000) for each in pace.gap],
+        "budget": round(pace.budget * 1000),
+        "check_every": CHECK_EVERY,
+    }
+
+
+class _TooLong(Exception): ...
 
 
 async def _line(stdout: asyncio.StreamReader) -> bytes:
@@ -222,7 +213,6 @@ async def _line(stdout: asyncio.StreamReader) -> bytes:
 
 
 def _answered(question: dict[str, str], ours: Callable[[], bool]) -> dict[str, object]:
-    """The worker's question answered with the step tools' own checks."""
     match question["ask"]:
         case "still":
             return {"took_over": not ours()}
@@ -253,8 +243,7 @@ def _platform_reads() -> tuple[str, ...]:
 
 @functools.cache
 def _network(node: str) -> tuple[str, ...]:
-    """The flag that lets the worker reach Chrome's DevTools: Node 25 closes the network under the
-    permission model unless it is given; Node 24, the cloud computer's, has no such flag."""
+    """Node 25 closes the network under the permission model unless allowed; Node 24 has no flag."""
     said = subprocess.run([node, "--version"], capture_output=True, text=True, check=False).stdout
     major = said.strip().lstrip("v").split(".", 1)[0]
     return ("--allow-net",) if major.isdigit() and int(major) >= 25 else ()

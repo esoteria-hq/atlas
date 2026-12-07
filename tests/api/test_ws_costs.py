@@ -1,6 +1,7 @@
 """Paid work records costs without dollar caps and infrastructure allocations are counted once."""
 
 from collections.abc import Callable
+from datetime import timedelta
 
 import pytest
 
@@ -9,6 +10,7 @@ from atlas.api import task_recovery
 from atlas.integrations.machine_broker import ComputerUsage
 from tests.api.rpc import Json, Rpc
 from tests.api.tool_runs import browse, in_computer_use
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.fake_tavily import FakeTavily
@@ -44,7 +46,6 @@ def test_expensive_runtime_is_tracked_without_blocking_the_machine(
     session = browse(
         fake_openai, rpc, "Research Acme", ToolCall("OpenUrl", {"url": "https://acme.com"})
     )
-    # The chat's own task holds the browser its computerUse Subagent drove, and its reservation.
     task = rpc.call("task.list", {"session_id": session})["tasks"][0]
     assert task["status"] == "completed"
     assert fake_cloud_computer.broker.wakes > 0
@@ -80,7 +81,7 @@ def test_sleeping_computer_releases_unused_runtime_reservations(
     fake_openai: FakeOpenAI,
     fake_cloud_computer: FakeCloudComputer,
     rpc: Rpc,
-    monkeypatch: pytest.MonkeyPatch,
+    clock: MovableClock,
 ) -> None:
     import time
 
@@ -93,8 +94,7 @@ def test_sleeping_computer_releases_unused_runtime_reservations(
     )
     task = rpc.call("task.list", {"session_id": session})["tasks"][0]
     assert rpc.call("cost.read", {"task_id": task["id"]})["reserved_or_uncertain_usd"] > 0
-    real_time = time.time
-    monkeypatch.setattr(time, "time", lambda: real_time() + 1300)
+    clock.now += timedelta(seconds=1300)
     costs = rpc.call("cost.read", {"task_id": task["id"]})
     deadline = time.monotonic() + HANG_GUARD
     while time.monotonic() < deadline:
@@ -141,9 +141,6 @@ def test_the_months_hours_used_settle_the_window_they_drop_at_what_was_used(
 
 
 class _Browsing:
-    """A chat that handed browsing to a computerUse Subagent in the background, which holds the
-    chat task's computer window; the Subagent's model call after its first step is held."""
-
     def __init__(self, fake_openai: FakeOpenAI, rpc: Rpc, held: ToolCall | str) -> None:
         from tests.api.cloud_computers import name_cloud_computer
         from tests.fakes.fake_openai import Hold
@@ -192,13 +189,10 @@ def test_running_work_idle_on_the_computer_past_its_window_carries_on(
     fake_openai: FakeOpenAI,
     fake_cloud_computer: FakeCloudComputer,
     rpc: Rpc,
-    monkeypatch: pytest.MonkeyPatch,
+    clock: MovableClock,
 ) -> None:
-    import time
-
     browsing = _Browsing(fake_openai, rpc, "Status: done. Acme is verified.")
-    real_time = time.time
-    monkeypatch.setattr(time, "time", lambda: real_time() + 1300)
+    clock.now += timedelta(seconds=1300)
     _upkeep_passes()
     parent, subagent = browsing.tasks()
     assert subagent["status"] == "running"

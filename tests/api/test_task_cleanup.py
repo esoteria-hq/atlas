@@ -1,10 +1,6 @@
 """Owed cloud Stops and the cleanups of deleted tasks share one wait for the cloud computer to
 wake instead of knocking on a stopped machine every time, so a Forget everything never waits on a
-switched-off machine. Any word that it is ready lets them go on the next pass: the owed Stops,
-then the cleanups, each 8 at a time for as long as the pass's budget lasts on its own clock, and
-only 8 cleanups on a delete of the user's own. None is tried forever: each Stop counts as use on
-the machine and keeps it awake, so one it refuses is given up at once and one that keeps failing
-otherwise after five tries, waiting longer between each."""
+switched-off machine."""
 
 import asyncio
 import sqlite3
@@ -16,7 +12,13 @@ import pytest
 
 from atlas import config
 from atlas.api.live_sessions import LiveSessions
-from atlas.api.task_cleanup import Budget, forget_session, retry_cleanup, retry_revocations
+from atlas.api.task_cleanup import (
+    AT_ONCE,
+    Budget,
+    forget_session,
+    retry_cleanup,
+    retry_revocations,
+)
 from atlas.api.task_recovery import TaskRecovery
 from atlas.connections.reach import Using
 from atlas.harness.agent import Agent
@@ -39,7 +41,6 @@ def _still() -> datetime:
     return datetime.fromtimestamp(1000, UTC)
 
 
-# A pass on a clock that doesn't move, whose budget is never spent: every owed Stop due goes.
 PASS = Budget(_still)
 
 
@@ -92,7 +93,6 @@ async def test_owed_stops_wait_for_a_wake_then_all_go_out_in_one_pass() -> None:
         waker=FakeMachineBroker(),
     )
     try:
-        # Asleep far longer than five tries' worth of waits: waiting for a wake is not a try.
         for now in range(100, 1000, 60):
             await retry_revocations(database, computer, now=now, budget=PASS)
         assert knocks == 1
@@ -235,9 +235,6 @@ async def test_without_a_broker_deletes_keep_being_tried(
 
 
 class _Machine:
-    """A cloud computer the broker wakes, which never answers while `asleep`; with
-    `wakes_while_connecting`, a step's wake reaches ready before the next knock fails."""
-
     def __init__(self) -> None:
         self.asleep = True
         self.wakes_while_connecting = False
@@ -440,7 +437,6 @@ async def test_a_stop_that_keeps_failing_waits_longer_each_time_then_is_given_up
     computer, stops = _answering(answer)
     tried_at: list[float] = []
     try:
-        # A pass every second for five minutes: tries come 5, 10, 20 and 40 s apart.
         for now in range(100, 400):
             before = len(stops)
             await retry_revocations(database, computer, now=now, budget=PASS)
@@ -471,7 +467,6 @@ async def test_a_stop_that_gets_through_after_failing_leaves_nothing_owed() -> N
 
 
 def _owe_cleanups(database: sqlite3.Connection, count: int) -> None:
-    """`count` cleanups owed for tasks deleted while the machine slept, as a reset leaves them."""
     with db.transaction(database):
         database.executemany(
             "INSERT INTO task_cleanup(task_id,session_id,trigger,epoch) VALUES(?,?,?,?)",
@@ -479,16 +474,19 @@ def _owe_cleanups(database: sqlite3.Connection, count: int) -> None:
         )
 
 
-class _Awake:
-    """A woken cloud computer counting the cleanups and Stops it answered and how many were in
-    flight at once. Each answer moves the engine's `clock` on by `each`, as answering takes."""
+_A_LANE_MORE_JOINS_WITHIN = 50
+"""Turns of the event loop the first eight sends wait together before they go on: a ninth lane,
+started with the rest, reaches its send within them."""
 
+
+class _Awake:
     def __init__(self, clock: MovableClock, each: timedelta) -> None:
         self.clock, self.each = clock, each
         self.deletes = 0
         self.stops = 0
         self.in_flight = 0
         self.most_at_once = 0
+        self.all_in = asyncio.Event()
         self.computer = CloudComputer(
             "http://cloud.test",
             "test-key",
@@ -501,9 +499,12 @@ class _Awake:
             return httpx.Response(200, json={})
         self.in_flight += 1
         self.most_at_once = max(self.most_at_once, self.in_flight)
+        if self.in_flight == AT_ONCE:
+            for _ in range(_A_LANE_MORE_JOINS_WITHIN):
+                await asyncio.sleep(0)
+            self.all_in.set()
         try:
-            # A moment on the event loop, so the sends in flight overlap as on the network.
-            await asyncio.sleep(0.001)
+            await asyncio.wait_for(self.all_in.wait(), HANG_GUARD)
         finally:
             self.in_flight -= 1
         self.clock.now += self.each
@@ -546,12 +547,10 @@ async def test_an_upkeep_pass_stops_sending_cleanups_once_its_budget_is_spent_on
     engine: tuple[sqlite3.Connection, Agent, LiveSessions, Using],
 ) -> None:
     _owe_cleanups(engine[0], 1000)
-    # Each answer half a second on the upkeep's clock: ten answers spend the pass's five seconds.
     machine = _Awake(_at_1000(), timedelta(seconds=0.5))
     try:
         await _upkeep(engine, machine)
         assert machine.most_at_once == 8
-        # The answers that spend it, and at most the seven still in flight then, past it.
         assert 8 < machine.deletes <= 10 + 7
         assert len(_queued_cleanups(engine[0])) == 1000 - machine.deletes
     finally:
@@ -582,7 +581,6 @@ async def test_an_upkeep_pass_sends_a_resets_owed_stops_eight_at_a_time_within_i
             "INSERT INTO task_revocations(task_id,epoch,session_id,trigger) VALUES(?,?,?,?)",
             [(f"gone-{number}", 1, f"chat-gone-{number}", "chat") for number in range(1000)],
         )
-    # One at a time, a thousand Stops answering in half a second each would hold the pass 500 s.
     machine = _Awake(_at_1000(), timedelta(seconds=0.5))
     try:
         await _upkeep(engine, machine)
@@ -594,9 +592,6 @@ async def test_an_upkeep_pass_sends_a_resets_owed_stops_eight_at_a_time_within_i
 
 
 class _Locked(_Awake):
-    """A woken cloud computer whose answer to one cleanup comes as the engine's database is held
-    by another writer, so recording it fails."""
-
     async def respond(self, request: httpx.Request) -> httpx.Response:
         if request.url.path == "/tasks/delete" and b'"gone-3"' in request.content:
             raise sqlite3.OperationalError("database is locked")

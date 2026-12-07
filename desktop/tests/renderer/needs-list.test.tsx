@@ -1,6 +1,4 @@
-// N2 (FIX-SPEC-R5 R7): the Answer tag is the open card's alone. A row on Needs you ends in its
-// money (Grow or Save beside a figure) or nothing; a row with no figure still says its kind to a
-// screen reader.
+// The Answer tag is the open card's alone.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -74,10 +72,8 @@ it("rows carry no Answer; the open card keeps it; a row with no figure still say
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Needs you/);
   const open = await screen.findByRole("region", { name: INVITE.summary });
-  // The open card, with no figure, is an Answer on its top line.
   expect(open.querySelector("[data-card-top]")).toHaveTextContent("Answer");
 
-  // Every need a row: close the open one with Escape.
   act(() => open.focus());
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("region", { name: INVITE.summary })).toBeNull());
@@ -86,7 +82,6 @@ it("rows carry no Answer; the open card keeps it; a row with no figure still say
   expect(rows).toHaveLength(2);
   for (const row of rows) expect(row).not.toHaveTextContent("Answer");
   const invite = within(list).getByRole("button", { name: rowOf(INVITE.summary) });
-  // R120: its printed title, then its state, which says its kind.
   expect(invite).toHaveAccessibleName(/, needs your yes$/);
 });
 

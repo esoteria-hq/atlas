@@ -101,7 +101,7 @@ rail and ⌘K name it) and Needs you's old name, Approvals, on every screen but 
 (`app/shell/shell-phrases.ts`). Only a page's name opens a page: a question ("what did you do
 today?", "what needs me?") is asked like any other words, and a printed one (Home's door line and Needs you's empty screen: the first of the day's starters,
 `api/starters.ts` `useDayAsk`, else "What did you do today?") asks in a new chat clicked or said
-(`useAskPhrase`, ESO-159). A page's own phrase
+(`useAskPhrase`). A page's own phrase
 with the same words comes first, and a page's name also matches after a way of going there
 ("open", "go to", "show me", "take me to", then "the" or "my", and "page" after; `store/say.ts`
 `GOING`). A card's own phrases (`SayHint` `card`) keep the lit-card path below. Two things
@@ -154,8 +154,7 @@ screen taking the key counts, its focus doesn't; `ComposeController.said`), reso
 they did (a `PressOutcome`: the window's outcome and the capsule's notice, an ordinary press, the
 capsule's card, or nothing); a packaged release never offers it (`tests/main/verify-run.test.ts`).
 
-The capsule's look (old Atlas `AssistPill.tsx` and `pill.css`, its ADR-345 and ADR-1790;
-`src/renderer/app/capsule/`, no Tailwind): the thin ink capsule, 28px tall and as wide as what is
+The capsule's look (ADR-345 and ADR-1790; `src/renderer/app/capsule/`, no Tailwind): the thin ink capsule, 28px tall and as wide as what is
 on it, holds the orb and the 14-bar wave (`wave.ts`) and no words but a notice's; Compose's sheet
 sits above it in the app's paper (`ComposeViews.tsx`, `sheet-parts.tsx`, `sheet.css`). The orb
 says what Atlas is doing (`orbStateFor` in `Capsule.tsx`): listening while the mic is open,
@@ -216,7 +215,7 @@ behind the sheet of a card this press drafted (cobalt Grow, oxblood Save, ink wi
 three breaths then still, never started again for the same card. An answer or questions at rest,
 and a card the press did not draft, are not lit. Under a sheet the bar is the bead (P33).
 
-The press flow over another app (FIX-SPEC-PILL P17 to P26, P47, P48; FIX-SPEC-PILL-2): once the
+The press flow over another app: once the
 picture is taken the line says `Looking at {name}` (after what Atlas heard has its 600 ms), and
 the answer carries one look row (`compose/seen.ts`, `SeenRow`): an eye and the page's host or the
 app's name, never the title; when Atlas did not look, P18's sentence with `Allow` only where

@@ -56,12 +56,10 @@ def test_a_wake_up_starts_with_atlass_notice_then_the_fresh_read_and_takes_no_di
         for task in rpc.call("task.list")["tasks"]:
             found = tasks.find(database, task["id"])
             assert found is not None and task_directions.rep_instructions(database, found) == []
-        # Until its run writes one, the card names the change, which a stuck card would keep.
         headings = database.execute(
             "SELECT title FROM execution_cards WHERE origin_kind='event'"
         ).fetchall()
         assert {heading for (heading,) in headings} == {"A Slack conversation moved"}
-        # Public LinkedIn reads need a routine's accepted targets, which a wake-up never has.
         for (session_id,) in database.execute(
             "SELECT t.session_id FROM execution_cards c JOIN tasks t ON t.id=c.task_id "
             "WHERE c.origin_kind='event'"
@@ -84,7 +82,6 @@ def test_a_routine_hears_the_change_it_owns_as_atlass_notice_without_rules_to_as
     wait_calls(rpc, fake_openai, 3)
 
     first, *later = user_messages(fake_openai.requests[2])
-    # The routine is read once, in the instructions; its run's first message says what changed.
     assert "Prepare only Invoice" in prompt_sent(fake_openai.requests[2])
     assert "Prepare only Invoice" not in first
     change = first[first.index("[A change this routine watches") :]

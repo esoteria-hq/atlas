@@ -1,7 +1,4 @@
-"""Asking about a routine's run is the user's own conversation: it reads Atlas's Chat instructions,
-the run it is about comes attached and labelled as Atlas's, and the routine tools are there for an
-explicit request to run it again or change it. An answer to a run's question names the question
-it settles."""
+"""Asking about a routine's run is the user's own conversation."""
 
 import json
 import time
@@ -97,12 +94,9 @@ def test_an_answer_to_a_checks_question_names_the_question_it_settles(
 def test_a_run_only_adds_to_memory_and_the_users_question_about_it_may_change_it(
     rpc: Rpc, fake_openai: FakeOpenAI, isolated_home: Path
 ) -> None:
-    """A routine's run reads other people's text, so it can't take a memory line off; the user's
-    own discussion of the run can."""
     write_entries(isolated_home, "MEMORY.md", "Acme renews in March")
     take_off = ToolCall("UpdateMemory", {"action": "forget", "section": "Facts", "fact": "Acme"})
     fake_openai.reply(take_off)
-    # The run ends with its result.
     fake_openai.reply(ToolCall("PublishResultCard", RESULT))
     task_id = routine_run(rpc)
     assert settled(rpc, task_id)["task"]["status"] == "completed"

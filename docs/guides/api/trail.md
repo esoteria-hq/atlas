@@ -35,10 +35,9 @@ The Trail: the calls Auto Review let go, `trail.list` and its records, seen rows
   `worth.tally` counts, so the Answers door holds what the month line counts); one that went and
   changed only what the user keeps with Atlas (a Rolodex delete or forget, a skill saved) is
   `done_for_you`, with `changed` the other pages it rewrote by name, and opens its receipt. A chat reply is no
-  record (the user, 2026-11-06). A card from a page's ask box says where it was asked and
-  opens that page, not its hidden chat (`trail.places`: "On the Acme renewal meeting", "On your
-  morning brief"; a Rolodex page's "On Priya Shah's page", by the index's name, opens nothing until
-  the app shows the pages); one from a chat says "In chat". Each ended run of the user's
+  record (the user, 2026-11-06). A card from a page's ask box opens
+  that page, not its hidden chat (`trail.links`; one from a Rolodex page opens nothing until the
+  app shows the pages); one from a chat opens the chat. Each ended run of the user's
   routines (`run:<task>`; the brief routines' runs are their briefs); each result Atlas's own work
   finished with (`result:<task>`, `by` own, round or tidy_up, its link `card` to that Atlas card, so a result that
   faded off Home at the end of its day is still here; `origin` `atlas:<origin_kind>`, `atlas:check` for an
@@ -50,7 +49,7 @@ The Trail: the calls Auto Review let go, `trail.list` and its records, seen rows
   while written) and finished published files (`file:<id>`: a helper's only once handed over, and
   where a task sent the user any of its files with SendToUser (`sent_files`,
   `published_files.mark_sent`), only those, else the newest of each name, so working copies never
-  show; issue 76; a deck's storyboard never, sent or not, as it is a step of the work); the Rolodex's readings as one inbox run per
+  show; a deck's storyboard never, sent or not, as it is a step of the work); the Rolodex's readings as one inbox run per
   the user's day and outcome (`inbox:<day>:ok|failed`, `by` own: "Read what's new into your
   Rolodex", a reading still at work not yet); the people's pages Atlas's own changes updated (not
   the user's word), "Updated Priya Shah's page" for the day's newest three and one row for the

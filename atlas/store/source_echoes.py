@@ -1,4 +1,4 @@
-"""Exact successful send receipts identify Atlas echoes without discarding the rep's own work."""
+"""Exact successful send receipts identify Atlas echoes without discarding the user's own work."""
 
 import sqlite3
 

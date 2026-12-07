@@ -1,20 +1,5 @@
 """The Trail's decided cards: each card that went out, failed or may have gone, worded for What
-Atlas did from its executed payload: what it was, who it reached, on whose say-so and its worth
-when it went. The say-so is what truly let it go (.scratch/approvals-auto-review/issues/07): the
-user's click or spoken approve on its card (an Auto Review card's Allow once is the card it held,
-listed once), one of their routines, or, for a card Atlas carried out with nobody deciding it
-(`requested_actions`), one of their Auto Review rules, the account's Always allow, Auto Review, or
-their request or Atlas's own work with nothing checking it; such a card that went is a Result in
-Home's Today's output (`went_without_card`). A card with no deal behind it carries no figure; one
-that went so is an answer, one of the month's answers (`month_worth.ANSWERED`). A card that changed
-only what the user keeps with Atlas (`card_recipients.keeps_with_atlas`: a Rolodex delete, a skill
-saved) reached no one and is worth nothing of its own: once it went it is done for the user
-(`done`, its receipt naming the other pages it changed), with no figure and no answer; a skill
-is worded without the word ("Learned how to do “Renewal account summary”"), and one the skill
-review saved itself went on Atlas's own say-so and carries its Undo (`undo`). A send
-that went and that Atlas's own work later made again, unsent (`sends_not_made_again`), says it
-wasn't sent again. A dismissed card did nothing, so it isn't on the Trail. No network and no
-model."""
+Atlas did from its executed payload."""
 
 import json
 import sqlite3
@@ -37,15 +22,12 @@ from atlas.store.trail import (
     Sent,
     Undo,
     atlas_tasks,
-    place_of_session,
-    places,
+    link_of_session,
+    links,
     routine_tasks,
 )
 
-# A decided card's record is this and the card's id.
 CARD = "card:"
-# An Auto Review card's kind (`tools.auto_review_gate.KIND`).
-AUTO_REVIEW = month_worth.AUTO_REVIEW
 
 
 def decided_cards(database: sqlite3.Connection) -> list[Entry]:
@@ -57,7 +39,7 @@ def decided_cards(database: sqlite3.Connection) -> list[Entry]:
         "  (SELECT task_id FROM requested_actions WHERE action_id = a.id)), a.account,"
         " EXISTS(SELECT 1 FROM requested_actions WHERE action_id=a.id),"
         f" r.allowed_by, r.allowed_rule, a.decided_by, {month_worth.ANSWERED},"
-        f" {sends_not_made_again.TIMES}, a.outcome, a.area"
+        f" {sends_not_made_again.times('a.id')}, a.outcome, a.area"
         " FROM approvals a JOIN sessions s ON s.id = a.session_id"
         " LEFT JOIN requested_actions r ON r.action_id = a.id"
         f" WHERE {month_worth.DECIDED}",
@@ -73,7 +55,7 @@ def decided_cards(database: sqlite3.Connection) -> list[Entry]:
         if str(task) in routines
     }
     worths = card_worth.worth_of_cards(database, [str(row[0]) for row in rows])
-    pages = places(database)
+    pages = links(database)
     names = rolodex_people.names_of(
         each
         for _, _, kind, payload, *_, account, _, _, _, _, _, _, _, _ in rows
@@ -91,8 +73,6 @@ def decided_cards(database: sqlite3.Connection) -> list[Entry]:
         went = status == "sent"
         reached = _sent(kind, payload, str(account), names)
         worth = worths.get(card_id) if went and not kept else None
-        # What went out stays on the user's own things: their notes, what they keep with Atlas,
-        # or their own calendar with no guests.
         stays = facts(kind).stays_with_the_user or kept
         out = went and not stays and not _words(kind, payload).alone(reached)
         undo = _undo(kind, payload, went, outcome)
@@ -102,8 +82,6 @@ def decided_cards(database: sqlite3.Connection) -> list[Entry]:
                 id=CARD + str(card_id),
                 kind="did",
                 at=at,
-                # An undone one says so first, which a row cut short beside a receipt still shows,
-                # and its About says what is true now, not why it was done.
                 text=f"Undone: {text[:1].lower()}{text[1:]}" if undo == "undone" else text,
                 detail=undone_said(payload)
                 if undo == "undone"
@@ -111,9 +89,8 @@ def decided_cards(database: sqlite3.Connection) -> list[Entry]:
                 if went
                 else _why(status, problem),
                 origin=facts(kind).trail_origin,
-                link=place_of_session(pages, source, session_id).link,
+                link=link_of_session(pages, source, session_id),
                 out=out,
-                # A skill the review saved itself waited on nobody: Atlas did it on its own.
                 by=By("own")
                 if _saved_by_atlas(kind, payload)
                 else _by(
@@ -124,13 +101,10 @@ def decided_cards(database: sqlite3.Connection) -> list[Entry]:
                     own=str(task_id) in own,
                 ),
                 worth=worth,
-                # Went with no money to point to: its tag reads Answer, one of the month's answers
-                # (`month_worth.ANSWERED`, read with the card so the two never differ).
                 answer=bool(answered),
                 worth_shown=not kept,
                 done=went and kept,
                 changed=_words(kind, payload).changed(payload) if went else (),
-                # A tool's write has no words of its own to show: its receipt shows none.
                 sent=reached if reached.to or reached.subject or reached.body else None,
                 went_without_card=out and not decided,
                 yes=_words(kind, payload).yes(payload),
@@ -148,8 +122,6 @@ def _saved_by_atlas(kind: CardKind, payload: JsonObject) -> bool:
 
 
 def _undo(kind: CardKind, payload: JsonObject, went: bool, outcome: str | None) -> Undo | None:
-    """A skill the review saved itself can be undone once (`skill_suggestions.undo`); nothing
-    else on the Trail has an Undo."""
     if not (went and _saved_by_atlas(kind, payload)):
         return None
     undone = outcome is not None and json.loads(outcome).get("undone_at") is not None
@@ -164,19 +136,12 @@ def _by(
     account: str,
     own: bool,
 ) -> By:
-    """Whose say-so a card went on. `allowed` is what let one nobody decided go: a rule, Always
-    allow (on `account`) or Auto Review says so; with nothing checking it, Atlas's own work's edits
-    went on Atlas's say-so alone, a routine's on the routine's, the rest on the user's request.
-    A card the user decided went on their spoken approve, typed "send it" or click, a routine's
-    draft too: the routine only drafted it."""
     if allowed is not None:
         if allowed.by == "rule":
             return By("rule", allowed.rule)
         if allowed.by == "always_allow":
             return By("always_allow", account)
         if allowed.by == "auto_review":
-            # What the user asked for went because they asked; Auto Review is named only for
-            # Atlas's own work and a routine's.
             return By("auto_review") if own or routine else By("asked")
         if allowed.by == "allowed_once":
             return By("allowed_once")
@@ -192,8 +157,6 @@ def _by(
 
 
 def _not_sent_again(times: int) -> str | None:
-    """A send that went, which Atlas's own work later made again and didn't send
-    (`sends_not_made_again`): said on its row, so the skipped repeat leaves a trace."""
     if not times:
         return None
     if times == 1:
@@ -201,7 +164,6 @@ def _not_sent_again(times: int) -> str | None:
     return f"Atlas didn't send it again later ({times} times)."
 
 
-# What a card that failed says first on What Atlas did, before why.
 DIDNT_GO = "Didn't go"
 
 
@@ -211,8 +173,6 @@ def _why(status: str, problem: str | None) -> str:
     return problem or "Atlas can't tell whether it went"
 
 
-# What a meeting card's yes did, as its yes word says it (`api/yes_words`): an invite's answer
-# by which answer it was, and a cancel of a meeting someone else organized as declining it.
 _ANSWERED = {"accepted": "Accepted", "declined": "Declined", "tentative": "Said maybe to"}
 _MOVED = {"create": "Booked", "update": "Moved", "cancel": "Cancelled"}
 
@@ -227,7 +187,6 @@ def _meeting_verb(payload: JsonObject) -> str:
 
 
 def _meeting_yes(payload: JsonObject) -> str | None:
-    """A meeting card's yes; None for one kept in a shape that names no change it knows."""
     try:
         return calendar_yes_word_of(payload)
     except KeyError:
@@ -236,15 +195,6 @@ def _meeting_yes(payload: JsonObject) -> str | None:
 
 @dataclass(frozen=True, kw_only=True)
 class _Words:
-    """How the Trail words one kind of card: its line once it went (`went`, from its payload and
-    what it sent; else `done`, from its summary; neither says its summary), and when it didn't
-    (`not_went`, else its summary); its About line once it went (`about`); what it said besides
-    who it reached (`said`: its subject and words); whether, with whom it reached, it stayed with
-    the user (`alone`: their own calendar with no guests); and the yes its card said where the
-    store knows it (`yes`: an invite's, `calendar_yes_word`), which Home's Result says gone
-    through ("Accepted"); and what else it changed of what the user keeps (`changed`: the pages a
-    Rolodex delete rewrote without what it deleted)."""
-
     went: Callable[[JsonObject, Sent], str] | None = None
     done: Callable[[str], str] | None = None
     not_went: Callable[[JsonObject], str] | None = None
@@ -316,10 +266,7 @@ _WEBSITE = _Words(
     went=lambda payload, _sent: f"Sent the form on {payload.get('title') or website_host(payload)}",
     said=_fields_said,
 )
-# Its summary says it: a tool's write has no words of its own to show.
 _SUMMARY = _Words()
-# A Rolodex delete or forget's summary names it by its first word ("Delete from your Rolodex:
-# Sam Cole", `rolodex_deletes.named`), which once it went says it done.
 _DONE = {"Delete": "Deleted", "Forget": "Forgot"}
 
 
@@ -329,8 +276,6 @@ def _rolodex_done(summary: str) -> str:
 
 
 def _rolodex_changed(payload: JsonObject) -> tuple[str, ...]:
-    """The pages a Rolodex write rewrote beside what it deleted (its ties: a deal's people, a
-    group's members, a company, a [[link]]), each by the name its new text gives it."""
     arguments = payload.get("arguments")
     files = cast(JsonObject, arguments).get("files") if isinstance(arguments, dict) else None
     named: list[str] = []
@@ -347,8 +292,7 @@ def _rolodex_changed(payload: JsonObject) -> tuple[str, ...]:
 
 
 _ROLODEX = _Words(done=_rolodex_done, changed=_rolodex_changed)
-# A skill saved, worded without the word: the app never shows skills
-# (docs/adr/2026-10-12-the-app-never-shows-the-llm-wiki-skills-or-projects.md).
+# Never says "skill": docs/adr/2026-10-12-the-app-never-shows-the-llm-wiki-skills-or-projects.md
 _LEARNED = {"save": ("Learned", "Couldn't learn"), "update": ("Improved", "Couldn't improve")}
 
 
@@ -360,14 +304,11 @@ def _learned(payload: JsonObject, went: bool) -> str:
 _SKILL = _Words(
     went=lambda payload, _sent: _learned(payload, True),
     not_went=lambda payload: _learned(payload, False),
-    # Why the review saved it, said to the user, unless it speaks of skills.
     about=lambda payload: said_plainly(_text_of(payload, "why")),
 )
 
 
 def _offer_went(payload: JsonObject, _sent: Sent) -> str:
-    """What a Lessons offer's yes changed: "Added to your Preferences: Stop bringing me …", "Set
-    what Atlas brings you to Eager"."""
     if payload.get("changes") == "level":
         return f"Set what Atlas brings you to {payload.get('change', '')}"
     where = {
@@ -383,8 +324,6 @@ _OFFER = _Words(went=_offer_went)
 
 
 def _words(kind: CardKind, payload: JsonObject) -> _Words:
-    """Each kind's words, a card that changes only what the user keeps with Atlas by what it
-    keeps; a kind with no case fails type checking at `assert_never`."""
     if keeps_with_atlas(kind, payload):
         return {"skill.save": _SKILL, "lessons.offer": _OFFER}.get(kind, _ROLODEX)
     match kind:
@@ -424,7 +363,6 @@ def _words(kind: CardKind, payload: JsonObject) -> _Words:
 
 
 def _text(kind: CardKind, payload: JsonObject, sent: Sent, summary: str, went: bool) -> str:
-    """What it was, in the past tense when it went: "Emailed Priya Shah: Contract"."""
     words = _words(kind, payload)
     if went and words.went is not None:
         return words.went(payload, sent)
@@ -442,8 +380,6 @@ def _who(to: list[str]) -> str:
 
 
 def _sent(kind: CardKind, payload: JsonObject, account: str, names: Mapping[str, str]) -> Sent:
-    """Who it reached (`card_recipients`: its people by the name on their Rolodex page, from
-    `names`, else the one place it names), its subject and its words."""
     place = reach(kind, payload, account).place
     people = tuple(names.get(each, each) for each in recipients(kind, payload, account))
     subject, body = _words(kind, payload).said(payload)

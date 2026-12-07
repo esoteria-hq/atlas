@@ -1,6 +1,5 @@
-// window.atlas.keys: the Dictate and Compose keys chosen on this computer, and whether they work
-// now. Main answers in main/key-choices.ts (`answerKeyChoices`) and main/keys.ts
-// (`answerKeyWatch`).
+// window.atlas.keys: the Dictate and Compose keys chosen here, and whether they work. Main answers
+// in main/key-choices.ts and main/keys.ts.
 import type { KeyChoices } from "../../shared/keys";
 import type { KeysHealth } from "../../shared/key-health";
 import { custom, edge, event, invoke, send, sync } from "../edge";
@@ -8,9 +7,7 @@ import { keyChoicesOf, keptKeyChoices } from "../../shared/keys";
 
 declare module "../bridge" {
   interface AtlasBridge {
-    /** The keys chosen on this computer (`src/shared/keys.ts`). */
     keys: {
-      /** As they are now. */
       now(): KeyChoices;
       /** Applies new keys: null once they are held and saved, else why nothing changed. */
       choose(choices: KeyChoices): Promise<string | null>;
@@ -39,8 +36,6 @@ export const keysEdge = edge(
   "keys",
   {
     now: custom((pipe) => {
-      // Asked of main once, then kept up to date by its news, so a key's name is known as a page
-      // draws.
       let keysNow: KeyChoices | null = null;
       pipe.on(changed, (choices) => {
         keysNow = keyChoicesOf(choices, pipe.platform);

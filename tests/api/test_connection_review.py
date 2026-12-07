@@ -125,7 +125,6 @@ def test_device_connection_review_reads_real_notes_then_keeps_the_missing_term_f
             },
         )
         wait_calls(rpc, fake_openai, 4)
-        # A Connection assessment never asks: the missing term stays an Open item for later.
         assert "AskUserQuestion" not in {t.get("name") for t in fake_openai.requests[0]["tools"]}
         assert "Pilot term is not yet agreed" in str(fake_openai.requests[-1]["input"])
         assert "device:mac-1" in str(fake_openai.requests[0]["input"])

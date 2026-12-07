@@ -1,16 +1,8 @@
-"""Refresh tests/durations.json from a CI run: each `python-tests` job records its own files'
-times (`--record-durations`) and keeps the file as an artifact, and this takes each file's time
-from the job that ran it. `--shard` deals files to the jobs by these times, and a file with none
-counts as a middling one, so a refresh keeps the jobs even as tests are added. The desktop's
-test shards keep their JUnit, and desktop/tests/bun-durations.json, which `bun test --shard`
-deals the desktop's files by, takes each file's time from it the same way.
+"""Refresh tests/durations.json and desktop/tests/bun-durations.json from a CI run: each file's
+time from the job that ran it.
 
-test-times.yml runs it on every push to main for that commit's queue run, and keeps what it
-writes for the next runs to deal by (scripts/shard_times.py). By hand, it refreshes the committed
-files those runs fall back to.
-
-    uv run python scripts/durations_from_ci.py <run id>    a green ci run of the merge queue,
-                                                           the latest (main takes its commit)
+uv run python scripts/durations_from_ci.py <run id>    a green ci run of the merge queue,
+the latest (main takes its commit)
 """
 
 from __future__ import annotations
@@ -30,8 +22,7 @@ import shard_times
 ROOT = Path(__file__).resolve().parent.parent
 DURATIONS = ROOT / "tests" / "durations.json"
 DESKTOP_DURATIONS = ROOT / "desktop" / "tests" / "bun-durations.json"
-# ci.yml's python-tests jobs keep their recorded times under these names, one per shard, and
-# those of a shard on our own machine under the second (scripts/own_runners.py).
+# ci.yml's python-tests jobs keep their recorded times under these names, one per shard.
 ARTIFACTS = "engine-test-times-*"
 OWN_ARTIFACTS = f"engine-test-times-{own_runners.OWN_SHARD}"
 # ci.yml's desktop test shards keep their JUnit under these.
@@ -103,7 +94,6 @@ def main(argv: Sequence[str] | None = None) -> None:
     run = arguments[0]
     found = json.loads(_output("gh", "run", "view", run, "--json", "headSha,conclusion"))
     if found["conclusion"] != "success":
-        # A failed shard keeps no times, and its files would keep their old ones unsaid.
         sys.exit(f"durations_from_ci: run {run} ended {found['conclusion']}; take a green one")
     commit = found["headSha"]
     kept = _output(
@@ -140,7 +130,6 @@ def main(argv: Sequence[str] | None = None) -> None:
         write(DURATIONS, merged(base, shards))
         print(f"tests/durations.json: the times of {len(shards)} shards of run {run}")
     if times:
-        # CI checks the desktop's shards ran every test file once, so the run's times are whole.
         write_desktop(DESKTOP_DURATIONS, times)
         print(f"desktop/tests/bun-durations.json: {len(times)} files' times from run {run}")
 

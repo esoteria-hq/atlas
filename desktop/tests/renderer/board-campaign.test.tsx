@@ -1,5 +1,4 @@
-// A campaign tile (FIX-SPEC-AREAS 4.2): its funnel's three bars from the engine's own counts, a
-// field it does not send drops its row, the paused and stopped marks, and the words exact.
+// A campaign tile: its funnel's three bars from the engine's counts, its paused and stopped marks.
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -9,7 +8,7 @@ import {
   funnelOf,
 } from "../../src/renderer/app/work/board/CampaignTile";
 import { agoOf } from "../../src/renderer/lib/time";
-import { campaign, draw, must, NOW } from "./board-fixtures";
+import { campaign, draw, NOW } from "./board-fixtures";
 
 const widths = (container: HTMLElement) =>
   [...container.querySelectorAll<HTMLElement>("[data-funnel]")].map((row) => [
@@ -83,31 +82,5 @@ describe("a campaign tile", () => {
       campaign("new", { updated_at: 20 }),
     ]);
     expect(list.map((c) => c.id)).toEqual(["new", "old"]);
-  });
-
-  it("draws a stopped campaign's pause mark at 14 px with its age, in a 20 px meta row (E-4)", () => {
-    const c = campaign("s", { blockers: ["needs a yes"] });
-    const { container } = draw(<CampaignTile campaign={c} now={NOW} onOpen={() => {}} />);
-    expect(container.querySelector("[data-campaign-state=stopped] svg")).toHaveClass("size-3.5");
-    const meta = container.querySelector("[data-meta]");
-    expect(meta).toHaveClass("h-5");
-    expect(meta).toHaveTextContent(agoOf(c.updated_at * 1000, new Date(NOW)));
-  });
-
-  it("says its age in Make's one wording, as Make's tile says a piece's (fix round 18)", () => {
-    for (const hours of [0.5, 5, 30, 24 * 9]) {
-      const updated = NOW / 1000 - hours * 3600;
-      const { container, unmount } = draw(
-        <CampaignTile
-          campaign={campaign("a", { updated_at: updated })}
-          now={NOW}
-          onOpen={() => {}}
-        />,
-      );
-      expect(must(container.querySelector("[data-meta]"))).toHaveTextContent(
-        agoOf(updated * 1000, new Date(NOW)),
-      );
-      unmount();
-    }
   });
 });

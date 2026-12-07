@@ -11,16 +11,12 @@ LOADED_TWO = (
 
 
 def _summary_sent(fake_openai: FakeOpenAI) -> str:
-    """The summary as the newest model request carries it: its first message."""
     first: Json = conversation(fake_openai.requests[-1])[0]
     assert first["content"].startswith("[EARLIER CONVERSATION, SUMMARISED]")
     return str(first["content"])
 
 
 def _session_that_loaded_two_skills(fake_openai: FakeOpenAI, rpc: Rpc) -> str:
-    """A session whose first run loaded `prospecting` (twice, once for a reference file) and
-    `meeting-brief`, failed to load a skill that doesn't exist, then wrote a long brief; the next
-    run carried 250K input tokens."""
     reference = {"name": "prospecting", "file_path": "references/result-quality.md"}
     fake_openai.reply(ToolCall("Skill", {"name": "prospecting"}))
     fake_openai.reply(ToolCall("Skill", {"name": "no-such-skill"}))
@@ -71,7 +67,6 @@ def test_a_second_summary_keeps_the_skills_the_first_one_named_and_adds_new_load
     fake_openai.reply(ToolCall("Skill", {"name": "meeting-brief"}))
     fake_openai.reply(LONG_BRIEF.replace("Acme", "Initech"), usage=PAST_THE_THRESHOLD)
     rpc.submit(session_id, "How is Initech doing?")
-    # The summarizer copies the first summary's line; the summary still names each skill once.
     fake_openai.reply(f"Both renew in March.\n{LOADED_TWO}", when=is_compression_call)
     fake_openai.reply("Umbrella is new.")
 

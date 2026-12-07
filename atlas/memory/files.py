@@ -21,11 +21,8 @@ def snapshot_lock() -> Path:
 
 
 def read_raw(path: Path) -> str | None:
-    """The file's text ("" when missing), or None when it exists but can't be read.
-
-    Decoding stays strict: a lossy read that a write then saves would destroy the real bytes.
-    `utf-8-sig` drops a BOM an editor left at the start.
-    """
+    """The file's text ("" when missing), or None when it exists but can't be read. Decoding
+    stays strict, so a lossy read is never saved; `utf-8-sig` drops an editor's BOM."""
     if not path.exists():
         return ""
     try:

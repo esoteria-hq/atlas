@@ -1,6 +1,4 @@
-// One tile lit in the window at a time (DESIGN-ROUND-START-TILES 10, H14; lib/keyboard-focus.ts's
-// `useTileLit`): keyboard-led with a tile holding focus, that tile; otherwise the tile under the
-// pointer. The same rule on a start, a connect key, a noticed tile and a board tile.
+// One tile lit in the window at a time (lib/keyboard-focus.ts's `useTileLit`).
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -25,11 +23,9 @@ const starter = (title: string): ListedStarter => ({
   needsName: null,
 });
 
-/** A kind of tile: draws two of it, and says where the pointer rests on one. */
 interface Kind {
   name: string;
   draw: () => void;
-  /** The element that takes the pointer's enter and leave. */
   pointerOn: (key: HTMLElement) => HTMLElement;
 }
 
@@ -93,7 +89,6 @@ const KINDS: Kind[] = [
     draw: () => {
       const sales = areaById("sales");
       if (!sales) throw new Error("table");
-      // Two tiles from a fixture: the engine's own sample has one.
       draw(
         rail(
           <Noticed
@@ -131,7 +126,6 @@ const names: Record<string, [string, string]> = {
   "a board tile": ["First tile", "Second tile"],
 };
 
-/** The tiles drawn lit now: each kind lights its `[data-tile-cell]` with `.raise`. */
 const litNow = () =>
   [...document.querySelectorAll("[data-tile-cell].raise")].map(
     (cell) => cell.closest("button")?.getAttribute("aria-label") ?? "",
@@ -141,7 +135,7 @@ afterEach(() => {
   delete document.documentElement.dataset.keyboard;
 });
 
-describe.each(KINDS)("$name: one tile lit in the window (H14)", (kind) => {
+describe.each(KINDS)("$name: one tile lit in the window", (kind) => {
   const [first, second] = names[kind.name] ?? ["", ""];
   const keys = () => [
     screen.getByRole("button", { name: first }),

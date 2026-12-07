@@ -1,6 +1,4 @@
-"""Durable tasks, execution ownership and recorded tool outcomes for one profile. The directions
-the user gave a task are `task_directions`'; settling its uncertain steps is
-`step_reconciliation`'s."""
+"""Durable tasks, execution ownership and recorded tool outcomes for one profile."""
 
 import json
 import sqlite3
@@ -15,6 +13,9 @@ from atlas.store.db import transaction
 from atlas.store.lifecycles import TASKS, TaskStatus
 from atlas.store.notifications import record as record_notice
 from atlas.tool_names import old_names
+
+LEASE = 60
+"""Seconds a running task stays its owner's; each pass of the engine renews it."""
 
 
 @dataclass(frozen=True)
@@ -39,9 +40,7 @@ class Task:
     updated_at: float
     superseded: bool
     paused_by_routine: str | None = None
-    # Main model calls since the rep's latest direction (a Subagent's: its parent's).
     calls_since_direction: int = 0
-    # A Subagent's type and the short title its parent gave it; a root task has neither.
     subagent_type: str | None = None
     description: str = ""
     readonly: bool = False
@@ -73,7 +72,6 @@ def with_subagents(database: sqlite3.Connection, task_id: str) -> list[Task]:
 
 
 def latest_top_level(database: sqlite3.Connection, session_id: str) -> Task | None:
-    """The session's newest task that no other task delegated."""
     row = database.execute(
         f"SELECT {_COLUMNS} FROM tasks WHERE session_id=? AND parent_id IS NULL "
         "ORDER BY rowid DESC LIMIT 1",
@@ -133,7 +131,7 @@ def begin(
                 description,
                 readonly,
                 owner,
-                now + 60,
+                now + LEASE,
                 now,
                 now,
             ),
@@ -146,10 +144,9 @@ def begin(
 
 
 def posted(database: sqlite3.Connection, session_id: str, message_id: int, *, now: float) -> Task:
-    """A finished task of Atlas's own holding what it said by itself in the chat `session_id`
-    (`message_id`, a reply no rep message asked for), so its notification has a task to open:
-    never run, recovered or counted as an answer (its trigger is `job`). It becomes the chat's
-    current turn, so a chat whose turn is still open (`chat_turns.open_now`) is never posted in."""
+    """A finished task of Atlas's own holding what it said by itself in the chat `session_id`, so
+    its notification has a task to open: never run, recovered or counted as an answer. A chat
+    whose turn is still open (`chat_turns.open_now`) is never posted in."""
     task_id = uuid.uuid4().hex
     with transaction(database):
         database.execute(
@@ -190,18 +187,13 @@ def written(
 
 
 def claim(database: sqlite3.Connection, task_id: str, owner: str, *, now: float) -> Task | None:
-    """Atomically claim eligible work with a fresh epoch; expired owners lose dispatch authority.
-
-    Its helpers paused for an allowance with no card of their own carry on with it: the
-    pause spared work held aside (`suspend_family`), and nothing but this work going on again
-    tells them to. One that needs the computer again reserves a new window
-    (`computer_costs.admit`)."""
+    """Atomically claim eligible work with a fresh epoch; expired owners lose dispatch authority."""
     with transaction(database):
         changed = database.execute(
             "UPDATE tasks SET status='running',owner=?,epoch=epoch+1,lease_until=?,updated_at=? "
             "WHERE id=? AND stop_requested=0 AND (status='ready' OR "
             "(status='running' AND lease_until<=?))",
-            (owner, now + 60, now, task_id, now),
+            (owner, now + LEASE, now, task_id, now),
         ).rowcount
         if changed:
             database.execute(
@@ -237,7 +229,7 @@ def heartbeat(
         database.executemany(
             "UPDATE tasks SET lease_until=? WHERE id=? AND owner=? AND status='running' "
             "AND lease_until>?",
-            [(now + 60, task_id, owner, now) for task_id in active_ids],
+            [(now + LEASE, task_id, owner, now) for task_id in active_ids],
         )
 
 
@@ -251,10 +243,9 @@ def finish(
     wait_reason: waits.Wait | None = None,
 ) -> bool:
     """End the run's execution of `task`, still its own (owner and epoch), as `status`; True when
-    it did. Only unfinished work ends: work the user stopped meanwhile stays stopped, let go only
-    by the stopped run's own end. Work an Atlas card owns never ends completed while a blocker
-    holds it (waiting `blocked`, its card stuck) or it waits for a reconnect (`lost-access`,
-    `lost_access.wait_for`); ending failed makes its card stuck (`stuck_cards`)."""
+    it did. Only unfinished work ends: work the user stopped meanwhile stays stopped. Work an
+    Atlas card owns never ends completed while a blocker holds it or it waits for a reconnect;
+    ending failed makes its card stuck."""
     from atlas.store import lost_access
 
     with transaction(database):
@@ -303,8 +294,8 @@ def finish(
 def paused_on_the_rep(
     database: sqlite3.Connection, task_id: str, wait: waits.Wait | None, now: float
 ) -> None:
-    """Work an Atlas card owns, paused until the rep carries it on, makes the card stuck with Try
-    again and the plain reason (`waits.PAUSED_ON_THE_REP`); a chat's pause is in that chat."""
+    """Work an Atlas card owns, paused until the user carries it on, makes the card stuck with Try
+    again and the plain reason; a chat's pause is in that chat."""
     reason = waits.PAUSED_ON_THE_REP.get(wait) if wait else None
     if reason is not None and not stuck_cards.holds(database, task_id):
         stuck_cards.stuck(database, task_id, reason, now=now)
@@ -328,24 +319,17 @@ def fail(database: sqlite3.Connection, task_id: str, result: str, *, now: float)
 
 
 def _ended_failed(database: sqlite3.Connection, task: Task, result: str, now: float) -> bool:
-    """Failed work's Open item hears of it; True when its stuck card is the rep's notice."""
     from atlas.store import next_checks
 
     if task.toolset == "first_discovery":
         return True
     if next_checks.failed(database, task.id, now) and task.subagent_type != "openItemCheck":
-        # A Next check that tries again by itself, like a routine's run that runs again, shown
-        # only once its failure repeats; a check routine's run of the release before still
-        # reports to the Coordinator below.
         next_checks.failed_again(database, task.id, result, now)
         return True
     return task.parent_id is None and _failed_stuck(database, task.id, result, now)
 
 
 def _failed_stuck(database: sqlite3.Connection, task_id: str, result: str, now: float) -> bool:
-    """The stuck card is the user's one notice of failed work; a brief's failure is its own, and a
-    routine's run that failed with its routine running again by itself has none, but a failure
-    before the model answered that repeats (`routines.fails_quietly`)."""
     from atlas.store import github_events, routines
 
     brief = database.execute(
@@ -353,7 +337,6 @@ def _failed_stuck(database: sqlite3.Connection, task_id: str, result: str, now: 
     ).fetchone()
     card = execution_cards.owning_card(database, task_id, discussions=False)
     if card is not None and not brief and not stuck_cards.carries_on(database, card):
-        # Nothing the rep could press would carry it on: it reaches them as a result.
         stuck_cards.ended(database, card, result, now)
         return True
     if stuck_cards.holds(database, task_id):
@@ -362,16 +345,12 @@ def _failed_stuck(database: sqlite3.Connection, task_id: str, result: str, now: 
         return False
     reason = f"Atlas couldn't finish this: {result}" if result else "Atlas couldn't finish this."
     if card is not None and github_events.closing_run(database, task_id):
-        # A babysat pull request closed: no later run tells the user (`github_events.ended_by`).
         return stuck_cards.stuck(database, task_id, reason, now=now)
     if card is not None and routines.fails_quietly(database, task_id, now):
-        # Nothing to do and nothing to decide: its routine's next run reads it and acts.
         return True
     task = find(database, task_id)
     if task is not None and task.subagent_type in {"routineRun", "openItemCheck"}:
-        # A routine's repeated failure goes to the Coordinator, which shows the routine as stuck
-        # on Routines with Try again, or lets it go; Atlas's own failed check keeps its stuck
-        # card, held until the Coordinator raises it
+        # A routine's repeated failure goes to the Coordinator
         # (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md).
         from atlas.store import coordinator_reports, routine_stuck
 
@@ -401,12 +380,9 @@ def stop(
     keeping_hand_overs: bool = False,
 ) -> list[str]:
     """Stop the task and its helpers, returning the ids stopped; with `cancel_routines`, the
-    routines they scheduled too, except, with `keep_open_items`, those serving an Open item
-    (`stop_derived`). With `keeping_hand_overs` (the user's own Stop, a StopSubagent), a helper
-    under the task waiting on the user's Hand back is left waiting, and so is every task above it
-    here, whose running turn its caller's control cuts short: only the user's press ends a
-    hand-over (`held_hand_overs`). A stop of that helper itself ends it, and every stop of Atlas's
-    own (a withdrawn card, retired work, deleted work) ends them all."""
+    routines they scheduled too, except, with `keep_open_items`, those serving an Open item. With
+    `keeping_hand_overs`, a helper waiting on the user's Hand back, and every task above it, is
+    left waiting: only the user's press ends a hand-over."""
     from atlas.store import background_commands, coding_jobs, held_hand_overs, subagent_reports
 
     with transaction(database):
@@ -426,8 +402,6 @@ def stop(
             database.execute(
                 "UPDATE execution_cards SET deliver_at=NULL WHERE task_id=? AND visible=0", (each,)
             )
-        # A chat turn that answered ends completed while a card it left is still being sent (a
-        # text waiting on the Mac): stopping it stops that send too.
         database.executemany(
             "UPDATE tasks SET stop_requested=1,status='stopped',wait_reason=NULL,"
             "updated_at=?,paused_by_routine=NULL WHERE id=? "
@@ -450,7 +424,6 @@ def stop(
 
 
 def fenced_because(database: sqlite3.Connection, task_id: str) -> str | None:
-    """Why the work was fenced, when it was."""
     row = database.execute("SELECT why FROM task_fences WHERE task_id = ?", (task_id,)).fetchone()
     return str(row[0]) if row else None
 
@@ -463,14 +436,10 @@ def fence(
     now: float,
     reason: str | None = stuck_cards.FENCED,
 ) -> list[str]:
-    """Stop admitted event work and its helpers once what admitted it no longer holds (its
-    source, binding, grant or owning definition changed). Work fenced only because its connection
-    needs reconnecting is held for the rep to connect it instead (`lost_access`), stopping nothing.
-    Otherwise a card already in front of the rep is stuck for `reason`, so it never just shows
-    "stopped"; None when nothing was given up (a newer version of the item carries on, or the rep
-    changed the routine). Work nobody has seen yet leaves no trace for the user; for Admins every
-    fence keeps `why` (`fenced_because`). Routines the work created keep their schedule: a changed
-    source is not the rep's Stop. Returns the stopped Task ids."""
+    """Stop admitted event work and its helpers once what admitted it no longer holds. Work fenced
+    only for a reconnect is held for the user instead, stopping nothing; a card already in front
+    of the user is stuck for `reason`. Routines the work created keep their schedule. Returns the
+    stopped Task ids."""
     from atlas.store import lost_access
 
     if lost_access.hold(database, task_id, now):
@@ -489,10 +458,8 @@ def fence(
 
 def continue_task(database: sqlite3.Connection, task_id: str, *, now: float) -> bool:
     """Explicit continuation resets retry/stall eligibility, the Check-in count, the last notice
-    (so the next wait is told again) and a resumed routine's quiet choice; work that waited on
-    the user's answer has its blocked plan items carried on (`task_todos.carry_on_answered`),
-    however the answer came. False, changing nothing, for work that ended: its routine was
-    stopped or passed its deadline."""
+    and a resumed routine's quiet choice. False, changing nothing, for work that ended: its routine
+    was stopped or passed its deadline."""
     from atlas.store import lost_access, task_todos
 
     card = execution_cards.owning_card(database, task_id, discussions=False)
@@ -537,7 +504,6 @@ def wake_commands(database: sqlite3.Connection, *, now: float) -> None:
 
 
 def polling_commands(database: sqlite3.Connection) -> list[str]:
-    """The tasks polling a managed command, which the next `wake_commands` wakes."""
     return [row[0] for row in database.execute(f"SELECT id FROM tasks WHERE {_POLLING_COMMANDS}")]
 
 
@@ -693,7 +659,7 @@ def pause(database: sqlite3.Connection, task: Task, reason: waits.Wait) -> None:
 
 
 def stall(database: sqlite3.Connection, task: Task, notice: str) -> None:
-    """Pause the task as stalled, its result the notice the rep reads."""
+    """Pause the task as stalled, its result the notice the user reads."""
     with transaction(database):
         if same_execution(database, task):
             database.execute(
@@ -701,17 +667,13 @@ def stall(database: sqlite3.Connection, task: Task, notice: str) -> None:
             )
 
 
-# The waits that hold work aside rather than queue it (`waits.SET_ASIDE`).
 _ASIDE_WAITS = sorted(waits.SET_ASIDE)
 _ASIDE = ",".join("?" * len(_ASIDE_WAITS))
 
 
 def queued_count(database: sqlite3.Connection) -> int:
     """Unfinished work counted against the queue limit. Work waiting aside never counts, so it
-    never blocks rounds, routines or briefs: a wait on the user or on what only they or the outside
-    world end (`_ASIDE_WAITS`), a routine's run held behind an earlier run of it that waits so (or
-    its routine paused or stopped, `routine_states.run_fence`), and event work not yet started while
-    proactivity is off."""
+    never blocks rounds, routines or briefs."""
     return database.execute(
         f"SELECT COUNT(*) FROM tasks t WHERE status IN {TASKS.sql('unfinished')} "
         f"AND superseded=0 AND NOT (status='waiting' AND wait_reason IN ({_ASIDE})) "
@@ -771,9 +733,8 @@ def family_sessions(database: sqlite3.Connection, task: Task) -> list[str]:
 
 
 def browser_owner(database: sqlite3.Connection, task: Task) -> Task:
-    """The task whose cloud browser and Screen `task` uses, as it stands now: a computerUse
-    Subagent drives its parent's
-    (docs/adr/2026-10-30-computeruse-drives-its-parents-browser.md); any other task, its own."""
+    """The task whose cloud browser and Screen `task` uses now: a computerUse Subagent drives its
+    parent's (docs/adr/2026-10-30-computeruse-drives-its-parents-browser.md); any other, its own."""
     if task.subagent_type == "computerUse" and task.parent_id:
         parent = find(database, task.parent_id)
         if parent is not None:

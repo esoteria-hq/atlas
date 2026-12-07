@@ -1,5 +1,5 @@
-// Escape from an opened piece (VERIFY-R6 F6, S13): back on the gallery with focus on the tile and
-// main's scroll where it was, even when the tile is out of view there and taking focus moves it.
+// Escape from an opened piece: back on the gallery with focus on the tile and main's scroll where
+// it was.
 import { screen, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -11,8 +11,7 @@ it("keeps the gallery's scroll place after focus lands on the tile", async () =>
   const { user } = await openMake(engine);
   await waitFor(() => expect(tiles()).toHaveLength(9));
   const main = screen.getByRole("main");
-  // jsdom draws no layout: main's scroll is kept by hand, and a focus on a tile moves it as the
-  // browser does when a focused tile is out of view.
+  // jsdom draws no layout: main's scroll is kept by hand, moved on focus as the browser moves it.
   let top = 0;
   Object.defineProperty(main, "scrollTop", {
     get: () => top,
@@ -22,7 +21,6 @@ it("keeps the gallery's scroll place after focus lands on the tile", async () =>
   const tile = tiles()[7] as HTMLElement;
   await user.click(tile);
   top = 0;
-  // From here a tile taking focus moves the gallery, as an out-of-view tile does in the browser.
   document.addEventListener(
     "focusin",
     (event) => {

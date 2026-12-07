@@ -1,9 +1,4 @@
-// A draft edited in place (`.scratch/card-parity/issues/07-draft-card.md`): an
-// email's, a Slack message's or a text's fields are inputs while the card waits, with no Edit key
-// and no editor of their own; each reports what the card's keys would send now (the fields the
-// user changed, whether it can go), and ⌘/Ctrl+Enter sends it. An email's words show as they will
-// arrive until clicked into (`InPlacePreview`). A field the newest revision
-// changed keeps its mark ("Changed in this revision").
+// A draft edited in place: an email's, Slack message's or text's fields are inputs while it waits.
 import {
   type FocusEvent,
   type KeyboardEvent,
@@ -16,10 +11,10 @@ import {
 import type { CardEdits } from "../../store/chat";
 import { Textarea } from "../../components/ui/textarea";
 import { cn } from "../../lib/utils";
+import { actsOnReturn } from "../../components/fresh-press-guard";
 import { FIELD } from "./card-parts";
 import { after } from "../../lib/timers";
 
-/** What an in-place draft would send now. */
 export interface InPlaceDraft {
   /** The fields the user changed; empty while it is as Atlas wrote it. */
   edits: CardEdits;
@@ -27,7 +22,6 @@ export interface InPlaceDraft {
   ready: boolean;
 }
 
-/** What every in-place draft is given. */
 export interface InPlaceProps {
   /** Said each time what it would send changes. */
   report: (draft: InPlaceDraft) => void;
@@ -37,9 +31,7 @@ export interface InPlaceProps {
   marked: readonly string[];
 }
 
-/** The card's side of an in-place draft: the latest report, kept for its keys and read fresh by a
- * Send; each report says whether the user has changed anything (`onEdited`), so the card is held
- * as theirs while they have, and let go once they take every change back. */
+/** Keeps the latest report for Send; `onEdited` hears whether the user has changed anything. */
 export function useInPlace(onEdited: (edited: boolean) => void) {
   const latest = useRef<InPlaceDraft | null>(null);
   const [draft, setDraft] = useState<InPlaceDraft | null>(null);
@@ -55,26 +47,20 @@ export function useInPlace(onEdited: (edited: boolean) => void) {
   return { draft, report, edits: () => latest.current?.edits ?? {} };
 }
 
-/** Says `draft` to the card whenever it changes. */
 export function useReport(draft: InPlaceDraft, report: (draft: InPlaceDraft) => void) {
-  // Kept as one value while it says the same, so typing that changes nothing says nothing.
   const [said, setSaid] = useState(draft);
   if (JSON.stringify(said) !== JSON.stringify(draft)) setSaid(draft);
   useEffect(() => report(said), [said, report]);
 }
 
-/** ⌘/Ctrl+Enter anywhere in the draft sends it. */
 export const sendsOnModEnter = (onSend: () => void) => (event: KeyboardEvent<HTMLElement>) => {
   if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
   event.preventDefault();
   onSend();
 };
 
-/** `leave(event)` for a blur, once the focus has truly gone: at once when the keyboard took it,
- * but when a press took it (the pointer down on Send, or on a settled line below), only once that
- * press lets go and its click has landed, and only if the focus didn't come back meanwhile.
- * Nothing moves under the pointer mid-click (live 2026-11-02: an email's words shrank to their
- * preview on mousedown, Send moved up, and the click missed it). */
+/** `leave(event)` for a blur: at once when the keyboard took the focus; after a press only once its
+ * click has landed, and only if the focus didn't come back, so nothing moves mid-click. */
 export function useLeaveAfterPress(leave: () => void) {
   const pressing = useRef(false);
   const latest = useRef(leave);
@@ -115,7 +101,6 @@ export function useLeaveAfterPress(leave: () => void) {
 
 export const CHANGED = "Changed in this revision";
 
-/** A labelled one-line field of an in-place draft, marked when the newest revision changed it. */
 export function InPlaceField({
   label,
   value,
@@ -150,9 +135,7 @@ export function InPlaceField({
   );
 }
 
-/** Words shown as they will arrive (`children`) until the user clicks into them, or presses Enter
- * on them, which turns them into text to edit (`onEdit`); a click on a link in them opens the
- * link instead. Named as the words are, so it reads as their field either way. */
+/** Words as they will arrive until clicked or Entered (`onEdit`); a click on a link opens it. */
 export function InPlacePreview({
   label,
   changed = false,
@@ -173,8 +156,7 @@ export function InPlacePreview({
       aria-readonly="true"
       aria-describedby={changed ? note : undefined}
       tabIndex={0}
-      // Return opens the editor: a held Return's repeats never type into it (fresh-press-guard.ts).
-      data-acts-on-return=""
+      {...actsOnReturn}
       className={cn("cursor-text rounded-inset", changed && "bg-paper-3")}
       onClick={(event) => {
         if (event.target instanceof Element && event.target.closest("a")) return;
@@ -197,7 +179,6 @@ export function InPlacePreview({
   );
 }
 
-/** The words of an in-place draft, marked when the newest revision changed them. */
 export function InPlaceWords({
   label,
   value,
@@ -211,7 +192,6 @@ export function InPlaceWords({
   value: string;
   rows: number;
   changed?: boolean;
-  /** It takes the focus as it appears: the user just clicked into its preview. */
   focused?: boolean;
   onChange: (value: string) => void;
   onBlur?: (event: FocusEvent<HTMLElement>) => void;

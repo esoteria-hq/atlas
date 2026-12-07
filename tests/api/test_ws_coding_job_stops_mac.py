@@ -1,8 +1,4 @@
-"""A coding job's Stop on the user's Mac: the chat's Stop is asked of the Mac once while it
-takes its time, the card's Stop asks a quiet Mac again and owes the Stop until it answers and
-reaches a Mac whose commands are switched off, a deleted chat's job is stopped once the Mac is
-back; and a Stop that lands while the launch waits on the cloud computer ends the token it
-minted and cancels a start that may have landed."""
+"""A coding job's Stop on the user's Mac."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -32,7 +28,6 @@ def test_the_chats_stop_is_asked_of_the_mac_once_while_the_mac_takes_its_time(
 
         pressed = rpc.send("session.interrupt", {"session_id": session})
         stop = mac.next_ask()
-        # The engine's passes run while the Mac hasn't answered: the Stop is already on its way.
         assert mac.asks_nothing_for(1.5), mac.strays
         mac.answer(stop, {**working(job_id), "state": "stopped"})
         rpc.answer(pressed)
@@ -60,7 +55,6 @@ def test_the_cards_stop_asks_a_quiet_mac_again_and_owes_the_stop_until_it_answer
         assert [ask["method"] for ask in [*unanswered, owed]] == ["coding.stop"] * 4
         assert "Atlas stops it when that Mac answers" in refused.value.message
         assert "job-" not in refused.value.message
-        # Landed once: no pass asks the Mac again; the Mac tells the job's end as any end.
         assert mac.asks_nothing_for(1.5), mac.strays
 
 
@@ -89,14 +83,12 @@ def test_a_deleted_chats_job_on_the_mac_is_stopped_there_once_the_mac_is_back(
     with mac_on_the_line(client, "mac_commands") as mac:
         session, job_id, _ = launched_always(client, rpc, fake_openai, mac, claude)
 
-    # The Mac is away when the chat goes, and its job with the chat's rows.
     rpc.call("session.delete", {"session_id": session})
 
     with mac_on_the_line(client, "mac_commands") as mac:
         stop = mac.next_ask()
         assert (stop["method"], stop["params"]) == ("coding.stop", {"job_id": job_id})
         mac.answer(stop, {**working(job_id), "state": "stopped"})
-        # Ended there once: no pass asks the Mac again.
         assert mac.asks_nothing_for(1.5), mac.strays
 
 
@@ -117,7 +109,6 @@ def test_a_stop_while_the_launch_waits_ends_its_token_and_cancels_the_start(
     held.release()
 
     assert relay_status(browser, start["model_relay"]["token"]) == 401
-    # The start may have landed: the job is cancelled there too, and its card shows it stopped.
     until_cancelled(fake_cloud_computer, start["job_id"])
     [card] = rpc.call("coding_job.list", {"session_id": session})["cards"]
     assert (card["id"], card["state"]) == (start["job_id"], "stopped")

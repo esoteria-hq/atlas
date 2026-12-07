@@ -1,7 +1,5 @@
-"""scripts/install.sh keeps the IDs of Esoteria's desktop apps it is given (the signed Mac app
-passes them from its build) in the profile's key file, where the engine reads them: each replaces
-its own earlier line, nothing else in the file changes, and a name it isn't given stays as it
-was."""
+"""scripts/install.sh keeps the IDs of Esoteria's desktop apps it is given in the profile's key
+file, each replacing its own earlier line."""
 
 import plistlib
 import stat
@@ -27,8 +25,6 @@ def key_lines(machine: Computer) -> list[str]:
 
 
 def given(machine: Computer, apps: dict[str, str]) -> subprocess.CompletedProcess[str]:
-    """Runs the installer again, as the app does after an update, with `apps` in its
-    environment."""
     machine.env.update(apps)
     try:
         return machine.install("--no-app")

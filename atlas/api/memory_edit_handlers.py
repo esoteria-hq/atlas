@@ -1,13 +1,4 @@
-"""Changing what Atlas knows over /ws (ws.HANDLERS takes them from MEMORY_EDIT_ANSWERS): the
-user's edits, removes, undos, new lines and How you sell answers, made by `atlas.memory.rep_word`,
-and their Keep or Dismiss of a line Atlas heard (`atlas.memory.heard`), each checked against the
-user's Vault (`store.vault.memory_refusal`): memory never repeats a detail it holds. A line the
-user adds, corrects, answers or keeps on a "don't relearn" marker's topic is kept and lifts that
-marker (`_their_word`), as their word in a chat does; only Undo stays refused there.
-A refusal answers MEMORY_REFUSED with the page's word for it as the message (changed, full,
-outside, oneSentence, inTheVault, vaultShut), or why in words when the page has none; a request
-naming no line or field answers INVALID_PARAMS. A brief note or switch (`memory_briefs`) changes
-in the profile's database instead of a memory file."""
+"""Changing what Atlas knows over /ws: the user's edits, removes, undos and new lines."""
 
 from __future__ import annotations
 
@@ -54,7 +45,6 @@ from atlas.store import brief_notes, rolodex_forgotten, vault
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
-# What a refusal the page has no word for says.
 _SAID: dict[Refusal, str] = {
     "unreadable": "Atlas can't read that memory file right now, so nothing was changed.",
     "blocked": "Atlas doesn't keep words that read as instructions to it.",
@@ -63,7 +53,6 @@ _SAID: dict[Refusal, str] = {
 
 
 def _now(connection: RpcConnection) -> datetime:
-    """Now on the engine's clock, in the user's time zone: the day a learning is the user's."""
     return connection.accounts.clock().astimezone(config.rep_timezone() or UTC)
 
 
@@ -72,8 +61,7 @@ def _kept_out(connection: RpcConnection) -> KeptOut:
 
 
 def _their_word(connection: RpcConnection, *lines: str) -> None:
-    """The user kept `lines` on What Atlas knows in their own words: each "don't relearn" marker
-    with a topic one of them is on is lifted, so Atlas uses and updates the line again
+    """Lift the "don't relearn" markers on the topics of the `lines` the user kept
     (docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md)."""
     database = connection.database
     lifted = [
@@ -111,18 +99,20 @@ async def edit(connection: RpcConnection, params: MemoryEditParams) -> MemoryCha
 
 async def remove(connection: RpcConnection, params: MemoryRemoveParams) -> MemoryUndoResult:
     if memory_briefs.owns(params.id):
-        now = connection.accounts.clock().timestamp()
+        now = connection.now()
         return MemoryUndoResult(
             undo=_changing(lambda: memory_briefs.forget(connection.database, params.id, now))
         )
     return MemoryUndoResult(
-        undo=_changing(lambda: rep_word.remove(params.id, kept_out=_kept_out(connection)))
+        undo=_changing(
+            lambda: rep_word.remove(params.id, at=_now(connection), kept_out=_kept_out(connection))
+        )
     )
 
 
 async def restore(connection: RpcConnection, params: MemoryRestoreParams) -> MemoryChangedResult:
     if brief_notes.undoes(params.undo):
-        now = connection.accounts.clock().timestamp()
+        now = connection.now()
         _changing(lambda: brief_notes.restore(connection.database, params.undo, now=now))
     else:
 
@@ -131,7 +121,8 @@ async def restore(connection: RpcConnection, params: MemoryRestoreParams) -> Mem
                 return "changed"
             return vault.memory_refusal(connection.database, texts)
 
-        _changing(lambda: rep_word.restore(params.undo, kept_out=kept_out))
+        at = _now(connection)
+        _changing(lambda: rep_word.restore(params.undo, at=at, kept_out=kept_out))
     return MemoryChangedResult()
 
 
@@ -158,8 +149,10 @@ async def fix_line(connection: RpcConnection, params: MemoryFixLineParams) -> Me
 async def remove_line(
     connection: RpcConnection, params: MemoryRemoveLineParams
 ) -> MemoryRemoveLineResult:
-    kept_out = _kept_out(connection)
-    undo = _changing(lambda: rep_word.remove_line(params.file, params.text, kept_out=kept_out))
+    at, kept_out = _now(connection), _kept_out(connection)
+    undo = _changing(
+        lambda: rep_word.remove_line(params.file, params.text, at=at, kept_out=kept_out)
+    )
     return MemoryRemoveLineResult(undo=undo)
 
 
@@ -175,14 +168,18 @@ async def save_selling(
 
 async def keep_heard(connection: RpcConnection, params: MemoryHeardParams) -> MemoryChangedResult:
     heard_line = daily.find([params.key]).get(params.key)
-    _changing(lambda: heard.keep(params.key, kept_out=_kept_out(connection)))
+    now = connection.now()
+    _changing(lambda: heard.keep(params.key, now=now, kept_out=_kept_out(connection)))
     if heard_line is not None:
         _their_word(connection, heard_line.learning)
     return MemoryChangedResult()
 
 
-async def dismiss_heard(_: RpcConnection, params: MemoryHeardParams) -> MemoryChangedResult:
-    _changing(lambda: heard.dismiss(params.key))
+async def dismiss_heard(
+    connection: RpcConnection, params: MemoryHeardParams
+) -> MemoryChangedResult:
+    now = connection.now()
+    _changing(lambda: heard.dismiss(params.key, now=now))
     return MemoryChangedResult()
 
 

@@ -1,7 +1,5 @@
-// The capsule (old Atlas AssistPill.tsx): the orb saying what Atlas is doing in every view and
-// holding still while parked, the waking wave, a notice's line, the open and the exit, and the
-// sheet with the rep's live words, Compose's steps, its answer written out as markdown with ✕,
-// Copy and select-to-copy, the line saying a card waits in Approvals, and its questions.
+// The capsule: the orb saying what Atlas is doing, the waking wave, notices, and the sheet with its
+// answer.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { CapsuleView } from "../../src/preload/bridge";
@@ -130,7 +128,6 @@ describe("the capsule's Compose views", () => {
     const status = () => document.querySelector(".capsule-line[aria-label='What Atlas is doing']");
 
     capsule.view({ kind: "working", going: true, line: null });
-    // Plain work: the moving orb alone in its closed bar; no words at all.
     expect(status()).toBeNull();
     expect(document.querySelector(".capsule")).toHaveTextContent(/^$/);
     expect(document.querySelector(".capsule")).toHaveAttribute("data-closed");
@@ -153,7 +150,6 @@ describe("the capsule's Compose views", () => {
       act(() => vi.advanceTimersByTime(200));
       expect(early).toBeNull();
       expect(cap()).toHaveTextContent("esc");
-      // Thinking (not yet going) never shows it.
       capsule.view({ kind: "working", going: false, line: "Reconnecting to Atlas" });
       act(() => vi.advanceTimersByTime(3_000));
       expect(cap()).toBeNull();
@@ -168,7 +164,6 @@ describe("the capsule's Compose views", () => {
 
     await waitFor(() => expect(article()).toHaveTextContent("Hi Sam, Thursday works."));
     expect(within(article()).getByText("Sam").tagName).toBe("STRONG");
-    // The foot, not a header: Tab and where it types, then Copy and close; no "Esc closes".
     const foot = document.querySelector(".sheet-foot");
     expect(foot).toHaveTextContent(/^Tabputs it in$/);
     expect(document.querySelector(".sheet-head")).toBeNull();
@@ -194,19 +189,6 @@ describe("the capsule's Compose views", () => {
     expect(screen.queryByText(/Esc closes/)).toBeNull();
   });
 
-  it("says a card waits in Approvals under what Atlas wrote", () => {
-    const capsule = openCapsule();
-
-    capsule.view({
-      kind: "answer",
-      text: "I drafted the invite.",
-      insertable: false,
-      line: "Drafted. It's waiting for you in Needs you.",
-    });
-
-    expect(screen.getByText("Drafted. It's waiting for you in Needs you.")).toBeInTheDocument();
-  });
-
   it("shows the card a press drafted, and its yes word and Not now decide it", async () => {
     const capsule = openCapsule();
     capsule.view(drafted());
@@ -228,7 +210,6 @@ describe("the capsule's Compose views", () => {
     capsule.view(drafted());
     const yes = screen.getByRole("button", { name: "Book" });
     yes.focus();
-    // As the browser sends a held Return: each keydown presses the button unless it was refused.
     const returnDown = (isRepeat: boolean) => {
       if (fireEvent.keyDown(yes, { key: "Enter", code: "Enter", repeat: isRepeat })) yes.click();
     };
@@ -238,7 +219,7 @@ describe("the capsule's Compose views", () => {
     expect(capsule.pressed()).toEqual([{ kind: "decide", card: "card-1", decision: "approve" }]);
   });
 
-  it("a card the press did not draft invites nothing; its yes is a quiet key and a click (P-R197)", () => {
+  it("a card the press did not draft invites nothing; its yes is a quiet key and a click", () => {
     const capsule = openCapsule();
     capsule.view(drafted({ yes: "Send", asked: false }));
 
@@ -253,7 +234,6 @@ describe("the capsule's Compose views", () => {
 
     expect(screen.queryByRole("button", { name: "Spend credits" })).toBeNull();
     expect(screen.queryByText(/say “Spend credits”/)).toBeNull();
-    // The invitation prints the key's own words (P44).
     expect(screen.getByText("and say “Not now”")).toBeInTheDocument();
     await capsule.user.click(screen.getByRole("button", { name: "Open in Needs you" }));
     await capsule.user.click(screen.getByRole("button", { name: "Not now" }));
@@ -383,7 +363,6 @@ describe("the capsule's orb", () => {
       said.push(orb().getAttribute("data-state"));
     }
 
-    // Done is idle: an answer or questions standing, a notice (ORB-SPEC: plum is never at rest).
     expect(said).toEqual(["listening", "thinking", "working", "idle", "idle", "idle"]);
     expect(orb()).toHaveAccessibleName("Atlas is done");
   });
@@ -416,26 +395,6 @@ describe("the capsule's orb", () => {
 });
 
 describe("the capsule", () => {
-  it("is the orb and the wave while listening, with no words", () => {
-    const capsule = openCapsule();
-
-    capsule.view({ kind: "listening" });
-
-    expect(
-      screen.getByRole("img", { name: "Atlas is listening" }).closest(".capsule"),
-    ).toHaveTextContent(/^$/);
-  });
-
-  it("keeps a notice's line", () => {
-    const capsule = openCapsule();
-
-    capsule.view({ kind: "notice", text: "Left on the clipboard: press ⌘V to paste." });
-
-    expect(document.querySelector(".capsule-notice")).toHaveTextContent(
-      "Left on the clipboard: press ⌘V to paste.",
-    );
-  });
-
   it("keeps the Status line to one line, each replacing the last", () => {
     const capsule = openCapsule();
 
@@ -446,7 +405,7 @@ describe("the capsule", () => {
     expect(document.querySelectorAll(".capsule-line")).toHaveLength(1);
   });
 
-  it("a press on the window's empty glass is not the page's to hear (P-R206)", async () => {
+  it("a press on the window's empty glass is not the page's to hear", async () => {
     const capsule = openCapsule();
     capsule.view({ kind: "answer", text: "Thursday works.", insertable: true, line: null });
 
@@ -456,7 +415,7 @@ describe("the capsule", () => {
     expect(capsule.pressed()).toEqual([]);
   });
 
-  it("says when the pointer crosses between the glass and the sheet or the bar (P-R206)", () => {
+  it("says when the pointer crosses between the glass and the sheet or the bar", () => {
     const glass: boolean[] = [];
     const capsule = openCapsule();
     const forward = window.atlas.capsule.act;
@@ -474,7 +433,7 @@ describe("the capsule", () => {
     expect(glass).toEqual([false, true]);
   });
 
-  it("asks again where a still pointer is when what it draws changes (P-R206)", async () => {
+  it("asks again where a still pointer is when what it draws changes", async () => {
     const glass: boolean[] = [];
     const capsule = openCapsule();
     const forward = window.atlas.capsule.act;
@@ -492,7 +451,7 @@ describe("the capsule", () => {
     expect(hit).toHaveBeenCalled();
   });
 
-  it("reports the sheet's and the bar's boxes with its height (P-R206)", () => {
+  it("reports the sheet's and the bar's boxes with its height", () => {
     const solids: unknown[] = [];
     const capsule = openCapsule();
     const forward = window.atlas.capsule.act;

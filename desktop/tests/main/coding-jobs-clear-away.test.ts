@@ -1,9 +1,5 @@
-// A coding job's folder on this Mac cleared away: all of it when the job is deleted
-// (`coding.remove`), and a Project folder job's side copy alone once its Work branch is done, when
-// Atlas starts (`clearAway`), so side copies don't pile up and the user can delete the branch. The
-// branch itself always stays in the project
-// (.scratch/self-hosted-coding/issues/05-the-side-copy-is-cleared-away.md).
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// A coding job's folder on this Mac cleared away.
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { DeviceRefused } from "../../src/main/device/asks";
@@ -12,7 +8,7 @@ import {
   git,
   IN_PROJECT,
   JOB,
-  mac,
+  testComputer,
   outside,
   PROJECT,
   STANDS_IN_FOR_A_MAC,
@@ -23,9 +19,8 @@ import {
 
 afterEach(stopRunners);
 
-/** A finished job in a side copy of the user's billing project, its origin as `project` says. */
 async function finished(mode: string, project: "github" | "other" | "none") {
-  const made = mac(mode, { project });
+  const made = testComputer(mode, { project });
   await made.runner.handlers["coding.start"](IN_PROJECT);
   await until(() => made.ended.length === 1);
   const folder = join(made.home, "Atlas", "coding-jobs", JOB);
@@ -34,12 +29,10 @@ async function finished(mode: string, project: "github" | "other" | "none") {
     project: join(made.home, PROJECT),
     folder,
     side: join(folder, "repo"),
-    /** Atlas starts again and clears away what is done. */
     restarted: () => made.reopen().clearAway(),
   };
 }
 
-/** The project's worktrees, its own checkout first. */
 function worktrees(project: string): string[] {
   return git(project, "worktree", "list", "--porcelain")
     .split("\n")
@@ -64,6 +57,49 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       expect(existsSync(join(folder, "transcript.jsonl"))).toBe(true);
       // Nothing holds the branch now: the user can delete it.
       git(project, "branch", "-d", BRANCH);
+    });
+
+    it("goes once its Work branch is merged, though the job locked its side copy", async () => {
+      const { project, side, restarted } = await finished("commit", "none");
+      git(side, "worktree", "lock", "--reason", "the job's own", side);
+      git(project, "merge", "--quiet", "--ff-only", BRANCH);
+
+      await restarted();
+
+      expect(existsSync(side)).toBe(false);
+      expect(worktrees(project)).toHaveLength(1);
+      git(project, "branch", "-d", BRANCH);
+    });
+
+    it("never takes the lock off the user's own worktree that git named as it named the side copy", async () => {
+      const { home, project, folder, restarted } = await finished("commit", "none");
+      git(project, "merge", "--quiet", "--ff-only", BRANCH);
+      await restarted();
+      const theirs = join(home, "drive", "repo");
+      git(project, "worktree", "add", "--quiet", "-b", "theirs", theirs);
+      git(project, "worktree", "lock", "--reason", "on a drive", theirs);
+
+      await restarted();
+
+      expect(git(project, "worktree", "list", "--porcelain")).toContain("locked on a drive");
+      const kept = JSON.parse(readFileSync(join(folder, "job.json"), "utf8")) as {
+        project: { admin: string | null };
+      };
+      expect(kept.project.admin).toBeNull();
+    });
+
+    it("never takes the lock off the user's own worktree that took the name of a side copy they removed", async () => {
+      const { home, project, side, restarted } = await finished("commit", "none");
+      rmSync(side, { recursive: true, force: true });
+      git(project, "worktree", "prune");
+      const theirs = join(home, "drive", "repo");
+      git(project, "worktree", "add", "--quiet", "-b", "theirs", theirs);
+      git(project, "worktree", "lock", "--reason", "on a drive", theirs);
+      git(project, "merge", "--quiet", "--ff-only", BRANCH);
+
+      await restarted();
+
+      expect(git(project, "worktree", "list", "--porcelain")).toContain("locked on a drive");
     });
 
     it("is made again from the Work branch by a follow-up, its card's transcript read meanwhile", async () => {
@@ -190,7 +226,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("stays while the job works", async () => {
-      const { home, scratch, runner } = mac("sleep", { project: "none" });
+      const { home, scratch, runner } = testComputer("sleep", { project: "none" });
       await runner.handlers["coding.start"](IN_PROJECT);
       await until(() => existsSync(join(scratch, "child.pid")));
 
@@ -242,6 +278,16 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       git(project, "branch", "--quiet", "-D", BRANCH);
     });
 
+    it("removes a side copy the job locked, the project's git told so", async () => {
+      const { project, side, runner } = await finished("commit", "none");
+      git(side, "worktree", "lock", side);
+
+      await runner.handlers["coding.remove"]({ job_id: JOB });
+
+      expect(worktrees(project)).toHaveLength(1);
+      git(project, "branch", "--quiet", "-D", BRANCH);
+    });
+
     it("is already done for a job it removed before", async () => {
       const { runner } = await finished("commit", "none");
       await runner.handlers["coding.remove"]({ job_id: JOB });
@@ -252,7 +298,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("removes a cloned Repository's job folder and its temporary folder", async () => {
-      const { home, temps, runner, ended } = mac();
+      const { home, temps, runner, ended } = testComputer();
       await runner.handlers["coding.start"](START);
       await until(() => ended.length === 1);
 
@@ -263,7 +309,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("stops a job still working first", async () => {
-      const { home, scratch, runner, ended } = mac("sleep", { project: "none" });
+      const { home, scratch, runner, ended } = testComputer("sleep", { project: "none" });
       await runner.handlers["coding.start"](IN_PROJECT);
       await until(() => existsSync(join(scratch, "child.pid")));
 
@@ -297,7 +343,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
 
     it("refuses a job id that isn't one", async () => {
-      const { runner } = mac();
+      const { runner } = testComputer();
 
       const refused = await runner.handlers["coding.remove"]({ job_id: ".." }).catch(
         (error: unknown) => error,

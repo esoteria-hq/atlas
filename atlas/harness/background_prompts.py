@@ -1,9 +1,5 @@
-"""The prompts of the jobs code starts beside the user's work, in v2's style
-(.scratch/atlas-harness-v2/spec.md, Other runs): the Rolodex reading's, its check's and the
-hourly tidy-up's frozen prompts, and the shared job sections the memory upkeep's side call reads
-too. Each reuses v2's shared sections where they apply (`chat_sections`) and says the rest in its
-own few lines; background_prompt_sources.md says where each line comes from. None of them reads
-SOUL.md."""
+"""The prompts of the jobs code starts beside the user's work: the Rolodex reading's, its check's
+and the hourly tidy-up's, and the job sections they share."""
 
 from collections.abc import Collection, Sequence
 
@@ -101,7 +97,6 @@ def rolodex_check(
     )
 
 
-# What every one of these runs is told of who reads it and what it may change.
 _NOBODY_READS = "Nobody asked and nobody reads your replies."
 _OPEN_ITEMS_ONLY = (
     "- Never make a card, never ask, never send or change anything outside Open items."
@@ -131,7 +126,6 @@ TIDY_UP = (
     "- Never make a card yourself, never ask, never send or change anything outside Open items. "
     "When nothing needs tidying, finish quietly."
 )
-# The settle before new cards ring (`api.notification_settle`), on the tidy-up's rules.
 SETTLE = (
     "## Settling new cards\n"
     "You are Atlas, comparing new cards before they reach the user, so one problem never rings "
@@ -143,7 +137,6 @@ SETTLE = (
     "approval.\n"
     f"{_OPEN_ITEMS_ONLY} When the cards are distinct, finish quietly."
 )
-# The one-time look over the Open items carried into OPEN_ITEMS.md (`api.tidy_up`).
 ITEMS_CLEANUP = (
     "## Open items cleanup\n"
     "You are Atlas, going once over the Open items carried into OPEN_ITEMS.md, so the list holds "
@@ -185,5 +178,4 @@ def tidy_up(
 
 
 def _joined(parts: Sequence[str], context: Sequence[str] = ()) -> str:
-    """The parts every session of the job shares, then its session context (`session_context`)."""
     return session_context.appended("\n\n".join(part for part in parts if part), context)

@@ -9,7 +9,6 @@ import pytest
 from atlas.api.contracts.approvals import ApprovalCard
 from atlas.api.kind_views import plain_heading
 
-# Each card part, and the kind of card that has it.
 PARTS = {
     "email": "email.send",
     "calendar": "calendar.change",
@@ -30,7 +29,6 @@ PARTS = {
 
 
 def card(summary: str = "The summary", **fields: Any) -> ApprovalCard:
-    """A card of the kind that has `fields`, with only them set, as plain_heading reads it."""
     [kind] = {PARTS[name] for name in fields}
     return cast(
         ApprovalCard,
@@ -54,7 +52,6 @@ def ns(**fields: Any) -> SimpleNamespace:
             card(email=ns(replying_to=ns(sender="Priya Shah <priya@acme.com>", mine=False), to=[])),
             "Reply to Priya Shah",
         ),
-        # A follow-up on the user's own email names whom it goes to, never the user.
         (
             card(
                 email=ns(

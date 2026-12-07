@@ -1,6 +1,5 @@
 """A Wake-up for a moved meeting reads each of its times with its weekday on the user's clock, so
-the model never works one out itself (ESO-282: a question named "Friday 21st" for Saturday 21
-November)."""
+the model never works one out itself."""
 
 from datetime import UTC, datetime
 from typing import Any
@@ -23,7 +22,6 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.google_calendar import Event
 
-# The address `configured` connects.
 USER = "rep@acme.com"  # allow-word: rep
 
 
@@ -39,7 +37,6 @@ def test_a_moved_meetings_old_and_new_times_reach_the_wake_up_with_their_weekday
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
-    # Saturday 10 October, 17:00 in London; moved a day later, to Sunday.
     config.save_rep_timezone("Europe/London")
     fake_google.calendar(USER).add(
         Event(

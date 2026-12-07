@@ -1,13 +1,10 @@
 """Retained brief editions, occurrence deduplication, document read stamps, and a write-up's
-rewrites set aside when they fail. A body that cites a Rolodex page or source note by its path
-anyway is kept with the page's name instead, or without the citation.
-An edition Atlas started and couldn't finish is a Stuck card with Try again (`stick_failed`); one
-it refused to admit (`refuse`) keeps its failure, which says why the brief can't be made. The
-morning slot Atlas waited for is kept, so a slot that passed with no brief is told (`missed`)."""
+rewrites set aside when they fail."""
 
 import json
 import re
 import sqlite3
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any, Literal, cast
 
@@ -41,16 +38,26 @@ def get(database: sqlite3.Connection, identity: str) -> dict[str, Any] | None:
 
 
 def kind_of_run(database: sqlite3.Connection, task_id: str) -> str | None:
-    """The kind of brief the run `task_id` writes (morning, pre or post); None for no brief's."""
+    """None for a run that writes no brief."""
     row = database.execute(
         "SELECT kind FROM briefs WHERE task_id=? AND stale=0", (task_id,)
     ).fetchone()
     return str(row[0]) if row else None
 
 
+def meeting_titles(database: sqlite3.Connection, identities: Sequence[str]) -> dict[str, str]:
+    """The name of the meeting each brief is about, as its title gives it, by brief id; none for a
+    morning brief and one written without a meeting."""
+    marks = ",".join("?" * len(identities))
+    rows = database.execute(
+        f"SELECT id, meeting_title FROM briefs WHERE id IN ({marks}) AND meeting_title IS NOT NULL",
+        tuple(identities),
+    )
+    return {str(identity): str(title) for identity, title in rows}
+
+
 def title_by_headline(database: sqlite3.Connection, task_id: str, headline: str) -> None:
-    """Title the morning brief the run `task_id` writes by its headline, what the day is about
-    (.scratch/home-today-output/issues/11); a meeting's brief keeps its meeting's name."""
+    """A meeting's brief keeps its meeting's name."""
     with transaction(database):
         database.execute(
             "UPDATE briefs SET title=? WHERE task_id=? AND kind='morning' AND stale=0",
@@ -59,8 +66,6 @@ def title_by_headline(database: sqlite3.Connection, task_id: str, headline: str)
 
 
 def documents(database: sqlite3.Connection, meeting_id: str | None = None) -> list[dict[str, Any]]:
-    # A meeting's pre-meeting brief that a newer one replaced, once that one is written, is no
-    # longer one of its documents (live 2026-10-20 one meeting showed two).
     rows = database.execute(
         "SELECT id FROM briefs WHERE stale=0 AND body!='' AND NOT (kind='pre' AND id IN"
         " (SELECT replaces FROM briefs WHERE replaces IS NOT NULL AND stale=0 AND body!='')) "
@@ -71,17 +76,13 @@ def documents(database: sqlite3.Connection, meeting_id: str | None = None) -> li
     return [doc for row in rows if (doc := get(database, row[0]))]
 
 
-# A post-meeting write-up's card stays on Home this long (.scratch/proactivity/spec.md, expiry).
 WRITE_UP_STAYS = 86400.0
-# Cards older than this have left Home anyway (a result fades at the end of its working day,
-# `card_liveness.faded`).
 _STILL_ON_HOME = 4 * 86400.0
 
 
 def off_home(database: sqlite3.Connection, now: float) -> set[str]:
-    """The brief cards, by task, that have left Home: a pre-meeting brief once a newer one for its
-    meeting is written, its meeting changed or ended; a write-up a day after it was made. A
-    meeting keeps one brief card, and none once it is over."""
+    """A pre-meeting brief leaves once a newer one is written or its meeting changed or ended; a
+    write-up a day after it was made."""
     rows = database.execute(
         "SELECT b.task_id,b.kind,b.created_at,b.stale,m.snapshot,b.id IN (SELECT replaces FROM "
         "briefs WHERE replaces IS NOT NULL AND stale=0 AND body!='') FROM briefs b LEFT JOIN "
@@ -99,10 +100,7 @@ def off_home(database: sqlite3.Connection, now: float) -> set[str]:
 
 
 def prepared(database: sqlite3.Connection, connection_id: str, event_id: str) -> bool:
-    """Whether a calendar event already has its pre-meeting brief, which is its preparation: an
-    approaching meeting wakes no separate run for it (.scratch/proactivity/spec.md, Briefs). The
-    event is found by the connection its meeting is read through now, one that reconnected its
-    account included (`meetings.save_meeting`)."""
+    """Found by the connection its meeting is read through now, one that reconnected included."""
     return (
         database.execute(
             "SELECT 1 FROM briefs b JOIN meetings m ON m.id=b.meeting_id WHERE b.kind='pre' "
@@ -118,33 +116,22 @@ def _ended(snapshot: str | None, now: float) -> bool:
     return isinstance(end, str) and datetime.fromisoformat(end).timestamp() <= now
 
 
-# Markdown a preview line drops, keeping the words: a list or quote mark at its start, a link's
-# address, emphasis and code marks.
 _LEADING_MARK = re.compile(r"^(?:[-*+>]\s+|\d+[.)]\s+)+")
 _LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 _EMPHASIS = re.compile(r"(\*\*|__|\*|`)")
 
 
-# Where a brief stands: written, on its way, couldn't be written, or none.
 type BriefState = Literal["ready", "drafting", "failed", "absent"]
 
 
 def on_its_way(body: str, status: str, wait: str | None) -> bool:
-    """Whether Atlas is still writing a brief: it has no words yet and its run is going, or waits
-    on something that ends by itself (`waits.ENDS_BY_ITSELF`): Atlas's own work, or a limit that
-    passes, the model held for everyone among them (`model_holds`). A brief stuck, paused or waiting
-    on the user isn't, so asking for it again writes a fresh one; nor is one whose run ended with
-    its words while a draft's card waits (`_WRITTEN`). The one rule Run now, `brief.generate`, a
-    chat's request and the meeting page read."""
+    """A brief stuck, paused or waiting on the user isn't, so asking for it again writes a fresh
+    one."""
     resumes = wait in waits.ENDS_BY_ITSELF
     return not body and (status in TASKS.group("going") or status == "waiting" and resumes)
 
 
 def state(body: str, status: str, wait: str | None) -> BriefState:
-    """Where a brief stands, by its words and its run: written; being written (on its way, or
-    waiting on the user's yes or answer, which its card asks them, or a written run's words not
-    yet copied while its draft's card waits); couldn't be written (failed, stuck or paused, which
-    asking again writes afresh); or none."""
     if body:
         return "ready"
     if on_its_way(body, status, wait) or (
@@ -155,8 +142,7 @@ def state(body: str, status: str, wait: str | None) -> BriefState:
 
 
 def newest_pre(database: sqlite3.Connection, meeting_id: str) -> tuple[str, bool] | None:
-    """The meeting's newest pre-meeting brief that still stands, and whether Atlas is still
-    writing it (`on_its_way`); None when it has none."""
+    """None when it has none."""
     row = database.execute(
         "SELECT b.id, b.body, t.status, t.wait_reason FROM briefs b"
         " JOIN tasks t ON t.id = b.task_id WHERE b.meeting_id = ? AND b.kind = 'pre'"
@@ -167,10 +153,7 @@ def newest_pre(database: sqlite3.Connection, meeting_id: str) -> tuple[str, bool
 
 
 def last_given(database: sqlite3.Connection, meeting: dict[str, Any]) -> dict[str, Any] | None:
-    """The brief the user was last given of this meeting's last time: the newest written
-    pre-meeting brief of an earlier meeting with its title and its people (a repeating meeting's
-    earlier occurrence), never one the Coordinator dropped, which the user never had. None for a
-    meeting that hasn't met before."""
+    """Never one the Coordinator dropped; None for a meeting that hasn't met before."""
     people = _people(meeting)
     start = datetime.fromisoformat(str(meeting["start"]))
     rows = database.execute(
@@ -193,8 +176,6 @@ def last_given(database: sqlite3.Connection, meeting: dict[str, Any]) -> dict[st
 
 
 def set_against_last_time(database: sqlite3.Connection, task_id: str) -> bool:
-    """Whether the meeting's brief the run `task_id` writes has the brief the user was last given
-    of the meeting's last time to compare with (`last_given`)."""
     row = database.execute(
         "SELECT m.snapshot FROM briefs b JOIN meetings m ON m.id = b.meeting_id"
         " WHERE b.task_id = ? AND b.kind = 'pre' AND b.stale = 0",
@@ -209,12 +190,10 @@ def _people(meeting: dict[str, Any]) -> list[str]:
 
 
 def plain(line: str) -> str:
-    """One line of Markdown as the words it shows."""
     return _EMPHASIS.sub("", _LINK.sub(r"\1", _LEADING_MARK.sub("", line.strip()))).strip()
 
 
 def summary(doc: dict[str, Any]) -> dict[str, Any]:
-    """The document without its body, with its first line of words, whole, as `preview`."""
     preview = next(
         (
             words
@@ -226,15 +205,10 @@ def summary(doc: dict[str, Any]) -> dict[str, Any]:
     return {**{k: v for k, v in doc.items() if k != "body"}, "preview": preview}
 
 
-# A Rolodex page's path (`people/priya-shah.md`) and a source note's (`raw/2026/10/gm-18c2.md`).
 _PAGE = PAGE_LINK
 _NOTE = r"raw/[0-9]{4}/[0-9]{2}/[a-z0-9][a-z0-9._-]*\.md"
-# A page linked the way pages link each other: `[[people/priya-shah]]`, `[[people/priya|Priya]]`.
 _WIKI_LINK = re.compile(r"\[\[(" + _PAGE + r")(?:\|([^\]\n]*))?\]\]")
-# A markdown link to a page or note: `[the deck](raw/2026/10/gm-18c3.md)`.
 _PAGE_LINK = re.compile(r"\[([^\[\]\n]+)\]\((?:" + _PAGE + r"\.md|" + _NOTE + r")\)")
-# A bracketed or parenthesised citation of one ("(companies/acme.md)", "[raw/…]"), with the space
-# before.
 _CITED = re.compile(
     r"[ \t]*[\[(][^\[\]()\n]*\b(?:" + _PAGE + r"\.md|" + _NOTE + r")[^\[\]()\n]*[\])]"
 )
@@ -243,8 +217,6 @@ _BARE_NOTE = re.compile(r"[ \t]*\b" + _NOTE)
 
 
 def _without_rolodex_paths(body: str) -> str:
-    """`body` reading names where it cites Rolodex pages by path: the user reads "Dan Reyes",
-    never `people/dan-reyes.md`."""
     body = _WIKI_LINK.sub(lambda m: m.group(2) or _page_name(m.group(1)), body)
     body = _CITED.sub("", _PAGE_LINK.sub(lambda m: m.group(1), body))
     return _BARE_NOTE.sub("", _BARE_PAGE.sub(lambda m: _page_name(m.group(1)), body))
@@ -255,16 +227,12 @@ def _page_name(path: str) -> str:
     return page.name if page else path.split("/", 1)[1].replace("-", " ").title()
 
 
-# A brief's run that has written the brief: finished, or ended waiting only on a card it raised.
 _WRITTEN = "(t.status='completed' OR (t.status='waiting' AND t.wait_reason='approval'))"
 
 
 def publish(database: sqlite3.Connection) -> None:
-    """Completion and delivery can be recovered after a crash without a second model run. A
-    rewrite that ended without a write-up is set aside, so the one it replaced stays. A brief
-    whose run ended with its text while a draft it made waits on its card (`_WRITTEN`) is
-    published too: the follow-up's card doesn't hold back the write-up
-    (docs/adr/2026-11-04-built-in-briefs-get-a-routines-tools.md)."""
+    """Recoverable after a crash without a second model run; a brief whose draft still waits on
+    its card is published too (docs/adr/2026-11-04-built-in-briefs-get-a-routines-tools.md)."""
     failed = database.execute(
         "SELECT b.id FROM briefs b JOIN tasks t ON t.id=b.task_id WHERE b.replaces IS NOT NULL"
         f" AND b.body='' AND b.stale=0 AND (t.status IN {TASKS.sql('not_done')}"
@@ -340,8 +308,7 @@ def refuse(database: sqlite3.Connection, identity: str) -> None:
 
 
 def stick_failed(database: sqlite3.Connection, now: float) -> None:
-    """Each edition Atlas started and couldn't finish waits on the rep to try it again, saying
-    why; a stuck pre-meeting brief whose meeting has begun has nothing left to try and stops."""
+    """A stuck pre-meeting brief whose meeting has begun stops instead."""
     failed = database.execute(
         "SELECT b.task_id,b.kind,t.result FROM briefs b JOIN tasks t ON t.id=b.task_id "
         "WHERE b.stale=0 AND b.body='' AND b.refused=0 AND t.status='failed'"
@@ -377,7 +344,6 @@ def stick_failed(database: sqlite3.Connection, now: float) -> None:
 def stuck_edition(
     database: sqlite3.Connection, kind: str, meeting_id: str
 ) -> dict[str, Any] | None:
-    """The meeting's newest edition of `kind` when it waits on the rep to try it again."""
     row = database.execute(
         "SELECT b.id,b.task_id FROM briefs b JOIN tasks t ON t.id=b.task_id WHERE b.id=("
         "SELECT id FROM briefs WHERE meeting_id=? AND kind=? AND stale=0 "
@@ -388,7 +354,7 @@ def stuck_edition(
 
 
 def await_slot(database: sqlite3.Connection, occurrence: str, slot: str) -> None:
-    """Atlas is waiting for this morning's slot; only the newest one is kept."""
+    """Only the newest slot is kept."""
     with transaction(database):
         database.execute("DELETE FROM brief_slots WHERE occurrence<>?", (occurrence,))
         database.execute(
@@ -397,7 +363,6 @@ def await_slot(database: sqlite3.Connection, occurrence: str, slot: str) -> None
 
 
 def missed(database: sqlite3.Connection, occurrence: str, slot: str) -> bool:
-    """Whether Atlas waited for this slot and its window passed with no morning brief."""
     return bool(
         database.execute(
             "SELECT 1 FROM brief_slots s WHERE s.occurrence=? AND s.slot=? AND NOT EXISTS("

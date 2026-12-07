@@ -7,59 +7,80 @@ import random
 import re
 import unicodedata
 from pathlib import Path
+from typing import NamedTuple
 
 from large_user_deals import DEALS_AND_TOPICS
 from large_user_mail import MEETINGS, NOISE, STORIES, Json, exchange
 
 OUT = Path(__file__).parent / "users" / "noor-largebook.json"
 
-# key, name, domain, kind, how many people there in all (the hand-written ones included)
+
+class Company(NamedTuple):
+    key: str
+    name: str
+    domain: str
+    kind: str
+    people_in_all: int
+
+
+class Template(NamedTuple):
+    subject: str
+    theirs: str
+    noors_reply: str
+
+
+class Person(NamedTuple):
+    name: str
+    address: str
+    company: str
+
+
 COMPANIES = [
-    ("corvane", "Corvane", "corvane.com", "partner", 8),
-    ("halvard", "Halvard Bank", "halvardbank.com", "partner", 7),
-    ("orbitel", "Orbitel Payments", "orbitelpay.com", "partner", 5),
-    ("tessaro", "Tessaro", "tessaro.io", "partner", 5),
-    ("tidewater", "Tidewater Trust", "tidewatertrust.com", "partner", 6),
-    ("kitewire", "Kitewire", "kitewire.io", "partner", 5),
-    ("sablepoint", "Sablepoint", "sablepoint.io", "partner", 4),
-    ("meridel", "Meridel Software", "meridel.com", "partner", 6),
-    ("junco", "Junco Books", "junco.co", "partner", 5),
-    ("parallax", "Parallax Cloud", "parallaxcloud.io", "partner", 4),
-    ("pellucid", "Pellucid Commerce", "pellucid.com", "customer", 6),
-    ("fernhollow", "Fernhollow Clinics", "fernhollowclinics.com", "customer", 5),
-    ("moravia", "Moravia Travel", "moraviatravel.com", "customer", 5),
-    ("copperline", "Copperline Marketplace", "copperline.co", "customer", 6),
-    ("saltmarsh", "Saltmarsh Staffing", "saltmarsh.co", "customer", 5),
-    ("ashgrove", "Ashgrove Construction", "ashgrovebuild.com", "customer", 5),
-    ("lumenfield", "Lumenfield Energy", "lumenfield.com", "customer", 5),
-    ("quarrystone", "Quarrystone Foods", "quarrystone.com", "customer", 6),
-    ("pinecrest", "Pinecrest Logistics", "pinecrestlog.com", "customer", 5),
-    ("vireo", "Vireo Health", "vireohealth.co", "customer", 5),
-    ("kelso", "Kelso Marine", "kelsomarine.com", "customer", 4),
-    ("thistle", "Thistle & Rowe", "thistlerowe.com", "prospect", 5),
-    ("nimbra", "Nimbra Logistics", "nimbralogistics.com", "prospect", 4),
-    ("halcyon", "Halcyon Freight", "halcyonfreight.co", "prospect", 1),
-    ("aldergrove", "Aldergrove Insurance", "aldergrove.com", "prospect", 5),
-    ("granitepeak", "Granite Peak Hotels", "granitepeak.com", "prospect", 5),
-    ("sundial", "Sundial Media", "sundialmedia.co", "prospect", 5),
-    ("wrenfield", "Wrenfield University", "wrenfield.edu", "prospect", 4),
-    ("cobaltline", "Cobaltline Retail", "cobaltline.com", "prospect", 6),
-    ("marlowe", "Marlowe & Pike", "marlowepike.com", "prospect", 5),
-    ("oakhaven", "Oakhaven Property", "oakhaven.co", "prospect", 5),
-    ("tundra", "Tundra Outfitters", "tundraoutfitters.com", "prospect", 5),
-    ("solace", "Solace Biotech", "solacebio.com", "prospect", 4),
-    ("redfern", "Redfern Automotive", "redfernauto.com", "prospect", 5),
-    ("emberly", "Emberly Games", "emberly.io", "prospect", 4),
-    ("brackenridge", "Brackenridge Capital", "brackenridge.vc", "investor", 5),
-    ("larkspur", "Larkspur Ventures", "larkspur.vc", "investor", 4),
-    ("northgale", "Northgale Partners", "northgale.vc", "investor", 4),
-    ("cinderhill", "Cinder Hill Capital", "cinderhill.vc", "investor", 3),
-    ("driftwood", "Driftwood Labs", "driftwoodlabs.io", "vendor", 4),
-    ("stratum", "Stratum Legal", "stratumlegal.com", "vendor", 4),
-    ("ridgeway", "Ridgeway Events", "ridgewayevents.com", "vendor", 3),
-    ("inkwell", "Inkwell Studio", "inkwellstudio.co", "vendor", 3),
-    ("quorum", "Quorum Research", "quorumresearch.com", "vendor", 3),
-    ("bellhop", "Bellhop Travel Desk", "bellhoptravel.com", "vendor", 3),
+    Company("corvane", "Corvane", "corvane.com", "partner", 8),
+    Company("halvard", "Halvard Bank", "halvardbank.com", "partner", 7),
+    Company("orbitel", "Orbitel Payments", "orbitelpay.com", "partner", 5),
+    Company("tessaro", "Tessaro", "tessaro.io", "partner", 5),
+    Company("tidewater", "Tidewater Trust", "tidewatertrust.com", "partner", 6),
+    Company("kitewire", "Kitewire", "kitewire.io", "partner", 5),
+    Company("sablepoint", "Sablepoint", "sablepoint.io", "partner", 4),
+    Company("meridel", "Meridel Software", "meridel.com", "partner", 6),
+    Company("junco", "Junco Books", "junco.co", "partner", 5),
+    Company("parallax", "Parallax Cloud", "parallaxcloud.io", "partner", 4),
+    Company("pellucid", "Pellucid Commerce", "pellucid.com", "customer", 6),
+    Company("fernhollow", "Fernhollow Clinics", "fernhollowclinics.com", "customer", 5),
+    Company("moravia", "Moravia Travel", "moraviatravel.com", "customer", 5),
+    Company("copperline", "Copperline Marketplace", "copperline.co", "customer", 6),
+    Company("saltmarsh", "Saltmarsh Staffing", "saltmarsh.co", "customer", 5),
+    Company("ashgrove", "Ashgrove Construction", "ashgrovebuild.com", "customer", 5),
+    Company("lumenfield", "Lumenfield Energy", "lumenfield.com", "customer", 5),
+    Company("quarrystone", "Quarrystone Foods", "quarrystone.com", "customer", 6),
+    Company("pinecrest", "Pinecrest Logistics", "pinecrestlog.com", "customer", 5),
+    Company("vireo", "Vireo Health", "vireohealth.co", "customer", 5),
+    Company("kelso", "Kelso Marine", "kelsomarine.com", "customer", 4),
+    Company("thistle", "Thistle & Rowe", "thistlerowe.com", "prospect", 5),
+    Company("nimbra", "Nimbra Logistics", "nimbralogistics.com", "prospect", 4),
+    Company("halcyon", "Halcyon Freight", "halcyonfreight.co", "prospect", 1),
+    Company("aldergrove", "Aldergrove Insurance", "aldergrove.com", "prospect", 5),
+    Company("granitepeak", "Granite Peak Hotels", "granitepeak.com", "prospect", 5),
+    Company("sundial", "Sundial Media", "sundialmedia.co", "prospect", 5),
+    Company("wrenfield", "Wrenfield University", "wrenfield.edu", "prospect", 4),
+    Company("cobaltline", "Cobaltline Retail", "cobaltline.com", "prospect", 6),
+    Company("marlowe", "Marlowe & Pike", "marlowepike.com", "prospect", 5),
+    Company("oakhaven", "Oakhaven Property", "oakhaven.co", "prospect", 5),
+    Company("tundra", "Tundra Outfitters", "tundraoutfitters.com", "prospect", 5),
+    Company("solace", "Solace Biotech", "solacebio.com", "prospect", 4),
+    Company("redfern", "Redfern Automotive", "redfernauto.com", "prospect", 5),
+    Company("emberly", "Emberly Games", "emberly.io", "prospect", 4),
+    Company("brackenridge", "Brackenridge Capital", "brackenridge.vc", "investor", 5),
+    Company("larkspur", "Larkspur Ventures", "larkspur.vc", "investor", 4),
+    Company("northgale", "Northgale Partners", "northgale.vc", "investor", 4),
+    Company("cinderhill", "Cinder Hill Capital", "cinderhill.vc", "investor", 3),
+    Company("driftwood", "Driftwood Labs", "driftwoodlabs.io", "vendor", 4),
+    Company("stratum", "Stratum Legal", "stratumlegal.com", "vendor", 4),
+    Company("ridgeway", "Ridgeway Events", "ridgewayevents.com", "vendor", 3),
+    Company("inkwell", "Inkwell Studio", "inkwellstudio.co", "vendor", 3),
+    Company("quorum", "Quorum Research", "quorumresearch.com", "vendor", 3),
+    Company("bellhop", "Bellhop Travel Desk", "bellhoptravel.com", "vendor", 3),
 ]
 
 ROLES = {
@@ -101,41 +122,40 @@ ROLES = {
     ],
 }
 
-# subject, their message, Noor's reply
 TEMPLATES = {
     "partner": [
-        (
+        Template(
             "Hello from {company}",
             "Hi Noor, I'm {first}, {role} at {company}. I've just taken over our side of the "
             "Ledgerline relationship and wanted to say hello. Happy to set up a call whenever "
             "suits.\n\n{first}",
             "Hi {first}, welcome, and thanks for reaching out. Let's find time next week.\n\nNoor",
         ),
-        (
+        Template(
             "{company} x Ledgerline webinar",
             "Hi Noor, {first} here ({role}, {company}). Would Ledgerline co-host a webinar for our "
             "customers on paying suppliers faster?\n\n{first}",
             "Hi {first}, we'd love to. I'll send a few dates and a draft outline.\n\nNoor",
         ),
-        (
+        Template(
             "Referral agreement edits",
             "Noor, {first} from {company} ({role}). Our legal team returned the referral "
             "agreement with two small edits.\n\n{first}",
             "Thanks {first}, I'll get them to our counsel and come back to you.\n\nNoor",
         ),
-        (
+        Template(
             "Partner directory listing",
             "Hi Noor, it's {first}, {role} at {company}. Can you send a logo and a short "
             "description for our partner directory?\n\n{first}",
             "Hi {first}, sending both today. Thanks for listing us.\n\nNoor",
         ),
-        (
+        Template(
             "Roadmap sync",
             "Hi Noor, {first} ({role} at {company}) here. Our team is planning next half's "
             "roadmap; anything from Ledgerline's side we should hear about?\n\n{first}",
             "Thanks {first}. Two asks from us; I'll write them up and send them over.\n\nNoor",
         ),
-        (
+        Template(
             "Good to meet you",
             "Noor, {first} from {company}. Good to meet you at the payments summit. I'm the "
             "{role} there; let's stay in touch.\n\n{first}",
@@ -143,37 +163,37 @@ TEMPLATES = {
         ),
     ],
     "customer": [
-        (
+        Template(
             "Second approver on invoices",
             "Hi Noor, {first} here, {role} at {company}. Our account manager is out; who can help "
             "us set up a second approver on large invoices?\n\n{first}",
             "Hi {first}, Mateo on our team will reach out today to set it up.\n\nNoor",
         ),
-        (
+        Template(
             "Thank you from {company}",
             "Noor, {first} from {company} ({role}). A quick note: month-end close took two days "
             "less this time thanks to the payouts export.\n\n{first}",
             "That's great to hear, {first}. Thanks for telling me.\n\nNoor",
         ),
-        (
+        Template(
             "Case study",
             "Hi Noor, it's {first}, {role} at {company}. Our marketing team said you asked about "
             "a case study. We're open to it after our audit.\n\n{first}",
             "Thanks {first}, I'll check back after your audit.\n\nNoor",
         ),
-        (
+        Template(
             "Onboarding new suppliers",
             "Hi Noor, {first} ({role}, {company}). We're adding a batch of new suppliers next "
             "month; anything we should do to make onboarding smoother?\n\n{first}",
             "Hi {first}, send them the onboarding link in bulk; I'll share a short guide.\n\nNoor",
         ),
-        (
+        Template(
             "Renewal form",
             "Noor, {first} from {company}. I'm the {role}; our renewal form is with our "
             "signatory, expect it back soon.\n\n{first}",
             "Thanks {first}, appreciated.\n\nNoor",
         ),
-        (
+        Template(
             "Paying suppliers in Canadian dollars",
             "Hi Noor, {first}, {role} at {company}. Could Ledgerline pay suppliers in Canadian "
             "dollars? It would help our team a lot.\n\n{first}",
@@ -181,38 +201,38 @@ TEMPLATES = {
         ),
     ],
     "prospect": [
-        (
+        Template(
             "Ledgerline for {company}",
             "Hi Noor, I'm {first}, {role} at {company}. We're looking at ways to stop paying "
             "suppliers by check. Could you share how Ledgerline works?\n\n{first}",
             "Hi {first}, thanks for reaching out. I'll send an overview and a few times to "
             "talk.\n\nNoor",
         ),
-        (
+        Template(
             "After the demo",
             "Noor, {first} here ({role}, {company}). Thanks for the demo. We're not ready to move "
             "this quarter, but keep us in mind.\n\n{first}",
             "Understood, {first}. I'll check in later in the year.\n\nNoor",
         ),
-        (
+        Template(
             "How you charge",
             "Hi Noor, {first} from {company}. I'm the {role}; do you charge per payment or per "
             "seat?\n\n{first}",
             "Hi {first}, per payment, with no seat fees. I'll send our pricing sheet.\n\nNoor",
         ),
-        (
+        Template(
             "Security questionnaire",
             "Hi Noor, {first}, {role} at {company}. Our IT team needs your security "
             "questionnaire answered before a trial.\n\n{first}",
             "Thanks {first}, I'll have it back to you within a week.\n\nNoor",
         ),
-        (
+        Template(
             "Your talk at the finance meetup",
             "Hi Noor, {first} ({role} at {company}). Enjoyed your talk on supplier payments at "
             "the meetup.\n\n{first}",
             "Thanks {first}! Happy to chat any time.\n\nNoor",
         ),
-        (
+        Template(
             "Trial account",
             "Noor, {first} from {company} ({role}). Can we get a trial account for our AP "
             "team?\n\n{first}",
@@ -220,24 +240,24 @@ TEMPLATES = {
         ),
     ],
     "investor": [
-        (
+        Template(
             "Portfolio companies",
             "Hi Noor, {first}, {role} at {company}. We back a few fintechs that may want to "
             "partner with Ledgerline. Open to a short call?\n\n{first}",
             "Hi {first}, gladly. Send a few times.\n\nNoor",
         ),
-        (
+        Template(
             "Your quarterly update",
             "Noor, thanks for the partnerships section of the quarterly update. It was the "
             "clearest part.\n\n{first} ({role}, {company})",
             "Thanks {first}, glad it was useful.\n\nNoor",
         ),
-        (
+        Template(
             "Coffee?",
             "Hi Noor, {first} here, {role} at {company}. I'm in town next week; coffee?\n\n{first}",
             "Would love to, {first}. Tuesday morning?\n\nNoor",
         ),
-        (
+        Template(
             "Market map",
             "Hi Noor, {first} ({role} at {company}). We're drawing a B2B payments market map; can "
             "we include Ledgerline?\n\n{first}",
@@ -245,25 +265,25 @@ TEMPLATES = {
         ),
     ],
     "vendor": [
-        (
+        Template(
             "Contract renewal",
             "Hi Noor, {first}, {role} at {company}. Your contract with us renews next month; any "
             "changes you'd like?\n\n{first}",
             "Thanks {first}, no changes on our side.\n\nNoor",
         ),
-        (
+        Template(
             "Last month's invoice",
             "Noor, {first} from {company} ({role}). Our invoice for last month is attached.\n\n"
             "{first}",
             "Thanks {first}, I've sent it to our finance team.\n\nNoor",
         ),
-        (
+        Template(
             "Kickoff",
             "Hi Noor, {first} here, {role} at {company}. Looking forward to working together; "
             "I'll be your main contact.\n\n{first}",
             "Great, {first}. Talk soon.\n\nNoor",
         ),
-        (
+        Template(
             "Checking in",
             "Hi Noor, {first} ({role}, {company}). How is everything going on your side?\n\n"
             "{first}",
@@ -297,36 +317,35 @@ Zamora Zhang Zieliński Achebe Haugland Castellanos Deshmukh Echeverría Feldman
 Ishikawa Jovanović Kiplagat Lacroix Mwangi Nakashima Oyelaran Przybylski Rautio Sandoval Thorsen
 Uzoma Valdivia Whitaker Xiong Yeboah Zubiri""".split()  # noqa: SIM905 - a block of names reads easier than a list
 
-# key: name, address, company key. Every hand-written person, Noor's colleagues among them.
 HAND = {
-    "zara": ("Zara Whitfield", "zara@ledgerline.io", "ledgerline"),
-    "mateo": ("Mateo Alvarez", "mateo@ledgerline.io", "ledgerline"),
-    "rosalind": ("Rosalind Achterberg", "rosalind@ledgerline.io", "ledgerline"),
-    "kenji": ("Kenji Morimoto", "kenji@ledgerline.io", "ledgerline"),
-    "leila": ("Leila Farahani", "leila@ledgerline.io", "ledgerline"),
-    "tomasz": ("Tomasz Wierzbicki", "tomasz.wierzbicki@corvane.com", "corvane"),
-    "sofia": ("Sofia Marchetti", "sofia.marchetti@corvane.com", "corvane"),
-    "kwame": ("Kwame Asante", "kwame.asante@halvardbank.com", "halvard"),
-    "beatriz": ("Beatriz Lemos", "beatriz.lemos@halvardbank.com", "halvard"),
-    "daniel": ("Daniel Okoye", "daniel.okoye@halvardbank.com", "halvard"),
-    "lucas": ("Lucas Ferreira", "lucas@orbitelpay.com", "orbitel"),
-    "ifeoma": ("Ifeoma Chukwu", "ifeoma@tessaro.io", "tessaro"),
-    "grace": ("Grace Liang", "grace.liang@tidewatertrust.com", "tidewater"),
-    "yusuf": ("Yusuf Erdem", "yusuf@kitewire.io", "kitewire"),
-    "dmitri": ("Dmitri Volkov", "dmitri@sablepoint.io", "sablepoint"),
-    "marisol": ("Marisol Fuentes", "marisol.fuentes@pellucid.com", "pellucid"),
-    "gabriel": ("Gabriel Moreau", "gabriel.moreau@pellucid.com", "pellucid"),
-    "hana": ("Hana Kobayashi", "hana@fernhollowclinics.com", "fernhollow"),
-    "chiara": ("Chiara Bellini", "chiara.bellini@moraviatravel.com", "moravia"),
-    "sebastian": ("Sebastián Ortega", "sebastian@copperline.co", "copperline"),
-    "owen": ("Owen Mbeki", "owen.mbeki@thistlerowe.com", "thistle"),
-    "elif-old": ("Elif Demir", "elif.demir@nimbralogistics.com", "nimbra"),
-    "elif": ("Elif Demir", "elif@halcyonfreight.co", "halcyon"),
-    "nadia": ("Nadia Rahimi", "nadia.rahimi@aldergrove.com", "aldergrove"),
-    "amara": ("Amara Nwosu", "amara@brackenridge.vc", "brackenridge"),
-    "henry": ("Henry Castellano", "henry@brackenridge.vc", "brackenridge"),
-    "priyanka": ("Priyanka Venkataraman", "priyanka@larkspur.vc", "larkspur"),
-    "rohan": ("Rohan Kapoor", "rohan@driftwoodlabs.io", "driftwood"),
+    "zara": Person("Zara Whitfield", "zara@ledgerline.io", "ledgerline"),
+    "mateo": Person("Mateo Alvarez", "mateo@ledgerline.io", "ledgerline"),
+    "rosalind": Person("Rosalind Achterberg", "rosalind@ledgerline.io", "ledgerline"),
+    "kenji": Person("Kenji Morimoto", "kenji@ledgerline.io", "ledgerline"),
+    "leila": Person("Leila Farahani", "leila@ledgerline.io", "ledgerline"),
+    "tomasz": Person("Tomasz Wierzbicki", "tomasz.wierzbicki@corvane.com", "corvane"),
+    "sofia": Person("Sofia Marchetti", "sofia.marchetti@corvane.com", "corvane"),
+    "kwame": Person("Kwame Asante", "kwame.asante@halvardbank.com", "halvard"),
+    "beatriz": Person("Beatriz Lemos", "beatriz.lemos@halvardbank.com", "halvard"),
+    "daniel": Person("Daniel Okoye", "daniel.okoye@halvardbank.com", "halvard"),
+    "lucas": Person("Lucas Ferreira", "lucas@orbitelpay.com", "orbitel"),
+    "ifeoma": Person("Ifeoma Chukwu", "ifeoma@tessaro.io", "tessaro"),
+    "grace": Person("Grace Liang", "grace.liang@tidewatertrust.com", "tidewater"),
+    "yusuf": Person("Yusuf Erdem", "yusuf@kitewire.io", "kitewire"),
+    "dmitri": Person("Dmitri Volkov", "dmitri@sablepoint.io", "sablepoint"),
+    "marisol": Person("Marisol Fuentes", "marisol.fuentes@pellucid.com", "pellucid"),
+    "gabriel": Person("Gabriel Moreau", "gabriel.moreau@pellucid.com", "pellucid"),
+    "hana": Person("Hana Kobayashi", "hana@fernhollowclinics.com", "fernhollow"),
+    "chiara": Person("Chiara Bellini", "chiara.bellini@moraviatravel.com", "moravia"),
+    "sebastian": Person("Sebastián Ortega", "sebastian@copperline.co", "copperline"),
+    "owen": Person("Owen Mbeki", "owen.mbeki@thistlerowe.com", "thistle"),
+    "elif-old": Person("Elif Demir", "elif.demir@nimbralogistics.com", "nimbra"),
+    "elif": Person("Elif Demir", "elif@halcyonfreight.co", "halcyon"),
+    "nadia": Person("Nadia Rahimi", "nadia.rahimi@aldergrove.com", "aldergrove"),
+    "amara": Person("Amara Nwosu", "amara@brackenridge.vc", "brackenridge"),
+    "henry": Person("Henry Castellano", "henry@brackenridge.vc", "brackenridge"),
+    "priyanka": Person("Priyanka Venkataraman", "priyanka@larkspur.vc", "larkspur"),
+    "rohan": Person("Rohan Kapoor", "rohan@driftwoodlabs.io", "driftwood"),
 }
 
 NOISE_SENDERS = {
@@ -536,32 +555,34 @@ def ascii_word(text: str) -> str:
 
 
 def generated(rng: random.Random) -> tuple[dict[str, str], list[Json]]:
-    """Everyone not written by hand: each with one exchange with Noor, at a random time in the
-    last year."""
-    taken = {name for name, _, _ in HAND.values()}
-    hand_at = [company for _, _, company in HAND.values()]
+    taken = {person.name for person in HAND.values()}
+    hand_at = [person.company for person in HAND.values()]
     surnames = rng.sample(LAST, len(LAST))
     people: dict[str, str] = {}
     threads: list[Json] = []
-    for key, company, domain, kind, size in COMPANIES:
-        for _ in range(size - hand_at.count(key)):
+    for company in COMPANIES:
+        for _ in range(company.people_in_all - hand_at.count(company.key)):
             first, last = rng.choice(FIRST), surnames[len(people) % len(surnames)]
             while f"{first} {last}" in taken:
                 first = rng.choice(FIRST)
             taken.add(f"{first} {last}")
-            address = f"{ascii_word(first)}.{ascii_word(last)}@{domain}"
-            person = f"{ascii_word(first)}-{ascii_word(last)}-{key}"
+            address = f"{ascii_word(first)}.{ascii_word(last)}@{company.domain}"
+            person = f"{ascii_word(first)}-{ascii_word(last)}-{company.key}"
             people[person] = f"{first} {last} <{address}>"
-            subject, said, reply = rng.choice(TEMPLATES[kind])
-            words = {"first": first, "company": company, "role": rng.choice(ROLES[kind])}
+            template = rng.choice(TEMPLATES[company.kind])
+            words = {
+                "first": first,
+                "company": company.name,
+                "role": rng.choice(ROLES[company.kind]),
+            }
             threads.append(
                 exchange(
-                    f"{key}-{ascii_word(first)}-{ascii_word(last)}",
-                    subject.format(**words),
+                    f"{company.key}-{ascii_word(first)}-{ascii_word(last)}",
+                    template.subject.format(**words),
                     person,
                     rng.randint(5, 330),
-                    said.format(**words),
-                    reply.format(**words),
+                    template.theirs.format(**words),
+                    template.noors_reply.format(**words),
                 )
             )
     return people, threads
@@ -578,7 +599,7 @@ def user() -> Json:
         "user": {"name": "Noor Haddad", "address": "noor@ledgerline.io"},
         "people": {
             "me": "Noor Haddad <noor@ledgerline.io>",
-            **{key: f"{name} <{address}>" for key, (name, address, _) in HAND.items()},
+            **{key: f"{person.name} <{person.address}>" for key, person in HAND.items()},
             **NOISE_SENDERS,
             **people,
         },

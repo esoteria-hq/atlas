@@ -1,6 +1,5 @@
 """What the Slack and Microsoft Graph source proof suites share
-(tests/api/test_proactive_cases_sources_slack.py, _graph.py): each source's rows, how a
-delivery is signed and sent, and the rows and Wake-ups it leaves."""
+(tests/api/test_proactive_cases_sources_slack.py, _graph.py)."""
 
 import hashlib
 import hmac
@@ -30,9 +29,6 @@ type Json = dict[str, Any]
 def app_options() -> dict[str, Any]:
     return {"observe_sources": True}
 
-
-# Slack: a signed Events API callback on the profile's route
-# (atlas/api/slack_events.py; Slack's v0 signature and five-minute replay fence).
 
 ROOT2 = "1791558100.000200"
 
@@ -146,7 +142,6 @@ SLACK: list[Any] = [
         Outcome((OK, AGAIN), 1, None, 1),
     ),
     (
-        # Both wait while proactivity is off, so they are admitted together whatever the timing.
         "a-new-event-on-the-same-thread-is-a-new-row-sharing-the-waiting-wake-up",
         (Slack(), Slack(event_id="Ev2", ts=ROOT2, thread_ts=ROOT)),
         "off-then-on",
@@ -225,11 +220,6 @@ SLACK: list[Any] = [
     ),
     ("removed-connection-is-not-found", (Slack(),), "removed", Outcome((Heard(404),))),
 ]
-
-
-# Microsoft Graph: a change notification on the profile's subscription route
-# (atlas/api/graph_events.py): the validation handshake, clientState, subscription, tenant and
-# resource fenced; one bad item refuses the batch.
 
 
 @dataclass(frozen=True)

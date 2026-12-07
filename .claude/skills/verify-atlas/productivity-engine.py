@@ -40,6 +40,7 @@ import send_across_restart  # beside this file, on the script's path
 import send_it_myself  # beside this file, on the script's path
 import stale_drafts  # beside this file, on the script's path
 import take_over_chat  # beside this file, on the script's path
+import tune_round  # beside this file, on the script's path
 import web_found  # beside this file, on the script's path
 from fixture_model import scripted_model  # beside this file, on the script's path
 from productivity_scenarios import Scenario  # beside this file, on the script's path
@@ -114,6 +115,8 @@ class Fixture:
         self.forget_hold: Hold | None = None
         self.brief_hold: Hold | None = None
         self.check_hold: Hold | None = None
+        # A card's rewrite held by `rewrite-held` until `release-rewrite`.
+        self.rewrite_hold: Hold | None = None
         # The Wake-up `item-run` holds mid-turn, released by `release-item-run`.
         self.item_hold: Hold | None = None
         self.forget_refused = False
@@ -139,9 +142,8 @@ class Fixture:
             )
         )
         card_tour.calendar(self.google, ADDRESS, datetime.now(UTC))
-        # The hourly tidy-up runs only when `fixture tidy-up` asks.
         stale_drafts.tidy_up_on_demand()
-        # Collaborator calls stay quiet.
+        tune_round.rounds_on_demand()
         self.model.fallback_reply(
             "Connected source assessed quietly.",
             when=lambda body: "What changed: connection.ready" in str(body.get("input")),
@@ -455,7 +457,7 @@ class Fixture:
 
     def own_follow_up(self) -> None:
         """The quote the user sent Priya, unanswered, and a Linear change whose run, Atlas's own
-        work, drafts the nudge on it: a reply answering the user's own email (ESO-287)."""
+        work, drafts the nudge on it: a reply answering the user's own email."""
         productivity_mail.sent_quote(self.google)
         self.linear.description = "Priya hasn't answered the Acme renewal quote in a week."
         self.reply(ToolCall("DraftExternalMessage", productivity_mail.QUOTE_NUDGE))
@@ -751,7 +753,8 @@ def app_factory() -> FastAPI:
         observe_sources=True,
         learn_your_voice=False,
         run_briefs=False,
-        own_work={"page_changes", "tidy_up", "memory_upkeep", "lessons_review", "trace_copy"},
+        own_work={"page_changes", "tidy_up", "memory_upkeep", "lessons_review", "trace_copy"}
+        | tune_round.OWN_WORK,
         look_every=0.1,
     )
 

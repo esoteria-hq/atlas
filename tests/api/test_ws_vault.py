@@ -1,11 +1,9 @@
-"""Settings › Vault over the wire (vault.list, vault.save, vault.update, vault.delete): contact
-entries added, edited (a field may be cleared here, unlike the model's update) and removed; the
-profile database never holds one in plain text; and without its key the Vault says it is
-unavailable rather than keeping anything (docs/specs/2026-10-29-cloud-computer.md, The Vault)."""
+"""Settings › Vault over the wire (vault.list, vault.save, vault.update, vault.delete)."""
 
 import base64
 from collections.abc import Iterator
 from contextlib import closing
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -15,6 +13,7 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.store.db import connect
 from tests.api.rpc import Rpc, RpcError
 from tests.api.saved_passwords import saved_password
+from tests.fakes.clock import MovableClock
 
 type Json = dict[str, Any]
 
@@ -177,8 +176,11 @@ def test_a_login_needs_a_site_a_username_and_a_password(rpc: Rpc) -> None:
 
 
 @pytest.mark.usefixtures("vault_key")
-def test_an_entry_that_wont_open_is_listed_unreadable_and_can_be_removed(rpc: Rpc) -> None:
+def test_an_entry_that_wont_open_is_listed_unreadable_and_can_be_removed(
+    rpc: Rpc, clock: MovableClock
+) -> None:
     home = rpc.call("vault.save", {"kind": "contact", "details": HOME})
+    clock.now += timedelta(minutes=1)
     acme = rpc.call("vault.save_login", {"login": LOGIN})
     with closing(connect()) as database:
         database.execute("UPDATE vault_entries SET sealed=x'00' WHERE id=?", (acme["id"],))

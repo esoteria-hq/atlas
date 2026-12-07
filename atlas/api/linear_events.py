@@ -34,14 +34,12 @@ from atlas.proactive import event_dispatch, events, scheduler
 from atlas.store import connections, linear_events, notices, observations, routines
 from atlas.store.db import transaction
 
-# Why a Linear delivery Atlas received became no work, as `linear_events.handled` keeps it.
 _BINDING_CHANGED = "the Linear binding or its routine changed"
 _NOT_WATCHED = "its action, project or issue isn't one being watched"
 _ACCESS_CHANGED = "the Linear connection, its permissions or routine changed"
 _MOVED = "the issue is in another team or project now"
 
-# Seconds between looks at the Linear deliveries received and not yet handled; tests shorten it,
-# so a delivery they make doesn't wait out a look before its Wake-up or routine run.
+# Seconds between looks at the Linear deliveries received and not yet handled.
 LOOK_EVERY = 1.0
 
 
@@ -80,11 +78,9 @@ def add_routes(app: FastAPI, database: sqlite3.Connection, clock: Callable[[], d
             expected, signature.lower()
         ):
             return refused("bad signature", 401, "Invalid signature.")
-        # Signed by Linear: whatever follows is received with 200, used or not.
         try:
             event = TypeAdapter(LinearIssueEvent | LinearRevokedEvent).validate_json(raw)
         except ValidationError:
-            # A kind Atlas doesn't follow (a comment, a label), or an issue it can't read.
             return unused_for("a kind of change Atlas doesn't follow", _kind(raw))
         now = clock().timestamp()
         account = connections.find_connection(database, binding.connection_id)
@@ -97,7 +93,6 @@ def add_routes(app: FastAPI, database: sqlite3.Connection, clock: Callable[[], d
             or account.workspace is None
             or event.organizationId != account.workspace.id
         ):
-            # From another organization, or for a removed connection: never run.
             return unused_for("another organization, or the connection was removed")
         if isinstance(event, LinearRevokedEvent):
             connections.mark_needs_reconnect(
@@ -109,10 +104,8 @@ def add_routes(app: FastAPI, database: sqlite3.Connection, clock: Callable[[], d
             delete_tokens(account.id)
             return LinearEventReceipt(accepted=True, duplicate=False)
         if binding.team_id and str(event.data.teamId) != binding.team_id:
-            # Another team's issue, sent because the admin ticked more teams: not this routine's.
             return unused_for("another team's issue")
         if binding.member_id and not _involves(event, binding.member_id):
-            # The organization's other issues: received, and not the user's to look into.
             return unused_for("an issue the user isn't involved in")
         delivery = request.headers.get("linear-delivery", "")
         if not delivery or len(delivery) > 128:
@@ -220,9 +213,8 @@ async def recover(
                 else:
                     change = None
             if change is not None:
-                # An ambient change goes the way every app change does: the Decision model
-                # decides it, then its Wake-up waits at pickup for any run on its Open item or
-                # thread (docs/adr/2026-11-15-one-run-per-open-item.md).
+                # Its Wake-up waits at pickup for any run on its Open item or thread
+                # (docs/adr/2026-11-15-one-run-per-open-item.md).
                 await ambient_decision.check(Using(database, providers, clock), decider, [change])
                 with transaction(database):
                     admitted = event_dispatch.enqueue(agent, database, change, clock().timestamp())
@@ -276,7 +268,6 @@ def _selected(binding: Binding, event: LinearIssueEvent) -> bool:
 
 
 def _involves(event: LinearIssueEvent, member: str) -> bool:
-    """Whether the rep is assigned to, created or follows the issue."""
     data = event.data
     return member in (data.assigneeId, data.creatorId) or member in data.subscriberIds
 
@@ -311,7 +302,6 @@ def _issue_observation(
 
 
 def _kind(raw: bytes) -> str:
-    """The kind of a Linear change Atlas doesn't follow (`Comment`), never what it says."""
     try:
         said: object = json.loads(raw)
     except ValueError:

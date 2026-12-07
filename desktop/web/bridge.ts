@@ -41,6 +41,7 @@ import {
   isStripePortal,
 } from "../src/shared/stripe-portal";
 import { version } from "../package.json";
+import { APPS_ON_YOUR_COMPUTER } from "../src/shared/app-views";
 import { CLIPBOARD_TEXT_LIMIT } from "../src/shared/clipboard";
 import { browserAlerts, webAlerts } from "./alerts";
 import { webVoice } from "./voice";
@@ -176,7 +177,7 @@ const THE_BROWSERS_OWN: Pick<AtlasBridge, "links" | "files" | "pages" | "canvase
       link.download = name;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-      return true;
+      return name;
     },
   },
   pages: {
@@ -186,7 +187,7 @@ const THE_BROWSERS_OWN: Pick<AtlasBridge, "links" | "files" | "pages" | "canvase
     // A blob address carries no policy of its own, so an MCP App would reach anywhere: the
     // website doesn't show one, and its card says to open Atlas on a computer.
     serveApp: async () => {
-      throw new Error("Apps show in Atlas on your computer.");
+      throw new Error(APPS_ON_YOUR_COMPUTER);
     },
   },
   canvases: {

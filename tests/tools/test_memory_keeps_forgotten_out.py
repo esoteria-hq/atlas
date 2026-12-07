@@ -1,6 +1,4 @@
-"""Memory keeps out what the user said to forget from the Rolodex: no run adds a line naming a
-forgotten person or company, holding one of their handles, or holding a forgotten line, so memory
-is no way back
+"""Memory keeps out what the user said to forget from the Rolodex, so memory is no way back
 (docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md)."""
 
 import asyncio
@@ -35,7 +33,6 @@ ACME = (
     "---\nkind: company\nname: Acme Robotics\ndomains: [acme.io]\nupdated: 2026-10-23\n---\n"
     "\nUncertainties: none.\n"
 )
-# What Atlas tells itself when the user presses Send on a chat draft, the draft's words in it.
 TOM_WAKE = (
     "[The user pressed Send on your email draft card. It went: Hi Tom, Tom Reed signs off on "
     "pricing at Northwind, right?]"
@@ -125,7 +122,6 @@ def test_the_users_own_word_in_a_chat_keeps_it_in_memory_and_lifts_the_mark(
     assert kept["success"] is True
     assert MemoryStore().entries("memory") == ["Priya is moving to Lisbon."]
     with closing(connect()) as database:
-        # The mark is lifted: any run may now keep it too.
         assert _add(database, "Priya starts in Lisbon in May.")["success"] is True
 
 
@@ -156,7 +152,6 @@ def test_work_atlas_started_has_no_users_word(trigger: str) -> None:
         sessions.create_session(database, "s-1", source="chat", model="m", now=1.0)
         said = Message("user", "Remember that Priya is moving to Lisbon")
         sessions.add_message(database, "s-1", said, now=1.0)
-        # A run with no trigger, a job, and a chat Atlas started on news it carried in.
         context = ToolContext(
             "s-1", MemoryStore(), database, memory_writes="heard", trigger=trigger
         )
@@ -198,7 +193,6 @@ def test_words_atlas_wrote_into_the_chat_are_never_the_users_word(atlas_wrote: M
 
         assert "own words" in str(refused["error"])
         assert MemoryStore().entries("memory") == []
-        # The mark holds: no other run may keep him either.
         assert _add(database, "Tom Reed approves budgets.")["success"] is False
 
 
@@ -211,7 +205,7 @@ def test_recall_memory_leaves_out_what_the_user_dismissed_or_said_to_forget() ->
     heard_said = replace(said, status="heard", heard_from="Dana")
     dismissed = daily.learned("Acme renews in June, says Dana.", "memory", "facts", heard_said)
     daily.append([kept, forgotten_line, dismissed])
-    heard.dismiss(dismissed.id)
+    heard.dismiss(dismissed.id, now=said.at.timestamp())
     archive.keep([archive.Archived(Line("facts", "Acme's buyer is tom@northwind.com.", ""), 0, 1)])
     with closing(connect()) as database:
         _forget(database)

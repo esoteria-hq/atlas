@@ -1,8 +1,4 @@
-// One surface holds the words when Atlas's window is in front (FIX-SPEC-PILL-2 P-R199, the
-// steward's Rule A for the capsule). (a) A waiting card leaves when Atlas's window takes focus: it
-// waits in Needs you. (b) An answer alone does not hold the key: with Atlas in front at key-down
-// the window takes the words and the answer leaves. (c) Questions keep the key, and while they do
-// the window is told, so it prints no say line of its own.
+// One surface holds the words when Atlas's window is in front.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AskedQuestion } from "../../src/contract/generated";
 import { composeHarness, draftedCard } from "./compose-harness";
@@ -28,7 +24,7 @@ const questions: AskedQuestion[] = [
   },
 ];
 
-describe("Atlas's window in front (P-R199)", () => {
+describe("Atlas's window in front", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -77,7 +73,6 @@ describe("Atlas's window in front (P-R199)", () => {
       text: "Whether Thursday works.",
     });
     expect(compose.capsule.view?.kind).not.toBe("answer");
-    // No answer is held under the press: it left at the key.
     const listening = compose.capsule.views.filter((view) => view.kind === "listening").at(-1);
     expect(listening).not.toHaveProperty("under");
   });
@@ -136,7 +131,7 @@ describe("Atlas's window in front (P-R199)", () => {
   });
 });
 
-describe("a card never arrives, or comes back, over Atlas's own window (REVIEW-1-3 F2)", () => {
+describe("a card never arrives, or comes back, over Atlas's own window", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

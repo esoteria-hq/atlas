@@ -29,7 +29,7 @@ def snapshot(
 ) -> None:
     """Pin before evidence preparation, never on restart alone. Helpers inherit their parent's
     snapshot. Only a new actual source read may refresh it; earlier saved cards keep their fence.
-    `before` pins a new rep follow-up before its awaited retained-evidence extraction."""
+    `before` pins a new user follow-up before its awaited retained-evidence extraction."""
     with transaction(database):
         parent = database.execute(
             "SELECT s.sequence FROM tasks t JOIN task_source_snapshots s ON s.task_id=t.parent_id "
@@ -54,7 +54,7 @@ def snapshot(
 
 
 def bind(database: sqlite3.Connection, card_id: str, task_id: str) -> None:
-    """Pin originating observations across helpers and rep follow-ups without copying contents."""
+    """Pin originating observations across helpers and user follow-ups without copying contents."""
     with transaction(database):
         database.execute(
             _FAMILY + ", origins AS (SELECT source,connection_id,resource,MAX(sequence) sequence "
@@ -113,9 +113,8 @@ def check(database: sqlite3.Connection, card_id: str) -> None:
 
 
 def not_an_origin(database: sqlite3.Connection, task_id: str, source: str) -> None:
-    """The task's rows of `source` are a timer firing, not something its cards are prepared from:
-    no card of its is fenced on them, so the same timer firing again leaves those cards
-    decidable. Its other origins fence as before."""
+    """The task's rows of `source` are a timer firing: no card of its is fenced on them. Its other
+    origins fence as before."""
     with transaction(database):
         database.execute(
             "DELETE FROM task_source_origins WHERE task_id=? AND source=?", (task_id, source)

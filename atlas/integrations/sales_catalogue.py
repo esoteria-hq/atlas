@@ -182,7 +182,6 @@ def _operation(entry: Json, components: Json) -> Operation:
 
 
 def _with_references(schema: Json, components: Json) -> Json:
-    """Retain only reachable definitions, including cycles, without flattening nested inputs."""
     definitions: Json = {}
     pending: list[Any] = [schema]
     while pending:

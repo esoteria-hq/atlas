@@ -1,7 +1,5 @@
-"""A demonstration's recording on a sleeping cloud computer waits for it to wake, as owed Stops and
-deleted tasks' cleanups do: once a call that never wakes the machine can't connect, following,
-publishing and deleting recordings touch no network until the machine is reported ready, then go
-through. Publishing and deleting keep the long wait the encoder needs."""
+"""A demonstration's recording on a sleeping cloud computer waits for it to wake, as owed Stops
+and deleted tasks' cleanups do."""
 
 import json
 import sqlite3
@@ -37,8 +35,6 @@ SESSION = "~/teach-sessions/teach-20261119T120000Z-demo"
 
 
 class _Broker(FakeMachineBroker):
-    """The machine broker, whose wake brings `machine` up."""
-
     def __init__(self, machine: "_Machine") -> None:
         super().__init__()
         self.machine = machine
@@ -49,11 +45,6 @@ class _Broker(FakeMachineBroker):
 
 
 class _Machine:
-    """A cloud computer the broker wakes, which never answers while `asleep`, nor the next
-    `blips` requests while awake; it counts every contact, the paths it answered and each
-    recording it deleted, and answers a publish after `publishing` seconds and a delete after
-    `deleting`: a request that waits less gives up first, as its client would."""
-
     def __init__(self) -> None:
         self.asleep = True
         self.blips = 0
@@ -92,14 +83,11 @@ class _Machine:
         return httpx.Response(200, json={})
 
     async def wakes(self) -> None:
-        """The machine comes up and a step's wake hears the broker say it is ready."""
         self.asleep = False
         await self.computer.wake_recovery.awake(None)
 
 
 def _answers_after(request: httpx.Request, seconds: float) -> None:
-    """The machine answers `request` `seconds` after it came: one that waits less for its answer
-    times out first."""
     timeout = request.extensions["timeout"]
     if seconds > timeout["read"]:
         raise httpx.ReadTimeout("the machine answered too late", request=request)
@@ -167,8 +155,6 @@ def _chat_task(database: sqlite3.Connection, chat: str) -> tasks.Task:
 
 
 def _demonstration(database: sqlite3.Connection, identity: str, state: str) -> None:
-    """A demonstration of `identity` in its own chat's task, in `state`; a discarded one is still
-    owed its recording's delete."""
     task = _chat_task(database, f"chat-{identity}")
     demonstrations.create(
         database,
@@ -193,7 +179,6 @@ def _owed_deletes(database: sqlite3.Connection) -> list[str]:
 
 
 async def _passes(teaching: TeachingProcessor, count: int) -> None:
-    """`count` of the watch loop's passes over pending demonstrations."""
     for _ in range(count):
         for row in demonstrations.pending(teaching.database):
             await teaching.refresh(row["id"])
@@ -277,7 +262,6 @@ async def test_a_publish_that_takes_longer_than_a_stop_still_lands(engine: _Engi
 
 
 def _recording(database: sqlite3.Connection) -> Asker:
-    """A demonstration recording in its chat's task, and that task as it asks the machine."""
     _demonstration(database, "demo", "recording")
     row = demonstrations.find(database, "demo")
     assert row is not None
@@ -296,8 +280,6 @@ async def test_a_blip_on_an_awake_machine_holds_a_recording_only_until_the_machi
     await _passes(engine.teaching, 3)
     assert engine.machine.knocks == knocked, "the blip holds the recording, untried"
 
-    # The upkeep's heartbeat answered: the machine is awake, so the recording is followed again
-    # without waiting for a wake.
     await engine.machine.computer.renew_tasks(frozenset({task.task_id or ""}))
     await _passes(engine.teaching, 1)
     assert engine.machine.answered.count("/screen/teaching/status") == 1
@@ -322,7 +304,6 @@ async def test_a_delete_of_a_recording_still_recording_lands_while_its_encoder_c
 ) -> None:
     _demonstration(engine.database, "demo", "cancelled")
     engine.machine.asleep = False
-    # The machine waits up to 10 s for the encoder to close the file, then kills it.
     engine.machine.deleting = 10.5
 
     await _passes(engine.teaching, 1)

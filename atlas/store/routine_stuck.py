@@ -14,7 +14,6 @@ class Stuck:
     reason: str
     fix: Fix
     connector: str | None
-    # What it asks the user, for the fix `answer`.
     question: str | None = None
 
 

@@ -1,5 +1,4 @@
-// What Make's gallery shows (FIX-SPEC-R6 S12, S24): files as pieces, a make's files as one
-// piece's versions, newest first, under Today and Earlier on the user's own clock.
+// What Make's gallery shows.
 import { describe, expect, it } from "vitest";
 import type { ArtifactView } from "../../src/contract/generated";
 import type { MadeHere } from "../../src/renderer/app/make/made-here";
@@ -202,7 +201,7 @@ describe("pieces", () => {
     expect(pieces.map((piece) => piece.made?.id ?? null)).toEqual(["make-1", "make-1", "make-1"]);
   });
 
-  it("leaves out text and markdown, and draws a kind it does not know as paper (S24)", () => {
+  it("leaves out text and markdown, and draws a kind it does not know as paper", () => {
     expect(pieceKindOf({ kind: "markdown", name: "notes.md" })).toBeNull();
     expect(pieceKindOf({ kind: "text", name: "log.txt" })).toBeNull();
     expect(pieceKindOf({ kind: "hologram" as ArtifactView["kind"], name: "x.holo" })).toBe("other");

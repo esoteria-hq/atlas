@@ -1,6 +1,4 @@
-// Settings › Updates: the running desktop version and where it stands as one row, with Check now,
-// download progress, and Restart to update once a newer build is ready; under it, what is new in
-// the version running.
+// Settings › Updates: the running desktop version and where it stands, and what is new in it.
 import type { UpdateState } from "../../../preload/bridge";
 import { readyToInstall, type UpdatePhase } from "../../../shared/update-phase";
 import { Button } from "../../components/ui/button";
@@ -10,14 +8,11 @@ import { WhatsNewList } from "../shell/UpdateCard";
 import { SettingsFrame } from "./SettingsPage";
 import { CARD, Group, Row, ROWS } from "./settings-parts";
 
-/** Where this build stands: the row's title and the line under it. */
 interface Said {
   title: string;
   sub: string;
 }
 
-/** The line under a newer build, by the phase its update is in (failed and checking say their own
- * line whatever is out). */
 const NEWER: Record<
   Exclude<UpdatePhase, "failed" | "checking">,
   (latest: string, state: UpdateState) => string

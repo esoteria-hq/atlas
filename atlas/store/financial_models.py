@@ -11,8 +11,6 @@ class Finding(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
-# What a passage a finding quoted reads once Forget everything has taken its words: the finding
-# still says which source it cited (`financial_forget`).
 FORGOTTEN_QUOTE = "(forgotten)"
 
 
@@ -80,7 +78,6 @@ class AmountInputs(Finding):
     direct_cost: Decimal = Field(default=Decimal(0), ge=0)
     currency: str = Field(pattern=r"^[A-Z]{3}$")
     cadence: Literal["once", "hour", "day", "week", "month", "year"] = "once"
-    # A bounded supported quantity for totals. A rate alone is never added to principal.
     aggregate_quantity: Decimal | None = Field(
         default=None,
         gt=0,
@@ -160,13 +157,10 @@ class Realization(Finding):
     effective_at: float | None = None
     stage: Literal["secured", "earned", "received", "correction", "reversal"]
     evidence: list[Evidence] = Field(min_length=1, max_length=32)
-    # Positive recognition allocates a distinct part of the goal. Stage changes reuse its id.
     allocation: str = Field(min_length=1, max_length=500)
 
 
 def _unescaped(said: str) -> str:
-    """Words as the user reads them: a model that copies JSON writes its quotes as \\" (live
-    2026-11-07 How sure read \\"Pricing for the pilot is attached\\")."""
     return said.replace('\\"', '"')
 
 
@@ -185,13 +179,11 @@ class Relevance(Finding):
         return _unescaped(said)
 
 
-# The findings the user reads under a card's How? (financial.explanation).
 _READ = (
     " The user reads this under How?: plain words about this card's own work (not another"
     " card's), money as the app shows it ($40,000, €12,000, 9,500 CHF), never in cents; never"
     " an id, a field name, a tool name or a word only the engine uses (payload, card kind)."
 )
-# Assessment's fields written for How?, which `financial_evidence.check` holds to plain words.
 READ_FIELDS = (
     "reason",
     "goal",

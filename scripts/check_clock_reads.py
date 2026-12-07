@@ -17,11 +17,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ENGINE = "atlas"
-# The time module's clocks that tick on their own.
 MONOTONIC = {"monotonic", "monotonic_ns", "perf_counter", "perf_counter_ns"}
 # What hands out an event loop, whose `time()` is its clock.
 LOOP_MAKERS = {"get_running_loop", "get_event_loop", "new_event_loop"}
-# An event loop's timers, which wait on its clock.
 TIMERS = {"call_later", "call_at"}
 ALLOWED = re.compile(r"#\s*real clock:\s*(?P<why>.*)$")
 
@@ -70,7 +68,6 @@ def _read(node: ast.Attribute, time_names: set[str], loops: set[str]) -> str | N
 
 
 def _loop_names(tree: ast.AST) -> set[str]:
-    """The names and attributes (`self._loop`) the module binds to an event loop."""
     names: set[str] = set()
     for node in ast.walk(tree):
         targets: list[ast.expr] = []

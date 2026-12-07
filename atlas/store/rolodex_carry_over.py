@@ -1,10 +1,5 @@
 """Carrying the user's own words over from the old Rolodex's tables onto the Rolodex's pages, once,
-before the first fill: their labels, notes and corrections, who they left out and why, what they
-said someone is to them, colleagues, and CRM links. No source holds these, so a fresh reading
-could never find them again (.scratch/rolodex-wiki/spec.md, Moving existing users). Merges the
-user made don't carry: pages are made afresh, one per person by their handles. Forget everything
-empties the old tables (`forget_old_tables`), after carrying them over, so who was Left out stays
-Left out."""
+before the first fill."""
 
 import contextlib
 import datetime
@@ -18,12 +13,10 @@ from typing import Any, cast
 from atlas.store import rolodex_log
 from atlas.store import rolodex_pages as pages
 from atlas.store.db import transaction
-from atlas.store.rolodex_pages import LOG, Change, Refused
+from atlas.store.rolodex_pages import LOG, Change, Refused, edit_day
 from atlas.store.rolodex_people import free_slug, leave_out, with_top_block
 from atlas.store.rolodex_top_block import split_page, top_fields
 
-# The old Rolodex's and wiki's tables, which only the carry-over still reads, until a migration
-# drops them.
 OLD_TABLES = (
     "people",
     "handles",
@@ -71,11 +64,9 @@ OLD_TABLES = (
     "llm_wiki_checks",
     "llm_wiki_unclear",
     "llm_wiki_search",
-    # Last: deleting from the tables above counts each change here.
     "rolodex_changes",
 )
 
-# What the carried words count as, on each change: the user's, from the old Rolodex.
 USERS_WORD = "Carried over from what you told Atlas's Rolodex before it became pages"
 _CARRIED = "carried over"
 _SECTION = "## What you said (carried over)"
@@ -83,8 +74,6 @@ _SECTION = "## What you said (carried over)"
 
 @dataclass
 class _Carried:
-    """One person's words to carry."""
-
     name: str
     handles: list[str]
     lines: list[str] = field(default_factory=list[str])
@@ -97,18 +86,17 @@ def carried_over() -> bool:
     )
 
 
-def carry_over(database: sqlite3.Connection, *, today: datetime.date) -> int:
-    """Carry the user's words over once; how many pages it wrote. Without the old tables (a new
-    profile after they are dropped), it only marks the log. Safe to run again after a stop: a page
-    that holds the carried words already is left as it is. Raises Refused when the log can't be
-    marked, so the caller tries again."""
+def carry_over(database: sqlite3.Connection, *, today: datetime.date, now: float) -> int:
+    """Carry the user's words over once, the pages dated `today`; how many pages it wrote. Safe to
+    run again after a stop. Raises Refused when the log can't be marked, so the caller tries
+    again."""
     if carried_over():
         return 0
     people = _people(database) if _has_old_tables(database) else {}
     written = 0
     for carried in people.values():
         if carried.lines or carried.top:
-            _write(carried, today)
+            _write(carried, today, now)
             written += 1
     if not _mark(today, written):
         raise Refused("the log changed under the carry-over three times: it runs again next")
@@ -116,11 +104,10 @@ def carry_over(database: sqlite3.Connection, *, today: datetime.date) -> int:
 
 
 def forget_old_tables(database: sqlite3.Connection) -> None:
-    """Empty the old tables there still are: the user's Forget everything, after `carry_over`
-    put who was Left out on a page. A write-up's promise keeps its words, not the old
-    commitment it was tracked as."""
+    """Empty the old tables there still are; run it after `carry_over` put who was Left out on a
+    page."""
     with transaction(database):
-        # The tables refer to each other in every direction: checked once all are empty.
+        # The tables refer to each other in every direction: SQLite checks keys once all are empty.
         database.execute("PRAGMA defer_foreign_keys = ON")
         there = {
             str(name)
@@ -230,13 +217,13 @@ def _crm_links(database: sqlite3.Connection, people: dict[str, _Carried]) -> Non
             }
 
 
-def _write(carried: _Carried, today: datetime.date) -> None:
+def _write(carried: _Carried, today: datetime.date, now: float) -> None:
     holder = next((p for h in carried.handles if (p := pages.page_for_handle(h))), None)
     if holder is not None:
         page = pages.read(holder)
         assert page is not None
         if _SECTION in page.text:
-            return  # carried over already, before a stop that left the log unmarked
+            return
         raw, body = split_page(page.text)
         fields = cast("dict[str, Any]", top_fields(raw or "") or {})
         fields.update(carried.top, updated=today)
@@ -260,12 +247,10 @@ def _write(carried: _Carried, today: datetime.date) -> None:
             from_code=True,
         )
     except Refused:
-        # A handle on two of the old records: the reading sorts that person out, but who was
-        # Left out stays Left out whatever page holds them.
-        _keep_left_out(carried)
+        _keep_left_out(carried, now)
 
 
-def _keep_left_out(carried: _Carried) -> None:
+def _keep_left_out(carried: _Carried, now: float) -> None:
     left_out = cast("dict[str, str] | None", carried.top.get("left_out"))
     if left_out is None:
         return
@@ -276,6 +261,7 @@ def _keep_left_out(carried: _Carried) -> None:
                 by="user" if left_out["by"] == "user" else "them",
                 why=left_out["why"] or "carried over from the old Rolodex",
                 source=left_out["source"],
+                today=edit_day(now),
                 name=carried.name,
                 users_word=USERS_WORD,
             )

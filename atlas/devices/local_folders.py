@@ -1,10 +1,6 @@
 """The folders the engine reads itself on the computer it runs on, where no Mac app answers for the
-user's files (a Self-hosted Atlas on Linux, in Docker too, or on Windows), and the places it never
-opens there (docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md). What
-differs by platform is data, `PLATFORMS` by `sys.platform`: its folders under the home folder and
-where the system says it keeps them, the places off-limits there, and whether its names ignore
-case. A Mac has no entry: there the Atlas app owns the folders macOS grants it. Each folder is on
-until config.yaml's `files:` switches it off (`files: false` switches them all off)."""
+user's files, and the places it never opens there
+(docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md)."""
 
 import json
 import os
@@ -35,12 +31,9 @@ def _nowhere(_key: str) -> Path | None:
 
 @dataclass(frozen=True)
 class Platform:
-    """What the engine's own Device needs to know of one platform: its name on the device line
-    (`DevicePlatform`), its folders as (key, from the home folder), where the system says it keeps
-    a folder for the account when that isn't there (`located`), the places off-limits there
-    beyond `SECRETS` and `EVERYWHERE` (`secrets` at any depth, `off_limits` at a root, as theirs
-    are), whether its file names ignore case, and what the user calls the computer where its host
-    name means nothing to them (`computer`)."""
+    """What the engine's own Device needs to know of one platform: its device-line name, its
+    folders, the places off-limits there, whether its file names ignore case, and what the user
+    calls the computer."""
 
     said: str
     folders: tuple[tuple[str, str], ...]
@@ -51,8 +44,6 @@ class Platform:
     computer: str | None = None
 
 
-# The places off-limits on every platform, the Mac app's Files included
-# (desktop/src/main/mac-files/off-limits.ts), which reads the same list.
 _SHARED = json.loads((Path(__file__).parent / "off_limits.json").read_text())
 
 
@@ -65,36 +56,18 @@ def names_listed(listed: object) -> tuple[str, ...]:
     return tuple(cast(list[str], names))
 
 
-# Off-limits on every platform wherever they are, at any depth of the home folder or a folder
-# Files reads (a copy of a home among the user's documents): where keys and sign-ins are kept, by
-# names nothing else uses.
+# Off-limits on every platform at any depth: where keys and sign-ins are kept, as off_limits.json
+# lists them.
 SECRETS: tuple[str, ...] = names_listed(_SHARED["secrets"])
 
-# Off-limits on every platform at the root of the home folder and of each folder Files reads, by
-# names a project uses too: Docker's and Atlas's own folders, and what a shell runs as it starts
-# (a file put there would run as the user).
+# Off-limits on every platform at the root of the home folder and of each folder Files reads.
 EVERYWHERE: tuple[str, ...] = names_listed(_SHARED["at_roots"])
 
 PLATFORMS: Mapping[str, Platform] = {
     "linux": Platform(
         said="linux",
         folders=(("desktop", "Desktop"), ("documents", "Documents"), ("downloads", "Downloads")),
-        secrets=(
-            # Browsers' profiles: saved passwords, cookies and sign-ins.
-            ".mozilla",
-            ".config/google-chrome",
-            ".config/chromium",
-            ".config/BraveSoftware",
-            ".config/microsoft-edge",
-            ".config/vivaldi",
-            ".config/opera",
-            # Password managers and the desktop's keyring.
-            ".config/1Password",
-            ".config/Bitwarden",
-            ".config/keepassxc",
-            ".local/share/keyrings",
-            ".local/share/kwalletd",
-        ),
+        secrets=(),
         off_limits=(
             # What the desktop starts on its own at login.
             ".config/autostart",
@@ -104,11 +77,7 @@ PLATFORMS: Mapping[str, Platform] = {
     "win32": Platform(
         said="windows",
         folders=(("desktop", "Desktop"), ("documents", "Documents"), ("downloads", "Downloads")),
-        # Apps' own data, never the user's documents: browsers' profiles (Chrome, Edge, Firefox,
-        # Brave), DPAPI's keys and Credential Manager's files (Microsoft\Protect, Credentials,
-        # Vault), password managers' data, what starts at sign-in, and Atlas's own install. At any
-        # depth, as Linux's browser profiles are: a copy of an old PC's profile among the user's
-        # documents carries its sign-ins too.
+        # Apps' own data, never the user's documents: browser profiles, DPAPI keys, password data.
         secrets=("AppData",),
         off_limits=(),
         ignores_case=True,
@@ -127,9 +96,7 @@ NAMES: Mapping[str, str] = {
 }
 MOUNTED = "mounted"
 
-# Names of files that are keys and secrets, each matching a whole name (off-limits.ts's
-# SECRET_NAME_PATTERNS): SSH keys, certificates' private halves, .env files. Not `.key`, which is
-# Keynote's.
+# Names of key and secret files, each matching a whole name; not `.key`, which is Keynote's.
 SECRET_NAMES = tuple(
     re.compile(f"^{pattern}$", re.IGNORECASE)
     for pattern in (r"id_(rsa|dsa|ecdsa|ed25519)[^/]*", r"[^/]*\.(pem|p12|pfx)", r"\.env(\.[^/]*)?")
@@ -137,8 +104,7 @@ SECRET_NAMES = tuple(
 
 
 def owns_files_here(platform: str) -> bool:
-    """Whether the engine's own Device answers for this computer's files: a Self-hosted Atlas (no
-    gateway serves it, so it runs on the user's own computer, never on Esoteria's server) on a
+    """Whether the engine's own Device answers for this computer's files: a Self-hosted Atlas on a
     platform with no Mac app to ask."""
     return platform in PLATFORMS and config_profile.self_hosted()
 
@@ -228,7 +194,6 @@ def switched_on(folders: tuple[Folder, ...]) -> tuple[Folder, ...]:
 
 
 def _setting() -> dict[str, object] | None:
-    """config.yaml's `files:`; None for `files: false`, which switches every folder off."""
     switches = load(paths.config_file()).get("files")
     if switches is False:
         return None
@@ -259,8 +224,7 @@ class OffLimits:
         places = secrets + EVERYWHERE + known.off_limits
         folders = of(platform, home) or ()
         bases = dict.fromkeys((home, account_home, *(folder.path for folder in folders)))
-        # Each place where it really is too: a ~/.ssh that links into ~/Documents keeps its
-        # target off-limits.
+        # Each place where it really is too: a ~/.ssh that links into ~/Documents stays off-limits.
         roots = tuple(
             dict.fromkeys(
                 fold(where)
@@ -282,7 +246,6 @@ class OffLimits:
             else None
         )
         if mounted is not None:
-            # ~/.atlas holds the documents mounted in it; Atlas's own folder guards the rest.
             roots = tuple(root for root in roots if not _within(mounted, root))
         by_first: dict[str, list[tuple[str, ...]]] = {}
         for secret in secrets:

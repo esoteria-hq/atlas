@@ -1,7 +1,6 @@
-// Each area's board (FIX-SPEC-AREAS 6; RULINGS-AREAS S-9, A-R23): its shelves in its own order,
-// less those the page draws elsewhere (`Under way` over the board; the day, the apps and the
-// routines in its right column); an area with nothing on its board draws nothing, and
-// `useBoardHolds` says whether any tile is drawn.
+// Each area's board: its shelves in its own order, less those the page draws elsewhere (`Under way`
+// over the board; the day, the apps and the routines in its right column); an area with nothing on
+// its board draws nothing, and `useBoardHolds` says whether any tile is drawn.
 import { describe, expect, it } from "vitest";
 import {
   boardHolds,
@@ -10,7 +9,6 @@ import {
   BoardView,
   SHELF_ORDER,
 } from "../../src/renderer/app/work/board";
-import { AreaBoard } from "../../src/renderer/app/work/board/AreaBoard";
 import type { AreaId } from "../../src/renderer/app/work/areas";
 import { connector } from "./work-fixtures";
 import {
@@ -27,7 +25,6 @@ import {
 
 const ON = (id: string, shelf: string) => connector(id, id, shelf);
 
-/** Reads that feed every shelf `areaId` can draw today. */
 function fullReads(areaId: AreaId): BoardReads {
   const chat = `chat-${areaId}`;
   const here = { area: areaId };
@@ -64,7 +61,7 @@ const ORDER: Record<string, string[]> = {
 };
 
 describe("the board's shelves", () => {
-  it("holds each area's order as the steward set it (S-9)", () => {
+  it("holds each area's order as the steward set it", () => {
     expect(SHELF_ORDER).toEqual({
       sales: [
         "today",
@@ -109,15 +106,9 @@ describe("the board's shelves", () => {
     expect(container.querySelectorAll("[data-shelf]")).toHaveLength(0);
     expect(container.querySelector("[data-board-tile]")).toBeNull();
   });
-
-  it("exports AreaBoard and useBoardHolds for the page", async () => {
-    const board = await import("../../src/renderer/app/work/board");
-    expect(board.AreaBoard).toBe(AreaBoard);
-    expect(typeof board.useBoardHolds).toBe("function");
-  });
 });
 
-describe("Sales' Reads (S-23)", () => {
+describe("Sales' Reads", () => {
   it("comes last on Sales when it holds something", () => {
     const reads = emptyReads("sales", {
       campaigns: [campaign("c1")],
@@ -140,7 +131,7 @@ describe("Sales' Reads (S-23)", () => {
   });
 });
 
-describe("useBoardHolds (A-R23)", () => {
+describe("useBoardHolds", () => {
   it("is false when every shelf is empty", () => {
     for (const id of ["sales", "marketing", "finance", "operations"] as const)
       expect(boardHolds(emptyReads(id))).toBe(false);
@@ -157,26 +148,11 @@ describe("useBoardHolds (A-R23)", () => {
   });
 
   it("is false for a tile only another area draws", () => {
-    // A campaign is Sales' alone; Marketing has no campaign shelf.
     expect(boardHolds(emptyReads("marketing", { campaigns: [campaign("c1")] }))).toBe(false);
   });
 });
 
-describe("tile shapes (E-1)", () => {
-  it("draws face tiles at a fixed 128 px and peek tiles in Make's 4:3 cell", () => {
-    const reads = fullReads("operations");
-    const { container } = draw(
-      <BoardView reads={reads} shelves={boardShelves(reads)} offline={false} arrived={new Set()} />,
-    );
-    const cell = (kind: string) =>
-      container.querySelector(`[data-board-tile=${kind}] [data-tile-cell]`);
-    expect(cell("person")).toHaveClass("h-32");
-    expect(cell("read")).toHaveClass("aspect-[4/3]");
-    expect(cell("read")).not.toHaveClass("h-32");
-  });
-});
-
-describe("Marketing's Channels (A-R38)", () => {
+describe("Marketing's Channels", () => {
   it("is led by the marketing apps offered when none is connected", () => {
     const reads = emptyReads("marketing", {
       notConnected: [

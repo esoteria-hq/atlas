@@ -1,8 +1,4 @@
-// Onboarding and the permissions behind it (old Atlas apps/desktop/src/main/permission-ipc.ts):
-// the window reads and asks for each permission through main; finishing onboarding is
-// remembered on this computer and starts Dictate. Once onboarded, a Mac whose permissions macOS
-// took away since they were allowed opens the window on Let Atlas back in: checked at launch,
-// and again whenever the rep comes back to Atlas's window.
+// Onboarding and the permissions behind it (old Atlas apps/desktop/src/main/permission-ipc.ts).
 import { app } from "electron";
 import { answer } from "./answer";
 import { onboardingEdge } from "../preload/edges/onboarding";
@@ -21,7 +17,6 @@ import {
 import { showLostGrants } from "./windows";
 import type { Helper, ScreenRecordingObservation } from "./helper/commands";
 
-/** Long enough for the helper to start and the window to load. */
 const LAPSE_CHECK_MS = 4_000;
 /** Coming back to the window checks again, at most this often. */
 const RECHECK_MS = 60_000;
@@ -29,19 +24,15 @@ const RECHECK_MS = 60_000;
 export interface OnboardingPorts {
   grants: GrantPorts;
   state: { read(): DesktopState; write(state: DesktopState): void };
-  /** Onboarding finished: Dictate may ask for its key. */
   onOnboarded(): void;
-  /** Bring the window forward on Let Atlas back in. */
   showLostGrants(): void;
 }
 
-/** What the window asks main about onboarding and permissions, over this computer's state. */
 export function createOnboarding(ports: OnboardingPorts) {
   let state = ports.state.read();
   let lost: GrantKey[] = [];
   let screenRecording: { allowed: boolean; authoritative: boolean; order: number } | null = null;
   let observation = 0;
-  // Kept in memory even when the file can't be written, so a read or a finish never fails on it.
   const remember = (change: Partial<DesktopState>) => {
     state = { ...state, ...change };
     try {
@@ -55,8 +46,6 @@ export function createOnboarding(ports: OnboardingPorts) {
     lost = next;
     if (newlyLost) ports.showLostGrants();
   };
-  // Order reads when they start: an older answer cannot undo newer evidence, and an unknown
-  // answer cannot restore a grant that a capture or permission read found missing.
   const read = async (keys?: readonly GrantKey[]) => {
     const began = ++observation;
     const now = await readGrants(ports.grants, keys);
@@ -116,9 +105,8 @@ export function createOnboarding(ports: OnboardingPorts) {
       remember({ onboarded: true });
       ports.onOnboarded();
     },
-    /** On a Mac that finished onboarding: the permissions lost since they were allowed. A lost one
-     * stays lost, launch after launch (Reopen Atlas is one), until it is back on or the user lets
-     * it go with Not now; dropping it at once hid rows still off (live 2026-11-06). */
+    /** On a Mac that finished onboarding: the permissions lost since they were allowed; a lost one
+     * stays lost until it is back on or the user lets it go with Not now. */
     async checkForLost() {
       if (!state.onboarded || ports.grants.platform !== "darwin") return;
       const now = await read();

@@ -1,11 +1,12 @@
 """A CRM's records as every CRM's client answers them, whatever the CRM: the objects it reads, and
-people, companies, deals and activity (meetings, calls, notes, logged emails) in the same shapes,
-so reading them into the Rolodex never asks which CRM it is; and a person or deal as a change the
-rep asked for reads it (`CrmEditable`: the few fields Atlas may change on it, as they stand). Also
-the one judgement call every CRM shares: where a CRM's deal stage sits on Atlas's ladder."""
+people, companies, deals and activity in the same shapes, so reading them into the Rolodex never
+asks which CRM it is; and a person or deal as a change the user asked for reads it
+(`CrmEditable`). Also where a CRM's deal stage sits on Atlas's ladder."""
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+from datetime import date
+from decimal import Decimal, InvalidOperation
 from typing import Any, Literal
 
 from atlas.integrations.mail_types import MailAddress
@@ -18,9 +19,9 @@ type ActivityKind = Literal["meeting", "call", "note", "email"]
 # What the CRM says became of a meeting or call: completed (held), still scheduled, cancelled
 # (or nobody came), or a call nobody answered.
 type Outcome = Literal["completed", "scheduled", "cancelled", "missed"]
-# What being on a CRM's deal proves its people are to the rep.
+# What being on a CRM's deal proves its people are to the user.
 type DealProof = Literal["client", "prospect"]
-# The fields Atlas may change on a CRM's record, when the rep asks: a deal's stage, amount, close
+# The fields Atlas may change on a CRM's record, when the user asks: a deal's stage, amount, close
 # date and next step; a person's title, phone and company. Nothing else.
 type CrmField = Literal["stage", "amount", "close_date", "next_step", "title", "phone", "company"]
 
@@ -79,11 +80,10 @@ class CrmDeal:
     # Where the CRM's stage sits on Atlas's ladder (`ladder_stage`), and the CRM's own label.
     stage: LadderStage
     stage_label: str
-    # Its amount as decimal text ("20000.50"; "" when none) and ISO currency ("" when none).
-    amount: str
+    amount: Decimal | None
+    # ISO currency ("" when none).
     currency: str
-    # YYYY-MM-DD; "" when none.
-    close_date: str
+    close_date: date | None
     # The CRM ids of the people and companies on it.
     people: tuple[str, ...]
     companies: tuple[str, ...]
@@ -107,7 +107,7 @@ class CrmActivity:
     subject: str
     # Its free text (a note's words, a call's or meeting's notes, a logged email's body).
     text: str
-    # out: the rep reached them; in: they reached the rep; none for meetings and notes.
+    # out: the user reached them; in: they reached the user; none for meetings and notes.
     direction: Literal["out", "in", "none"]
     outcome: Outcome
     # The CRM ids of the people, deals and companies it is on.
@@ -118,11 +118,11 @@ class CrmActivity:
     sender: MailAddress | None
     to: tuple[MailAddress, ...]
     cc: tuple[MailAddress, ...]
-    # The rep owns it in the CRM (it was theirs: their meeting, their call, their email).
+    # The user owns it in the CRM (it was theirs: their meeting, their call, their email).
     rep_owns: bool
     changed_at: float
-    # A logged email's RFC Message-ID, when the CRM keeps it ("" when it doesn't): the same email
-    # in the rep's mailbox is then one touch with it, whichever is read first.
+    # A logged email's RFC Message-ID, when the CRM keeps it ("" when it doesn't): the same email in
+    # the user's mailbox is then one touch with it, whichever is read first.
     message_id: str = ""
 
 
@@ -131,13 +131,10 @@ type CrmRecord = CrmPerson | CrmCompany | CrmDeal | CrmActivity
 
 @dataclass(frozen=True)
 class CrmEditable:
-    """A person or deal in the rep's CRM as a change reads it now: the record as reading reads it
-    (whose it is, when it last changed), the CRM's word for it ("deal"), its name, its owner's
-    name, and each field Atlas may change on it in this CRM with what it holds ("" when empty): a
-    stage by its label, an amount as decimal text ("20000"), a close date as YYYY-MM-DD, a phone,
-    title, company or next step as written. A deal's `stages` are its pipeline's, in order, each
-    label with the value the CRM is sent for it (HubSpot's stage id, Pipedrive's, Salesforce's
-    API name)."""
+    """A person or deal in the user's CRM as a change reads it now: the record, the CRM's word for
+    it ("deal"), its name, its owner's name, and each field Atlas may change on it in this CRM with
+    what it holds ("" when empty). A deal's `stages` are its pipeline's, in order, each label with
+    the value the CRM is sent for it."""
 
     word: str
     record: CrmPerson | CrmDeal
@@ -168,12 +165,48 @@ class CrmPage:
 
 @dataclass(frozen=True)
 class ReadIn:
-    """The CRM ids of the people and deals Atlas has read in from one connection (the rep's own,
-    and those on the rep's deals or found live), which a CRM narrows a query for activity to
+    """The CRM ids of the people and deals Atlas has read in from one connection (the user's own,
+    and those on the user's deals or found live), which a CRM narrows a query for activity to
     where it can, so a teammate's activity elsewhere is never read in bulk."""
 
     people: tuple[str, ...] = ()
     deals: tuple[str, ...] = ()
+
+
+def amount_of(value: object) -> Decimal | None:
+    """A CRM's amount, written as a number or its text; None for none or what isn't one."""
+    if isinstance(value, bool) or not isinstance(value, int | float | str) or value == "":
+        return None
+    try:
+        amount = Decimal(str(value).strip())
+    except InvalidOperation:
+        return None
+    return amount if amount.is_finite() else None
+
+
+def day_of(value: str) -> date | None:
+    """The day a CRM's date or time starting year first falls on, as written; None for none."""
+    try:
+        return date.fromisoformat(value[:10])
+    except ValueError:
+        return None
+
+
+def amount_text(amount: Decimal | None) -> str:
+    """As a change shows and a CRM takes it: "20000.50", "" for none."""
+    return "" if amount is None else format(amount, "f")
+
+
+def day_text(day: date | None) -> str:
+    return "" if day is None else day.isoformat()
+
+
+def as_json(record: CrmRecord) -> dict[str, Any]:
+    """`record`'s fields as JSON takes them: a deal's amount and close date as their text."""
+    fields = asdict(record)
+    if isinstance(record, CrmDeal):
+        fields |= {"amount": amount_text(record.amount), "close_date": day_text(record.close_date)}
+    return fields
 
 
 _NEGOTIATING = re.compile(r"contract|proposal|negotiat|quote|commit", re.IGNORECASE)
@@ -184,11 +217,9 @@ _QUALIFIED = re.compile(r"qualif", re.IGNORECASE)
 def ladder_stage(
     label: str, *, closed: bool, won: bool | None = None, probability: float | None = None
 ) -> LadderStage:
-    """Where a CRM's stage sits on Atlas's ladder (old Atlas's mapVendorStage): closed is won or
-    lost (won when the CRM says so, or its chance is certain); open, the label decides first
-    (contract, proposal, negotiation: negotiating; meeting, demo, presentation: meeting;
-    qualified: replied), then a chance of 80% or more is negotiating; anything else contacted.
-    The CRM's own label is always kept beside it, so a wrong rung shows."""
+    """Where a CRM's stage sits on Atlas's ladder: closed is won or lost (won when the CRM says so,
+    or its chance is certain); open, the label decides first, then a chance of 80% or more is
+    negotiating; anything else contacted. The CRM's own label is always kept beside it."""
     if closed:
         return "won" if won is True or (won is None and probability == 1.0) else "lost"
     if _NEGOTIATING.search(label):

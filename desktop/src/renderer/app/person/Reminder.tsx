@@ -1,7 +1,4 @@
-// A reminder about someone (old Atlas apps/desktop/src/renderer/views/atlas/PersonReminder.tsx;
-// old Atlas ADR-1782): set from their page (Remind me, or said in their ask box: "remind me to call
-// Julia Monday"), shown as the page's line until its day, canceled with Undo. A note to the rep:
-// nothing is ever written to them.
+// A reminder about someone, set from their page and shown as the page's line until its day.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { type PersonReminder, type ReminderAsk, useReminders } from "../../api/person";
@@ -11,14 +8,13 @@ import { toast, toastWithUndo } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { dayKeyOf } from "../../lib/time";
 import { useChatStores } from "../session";
+import { useNow } from "../../lib/use-now";
 import { lower } from "../../lib/words";
 import { reminderWhen } from "./reminder-words";
 import { waitsForAtlas } from "../rolodex";
 
 const OFFLINE = "Atlas hasn't answered yet, so no reminder is set yet. Ask again when it's back.";
 
-/** The reminder still to come about someone (the soonest), and setting and canceling one, each
- * said in a toast with Undo. */
 export function useReminder(email: string | null, first: string, offline: boolean) {
   const sources = useSources();
   const queries = useQueryClient();
@@ -26,7 +22,6 @@ export function useReminder(email: string | null, first: string, offline: boolea
   const reload = () => void queries.invalidateQueries({ queryKey: ["people", "reminders", email] });
   const slot = `reminder-${email}`;
 
-  /** False when nothing was set (offline, or it failed), so the rep's words stay. */
   const set = async (ask: ReminderAsk): Promise<boolean> => {
     if (offline) {
       toast(OFFLINE);
@@ -53,7 +48,6 @@ export function useReminder(email: string | null, first: string, offline: boolea
     }
   };
 
-  /** An Undo of a reminder just set offers no Undo of its own. */
   const cancel = async (canceled: PersonReminder, isUndo = false) => {
     try {
       await sources.cancelReminder(canceled.id);
@@ -96,14 +90,12 @@ export function useReminder(email: string | null, first: string, offline: boolea
   };
 }
 
-/** The next working day here: the day a reminder with none said falls on. */
 function nextWorkday(now: Date): string {
   const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   while (day.getDay() === 0 || day.getDay() === 6) day.setDate(day.getDate() + 1);
   return dayKeyOf(day);
 }
 
-/** Remind me: what to do and the day, then Set. */
 export function ReminderSheet({
   email,
   first,
@@ -117,14 +109,12 @@ export function ReminderSheet({
   onSet: (ask: ReminderAsk) => Promise<boolean>;
   onClose: () => void;
 }) {
-  // What was typed stays when the drawer closes, until the reminder is set.
   const { unsent } = useChatStores();
   const kept = { what: `reminder-what:${email}`, day: `reminder-day:${email}` };
   const [what, setWhat] = useState(() => unsent.get(kept.what));
   const [day, setDay] = useState(() => unsent.get(kept.day) || nextWorkday(new Date()));
   const [busy, setBusy] = useState(false);
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
-  const today = dayKeyOf(new Date());
+  const today = dayKeyOf(useNow(60_000));
   const go = async () => {
     if (busy || !day || day < today) return;
     setBusy(true);

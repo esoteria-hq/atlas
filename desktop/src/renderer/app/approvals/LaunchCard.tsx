@@ -1,11 +1,4 @@
-// A launch card's body: an Atlas campaign in Instantly about to start sending, or people about to
-// be added to one that is (who they are, and who the rep left out), with every version of each
-// email in order, how many people, who each email is copied to, the sending accounts, when it
-// sends and its daily limit; once done, what Instantly says now (one sending from the rep's Atlas
-// mailboxes never names the supplier, nor sends the rep to it). Or, for any app, its action
-// starting a campaign or sequence, or adding people to one: the app, the action, which campaign,
-// how many people and what it runs on; once done, what the app answered. Neither has an editor:
-// what it sends is changed by asking Atlas again.
+// A launch card's body: an Atlas campaign about to start sending, or an app's action starting one.
 import type {
   AppLaunch,
   CampaignSend,
@@ -23,8 +16,7 @@ function days(count: number): string {
   return count === 1 ? "1 day" : `${count.toLocaleString("en-US")} days`;
 }
 
-/** An app's own name for an action as words: "addLeadsToCampaign" and "Start-Sequence" read as
- * "Add leads to campaign" and "Start sequence". */
+/** An app's action name as words: "addLeadsToCampaign" reads "Add leads to campaign". */
 export function actionWords(action: string): string {
   const words = action
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
@@ -34,8 +26,6 @@ export function actionWords(action: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** One version of an email: its subject (a follow-up in the same thread has none) and its words;
- * `label` names it among several ("Version A"). */
 function Version({ variant, label }: { variant: EmailVariant; label: string | null }) {
   const subject = variant.subject || "In the same thread";
   return (
@@ -46,13 +36,10 @@ function Version({ variant, label }: { variant: EmailVariant; label: string | nu
   );
 }
 
-/** The sequence in order: every version of each email, and how long Instantly waits before the
- * next. */
 function Emails({ emails }: { emails: SequenceEmail[] }) {
   return (
     <ol aria-label="Emails" className="mt-2 flex flex-col gap-2">
       {emails.map((email, n) => (
-        // The sequence never changes order once proposed, so its place is its key.
         <li key={n} className="rounded-inset p-2.5 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
           <p className={QUIET}>Email {n + 1}</p>
           {email.variants.map((variant, v) => (
@@ -82,8 +69,6 @@ export function LaunchShown({
   waiting?: boolean;
 }) {
   const adding = campaign.action === "add_people";
-  // One line for who, from where and when, a card kept to its facts; the heading names
-  // the campaign (the user, 2026-11-06: said once), and the emails fold under Details.
   const line = [
     people(campaign.people),
     campaign.sending_accounts.length > 0 ? `from ${campaign.sending_accounts.join(", ")}` : "",
@@ -121,14 +106,11 @@ export function LaunchShown({
   );
 }
 
-/** A word as the start of a line: sequence → Sequence. */
 function capitalised(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
-/** An app's launch. `done`: it went through, so what came back is the app's answer; one that
- * stopped says why in the card's problem instead. That it starts at once is its risk line's to
- * say, beside its keys. */
+/** `done`: it went through, so what came back is the app's answer. */
 export function AppLaunchShown({ launch, done }: { launch: AppLaunch; done: boolean }) {
   const outcome = launch.outcome;
   return (

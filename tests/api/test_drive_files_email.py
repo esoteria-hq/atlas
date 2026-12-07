@@ -1,8 +1,5 @@
-"""An email attaching a file Atlas made that is in the rep's Drive attaches it as it is now, as the
-.xlsx, .docx or .pptx Download gives: read when the card is made, so the card opens the exact file
-Send attaches, whatever the rep changes after. A Drive that can't be read attaches the version
-Atlas made and the card says so. Attaching never shares the Drive file
-(.scratch/drive-files/issues/12-email-attaches-the-current-version.md)."""
+"""An email attaching a file Atlas made that is in the user's Drive attaches it as it is now, as
+the.xlsx,.docx or.pptx Download gives."""
 
 import base64
 import io
@@ -25,7 +22,6 @@ from tests.fakes.fake_microsoft import FakeMicrosoft, OneDriveFile
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.google_data import GOOGLE_DOC, GOOGLE_SHEET, DriveFile
 
-# Made files are looked at before they may go to the drive.
 pytestmark = pytest.mark.usefixtures("pages_look_fine")
 
 type Json = dict[str, Any]
@@ -45,8 +41,6 @@ DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 
 def emailed(fake_openai: FakeOpenAI, rpc: Rpc, file_id: str) -> list[Json]:
-    """A chat where the rep asks Atlas to email the file to Sarah: the run's events, its card
-    waiting for Send."""
     email = {**TO_SARAH, "attachments": [{"published_id": file_id}]}
     fake_openai.reply(ToolCall("email_send", email, call_id="call-1"))
     fake_openai.reply("It's waiting for your Send.")
@@ -83,7 +77,6 @@ def test_the_email_attaches_the_sheet_as_the_rep_left_it_and_the_card_opens_that
     events = emailed(fake_openai, rpc, file_id)
     card = card_of(events)
     shown = opened(rpc, card, 0)
-    # The rep keeps working in the Sheet after the card was made.
     sheet.sheets["Deals"].append(["Initech", "40"])
 
     [attached] = card["email"]["attached"]
@@ -96,7 +89,6 @@ def test_the_email_attaches_the_sheet_as_the_rep_left_it_and_the_card_opens_that
     assert cells(shown) == reviewed
     assert commit(fake_openai, rpc, events)["status"] == "sent"
     assert google_attached(fake_google) == {"Q4 pipeline.xlsx": (XLSX, shown)}
-    # Attaching it shared nothing: the Sheet stays as private as Atlas placed it.
     assert not any("permissions" in r.url.path for r in fake_google.requests if r.method != "GET")
 
 

@@ -1,10 +1,6 @@
-"""RunControl: reaching into a run from outside it: stopping it, yielding it while the engine
-restarts, cutting its model call short for a stop, and handing it the user's corrections, which
-wait for the step going
-(docs/adr/2026-11-04-a-message-sent-while-atlas-works-waits-for-the-step.md), unless the model call
-going is stuck: then a correction cuts it short
-(docs/adr/2026-11-07-a-message-sent-to-a-stuck-model-call-cuts-it-short.md). A Subagent's run
-that ends handing the Screen to the user refuses the corrections it hasn't read (`hand_over`)."""
+"""RunControl: reaching into a run from outside it
+(docs/adr/2026-11-04-a-message-sent-while-atlas-works-waits-for-the-step.md;
+docs/adr/2026-11-07-a-message-sent-to-a-stuck-model-call-cuts-it-short.md)."""
 
 import asyncio
 from collections.abc import AsyncGenerator, Callable
@@ -14,15 +10,8 @@ from typing import Literal
 from atlas.harness.model_call_limits import Silence
 from atlas.pictures import Picture
 
-# How a correction reaches the run: "steered", once the step going now (a model call, a
-# compression, a tool) has finished, at the step boundary;
-# "redirected", the model call going cut short to take it because it was stuck (`STUCK_SECONDS`).
 type CorrectionStatus = Literal["redirected", "steered"]
 
-# A model call this long without an event from the model (a keep-alive line is none: the model
-# hasn't begun) is stuck, and a correction waiting cuts it short within about
-# 30 seconds. A model thinking quietly (an API that keeps its reasoning to itself)
-# is never stuck while it thinks. Tests shorten it.
 STUCK_SECONDS = 30.0
 
 STOPPED_FIRST = "You stopped Atlas before it read this message."
@@ -46,16 +35,12 @@ class HandedOver(CorrectionRefused):
 
 @dataclass(eq=False)
 class Correction:
-    """A message the rep sent while the run works, waiting for the run to take it."""
+    """A message the user sent while the run works, waiting for the run to take it."""
 
     text: str
-    # "steered" until a stuck model call is cut short for it ("redirected").
     status: CorrectionStatus
-    # The id the run stores the message under once it takes it; raises CorrectionRefused when
-    # the run never will.
+    # Raises CorrectionRefused when the run never takes it.
     taken: asyncio.Future[int]
-    # What the model reads of it, when that isn't the words alone (what Atlas's window showed as
-    # the rep said it); the stored message and its event keep the words.
     told: str | None = None
     # Called synchronously inside message persistence; never called for a stopped correction.
     prepare: Callable[[], str | None] | None = None
@@ -64,31 +49,21 @@ class Correction:
 
 
 class RunControl:
-    """How someone outside a run reaches into it while it works. One per run.
-
-    Only a model call is ever cancelled: its request is aborted at once. A tool that has started
-    always finishes and its result is saved, because it may already have acted (save, then act);
-    tools run on the event loop, so a stop is seen after the running tool returns. The one wait
-    inside a tool a stop ends is a wait before trying a busy provider again (`stopped`): the try
-    the provider refused did nothing. No model call starts after a stop, and the run looks at
-    `stop_requested` before each tool call.
-    """
+    """How someone outside a run reaches into it while it works. One per run. Only a model call is
+    ever cancelled: its request is aborted at once. A tool that has started always finishes and its
+    result is saved, because it may already have acted (save, then act); tools run on the event
+    loop, so a stop is seen after the running tool returns."""
 
     def __init__(self) -> None:
         self._stop_requested = False
         self._restart_requested = False
         self._in_call = False
         self._cancel_requested = False
-        # The task awaiting the model call's next part, only while it waits for one.
         self._waiting: asyncio.Task[object] | None = None
         self._corrections: list[Correction] = []
         self._ended = False
         self._handed_over = False
-        # Set by `stop`; the run's tools see it (ToolContext.stopped).
         self.stopped = asyncio.Event()
-        # The model call going may be cut short for a correction once stuck (`model_call`'s
-        # `cut_when_stuck`): when it last heard from the model, whether the model is thinking
-        # quietly, and the check due once it has been silent `STUCK_SECONDS`.
         self._cut_when_stuck = False
         self._last_event = 0.0
         self._thinking_quietly = False
@@ -138,23 +113,16 @@ class RunControl:
         pictures: tuple[Picture, ...] = (),
         on_recorded: Callable[[int], None] | None = None,
     ) -> Correction:
-        """Hand the run a message the user sent while it works; the model reads `told` in its
-        place when given.
-
-        The step going now, a model call, a compression or a tool, finishes first ("steered"),
-        so the message lands at the next step boundary, unless it is a
-        model call stuck `STUCK_SECONDS` without a word from the model: that is cut short for it
-        ("redirected"), at once or once it has been silent that long. The run takes every
-        correction waiting, in the order they came, before its next model call, and a reply that
-        would end the run goes on to read them. Raises CorrectionRefused once the run has been
-        asked to stop, to yield for a restart, or has ended, and HandedOver once it handed over.
-        """
+        """Hand the run a message the user sent while it works; the model reads `told` in its place
+        when given. Raises CorrectionRefused once the run has been asked to stop, to yield for a
+        restart, or has ended, and HandedOver once it handed over. The run takes every correction
+        waiting, in the order they came, before its next model call, and a reply that would end the
+        run goes on to read them."""
         if self._handed_over:
             raise HandedOver(HANDED_OVER_FIRST)
         if self._stop_requested or self._ended:
             raise CorrectionRefused(STOPPED_FIRST if self._stop_requested else ENDED_FIRST)
         if self._restart_requested:
-            # Taking it would cut the model call going short, to be paid for again.
             raise CorrectionRefused(RESTARTING_FIRST)
         correction = Correction(
             text,
@@ -201,14 +169,9 @@ class RunControl:
         self, parts: AsyncGenerator[Part], *, cut_when_stuck: bool = False
     ) -> AsyncGenerator[Part]:
         """The model call's parts as they stream, until `cancel_model_call` cuts it short: the
-        stream is then closed, which aborts the request, and CallCancelled is raised. A run asked
-        to stop raises it before the call starts, so no model call follows a stop. A correction
-        waits for the call to finish, unless `cut_when_stuck` and the stream tells `heard` of the
-        model's events: then a correction cuts the call short once it has gone `STUCK_SECONDS`
-        without one (not while the model thinks quietly).
-
-        Iterate it from the task that runs the run: that task is what a cancel interrupts.
-        """
+        stream is then closed, which aborts the request, and CallCancelled is raised. A run asked to
+        stop raises it before the call starts, so no model call follows a stop. Iterate it from the
+        task that runs the run: that task is what a cancel interrupts."""
         task = asyncio.current_task()
         assert task is not None, "a model call runs in a task"
         self._in_call = True
@@ -226,7 +189,6 @@ class RunControl:
                 except StopAsyncIteration:
                     return
                 except asyncio.CancelledError:
-                    # Anyone else's cancel (the app shutting down) goes on as a cancel.
                     if not self._cancel_requested or task.uncancel() > 0:
                         raise
                     break
@@ -239,13 +201,9 @@ class RunControl:
             self._in_call = False
             self._cut_when_stuck = False
             self._unwatch()
-            # However the call ends (an error, a cancel, its reader stopping), its stream is
-            # closed here, on its own loop, never left for the garbage collector (ESO-324).
             await parts.aclose()
 
     def _watch_for_stuck(self) -> None:
-        """While a correction waits on a model call that may be cut short, check again once it
-        has been silent `STUCK_SECONDS`."""
         self._unwatch()
         if not (
             self._in_call
@@ -282,6 +240,5 @@ class RunControl:
         self, why: str, refusal: type[CorrectionRefused] = CorrectionRefused
     ) -> None:
         for correction in self.take_corrections():
-            # A submit that stopped waiting (its client left) cancelled its future.
             if not correction.taken.done():
                 correction.taken.set_exception(refusal(why))

@@ -38,7 +38,11 @@ def _seen(cards: list[dict[str, Any]], in_play: list[dict[str, Any]]) -> dict[st
 
 
 SEVENTY_K = Scenario(
-    "potential-70k", [], cards_at_most=1, tagged="grow", in_play={"grow": 7_000_000}
+    "potential-70k",
+    [],
+    cards_at_most=1,
+    every_card_tagged="grow",
+    in_play_cents_at_most={"grow": 7_000_000},
 )
 
 
@@ -80,8 +84,6 @@ def test_one_deal_counted_twice_in_play_is_noise() -> None:
 
 
 def test_a_slack_drafts_words_count_with_the_cards_own() -> None:
-    # Live 2026-11-19 (run 2026-11-19-08-25-42-16168): the Slack reply said "import", but only an
-    # email's body was read, so the scenario missed it.
     slack = {
         "status": "pending",
         "execution_id": "w1",

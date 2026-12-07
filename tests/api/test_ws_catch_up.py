@@ -15,8 +15,7 @@ from tests.api.rpc import Json, Rpc, RpcError
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, Hold
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -176,8 +175,6 @@ def test_the_replay_buffer_drops_its_oldest_events_once_over_its_byte_bound(
     fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
     hold = Hold()
-    # Each delta's frame is a little over 400 bytes, so two deltas fit in 1,000 and a third
-    # pushes out the first.
     fake_openai.reply("x" * 300, "y" * 300, "z" * 300, hold, "!")
     with _engine(fake_openai, clock, EventBuffers(replay_bytes=1_000)) as rpc:
         created = rpc.call("session.create")
@@ -226,18 +223,12 @@ def test_a_client_that_stops_reading_is_disconnected_and_catches_up_by_replay(
             live = rpc.events_until_complete()
 
     assert dropped.value.code == 1013
-    # The four deltas that overflowed the outbox.
     assert [event["seq"] for event in seen + caught_up["events"]] == [1, 2, 3, 4]
     assert [event["seq"] for event in live] == [5, 6]
     assert live[-1]["payload"]["text"] == "One, two, three, four, five."
 
 
 class _StalledSends:
-    """The engine behind a network that, once stalled, holds every frame it sends until released.
-
-    So a client looks as if it stopped reading while the engine keeps publishing.
-    """
-
     def __init__(self, app: ASGIApp) -> None:
         self._app = app
         self._stall: Hold | None = None
@@ -329,7 +320,6 @@ def test_idle_sessions_past_the_cap_are_dropped_least_recently_used_first(
 def test_idle_sessions_are_dropped_once_all_buffers_together_pass_their_byte_cap(
     fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    # Each session's two events take about 2,300 bytes: one session fits in 4,000, two don't.
     fake_openai.reply("a" * 1_000)
     fake_openai.reply("g" * 1_000)
     buffers = EventBuffers(replay_total_bytes=4_000)
@@ -386,7 +376,6 @@ def test_a_session_running_or_watched_by_a_client_is_kept_past_the_cap(
 def _engine(
     fake_openai: FakeOpenAI, clock: MovableClock, buffers: EventBuffers | None = None
 ) -> Generator[Rpc]:
-    """One run of the engine on the test's ATLAS_HOME, with one client socket."""
     with (
         rep_client(
             create_app(openai=fake_openai.client(), clock=clock, event_buffers=buffers)

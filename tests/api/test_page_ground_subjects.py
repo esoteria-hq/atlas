@@ -1,8 +1,4 @@
-"""The ground of a page with a subject, read from a seeded store: its day holds only what touches
-the subject; what Atlas already prepared for it is said as prepared; a meeting says whether it is
-to come, under way or over; a promise says whose it is and where it stands; a company carries its
-deals, its people and what names any of them; memory goes as its words alone (the round-two
-patterns of ESO-217's verdict, `.full-send/2026-11-18-1830/corpus/core-verdict.md`)."""
+"""The ground of a page with a subject, read from a seeded store."""
 
 import sqlite3
 from collections.abc import Iterator
@@ -78,16 +74,14 @@ def seed_a_day_with_dana_and_sam(database: sqlite3.Connection) -> None:
     a_draft(database, DANA_HANDLE, "Email Dana Kim: Terms")
     a_draft(database, SAM_HANDLE, "Email Sam Lee: Keys")
     keel = a_meeting(database, "Keel kickoff", NOW - timedelta(days=1), DANA_HANDLE)
-    a_brief(database, "post", keel, "Post-meeting brief: Keel kickoff", "Dana wants terms.")
+    a_brief(database, "post", keel, "Keel kickoff", "Dana wants terms.")
     globex = a_meeting(database, "Globex kickoff", NOW - timedelta(days=1), SAM_HANDLE)
-    a_brief(database, "post", globex, "Post-meeting brief: Globex kickoff", "Sam wants keys.")
+    a_brief(database, "post", globex, "Globex kickoff", "Sam wants keys.")
 
 
 def test_a_subject_page_s_day_holds_only_what_touches_its_subject(
     database: sqlite3.Connection,
 ) -> None:
-    """Live 2026-11-18 the stand-up where nothing was discussed got three chips from the day:
-    another meeting, a draft for Brightwell and a 1:1."""
     seed_a_day_with_dana_and_sam(database)
 
     found = ground(database, DANA_PAGE)
@@ -96,8 +90,6 @@ def test_a_subject_page_s_day_holds_only_what_touches_its_subject(
     assert day.of_the_subject
     assert day.meetings == ("Wednesday 18 November, 2:00 pm Keel renewal, with Dana Kim",)
     assert day.unread == ("Keel kickoff",)
-    # What waits for her is in her own ground as prepared, and the item due that names her is
-    # among the Open items naming her: neither is said twice.
     assert day.needs_you == ()
     assert day.due == ()
     assert isinstance(found.subject, RolodexGround)
@@ -124,11 +116,9 @@ def test_a_list_page_s_day_is_the_whole_day(database: sqlite3.Connection) -> Non
 def test_what_atlas_prepared_for_a_meeting_is_in_its_ground_as_prepared(
     database: sqlite3.Connection,
 ) -> None:
-    """Live 2026-11-18 nine chips drafted an email that already waited on Needs you, and one
-    proposed the brief Atlas had already written for the meeting."""
     seed_a_day_with_dana_and_sam(database)
     meeting_id = a_meeting(database, "Keel pricing", NOW + timedelta(hours=1), DANA_HANDLE)
-    a_brief(database, "pre", meeting_id, "Pre-meeting brief: Keel pricing", "Dana signs.")
+    a_brief(database, "pre", meeting_id, "Keel pricing", "Dana signs.")
 
     found = ground(database, PageSubject(kind="meeting", id=meeting_id))
 
@@ -138,7 +128,6 @@ def test_what_atlas_prepared_for_a_meeting_is_in_its_ground_as_prepared(
         f"Draft waiting on Needs you: {drafted('Email Dana Kim: Terms')}",
     )
     assert found.day.needs_you == ()
-    # The meeting itself is the page's subject, not the day's.
     assert found.day.meetings == ("Wednesday 18 November, 2:00 pm Keel renewal, with Dana Kim",)
 
 
@@ -178,7 +167,6 @@ def test_what_waits_on_needs_you_is_said_as_what_it_is_a_draft_only_when_it_is_o
 def test_a_document_page_holds_the_document_itself_as_prepared(
     database: sqlite3.Connection,
 ) -> None:
-    """Live 2026-11-18 the Weekly pipeline check offered "Prepare the weekly pipeline brief"."""
     seed_a_day_with_dana_and_sam(database)
     morning = a_brief(database, "morning", None, "Dana is waiting", "Send Dana Kim the terms.")
 
@@ -199,7 +187,6 @@ def test_a_document_page_holds_the_document_itself_as_prepared(
         "This page itself, the morning brief: Dana is waiting",
         f"Draft waiting on Needs you: {drafted('Email Dana Kim: Terms')}",
     )
-    # A brief with no meeting is about the people its lines name.
     assert [person.name for person in found.subject.people] == ["Dana Kim"]
     assert found.day.meetings == ("Wednesday 18 November, 2:00 pm Keel renewal, with Dana Kim",)
 
@@ -207,7 +194,6 @@ def test_a_document_page_holds_the_document_itself_as_prepared(
 def test_a_meeting_says_whether_it_is_to_come_under_way_or_over_and_the_key_moves(
     database: sqlite3.Connection,
 ) -> None:
-    """Live 2026-11-18 a workshop under way since 7:15 pm was offered its brief."""
     seed_dana()
     meeting_id = a_meeting(
         database,
@@ -234,8 +220,6 @@ def test_a_meeting_says_whether_it_is_to_come_under_way_or_over_and_the_key_move
 def test_a_meeting_s_ground_holds_the_open_items_naming_its_people(
     database: sqlite3.Connection,
 ) -> None:
-    """Live 2026-11-18 "Kestrel Labs owes the signed pilot order form" never reached the pilot
-    review's page."""
     seed_dana()
     seed_sam()
     item_due(database, "Dana Kim owes the signed order form.", NOW + timedelta(days=1))
@@ -332,9 +316,6 @@ def test_a_persons_promises_are_theirs_by_their_whole_name_or_a_first_name_alone
 def test_a_company_s_ground_holds_its_deals_people_meetings_and_open_items(
     database: sqlite3.Connection,
 ) -> None:
-    """Live 2026-11-18 Brightwell Foods went to the model as `Person: Brightwell Foods; client`:
-    no deal, close date, people or meetings, and the Open item naming "Brightwell renewal"
-    missed."""
     renewal = {
         "name": "Keel renewal",
         "stage": "negotiating",
@@ -378,7 +359,6 @@ def test_a_company_s_ground_holds_its_deals_people_meetings_and_open_items(
     assert found.deals == (
         DealFact("Keel renewal", "negotiating", "84,000 USD", "2026-12-15", "Send revised terms"),
     )
-    # Ola is on the deal but works at another company.
     assert [person.name for person in found.people] == ["Dana Kim", "Kai Tan", "Lee Park"]
     assert found.people[0].role == "Head of Operations, Keel Marine"
     assert {item.split(" Atlas's")[0] for item in found.open_items} == {
@@ -392,8 +372,6 @@ def test_a_company_s_ground_holds_its_deals_people_meetings_and_open_items(
 def test_memory_goes_as_its_words_without_when_and_where_it_was_said(
     database: sqlite3.Connection,
 ) -> None:
-    """Live 2026-11-18 every memory line ended "(you said on What Atlas knows, Nov 18, 2026)",
-    and the founder's key line was cut short for it."""
     rep_word.add_line("about", "Name: Maya Okafor", at=NOW, kept_out=lambda _: None)
     rep_word.add_line("context", "The user is not in sales.", at=NOW, kept_out=lambda _: None)
 

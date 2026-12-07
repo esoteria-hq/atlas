@@ -1,7 +1,5 @@
-"""A run woken by someone else's message (an email, someone else's Slack message) changes no routine
-by itself: each create, update, pause, resume or delete becomes a card the user decides with Allow
-once or Deny, and nothing changes until they allow it. A run woken by the user's own message
-changes routines as any run does (.scratch/routines-rework/issues/06-runs-manage-routines.md)."""
+"""A run woken by someone else's message (an email, someone else's Slack message) changes no
+routine by itself."""
 
 import json
 import time
@@ -29,7 +27,6 @@ def app_options() -> dict[str, Any]:
 
 
 def held_change(rpc: Rpc) -> Json:
-    """The card holding a routine change, once it waits for the user."""
     deadline = time.monotonic() + HANG_GUARD
     while True:
         cards = [
@@ -67,7 +64,6 @@ def gone(rpc: Rpc, card: Json) -> None:
 
 
 def own_message(event_id: str) -> bytes:
-    """A Slack message the user wrote themselves (U1 is the user's own Slack id)."""
     body = json.loads(payload(event_id))
     body["event"]["user"] = "U1"
     return json.dumps(body).encode()

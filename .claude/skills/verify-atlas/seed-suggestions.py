@@ -47,6 +47,7 @@ from atlas.approvals import card_worth
 from atlas.memory import rep_word
 from atlas.store import (
     approvals,
+    brief_titles,
     connections,
     db,
     execution_cards,
@@ -194,7 +195,7 @@ def task_in(
 def brief(
     database: sqlite3.Connection,
     kind: brief_execution.BriefKind,
-    title: str,
+    named: str,
     body: str,
     *,
     now: float,
@@ -205,14 +206,17 @@ def brief(
     read: bool = False,
 ) -> str:
     """A brief as its run leaves it: the brief's row, its run and card (`brief_execution`'s
-    inserts), and for a write-up the transcript it was written from."""
+    inserts), and for a write-up the transcript it was written from. A morning brief is titled by
+    its headline `named`, a meeting's by its meeting's name `named`."""
+    meeting_title = None if kind == "morning" else named
+    title = named if meeting_title is None else brief_titles.title(kind, meeting_title)
     task = task_in(database, "event", "brief", title, f"Write the {kind} brief", now)
     brief_id = uuid.uuid4().hex
     with db.transaction(database):
         database.execute(
             "INSERT INTO briefs(id,kind,occurrence,meeting_id,starts_at,for_date,title,"
-            "created_at,task_id,skill_id,skill_version,body,read_at) "
-            "VALUES(?,?,?,?,?,?,?,?,?,?,'seed',?,?)",
+            "meeting_title,created_at,task_id,skill_id,skill_version,body,read_at) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,'seed',?,?)",
             (
                 brief_id,
                 kind,
@@ -221,6 +225,7 @@ def brief(
                 starts_at,
                 for_date,
                 title,
+                meeting_title,
                 now,
                 task.id,
                 f"bundled:{brief_execution.SKILLS[kind]}",
@@ -474,7 +479,7 @@ def cards(database: sqlite3.Connection, world: world_data.World, google: str, no
     return len(world.cards)
 
 
-# The seller's area pages (ESO-217 decision 9): a money app connected, so Finance offers a weekly
+# The seller's area pages: a money app connected, so Finance offers a weekly
 # money read; and apps not connected whose signed-in sites she had in front on her Mac, by how
 # many days ago, so a connect tile says why (3 or more days). Instantly's is the one area connect
 # tile with a site, so it is over the threshold: Sales' tile says `Open on 4 days in the past month.`

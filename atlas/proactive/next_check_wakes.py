@@ -1,15 +1,7 @@
 """Each pass starts the work of every Open item whose Next check has come
-(docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md), as one Wake-up inbox row (source
-`atlas.check`, one per item and check time), wherever it goes (`comebacks.destination`): an item
-the user's chat opened comes back to that chat once it is quiet, the row admitted to a hidden
-turn of Atlas's own there (a Comeback,
-docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md), and is held, writing
-nothing, while that chat's turn is unfinished or proactivity is off; any other item's row is
-admitted through `event_dispatch.enqueue` like any other, its card a check's that goes straight to
-the user, the longest overdue first and a few at a time (`next_checks.room`, which Comebacks don't
-use). A Next check that came while the engine was off starts at the first pass after; one whose
-item other work is at work on is admitted and waits at pickup (`open_item_runs`); while
-proactivity is off a Wake-up waits at pickup as every Wake-up does."""
+(docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md): a Comeback in the chat that opened the
+item (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md), else a
+Wake-up."""
 
 import logging
 import sqlite3

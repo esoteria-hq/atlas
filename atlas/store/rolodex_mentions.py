@@ -1,6 +1,4 @@
-"""The Rolodex pages whose text a pattern finds: each indexed page's file read as it stands, for a
-question no word search answers (a time, a day), such as what counts on a deleted reminder
-(`api/reminder_items`). It reads every page, so call it off the event loop."""
+"""The Rolodex pages whose text a pattern finds, for a question no word search answers."""
 
 import re
 
@@ -10,8 +8,8 @@ from atlas.store.rolodex_page_index import IndexedPage
 
 
 def mentioning(pattern: re.Pattern[str], limit: int) -> list[tuple[IndexedPage, str]]:
-    """The first `limit` pages, by name, whose text `pattern` finds, each with that text; none
-    when there is no Rolodex."""
+    """The first `limit` pages, by name, whose text `pattern` finds; none when there is no Rolodex.
+    It reads every page, so call it off the event loop."""
     if not rolodex_pages.made():
         return []
     folder = paths.rolodex_dir()

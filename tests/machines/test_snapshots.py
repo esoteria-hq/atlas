@@ -1,7 +1,4 @@
-"""A broken cloud computer disk loses at most a short stretch of the user's work: the broker
-snapshots each machine's data disk every 15 minutes while it is awake and once as it goes to
-sleep, keeps every snapshot of the last 24 hours and one a day for 7 days, and never removes the
-newest completed one. All are server settings."""
+"""A broken cloud computer disk loses at most a short stretch of the user's work."""
 
 import calendar
 from pathlib import Path
@@ -18,9 +15,14 @@ ROOT = Caller(profile=None)
 DAY = 24 * 3600.0
 
 
+def utc(month: int, day: int, hour: int) -> float:
+    """That hour of 2026, UTC, in epoch seconds."""
+    return float(calendar.timegm((2026, month, day, hour, 0, 0)))
+
+
 class Clock:
     def __init__(self) -> None:
-        self.now = float(calendar.timegm((2026, 10, 1, 9, 0, 0)))
+        self.now = utc(10, 1, 9)
 
     def __call__(self) -> float:
         return self.now
@@ -49,7 +51,6 @@ async def awake(broker: Broker, fleet: PretendFleet, profile: str = "alice") -> 
 
 
 async def minutes_pass(broker: Broker, clock: Clock, minutes: int) -> None:
-    """The broker's watch, once a minute."""
     for _ in range(minutes):
         clock.now += 60
         await broker.watch()
@@ -196,11 +197,9 @@ async def test_a_restarted_broker_keeps_the_interval_and_the_sleep_snapshot(
         records = Records(tmp_path / "machines.json")
         return Broker(fleet, records, fleet.probe, idle=fleet, clock=clock)
 
-    # Five minutes after the restart is 15 minutes since the machine woke: snapshotted then.
     broker = restarted()
     await minutes_pass(broker, clock, 5)
     on_time = list(fleet.snapshotted)
-    # It stops while no broker watches; the next one still takes its sleep snapshot.
     await minutes_pass(broker, clock, 3)
     await fleet.sleep(machine_id)
     await minutes_pass(restarted(), clock, 1)
@@ -226,7 +225,6 @@ async def test_a_machine_asleep_for_days_keeps_its_last_snapshot_until_a_newer_o
     await minutes_pass(broker, clock, 15)
 
     assert while_pending == [start - 10 * DAY, start + 15 * 60]
-    # The errored one is no backup: removed, while the 10-day-old one stays.
     assert after_an_error == [(start - 10 * DAY, "completed"), (start + 30 * 60, "pending")]
     assert [taken.taken_at for taken in fleet.snapshots] == [start + 30 * 60, start + 45 * 60]
 
@@ -251,26 +249,21 @@ async def test_older_than_a_day_only_the_newest_completed_snapshot_of_each_day_i
     broker: Broker, fleet: PretendFleet, clock: Clock
 ) -> None:
     await awake(broker, fleet)
-    start = clock.now  # 2026-10-01 09:00 UTC; the new snapshot comes 15 minutes later
-    kept = [
-        start - 3 * DAY + 3600,  # 09-28 10:00, that day's newest completed
-        start - 40 * 3600,  # 09-29 17:00, the only one that day
-        start - 20 * 3600,  # 09-30 13:00 and 14:00: within the last day, so both kept
-        start - 19 * 3600,
-        start - 3600,
-    ]
-    fleet.take_snapshot("alice", "i-old", start - 3 * DAY - 3600)
-    fleet.take_snapshot("alice", "i-old", kept[0])
-    fleet.take_snapshot("alice", "i-old", start - 3 * DAY + 2 * 3600, state="error")
-    fleet.take_snapshot("alice", "i-old", kept[1])
-    # 09-30 03:00: past a day old, and 09-30 has a newer completed one.
-    fleet.take_snapshot("alice", "i-old", start - 30 * 3600)
-    for at in kept[2:]:
+    assert clock.now == utc(10, 1, 9)
+    older_than_their_days_newest = [utc(9, 28, 8), utc(9, 30, 3)]
+    their_days_newest = [utc(9, 28, 10), utc(9, 29, 17)]
+    within_a_day = [utc(9, 30, 13), utc(9, 30, 14), utc(10, 1, 8)]
+    for at in sorted([*older_than_their_days_newest, *their_days_newest, *within_a_day]):
         fleet.take_snapshot("alice", "i-old", at)
+    fleet.take_snapshot("alice", "i-old", utc(9, 28, 11), state="error")
 
     await minutes_pass(broker, clock, 15)
 
-    assert [taken.taken_at for taken in fleet.snapshots] == [*kept, clock.now]
+    assert [taken.taken_at for taken in fleet.snapshots] == [
+        *their_days_newest,
+        *within_a_day,
+        clock.now,
+    ]
 
 
 async def test_a_woken_machine_whose_sleep_snapshot_failed_is_snapshotted_soon(

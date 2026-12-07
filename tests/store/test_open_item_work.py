@@ -1,7 +1,5 @@
-"""An Open item points to the runs that worked on it (.scratch/acts-ahead/issues/03-an-item-
-points-to-the-work-done-on-it.md): its block's Work so far line, code's own, names the newest
-three by session with their kind, when they started, how they ended and what they left, says
-how many older it left out, leaves out the run reading it, and survives a block copied back."""
+"""An Open item points to the runs that worked on it: its Work so far line names the newest three
+with how they ended."""
 
 import hashlib
 import sqlite3
@@ -54,7 +52,6 @@ def a_run(
     toolset: str = "wake_up",
     subagent_type: str | None = None,
 ) -> tasks.Task:
-    """A root task of its own session, begun at `at`, still running."""
     session_id = uuid.uuid4().hex
     create_session(database, session_id, source=source, model="gpt-6-luna", now=at)
     message = add_message(database, session_id, Message("user", "Dana wrote again"), now=at)
@@ -72,7 +69,6 @@ def a_run(
 
 
 def ended(database: sqlite3.Connection, task: tasks.Task, outcome: str, status: str) -> None:
-    """The task's one run ended, its outcome decided as `run_outcomes` decides it."""
     run = runs.begin(
         database,
         session_id=task.session_id,

@@ -1,9 +1,5 @@
-"""Every lifecycle is declared once (`atlas.store.lifecycles`): a declaration spells the same states
-as its column's CHECK in the migrated schema and as the Literal types it names, every state column
-with a CHECK is declared, and a declared move is the only one `move` makes
-(docs/adr/2026-11-10-every-lifecycle-is-declared-once.md). Every state is reached from a start
-and can reach a rest, and every move from every state lands, on each declared lifecycle's own
-table, only where its declaration says."""
+"""Every lifecycle is declared once (`atlas.store.lifecycles`) and matches its column's CHECK and
+Literals (docs/adr/2026-11-10-every-lifecycle-is-declared-once.md)."""
 
 import importlib
 import re
@@ -18,12 +14,10 @@ import pytest
 from atlas.store import tasks
 from atlas.store.db import connect
 from atlas.store.lifecycle import Expression, Lifecycle
-from atlas.store.lifecycles import DECLARED, TASKS
+from atlas.store.lifecycles import APPROVALS, DECLARED, TASKS
 from tests.store import every_table
 from tests.store.test_notifications import card_work
 
-# State columns with a CHECK that no declaration covers yet. The list only shrinks: declaring one
-# means taking it off (.scratch/state-machines/issues/06-declare-the-rest.md).
 NOT_YET_DECLARED = frozenset(
     {
         # Retired with no writers: the old Rolodex's tables, routine proposals and knowledge
@@ -44,8 +38,6 @@ NOT_YET_DECLARED = frozenset(
 def _checked_states(
     database: sqlite3.Connection, named: tuple[str, ...] = ("status", "state")
 ) -> dict[str, set[str]]:
-    """Each column of these names (`status` or `state`) with a CHECK listing its values, by
-    `table.column`."""
     found: dict[str, set[str]] = {}
     for table, sql in database.execute(
         "SELECT name, sql FROM sqlite_master WHERE type='table' AND sql IS NOT NULL"
@@ -83,7 +75,6 @@ def test_a_declaration_spells_the_states_its_check_and_its_literals_do(
 
 
 def _reached(declared: Lifecycle[Any, Any], froms: tuple[str, ...]) -> set[str]:
-    """Every state a row in one of `froms` can come to by declared moves, `froms` among them."""
     seen, left = set(froms), list(froms)
     while left:
         for to in declared.moves[left.pop()]:
@@ -117,8 +108,6 @@ def _value(declared: Lifecycle[Any, Any], state: str) -> str | None:
 
 
 def _the_row(database: sqlite3.Connection, declared: Lifecycle[Any, Any]) -> object:
-    """The key of a row of `declared`'s table in its first start, every row its foreign keys name
-    there too (`every_table.fill`)."""
     kinds = {
         column[1]: str(column[2]).upper()
         for column in database.execute(f"PRAGMA table_xinfo('{declared.table}')")
@@ -141,7 +130,6 @@ def _held(database: sqlite3.Connection, declared: Lifecycle[Any, Any], row: obje
 def _standing_in(
     database: sqlite3.Connection, declared: Lifecycle[Any, Any], row: object, state: str
 ) -> Generator[None]:
-    """The row put in `state` for the block, and everything the block wrote undone after it."""
     database.execute("BEGIN")
     try:
         database.execute(
@@ -161,9 +149,6 @@ def _move_once(
     to: str,
     from_where_it_stands: bool,
 ) -> None:
-    """One `move` to `to`, naming the state the row is in as its source or naming none: a
-    declared move lands, any other raises or loses and leaves the row as it was, and the row
-    holds a state its CHECK allows."""
     before = _held(database, declared, row)
     state = declared.unset if before is None else before
     allowed = to in declared.moves[state]
@@ -308,3 +293,19 @@ def test_a_state_held_as_null_is_written_and_moved_from_as_null() -> None:
         assert door.move(database, "back", "open")
         held = dict(database.execute("SELECT id, state FROM doors").fetchall())
         assert held == {"front": "shut", "back": None}
+
+
+def test_the_card_versions_trigger_reports_again_on_exactly_the_settled_cards() -> None:
+    with closing(connect()) as database:
+        (sql,) = database.execute(
+            "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='approval_versions'"
+        ).fetchone()
+    spelled = [
+        {state.strip(" '") for state in listed.split(",")}
+        for listed in re.findall(r"NEW\.status IN \(([^)]*)\)", sql)
+    ]
+    assert spelled, "the approval_versions trigger no longer names the states it reports on"
+    assert all(each == set(APPROVALS.group("settled")) for each in spelled), (
+        f"approval_versions spells {spelled}, APPROVALS' settled group is "
+        f"{sorted(APPROVALS.group('settled'))}: a migration must make the two agree"
+    )

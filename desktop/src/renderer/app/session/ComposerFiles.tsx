@@ -1,9 +1,5 @@
-// The files on a message (old Atlas apps/desktop/src/renderer/views/atlas/AskFiles.tsx,
-// paper/page-ask.tsx `Attach`, paper/file-drop.tsx; old Atlas ADR-2014, ADR-1007): picked with the
-// + key, pasted into the box, or dropped anywhere in the window, where a veil says where they will
-// land. The limits are checked before anything goes, each chip says what will go and takes itself
-// off, and the files wait with their own session. While Atlas works they go with the message into
-// the turn, as words do. Shown only where this Atlas takes files, on a chat's box and Home's.
+// The files on a message: picked with +, pasted into the box, or dropped anywhere in the window.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/AskFiles.tsx.
 import { type ClipboardEvent, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Unsent } from "../../store/unsent";
@@ -34,7 +30,6 @@ export interface MessageFiles {
 }
 
 export function useMessageFiles(unsent: Unsent, sessionId: string | null): MessageFiles {
-  // Each session's own files, kept with its unsent words: another session's come back with it.
   const [files, setShown] = useState(() => unsent.files(sessionId));
   const [refusal, setRefusal] = useState<string | null>(null);
   const [shownFor, setShownFor] = useState(sessionId);
@@ -43,10 +38,9 @@ export function useMessageFiles(unsent: Unsent, sessionId: string | null): Messa
     setShown(unsent.files(sessionId));
     setRefusal(null);
   }
-  // This session's, even when the call comes after the rep moved to another.
   const set = (next: File[]) => {
     unsent.setFiles(sessionId, next);
-    setShown((now) => (shownFor === sessionId ? next : now));
+    setShown(next);
   };
   const add = (more: File[]) => {
     if (more.length === 0) return;
@@ -77,7 +71,6 @@ export function useMessageFiles(unsent: Unsent, sessionId: string | null): Messa
   };
 }
 
-/** The + key: it opens the file picker, and its hint says what Atlas takes, as the drop area does. */
 export function AttachKey({
   onFiles,
   disabled,
@@ -115,8 +108,6 @@ export function AttachKey({
   );
 }
 
-/** The files on the box, each with its size and an x (a picture with itself, which opens large),
- * and why a file wasn't taken. */
 export function FileChips({ files }: { files: MessageFiles }) {
   const [viewing, setViewing] = useState<number | null>(null);
   if (files.files.length === 0 && !files.refusal) return null;
@@ -130,7 +121,6 @@ export function FileChips({ files }: { files: MessageFiles }) {
         const picture = pictures[shown];
         return (
           <span
-            // By place too: the same file can be picked twice.
             key={`${i}:${f.name}:${f.size}`}
             className="inline-flex max-w-[260px] items-center gap-1.5 rounded-[6px] bg-paper-3 py-1 pr-1 pl-2 text-meta"
           >
@@ -165,7 +155,6 @@ export function FileChips({ files }: { files: MessageFiles }) {
   );
 }
 
-/** A picture on the box, read from the file the rep picked. */
 const localPicture = (file: File, at: number): ViewedPicture => ({
   key: `local:${at}:${file.name}:${file.size}:${file.lastModified}`,
   name: file.name,
@@ -188,13 +177,9 @@ function PictureChip({ picture, onOpen }: { picture: ViewedPicture; onOpen: () =
   );
 }
 
-/** A layer (⌘K, a drawer, a confirm) owns the window: the page under it takes no drop. */
 const layerUp = () => document.querySelector('[role="dialog"], [role="alertdialog"]') !== null;
 
-/** Files dropped anywhere in the window land on the box, and the box takes focus. While they are
- * dragged over it, the page goes quiet under a veil that says so. A drag of words or a link stays
- * the page's, and nothing is claimed while a layer owns the window. Chromium doesn't always say a
- * drag left, so a pointer moving again (no mouse event fires during a drag) puts the veil out. */
+/** Chromium may not say a drag left; a pointer move (none fires mid-drag) puts the veil out. */
 export function FileDrop({
   onFiles,
   onDropped,

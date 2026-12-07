@@ -1,8 +1,5 @@
-"""`ListChangedComputerDocuments`: the documents in the folders the user lets Atlas read on its own
-(Desktop, Documents, Downloads, iCloud Drive, each switched on or off on the Mac), changed in a
-span, newest first, a page at a time, on the computer its machineId names while a Mac and the
-computer Atlas runs on both answer; read each with Read and its machineId. The Rolodex's
-readings use it to find what is new (.scratch/rolodex-wiki/spec.md, Reading)."""
+"""`ListChangedComputerDocuments`: the documents changed in a span in the folders the user lets
+Atlas read on its own."""
 
 import json
 from datetime import UTC, datetime
@@ -15,7 +12,6 @@ from atlas.tools.registry import JsonObject, OnTheMac, ToolContext, register, to
 
 _CONNECTOR = "mac_files"
 _WITHIN_S = 60
-# A file larger than this, or longer than this many pages, isn't listed: a book or an archive.
 MOST_BYTES = 20 * 1024 * 1024
 MOST_PAGES = 250
 
@@ -81,7 +77,6 @@ def _schema() -> JsonObject:
                 "since": {"type": "string", "description": "Changed on or after (ISO 8601)."},
                 "before": {"type": "string", "description": "Changed before (ISO 8601)."},
                 "cursor": {"type": "string", "description": "The cursor of the page before."},
-                # Only while a Mac and the computer Atlas runs on both answer: one names which.
                 **({"machineId": machine_id()} if files_computer.both() else {}),
             },
         },

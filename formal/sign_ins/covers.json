@@ -1,5 +1,5 @@
 {
-  "sync": "a12dd9d2dff5e46085735b8a0df7d7070cfcef75",
+  "sync": "abe0ac9b2d81d21da49be9bbad780d3e96f08a0b",
   "skill": "formal-sign-ins",
   "covers": {
     "atlas/api/secure_forms.py": {
@@ -9,24 +9,24 @@
       "end_waiting": "c7c4c5c8f7018a48",
       "on_screen": "ed8d91722ff43e66",
       "_on_screen": "33fd007a7f66e231",
-      "_answering": "1c7e4791fe863403",
-      "_waiting": "3ffee80841345939",
+      "_answering": "81e0ee949300a13d",
+      "_waiting": "ec9f51f8b0c017f8",
       "_settled": "b17adc9d920631a5",
-      "_carry_on": "c484f1406f8eb3c9"
+      "_carry_on": "7b336ae6bbeaf5b7"
     },
     "atlas/api/saved_logins.py": {
       "allow": "eaee546c69e1cd2d",
       "_carry_on": "2dc364e9e22474a3"
     },
     "atlas/api/sign_in_answers.py": {
-      "*": "1821615705efe7c9"
+      "*": "21742ad0759cc0cc"
     },
     "atlas/approvals/secure_form_fills.py": {
-      "fill": "30b78405e6fc316a",
-      "remap": "ad7d3b6f0bac099e",
-      "drop": "8805d90be1bf74ad",
-      "drop_ended": "567a480cfceabb75",
-      "_filled": "e4f6c0c25cc3e9eb",
+      "fill": "fa402d01ea2f8e59",
+      "remap": "9140e2288efbf11a",
+      "drop": "de71a1edb6fd723a",
+      "drop_ended": "5dbd812758d4b3cf",
+      "_filled": "ebb65c6f5069391d",
       "_hold": "d5c8927955616f9d"
     },
     "atlas/store/secure_forms.py": {
@@ -39,33 +39,33 @@
     },
     "atlas/api/screen_control.py": {
       "take_over": "b00c4d666ebf90ec",
-      "hand_back": "9569c7592fef66a8"
+      "hand_back": "20a8a7d6d3b23592"
     },
     "atlas/store/screen_hand_overs.py": {
-      "taken": "f728fca6569cd57a",
+      "taken": "ac54bdf81cf4519c",
       "handed_back": "5f553cceb53149f4"
     },
     "atlas/api/connect_cards.py": {
       "not_now": "5d3fe4d1cd722a26",
       "carry_on_connected": "3091dd84df9f172d",
-      "reply": "34c2629566f311f1",
+      "reply": "6e28ebbbe800dcfb",
       "_once_done": "2e6a4289044e4434",
-      "_resume": "af8806d9107a9b29"
+      "_resume": "ebb8a2e28cede40c"
     },
     "atlas/store/connect_cards.py": {
       "settle": "d825d417de2d2101",
-      "current_request": "384f4327f7678512"
+      "current_request": "e5797447ec581e21"
     },
     "atlas/api/task_admission.py": {
-      "take_in_message": "9e8bc841a9f9fd4d",
+      "take_in_message": "00db3fae9798f5a2",
       "resume_answer": "7967ff2c93a78d51",
-      "resume_with_message": "29743624ab67b0b2"
+      "resume_with_message": "0b7d3e618d407348"
     },
     "atlas/store/tasks.py": {
-      "continue_task": "5f54725e1c5b0bd6",
-      "claim": "bb7ef48d2ba4eb00",
+      "continue_task": "c32158f4505f0e6b",
+      "claim": "4675e76b3326a3a1",
       "pause": "e27efcdfc5437dfb",
-      "stop": "6add3b282e0ba3d7"
+      "stop": "fd18467ddcca2a19"
     }
   }
 }

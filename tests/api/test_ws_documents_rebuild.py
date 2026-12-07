@@ -1,5 +1,5 @@
 """A file Atlas makes keeps its source beside it, and an edit changes the source and rebuilds the
-file, never patching the finished one (.scratch/files-and-documents/issues/12)."""
+file, never patching the finished one."""
 
 import base64
 import io
@@ -136,7 +136,6 @@ def test_a_deck_from_a_template_the_user_picked_keeps_its_theme_on_every_slide(
 
 
 def _picture_holding(words: str) -> str:
-    """A small PNG, as base64, whose base64 holds `words`."""
     from PIL import Image
 
     for shade in range(65_536):

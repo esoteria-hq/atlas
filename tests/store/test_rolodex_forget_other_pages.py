@@ -1,8 +1,7 @@
 """A forget leaves every page it keeps a page: one whose top block still passes its check, so it
-stays in the Rolodex's list, is found by its handles and stays Left out. An overview holding the
-forgotten words goes whole, a group left with no member goes as a forgotten page does, and a
-forget that would leave a page unreadable is refused before it changes anything."""
+stays in the Rolodex's list, is found by its handles and stays Left out."""
 
+import datetime
 import subprocess
 
 import pytest
@@ -25,6 +24,8 @@ from atlas.store.rolodex_pages import (
     write,
 )
 from atlas.store.rolodex_people import left_out_pages
+
+TODAY = datetime.date(2026, 10, 23)
 
 LEFT_OUT = "left_out: {by: them, source: gm-3, why: asked to stop}\n"
 OVERVIEW = (
@@ -63,7 +64,7 @@ def _everything_in_git() -> str:
 
 def _forget_tom_beside(priya: str) -> None:
     write([Change("people/tom-reed.md", TOM), Change(PRIYA, priya)], by="atlas", why="reading")
-    forget(lines=[], pages=["people/tom-reed.md"], why="the user asked")
+    forget(lines=[], pages=["people/tom-reed.md"], why="the user asked", today=TODAY)
 
 
 def test_a_page_whose_overview_names_the_forgotten_person_stays_a_page_and_left_out() -> None:
@@ -129,7 +130,7 @@ def test_a_group_left_with_no_member_goes_with_the_forget() -> None:
         why="index",
     )
 
-    forget(lines=[], pages=["people/tom-reed.md"], why="the user asked")
+    forget(lines=[], pages=["people/tom-reed.md"], why="the user asked", today=TODAY)
 
     assert read("groups/northwind-buyers.md") is None
     assert history("groups/northwind-buyers.md") == []
@@ -166,7 +167,7 @@ def test_what_needs_the_forgotten_words_goes_whole_and_its_page_still_reads() ->
         users_word="leave Dana out",
     )
 
-    forget(lines=[], pages=["people/tom-reed.md"], why="the user asked")
+    forget(lines=[], pages=["people/tom-reed.md"], why="the user asked", today=TODAY)
 
     person, company = read("people/dana-cho.md"), read("companies/acme.md")
     assert person is not None and person.top is not None
@@ -186,9 +187,7 @@ def test_what_needs_the_forgotten_words_goes_whole_and_its_page_still_reads() ->
 
 
 def test_a_forget_keeps_another_files_carriage_returns() -> None:
-    # Fix brief 2026-11-16 (item 3): the forget read files with read_text, which drops "\r", so
-    # a note it scrubbed lost every "\r\n" and its version no longer matched git's.
-    # A write now keeps `\n` alone; the page holds "\r\n" as a release before that wrote it.
+    # read_text drops "\r", so a scrubbed note's "\r\n" would no longer match git's.
     said = "- VP Sales.\r\n- Tom Reed is out.\r\n- Signs by Friday.\r\n"
     priya = _person("Priya Shah", "priya@northwind.com").replace("- VP Sales.\n", said)
     write([Change("people/tom-reed.md", TOM), Change(PRIYA, priya)], by="atlas", why="reading")
@@ -197,7 +196,7 @@ def test_a_forget_keeps_another_files_carriage_returns() -> None:
     with one_change_at_a_time():
         commit_all(folder, by="atlas", why="reading")
     rebuild_index()
-    forget(lines=[], pages=["people/tom-reed.md"], why="the user asked")
+    forget(lines=[], pages=["people/tom-reed.md"], why="the user asked", today=TODAY)
 
     page = read(PRIYA)
     assert page is not None
@@ -212,8 +211,7 @@ def test_a_forget_keeps_another_files_carriage_returns() -> None:
 
 
 def test_a_forget_keeps_another_pages_fields_as_written() -> None:
-    # Fix brief 2026-11-16 (item 2): another page's top block was read with yaml.safe_load, so
-    # `other_names: [007]` came back [7] and `+14155550100` lost its plus.
+    # yaml.safe_load reads `[007]` as [7] and drops a phone number's plus.
     extra = "other_names: [007]\ntitle: Tom Reed's deputy\n"
     priya = _person("Priya Shah", "priya@northwind.com, +14155550100", extra)
 
@@ -236,8 +234,6 @@ BRIGHTWATER = (
 def test_a_page_the_forget_finds_nothing_on_keeps_its_version_and_its_top_block_as_written() -> (
     None
 ):
-    # Live 2026-11-16: forgetting "expo" wrote every page's top block again: `title: null` and
-    # `left_out: null` gone, `handles: [sam@…]` made a list of lines.
     sam = _person("Sam Lee", "sam@verification.example", "title: null\nleft_out: null\n")
     write(
         [Change(PRIYA, sam), Change("companies/brightwater.md", BRIGHTWATER)],
@@ -247,7 +243,7 @@ def test_a_page_the_forget_finds_nothing_on_keeps_its_version_and_its_top_block_
     kept = read(PRIYA)
     assert kept is not None
 
-    forget(lines=["expo"], pages=[], why="the user asked")
+    forget(lines=["expo"], pages=[], why="the user asked", today=TODAY)
 
     assert read(PRIYA) == kept
     assert read("companies/brightwater.md").text == BRIGHTWATER.replace(  # pyright: ignore[reportOptionalMemberAccess] - Brightwater's page is kept
@@ -259,7 +255,7 @@ def test_a_top_blocks_own_words_stay_when_the_user_forgets_such_a_word() -> None
     priya = _person("Priya Shah", "priya@northwind.com", LEFT_OUT)
     write([Change(PRIYA, priya)], by="atlas", why="reading")
 
-    forget(lines=["person", "them"], pages=[], why="the user asked")
+    forget(lines=["person", "them"], pages=[], why="the user asked", today=TODAY)
 
     assert [(who.path, who.by) for who in left_out_pages()] == [(PRIYA, "them")]
     assert page_for_handle("priya@northwind.com") == PRIYA
@@ -271,7 +267,7 @@ def test_someone_left_out_stays_so_when_the_word_for_who_left_them_out_goes_with
     priya = _person("Priya Shah", "priya@northwind.com", LEFT_OUT)
     write([Change(PRIYA, priya)], by="atlas", why="reading")
 
-    assert forget(lines=["them"], pages=[PRIYA], why="the user asked") == 1
+    assert forget(lines=["them"], pages=[PRIYA], why="the user asked", today=TODAY) == 1
 
     holder = page_for_handle("priya@northwind.com")
     assert holder is not None
@@ -290,7 +286,7 @@ def test_a_forget_that_would_leave_a_page_unreadable_is_refused_and_forgets_noth
     before = (head(), exported_files())
 
     with pytest.raises(Refused, match=r"companies/acme\.md.*currency"):
-        forget(lines=["USD"], pages=[], why="the user asked")
+        forget(lines=["USD"], pages=[], why="the user asked", today=TODAY)
 
     assert (head(), exported_files()) == before
     assert [found.path for found in listed("company")] == ["companies/acme.md"]
@@ -304,7 +300,7 @@ def test_a_page_that_already_failed_its_check_does_not_stop_a_forget() -> None:
         encoding="utf-8",
     )
 
-    forget(lines=[], pages=["people/tom-reed.md"], why="the user asked")
+    forget(lines=[], pages=["people/tom-reed.md"], why="the user asked", today=TODAY)
 
     assert read("people/tom-reed.md") is None
     assert "Tom Reed" not in _everything_in_git()

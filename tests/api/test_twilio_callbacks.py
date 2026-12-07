@@ -44,7 +44,6 @@ def twilio_callback_engine(fake_openai: FakeOpenAI) -> Iterator[tuple[Rpc, TestC
 
 
 def setup(rpc: Rpc) -> tuple[str, str]:
-    """Read the public setup instructions returned for this verified SMS connection."""
     added = rpc.call(
         "connection.add_key",
         {
@@ -65,7 +64,6 @@ def setup(rpc: Rpc) -> tuple[str, str]:
 
 
 def signed(url: str, raw: bytes, token: str = "webhook-auth-token") -> dict[str, str]:
-    """Generate the external legacy protocol signature over every raw form value."""
     pairs = parse_qsl(raw.decode(), keep_blank_values=True)
     values = {name: sorted({value for field, value in pairs if field == name}) for name, _ in pairs}
     message = url + "".join(name + value for name in sorted(values) for value in values[name])
@@ -76,7 +74,6 @@ def signed(url: str, raw: bytes, token: str = "webhook-auth-token") -> dict[str,
 
 
 def inbound(**changed: str) -> bytes:
-    """The documented inbound SMS envelope, with a private-account-bound destination."""
     return urlencode(
         {
             "AccountSid": ACCOUNT,

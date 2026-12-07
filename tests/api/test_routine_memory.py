@@ -12,7 +12,7 @@ from tests.api.rpc import Json, Rpc
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, conversation
 from tests.fakes.fake_tavily import KEY, FakeTavily
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 
 def completed(rpc: Rpc, task_id: str) -> Json:
@@ -38,7 +38,6 @@ def saved(rpc: Rpc, **extra: object) -> Json:
 
 
 def earlier_runs(body: Json) -> Json:
-    """What earlier runs recorded, as a run's first message gives it."""
     opening = next(
         str(item["content"])
         for item in conversation(body)
@@ -48,7 +47,6 @@ def earlier_runs(body: Json) -> Json:
 
 
 def watching(url: str) -> Json:
-    """A daily schedule that watches the public page at `url`."""
     return {
         "kind": "schedule",
         "cron": "0 9 * * *",
@@ -211,17 +209,11 @@ def test_a_run_reads_each_earlier_failure_with_its_reason_and_when_it_ran(
         clock.now += timedelta(hours=1)
     fake_tavily.page(url, "Acme raised a Series B.")
     fake_openai.reply("Acme raised a Series B.")
-    # Two failures in a row leave the routine stuck on Routines; Try again runs it once.
-    deadline = time.monotonic() + HANG_GUARD
-    while not rpc.call("routine.list")["routines"][0]["stuck"]:
-        assert time.monotonic() < deadline
-        time.sleep(0.05)
+    until(lambda: rpc.call("routine.list")["routines"][0]["stuck"])
 
     assert rpc.call("routine.fix", {"routine_id": routine["id"]})["accepted"] is True
 
-    while len(rpc.call("routine.list")["routines"][0]["runs"]) < 4:
-        assert time.monotonic() < deadline + 10
-        time.sleep(0.05)
+    until(lambda: len(rpc.call("routine.list")["routines"][0]["runs"]) >= 4)
     newest = max(rpc.call("routine.list")["routines"][0]["runs"], key=lambda r: r["created_at"])
     completed(rpc, newest["id"])
     unfinished = earlier_runs(fake_openai.requests[-1])["unfinished"]
@@ -274,7 +266,6 @@ def test_a_read_failure_ends_quiet_in_history_and_does_not_erase_monitor_snapsho
 def test_a_deliverable_run_with_nothing_to_report_finishes_quietly_on_what_atlas_did(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Live 2026-10-20 "Gmail inbox: no replies needed" was a whole card (live-test-fixes 10).
     from tests.fakes.fake_openai import ToolCall
 
     routine = saved(rpc, instruction="List the emails that need a reply from me")
@@ -453,7 +444,6 @@ def test_queued_event_receives_memory_at_dispatch(
     fake_openai.reply("Second occurrence reviewed new calls.")
     hold.release()
     completed(rpc, first)
-    # Runs of one routine start at least 5 minutes apart.
     clock.now += timedelta(minutes=5)
     completed(rpc, second)
     assert "First occurrence completed its call review." in str(fake_openai.requests[-1])

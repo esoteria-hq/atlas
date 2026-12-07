@@ -1,13 +1,8 @@
-"""The coding agents Atlas hands repository work to, one driver each behind one interface (start,
-status, transcript, its dump to a file, reply, cancel and the result a receipt reports; images and
-files handed over on a start or a reply), so the coding job is handled
-the same way whoever does the coding (`.scratch/coding-agents/spec.md`, Drivers). Atlas's coding
-agent is the first: OpenCode on the cloud computer through its coding routes
-(`cloud_computer_coding`), its model calls going to the engine's model relay. The user's own
-Claude Code and Codex run there too (`UsersCodingAgent`), Claude Code under the user's Claude API
-key from their command secrets, Codex under the sign-in kept on the machine or an OpenAI API key
-among those secrets, their model calls their provider's; their trouble (not installed, not signed
-in, a refused key) reaches the run in words offering Atlas's coding agent."""
+"""The coding agents Atlas hands repository work to, one driver each behind one interface, so the
+coding job is handled the same way whoever does the coding. Atlas's coding agent is OpenCode on
+the cloud computer (`cloud_computer_coding`), its model calls going to the engine's model relay;
+the user's own Claude Code and Codex run there too (`UsersCodingAgent`), their model calls their
+provider's."""
 
 from dataclasses import dataclass, replace
 from typing import Any, Protocol

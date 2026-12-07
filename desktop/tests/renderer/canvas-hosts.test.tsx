@@ -1,5 +1,4 @@
-// Atlas's own Canvas on Make's opened piece (FIX-SPEC-R6 S34): it offers Point at a part and hands
-// its picks and replies to Make (canvas-default-host.test.tsx has the window's own host).
+// Atlas's own Canvas on Make's opened piece: it offers Point at a part and hands its picks to Make.
 import { render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { OpenFile } from "../../src/renderer/api/files";
@@ -7,7 +6,6 @@ import { useCanvasHost } from "../../src/renderer/app/files/canvas-host";
 import { PieceCanvas } from "../../src/renderer/app/files/PieceCanvas";
 
 vi.mock("../../src/renderer/app/files/CanvasFrame", () => ({
-  // The frame as the host sees it: what it offers, and what its keys would say.
   CanvasFrame: () => {
     const host = useCanvasHost();
     return (

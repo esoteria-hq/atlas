@@ -117,8 +117,7 @@ def stopped(database: sqlite3.Connection, campaign_id: str, email: str) -> bool:
 def owned_threads(
     database: sqlite3.Connection, campaign_id: str, email: str
 ) -> list[tuple[str, str, str]]:
-    """Each mailbox thread this campaign's sends opened with `email`: (operation, connection,
-    thread)."""
+    """Each as (operation, connection, thread)."""
     return [
         (row[0], row[1], row[2])
         for row in database.execute(

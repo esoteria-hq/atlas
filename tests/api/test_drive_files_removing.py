@@ -1,9 +1,4 @@
-"""Files the rep sends, and removing: a cleaned-up version of a spreadsheet the rep sent is a new
-Drive file, the rep's file unchanged; Remove file, deleting a chat and Forget everything remove
-only what Atlas keeps, never deleting, trashing or moving anything in the rep's Drive or OneDrive.
-Deleting the account is the server's (`builder._change`, `infra/server/profiles.delete`): it
-removes the profile without starting its engine, so no provider hears of it
-(.scratch/drive-files/issues/13-message-files-and-removing.md)."""
+"""Files the user sends, and removing."""
 
 import base64
 import hashlib
@@ -24,7 +19,6 @@ from tests.fakes.fake_microsoft import FakeMicrosoft
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.google_data import FOLDER, GOOGLE_SHEET
 
-# Made files are looked at before they may go to the drive.
 pytestmark = pytest.mark.usefixtures("pages_look_fine")
 
 REP = "rep@example.com"
@@ -52,7 +46,6 @@ def workbook(*rows: list[Any]) -> bytes:
 
 
 def read_back(rpc: Rpc, session_id: str, file_id: str) -> tuple[bytes, str]:
-    """A file the rep sent, as the chat reads it back whole, and its digest."""
     content, digest = b"", ""
     while True:
         chunk = rpc.call(
@@ -93,8 +86,6 @@ def test_a_cleaned_up_spreadsheet_the_rep_sent_is_a_new_sheet_and_theirs_is_unch
 
 
 def drive_changes(fake_google: FakeGoogle, fake_microsoft: FakeMicrosoft, since: int) -> list[str]:
-    """Every request after the first `since` that would change a file in a drive: anything but a
-    read of Drive's or OneDrive's files."""
     return [
         f"{r.method} {r.url}"
         for r in [*fake_google.requests, *fake_microsoft.requests][since:]
@@ -133,7 +124,6 @@ def test_removing_in_atlas_leaves_the_google_sheet_where_the_rep_has_it(
     made = run_tool(fake_openai, rpc, "WriteDocument", PIPELINE).result
     [sheet] = [f for f in fake_google.drive(REP).files if f.mime_type == GOOGLE_SHEET]
     [folder] = [f for f in fake_google.drive(REP).files if f.mime_type == FOLDER]
-    # Placing it changed the drive, as removing it would have.
     assert drive_changes(fake_google, fake_microsoft, 0)
     since = len(fake_google.requests) + len(fake_microsoft.requests)
 
@@ -162,7 +152,6 @@ def test_removing_in_atlas_leaves_the_onedrive_workbook_where_the_rep_has_it(
     drive = fake_microsoft.drive("rep@contoso.com")
     [folder] = [f for f in drive.files if f.folder]
     [workbook] = [f for f in drive.files if f.name == "Q4 pipeline.xlsx"]
-    # Placing it changed the drive, as removing it would have.
     assert drive_changes(fake_google, fake_microsoft, 0)
     since = len(fake_google.requests) + len(fake_microsoft.requests)
 

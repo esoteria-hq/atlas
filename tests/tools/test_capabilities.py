@@ -19,6 +19,7 @@ from atlas.store.db import connect
 from atlas.tools.registry import ToolContext, capability_line
 from atlas.tools.toolsets import BROWSER_ASK_USER, tools_in
 from tests.api.cloud_computers import name_cloud_computer
+from tests.fakes.fake_cloud_computer import Unasked
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_hubspot import FakeHubSpot
 from tests.fakes.fake_mcp_vendor import FakeMcpVendor
@@ -28,7 +29,6 @@ _SECTIONS = re.compile(r"(Available now|When connected|Not connected|Needs recon
 
 
 def _parts(line: str) -> dict[str, list[str]]:
-    """Each section of the line and its entries, without the closing note or full stops."""
     pieces = _SECTIONS.split(line)
     parts: dict[str, list[str]] = {}
     for title, body in zip(pieces[1::2], pieces[2::2], strict=True):
@@ -50,8 +50,7 @@ def database() -> Iterator[Connection]:
 
 
 @dataclass
-class _Line:
-    """A Mac's line that nothing in these tests asks."""
+class _Line: ...
 
 
 @pytest.fixture
@@ -74,7 +73,7 @@ def _context(
         database,
         providers=providers,
         devices=devices or Devices(database),
-        cloud_computer=object(),
+        cloud_computer=Unasked(),
     )
 
 
@@ -83,7 +82,6 @@ def test_without_a_run_the_line_names_kinds_of_work_and_what_needs_a_connection(
 
     available, connected = parts["Available now"], parts["When connected"]
     assert {"web research", "shell commands", "document creation"} <= set(available)
-    # Chat only looks at the browser, and drives it through a computerUse Subagent.
     assert "cloud browser (through a computerUse Subagent)" in available
     assert {
         "email",
@@ -101,8 +99,6 @@ def test_without_a_run_the_line_names_kinds_of_work_and_what_needs_a_connection(
 
 
 def test_where_no_mac_app_runs_commands_the_line_never_offers_a_macs_app_data() -> None:
-    # Shell takes no Mac's machineId there (`files_computer.commands_on_a_mac`), so connecting a
-    # Mac later in the run would reach nothing through it.
     files_computer.engine_reads_on("linux")
 
     parts = _parts(capability_line(CHAT))
@@ -136,7 +132,6 @@ async def test_with_nothing_connected_the_tool_backed_apps_are_not_connected(
     } <= set(parts["Not connected"])
     assert "CRM (HubSpot or Pipedrive can be connected)" in parts["Not connected"]
     assert "When connected" not in parts
-    # Apps reached only through the apps' pair, and the Mac's, are named only when they serve.
     everything = {entry for entries in parts.values() for entry in entries}
     assert not {"Attio", "Mac files", "Notes", "LinkedIn research"} & everything
 
@@ -149,7 +144,6 @@ async def test_a_chat_request_hears_that_other_apps_on_the_connectors_page_can_b
 
     assert capability_line(CHAT, _context(database, providers)).endswith(other_apps)
     assert other_apps not in capability_line(CHAT - {"AskToConnect"}, _context(database, providers))
-    # The prompt's snapshot says nothing about what is connected now.
     assert other_apps not in capability_line(CHAT)
 
 
@@ -172,7 +166,6 @@ async def test_connected_accounts_name_their_products(
 async def test_the_line_never_says_run_a_word_the_user_never_sees(
     database: Connection, providers: Providers
 ) -> None:
-    # Live 2026-11-03 Atlas told the user "email isn't connected in this run".
     live = capability_line(CHAT, _context(database, providers))
 
     assert "Not connected" in live
@@ -197,7 +190,6 @@ async def test_a_crm_is_named_by_its_connection_and_a_broken_one_needs_reconnect
     parts = _parts(capability_line(CHAT, _context(database, providers)))
     assert parts["Needs reconnecting"] == ["CRM (HubSpot)"]
     assert "CRM (HubSpot)" not in parts["Available now"]
-    # The apps' pair reaches HubSpot too; it is named once, as the CRM.
     assert "HubSpot" not in {entry for entries in parts.values() for entry in entries}
 
 
@@ -226,9 +218,6 @@ async def test_mac_labels_follow_what_a_switched_on_mac_allows(
 async def test_a_windows_pc_with_commands_on_changes_the_computer_but_reads_no_apps_data(
     database: Connection, providers: Providers
 ) -> None:
-    # Commands on a Windows PC runs only commands that change it, in PowerShell; reading any
-    # app's data in a sealed box is a Mac's alone (live 2026-12-04, run
-    # 2026-12-04-12-30-32-2995283).
     devices = Devices(database)
     devices.attach(
         "pc-1",
@@ -285,9 +274,6 @@ async def test_cloud_tools_need_the_run_to_have_its_cloud_computer(
 async def test_a_missing_crm_names_only_pipedrive_where_no_crm_can_be_signed_in_to(
     database: Connection, fake_google: FakeGoogle
 ) -> None:
-    # Live 2026-10-20 Atlas asked "Which CRM should I connect?" offering HubSpot, Salesforce and
-    # Pipedrive where none could be connected, and learned so only once the rep picked one.
-    # Pipedrive's pasted key connects it on any Atlas.
     providers = Providers(fake_google.provider())
     try:
         parts = _parts(capability_line(CHAT, _context(database, providers)))
@@ -301,8 +287,6 @@ async def test_a_missing_crm_names_only_pipedrive_where_no_crm_can_be_signed_in_
 async def test_a_missing_mailbox_and_calendar_say_which_apps_can_connect_them(
     database: Connection, fake_google: FakeGoogle
 ) -> None:
-    # Live 2026-11-07 (trace 32808e15) "Not connected: email, calendar, CRM (none can be
-    # connected yet)" was read as email couldn't be connected either, where Google could.
     providers = Providers(fake_google.provider())
     try:
         parts = _parts(capability_line(CHAT, _context(database, providers)))

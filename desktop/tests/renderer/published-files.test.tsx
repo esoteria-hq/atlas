@@ -1,5 +1,4 @@
-// Published cloud results use the real API sources and safe Downloads boundary. The Trail ("What
-// Atlas did") left the rail; it is reached from ⌘K.
+// Published cloud results use the real API sources and safe Downloads boundary.
 import { act, screen, within, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { ArtifactView } from "../../src/contract/generated";
@@ -27,7 +26,6 @@ it("finds and downloads a retained result from the Trail without a chat", async 
   await searchTo(user, "What Atlas did");
   await user.click(await screen.findByRole("button", { name: /numbers.csv/ }));
   const file = await screen.findByRole("article", { name: "numbers.csv" });
-  // A CSV reads in the sheet grid: its one row is row 1.
   const grid = await within(file).findByRole("table", { name: "numbers.csv" });
   expect(within(grid).getByRole("rowheader", { name: "1" })).toBeInTheDocument();
   expect(within(grid).getByRole("cell", { name: "Atlas" })).toBeInTheDocument();
@@ -68,7 +66,6 @@ it.each(["image", "video"] as const)(
       const { user } = await openMainWindow({ engine });
       await searchTo(user, "What Atlas did");
       await user.click(await screen.findByRole("button", { name: /demo\.(png|mp4)/ }));
-      // A picture opens large in the middle of the window; a video beside the list.
       const file =
         kind === "image"
           ? await screen.findByRole("dialog", { name: "demo.png" })
@@ -90,7 +87,6 @@ it.each(["image", "video"] as const)(
   },
 );
 
-/** `name` kept as a published file of `kind` holding `bytes`. */
 function published(engine: FakeEngine, name: string, kind: ArtifactView["kind"], bytes: string) {
   engine.publishedFiles.set(name, {
     id: name,
@@ -150,7 +146,6 @@ it("asks again by itself while a deck's pages are still being drawn", async () =
   engine.stillDrawing.add("pitch.pptx");
   const file = await opened(engine, "pitch.pptx");
 
-  // The preview asks again a second after the engine says it is still drawing.
   await waitFor(() =>
     expect(engine.calls.filter((call) => call === "artifact.preview")).toHaveLength(2),
   );

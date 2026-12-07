@@ -1,14 +1,9 @@
-"""How long CI's jobs take, split into waiting, setup and running, and what a run costs: the
-numbers each CI-speed PR quotes from real runs before and after its change (Linear ESO-292).
+"""How long CI's jobs take, split into waiting, setup and running, and what a run costs.
 
-Waiting is a job's creation to its start (a machine to run on); setup is its start to its first
-checking step; running is its checking steps; after is what follows them (uploads, clean-up).
-A PR's result is its run's creation to its last job's end.
-
-    uv run python scripts/ci_times.py                      the last 150 ci.yml runs
-    uv run python scripts/ci_times.py --branch <branch>    one PR's runs, to compare with main's
-    uv run python scripts/ci_times.py --runs 50 --workflow server.yml --save runs.json
-    uv run python scripts/ci_times.py --load runs.json     report again without fetching
+uv run python scripts/ci_times.py                      the last 150 ci.yml runs
+uv run python scripts/ci_times.py --branch <branch>    one PR's runs, to compare with main's
+uv run python scripts/ci_times.py --runs 50 --workflow server.yml --save runs.json
+uv run python scripts/ci_times.py --load runs.json     report again without fetching
 """
 
 from __future__ import annotations
@@ -27,8 +22,7 @@ from typing import Any
 
 from own_runners import OWN
 
-# The steps that check something; every step before them is setup. A new checking step in a
-# workflow is named here, or its job reads as all setup and no running.
+# The steps that check something; every step before them is setup.
 CHECKING_STEP = re.compile(
     r"scripts/check|smoke\.sh|conformance/in-docker\.sh|ci_changes\.py|formal\.py|every job passed"
     r"|bun run test tests/main/mac-commands-box\.test\.ts|desktop/native/conformance/"
@@ -36,8 +30,7 @@ CHECKING_STEP = re.compile(
 # Blacksmith's x64 price: a 2 vCPU runner is $0.004 a minute, billed by the started minute.
 DOLLARS_PER_VCPU_MINUTE = 0.002
 VCPUS = re.compile(r"blacksmith-(\d+)vcpu-.+")
-# A shard of a job: `(3/8)`, or a pull request's `(1/2 selected)` (scripts/selected_tests.py),
-# either on our own machine (`(3/8 own)`, scripts/own_runners.py).
+# A shard of a job: `(3/8)`, `(1/2 selected)`, or on our own machine `(3/8 own)`.
 SHARD = re.compile(rf"\(\d+/\d+(?: selected)?(?P<own>{OWN})?\)")
 
 
@@ -108,8 +101,6 @@ def percentile(values: Sequence[float], p: float) -> float:
 
 
 def _counted(runs: Iterable[Run]) -> list[Run]:
-    """Runs that ran their checks to an end: a draft's skipped run and a cancelled one say
-    nothing about how long a result takes."""
     return [r for r in runs if r["conclusion"] in ("success", "failure")]
 
 

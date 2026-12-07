@@ -1,7 +1,4 @@
-"""A video the user drops into chat: nothing runs on upload; the first question hears its sound
-once and keeps the transcript; the watchVideo Subagent watches it with that transcript; its answer
-is kept with the file; deleting the chat deletes them all
-(.scratch/files-and-documents/issues/08-video-in-chat.md)."""
+"""A video the user drops into chat."""
 
 import base64
 import json
@@ -45,7 +42,6 @@ def app_options(transcriber: FakeTranscriber) -> dict[str, Any]:
 
 @pytest.fixture
 def gemini(monkeypatch: pytest.MonkeyPatch) -> list[httpx.Request]:
-    """A fake Gemini that answers every call with one account of the video; the calls it got."""
     monkeypatch.setenv("GEMINI_API_KEY", "gemini-key")
     calls: list[httpx.Request] = []
 
@@ -168,7 +164,6 @@ def test_deleting_the_chat_deletes_the_video_its_transcript_and_its_answers(
 
 
 def _clip(seconds: int) -> bytes:
-    """A real `seconds`-long MP4, made by ffmpeg."""
     import subprocess
     import tempfile
     from pathlib import Path
@@ -218,7 +213,6 @@ def test_a_long_video_is_watched_in_parts_with_times_true_to_the_whole(
 
     assert len(gemini) == 3
     said = json.dumps(_output(fake_openai, "first"))
-    # Each part's "0:12" is a time in its own part, given back as a time in the whole video.
     assert "0:12" in said and "0:14" in said and "0:16" in said
     sent = [json.dumps(json.loads(call.content)) for call in gemini]
     assert all(
@@ -245,7 +239,6 @@ def test_a_question_about_one_moment_watches_only_the_part_that_holds_it(
     assert "starts at 0:02" in json.dumps(json.loads(call.content))
 
 
-# What the web answers a video link with, by its path: a direct MP4 link answers with a video.
 _WEB: dict[str, httpx.Response] = {}
 
 
@@ -271,13 +264,11 @@ def test_a_part_hears_its_own_lines_at_times_in_the_part(
 
     [call] = gemini
     sent = json.dumps(json.loads(call.content))
-    # 0:03 in the whole video is 0:01 in the part that starts at 0:02.
     assert "Speaker 2 (0:01): Pro is $49." in sent
     assert "Hello." not in sent and "0:00:03" not in sent
 
 
 def _matroska(seconds: int, sound: str = "aac") -> bytes:
-    """A real `seconds`-long Matroska video with `sound` and SRT subtitles, made by ffmpeg."""
     import subprocess
     import tempfile
     from pathlib import Path
@@ -379,9 +370,6 @@ def test_one_subagent_watching_two_videos_keeps_its_answer_with_each(
 
 @pytest.fixture
 def links(monkeypatch: pytest.MonkeyPatch) -> list[httpx.Request]:
-    """The public web a video link is fetched from, every name a public address, through the
-    engine's own public-only transport: a direct MP4 link answers with a video, any other path
-    as `_WEB` says; the requests that reached it."""
     from atlas.integrations import public_address, video_links
 
     fetched: list[httpx.Request] = []
@@ -582,7 +570,7 @@ def test_a_video_in_drive_bigger_than_one_chunk_is_kept_whole_and_watched(
     gemini: list[httpx.Request],
 ) -> None:
     connect_google(rpc, browser, fake_google, _ACCOUNT)
-    big = VIDEO + bytes(range(256)) * 10_240  # 2.5 MB, more than one write carries
+    big = VIDEO + bytes(range(256)) * 10_240
     fake_google.drive(_ACCOUNT).add(DriveFile("demo", "demo.mp4", "video/mp4", content=big))
     session = rpc.call("session.create")["session_id"]
 
@@ -640,7 +628,6 @@ def test_a_video_on_the_mac_is_watched(
             _watch_shape({"mac_path": path}, "first"), when=lambda body: not is_side_call(body)
         )
         fake_openai.reply("Answered.", when=lambda body: not is_side_call(body))
-        # Not rpc.submit, which waits for the run: the Mac is asked while it goes.
         rpc.call(
             "prompt.submit", {"session_id": session, "text": "What does the demo on my Mac show?"}
         )

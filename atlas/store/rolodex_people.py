@@ -1,11 +1,4 @@
-"""The Rolodex's pages as the rest of the engine asks of them: whose page an address is, their
-name, who is Left out (and leaving someone out at once, because a send must never wait for a
-reading), the deals on the company pages, CRM links, the user's own addresses and who is outside
-their company (.scratch/rolodex-wiki/spec.md, Features that read the Rolodex). Beside Left out,
-code writes a page only to keep it in step with a CRM change the user asked for: the record's
-link, and a changed deal's fields (`link_crm`, `crm_person`, `update_deal`, a new amount in the
-words of its page, its people's pages and the index too), or a figure the user gave a card of a
-deal, since a stale page would mislead Worth and drafts until the next reading."""
+"""The Rolodex's pages as the rest of the engine asks of them."""
 
 import copy
 import datetime
@@ -40,8 +33,6 @@ type LeftOutBy = Literal["them", "user"]
 
 @dataclass(frozen=True)
 class LeftOut:
-    """Someone Atlas drafts nothing to: their page, name, who left them out and why."""
-
     path: str
     name: str
     by: LeftOutBy
@@ -49,11 +40,14 @@ class LeftOut:
     source: str
     handles: tuple[str, ...]
 
+    @property
+    def user_can_lift(self) -> bool:
+        """Someone who asked not to be written to stays left out whatever the user says."""
+        return self.by != "them"
+
 
 @dataclass(frozen=True)
 class Deal:
-    """One deal on a company's page."""
-
     # `companies/<slug>.md#<deal name>`: how the rest of the engine names a deal.
     key: str
     company: str
@@ -63,13 +57,11 @@ class Deal:
     crm_stage: str | None
     amount: float | None
     currency: str | None
-    close: str | None
+    close: datetime.date | None
     next_step: str | None
     people: tuple[str, ...]
     crm: Mapping[str, str] | None
-    # Where the deal was read: a source note's path (raw/…), or the words the page gives.
     source: str | None = None
-    # Its deal page's path (deals/<slug>.md), once its story has one.
     page: str | None = None
 
     @property
@@ -104,7 +96,6 @@ def last_in_touch(
 
 
 def in_touch(page: IndexedPage) -> bool:
-    """Someone the user is in touch with: a last touch, and neither a pitch nor Left out."""
     top = page.top
     return bool(top.get("last_touch")) and not top.get("pitch") and not top.get("left_out")
 
@@ -121,15 +112,13 @@ def name_of(address: str) -> str | None:
 
 
 def names_of(addresses: Iterable[str]) -> dict[str, str]:
-    """The name on the page of each of `addresses` that has one, by the address as given: one read
-    of the index for many addresses."""
+    """The name on the page of each of `addresses` that has one, by the address as given."""
     normal = {address: normal_handle(address) for address in addresses}
     held = pages.person_names(set(normal.values()))
     return {address: held[handle] for address, handle in normal.items() if handle in held}
 
 
 def left_out_pages() -> list[LeftOut]:
-    """Everyone Left out, by name."""
     return [left for page in pages.listed("person") if (left := _left_out(page)) is not None]
 
 
@@ -150,27 +139,26 @@ def leave_out(
     by: LeftOutBy,
     why: str,
     source: str,
+    today: datetime.date,
     name: str | None = None,
     users_word: str | None = None,
 ) -> str:
-    """Leave the person at `address` out now, making their page when they have none; their page's
-    path. Someone already Left out stays as they are. `users_word` is needed for `by="user"`. A
-    person the user said to forget gets a page of their address alone, Left out."""
+    """Leave the person at `address` out `today`, making their page when they have none; their
+    page's path. Someone already Left out stays as they are. `users_word` is needed for
+    `by="user"`."""
     for _ in range(3):
         holder = pages.page_for_handle(address)
         try:
             if holder is None:
-                return _new_left_out(address, by, why, source, name, users_word)
-            return _set_left_out(holder, by, why, source, users_word)
+                return _new_left_out(address, by, why, source, name, users_word, today)
+            return _set_left_out(holder, by, why, source, users_word, today)
         except Refused as refused:
             if "changed since" not in str(refused) and "already exists" not in str(refused):
                 raise
-            # Changed meanwhile: read it again.
     raise Refused(f"couldn't leave {address} out: their page kept changing")
 
 
 def deals() -> list[Deal]:
-    """Every deal on every company page."""
     found: list[Deal] = []
     for company in pages.listed("company"):
         for deal in cast("list[Mapping[str, Any]]", company.top.get("deals") or []):
@@ -195,7 +183,7 @@ def deals_of(person_path: str) -> list[Deal]:
 
 def company_people(company: IndexedPage) -> list[IndexedPage]:
     """The person pages at `company`, by name: those naming it as their company, and those on its
-    deals naming no company. Someone on its deal whose page names another company works there."""
+    deals naming no company."""
     own = company.path.removesuffix(".md")
     on_deals = {
         str(person).removesuffix(".md")
@@ -238,9 +226,8 @@ def open_crm_deals_at(addresses: Iterable[str]) -> list[Deal]:
 
 @dataclass(frozen=True)
 class CrmLink:
-    """A page's link to a record in the user's CRM: the page, the deal's key when the link is a
-    deal's, the CRM account (`hubspot:4412`), the CRM's word for the record ("contact") and its
-    id there, and whose it is (user or teammate)."""
+    """A page's link to a record in the user's CRM; `account` is like `hubspot:4412`, `word` is the
+    CRM's word for the record ("contact"), `owner` is user or teammate."""
 
     path: str
     deal: str | None
@@ -251,16 +238,14 @@ class CrmLink:
 
 
 def crm_account(connection: Connection) -> str:
-    """How a page names a CRM connection's account: its provider and the CRM's own account id
-    (`hubspot:4412`); the connection's id when it has no CRM account."""
+    """How a page names a CRM connection's account (`hubspot:4412`); the connection's id when it has
+    no CRM account."""
     if connection.crm is None:
         return connection.id
     return f"{connection.provider}:{connection.crm.id}"
 
 
 def accounts_of(connection: Connection) -> frozenset[str]:
-    """Each way a page may name this connection's CRM account: as `crm_account` says, or by the
-    connection's id."""
     return frozenset({crm_account(connection), connection.id})
 
 
@@ -275,28 +260,30 @@ def crm_links_of(target: str) -> list[CrmLink]:
 
 
 def crm_links_in(accounts: Collection[str]) -> list[CrmLink]:
-    """Every page's and deal's link to a record in any of these CRM accounts."""
     return [
         link for page in pages.listed() for link in _crm_links(page) if link.account in accounts
     ]
 
 
-def link_crm(path: str, crm: Mapping[str, str], *, why: str) -> bool:
-    """Write `crm` ({account, record, owner}) as the page's CRM link; whether the page changed."""
+def link_crm(path: str, crm: Mapping[str, str], *, why: str, today: datetime.date) -> bool:
+    """Write `crm` ({account, record, owner}) as the page's CRM link `today`; whether the page
+    changed."""
 
     def linked(fields: dict[str, Any]) -> None:
         fields["crm"] = dict(crm)
 
-    return _rewrite(path, linked, why=why)
+    return _rewrite(path, linked, why=why, today=today)
 
 
-def crm_person(address: str, *, name: str, crm: Mapping[str, str], why: str) -> str:
+def crm_person(
+    address: str, *, name: str, crm: Mapping[str, str], why: str, today: datetime.date
+) -> str:
     """Link the page holding `address` to `crm`, making a page with only their name, the address
     and the link when none holds it; the page's path."""
     for _ in range(2):
         holder = pages.page_for_handle(address)
         if holder is not None:
-            link_crm(holder, crm, why=why)
+            link_crm(holder, crm, why=why, today=today)
             return holder
         shown = name.strip() or address.split("@")[0]
         fields: dict[str, Any] = {
@@ -304,7 +291,7 @@ def crm_person(address: str, *, name: str, crm: Mapping[str, str], why: str) -> 
             "name": shown,
             "handles": [address],
             "crm": dict(crm),
-            "updated": datetime.date.today(),  # noqa: TID251 - written before the clock rule
+            "updated": today,
         }
         path = f"people/{free_slug(_slug(shown) or 'someone')}.md"
         try:
@@ -322,18 +309,14 @@ def crm_person(address: str, *, name: str, crm: Mapping[str, str], why: str) -> 
     raise Refused(f"couldn't link {address}'s page: the Rolodex kept changing")
 
 
-def update_deal(key: str, *, why: str, by: str = "atlas", **fields: object) -> bool:
-    """Set these fields of the deal `key` names on its company's page (None removes one), keeping
-    the rest, as one change of History by `by` (`user` for the user's own word); whether the page
-    changed. A new amount is said in the page's words too, in the same change, wherever they
-    state the old one as a sum of money (`rolodex_figures.respelled`), and so are the words of the
-    deal's people's pages and the index's lines for them and the company (`_said_again`), so Undo
-    puts every one back; no words change when another deal shares the old amount
-    (`_amount_shared`), and a page lacking its Uncertainties line keeps its words for the next
-    reading while its top block takes the fields. Raises Refused when the page has no such
-    deal."""
+def update_deal(
+    key: str, *, why: str, today: datetime.date, by: str = "atlas", **fields: object
+) -> bool:
+    """Set these fields of the deal `key` names (None removes one), keeping the rest, as one History
+    change by `by` written `today`; whether the page changed. A new amount is said again in the
+    words of its pages and the index in the same change, unless another deal shares the old amount.
+    Raises Refused when the page has no such deal."""
     path, _, name = key.partition("#")
-    # The amount the edit replaced and the one it set, with the deal's currency when it changed.
     replaced: list[tuple[object, object, str | None]] = []
     people: list[str] = []
 
@@ -375,15 +358,12 @@ def update_deal(key: str, *, why: str, by: str = "atlas", **fields: object) -> b
             moved = str(currency) if currency and currency != was_currency else None
             replaced.append((was, deal["amount"], moved))
 
-    return _rewrite(path, updated, why=why, by=by, reword=reworded, more=repeated)
+    return _rewrite(path, updated, why=why, today=today, by=by, reword=reworded, more=repeated)
 
 
 def _amount_shared(
     company: str, people: Sequence[str], others: Sequence[Mapping[str, Any]], was: object
 ) -> bool:
-    """Whether another deal of the company (`others`, on its page) or of the deal's people has
-    the amount `was` too, so words stating it can't be told to be this deal's (audit 2026-11-16,
-    issue 09: a renewal's new amount rewrote the 2025 contract's equal $40,000)."""
     if not isinstance(was, int | float):
         return False
     elsewhere = [
@@ -401,11 +381,6 @@ def _amount_shared(
 def _said_again(
     company: str, people: Sequence[str], was: object, now: object, currency: str | None
 ) -> list[Change]:
-    """The changes that say a deal's new amount where the words of its people's pages and the
-    index's lines for them and its company state the old one as money (live 2026-11-07 while the
-    Acme pilot was the user's $30,000, Priya's page and the index still said 40,000). A page from
-    before the Uncertainties rule, which its writer would refuse new words, is left to its next
-    reading."""
     changes: list[Change] = []
     for person in people:
         page = pages.read(person)
@@ -429,14 +404,13 @@ def _said_again(
 
 
 def rep_addresses(database: sqlite3.Connection) -> frozenset[str]:
-    """Every address that is the user, lowercase (`own_addresses.of_the_user`)."""
+    """Every address that is the user, lowercase."""
     return own_addresses.of_the_user(database)
 
 
 def outside(address: str, rep: frozenset[str]) -> bool:
-    """Whether `address` is someone outside the user's company: not one of the user's own
-    addresses (`rep`, from `rep_addresses`), not at their company's domain, and not a colleague
-    by their page."""
+    """Whether `address` is someone outside the user's company: not one of `rep` (the user's own
+    addresses), not at their company's domain, and not a colleague by their page. allow-word: rep"""
     address = address.strip().lower()
     if address in rep:
         return False
@@ -478,7 +452,7 @@ def _deal(company: IndexedPage, deal: Mapping[str, Any]) -> Deal:
         crm_stage=_text(deal.get("crm_stage")),
         amount=float(amount) if isinstance(amount, int | float) else None,
         currency=_text(deal.get("currency")),
-        close=_text(deal.get("close")),
+        close=_day(deal.get("close")),
         next_step=_text(deal.get("next_step")),
         people=tuple(f"{p}.md" for p in people if isinstance(p, str)),
         crm=cast("Mapping[str, str]", crm) if isinstance(crm, dict) else None,
@@ -520,14 +494,12 @@ def _rewrite(
     edit: Callable[[dict[str, Any]], None],
     *,
     why: str,
+    today: datetime.date,
     by: str = "atlas",
     again: bool = True,
     reword: Callable[[str], str] | None = None,
     more: Callable[[], list[Change]] | None = None,
 ) -> bool:
-    """Apply `edit` to the page's top block, and `reword` to its words once `edit` has run, and
-    write it with the other files `more` then changes, as one change, read again and redone once
-    when one changed meanwhile; whether the page changed."""
     page = pages.read(path)
     if page is None:
         raise Refused(f"{path} is gone")
@@ -537,7 +509,7 @@ def _rewrite(
     edit(fields)
     if fields == before:
         return False
-    fields["updated"] = datetime.date.today()  # noqa: TID251 - written before the clock rule
+    fields["updated"] = today
     body = reword(body) if reword else body
     try:
         written = Change(path, with_top_block(fields, body), page.version)
@@ -545,7 +517,9 @@ def _rewrite(
     except Refused as refused:
         if not (again and _stale(refused)):
             raise
-        return _rewrite(path, edit, why=why, by=by, again=False, reword=reword, more=more)
+        return _rewrite(
+            path, edit, why=why, today=today, by=by, again=False, reword=reword, more=more
+        )
     return True
 
 
@@ -553,7 +527,14 @@ def _stale(refused: Refused) -> bool:
     return any(words in str(refused) for words in ("changed since", "already exists"))
 
 
-def _set_left_out(path: str, by: LeftOutBy, why: str, source: str, users_word: str | None) -> str:
+def _set_left_out(
+    path: str,
+    by: LeftOutBy,
+    why: str,
+    source: str,
+    users_word: str | None,
+    today: datetime.date,
+) -> str:
     page = pages.read(path)
     if page is None or page.top is None:
         raise Refused(f"{path} is gone")
@@ -562,7 +543,7 @@ def _set_left_out(path: str, by: LeftOutBy, why: str, source: str, users_word: s
     raw, body = split_page(page.text)
     fields = cast("dict[str, Any]", top_fields(raw or "") or {})
     fields["left_out"] = {"by": by, "source": source, "why": why}
-    fields["updated"] = datetime.date.today()  # noqa: TID251 - written before the clock rule
+    fields["updated"] = today
     text = with_top_block(fields, body)
     pages.write(
         [Change(path, text, page.version)],
@@ -580,6 +561,7 @@ def _new_left_out(
     source: str,
     name: str | None,
     users_word: str | None,
+    today: datetime.date,
 ) -> str:
     left_out = {"by": by, "source": source, "why": why}
     shown = name or address.split("@")[0]
@@ -588,16 +570,14 @@ def _new_left_out(
         "name": shown,
         "handles": [address],
         "left_out": left_out,
-        "updated": datetime.date.today(),  # noqa: TID251 - written before the clock rule
+        "updated": today,
     }
     path = f"people/{free_slug(_slug(shown) or 'someone')}.md"
     text = with_top_block(fields, f"\n# {shown}\n\nLeft out: {why}\n")
     if _brings_back(address, path, text):
-        # Someone the user said to forget, at this address or by this name, keeps only their
-        # address, Left out, so the opt-out is never refused
-        # (docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md).
+        # An opt-out is never refused (docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md).
         path = f"people/{free_slug(_slug(address) or 'someone')}.md"
-        text = rolodex_forgotten.left_out_record([address], left_out)
+        text = rolodex_forgotten.left_out_record([address], left_out, today)
     pages.write(
         [Change(path, text)],
         by="atlas" if by == "them" else "user",
@@ -609,20 +589,17 @@ def _new_left_out(
 
 
 def _brings_back(address: str, path: str, text: str) -> bool:
-    """Whether a new page `text` for `address` would bring back someone the user said to forget:
-    the address is theirs, or the page goes by their name."""
     with closing(db.open_database()) as database:
         if rolodex_forgotten.is_forgotten(database, address):
             return True
         try:
             top = parse_top_block(text, path)
         except TopBlockProblem:
-            return False  # The write names the problem.
+            return False
         return bool(rolodex_forgotten.brought_back(database, top, ()).refused)
 
 
 def with_top_block(fields: Mapping[str, Any], body: str) -> str:
-    """A page's text: `fields` as its top block, then `body`."""
     top = yaml.safe_dump(dict(fields), sort_keys=False, allow_unicode=True)
     return f"---\n{top}---\n{body}"
 
@@ -642,3 +619,15 @@ def free_slug(slug: str) -> str:
 
 def _text(value: object) -> str | None:
     return None if value is None else str(value)
+
+
+def _day(value: object) -> datetime.date | None:
+    """A page's date as YAML reads it (a date, or a time on it) or as written year first."""
+    if isinstance(value, datetime.datetime):
+        return value.date()
+    if isinstance(value, datetime.date):
+        return value
+    try:
+        return datetime.date.fromisoformat(str(value)[:10]) if value is not None else None
+    except ValueError:
+        return None

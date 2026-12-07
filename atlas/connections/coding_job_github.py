@@ -1,20 +1,5 @@
-"""A coding job's Repository on GitHub, through the server: the picked Repository a launch names,
-or the private one made on the user's account for a greenfield launch (`made`), its history
-checked out as a git bundle for the cloud computer (`checkout`), and, when the job is
-done, its Work branch pushed and its pull request opened or updated (`publish`), all with the
-GitHub connection's token, which never leaves the server; and the pull request the user's Mac
-opened for a job there, kept as the server's own is once GitHub confirms it (`opened_on_the_mac`)
-(`docs/adr/2026-11-07-a-coding-jobs-pushes-go-through-the-server-and-its-pull-request-needs-no-card.md`).
-
-The rules a push keeps are checked here, on the job's work as the cloud computer bundled it, in
-the engine's own throwaway repository: only the job's Work branch, never forced (the new commit
-must have the start and what GitHub's Work branch already holds behind it), nothing changed under
-`.github/` (its workflows, the actions they use, and the files that set what runs and who
-reviews). A push that breaks one is refused with the reason, nothing sent. The pull request needs
-no card: the check was the job's launch. Its description is the coding agent's summary with the
-screenshots and recordings it names, linked from the server (`coding_job_artifacts`), a line saying
-its code runs in the Repository's CI, and the coding agent credited. Running `publish` again ends
-the same: it reads GitHub's Work branch and pull requests before writing either."""
+"""A coding job's Repository on GitHub, through the server, whose GitHub token never leaves it
+(`docs/adr/2026-11-07-a-coding-jobs-pushes-go-through-the-server-and-its-pull-request-needs-no-card.md`)."""
 
 import re
 from collections.abc import Awaitable, Callable
@@ -36,37 +21,26 @@ from atlas.store import github as selections
 from atlas.store.coding_job_repositories import JobRepository
 from atlas.store.coding_jobs import Job
 
-# What sets the Repository's CI and its reviews on GitHub: its workflows, the actions they use
-# and Dependabot's, CODEOWNERS' settings. A change there runs with the Repository's secrets or
-# changes who must review, so a coding job never makes one.
+# On GitHub a change here runs with the Repository's secrets or changes who must review.
 GITHUB_SETTINGS = ".github/"
-# The branch a new project's history becomes on GitHub, its default.
 NEW_PROJECT_BRANCH = "main"
-# What a pull request's description says of where its code runs.
 RUNS_IN_CI = (
     "\n\nThis pull request's code runs in the repository's CI when it is opened and on each push,"
     " as any pull request's does: review it before you merge."
 )
-# How much of the coding agent's summary a pull request's description holds.
 _BODY_CHARS = 60_000
-# A pull request's address on GitHub: its Repository (owner/name) and number.
 _PULL_REQUEST = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)/?")
 
 
-class NotPicked(LookupError):
-    """The launch named a Repository the user didn't pick (or GitHub isn't connected)."""
+class NotPicked(LookupError): ...
 
 
-class NotPushed(Exception):
-    """A push the rules refuse, or GitHub refused: nothing was sent. Its words say why."""
+class NotPushed(Exception): ...
 
 
-class NotMade(Exception):
-    """GitHub didn't let Atlas make a Repository on the user's account; its words say what the
-    user grants for it."""
+class NotMade(Exception): ...
 
 
-# What the run tells the user when GitHub won't let Atlas's GitHub App make a Repository.
 NO_ADMINISTRATION = (
     "GitHub didn't let Atlas make a Repository on the user's account: Atlas's GitHub App needs"
     " GitHub's Administration permission (read and write) for that, which the user accepts on"
@@ -77,8 +51,6 @@ NO_ADMINISTRATION = (
 
 @dataclass(frozen=True)
 class Picked:
-    """A picked Repository and the GitHub account it is reached through."""
-
     line: Reach
     repository_id: int
     full_name: str
@@ -86,16 +58,13 @@ class Picked:
 
 @dataclass(frozen=True)
 class Checkout:
-    """The Repository as the cloud computer gets it: a bundle of its default branch with all its
-    history (None for a Repository with no commits yet), that branch, and its commit."""
-
     bundle: bytes | None
     base_branch: str
     base_commit: str | None
 
 
 async def picked(using: Using, full_name: str) -> Picked:
-    """The picked Repository `full_name` names (owner/name, any case). Raises NotPicked."""
+    """`full_name` is owner/name, any case. Raises NotPicked."""
     for line in reachable(using, "repositories"):
         chosen = set(selections.selected(using.database, line.connection.id))
         for repository in await github.available(line):
@@ -112,16 +81,13 @@ async def picked(using: Using, full_name: str) -> Picked:
     )
 
 
-# A Repository name GitHub takes: letters, digits, dots, dashes and underscores.
 REPOSITORY_NAME = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 
 
 async def made(line: Reach, *, name: str, private: bool, job_id: str) -> tuple[int, str]:
-    """The empty Repository `name` the user picked in a question card, made private on their own
-    GitHub account (a new project is never made public) and picked for Atlas: its id and full
-    name. Made again for the same job it finds the one it made, its description naming the job.
-    Raises NotMade when the name is taken by another or GitHub refuses Atlas's GitHub App (no
-    Administration permission), ProviderError when GitHub didn't answer."""
+    """Made again for the same job, it finds the one it made. Raises NotMade when the name is
+    taken by another or GitHub refuses Atlas's GitHub App (no Administration permission),
+    ProviderError when GitHub didn't answer."""
     said = f"Made by Atlas for coding job {job_id}."
     body = {"name": name, "description": said, "private": private, "auto_init": False}
     try:
@@ -146,10 +112,8 @@ async def made(line: Reach, *, name: str, private: bool, job_id: str) -> tuple[i
 
 
 async def published_as_new(line: Reach, full_name: str, work_branch: str, work: bytes) -> str:
-    """A new project's whole history (`work`, the bundle of its Work branch) pushed as the `main`
-    of the empty Repository `full_name` just made for it, keeping the rules every push keeps but
-    one: nothing under `.github/`. Its commit. Raises NotPushed for a push the rules or GitHub
-    refuse, ProviderError when GitHub didn't answer."""
+    """Keeps the rules every push keeps but one: nothing under `.github/`. Raises NotPushed for a
+    push the rules or GitHub refuse, ProviderError when GitHub didn't answer."""
     heads = await line.call(
         lambda token: github_git.branches(line.http, token, full_name, pushing=True)
     )
@@ -185,8 +149,7 @@ async def published_as_new(line: Reach, full_name: str, work_branch: str, work: 
 
 
 def identity(line: Reach) -> tuple[str, str]:
-    """The name and address the job's commits are made with: the user's on GitHub, with GitHub's
-    private no-reply address, so GitHub counts them as the user's, as it does the push."""
+    """GitHub's private no-reply address, so GitHub counts the commits as the user's."""
     login = line.connection.address
     member = line.connection.account_key
     address = f"{member}+{login}" if member.isdigit() else login
@@ -194,9 +157,8 @@ def identity(line: Reach) -> tuple[str, str]:
 
 
 async def checkout(chosen: Picked, starting_ref: str | None = None) -> Checkout:
-    """The Repository's branch `starting_ref` names (its default branch when none) with all its
-    history, fetched from GitHub; the job's pull request goes back to that branch. Raises
-    NotPicked for a branch GitHub doesn't have, ProviderError and ScratchError."""
+    """`starting_ref` None is the default branch; the job's pull request goes back to that
+    branch. Raises NotPicked for a branch GitHub doesn't have, ProviderError and ScratchError."""
     line = chosen.line
     repository = await github.repository(line, chosen.repository_id)
     full_name = str(repository["full_name"])
@@ -223,20 +185,15 @@ async def settle(
     work: Callable[[], Awaitable[bytes | None]],
     artifacts: Callable[[], Awaitable[list[tuple[str, bytes]]]] | None = None,
 ) -> Result:
-    """`result` with what the server did with the job's work: for a job in a picked Repository
-    that ended done, its Work branch pushed and its pull request's address (`pr_url`), or why
-    nothing was pushed (`not_pushed`); any other job's result as it is. `work` reads the cloud
-    computer's bundle of the Work branch, `artifacts` the screenshots and recordings its summary
-    names, kept as files of the job's chat for its card whatever the job's end, and linked in its
-    pull request. Raises ProviderError or CloudComputerError when GitHub or the cloud computer
-    didn't answer, to be tried again; never sends twice."""
+    """Adds `pr_url` or `not_pushed` for a job in a picked Repository that ended done. Raises
+    ProviderError or CloudComputerError when GitHub or the cloud computer didn't answer, to be
+    tried again; never sends twice."""
     kept = coding_job_repositories.find(using.database, job.job_id)
     branch = job.work_branch
     pushes = kept is not None and branch is not None and result.state == "done"
     try:
         found = await artifacts() if artifacts and result.ended and result.artifacts else []
     except CloudComputerError:
-        # Only its pull request waits on them; a card without its tiles still tells its end.
         if pushes:
             raise
         found = []
@@ -297,13 +254,9 @@ async def publish(
     agent: str,
     shown: list[tuple[str, str]],
 ) -> JobRepository:
-    """Push `work` (the cloud computer's bundle of the Work branch) and open or update the job's
-    pull request from the job's title and its coding agent's summary with the screenshots and
-    recordings `shown` links (each its name and link), credited to that coding agent (`agent`, as
-    the job keeps it) by the name the user reads it as. Raises NotPushed for
-    a push the rules or GitHub refuse; ProviderError when GitHub didn't answer, to be tried
-    again."""
-    line = github_work.scoped(github.connection(using, job.connection_id), job.repository_id)
+    """Raises NotPushed for a push the rules or GitHub refuse; ProviderError when GitHub didn't
+    answer, to be tried again."""
+    line = github_work.scoped(github_work.connection(using, job.connection_id), job.repository_id)
     try:
         await github.repository(line, job.repository_id)
     except ProviderError as error:
@@ -341,7 +294,6 @@ async def publish(
 
 
 async def _push(line: Reach, job: JobRepository, branch: str, work: bytes) -> JobRepository:
-    """GitHub's Work branch moved to the work's commit, once it keeps the rules."""
     full_name = job.full_name
     heads = await line.call(
         lambda token: github_git.branches(line.http, token, full_name, pushing=True)
@@ -444,8 +396,6 @@ def _object(value: object) -> dict[str, Any]:
 
 
 def _description(summary: str, agent: str, job_id: str, shown: list[tuple[str, str]]) -> str:
-    """The coding agent's summary and the screenshots and recordings it names, that its code runs
-    in the Repository's CI, ending with the coding agent that made the work."""
     said = summary.strip() or "The coding agent left no summary."
     made_by = f"\n\n---\nMade by {AGENT_NAMES.get(agent, 'a coding agent')} (coding job {job_id})."
     told = coding_job_artifacts.described(shown) + RUNS_IN_CI

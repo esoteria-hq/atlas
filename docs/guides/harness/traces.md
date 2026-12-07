@@ -60,10 +60,9 @@ Run records, Traces of every model and tool call and how long they are kept, des
   same way, held against the spending cap (`allowances.reserve`) and priced from
   `pricing.PRICES`: its Trace keeps Gemini's system instruction as `instructions`, its contents
   as `input` and its `generationConfig`, each as sent, and its `scope` (`<profile>:<cache_scope>`,
-  which an OpenAI call sends as its prompt cache key and `run_marks` reads to tell a run's own
-  call); its video (`inline_data`) is kept only as media type, size and fingerprint; it ends
-  `failed` with Gemini's status, its `status` word (`INVALID_ARGUMENT`) as the code and its
-  message. Its usage is Gemini's `usageMetadata`: the prompt count holds the cached tokens, which
+  which an OpenAI call sends as its prompt cache key); its video (`inline_data`) is kept only as
+  media type, size and fingerprint; it ends `failed` with Gemini's status, its `status` word
+  (`INVALID_ARGUMENT`) as the code and its message. Its usage is Gemini's `usageMetadata`: the prompt count holds the cached tokens, which
   come off it once, and Gemini counts its thinking (`thoughtsTokenCount`) apart from the answer
   (`candidatesTokenCount`) and bills both as output, so its output is their sum, the thinking
   among it as reasoning, as `Usage` counts it. A single-call Rerun of it refuses
@@ -71,8 +70,8 @@ Run records, Traces of every model and tool call and how long they are kept, des
   (`trace_spans._usage_buckets`); a call recorded with more reasoning than output (a provider
   counting them apart, or a Gemini call recorded before its thinking counted as output) sends its
   answer bucket as 0, never negative, with a WARNING each time it is built. `record_usage` labels
-  the call it records (`traced_call.last`: the kind and stored reply), so side calls show under
-  the run they served. `atlas trace show <run>` prints a run call by call
+  the call it records (`call_id`, the `ModelReply.call_id` its transport traced: the kind and
+  stored reply), so side calls show under the run they served. `atlas trace show <run>` prints a run call by call
   (`atlas/trace_view.py`). A paid call that isn't a model's reply is traced the same way by
   `store/paid_calls.py`, with its kind and cost: a picture GenerateImage made (`image`, under its
   run, so `atlas trace show` lists it with its cost beside the run's model calls) and a voice
@@ -165,9 +164,14 @@ Run records, Traces of every model and tool call and how long they are kept, des
   the pass that drops job runs' calls
   (`desktop_beats.drop_sessionless_before`, `proactive/trace_copy.py`).
 
-- **Marks** (`store/run_marks.py`). As a run ends, its Trace's flags mark it (`model_error`, of
-  its own calls, not a side call's; `tool_failure`, a result that says it failed included;
-  `stopped`, `corrected`, `stalled`, `budget`); the user's thumbs on its reply mark the run that
+- **Marks** (`store/run_marks.py`). As a run ends, its Trace's flags mark it (`model_error` and
+  `length`, of its own calls, not a side call's; `tool_failure`, a result that says it failed
+  included; `stopped`; `corrected`, a call of its own the user's correction cut short in a run
+  they didn't stop; `stalled`, `budget`). A traced call records as it begins whether it is its
+  run's own (`ModelRequest.runs_own`, which every request sets and only the loop's sets true) and,
+  once a correction cut it, `redirected` (`traces.redirected`, as the run takes the correction,
+  naming the call by the id its stream's `CallTraced` gave); a call cut by a Stop, a
+  time limit or the engine stopping is only `cut`. The user's thumbs on its reply mark the run that
   answered (`reply.rate`: 1 up, 0 down, off with None). Each mark goes to Langfuse as a score on
   the run's trace, a changed one replacing it. `atlas trace list --failed` is the failing runs,
   oldest first: failed, crashed, a model or tool failure, or a thumbs-down.

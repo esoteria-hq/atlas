@@ -1,8 +1,4 @@
-// Send a call's link to someone not on the invite: pick them (the first of the Rolodex's Everyone,
-// in its order, or an email),
-// and the engine drafts the email with the link as a card on Approvals for the rep's yes
-// (calendar.send_link: forwarding links is part of the calendar, done by
-// picking, not typing out a request).
+// Send a call's link to someone not on the invite: the engine drafts the email as a card for a yes.
 import { useState } from "react";
 import type { Meeting } from "../../api/meetings";
 import { personOf } from "../../api/rolodex";
@@ -14,7 +10,6 @@ import { toast } from "../../components/toast";
 import { attempt } from "../../lib/attempt";
 import { meetingName } from "./calendar-words";
 
-/** How many of Everyone's first rows are read for the four offered: some may be on the invite. */
 const OFFERED = 12;
 
 export function SendLink({ m }: { m: Meeting }) {
@@ -32,8 +27,6 @@ export function SendLink({ m }: { m: Meeting }) {
         !invited.has((p.name ?? "").toLowerCase()),
     )
     .slice(0, 4);
-  // The engine drafts it as a card before it answers, so the toast's promise holds; the rep
-  // stays here.
   const send = async (to: string) => {
     if (!to.trim() || !sources.sendLink || sending) return;
     setSending(true);

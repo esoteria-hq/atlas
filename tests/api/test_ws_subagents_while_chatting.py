@@ -1,4 +1,4 @@
-"""The rep keeps chatting while Subagents work: a message leaves them working, Atlas stops only
+"""The user keeps chatting while Subagents work: a message leaves them working, Atlas stops only
 the ones it makes irrelevant, and each finished Subagent batch still arrives once."""
 
 import time

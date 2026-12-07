@@ -63,7 +63,6 @@ def test_a_key_the_app_refuses_says_so_and_the_card_waits_on(
 
     saved = rpc.call("connect_card.save_key", {"card_id": card["id"], "key": "inst-key-wrong-0000"})
 
-    # The Connectors page's own words for a refused key.
     refused = rpc.call(
         "connection.add_key",
         {"connector": "instantly", "key": "inst-key-wrong-0000", "settings": {}},
@@ -95,8 +94,6 @@ def test_save_connects_the_app_as_connectors_does_and_atlas_carries_on_never_see
     assert (connected["provider"], connected["state"]) == ("instantly", "connected")
     events = rpc.events_until_complete(session_id=session)
     assert _said(rpc, session)[-1] == "I connected Instantly: carry on."
-    # The model, the chat's events and transcript, the logs and every file Atlas keeps but the
-    # private key file never hold the key.
     assert KEY not in json.dumps(fake_openai.requests)
     assert KEY not in json.dumps([events, rpc.received(), saved])
     assert KEY not in json.dumps(rpc.call("session.history", {"session_id": session}))

@@ -1,7 +1,5 @@
 """The calls Atlas makes beside a run (a chat's title, a summary, Auto Review, a side model's
-answer) on the user's ChatGPT subscription: each is one Codex turn on a fresh thread with no tools,
-its words, JSON or answer tool's call returned as the call's reply and its usage kept at no cost;
-a call Codex can't make (a look at a picture) still needs an API key, and says so
+answer) on the user's ChatGPT subscription
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
 
 import asyncio
@@ -76,14 +74,11 @@ def _until(condition: Callable[[], bool]) -> None:
 
 
 def _reply(request: ModelRequest) -> ModelReply:
-    """The reply on the profile's transport with no key at all, as a Self-hosted Atlas on the
-    plan has it."""
     transport = OpenAITransport(None, model=config.language_model().model, profile="dana")
     return asyncio.run(transport.reply(request))
 
 
 def _closed_everywhere(schema: Json) -> bool:
-    """Whether every object in `schema` is closed with every property required."""
     properties: dict[str, Json] = schema.get("properties") or {}
     if properties:
         closed = schema.get("additionalProperties") is False
@@ -109,7 +104,6 @@ def test_a_chat_gets_its_title_from_codex_with_no_tools_and_no_key(
     _until(lambda: _title_of(rpc, session) == TITLE)
     [title] = [call for call in fake_codex.calls if _titling(call)]
     assert "Who is Dana at Acme?" in title.prompt
-    # No tool of Codex's or Atlas's, every one of its own off, no key of the engine's.
     assert title.tools == [] and title.thread is not None
     assert (title.thread["sandbox"], title.thread["approvalPolicy"]) == ("read-only", "never")
     assert "OPENAI_API_KEY" not in title.env
@@ -137,6 +131,7 @@ def test_a_call_that_asks_for_json_gets_codexs_json(fake_codex: FakeCodex) -> No
         100,
         output=OutputSchema("routine_about", schema),
         cache_scope="routine_about",
+        runs_own=False,
     )
 
     reply = _reply(request)
@@ -166,6 +161,7 @@ def test_auto_reviews_answer_tool_goes_strict_and_comes_back_as_its_call(
         200,
         tools=[ANSWER_TOOL],
         cache_scope="auto_review",
+        runs_own=False,
     )
 
     reply = _reply(request)
@@ -174,14 +170,13 @@ def test_auto_reviews_answer_tool_goes_strict_and_comes_back_as_its_call(
     assert call.output_schema is not None and _closed_everywhere(call.output_schema)
     [answered] = reply.tool_calls
     assert answered.name == ANSWER_TOOL["name"]
-    # The null standing for a property left out is gone, as the tool's own schema has it.
     assert json.loads(answered.arguments) == required
 
 
 def test_codex_failing_a_call_fails_it_as_a_model_error(fake_codex: FakeCodex) -> None:
     fake_codex.answer(None)
     request = ModelRequest(
-        "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title"
+        "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title", runs_own=False
     )
 
     with pytest.raises(ModelError) as failed:
@@ -193,7 +188,7 @@ def test_codex_failing_a_call_fails_it_as_a_model_error(fake_codex: FakeCodex) -
 def test_a_call_on_codex_signed_out_says_run_codex_login(fake_codex: FakeCodex) -> None:
     fake_codex.account = None
     request = ModelRequest(
-        "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title"
+        "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title", runs_own=False
     )
 
     with pytest.raises(ModelNotSetUp, match="Run `codex login` once") as failed:
@@ -212,6 +207,7 @@ def test_a_look_at_a_picture_still_needs_an_api_key(fake_codex: FakeCodex) -> No
         200,
         picture=Picture("image/png", "iVBORw0KGgo="),
         cache_scope="vision",
+        runs_own=False,
     )
 
     with pytest.raises(ModelNotSetUp, match="this still needs an AI key"):
@@ -236,7 +232,6 @@ def test_choosing_the_plan_in_settings_sends_the_next_review_to_codex_with_no_re
     )
     rules = RuleSentences(allow_automatically=(), ask_first=())
     with closing(connect()) as database:
-        # As the engine makes it at start: no reviewer key, and the plan not yet chosen.
         reviewer = auto_review.reviewer(None, database)
         before = asyncio.run(auto_review.check(reviewer, action, excerpt, rules))
         model_keys.choose_subscription(database, "chatgpt", now=time.time())

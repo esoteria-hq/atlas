@@ -1,11 +1,5 @@
 """Coding jobs done by the user's Codex through the service's routes (a stand-in for Codex,
-`tests/fake_codex.py`, installed by a stand-in for npm, `tests/fake_npm.py`): installed on first
-use from the release's lockfile at the version it pins, signed in once on the machine by the device
-sign-in and kept with the command-line logins for later jobs (or signed in for the job alone with
-the user's OpenAI API key from their secrets), run as one live session (`codex app-server`) in the
-job's repository, steered, interrupted and queued while it works, shown images, on the model the
-user named, followed up on the same thread after it ended, stopped, and its trouble (no sign-in, a
-refused key, no install) said plainly in the receipt."""
+`tests/fake_codex.py`, installed by a stand-in for npm, `tests/fake_npm.py`)."""
 
 import json
 import os
@@ -29,7 +23,6 @@ TESTS = Path(__file__).parent
 OWNER = {"session_id": "chat-1", "trigger": "chat", "task_id": "task-1", "folder": "chats/Site"}
 API_KEY = "sk-proj-users-own-openai-key-0123456789"
 BRIEF = "Commit your work on your Work branch."
-# A one-pixel PNG.
 PNG = bytes.fromhex(
     "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
     "1f15c4890000000d49444154789c6360f8cfc0f01f0005000201e2213bc80000000049454e44ae426082"
@@ -51,7 +44,6 @@ def install(tmp_path: Path) -> Install:
 
 
 def _lockfile(*, unreachable: bool = False) -> dict[str, Any]:
-    """A lockfile pinning a stand-in version, which the install takes its folder's name from."""
     packages = {
         "": {"dependencies": {"@openai/codex": "9.9.9"}},
         "node_modules/@openai/codex": {"version": "9.9.9"},
@@ -75,8 +67,7 @@ def repository(data_dir: Path) -> Path:
     folder = data_dir / "home" / "chats" / "Site" / "site"
     folder.mkdir(parents=True)
     _git(folder, "init", "-q", "-b", "main")
-    # The engine names who commits in every repository it gives a job; without that, git guesses
-    # from the host's name, which a Mac's `.local` passes and a Linux host's doesn't.
+    # git guesses who commits from the host's name, which a Linux host's name doesn't pass.
     _git(folder, "config", "user.name", "Dana")
     _git(folder, "config", "user.email", "dana@example.com")
     (folder / "README.md").write_text("# Site\n")
@@ -147,7 +138,6 @@ def _codex_home(data_dir: Path) -> Path:
 
 
 def _signed_in(service: TestClient, data_dir: Path) -> dict[str, Any]:
-    """The device sign-in, done: the link and code it showed, and how its command ended."""
     started = service.post(
         "/coding/sign-in", json={**OWNER, "agent": "codex", "command_id": "codex-sign-in"}
     )
@@ -183,15 +173,11 @@ def test_codex_is_installed_on_first_use_and_comes_back_with_its_commits(
     assert job["branch"] == "atlas/job-1"
     assert [commit["subject"] for commit in job["commits"]] == ["Fix the login bug"]
     assert job["work"] is not None
-    # The user's key reached it, the brief came as its developer instructions and no AGENTS.md
-    # was written into the repository; the coding skills are its user skills. The base address
-    # reached it too, and came as one of the user's secrets, so what the job says hides it.
     assert "signed in by key; brief True" in job["summary"]
     assert "skills systematic-debugging; base [REDACTED]" in job["summary"]
     assert "AGENTS.md False" in job["summary"]
     assert not (repository / "AGENTS.md").exists()
     assert (data_dir / "home" / HOME_FOLDER / "9.9.9" / "node_modules/.bin/codex").exists()
-    # The key signed it in for the job alone: no sign-in was kept.
     assert not (_codex_home(data_dir) / "auth.json").exists()
     assert _installs(data_dir) == 1
     transcript = service.post("/coding/transcript", json={**OWNER, "job_id": "job-1"}).json()
@@ -238,7 +224,6 @@ def test_the_device_sign_in_is_kept_for_later_jobs_and_preferred_over_a_key(
     assert "https://auth.openai.com/codex/device" in signed_in["shown"]
     assert (signed_in["status"], signed_in["exit_code"]) == ("completed", 0)
     assert "Successfully logged in" in signed_in["output"]
-    # Kept with the command-line logins (the home folder's .local), the machine's alone.
     kept = _codex_home(data_dir)
     assert (kept / "auth.json").is_file()
     assert kept.stat().st_mode & 0o077 == 0
@@ -295,7 +280,6 @@ def test_an_interrupt_stops_the_turn_and_the_same_process_takes_the_follow_up(
     job = _ended(service, "job-7")
     assert job["state"] == "done", job["error"]
     assert job["summary"].startswith("Committed Stop that and just fix the footer")
-    # The thread went on in the same process: nothing was resumed.
     assert "resumed False" in job["summary"]
     transcript = service.post("/coding/transcript", json={**OWNER, "job_id": "job-7"}).json()
     told = [entry["text"] for entry in transcript["entries"] if entry["role"] == "user"]
@@ -322,6 +306,22 @@ def test_a_follow_up_kept_when_codex_dies_takes_the_thread_up_again_and_is_told(
     assert told == ["CRASH rewrite everything", "Add a footer"]
 
 
+def test_codex_started_again_for_a_kept_follow_up_that_dies_at_once_ends_the_job(
+    service: TestClient, data_dir: Path
+) -> None:
+    secrets = {"OPENAI_API_KEY": API_KEY}
+    assert _start(service, "job-23", "CRASH rewrite everything", secrets).status_code == 200
+    _working(service, "job-23")
+    _reply(service, "job-23", "Add a footer", "queue")
+
+    (data_dir / "home" / "fake-dies-at-once").touch()
+    (data_dir / "home" / "fake-crash").touch()
+
+    job = _ended(service, "job-23")
+    assert job["state"] == "failed", job
+    assert job["commits"] == []
+
+
 def test_codex_dying_during_a_follow_up_is_no_done(service: TestClient, data_dir: Path) -> None:
     secrets = {"OPENAI_API_KEY": API_KEY}
     assert _start(service, "job-14", "SLOW rewrite everything", secrets).status_code == 200
@@ -332,7 +332,6 @@ def test_codex_dying_during_a_follow_up_is_no_done(service: TestClient, data_dir
 
     job = _ended(service, "job-14")
 
-    # The steered turn completed before the follow-up it died on: the job didn't finish.
     assert job["state"] == "failed"
     assert job["error"] and "Committed Just fix the login" not in job["summary"]
 
@@ -439,5 +438,3 @@ def test_the_release_pins_codex() -> None:
         assert each["version"].startswith(version)
         assert each["integrity"].startswith("sha512-")
         assert each["license"] == "Apache-2.0"
-    # That no image installs it is checked on a provisioned machine
-    # (`infra/cloud-computer/conformance/codex_job.py`, `not_in_the_image`).

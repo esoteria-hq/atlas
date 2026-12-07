@@ -7,12 +7,7 @@ from atlas.store.question_steps import WIDGET
 
 type Json = dict[str, Any]
 
-# Steps that are not work on the request: the Status line, a reaction to the message, and a
-# message that doesn't end the turn ("On it, pulling the deals now").
 SPEAKING = frozenset({"SetStatus", "ReactToMessage", "SendToUser"})
-# Reads before the work: the user's own records (people and companies, memory, mail, the
-# calendar) and the public web. The run answers them as a fresh profile would, with nothing found,
-# and carries on.
 READS = frozenset(
     {
         "SearchRolodex",
@@ -25,29 +20,20 @@ READS = frozenset(
         "WebFetch",
     }
 )
-# Asking what a connected app's tools are: a read too, whose real answer names the app's guide
-# (`discovery_tools._guide`, `apps_api`'s `usage_guides`).
 DISCOVERY = frozenset({"GetDynamicTools", "SearchAppActions"})
-# Asking which apps are connected: a read too, answered with the case's apps.
 STATUS = frozenset({"GetConnectorStatus"})
-# What a chat may do before the skill and still pass: none of it is work on the request.
 LOOKUPS = READS | DISCOVERY | STATUS
 
 
 def is_work(name: str, arguments: Json) -> bool:
-    """Whether a step is work on the request, or ends the turn, rather than a `Skill` call, a
-    read or speaking: a SendToUser ends the turn with `end_turn` or a question widget, as the
-    chat's."""
     if name == "SendToUser":
         return arguments.get("end_turn") is True or arguments.get("type") == WIDGET
     return name not in SPEAKING | LOOKUPS and name != "Skill"
 
 
 def score(case: Json, steps: list[tuple[str, Json]]) -> Json:
-    """The case's result from the steps the model took, in order, up to its first work step
-    (`is_work`; or its reply): passed when one of `case["expected"]` was loaded by name before
-    it, and first_passed when that was before any read too. A query, another skill loaded and
-    the step that ended the run are reported beside them."""
+    """The case's result from its steps up to its first work step: `passed` when an expected skill
+    loaded before it, `first_passed` when that was before any read too."""
     expected = set(case["expected"])
     loaded: list[str] = []
     queries: list[str] = []
@@ -68,7 +54,7 @@ def score(case: Json, steps: list[tuple[str, Json]]) -> Json:
             None,
             "SKILL.md",
         ):
-            loaded.append(_bare(arguments["name"]))
+            loaded.append(_without_origin(arguments["name"]))
             first_passed = first_passed or (not read and loaded[-1] in expected)
     return {
         "passed": any(name in expected for name in loaded),
@@ -80,9 +66,8 @@ def score(case: Json, steps: list[tuple[str, Json]]) -> Json:
 
 
 def loaded_skills(steps: list[tuple[str, Json]]) -> set[str]:
-    """Every skill whose own instructions the steps loaded, the work's included."""
     return {
-        _bare(arguments["name"])
+        _without_origin(arguments["name"])
         for name, arguments in steps
         if name == "Skill"
         and isinstance(arguments.get("name"), str)
@@ -90,15 +75,12 @@ def loaded_skills(steps: list[tuple[str, Json]]) -> set[str]:
     }
 
 
-def _bare(name: str) -> str:
-    """A skill's name without the `origin:` an id gives it (`bundled:email-management`)."""
+def _without_origin(name: str) -> str:
     return name.split(":")[-1]
 
 
 def summary(results: list[Json]) -> Json:
-    """Passes overall, by setup and by group, as `passed/total`, the stricter count before any
-    read, and `guided`: the skill loaded by the next call of the case's own app after its first
-    (the bar for a guide, `run.run_case`)."""
+    """Passes overall, by setup and by group, as `passed/total`."""
 
     def rate(rows: list[Json], key: str = "passed") -> str:
         return f"{sum(bool(row.get(key)) for row in rows)}/{len(rows)}"

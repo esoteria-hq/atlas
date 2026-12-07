@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+import time
 from contextlib import closing
 from dataclasses import dataclass
 
@@ -11,8 +12,6 @@ from atlas.store.display_metadata import DisplayMetadata, display_of, mark_sent
 
 @dataclass
 class PreviousDisplayMetadata:
-    """The metadata constructor shipped before SendToUser, including its closed field set."""
-
     interrupted: bool = False
     out_of_band: bool = False
     ok: bool | None = None
@@ -171,5 +170,5 @@ def test_chat_search_indexes_only_successful_public_sends_and_not_their_private_
         assert len(chat_list.search_chat_sessions(database, "dynamicpublicwords", limit=10)) == 1
         sessions.deactivate_from(database, "chat", user_id)
         assert chat_list.search_chat_sessions(database, "dynamicpublicwords", limit=10) == []
-        assert sessions.delete_session(database, "chat")
+        assert sessions.delete_session(database, "chat", now=time.time())
         assert chat_list.search_chat_sessions(database, "dynamicpublicwords", limit=10) == []

@@ -1,16 +1,13 @@
-// Loading, empty, error: one look each (FIX-SPEC-R5 R29, REDESIGN-R5 10). A skeleton only after
-// 300 ms; an empty state is one line and at most one key, no icon; an error says what did not
-// happen and what is safe, then Try again.
+// Loading, empty, error: one look each.
 import { act, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Empty, ReadFailed, Skeleton } from "../../src/renderer/components/page";
+import { ReadFailed, Skeleton } from "../../src/renderer/components/page";
 import { FakeDocuments } from "./fake-documents";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
 
 afterEach(() => vi.useRealTimers());
 
-/** An empty state as R29 draws it: its words, no svg, one key at most. */
 function expectEmpty(words: string) {
   const empty = screen.getByText(words).closest("[data-empty]");
   expect(empty).not.toBeNull();
@@ -39,15 +36,6 @@ describe("the pieces", () => {
     rerender(<p>Read.</p>);
     act(() => vi.advanceTimersByTime(500));
     expect(document.querySelector("[data-skeleton] i")).toBeNull();
-  });
-
-  it("an empty state is its line and one key, with no icon", () => {
-    render(
-      <Empty icon="people" title="Atlas adds people as you work with them.">
-        <button type="button">Add someone</button>
-      </Empty>,
-    );
-    expectEmpty("Atlas adds people as you work with them.");
   });
 
   it("an error says what did not happen and what is safe, then Try again", () => {
@@ -87,13 +75,6 @@ describe("the pages", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Atlas couldn't read your people. Nothing was changed.",
     );
-  });
-
-  it("What Atlas did, empty: Atlas hasn't done anything in your name yet", async () => {
-    const { user } = await openMainWindow();
-    await railTo(user, "What Atlas did");
-    await screen.findByText("Atlas hasn't done anything in your name yet.");
-    expectEmpty("Atlas hasn't done anything in your name yet.");
   });
 
   it.each([

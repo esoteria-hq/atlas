@@ -1,5 +1,5 @@
-"""Atlas card work that fails, gives up, is fenced or is blocked always reaches the rep as a stuck
-card, whatever its quiet choice: a plain reason, needs_you and one notice."""
+"""Atlas card work that fails, gives up, is fenced or is blocked always reaches the user as a
+stuck card, whatever its quiet choice: a plain reason, needs_you and one notice."""
 
 import json
 import time
@@ -18,7 +18,7 @@ from tests.api.test_linear_events import ROUTE, TEAM, ambient, body, post
 from tests.api.test_ws_linear import client as client
 from tests.api.test_ws_linear import linear as linear
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 type Json = dict[str, Any]
 
@@ -147,7 +147,6 @@ def test_a_card_in_front_of_the_rep_that_is_fenced_is_stuck_saying_why(
     question = rpc.call("task.questions", {"task_id": cards[0]["id"]})
     notices = rpc.call("notification.claim", {"device_id": "mac"})["notifications"]
     rpc.call("notification.ack", {"device_id": "mac", "ids": [n["id"] for n in notices]})
-    # What Atlas watches changed while the card waited on the rep.
     bind(account, revision=2)
     assert rpc.call(
         "task.answer",
@@ -173,24 +172,19 @@ def test_fenced_work_nobody_has_seen_leaves_no_trace(
         raw = json.loads(body())
         raw["webhookTimestamp"] += 1
         assert post(browser, json.dumps(raw).encode(), delivery="queued").status_code == 200
-        # The second change is held, its Wake-up queued behind the first.
-        deadline = time.monotonic() + HANG_GUARD
-        while not received("linear.issue", 2):
-            assert time.monotonic() < deadline
-            time.sleep(0.02)
+        until(lambda: received("linear.issue", 2))
         bind(account, revision=2)
     finally:
         hold.release()
-    deadline = time.monotonic() + HANG_GUARD
-    while (
-        deciding()
-        or _unsettled("linear.issue")
-        or any(task["status"] in {"ready", "running"} for task in rpc.call("task.list")["tasks"])
-    ):
-        assert time.monotonic() < deadline
-        time.sleep(0.02)
-    # The second change was fenced before any model ran: its Wake-up stopped once admitted, or,
-    # when it was still waiting for the first on its thread, it never became one.
+    until(
+        lambda: (
+            not deciding()
+            and not _unsettled("linear.issue")
+            and not any(
+                task["status"] in {"ready", "running"} for task in rpc.call("task.list")["tasks"]
+            )
+        )
+    )
     tasks = rpc.call("task.list")["tasks"]
     assert [task["status"] for task in tasks] in (["completed"], ["completed", "stopped"])
     assert len(fake_openai.requests) == 1
@@ -199,7 +193,6 @@ def test_fenced_work_nobody_has_seen_leaves_no_trace(
 
 
 def _unsettled(source: str) -> bool:
-    """Whether a change from `source` is neither work yet nor let go."""
     with closing(db.connect()) as database:
         return (
             database.execute(

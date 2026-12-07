@@ -1,5 +1,5 @@
-"""A connection Atlas lost access to, or stopped observing, is one Stuck card that needs the rep;
-the event work lost access held carries on once the rep connects it again."""
+"""A connection Atlas lost access to, or stopped observing, is one Stuck card that needs the
+user; the event work lost access held carries on once the user connects it again."""
 
 from contextlib import closing
 from datetime import timedelta
@@ -31,7 +31,6 @@ def app_options(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 
 @pytest.fixture
 def passes(monkeypatch: pytest.MonkeyPatch) -> Passes:
-    """The stuck connection loop's passes."""
     return Passes(monkeypatch, "atlas.api.stuck_connections.sync")
 
 
@@ -62,7 +61,6 @@ def test_lost_access_holds_the_work_on_one_stuck_card_and_connecting_again_resum
         )
     )
     gmail_tells_atlas(account, clock)
-    # The PO email is held, its Wake-up queued behind the account review.
     until(lambda: received("mail.changed"))
     fake_google.revoke_sign_in("rep@acme.com")
     review.release()
@@ -168,7 +166,6 @@ def test_a_source_that_stays_interrupted_is_stuck_until_it_answers_again(
     assert notifications_of(card["id"]) == 1
 
     fake_google.heal_gmail("rep@acme.com")
-    # Nothing tells this account's Atlas of new mail (no Gmail watch): read again, it is "none".
     until(lambda: checked("none"))
     until(lambda: not stuck(rpc))
 

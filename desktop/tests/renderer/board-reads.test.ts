@@ -1,7 +1,6 @@
-// An area's reads (FIX-SPEC-AREAS 6; RULINGS-AREAS S-10, A-R23): a document is placed by the area
-// the engine puts on it (its chat's), never by its title or the skill that wrote it; one another
-// area holds is that area's alone; one with no area is in no area. Operations adds today's briefs,
-// first.
+// An area's reads: a document is placed by the area the engine puts on it (its chat's), never by
+// its title or the skill that wrote it; one another area holds is that area's alone; one with no
+// area is in no area. Operations adds today's briefs, first.
 import { describe, expect, it } from "vitest";
 import { boardShelves } from "../../src/renderer/app/work/board";
 import { readsOf } from "../../src/renderer/app/work/board/reads-of";
@@ -52,7 +51,7 @@ describe("readsOf", () => {
   });
 });
 
-describe("a thing on the page once (S-22)", () => {
+describe("a thing on the page once", () => {
   const withRows = (files: ReturnType<typeof file>[], documents: ReturnType<typeof doc>[]) =>
     boardShelves(
       emptyReads("marketing", {
@@ -101,7 +100,6 @@ describe("a thing on the page once (S-22)", () => {
   });
 
   it("keeps a document in Reads when its file is not on the page", () => {
-    // Its file was made in another area's chat: this area draws no piece of it.
     const shelves = withRows(
       [file("deck", "Launch deck.pptx", "chat-x")],
       [doc("deck-doc", { session: "chat-m", area: "marketing", file: "deck" })],
@@ -110,7 +108,7 @@ describe("a thing on the page once (S-22)", () => {
   });
 });
 
-describe("Sales' reads (S-23)", () => {
+describe("Sales' reads", () => {
   it("draws a written document with a row as a Read tile on Sales, not in Made", () => {
     const shelves = boardShelves(
       emptyReads("sales", {
@@ -137,8 +135,6 @@ describe("Operations' reads", () => {
   });
 
   it("hold no post-meeting write-up, nor does any area, though Sales' starter shares its skill", () => {
-    // The engine stamps a brief with the skill that wrote it: `bundled:<skill>`, or the bare name
-    // when the brief failed before its skill loaded.
     const writeUps = [
       doc("write-up", { kind: "post", skillId: "bundled:meeting-write-up" }),
       doc("failed-write-up", { kind: "post", skillId: "meeting-write-up" }),

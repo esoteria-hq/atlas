@@ -1,10 +1,6 @@
 """Early wake: as a run begins, a request that likely needs the cloud computer (a link, browsing
 words, a chat that used it already) starts its wake before the model's first step, so most of the
-wake is hidden; a question only email or calendar answers leaves it asleep. The guess goes through
-the same pricing and hours gate as a real wake, and a wrong one fails nothing."""
-
-import time
-from collections.abc import Callable
+wake is hidden; a question only email or calendar answers leaves it asleep."""
 
 import pytest
 
@@ -16,7 +12,7 @@ from tests.api.tool_runs import Json, browse, in_computer_use
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 from tests.fakes.side_calls import is_side_call
-from tests.waits import HANG_GUARD
+from tests.waits import until
 
 
 @pytest.fixture(autouse=True)
@@ -25,19 +21,7 @@ def named(fake_cloud_computer: FakeCloudComputer) -> None:
     fake_cloud_computer.page(PRICING, title="Acme pricing", snapshot=PRICING_SNAPSHOT)
 
 
-def eventually(check: Callable[[], bool]) -> bool:
-    """Whether `check` holds within `HANG_GUARD`: the engine runs on another thread."""
-    deadline = time.monotonic() + HANG_GUARD
-    while not check():
-        if time.monotonic() > deadline:
-            return False
-        time.sleep(0.01)
-    return True
-
-
 def held_at_first_call(fake_openai: FakeOpenAI, rpc: Rpc, session_id: str, text: str) -> Hold:
-    """Send `text`, its first model call held before it asks for a step: the run has begun and
-    nothing has been asked of the cloud computer yet."""
     hold = Hold()
 
     def chat(body: Json) -> bool:
@@ -80,7 +64,7 @@ def test_a_browsing_request_starts_the_wake_before_the_first_browser_step(
 
     hold = held_at_first_call(fake_openai, rpc, session_id, f"Open {PRICING} and read the plans")
 
-    assert eventually(lambda: fake_cloud_computer.broker.wakes == 1)
+    until(lambda: fake_cloud_computer.broker.wakes == 1)
     assert fake_cloud_computer.paths() == []
     assert fake_cloud_computer.broker.reasons == ["a link in the request"]
     events = finish(hold, rpc, session_id)
@@ -110,11 +94,11 @@ def test_a_chat_that_browsed_earlier_wakes_it_on_its_next_message(
         ToolCall("OpenUrl", {"url": PRICING}, call_id="call-0"),
     )
     assert fake_cloud_computer.broker.reasons == [""]
-    fake_cloud_computer.now += 61  # long enough that the engine no longer knows it awake
+    fake_cloud_computer.now += 61
 
     hold = held_at_first_call(fake_openai, rpc, session_id, "Which plan is cheapest?")
 
-    assert eventually(lambda: fake_cloud_computer.broker.wakes == 2)
+    until(lambda: fake_cloud_computer.broker.wakes == 2)
     assert fake_cloud_computer.broker.reasons[1] == "the chat used the cloud computer"
     assert fake_cloud_computer.paths() == ["/browser/navigate"]
     finish(hold, rpc, session_id)

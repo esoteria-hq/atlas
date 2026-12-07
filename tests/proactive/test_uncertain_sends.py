@@ -1,7 +1,4 @@
-"""A copy whose answer was lost is never sent again: Langfuse files a span sent twice as two, so a
-run's, a job's, a coding job's, a side call's or a card press's export that Langfuse may have taken
-counts as sent, and is counted as possibly missing (`atlas trace size`, the run metrics). A
-deletion, an expiry or a score is the same however often it goes, so it is sent again."""
+"""A copy whose answer was lost is never sent again: Langfuse files a span sent twice as two."""
 
 import asyncio
 from contextlib import closing
@@ -49,7 +46,6 @@ def _looks(fake_langfuse: FakeLangfuse, at: datetime) -> None:
 
 
 def _lost_once_then_never_again(fake_langfuse: FakeLangfuse, at: datetime) -> None:
-    """A look whose one export Langfuse takes and whose answer is lost, then looks long after."""
     fake_langfuse.lose_answer_next = 1
     _looks(fake_langfuse, at)
     assert len(fake_langfuse.exports) == 1
@@ -120,7 +116,12 @@ def test_a_job_runs_calls_whose_answer_was_lost_are_never_sent_again(
                     fake_openai.client(), model="gpt-6-luna", profile="dana"
                 ).reply(
                     ModelRequest(
-                        "Read this.", [Message("user", "The mail")], "low", 100, cache_scope="r"
+                        "Read this.",
+                        [Message("user", "The mail")],
+                        "low",
+                        100,
+                        cache_scope="r",
+                        runs_own=False,
                     )
                 )
             finally:
@@ -174,8 +175,7 @@ def test_a_deletion_whose_answer_was_lost_goes_again(
     _looks(fake_langfuse, START)
     with closing(connect()) as database:
         [run] = runs.recent(database)
-        delete_session(database, session)
-    # A deletion first asks for the test items made from the trace: its answer is lost.
+        delete_session(database, session, now=START.timestamp())
     fake_langfuse.lose_answer_next = 1
 
     _looks(fake_langfuse, START)

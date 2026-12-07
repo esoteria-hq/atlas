@@ -1,5 +1,4 @@
-// GitHub repository authority is explicitly selected in the real Connectors screen, in the
-// GitHub connection's Manage drawer.
+// GitHub repository authority is explicitly selected in the GitHub connection's Manage drawer.
 import { screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

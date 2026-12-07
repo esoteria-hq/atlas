@@ -1,6 +1,4 @@
-"""A card open in the user's editor counts as theirs while the app keeps saying so: each open
-editor holds it for a while and renews, closing it lets go, and a hold nobody renews (the app quit,
-the computer slept) lapses by itself."""
+"""A card open in the user's editor counts as theirs while the app keeps saying so."""
 
 from atlas.approvals.editing_holds import HOLD_SECONDS, EditingHolds
 

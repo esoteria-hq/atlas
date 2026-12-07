@@ -148,8 +148,6 @@ def test_a_google_calendar_before_its_first_read_says_so(database: sqlite3.Conne
 def test_google_with_nothing_set_up_to_tell_atlas_never_claims_it_does(
     database: sqlite3.Connection,
 ) -> None:
-    # A Google account no change notice was set up for (a run on the user's own computer, or one
-    # whose setup lapsed): Atlas has read the mailbox once, and nothing tells it of new mail.
     account = save_connection(
         database,
         provider="google",
@@ -254,8 +252,6 @@ def test_microsoft_before_its_first_read_and_with_nothing_set_up_say_so(
 def test_microsoft_with_nothing_set_up_to_tell_atlas_never_says_atlas_sets_it_up(
     database: sqlite3.Connection,
 ) -> None:
-    # A Microsoft account no change notice was set up for (a run on the user's own computer, or
-    # one whose setup never happened): nothing here sets one up, so no line promises it will.
     account = save_connection(
         database,
         provider="microsoft",
@@ -320,7 +316,6 @@ def test_microsoft_asking_atlas_to_start_again_says_so_in_plain_words(
 
 
 def test_a_changed_permission_reads_plainly_on_connectors(database: sqlite3.Connection) -> None:
-    # What a Microsoft or Google read stops with when what Atlas may read there changed.
     account = _graph(database, "calendar", expires=NOW + 3600)
     key = "graph:" + ROUTE + ":1"
     source_positions.save(database, account.id, key, "delta-1", None, NOW - 5, again_at=NOW + 60)

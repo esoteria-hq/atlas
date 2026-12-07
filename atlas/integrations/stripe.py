@@ -1,18 +1,10 @@
-"""Stripe, through its REST API (`finance_api`), connected one of two ways as one `stripe` provider
-(`.scratch/finance-connections/catalogue.md`, Stripe): a Stripe admin installs Esoteria's Stripe
-App (Stripe Apps OAuth: no PKCE and no scopes, the app's permissions are its manifest's; the code
-exchanged with Esoteria's secret key by HTTP Basic; hour-long access tokens, refreshed with a
-refresh token that lasts a year and is new on every refresh), or any rep pastes a restricted,
-agent-tagged key their admin made (never a secret key, which can do anything). Either way the
-connection is the Stripe account (`GET /v1/account`, keyed by its `acct_` id), and every request
-carries the token or key as a Bearer.
-
-Requests are form-encoded with Stripe's bracketed names, pinned to one API version, and kept
-within Stripe's limits: 25 requests a second (the sandbox's, and live's default per endpoint) and
-20 a second to search. Every POST of a change carries an `Idempotency-Key` made from its Finance
-card's id. An agent-tagged key may meet one of Stripe's approval rules (refunds and cancellations
-by default): Stripe answers `approval_required` and files an approval request for an admin, which
-Atlas tells the rep as such (`HeldForApproval`), never as a refusal.
+"""Stripe, through its REST API (`finance_api`), connected one of two ways as one `stripe` provider:
+a Stripe admin installs Esoteria's Stripe App (Stripe Apps OAuth: no PKCE and no scopes; hour-long
+access tokens, the refresh token new on every refresh), or any user pastes a restricted,
+agent-tagged key (never a secret key). Requests are form-encoded, pinned to one API version and
+kept within Stripe's limits; every POST of a change carries an `Idempotency-Key` made from its
+Finance card's id. An agent-tagged key may meet one of Stripe's approval rules: Stripe answers
+`approval_required`, which Atlas tells the user as such (`HeldForApproval`).
 """
 
 import base64
@@ -36,8 +28,7 @@ type Json = dict[str, Any]
 API = "https://api.stripe.com"
 AUTHORIZE_URL = "https://marketplace.stripe.com/oauth/v2/authorize"
 NAME = "Stripe"
-# The API version Atlas's catalogue was written against (stripe/openapi spec3.json); unchecked on
-# a live account until ticket 14.
+# The API version Atlas's catalogue was written against (stripe/openapi spec3.json).
 VERSION = "2026-09-30.endive"
 # An access token's life when Stripe's answer doesn't say: an hour.
 _ACCESS_SECONDS = 3600.0
@@ -112,7 +103,7 @@ async def account(http: httpx.AsyncClient, tokens: Tokens) -> Account:
 
 
 async def check_key(http: httpx.AsyncClient, key: str) -> KeyAccount:
-    """Whose Stripe account `key` is, once one read of it works. Raises KeyRefused in the rep's
+    """Whose Stripe account `key` is, once one read of it works. Raises KeyRefused in the user's
     words: a secret key, a wrong key, a key that can't read its account, Stripe busy or away."""
     if key.startswith("sk_"):
         raise KeyRefused(
@@ -191,7 +182,6 @@ def _key_refusal(error: ProviderError) -> str:
 
 
 def _whose(found: Json) -> tuple[str, str, str]:
-    """An account's id, email and name, as Stripe's account object gives them."""
     profile = cast(Json, found.get("business_profile") or {})
     dashboard = cast(Json, cast(Json, found.get("settings") or {}).get("dashboard") or {})
     name = str(profile.get("name") or dashboard.get("display_name") or "")

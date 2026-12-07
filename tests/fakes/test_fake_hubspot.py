@@ -1,7 +1,5 @@
-"""The fake HubSpot answers the dated paths HubSpot's published catalogue calls
-(`/crm/objects/<date>/<object>/…`) as it answers the undated ones: a failure set with `fail`
-answers their searches too, and their writes are changes like any other (`writes`,
-`refuse_changes`)."""
+"""The fake HubSpot answers the dated paths HubSpot's published catalogue calls as it answers the
+undated ones."""
 
 import asyncio
 from datetime import UTC, datetime

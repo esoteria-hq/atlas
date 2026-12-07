@@ -1,6 +1,5 @@
-// Run it now that needs a connector first (a brief with no calendar): a Connect card in the one
-// card frame, Atlas's sentence as its why, Connect opening that connector's own steps on
-// Connectors, and Not now putting it away until the rep asks again.
+// Run it now that needs a connector first: a Connect card, with Not now putting it away until asked
+// again.
 import { useState } from "react";
 import { useConnectors } from "../../api/connectors";
 import {
@@ -16,7 +15,6 @@ import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";
 import { CategoryTag } from "../approvals";
 
-/** What Run it now needs connected: the connector (`"google"`) and why, in Atlas's words. */
 export interface ConnectFirst {
   connector: string;
   why: string;

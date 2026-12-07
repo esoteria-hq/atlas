@@ -1,9 +1,7 @@
 """A stuck card's need line: the first line under its heading, one plain
 sentence saying what Atlas needs from the user and why ("Connect GitHub so Atlas can read why main
 is failing"), which its one main key does. What happened goes in the card's message, folded under
-Details. Live 2026-11-07 a check's card led with "The failed job's annotation and traceback are
-only visible to an account with access to acme/storefront." and four paragraphs, and never
-said what the user was to do.
+Details.
 
 Atlas writes the line as its stuck_reason, refused unless it is one such sentence (`refusal`); a
 card the engine raised, or one written before the rule, gets the fix's own line (`need`), naming
@@ -14,13 +12,10 @@ from collections.abc import Sequence
 
 from atlas.store import connections
 
-# About one line on a card.
 MOST_CHARS = 140
 
-# Two sentences: an end of one and a capital starting the next.
 _SECOND_SENTENCE = re.compile(r"[.!?]\s+[\"“‘(]?[A-Z]")
 
-# What each fix asks of the user, when Atlas's own words don't say it in one sentence.
 _ASKS = {
     "take_over": "Take over the cloud computer to do the step only you can, then hand it back.",
     "try_again": "Press Try again so Atlas picks this work up where it stopped.",
@@ -30,9 +25,7 @@ _ASKS = {
 def refusal(
     reason: object, fix: object, connector: object, accounts: Sequence[connections.Connection] = ()
 ) -> str | None:
-    """Why `reason` can't be a stuck card's need line, in words for the model; None when it can.
-    A Connect names its app; a custom connection, by the name of one of `accounts` (the user's
-    connections) that needs reconnecting ("Company CRM"), or as "Custom MCP"."""
+    """Why `reason` can't be a stuck card's need line, in words for the model; None when it can."""
     example = '("Connect GitHub so Atlas can read why main is failing")'
     if not isinstance(reason, str) or not reason.strip():
         return f"Say in stuck_reason what you need from the user and why {example}."
@@ -51,8 +44,6 @@ def refusal(
 
 
 def _names(connector: str, accounts: Sequence[connections.Connection]) -> list[str]:
-    """What a Connect for `connector` may call it, the best first: a lost custom connection by the
-    name the user gave it, else its app's name."""
     name = connections.PROVIDER_NAMES.get(connector)
     own = [each.app_name for each in _lost(connector, accounts) if each.custom]
     return [*own, name] if name else own
@@ -67,8 +58,6 @@ def _lost(
 
 
 def watching(name: str, unread: Sequence[str]) -> str:
-    """The need line of the card for a connection Atlas stopped watching: Atlas keeps trying by
-    itself, so Try again only checks it now; a product of it unread for an hour is why."""
     if unread:
         return (
             f"Press Try again so Atlas reads {unread[0]} now: "
@@ -87,9 +76,7 @@ def need(
     accounts: Sequence[connections.Connection] = (),
 ) -> str:
     """The card's need line: Atlas's own when it is one plain sentence that says it, else what
-    the fix asks of the user. `lost_app` is the app of the lost connection the card is for, as
-    the user knows it (`Connection.app_name`: a custom connection by its own name); `accounts`,
-    the user's connections, whose lost custom ones a Connect for one names."""
+    the fix asks of the user."""
     if lost_app and fix == "connect":
         name = lost_app
         if not holds:

@@ -1,5 +1,4 @@
-// A fake Electron for the capsule window (main/capsule.ts): windows that keep what they were told
-// and a screen of one display, or two when a test plugs in another; the pointer on the built-in one.
+// A fake Electron for the capsule window (main/capsule.ts).
 // A test file mocks "electron" with `electron` and reads `made` and `screens`.
 import { vi } from "vitest";
 
@@ -9,15 +8,12 @@ export class FakeWindow {
   bounds = { x: 0, y: 0, width: 0, height: 0 };
   opacity = 1;
   ignoresMouse = false;
-  /** Ignoring the mouse but forwarding its moves to the page, which says when it is over the sheet
-   * or the bar (P-R206). */
+  /** Ignoring the mouse but forwarding its moves to the page. */
   forwards = false;
   protectedFromCapture = false;
-  /** On the screen: made with `show: false`, shown by `showInactive` and taken off by `hide`. */
+  /** Made with `show: false`, shown by `showInactive` and taken off by `hide`. */
   shown = false;
-  /** Every view sent to the renderer, in order. */
   readonly sent: { kind: string; closing?: boolean }[] = [];
-  /** Every channel the renderer was told something on, in order. */
   readonly channels: string[] = [];
   reloads = 0;
   private readonly heard = new Map<string, (...args: unknown[]) => void>();
@@ -91,18 +87,17 @@ export class FakeWindow {
 }
 
 export const WORK_AREA = { x: 0, y: 25, width: 1440, height: 875 };
-/** A second display to the right of the built-in one, for the presses made over it. */
 export const EXTERNAL = { x: 1440, y: 25, width: 1920, height: 1055 };
 export type Area = typeof WORK_AREA;
 
-/** The displays the fake screen has, each its work area: the built-in one alone unless a test
- * plugs in another. The pointer stays on the built-in one. */
+/**
+ * The built-in display alone unless a test plugs in another; the pointer stays on the built-in one.
+ */
 export const screens = { areas: [] as Area[] };
 const overlap = (a: Area, b: Area) =>
   Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
   Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
 
-/** What the capsule window imports from Electron. */
 export const electron = {
   app: { isPackaged: true },
   BrowserWindow: FakeWindow,

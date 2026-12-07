@@ -35,7 +35,6 @@ class Service:
     workspaces: Workspaces
     linkedin: LinkedInPace
     rep_clock: RepClock
-    # On the user's own computer, browser only; None on a cloud computer.
     this_computer: ThisComputer | None = None
 
     async def refresh_file_holds(self) -> None:

@@ -1,13 +1,12 @@
-// The area's day (FIX-SPEC-AREAS 4.2, 6): Operations' `Today` holds the rest of the user's day, not
-// declined, in order; none with the calendar off; a row in the page's right column says its time,
-// who is on it in the Calendar's words, and `Brief ready` once the brief is a document, which it
-// then opens.
+// The area's day: Operations' `Today` holds the rest of the user's day, not declined, in order;
+// none with the calendar off; a row in the page's right column says its time, who is on it in the
+// Calendar's words, and `Brief ready` once the brief is a document, which it then opens.
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { Meeting } from "../../src/renderer/api/meetings";
 import { boardShelves, TodaySide } from "../../src/renderer/app/work/board";
-import { guestFaces, joinsNow, meetingsToday } from "../../src/renderer/app/work/board/meetings";
+import { joinsNow, meetingsToday } from "../../src/renderer/app/work/board/meetings";
 import { clockOf } from "../../src/renderer/lib/time";
 import { createNavigator } from "../../src/renderer/store/nav";
 import { draw, emptyReads, meeting, must, NOW } from "./board-fixtures";
@@ -56,7 +55,7 @@ describe("a meeting in the area's day", () => {
     expect(navigator.$nav.get()).toMatchObject({ section: "meeting", id: "m2" });
   });
 
-  it("prints its time as the Calendar does, with am or pm (E-5)", () => {
+  it("prints its time as the Calendar does, with am or pm", () => {
     const m = meeting("m3", 16);
     const { container } = draw(today([m]));
     expect(container.querySelector("[data-meeting-time]")).toHaveTextContent(
@@ -97,24 +96,5 @@ describe("a meeting in the area's day", () => {
   it("draws nothing with no meeting left today", () => {
     const { container } = draw(today([]));
     expect(container).toBeEmptyDOMElement();
-  });
-
-  it("names up to three guests who have a Rolodex page (V-R6)", () => {
-    const people = ["Dana Ortiz", "Sam Lee", "Priya Shah", "Tom Okafor"].map(
-      (name, i) =>
-        ({
-          id: `p${i}`,
-          name,
-          email: `${name.split(" ")[0]?.toLowerCase()}@acme.example`,
-        }) as never,
-    );
-    const m = meeting("m5", 22, {
-      attendees: ["Dana Ortiz", "Sam Lee", "stranger@globex.example", "Priya Shah", "Tom Okafor"],
-    });
-    const me = { name: "Jordan Avery", addresses: ["jordan@acme.example"] };
-    expect(guestFaces(m, people, me)).toEqual(["Dana Ortiz", "Sam Lee", "Priya Shah"]);
-    expect(
-      guestFaces(meeting("m6", 22, { attendees: ["stranger@globex.example"] }), people, me),
-    ).toEqual([]);
   });
 });

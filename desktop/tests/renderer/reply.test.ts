@@ -1,6 +1,4 @@
-// A reply's parts and what sits under it, at the Reply module's interface with no socket: the
-// stored and snapshot parts, each run event, the ending, and the join of a job's stored and live
-// halves by each part's identity, and the calls an asked card puts under the run going.
+// A reply's parts and what sits under it, at the Reply module's interface with no socket.
 import { describe, expect, it } from "vitest";
 import type {
   ApprovalCard,
@@ -141,7 +139,6 @@ describe("a stored or snapshot part", () => {
       sent("c2", "Done."),
     ],
     [
-      // Its words are its lead, then its cards' lines; the cards show in place of the lines.
       "a message that showed info cards, as its lead",
       {
         kind: "message",

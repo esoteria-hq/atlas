@@ -1,4 +1,4 @@
-"""What the rep asks chat or Compose to track, or mentions they have going on, becomes a private
+"""What the user asks chat or Compose to track, or mentions they have going on, becomes a private
 Open item they direct, which they correct and drop there; later blockers use proactive cards."""
 
 import json
@@ -190,8 +190,6 @@ def test_a_trip_mentioned_in_chat_is_kept_as_an_open_item_until_it_is_over(
     while len(fake_openai.requests) < before + 2:
         assert time.monotonic() < deadline
         time.sleep(0.02)
-    # The trip's check comes back to the chat it was mentioned in, as a turn of Atlas's own there
-    # whose authority is still that chat's: the user's mention, never the hidden note.
     came_back = fake_openai.requests[before]
     assert f"Open item {saved['id']} from this chat has come due" in json.dumps(
         conversation(came_back)

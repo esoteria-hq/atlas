@@ -1,9 +1,6 @@
-// What main hears of the main window's chat socket: reports from that window count toward the
-// one connection state, a window that closes or crashes takes its socket's report with it, and
-// reports from any other window are ignored.
+// What main hears of the main window's chat socket.
 import { EventEmitter } from "node:events";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-// Each test starts its own main: one answers each channel once.
 let { SignInState } = await import("../../src/main/sign-in");
 let { followWindowSocket } = await import("../../src/main/window-reach");
 
@@ -27,9 +24,7 @@ vi.mock("../../src/main/windows", () => ({
     ipc.sent.push([channel, value]),
 }));
 
-/** A page's web contents, as much as main follows of it. */
 class Page extends EventEmitter {
-  /** The page reports its chat socket's state to main. */
   report(state: unknown) {
     ipc.listeners.get("atlas:reach-report")?.({ sender: this }, state);
   }

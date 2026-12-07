@@ -1,5 +1,4 @@
-// A status chip: an outline in its meaning's ink (paper.css `.chip`). Solid ink belongs to the
-// primary key, so a chip is never filled.
+// A status chip: an outline in its meaning's ink, never filled (paper.css `.chip`).
 import type { ReactNode } from "react";
 import { cn } from "@renderer/lib/utils";
 

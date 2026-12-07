@@ -3,9 +3,20 @@ Atlas as its subject, or a dollar figure written nowhere in what the card came f
 
 import pytest
 
-from atlas.store.card_headings import MOST_CHARS, checked, other_money, source_of
+from atlas.store.card_headings import (
+    MOST_CHARS,
+    checked,
+    other_money,
+    source_of,
+    unwritten_dollars,
+)
 
 CHAT = "Priya: the pilot is $30,000 for the year. Globex renewal is 12.5k. Seats: 25."
+WOKEN = (
+    "What changed: slack.thread · sam@acme.com (Slack), connection_id"
+    ' 47513d2b61414931b707e4d04026125d · "C0DEAL:1791558000.000100" · version Figures, noticed'
+    " Friday, October 09, 2026, 15:00 (UTC; the user's timezone is unknown)."
+)
 
 
 def test_a_good_heading_is_kept_as_written() -> None:
@@ -46,6 +57,95 @@ def test_a_number_that_isnt_money_never_vouches_for_a_dollar_figure() -> None:
 
 
 @pytest.mark.parametrize(
+    ("text", "invented"),
+    [
+        ("The approved $48k PO is ready to invoice.", "$48k"),
+        ("Renewal worth $2k due", "$2k"),
+        ("Pay $9.", "$9"),
+    ],
+)
+def test_what_woke_the_work_never_vouches_for_a_dollar_figure(text: str, invented: str) -> None:
+    assert unwritten_dollars(text, WOKEN) == [invented]
+
+
+def test_an_id_that_runs_into_letters_is_not_money() -> None:
+    source = "connection_id 47513d2b61414931b707e4d04026125d"
+
+    assert unwritten_dollars("The approved $48k PO is ready to invoice.", source) == ["$48k"]
+    assert checked("Close the $30k add-on", "Ship 30kg by Friday.") is None
+    assert checked("Close the $48k add-on", "amount: 48000") == "Close the $48k add-on"
+
+
+def test_a_comma_after_a_number_never_groups_it() -> None:
+    source = "Seats: 9, desks: 4."
+
+    assert checked("Pay $9 now", source) is None
+    assert checked("Close the $1,200 add-on", "It costs 1,200, billed yearly.") == (
+        "Close the $1,200 add-on"
+    )
+
+
+@pytest.mark.parametrize(
+    "date",
+    [
+        "noticed Friday, October 09, 2026",
+        "due 9 Oct 2026",
+        "due 2026-10-09",
+        "due Oct 9th, 2026",
+        "sent 10/09/2026",
+        "due 2026/10/09",
+    ],
+)
+def test_the_year_of_a_written_date_is_not_money(date: str) -> None:
+    assert checked("Renew at $2k", date) is None
+    assert checked("Renew at $2,026", date) is None
+    assert checked("Renew at $48k", f"{date}, amount: 48000") == "Renew at $48k"
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "issue 22222222-2222-4222-8222-222222222222 moved",
+        "issue 22222222-2222-4222-8222-22222222222A moved",
+        "issue ENG-2222 moved",
+        "SKU-2100 is back in stock",
+        "issue AB12-2222 moved",
+        "plan Q3-2026 is out",
+    ],
+)
+def test_an_issue_id_is_not_money(source: str) -> None:
+    assert unwritten_dollars("Renewal worth $2k is due", source) == ["$2k"]
+    assert checked("Renewal worth $2k is due", source) is None
+
+
+@pytest.mark.parametrize("source", ["see PR #4521", "Order #4500 shipped"])
+def test_a_number_after_a_hash_is_not_money(source: str) -> None:
+    assert unwritten_dollars("Renewal worth $4.5k is due", source) == ["$4.5k"]
+    assert checked("Renew at $4.5k", f"{source}, total $4,500") == "Renew at $4.5k"
+
+
+def test_a_range_and_a_plain_amount_still_vouch() -> None:
+    source = "Budget 30,000-40,000, amount: 48000"
+
+    assert unwritten_dollars("Between $30,000 and $40,000, or $48k", source) == []
+    assert checked("Budget $30k-$40k", "Budget $30k-$40k this year") == "Budget $30k-$40k"
+
+
+@pytest.mark.parametrize(
+    ("heading", "source"),
+    [
+        ("Close the $48k add-on", "amount 48000usd"),
+        ("Close the $48k add-on", "amount 48000USD"),
+        ("Pay $9 now", "amount 9usd"),
+        ("Pay $9 now", "amount 9 Dollars"),
+        ("Pay $1,299 now", "total $1,299.00"),
+    ],
+)
+def test_a_figure_named_in_dollars_vouches_in_any_case(heading: str, source: str) -> None:
+    assert checked(heading, source) == heading
+
+
+@pytest.mark.parametrize(
     "written",
     [
         "Email priya@acme.com about the pilot",
@@ -70,7 +170,6 @@ def test_what_cant_be_tidied_is_refused(written: object) -> None:
         "Reply to Priya to lock in the $30k pilot",
         "Renew Globex at $12.5k",
         "Renew Globex at $12,500",
-        # Rounded as written: 12.5k is about $13k.
         "Renew Globex at $13k",
     ],
 )
@@ -92,7 +191,6 @@ def test_a_dollar_figure_written_nowhere_refuses_the_heading(written: str) -> No
 
 
 def test_a_cards_numbers_never_vouch_for_a_dollar_figure() -> None:
-    # A $1,299.00 purchase keeps its amount in cents, its pay button's number and a balance.
     payload = {
         "amount": {"amount_minor": 129900, "display": "$1,299.00", "currency": "USD"},
         "pay_with": 42,

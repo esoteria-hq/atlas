@@ -1,5 +1,5 @@
 """A push runs what CI's pull request run would check of its change, the part that fits a push
-(ci_changes.push_plan), and stops when one fails."""
+(ci_jobs.push_plan), and stops when one fails."""
 
 import os
 import shutil
@@ -12,13 +12,12 @@ from check_changed import RUNS, Change, Check, holding, lock_path, plan, ready_d
 from tests.waits import HANG_GUARD
 
 REPO = Path(__file__).resolve().parents[2]
-# The pre-push hook and everything `scripts/check changed` runs, copied into each scratch repo.
 COPIED = (
     ".githooks/hk",
     ".githooks/pre-commit",
     ".githooks/pre-push",
     "hk.pkl",
-    "scripts/ci_changes.py",
+    "scripts/ci_jobs.py",
     "scripts/check",
     "scripts/check_changed.py",
     "scripts/check_changes.py",
@@ -29,6 +28,7 @@ COPIED = (
     "scripts/comment_width.py",
     "scripts/formal.py",
     "scripts/glossary_words.py",
+    "scripts/hand_rolled_waits.py",
     "scripts/scratch_links.py",
     "scripts/shard_parts.py",
     "scripts/prompt_sources.py",
@@ -58,8 +58,6 @@ def write(root: Path, rel: str, text: str) -> None:
 
 
 def scratch(tmp_path: Path) -> Path:
-    """A clone of a scratch remote whose main holds the checks, a module, an ADR and a test,
-    with its hooks switched on and a branch `change` checked out."""
     remote, work = tmp_path / "remote.git", tmp_path / "work"
     git(tmp_path, "init", "-q", "--bare", str(remote))
     git(tmp_path, "init", "-q", "-b", "main", str(work))
@@ -70,8 +68,6 @@ def scratch(tmp_path: Path) -> Path:
         shutil.copy2(REPO / rel, work / rel)
     write(work, "pyproject.toml", PYPROJECT)
     write(work, ".gitignore", "__pycache__/\n.pytest_cache/\n")
-    # The engine-wide task and clock checks name the real engine's files (their own tests cover
-    # them): stand-ins that pass, so these tests see what the push does with their answer.
     write(work, "scripts/check_background_tasks.py", "")
     write(work, "scripts/check_clock_reads.py", "")
     write(work, "atlas/__init__.py", "")
@@ -95,7 +91,6 @@ def scratch(tmp_path: Path) -> Path:
 
 
 def env() -> dict[str, str]:
-    """This checkout's environment for the scratch repo's `uv run`, which has no project."""
     return {**os.environ, "UV_PROJECT": str(REPO), "UV_NO_SYNC": "1"}
 
 
@@ -220,7 +215,6 @@ def test_a_folders_tests_keep_its_fixtures_whatever_order_their_files_are_named_
     git(work, "fetch", "-q", "origin")
     git(work, "switch", "-q", "change")
     git(work, "merge", "-q", "--ff-only", "main")
-    # The changed tests come first, then the folder's test that mentions what the change removed.
     write(work, "atlas/b.py", "def kept_helper() -> int:\n    return 1\n")
     write(work, "tests/sub/test_c.py", "def test_c(held: int) -> None:\n    assert held == 1\n")
     write(work, "tests/test_a.py", 'def test_two() -> None:\n    assert len("ab") == 2\n')
@@ -235,7 +229,7 @@ def test_a_folders_tests_keep_its_fixtures_whatever_order_their_files_are_named_
 
 def test_a_waiting_check_says_what_holds_the_lock_then_runs(tmp_path: Path) -> None:
     work = scratch(tmp_path)
-    write(work, "docs/notes.md", "A note.\n")
+    write(work, "tests/test_a.py", "def test_one() -> None:\n    assert 1 + 1 == 2\n")
     with holding(lock_path(work), "the other worktree's push"):
         check = subprocess.Popen(
             ["scripts/check", "changed"],
@@ -251,6 +245,30 @@ def test_a_waiting_check_says_what_holds_the_lock_then_runs(tmp_path: Path) -> N
         assert check.poll() is None
     rest, _ = check.communicate(timeout=HANG_GUARD)
     assert check.returncode == 0, first + rest
+
+
+def test_docs_checks_finish_while_another_worktree_holds_the_lock(tmp_path: Path) -> None:
+    work = scratch(tmp_path)
+    write(work, "docs/notes.md", "A note.\n")
+    with (
+        holding(lock_path(work), "the other worktree's push"),
+        subprocess.Popen(
+            ["scripts/check", "changed"],
+            cwd=work,
+            env=env(),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        ) as check,
+    ):
+        assert check.stdout is not None
+        first = check.stdout.readline()
+        if "waiting for" in first:
+            check.terminate()
+            pytest.fail(first)
+        out, _ = check.communicate(timeout=HANG_GUARD)
+        assert check.returncode == 0, out
+        assert "passed (change rules, docs)" in first + out
 
 
 def test_a_docs_only_change_runs_only_the_text_checks() -> None:
@@ -299,8 +317,6 @@ def test_a_desktop_change_runs_ci_s_desktop_checks_and_its_changed_tests() -> No
 
 
 def test_the_plan_runs_only_what_ci_would_run_for_the_change() -> None:
-    # A desktop file the engine's tests read runs the engine's tests in CI, so the push runs the
-    # engine test it touched; a desktop file nothing else reads doesn't.
     read = ["desktop/src/renderer/app/Home.tsx", "tests/api/test_a.py"]
     alone = ["desktop/src/renderer/lib/x.ts", "tests/api/test_a.py"]
     assert plan(read, TYPED)[Check.PYTHON_TESTS] == ["tests/api/test_a.py"]
@@ -309,7 +325,6 @@ def test_the_plan_runs_only_what_ci_would_run_for_the_change() -> None:
 
 
 def desktop_change(root: Path) -> Change:
-    """A changed desktop test in a checkout whose desktop packages are installed."""
     write(root, "desktop/tests/main/a.test.ts", "")
     write(root, "desktop/bun.lock", '{"lockfileVersion": 2, "packages": {}}')
     (root / "desktop" / "node_modules").mkdir()
@@ -319,7 +334,6 @@ def desktop_change(root: Path) -> Change:
 def test_the_desktop_checks_use_the_pinned_bun_when_none_is_on_path(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Where scripts/install-bun.mjs puts it; it says what it ran and the bun its scripts find.
     pinned = tmp_path / "home" / ".bun" / "bin" / "bun"
     write(tmp_path, "home/.bun/bin/bun", '#!/bin/sh\necho "ran $*; nested $(command -v bun)"\n')
     pinned.chmod(0o755)
@@ -338,7 +352,6 @@ def test_the_desktop_checks_use_the_pinned_bun_when_none_is_on_path(
 def test_the_desktop_checks_start_from_a_tree_installed_afresh_when_it_holds_a_dropped_package(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    # A checkout that installed Vitest before the lockfile dropped it: its lint saw the leftover.
     change = desktop_change(tmp_path / "repo")
     write(change.root, "desktop/node_modules/vitest/package.json", '{"name": "vitest"}')
     write(tmp_path, "bin/bun", '#!/bin/sh\necho "ran $*"\n')

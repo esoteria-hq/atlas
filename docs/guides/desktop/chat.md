@@ -70,7 +70,8 @@ Good answer and Bad answer (`reply.rate` through
 takes the rating off) and Ask it again; beside a reply's messages they show while the user points
 at or tabs into one: Copy for that message's words, and on the last message the
 thumbs and Ask it again (`AnswerKeys` with `beside`; a reply from before SendToUser keeps them
-under it). The user's own message has Edit, Copy and Send again. Old
+under it). Their room is kept beside Atlas's message from its first word, so the box doesn't
+change width when the reply ends. The user's own message has Edit, Copy and Send again. Old
 Atlas's pins, progress panel and cost quote are gone.
 
 - `src/shared/engine-client.ts` (`EngineClient`) speaks the engine's `/ws` JSON-RPC, typed by the
@@ -370,7 +371,7 @@ Atlas's pins, progress panel and cost quote are gone.
   calling a tool never counts, nor a Comeback's words it never sent), even while Atlas still works there; or, where the session's mark says it waits on the user, its question or
   card (`store/seen.ts`, kept on this computer, comparing the engine's own times). Only a chat whose
   mark says Atlas is stopped on the user (`needsYou`) also wears the pause bars and is named
-  "waits on you"; bold alone is something new (ESO-415). The list is read
+  "waits on you"; bold alone is something new. The list is read
   again on every message Atlas sends in the open chat (so one read before the user leaves counts as
   seen), whenever a session's mark changes, every 3 s while any mark says working (so a message
   in another chat shows within seconds), and whenever the engine names `chats` in `pages.changed`

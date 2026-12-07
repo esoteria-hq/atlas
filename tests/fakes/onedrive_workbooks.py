@@ -143,7 +143,6 @@ def _range(sheet: Worksheet, address: str) -> Json:
 
 
 def _bounds(address: str) -> tuple[int, int, int, int]:
-    """The range's first column, first row, last column and last row, from 1."""
     left, top, right, bottom = range_boundaries(address)
     return (left or 1, top or 1, right or left or 1, bottom or top or 1)
 

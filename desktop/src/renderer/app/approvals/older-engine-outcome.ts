@@ -1,11 +1,5 @@
-// What became of a card from an engine older than `ApprovalCard.outcome`, worked out from its
-// status, its flags and the engine's words the way this app did before the engine decided it.
-// The desktop and the server release separately and either may go first, a server can be rolled
-// back to the release before, and nothing holds a new app back from an older server
-// (docs/specs/2026-10-10-desktop-updates-and-releases.md, Independent server compatibility: the
-// floor is only on the desktop's version), so a card may come with no outcome. Remove this module,
-// and its reading of `problem`, once no server Atlas supports sends a card without one
-// (.scratch/card-kinds/issues/04-the-desktop-draws-the-outcome.md).
+// What became of a card from an engine older than `ApprovalCard.outcome`, worked out here.
+// A server may be older than the app (docs/specs/2026-10-10-desktop-updates-and-releases.md).
 import {
   type ApprovalCard,
   type CardOutcome,
@@ -21,7 +15,6 @@ import { afterItsYes, notThrough, underWay, wentThrough } from "../../../shared/
 import { kindsWhere } from "./kind-facts";
 import { ruleAfterSend } from "./rule-after-send";
 
-/** The card's fields its outcome is worked out from. */
 export type OlderCard = Pick<ApprovalCard, "kind" | "status" | "summary" | "yes_word"> &
   Partial<
     Pick<
@@ -44,8 +37,7 @@ export type OlderCard = Pick<ApprovalCard, "kind" | "status" | "summary" | "yes_
     mac_app?: Pick<MacAppUse, "app"> | null;
   };
 
-/** `card`'s outcome as the engine before `outcome` would have had it read. A rate limit is the
- * only reason it gives: the other reasons were only ever in the engine's words. */
+/** A rate limit is the only reason it gives; the others were only ever in the engine's words. */
 export function olderEngineOutcome(card: OlderCard): CardOutcome {
   const pressed = OWN_YES[card.kind] ?? card.yes_word;
   const yes = {
@@ -61,15 +53,10 @@ export function olderEngineOutcome(card: OlderCard): CardOutcome {
   };
 }
 
-/** The cards whose yes sends a message to someone: one that went names who it reached. */
 const SENDS = kindsWhere((facts) => facts.messagesSomeone);
 
-/** The cards holding one action Atlas wants to take, as the engine lists them. */
 const HELD: ReadonlySet<ApprovalCard["kind"]> = new Set(HELD_ACTIONS);
 
-/** The held actions a provider takes on, a launch, and their kind's own yes, which they read in
- * place of the Allow they show: the model hears the provider accepted them, so the user sees them
- * launch, as the engine now says (.scratch/card-kinds/issues/06-the-disagreements-decided.md). */
 const OWN_YES: Partial<Record<ApprovalCard["kind"], string>> = {
   "instantly.send": "Launch",
   "app.launch": "Launch",
@@ -98,7 +85,6 @@ function lineOf(card: OlderCard, yes: YesForms): Line {
         ? "Atlas is checking whether the last try went through before it tries again."
         : "Atlas is checking whether it went through.",
     );
-  // The engine's own words for what it is doing (a save to the mailbox's Drafts) never claim a send.
   if (status === "sending")
     return at("working", problem ? "Working…" : `${yes.under_way}…`, problem);
   if (status === "unknown")
@@ -120,8 +106,6 @@ function lineOf(card: OlderCard, yes: YesForms): Line {
   return closedLine(card);
 }
 
-/** What a held card's Always allow kept, as its settled line says it: an Auto Review card's rule,
- * else the account's action on Connectors. */
 function alwaysKept(card: OlderCard): string {
   if (card.kind === "auto_review.action") return "Added to your Allow rules";
   return "Set to Always allow in Connectors";
@@ -150,8 +134,6 @@ function wentLine(card: OlderCard, yes: YesForms): Line {
   return at("went", yes.went, null, afterItsYes(card.summary, card.yes_word));
 }
 
-/** A dismissed card: the user said no, Atlas withdrew it, or it was saved to Drafts, read from
- * the engine's words for it. */
 function closedLine(card: OlderCard): Line {
   const app = card.mac_app?.app;
   if (app && card.decided_by) return at("denied", "Not allowed", null, `Atlas won't use ${app}`);
@@ -169,17 +151,13 @@ function closedLine(card: OlderCard): Line {
   return at("withdrawn", "Withdrawn", null, problem || card.summary);
 }
 
-/** The older engine's words for a card nobody answered in time, and what its line says of them. */
 const EXPIRED: readonly (readonly [string, string])[] = [
   ["expired before anyone answered", "No answer in 30 minutes, so Atlas didn't do this"],
   ["went unanswered, so nothing ran", "No answer in 10 minutes, so nothing ran"],
 ];
 
-/** A settled line's detail: its parts that say something, " · " between them. */
 const said = (...parts: (string | null | undefined)[]): string | null =>
   parts.filter(Boolean).join(" · ") || null;
 
-/** A paid quote's work still going: no receipt yet, or the mailboxes it bought still getting
- * ready. */
 const quoteGoing = ({ receipt, mailboxes_ready: ready }: SalesQuote): boolean =>
   !receipt || (!!ready && ready.ready < ready.of);

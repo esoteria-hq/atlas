@@ -1,39 +1,22 @@
-"""What work Atlas starts on its own may reach of the user's Mac with the tools that reach the
-whole Mac at the user's request (`SearchComputerFiles`, `ListComputerFolder`, `Read` with a
-`machineId`):
-only the folders the user leaves on for Files, as Manage Files promises ("any file on this Mac
-when you ask, and on its own the folders you leave on"). A run the user asked for (their chat or
-Compose, a routine they saved, Atlas finishing either) reaches the whole Mac
-(docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md); any other run first asks
-the Mac whether the path is in Files' background reach (`files.scope`, the reach the Rolodex's
-readings use) and is refused what isn't, with nothing listed, searched or read. While no folder
-of Files is open to Atlas, such a run isn't offered those tools at all (`registry.off_the_line`).
-
-Such a run is given what it meant within that reach rather than a refusal, where the Mac says
-which of its folders are open (`OnTheLine.files_open`): a search with no folder searches each of
-them, and the home folder lists them. Live, an assessment and a Rolodex reading asked for both and
-were refused, then asked again folder by folder, and a refusal naming iCloud Drive while it was off
-sent one there (runs 2026-11-17-12-29-49-88020, 2026-11-17-13-11-00-69088)."""
+"""What work Atlas starts on its own may reach of the user's Mac with the tools that reach the whole
+Mac (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md)."""
 
 from dataclasses import dataclass
 
 from atlas import files_computer
 from atlas.devices import local_folders
-from atlas.devices.devices import ENGINE_DEVICE_ID, Devices
+from atlas.devices.devices import ENGINE_DEVICE_ID
 from atlas.tools.on_the_mac import ask_mac
 from atlas.tools.registry import ToolContext, tool_error
 
 _CONNECTOR = "mac_files"
 _WITHIN_S = 30
-# Each folder of Files as the Mac names it (`FilesFolder`), from the user's home folder, in the
-# order Manage Files lists them.
 _FOLDERS = {
     "desktop": "~/Desktop",
     "documents": "~/Documents",
     "downloads": "~/Downloads",
     "icloud_drive": "~/Library/Mobile Documents/com~apple~CloudDocs",
 }
-# The folders own work may reach, when the Mac doesn't say which are open.
 _AS_SWITCHED_ON = "Desktop, Documents, Downloads and iCloud Drive, as each is switched on"
 _OWN_REACH = (
     "Not read: {path} isn't in the folders the user leaves on for Files. Work Atlas starts on its"
@@ -72,14 +55,13 @@ def open_folders(context: ToolContext, device_id: str | None) -> OpenFolders | N
     used last with a folder open; None when the run reaches no Devices, no such Mac is on the line
     or its Atlas doesn't say which are open."""
     devices = context.devices
-    if not isinstance(devices, Devices):
+    if devices is None:
         return None
     named = devices.called(device_id, _CONNECTOR) if device_id is not None else None
     device_id = named.device_id if named is not None else device_id
     mac = next((d for d in devices.files_open() if device_id in (None, d.device_id)), None)
     if mac is None or mac.files_open is None:
         return None
-    # The engine's own Device's folders are where its computer keeps them, OneDrive's included.
     own = mac.device_id == ENGINE_DEVICE_ID
     return OpenFolders(
         mac.device_id,
@@ -96,7 +78,6 @@ def _refused(context: ToolContext, path: str, device_id: str | None) -> str:
     folders = _AS_SWITCHED_ON if reach is None else _and(reach.folders)
     refused = _OWN_REACH.format(path=path, folders=folders)
     if not files_computer.on_a_mac():
-        # Off a Mac chat too reaches only the folders Files reads.
         refused = refused.replace("; the rest of the Mac only when the user asks.", ".")
     return tool_error(refused)
 
@@ -160,16 +141,11 @@ def home_folders(context: ToolContext, path: str, device_id: str | None) -> Open
 
 
 def _a_folder(context: ToolContext, path: str, device_id: str | None) -> bool:
-    """Whether `path` is the home folder or a folder of Files open on the Mac, which a read of a
-    file would only be refused as out of reach (live, run 2026-11-17-13-33-31-16239)."""
     reach = open_folders(context, device_id)
     return path.rstrip("/") in ("~", *(reach.folders if reach else ()))
 
 
 def _in_a_folder_named_as_it_is(context: ToolContext, path: str, device_id: str | None) -> bool:
-    """Whether `path` is in an open folder of Files that its Device names as it is, not from `~`:
-    the documents the engine's own Device reads where Docker mounts them (`/documents`). A Mac
-    names every folder from `~`."""
     reach = open_folders(context, device_id)
     return reach is not None and any(
         not folder.startswith("~") and _within(path, folder) for folder in reach.folders

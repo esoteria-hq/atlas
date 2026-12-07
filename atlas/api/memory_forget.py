@@ -1,21 +1,6 @@
-"""Forget on What Atlas knows over /ws (memory.forget, memory.markers, memory.remove_marker;
-.scratch/atlas-memory/spec.md, Remove and Forget;
-docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md).
+"""Forget on What Atlas knows over /ws (memory.forget, memory.markers, memory.remove_marker).
 
-Forget finds every wording the line had in the memory log, before and after the forgotten one,
-and keeps one "don't relearn" marker for all their topics first, so every writer that checks
-markers refuses each of them from then on. It then takes the words, every wording and every line
-on their topics out of the memory stores (`atlas.memory.forget`), the Rolodex's pages and their
-History (`rolodex_forget.forget`), its notes and the Glances that hold them
-(`glances.forget_holding`), the suggestions shown and picked that name them with every kept
-starter and page suggestion (`suggestion_events.forget_holding`), and out of what sessions were
-shown of memory: their Task notes' copies of it and their frozen prompts, built again
-(`conversation_notes.forget_shown`; the chats' own messages stay). It then reads every store
-again and names those still holding them: the page says "forgotten" only when it names none.
-Running it again, from any of the line's wordings, ends the same, with the one marker, and takes
-every topic that marker kept, so a Forget a store stopped halfway is finished by the next one,
-though the memory log no longer names the line's other wordings.
-"""
+See docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md."""
 
 from __future__ import annotations
 
@@ -48,14 +33,13 @@ from atlas.store import (
     suggestion_events,
 )
 from atlas.store.rolodex_forgotten import Marker, whole_words
-from atlas.store.rolodex_pages import Refused
+from atlas.store.rolodex_pages import Refused, edit_day
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
 logger = logging.getLogger(__name__)
 
-# The Rolodex's commit, which names no forgotten words.
 _WHY = "a line the user forgot on What Atlas knows"
 
 
@@ -70,11 +54,17 @@ async def forget(connection: RpcConnection, params: MemoryForgetParams) -> Memor
     forgetting = forgetting.with_topics(marker.topics)
     patterns = [topic.line_pattern() for topic in forgetting.topics]
     try:
-        memory_forget.purge(forgetting)
+        memory_forget.purge(forgetting, now=now)
     except (OSError, RuntimeError) as error:
         logger.warning("Forget: a memory store couldn't be rewritten: %s", error)
     try:
-        rolodex_forget.forget(lines=forgetting.wordings, pages=[], why=_WHY, patterns=patterns)
+        rolodex_forget.forget(
+            lines=forgetting.wordings,
+            pages=[],
+            why=_WHY,
+            today=edit_day(now),
+            patterns=patterns,
+        )
     except (Refused, OSError) as error:
         logger.warning("Forget: the Rolodex couldn't be rewritten: %s", error)
     rolodex_notes.forget_holding(database, forgetting.holds)
@@ -88,8 +78,6 @@ async def forget(connection: RpcConnection, params: MemoryForgetParams) -> Memor
 
 
 def _still_in(connection: RpcConnection, forgetting: Forgetting) -> list[ForgetStore]:
-    """Every store that still holds the words, read again now, but the sessions' prompts, which
-    `forget_shown` answers for as it builds them again."""
     held: list[ForgetStore] = [*memory_forget.still_holding(forgetting)]
     named = _named_by(forgetting)
     if any(named(text) for _, text in rolodex_forget.exported_files()):
@@ -116,8 +104,6 @@ async def remove_marker(
 
 
 def _named_by(forgetting: Forgetting) -> Callable[[str], bool]:
-    """Whether a text names a forgotten topic or one of the line's wordings, by whole words, as
-    the Rolodex is read for them."""
     patterns = [
         *(topic.line_pattern() for topic in forgetting.topics),
         *map(whole_words, forgetting.wordings),
@@ -126,7 +112,6 @@ def _named_by(forgetting: Forgetting) -> Callable[[str], bool]:
 
 
 def _stems(forgetting: Forgetting) -> list[str]:
-    """The starts of every forgotten topic's words, which a Glance must hold to be read."""
     return list(dict.fromkeys(stem for topic in forgetting.topics for stem in topic.stems))
 
 

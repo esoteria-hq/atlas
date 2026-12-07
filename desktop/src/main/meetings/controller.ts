@@ -1,7 +1,5 @@
-// Recording consent, calendar reminders and in-call offers share one decision and one active take.
-// The capsule closes once the rep answers; a live take shows in the menu bar (`tray.ts`), the
-// capsule comes back every two hours to ask whether the meeting goes on, and the rep hears of
-// every way a take ends (old Atlas meeting-detector.ts, menubar.ts, long-take-watch.ts).
+// Recording consent, calendar reminders and in-call offers share one decision and one active take
+// (old Atlas meeting-detector.ts, menubar.ts, long-take-watch.ts).
 import type { Meeting, MeetingCaptureState } from "../../contract/generated";
 import type { CapsuleView, CueKind, OfferedMeeting } from "../../preload/bridge";
 import { nameOfAddress } from "../../shared/address-name";
@@ -13,7 +11,6 @@ import { callApp, callTitle } from "./detection-apps";
 export interface MeetingTake {
   stop(reason?: "schedule" | "quit" | "external"): Promise<"saved" | "interrupted" | "forced">;
   ended: Promise<void>;
-  /** What the recorder warns of while it records. */
   onWarning?(listener: (warning: CaptureWarning) => void): void;
 }
 export interface MeetingPorts {
@@ -32,9 +29,8 @@ export interface MeetingPorts {
   capture(meeting: Meeting | null): Promise<MeetingTake>;
   decided(key: string): boolean;
   decide(key: string, until: number): void;
-  /** The rep's own calendar addresses, left out of who an offer says is on a meeting. */
+  /** The user's own calendar addresses, left out of who an offer says is on a meeting. */
   repAddresses(): readonly string[];
-  /** Opens the main window on this meeting's brief. */
   openBrief(meetingId: string): void;
 }
 export interface CallEvidence {
@@ -48,20 +44,14 @@ interface Offer {
   expires: number;
   scheduled: boolean;
 }
-/** Every two hours of a take the rep is asked whether the meeting goes on (old Atlas's long-take
- * watch, its ADR-732: a recording is bounded by a question, not a timer). */
 const CHECK_IN_MS = 2 * 60 * 60_000;
-/** An unanswered check-in stops the recording after this long: silence is an answer. */
 const ANSWER_MS = 60_000;
-/** An unanswered offer settles as Not now after this long. */
 const OFFER_MS = 60_000;
 const TRANSCRIPT = "The transcript will appear on the meeting.";
 const STOPPED = `Stopped recording. ${TRANSCRIPT}`;
 const MEETING_ENDED = `Your meeting ended, so Atlas stopped recording. ${TRANSCRIPT}`;
 const NOT_SAVED = "This recording couldn't be saved: the recorder caught no audio.";
 
-/** What the rep hears of a take's trouble: the capsule's line (Atlas shows no system
- * notifications: the user, 2026-10-26). */
 interface Told {
   line: string;
 }
@@ -81,7 +71,6 @@ const TOLD = {
   stoppedEmpty: { line: "Your recording stopped before it could save anything." },
 } satisfies Record<string, Told>;
 
-/** A recording of `title` that couldn't be kept. */
 const lost = (title: string): Told => ({
   line: `Your recording of "${title}" couldn't be saved: the recorder caught no audio. Write down what mattered while it's fresh.`,
 });
@@ -117,18 +106,11 @@ export class MeetingController {
   private takeCall: string | null = null;
   private quietAt: number | null = null;
   private startedAt = 0;
-  /** When the next "Still in the meeting?" is asked. */
   private askAt = Infinity;
-  /** When an unanswered check-in stops the take; Infinity while none is asked. */
   private answerBy = Infinity;
-  /** The take stopped because its check-in went unanswered. */
   private unanswered = false;
-  /** The recorder ended the take itself, not the rep or Atlas. */
   private unexpected = false;
-  /** Meetings whose two-minute reminder ran out unanswered: asked once more as they start (live
-   * 2026-10-20 a rep away for that minute got no second chance, live-test-fixes 25). */
   private askAgain = new Map<string, Meeting>();
-  /** Meetings asked again already: their second reminder running out is Not now. */
   private askedAgain = new Set<string>();
   private readonly listeners = new Set<() => void>();
   constructor(private readonly ports: MeetingPorts) {}
@@ -169,7 +151,6 @@ export class MeetingController {
         !m.declined &&
         Date.parse(m.end) > now &&
         (!room || roomKey(m.join_url) === room) &&
-        // A reminder that ran out waits for the meeting's start (`dueAgain`).
         (!!detected || !this.askAgain.has(`event:${m.id}`)),
     );
     const matching = room
@@ -210,8 +191,6 @@ export class MeetingController {
     });
   }
 
-  /** An offer nobody answered: a scheduled meeting's first reminder is asked once more at its
-   * start; any other is Not now. */
   private lapse(): void {
     const offer = this.offer;
     if (!offer?.scheduled || !offer.meeting || this.askedAgain.has(offer.key))
@@ -220,7 +199,6 @@ export class MeetingController {
     this.withdraw();
   }
 
-  /** A meeting asked again now: still on the calendar, and started at most five minutes ago. */
   private dueAgain(meetings: readonly Meeting[], now: number): Meeting | null {
     for (const [key, asked] of this.askAgain) {
       const meeting = meetings.find((m) => m.id === asked.id && !m.declined);
@@ -310,8 +288,6 @@ export class MeetingController {
       void take.ended.then(ended, ended);
     } catch (error) {
       const problem = error instanceof Error ? error.message : "Atlas couldn't start recording.";
-      // However it was started (the Calendar, the tray, an offer), a blocked microphone opens the
-      // page that allows it; the Record key offers it again.
       const needsMic = error instanceof MicrophoneBlocked;
       this.update({ state: "idle", problem, needs_mic: needsMic });
       if (needsMic) this.ports.micSettings();
@@ -323,7 +299,7 @@ export class MeetingController {
     }
   }
 
-  /** Keep recording: the rep's answer to "Still in the meeting?", asked again in two hours. */
+  /** Keep recording: the user's answer to "Still in the meeting?", asked again in two hours. */
   keep(): void {
     if (this.state.state !== "recording" || this.answerBy === Infinity) return;
     this.answerBy = Infinity;
@@ -374,7 +350,6 @@ export class MeetingController {
     return this.ending;
   }
 
-  /** What the recorder warned of, told to the rep: their side unheard, or the call gone quiet. */
   private warned(warning: CaptureWarning): void {
     if (warning === "stop_forced") {
       if (this.state.state === "saving") this.tell(TOLD.forcing);
@@ -388,7 +363,6 @@ export class MeetingController {
     this.say(told.line);
   }
 
-  /** A notice, when the capsule is free to show one. */
   private say(text: string): void {
     if (this.ports.idle()) this.ports.show({ kind: "notice", text });
   }
@@ -446,7 +420,6 @@ export class MeetingController {
     if (this.state.state !== "recording") return;
     if (now >= this.endAt) void this.stop("schedule");
     else if (this.answerBy !== Infinity && !this.ports.idle()) {
-      // The check-in waits under something the rep is doing: its minute starts once it shows.
       this.answerBy = now + ANSWER_MS;
       this.ports.rest(this.checkIn());
     } else if (now >= this.answerBy) {
@@ -455,7 +428,6 @@ export class MeetingController {
     } else if (now >= this.askAt) {
       this.askAt = Infinity;
       this.answerBy = now + ANSWER_MS;
-      // Resting, it comes back after anything shown over it until the rep answers.
       this.ports.rest(this.checkIn());
     }
   }

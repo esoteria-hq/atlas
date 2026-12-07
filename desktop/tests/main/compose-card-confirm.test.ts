@@ -1,11 +1,8 @@
-// A drafted card's confirm in the capsule: the engine's spoken confirm asked about first (N6),
-// a confirm pending when the card changes, and the send key following the card's recipient (F3).
+// A drafted card's confirm in the capsule.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { draftedCard } from "./compose-harness";
 import { settle, say, drafted, shownCard } from "./compose-card-press";
 
-// N6's confirm screen stays for a card the press drafted (RN4, merge B2): with the engine's spoken
-// confirm on it, a spoken yes is asked about first, and only "yes" sends.
 describe("a drafted card carrying the engine's spoken confirm", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
@@ -45,8 +42,6 @@ describe("a drafted card carrying the engine's spoken confirm", () => {
   });
 });
 
-// F2 (SAFETY-READ-B1, steward checkpoint 33): a card that changes while its spoken yes is being
-// confirmed drops the question and its clock; a "yes" then sends nothing.
 describe("a confirm pending when the card changes", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
@@ -103,7 +98,6 @@ describe("a confirm pending when the card changes", () => {
     approve();
     await say(compose, "send it");
 
-    // Its state moved on (the money research, say), its words and what it does did not.
     compose.engine.send("approval.update", {
       card: { ...confirmable, state_revision: 2 } as ReturnType<typeof draftedCard>,
     });
@@ -118,8 +112,6 @@ describe("a confirm pending when the card changes", () => {
   });
 });
 
-// F3 (SAFETY-READ-B1): the pill's send key names who it reaches as the card now reads; a card
-// changed to reach someone else, its summary the same, re-reads the key.
 it("the send key follows the card's recipient when the engine changes it", async () => {
   vi.useFakeTimers();
   try {

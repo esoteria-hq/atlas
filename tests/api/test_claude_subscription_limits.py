@@ -1,8 +1,4 @@
-"""Work on the user's Claude subscription when their plan reaches its usage limit: work nobody is
-waiting on (a routine's run, a Wake-up, a Comeback, a Subagent) waits for the plan to reset, as
-work waits out a busy model, and carries on by itself once it has, each step done once; the
-user's own chat turn still ends saying the plan is at its limit, and Auto Review at the limit
-still fails safe into its card
+"""Work on the user's Claude subscription when their plan reaches its usage limit
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md)."""
 
 import time
@@ -20,13 +16,14 @@ from atlas.harness.claude_turns import AT_ITS_LIMIT
 from atlas.store import tasks
 from atlas.store.db import connect
 from tests.api.comeback_chats import chat_with_item, ended, turn_of
+from tests.api.loop_passes import engine_passes
 from tests.api.rpc import Rpc
 from tests.fakes import fake_claude as claude_code
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_claude import FakeClaude, Session, Step, Use, claude_program, reviewing
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.store.work_origins import woken
-from tests.waits import HANG_GUARD, quiet_for
+from tests.waits import HANG_GUARD
 
 type Json = dict[str, Any]
 
@@ -91,7 +88,7 @@ def _routine(rpc: Rpc) -> str:
 
 
 def test_a_routines_run_at_the_plans_limit_waits_for_the_reset_then_finishes_by_itself(
-    rpc: Rpc, fake_claude: FakeClaude, clock: MovableClock
+    rpc: Rpc, fake_claude: FakeClaude, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
     routine = _routine(rpc)
     resets = clock.now + timedelta(minutes=40)
@@ -106,16 +103,17 @@ def test_a_routines_run_at_the_plans_limit_waits_for_the_reset_then_finishes_by_
     waiting = _until(rpc, task_id, "waiting", "failed", "completed")
     assert (waiting["status"], waiting["wait_reason"]) == ("waiting", "plan-limit")
     assert len(fake_claude.sessions) == 1
-    # Not before the plan resets: no Claude session is started only to meet the limit again.
     clock.now = resets - timedelta(minutes=1)
-    assert quiet_for(1, lambda: len(fake_claude.sessions) > 1)
+    engine_passes(fake_openai)
+    still = _task(rpc, task_id)
+    assert (still["status"], still["wait_reason"]) == ("waiting", "plan-limit")
+    assert len(fake_claude.sessions) == 1
     fake_claude.plan_resets()
     clock.now = resets + timedelta(minutes=2)
 
     done = _until(rpc, task_id, "completed", "failed")
     assert done["status"] == "completed"
     assert len(fake_claude.sessions) == 2
-    # What Claude Code said at the limit is its own, never kept as Atlas's words.
     assert claude_code.AT_ITS_LIMIT not in fake_claude.sessions[1].prompt
     [check] = rpc.call("routine.list")["routines"][0]["checks"]
     assert (check["task_id"], check["outcome"]) == (task_id, "quiet")
@@ -129,7 +127,6 @@ def test_a_wake_up_at_the_plans_limit_waits_for_the_reset_then_finishes_by_itsel
     fake_claude.at_its_limit(resets.timestamp())
     fake_claude.turn(Step("Nothing about Acme's deal needs the user."))
     with closing(connect()) as database:
-        # A Wake-up on a change in the user's apps, given to the engine to run as admission does.
         wake_up = woken(database)
         tasks.requeue(database, wake_up, now=clock.now.timestamp())
 
@@ -151,7 +148,6 @@ def test_a_comeback_at_the_plans_limit_waits_for_the_reset_in_its_chat(
 ) -> None:
     config.save_rep_timezone("UTC")
     due, resets = clock.now + timedelta(hours=1), clock.now + timedelta(hours=2)
-    # The chat that opened the Open item ran on a key; the user then chose their Claude plan.
     _, item = chat_with_item(fake_openai, rpc, due.timestamp())
     monkeypatch.setenv("PATH", f"{claude_program(tmp_path / 'bin').parent}:/usr/bin:/bin")
     config.save_line("model", "claude-subscription")
@@ -204,7 +200,6 @@ def test_a_subagent_at_the_plans_limit_waits_and_its_parent_hears_its_report_aft
     ]
     assert _task(rpc, helper["id"])["status"] == "completed"
     assert _task(rpc, helper["parent_id"])["status"] == "completed"
-    # The parent's turn ran once before the limit and once on the report: nothing twice.
     assert [s for s in fake_claude.sessions if not _child(s)][-1].prompt.count(REPORT) == 1
 
 

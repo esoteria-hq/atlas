@@ -1,8 +1,5 @@
-"""QuickBooks' changes on Finance cards, each proposed showing the record as QuickBooks reads it now
-and made once on Approve after reading it again: a customer made, an invoice made with its item
-lines, an invoice emailed. A record changed in QuickBooks since the card was made (its SyncToken
-moved on) stops the card. Every POST carries a `requestid` made from the card's id, so a request
-Atlas sends again (QuickBooks busy) is done once."""
+"""QuickBooks' changes on Finance cards, each proposed showing the record as QuickBooks reads it
+now and made once on Approve after reading it again."""
 
 from typing import Any
 
@@ -56,7 +53,6 @@ LINES: list[Json] = [
 
 @pytest.fixture(autouse=True)
 def esoteria(rpc: Rpc, browser: TestClient, fake_quickbooks: FakeQuickBooks) -> FakeQuickBooks:
-    """Esoteria's QuickBooks, connected by its admin, billing Acme."""
     switch_finance(quickbooks=True)
     fake_quickbooks.add_company(ESOTERIA)
     fake_quickbooks.add_user(MAYA, admin_of=ESOTERIA.realm)
@@ -70,7 +66,6 @@ def esoteria(rpc: Rpc, browser: TestClient, fake_quickbooks: FakeQuickBooks) -> 
 
 
 def propose(fake_openai: FakeOpenAI, rpc: Rpc, action: str, arguments: Json) -> Json:
-    """A chat run in which the model proposes one QuickBooks change: its card."""
     fake_openai.reply(
         ToolCall(
             "ProposeFinanceChange",

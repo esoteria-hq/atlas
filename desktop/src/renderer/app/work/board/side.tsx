@@ -5,15 +5,16 @@ import type { ReactNode } from "react";
 import type { Connector } from "../../../api/connectors";
 import type { Meeting } from "../../../api/meetings";
 import { usePeople } from "../../../api/people";
-import type { Routine } from "../../../api/routines";
+import { type Routine, useRoutinesZone } from "../../../api/routines";
 import { Icon } from "../../../components/icon";
 import { SectionLabel } from "../../../components/page";
 import { clockOf } from "../../../lib/time";
+import { lower } from "../../../lib/words";
 import { useNavigator } from "../../../store/nav";
 import { meetingName, startOf, useMe } from "../../calendar";
 import { statusOf } from "../../connectors";
 import { HomeRow, HomeRows, HomeSection } from "../../home";
-import { nextWhen } from "../../routines";
+import { howOften, nextWhen } from "../../routines";
 import { CONNECT } from "../work-words";
 import { AppMark } from "./AppMark";
 import type { AreaChat, RunProgress } from "./board-data";
@@ -29,7 +30,7 @@ export function UnderWay({
   progress,
 }: {
   running: readonly AreaChat[];
-  /** How far each chat has got, when its task says (A-R34). */
+  /** How far each chat has got, when its task says. */
   progress?: ReadonlyMap<string, RunProgress> | undefined;
 }) {
   const navigator = useNavigator();
@@ -79,10 +80,10 @@ function SideCard({
   );
 }
 
-/** Today's meetings (Operations' `Today`; on Sales, those with a prospect or client, A-R25): in
+/** Today's meetings (Operations' `Today`; on Sales, those with a prospect or client): in
  * time order, each its time, its name and who is on it; the brief opens once it is a document,
  * else the meeting. The next one carries the Calendar's `Join` while it is under way or within 15
- * minutes (A-R57). `All N` goes to the Calendar. */
+ * minutes. `All N` goes to the Calendar. */
 export function TodaySide({ meetings, now }: { meetings: readonly Meeting[]; now: number }) {
   const navigator = useNavigator();
   const people = usePeople(meetings.flatMap((m) => m.attendees)).data?.people ?? [];
@@ -96,7 +97,7 @@ export function TodaySide({ meetings, now }: { meetings: readonly Meeting[]; now
       all={() => navigator.go("calendar")}
     >
       {meetings.map((meeting, i) => {
-        // As the Calendar prints a time, with am or pm (E-5).
+        // As the Calendar prints a time, with am or pm.
         const time = clockOf(startOf(meeting));
         const name = meetingName(meeting);
         const who = guestWords(meeting, people, me);
@@ -189,10 +190,12 @@ export function AppsSide({
   );
 }
 
-/** The routines added from this area (A-R29): each its name, the cadence and when it runs next in
- * the Routines page's words; each opens the Routines page on it, `All N` the page. */
+/** The routines added from this area: each its name, when it runs next and the cadence in
+ * the Routines page's words, the next run first so the narrow column cuts the cadence instead;
+ * each opens the Routines page on it, `All N` the page. */
 export function RoutinesSide({ routines, now }: { routines: readonly Routine[]; now: number }) {
   const navigator = useNavigator();
+  const zone = useRoutinesZone();
   if (routines.length === 0) return null;
   return (
     <SideCard
@@ -202,14 +205,16 @@ export function RoutinesSide({ routines, now }: { routines: readonly Routine[]; 
       all={() => navigator.go("routines")}
     >
       {routines.map((routine) => {
-        const next = routine.next ? nextWhen(routine.next, new Date(now)) : "";
-        const nextSaid = next ? ROUTINE.next(next) : null;
+        const next = routine.next ? nextWhen(routine.next, new Date(now), zone) : "";
+        const line = next
+          ? `${ROUTINE.next(next)} · ${lower(howOften(routine))}`
+          : howOften(routine);
         return (
           <HomeRow
             key={routine.id}
             icon="repeat"
             title={routine.name}
-            line={[routine.cadence, nextSaid].filter(Boolean).join(" · ")}
+            line={line}
             label={routine.name}
             onOpen={() => navigator.go("routines", { id: routine.id })}
           />

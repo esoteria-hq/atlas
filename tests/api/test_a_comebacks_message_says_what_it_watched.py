@@ -1,7 +1,5 @@
-"""A reply a Comeback started says, in the chat's history, what Atlas came back for: the Open item
-whose due check it was, by id and in its words, and when Atlas looks at it next, while the item is
-still followed and that check is ahead and no later Comeback of it shows; an ordinary reply says
-none of it (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
+"""A reply a Comeback started says, in the chat's history, what Atlas came back for
+(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 import sqlite3
 from typing import Any
@@ -94,8 +92,6 @@ def test_a_comeback_that_closed_its_item_carries_no_next_check(
 def test_a_comeback_going_now_says_so_in_the_chats_snapshot(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """A chat opened while its Comeback runs shows that run as a reply of its own, under the id
-    its hidden wake gives it in the history, not as more of the reply before it."""
     config.save_rep_timezone("UTC")
     session, item = chat_with_item(fake_openai, rpc, at(9).timestamp())
     asked = rpc.call("session.resume", {"session_id": session})
@@ -126,7 +122,6 @@ def test_a_comeback_going_now_says_so_in_the_chats_snapshot(
 def test_only_the_items_newest_comeback_carries_its_next_check(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """The earlier Comeback's next look has come and gone: the next one showed it."""
     config.save_rep_timezone("UTC")
     session, item = chat_with_item(fake_openai, rpc, at(9).timestamp())
     fake_openai.reply(_check_again(item, 15), when=is_comeback)
@@ -151,8 +146,6 @@ def test_only_the_items_newest_comeback_carries_its_next_check(
 def test_a_silent_comebacks_next_check_shows_on_the_comeback_the_user_saw(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """A silent Comeback shows nothing in the chat, so the later check it set is said under the
-    Comeback before it, the newest the user saw."""
     config.save_rep_timezone("UTC")
     session, item = chat_with_item(fake_openai, rpc, at(9).timestamp())
     fake_openai.reply(_check_again(item, 15), when=is_comeback)
@@ -185,9 +178,6 @@ def _comebacks_on(page: dict[str, Any]) -> list[dict[str, Any]]:
 def _silent_past_a_page(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> tuple[str, str, int]:
-    """A chat whose Comeback spoke, then two turns of the user's (a page of `_page`), then a
-    silent Comeback that set the item's next check to 18:00: the chat, the item, and the reply
-    the Comeback that spoke started."""
     config.save_rep_timezone("UTC")
     session, item = chat_with_item(fake_openai, rpc, at(9).timestamp())
     fake_openai.reply(_check_again(item, 15), when=is_comeback)
@@ -210,9 +200,6 @@ def _silent_past_a_page(
 def test_a_silent_comebacks_next_check_shows_on_the_shown_comeback_an_older_page_holds(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """In a chat long enough to read a page at a time, the later check a silent Comeback set is
-    said under the newest Comeback the user saw even when that one is on an older page, and only
-    on the page that holds it."""
     session, item, shown = _silent_past_a_page(rpc, fake_openai, clock)
 
     newest = _page(rpc, session, None)
@@ -227,9 +214,6 @@ def test_a_silent_comebacks_next_check_shows_on_the_shown_comeback_an_older_page
 def test_every_page_says_each_items_next_look_wherever_it_shows(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """A chat window keeps the earlier pages it read and reads only the newest again when a
-    Comeback ends: every page says each item's Next look, the reply it shows under and when,
-    though another page holds that reply, so the window moves it on the replies it keeps."""
     session, _, shown = _silent_past_a_page(rpc, fake_openai, clock)
 
     newest = _page(rpc, session, None)
@@ -240,8 +224,6 @@ def test_every_page_says_each_items_next_look_wherever_it_shows(
 
 
 def _next_looks_shown(rpc: Rpc, session: str) -> list[tuple[int, float]]:
-    """Each reply a window that opens the chat now says Next look under, and when: the run going
-    by its snapshot, every other reply by the newest page's `next_looks`, as the app takes them."""
     going = rpc.call("session.resume", {"session_id": session})["inflight"]["comeback"]
     page = rpc.call("session.history", {"session_id": session, "turns": 20})
     said = [
@@ -257,9 +239,6 @@ def _next_looks_shown(rpc: Rpc, session: str) -> list[tuple[int, float]]:
 def test_a_comeback_at_work_says_its_next_look_once_it_shows_something(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """A chat opened, or read again, while a Comeback works says the next check it set once:
-    under the Comeback before it while this one has shown the user nothing, under this one once
-    it has, as a silent one leaves it on the one before."""
     config.save_rep_timezone("UTC")
     session, item = chat_with_item(fake_openai, rpc, at(9).timestamp())
     fake_openai.reply(_check_again(item, 15), when=is_comeback)
@@ -299,10 +278,6 @@ def _kept_in_place(_database: sqlite3.Connection, task: tasks.Task) -> tasks.Tas
 def test_a_comebacks_words_after_the_users_turn_leave_its_check_on_the_one_before(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A Comeback whose wake keeps its place before the user's message that went first (one that
-    had begun, which the engine never moves; here no wake moves) says its words after the reply
-    to the user, and the history shows them in that reply and leaves the Comeback's own reply
-    out: the later check it set is said under the Comeback before it, which the chat shows."""
     monkeypatch.setattr(task_openings, "moved_after_overtaking", _kept_in_place)
     config.save_rep_timezone("UTC")
     session, item = chat_with_item(fake_openai, rpc, at(9).timestamp())
@@ -339,8 +314,6 @@ def test_a_comebacks_words_after_the_users_turn_leave_its_check_on_the_one_befor
 def test_each_item_says_its_next_check_under_its_own_comeback(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """Two items followed in one chat: each one's next check is said under its own newest
-    Comeback the user saw, and a silent later Comeback of one moves nothing of the other's."""
     config.save_rep_timezone("UTC")
     session, hotel = chat_with_item(fake_openai, rpc, at(9).timestamp())
     added = {

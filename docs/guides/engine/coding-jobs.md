@@ -126,9 +126,9 @@ stored word for a computer of the user's, and `coding_agent_kinds.TAKES_CODING_J
 platforms). A launch naming no computer goes to the one with Commands on the user used last of
 those that take a job (`computer_commands.chosen_computer`'s `preferring`), before a Windows PC
 used later; the gate and the card's hold pick it the same way. What the model reads names that
-computer: `files_computer.coding_said` swaps "Mac" for "Linux computer" (or "Mac or Linux
-computer") in words written of a Mac, by the platforms whose app has Commands on
-(`coding_computer`), the job's own platform in its brief; on a Mac it reads as before. The job
+computer: words written of a job's computer fill their `{computer}` with
+`files_computer.coding_computer`, "Linux computer" (or "Mac or Linux computer") by the platforms
+whose app has Commands on, the job's own platform in its brief; on a Mac it reads "Mac". The job
 card carries `computer` ("Mac" or "computer") for its "On your …". It is asked
 over the device line through Commands (`coding.start`, `.reply`, `.stop`, `.dump`), it runs in
 `~/Atlas/coding-jobs/<job id>` with the user's own GitHub sign-in, so the server pushes nothing,
@@ -186,8 +186,10 @@ card the project's name alone. The approval card has a Folder line. The desktop 
 and makes the side copy (`desktop/src/main/coding-jobs/side-copy.ts`), its box writes all of the
 project's git folder but its settings, hooks, `info/`, submodules' git folders, alternates, each
 worktree's pointer files and lock, the folders above those, the user's checkout's `HEAD` and
-`index` and other worktrees' (`box.ts`, `projectGitRules`), so any git command works there; the
-end's `not_pushed` says where the branch is when nothing opened a pull request, and
+`index` and other worktrees', each checked-out branch's ref and the folders above it, and
+`packed-refs` (`box.ts`, `projectGitRules`), so git works there as anywhere but rewriting
+`packed-refs` (deleting a packed branch or tag, `git pack-refs`, packing refs in `git gc`), as in
+a Linux box; the end's `not_pushed` says where the branch is when nothing opened a pull request, and
 `pushed_users_commits` how many of the user's own commits the branch's first push took to the
 origin, which the end's notice tells the model (`harness/coding_job_news.py`) and `get` shows
 (`tools/coding_job_views.py`). `CodingAgent` delete of a Mac job (`coding_job_asks.delete`)

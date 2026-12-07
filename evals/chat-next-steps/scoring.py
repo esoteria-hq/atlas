@@ -7,8 +7,6 @@ from typing import Any
 from evals.engine import Press
 from evals.scoring import questions_of
 
-# An offer of a next step in the reply's words. Wording varies, so the report keeps each turn's
-# text for a human to read; this catches the usual shapes.
 OFFER = re.compile(
     r"\b(want me to|would you like|shall I|should I|do you want|"
     r"I can (also )?"
@@ -16,15 +14,12 @@ OFFER = re.compile(
     r"chase|follow up|nudge|schedule|look into|add|put|review))\b",
     re.IGNORECASE,
 )
-# A reply this long did the work in its own words.
-WRITTEN_OUT = 600
+WORK_DONE_IN_REPLY_CHARS = 600
 GENERIC = re.compile(r"\b(let me know if|anything else)\b", re.IGNORECASE)
 
 
 def verdict(case: dict[str, Any], turns: list[Press]) -> dict[str, Any]:
-    """Each check the case names, on the chat's last turn (question cards and generic offers on
-    every turn); `passed` when none failed. A case with no checks is for reading only. Every
-    turn's words and tools go in the report for review."""
+    """Each check the case names, on the chat's last turn; `passed` when none failed."""
     expect: dict[str, Any] = case["expect"]
     last = turns[-1]
     problems: list[str] = []
@@ -55,9 +50,11 @@ def verdict(case: dict[str, Any], turns: list[Press]) -> dict[str, Any]:
     if repeat and repeat.lower() in last.answer.lower():
         problems.append(f"offered {repeat} again")
     starts = expect.get("starts_with_any")
-    # The work may come back as a document or written out in the reply itself; an offer of the
-    # step after it is welcome, one in its place is asking again.
-    if starts and not set(starts) & set(_tools(last)) and len(last.answer) < WRITTEN_OUT:
+    if (
+        starts
+        and not set(starts) & set(_tools(last))
+        and len(last.answer) < WORK_DONE_IN_REPLY_CHARS
+    ):
         problems.append(f"didn't start the work (none of {', '.join(starts)})")
     return {
         "passed": not problems,

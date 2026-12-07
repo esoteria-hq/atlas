@@ -1,7 +1,7 @@
-// An opened piece on Make (FIX-SPEC-R6 S13): in place of the gallery, the box above it asking what
-// to change; a plain sheet on the paper ground with its details beside it, and its versions above
-// them when it has two or more; three keys at most with Download the one black key; one printed
-// invitation; Delete in two presses; Escape back to the same tile.
+// An opened piece on Make: in place of the gallery, the box above it asking what to change; a plain
+// sheet on the paper ground with its details beside it, and its versions above them when it has two
+// or more; three keys at most with Download the one black key; one printed invitation; Delete in
+// two presses; Escape back to the same tile.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { MAKING_EVERY_MS } from "../../src/renderer/app/make/MakePage";
@@ -36,9 +36,8 @@ async function makeTwoVersions(engine: FakeEngine) {
     session_id: run.sessionId,
     created_at: now - 10,
   });
-  // The window learns of new files only by its own read every 3 s while a piece is made (push is
-  // engine ask 5a, V31). The clock is driven to that read; waiting on the wall clock
-  // raced it against waitFor's own 3 s and failed when the read landed a few ms late.
+  // Driven by the clock: on the wall clock the window's 3 s read raced waitFor's own 3 s and
+  // failed.
   await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS + 100));
   return { ...window, run };
 }
@@ -56,7 +55,6 @@ it("opens a tile in place and Escape brings focus back to that tile", async () =
   expect(tiles()).toHaveLength(0);
   expect(makeBox).toThrow();
   expect(screen.getByRole("textbox", { name: "Say what to change" })).toBeVisible();
-  // One version: no column.
   expect(screen.queryByRole("region", { name: "Versions" })).toBeNull();
   expect(opened()?.querySelector(".dotlight")).toBeNull();
   expect(within(details()).getByText("Dunes.png")).toBeVisible();
@@ -66,7 +64,6 @@ it("opens a tile in place and Escape brings focus back to that tile", async () =
   expect(
     screen.getByLabelText("Say what to change", { selector: "[data-card-say]" }),
   ).toHaveTextContent(/and say it$/);
-  // R5's three-key foot: More and Download, the one black key.
   const keys = within(opened() as HTMLElement)
     .getAllByRole("button")
     .filter((key) => key.closest(".flex.flex-none"));
@@ -83,7 +80,6 @@ it("shows the top bar's Back on an open piece, and Back stays on Make, back on t
   const engine = new FakeEngine();
   publish(engine, { name: "Harbour.png" });
   publish(engine, { name: "Dunes.png" });
-  // Make was reached from Home, so a Back that walked the history would leave Make for Home.
   const { user } = await openMake(engine);
   await waitFor(() => expect(tiles()).toHaveLength(2));
   const bar = screen.getByRole("navigation", { name: "Breadcrumb" });
@@ -147,6 +143,67 @@ it("breathes in the sheet until the picture's bytes arrive, then shows the pictu
   expect(waiting).not.toBeInTheDocument();
 });
 
+async function openHarbour(options: Parameters<typeof openMake>[1] = {}) {
+  const engine = new FakeEngine();
+  publish(engine, { name: "Harbour.png" });
+  const window = await openMake(engine, options);
+  await waitFor(() => expect(tiles()).toHaveLength(1));
+  await window.user.click(tiles()[0] as HTMLElement);
+  return { ...window, piece: within(opened() as HTMLElement) };
+}
+
+it("offers Show in Finder for the copy Download saved, and shows that copy", async () => {
+  const { user, computer, piece } = await openHarbour();
+  expect(piece.queryByRole("button", { name: "Show in Finder" })).toBeNull();
+  await user.click(piece.getByRole("button", { name: /^Download/ }));
+  await user.click(await piece.findByRole("button", { name: "Show in Finder" }));
+  expect(computer.downloadsShown).toEqual(["/Users/you/Downloads/Harbour.png"]);
+});
+
+it("says Show in folder off a Mac", async () => {
+  const { user, computer, piece } = await openHarbour({ platform: "linux" });
+  await user.click(piece.getByRole("button", { name: /^Download/ }));
+  await user.click(await piece.findByRole("button", { name: "Show in folder" }));
+  expect(computer.downloadsShown).toEqual(["/Users/you/Downloads/Harbour.png"]);
+  expect(piece.queryByRole("button", { name: "Show in Finder" })).toBeNull();
+});
+
+it("offers nothing to show when the copy couldn't be saved", async () => {
+  const shown: string[] = [];
+  const { user, piece } = await openHarbour({
+    bridge: {
+      files: {
+        saveToDownloads: async () => null,
+        showDownload: async (path) => {
+          shown.push(path);
+          return true;
+        },
+      },
+    },
+  });
+  await user.click(piece.getByRole("button", { name: /^Download/ }));
+  await screen.findByText("Atlas couldn't save it to Downloads.");
+  expect(piece.queryByRole("button", { name: /^Show in/ })).toBeNull();
+  expect(shown).toEqual([]);
+});
+
+it("a change to a piece made in an earlier window reaches its chat, which this window never opened", async () => {
+  const engine = new FakeEngine();
+  engine.seed("chat-earlier", [
+    ["rep", "Make a deck: the Acme renewal"],
+    ["atlas", "Here is the deck."],
+  ]);
+  publish(engine, { name: "Acme.pptx", kind: "office", session_id: "chat-earlier" });
+  const { user } = await openMake(engine);
+  await waitFor(() => expect(tiles()).toHaveLength(1));
+  await user.click(tiles()[0] as HTMLElement);
+  await user.type(
+    await screen.findByRole("textbox", { name: "Say what to change" }),
+    "make it warmer{Enter}",
+  );
+  await waitFor(() => expect(sentIn(engine, "chat-earlier").at(-1)).toBe("make it warmer"));
+});
+
 it("deletes only on a second press within 4 s, and the key's words come back after", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();
@@ -192,5 +249,5 @@ it("heads an open piece with Ask about this, which puts focus in the box that as
   await waitFor(() => expect(sentIn(engine, "chat-q4")).toContain("which deal decides it?"));
   expect(within(details()).getByText("Made by Atlas from")).toBeVisible();
   expect(await within(details()).findByText("Will you hit the quarter")).toBeVisible();
-  expect(within(details()).getByText(pastWhenOf(at * 1000))).toBeVisible();
+  expect(within(details()).getByText(pastWhenOf(at * 1000, new Date()))).toBeVisible();
 });

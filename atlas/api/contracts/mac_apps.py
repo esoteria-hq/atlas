@@ -1,10 +1,7 @@
 """What the userComputerUse Subagent asks of Apps on the user's computer over the device line: one
 app driven in the background through the Helper's `app-*` commands (desktop/native/contract.md,
 "Driving one app in the background"), each ask one command, its fields as the Helper takes them
-but a drag's (docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md).
-
-A field left null is left out of the command. Points are pixels on the Helper's 1280×800 canvas.
-An aim is `element` with its `snapshot` (from the app's latest `apps.state`), or `x` and `y`."""
+but a drag's (docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md)."""
 
 from typing import Annotated, Literal
 
@@ -33,8 +30,7 @@ class AppRunning(BaseModel):
     pid: int
     bundle_id: str | None = None
     checks_bundle_id: bool = False
-    # In front of the user's screen now.
-    active: bool
+    active: bool = Field(description="In front of the user's screen now.")
     hidden: bool
 
 
@@ -66,8 +62,7 @@ class AppsResolveResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     app: AppRunning
-    # This ask opened it.
-    launched: bool
+    launched: bool = Field(description="This ask opened it.")
 
 
 class AppsPermissionsParams(BaseModel):
@@ -125,14 +120,14 @@ class AppElement(BaseModel):
     description: str | None = None
     placeholder: str | None = None
     value: str | float | None = None
-    # `apps.set_value` can change it.
-    settable: bool | None = None
+    settable: bool | None = Field(default=None, description="`apps.set_value` can change it.")
     enabled: bool | None = None
     focused: bool | None = None
     selected: bool | None = None
     frame: CanvasRect | None = None
-    # What `apps.action` takes for it, such as AXPress.
-    actions: list[str] | None = None
+    actions: list[str] | None = Field(
+        default=None, description="What `apps.action` takes for it, such as AXPress."
+    )
 
 
 class AppTargetParams(BaseModel):
@@ -159,23 +154,21 @@ class AppsStateResult(BaseModel):
 
     app: AppRunning
     window: AppWindow
-    # Canvas pixels per point.
-    scale: float
+    scale: float = Field(description="Canvas pixels per point.")
     windows: list[AppWindow]
     snapshot: str
-    # In reading order, a parent before its children, at most 400.
-    elements: list[AppElement]
+    elements: list[AppElement] = Field(
+        description="In reading order, a parent before its children, at most 400."
+    )
     focused: int | None = None
-    # The walk stopped short of the whole tree.
-    truncated: bool
+    truncated: bool = Field(description="The walk stopped short of the whole tree.")
 
 
 class AppPicture(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     media_type: Literal["image/jpeg"]
-    # Base64.
-    data: str
+    data: str = Field(description="Base64.")
 
 
 class AppsScreenshotParams(AppTargetParams):

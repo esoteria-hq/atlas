@@ -31,13 +31,11 @@ HUBSPOT_STAGES = [
 
 @pytest.fixture
 def app_options() -> dict[str, Any]:
-    # What clients hear of the Rolodex comes from the engine's own writes, never a timed look.
     return {"rolodex_check_every": 3600.0}
 
 
 @pytest.fixture(autouse=True)
 def week(fake_hubspot: FakeHubSpot) -> None:
-    """Maya's HubSpot, and the pages linking the Acme pilot, Priya and Dan to it."""
     fake_hubspot.crm.add(*MAYAS_RECORDS)
     crm_cards.seed_pages(fake_hubspot)
 
@@ -238,7 +236,6 @@ def test_a_crm_change_needing_approval_waits_for_the_exact_card_decision(
 
 
 def _waiting_card(rpc: Rpc, fake_openai: FakeOpenAI, asked: Json) -> Json:
-    """A CRM edit under Needs approval, leaving its real card pending."""
     _, events = run_change(fake_openai, rpc, asked, needs_approval=True)
     return crm_cards.card_of(events)
 
@@ -251,7 +248,6 @@ def test_a_value_changed_in_the_crm_since_the_card_is_never_overwritten(
         fake_openai,
         {"record": PILOT, "changes": {"stage": "Contract sent"}},
     )
-    # A teammate moves the deal on in HubSpot while the card waits.
     fake_hubspot.crm.update("deals", "18273645", {"properties": {"dealstage": "closedwon"}})
 
     rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
@@ -288,7 +284,6 @@ def test_a_change_made_without_its_note_is_done_saying_the_note_wasnt_added(
 def test_a_close_date_lands_on_its_day_in_an_account_east_of_utc_plus_twelve(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_hubspot: FakeHubSpot
 ) -> None:
-    # Tonga is UTC+13: noon UTC on the 30th is 1 a.m. on the 1st there.
     fake_hubspot.account = replace(fake_hubspot.account, time_zone="Pacific/Tongatapu")
 
     run_change(fake_openai, rpc, {"record": PILOT, "changes": {"close_date": "2026-11-30"}})

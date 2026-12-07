@@ -1,9 +1,5 @@
-// A self-hosted Atlas browses in its own Chrome on the user's computer (`browser: "atlas_chrome"`):
-// hidden while Atlas works, with no screen to draw. The Screen draws no stream and asks for no
-// ticket, says the browser runs hidden, and its Take over is Show Atlas's browser, which opens that
-// Chrome as a window of its own; Hand back hides it again. Every card that offers Take over names
-// Atlas's browser the same way. With the cloud computer, or an engine that doesn't say, nothing
-// changes (screen.test.tsx, cloud-computer-card.test.tsx, execution-sign-in.test.tsx).
+// A self-hosted Atlas browsing in its own hidden Chrome: no stream, and Take over shows Atlas's
+// browser.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { BrowserPlace } from "../../src/contract/generated";
@@ -22,12 +18,11 @@ const sidePane = () => screen.getByRole("complementary", { name: "Screen" });
 const ticketsAsked = (engine: FakeEngine) =>
   engine.requests.filter((request) => request.method === "screen.open");
 
-/** A chat in which Atlas opens Acme's pricing, the engine saying where it browses (`browser`),
- * or, left out, saying nothing as an engine from before it. */
 async function browsing(engine: FakeEngine, browser?: BrowserPlace) {
   const { user, messageBox } = await openSessionPage(engine);
   await user.type(messageBox(), "Open Acme's pricing{Enter}");
   const run = await engine.nextRun();
+  engine.cloud.browser = browser;
   await engineDoes(() =>
     engine.publish(run.sessionId, "computer.update", {
       state: "ready",
@@ -37,7 +32,6 @@ async function browsing(engine: FakeEngine, browser?: BrowserPlace) {
       held_by: "atlas",
       route: "cloud",
       lifecycle: "ready",
-      ...(browser ? { browser } : {}),
     }),
   );
   return { user, run };
@@ -78,16 +72,6 @@ describe("the Screen beside the chat, with Atlas's Chrome", () => {
     expect(drawn).toHaveLength(0);
     expect(ticketsAsked(engine)).toEqual([]);
   });
-
-  it("knows from the chat's Screen read, though the update doesn't say", async () => {
-    const engine = new FakeEngine();
-    engine.cloud.browser = "atlas_chrome";
-    await browsing(engine);
-
-    await waitFor(() => expect(within(sidePane()).getByText(HIDDEN)).toBeVisible());
-    expect(screen.getByRole("button", { name: SHOW })).toBeVisible();
-    expect(drawn).toHaveLength(0);
-  });
 });
 
 describe("the Screen with the cloud computer", () => {
@@ -107,17 +91,16 @@ describe("the Screen with the cloud computer", () => {
 });
 
 describe("Atlas's ask for a step in its browser", () => {
-  /** Atlas, browsing in its own Chrome, asks the user to sign in (`browser_ask_user`). */
   async function asked() {
     const engine = new FakeEngine();
     const { user, run } = await browsing(engine, "atlas_chrome");
     await engineDoes(() =>
-      run.toolStart("ask", "browser_ask_user", {
+      run.toolStart("ask", "RequestTakeOver", {
         reason: "Sign in to LinkedIn",
         purpose: "sign-in",
       }),
     );
-    await engineDoes(() => run.toolComplete("ask", "browser_ask_user", true, "Asked you"));
+    await engineDoes(() => run.toolComplete("ask", "RequestTakeOver", true, "Asked you"));
     await engineDoes(() => run.complete());
     const card = within(sessionLog()).getByRole("region", { name: "Atlas needs you to sign in" });
     return { engine, user, run, card };

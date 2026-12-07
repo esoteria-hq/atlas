@@ -23,7 +23,6 @@ describe("a card group", () => {
     const group = await screen.findByRole("region", { name: "3 emails to send" });
     const lines = within(group).getByRole("list", { name: "3 emails to send" });
     expect(within(lines).getAllByRole("listitem")).toHaveLength(3);
-    // Each line says what the email is: its subject after who it goes to.
     for (const line of within(lines).getAllByRole("listitem"))
       expect(line).toHaveTextContent(/^Email .+ · Following up/);
     expect(within(group).getByRole("button", { name: "Send all 3" })).toBeEnabled();
@@ -134,7 +133,6 @@ describe("a card group", () => {
         50,
       ),
     );
-    // The one left waits alone, as its own card.
     expect([...engine.cards.values()].filter((card) => card.status === "pending")).toHaveLength(1);
   });
 
@@ -164,32 +162,39 @@ describe("a card group", () => {
     expect(await screen.findByRole("region", { name: "3 emails to send" })).toBeInTheDocument();
   });
 
-  it("open, it wears the light and prints no words, so the page's one phrase shows (R62, R83)", async () => {
+  it("open, it wears the light and prints no words, so the page's one phrase shows", async () => {
     const { say, engine } = await openNeeds([...FOLLOW_UPS, TO_MANY]);
     const group = await screen.findByRole("region", { name: "3 emails to send" });
     const hint = () => screen.getByRole("button", { name: "“Show me the next one”" });
-    // The group open: the line's phrase shows; the light is on the group, its words none.
     await waitFor(() => expect(hint().closest(".hidden")).toBeNull());
     const lights = document.querySelectorAll(".dotlight");
     expect(lights).toHaveLength(1);
     expect(lights[0]?.contains(group)).toBe(true);
     expect(group).toHaveAttribute("aria-current", "true");
     expect(document.querySelectorAll("[data-card-say]")).toHaveLength(0);
-    // Command-Return on the lit group presses nothing: a group is sent by a click alone.
     group.focus();
     fireEvent.keyDown(group, { key: "Enter", metaKey: true });
     expect(engine.decisions).toHaveLength(0);
     expect(engine.requests.some((request) => request.method === "approval.decide_all")).toBe(false);
-    // Said with the group open, it opens the next.
     await say("Show me the next one");
     expect(await screen.findByRole("region", { name: TO_MANY.summary })).toBeInTheDocument();
     await waitFor(() => expect(hint().closest(".hidden")).not.toBeNull());
   });
+
+  it("lit, no words said decide it: its keys' own words, an approve-all or a yes", async () => {
+    const { say, engine } = await openNeeds([...FOLLOW_UPS, TO_MANY]);
+    const group = await screen.findByRole("region", { name: "3 emails to send" });
+    await waitFor(() => expect(document.querySelector(".dotlight")?.contains(group)).toBe(true));
+
+    for (const words of ["Send all 3", "Send all", "approve all", "Dismiss all 3", "send it"])
+      expect(await say(words)).not.toMatchObject({ kind: "acted" });
+
+    expect(engine.requests.some((request) => request.method === "approval.decide_all")).toBe(false);
+    expect(engine.decisions).toEqual([]);
+  });
 });
 
-// R148 (N4, checkpoint 21): with a letter open, the letter's Send is the one black key, inside the
-// one light; the group's Send all stays in its place as a quiet key, same words and Tab place.
-describe("a card group with a letter open (R148)", () => {
+describe("a card group with a letter open", () => {
   const mainKeys = () => [...document.querySelectorAll("main [data-main-key]")];
 
   it("has one black key, the open letter's Send, and Send all is quiet in its place", async () => {
@@ -202,18 +207,14 @@ describe("a card group with a letter open (R148)", () => {
     const letter = within(group).getByRole("region", {
       name: "Email to sam@globex.com: Following up",
     });
-    // Its line is marked a letter, so its Details brings the letter into view, not the group
-    // (R141 for letters, letter-details-in-view.test.tsx).
     expect(letter.closest("li[data-letter]")).not.toBeNull();
     await waitFor(() => expect(mainKeys()).toHaveLength(1));
     const [key] = mainKeys();
     expect(key).toHaveAccessibleName(/^Send\b/);
     expect(letter.contains(key ?? null)).toBe(true);
-    // The open letter carries the one light.
     const lights = document.querySelectorAll(".dotlight");
     expect(lights).toHaveLength(1);
     expect(lights[0]?.contains(key ?? null)).toBe(true);
-    // Send all: still there, same words, enabled, quiet, and last in the group's Tab order.
     expect(sendAll()).toBeEnabled();
     expect(sendAll()).not.toHaveAttribute("data-main-key");
     expect(sendAll()).toHaveAttribute("data-variant", "quiet");
@@ -221,7 +222,6 @@ describe("a card group with a letter open (R148)", () => {
     expect(keys.at(-1)).toBe(sendAll());
     expect(keys.at(-2)).toHaveAccessibleName("Dismiss all");
 
-    // Closed again: Send all is the one black key.
     await user.click(within(group).getByRole("button", { name: /sam@globex\.com/ }));
     await waitFor(() => expect(mainKeys()).toEqual([sendAll()]));
   });
@@ -274,10 +274,7 @@ describe("a card group in a chat", () => {
   });
 });
 
-// R170 (H2, the re-walk verdict): an open letter is a layer, as `Details` and `How?` are. One Escape,
-// from anywhere in the group, closes the letter, focus on its line, the group lit again and Send
-// all black again; the next Escape closes the group to its row.
-describe("a card group with a letter open, and Escape (R170)", () => {
+describe("a card group with a letter open, and Escape", () => {
   const mainKeys = () => [...document.querySelectorAll("main [data-main-key]")];
   const LETTER = "Email to sam@globex.com: Following up";
 
@@ -298,12 +295,10 @@ describe("a card group with a letter open, and Escape (R170)", () => {
     const { user, group, line } = await letterOpen();
     from().focus();
     await user.keyboard("{Escape}");
-    // The letter closed, the group still open, focus on the letter's line.
     await waitFor(() => expect(screen.queryByRole("region", { name: LETTER })).toBeNull());
     expect(screen.getByRole("region", { name: "3 emails to send" })).toBe(group);
     expect(document.activeElement).toBe(line);
     expect(line).toHaveAttribute("aria-expanded", "false");
-    // The group lit again, Send all black again.
     const sendAll = within(group).getByRole("button", { name: "Send all 3" });
     await waitFor(() => expect(mainKeys()).toEqual([sendAll]));
     const lights = document.querySelectorAll(".dotlight");
@@ -351,17 +346,13 @@ describe("a card group with a letter open, and Escape (R170)", () => {
   });
 });
 
-/** Rule A clause 6 (R171): a card's black key is never drawn without the light. A page's own act
- * and an ask box's or composer's Send are not a card's key. */
 function blackKeysWithoutLight(): string[] {
   return [...document.querySelectorAll("main [data-card] [data-main-key]")]
     .filter((key) => !key.closest(".dotlight"))
     .map((key) => key.textContent ?? "");
 }
 
-// R171 (H3, the re-walk verdict): a chat's latest waiting card group is lit, by the rule a single
-// chat card follows: its Send all inside the one light, and no card's black key outside it.
-describe("a card group waiting in a chat (R171)", () => {
+describe("a card group waiting in a chat", () => {
   async function chatWith(groups: ApprovalCard[][]) {
     const engine = new FakeEngine();
     const page = await openMainWindow({ engine });
@@ -424,7 +415,6 @@ describe("a card group waiting in a chat (R171)", () => {
   });
 });
 
-// Rule A clause 6 on Needs you: the open group's Send all, and an open letter's Send, sit in the light.
 it("on Needs you no card's black key is drawn without the light (Rule A.6)", async () => {
   const { user } = await openNeeds(FOLLOW_UPS);
   const group = await screen.findByRole("region", { name: "3 emails to send" });
@@ -435,9 +425,7 @@ it("on Needs you no card's black key is drawn without the light (Rule A.6)", asy
   expect(blackKeysWithoutLight()).toEqual([]);
 });
 
-// R175 (H4, the re-walk verdict): an open letter's line is its head. It draws no kind label and no
-// title of its own, and its money chip sits on its line, left of Close.
-describe("a card group's open letter (R175)", () => {
+describe("a card group's open letter", () => {
   const PRICED: ApprovalCard = {
     ...followUp("card-sam", "sam@globex.com", 2),
     heading: "Email Sam Lee",
@@ -453,8 +441,6 @@ describe("a card group's open letter (R175)", () => {
     },
   };
 
-  // The other letter's figure makes the head's total ($31,500) differ from this one's, so the
-  // letter's own figure is drawn (R190).
   const OTHER: ApprovalCard = {
     ...(FOLLOW_UPS[0] as ApprovalCard),
     value: {
@@ -474,21 +460,15 @@ describe("a card group's open letter (R175)", () => {
     const count = (words: string) => (li.textContent ?? "").split(words).length - 1;
     expect(count("Email Sam Lee")).toBe(1);
     expect(count("$22,500")).toBe(1);
-    // Both are on the line, the figure left of Close; the letter itself repeats neither.
     expect(line).toHaveTextContent(/Email Sam Lee.*\$22,500.*Close$/);
     expect(letter).not.toHaveTextContent("Email Sam Lee");
     expect(letter).not.toHaveTextContent("$22,500");
-    // Its fields, body and keys are unchanged.
     expect(letter).toHaveTextContent("Any thoughts on the proposal?");
     expect(within(letter).getByRole("button", { name: /^Send/ })).toBeEnabled();
   });
 });
 
-// R189 (after the tag): in a chat the newest waiting thing, a single card or a group, takes the
-// light as it arrives. Anything else waiting is unlit: its main key quiet in the same place and
-// width, and no say line. The light, the black key and the say line move together.
-describe("a chat's single card and card group waiting together (R189)", () => {
-  /** One chat: `first` proposed before `then`; each a single card (no group) or a group. */
+describe("a chat's single card and card group waiting together", () => {
   async function openCase(order: "single-then-group" | "group-then-single") {
     const engine = new FakeEngine();
     const page = await openMainWindow({ engine });
@@ -576,13 +556,11 @@ describe("a chat's single card and card group waiting together (R189)", () => {
     expect(keyOf(singleCard, /^Send$/)).toHaveAttribute("data-main-key");
   });
 
-  // FIX-SPEC-QUEUE Q0: Tab into a group moves the light there too, and Tab back returns it.
   it("Tab into the earlier group moves the light, the black key and the say line there, and back", async () => {
     const { groupCard, singleCard } = await openCase("group-then-single");
     await waitFor(() => expect(lit()[0]?.contains(singleCard)).toBe(true));
     expect(singleCard.querySelector("[data-card-say]")).not.toBeNull();
 
-    // Tab lands on the group's first line, the first key in it.
     act(() => within(groupCard).getAllByRole("button", { expanded: false })[0]?.focus());
     await waitFor(() => expect(lit()[0]?.contains(groupCard)).toBe(true));
     expect(lit()).toHaveLength(1);
@@ -602,10 +580,7 @@ describe("a chat's single card and card group waiting together (R189)", () => {
   });
 });
 
-// R194 (RULINGS-B1, after VERIFY-B1's break 2): hover never moves the light. A pointer resting
-// on, entering or crossing an older card, moved or not, leaves the light, the black key, the say
-// line and the spoken yes's card where they were; a press on the card's body moves them.
-describe("hover and the chat's light (R194)", () => {
+describe("hover and the chat's light", () => {
   it("a pointer brushing the older card moves nothing; a press on its body lights it", async () => {
     const engine = new FakeEngine();
     const page = await openMainWindow({ engine });
@@ -637,7 +612,6 @@ describe("hover and the chat's light (R194)", () => {
     await waitFor(() => expect(document.querySelector(".dotlight")?.contains(group)).toBe(true));
     const target = $target.get();
 
-    // Resting under the pointer, entered, and crossed with real movement.
     fireEvent.pointerOver(frame);
     fireEvent.pointerEnter(frame);
     fireEvent.pointerMove(frame, { movementX: 0, movementY: 0 });
@@ -652,7 +626,6 @@ describe("hover and the chat's light (R194)", () => {
     expect($target.get()).toBe(target);
     expect(blackKeysWithoutLight()).toEqual([]);
 
-    // A press on its body (its words, not a key) lights it.
     fireEvent.pointerDown(within(single).getByText("Any thoughts on the proposal?"));
     await waitFor(() => expect(document.querySelector(".dotlight")?.contains(single)).toBe(true));
     expect(send).toHaveAttribute("data-main-key");

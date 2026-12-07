@@ -1,12 +1,6 @@
-"""`UpdateRoutine`: the user's routines created, read and changed from chat, Compose, a card's
-discussion and every run of Atlas's own, saved with no yes once the writing-routines skill was read
-in the same run, and each one saved or changed confirmed in Atlas's own words in that conversation,
-with no card (docs/adr/2026-10-29-routines-save-without-a-yes.md; the user, 2026-11-06). It takes
-a plain shape (a prompt, a schedule in the user's local time or a trigger, and a timing) and
-reads it as the four fields a routine is underneath, plus its timing. A routine Atlas sets up for
-its own work (`goal`, which every create outside the user's own conversations needs) must end, and
-reuses one with the same goal and trigger (`routine_scheduling`). A run that changes or ends its
-own routine carries on to its result."""
+"""`UpdateRoutine`: the user's routines created, read and changed from chat and runs.
+
+See docs/adr/2026-10-29-routines-save-without-a-yes.md."""
 
 import asyncio
 import json
@@ -64,8 +58,6 @@ class RoutineAction(StrEnum):
     RUN = "run"
 
 
-# No card shows it in the chat (the user, 2026-11-06): Atlas's own words confirm it,
-# without telling the user how to change it.
 _SAVED = (
     "Saved; no yes needed. Confirm it in a sentence or two of your own: what it does, the saved "
     "time from this result (its schedule or one-off time, its timing and next run) and where its "
@@ -76,27 +68,20 @@ _DONE = {
     RoutineAction.UPDATE: _SAVED,
     RoutineAction.PAUSE: "Paused; it runs again once resumed.",
     RoutineAction.RESUME: "Switched back on.",
-    # The user can't reach a deleted routine: the Routines page lists none (ESO-438).
     RoutineAction.DELETE: (
         "Deleted: the Routines page has no way to bring it back. If the user wants it again, set "
         "it up again. Don't say they can get it back or that it's still on Routines."
     ),
     RoutineAction.RUN: "A run of it started now; its result comes the way its results always do.",
 }
-# But the Morning brief's switch on Routines brings it back (`brief_handlers.configure`).
 _MORNING_BRIEF_DELETED = (
     "Deleted: the Morning brief is off. The Morning brief switch on the Routines page brings it "
     "back."
 )
-# The actions written by the writing-routines skill, and those a run woken by someone else's
-# message holds on a card (docs/adr/2026-10-29-routines-save-without-a-yes.md).
 _WRITTEN = frozenset({RoutineAction.CREATE, RoutineAction.UPDATE})
-# What changes a routine already saved, which a routine's run may do to its own alone.
 _SWITCHES_AND_EDITS = frozenset(
     {RoutineAction.UPDATE, RoutineAction.PAUSE, RoutineAction.RESUME, RoutineAction.DELETE}
 )
-# What stops a routine's runs, after which the Open items and Rolodex pages that may count on it
-# are named (`reminder_items`).
 _ENDING = frozenset({RoutineAction.PAUSE, RoutineAction.DELETE})
 _HELD_ACTIONS = frozenset(
     {
@@ -107,8 +92,6 @@ _HELD_ACTIONS = frozenset(
         RoutineAction.DELETE,
     }
 )
-# The flat fields a routine's trigger is read from (`routine_triggers.from_written`), which the
-# tool's schedule, at, trigger and research_poll_seconds become (`_written`).
 _TRIGGER_FIELDS = (
     "schedule",
     "at",
@@ -118,7 +101,6 @@ _TRIGGER_FIELDS = (
     "watches",
     "research_poll_seconds",
 )
-# The tool's names for a github trigger's filters, as the trigger keeps them.
 _GITHUB_FIELDS = {"userAllowlist": "user_allowlist", "ciBranch": "ci_branch"}
 _TIMING_FIELDS = ("timing", "earlyMinutes", "lateMinutes")
 _ARGUMENTS = frozenset(
@@ -144,7 +126,6 @@ _HELD = (
     "Someone else's message started this run, so this routine change waits for the user's Allow "
     "once or Deny on its card; nothing changed yet. Don't ask again in other words."
 )
-# Why a Run now didn't start a run, by its admission (`scheduler.enqueue`).
 _NOT_STARTED = {
     "running": "Its last run is still at work; its result comes when that run finishes.",
     "off": "It is paused or has ended; resume it first, or change its trigger.",
@@ -204,8 +185,6 @@ async def invoke(connection: RunConnection, args: JsonObject, context: ToolConte
 async def _counting_on(
     connection: RunConnection, ending: routines.Routine | None, action: RoutineAction
 ) -> JsonObject:
-    """For a routine deleted or paused, the open items and Rolodex pages that may count on it
-    and what the model is told to do about them (`reminder_items`); nothing when none does."""
     pattern = reminder_items.mentions(ending) if ending else None
     if pattern is None:
         return {}
@@ -226,10 +205,6 @@ async def _counting_on(
 
 
 def _written(action: RoutineAction, args: JsonObject) -> JsonObject:
-    """The call as the routine's fields are read: its prompt as the instruction, its schedule as a
-    five-field cron, and its trigger as an app `event` or the `watches` of a schedule. A trigger
-    with no type but a source is an event, as the old `event` argument wrote one. ValueError for
-    a trigger or timing that can't be one."""
     written = {key: value for key, value in args.items() if key not in {"prompt", "trigger"}}
     if "prompt" in args:
         written["instruction"] = args["prompt"]
@@ -265,9 +240,6 @@ def _written(action: RoutineAction, args: JsonObject) -> JsonObject:
 
 
 def _timing(written: JsonObject, previous: routines.Routine | None) -> routines.Timing | None:
-    """The timing to save: what the call gives over the routine's own; for a new routine with
-    none given, flexible, or exact for a dated one-off. None when an update gives none, so a
-    moved routine keeps its timing. ValueError for minutes given to an exact routine."""
     if previous is not None and not any(field in written for field in _TIMING_FIELDS):
         return None
     if previous is not None:
@@ -288,9 +260,6 @@ def _timing(written: JsonObject, previous: routines.Routine | None) -> routines.
 
 
 def _refused(action: RoutineAction, args: JsonObject, context: ToolContext) -> str | None:
-    """Why this call can't be made from this run, or None: running a routine now is the user's
-    ask, a create or update follows the writing-routines skill read in this run, and a routine
-    Atlas sets up for its own work names its goal and ends."""
     task = context.task
     assert task is not None
     users_own = the_users_own(context)
@@ -323,8 +292,6 @@ def _refused(action: RoutineAction, args: JsonObject, context: ToolContext) -> s
 
 
 def _another_routine(args: JsonObject, context: ToolContext) -> bool:
-    """Whether a routine's run (a routineRun Subagent) names a routine other than its own or a
-    follow-up one of its runs set up."""
     assert context.task is not None
     root = tasks.root(context.database, context.task)
     if root.subagent_type != "routineRun":
@@ -340,8 +307,6 @@ def _another_routine(args: JsonObject, context: ToolContext) -> bool:
 
 
 def _woken_by_someone_else(context: ToolContext) -> bool:
-    """Whether someone else's message started this run, so a routine change waits on its card;
-    the call the user allowed on that card (`reviewed_card_id`) goes ahead."""
     task = context.task
     assert task is not None
     return context.reviewed_card_id is None and observations.woken_by_an_outside_message(
@@ -376,10 +341,6 @@ async def _create(connection: RunConnection, args: JsonObject, context: ToolCont
 
 
 async def _update(connection: RunConnection, args: JsonObject, context: ToolContext) -> RoutineView:
-    """The saved routine with only what `args` change; one that names no trigger keeps its
-    trigger, one that names no timing keeps its timing, and the zone it keeps stays. A one-off
-    that already ran, given a new time, runs again then. Outside the user's own conversations it
-    is Atlas's edit, which keeps a routine Atlas set up for its goal Atlas's own."""
     previous = _existing(connection, args.get("id"))
     timing = _timing(args, previous)
     written = _fields(args)
@@ -442,9 +403,6 @@ async def _update(connection: RunConnection, args: JsonObject, context: ToolCont
 async def _in_a_picked_repository(
     connection: RunConnection, trigger: RoutineTrigger
 ) -> RoutineTrigger:
-    """A github trigger with the GitHub account and id of the picked Repository its repo names,
-    by its name there; any other trigger as it is. ValueError for a Repository the user didn't
-    pick."""
     if trigger.kind != "github":
         return trigger
     try:
@@ -473,7 +431,6 @@ def _using(connection: RunConnection) -> Using:
 
 
 async def _run(connection: RunConnection, args: JsonObject, context: ToolContext) -> RoutineView:
-    """A run of the routine now, as the user's Run now on Routines starts one."""
     routine = _existing(connection, args.get("id"))
     started = await rpc_routines.run(connection, RoutineActionParams(routine_id=routine.id))
     if started.status == "nothing":
@@ -484,8 +441,6 @@ async def _run(connection: RunConnection, args: JsonObject, context: ToolContext
 
 
 def _apart_from_its_last_run(connection: RunConnection, routine_id: str, at: float) -> None:
-    """A one-off's new time keeps its runs `RUNS_APART_SECONDS` apart: a run can't set its own
-    routine to run again less than 5 minutes after it started."""
     started = routines.last_started(connection.database, routine_id)
     if started is not None and at < started + RUNS_APART_SECONDS:
         raise ValueError(
@@ -497,8 +452,6 @@ def _apart_from_its_last_run(connection: RunConnection, routine_id: str, at: flo
 def _earlier_run(
     connection: RunConnection, previous: routines.Routine, params: RoutineSaveParams, local: str
 ) -> float:
-    """Validate a schedule's earlier next run before saving anything: at least five minutes
-    from now and before its next scheduled occurrence; ValueError otherwise."""
     if params.trigger.kind != "schedule":
         raise ValueError(
             "next_run brings a schedule's next run earlier; give a one-off a new at instead."
@@ -524,8 +477,6 @@ def _earlier_run(
 
 
 def _switch(action: RoutineAction) -> _Handler:
-    """Pause, resume or delete: the calling run and its Subagents carry on when it is their own
-    routine."""
 
     async def switch(
         connection: RunConnection, args: JsonObject, context: ToolContext
@@ -559,8 +510,6 @@ _HANDLERS: dict[RoutineAction, _Handler] = {
 
 
 def _ends(args: JsonObject) -> bool:
-    """Whether a follow-up Atlas sets up ends: a one-off, an end date or a "Finished when:"
-    line in its prompt."""
     ending = finished_when(str(args.get("instruction") or ""))
     return bool(args.get("at") or args.get("ends_at") or ending)
 
@@ -568,9 +517,6 @@ def _ends(args: JsonObject) -> bool:
 def _create_for_goal(
     connection: RunConnection, args: JsonObject, context: ToolContext
 ) -> RoutineView:
-    """Atlas's own follow-up: a one-off, or one that ends by a date or by its instruction's
-    "Finished when:" line; its timing is Atlas's to move, and a routine with the same goal and
-    trigger is reused (`routine_scheduling.schedule`)."""
     goal = str(args["goal"])
     scheduled = {
         **_fields(args),
@@ -583,8 +529,6 @@ def _create_for_goal(
 
 
 def _get(connection: RunConnection, routine_id: object) -> str:
-    """One routine as saved, with its recent runs; with no id, every routine in brief, the
-    connected accounts an event trigger can use and what Atlas keeps itself (the Rolodex)."""
     if routine_id:
         return json.dumps(
             _described(
@@ -618,10 +562,6 @@ def _held(
     written: JsonObject,
     context: ToolContext,
 ) -> str:
-    """The change as a card the user decides with Allow once or Deny, its routine named; checked
-    first as far as it can be without saving (`written`, the call `args` as its fields are read),
-    so the card never holds a change that can't be made. Allowing it makes exactly this call
-    (`action_review.execute`)."""
     names: dict[str, str] = {}
     previous = None
     if action is not RoutineAction.CREATE:
@@ -647,8 +587,6 @@ def the_users_own(context: ToolContext) -> bool:
 
 
 def _this_run(context: ToolContext) -> frozenset[str]:
-    """The calling run and its Subagents, which carry on when it changes or ends its own
-    routine."""
     task = context.task
     assert task is not None
     root = tasks.root(context.database, task)
@@ -671,9 +609,6 @@ def _view(connection: RunConnection, routine_id: str) -> RoutineView:
 
 
 def _described(connection: RunConnection, view: RoutineView, *, runs: bool = False) -> JsonObject:
-    """A routine as the model reads it: its prompt, schedule or trigger, timing, end date and next
-    run on its own clock, who set it up, where it stands and, with `runs`, how its latest runs
-    went."""
     routine = routines.find(connection.database, view.id)
     assert routine is not None
     timing = routine.saved_timing
@@ -713,7 +648,6 @@ def _described(connection: RunConnection, view: RoutineView, *, runs: bool = Fal
 
 
 def _on_its_clock(moment: float | None, timezone: str) -> str | None:
-    """A routine's time as the user reads it, on the routine's clock."""
     if moment is None:
         return None
     return on_rep_clock(datetime.fromtimestamp(moment, UTC), ZoneInfo(timezone))
@@ -728,8 +662,6 @@ def _state(view: RoutineView) -> str:
 
 
 def _fields(args: JsonObject) -> JsonObject:
-    """What the model wrote of the routine itself, as `_written` reads it: no action, id, timing
-    or goal bookkeeping."""
     return {
         key: value
         for key, value in args.items()

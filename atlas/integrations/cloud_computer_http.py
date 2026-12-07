@@ -19,6 +19,8 @@ from atlas.integrations.cloud_computer_answers import (
 from atlas.integrations.cloud_computer_rep_zone import name_the_reps_zone
 from atlas.integrations.cloud_computer_timings import phase
 from atlas.integrations.cloud_computer_wake import MachineWake
+from atlas.integrations.cloud_computer_wire import wire
+from atlas.versions import OLDEST_SUPPORTED, older_than
 
 logger = logging.getLogger(__name__)
 
@@ -30,9 +32,8 @@ RUN_CODE_TIMEOUT = httpx.Timeout(105.0, connect=10.0)
 # Connecting gives up inside the 5 s bound on a call that never wakes the machine, so a stopped
 # machine reads as unreachable.
 UNWOKEN_TIMEOUT = httpx.Timeout(5.0, connect=3.0)
-# Publishing a demonstration's recording, or deleting one still recording, waits as long as a step
-# for its encoder to close the file (the machine gives it 10 s, then kills it), but connects within
-# the unwoken bound, so a stopped machine still reads as unreachable.
+# Publishing or deleting a recording waits as long as a step for its encoder to close the file, but
+# connects within the unwoken bound.
 ENCODER_TIMEOUT = httpx.Timeout(75.0, connect=3.0)
 # Moving the old folders in may copy a disk's worth of files from the Project disk.
 MOVE_TIMEOUT = httpx.Timeout(600.0, connect=10.0)
@@ -54,6 +55,7 @@ def http_client(
     async def answered(response: httpx.Response) -> None:
         if not asleep(response):
             machine_answered()
+            refuse_older(response)
 
     return httpx.AsyncClient(
         base_url=address,
@@ -64,6 +66,18 @@ def http_client(
         transport=transport,
         event_hooks={"request": [name_the_reps_zone], "response": [answered]},
     )
+
+
+def refuse_older(response: httpx.Response) -> None:
+    """Raise CloudComputerError for an answer from a cloud computer older than OLDEST_SUPPORTED.
+    One that names no version is 0.1.10 or before, and is let in."""
+    named = response.headers.get(wire()["version_header"])
+    if named is not None and older_than(named, OLDEST_SUPPORTED):
+        raise CloudComputerError(
+            f"This cloud computer runs Atlas {named}, and Atlas works only with cloud computers"
+            f" on {OLDEST_SUPPORTED} or newer. Restart the cloud computer to bring it up to date;"
+            " on a Self-hosted Atlas, run the installer again."
+        )
 
 
 async def send_request(
@@ -77,11 +91,9 @@ async def send_request(
     waits_for: httpx.Timeout,
     before_dispatch: Callable[[], None] | None,
 ) -> httpx.Response:
-    """Wake before sending, notifying the session through `awake`. Retry a pre-dispatch sleep
-    or connection refusal once; never replay uncertain input. A cloud computer still on an older
-    release (until it next sleeps) refuses a field it doesn't know unread: the task folder before
-    the home folder, the user's secrets before secrets for commands. It is asked again without
-    each it refused, as that release is."""
+    """Wake before sending, notifying the session through `awake`. Retry a pre-dispatch sleep or
+    connection refusal once; never replay uncertain input. A field a cloud computer on an older
+    release refuses as unknown is dropped and the request asked again."""
     response = await _send_once(
         client, recovery, awake, path, body, session_id, waits_for, before_dispatch
     )
@@ -98,8 +110,6 @@ _NEWER_FIELDS = ("folder", "secrets")
 
 
 def _unknown_field(response: httpx.Response, body: dict[str, object]) -> str | None:
-    """Which of `_NEWER_FIELDS` in `body` the cloud computer refused as one its release doesn't
-    know, if any."""
     if response.status_code != 422:
         return None
     try:
@@ -114,8 +124,6 @@ def _unknown_field(response: httpx.Response, body: dict[str, object]) -> str | N
 
 
 class _Field(BaseModel):
-    """One field a request was refused for, as the cloud computer's validation names it."""
-
     type: str
     loc: list[str | int]
 

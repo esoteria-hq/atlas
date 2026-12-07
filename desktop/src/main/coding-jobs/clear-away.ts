@@ -1,15 +1,16 @@
-// A coding job's folder on this Mac cleared away: all of it when the job is deleted
-// (`coding.remove`), and only a Project folder job's side copy and temporary folder once the job
-// finished and the branch it ended on is done, so they don't pile up and the user can delete the
-// branch (git refuses to delete a branch a worktree has checked out). The branch itself is never
-// deleted, and a working job's side copy never goes. Removal never follows a link the job planted.
-// git runs on the project out of the box with no hook and no file system monitor (`GIT`), from the
-// project's own git folder as the job's record keeps it, never through the side copy's `.git`
-// file, which the job may have rewritten; the project's git is told the side copy is gone with
-// `git worktree prune`
+// A coding job's folder on this Mac cleared away: all of it when the job is deleted, and only a
+// Project folder job's side copy and temporary folder once its branch is done
 // (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
-import { existsSync, lstatSync, readdirSync, rmSync, statSync } from "node:fs";
-import { join } from "node:path";
+import {
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+} from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { DeviceRefused } from "../device/asks";
 import { REPOSITORY, removeTemp } from "./box";
 import { quoted } from "./programs";
@@ -17,9 +18,9 @@ import type { Run } from "./push";
 import { GIT, type SideCopy } from "./side-copy";
 import { type Kept, pushedOf } from "./turn";
 
-/** Why the branch a finished job ended on is done: its project or the branch is gone, the branch is
- * merged into the branch the job targets, its pull request was merged or closed (a squash or a
- * rebase merge leaves the branch unmerged), or the branch it pushed is gone from the origin. */
+/**
+ * Why a finished job's branch is done: its project or branch is gone, it is merged into its target,
+ * its pull request was merged or closed (a squash leaves it unmerged), or the origin lost it. */
 export type Done =
   | "project_gone"
   | "branch_gone"
@@ -45,7 +46,7 @@ export async function removeJob(
   if (lstatOrNull(folder) === null) return false;
   if (project) {
     rmSync(join(folder, REPOSITORY), { recursive: true, force: true });
-    const refused = await pruned(run, project);
+    const refused = await pruned(run, project, join(folder, REPOSITORY));
     if (refused !== null) {
       throw new DeviceRefused(
         "failed",
@@ -58,15 +59,14 @@ export async function removeJob(
 }
 
 export interface ClearAwayPorts {
-  /** The folder every coding job's folder is in. */
   jobs: string;
-  /** A job's record, as its folder keeps it. */
   read(jobId: string): Kept | null;
+  /** Keeps a job's record in its folder. */
+  keep(kept: Kept): void;
   /** Whether a job is working (or waiting its turn) now. */
   working(jobId: string): boolean;
   /** The user's own shell, outside the box. */
   run: Run;
-  /** The job's own temporary folder (`jobTemp`). */
   temp(jobId: string): string;
 }
 
@@ -90,7 +90,6 @@ async function clearIfDone(ports: ClearAwayPorts, kept: Kept, project: SideCopy)
   const side = join(ports.jobs, kept.job_id, REPOSITORY);
   if (lstatOrNull(side) !== null) {
     const done = await doneBecause(ports.run, kept, project);
-    // Checked again with nothing awaited before the removal: a follow-up may have started it.
     if (done === null || ports.working(kept.job_id)) return;
     rmSync(side, { recursive: true, force: true });
     removeTemp(ports.temp(kept.job_id));
@@ -98,8 +97,12 @@ async function clearIfDone(ports: ClearAwayPorts, kept: Kept, project: SideCopy)
   } else if (project.admin === null || lstatOrNull(project.admin) === null) {
     return;
   }
-  const refused = await pruned(ports.run, project);
+  const refused = await pruned(ports.run, project, side);
   if (refused !== null) throw new Error(`git worktree prune said ${refused}`);
+  // git gives the freed name to the next worktree whose folder is named as the side copy's was.
+  const now = ports.read(kept.job_id);
+  if (now?.project && !ports.working(kept.job_id))
+    ports.keep({ ...now, project: { ...now.project, admin: null } });
 }
 
 /** Why the branch the job ended on (its Work branch unless it made or renamed another) is done,
@@ -134,9 +137,6 @@ export async function doneBecause(run: Run, kept: Kept, project: SideCopy): Prom
   return origin.code === 0 && !origin.output.trim() ? "gone_from_origin" : null;
 }
 
-/** The refs the branch counts as merged into: the branch the job targets, and the project's
- * default branch (the origin's, else the one its checkout is on), each in the project and as the
- * origin last had it. */
 async function targetsOf(git: (args: string) => ReturnType<Run>, project: SideCopy) {
   const fallback =
     (await git("symbolic-ref --quiet --short refs/remotes/origin/HEAD")).output.trim() ||
@@ -150,11 +150,13 @@ async function targetsOf(git: (args: string) => ReturnType<Run>, project: SideCo
   ]);
 }
 
-/** Tells the project's git which of its side copies are gone (`git worktree prune`, which
- * forgets only a worktree whose folder isn't there); nothing for a project that is gone itself.
- * What git said when it refused, else null. */
-async function pruned(run: Run, project: SideCopy): Promise<string | null> {
+// `git worktree prune` forgets only a worktree whose folder isn't there and that isn't locked, so
+// the lock the job's box made in its side copy's own folder goes first, while that folder is still
+// the job's side copy at `side`.
+async function pruned(run: Run, project: SideCopy, side: string): Promise<string | null> {
   if (isGone(project.common)) return null;
+  if (project.admin && isFor(project.admin, side))
+    rmSync(join(project.admin, "locked"), { recursive: true, force: true });
   const said = await run(
     `${GIT} --git-dir=${quoted(project.common)} worktree prune`,
     project.common,
@@ -162,7 +164,25 @@ async function pruned(run: Run, project: SideCopy): Promise<string | null> {
   return said.code === 0 ? null : said.output.trim().slice(-500) || "nothing";
 }
 
-/** Whether nothing is at `path`; a folder macOS keeps Atlas out of is there. */
+/** Whether a worktree's own folder in a project's git (`admin`) is for the worktree at `side`, by
+ * the `.git` its `gitdir` names, as the job's folder is spelled or where it really is. */
+function isFor(admin: string, side: string): boolean {
+  let named: string;
+  try {
+    named = resolve(admin, readFileSync(join(admin, "gitdir"), "utf8").trim());
+  } catch {
+    return false;
+  }
+  const spellings = [side];
+  try {
+    spellings.push(join(realpathSync(dirname(side)), basename(side)));
+  } catch {
+    // The job's folder is gone: only its own spelling is left.
+  }
+  return spellings.some((spelled) => named === join(spelled, ".git"));
+}
+
+// A folder macOS keeps Atlas out of still counts as there.
 function isGone(path: string): boolean {
   try {
     return statSync(path, { throwIfNoEntry: false }) === undefined;

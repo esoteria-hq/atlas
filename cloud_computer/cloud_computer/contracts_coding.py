@@ -12,11 +12,8 @@ from cloud_computer.contracts_base import Contract, SessionRequest
 type CodingJobState = Literal[
     "waiting", "starting", "working", "done", "failed", "stopped", "unknown"
 ]
-# The coding agents a job may be done by: Atlas's coding agent, or the user's Claude Code or Codex.
 type CodingAgentName = Literal["atlas", "claude_code", "codex"]
-# Why the user's own coding agent couldn't work: not installed, not signed in, or a refused key.
 type CodingTrouble = Literal["not_installed", "not_signed_in", "bad_key"]
-# How a follow-up reaches a working job (`CodingJobReply`).
 type ReplyMode = Literal["queue", "steer", "interrupt"]
 
 
@@ -43,8 +40,7 @@ class CodingJobFile(CodingJobRequest):
     expected_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
-# An attachment: a file in the home folder, named as the file routes name one (`~/…`, or its full
-# path, as is or as a file:// URL).
+# A home folder file as the file routes name one: `~/…`, a full path, or a file:// URL.
 type AttachmentPath = Annotated[str, Field(min_length=1, max_length=1000)]
 
 
@@ -57,8 +53,7 @@ class Attaching(Contract):
 
 
 class _Secrets(Contract):
-    # The user's command secrets for the job's runs (`command_secrets.py`), kept nowhere at rest:
-    # Claude Code's key, with its start and each follow-up.
+    # The user's command secrets for the job's runs, kept nowhere at rest.
     secrets: dict[str, str] = Field(default_factory=dict[str, str], repr=False)
 
     @field_validator("secrets")

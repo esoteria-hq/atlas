@@ -1,6 +1,4 @@
-"""The engine's test files run as one process per core, each given only its part of them: every
-file runs once across a run's shards and parts, the parts are even by recorded time, and the run
-fails when any part fails."""
+"""The engine's test files run as one process per core, each given only its part of them."""
 
 import subprocess
 import sys
@@ -14,7 +12,6 @@ pytest_plugins = ["pytester"]
 
 def test_every_test_file_runs_in_exactly_one_part_of_one_shard() -> None:
     every = shard_parts.test_files(shard_parts.ROOT / "tests")
-    # Read once: a shard's processes rewrite the file as each ends (--record-durations).
     known = shard_parts.recorded()
     ran = [
         name
@@ -29,7 +26,6 @@ def test_every_test_file_runs_in_exactly_one_part_of_one_shard() -> None:
 def test_a_process_held_to_some_cores_starts_a_part_for_each_of_those_only(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # A CI runner slot on our machine is held to 12 of its 96.
     def slot(_pid: int) -> set[int]:
         return set(range(12))
 
@@ -45,7 +41,6 @@ def test_each_part_names_its_files_in_path_order_so_each_folder_is_visited_once(
     assert all(part == sorted(part) for part in parts)
 
 
-# A process of a shard ending: it records its files' times, here `argv[3]` times, one file each.
 RECORDS = (
     sys.executable,
     "-c",
@@ -66,7 +61,6 @@ def recording(durations: Path, who: str, times: int) -> subprocess.Popen[bytes]:
 def durations(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     path = tmp_path / "durations.json"
     monkeypatch.setattr(shard_parts, "DURATIONS", path)
-    # About as many files as the suite has, so each write of the file takes several of the system's.
     shard_parts.record({f"tests/test_{n}.py": 1.0 for n in range(1500)})
     return path
 
@@ -107,7 +101,6 @@ def test_the_slowest_files_go_first_each_to_the_lightest_part() -> None:
 
     dealt = shard_parts.deal(list(known), known, 2)
 
-    # a (10) and b (6) open the parts; c joins b (11), d joins a (14), e joins b (12).
     assert dealt == [["a", "d"], ["b", "c", "e"]]
 
 
@@ -116,7 +109,6 @@ def test_a_file_with_no_recorded_time_counts_as_a_middling_one() -> None:
 
     dealt = shard_parts.deal(["a", "b", "c", "new"], known, 2)
 
-    # "new" counts as the middle time, 5: after b, before c, so it joins b (10) and c joins a.
     assert dealt == [["a", "c"], ["b", "new"]]
 
 
@@ -189,3 +181,29 @@ def test_parts_copy_the_same_migrated_database(
     profiles = [line.partition("profile: ")[2] for line in lines if "profile: " in line]
     assert len(snapshots) == 2 and snapshots[0] == snapshots[1]
     assert len(profiles) == 2 and profiles[0] != profiles[1]
+
+
+def test_parallel_pytest_parts_own_their_temporary_directories(
+    pytester: pytest.Pytester, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fixture = pytester.makepyfile(
+        """
+        import os
+        from pathlib import Path
+
+        def test_temporary_directory(tmp_path_factory):
+            base = tmp_path_factory.getbasetemp()
+            assert base.parent == Path(os.environ["ATLAS_TEST_SHARD_DIR"]).resolve()
+            print(f"base: {base}")
+        """
+    )
+    config = pytester.makeini("[pytest]")
+    command = (sys.executable, "-m", "pytest", "-c", str(config), "--disable-plugin-autoload")
+    assert shard_parts.run([[str(fixture)], [str(fixture)]], ["-qs"], command)
+
+    bases = [
+        line.partition("base: ")[2]
+        for line in capsys.readouterr().out.splitlines()
+        if "base: " in line
+    ]
+    assert len(bases) == len(set(bases)) == 2

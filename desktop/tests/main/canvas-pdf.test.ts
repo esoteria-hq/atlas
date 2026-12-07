@@ -1,5 +1,4 @@
-// A Canvas saved as a PDF: its sealed page printed and saved to Downloads under its title
-// (src/main/canvas-pdf.ts). The hidden window's printing is Electron's; here a printer stands in.
+// A Canvas saved as a PDF to Downloads under its title (src/main/canvas-pdf.ts).
 import { mkdtemp, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,7 +6,6 @@ import { expect, it, vi } from "vitest";
 import { drawn, hiddenWindowPrinter, pdfName, saveCanvasPdf } from "../../src/main/canvas-pdf";
 import { saveToDownloads } from "../../src/main/downloads";
 
-/** Electron's hidden windows, each a page that never finishes loading. */
 const windows = vi.hoisted(() => ({ destroyed: 0 }));
 vi.mock("electron", () => ({
   BrowserWindow: class {
@@ -46,7 +44,7 @@ it("prints the page the newest module draws and saves it to Downloads as the tit
     },
   );
 
-  expect(saved).toBe(true);
+  expect(saved).toBe(join(downloads, "Q4 pipeline.pdf"));
   expect(served).toEqual(["light:exports.default = v2;"]);
   expect(printed).toEqual(["atlas-page://page-1/"]);
   expect(await readdir(downloads)).toEqual(["Q4 pipeline.pdf"]);
@@ -54,7 +52,7 @@ it("prints the page the newest module draws and saves it to Downloads as the tit
 });
 
 it("says it couldn't when the page doesn't print", async () => {
-  const save = vi.fn(async () => true);
+  const save = vi.fn(async () => "/Downloads/Q4.pdf");
 
   const saved = await saveCanvasPdf(
     { fileId: "canvas-v1", module: "", theme: "dark", title: "Q4" },
@@ -65,7 +63,7 @@ it("says it couldn't when the page doesn't print", async () => {
     },
   );
 
-  expect(saved).toBe(false);
+  expect(saved).toBeNull();
   expect(save).not.toHaveBeenCalled();
 });
 
@@ -84,7 +82,7 @@ it("waits for the kit to draw before printing, and prints anyway once it has wai
 it("says it couldn't, and closes its hidden window, when a page never finishes drawing", async () => {
   vi.useFakeTimers();
   try {
-    const save = vi.fn(async () => true);
+    const save = vi.fn(async () => "/Downloads/Q4.pdf");
     const saving = saveCanvasPdf(
       { fileId: "canvas-v1", module: "", theme: "light", title: "Q4" },
       { serve: () => "atlas-page://page-1/", printer: hiddenWindowPrinter, save },
@@ -92,7 +90,7 @@ it("says it couldn't, and closes its hidden window, when a page never finishes d
 
     await vi.advanceTimersByTimeAsync(30_000);
 
-    expect(await saving).toBe(false);
+    expect(await saving).toBeNull();
     expect(windows.destroyed).toBe(1);
     expect(save).not.toHaveBeenCalled();
   } finally {

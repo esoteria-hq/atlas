@@ -1,6 +1,5 @@
-/* Atlas's own small visual on an answer (FIX-SPEC-PILL P23): literal values, no Tailwind and no
-   theme, so the capsule and the main window may both load it. Ink and muted only; nothing moves
-   but the sheet's own fade. Keep comments ASCII. */
+/* Atlas's own small visual on an answer: literal values, no Tailwind or theme, so the capsule and the
+   main window may both load it. */
 .answer-visual {
   margin: 0 0 10px;
   color: #121117;

@@ -1,8 +1,6 @@
 """Connect cards over the socket: `connect_card.list`,
 `connect_card.not_now` and `connect_card.save_key`, the `connect.card` event, and the user's reply
-each one is. Not now, or connecting the connector (noticed by the recovery loop,
-`carry_on_connected`, or at once when the card's own Save connects it with a key), settles the
-card and is the user's next message in its chat, which resumes the same work as an answer does."""
+each one is."""
 
 from __future__ import annotations
 
@@ -173,7 +171,7 @@ def reply(
     *,
     now: float,
 ) -> None:
-    """The settled card is the rep's next message in its chat: it is published, and the work
+    """The settled card is the user's next message in its chat: it is published, and the work
     waiting on it resumes with that answer (a run going on hears it as their correction)."""
     text = (
         connect_cards.carry_on_words(
@@ -190,8 +188,6 @@ def reply(
         try:
             session.correct(text)
         except CorrectionRefused:
-            # The run ended (or is stopping) before it took the reply: the reply is the chat's
-            # next message once that run is done.
             agent.one_offs.spawn(
                 "reply_after_run", _once_done(agent, sessions, database, card, text, now)
             )
@@ -226,7 +222,6 @@ def _resume(
     text: str,
     now: float,
 ) -> None:
-    """The work waiting on the card resumes with the reply as its answer, or the chat runs on it."""
     session = sessions.open(card.session_id)
     waiting = connect_cards.current_request(database, card)
     resumed = None

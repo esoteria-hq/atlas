@@ -1,9 +1,9 @@
-"""The `StartWakeUp` tool: the hourly round has an Open item it found needing work now worked, and
-the hourly tidy-up has a card it found out of date redone, by the same Wake-up an app's change
-starts, naming the item, why now and what it read; the engine admits it
-(`atlas.api.round_wake_ups`) and answers started (perhaps waiting at pickup) or refused with why."""
+"""The `StartWakeUp` tool."""
 
+from atlas.store import heartbeat_file
 from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
+
+NO_AREA = "none"
 
 SCHEMA: JsonObject = {
     "description": (
@@ -60,8 +60,17 @@ SCHEMA: JsonObject = {
                     "nothing you read names it."
                 ),
             },
+            "area": {
+                "type": "string",
+                "enum": [*heartbeat_file.NAMES, NO_AREA],
+                "description": (
+                    "Required. The work area whose check found this (a standing check your first "
+                    'message lists as "their Marketing area\'s check" is "marketing"), so what '
+                    "the Wake-up brings shows on that area's page; none for any other finding."
+                ),
+            },
         },
-        "required": ["open_item", "why"],
+        "required": ["open_item", "why", "area"],
         "additionalProperties": False,
     },
 }

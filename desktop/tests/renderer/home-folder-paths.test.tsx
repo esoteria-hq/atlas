@@ -1,6 +1,5 @@
-// Home folder paths: a `~/` path on a MEDIA: line is the cloud computer's when it is in one of the
-// home folder's own folders or an old Project's moved folder, and the user's Mac's otherwise, as
-// the engine decides it (atlas/home_paths.py, atlas/harness/media_lines.py).
+// Home folder paths: whose a `~/` path on a MEDIA: line is, the cloud computer's or the user's
+// Mac's.
 import { waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ArtifactView } from "../../src/contract/generated";
@@ -24,8 +23,6 @@ const NOTES: ArtifactView = {
   source_path: "work/notes.md",
 };
 
-/** The Acme session, its answer `answer`, with `files` published for it and `homeProjects` moved
- * to the home folder's top. */
 async function openAcme(
   answer: string,
   files: ArtifactView[],
@@ -49,7 +46,6 @@ async function openAcme(
   await openFromRail("Acme");
 }
 
-/** `name`'s card once it knows its file (until then a card that says it is opening the file). */
 const knownCard = (name: string) =>
   waitFor(() => {
     const found = within(sessionLog()).getByRole("group", { name });
@@ -65,12 +61,10 @@ describe("which ~/ paths are in the home folder", () => {
     expect(inHomeFolder("~/Downloads/notes.md")).toBe(false);
     expect(inHomeFolder("~/Acme/deck.pptx")).toBe(false);
     expect(inHomeFolder("/data/home/chats/notes.md")).toBe(false);
-    // A coding job on the Mac works in `~/Atlas/coding-jobs/`, the Mac's own.
     expect(inHomeFolder("~/Atlas/coding-jobs/job-2b/repo/shot.png")).toBe(false);
   });
 
   it("counts a moved Project's folder by the exact name the cloud computer gave it", () => {
-    // A Project named `Q3 (2)` kept its name; one named Downloads moved to `~/Downloads (1)`.
     const moved = new Set(["Acme (1)", "Q3 (2)", "Downloads (1)"]);
 
     expect(inHomeFolder("~/Acme (1)/deck.pptx", moved)).toBe(true);
@@ -128,5 +122,23 @@ describe("a card for a file in the home folder", () => {
     expect(before).toContain("Opening the file");
     await waitFor(() => expect(card).toHaveTextContent("This file isn't available"));
     expect(card).not.toHaveTextContent("Not on this computer");
+  });
+
+  it("announces a file's card busy while it waits for the session's files, and not once they land", async () => {
+    const engine = new FakeEngine();
+    const listAnswers: (() => void)[] = [];
+    const list = engine.handlers["artifact.list"];
+    engine.handlers["artifact.list"] = (params, exchange) => {
+      listAnswers.push(() => list(params, exchange));
+    };
+    await openAcme("Here:\n\nMEDIA:~/Acme (1)/deck.pptx", [], ["Acme (1)"], engine);
+
+    const card = await within(sessionLog()).findByRole("group", { name: "deck.pptx", busy: true });
+    await waitFor(() => expect(listAnswers.length).toBeGreaterThan(0));
+    engine.handlers["artifact.list"] = list;
+    for (const answer of listAnswers.splice(0)) answer();
+
+    await waitFor(() => expect(card).not.toHaveAttribute("aria-busy"));
+    expect(card).toHaveTextContent("This file isn't available");
   });
 });

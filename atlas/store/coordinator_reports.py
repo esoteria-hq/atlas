@@ -1,9 +1,5 @@
 """The reports background work leaves for the Coordinator, and its decisions on them
-(docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md). A report waits until one
-Coordinator run claims it with the oldest waiting (`coordinator_runs.AT_ONCE`), numbered in the
-order they came; a claimed report is decided once, by that run's call or, left undecided when it
-ends, as drafted; a run that failed, was stopped or paused on the user gives its undecided reports
-back. A decided report whose run later sticks or fails waits for a decision again."""
+(docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md)."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -16,16 +12,13 @@ from atlas.store.lifecycles import CoordinatorReportStatus as Status
 
 type Decision = Literal["show", "drop", "stuck"]
 
-# A report's newer news, set over its row: a decided report is undecided and unclaimed again, as
-# newly reported; an undecided one stays where it is (`excluded` is the new row, the rest the old).
-_UNDECIDED = (
+_NEWER_NEWS_REOPENS = (
     "claimed_by=CASE WHEN decision IS NULL THEN claimed_by END,"
     "number=CASE WHEN decision IS NULL THEN number END,"
     "reported_at=CASE WHEN decision IS NULL THEN reported_at ELSE excluded.reported_at END,"
     "decision=NULL,reason='',decided_at=NULL"
 )
-# How long after a Coordinator run failed the next one starts, so a failure that repeats costs a
-# model call every few minutes, not every pass.
+# Seconds after a Coordinator run failed before the next one starts.
 RETRY_AFTER = 300.0
 
 
@@ -57,7 +50,7 @@ def stuck(
         "INSERT INTO coordinator_reports(task_id,status,reported_at,stuck_reason,stuck_fix,"
         "connector,question) VALUES(?,'stuck',?,?,?,?,?) ON CONFLICT(task_id) DO UPDATE SET "
         "status='stuck',stuck_reason=excluded.stuck_reason,stuck_fix=excluded.stuck_fix,"
-        f"connector=excluded.connector,question=excluded.question,{_UNDECIDED}",
+        f"connector=excluded.connector,question=excluded.question,{_NEWER_NEWS_REOPENS}",
         (task_id, now, blocker.reason, blocker.fix, blocker.connector, blocker.question),
     )
 
@@ -72,7 +65,7 @@ def failed(
         "INSERT INTO coordinator_reports(task_id,status,reported_at,stuck_reason,stuck_fix) "
         "VALUES(?,'failed',?,?,?) ON CONFLICT(task_id) DO UPDATE SET status='failed',"
         "stuck_reason=excluded.stuck_reason,stuck_fix=excluded.stuck_fix,connector=NULL,"
-        f"question=NULL,{_UNDECIDED} WHERE decision IS NOT NULL",
+        f"question=NULL,{_NEWER_NEWS_REOPENS} WHERE decision IS NOT NULL",
         (task_id, now, blocker.reason, blocker.fix),
     )
 
@@ -107,7 +100,6 @@ def answered(database: sqlite3.Connection, task_id: str, answer: str, now: float
 
 
 def answer_of(database: sqlite3.Connection, task_id: str) -> tuple[str, str] | None:
-    """An answered report's question and the user's answer."""
     row = database.execute(
         "SELECT question,answer FROM coordinator_reports WHERE task_id=? AND status='answered'",
         (task_id,),
@@ -134,7 +126,6 @@ def holds(database: sqlite3.Connection, task_id: str) -> bool:
         database.execute(
             "SELECT 1 FROM tasks t JOIN execution_cards c ON c.task_id=t.id WHERE t.id=? "
             "AND (t.subagent_type IN ('routineRun','openItemCheck') "
-            # A brief the user asked for (a chat's, or Run it now) shows at once.
             "OR (t.subagent_type='brief' AND t.trigger='event')) "
             "AND NOT EXISTS (SELECT 1 FROM stuck_cards s WHERE s.task_id=t.id)",
             (task_id,),
@@ -144,7 +135,6 @@ def holds(database: sqlite3.Connection, task_id: str) -> bool:
 
 
 def dropped(database: sqlite3.Connection, task_id: str) -> bool:
-    """Whether the Coordinator dropped this work, or its run said it brings nothing new."""
     row = database.execute(
         "SELECT decision FROM coordinator_reports WHERE task_id=?", (task_id,)
     ).fetchone()
@@ -163,7 +153,6 @@ def take_back_drop(database: sqlite3.Connection, task_id: str) -> None:
 
 
 def shown(database: sqlite3.Connection, task_id: str) -> bool:
-    """Whether the Coordinator showed this work's card."""
     row = database.execute(
         "SELECT decision FROM coordinator_reports WHERE task_id=?", (task_id,)
     ).fetchone()
@@ -171,8 +160,6 @@ def shown(database: sqlite3.Connection, task_id: str) -> bool:
 
 
 def forget_reasons(database: sqlite3.Connection) -> None:
-    """In the caller's transaction: forget private justifications, keeping decisions and the
-    questions, answers and blockers active work still needs."""
     database.execute("UPDATE coordinator_reports SET reason='' WHERE reason!=''")
 
 
@@ -205,8 +192,6 @@ def working(database: sqlite3.Connection) -> bool:
 
 
 def paused(database: sqlite3.Connection) -> list[str]:
-    """The Coordinator runs left waiting on the user (a provider that stayed down, a stall): the
-    user never sees one, so nothing would carry it on."""
     going = coordinator_runs.going(database)
     return [
         row[0]
@@ -218,7 +203,6 @@ def paused(database: sqlite3.Connection) -> list[str]:
 
 
 def failed_lately(database: sqlite3.Connection, now: float) -> bool:
-    """Whether a Coordinator run failed less than `RETRY_AFTER` ago."""
     return (
         database.execute(
             "SELECT 1 FROM tasks WHERE status='failed' AND toolset='coordinator' AND updated_at>?",
@@ -267,7 +251,6 @@ def decide(
 
 
 def ended(database: sqlite3.Connection) -> list[tuple[str, str]]:
-    """The Coordinator runs that ended still holding undecided reports, with how they ended."""
     going = coordinator_runs.going(database)
     return [
         (row[0], row[1])

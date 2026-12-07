@@ -1,8 +1,6 @@
-// This computer's passkey for approving purchases (.scratch/approvals-auto-review/issues/11), made
-// and used through the helper's own process per ask (desktop/native/contract.md: passkey-create,
-// passkey-sign): a Secure Enclave key kept at <ATLAS_HOME>/passkeys/<device id>.key, and each
-// signature only after Touch ID names what the engine's challenge pays, read here from the
-// challenge itself, so the page can neither word the prompt nor have anything else signed.
+// This computer's passkey for approving purchases, made and used through the helper
+// (desktop/native/contract.md: passkey-create, passkey-sign): a Secure Enclave key, each signature
+// only after Touch ID names what the engine's challenge pays, read here from the challenge itself.
 import { execFile } from "node:child_process";
 import { join } from "node:path";
 import type { PasskeyFailure, PasskeyMade, PasskeySigned } from "../preload/bridge";
@@ -22,14 +20,12 @@ export interface PasskeyPlace {
   run: RunHelper;
 }
 
-/** What the engine's challenge (approvals/spend_approval.py) names, as far as Touch ID says it. */
 interface PurchaseChallenge {
   shop: string;
   amount: string;
   method: string;
 }
 
-/** A purchase can't wait on a person forever, nor a helper that hangs. */
 const TOUCH_ID_WAIT_MS = 120_000;
 
 const FAILURES: Record<string, PasskeyFailure> = {
@@ -38,7 +34,6 @@ const FAILURES: Record<string, PasskeyFailure> = {
   no_passkey: "no_passkey",
 };
 
-/** Where this Device's passkey is, and the helper that holds it. */
 export function passkeyPlace(helper: string, deviceId: string): PasskeyPlace {
   return {
     platform: process.platform,
@@ -57,7 +52,6 @@ export function passkeyPlace(helper: string, deviceId: string): PasskeyPlace {
 }
 
 export async function createPasskey(place: PasskeyPlace): Promise<PasskeyMade> {
-  // Windows Hello isn't built yet (desktop/native/contract.md).
   if (place.platform !== "darwin") return { ok: false, why: "unavailable" };
   const reply = await answered(place.run(["passkey-create", place.keyPath]));
   if (!reply.ok) return reply;
@@ -124,8 +118,6 @@ async function answered(running: Promise<string | null>): Promise<Answered> {
   return { ok: false, why: FAILURES[error] ?? "failed" };
 }
 
-/** window.atlas.passkey (preload/edges/passkey.ts), at `place`: the helper and this computer's id,
- * read on every ask. */
 export function answerPasskey(place: () => PasskeyPlace): void {
   answer(passkeyEdge, {
     create: () => createPasskey(place()),

@@ -1,12 +1,5 @@
-// A piece being made (FIX-SPEC-R6 S12; REDESIGN-R6 5.3): first in the grid the moment the make
-// starts, in the same 4:3 cell, R29's skeleton inside it in the kind's proportion, raised, and
-// under it the chat's Status line. Only the newest wears the plum light. When the task ends with no
-// file of the kind, the tile becomes Atlas's own words for why, as an answer and never a fault: no
-// alert, no red, the same place and proportion, with Open the chat and Try again. While the chat's
-// task waits on the user (a question of Atlas's, a card's yes it holds for, or a stuck step only
-// they can carry on, as its step limit), the make is neither: the tile says what Atlas waits on and offers the chat
-// alone, where the user carries it on (Try again would start a second make), and it stays until
-// the make goes on.
+// A piece being made: first in the grid the moment the make starts, until its file arrives or it
+// ends.
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useEngine } from "../../api/engine-context";
@@ -22,11 +15,9 @@ import type { MadeHere } from "./made-here";
 import { firstSentence, MAKE_WORDS } from "./make-words";
 import { TileCell } from "./PieceTile";
 
-/** The skeleton's proportion: the chosen ratio for a picture, else the kind's. */
 const frameOf = (made: MadeHere): readonly [number, number] =>
   made.kind === "picture" ? ratioFrame(made.ratio) : kindById(made.kind).frame;
 
-/** Atlas's last words in the make's chat, read once the make has ended with nothing. */
 function useLastWords(session: string | null, ended: boolean): string | null {
   const engine = useEngine();
   const read = useQuery({
@@ -51,16 +42,12 @@ export function MakingTile({
   onTryAgain,
 }: {
   made: MadeHere;
-  /** The newest making tile: the grid's one light. */
   lit: boolean;
-  /** The make's task ended with no file yet: the gallery reads again once, then this settles. */
   onEnded: (id: string) => Promise<unknown>;
   onTryAgain: (made: MadeHere) => void;
 }) {
   const navigator = useNavigator();
   const waits = useKeysWait();
-  // Read every second while it is made, as a chat's run is: the make's task may start any moment.
-  // While it waits on the user, every 15 seconds, as any chat's quiet task.
   const tasks = useTasks({
     sessionId: made.session,
     running: (listed) => !made.failed && !jobWaitsOnUser(listed),
@@ -69,7 +56,6 @@ export function MakingTile({
   const all = tasks.data?.tasks ?? [];
   const asks = made.failed ? null : jobWaitsOnUser(all);
   const ended = !!made.failed || (all.length > 0 && !jobWorks(all) && !asks);
-  // Settled once the read after the end came back with still no file: then it is an answer.
   const [settled, setSettled] = useState(false);
   useEffect(() => {
     if (!ended) return;
@@ -117,7 +103,6 @@ export function MakingTile({
                 variant="ghost"
                 size="sm"
                 {...{ "data-roving": "" }}
-                // Out of reach, Try again waits as every key does (R191, 2d3a49ead).
                 disabled={waits}
                 onClick={() => onTryAgain(made)}
               >

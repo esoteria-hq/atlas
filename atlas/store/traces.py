@@ -1,10 +1,4 @@
-"""Traces: each model call exactly as sent and what came back, under the run it served.
-
-A request is kept as the body the SDK sent, its instructions, each input item and the tools as
-fingerprints of texts stored once, scrubbed of secrets first (nothing else is masked). A
-picture's data becomes its media type, size and fingerprint: pictures are never stored. Writing
-a Trace never fails a call: a write that fails is logged and the call goes on.
-"""
+"""Traces: each model call exactly as sent and what came back, under the run it served."""
 
 import hashlib
 import json
@@ -12,11 +6,11 @@ import logging
 import re
 import sqlite3
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
-from typing import Any, Literal, cast
+from typing import Any, Literal, NamedTuple, cast
 
-from atlas.store import runs, trace_outbox, trace_texts, traced_call
+from atlas.store import runs, trace_outbox, trace_texts
 from atlas.store.db import transaction
 from atlas.store.forgetting import Phase, Step
 from atlas.store.lifecycles import TRACE_CALLS
@@ -32,25 +26,41 @@ _REF = trace_texts.REF
 
 @dataclass(frozen=True)
 class Output:
-    """What a call answered: its text and function calls, how many reasoning items came with
-    them and the summaries of that reasoning. A function call's arguments are the model's text as
-    written, read back parsed when they are JSON."""
+    """What a call answered. A function call's arguments are the model's text as written, read
+    back parsed when they are JSON."""
 
     text: str = ""
     tool_calls: list[tuple[str, str, Any]] = field(default_factory=list[tuple[str, str, Any]])
     reasoning_items: int = 0
-    # What the model thought: the summaries of its reasoning OpenAI streamed, or the reasoning
-    # text DeepSeek streams; none were asked for, or OpenAI refused them for the process
-    # (`reasoning_unavailable`).
+    # OpenAI's streamed reasoning summaries or DeepSeek's reasoning text; OpenAI may refuse them.
     reasoning: list[str] = field(default_factory=list[str])
     reasoning_unavailable: bool = False
+
+
+class StoredToolCall(NamedTuple):
+    """A tool call the model asked for, as a call's stored output keeps it: a list of these three,
+    the arguments scrubbed text."""
+
+    call_id: str
+    name: str
+    arguments: str
+
+
+def stored_tool_calls(answered: Mapping[str, Any]) -> list[StoredToolCall]:
+    calls = cast(list[object], answered.get("tool_calls") or [])
+    return [
+        StoredToolCall(*(str(part) for part in cast(list[object], call)))
+        for call in calls
+        if isinstance(call, list) and len(cast(list[object], call)) == len(StoredToolCall._fields)
+    ]
 
 
 @dataclass(frozen=True)
 class Call:
     """One traced model call. `kind` is None until its caller records its usage; `status` is
     `going` while it streams, `cut` when a Stop or a correction cut it short, or the engine died
-    during it (`settle_interrupted`, with no `ended_at`)."""
+    during it (`settle_interrupted`, with no `ended_at`). `runs_own`: its run's loop made it, not
+    a side call beside it; `redirected`: the user's correction cut it short."""
 
     id: str
     run_id: str | None
@@ -66,6 +76,8 @@ class Call:
     error_status: int | None = None
     error_code: str | None = None
     error_message: str | None = None
+    runs_own: bool = False
+    redirected: bool = False
 
 
 @dataclass(frozen=True)
@@ -88,8 +100,6 @@ class TracedTool:
 
 @dataclass(frozen=True)
 class Begun:
-    """A call being traced, for `ended`."""
-
     database: sqlite3.Connection
     id: str
 
@@ -100,12 +110,12 @@ def begin(
     *,
     model: str,
     now: float,
+    runs_own: bool = False,
     coding_job_id: str | None = None,
 ) -> Begun | None:
     """Record a call about to be sent with `body` (the SDK's keyword arguments) under the run the
-    code is in, else the job run, else none (a side call the API makes for the user, such as
-    reading a Compose press, or a coding job's through the model relay, which names
-    `coding_job_id`); with none of them and no `database`, nothing is recorded (None)."""
+    code is in, else the job run, else none (a side call); with none of them and no `database`,
+    nothing is recorded (None)."""
     running, in_job = runs.current.get(), runs.job.get()
     database = running.database if running else in_job.database if in_job else database
     if database is None:
@@ -116,7 +126,7 @@ def begin(
             request, named = _kept(database, body)
             database.execute(
                 "INSERT INTO trace_calls (id, run_id, job_run_id, model, request, status,"
-                " started_at, coding_job_id) VALUES (?, ?, ?, ?, ?, 'going', ?, ?)",
+                " started_at, coding_job_id, runs_own) VALUES (?, ?, ?, ?, ?, 'going', ?, ?, ?)",
                 (
                     call_id,
                     running.id if running else None,
@@ -125,6 +135,7 @@ def begin(
                     json.dumps(request),
                     now,
                     coding_job_id,
+                    runs_own,
                 ),
             )
             database.executemany(
@@ -134,7 +145,6 @@ def begin(
     except sqlite3.Error:
         logger.exception("Could not trace a %s call", model)
         return None
-    traced_call.last.set(call_id)
     return Begun(database, call_id)
 
 
@@ -156,7 +166,7 @@ def ended(
     answered = {
         "text": trace_texts.scrubbed(output.text),
         "tool_calls": [
-            [call_id, name, trace_texts.scrubbed(str(arguments))]
+            list(StoredToolCall(call_id, name, trace_texts.scrubbed(str(arguments))))
             for call_id, name, arguments in output.tool_calls
         ],
         "reasoning_items": output.reasoning_items,
@@ -181,6 +191,17 @@ def ended(
             )
     except sqlite3.Error:
         logger.exception("Could not finish tracing call %s", begun.id)
+
+
+def redirected(database: sqlite3.Connection, call_id: str) -> None:
+    """Record that the user's correction cut short the traced call `call_id`, when it ended cut."""
+    try:
+        with transaction(database):
+            database.execute(
+                "UPDATE trace_calls SET redirected = 1 WHERE id = ? AND status = 'cut'", (call_id,)
+            )
+    except sqlite3.Error:
+        logger.exception("Could not record the correction that cut short call %s", call_id)
 
 
 def settle_interrupted(database: sqlite3.Connection) -> None:
@@ -237,9 +258,6 @@ def tool_called(
 
 
 def _log_failure(database: sqlite3.Connection, run_id: str, name: str, kind: str) -> None:
-    """Name a failed tool call in the engine log as the run's `tool_failure` mark counts it: the
-    tool, the error's kind and the run's, never its arguments or words, which may be the user's.
-    Like writing the Trace, it never fails the call: a run it can't read is `unknown`."""
     try:
         row = database.execute("SELECT toolset,trigger FROM runs WHERE id=?", (run_id,)).fetchone()
     except sqlite3.Error:
@@ -248,15 +266,10 @@ def _log_failure(database: sqlite3.Connection, run_id: str, name: str, kind: str
     logger.warning("tool %s failed (%s) in a %s run started by %s", name, kind, toolset, trigger)
 
 
-# The registry's words for a tool that raised (`registry.dispatch`): only the exception's type is
-# logged, never its message.
 _RAISED = re.compile(r"Tool execution failed: (\w+):")
 
 
 def _failure_kind(output: str, ok: bool) -> str | None:
-    """What kind of failure a call's result is, in words that carry none of its content: the
-    category the tool gave it, the exception the tool raised, or how it said it failed; None when
-    it didn't fail."""
     if ok and not _failed_inside(output):
         return None
     if not ok:
@@ -280,8 +293,6 @@ def _failure_kind(output: str, ok: bool) -> str | None:
     return "failed in its result"
 
 
-# A card's press, carried out outside any run, kept as a tool call of the run that proposed the card
-# (`api.card_press_traces`): `card:<card id>:<when it was decided>`, one per execution.
 CARD_PRESS = "card:"
 
 
@@ -329,8 +340,6 @@ def card_pressed(
                 now,
             ),
         )
-    # Logged once, when final, and only when it ran: a proposal turned down or expired didn't fail
-    # (`never_ran`), as the run's `tool_failure` mark counts it.
     if final and not ok and json.loads(output).get("ran") is not False:
         _log_failure(database, run_id, name, _failure_kind(output, ok) or "failed")
     return final
@@ -389,7 +398,6 @@ def _traced(row: tuple[Any, ...]) -> TracedTool:
 
 
 def _failed_inside(output: str) -> bool:
-    """Whether a result says it failed: an `error`, `ok` or `success` false, or a failed status."""
     try:
         result = json.loads(output)
     except json.JSONDecodeError:
@@ -408,7 +416,7 @@ def _failed_inside(output: str) -> bool:
 _CALL_COLUMNS = (
     "id, run_id, kind, message_id, model, status, started_at, first_token_at, ended_at, output,"
     " input_tokens, cached_tokens, cache_write_tokens, output_tokens, reasoning_tokens, cost_usd,"
-    " error_status, error_code, error_message"
+    " error_status, error_code, error_message, runs_own, redirected"
 )
 
 
@@ -431,9 +439,8 @@ _AT_ONCE = 500
 
 
 def drop_unused_texts(database: sqlite3.Connection, among: Sequence[str] | None = None) -> None:
-    """Delete every text no traced call or run's start names any more (its runs went with their
-    session); with `among`, only those of these fingerprints, so a session's delete reads only
-    the texts its own runs named (`texts_of_runs`), never the whole table."""
+    """Delete every text no traced call or run's start names any more; with `among`, only those
+    of these fingerprints."""
     with transaction(database):
         if among is None:
             database.execute(f"DELETE FROM trace_texts WHERE {_UNUSED}")
@@ -486,9 +493,6 @@ def texts_of_runs(database: sqlite3.Connection, run_ids: Sequence[str]) -> list[
 
 @dataclass(frozen=True)
 class Size:
-    """How much the profile's Traces hold: runs, model and tool calls, and the bytes of their
-    texts, requests, outputs and tool results."""
-
     runs: int
     calls: int
     tool_calls: int
@@ -511,9 +515,8 @@ def size(database: sqlite3.Connection) -> Size:
 
 
 def run_size(database: sqlite3.Connection, run_id: str) -> int:
-    """About how many characters the run's whole Trace takes written out as JSON: each call's
-    request with its texts put back, its answer, and each tool call. Summed from the lengths the
-    store keeps, so a Trace can be sized in a millisecond before it is read."""
+    """About how many characters the run's whole Trace takes written out as JSON, summed from the
+    lengths the store keeps."""
     (held,) = database.execute(
         "SELECT (SELECT coalesce(sum(length(request) + length(output)), 0) FROM trace_calls"
         " WHERE run_id = ?)"
@@ -552,8 +555,7 @@ def forget_all(database: sqlite3.Connection, *, profile: str, now: float) -> Non
 
 def drop_job_calls_before(database: sqlite3.Connection, before: float) -> None:
     """Delete the model calls job runs and side calls (a coding job's among them) made before
-    `before` (Unix seconds): having no session, they last 90 days, as their copies in Langfuse
-    do."""
+    `before` (Unix seconds)."""
     with transaction(database):
         changed = database.execute(
             "DELETE FROM trace_calls WHERE run_id IS NULL AND started_at < ?", (before,)
@@ -577,9 +579,7 @@ def forget_coding_jobs_of(
 ) -> None:
     """Before a session goes: delete the model calls of every coding job its tasks launched, its
     Subagents' tasks' too, with each text only they named and their copies still waiting, and
-    queue their traces' deletion from Langfuse. A coding job's calls go with the chat that launched
-    it, as a run's Trace goes with its session; an export of them in flight finds its calls gone
-    and deletes its trace (`trace_outbox.after_side_export`)."""
+    queue their traces' deletion from Langfuse."""
     with transaction(database):
         launched = [
             job_id
@@ -614,8 +614,6 @@ def forget_coding_jobs_of(
 
 @dataclass(frozen=True)
 class JobWithCalls:
-    """A job run that made model calls: when it started, and how many and what they cost."""
-
     job_run_id: int
     job_id: str
     started_at: float
@@ -626,8 +624,7 @@ class JobWithCalls:
 def side_calls(
     database: sqlite3.Connection, *, limit: int = 50, call_id: str | None = None
 ) -> list[Call]:
-    """The newest model calls made outside any run or job (a side call the API makes for the
-    user, such as reading a meeting's write-up into parts), newest first; with `call_id`, that
+    """The newest model calls made outside any run or job, newest first; with `call_id`, that
     one."""
     where, args = ("AND id = ?", (call_id,)) if call_id is not None else ("", ())
     rows = database.execute(
@@ -697,15 +694,19 @@ def _call(row: tuple[Any, ...]) -> Call:
         Output(
             answered.get("text", ""),
             [
-                (call, name, _parsed(arguments))
-                for call, name, arguments in answered.get("tool_calls", [])
+                (call.call_id, call.name, _parsed(call.arguments))
+                for call in stored_tool_calls(answered)
             ],
             answered.get("reasoning_items", 0),
             answered.get("reasoning", []),
             answered.get("reasoning_unavailable", False),
         ),
         Usage(*row[10:16]),
-        *row[16:],
+        error_status=row[16],
+        error_code=row[17],
+        error_message=row[18],
+        runs_own=bool(row[19]),
+        redirected=bool(row[20]),
     )
 
 
@@ -717,8 +718,6 @@ def _parsed(arguments: str) -> Any:
 
 
 def _kept(database: sqlite3.Connection, body: Json) -> tuple[Json, set[str]]:
-    """`body` with its instructions, input items and tools stored as texts and named by them, and
-    the fingerprints it names."""
     keep = trace_texts.Keeper(database)
     kept = dict(body)
     if isinstance(body.get("instructions"), str):
@@ -750,8 +749,6 @@ def _restored(database: sqlite3.Connection, kept: Json) -> Json:
 
 
 def _scrubbed_schema(value: Any, known: list[str]) -> Any:
-    """Scrub schema text without mistaking a field named password for a password's value; `known`
-    is the key file's secrets, read once for the whole schema."""
     if isinstance(value, str):
         return trace_texts.scrubbed(value, known)
     if isinstance(value, dict):

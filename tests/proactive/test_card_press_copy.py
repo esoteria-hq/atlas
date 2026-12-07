@@ -1,6 +1,4 @@
-"""A card's press kept in its run's Trace reaches the run's trace in Langfuse alone and once: the
-worker sends it after the run's own copy, never a record Atlas can't yet tell went, and never one an
-Admin gave up on (`.scratch/langfuse-live/issues/19-a-card-press-is-in-its-runs-trace.md`)."""
+"""A card's press kept in its run's Trace reaches the run's trace in Langfuse alone and once."""
 
 import asyncio
 import json
@@ -35,7 +33,6 @@ def fake_langfuse(monkeypatch: pytest.MonkeyPatch) -> FakeLangfuse:
 
 
 def begun_run(session_id: str, at: float) -> str:
-    """A chat's run, still going."""
     with closing(connect()) as database:
         create_session(database, session_id, source="chat", model="gpt-6-luna", now=at)
         return runs.begin(
@@ -108,7 +105,6 @@ def test_a_press_on_a_run_still_going_goes_once_after_the_run_is_copied(
 
     spans = fake_langfuse.traces()[run_id]
     [step] = _presses(fake_langfuse, run_id)
-    # The run's root span went first, and the press under it.
     assert spans[0]["name"] == "chat run"
     assert step["parentSpanId"] == run_id[:16]
 

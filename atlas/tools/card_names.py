@@ -1,10 +1,4 @@
-"""Readable names for the ids a write's card names that the work never read (`store.read_names`
-gives the rest), looked up once when the card is proposed, through the same connection the write
-will use: a Linear issue's identifier and title, a team's name and key, a project's, state's,
-person's or label's name, a Notion page's title, a Figma file's and frame's names (a file is
-named by its link or key, never an id field), and an apps-table app's record, read by that app's
-own free read of its kind. A lookup that fails leaves its id as it is; the card
-keeps the names beside its exact call, which runs unchanged."""
+"""Readable names for the ids a write's card names that the work never read."""
 
 from collections.abc import Collection, Mapping
 from typing import Any, cast
@@ -18,7 +12,6 @@ from atlas.store.read_names import NAME_KEYS, names_an_id
 from atlas.tools.action_cards import AN_ID
 from atlas.tools.registry import JsonObject, namespace_of
 
-# Linear's kind of thing each field names, by the field.
 _LINEAR_FIELDS = {
     "teamId": "team",
     "teamIds": "team",
@@ -99,7 +92,6 @@ async def _notion(args: JsonObject, reach: Reach, wanted: set[str]) -> dict[str,
 
 
 async def _figma(args: JsonObject, reach: Reach) -> dict[str, str]:
-    """The file's name, and its frame's when the call names one, from one read of the frame."""
     file, node = args.get("file"), args.get("node")
     if not isinstance(file, str):
         return {}
@@ -150,13 +142,10 @@ async def app_records(
 
 
 def _kind_of(action: str) -> str:
-    """What an action acts on, by its name with its verb gone: "Update-Lead" acts on a lead."""
     return " ".join(action_words(action).split()[1:])
 
 
 def _record_name(answer: object) -> str | None:
-    """What a record an app read back is called: its name, else its person's full name, else
-    their address; looked for on the answer, inside its `data`, and on the one record it holds."""
     if not isinstance(answer, dict):
         return None
     top = cast(JsonObject, answer)

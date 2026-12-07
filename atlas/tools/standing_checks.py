@@ -1,8 +1,5 @@
 """The user's standing checks in HEARTBEAT.md: Atlas reads them, adds one when the user asks it to
-keep an eye out for something, and takes one out when asked (`store.heartbeat_file`). As with
-memory, only the user's own words change them: a run someone else's message or Atlas itself
-started (`ToolContext.memory_writes` "heard": a round, a Wake-up) only reads them, so a message it
-reads can't change what the user asked Atlas to watch."""
+keep an eye out for something, and takes one out when asked (`store.heartbeat_file`)."""
 
 import json
 
@@ -47,8 +44,6 @@ def standing_checks(args: JsonObject, context: ToolContext) -> str:
 
 
 def _reads_or_removes(arguments: JsonObject) -> bool:
-    """Whether the call reads or removes a check rather than adding one, which Auto Review leaves
-    alone."""
     return arguments.get("action") != "add"
 
 
@@ -63,7 +58,9 @@ register(
             "(UpdateOpenItems read), and reuse "
             "an item, its check or a routine that already covers it. Not for something with an "
             "end: that is an Open item (UpdateOpenItems). Remove one when the user says to stop "
-            "watching. Returns every standing check as it now reads."
+            "watching. A line led by a work area's name and (Tune), such as \"Marketing (Tune): "
+            "...\", is the check the user set on that area's page with its Tune key, not an app. "
+            "Returns every standing check as it now reads."
         ),
         "parameters": {
             "type": "object",
@@ -87,7 +84,6 @@ register(
     standing_checks,
     namespace="atlas",
     step=("check", "standing checks"),
-    # A watch with no end that every hourly round runs, as unwatched as a routine's run.
     effects=Effects(
         auto_review=AsItRuns(
             "saves a standing check: a watch with no end that every hourly round runs, unattended",

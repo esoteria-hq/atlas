@@ -1,6 +1,5 @@
-// What a capsule notice says aloud, in one place: the capsule's live region (renderer
-// app/capsule/Capsule.tsx) and the helper's announcement for VoiceOver (main/capsule.ts), which
-// is heard while focus stays in the user's app, as the capsule never takes focus.
+// What a capsule notice says aloud: the capsule's live region and the helper's VoiceOver
+// announcement.
 
 /** A notice's words: the key it names first when it names one ("Hold ⌥ Space and speak"), else
  * its line, then its fix's key ("Atlas needs the microphone. Open Settings."). */

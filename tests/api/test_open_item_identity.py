@@ -16,7 +16,6 @@ def initial(goal: str, resource: str) -> dict[str, Any]:
     return {
         "action": "add",
         "goal_key": goal,
-        # An item is known by its heading's words and its sources: each goal names its own.
         "text": f"Pricing sent; PO remains ({goal}).",
         "done_when": "Payment receipt is verified.",
         "next": "Check the PO.",
@@ -134,10 +133,8 @@ def test_exact_source_matching_returns_candidates_without_merging_distinct_oblig
     )
     assert {item["id"] for item in found["items"]} == {one["id"], two["id"]}
     assert three["id"] not in {item["id"] for item in found["items"]}
-    # The same heading about the same source again lands on the item it already is.
     duplicate = perform(fake_openai, rpc, session, initial("payment-one", "thread-one"))
     assert (duplicate["item"]["id"], duplicate["item"]["revision"]) == (one["id"], 1)
-    # About another source it is another item: Atlas reads the file to reuse one across sources.
     other = perform(fake_openai, rpc, session, initial("payment-one", "different-thread"))
     assert other["item"]["id"] != one["id"]
 
@@ -211,7 +208,6 @@ def test_private_check_survives_origin_chat_deletion_and_stops_on_early_resoluti
         assert time.monotonic() < deadline
         time.sleep(0.02)
     check_input = str(fake_openai.requests[before]["input"])
-    # Every block gives its next check a reason, said before the sources.
     assert "This run follows up Open item " + item["id"] + "." in check_input
     assert "Its sources: " in check_input
     assert "thread-po" in check_input
@@ -280,7 +276,6 @@ def test_a_recurring_goal_is_tracked_again_after_its_last_occurrence_resolved(
     )["item"]
     assert october["id"] != september["id"]
     assert october["status"] == "open"
-    # The same heading and source as October's open item again lands on it.
     again = perform(
         fake_openai,
         rpc,
@@ -391,7 +386,6 @@ def test_resolving_an_outcome_from_a_promise_settles_that_promise_once(
             "evidence": "The pricing went to Dan on Friday.",
         },
     )
-    # The next reading takes it off Dan's page: that starts no new investigation.
     keep(person("Dan Reyes", "dan@acme.com"))
     with closing(connect()) as database:
         assert promise_observations.pending_promises(database, 1791558000) == []

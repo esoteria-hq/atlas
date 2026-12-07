@@ -1,11 +1,4 @@
-"""Bounded interpretation of a routine sentence the user typed, without scheduling work: its name,
-its description for the user, its instruction (changed from the saved one when the user edits a
-routine), when it runs (a schedule with the public pages or web topic it watches, a one-off time
-or an app event), its end date and the apps its runs must reach (`needs`, which code checks
-against the connections: `atlas.api.routine_needs`). The reader writes the draft by the
-writing-routines skill, whose text its caller pastes after its instructions (`instructions`), as
-Atlas reads it before saving a routine in chat. It is given the tools a routine's run can use
-(`tool_catalog`) only to judge what the work needs; a routine names no tools."""
+"""Bounded interpretation of a routine sentence the user typed, without scheduling work."""
 
 import json
 from datetime import UTC, datetime
@@ -121,7 +114,6 @@ def instructions(skill: str) -> str:
     )
 
 
-# What a routine can start on (the contract's RoutineEventSource).
 _EVENT_SOURCES = [
     "linear.issue",
     "slack.thread",
@@ -134,7 +126,6 @@ _EVENT_SOURCES = [
     "graph.teams",
     "custom.webhook",
 ]
-# What a routine may need besides an app by its id: mail or a calendar in any app.
 ANY_APP_OF = {"email": ("google", "microsoft"), "calendar": ("google", "microsoft")}
 _WORDS: JsonObject = {"type": "string"}
 _MAYBE_WORDS: JsonObject = {"type": ["string", "null"]}
@@ -150,8 +141,7 @@ def _strict(**properties: JsonObject) -> JsonObject:
     }
 
 
-# The reading the routine.read contract builds a draft routine from, held by strict structured
-# output: a field left out or put at the wrong level would fail the whole reading.
+# Strict structured output fails the whole reading for one field out of place.
 FORMAT = OutputSchema(
     "routine_reading",
     _strict(
@@ -191,7 +181,6 @@ FORMAT = OutputSchema(
     ),
 )
 
-# The most of one tool's line the reader is given: its name and its description's first sentence.
 _TOOL_LINE_CHARS = 200
 
 
@@ -243,6 +232,7 @@ async def read(
             1200,
             output=FORMAT,
             cache_scope="routine_reading",
+            runs_own=False,
         ),
         "routine_reading",
     )

@@ -5,26 +5,19 @@
 // whole rather than read but for its secrets, and with a stand-in HOME (a verify run's `--files`)
 // the account's own home is hidden too. What bubblewrap does with these arguments is proven on
 // Linux by tests/main/coding-jobs-linux-box-real.test.ts.
-import { readdirSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path/posix";
 import type { MacCodingAgent } from "../../contract/generated";
 import { offLimitsOn, offLimitsRoots, SECRETS } from "../mac-files/off-limits";
 import { type JobBoxPlaces, type ProjectGit, REPOSITORY, STATE } from "./box";
-import { type Bubblewrap, bubblewrap, realBubblewrap } from "./bubblewrap";
+import { type Bubblewrap, boxArgs, bubblewrap, realBubblewrap } from "./bubblewrap";
 import type { JobBox } from "./job-box";
+import { type Look, realLook } from "./look";
 import { socketFilter } from "./socket-filter";
 
 export interface LinuxBoxPlaces extends Omit<JobBoxPlaces, "temp"> {
   /** The PATH the job's commands get. */
   path: string | undefined;
-}
-
-/** What the box needs to know of the computer as it is made. */
-export interface Look {
-  /** Where a path really is and whether it is a folder; null when nothing is there. */
-  found(path: string): { real: string; folder: boolean } | null;
-  /** The names in a folder. */
-  names(folder: string): string[];
 }
 
 export interface LinuxComputer extends Pick<
@@ -86,25 +79,6 @@ function keep(file: string, content: Buffer): void {
   writeFileSync(next, content, { mode: 0o600 });
   renameSync(next, file);
 }
-
-/** The computer as it is. */
-export const realLook: Look = {
-  found: (path) => {
-    try {
-      const real = realpathSync(path);
-      return { real, folder: statSync(real).isDirectory() };
-    } catch {
-      return null;
-    }
-  },
-  names: (folder) => {
-    try {
-      return readdirSync(folder);
-    } catch {
-      return [];
-    }
-  },
-};
 
 /** What the box shows at a place: an empty, throwaway folder, writable or not (`sealed`); an empty
  * file that keeps nothing written to it and can't be replaced or removed (`nothing`, /dev/null:
@@ -169,55 +143,23 @@ const AGENTS_OWN: Record<MacCodingAgent, { folders: string[]; files: RegExp | nu
   },
   codex: { folders: [".codex"], files: null },
 };
-/** Where Linux keeps passwords and sign-ins the shared list (`off-limits.ts`) names only by their
- * Mac places: the desktop's keyrings, browsers' profiles, password managers, and NSS's
- * certificates and keys. All are in the hidden home folder; these keep a tool or cache folder
- * bound back from bringing one into the box. */
-const LINUX_SECRETS = [
-  ".local/share/keyrings",
-  ".mozilla",
-  ".config/google-chrome",
-  ".config/chromium",
-  ".config/BraveSoftware",
-  ".config/microsoft-edge",
-  ".config/1Password",
-  ".config/Bitwarden",
-  ".pki",
-];
-
 /** bubblewrap's arguments for a job's box, before the program it runs: everything after `--` is
  * the program and its own arguments. */
 export function linuxBoxArgs(places: LinuxBoxPlaces, look: Look): string[] {
   const { folder } = places;
   const mounts: Mount[] = [
     ...HIDDEN.filter((place) => look.found(place)?.folder).map(empty),
-    ...resolver(look).map((place) => read(place)),
+    ...resolver(look).map(read),
     ...homesOf(places).map(empty),
     ...usersOwn(places, look),
-    ...places.programs.filter((place) => look.found(place)).map((place) => read(place)),
+    ...places.programs.filter((place) => look.found(place)).map(read),
     read(folder),
     write(join(folder, REPOSITORY)),
     write(join(folder, STATE)),
     ...(places.project ? projectGit(places.project, look) : []),
     write(places.ownTemp),
   ];
-  return [
-    "--ro-bind",
-    "/",
-    "/",
-    "--dev",
-    "/dev",
-    "--proc",
-    "/proc",
-    ...mounts.flatMap(argsOf),
-    "--unshare-pid",
-    "--unshare-ipc",
-    "--new-session",
-    "--die-with-parent",
-    "--cap-drop",
-    "ALL",
-    "--",
-  ];
+  return boxArgs(mounts.flatMap(argsOf));
 }
 
 /** HOME and the account's own home, the outer first: one folder unless HOME is a stand-in. */
@@ -238,12 +180,11 @@ function usersOwn(places: LinuxBoxPlaces, look: Look): Mount[] {
   const offLimitsAt = homes.map((each) => offLimitsOn(each, places.atlasFolders, each));
   const roots = [
     ...offLimitsRoots(home, places.accountHome, places.atlasFolders),
-    ...homes.flatMap((each) => LINUX_SECRETS.map((place) => join(each, place))),
+    ...homes.flatMap((each) => SECRETS.map((place) => join(each, place))),
   ];
   const bindable = (real: string) =>
     !homes.some((each) => within(real, each)) &&
     !offLimitsAt.some((offLimits) => offLimits(real)) &&
-    !isLinuxSecret(real) &&
     !roots.some((root) => root !== real && within(real, root) && look.found(root));
   const fromPath = (places.path ?? "")
     .split(":")
@@ -272,7 +213,7 @@ function usersOwn(places: LinuxBoxPlaces, look: Look): Mount[] {
       binds.set(place, { at: place, show, from: found.real });
     }
     if (!found.folder) continue;
-    for (const secret of [...SECRETS, ...LINUX_SECRETS]) {
+    for (const secret of SECRETS) {
       const place = join(found.real, secret);
       const inside = look.found(place);
       if (inside) covers.push(inside.folder ? empty(place) : nothing(place));
@@ -387,18 +328,9 @@ function sideCopysOwn(admin: string, look: Look): Mount[] {
     ...["gitdir", "commondir"]
       .map((name) => join(admin, name))
       .filter((place) => look.found(place))
-      .map((place) => read(place)),
+      .map(read),
     look.found(settings) ? read(settings) : nothing(settings),
   ];
-}
-
-/** Whether a path is in one of Linux's secret places (`LINUX_SECRETS`) at any depth. */
-function isLinuxSecret(path: string): boolean {
-  const names = path.split("/");
-  return LINUX_SECRETS.some((place) => {
-    const steps = place.split("/");
-    return names.some((_, at) => steps.every((step, next) => names[at + next] === step));
-  });
 }
 
 /** Whether `path` is `folder` or in it. */
@@ -422,12 +354,12 @@ function empty(at: string): Mount {
   return { at, show: "empty" };
 }
 
-function read(from: string, at = from): Mount {
-  return { at, show: "read", from };
+function read(from: string): Mount {
+  return { at: from, show: "read", from };
 }
 
-function write(from: string, at = from): Mount {
-  return { at, show: "write", from };
+function write(from: string): Mount {
+  return { at: from, show: "write", from };
 }
 
 function nothing(at: string): Mount {

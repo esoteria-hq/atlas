@@ -1,5 +1,5 @@
-"""Connecting the pretend Instantly the way the rep does (a key pasted on the Instantly tile), and
-a campaign Atlas made there from a prospect list."""
+"""Connecting the pretend Instantly the way the user does (a key pasted on the Instantly tile),
+and a campaign Atlas made there from a prospect list."""
 
 from contextlib import closing
 

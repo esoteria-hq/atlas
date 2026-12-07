@@ -1,5 +1,5 @@
-"""A routine watching a kind of change owns only that kind: a Slack routine watching new messages
-owns a plain new message (which Slack sends with no subtype), and one watching edits owns edits."""
+"""A routine watching a kind of change owns only that kind; Slack sends a plain new message with
+no subtype."""
 
 import json
 from contextlib import closing
@@ -11,7 +11,6 @@ from atlas.store.db import connect
 
 
 def _watching(kinds: list[str]) -> str:
-    """A routine watching the Slack thread C0DEAL:1.0 for `kinds`; returns its id."""
     with closing(connect()) as database:
         trigger = {
             "kind": "event",
@@ -35,7 +34,6 @@ def _watching(kinds: list[str]) -> str:
 
 
 def _owners(version: str, subtype: str | None) -> list[str]:
-    """Who owns a Slack change of the thread with `subtype`, as Atlas receives it."""
     with closing(connect()) as database:
         receipt = observations.receive(
             database,

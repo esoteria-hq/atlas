@@ -1,8 +1,5 @@
 """Work waiting on the user's card keeps waiting on it when the cloud computer runs out of time,
-so the user's decision carries it on (live 2026-11-10: four email cards' work was relabelled out
-of cloud computer time twenty minutes after each card, and Send woke nothing). Work the decision
-carried on that uses the computer finishes its turn, then pauses for it as any work does; work
-that answered in that turn is done."""
+so the user's decision carries it on."""
 
 import time
 import uuid
@@ -18,6 +15,7 @@ from atlas.store.db import connect
 from tests.api.rpc import Rpc
 from tests.api.test_decided_cards_reach_atlas import MAILBOX, prepared
 from tests.api.test_routine_cards import wait_for_card
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, task_note
@@ -33,11 +31,13 @@ def app_options() -> dict[str, Any]:
     return {"observe_sources": True}
 
 
-def _holds_computer_time(task_id: str) -> None:
+def _holds_computer_time(task_id: str, clock: MovableClock) -> None:
     with closing(connect()) as database:
-        token = allowances.execution_allowance.set(allowances.ExecutionAllowance(database, task_id))
+        token = allowances.execution_allowance.set(
+            allowances.ExecutionAllowance(database, task_id, clock)
+        )
         try:
-            computer_costs.admit(database, _METER)
+            computer_costs.admit(database, _METER, clock)
         finally:
             allowances.execution_allowance.reset(token)
 
@@ -61,9 +61,10 @@ def test_sending_a_card_carries_its_work_on_after_its_computer_time_ran_out(
     fake_openai: FakeOpenAI,
     fake_google: FakeGoogle,
     fake_cloud_computer: FakeCloudComputer,
+    clock: MovableClock,
 ) -> None:
     work, email, _ = prepared(rpc, browser, fake_openai, fake_google)
-    _holds_computer_time(work["id"])
+    _holds_computer_time(work["id"], clock)
     fake_cloud_computer.broker.meter = _HOURS_USED
     _upkeep_took_back_its_time(work["id"])
 
@@ -91,11 +92,10 @@ def test_a_helper_paused_with_its_cards_work_carries_on_when_the_card_is_sent(
     fake_openai: FakeOpenAI,
     fake_google: FakeGoogle,
     fake_cloud_computer: FakeCloudComputer,
+    clock: MovableClock,
 ) -> None:
     work, email, _ = prepared(rpc, browser, fake_openai, fake_google)
     with closing(connect()) as database:
-        # A helper works in a session of its own, as Atlas starts every Subagent: one session
-        # runs one run at a time, and the user's Send wakes the helper and its card's work at once.
         own_session, asked = uuid.uuid4().hex, "Find the pricing sheet"
         sessions.create_session(database, own_session, source="job", model="", now=time.time())
         helper = tasks.begin(
@@ -111,13 +111,12 @@ def test_a_helper_paused_with_its_cards_work_carries_on_when_the_card_is_sent(
             now=time.time(),
             parent_id=work["id"],
         )
-        # Between its turns: it lost its place, which Atlas picks up again after a minute.
         database.execute(
             "UPDATE tasks SET status='waiting',wait_reason='checkpoint',owner=NULL,lease_until=0 "
             "WHERE id=?",
             (helper.id,),
         )
-    _holds_computer_time(work["id"])
+    _holds_computer_time(work["id"], clock)
     fake_cloud_computer.broker.meter = _HOURS_USED
     _upkeep_took_back_its_time(work["id"])
     paused = _task(helper.id)
@@ -148,13 +147,12 @@ def _carried_on_as_the_hours_run_out(
     fake_openai: FakeOpenAI,
     fake_google: FakeGoogle,
     fake_cloud_computer: FakeCloudComputer,
+    clock: MovableClock,
     reply: ToolCall | str,
 ) -> tuple[str, int]:
-    """Send on the card's email carries its work on, and the month's hours run out while the
-    run's model call is out: the work's id, and the run's model calls made by its answer."""
     work, email, _ = prepared(rpc, browser, fake_openai, fake_google)
     fake_cloud_computer.broker.meter = _HOURS_USED
-    _holds_computer_time(work["id"])
+    _holds_computer_time(work["id"], clock)
     _upkeep_took_back_its_time(work["id"])
     held = Hold()
     fake_openai.reply(held, reply)
@@ -164,7 +162,7 @@ def _carried_on_as_the_hours_run_out(
     rpc.call("approval.decide", {"approval_id": email["id"], "decision": "approve"})
     held.wait_reached()
     try:
-        _holds_computer_time(work["id"])
+        _holds_computer_time(work["id"], clock)
         _upkeep_took_back_its_time(work["id"])
         mid_turn = _task(work["id"]).status
         with closing(connect()) as database:
@@ -182,9 +180,10 @@ def test_work_that_answers_in_the_turn_the_hours_run_out_ends_done_not_paused(
     fake_openai: FakeOpenAI,
     fake_google: FakeGoogle,
     fake_cloud_computer: FakeCloudComputer,
+    clock: MovableClock,
 ) -> None:
     work, _ = _carried_on_as_the_hours_run_out(
-        rpc, browser, fake_openai, fake_google, fake_cloud_computer, "Priya has the pricing."
+        rpc, browser, fake_openai, fake_google, fake_cloud_computer, clock, "Priya has the pricing."
     )
     ended = until(lambda: (found := _task(work)).status not in {"running", "ready"} and found)
     with closing(connect()) as database:
@@ -199,6 +198,7 @@ def test_work_with_a_next_step_finishes_its_turn_then_pauses_for_spent_hours_and
     fake_openai: FakeOpenAI,
     fake_google: FakeGoogle,
     fake_cloud_computer: FakeCloudComputer,
+    clock: MovableClock,
 ) -> None:
     work, asked = _carried_on_as_the_hours_run_out(
         rpc,
@@ -206,6 +206,7 @@ def test_work_with_a_next_step_finishes_its_turn_then_pauses_for_spent_hours_and
         fake_openai,
         fake_google,
         fake_cloud_computer,
+        clock,
         ToolCall("TodoWrite", {"todos": [{"content": "Tell Priya", "status": "pending"}]}),
     )
     paused = until(lambda: (found := _task(work)).status == "waiting" and found)

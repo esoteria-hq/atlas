@@ -1,8 +1,4 @@
-// A chat's turn as the engine says it (`turn.state`): the composer, the Stop key, the Status line
-// and the replies read it alone; a refused Stop gives the key back; a turn waiting on a card is
-// waiting, not at work; a chat opened again or reconnected shows the turn the engine says afresh;
-// and a turn at work the engine goes quiet about drops back to idle
-// (.scratch/state-machines/issues/12-one-turn-state.md).
+// A chat's turn as the engine says it (`turn.state`).
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RPC_ERROR_CODES } from "../../src/contract/generated";
@@ -12,19 +8,14 @@ import { sayTurn } from "./fake-turn-states";
 import { engineDoes, openFromRail, openSessionPage, sessionLog, wait } from "./open-session";
 
 const button = (name: string) => screen.queryByRole("button", { name });
-/** The orb under the reply while Atlas works, with what it says beside it. */
 const working = () => within(sessionLog()).queryByRole("status", { name: /^Atlas / });
-/** The window's socket is open again: no banner says Atlas is out of reach. */
 const reconnected = (engine: FakeEngine) =>
   waitFor(() => {
-    // R191 (merge B2): a short drop shows no banner at all, so the window's newest socket being
-    // open is what says it is back.
     expect(engine.sockets.at(-1)?.readyState).toBe(FakeSocket.OPEN);
     expect(screen.queryByRole("status", { name: "Reconnecting" })).not.toBeInTheDocument();
     expect(screen.queryByRole("status", { name: "Connecting" })).not.toBeInTheDocument();
   });
 
-/** A chat whose run goes, the engine saying its turn is at work. */
 async function atWork(engine: FakeEngine) {
   const opened = await openSessionPage(engine);
   await opened.user.type(opened.messageBox(), "When does Acme renew?{Enter}");
@@ -81,7 +72,6 @@ describe("a chat's turn state", () => {
     expect(working()).toBeInTheDocument();
     expect(button("Stop")).toBeInTheDocument();
 
-    // The run is still going, held on a held action's approval card.
     await engineDoes(() => sayTurn(engine, run.sessionId, { state: "waiting", on: "card" }));
 
     expect(working()).not.toBeInTheDocument();

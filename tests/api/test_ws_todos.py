@@ -8,8 +8,7 @@ from tests.api.corrections_while_held import Handed, correct_while_held
 from tests.api.rpc import Json, Rpc
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, prompt_sent, task_note, task_state
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -121,7 +120,6 @@ def test_bad_batches_never_erase_progress(fake_openai: FakeOpenAI, rpc: Rpc) -> 
         if e["type"] == "tool.complete" and not e["payload"]["ok"]
     ]
     assert len(errors) == 3
-    # "Choose pending, in_progress, …" names a field's values, words for the model: not shown.
     assert errors[0] == ""
     assert "Explain why" in errors[1]
     assert "merge" in errors[2]
@@ -606,8 +604,6 @@ def test_a_subagent_keeps_no_checklist_so_it_cannot_overwrite_the_parents(
     listed = rpc.call("task.list")["tasks"]
     parent = next(task for task in listed if task["session_id"] == session)
     child_task = next(task for task in listed if task["parent_id"] == parent["id"])
-    # The to-do list is the main agent's, as helpers lack TodoWrite: the Subagent's
-    # call is refused and the parent's list stays as it was.
     assert [item["id"] for item in parent["todos"]["items"]] == ["parent"]
     assert not child_task.get("todos") or not child_task["todos"]["items"]
 

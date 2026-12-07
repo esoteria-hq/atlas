@@ -20,8 +20,6 @@ const NAMES = [
 const NOT_GIVEN = "(not given)";
 const ON_A_PC = process.platform === "win32";
 
-/** Runs the app's installer with a build whose resource holds `resource` (no file when null): what
- * the stand-in installer was given for each name, and what the desktop's log got. */
 async function installerGiven(resource: string | null) {
   const folder = mkdtempSync(join(tmpdir(), "atlas-esoteria-apps-"));
   const file = join(folder, "esoteria-apps.json");

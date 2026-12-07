@@ -13,10 +13,9 @@ internal static class WebBrowsers
         "librewolf", "waterfox", "floorp", "zen", "thorium",
     };
 
-    /// Seen saying a private window is private on Windows (2026-12-03, Windows 11): Edge 158's
-    /// avatar button "InPrivate browsing" and title "… - [InPrivate] - Microsoft Edge", Chrome's
-    /// avatar button "Incognito" (its window title doesn't say), Firefox's "Private browsing info"
-    /// button and title "… - Mozilla Firefox Private Browsing". Keep it to browsers seen.
+    /// Seen saying a private window is private on Windows 11: Edge's "InPrivate browsing" and title
+    /// "… - [InPrivate] - Microsoft Edge", Chrome's avatar "Incognito", Firefox's "Private browsing info"
+    /// and title "… - Mozilla Firefox Private Browsing". Keep it to browsers seen.
     private static readonly HashSet<string> Supported = new(StringComparer.OrdinalIgnoreCase)
     {
         "chrome", "msedge", "firefox",
@@ -36,8 +35,6 @@ internal static class WebBrowsers
         " private browsing",
     ];
 
-    /// Each executable's answer to `IsWebBrowser`, by its path: an app's claims change only when it
-    /// is reinstalled, and a browser installed later is a new path, asked afresh.
     private static readonly Dictionary<string, bool> Known = new(StringComparer.OrdinalIgnoreCase);
 
     /// Whether the app is a web browser: named one, or registered to open https addresses (the
@@ -73,7 +70,6 @@ internal static class WebBrowsers
     private static bool EndsPrivate(string text) =>
         PrivateEndings.Any(ending => text.EndsWith(ending, StringComparison.OrdinalIgnoreCase));
 
-    /// The executables the registry names as opening https addresses, for this user and the machine.
     private static HashSet<string> HttpsHandlers()
     {
         var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -99,7 +95,6 @@ internal static class WebBrowsers
         return found;
     }
 
-    /// The program `key\name\shell\open\command` runs, as a full path.
     private static string? Command(RegistryKey key, string name)
     {
         using var command = key.OpenSubKey(name + @"\shell\open\command");

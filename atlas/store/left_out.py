@@ -1,8 +1,5 @@
-"""The people the user left out (Glossary: Left out): Atlas drafts nothing to them and never keeps
-them on a prospect list. Who is left out is each Rolodex page's `left_out`
-(`atlas.store.rolodex_people`), together with the campaign-only list of names at companies that
-campaigns found without a page (`left_out_people` table); matching uses the combined view.
-"""
+"""The people the user left out: Atlas drafts nothing to them and never keeps them on a prospect
+list."""
 
 import sqlite3
 from collections.abc import Sequence
@@ -32,8 +29,6 @@ def leave_out(
     company: str = "",
     now: float,
 ) -> None:
-    """Keep a name at a company (and the address it came with) on the campaign-only list. Leaving
-    out the person at an address is `rolodex_people.leave_out`, on their page."""
     with transaction(database):
         database.execute(
             "INSERT INTO left_out_people (email, name, company, left_out_at) VALUES (?, ?, ?, ?)",
@@ -42,19 +37,16 @@ def leave_out(
 
 
 def left_out_people(database: sqlite3.Connection) -> list[LeftOutPerson]:
-    """Everyone left out: the campaign-only list, then each Left out page once per email address
-    on it (once with no address when it holds none)."""
+    """The campaign-only list, then each Left out page once per email address on it (once with no
+    address when it holds none)."""
     found = database.execute("SELECT email, name, company FROM left_out_people ORDER BY id")
     legacy = [LeftOutPerson(*row) for row in found.fetchall()]
     return legacy + _from_pages()
 
 
 def left_out_among(handles: Sequence[str]) -> list[tuple[str, LeftOut]]:
-    """Each handle whose page is Left out, with who left them out and why: an email address
-    lowercase, any other handle as written. Handles match as the Rolodex compares them
-    (`rolodex_top_block.normal_handle`): a phone however it is written, a Slack or WhatsApp handle
-    by its kind. An entry holding an address may hold a whole header ("Bob <bob@x.com>, Carol
-    <carol@y.com>"): each person in it."""
+    """Each Left out handle, an email address lowercase and any other as written, matched as the
+    Rolodex compares handles; an entry may hold a whole header ("Bob <bob@x.com>, Carol ...")."""
     if not pages.made():
         return []
     written = [found for entry in handles for found in _people_in(entry)]
@@ -62,8 +54,7 @@ def left_out_among(handles: Sequence[str]) -> list[tuple[str, LeftOut]]:
 
 
 def _people_in(entry: str) -> list[str]:
-    """The handles an entry of a card's recipients holds: each address of a header, or the one
-    handle it is, which an email header's reading would mangle ("(415) 555-0199")."""
+    """Python's email header parsing would mangle a handle without "@", like "(415) 555-0199"."""
     if "@" not in entry:
         return [entry.strip()]
     found = [address.lower() for _, address in getaddresses([entry]) if "@" in address]
@@ -71,12 +62,10 @@ def _people_in(entry: str) -> list[str]:
 
 
 def refusal(address: str, left: LeftOut, *, of_every: str = "draft") -> str:
-    """Why Atlas won't write to someone left out, in words the model acts on: who left them out
-    and why, the page's reason as it keeps it, about "the user". A card's problem holds these
-    words, said to the user where it shows (`card_views`, What Atlas did); where the refusal
-    reaches the user as written, it is `approval_authority.refusal_to_user`."""
+    """Words for the model, about "the user"; the user's own are
+    `approval_authority.refusal_to_user`."""
     why = f" ({left.why})" if left.why else ""
-    if left.by == "them":
+    if not left.user_can_lift:
         return (
             f"Atlas leaves {left.name} ({address}) out of every {of_every}: they asked not to be"
             f" written to{why}."
@@ -88,8 +77,7 @@ def refusal(address: str, left: LeftOut, *, of_every: str = "draft") -> str:
 
 
 def left_out_pages() -> list[LeftOut]:
-    """Everyone Left out on their page, by name; nobody before the Rolodex is started (a check
-    never starts it)."""
+    """Nobody before the Rolodex is started; this never starts it."""
     return rolodex_people.left_out_pages() if pages.made() else []
 
 

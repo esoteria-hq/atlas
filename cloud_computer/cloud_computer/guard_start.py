@@ -20,9 +20,7 @@ DATA = Path("/data")
 
 async def prepare() -> None:
     """Run as root before each guard start; kill orphaned groups behind a persisted cold hold.
-
-    Actual memory resume never restarts the guard. Any failure prevents the fresh guard starting.
-    """
+    Any failure prevents the fresh guard starting."""
     if not ENABLED.is_file():
         return
     if os.getuid() != 0:

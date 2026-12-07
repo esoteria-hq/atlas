@@ -27,7 +27,6 @@ export async function createChecked(
     written = true;
   } finally {
     if (!written) {
-      // Resolve the opened pathname even if its ancestor became a symlink. Never remove another file.
       const canonical = await realpath(path).catch(() => undefined);
       if (canonical) {
         const present = await lstat(canonical).catch(() => undefined);

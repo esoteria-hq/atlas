@@ -1,20 +1,7 @@
-"""The apps table (`.scratch/more-apps/spec.md`, `.scratch/vendor-mcp-apps/spec.md`): every CRM,
-prospecting, scheduling, document and project app Atlas reaches beyond its own connectors, one entry
-each and data only: its id (its provider's), name, shelf, route, how the rep connects it, what its
-tile says, where its key is and the settings it asks, whether it is switched off and why, and its
-sheet: the actions it never offers, its free reads and free changes, those that spend credits or
-launch a campaign, and its free reads of the balance and of who is signed in. What an entry holds is
-`atlas.apps_entry`; the entries live by shelf in its siblings (`apps_crm`, `apps_find_people` with
-`apps_find_people_api`, `apps_research`, `apps_outreach`, `apps_automation`,
-`apps_mail_and_calendar`, `apps_docs`, `apps_projects`), and this is the one table they make, with
-its lookups.
-
-Shared by the providers (`atlas.integrations`), the connectors (`atlas.api`), the tools and the
-store's provider names, which the import rules keep apart, so it imports nothing of Atlas but its
-own parts. An app that signs in, through its MCP server or its API, is its entry here and its id
-in the wire's `Provider` (`atlas/api/contracts/connections.py`), one connected with a key its id
-in the wire's `KeyProvider`; `tests/test_apps.py` checks that they agree and that the connections
-table takes it.
+"""The apps table: every CRM, prospecting, scheduling, document and project app Atlas reaches beyond
+its own connectors, one entry each and data only (`atlas.apps_entry`), with its lookups. It imports
+nothing of Atlas but its own parts; `tests/test_apps.py` checks it agrees with the wire's
+`Provider` and `KeyProvider`.
 """
 
 from atlas.apps_automation import AUTOMATION_APPS
@@ -82,7 +69,7 @@ def app_named(app_id: str) -> App | None:
 
 
 def switched_off(app_id: str) -> str | None:
-    """While the app with this id is switched off, why the rep can't connect it, in their words;
+    """While the app with this id is switched off, why the user can't connect it, in their words;
     None for any other provider."""
     app = app_named(app_id)
     if app is None or app.switched_off is None:
@@ -91,16 +78,16 @@ def switched_off(app_id: str) -> str | None:
 
 
 def signs_in_through_mcp(app: App) -> bool:
-    """Whether the rep connects `app` by signing in on its MCP server's sign-in page, at an address
-    of its own or at the rep's."""
+    """Whether the user connects `app` by signing in on its MCP server's sign-in page, at an address
+    of its own or at the user's."""
     return app.connects_by in ("sign_in", "address_then_sign_in") and isinstance(
         app.route, McpRoute
     )
 
 
 def signs_in_through_api(app: App) -> bool:
-    """Whether the rep connects `app` by signing in to its API: through the app Esoteria
-    registers with the vendor (Copper), or one the profile registers itself (Tomba)."""
+    """Whether the user connects `app` by signing in to its API: through the app Esoteria registers
+    with the vendor (Copper), or one the profile registers itself (Tomba)."""
     return (
         app.connects_by == "sign_in"
         and isinstance(app.route, ApiRoute)
@@ -109,20 +96,19 @@ def signs_in_through_api(app: App) -> bool:
 
 
 def connects_with_key(app: App) -> bool:
-    """Whether the rep connects `app` with a key they paste, which every call carries: to its API
-    (Nutshell, Icypeas, FullEnrich, ZeroBounce, Coresignal, Smartlead), or as the bearer on its MCP
-    server (SignalHire)."""
+    """Whether the user connects `app` with a key they paste, which every call carries: to its API,
+    or as the bearer on its MCP server (SignalHire)."""
     return app.connects_by == "key"
 
 
 def signs_in(app: App) -> bool:
-    """Whether the rep connects `app` by signing in, through its MCP server or its API."""
+    """Whether the user connects `app` by signing in, through its MCP server or its API."""
     return signs_in_through_mcp(app) or signs_in_through_api(app)
 
 
 def address_asked(app: App) -> AppSetting | None:
-    """The setting in which the rep gives `app` their own address, asked before its sign-in, for
-    an app at the rep's own address (n8n); None for any other."""
+    """The setting in which the user gives `app` their own address, asked before its sign-in, for
+    an app at the user's own address (n8n); None for any other."""
     if app.connects_by != "address_then_sign_in":
         return None
     return next((setting for setting in app.settings if setting.asked == "before_sign_in"), None)

@@ -1,15 +1,5 @@
-// Settings' Account (old Atlas apps/desktop/src/renderer/views/atlas/SettingsAccount.tsx):
-// who is signed in, as a header with their initials, name and email over the rows Name, edited in
-// place up to 60 characters, and Email, each value beside its label; on the website, the browser's
-// notifications, allowed from the user's click; their Atlas mailboxes and when each ends
-// (AtlasMailboxes.tsx); the browsers, computers and phones signed in to their Atlas, this one
-// marked, each other one with its own Sign out behind its confirm; on the website, Get the Mac app
-// once one is published; then Sign out of Atlas, behind its confirm: the browser returns to
-// sign-in; on the desktop its sign-in ends, the engine forgets it, main drops its key and opens
-// again on Signed out; and Delete my account, on the Plan's page at the user's server, where the
-// typed-email confirm is. Billing (BillingTab.tsx) holds the Plan and the Atlas balance.
-// A rename reaches the rail's account row and Home's greeting only once it saved. An Atlas that
-// keeps no settings shows the name but offers no rename and no Sign out.
+// Settings' Account: who is signed in, their devices, Sign out, and Delete my account.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/SettingsAccount.tsx.
 import { useQueryClient } from "@tanstack/react-query";
 import { type KeyboardEvent, useState } from "react";
 import type { BrowserAlertsBridge } from "../../../preload/bridge";
@@ -27,6 +17,7 @@ import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { onTheWeb } from "../../lib/platform";
 import { whenOf } from "../../lib/time";
+import { useMinute } from "../../lib/use-now";
 import { nextFrame } from "../../lib/timers";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
@@ -49,18 +40,15 @@ import {
   ValueRow,
 } from "./settings-parts";
 
-/** The longest name Atlas keeps. */
 const MAX_NAME = 60;
 
 export function AccountTab() {
   const name = useRep().data?.name?.trim() ?? "";
-  // The mailbox Atlas reads, else the email the account was made with.
   const mailbox = useMailAccount().data?.account;
   const signedUpAs = useAccountView().data?.email;
   const email = mailbox ?? signedUpAs ?? null;
   const changes = useSettings().data != null;
   const selfHosted = useSelfHosted();
-  // A self-hosted Atlas has no sign-in to come back through, so it offers no Sign out.
   const signsOut = changes && !selfHosted;
   const offline = useOffline();
   const browserAlerts = window.atlas.browserAlerts;
@@ -103,8 +91,6 @@ export function AccountTab() {
   );
 }
 
-/** The name, plain text that becomes editable where it stands: Enter or leaving it saves, Escape
- * keeps the old one. `fixed`: this Atlas keeps no settings, so there is no rename. */
 function NameField({ name, fixed }: { name: string; fixed: boolean }) {
   const sources = useSources();
   const queries = useQueryClient();
@@ -132,7 +118,6 @@ function NameField({ name, fixed }: { name: string; fixed: boolean }) {
       event.preventDefault();
       event.currentTarget.blur();
     } else if (event.key === "Escape") {
-      // Kept here, so the window's Escape-back doesn't hear it.
       event.preventDefault();
       setValue(name);
       const input = event.currentTarget;
@@ -152,7 +137,6 @@ function NameField({ name, fixed }: { name: string; fixed: boolean }) {
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={onKey}
         onBlur={() => void save()}
-        // Plain text until pointed at or focused, its words in the Email value's column.
         className="peer -ml-2.5 h-9 min-w-0 flex-1 rounded-inset bg-transparent px-2.5 text-body text-ink outline-none [&:not(:read-only)]:hover:bg-paper-3 focus-visible:bg-paper focus-visible:shadow-[inset_0_0_0_1px_var(--color-hair)]"
       />
       {long ? (
@@ -170,8 +154,6 @@ function NameField({ name, fixed }: { name: string; fixed: boolean }) {
   );
 }
 
-/** At the website: the browser's notifications, while Atlas's tab is open, allowed from a click;
- * without them the tab says it. */
 function BrowserAlerts({ alerts }: { alerts: BrowserAlertsBridge }) {
   const [state, setState] = useState(alerts.state);
   return (
@@ -200,11 +182,11 @@ function BrowserAlerts({ alerts }: { alerts: BrowserAlertsBridge }) {
   );
 }
 
-/** When a device was last seen, in words: "In use now" only of one seen in the last twelve
- * minutes. */
+/**
+ * When a device was last seen, in words: "In use now" only for this one or one seen in twelve
+ * minutes.
+ */
 export function seenWords(d: Device, now: Date): string {
-  // The device showing this is in use, however long ago the engine last noted it (live
-  // 2026-10-20 "Last seen today 2:12 pm · this device" at 2:33).
   if (d.here) return "In use now";
   const seen = Date.parse(d.lastSeen);
   if (Number.isNaN(seen)) return "Last seen at an unknown time";
@@ -212,7 +194,6 @@ export function seenWords(d: Device, now: Date): string {
   return `Last seen ${whenOf(seen, now)}`;
 }
 
-/** The model line under a device's name, without the name it repeats: "Apple M4". */
 export function modelLine(d: Pick<Device, "name" | "model">): string | null {
   const model = d.model?.trim();
   if (!model) return null;
@@ -224,7 +205,6 @@ export function modelLine(d: Pick<Device, "name" | "model">): string | null {
   return rest || null;
 }
 
-/** Each kind of device's mark. */
 const DEVICE_ICONS: Readonly<Record<NonNullable<Device["kind"]>, IconName>> = {
   phone: "phone",
   tablet: "phone",
@@ -236,8 +216,7 @@ const DEVICE_ICONS: Readonly<Record<NonNullable<Device["kind"]>, IconName>> = {
 function Devices() {
   const read = useDevices();
   const devices = read.data;
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
-  const now = new Date();
+  const now = useMinute();
   return (
     <Group title="Devices" sub="Where you're signed in to Atlas" anchor="signed-in-on">
       {read.isPending ? (
@@ -262,7 +241,6 @@ function Devices() {
               <span className="flex min-w-[160px] flex-1 flex-col gap-0.5">
                 <b className="text-body font-medium text-ink">{d.name}</b>
                 <span className="text-faint text-ink-3">
-                  {/* The one the user is on says so, and nothing else (R53). */}
                   {d.here ? (
                     <span>This device</span>
                   ) : (
@@ -288,7 +266,6 @@ function Devices() {
   );
 }
 
-/** One other device's Sign out, behind its confirm. */
 function SignOutDevice({ device }: { device: Device }) {
   const sources = useSources();
   const queries = useQueryClient();
@@ -340,7 +317,6 @@ function SignOutDevice({ device }: { device: Device }) {
   );
 }
 
-/** Sign out of Atlas, behind its confirm; once out, the window is on Signed out. */
 function SignOut() {
   const sources = useSources();
   const navigator = useNavigator();
@@ -385,9 +361,6 @@ function SignOut() {
   );
 }
 
-/** Sign out of Atlas's key, Account's alone: words in the warning red, since it ends this
- * computer's sign-in, with no surface, set in 4 px as the groups' headings are so the words start
- * under theirs. */
 function SignOutKey({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
   return (
     <button
@@ -401,7 +374,6 @@ function SignOutKey({ disabled, onClick }: { disabled: boolean; onClick: () => v
   );
 }
 
-/** On the website: the Mac app and what it adds, once one is published. */
 function MacAppLine() {
   if (!macAppToOffer(useAccountView().data)) return null;
   return (
@@ -412,8 +384,6 @@ function MacAppLine() {
   );
 }
 
-/** Delete my account, a small link at the row's right end, opening where its typed-email confirm
- * is: the Plan's page at the user's server. */
 function DeleteAccountLink() {
   if (!usePlan().data) return null;
   return (

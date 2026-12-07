@@ -1,5 +1,4 @@
-"""Proof suite, which work an email goes to
-(.scratch/one-inbox/issues/04-proactivity-proof-suite.md): an email routine owns the change it
+"""Proof suite, which work an email goes to: an email routine owns the change it
 matches, before the Decision model is asked; its from and about filters turn a message away to
 ambient work, an unsure or failed about check runs it; a change whose only owner is paused is
 held and runs once its owner is switched on again; a stopped or deleted routine leaves its
@@ -47,9 +46,6 @@ def app_options(decision_model: FakeTypeSafe) -> dict[str, Any]:
     return {"observe_sources": True, "decider": decision_model, "run_briefs": False}
 
 
-# Email routines: which work a change goes to.
-
-
 @dataclass(frozen=True)
 class EmailRoutine:
     name: str
@@ -83,16 +79,11 @@ class Owning:
     id: str
     routines: tuple[EmailRoutine, ...]
     goes: Goes
-    # To the routine this name names, when `goes` is "routine".
     owner: str = ""
     mail: Mail = BUYER
-    # The about check's verdict ("fail": it fails), when one is asked.
     verdict: str | None = None
-    # Whether the about check is asked at all.
     about_asked: bool = False
-    # The Decision model wakes Atlas for ambient work, or leaves it asleep.
     wakes: bool = True
-    # After the case's outcome: the paused routine switched on again, and where the change goes.
     resumed_goes: Goes | None = None
     xfail: str = ""
 
@@ -286,8 +277,6 @@ def _wake_ups() -> int:
 
 
 def _went(rpc: Rpc, fake_openai: FakeOpenAI, mail: Mail, saved: dict[str, Json]) -> None:
-    """Wait until the change's row has its stage and any run it started has ended."""
-
     def settled() -> bool:
         row = _row(mail.subject)
         if row is None or row["stage"] == "pending":
@@ -419,7 +408,6 @@ def test_an_email_goes_to_the_routine_that_owns_it_or_to_ambient_work(
 def pushed(
     browser: TestClient, google: FakeGoogle, clock: MovableClock, door: Any, mail: Mail
 ) -> None:
-    """`mail` arrives in the watched mailbox and Gmail's push tells Atlas, signed as Pub/Sub."""
     callback, sender = door
     google.mailbox(WATCHED).add(replace(mail, to=WATCHED, received=int(clock().timestamp() * 1000)))
     data = {"emailAddress": WATCHED, "historyId": 4410924}

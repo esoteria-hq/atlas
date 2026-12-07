@@ -1,39 +1,5 @@
 /* global matchMedia, document, performance, devicePixelRatio, requestAnimationFrame, cancelAnimationFrame */
-/* ============================================================
-   THE ATLAS ORB, Appearance identity (brand v5). v2, 2026-10-09.
-
-   ONE ENGINE FOR EVERY RENDER (no deviation):
-   the logo mark, the app orb, the website hero and every marketing
-   render come from the geometry in this file. The logo kit is
-   exported from orbDots() (export-mark.mjs); the app and the site
-   draw the same dots live.
-
-   The geometry: a sphere of dots on the golden-angle spiral, tilted
-   0.36 rad, lit from the upper left. The find sits fixed in view
-   space on the terminator, right of centre (0.46, -0.10). Gathering
-   pulls the dots within 0.75 rad of the find in toward it; those
-   dots take the find colour (the spectrum, or the book colour when
-   a book is set). That gathered frame, at yaw 0.6, IS the logo.
-
-   TWO SCALES: below 64 px most states are told by
-   light passing over still dots (the Round 4 light language); 64 px
-   and up, by dot motion. Alerting looks the same at every size: the
-   gather, so the favicon and the app orb agree.
-
-   DROP-IN for the shipped mount: createAtlasOrb(canvas, {size, state,
-   ground, book}) returns the createDotsOrb handle shape (setState,
-   state, setVoice, handoff, resize, pause, resume, dispose) plus:
-     settle(ms)                    ease the light to rest over ms (300), then stop
-     setBook('grow'|'save'|null)   alerting's colour (null = spectrum)
-     amount(text, {book})          the dots become a figure ("$18,400")
-     release()                     the figure returns to the orb
-     clear()                       drop the figure (after release, while alerting)
-     scrub(p)                      drive the find > figure > orb story
-                                   from 0..1 (scroll-linked on the site)
-
-   States: idle, listening, thinking, speaking, working, held,
-   recording, alerting, muted, overnight, verifying, undo, done.
-   ============================================================ */
+/* The Atlas orb (brand v5): one dot engine for the logo mark, the app orb and the website. */
 
 const TAU = Math.PI * 2,
   GOLD = Math.PI * (3 - Math.sqrt(5)),
@@ -83,7 +49,10 @@ function fib(n) {
   return p;
 }
 
-/* ---------------------------------------------------------------- the canonical geometry */
+/** How long settle() eases the light to rest, and how long a new state blends in. */
+export const SETTLE_MS = 300;
+export const BLEND_MS = 700;
+
 export const ORB = {
   tilt: 0.36,
   restYaw: 0.6,
@@ -109,7 +78,6 @@ function view(p, yaw, tilt = ORB.tilt) {
   return [x1, p[1] * cT - z1 * sT, p[1] * sT + z1 * cT];
 }
 const shade = (v) => v[0] * ORB.light[0] + v[1] * ORB.light[1] + v[2] * ORB.light[2];
-/** Gather one view-space point toward the find by g (0..1). Returns [point, weight 0..1] (weight = how much it belongs to the find). */
 function gatherPt(v, g) {
   const d = Math.acos(clamp(v[0] * FIND3[0] + v[1] * FIND3[1] + v[2] * FIND3[2], -1, 1));
   if (g <= 0 || d >= ORB.reach) return [v, 0, d];
@@ -165,7 +133,6 @@ export function orbDots({ level = "full", yaw = ORB.restYaw, gather = 1, n } = {
   return out;
 }
 
-/* Brand tokens (system/tokens/brand.css is the source; keep in step). */
 export const ORB_PALETTES = {
   paper: {
     g: "#F3F2F4",
@@ -233,14 +200,6 @@ const YAW_SMALL = {
 };
 export const ATLAS_ORB_STATES = Object.keys(YAW);
 
-/* What every orb on the page shares (Apple HIG audit items 6a to 6c, 2026-10-14):
-   - one ticker: a single requestAnimationFrame draws every running orb, each from its own clock,
-     so a page of orbs costs one frame callback, not one per orb;
-   - Reduce Motion, followed live: turned on, every orb draws one still frame and stops; turned
-     off, the orbs that were asked to run move again;
-   - the screen's pixel ratio, followed live: moved to another display, every orb rebuilds its
-     backing store so the dots stay sharp.
-   The watches are armed by the first createAtlasOrb, never at import, so orbDots() stays pure. */
 let reducedMotion = null;
 const reduced = () => {
   if (reducedMotion === null)
@@ -248,8 +207,8 @@ const reduced = () => {
       typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   return reducedMotion;
 };
-const orbs = new Set(); // every orb not yet disposed
-const ticking = new Set(); // the orbs the ticker draws this frame
+const orbs = new Set();
+const ticking = new Set();
 let tick = 0;
 function loop(now) {
   tick = 0;
@@ -291,8 +250,6 @@ function watchScreen() {
   armRatio();
 }
 
-/* Figure targets: the text drawn in the page's typeface, sampled on a hex grid; each target carries
-   its depth inside the stroke (0 edge .. 1 core) so the figure reads as a halftone, not an LED sign. */
 function figureTargets(text, W, H, count, R, family) {
   const oc = document.createElement("canvas");
   oc.width = W;
@@ -355,22 +312,22 @@ export function createAtlasOrb(canvas, opts = {}) {
     yaw = opts.from && opts.from.yaw != null ? opts.from.yaw : ORB.restYaw;
   let book = opts.book === undefined ? null : opts.book,
     voice = null,
-    wanted = false, // resume() asked for motion and pause() has not taken it back
-    running = false, // on the shared ticker
-    settling = null, // {from, ms}: the light easing to rest before the loop stops
+    wanted = false,
+    running = false,
+    settling = null,
     last = 0,
     hideAt = null,
     born = performance.now() - (opts.intro ? 0 : 1e6);
   let fig = null,
     figS = 0,
     figGoal = 0,
-    scrubP = null; // the figure story position (0..1) and where it is heading
+    scrubP = null;
   const demoVoice = !!opts.demoVoice,
     family = opts.fontFamily || "'Plus Jakarta Sans', -apple-system, sans-serif";
 
   function build() {
     small = size < 64;
-    const n = small ? ORB.count.small : ORB.count.full; // the logo's exact counts, so any frozen frame IS the logo
+    const n = small ? ORB.count.small : ORB.count.full;
     pts = fib(n);
     meta = pts.map((p) => ({
       yb: Math.min(NB - 1, Math.floor(((p[1] + 1) / 2) * NB)),
@@ -405,8 +362,6 @@ export function createAtlasOrb(canvas, opts = {}) {
           )
         : 0.25;
 
-  /* motion: where a dot sits (object space) and how it is lit/coloured, per state. Alerting's
-     geometry is the gather, applied in view space in draw(), so it matches the logo exactly. */
   function ev(S, i, tt) {
     const p0 = pts[i],
       m = meta[i],
@@ -471,7 +426,7 @@ export function createAtlasOrb(canvas, opts = {}) {
           break;
         case "alerting":
           v = opts.still ? 1 : 0.72 + 0.28 * lit;
-          break; // the gather holds; light keeps passing over it, so it is alive
+          break;
         case "verifying": {
           const scan = frac(tt / 1.8) * 2.4 - 1.2,
             f = Math.exp(-Math.pow((p0[1] - -scan) * 3, 2));
@@ -619,20 +574,18 @@ export function createAtlasOrb(canvas, opts = {}) {
       pst = 3;
       fade = 1;
     } else if (!reduced()) {
-      // settling, the light slows to a stop instead of halting (HIG always-on: "transition motion
-      // to a resting state"); a state blend under way still finishes at full speed
       const k = settling ? 1 - ease(clamp((performance.now() - settling.from) / settling.ms)) : 1;
       yaw += ((small ? YAW_SMALL : YAW)[state] ?? 0.16) * dt * k;
       t += dt * k;
       st += dt;
       pst += dt;
-      fade = Math.min(1, fade + dt / 0.7);
+      fade = Math.min(1, fade + dt / (BLEND_MS / 1000));
     } else {
       st = 3;
       fade = 1;
     }
     if (fig && scrubP === null)
-      figS = reduced() ? figGoal : Math.min(figGoal, figS + dt * (figS < 0.6 ? 0.19 : 0.17)); // amount(): ~3.2 s to the figure; release(): ~2.4 s back to the orb, holding the find
+      figS = reduced() ? figGoal : Math.min(figGoal, figS + dt * (figS < 0.6 ? 0.19 : 0.17));
     const now = performance.now();
     const ap = reduced() ? 1 : ease(clamp((now - born) / 1200)),
       gone = hideAt ? ease(clamp((now - hideAt) / 700)) : 0,
@@ -643,7 +596,6 @@ export function createAtlasOrb(canvas, opts = {}) {
     const lvl = small ? "small" : "full",
       baseU = ORB.base[lvl] * Math.sqrt(ORB.count[lvl] / pts.length) * (small ? 1 : 1);
     const f = ease(fade);
-    // the figure story: gather in, become the figure, hold, return (scrub drives it directly when set)
     let g = gatherFor(state, st),
       gPrev = prev ? gatherFor(prev, pst) : 0;
     g = prev ? gPrev + (g - gPrev) * f : g;
@@ -715,7 +667,6 @@ export function createAtlasOrb(canvas, opts = {}) {
       out.push({ px, py, z, r: r * R, col, a, back: v0[2] < -0.15 });
     }
     if (rP > 0 && fig) {
-      // the dots become the figure (front dots first, left to right)
       if (!fig.T)
         Object.assign(fig, figureTargets(fig.text, W, H, Math.round(out.length * 0.8), R, family));
       const order = out.slice().sort((a, b) => a.px - b.px),
@@ -745,7 +696,7 @@ export function createAtlasOrb(canvas, opts = {}) {
         }
       for (const p of out) if (p.back && !used.has(p)) p.a = 0;
     }
-    for (const p of out) if (p.back) p.a *= rP; // the far side only ever appears as part of the figure
+    for (const p of out) if (p.back) p.a *= rP;
     out.sort((a, b) => a.z - b.z);
     for (const p of out) {
       if (p.a < 0.02 || p.r < 0.25) continue;
@@ -796,7 +747,7 @@ export function createAtlasOrb(canvas, opts = {}) {
       if (reduced()) {
         stop();
         settling = null;
-        draw(0); // the still frame
+        draw(0);
       } else if (wanted) run();
     },
     rescale() {
@@ -828,8 +779,8 @@ export function createAtlasOrb(canvas, opts = {}) {
     settling = null;
     stop();
   }
-  /** Ease the light to rest over `ms`, then stop: for an orb the rep is not looking at. */
-  function settle(ms = 300) {
+  /** Ease the light to rest over `ms`, then stop: for an orb the user is not looking at. */
+  function settle(ms = SETTLE_MS) {
     wanted = false;
     if (!running) return;
     if (!settling) settling = { from: performance.now(), ms };

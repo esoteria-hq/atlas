@@ -7,7 +7,7 @@
 (* (desk.decide, or a typed "send it", desk.typed_yes) moves it to         *)
 (* `sending` (approvals.approve, cards.start_sending, fenced on            *)
 (* `pending`); ApprovalDesk._execute carries it out and records how it     *)
-(* ended (carrying.finish, cards.finish, fenced on `sending`), and wakes   *)
+(* ended (card_endings.finish, cards.finish, fenced on `sending`), and wakes   *)
 (* Atlas in the chat (GroupPresses.settled, chat_wakes.wake). A send that  *)
 (* ended unknown is looked for (_look_again, checked_sends) before the     *)
 (* user is asked; a failed one is tried again (ApprovalDesk._try_again,    *)
@@ -142,15 +142,15 @@ NewOutcome(s, by, wakes) ==
             /\ reported' = FALSE
             /\ UNCHANGED turn
 
-\* cards.finish(r), fenced on `sending`, then _execute's _wake(done) unless done is unknown;
-\* done is the card as it stands when the fence lost.
+\* cards.finish(r), fenced on `sending`, then _execute's _wake_then_publish(done) unless done is
+\* unknown; done is the card as it stands when the fence lost.
 Finish(r) ==
     IF status = "sending"
     THEN NewOutcome(r, FALSE, r # "unknown")
     ELSE /\ WakeOn(status, byUser)
          /\ UNCHANGED <<status, byUser>>
 
-\* cards.settle_unknown(s), fenced on `unknown`; `wakes`: _execute's _wake(looked) after it.
+\* cards.settle_unknown(s), fenced on `unknown`; `wakes`: _looked(looked)'s wake after it.
 SettleUnknown(s, wakes) ==
     IF status = "unknown"
     THEN NewOutcome(s, FALSE, wakes)
@@ -185,8 +185,8 @@ UserSends == ~chatGone /\ Approve
 \* ApprovalDesk.typed_yes: the user's typed "send it" on a draft, read by the turn going.
 UserTypesSendIt == ~chatGone /\ kind = "email" /\ turn = "going" /\ Approve
 
-\* ApprovalDesk.dismiss with `by`: Discard or Deny. It calls _wake(card): a held action's Deny
-\* wakes Atlas, a draft's dismissal doesn't (_wakes).
+\* ApprovalDesk.dismiss with `by`: Discard or Deny. It calls _wake_then_publish(card): a held
+\* action's Deny wakes Atlas, a draft's dismissal doesn't (_wakes).
 UserDenies ==
     /\ ~chatGone
     /\ status = "pending"
@@ -303,7 +303,7 @@ Answers ==
     ELSE {<<"sent", 1, 0>>, <<"failed", 0, 0>>, <<"unknown", 0, 0>>, <<"unknown", 1, 0>>,
           <<"returned", 0, 0>>}
 
-\* The provider answers. carrying.finish records it (returned_cards.turn_back, then
+\* The provider answers. card_endings.finish records it (returned_cards.turn_back, then
 \* cards.wait_again: waiting for the user again); _execute wakes on any ending but unknown, and
 \* looks for an unknown email (_look_again); a held action left unknown asks the user.
 Answer(a) ==
@@ -339,7 +339,7 @@ Looked(wakes) ==
        /\ asked' = TRUE
        /\ UNCHANGED <<status, byUser, turn, reported, tells, known>>
 
-\* _execute's _look_again, then _wake(looked).
+\* _execute's _look_again, then _looked(looked), which wakes.
 LooksForIt ==
     /\ looking > 0
     /\ looking' = looking - 1
@@ -347,8 +347,8 @@ LooksForIt ==
     /\ UNCHANGED <<kind, edited, yeses, tried, starting, calling, recovering, inAir, went,
                    callDue, writes, restarts, chatGone>>
 
-\* At start: ApprovalDesk.carry_on's _recover_send, which looks, publishes and wakes, as
-\* _execute's own look does.
+\* At start: ApprovalDesk.carry_on's _recover_send, which looks, then _looked(looked) publishes
+\* and wakes, as after _execute's own look.
 RecoversIt ==
     /\ recovering > 0
     /\ recovering' = recovering - 1

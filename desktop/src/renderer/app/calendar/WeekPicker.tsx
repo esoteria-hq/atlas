@@ -1,31 +1,20 @@
-// Find a time as a week (rows of times were too slow to pick from, so it is the
-// week view): working hours down the side, the next working days across, the rep's own meetings
-// drawn as named blocks and other busy time (guests', the rep's other calendars) hatched, so the
-// shape of each day is seen. Every free half hour is a target: hovering shows the meeting's length
-// there, a press places it (up to three).
-// Atlas's pick is lit in the dot light, so "take Atlas's pick" has an answer on screen, until the
-// user picks a time: then only their picks are lit, so what is lit is what would go out.
+// Find a time as a week: working hours down the side and the next working days across.
 import { useState } from "react";
 import type { Busy } from "../../api/meetings";
 import { cn } from "../../lib/utils";
 import { clockAt } from "../../../shared/clock-words";
 import { type FreeBlock, type FreeDay, WORK_FROM, WORK_TO } from "./free-blocks";
 
-/** Height of half an hour, in pixels. */
 const STEP_PX = 18;
 const HALF_HOUR = 30 * 60_000;
 
-/** A named stretch of the rep's own day, or busy time with no name (a guest's, or another
- * calendar of the rep's). */
 export interface DayBusy extends Busy {
-  /** The rep's own meeting's title; none for busy time with no name. */
   title?: string;
 }
 
 const keyOf = (b: FreeBlock) => b.start.toISOString();
 const topOf = (d: Date) => (d.getHours() + d.getMinutes() / 60 - WORK_FROM) * 2 * STEP_PX;
 
-/** Atlas's pick: the next working day first, mid-morning or mid-afternoon, with room either side. */
 export function bestBlock(
   days: readonly FreeDay[],
   busy: readonly Busy[],
@@ -67,7 +56,6 @@ export function WeekPicker({
   busy: readonly DayBusy[];
   minutes: number;
   picked: readonly FreeBlock[];
-  /** Atlas's pick, lit while nothing is picked. */
   pick: FreeBlock | null;
   onToggle: (b: FreeBlock) => void;
   max: number;
@@ -89,7 +77,6 @@ export function WeekPicker({
             <span className="text-ink-3">{day.getDate()}</span>
           </span>
         ))}
-        {/* The hours, one label per hour. */}
         <div className="relative" style={{ height }}>
           {hours.map((h) => (
             <span
@@ -114,7 +101,6 @@ export function WeekPicker({
               }}
               onPointerLeave={() => setHover(null)}
             >
-              {/* Taken: the rep's meetings by name, guests' busy time hatched. */}
               {mine.map((s) => {
                 const from = new Date(s.start);
                 const to = new Date(s.end);
@@ -137,7 +123,6 @@ export function WeekPicker({
                   </span>
                 );
               })}
-              {/* Every free half hour a target; the meeting's length shows where it would go. */}
               {blocks.map((b) => {
                 const k = keyOf(b);
                 const on = picked.some((p) => keyOf(p) === k);
@@ -157,7 +142,6 @@ export function WeekPicker({
                   />
                 );
               })}
-              {/* The hovered spot, the picks, and Atlas's pick, drawn at the meeting's length. */}
               {[
                 ...(pick && !picked.length && pick.start.toDateString() === dayKey
                   ? [{ b: pick, kind: "atlas" as const }]
@@ -169,15 +153,12 @@ export function WeekPicker({
                   .filter((b) => keyOf(b) === hover && !picked.some((p) => keyOf(p) === hover))
                   .map((b) => ({ b, kind: "hover" as const })),
               ].map(({ b, kind }) => {
-                // The dot light sits on a wrapper so its dots ring the block, never cover it.
                 return (
                   <span
                     key={`${kind}-${keyOf(b)}`}
                     aria-hidden="true"
                     className={cn(
                       "pointer-events-none absolute inset-x-1 z-[2] rounded-[6px]",
-                      // Atlas's pick, while nothing is picked, and the user's own picks wear the
-                      // same light (live 2026-10-22 picks read as black blocks beside it).
                       (kind === "atlas" || kind === "picked") && "dotlight",
                     )}
                     style={{ top: topOf(b.start) + 1, height: blockPx - 2 }}

@@ -1,7 +1,5 @@
-"""The ground of a page's suggestions as the model reads it: every part within its count and its
-characters, the whole within its budget, no line able to close the fence it is sent in, and each
-fact said the way a suggestion can rest on it (a meeting's state, a promise's standing, what is
-already prepared, a company as a company)."""
+"""The ground of a page's suggestions as the model reads it: within its counts and budget, unable
+to close its fence, each fact said plainly."""
 
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -117,7 +115,6 @@ def test_an_overfull_ground_is_sent_within_its_budget_and_cannot_close_its_fence
         assert text.count(FENCES[1]) == 1
         assert "<<<PAGE" not in text and "PAGE>>>" not in text
         inside = text.split(FENCES[0], 1)[1].split(FENCES[1], 1)[0]
-        # A line is its label and its words, cut to its part's characters.
         assert max(len(line) for line in inside.splitlines()) <= 40 + max(
             c.chars for c in CAPS.values()
         )
@@ -173,23 +170,18 @@ def test_a_promise_says_where_it_stands_and_someone_else_s_is_never_open() -> No
     assert "Promise: you, to Priya: Send the price (due 2026-11-20); open" in text
     assert "Promise: you, to Priya: Send the price (due 2026-11-16); overdue" in text
     assert "Promise: you, to Priya: Send the price; done" in text
-    # Live 2026-11-18 Omar's intro, which he had made the day before, read "open" and earned
-    # "Check if Omar introduced me to Grace Liu".
     theirs = "Promise: Priya: Send the price (due 2026-11-20); not the user's to keep; Atlas does"
     assert theirs in text
     assert "Promise: Priya: Send the price (due 2026-11-20); open" not in text
 
 
 def test_a_due_day_near_today_says_so() -> None:
-    """Live 2026-11-18 a catch-up promised for "tomorrow" on the 17th, due the 18th, was offered
-    as "tomorrow's catch-up" on the 18th."""
     today = replace(promise("you", "2026-11-18", "open"), when_due="today")
 
     assert "Promise: you: Send the price (due 2026-11-18, today); open" in meeting(today)
 
 
 def test_a_due_said_in_words_is_shown_as_said_with_the_day_it_was_said() -> None:
-    """Live 2026-11-18 a quote promised "next week" on 12 October read as fresh five weeks on."""
     text = meeting(promise("you, to Priyanka", "next week", "open"))
 
     assert (
@@ -215,7 +207,6 @@ def test_a_promise_says_when_a_draft_to_its_person_waits() -> None:
 
 
 def test_a_meeting_says_what_its_write_up_s_reading_found_and_when_it_found_nothing() -> None:
-    """Live 2026-11-18 a stand-up where nothing was discussed got chips on two runs of three."""
     nothing = MeetingGround(
         title="Team stand-up",
         when="Tuesday 17 November 2026, 09:30 to 09:45",
@@ -239,7 +230,6 @@ def test_a_meeting_says_what_its_write_up_s_reading_found_and_when_it_found_noth
     assert found_nothing not in text(decided)
     assert "Decided: Keep the launch on the 2nd." in text(decided)
     assert found_nothing not in text(replace(nothing, read=False))
-    # Such a meeting earns no suggestion, whatever else Atlas knows.
     assert earns_nothing(PageGround(UserGround(), DayGround(), nothing, HistoryGround()))
     assert not earns_nothing(PageGround(UserGround(), DayGround(), decided, HistoryGround()))
     to_come = replace(nothing, read=False, state="to come")
@@ -261,8 +251,6 @@ def test_what_is_already_prepared_has_lines_of_its_own() -> None:
 
 
 def test_a_company_is_said_to_be_one_with_its_deals_and_people() -> None:
-    """Live 2026-11-18 Brightwell Foods went to the model as one line, `Person: Brightwell
-    Foods; client`."""
     company = CompanyGround(
         page=PersonFacts(
             name="Keel Marine", kind="company", role="Shipping", relationship="client"
@@ -288,8 +276,6 @@ def test_a_company_is_said_to_be_one_with_its_deals_and_people() -> None:
 
 
 def test_a_person_with_no_meeting_on_record_says_so() -> None:
-    """Live 2026-11-18, on the core run and twice on round two, Victor Hale's pages offered
-    "Find notes from last Victor Hale call": he had a last touch and no meeting Atlas held."""
     victor = RolodexGround(
         page=PersonFacts(name="Victor Hale", kind="person", last_touch="2026-10-28"),
         open_items=(),
@@ -362,8 +348,6 @@ def test_a_line_is_made_one_line_cut_short_and_unable_to_close_a_fence() -> None
 
 
 def test_a_time_is_said_as_the_app_shows_it() -> None:
-    """Live 2026-11-18 the ground's "22:45" reached chips ("Prep me for the 22:45 call with Victor
-    Hale") while the app shows "10:45 pm" (desktop `lib/time.ts` `clockOf`)."""
     at = datetime(2026, 11, 18, 22, 45, tzinfo=UTC)
 
     assert clock(at) == "10:45 pm"
@@ -373,8 +357,6 @@ def test_a_time_is_said_as_the_app_shows_it() -> None:
 
 
 def test_a_list_page_s_day_says_what_is_already_written_or_prepared() -> None:
-    """Live 2026-11-18 Calendar and Documents offered "Prep the Alerts design review brief" and
-    "Prep brief for the Kestrel pilot review" while those briefs were written and listed unread."""
     day = DayGround(
         unread=("Kestrel Labs pilot review",),
         needs_you=("Email to dana@brightwell.com: Revised terms",),

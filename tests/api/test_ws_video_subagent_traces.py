@@ -1,7 +1,4 @@
-"""A video Subagent's Gemini call is traced as every model call is: under its run, the request as
-sent with the video kept only as its media type, size and fingerprint, how it ended, what it
-answered, its usage and cost, in `atlas trace show` and in the copy to Langfuse. A refused call
-marks its run `model_error`, and its spend is held against the cap and settled."""
+"""A video Subagent's Gemini call is traced as every model call is."""
 
 import asyncio
 import base64
@@ -56,7 +53,6 @@ REFUSED: Json = {
 
 @pytest.fixture
 def gemini(monkeypatch: pytest.MonkeyPatch) -> Callable[[int, Json], None]:
-    """A fake Gemini; called with a status and a body, it answers every call so."""
     monkeypatch.setenv("GEMINI_API_KEY", "gemini-key")
     monkeypatch.setenv("REVIEW_API_KEY", SECRET)
     answer: list[tuple[int, Json]] = [(200, ANSWERED)]
@@ -71,7 +67,6 @@ def gemini(monkeypatch: pytest.MonkeyPatch) -> Callable[[int, Json], None]:
 
 
 def _watch_video(rpc: Rpc, fake_openai: FakeOpenAI) -> runs.Run:
-    """The user sends a video and Atlas has watchVideo watch it; returns the Subagent's run."""
     session = rpc.call("session.create")["session_id"]
     video = upload(rpc, session, "demo.mp4", VIDEO, "video/mp4", chunk=len(VIDEO))
     start = ToolCall(
@@ -106,7 +101,6 @@ def _gemini_run() -> runs.Run | None:
 
 
 def _stored() -> str:
-    """Everything the profile's Traces hold, as one text."""
     with closing(connect()) as database:
         rows = database.execute(
             "SELECT request || output FROM trace_calls UNION ALL SELECT text FROM trace_texts"
@@ -131,9 +125,7 @@ def test_a_video_subagents_gemini_call_is_traced_with_its_usage_and_cost(
     assert call.usage.cost_usd == pytest.approx(COST)
     assert call.first_token_at is not None and call.ended_at is not None
     assert call.started_at <= call.first_token_at <= call.ended_at
-    # The spend was held against the cap before the call and settled at what it cost.
     assert billed == [("billed", pytest.approx(COST))]
-    # The request as sent: the video only as its media type, size and fingerprint.
     assert str(sent["instructions"]).startswith("You are Atlas running as the watchVideo Subagent")
     parts = [part for item in sent["input"] for part in item["parts"]]
     assert {
@@ -172,7 +164,6 @@ def test_a_refused_gemini_call_is_traced_failed_and_marks_its_run_model_error(
     assert call.error_message is not None
     assert "Request contains an invalid argument." in call.error_message
     assert marks.get("model_error") == 1
-    # Gemini refused it, so it cost nothing.
     assert ("billed", 0) in held
 
 
@@ -213,8 +204,7 @@ def test_a_gemini_call_reaches_langfuse_with_its_run(
     assert parameters["max_output_tokens"] == _max_output_tokens(run)
 
 
-# Gemini counts its thinking apart from the answer it shows (`thoughtsTokenCount` beside
-# `candidatesTokenCount`) and bills both as output; its prompt count holds the cached tokens.
+# Gemini counts thinking apart from the answer (`thoughtsTokenCount`) and bills both as output.
 THOUGHTFUL: Json = {
     "candidates": [{"content": {"parts": [{"text": "A person waves at the camera."}]}}],
     "usageMetadata": {
@@ -225,8 +215,6 @@ THOUGHTFUL: Json = {
         "totalTokenCount": 2109,
     },
 }
-# 200 uncached and 1,000 cached tokens in at $2.00 (gemini-3.1-pro's cached rate is taken at its
-# input rate), 9 + 900 tokens out at $12.00, per million.
 THOUGHTFUL_COST = (200 * 2.00 + 1000 * 2.00 + 909 * 12.00) / 1e6
 
 
@@ -257,13 +245,10 @@ def test_a_gemini_call_that_thought_is_billed_for_its_thinking_and_copied_with_w
                 after_look=[trace_copy.copier(http=fake_langfuse.client)],
             ).look()
         )
-    # The cached tokens come off the prompt count once; the thinking is output.
     assert (call.usage.input_tokens, call.usage.cached_tokens) == (200, 1000)
     assert (call.usage.output_tokens, call.usage.reasoning_tokens) == (909, 900)
     assert call.usage.cost_usd == pytest.approx(THOUGHTFUL_COST)
     assert f"${THOUGHTFUL_COST:.4f}" in atlas(isolated_home, "trace", "show", run.id)
-    # `atlas cost` puts the 900 thinking tokens' $0.0108 on reasoning (the run's other calls
-    # thought nothing), never more than the call's output cost.
     [reasoning] = [line for line in report if "output: reasoning" in line]
     assert reasoning.split()[-3] == f"{900 * 12.00 / 1e6:.5f}"
     [generation] = [
@@ -317,5 +302,4 @@ def test_a_whole_rerun_of_a_run_with_a_gemini_call_reads_its_trace(
         "A person waves at the camera.",
         "complete",
     )
-    # The Rerun's own Gemini call is traced in its copy, so its cost is counted.
     assert again.cost_usd == pytest.approx(COST)

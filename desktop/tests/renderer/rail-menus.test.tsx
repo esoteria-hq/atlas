@@ -1,7 +1,7 @@
 // The rail's Work row opens the Work page; its chevron shows or hides the work areas under it, each
 // with what needs the user there and the pause mark while Atlas is stopped there. What Atlas did,
-// Connectors and Settings leave the foot for the account row's menu, which opens upward (ESO-415).
-// A lost connector still shows on the account row.
+// Connectors and Settings leave the foot for the account row's menu, which opens upward. A lost
+// connector still shows on the account row.
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { McpConnectionView } from "../../src/contract/generated";
@@ -170,6 +170,18 @@ describe("the account row", () => {
     }
   });
 
+  it("a page picked from its menu takes focus as it arrives, as from a rail row", async () => {
+    const { user } = await openMainWindow({ engine: new FakeEngine() });
+    await user.click(accountRow());
+    await user.click(
+      within(await menu("Account and settings")).getByRole("menuitem", { name: /^Connectors/ }),
+    );
+
+    await screen.findByRole("heading", { level: 1, name: /^Connectors/ });
+    const page = document.querySelector("main");
+    await waitFor(() => expect(page?.contains(document.activeElement)).toBe(true));
+  });
+
   it("opens upward with the account line first, which opens Settings' Account", async () => {
     const engine = new FakeEngine();
     engine.rep = { ...engine.rep, name: "Dana Reyes" }; // allow-word: rep - the fake engine names it so
@@ -200,7 +212,6 @@ describe("the account row", () => {
 
   it("puts an ink dot on the avatar and says Connectors need a look while a connector is lost", async () => {
     const { user } = await openMainWindow({ engine: lostSlack() });
-    // Said in its name, so a screen reader hears it on reaching the row, not only on asking more.
     const row = await within(rail()).findByRole("button", {
       name: "You, account and settings, connectors need a look",
     });
@@ -228,7 +239,7 @@ describe("the account row", () => {
     ).toBeVisible();
   });
 
-  it("draws no number for a lost custom connection whose card is on Needs you (R70)", async () => {
+  it("draws no number for a lost custom connection whose card is on Needs you", async () => {
     const engine = new FakeEngine();
     engine.handlers["mcp.list"] = (_, { answer }) =>
       answer({
@@ -294,7 +305,6 @@ describe("the account row", () => {
     const { user } = await openMainWindow({ engine });
     expect(accountRow()).toHaveAccessibleName("You, account and settings");
 
-    // Its server stops taking Atlas's sign-in; the engine tells every window its connections moved.
     erp = "needs_reconnect";
     for (const socket of engine.sockets)
       socket.deliver({
@@ -303,7 +313,6 @@ describe("the account row", () => {
         params: { type: "connections.changed", payload: {} },
       });
 
-    // Live 2026-11-26 (ESO-540) the row kept its old count until Connectors was opened.
     await user.click(
       await within(rail()).findByRole("button", { name: /connectors need a look$/ }),
     );

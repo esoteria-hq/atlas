@@ -1,12 +1,11 @@
-// The area board's tile sheet (FIX-SPEC-AREAS 10, Builder B): each area's board drawn by the real
-// components over demo reads (the board tests' own fixtures), at the page's own wide column, for
-// Fable's early look and the verifier's "lights up later" captures (RULINGS-AREAS S-5). Not the app:
-// no engine, no page around it. `bun run preview`, then /preview/board.html; `?area=sales` (or
-// marketing, finance, operations, later, start) shows one part alone. The clock is the fixtures'
-// own (2026-11-13, 3 pm UTC). Demo data only (Jordan Avery's world). FIX-SPEC-VISUAL M-20's four
-// fixtures: a meeting whose three guests have Rolodex pages and a routine (Operations), a picture
-// whose bytes fail (Marketing; no fixture picture has bytes) and a made start that needs an app
-// (`start`). FIX-SPEC-VISUAL M-27: `Weekly ops sync` has its brief ready. M-22d: `?hold` keeps
+// The area board's tile sheet: each area's board drawn by the real components over demo reads (the
+// board tests' own fixtures), at the page's own wide column, for Fable's early look and the
+// verifier's "lights up later" captures. Not the app: no engine, no page around it. `bun run
+// preview`, then /preview/board.html; `?area=sales` (or marketing, finance, operations, later,
+// start) shows one part alone. The clock is the fixtures' own (2026-11-13, 3 pm UTC). Demo data
+// only (Jordan Avery's world). Four fixtures: a meeting whose three guests have Rolodex pages and a
+// routine (Operations), a picture whose bytes fail (Marketing; no fixture picture has bytes) and a
+// made start that needs an app (`start`). `Weekly ops sync` has its brief ready. `?hold` keeps
 // every file read unanswered.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode, type ReactNode } from "react";
@@ -20,7 +19,7 @@ import { createNavigator, NavigatorContext } from "../src/renderer/store/nav";
 import type { Person } from "../src/renderer/api/people";
 import type { Routine } from "../src/renderer/api/routines";
 import type { ListedStarter } from "../src/renderer/app/work/areas";
-import { GRID } from "../src/renderer/app/work/StartGallery";
+import { GRID } from "../src/renderer/app/make";
 import { StarterTile } from "../src/renderer/app/work/StarterTile";
 import {
   campaign,
@@ -60,7 +59,7 @@ const SHEETS: Record<string, string[][]> = {
   ],
 };
 
-/** The words `artifact.text` returns for the decks and documents the covers read (V-R7). */
+/** The words `artifact.text` returns for the decks and documents the covers read. */
 const TEXTS: Record<string, string> = {
   "deck-contoso":
     "<!-- Slide number: 1 -->\n# Contoso pilot proposal\nForty seats for ninety days, then the full team\nOnboarding in week one, a review in week six\nOne owner on each side",
@@ -140,7 +139,7 @@ const MARKETING = emptyReads("marketing", {
       area: "marketing",
       created_at: hoursAgo(30),
     }),
-    // M-20: a picture whose bytes fail wears its kind's 28 px glyph.
+    // A picture whose bytes fail wears its kind's 28 px glyph.
     file("pic-webinar", "Q1 webinar ad.png", "chat-m2", {
       area: "marketing",
       created_at: hoursAgo(8),
@@ -213,7 +212,7 @@ const FINANCE = emptyReads("finance", {
   ],
 });
 
-/** M-20: the three guests of `Weekly ops sync`, with Rolodex pages, so the tile draws their faces. */
+/** The three guests of `Weekly ops sync`, with Rolodex pages, so the tile draws their faces. */
 const GUESTS: Person[] = ["Sam Lee", "Priya Shah", "Tom Okafor"].map((name) => ({
   id: name.toLowerCase().replace(" ", "-"),
   email: `${name.split(" ")[0]?.toLowerCase()}@fabrikam.example`,
@@ -231,8 +230,8 @@ function mondayNineAfter(from: number): Date {
 }
 const NEXT_RUN = mondayNineAfter(NOW);
 
-/** M-20: a routine added from Operations' `Atlas noticed`, so its tile is placed. Its next run and
- * its one run this week fall on its cadence, Mondays at 9 am (9.3 H11). */
+/** A routine added from Operations' `Atlas noticed`, so its tile is placed. Its next run and
+ * its one run this week fall on its cadence, Mondays at 9 am. */
 const ROUTINE: Routine = {
   id: "r-vendor-renewals",
   name: "Vendor renewals coming up",
@@ -267,7 +266,7 @@ const OPERATIONS = emptyReads("operations", {
       brief: { state: "ready", documentId: "brief-1" },
     }),
     meeting("mt2", 17, { title: "Wingtip renewal", attendees: ["Sarah Chen"] }),
-    // M-27: its brief is ready, so `Brief ready` is seen beside its three faces.
+    // Its brief is ready, so `Brief ready` is seen beside its three faces.
     meeting("mt3", 18, {
       title: "Weekly ops sync",
       attendees: ["Sam Lee", "Priya Shah", "Tom Okafor"],
@@ -315,8 +314,8 @@ const OPERATIONS = emptyReads("operations", {
 const negotiating = usd(42_000, { name: "Renewal", stage: "negotiating", close: "2026-12-15" });
 const proposal = usd(18_000, { stage: "replied", close: "2026-12-30", last_touch: "2026-10-20" });
 
-/** What only a coming read feeds (S-5), from typed fixtures: shown here, never in the product. */
-/** A card the engine files under marketing, once areas ask 1 (V29) sends `area` on cards. */
+/** What only a coming read feeds, from typed fixtures: shown here, never in the product. */
+/** A card the engine files under marketing, once the engine sends `area` on cards. */
 const GOING = cardNeed(
   Object.assign(card("going-1", { summary: "LinkedIn post: the Q1 webinar, Thursday 9 am" }), {
     area: "marketing",
@@ -394,7 +393,7 @@ const AREAS: Record<Exclude<AreaId, "make">, BoardReads> = {
   operations: OPERATIONS,
 };
 
-/** M-20 and M-13: a start that made something but now needs an app it can be given leads with its
+/** A start that made something but now needs an app it can be given leads with its
  * glyph and that app's 28 px mark, no peek, alone with `?area=start`. */
 const MADE_NEEDS_APP: ListedStarter = {
   id: "using-instantly",
@@ -472,10 +471,10 @@ const shown =
     : Object.entries(PARTS).flatMap(([key, part]) => (key === "list" ? [] : [part]));
 const root = document.getElementById("root");
 if (!root) throw new Error("board.html is missing #root");
-// The board tests' sources, with the Rolodex's people the meeting's guests (M-20).
+// The board tests' sources, with the Rolodex's people the meeting's guests.
 const FIXTURE_SOURCES = fakeSources(SHEETS, false, TEXTS).sources;
-/** FIX-SPEC-VISUAL M-22d: `?hold` keeps every file read unanswered, so each waiting room stays in
- * view to be looked at beside its settled frame. */
+/** `?hold` keeps every file read unanswered, so each waiting room stays in view to be looked at
+ * beside its settled frame. */
 const HELD: ReadonlySet<PropertyKey> = new Set(["fileText", "fileSheets", "fileBytes"]);
 const hold = new URLSearchParams(location.search).has("hold");
 const SOURCES = new Proxy(FIXTURE_SOURCES, {

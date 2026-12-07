@@ -69,7 +69,7 @@ def on_windows_11() -> bool:
 @pytest.fixture(scope="session")
 def processor_fakes() -> None:
     """Skips a test that names the PC's processor in install.ps1's environment where Windows names
-    it itself: on an ARM PC every program is told its own (seen on windows-11-arm, 2026-12-04)."""
+    it itself: on an ARM PC every program is told its own."""
     said = subprocess.run(
         ["powershell.exe", "-NoProfile", "-Command", "$env:PROCESSOR_ARCHITECTURE"],
         env={**os.environ, "PROCESSOR_ARCHITECTURE": "x86"},
@@ -84,8 +84,8 @@ def processor_fakes() -> None:
 @pytest.fixture(scope="session")
 def no_google_chrome_for_everyone() -> None:
     """Skips a test of which Chrome install.ps1 picks where Google Chrome is installed for everyone:
-    PowerShell is told the real Program Files whatever the test PC's says (seen 2026-12-04), so
-    the test PC can't hide it. The windows-engine workflow moves the runner's aside."""
+    PowerShell is told the real Program Files whatever the test PC's says, so the test PC can't
+    hide it. The windows-engine workflow moves the runner's aside."""
     for folder in filter(None, map(os.environ.get, ("ProgramFiles", "ProgramFiles(x86)"))):
         chrome = Path(folder, "Google", "Chrome", "Application", "chrome.exe")
         if chrome.is_file():
@@ -627,7 +627,6 @@ def test_an_old_powershell_is_refused_with_its_reason() -> None:
 
 
 def test_an_arm_pc_on_windows_10_is_refused_with_its_reason_on_any_test_pc() -> None:
-    """An ARM PC on Windows 10 as the check sees it, where this test PC runs Windows 11."""
     said = call("system", "(Get-CantRunHere 'Windows_NT' 'ARM64' 19045 ([version]'5.1')) -join '|'")
 
     assert said.split("|") == ["windows-10-on-arm", WINDOWS_10_ON_ARM]
@@ -635,10 +634,8 @@ def test_an_arm_pc_on_windows_10_is_refused_with_its_reason_on_any_test_pc() -> 
 
 
 def test_a_program_that_ends_while_the_install_looks_for_its_own_is_passed_over() -> None:
-    """Windows answers a program's path afresh at each read, and with none once it has ended. A
-    parallel run of these tests ended an install on it ("You cannot call a method on a
-    null-valued expression", 2026-12-05). The PC's programs are staged here, so the end falls
-    between two reads every time."""
+    """Windows answers a program's path afresh at each read, and with none once it has ended. The
+    PC's programs are staged here, so the end falls between two reads every time."""
     found = call(
         "tasks",
         r"""$script:InstallDir = 'C:\Atlas'

@@ -8,7 +8,6 @@ import { type Grants, grantsFrom, type PixelPoints } from "./commands";
 import { verifyHelper } from "../verify-run";
 import { helperEnvironment } from "./unpacking";
 
-/** Packaged apps carry the helper in Resources; in development it's the local build. */
 export function helperPath(): string {
   const binary = process.platform === "win32" ? "atlas-helper.exe" : "atlas-helper";
   if (app.isPackaged) return join(process.resourcesPath, binary);
@@ -36,8 +35,8 @@ export function startHelper(
   ports: Pick<HelperClientOptions, "onKeyEvent" | "onFocusEvent" | "onInterrupted">,
 ): HelperClient {
   const client = new HelperClient({
-    // The Windows helper is a console program: unhidden, it opens a console window, which
-    // Narrator then moves focus into.
+    // The Windows helper is a console program: unhidden, it opens a console window Narrator
+    // focuses.
     spawn: () =>
       spawn(runningHelperPath(), [], {
         stdio: ["pipe", "pipe", "inherit"],
@@ -50,9 +49,8 @@ export function startHelper(
   return client;
 }
 
-/** A Mac's grants as macOS has them this moment, read by a helper started for it
- * (`atlas-helper permissions-now`): the running helper keeps the answers it read first, so a
- * switch turned on since would still read off there. Null when it can't be read. */
+/** A Mac's grants as macOS has them now, read by a fresh helper (a running one keeps the answers
+ * it read first); null when they can't be read. */
 export function grantsNow(automationOf: readonly string[] = []): Promise<Grants | null> {
   return new Promise((resolve) => {
     execFile(

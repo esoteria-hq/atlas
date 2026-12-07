@@ -1,6 +1,6 @@
-"""Forget everything over /ws empties what a messaging app's texts said and keeps the
-rest: each text's id, its addresses and its delivery status, so a webhook replayed after it is
-still refused (.scratch/forget-everything/spec.md, Decisions for the user)."""
+"""Forget everything over /ws empties what a messaging app's texts said and keeps the rest: each
+text's id, its addresses and its delivery status, so a webhook replayed after it is still
+refused."""
 
 from collections.abc import Iterator
 from typing import Any

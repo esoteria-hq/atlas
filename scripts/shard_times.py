@@ -77,8 +77,19 @@ def _apply(source: str, read: Callable[[str], str]) -> str:
         return "Shard times: the committed files (no full run's times could be reached)."
     for name, place in FILES.items():
         if place.parent.is_dir():
-            place.write_text(read(name))
+            place.write_text(_present(read(name), place.parent.parent))
     return f"Shard times: {source}."
+
+
+def _present(text: str, base: Path) -> str:
+    """The run's times without the test files this checkout no longer has: main's last run still
+    times a file a branch deletes, and a time for a file that isn't there fails the desktop's
+    check that every timed file exists."""
+    times = json.loads(text)
+    files = times.get("files", times)
+    for file in [file for file in files if not (base / file).exists()]:
+        del files[file]
+    return json.dumps(times, indent=2) + "\n"
 
 
 def _publish(folder: Path, output: Path) -> None:

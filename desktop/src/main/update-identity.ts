@@ -9,10 +9,9 @@ import type { DesktopTarget } from "./updater";
 
 const execute = promisify(execFile);
 
-/** Mac ZIP identity is a signed bundle resource; Windows identity is a signed NSIS version resource;
- * a Linux AppImage's is the same stamp, which its runtime's --appimage-extract takes out alone,
- * without opening the app. Linux has no code signature: electron-updater has already checked the
- * download's SHA-512 against the feed's. */
+/** Mac ZIP identity is a signed bundle resource; Windows', a signed NSIS version resource; a Linux
+ * AppImage's, the same stamp, read with --appimage-extract. Linux has no code signature:
+ * electron-updater has already checked the download's SHA-512 against the feed's. */
 export async function verifyPackageIdentity(
   platform: string,
   path: string,
@@ -61,7 +60,6 @@ function names(identity: unknown, target: DesktopTarget): boolean {
   );
 }
 
-/** The release stamp inside an AppImage, or null when it has none to read. */
 async function appImageStamp(path: string): Promise<unknown> {
   const place = await mkdtemp(join(tmpdir(), "atlas-update-"));
   try {

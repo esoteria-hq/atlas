@@ -4,7 +4,6 @@ waiting on setup, interrupted, or an app that tells Atlas nothing."""
 from __future__ import annotations
 
 import sqlite3
-import time
 from collections.abc import Callable
 from dataclasses import asdict
 from typing import TYPE_CHECKING, cast
@@ -30,18 +29,17 @@ from atlas.api.contracts.sources import (
 from atlas.api.linear_events import accepted
 from atlas.api.method_answers import answered_by
 from atlas.api.source_health import Health
-from atlas.devices.devices import Devices
 from atlas.integrations.linear_events import for_connection
 from atlas.integrations.providers import products
 from atlas.proactive.capabilities import catalogue
 from atlas.proactive.capability_details import products as product_details
 from atlas.store import device_watches, devices, linear_events, routines, source_positions
 from atlas.store.connections import Connection, list_connections
+from atlas.tools.services import DeviceLine
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
-# Each account-wide check in turn; a later one that applies replaces an earlier one's health.
 _ACCOUNT_HEALTH: tuple[Callable[[sqlite3.Connection, Connection, float], Health | None], ...] = (
     slack_source_health.describe,
     github_source_health.describe,
@@ -55,10 +53,9 @@ async def listing(connection: RpcConnection, params: SourceListParams) -> Source
 
 
 def describe(
-    database: sqlite3.Connection, device_lines: Devices | None, now: float | None = None
+    database: sqlite3.Connection, device_lines: DeviceLine | None, now: float
 ) -> SourceListResult:
     """The current Profile's declarations and installed health; neither grants read permission."""
-    now = time.time() if now is None else now  # noqa: TID251 - written before the clock rule
     capabilities = catalogue()
     by_provider = {entry.provider: entry for entry in capabilities}
     health: list[SourceHealth] = []
@@ -104,8 +101,6 @@ def describe(
         account_products = _account_products(account)
         for product in account_products:
             product_state, product_reason, product_observed = state, reason, observed
-            # Gmail and Outlook are monitoring only while their app's notices say so: a read
-            # of the mailbox alone never tells Atlas of new mail.
             for result in (
                 google_source_health.describe(database, account, product, now),
                 graph_source_health.describe(database, account, product, now),
@@ -114,7 +109,6 @@ def describe(
                     product_state, product_reason, product_observed, pending = result
             setting_up = source_positions.find(database, account.id, "instant:" + account.provider)
             if setting_up and setting_up.problem:
-                # The app couldn't be set up to tell Atlas of a change (instant_sources).
                 product_state, product_reason = "needs_setup", setting_up.problem
             if not config.proactivity_settings().enabled:
                 product_state, product_reason = "paused", "Proactive observation is paused."
@@ -158,9 +152,7 @@ _DEVICE_NAMES = {
 _ANY_PLATFORM = {"obsidian"}
 
 
-def _devices(database: sqlite3.Connection, device_lines: Devices | None) -> list[SourceHealth]:
-    """A Device row per source the rep selected there: before a selection there is nothing
-    to monitor, so no row stands in for setup the rep can't do from Settings."""
+def _devices(database: sqlite3.Connection, device_lines: DeviceLine | None) -> list[SourceHealth]:
     selected = {(w.device_id, w.connector) for w in device_watches.listed(database) if w.enabled}
     result: list[SourceHealth] = []
     for device in devices.listed(database):

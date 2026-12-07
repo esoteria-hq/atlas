@@ -1,8 +1,4 @@
-"""A message Atlas writes never says a file goes with it unless one does: an email, Slack message
-or text whose words say something is attached, with no file in its attachments, is refused before
-any card or draft, saying how to fix it. Live, Dana's reply said "the executed copy is attached"
-with nothing attached (run 2026-11-16-08-01-58-31479). Driven through the chat WebSocket with the
-scripted model."""
+"""A message Atlas writes never says a file goes with it unless one does."""
 
 import json
 from typing import Any

@@ -1,5 +1,4 @@
-// Main answers an edge's channels where it names them (main/answer.ts): each on its Electron
-// place, and a sync's handler as the window's answer.
+// Main answers an edge's channels where it names them (main/answer.ts).
 import { expect, it, vi } from "vitest";
 import type { UpdateState } from "../../src/preload/bridge";
 import { custom, edge, invoke, send, sync } from "../../src/preload/edge";

@@ -1,9 +1,8 @@
-// Atlas's own small visual on an answer, drawn (FIX-SPEC-PILL P23): first in the sheet, above the
-// words; a figure, a real table, or one chart; ink and muted only; nothing fetched, framed or
-// hovered. A long Markdown table shows six rows and how many more.
+// Atlas's own small visual on an answer: a figure, a real table or one chart, first in the sheet.
 import { act, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CapsuleView } from "../../src/preload/bridge";
+import { ANSWER_WORD_MS, revealMs } from "../../src/shared/capsule-pace";
 import { openCapsule } from "./capsule-harness";
 
 const answer = (extra: Partial<Extract<CapsuleView, { kind: "answer" }>>): CapsuleView => ({
@@ -14,7 +13,7 @@ const answer = (extra: Partial<Extract<CapsuleView, { kind: "answer" }>>): Capsu
   ...extra,
 });
 
-describe("the answer's visual (P23)", () => {
+describe("the answer's visual", () => {
   it("draws a figure first, above the words", () => {
     openCapsule().view(
       answer({
@@ -64,22 +63,27 @@ describe("the answer's visual (P23)", () => {
     expect(screen.getByRole("img", { name: "Signups: W1 900 to W2 1204" })).toBeInTheDocument();
   });
 
-  it("never holds a frame or a picture from the web", () => {
+  it("never holds a frame or a picture from the web: a picture in the words stays a link", async () => {
     openCapsule().view(
       answer({
         text: "See ![chart](https://example.com/x.png)",
         visual: { kind: "figure", label: "Signups", value: "1" },
       }),
     );
+    expect(await screen.findByRole("link", { name: "chart" })).toHaveAttribute(
+      "href",
+      "https://example.com/x.png",
+    );
     expect(document.querySelector("iframe")).toBeNull();
-    expect(document.querySelector('img[src^="http"]')).toBeNull();
+    expect(document.querySelector("img")).toBeNull();
   });
 
-  it("shows six rows of a long Markdown table and how many more", async () => {
+  it("shows six rows of a long Markdown table and how many more", () => {
+    vi.useFakeTimers();
     const rows = Array.from({ length: 12 }, (_, i) => `| r${i} | ${i} |`).join("\n");
-    openCapsule().view(answer({ text: `| A | B |\n|---|---|\n${rows}` }));
-    // Written out within 600 ms (P25).
-    await act(() => new Promise((resolve) => setTimeout(resolve, 700)));
+    const text = `| A | B |\n|---|---|\n${rows}`;
+    openCapsule().view(answer({ text }));
+    act(() => vi.advanceTimersByTime(revealMs(text) + ANSWER_WORD_MS));
     expect(document.querySelectorAll(".sheet-md tbody tr")).toHaveLength(6);
     expect(screen.getByText("6 more rows")).toBeInTheDocument();
   });

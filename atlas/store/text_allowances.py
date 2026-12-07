@@ -11,8 +11,6 @@ from typing import Literal
 from atlas.phone_numbers import handle as canonical_handle
 from atlas.store.db import transaction
 
-# What became of the person a text card's Always allow carried: "on_send" while the text goes,
-# then "added" once it went, or "not_sent" when it didn't.
 type ChoiceOutcome = Literal["on_send", "added", "not_sent"]
 
 

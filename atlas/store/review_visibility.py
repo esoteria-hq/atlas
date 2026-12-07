@@ -1,12 +1,8 @@
-"""Separate rep-facing reviews from internal receipts and active action preparation."""
+"""Separate user-facing reviews from internal receipts and active action preparation."""
 
 import sqlite3
 
-# The payload key that marks a `skill.save` row as the record of a skill the skill review saved
-# itself (`approvals.skill_suggestions.save_now`): it never waited on the user, so no list of
-# cards shows it, and What Atlas did says Atlas did it on its own.
 SAVED_BY_ATLAS = "saved_by_atlas"
-# Those rows, as SQL over `approvals`.
 SAVED_BY_ATLAS_SQL = f"kind = 'skill.save' AND json_extract(payload, '$.{SAVED_BY_ATLAS}') = 1"
 
 

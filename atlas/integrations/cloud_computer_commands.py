@@ -54,7 +54,6 @@ async def _settled(
     wait: Callable[[float], Awaitable[None]],
     clock: Callable[[], float],
 ) -> CommandRun:
-    """Poll until the command limit plus one transport allowance; preserve uncertainty afterward."""
     if command_id is not None:
         while answer.get("status") == "running":
             if clock() >= deadline:
@@ -66,8 +65,6 @@ async def _settled(
             try:
                 answer = await status(command_id, asker)
             except (NoAnswer, Unreachable):
-                # A lost read says nothing about the command. Keep its original deadline and
-                # identity; only read the saved receipt again, never dispatch the command.
                 continue
         if answer.get("status") == "unknown":
             raise NoAnswer(

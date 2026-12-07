@@ -4,12 +4,16 @@
 2. A routine's run takes its routine's area (`routine_area`): a routine made from a suggestion
    takes the suggestion's, one made in a chat that chat's, one Atlas made to finish a task that
    task's chat's.
+   A Wake-up takes the area of the Tune check that found its work, else its Open item's
+   (`open_item_area`).
 3. The skill the run loads, by the starter table (`work_areas.area_of_skill`).
 4. The business category of the app a card acts in, a hosted one's included, or the work stopped
    on until the user connects it again (`work_areas.CATEGORY_AREAS`); a campaign's work is Sales,
-   a money app's change or purchase Finance.
+   a money app's change or purchase Finance. A held call that names no app acts in its tool's
+   (a Notion edit: Operations).
 5. A card in mail, calendar or chat: the Rolodex relationship of the person it reaches
-   (`work_areas.RELATIONSHIP_AREAS`). Anyone else gives no area.
+   (`work_areas.RELATIONSHIP_AREAS`). Anyone else gives no area, and neither does a channel: a
+   Slack post to one reaches no person, so it takes its chat's area.
 
 The area is the chat's, kept once (`chat_areas.place`): a Subagent's work places the chat it
 works for. Rules 1 and 2 answer before the run starts, so nothing later moves them; between 3
@@ -23,7 +27,7 @@ none reads its chat's."""
 import sqlite3
 from typing import cast
 
-from atlas import apps, hosted_mcp_catalog, native_connectors, work_areas
+from atlas import apps, connector_action_words, hosted_mcp_catalog, native_connectors, work_areas
 from atlas.card_kinds import CardKind, facts
 from atlas.store import (
     card_recipients,
@@ -66,6 +70,37 @@ def routine_area(database: sqlite3.Connection, routine_id: str) -> WorkArea | No
 def routine_run(database: sqlite3.Connection, routine_id: str, session_id: str) -> None:
     """Rule 2, as a routine's run starts in `session_id`."""
     chat_areas.place(database, session_id, routine_area(database, routine_id))
+
+
+def wake_up(
+    database: sqlite3.Connection, session_id: str, found_by: WorkArea | None, item: str | None
+) -> None:
+    """Rule 2, as a Wake-up starts in `session_id`: the area of the Tune check that found its work
+    (`found_by`), else of its Open item `item`."""
+    chat_areas.place(
+        database, session_id, found_by or (open_item_area(database, item) if item else None)
+    )
+
+
+def open_item_area(database: sqlite3.Connection, item: str) -> WorkArea | None:
+    """The area of the chat whose work wrote the Open item `item`, else of the newest Wake-up for
+    it that has one: a round keeps the item a Tune check found, and only its Wake-up has the
+    area, whatever area the round's own chat took."""
+    row = database.execute(
+        "SELECT t.session_id FROM open_items i JOIN tasks t ON t.id = i.origin_task_id "
+        "WHERE i.id = ? AND NOT EXISTS (SELECT 1 FROM tasks r WHERE r.session_id = t.session_id "
+        "AND r.parent_id IS NULL AND r.trigger = 'round')",
+        (item,),
+    ).fetchone()
+    if row and (area := chat_areas.area_of(database, row[0])):
+        return area
+    row = database.execute(
+        "SELECT s.area FROM execution_cards c JOIN tasks t ON t.id = c.task_id "
+        "JOIN sessions s ON s.id = t.session_id "
+        "WHERE c.open_item_id = ? AND s.area IS NOT NULL ORDER BY c.scheduled_at DESC LIMIT 1",
+        (item,),
+    ).fetchone()
+    return cast(WorkArea, row[0]) if row else None
 
 
 def skill_loaded(database: sqlite3.Connection, session_id: str, skill: str) -> None:
@@ -119,7 +154,7 @@ def card_area(database: sqlite3.Connection, card: Card) -> WorkArea | None:
 
 def _app_of(database: sqlite3.Connection, card: Card) -> str | None:
     """The id of the app `card` acts in: its connection's, else the one its kind or its payload
-    names; None when it names none."""
+    names, else, for a held call, its tool's namespace's; None when it names none."""
     row = database.execute(
         "SELECT provider FROM connections WHERE id = ?", (card.connection_id,)
     ).fetchone()
@@ -136,7 +171,10 @@ def _app_of(database: sqlite3.Connection, card: Card) -> str | None:
     named: object = (
         payload.get("crm") or called.get("app") or payload.get("provider") or payload.get("app")
     )
-    return _provider_named(str(named)) if named else None
+    if named:
+        return _provider_named(str(named))
+    tool = payload.get("tool")
+    return connector_action_words.namespace_of(tool) if isinstance(tool, str) else None
 
 
 def _hosted_category(database: sqlite3.Connection, connection_id: str | None) -> AppCategory | None:

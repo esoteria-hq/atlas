@@ -1,10 +1,4 @@
-"""A new message in a chat leaves the card waiting there live
-(`.scratch/ci-runs-per-pr/issues/20-a-message-keeps-a-waiting-card.md`): asked for something
-else while Rosa's website card waits, Atlas takes the new ask and the card can still be sent, by
-Atlas or by the user themselves. A draft keeps its Send after the turn moves on ("Draft: Send still
-works later"), and only a request to stop supersedes the work before it: a
-Stop still withdraws the card. A computerUse Subagent waiting on its card holds the chat's browser,
-so the new ask steers it (MessageSubagent): its first card stays live beside the next."""
+"""A new message in a chat leaves the card waiting there live."""
 
 import json
 from typing import Any
@@ -38,7 +32,6 @@ def as_listed(rpc: Rpc, card: Json) -> Json:
 
 
 def asked_for_dana_too(fake_openai: FakeOpenAI, rpc: Rpc, card: Json) -> None:
-    """The user's second ask in the chat while `card` (Rosa's) waits; Atlas answers it."""
     fake_openai.reply("Opening Dana's profile.", when=lambda body: DANA_TOO in json.dumps(body))
     rpc.submit(card["session_id"], DANA_TOO)
 

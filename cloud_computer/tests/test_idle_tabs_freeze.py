@@ -1,20 +1,24 @@
 """A task's browser that nothing has used for a while has its pages frozen, so their scripts and
-animations stop costing the machine; the next use thaws them. Measured 2026-10-21: two idle tabs
-on marketing pages kept Chrome at about four CPU cores; frozen, about 2% of one."""
+animations stop costing the machine; the next use thaws them."""
 
+import asyncio
 import time
 from pathlib import Path
+from typing import cast
 
 from fastapi.testclient import TestClient
 
 from cloud_computer.app import create_app
+from cloud_computer.browser import Browser
+from cloud_computer.browsers import OwnedBrowser
 from cloud_computer.keys import hash_of
+from cloud_computer.screen import Control
+from cloud_computer.turns import Turns
 
 OWNER = {"session_id": "idle", "trigger": "chat", "task_id": "idle-task"}
 
 
 def counted(client: TestClient) -> int:
-    """The counter page's count, read from its title."""
     return int(client.post("/browser/snapshot", json=OWNER).json()["title"])
 
 
@@ -26,10 +30,40 @@ def test_an_idle_tasks_page_stops_running_until_it_is_used_again(
         client.post("/browser/navigate", json={**OWNER, "url": f"{pages}/counter.html"})
         started = counted(client)
         client.post("/browser/release", json=OWNER)
-        time.sleep(3)  # idle: frozen after about 0.3 s
-        woken = counted(client)  # a read thaws it, and the task holds the browser again
+        time.sleep(3)
+        woken = counted(client)
         time.sleep(2)
         running = counted(client)
 
-    assert woken - started < 25  # 60 at full speed over those 3 s
-    assert running - woken >= 25  # about 40 at full speed over 2 s
+    assert woken - started < 25
+    assert running - woken >= 25
+
+
+class _Pages:
+    running = True
+
+    def __init__(self) -> None:
+        self.states: list[str] = []
+
+    async def set_pages_state(self, state: str) -> None:
+        self.states.append(state)
+
+
+def test_a_request_waits_out_a_freeze_under_way_and_finds_its_pages_running() -> None:
+    pages = _Pages()
+
+    async def requested_during_a_freeze() -> bool:
+        entry = OwnedBrowser(
+            None, cast(Browser, pages), Control(), cast(Turns, None), asyncio.Lock(), 0
+        )
+        async with entry.freeze_lock:
+            request = asyncio.ensure_future(entry.wait_unfrozen())
+            await asyncio.sleep(0.05)
+            waited = not request.done()
+            await pages.set_pages_state("frozen")
+            entry.frozen = True
+        await request
+        return waited
+
+    assert asyncio.run(requested_during_a_freeze())
+    assert pages.states == ["frozen", "active"]

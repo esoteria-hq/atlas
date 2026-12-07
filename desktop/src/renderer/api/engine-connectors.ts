@@ -16,7 +16,6 @@
 // can't be called (model.health), else the first connection that stopped working, else Atlas's
 // Chrome that can't start (browser.health).
 import { answerOf } from "../../shared/engine-client";
-import { RPC_ERROR_CODES } from "../../contract/generated";
 import type {
   ConnectionAddKeyResult,
   ConnectionView,
@@ -31,7 +30,6 @@ import type {
   OwnAppView,
 } from "../../contract/generated";
 import type { OwnSignIn } from "../../preload/bridge";
-import { EngineError } from "../../shared/engine-client";
 import { heldOn, NO_AI } from "../../shared/no-ai";
 import type { EngineClient } from "./index";
 import {
@@ -66,8 +64,6 @@ export type EngineServed =
   | "disconnect"
   | "health";
 
-/** Each shelf by its word and icon, in the order the page shows them: mail first, where the rep
- * starts (old Atlas's "Start here"). */
 const SHELVES: Record<EngineShelf, Omit<ConnectorShelf, "id">> = {
   mail_and_calendar: { name: "Mail and calendar", icon: "mail" },
   crm: { name: "CRM", icon: "crm" },
@@ -82,9 +78,6 @@ const SHELVES: Record<EngineShelf, Omit<ConnectorShelf, "id">> = {
   code: { name: "Code", icon: "eng" },
 };
 
-/** Each sign-in provider's words: what to do on its page while the rep signs in there, what to
- * know before it opens, and whether it has products for the rep to tick (only Google's and
- * Microsoft's have, so a connection elsewhere lists none). */
 const SIGN_INS: Record<Provider, { hint: string; beforehand?: string; ticks: boolean }> = {
   dataverse: {
     hint: "Sign in to your company Dataverse environment and authorize Atlas.",
@@ -107,7 +100,7 @@ const SIGN_INS: Record<Provider, { hint: string; beforehand?: string; ticks: boo
   },
   slack: {
     hint: "Pick the workspace at the top of Slack's page, then press Allow.",
-    // Slack never sends the rep back when they ask their admin instead, so Atlas says it first.
+    // Slack never sends the user back when they ask their admin instead, so Atlas says it first.
     beforehand:
       "If your company's Slack asks you to request approval, send the request; once your admin approves, connect Slack again here.",
     ticks: false,
@@ -136,14 +129,13 @@ const SIGN_INS: Record<Provider, { hint: string; beforehand?: string; ticks: boo
     ticks: false,
   },
   attio: { hint: "Sign in to Attio if it asks, then allow Atlas.", ticks: false },
-  // Close lets the rep pick how much Atlas may do; its updates need the most.
+  // Close lets the user pick how much Atlas may do; its updates need the most.
   close: {
     hint: "Sign in to Close if it asks, then allow Atlas with the access it asks for, so it can update your records.",
     ticks: false,
   },
   folk: { hint: "Sign in to folk if it asks, then allow Atlas.", ticks: false },
   streak: { hint: "Sign in to Streak if it asks, then allow Atlas.", ticks: false },
-  // Each Day.ai sign-in acts as the workspace and assistant the rep picks there.
   dayai: {
     hint: "Sign in to Day.ai if it asks, pick the workspace and assistant Atlas works as, then allow Atlas.",
     ticks: false,
@@ -152,7 +144,6 @@ const SIGN_INS: Record<Provider, { hint: string; beforehand?: string; ticks: boo
   hunter: { hint: "Sign in to Hunter if it asks, then allow Atlas.", ticks: false },
   prospeo: { hint: "Sign in to Prospeo if it asks, then allow Atlas.", ticks: false },
   rocketreach: { hint: "Sign in to RocketReach if it asks, then allow Atlas.", ticks: false },
-  // Each Anymail Finder sign-in is for the one workspace the rep picks there.
   anymailfinder: {
     hint: "Sign in to Anymail Finder if it asks, pick your workspace, then allow Atlas.",
     ticks: false,
@@ -161,7 +152,6 @@ const SIGN_INS: Record<Provider, { hint: string; beforehand?: string; ticks: boo
   lusha: { hint: "Sign in to Lusha if it asks, then allow Atlas.", ticks: false },
   leadmagic: { hint: "Sign in to LeadMagic if it asks, then allow Atlas.", ticks: false },
   dropcontact: { hint: "Sign in to Dropcontact if it asks, then allow Atlas.", ticks: false },
-  // Each Bouncer sign-in is for the one organization the rep picks there.
   bouncer: {
     hint: "Sign in to Bouncer if it asks, pick your organization, then allow Atlas.",
     ticks: false,
@@ -184,7 +174,6 @@ const SIGN_INS: Record<Provider, { hint: string; beforehand?: string; ticks: boo
   },
   brex: {
     hint: "Sign in to Brex with your own login, then press Allow.",
-    // Brex lets anyone connect only once an admin turns on "Brex in AI assistants".
     beforehand:
       "If Brex says AI assistants are off, ask a Brex admin to turn on Brex in AI assistants under Settings, then Beta features.",
     ticks: false,
@@ -199,42 +188,35 @@ const SIGN_INS: Record<Provider, { hint: string; beforehand?: string; ticks: boo
   },
   navan: {
     hint: "Sign in to Navan with your company's single sign-on or your password, then press Allow.",
-    // Navan lets a company on single sign-on connect only once its admin switches MCP on.
     beforehand:
       "If your company signs in to Navan through single sign-on, a Navan admin must first switch on MCP under Company, then Integrations.",
     ticks: false,
   },
   stripe: {
     hint: "Pick your Stripe account, then install Atlas's app. Atlas acts within what the app asks for.",
-    // Only a Stripe admin can install an app; anyone else sends their admin a link to sign in
-    // with, or connects with a key their admin made.
     beforehand:
       "Only a Stripe admin can install Atlas's Stripe App. If you aren't one, send your admin a link to sign in with, or ask them for a restricted key and paste it below instead.",
     ticks: false,
   },
   link: {
     hint: "Sign in to Link with your own wallet, then press Allow. Atlas asks you in Link before any purchase.",
-    // Link's agent payments are for US and Canadian customers only.
     beforehand: "Link pays only for customers in the US and Canada.",
     ticks: false,
   },
   quickbooks: {
     hint: "Sign in to Intuit, pick your company, then press Connect.",
-    // Only a QuickBooks company admin can connect an app; anyone else sends their admin a link.
     beforehand:
       "Only a QuickBooks admin can connect Atlas. If you aren't one, send your admin a link to sign in with.",
     ticks: false,
   },
   xero: {
     hint: "Sign in to Xero, pick one organisation, then press Allow access.",
-    // One sign-in connects one organisation; each other one is connected again on its own.
     beforehand:
       "Atlas connects one Xero organisation at a time. To connect another, press Connect again and pick it.",
     ticks: false,
   },
   ramp: {
     hint: "Sign in to Ramp with your own login, then press Allow. Atlas acts with your own Ramp permissions.",
-    // A Ramp admin can limit who may connect Ramp MCP.
     beforehand:
       "If Ramp says you can't connect, ask a Ramp admin to let you use Ramp MCP under Company, then Integrations.",
     ticks: false,
@@ -243,27 +225,24 @@ const SIGN_INS: Record<Provider, { hint: string; beforehand?: string; ticks: boo
   calendly: { hint: "Log in to Calendly if it asks, then allow Atlas.", ticks: false },
   fireflies: { hint: "Sign in to Fireflies if it asks, then allow Atlas.", ticks: false },
   dropbox: { hint: "Sign in to Dropbox if it asks, then allow Atlas.", ticks: false },
-  // Each Gamma sign-in is for the one workspace the rep picks there.
   gamma: {
     hint: "Sign in to Gamma if it asks, pick your workspace, then allow Atlas.",
     ticks: false,
   },
   canva: { hint: "Sign in to Canva if it asks, then allow Atlas.", ticks: false },
-  // One Miro team at a time, across every app the rep connects Miro to.
   miro: {
     hint: "Sign in to Miro if it asks, pick your team, then allow Atlas.",
     beforehand:
       "Miro connects one team at a time: picking another team here disconnects Miro's other apps from the first.",
     ticks: false,
   },
-  // Atlassian takes sign-ins only from addresses the rep's organization allows.
+  // Atlassian takes sign-ins only from addresses the user's organization allows.
   atlassian: {
     hint: "Log in to Atlassian if it asks, pick your site, then press Accept.",
     beforehand:
       "If Atlassian says your organization admin must authorize Atlas, ask them to add Atlas under Rovo MCP server, Domain settings, then connect again.",
     ticks: false,
   },
-  // Each Asana sign-in is for the one workspace the rep picks there.
   asana: {
     hint: "Log in to Asana if it asks, pick your workspace, then press Allow.",
     ticks: false,
@@ -280,7 +259,6 @@ const SIGN_INS: Record<Provider, { hint: string; beforehand?: string; ticks: boo
     ticks: false,
   },
   todoist: { hint: "Log in to Todoist if it asks, then press Agree.", ticks: false },
-  // The rep picks every base, or only some, on Airtable's page.
   airtable: {
     hint: "Log in to Airtable if it asks, choose the bases Atlas may use, then grant access.",
     ticks: false,
@@ -289,22 +267,16 @@ const SIGN_INS: Record<Provider, { hint: string; beforehand?: string; ticks: boo
 
 const isShelf = (id: string): id is EngineShelf => Object.hasOwn(SHELVES, id);
 
-/** The id a pasted key is sent under: the connector's own, for one the engine lists as taking a
- * key; throws for one that only signs in. Which ids take a key is the engine's to say (a newer
- * server's may be one this build doesn't name), so it isn't checked here. */
 function keyProvider(c: ConnectorView): KeyProvider {
   if (c.connects_by === "sign_in") throw new Error(`${c.name} takes no key`);
   return c.id;
 }
 
-/** The provider a connector signs in with; throws for a connector that takes only a key. */
 function signInProvider(c: ConnectorView): Provider {
   if (c.connects_by === "key") throw new Error(`${c.name} takes a key`);
   return c.id;
 }
 
-/** How often Atlas asks whether a sign-in landed while the rep is in their browser; it also asks
- * when they come back to the window. */
 const SIGN_IN_POLL_MS = 3_000;
 
 export function engineConnectors({
@@ -318,9 +290,6 @@ export function engineConnectors({
   signInRelay?: () => Promise<number | null>;
 }): Pick<AtlasSources, EngineServed> {
   const list = async () => (await engine.request("connector.list", {})).connectors;
-  /** A sign-in in the user's browser, or by a code handed to `shown` for the user to type on the
-   * provider's page, watched until a connection to `provider` lands (new, or one that changed) or
-   * the sign-in comes back unconnected. */
   const signIn = async (
     provider: Provider,
     signal: AbortSignal,
@@ -328,7 +297,6 @@ export function engineConnectors({
     as?: string,
     shown?: (code: SignInCode) => void,
   ): Promise<ConnectionView> => {
-    // connection.list, unlike connector.list, says when a sign-in came back without connecting.
     const signIns = async () => {
       const { connections, sign_in_problem } = await engine.request("connection.list", {});
       return {
@@ -428,8 +396,6 @@ export function engineConnectors({
     saveAnswers: async (id, answers) => {
       await engine.once("connection.update", { connection_id: id, settings: answers });
     },
-    // The new account signs in beside the old, which keeps reading until it lands; then the old
-    // one goes, unless the rep signed in as the same account again.
     async switchAccount(id, signal) {
       const connector = owning(await list(), id);
       const landed = await signIn(signInProvider(connector), signal);
@@ -455,62 +421,38 @@ function keyAnswer({ connection, refused, guesses, setup }: ConnectionAddKeyResu
   };
 }
 
-/** Atlas's AI model when it can't be called for anyone: it comes before any connection, as no work
- * goes on until it is fixed, and the engine holds the work meanwhile. An invited guest whose free
- * week's AI allowance is used up reads that, and that starting a plan carries the work on. An
- * engine from before model.health has none to tell. */
 async function modelHealth(engine: EngineClient): Promise<HealthAlert | null> {
-  try {
-    const { problem, allowance_used, fix } = await engine.request("model.health", {});
-    if (!problem) return null;
-    if (allowance_used)
-      return {
-        text: "Your free week's AI allowance is used up",
-        detail: "Start a plan and Atlas carries on where it left off.",
-        others: 0,
-        kind: "model",
-        startsPlan: true,
-      };
-    // The user's own AI is theirs to choose or fix, in Settings › Model; the rest is Esoteria's.
-    if (fix === "yours")
-      return { ...(await heldOnYours(engine, problem)), others: 0, kind: "model" };
+  const { problem, allowance_used, fix } = await engine.request("model.health", {});
+  if (!problem) return null;
+  if (allowance_used)
     return {
-      text: "Atlas can't reach its AI model",
-      detail: `${problem} Atlas holds its work meanwhile and carries on by itself once it's fixed.`,
+      text: "Your free week's AI allowance is used up",
+      detail: "Start a plan and Atlas carries on where it left off.",
       others: 0,
       kind: "model",
+      startsPlan: true,
     };
-  } catch (error) {
-    if (error instanceof EngineError && error.code === RPC_ERROR_CODES.METHOD_NOT_FOUND)
-      return null;
-    throw error;
-  }
+  if (fix === "yours") return { ...(await heldOnYours(engine, problem)), others: 0, kind: "model" };
+  return {
+    text: "Atlas can't reach its AI model",
+    detail: `${problem} Atlas holds its work meanwhile and carries on by itself once it's fixed.`,
+    others: 0,
+    kind: "model",
+  };
 }
 
-/** A Self-hosted Atlas whose own Chrome can't start: Atlas can't browse on this computer, why, what
- * fixes it and the command to run. It comes after the model and any lost connection, as Atlas's
- * other work goes on without it. An engine from before browser.health has none to tell. */
 async function browserHealth(engine: EngineClient): Promise<HealthAlert | null> {
-  try {
-    const { why, fix, command } = await engine.request("browser.health", {});
-    if (!why) return null;
-    return {
-      text: `Atlas can't browse here: ${why.replace(/\.$/, "")}`,
-      detail: fix ?? "",
-      others: 0,
-      kind: "browser",
-      command: command ?? undefined,
-    };
-  } catch (error) {
-    if (error instanceof EngineError && error.code === RPC_ERROR_CODES.METHOD_NOT_FOUND)
-      return null;
-    throw error;
-  }
+  const { why, fix, command } = await engine.request("browser.health", {});
+  if (!why) return null;
+  return {
+    text: `Atlas can't browse here: ${why.replace(/\.$/, "")}`,
+    detail: fix ?? "",
+    others: 0,
+    kind: "browser",
+    command: command ?? undefined,
+  };
 }
 
-/** The line for a model held on the user's own AI, in the words for what Settings › Model offers on
- * this Atlas (`heldOn`): with nothing chosen, its choices; on a subscription that can't run, the
- * engine's words naming it, split at their colon; else their key. Its key opens Settings › Model. */
 async function heldOnYours(
   engine: EngineClient,
   problem: string,
@@ -530,8 +472,8 @@ async function heldOnYours(
   };
 }
 
-/** The first connection that stopped working, by its connector and account, with what the engine
- * said of it and how many more need the rep; null when every connection works. */
+/** The first connection that stopped working, with what the engine said of it and how many more
+ * need the user; null when every connection works. */
 export function healthOf(connectors: ConnectorView[]): HealthAlert | null {
   const lost = connectors.flatMap((c) =>
     c.connections
@@ -553,9 +495,7 @@ export function healthOf(connectors: ConnectorView[]): HealthAlert | null {
 }
 
 /** The engine's list as the page's tiles: a connector with no connections is one tile to add, shown
- * only when this server offers it or the user's own app with it, so the user is never offered what
- * can't connect; each connection is a tile of its own. Every tile of the connector whose last
- * sign-in didn't connect carries that `problem`. */
+ * only when it can connect; each connection is a tile of its own. */
 export function connectorsRead(
   { connectors }: ConnectorListResult,
   problem: EngineSignInProblem | null = null,
@@ -563,8 +503,6 @@ export function connectorsRead(
   const shelves = Object.keys(SHELVES)
     .filter(isShelf)
     .map((id) => ({ id, ...SHELVES[id] }));
-  // The rep's mail carries everything else: the one mailbox left connected switches account and is
-  // never disconnected (old Atlas ADR-298, ADR-525).
   const mailboxes = connectors
     .filter((c) => MAIL.has(c.id))
     .flatMap((c) => c.connections.filter((connection) => connection.state === "connected"));
@@ -607,10 +545,6 @@ export function connectorsRead(
   };
 }
 
-/** A connector's drawer: its sign-in, with what it asks before it (an app at the rep's own address:
- * that address) and the key it takes instead when it takes either, in view where only an admin may
- * sign in; or its key alone, with the user's own app to set up instead where only that could sign
- * in and none is saved yet. */
 function howItConnects(c: ConnectorView): HowItConnects {
   if (c.connects_by === "key") return { kind: "key", ...pastedKeys(c) };
   const ownApp = c.own_app ? ownAppOf(c.own_app) : null;
@@ -629,8 +563,6 @@ function howItConnects(c: ConnectorView): HowItConnects {
   return { kind: "signIn", provider: c.name, hint, beforehand, fields, orKey, adminInvite, ownApp };
 }
 
-/** What a sign-in through the user's own app says in place of the words for Esoteria's app: the
- * app Google hasn't verified is the user's own. */
 const OWN_APP_SIGN_INS: Partial<Record<Provider, { hint: string }>> = {
   google: {
     hint: "Google may warn that it hasn't verified your app: choose Advanced, then go to your app.",
@@ -660,8 +592,6 @@ function ownAppOf(view: OwnAppView | OwnAppTokenView): OwnApp {
   };
 }
 
-/** A key connector's fields: the key, what it asks beside the key (each with its help), where to
- * find the key, and what it asks once the key is good. */
 function settingField(setting: ConnectorSetting): KeyField {
   const { id, label, help, default: value } = setting;
   const words = { id, label, help, value };
@@ -684,8 +614,6 @@ function pastedKeys(c: ConnectorView): PastedKeys {
   };
 }
 
-/** As whom a connection reads: its address, for Slack or Notion with the workspace it is in, for a
- * CRM with its account, and for one with no address (an Instantly workspace) its name. */
 function account(connection: ConnectionView | null): string | null {
   if (!connection) return null;
   if (connection.workspace)
@@ -694,15 +622,12 @@ function account(connection: ConnectionView | null): string | null {
   return connection.address || connection.name;
 }
 
-/** Where a connection is: a Slack or Notion workspace (with its address, when it has one) or a CRM
- * account; null for any other. */
 function place(connection: ConnectionView): string | null {
   const { workspace, crm_account: crm } = connection;
   if (workspace) return [workspace.name, workspace.address].filter(Boolean).join(", ");
   return crm ? crm.name : null;
 }
 
-/** The connector a tile is, by its own id or one of its connections'. */
 function owning(connectors: ConnectorView[], id: string): ConnectorView {
   const found = connectors.find(
     (c) => c.id === id || c.connections.some((connection) => connection.id === id),
@@ -713,12 +638,8 @@ function owning(connectors: ConnectorView[], id: string): ConnectorView {
 
 const same = (a: ConnectionView, b: ConnectionView) => JSON.stringify(a) === JSON.stringify(b);
 
-/** The connectors that are the rep's mailbox. */
 const MAIL: ReadonlySet<string> = new Set(["google", "microsoft"]);
 
-/** Asks `check` every few seconds and whenever the window gets focus, until it finds something;
- * rejects once `signal` gives up, or with a `SignInNotConnected` the check throws. Any other
- * failed check (Atlas away for a moment) is asked again. */
 function whenChanged<T>(check: () => Promise<T | null>, signal: AbortSignal): Promise<T> {
   return new Promise((resolve, reject) => {
     let busy = false;

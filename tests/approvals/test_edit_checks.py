@@ -1,8 +1,5 @@
-"""An edit the rep makes to a waiting card (in its editor, or in words) is refused, in their
-words, when it would break what the card does: an email with no one or no address to go to, a
-new email with no subject, a reply moved out of its thread; a calendar change at a time that
-isn't one or ending before it starts, a cancel or answer changed at all, notes Atlas only has a
-preview of; a line break in a website's one-line field."""
+"""An edit the user makes to a waiting card is refused, in their words, when it would break what the
+card does."""
 
 from typing import Any
 

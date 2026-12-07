@@ -1,16 +1,4 @@
-"""Routines saved before the routine rework, rewritten once into the four fields by the
-writing-routines skill with the side model, as the engine runs (the `routine_rewrites` loop;
-.scratch/routines-rework/issues/09-every-existing-routine-rewritten.md). Their migration only lists
-them (`store.routine_rewrites`), since no model runs in a migration. Each is saved through the
-normal save (a new revision; its memory starts afresh when its scope changed), switched on or off
-as it was, and one Atlas set up for its own goal stays Atlas's, with its goal,
-origins, Open item and ending, which its instruction's "Finished when:" line keeps saying
-(`routine_edits`). A rewrite never moves when a routine runs: a schedule or one-off
-keeps its trigger, and an app event takes only the from and about filters the rewrite gave it,
-when they make a valid trigger of the same app and account. A routine whose rewrite fails stays
-as it was, logged, and is tried again on a later pass, at most
-`store.routine_rewrites.MOST_TRIES` times. Built-in briefs and deleted routines are never
-rewritten."""
+"""Routines saved before the rework, rewritten once into the four fields by the side model."""
 
 import asyncio
 import json
@@ -49,9 +37,8 @@ from atlas.tools.skills import instructions_of
 
 logger = logging.getLogger(__name__)
 
-# Seconds between looks for routines still to rewrite; tests shorten it.
+# Seconds between looks for routines still to rewrite.
 LOOK_EVERY = 600.0
-# The most one rewrite may write, its reasoning included.
 _ANSWER_TOKENS = 2000
 _WORDS = {"type": "array", "items": text()}
 
@@ -127,7 +114,6 @@ async def _rewrite(
     routine = routines.find(database, routine_id)
     saved = _saved_trigger(routine) if routine and not routine.deleted else None
     if routine is None or saved is None:
-        # Deleted since it was listed, or with no trigger a save could keep.
         routine_rewrites.settled(database, routine_id, "kept", now)
         return
     try:
@@ -156,8 +142,6 @@ async def _written(
     routine: routines.Routine,
     saved: RoutineTrigger,
 ) -> JsonObject:
-    """The routine's four fields as the model rewrote them; ModelError or ValueError when it
-    couldn't."""
     now = connection.accounts.clock().timestamp()
     zone = rep_timezone()
     as_saved: JsonObject = {
@@ -179,6 +163,7 @@ async def _written(
             _ANSWER_TOKENS,
             output=FORMAT,
             cache_scope="routine_rewrite",
+            runs_own=False,
         )
     )
     record_usage(
@@ -187,14 +172,13 @@ async def _written(
         task="routine_rewrite",
         model=reply.model,
         usage=reply.usage,
+        call_id=reply.call_id,
         now=now,
     )
     return parsed(reply.text)
 
 
 def _trigger_as_saved(saved: RoutineTrigger, zone: str) -> JsonObject:
-    """The saved trigger in the flat fields the rewrite reads and writes back: schedule, at,
-    timezone, event and the pages and feeds a schedule watches."""
     fields: JsonObject = {"schedule": None, "at": None, "timezone": None, "event": None}
     match saved:
         case ScheduleTrigger():
@@ -216,7 +200,6 @@ def _trigger_as_saved(saved: RoutineTrigger, zone: str) -> JsonObject:
             event = saved.model_dump(exclude={"kind"}, mode="json")
             return {**fields, "event": event, "watches": []}
         case GitHubTrigger():
-            # Saved after the rework, so never rewritten; GitHub says when it runs.
             return {**fields, "watches": []}
 
 
@@ -226,8 +209,6 @@ def _rewritten(
     saved: RoutineTrigger,
     written: JsonObject,
 ) -> RoutineSaveParams:
-    """The routine as saved with the rewrite's name, instruction and end date, its timing kept;
-    ValueError for a rewrite that isn't a routine."""
     return RoutineSaveParams.model_validate(
         {
             **routines.definition(connection.database, routine),
@@ -243,8 +224,6 @@ def _rewritten(
 def _ending_kept(
     connection: ExecutionConnection, routine: routines.Routine, instruction: object
 ) -> object:
-    """The rewritten instruction, ending with the "Finished when:" line of a routine Atlas set up
-    for its own goal when the rewrite left it out, so its runs still know when it is done."""
     automated = routine_automation.find(connection.database, routine.id)
     if (
         not isinstance(instruction, str)
@@ -257,8 +236,6 @@ def _ending_kept(
 
 
 def _timing_kept(saved: RoutineTrigger, written: JsonObject) -> RoutineTrigger:
-    """The saved trigger; an app event with the from and about filters the rewrite gave it, when
-    the rewrite kept its app and account and they make a valid trigger."""
     event = written.get("event")
     if saved.kind != "event" or not isinstance(event, dict):
         return saved
@@ -278,8 +255,6 @@ def _timing_kept(saved: RoutineTrigger, written: JsonObject) -> RoutineTrigger:
 
 
 def _end(written: JsonObject, routine: routines.Routine, now: float) -> float | None:
-    """The rewrite's end date when it is a readable time still to come, else the saved one: a
-    rewrite never makes a routine that ends run for good."""
     local = written.get("ends_at")
     if isinstance(local, str):
         with suppress(ValueError):

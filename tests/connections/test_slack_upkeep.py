@@ -1,7 +1,4 @@
-"""A Slack connection keeps working: its 12-hour token is refreshed before it runs out, two calls
-never spend the same single-use refresh token, a token Slack refuses is refreshed once, and a
-sign-in Slack has ended turns into Reconnect with the reason in plain words. A call here is what
-the Slack tools make: a Web API method through the connection's `call`."""
+"""A Slack connection keeps working, and turns into Reconnect once Slack ends the sign-in."""
 
 import asyncio
 import base64
@@ -48,8 +45,6 @@ async def using(fake_slack: FakeSlack, clock: MovableClock) -> AsyncIterator[Usi
 
 
 async def connected(using: Using, fake_slack: FakeSlack) -> Reach:
-    """Priya's Acme workspace, connected as Settings connects it: Slack's code exchanged, who
-    signed in read, then the connection and its tokens stored."""
     provider = using.providers.get("slack")
     assert provider is not None
     fake_slack.accept_code("code-1", ACME, PRIYA)
@@ -77,19 +72,16 @@ async def connected(using: Using, fake_slack: FakeSlack) -> Reach:
 
 
 async def who_am_i(reach: Reach) -> Json:
-    """One Web API call through the connection, as the Slack tools make them: `auth.test`."""
     return await reach.call(lambda token: slack.call(reach.http, token, "auth.test"))
 
 
 async def refused(reach: Reach) -> str:
-    """What the connection's call is refused with, as the model is told."""
     with pytest.raises(ProviderError) as refusal:
         await who_am_i(reach)
     return str(refusal.value)
 
 
 def state(using: Using) -> tuple[str, str | None]:
-    """The connection's state and problem, as Settings lists them."""
     [connection] = list_connections(using.database)
     return connection.state, connection.problem
 

@@ -56,7 +56,6 @@ def test_routine_writes_and_starts_are_checked_before_they_change_state(
     if action == "create":
         assert "saved_routine" not in proposed(checked)
     else:
-        # The reviewer sees the routine it changes or starts as saved, not only the call.
         assert proposed(checked)["saved_routine"]["prompt"] == PIPELINE["prompt"]
         assert proposed(checked)["saved_routine"]["enabled"] is False
     if action == "update":
@@ -104,10 +103,7 @@ def test_allowed_routine_changes_run_and_leave_their_own_receipt(
     records = rpc.call("trail.list", {"kind": "did"})["records"]
     [receipt] = [record for record in records if record["id"].startswith("reviewed:")]
     assert receipt["text"] == receipt_text
-    # Asked for in the user's chat: Auto Review let it go because the user asked, the reviewer
-    # being "very relaxed" for a routine the user asked for.
     assert receipt["by"] == {"kind": "asked", "name": None}
-    # A routine is Atlas's own work: on What Atlas did, never a Result on Home.
     assert receipt["went_without_card"] is False
     routines = rpc.call("routine.list")["routines"]
     if action == "create":

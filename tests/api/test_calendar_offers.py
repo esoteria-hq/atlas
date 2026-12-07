@@ -1,8 +1,7 @@
 """Find a time's "Offer these times" drafts the offering email as a card on Approvals through the
 engine (calendar.offer), every time; once it went, the engine's `calendar.offers` job reads the
 replies on its thread, and when a guest picks one of the times a card to book it with a call link
-waits on Approvals. It never books on its own, books once, and stops after 14 days. A meeting's
-"Send the link" drafts the email with its join link as a card (calendar.send_link)."""
+waits on Approvals."""
 
 import time
 from collections.abc import Sequence
@@ -15,7 +14,7 @@ from fastapi.testclient import TestClient
 
 from atlas import config
 from atlas.store.db import connect
-from atlas.store.offers import RESTING
+from atlas.store.jobs import NEVER
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc, RpcError
 from tests.api.slack_cards import updates_until_settled
@@ -27,20 +26,19 @@ from tests.fakes.google_data import Mail
 from tests.fakes.side_calls import is_offer_email_call, is_offer_pick_call
 from tests.left_out_pages import left_out
 from tests.store.rolodex_page_records import keep, person
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 type Json = dict[str, Any]
 
 REP = "rep@example.com"
 ELENA = "elena@contoso.com"
-TUE_10 = datetime(2026, 10, 13, 14, tzinfo=UTC)  # 10:00 am in New York
-WED_11 = datetime(2026, 10, 14, 15, tzinfo=UTC)  # 11:00 am in New York
+TUE_10 = datetime(2026, 10, 13, 14, tzinfo=UTC)
+WED_11 = datetime(2026, 10, 14, 15, tzinfo=UTC)
 EVERY = timedelta(minutes=15)
 
 
 @pytest.fixture
 def app_options() -> dict[str, Any]:
-    # The engine looks for its due jobs every hundredth of a second; the clock says when.
     return {"run_briefs": False, "look_every": 0.01}
 
 
@@ -60,7 +58,6 @@ def answer(
     agreed: Sequence[tuple[str, str]] = (),
     waiting_on: Sequence[str] = (),
 ) -> Json:
-    """The reply reader's answer, as the side call gives it."""
     return {
         "status": status,
         "pick": pick,
@@ -75,15 +72,12 @@ def offer(rpc: Rpc, **more: Any) -> Json:
 
 
 def offered(rpc: Rpc, clock: MovableClock, **more: Any) -> Json:
-    """The offering card, once the job's first run, which the offer made due, has finished: what
-    the test does next (approve, dismiss, a reply) lands after it, never racing it."""
     card = offer(rpc, **more)["card"]
     settled(clock)
     return card
 
 
 def proposed(rpc: Rpc) -> Json:
-    """The next card proposed to every client."""
     while (event := rpc.event())["type"] != "approval.request":
         pass
     return event["payload"]["card"]
@@ -95,7 +89,6 @@ def sent(rpc: Rpc, card: Json) -> Json:
 
 
 def reply(fake_google: FakeGoogle, words: str, *, sender: str = f"Elena <{ELENA}>") -> None:
-    """The guest answers the offer in its thread."""
     thread = fake_google.mailbox(REP).mail[-1].thread_id
     fake_google.mailbox(REP).add(
         Mail(thread, sender=sender, subject="Re: Times for a 30-minute call", text=words, to=REP)
@@ -103,7 +96,6 @@ def reply(fake_google: FakeGoogle, words: str, *, sender: str = f"Elena <{ELENA}
 
 
 def job() -> tuple[int, float, float | None]:
-    """The offers job's finished runs, when it runs next and until when a run holds it."""
     with closing(connect()) as database:
         (runs,) = database.execute(
             "SELECT count(*) FROM job_runs WHERE job_id = 'calendar.offers' AND status = 'ok'"
@@ -115,27 +107,19 @@ def job() -> tuple[int, float, float | None]:
 
 
 def settled(clock: MovableClock) -> int:
-    """Waits until no run of the job is going or due; its finished runs."""
-    deadline = time.monotonic() + HANG_GUARD
-    while True:
+    def at_rest() -> tuple[int] | None:
         runs, next_at, lease = job()
-        if lease is None and next_at > clock.now.timestamp():
-            return runs
-        assert time.monotonic() < deadline, "the offers job didn't settle"
+        return (runs,) if lease is None and next_at > clock.now.timestamp() else None
+
+    return until(at_rest)[0]
 
 
 def following(clock: MovableClock) -> None:
-    """Waits until the job follows an open offer (a sent offer wakes it in the background, so it
-    may still be resting just after the send)."""
-    deadline = time.monotonic() + HANG_GUARD
+    until(lambda: job()[1] != NEVER)
     settled(clock)
-    while job()[1] == RESTING:
-        assert time.monotonic() < deadline, "the offers job never followed the offer"
-        settled(clock)
 
 
 def ran_since(at: float) -> bool:
-    """Whether a run of the job that started at `at` or later has finished."""
     with closing(connect()) as database:
         (runs,) = database.execute(
             "SELECT count(*) FROM job_runs WHERE job_id = 'calendar.offers' AND status = 'ok'"
@@ -146,26 +130,19 @@ def ran_since(at: float) -> bool:
 
 
 def next_run(clock: MovableClock) -> None:
-    """The job's next run comes due, and runs: a run that started once the clock moved, not one
-    that a wake had started before (counting runs raced with those)."""
     following(clock)
     clock.now += EVERY
     due = clock.now.timestamp()
-    deadline = time.monotonic() + HANG_GUARD
-    while not ran_since(due):
-        assert time.monotonic() < deadline, "the offers job's next run never came"
+    until(lambda: ran_since(due))
     settled(clock)
 
 
 def resting(clock: MovableClock) -> bool:
-    """The job waits for a new offer, with none open to follow."""
     settled(clock)
-    return job()[1] == RESTING
+    return job()[1] == NEVER
 
 
 def comes_to_rest(clock: MovableClock) -> bool:
-    """Waits until the job rests (its next run of the dismissed offer ends it); whether it did.
-    It counts no runs: a run may already have started when the clock moved."""
     deadline = time.monotonic() + HANG_GUARD
     while not resting(clock):
         if time.monotonic() >= deadline:
@@ -195,7 +172,6 @@ def test_offering_times_drafts_the_email_as_a_card_with_each_time_on_the_reps_cl
 
 
 def test_a_keyed_offer_is_answered_before_its_card_is_proposed(rpc: Rpc) -> None:
-    # Fix brief 2026-11-16 (item 6): under its request key the card's approval.request went first.
     params = {"guests": [ELENA], "blocks": [block(TUE_10), block(WED_11)], "duration_minutes": 30}
     rpc.received()
 
@@ -295,7 +271,6 @@ def test_when_the_guest_picks_a_time_a_card_to_book_it_with_a_call_link_waits(
     assert change["zone"] == "America/New_York"
     [read] = [r for r in fake_openai.side_requests if is_offer_pick_call(r)]
     assert "Wednesday works for me." in str(conversation(read))
-    # Nothing is on the calendar until the rep's yes.
     assert fake_google.calendar(REP).events == []
 
     rpc.call("approval.decide", {"approval_id": booking["id"], "decision": "approve"})
@@ -319,7 +294,6 @@ def test_it_books_once_and_never_before_the_email_went(
     clock.now += EVERY
     proposed(rpc)
 
-    # Booked once: the offer is no longer followed, so a later reply is never read.
     assert resting(clock)
     assert waiting_kinds(rpc) == ["calendar.change"]
     assert len([r for r in fake_openai.side_requests if is_offer_pick_call(r)]) == 1
@@ -343,7 +317,6 @@ def test_a_reply_that_picks_no_time_books_nothing_and_is_read_again_beside_the_n
     booking = proposed(rpc)
 
     assert datetime.fromisoformat(booking["calendar"]["start"]) == TUE_10
-    # Read once while nothing new came, then again with every reply since the offer.
     [_, second] = [str(conversation(r)) for r in fake_openai.side_requests if is_offer_pick_call(r)]
     assert second.index("next week instead") < second.index("Fine, Tuesday then.")
 

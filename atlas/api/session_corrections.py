@@ -29,12 +29,11 @@ def hand_over(
 ) -> Correction:
     """Hand the run going the user's message, its files prepared (`message_files.carried`):
     named to the model, pictures shown with it, attached as the run stores it. `told` is what the
-    model reads of it, when that isn't the words alone. Called holding `session.arriving`, so
+    model reads of it, when that isn't the words alone. Called holding `session.arrival_order`, so
     messages reach the run in the order their submits came. Raises CorrectionRefused when the
     run is stopping."""
 
     def stored(message_id: int) -> None:
-        # Called by the run as it stores the message, in that transaction.
         message_files.attach(connection, files, message_id)
         if client_message_id is not None:
             sent = (session.id, client_message_id)
@@ -70,7 +69,6 @@ async def taken(
             )
             connection.accounts.desk.recheck_task(task.id)
     try:
-        # Shielded: a client that leaves stops waiting, but the run still takes or refuses it.
         message_id = await asyncio.shield(correction.taken)
     except CorrectionRefused as refused:
         raise RpcError(RpcErrorCode.SESSION_BUSY, str(refused)) from refused

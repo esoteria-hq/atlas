@@ -1,7 +1,4 @@
-"""The money line and Routines' worth on a profile of many shown money findings: a finding's
-money or words changing names both pages within a look or two, and nothing changing names
-nothing, however many times their words were said before (ESO-185: looking at them every second
-on 379 findings kept a core busy)."""
+"""The money line and Routines' worth on a profile of many shown money findings."""
 
 from contextlib import closing
 
@@ -22,7 +19,6 @@ FINDINGS = 30
 
 @pytest.fixture
 def findings(clock: MovableClock) -> list[str]:
-    """The shown findings' benefits, two in three found by a routine's runs."""
     renewals = routine("Renewals", clock.now)
     runs = [run_of(renewals, clock.now).id for _ in range(FINDINGS)]
     with closing(connect()) as database:
@@ -30,7 +26,6 @@ def findings(clock: MovableClock) -> list[str]:
 
 
 def both_named(rpc: Rpc) -> bool:
-    """Whether pages.changed has named both money and routines since last asked, waiting."""
     named: set[str] = set()
 
     def both() -> bool:
@@ -100,8 +95,6 @@ def test_a_findings_goal_reworded_names_money_and_routines(rpc: Rpc, findings: l
 def test_a_routines_worth_adds_what_its_findings_still_have_in_play(
     rpc: Rpc, findings: list[str]
 ) -> None:
-    # Two in three findings are the routine's; a third of all had half their money secured. Each
-    # book's goals are said in its benefits' order (outcome-0, outcome-12, ...).
     routine_found = [n for n in range(FINDINGS) if n % 3 != 2]
     dollars = {n: (n % 40 + 5) * 1_000 for n in routine_found}
     in_play = sum(

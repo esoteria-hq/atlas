@@ -2,7 +2,7 @@
 
 import json
 
-from atlas.devices.devices import Devices, NotAnswered, Refused
+from atlas.devices.devices import NotAnswered, Refused
 from atlas.store import device_receipts
 from atlas.tools.action_cards import ActionCard, AppCards, Line
 from atlas.tools.arguments import count, exact_text, text
@@ -21,7 +21,7 @@ from atlas.tools.saved import kept
 
 async def operate(args: JsonObject, context: ToolContext, operation: str) -> str:
     devices = context.devices
-    if not isinstance(devices, Devices):
+    if devices is None:
         return tool_error("Atlas can't reach the user's computers right now.")
     device_id, vault_id = text(args, "machineId"), text(args, "vault_id")
     writing = operation in ("create", "append", "edit")
@@ -116,7 +116,6 @@ def write_parameters(args: JsonObject, operation: str) -> JsonObject | str:
     }
 
 
-# What each argument of the Obsidian tools is.
 _ARGUMENTS = {
     "machineId": "The Mac's id, as a search or read of the vault gave it; for a write, the one"
     " the note was read on.",
@@ -175,8 +174,6 @@ def _register(
         namespace="mac",
         status="obsidian",
         step=step,
-        # A tool with a card changes the vault: scope checked, reviewed on that card, checked by
-        # Auto Review when it runs, and acting for the user.
         effects=(
             Effects(scope_checked=True, review="card", auto_review="when its card runs", acts=True)
             if card
@@ -185,7 +182,6 @@ def _register(
     )
 
 
-# The ids that say which vault on which Mac, and the read a change is checked against.
 _OBSIDIAN = AppCards("Obsidian", ("machineId", "vault_id", "fingerprint"))
 
 

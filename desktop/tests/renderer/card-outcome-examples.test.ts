@@ -1,7 +1,5 @@
-// The engine's card outcome examples (tests/api/card_outcome_examples.json, written by
-// scripts/card_outcome_examples.py from the engine): the fake engine decides every example's
-// outcome as the engine does, so the renderer's tests draw what the engine would send; and a card
-// from an engine older than `outcome`, which sends none, still reads as the engine decides it.
+// The engine's card outcome examples: the fake engine decides every example's outcome as the engine
+// does.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -14,7 +12,6 @@ interface Example {
   kept: Kept;
 }
 
-// Written by the engine's script, in the shape it writes (`card_outcome_examples.render`).
 const EXAMPLES = JSON.parse(
   readFileSync(resolve(__dirname, "../../../tests/api/card_outcome_examples.json"), "utf8"),
 ) as Example[];
@@ -33,12 +30,10 @@ describe("the engine's card outcome examples", () => {
     expect(engineOutcome(sent, kept)).toEqual(outcome);
   });
 
-  // Send it myself came after `outcome`, so no older engine sends a card the user sent themselves.
   const fromOlderEngines = named.filter(([, { kept }]) => kept.ending?.kind !== "sent_yourself");
 
   it.each(fromOlderEngines)("an older engine's card %s reads the same", (_, { card }) => {
     const { outcome, ...sent } = card;
-    // An older engine kept its reasons only in its words: the app reads none but a rate limit's.
     const reason = outcome.reason?.kind === "rate_limited" ? outcome.reason : null;
     expect(olderEngineOutcome(sent)).toEqual({ ...outcome, reason });
   });

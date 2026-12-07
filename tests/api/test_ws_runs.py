@@ -15,6 +15,7 @@ from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc
 from tests.api.widgets import ask
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, Usage, prompt_sent
+from tests.store.run_traces import marks_of_the_run
 
 NOW = datetime(2026, 10, 9, 15, 0, tzinfo=UTC)
 
@@ -51,7 +52,6 @@ def test_a_chat_run_that_answers_leaves_one_run_saying_so(
     assert (run.model, run.prompt_version) == ("gpt-6-luna", fingerprint())
     assert (run.started_at, run.ended_at) == (NOW.timestamp(), NOW.timestamp())
     assert (run.ending, run.detail) == ("answered", None)
-    # 1,000 × $0.10/M + 50 × $0.50/M = $0.000125
     assert run.usage == StoredUsage(input_tokens=1_000, output_tokens=50, cost_usd=0.000125)
     assert run.task_id is not None
 
@@ -80,6 +80,7 @@ def test_a_stopped_run_ends_stopped(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
 
     [run] = _runs()
     assert run.ending == "stopped"
+    assert marks_of_the_run() == {"stopped": 1}
 
 
 def test_a_run_whose_model_call_fails_ends_failed_saying_why(
@@ -143,11 +144,6 @@ def test_a_subagents_run_names_the_run_that_assigned_it(fake_openai: FakeOpenAI,
     assert assigned.parent_run_id is None
 
 
-def _marks(run: runs.Run) -> dict[str, float]:
-    with closing(connect()) as database:
-        return run_marks.marks_of(database, run.id)
-
-
 def _failing() -> list[str]:
     with closing(connect()) as database:
         return [run.id for run in run_marks.failing(database)]
@@ -166,13 +162,13 @@ def test_the_users_thumbs_on_a_reply_mark_the_run_that_answered(
     [message_id] = [message["id"] for message in history if message["role"] == "rep"]
 
     rpc.call("reply.rate", {"session_id": session_id, "message_id": message_id, "rating": "down"})
-    assert _marks(run) == {"thumbs": 0} and _failing() == [run.id]
+    assert marks_of_the_run() == {"thumbs": 0} and _failing() == [run.id]
 
     rpc.call("reply.rate", {"session_id": session_id, "message_id": message_id, "rating": "up"})
-    assert _marks(run) == {"thumbs": 1} and _failing() == []
+    assert marks_of_the_run() == {"thumbs": 1} and _failing() == []
 
     rpc.call("reply.rate", {"session_id": session_id, "message_id": message_id, "rating": None})
-    assert _marks(run) == {}
+    assert marks_of_the_run() == {}
 
 
 def test_a_run_whose_tool_failed_is_flagged_and_counted_failing(
@@ -188,7 +184,7 @@ def test_a_run_whose_tool_failed_is_flagged_and_counted_failing(
 
     [run] = _runs()
     assert run.ending == "answered"
-    assert _marks(run) == {"tool_failure": 1}
+    assert marks_of_the_run() == {"tool_failure": 1}
     assert _failing() == [run.id]
 
 
@@ -199,7 +195,7 @@ def test_a_reply_openai_stopped_at_its_length_is_flagged(fake_openai: FakeOpenAI
     rpc.submit(session_id, "When does Acme renew?")
 
     [run] = _runs()
-    assert _marks(run).get("length") == 1
+    assert marks_of_the_run().get("length") == 1
     with closing(connect()) as database:
         [stopped] = [
             call

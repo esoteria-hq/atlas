@@ -1,7 +1,4 @@
-"""The engine's own work (`api.engine_work`): every concern's start runs, in order, before any of
-its loops runs; each pass runs the pass steps in order at one moment, a step that breaks logged
-once while it keeps breaking and the rest still run; stopping ends the pass loop first and then
-closes every concern in reverse order, a close that breaks never keeping the rest open."""
+"""The engine's own work (`api.engine_work`)."""
 
 import asyncio
 import logging

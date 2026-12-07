@@ -1,10 +1,4 @@
-"""The weekly skill review (docs/adr/2026-11-26-the-skill-review-saves-skills-itself.md): once a
-week Atlas looks back over what the user asked it for and saves a skill itself:
-a new one for work asked for three or more times, or an update to one of the user's own
-skills they kept correcting. No card ever waits on the user: What Atlas did records it in plain
-words with no word of skills, and its Undo puts the skill back as it was while nobody changed it
-since. A suggestion code can't stand behind saves nothing, and a week with too little to look at
-makes no model call. A "Save as a skill?" card made before still saves on its press."""
+"""The weekly skill review (docs/adr/2026-11-26-the-skill-review-saves-skills-itself.md)."""
 
 import base64
 import json
@@ -50,7 +44,6 @@ def wait_until(happened: Any, what: str) -> None:
 
 
 def reviewed_at() -> float | None:
-    """When the skill review's job last ran."""
     with closing(connect()) as database:
         return jobs.last_started(database, skill_review.JOB)
 
@@ -60,7 +53,6 @@ def reviewed(clock: MovableClock) -> None:
 
 
 def asks(fake_openai: FakeOpenAI, rpc: Rpc, *texts: str, skill: str | None = None) -> str:
-    """A chat in which the user says `texts`, Atlas loading `skill` first when one is given."""
     session = rpc.call("session.create")["session_id"]
     for text in texts:
         if skill:
@@ -83,14 +75,11 @@ def suggestion(action: str, name: str, requests: list[str], **more: str) -> Json
 
 
 def skill_cards(rpc: Rpc) -> list[Json]:
-    """Every skill card the user's lists hold, those waiting and the recent receipts Needs you
-    shows under them."""
     listed = rpc.call("approval.list", {"include_recent": True})["cards"]
     return [card for card in listed if card["kind"] == "skill.save"]
 
 
 def skill_records(rpc: Rpc) -> list[Json]:
-    """What Atlas did's records of the skills Atlas saved, newest first."""
     return [r for r in rpc.call("trail.list")["records"] if r["origin"] == "skill.save"]
 
 
@@ -102,7 +91,6 @@ def own_skill(name: str, body: str, **more: str) -> None:
 
 
 def folder(home: Path, name: str) -> dict[str, str]:
-    """A skill's files as they are on disk, by name."""
     root = home / "skills" / name
     return {p.name: p.read_text() for p in sorted(root.iterdir())} if root.exists() else {}
 
@@ -180,8 +168,6 @@ def test_a_skill_the_user_kept_correcting_is_improved_at_once(
 def test_a_why_that_speaks_of_skills_is_never_shown_to_the_user(
     fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
 ) -> None:
-    # Live run 2026-11-25-19-49-18-70125: an About line read "Two of the three runs had no saved
-    # skill to follow". The app never shows skills.
     reviewed(clock)
     asked = [asks(fake_openai, rpc, f"Recap my call with {name}") for name in ("A", "B", "C")]
     why = "Two of the three runs had no saved skill to follow."
@@ -218,8 +204,6 @@ def test_undo_forgets_a_new_skill_and_a_second_undo_changes_nothing(
     assert folder(isolated_home, "renewal-account-summary") == {}
     [undone] = skill_records(rpc)
     assert undone["undo"] == "undone", "no second Undo is offered"
-    # Live run 2026-11-25-20-14-13-87321: ", then undone" at the row's end was cut off beside
-    # the open receipt, and the About line still said the layout now comes out the same.
     assert undone["text"] == "Undone: learned how to do “Renewal account summary”"
     assert undone["detail"] == "Atlas forgot how to do “Renewal account summary”."
 
@@ -264,7 +248,6 @@ def test_undo_puts_an_improved_skill_back_exactly_as_it_was(
 def test_what_atlas_learned_is_named_in_the_users_words_hyphens_kept(
     fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
 ) -> None:
-    # Live run 2026-11-25-20-14-13-87321: renewal-one-pager read "Renewal one pager".
     reviewed(clock)
     asked = [asks(fake_openai, rpc, f"Renewal one-pager for {name}") for name in ("A", "B", "C")]
     fake_openai.reply(
@@ -500,7 +483,6 @@ def test_past_the_weeks_reading_a_chat_is_read_by_the_users_first_words(
         fake_openai, rpc, "Write the Monday pipeline email", "Add the close dates", skill=PIPELINE
     )
     fake_openai.reply({"suggestions": []}, when=is_skill_review_call)
-    # Room for the short chat where the skill fell short, read whole, and none for a long one.
     monkeypatch.setattr(skill_review_api, "_WEEK_CHARS", 700)
 
     clock.now += timedelta(days=7)
@@ -547,8 +529,6 @@ def test_an_update_saves_one_header_whatever_the_model_answers(
 def card_made_before(
     rpc: Rpc, action: str, name: str, body: str, version: str | None = None
 ) -> Json:
-    """A "Save as a skill?" card the review made before it saved skills itself, still waiting
-    on Needs you, as the user's lists show it."""
     payload: dict[str, Any] = {
         "action": action,
         "name": name,

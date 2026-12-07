@@ -1,5 +1,5 @@
 // The main window tells main which chat is open, so an error the desktop logs joins that chat's
-// Trace (main/beats.ts `beatErrors`); off a chat it says none is.
+// Trace.
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";

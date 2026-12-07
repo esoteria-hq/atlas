@@ -30,7 +30,6 @@ export function composeEngine(client: EngineClient): ComposeEngine {
     expectedRevision = 1,
     spoken,
   ) => {
-    // A second send with the engine's confirm id is a new intent, under its own key.
     const key = `${card}.${decision}.${expectedRevision}.${spoken?.confirmId ?? ""}`;
     const identity = decisions.get(key) ?? randomUUID();
     decisions.set(key, identity);
@@ -46,7 +45,6 @@ export function composeEngine(client: EngineClient): ComposeEngine {
       decisions.delete(key);
       return result.card;
     } catch (error) {
-      // Never sent (no connection open) or refused with a code: nothing to ask the engine about.
       if (error instanceof NotSentError || (error instanceof EngineError && error.code !== null)) {
         decisions.delete(key);
         throw error;
@@ -150,7 +148,6 @@ async function restore(
   if (!task) return;
   const blocked = task.status === "waiting" && WAIT_MEANINGS[task.wait_reason ?? ""] !== "working";
   if (!["completed", "failed", "stopped"].includes(task.status) && !blocked) return;
-  // A question waits for the rep's answer; a Check-in for the next press to carry on.
   const asks = task.wait_reason === "answer" || task.wait_reason === "check-in";
   if (task.wait_reason === "answer") {
     const { questions } = await client.request("task.questions", { task_id: task.id });

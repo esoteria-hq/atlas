@@ -1,14 +1,12 @@
-// Changing a draft in words (brand v5 ticket 05): "make it shorter" spoken over Atlas, or the lit
-// card's hint clicked, asks the engine to rewrite the card (approval.revise); the card says what
-// was heard while Atlas works, then shows the new version, still waiting, with Undo
-// (approval.revise_undo). Nothing is ever sent by a change in words.
-import { screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+// Changing a draft in words.
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
-import { $heard, $target } from "../../src/renderer/store/voice";
+import { $heard, $target, UNDO_MS } from "../../src/renderer/store/voice";
 import { WAITING } from "../../preview/world-cards";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
+import { wait } from "./open-session";
 
 const NOW = Date.UTC(2026, 9, 9, 15, 0) / 1000;
 const SHORTER = "Hi Sam, Thursday at 2 works. Rowan";
@@ -53,8 +51,6 @@ const EMAIL: ApprovalCard = {
 
 const byId = (id: string) => WAITING.find((card) => card.id === id) as ApprovalCard;
 
-/** Opens Approvals with these cards waiting; `say` is the rep saying `words` over the window,
- * which the engine reads as the change `change`. */
 async function openWith(cards: ApprovalCard[]) {
   const engine = new FakeEngine();
   for (const card of cards) engine.cards.set(card.id, structuredClone(card));
@@ -75,6 +71,7 @@ const shorterEmail = (card: ApprovalCard): ApprovalCard => ({
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   $target.set(null);
   $heard.set({});
 });
@@ -101,6 +98,35 @@ describe("a change in words", () => {
     expect(engine.cards.get(EMAIL.id)?.status).toBe("pending");
   });
 
+  it("a spoken yes while Atlas changes it decides nothing, then or once the change lands; a yes after it goes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { engine, say, compose, card } = await openWith([EMAIL]);
+    engine.revisions.rewrite = shorterEmail;
+    const release = engine.revisions.holdNext();
+    await say("make it shorter", "make it shorter");
+    await within(card).findByText(/Changing it…/);
+
+    await act(async () => void (await compose.say("send it", {})));
+
+    expect(await within(card).findByText("Wait for the change first.")).toBeInTheDocument();
+    await wait(UNDO_MS);
+    expect(engine.decisions).toEqual([]);
+
+    release();
+
+    expect(await within(card).findByText(SHORTER)).toBeInTheDocument();
+    expect(await within(card).findByText("Changed. It waits for your yes.")).toBeInTheDocument();
+    await wait(UNDO_MS);
+    expect(engine.decisions).toEqual([]);
+    expect(within(card).queryByText(/Nothing was sent/)).toBeNull();
+    expect(within(card).queryByText("Wait for the change first.")).toBeNull();
+
+    await act(async () => void (await compose.say("send it", {})));
+
+    await waitFor(() => expect(engine.decisions).toHaveLength(1));
+    expect(engine.decisions[0]).toMatchObject({ decision: "approve", expected_revision: 2 });
+  });
+
   it("Undo puts back the version before", async () => {
     const { user, engine, say, card } = await openWith([EMAIL]);
     engine.revisions.rewrite = shorterEmail;
@@ -115,8 +141,6 @@ describe("a change in words", () => {
     expect(engine.decisions).toMatchObject([]);
   });
 
-  // Live 2026-10-22 the user chose no key for a change in words: the card's say line, whose
-  // “Make it shorter” and “Change it” were clicks, is gone, and saying it is the way.
   it("offers no click for a change in words; the card's keys are its own", async () => {
     const { card } = await openWith([EMAIL]);
     expect(within(card).queryByRole("button", { name: /Make it shorter|Change it/ })).toBeNull();

@@ -1,12 +1,6 @@
 """What a message in a thread newly says, apart from the earlier mail it quotes under it ("On Mon,
 Priya wrote: > …"); what its sender wrote themselves, apart from what it forwards too; and its
-opening words as a clean line.
-
-Mail apps mark the quote each their own way: Gmail a `gmail_quote` block, Outlook a `divRplyFwdMsg`
-block or a "From: … Sent: …" header under a rule, Apple Mail and Thunderbird `<blockquote
-type="cite">`, Yahoo `yahoo_quoted`, plain text an "On … wrote:" line, "-----Original Message-----"
-or `>` lines. A forward is not a quote: what it carries is the message. When cutting at a mark
-would leave no words, the message is all quote (a bare forward), and nothing is cut."""
+opening words as a clean line. Each mail app marks a quote its own way; a forward is not a quote."""
 
 import re
 

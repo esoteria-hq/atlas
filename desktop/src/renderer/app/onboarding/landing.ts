@@ -1,6 +1,5 @@
-// Where the window belongs when nothing else holds it (old Atlas main's `openAppWindow`):
-// onboarding until this computer finished it, else Let Atlas back in while macOS has a permission
-// lost, else Home. A bridge that can't answer counts as finished and nothing lost.
+// Where the window belongs when nothing else holds it: onboarding, Let Atlas back in, or Home.
+// A bridge that can't answer counts as onboarding finished and nothing lost.
 import type { Section } from "../shell/nav";
 
 export async function landingPlace({ askLost }: { askLost: boolean }): Promise<Section> {

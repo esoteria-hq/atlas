@@ -1,7 +1,5 @@
-// A session's menu in the rail (old Atlas apps/desktop/src/renderer/paper/shell/session-menu.tsx):
-// Rename, or Delete after "Delete this chat?". No key of its own shows on the row: it opens on the
-// row's double-click, right-click, or its menu key / Shift-F10 (developer, 2026-11-04, as Claude's). The question stays up, its Delete key waiting, until
-// the engine has answered; deleting the session open takes the rep Home.
+// A session's menu in the rail: Rename, or Delete after "Delete this chat?".
+// Ported from old Atlas apps/desktop/src/renderer/paper/shell/session-menu.tsx.
 import { useState } from "react";
 import type { SessionListEntry } from "../../../contract/generated";
 import { Icon } from "../../components/icon";
@@ -32,10 +30,8 @@ export function SessionMenu({
   onOpenChange,
 }: {
   session: SessionListEntry;
-  /** The session on the Session page now: deleting it goes Home. */
   current: boolean;
   onRename: () => void;
-  /** Opened by the row (double-click, right-click, its menu key), never by a key of its own. */
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -50,7 +46,6 @@ export function SessionMenu({
     const deleted = await deleteSession(stores, session.id);
     setDeleting(false);
     setAsking(false);
-    // A refusal says why in a toast (RailSessions).
     if (!deleted) return;
     toast("Chat deleted.");
     if (current) navigator.go("home");
@@ -59,7 +54,6 @@ export function SessionMenu({
   return (
     <>
       <DropdownMenu open={open} onOpenChange={onOpenChange}>
-        {/* Where the menu opens from: a point at the row's right edge, nothing to see or press. */}
         <DropdownMenuTrigger asChild>
           <span
             aria-hidden="true"
@@ -69,7 +63,7 @@ export function SessionMenu({
         <DropdownMenuContent
           aria-label={`${name}: more`}
           align="end"
-          // Focus goes back to the row, which the user pressed, not to the hidden point.
+          // Focus goes back to the row the user pressed, not to the hidden trigger.
           onCloseAutoFocus={(event) => event.preventDefault()}
         >
           <DropdownMenuItem onSelect={onRename}>

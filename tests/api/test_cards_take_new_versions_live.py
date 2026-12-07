@@ -1,7 +1,5 @@
-"""A waiting card's new version reaches the window live, and the user's unsent edits travel with a
-change in words, over /ws: "make it shorter" on a card the user edited rewrites from their edited
-words, keeps their other edits, and Undo goes back to their edited version; a Send on a version
-the window no longer shows is still refused, and the window then hears the card as it stands."""
+"""A waiting card's new version reaches the window live, and the user's unsent edits travel with
+a change in words, over /ws."""
 
 import json
 from contextlib import closing
@@ -18,7 +16,7 @@ from tests.api.test_ws_approval_revise import (
     next_update,
     stored,
 )
-from tests.api.test_ws_approval_revise import place as place  # the tests' fixture
+from tests.api.test_ws_approval_revise import place as place
 from tests.fakes.fake_openai import FakeOpenAI, conversation, prompt_sent
 from tests.fakes.side_calls import revised_draft
 
@@ -29,7 +27,6 @@ SHORTER = "Hi Priya,\n\nThursday at 3 works.\n\nRowan"
 
 
 def _routed(body: Json) -> bool:
-    """The draft-revising call, apart from the chat's own."""
     return prompt_sent(body) == INSTRUCTIONS
 
 
@@ -75,7 +72,6 @@ def test_a_stale_send_is_refused_and_the_window_hears_the_new_version(
     place: tuple[str, str],
 ) -> None:
     email = a_card(place, "email.send", TO_PRIYA)
-    # Another window changes the stored draft; this one hears nothing of it.
     with closing(db.connect()) as database:
         changed = approvals.revise(
             database, email, {**TO_PRIYA, "body": "Updated in another window."}, expected_revision=1

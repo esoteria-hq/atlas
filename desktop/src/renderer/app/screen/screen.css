@@ -1,5 +1,4 @@
-/* The Screen beside the transcript (brand v5: ink on chalk; the rep holding it is an ink ring,
-   the pre-v5 cyan is retired). ASCII only: Tailwind v4 drops rules after a non-ASCII one. */
+/* The Screen beside the transcript. ASCII only: Tailwind v4 drops rules after a non-ASCII one. */
 .screen-pane {
   display: flex;
   flex-direction: column;

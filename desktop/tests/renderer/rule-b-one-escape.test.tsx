@@ -1,5 +1,4 @@
-// Rule B (RULINGS-R5-VERDICT R114): Escape closes the topmost open thing, wherever focus is; with
-// nothing open it follows the page's crumb or does nothing. It never walks history (D6, W2).
+// Escape closes the topmost open thing, wherever focus is.
 import { act, screen, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { WAITING } from "../../preview/world-cards";
@@ -76,7 +75,6 @@ it("with nothing open on a page with a crumb, Escape follows the crumb", async (
   await railTo(user, "Settings");
   await railTo(user, "Rolodex");
   await settingsTo(user, "Privacy");
-  // What Atlas knows sits under Settings: its crumb, not the page before it.
   const door = await waitFor(() => {
     const found = document.querySelector<HTMLElement>('[data-ui-anchor="what-atlas-knows"] button');
     if (!found) throw new Error("no door");
@@ -87,7 +85,6 @@ it("with nothing open on a page with a crumb, Escape follows the crumb", async (
   act(() => (document.activeElement as HTMLElement | null)?.blur());
   await user.keyboard("{Escape}");
   await waitFor(() => expect(heading()).toMatch(/^Settings/));
-  // Settings is in the account row's menu, so the account row is the rail's lit place (ESO-415).
   expect(
     document.querySelector('nav[aria-label="Atlas"] [aria-current="page"]'),
   ).toHaveAccessibleName(/account and settings$/);

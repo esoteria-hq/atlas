@@ -1,6 +1,4 @@
-"""A run that uses an app's tools before loading its connector guide hears, on the call's result,
-to load the guide first; once loaded, no more; in work nobody asked for
-too; never in a run that can't load a skill
+"""A run that uses an app's tools before loading its connector guide hears to load it first
 (docs/adr/2026-11-16-an-apps-tool-result-reminds-atlas-to-load-its-guide.md)."""
 
 import json
@@ -52,7 +50,6 @@ async def _run(
     toolset: str = "chat",
     allowed_tools: frozenset[str] | None = None,
 ) -> list[dict[str, Any]]:
-    """The run's requests to the model, which answers each with the next of `replies`."""
     for reply in replies:
         fake_openai.reply(reply, when=_is_run)
     with closing(connect()) as connection:
@@ -71,7 +68,6 @@ async def _run(
 
 
 def _told(body: dict[str, Any]) -> list[list[str]]:
-    """The guide reminders on each tool result the request carries, in order."""
     return [
         [
             line
@@ -108,7 +104,6 @@ async def test_the_reminder_stops_once_the_guide_is_loaded(fake_openai: FakeOpen
         DONE,
     )
 
-    # Told after the first search; nothing after the load or the search that followed it.
     assert _told(requests[-1]) == [[REMIND_GOOGLE], [], []]
 
 

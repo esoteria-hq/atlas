@@ -1,10 +1,5 @@
-"""Changing a person or deal in the rep's CRM, whatever the CRM, and only as the rep asks and
-approves: the record as it stands there now (`record_now`), a change checked and made into a
-`crm.change` card's payload (`proposal`: a teammate's record, a field Atlas doesn't change, a stage
-the deal's pipeline lacks, or nothing to change refused in words), the rep's edits to the card
-checked the same way (`edited`), and, after Approve, the change written once through the CRM's
-translator, a note added, and the record read back to confirm it (`change`). Each goes to the
-connection's CRM changing client with the rep's own user there."""
+"""Changing a person or deal in the user's CRM, whatever the CRM, and only as the user asks and
+approves."""
 
 import re
 from collections.abc import Mapping
@@ -24,7 +19,6 @@ from atlas.store.rolodex_rules import folded
 
 type JsonObject = dict[str, Any]
 
-# The fields Atlas changes on each kind of record, in the order a card shows them.
 FIELDS: dict[str, tuple[CrmField, ...]] = {
     "deal": ("stage", "amount", "close_date", "next_step"),
     "person": ("title", "phone", "company"),
@@ -42,18 +36,11 @@ _DAY = re.compile(r"\d{4}-\d\d-\d\d")
 _MONEY = re.compile(r"[\s,$€£¥]")
 
 
-class Refused(Exception):
-    """The change can't be proposed or edited as asked; the message says why, for the model or
-    the rep."""
+class Refused(Exception): ...
 
 
 @dataclass(frozen=True)
 class Changed:
-    """An approved change made: the record as the CRM reads it back (None when it couldn't be
-    read), each changed field it doesn't hold the new value of with what it holds instead, the
-    id of the note added ("" when none was), and why the note wasn't added when the fields were
-    ("" when it was, or there was none)."""
-
     now: CrmEditable | None
     differs: tuple[tuple[CrmField, str], ...]
     note_id: str
@@ -61,20 +48,16 @@ class Changed:
 
 
 def changeable(reach: Reach) -> bool:
-    """Whether Atlas can change records in this connection's CRM: its provider is a CRM with a
-    changing client, and the sign-in found the rep's own user there."""
     crm = reach.connection.crm
     return reach.clients.crm_changing is not None and crm is not None and bool(crm.user)
 
 
 def crm_name(reach: Reach) -> str:
-    """The CRM as the rep knows it ("HubSpot")."""
     return PROVIDER_NAMES[reach.connection.provider]
 
 
 async def record_now(reach: Reach, word: str, crm_id: str) -> CrmEditable:
-    """The CRM's record `word` `crm_id` ("deal", "18273645") as it stands now. Raises
-    ProviderError."""
+    """Raises ProviderError."""
     return await _changing(reach).read(reach, word, crm_id, rep=_rep(reach))
 
 
@@ -86,10 +69,8 @@ def proposal(
     asked: Mapping[str, object],
     note: str | None,
 ) -> JsonObject:
-    """The `crm.change` card's payload for changing the rep's `record` (the Rolodex's
-    `subject_id` is its twin) to what `asked` says, by field, and adding `note`: what the card
-    shows and what Approve makes. Raises Refused for a teammate's record, a field Atlas doesn't
-    change there, a value that can't be one, or nothing to change."""
+    """Raises Refused for a teammate's record, a field Atlas doesn't change there, a value that
+    can't be one, or nothing to change."""
     kind = "deal" if isinstance(record.record, CrmDeal) else "person"
     if not record.record.rep_owns:
         whose = f"{record.owner_name}'s" if record.owner_name else "a teammate's"
@@ -125,13 +106,11 @@ def proposal(
         **{field: new[field] for field in ordered},
         "note": note,
         "stages": list(record.stages) if kind == "deal" else [],
-        # The deal's currency, which its amount is shown in ("" when the CRM doesn't say).
         "currency": record.record.currency if isinstance(record.record, CrmDeal) else "",
     }
 
 
 def summary(payload: JsonObject) -> str:
-    """The card's line: "Change Acme pilot in HubSpot: stage to Contract sent"."""
     said = [
         f"{LABELS[field].lower()} to {shown(field, str(payload[field]), payload)}"
         for field in _changed(payload)
@@ -142,8 +121,6 @@ def summary(payload: JsonObject) -> str:
 
 
 def changes(payload: JsonObject) -> list[tuple[CrmField, str, str, str]]:
-    """Each field the card changes: the field, its label, what the CRM held when it was proposed
-    and the new value, as the rep reads them (an amount in its currency)."""
     old = cast(dict[str, str], payload["old"])
     return [
         (f, LABELS[f], shown(f, old[f], payload), shown(f, str(payload[f]), payload))
@@ -151,12 +128,10 @@ def changes(payload: JsonObject) -> list[tuple[CrmField, str, str, str]]:
     ]
 
 
-# How an amount reads in its currency: "$30,000", "€12,500.50", "30,000 SEK".
 _SIGNS = {"USD": "$", "EUR": "€", "GBP": "£", "INR": "₹", "JPY": "¥", "AUD": "A$", "CAD": "C$"}
 
 
 def shown(field: CrmField, value: str, payload: JsonObject) -> str:
-    """A field's value as the card reads it: an amount with its currency and thousands."""
     if field != "amount" or not value:
         return value
     try:
@@ -171,9 +146,7 @@ def shown(field: CrmField, value: str, payload: JsonObject) -> str:
 
 
 def edited(payload: JsonObject, edits: Mapping[str, Any]) -> JsonObject:
-    """The card's payload with the rep's edits to its new values (and its note), each checked as
-    a proposal's is. Raises Refused for a field the card doesn't change or a value that can't be
-    one."""
+    """Raises Refused for a field the card doesn't change or a value that can't be one."""
     changed = dict(payload)
     for name, value in edits.items():
         words = " ".join(str(value).split())
@@ -193,10 +166,9 @@ def edited(payload: JsonObject, edits: Mapping[str, Any]) -> JsonObject:
 
 
 async def change(reach: Reach, payload: JsonObject) -> Changed:
-    """Make an approved change: the record read now (still the rep's, the stage still one of its
-    pipeline's), its fields written in one request, the note added, then the record read back
-    and compared. Raises ProviderError when the CRM refuses (its words), httpx errors when it
-    stops answering mid-way (the change may have been made)."""
+    """Writes only while the record is still the user's and the stage still one of its pipeline's.
+    Raises ProviderError when the CRM refuses (its words), httpx errors when it stops answering
+    mid-way (the change may have been made)."""
     client, rep, crm = _changing(reach), _rep(reach), str(payload["crm"])
     word, crm_id, name = str(payload["word"]), str(payload["crm_id"]), str(payload["name"])
     record = await client.read(reach, word, crm_id, rep=rep)
@@ -216,17 +188,13 @@ async def change(reach: Reach, payload: JsonObject) -> Changed:
         raise ProviderError(
             "failed", f"{name} in {crm} has no stage {values['stage']} any more; nothing changed."
         )
-    # Someone changed a field in the CRM since the card showed it: the card's "from" is wrong,
-    # and writing would undo their change.
-    old = cast(dict[str, str], payload["old"])
-    for field in values:
-        held = record.values.get(field, "")
-        if field in old and not same(field, held, old[field]) and (held or old[field]):
-            raise ProviderError(
-                "failed",
-                f"{name}'s {LABELS[field].lower()} in {crm} is now {held or 'empty'}, not"
-                f" {old[field] or 'empty'} as the card showed; nothing changed.",
-            )
+    if (moved := _changed_since_card(payload, record)) is not None:
+        field, held, showed = moved
+        raise ProviderError(
+            "failed",
+            f"{name}'s {LABELS[field].lower()} in {crm} is now {held or 'empty'}, not"
+            f" {showed or 'empty'} as the card showed; nothing changed.",
+        )
     if values:
         await client.write(reach, record, values)
     note_id, note_problem = "", ""
@@ -249,9 +217,18 @@ async def change(reach: Reach, payload: JsonObject) -> Changed:
     return Changed(now, differs, note_id, note_problem)
 
 
+def _changed_since_card(
+    payload: JsonObject, record: CrmEditable
+) -> tuple[CrmField, str, str] | None:
+    old = cast(dict[str, str], payload["old"])
+    for field in _changed(payload):
+        held = record.values.get(field, "")
+        if not same(field, held, old[field]) and (held or old[field]):
+            return field, held, old[field]
+    return None
+
+
 def same(field: CrmField, held: str, wanted: str) -> bool:
-    """Whether the CRM's `held` value is `wanted`: a stage case and spacing aside, an amount as a
-    number, a phone by its digits, any other words spacing aside."""
     if field == "amount":
         try:
             return bool(held) and Decimal(held) == Decimal(wanted)
@@ -276,7 +253,6 @@ _EXAMPLES: dict[CrmField, str] = {
 
 
 def _field(name: str, kind: str, record: CrmEditable, crm: str) -> CrmField:
-    """The field `name` is, when Atlas may change it on this record. Raises Refused."""
     fields = FIELDS[kind]
     if name not in fields:
         listed = _listing([LABELS[f].lower() for f in fields])
@@ -301,8 +277,6 @@ def _field(name: str, kind: str, record: CrmEditable, crm: str) -> CrmField:
 
 
 def _checked(field: CrmField, value: str, stages: list[str], *, crm: str, name: str) -> str:
-    """`value` as the field holds it: a stage as its pipeline names it, an amount as plain decimal
-    text, a close date year first, anything else as words. Raises Refused."""
     words = " ".join(value.split())
     if field == "stage":
         found = next((stage for stage in stages if folded(stage) == folded(words)), None)
@@ -343,7 +317,6 @@ def _shown(record: CrmEditable, name: str) -> str:
 
 
 def _listing(words: list[str]) -> str:
-    """ "stage, amount and close date"."""
     return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"
 
 

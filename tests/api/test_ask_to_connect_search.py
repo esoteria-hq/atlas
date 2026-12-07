@@ -1,7 +1,4 @@
-"""AskToConnect asked with words: the apps Atlas can connect that match, each connected or not and
-available in this build or not, with no Connect card and the run carrying on (a catalog search),
-found by the service's name or what it does, offered exactly where
-the Connectors page offers it."""
+"""AskToConnect asked with words."""
 
 import time
 from contextlib import closing
@@ -35,7 +32,6 @@ def test_words_find_notion_connected_or_not_with_no_card_and_the_run_carries_on(
     first = searched.result["matches"][0]
     assert (first["id"], first["name"], first["connected"]) == ("notion", "Notion", "no")
     assert first["about"] == "Only the pages you share"
-    # No card: the model was called again after the search and its reply ended the run.
     assert rpc.call("connect_card.list", {"session_id": searched.session_id})["cards"] == []
     assert len(fake_openai.requests) == 2
     [task] = rpc.call("task.list", {"session_id": searched.session_id})["tasks"]
@@ -99,15 +95,11 @@ def test_words_matching_nothing_say_so(rpc: Rpc, fake_openai: FakeOpenAI) -> Non
     assert "No app" in searched.result["message"]
 
 
-# Live 2026-11-07 (trace d2028313) a search with these words for a follow-up email returned ten
-# email finders and agent inboxes, neither Google nor Microsoft, and Atlas told the user email
-# can't be connected where Connectors offered Connect Google.
 MAIL_WORDS = "email gmail outlook inbox"
 _MAILBOXES = ("google", "microsoft")
 
 
 def _offering(fake_providers: dict[str, Provider], *offered: str) -> dict[str, Provider]:
-    """The fakes of a server whose key file holds only `offered` of the mailboxes' clients."""
     return {
         name: provider
         for name, provider in fake_providers.items()
@@ -120,8 +112,6 @@ def _available(called: Called) -> dict[str, str]:
 
 
 def _agrees_with_connectors(rpc: Rpc, called: Called) -> None:
-    """Every app the search found that the Connectors page lists is offered there exactly when the
-    search says it is available."""
     offered = {c["id"]: c["offered"] for c in rpc.call("connector.list")["connectors"]}
     for match in called.result["matches"]:
         if match["id"] in offered:
@@ -138,7 +128,6 @@ def test_mail_words_find_google_and_microsoft_first_where_both_are_offered(
         ("microsoft", "yes"),
     ]
     _agrees_with_connectors(rpc, searched)
-    # By what they do, as the user says it, not only by their products' names.
     for words in ("email", "mail", "inbox", "calendar", "meetings"):
         found = _available(_search(fake_openai, rpc, words))
         assert (found.get("google"), found.get("microsoft")) == ("yes", "yes"), words
@@ -147,10 +136,8 @@ def test_mail_words_find_google_and_microsoft_first_where_both_are_offered(
 def test_a_search_says_to_ask_which_when_several_fit_and_the_user_named_none(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    # Atlas asks first only when the user named no service and several fit (Gmail or Outlook).
     searched = _search(fake_openai, rpc, "email")
 
-    # In a chat a question is a SendToUser widget; AskUserQuestion isn't the chat's.
     assert "question widget" in searched.result["next"]
     assert "AskUserQuestion" not in searched.result["next"]
 

@@ -1,6 +1,5 @@
-// The main window's side of main's one connection state (shared/reach.ts): the window owns its
-// chat socket (docs/adr/2026-10-09-the-renderer-owns-the-chat-socket.md) and reports each move of
-// it here, and main tells the window the state it keeps, which the tray reads too.
+// The main window's side of main's one connection state: the window owns its chat socket
+// (docs/adr/2026-10-09-the-renderer-owns-the-chat-socket.md) and reports each move of it here.
 import type { WebContents } from "electron";
 import { isConnectionState } from "../shared/chat-socket";
 import { answer } from "./answer";

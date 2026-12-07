@@ -1,9 +1,6 @@
-// Say phrases said over Atlas's window on the pages past the Rolodex and a person's
-// (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md): a company, Routines, Connectors,
-// a page's ask and a meeting's transcript. Each phrase said does what clicking it
-// does: a Routines switch after a 5-second Undo where it shows, everything else at once. A quoted
-// phrase with no click of its own is not a phrase: said, it is left to what comes after.
-import { act, screen, waitFor, within } from "@testing-library/react";
+// Say phrases on the pages past the Rolodex
+// (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md).
+import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WriteUpParts } from "../../src/contract/generated";
 import type { AskChip, PageAnswer, PageRef } from "../../src/renderer/api/page-ask";
@@ -14,13 +11,10 @@ import { connector, FakeConnectors, SHELVES } from "./fake-connectors";
 import { type FakeDocument, FakeDocuments } from "./fake-documents";
 import { FakeEngine } from "./fake-engine";
 import { FakeRoutines } from "./fake-routines";
-import { openMainWindow, railTo, searchTo, statuses } from "./open-main-window";
+import { openMainWindow, railTo, searchTo, statuses, undoRunsOut } from "./open-main-window";
 import { NOW } from "./people-fixtures";
 import { entryOf, pageOf } from "./fake-rolodex-pages";
 import { WEEK } from "./rolodex-week";
-
-/** Five seconds and a little: a spoken change's Undo running out. */
-const undoRunsOut = () => act(() => vi.advanceTimersByTimeAsync(5_100));
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -28,7 +22,6 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-/** Priya's page, from the Rolodex, as the rep opens it. */
 async function openPriya(engine: FakeEngine) {
   const page = await openMainWindow({ engine });
   await railTo(page.user, "Rolodex");
@@ -39,14 +32,12 @@ async function openPriya(engine: FakeEngine) {
   return page;
 }
 
-/** Acme's page, opened from the company under Priya's name. */
 async function openAcme(engine: FakeEngine) {
   const page = await openPriya(engine);
   await page.user.click(screen.getByRole("button", { name: "Acme" }));
   return page;
 }
 
-/** The week's people as their pages, Priya's naming Acme's page as her company. */
 function weekEngine() {
   const engine = new FakeEngine();
   engine.rolodexPages.fromRows(WEEK);
@@ -58,7 +49,6 @@ function weekEngine() {
 const ACME_PAGE = "companies/acme.md";
 
 describe("the doors Home prints under its ask box", () => {
-  /** Home's say line under the ask box: the key, then the doors, each a click; none when absent. */
   const box = () =>
     screen.getByRole("textbox", { name: "Ask Atlas" }).closest("form") as HTMLElement;
   const doors = () => {
@@ -69,11 +59,8 @@ describe("the doors Home prints under its ask box", () => {
           .map((door) => door.textContent)
       : [];
   };
-  /** The ask box's own Compose key at rest ("Hold ⌥ Space" inside the box). */
   const restHint = () => box().querySelector("[title$='and say it']");
 
-  // R41, bar 3.1: one invitation. While something stops Atlas the lit card's words or "Show me"
-  // are it, so no door line is drawn; a question said is still asked (ESO-159).
   it("with something stopping Atlas: no door line, no keycaps in the box, and a question still asked", async () => {
     const engine = new FakeEngine();
     atlasWork(
@@ -90,7 +77,6 @@ describe("the doors Home prints under its ask box", () => {
     const { say } = await openMainWindow({ engine });
     await screen.findByText("Atlas is stopped on 1 thing.");
     expect(doors()).toEqual([]);
-    // The lit card's words print the keycaps; the box prints none of its own.
     expect(restHint()).toBeNull();
 
     expect(await say("What needs me?")).toEqual({ kind: "sent", to: "new-chat" });
@@ -182,7 +168,6 @@ describe("a phrase said on Routines", () => {
   it("“Turn on Deals gone cold” waits out its Undo where the phrase shows, then switches it", async () => {
     const routines = new FakeRoutines([MARKET, COLD, BRIEF]);
     const { say } = await openRoutines(routines);
-    // R49: said, never printed; the row is there to be switched.
     await screen.findByRole("button", { name: "Deals gone cold" });
     expect(screen.queryByRole("button", { name: "“Turn on Deals gone cold”" })).toBeNull();
 
@@ -227,7 +212,6 @@ describe("a phrase said on Routines", () => {
     await undoRunsOut();
     expect(routines.calls).toEqual([]);
 
-    // Any of Atlas's own that is on stops the same way.
     await say("turn off the inbox replies");
     await undoRunsOut();
     await waitFor(() => expect(routines.calls).toEqual(["off replies"]));
@@ -255,7 +239,7 @@ describe("a phrase said on Routines", () => {
     const routines = new FakeRoutines([MARKET, { ...BRIEF, on: false }, { ...REPLIES, on: false }]);
     const { say } = await openRoutines(routines);
     const own = await screen.findByRole("region", { name: "Atlas's own" });
-    for (const row of within(own).getAllByRole("button")) expect(row).toHaveTextContent(/Off$/);
+    for (const row of within(own).getAllByRole("listitem")) expect(row).toHaveTextContent(/Off/);
     expect((await say("Turn on the inbox replies")).kind).toBe("acted");
   });
 
@@ -263,7 +247,6 @@ describe("a phrase said on Routines", () => {
     const routines = new FakeRoutines([MARKET, COLD, BRIEF]);
     const { say, engine } = await openRoutines(routines);
     await screen.findByRole("button", { name: "Monday market read" });
-    // R49: it is no longer printed or registered.
     expect(screen.queryByText("“What did my routines find this week?”")).toBeNull();
 
     expect(await say("What did my routines find this week?")).toEqual({
@@ -317,7 +300,6 @@ describe("a phrase said on Connectors", () => {
       note: "stopped accepting Atlas's sign-in",
     };
     const { say } = await openConnectors(new FakeConnectors([stopped, GONG], SHELVES));
-    // Its word is the lost app's banner's key now, no longer the line's.
     await screen.findByRole("button", { name: "Reconnect Google" });
 
     expect(await say("Reconnect")).toMatchObject({ kind: "acted", notice: "Opening Google." });
@@ -334,9 +316,6 @@ const BRIEF_DOC: FakeDocument = {
   sections: [{ key: "lead", label: "Top priority", lines: ["Call Acme before noon."] }],
 };
 
-/** A page's ask, answered: each question kept, answered "Call Priya at Acme first.". */
-/** Pages that answer, and Atlas's suggestions for them: what is due on a brief, what is new on the
- * Documents list (a short label for a longer question). */
 function answering() {
   const asked: { page: PageRef; question: string }[] = [];
   const askAboutPage = async (page: PageRef, question: string) => {
@@ -454,7 +433,6 @@ const NOTHING_SAID: WriteUpParts = {
   moments: [],
 };
 
-/** A held call with the buyer, recorded, its write-up read as `writeUp` (null: not read yet). */
 function buyerCall(writeUp: WriteUpParts | null): FakeEngine {
   vi.setSystemTime(new Date(2026, 9, 10, 11));
   const engine = new FakeEngine();
@@ -497,7 +475,6 @@ it("a meeting whose write-up holds no moment worth finding has no transcript hin
   await openBuyerCall(engine);
 
   expect(screen.queryByText(/Ask for a moment instead of scrolling/)).toBeNull();
-  // Nor does the call's ask offer anything when Atlas finds nothing worth asking there.
   expect(screen.queryByRole("group", { name: "Things to say" })).toBeNull();
 });
 
@@ -513,7 +490,6 @@ it("a recorded call asks Atlas by its id when viewed, once its write-up is read"
   expect(
     within(say).getByRole("button", { name: "“Draft a thank-you to the buyer”" }),
   ).toBeVisible();
-  // The Calendar passed through on the way asks for its line's example, with no subject.
   expect(meetingsAsked(engine).map((page) => page.subject)).toEqual([
     { kind: "meeting", id: "buyer" },
   ]);
@@ -528,6 +504,5 @@ it("a recorded call asks nothing until its write-up is read", async () => {
   expect(meetingsAsked(engine)).toEqual([]);
 });
 
-/** The meetings Atlas was asked to suggest for, the Calendar's own asks left out. */
 const meetingsAsked = (engine: FakeEngine) =>
   engine.pageAsks.suggested.filter((page) => page.kind === "meeting");

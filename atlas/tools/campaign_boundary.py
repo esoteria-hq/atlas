@@ -39,7 +39,6 @@ def refusal(name: str, arguments: JsonObject, context: ToolContext) -> str | Non
     ).fetchone()
     if not owned:
         return None
-    # One kept before its tool was renamed names it as it was (`atlas.tool_names`).
     started = context.database.execute(
         "SELECT tool, arguments_json FROM campaign_operations WHERE task_id=? AND call_id=? "
         "AND status='started'",

@@ -1,13 +1,13 @@
-// The Results in Home's Today's output: unseen work that went with no card, filtered before paging
-// so ordinary Trail activity never hides them; and the ones Home drew, told to the engine
-// (`trail.shown`), which is what starts a card Result's money research. Reading them starts none:
-// Home reads them ahead and draws six until the user asks for the rest.
+// The Results in Home's Today's output, and telling the engine which ones Home drew
+// (`trail.shown`).
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import type { TrailListResult } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
 import { useEngine } from "./engine-context";
+import { useRepZone } from "./settings";
 import { recordOf } from "./engine-trail";
+import { dayStartIn } from "../lib/time";
 import { followed } from "./followed-pages";
 import type { TrailRecord } from "./trail";
 
@@ -34,15 +34,13 @@ export function useHomeResults() {
   return useQuery(homeResultsQuery(useEngine()));
 }
 
-/** R104: today's records, seen or not, newest first, read page by page only as far back as the
- * start of today: what Atlas produced today, so Home's Today count never falls when the user reads
- * one. Seen tells a row's weight only. */
-export const todayRecordsQuery = (engine: EngineClient) =>
+/** Today's records on the user's clock (`zone`), seen or not, newest first, read only as far back
+ * as the start of today, so Home's Today count never falls when the user reads one. */
+export const todayRecordsQuery = (engine: EngineClient, zone: string | undefined) =>
   queryOptions({
-    queryKey: ["trail", "home", "today"],
+    queryKey: ["trail", "home", "today", zone],
     queryFn: async () => {
-      const start = new Date();
-      start.setHours(0, 0, 0, 0);
+      const start = dayStartIn(Date.now(), zone);
       const records: TrailRecord[] = [];
       let before: string | null = null;
       do {
@@ -50,19 +48,17 @@ export const todayRecordsQuery = (engine: EngineClient) =>
         const mapped = page.records.map(recordOf);
         records.push(...mapped);
         const last = mapped.at(-1);
-        before = last?.at && Date.parse(last.at) < start.getTime() ? null : page.next;
+        before = last?.at && Date.parse(last.at) < start ? null : page.next;
       } while (before !== null);
       return records;
     },
-    // Read again whenever the engine names the trail page changed, as Home's results are.
     ...followed("trail"),
   });
 
 export function useTodayRecords() {
-  return useQuery(todayRecordsQuery(useEngine()));
+  return useQuery(todayRecordsQuery(useEngine(), useRepZone()));
 }
 
-/** The most ids one `trail.shown` takes (`TrailShownParams`). */
 const MOST_SHOWN = 500;
 
 /** Tells the engine, once per Result while Home stays open, which Results it drew. One the engine

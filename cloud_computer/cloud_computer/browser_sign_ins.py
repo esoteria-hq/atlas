@@ -1,22 +1,6 @@
 """One task browser's part in the saved sign-ins: load the store at start, write changes back.
 
-Cookies go into Chrome through browser-use's storage-state loader
-(`StorageStateWatchdog._load_storage_state`), which keeps session cookies as session cookies.
-An origin's stored local storage is put in place by a script that runs before the site's own on
-each new page of that origin, added to every tab as it opens (Atlas's own before they navigate)
-and as this browser first hears from it. Once a page
-of that origin has loaded in any tab the profile holds the stored copy, and the origin's scripts
-are removed from every tab, or they would put old values back over the site's later changes. A
-page of the origin that loaded in a tab without the script (one a site opened straight onto it)
-has the stored copy put in place through Chrome's DOM storage at once, and until that is done
-nothing of that origin is written back: it would be the profile's own older copy.
-
-Each change written back names the stored revision this browser last loaded, wrote or took;
-where another browser wrote a change first, this browser takes the stored entry into its Chrome
-instead of overwriting it. Chrome's local-storage change events retain changes from a page that
-redirects to another origin before the next read, including a sign-out. browser-use's own reader
-is not used for writing back: it drops an origin whose local storage is empty and answers nothing
-when a read fails, which would lose a sign-out or erase a sign-in.
+browser-use's storage reader drops empty origins and answers nothing on a failed read: not used.
 """
 
 import asyncio
@@ -32,9 +16,18 @@ from browser_use.browser.watchdogs.storage_state_watchdog import (
 )
 
 from cloud_computer.browser_startup import ReadySession
-from cloud_computer.sign_ins import Changes, Cookie, Items, Saved, SignIns, Written, cookie_key
+from cloud_computer.sign_ins import (
+    Changes,
+    Cookie,
+    CookieAt,
+    Items,
+    ItemsAt,
+    Saved,
+    SignIns,
+    Written,
+    cookie_key,
+)
 
-# A site's local storage is replaced by the store's, not merged with this profile's older copy.
 _PUT = """(function () {{
   if (window.location && window.location.origin !== {origin}) return;
   try {{
@@ -44,10 +37,7 @@ _PUT = """(function () {{
 }})();"""
 
 _LOG = logging.getLogger(__name__)
-# How long a request's reply waits for its write back: a page too busy to answer for local storage
-# doesn't hold the reply up, and the write carries on after it.
 _SAVE_SECONDS = 2.0
-# Carrying over reads each older profile in seconds; a machine with many waits longer.
 _CARRY_OVER_WAIT_SECONDS = 120.0
 
 
@@ -59,53 +49,45 @@ class BrowserSignIns:
         self._cookies: dict[str, str] = {}
         self._origins: dict[str, Items] = {}
         self._changed_origins: dict[str, Items] = {}
-        # The stored revision of each cookie and origin this browser last loaded, wrote or took.
         self._cookie_revisions: dict[str, int] = {}
         self._origin_revisions: dict[str, int] = {}
-        # Origins whose stored local storage no page here has loaded yet, and their scripts,
-        # each as (tab's target, the CDP session it was added through, script id); the tabs
-        # (targets) scripts were added to. Chrome tells one page's events to every session on it.
+        # Chrome tells one page's events to every session attached to it.
         self._pending: dict[str, Items] = {}
         self._scripts: dict[str, list[tuple[str, str, str]]] = {}
         self._tabs: set[str] = set()
-        # Origins first loaded without the script, until the stored copy is in place there.
         self._settling: set[str] = set()
         self._following: set[asyncio.Task[None]] = set()
         self._session: ReadySession | None = None
-        # One write at a time, so an older read never lands after a newer one: the write that
-        # holds it, and the one waiting to begin. Once closing has begun, no write but its own.
         self._writing = asyncio.Lock()
         self._running: asyncio.Task[None] | None = None
         self._queued: asyncio.Task[None] | None = None
         self._closing = False
 
     async def before_start(self) -> None:
-        """Wait while older task profiles' sign-ins are carried into the store, two minutes at
-        most: that reads this task's own profile, which its Chrome mustn't change meanwhile. A
-        carry-over that runs longer reads a profile changing under it, which may then be
-        skipped, rather than keep the task waiting."""
+        """Wait, two minutes at most, while older profiles' sign-ins are carried into the store."""
         if (carrying := self._store.carrying_over) is not None:
             await asyncio.wait({carrying}, timeout=_CARRY_OVER_WAIT_SECONDS)
 
     async def load(self, session: ReadySession) -> None:
         """Put the store's sign-ins into this browser before any page of a site loads.
 
-        A part Chrome refuses is left out rather than keeping the browser from starting; what
-        this browser then holds is the baseline its later changes are measured from."""
+        A part Chrome refuses is left out rather than keeping the browser from starting."""
         self._session = session
         saved = self._store.saved()
-        self._cookie_revisions = {key: seen for key, (_, seen) in saved.cookies.items()}
-        self._origin_revisions = {origin: seen for origin, (_, seen) in saved.origins.items()}
+        self._cookie_revisions = {key: stored.revision for key, stored in saved.cookies.items()}
+        self._origin_revisions = {
+            origin: stored.revision for origin, stored in saved.origins.items()
+        }
         with contextlib.suppress(Exception):
             await _load_cookies(session, saved)
         self._cookies = {cookie_key(cookie): _version(cookie) for cookie in await _cookies(session)}
-        self._origins = {origin: items for origin, (items, _) in saved.origins.items()}
-        # A Chrome started again has none of the last one's tabs or scripts.
+        self._origins = {origin: stored.items for origin, stored in saved.origins.items()}
         self._pending, self._scripts = dict(self._origins), {}
         self._tabs, self._settling = set(), set()
         self._changed_origins = {}
         self._closing = False
         session.cdp_client.register.Page.frameNavigated(self._navigated)
+        # Chrome's storage events keep what a page changed before leaving its origin (a sign-out).
         for changed in (
             session.cdp_client.register.DOMStorage.domStorageItemAdded,
             session.cdp_client.register.DOMStorage.domStorageItemUpdated,
@@ -119,7 +101,6 @@ class BrowserSignIns:
             await self._add_scripts(first.target_id, first.session_id)
 
     async def _tab_created(self, event: TabCreatedEvent) -> None:
-        # Atlas's own new tabs wait for this before they navigate; a site's popup may not.
         session = self._session
         if session is not None:
             with contextlib.suppress(Exception):
@@ -128,13 +109,7 @@ class BrowserSignIns:
 
     async def save(self, session: ReadySession, *, closing: bool, longest: float) -> None:
         """Write back, never failing the caller: what a write missed stays changed, so the next
-        write carries it. Each write has `longest` seconds (the browser's operation deadline).
-        Closing, there is no next write: the writes going are given up for one that carries
-        them all, waited for, and no write begins after it. Otherwise the caller waits a moment
-        at most, so a page too busy to answer doesn't hold up Atlas's reply, and the write
-        carries on: a browser starting meanwhile waits for it to land (`SignIns.landed`). A
-        machine too loaded to write within the moment is no busy page, and a task started after
-        still opens with what it saved."""
+        write carries it. Closing, the write is waited for and no write begins after it."""
         if closing:
             self._closing = True
             for going in (self._running, self._queued):
@@ -150,17 +125,11 @@ class BrowserSignIns:
         await asyncio.wait({self._queued}, timeout=_SAVE_SECONDS)
 
     def _begin(self, session: ReadySession, longest: float, *, closing: bool) -> asyncio.Task[None]:
-        """A write that carries what changed when it takes its turn, which a browser starting
-        waits for (`SignIns.landing`)."""
         write = asyncio.get_running_loop().create_task(self._write(session, longest, closing))
         self._store.landing(write)
         return write
 
     async def _write(self, session: ReadySession, longest: float, closing: bool) -> None:
-        """Write what changed in this browser since its last load or write to the store, within
-        `longest`: its cookies first, then the local storage of the page in front, so a page
-        that doesn't answer still has its cookies written. A write that fails leaves it changed,
-        for the next."""
         try:
             async with asyncio.timeout(longest), self._writing:
                 me = asyncio.current_task()
@@ -185,7 +154,7 @@ class BrowserSignIns:
         changed = dict(self._changed_origins)
         found.update(changed)
         origins = {
-            origin: (items, self._origin_revisions.get(origin, 0))
+            origin: ItemsAt(items, self._origin_revisions.get(origin, 0))
             for origin, items in found.items()
             if origin not in self._pending
             and origin not in self._settling
@@ -218,13 +187,13 @@ class BrowserSignIns:
         self._changed_origins[origin] = items
 
     def _cookie_changes(self, jar: dict[str, Cookie]) -> Changes:
-        changed: dict[str, tuple[Cookie | None, int]] = {
-            key: (cookie, self._cookie_revisions.get(key, 0))
+        changed = {
+            key: CookieAt(cookie, self._cookie_revisions.get(key, 0))
             for key, cookie in jar.items()
             if self._cookies.get(key) != _version(cookie)
         }
         for key in self._cookies.keys() - jar.keys():
-            changed[key] = (None, self._cookie_revisions.get(key, 0))
+            changed[key] = CookieAt(None, self._cookie_revisions.get(key, 0))
         held = {
             key: self._cookie_revisions[key]
             for key, cookie in jar.items()
@@ -242,26 +211,24 @@ class BrowserSignIns:
             return
         with contextlib.suppress(Exception):
             await _put_cookies(session, written.newer_cookies, jar)
-        # What Chrome holds now is the baseline, so a cookie it wouldn't take isn't sent again.
         now = {cookie_key(cookie): cookie for cookie in await _cookies(session)}
-        for key, (_, revision) in written.newer_cookies.items():
-            self._cookie_revisions[key] = revision
+        for key, newer in written.newer_cookies.items():
+            self._cookie_revisions[key] = newer.revision
             _set_version(self._cookies, key, now.get(key))
 
     async def _take_origins(
-        self, session: ReadySession, sent: dict[str, tuple[Items, int]], written: Written
+        self, session: ReadySession, sent: dict[str, ItemsAt], written: Written
     ) -> None:
         for origin, revision in written.origin_revisions.items():
             self._origin_revisions[origin] = revision
-            self._origins[origin] = sent[origin][0]
-        for origin, (items, revision) in written.newer_origins.items():
-            self._origin_revisions[origin] = revision
-            # Kept as this page has it when the stored copy can't be put in, so it isn't resent.
-            self._origins[origin] = sent[origin][0]
+            self._origins[origin] = sent[origin].items
+        for origin, newer in written.newer_origins.items():
+            self._origin_revisions[origin] = newer.revision
+            self._origins[origin] = sent[origin].items
             with contextlib.suppress(Exception):
                 page = await session.get_or_create_cdp_session()
-                await _put_local_storage(session, page.session_id, origin, items)
-                self._origins[origin] = items
+                await _put_local_storage(session, page.session_id, origin, newer.items)
+                self._origins[origin] = newer.items
 
     def _navigated(self, event: Any, through: str | None) -> None:
         frame = event.get("frame", {})
@@ -297,9 +264,6 @@ class BrowserSignIns:
     async def _follow(
         self, tab: str, through: str, settled: str | None, unscripted: Items | None
     ) -> None:
-        """After a page loaded in `tab`: a newly settled origin's scripts go from every tab, its
-        stored copy goes in where the page loaded without one, and a tab not heard from before
-        gets the scripts of the origins still pending."""
         session = self._session
         if session is None:
             return
@@ -310,7 +274,6 @@ class BrowserSignIns:
                 async with self._writing:
                     with contextlib.suppress(Exception):
                         await _put_local_storage(session, through, settled, unscripted)
-                        # Left out of writing back if it failed: the page has the profile's copy.
                         self._settling.discard(settled)
         with contextlib.suppress(Exception):
             await self._add_scripts(tab, through)
@@ -329,7 +292,6 @@ class BrowserSignIns:
             if origin in self._pending:
                 self._scripts.setdefault(origin, []).append((tab, through, added["identifier"]))
             else:
-                # A page of the origin loaded while this was added.
                 await _remove_script(session, through, added["identifier"])
 
 
@@ -358,19 +320,19 @@ async def _cookies(session: ReadySession) -> list[Cookie]:
 
 async def _load_cookies(session: ReadySession, saved: Saved) -> None:
     present = {cookie_key(cookie): cookie for cookie in await _cookies(session)}
-    for key, (cookie, _) in saved.cookies.items():
-        if cookie is None and key in present:
+    for key, stored in saved.cookies.items():
+        if stored.cookie is None and key in present:
             await _delete_cookie(session, present[key])
-    await _put(session, [cookie for cookie, _ in saved.cookies.values() if cookie is not None])
+    await _put(session, [each.cookie for each in saved.cookies.values() if each.cookie is not None])
 
 
 async def _put_cookies(
-    session: ReadySession, stored: dict[str, tuple[Cookie | None, int]], jar: dict[str, Cookie]
+    session: ReadySession, stored: dict[str, CookieAt], jar: dict[str, Cookie]
 ) -> None:
-    for key, (cookie, _) in stored.items():
-        if cookie is None and key in jar:
+    for key, each in stored.items():
+        if each.cookie is None and key in jar:
             await _delete_cookie(session, jar[key])
-    await _put(session, [cookie for cookie, _ in stored.values() if cookie is not None])
+    await _put(session, [each.cookie for each in stored.values() if each.cookie is not None])
 
 
 async def _put(session: ReadySession, cookies: list[Cookie]) -> None:
@@ -410,7 +372,6 @@ async def _remove_script(session: ReadySession, tab: str, identifier: str) -> No
 
 
 async def _put_local_storage(session: ReadySession, tab: str, origin: str, items: Items) -> None:
-    """Replace `origin`'s local storage with `items`, through a page of it loaded in `tab`."""
     send = session.cdp_client.send
     storage: Any = {"securityOrigin": origin, "isLocalStorage": True}
     await send.DOMStorage.enable(session_id=tab)
@@ -422,9 +383,6 @@ async def _put_local_storage(session: ReadySession, tab: str, origin: str, items
 
 
 async def _local_storage(session: ReadySession) -> dict[str, Items]:
-    """Every web origin in the current page's frames and its local storage, empty ones too.
-
-    A read that fails raises, so nothing is written for it."""
     page = await session.get_or_create_cdp_session()
     send, sid = session.cdp_client.send, page.session_id
     tree = (await send.Page.getFrameTree(session_id=sid))["frameTree"]

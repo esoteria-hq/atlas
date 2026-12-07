@@ -36,11 +36,8 @@ class OriginalLeft(Exception):
 
 def carry_at(source: int, name: str, target: int) -> None:
     """Move `name` from the folder open as `source` into the one open as `target`, on another
-    disk. The whole entry is checked first, so a special file in it refuses the move
-    (`SpecialFile`) before anything is copied. It is copied under a temporary name (a link as a
-    link), each file and folder synced, put in place by one rename, and only then the original
-    removed. Should that removal stop partway (`OriginalLeft`), the copy is already whole in
-    `target`, so nothing is lost: what remains of the original is a second copy."""
+    disk. A special file in it refuses the move (`SpecialFile`) before anything is copied; on
+    `OriginalLeft` the copy is already whole in `target`."""
     _check(source, name, name)
     temporary = f".carrying-{secrets.token_hex(8)}"
     try:
@@ -49,18 +46,15 @@ def carry_at(source: int, name: str, target: int) -> None:
         os.replace(temporary, name, src_dir_fd=target, dst_dir_fd=target)
         os.fsync(target)
     except BaseException:
-        # The copy's own failure is what to report, not a half-made copy left behind.
-        with suppress(OriginalLeft):
-            _remove(target, temporary, temporary)
+        _discard_partial(target, temporary)
         raise
     _remove(source, name, name)
 
 
 def carry_file(source: Path, named: Path, temporary: Path) -> None:
     """Move the file or link at `source` to `named` on another disk, keeping its permissions and
-    modified time. The caller's `temporary` is outside user folders, on the destination disk:
-    copied there, synced, put in place by one rename, then the original removed. An interrupted
-    copy is replaced on retry; a special file is refused (`SpecialFile`)."""
+    modified time, through the caller's `temporary` on the destination disk; a special file is
+    refused (`SpecialFile`)."""
     temporary.parent.mkdir(mode=0o700, exist_ok=True)
     with (
         _opened(source.parent) as origin,
@@ -74,11 +68,15 @@ def carry_file(source: Path, named: Path, temporary: Path) -> None:
             os.replace(temporary.name, named.name, src_dir_fd=staging, dst_dir_fd=target)
             os.fsync(target)
         except BaseException:
-            # The copy's own failure is what to report, not a half-made copy left behind.
-            with suppress(OriginalLeft):
-                _remove(staging, temporary.name, temporary.name)
+            _discard_partial(staging, temporary.name)
             raise
         os.unlink(source.name, dir_fd=origin)
+
+
+def _discard_partial(folder: int, temporary: str) -> None:
+    """The half-made copy removed as far as it goes: the copy's own failure is what to report."""
+    with suppress(OriginalLeft):
+        _remove(folder, temporary, temporary)
 
 
 @contextmanager
@@ -101,7 +99,6 @@ def _kind(folder: int, name: str) -> _Kind:
 
 @contextmanager
 def _inside(folder: int, name: str) -> Generator[tuple[int, list[str]]]:
-    """The folder `name` opened without following a link, and its entries."""
     inner = os.open(name, _FOLDER, dir_fd=folder)
     try:
         yield inner, os.listdir(inner)
@@ -122,8 +119,6 @@ def _check(folder: int, name: str, path: str) -> None:
 def _copy(
     source: int, name: str, target: int, copied: str, path: str, *, kept: bool = False
 ) -> None:
-    """`name` in `source` copied as `copied` in `target` and synced: private to the service
-    (files 0600, folders 0700), or, `kept`, a file with the original's permissions and times."""
     kind = _kind(source, name)
     if kind == "link":
         os.symlink(os.readlink(name, dir_fd=source), copied, dir_fd=target)
@@ -156,8 +151,6 @@ def _copy(
 
 
 def _remove(folder: int, name: str, path: str) -> None:
-    """`name` in `folder` removed, a folder with all it holds; `OriginalLeft` names the first
-    part that couldn't be."""
     try:
         if _kind(folder, name) == "folder":
             with _inside(folder, name) as (inner, entries):

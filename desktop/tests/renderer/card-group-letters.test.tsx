@@ -1,5 +1,5 @@
-// An open letter's chip shown only where it differs from the head's (R190), and a card returned
-// after its yes failed never drawn inside a group (Q-R9).
+// An open letter's chip shown only where it differs from the head's; a returned card never in a
+// group.
 import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -16,10 +16,7 @@ afterEach(() => {
   $heard.set({});
 });
 
-// R190 (WALK-R5-3; FIX-SPEC-QUEUE Q1, Q-R11): an open letter's line carries its chip only when it
-// differs from the chip on the group's head, decided on what the two would print (the amount as
-// drawn, the book and the mark). The head's chip never moves or hides.
-describe("an open letter's chip (R190)", () => {
+describe("an open letter's chip", () => {
   const priced = (
     card: ApprovalCard,
     cents: number,
@@ -54,7 +51,6 @@ describe("an open letter's chip (R190)", () => {
     return { group, line, header };
   }
 
-  // Both reach one deal, which the head's total counts once, so it equals the letter's figure.
   it("prints a figure the head already shows once, on the head", async () => {
     const { group, line, header } = await openLetter(
       priced(PRIYA, 2_250_000, "Email Priya Rao", "deal-acme"),
@@ -89,7 +85,6 @@ describe("an open letter's chip (R190)", () => {
     expect(count(header, "Answer")).toBe(1);
   });
 
-  // The head's total is the one priced letter's figure, so that letter's chip is the head's.
   it("puts a lone priced letter's figure on the head, once", async () => {
     const { group, line, header } = await openLetter(
       { ...PRIYA, heading: "Email Priya Rao" },
@@ -101,8 +96,6 @@ describe("an open letter's chip (R190)", () => {
     expect(line).not.toHaveTextContent("$22,500");
   });
 
-  // A letter on its way (sending) leaves Needs you's list, so its state pill is drawn only in a
-  // chat, where no chip is; the one test that decides the chip decides the pill's figure too.
   it("decides a letter's chip, and its state pill's figure, on what the two chips print", () => {
     const grow = (cents: number, by: "atlas" | "rep" = "atlas") => {
       const card = priced(SAM, cents, "Email Sam Lee");
@@ -114,14 +107,11 @@ describe("an open letter's chip (R190)", () => {
     expect(sameChip({ category: "answer" }, { category: "answer" })).toBe(true);
     expect(sameChip({ category: "answer" }, head)).toBe(false);
     expect(sameChip(head, { category: "answer" })).toBe(false);
-    // The same amount, but the user's own figure: its mark differs, so it prints.
     expect(sameChip(head, { worth: grow(2_250_000, "rep"), category: "grow" })).toBe(false);
   });
 });
 
-// V18 (FIX-SPEC-QUEUE Q3, Q-R9): a card returned after its yes failed is never drawn inside a
-// card group; it stands as its own card with its own reminder and its own key.
-describe("a card group and a returned card (Q-R9)", () => {
+describe("a card group and a returned card", () => {
   const returned = (card: ApprovalCard): ApprovalCard =>
     ({ ...card, failed_before: { at: NOW - 600, connection_id: "connection-1" } }) as ApprovalCard;
   const parts = (cards: ApprovalCard[]) => cards.map((card) => waitingPart(card));

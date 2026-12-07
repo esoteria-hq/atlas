@@ -1,20 +1,11 @@
 """`EnterSignInCode`: a sign-in's emailed one-time code or sign-in link, got from the user's
-connected Gmail or Outlook without asking. It reads only the newest email from the site of the page
-in front that arrived after this sign-in step sent it (since the run last acted on the page, as the
-cloud computer was asked: `CloudComputer.since_acting`), looking once more shortly when none has,
-and uses it only when the receiving mailbox verified the site sent it (DKIM or DMARC passing for the
-site's domain in its own Authentication-Results). It fills the code straight into the page through
-the private fill (`CloudComputer.private.fill`), so the model never sees it, or opens the link
-when it is on that site. Nothing else in the email is read back or followed (`atlas.sign_in_mail`);
-when no mailbox has it, the run is told to send a one-field Secure Form
-(docs/specs/2026-10-29-cloud-computer.md, Sign-in order). Only the user's own current chat may use
-one: an unattended continuation leaves a login card before any mailbox is read."""
+connected Gmail or Outlook without asking (docs/specs/2026-10-29-cloud-computer.md)."""
 
 import asyncio
 import json
 from dataclasses import dataclass
 from datetime import UTC, datetime, tzinfo
-from typing import Annotated, Literal, Self, cast
+from typing import Annotated, Literal, Self
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -43,7 +34,13 @@ from atlas.sign_in_mail import (
     sign_in_link,
     site_domain,
 )
-from atlas.tools.cloud_computer_asks import STOPPED, Stopped, ask_cloud_computer, or_stop
+from atlas.tools.cloud_computer_asks import (
+    STOPPED,
+    Stopped,
+    ask_cloud_computer,
+    computer_client,
+    or_stop,
+)
 from atlas.tools.connected import reachable_from
 from atlas.tools.registry import (
     Account,
@@ -60,13 +57,9 @@ from atlas.tools.sign_in_order import SIGN_IN_ORDER
 from atlas.tools.users_chat import in_users_chat
 from atlas.web_origins import web_origin
 
-# Seconds before the mailboxes are looked in once more, when the email hasn't arrived.
+# Seconds before the mailboxes are looked in once more.
 LOOK_AGAIN_AFTER = 15.0
-# Mail older than this is never read, however long ago the run last acted on the page: a code
-# that old has expired, and an older one may be another sign-in's.
 _LOOKED_BACK = 10 * 60
-# Seconds before the run's last action on the page that mail still counts from, as the mailbox's
-# clock and the engine's may differ a little.
 _CLOCKS_APART = 5
 _THREADS = 5
 
@@ -124,8 +117,8 @@ class _SignInEmail:
 
     account: str
     message: MailMessage
-    # Milliseconds since the epoch it arrived, as the mailbox says.
-    received: int
+    # Unix seconds it arrived, as the mailbox says.
+    received: float
 
 
 async def sign_in_code(args: JsonObject, context: ToolContext) -> str:
@@ -177,33 +170,28 @@ async def sign_in_code(args: JsonObject, context: ToolContext) -> str:
 
 
 def _since(context: ToolContext) -> float:
-    """When this sign-in step started, in seconds: when the run last acted on the page (the
-    click that sent the code, or the step before the page that did), a little before for the
-    mailbox's clock, and never more than `_LOOKED_BACK` ago."""
     now = context.clock().timestamp()
-    computer = cast(CloudComputer, context.cloud_computer)
+    computer = computer_client(context)
+    assert computer is not None
     acted = computer.since_acting(context.session_id)
     started = now - _LOOKED_BACK if acted is None else now - acted - _CLOCKS_APART
     return max(started, now - _LOOKED_BACK)
 
 
 async def _front_origin(computer: CloudComputer, asker: Asker) -> str:
-    """The origin of the page in front; "" when it isn't a website."""
     tabs = await computer.tabs("list", None, asker)
     current = next((tab.url for tab in tabs.tabs if tab.current), "")
     return web_origin(current)
 
 
 async def _newest(reaches: list[Reach], domain: str, since: float) -> _SignInEmail | None:
-    """The newest email from the site's `domain` that arrived at `since` or after, across every
-    mailbox; None when there is none. A mailbox that can't be searched is passed over."""
     fields = SearchFields(sender=domain, after=datetime.fromtimestamp(since, _zone()).date())
     searched = await asyncio.gather(*(_threads(reach, fields) for reach in reaches))
     candidates = [
         (thread.received, reach, thread.thread_id)
         for reach, threads in searched
         for thread in threads
-        if thread.received >= since * 1000 and from_site(thread.sender, domain)
+        if thread.received >= since and from_site(thread.sender, domain)
     ]
     if not candidates:
         return None
@@ -316,8 +304,8 @@ def _said(found: _SignInEmail) -> str:
     )
 
 
-def _when(received: int) -> str:
-    return datetime.fromtimestamp(received / 1000, UTC).isoformat(timespec="seconds")
+def _when(received: float) -> str:
+    return datetime.fromtimestamp(received, UTC).isoformat(timespec="seconds")
 
 
 def _zone() -> tzinfo:

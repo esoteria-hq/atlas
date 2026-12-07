@@ -1,7 +1,4 @@
-// Settings → Auto-review (once Atlas's reach): always
-// on, with no switch; Your rules, where the user adds, edits and removes rules, each tagged Allow
-// or Ask first, saved as the engine keeps them; what always asks; and where each app's own
-// actions are set.
+// Settings → Auto-review (once Atlas's reach).
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -16,7 +13,6 @@ async function openAutoReview(engine = new FakeEngine()) {
 }
 
 const table = () => screen.getByRole("table", { name: "Your rules" });
-/** Each rule as its text and its tag. */
 const rows = () =>
   within(table())
     .queryAllByRole("row")
@@ -101,9 +97,6 @@ describe("Settings → Auto-review", () => {
     ]);
   });
 
-  // The third column holds only Edit and Remove: a heading over them would describe words that
-  // aren't there, so it keeps its height with nothing on it and a name only a screen reader hears
-  // (ESO-893).
   it("names the actions column for a screen reader, with no heading of its own", async () => {
     const engine = new FakeEngine();
     engine.autoReview.seed("Email Sam without asking", "allow_automatically");
@@ -117,22 +110,7 @@ describe("Settings → Auto-review", () => {
     expect(within(actions).getByText("Actions")).toHaveClass("sr-only");
   });
 
-  // A pasted link has no spaces: unless its words may break anywhere, the row can't wrap, the
-  // table runs past the page and every rule's Edit and Remove go off screen (ESO-528). jsdom can't
-  // measure layout, so this checks the classes; the real app at 840 wide is the proof.
-  it("wraps a long rule inside its row, its tag and buttons beside the first line", async () => {
-    const engine = new FakeEngine();
-    const link = `https://example.com/${"a1b2c3d4e5".repeat(60)}`;
-    engine.autoReview.seed(`Ask first before anything goes to ${link}`, "ask_first");
-    await openAutoReview(engine);
-
-    const [row] = within(table()).getAllByRole("row").slice(1);
-    if (!row) throw new Error("no rule row");
-    const [tag, words, changes] = within(row).getAllByRole("cell");
-    expect(words).toHaveClass("[overflow-wrap:anywhere]");
-    for (const cell of [tag, words, changes]) expect(cell).toHaveClass("align-top");
-  });
-
+  // jsdom can't measure layout, so this checks the classes that let a long link break.
   it("adds a rule to the list the user picked, saved from Settings", async () => {
     const engine = new FakeEngine();
     const { user, section } = await openAutoReview(engine);

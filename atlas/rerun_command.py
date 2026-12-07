@@ -79,9 +79,6 @@ def run_command(args: argparse.Namespace, parser: argparse.ArgumentParser) -> No
 
 
 def _client_for(model: str | None, configured: AsyncOpenAI) -> AsyncOpenAI:
-    """The client of the API that serves `model`, the recorded call's: a Trace from before a model
-    switch goes to its own model's API. The configured model's client when it names none, or one
-    models.yaml no longer lists or has no key for."""
     if model is None:
         return configured
     try:

@@ -1,7 +1,5 @@
-// Atlas cards on the desktop, one thing each (spec .scratch/card-system decisions 3, 4, 5, 9, 10):
-// a result, a question, a stuck card and an approval card, each with its about line and its
-// Grow/Save/Answer tag, never inside another card; Approvals lists what needs the rep, Home those
-// first and then the results.
+// Atlas cards on the desktop, one thing each: a result, a question, a stuck card and an approval
+// card.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -13,7 +11,6 @@ import { moreItems, openCard, openMainWindow, railTo, shownCard, actOf } from ".
 import { engineDoes } from "./open-session";
 import { atMidday } from "./midday";
 
-// Its work is seeded minutes ago and read back as today's: at midnight it would be yesterday's.
 atMidday();
 
 const rail = () => within(screen.getByRole("navigation", { name: "Atlas" }));
@@ -25,8 +22,6 @@ const SEATS_ESTIMATE = {
   source: "Wingtip's careers page, 40 sales roles posted this week",
 };
 const card = async (name: string | RegExp) => within(await shownCard(name));
-/** A result's row on Home, which says where it came from and carries its tag; opened, its body
- * grows under it with no top line or heading of its own. */
 const row = (name: string) => screen.getByRole("button", { name: actOf(name) });
 
 describe("a result card", () => {
@@ -44,20 +39,16 @@ describe("a result card", () => {
     const { user } = await openMainWindow({ engine });
 
     const result = await card("Three deals went quiet");
-    // Where it came from is in the row's description: the row shows its title (REDESIGN-R5 P4).
     expect(row("Three deals went quiet")).toHaveAccessibleDescription(/Weekly prospects routine/);
-    // Its title is said once, on its row.
     expect(result.queryByRole("heading")).toBeNull();
     expect(result.getByText(/haven't replied in two weeks/)).toBeVisible();
     expect(result.getByRole("group", { name: "Quiet deals.md" })).toBeVisible();
-    // Grow shows only beside a figure (an open deal or Atlas's estimate); without one, Answer.
     expect(row("Three deals went quiet")).toHaveTextContent("Answer");
     expect(row("Three deals went quiet")).not.toHaveTextContent("Grow");
     expect(result.queryByText(/Each quiet deal is pipeline at risk/)).toBeNull();
     expect(result.queryByText("Contoso last replied 15 days ago.")).not.toBeVisible();
     await user.click(result.getByText("Why"));
     expect(result.getByText("Contoso last replied 15 days ago.")).toBeVisible();
-    // No status line, no wrapper, nothing of the run's own.
     expect(result.queryByText(/^(Completed|Done|Latest progress|Working|Needs you)$/)).toBeNull();
     expect(screen.queryByText("PRIVATE run words")).not.toBeInTheDocument();
     expect(result.getByRole("button", { name: "Not now" })).toBeVisible();
@@ -125,10 +116,7 @@ describe("a result card", () => {
     });
     await openMainWindow({ engine });
     const result = await card("Staging is blocked on an API key");
-    // Where it came from is in the row's description: the row shows its title (REDESIGN-R5 P4).
     expect(row("Staging is blocked on an API key")).toHaveAccessibleDescription(/Linear · ENG-412/);
-    // Opened, its body keeps the way to the item: its app and short reference, never its whole
-    // title (live 2026-10-22), which hover shows.
     expect(result.getByText("Linear · ENG-412")).toHaveAttribute(
       "title",
       "ENG-412 · API key for staging",
@@ -140,7 +128,6 @@ describe("a result card", () => {
   });
 
   it("names the meeting its work came from, with nothing to open", async () => {
-    // Live 2026-10-20 questions after a call's write-up read "From something in your apps".
     const engine = new FakeEngine();
     atlasWork(engine, "call", {
       title: "Acme wants the pilot dates",
@@ -158,7 +145,6 @@ describe("a result card", () => {
     });
     await openMainWindow({ engine });
     const result = await card("Acme wants the pilot dates");
-    // Where it came from is in the row's description: the row shows its title (REDESIGN-R5 P4).
     expect(row("Acme wants the pilot dates")).toHaveAccessibleDescription(/Calendar/);
     expect(row("Acme wants the pilot dates")).not.toHaveTextContent(/From something in your apps/);
     expect(result.queryByText(/From something in your apps/)).toBeNull();
@@ -179,22 +165,17 @@ describe("a result card", () => {
       communication: "Acme signed off the security review.",
       category: "answer",
       category_reason: "Answers your question about Acme.",
-      // Earlier today.
       scheduled_at: Math.floor(Date.now() / 1000) - 60,
     });
     const { user } = await openMainWindow({ engine });
     const seats = await card("Wingtip is hiring 40 reps");
-    // The figure and its book on its row; the tag is a label. How Atlas worked it out is folded
-    // under the card's Details (R131), out of sight until it opens.
     expect(row("Wingtip is hiring 40 reps")).toHaveTextContent("$40,000"); // allow-word: rep
     expect(row("Wingtip is hiring 40 reps")).toHaveTextContent("Grow"); // allow-word: rep
     expect(seats.queryByRole("button", { name: /^Grow: / })).toBeNull();
     for (const words of ["Worked out", "40 seats × $1,000 a year"])
       for (const shown of seats.queryAllByText(words)) expect(shown).not.toBeVisible();
-    // The older result is a line under the newest; it opens in its place.
     await user.click(screen.getByRole("button", { name: actOf("Acme's security review is done") }));
     const faq = await card("Acme's security review is done");
-    // An Answer is the word alone: Atlas's reason for it isn't shown.
     expect(row("Acme's security review is done")).toHaveTextContent("Answer");
     expect(faq.queryByText(/Answers your question about Acme/)).toBeNull();
     expect(faq.queryByText(/\$/)).toBeNull();
@@ -235,12 +216,11 @@ describe("a result card", () => {
     expect(row("Priya asked for the pilot plan")).toHaveTextContent("$40,000");
     await railTo(user, /^Needs you/);
     const stuck = await card("Atlas can't read the pilot thread");
-    // Paused work's pill says its state alone; its money comes back once it goes on (`pillSays`).
     expect(stuck.getByText("Paused")).toBeVisible();
     expect(stuck.queryByText("$40,000")).toBeNull();
   });
 
-  it("is on Home in Today's output, below what stops Atlas while Atlas is stopped (A-R18), and never on Approvals", async () => {
+  it("is on Home in Today's output, below what stops Atlas while Atlas is stopped, and never on Approvals", async () => {
     const engine = new FakeEngine();
     routineRun(engine, "monday-run", "Weekly prospects", {
       title: "Three deals went quiet",
@@ -266,9 +246,6 @@ describe("a result card", () => {
         name: "HubSpot stopped letting Atlas in",
       }),
     ).toBeVisible();
-    // A result is a line in Today's output, opening in place. Atlas is stopped here, so what
-    // stops it leads Home and Today's output follows (A-R18, FIX-SPEC-AREAS; with no stop, Today
-    // leads: home-order.test.tsx).
     expect(
       within(output).getByRole("button", { name: actOf("Three deals went quiet") }),
     ).toBeVisible();
@@ -304,7 +281,6 @@ describe("a stuck card", () => {
   it("says why in Atlas's words, never a wait code, and Try again carries the work on", async () => {
     const engine = new FakeEngine();
     const work = stuck(engine, "try_again");
-    // A follow-up of the work still going: Try again is the card's own, never the follow-up's.
     work.followups = [
       {
         ...work.task,
@@ -330,7 +306,6 @@ describe("a stuck card", () => {
     );
   });
 
-  // One key stops the work, and it says so (the user, 2026-11-06).
   it("Not now, Stop, then its fix rightmost, and Stop stops the work", async () => {
     const engine = new FakeEngine();
     stuck(engine, "try_again");
@@ -362,7 +337,6 @@ describe("a stuck card", () => {
     );
     expect(await screen.findByRole("dialog", { name: /Google/ })).toBeVisible();
 
-    // The rep finishes connecting in their browser; the engine's recovery loop carries it on.
     engine.connect("rep@acme.com");
     await user.keyboard("{Escape}");
     await railTo(user, /^Needs you/);
@@ -380,7 +354,6 @@ describe("a stuck card", () => {
     await user.click(shown.getByRole("button", { name: "Take over" }));
     expect(engine.screenControl).toEqual([{ asked: "take_over", session: "job-pipeline-run" }]);
     const computer = within(await shown.findByRole("complementary", { name: "Screen" }));
-    // While the rep holds it, the Screen's Hand back is the one key for it.
     await waitFor(() => expect(shown.queryAllByRole("button", { name: "Take over" })).toEqual([]));
     await user.click(computer.getByRole("button", { name: "Hand back" }));
     expect(engine.screenControl.at(-1)).toEqual({
@@ -396,7 +369,6 @@ describe("a stuck card", () => {
   it("Hand back carries the work on even when the rep took over again from its Screen", async () => {
     const engine = new FakeEngine();
     stuck(engine, "take_over");
-    // The engine leaves the card up until Hand back: this time it keeps it to be taken again.
     engine.handlers["screen.hand_back"] = ({ session_id, continue_session }, { answer }) => {
       engine.screenControl.push({
         asked: "hand_back",
@@ -502,8 +474,6 @@ describe("an approval card a routine prepared", () => {
     });
     const { user } = await openMainWindow({ engine });
     expect(await rail().findByRole("button", { name: "Needs you, 1" })).toBeInTheDocument();
-    // The result is its own card on Home, never holding the draft, which waits on Needs you: its
-    // work isn't parked on it, so it doesn't hold Atlas's work up.
     const result = await card("Three deals went quiet");
     expect(result.queryByRole("region", { name: PRICING_DRAFT.summary })).toBeNull();
     expect(screen.queryByRole("region", { name: PRICING_DRAFT.summary })).toBeNull();
@@ -511,7 +481,6 @@ describe("an approval card a routine prepared", () => {
     await railTo(user, /^Needs you/);
     const shown = await card(PRICING_DRAFT.summary);
     expect(shown.getByText("Weekly prospects routine")).toBeVisible();
-    // No deal and no estimate behind it: an Answer.
     expect(shown.getByText("Answer")).toBeVisible();
     expect(screen.getAllByRole("region", { name: PRICING_DRAFT.summary })).toHaveLength(1);
   });
@@ -605,14 +574,12 @@ describe("Approvals", () => {
     );
     const { user } = await openMainWindow({ engine });
     await railTo(user, /^Needs you/);
-    // What holds Atlas's work up opens first, under Now; the draft is a line under Today.
     expect(await shownCard("The pipeline read is stuck")).toBeVisible();
     expect(await openCard(user, PRICING_DRAFT.summary)).toBeVisible();
     expect(screen.queryByRole("region", { name: actOf("Pricing follow-up") })).toBeNull();
     expect(
       rail().getByRole("button", { name: "Needs you, 1 stopping Atlas, 2 in all" }),
     ).toBeInTheDocument();
-    // The line: what stops Atlas in ink (R59), then what is ready.
     const head = screen.getByText("Atlas is stopped on 1 thing.");
     expect(head).toHaveClass("font-medium", "text-ink");
     expect(head.parentElement).toHaveTextContent(
@@ -634,18 +601,15 @@ describe("Approvals", () => {
     await user.click(shown.getByRole("button", { name: draft.yes_word }));
 
     await waitFor(() => expect(screen.queryByRole("region", { name: draft.summary })).toBeNull());
-    // Gone from what waits; how it is going is said only under Decided.
     expect(
       within(screen.getByRole("region", { name: "What needs you" })).queryByText(
         /Not sent|Sending…/,
       ),
     ).toBeNull();
-    // Nothing went: never silent, it is back as a stuck card saying why.
     await engineDoes(() => engine.settleCard(draft.id, "failed", "Gmail said no."));
     const stuck = await card(draft.summary);
     expect(stuck.getByText("Gmail said no.")).toBeVisible();
     expect(stuck.getByText("Didn't send")).toBeVisible();
-    // Its app is not connected here: connecting it is the main key, Try again behind More.
     expect(stuck.getByRole("button", { name: /^(Connect|Reconnect) / })).toBeVisible();
     expect(await moreItems(user, await shownCard(draft.summary))).toEqual(["Try again"]);
   });
@@ -685,7 +649,6 @@ describe("Approvals", () => {
     expect(
       await rail().findByRole("button", { name: "Needs you, 1 stopping Atlas, 2 in all" }),
     ).toBeInTheDocument();
-    // Home holds only what holds Atlas's work up (the stuck work, once); its link counts it all.
     const held = await screen.findByRole("region", { name: "Stopping Atlas" });
     expect(within(held).getByRole("button", { name: "All 2" })).toBeVisible();
     expect(within(held).queryByRole("region", { name: PRICING_DRAFT.summary })).toBeNull();

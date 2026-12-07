@@ -1,7 +1,4 @@
-"""What becomes of an approved Slack card, as for an email card: Failed with Slack's reason in plain
-words (opening a new DM included), Couldn't confirm when the post was cut off (never posted
-again), failed when its workspace was disconnected, once however many times or places it is
-approved, and the outcome told to the model with the session's next message."""
+"""What becomes of an approved Slack card, as for an email card."""
 
 from typing import Any
 
@@ -58,7 +55,6 @@ def test_a_post_slack_refuses_fails_with_the_reason_in_plain_words(
 
     updates = [action_outcome(_events)]
 
-    # The card says Slack's reason to the rep ("You aren't in that channel").
     assert (updates[-1]["status"], updates[-1]["problem"], updates[-1]["link"]) == (
         "failed",
         shown_summary(problem),
@@ -67,8 +63,6 @@ def test_a_post_slack_refuses_fails_with_the_reason_in_plain_words(
 
 
 def _cut_off_and_unreadable(fake_slack: FakeSlack) -> None:
-    """The post is cut off, and Slack can't then say whether it went: a dropped post Atlas finds
-    by its words shows sent (`tests/api/test_checked_slack_sends.py`)."""
     fake_slack.drop("chat.postMessage")
     fake_slack.fail("conversations.history", "internal_error")
 
@@ -134,5 +128,4 @@ def test_a_post_whose_link_slack_wont_give_is_sent_with_the_link_made_as_slack_m
         "sent",
         "https://esoteria.slack.com/archives/C0DEALS/p1791558000000001",
     )
-    # A channel post's key said Send: the user sees it Sent, the engine's yes word gone through.
     assert (updates[-1]["yes_word"], updates[-1]["outcome"]["word"]) == ("Send", "Sent")

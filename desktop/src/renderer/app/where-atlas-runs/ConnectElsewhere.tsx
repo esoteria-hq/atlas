@@ -1,6 +1,4 @@
-// Welcome's Connect to Atlas on another computer: the connect code's box as a takeover, for a user
-// whose Atlas already runs on a computer of theirs. Once it connects, Atlas opens again on that
-// Atlas and its onboarding goes on there; this computer sets nothing up.
+// Welcome's Connect to Atlas on another computer.
 import { TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";

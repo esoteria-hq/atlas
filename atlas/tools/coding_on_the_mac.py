@@ -26,12 +26,19 @@ from dataclasses import dataclass
 from typing import cast
 
 from atlas import config, files_computer, model_relay_route
-from atlas.coding_agent_kinds import ATLAS, KINDS, MAC, TAKES_CODING_JOBS, CodingAgentName, NoModel
+from atlas.coding_agent_kinds import (
+    ATLAS,
+    KINDS,
+    LONGEST_JOB,
+    MAC,
+    TAKES_CODING_JOBS,
+    CodingAgentName,
+    NoModel,
+)
 from atlas.coding_job_results import ASK_THE_USER, ENDED, SHOW_IT_AND_SUM_UP, from_the_mac
 from atlas.connections import coding_job_github
 from atlas.connections.coding_job_github import NotPicked
 from atlas.connections.reach import NotConnected
-from atlas.devices.devices import Answered, Devices, OnTheLine
 from atlas.integrations.cloud_computer_config import cloud_computer_configured
 from atlas.integrations.coding_agents import model_relay_address
 from atlas.model_providers import ModelWire
@@ -41,7 +48,6 @@ from atlas.tools import coding_attachments
 from atlas.tools.arguments import flag, text
 from atlas.tools.cloud_computer_asks import saved_secrets
 from atlas.tools.coding_job_views import (
-    LONGEST_JOB,
     READ_ALLOWANCE,
     SHOW_ITS_CARD,
     follow,
@@ -55,17 +61,13 @@ from atlas.tools.connected import using
 from atlas.tools.mac_shell import ASKED_IN_A_CHAT, NEVER_ALLOWED
 from atlas.tools.on_the_mac import ask_mac, on_mac
 from atlas.tools.registry import JsonObject, ToolContext
+from atlas.tools.services import Device, DeviceAnswer
 from atlas.tools.tool_outcome import tool_error
 
 CODING_AGENT = "CodingAgent"
-# How long the Mac has to take a start, a follow-up or a stop: the clone and the coding agent run
-# after it answers.
 _ANSWER_S = 60
-# How long the Mac has to say how a job stands: its counts are git's read of the job's folder.
 _STATUS_S = 30
-# How long the Mac has to say which Project folders it has: a walk of the home folder.
 _PROJECTS_S = 30
-# How long the Mac has to remove a job's folder: its repository's dependencies and builds with it.
 _REMOVE_S = 120
 _OFFER = " Offer to run it on the cloud computer instead (launch again with where: cloud_computer)."
 # What a job of the user's own coding agent that a Mac couldn't start offers with no cloud computer.
@@ -76,14 +78,11 @@ _ONLY_A_MAC = (
     "Coding jobs run only on a Mac or a Linux computer, and the user's computer with Commands on"
     " is {computer}, so nothing started."
 )
-# The coding skills a coding job is given wherever it runs (cloud_computer/coding_agent/skills/,
-# which the desktop app carries too), named in its brief.
 _SKILLS = (
     " Your coding skills fit this work: systematic-debugging, test-driven-development,"
     " code-review, simplify-code, spike, fix-ci and fix-merge-conflicts."
 )
-# How a job on a Mac takes its screenshots: Chrome's own sandbox can't start inside the job's box
-# (desktop/src/main/coding-jobs/box.ts), and Docker and other daemons are refused there.
+# Chrome's own sandbox can't start inside the job's box.
 _BROWSER = (
     " Take screenshots with headless Chrome or Chromium started with --no-sandbox (Playwright"
     " does this itself); Chrome's own sandbox can't start inside this job's."
@@ -102,15 +101,14 @@ _BROWSER_ON_LINUX = (
 # Atlas pushes, which no rule of git binds
 # (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 _BRIEF = (
-    "Atlas, the user's assistant, handed you this coding job on a Mac. The repository is the"
-    " folder you work in, {what}, on its Work branch {branch}. A write anywhere else is refused"
+    "Atlas, the user's assistant, handed you this coding job on a {computer}. The repository is"
+    " the folder you work in, {what}, on its Work branch {branch}. A write anywhere else is refused"
     " but in its temporary folders and build caches, the user's own copies of their repositories"
     " included. Find the cause before you change anything, make the change the task asks for, run"
     " the tests, and commit your work with clear messages as you go. git config keeps its"
     " settings in a file of this job's own and reads only that file (git remote -v names the"
     " remotes)." + _SKILLS + SHOW_IT_AND_SUM_UP + "{browser}" + ASK_THE_USER
 )
-# How the branch goes, whichever it is: over Atlas's own push of it, else only made or moved on.
 _HOW_IT_GOES = (
     " A branch Atlas pushed before goes as it stands, amended or rebased commits included, unless"
     " someone else pushed to it since; a branch Atlas never pushed goes when it adds to what the"
@@ -123,26 +121,31 @@ _PUSHED = (
     " you have no GitHub sign-in here." + _HOW_IT_GOES
 )
 _STAYS = " This repository is new and stays in its folder; there is nothing to push."
-# A Project folder's job: its branch ends in the user's project, whose git data the side copy
-# shares with the user's own checkout.
 _IN_THE_PROJECT = (
     " When you're done, the branch is in the user's project, and Atlas pushes the branch the side"
     " copy is on, this Work branch or another you made, with the user's own sign-in when the"
     " project has a remote, opening its pull request from your summary when that is on GitHub;"
     " you have no sign-in here."
     + _HOW_IT_GOES
-    + " The project's git data is shared with the user's own checkout: any git command works here"
-    " (stash, tag, other branches, rebase{gc}), and the branches, tags and stashes you see are the"
-    " user's too. A branch the user or another job has checked out can't move. The project's own"
-    " settings, hooks and info/ stay the user's, so git remote add fails and git branch -m renames"
-    " the branch but reports an error; git checkout -b makes a new branch cleanly.{linux}"
+    + " The project's git data is shared with the user's own checkout: git works here as anywhere"
+    " (stash, tag, other branches, rebase), and the branches, tags and stashes you see are the"
+    " user's too. A branch the user or another job has checked out can't move. The project's"
+    " packed refs can't be rewritten here: deleting a branch or tag can fail, git pack-refs fails"
+    " and git gc packs no refs."
+    " The project's own settings, hooks and info/ stay the user's, so git remote add fails and git"
+    " branch -m renames the branch but reports an error; git checkout -b makes a new branch"
+    " cleanly.{linux}"
 )
-# What git can't do in a Linux box, where the project's packed-refs file can't be rewritten.
+# Where a job's full transcript was written, and how it is read.
+_DUMPED = (
+    "Written on the user's {computer}, in the job's folder: read it with Read and the {computer}'s"
+    " machineId (JSONL, the coding agent's own events, one a line; its final report is near the"
+    " end). A command on it is refused, as anything in the job's folder."
+)
+# What a Linux box hides of the user's own checkout.
 _ON_LINUX = (
-    " On this Linux computer, deleting a branch or tag, git pack-refs and git gc fail: the"
-    " project's packed refs can't be rewritten here. The user's own checkout shows only its git"
-    " data here, so git status there lists its files as deleted though they're untouched: run git"
-    " in this folder, never in theirs."
+    " The user's own checkout shows only its git data here, so git status there lists its files"
+    " as deleted though they're untouched: run git in this folder, never in theirs."
 )
 
 
@@ -154,10 +157,8 @@ async def launch(
     model: str | None = None,
     secrets: dict[str, str] | None = None,
 ) -> str:
-    """Start the job on the user's Mac once its Execution setting lets it: the card first under
-    Ask every time, nothing under Never allow. The user's own coding agent runs on `model` when
-    they named one; Atlas's coding agent gets the user's named `secrets` in its environment
-    there."""
+    """Start the job on the user's Mac once its Execution setting lets it: the card first under Ask
+    every time, nothing under Never allow."""
     task = context.task
     if task is None:
         return tool_error("A coding job needs a task to belong to.")
@@ -266,12 +267,8 @@ class NotOnTheMac(LookupError):
 
 
 async def _where_it_works(
-    args: JsonObject, context: ToolContext, computer: OnTheLine
+    args: JsonObject, context: ToolContext, computer: Device
 ) -> str | InAFolder | None:
-    """Where the job works: the Project folder `folder` names; a picked Repository, cloned as
-    before (as GitHub names it); else the Project folder on the Mac whose origin is the `repo`
-    named; None for a new project. Raises `NotOnTheMac` when no one folder there is it, and
-    `NotPicked` or `NotConnected` when GitHub refused the Repository for another reason."""
     folder, repo = text(args, "folder"), text(args, "repo")
     if folder is not None:
         return InAFolder(folder)
@@ -296,9 +293,7 @@ async def _where_it_works(
     )
 
 
-async def _project_folders_of(repo: str, context: ToolContext, computer: OnTheLine) -> list[str]:
-    """The paths of the Project folders on the Mac whose origin is the GitHub repository `repo`;
-    none when the Mac couldn't say."""
+async def _project_folders_of(repo: str, context: ToolContext, computer: Device) -> list[str]:
     answered = await asked_projects(context, computer)
     if isinstance(answered, str):
         return []
@@ -310,7 +305,7 @@ async def _project_folders_of(repo: str, context: ToolContext, computer: OnTheLi
     ]
 
 
-async def asked_projects(context: ToolContext, computer: OnTheLine) -> Answered | str:
+async def asked_projects(context: ToolContext, computer: Device) -> DeviceAnswer | str:
     """The Mac's answer to `coding.projects` (`CodingProjectsResult`), a read; else why not."""
     return await ask_mac(
         context,
@@ -326,10 +321,6 @@ async def asked_projects(context: ToolContext, computer: OnTheLine) -> Answered 
 def _placed(
     place: str | InAFolder | None, args: JsonObject, job_id: str
 ) -> tuple[JsonObject, str, str | None]:
-    """Where the job works as `coding.start` says it, as the job's `repo` keeps it (its Repository,
-    a Project folder's name, or a new project's folder, beside the job's record and transcript)
-    and its Project folder. A Repository's clone or a Project folder's side copy starts from the
-    launch's `starting_ref`; a new project has none to start from."""
     ref = text(args, "starting_ref")
     if isinstance(place, InAFolder):
         sent: JsonObject = {"repo": None, "folder": place.path, "starting_ref": ref}
@@ -342,18 +333,18 @@ def _brief(branch: str, place: str | InAFolder | None, platform: str) -> str:
     """What the job is told beside the user's task, by where it works and the platform of the
     computer it runs on."""
     linux = platform == "linux"
-    told = files_computer.coding_said(_BRIEF, platform)
+    computer = files_computer.coding_computer(platform)
     browser = _BROWSER_ON_LINUX if linux else _BROWSER
     if isinstance(place, InAFolder):
         what = (
             f"a side copy (a git worktree) of the user's project {place.name}, in a folder of"
             " Atlas's own; the user's own checkout of it stays as it is"
         )
-        in_the_project = _IN_THE_PROJECT.format(
-            gc="" if linux else ", gc", linux=_ON_LINUX if linux else ""
-        )
-        return told.format(what=what, branch=branch, browser=browser) + in_the_project
-    brief = told.format(what="a folder of Atlas's own", branch=branch, browser=browser)
+        in_the_project = _IN_THE_PROJECT.format(linux=_ON_LINUX if linux else "")
+        told = _BRIEF.format(computer=computer, what=what, branch=branch, browser=browser)
+        return told + in_the_project
+    what = "a folder of Atlas's own"
+    brief = _BRIEF.format(computer=computer, what=what, branch=branch, browser=browser)
     return brief + (_PUSHED if place else _STAYS)
 
 
@@ -392,9 +383,10 @@ async def get(job: Job, context: ToolContext) -> str:
     )
     if isinstance(answered, str):
         why = json.loads(answered).get("error", "")
-        note = files_computer.coding_said(
-            "The user's Mac couldn't say how far it got now ({why}); this is what it last said."
-        ).format(why=why)
+        note = (
+            f"The user's {files_computer.coding_computer()} couldn't say how far it got now"
+            f" ({why}); this is what it last said."
+        )
         return json.dumps({**last, "note": note}, ensure_ascii=False)
     result = from_the_mac(job.agent, answered.result, cloud_computer=cloud_computer_configured())
     coding_jobs.heard(context.database, job.job_id, result, now=context.clock().timestamp())
@@ -507,19 +499,15 @@ async def dump(job: Job, context: ToolContext) -> str:
             "job_id": job.job_id,
             "path": answered.result["path"],
             "bytes": answered.result["bytes"],
-            "message": files_computer.coding_said(
-                "Written on the user's Mac, in the job's folder: read it with Read and the Mac's"
-                " machineId (JSONL, the coding agent's own events, one a line; its final report"
-                " is near the end). A command on it is refused, as anything in the job's folder."
-            ),
+            "message": _DUMPED.format(computer=files_computer.coding_computer()),
         },
         ensure_ascii=False,
     )
 
 
 async def remove(job: Job, context: ToolContext) -> str | None:
-    """Remove the job's folder on its Mac (`coding.remove`): its record and its repository, or
-    its side copy of a Project folder, whose git is told it is gone; its Work branch stays in the
+    """Remove the job's folder on its Mac (`coding.remove`): its record and its repository, or its
+    side copy of a Project folder, whose git is told it is gone; its Work branch stays in the
     project. Why nothing was deleted, else None."""
     answered = await ask_mac(
         context,
@@ -533,21 +521,20 @@ async def remove(job: Job, context: ToolContext) -> str | None:
         return None
     said = cast(JsonObject, json.loads(answered))
     said["error"] = (
-        files_computer.coding_said(
-            "Nothing was deleted: the job's folder is on the user's Mac, which didn't remove it."
-        )
-        + f" {said['error']} Try again once it can."
+        "Nothing was deleted: the job's folder is on the user's"
+        f" {files_computer.coding_computer()}, which didn't remove it. {said['error']} Try again"
+        " once it can."
     )
     return json.dumps(said, ensure_ascii=False)
 
 
-def the_mac(args: JsonObject, context: ToolContext, *, not_a_mac: str) -> OnTheLine | str:
+def the_mac(args: JsonObject, context: ToolContext, *, not_a_mac: str) -> Device | str:
     """The Mac or Linux computer with Commands on that coding work goes to: the one its card was
     decided for or the call names, else the one the user used last of those that take a coding
     job (`computer_commands.chosen_computer`); else why there is none, in plain words, and
     `not_a_mac` (naming the {computer}) for a computer that takes none."""
     devices = context.devices
-    if not isinstance(devices, Devices):
+    if devices is None:
         return "This Atlas can't reach the user's computers."
     named = context.reviewed_device_id or text(args, "device_id")
     picked = chosen_computer(args, context, preferring=TAKES_CODING_JOBS)
@@ -567,7 +554,7 @@ def _offer(agent: CodingAgentName = ATLAS) -> str:
     return "" if agent == ATLAS else _ATLAS_INSTEAD
 
 
-def _computer(args: JsonObject, context: ToolContext) -> OnTheLine | str:
+def _computer(args: JsonObject, context: ToolContext) -> Device | str:
     """The Mac the job goes to (`the_mac`), or why there is none, offering the cloud computer when
     the profile has one."""
     chosen = the_mac(args, context, not_a_mac=_ONLY_A_MAC)
@@ -575,20 +562,17 @@ def _computer(args: JsonObject, context: ToolContext) -> OnTheLine | str:
 
 
 async def _attachments(args: JsonObject, context: ToolContext) -> list[JsonObject] | str:
-    """The call's images and files, read and checked to go with it to the Mac."""
     named = coding_attachments.named(args)
     if isinstance(named, str):
         return named
     return await coding_attachments.for_the_mac(*named, context)
 
 
-def _mode(computer: OnTheLine, context: ToolContext) -> str:
+def _mode(computer: Device, context: ToolContext) -> str:
     return mac_execution.mode(context.database, computer.device_id)
 
 
-def _held(computer: OnTheLine, context: ToolContext) -> str | None:
-    """Why the computer's Execution setting refuses the job: Never allow holds even for a card
-    decided earlier."""
+def _held(computer: Device, context: ToolContext) -> str | None:
     if _mode(computer, context) == "never":
         return tool_error(NEVER_ALLOWED.format(mac=computer.name) + _offer())
     return None
@@ -597,9 +581,6 @@ def _held(computer: OnTheLine, context: ToolContext) -> str | None:
 async def _relay(
     agent: CodingAgentName, job_id: str, task_id: str, context: ToolContext, now: float
 ) -> JsonObject | None:
-    """The model relay with a fresh token, for Atlas's coding agent only: at its public address,
-    else at its path alone, which the Mac reads against the engine's address it reaches; and the
-    API its calls go through, the one the user's model speaks (`ToolContext.coding_wire`)."""
     if not KINDS[agent].relayed:
         return None
     address = await model_relay_address() or model_relay_route.path(config.profile_name())

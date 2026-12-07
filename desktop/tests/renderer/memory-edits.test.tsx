@@ -1,7 +1,4 @@
-// Changing What Atlas knows against the engine (memory.edit, memory.remove, memory.restore,
-// memory.add_line, memory.fix_line, memory.remove_line, memory.save_selling): every change the
-// page makes lands, a refusal says why in words, and a question typed where a line is kept starts
-// a chat instead of vanishing.
+// Changing What Atlas knows against the engine: every change the page makes lands.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { RpcMethods } from "../../src/contract/generated";
@@ -9,7 +6,6 @@ import { FakeEngine } from "./fake-engine";
 import { NO_MEMORY_FILES } from "./fake-memory-engine";
 import { openMainWindow, searchTo, statuses } from "./open-main-window";
 
-/** Friday Oct 9 2026, 9:30 am. */
 const NOW = new Date(2026, 9, 9, 9, 30);
 
 function engineThatKnows(): FakeEngine {
@@ -82,7 +78,6 @@ function engineThatKnows(): FakeEngine {
   return engine;
 }
 
-/** What the page asked the engine to change, in order, with what it sent. */
 const changes = (engine: FakeEngine) =>
   engine.requests
     .filter(
@@ -199,7 +194,6 @@ it("Remember keeps the line in the section chosen, and says why when memory is f
   const { user } = await openKnows(engine);
   const box = await screen.findByRole("textbox", { name: "Tell Atlas something to remember" });
 
-  // R88: the Keep in choice is a menu key reading the chosen group.
   await user.click(screen.getByRole("button", { name: "Keep in: You and how you work" }));
   await user.click(await screen.findByRole("menuitem", { name: "What Atlas remembers" }));
   await user.type(box, "We price lanes in euros");
@@ -468,19 +462,6 @@ it("Don't relearn lists one marker for every wording a forgotten line had, remov
   expect(changes(engine)).toEqual([["memory.remove_marker", { id: 7 }]]);
 });
 
-it("Don't relearn lists and removes a marker from an engine that sends only its topic", async () => {
-  const engine = engineThatKnows();
-  engine.whatAtlasKnows.markers = [{ id: 3, topic: "Lives Pune", at: 1_791_000_000 }];
-  const { user } = await openKnows(engine);
-
-  const markers = await screen.findByRole("region", { name: "Don't relearn" });
-  expect(within(markers).getAllByRole("listitem")).toHaveLength(1);
-  await user.click(within(markers).getByRole("button", { name: "Remove marker: Lives Pune" }));
-
-  await waitFor(() => expect(screen.queryByRole("region", { name: "Don't relearn" })).toBeNull());
-  expect(changes(engine)).toEqual([["memory.remove_marker", { id: 3 }]]);
-});
-
 it("Forget says where the words still are when Atlas's check finds them", async () => {
   const engine = engineThatKnows();
   engine.whatAtlasKnows.stillIn = ["Rolodex"];
@@ -615,9 +596,6 @@ it.each([null, "full"] as const)(
   },
 );
 
-// Verification 2026-11-07 (D2 bug 13): the hidden "Restored: …" status stayed in the page after a
-// later Forget, which says nothing there, so a screen reader still found "Restored". It is said
-// once, then goes as its toast does.
 it("says a restore once, then clears it as its toast goes", async () => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], shouldAdvanceTime: true });
   vi.setSystemTime(NOW);

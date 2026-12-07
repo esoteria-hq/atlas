@@ -1,17 +1,11 @@
-"""`RunComputerCommand`, `CheckComputerCommand` and `StopComputerCommand`: commands that change
-the user's own computer, a Mac or a Windows PC, run as the user over `mac_commands`
-(`commands.shell`, `.check`, `.stop`). Each computer's Execution setting (`store.mac_execution`)
-decides the card: Ask every time raises the command's card (its Always allow and Never change the
-setting), Always allow lets it through to Auto Review, which checks it as it runs
-(`auto_review_gate.as_it_runs`), and Never allow refuses. The code floor refuses a deleting or
-access-changing command first in every mode
-(docs/adr/2026-11-02-atlas-runs-commands-that-change-the-users-computer.md)."""
+"""`RunComputerCommand`, `CheckComputerCommand` and `StopComputerCommand`: commands that change the
+user's own computer, a Mac or a Windows PC, run as the user over `mac_commands` (`commands.shell`,
+`.check`, `.stop`) (docs/adr/2026-11-02-atlas-runs-commands-that-change-the-users-computer.md)."""
 
 import json
 
 from atlas import files_computer
 from atlas.connector_tiles import mac_app_tile
-from atlas.devices.devices import Devices
 from atlas.store import mac_execution
 from atlas.tools.action_cards import ActionCard, Call, Line
 from atlas.tools.action_decision.floor import COMPUTER_COMMAND_REFUSED, computer_command_refusal
@@ -32,9 +26,7 @@ from atlas.tools.untrusted import FROM_OTHERS
 
 _CONNECTOR = COMMANDS
 DEFAULT_SECONDS = 60
-# How long a background start waits for its first output unless told: it comes back at that output.
 BACKGROUND_SECONDS = 10
-# The device line's bounds (`atlas/api/contracts/mac_commands.py`).
 MOST_SECONDS = 600
 DEFAULT_WAIT = 30
 _ANSWER_S = 15
@@ -61,7 +53,6 @@ async def run_computer_command(args: JsonObject, context: ToolContext) -> str:
     device = chosen_computer(args, context)
     if device is not None:
         mode = mac_execution.mode(context.database, device)
-        # Never allow holds even for a card decided earlier.
         if mode == "never":
             return tool_error(NEVER_ALLOWED.format(mac=_name(context, device)))
         if mode == "ask" and context.reviewed_card_id is None:
@@ -169,8 +160,6 @@ async def stop_computer_command(args: JsonObject, context: ToolContext) -> str:
 
 
 def _shown(context: ToolContext, label: str, ran: JsonObject) -> JsonObject:
-    """What a command or job printed, its exit and whether it runs on, its output past
-    `_OUTPUT_CHARS` kept whole for the session; marked as other people's words."""
     output = str(ran["output"])
     shown: JsonObject = {
         "exit_code": ran["exit_code"],
@@ -192,9 +181,6 @@ def _shown(context: ToolContext, label: str, ran: JsonObject) -> JsonObject:
 
 
 def _card(call: Call) -> ActionCard:
-    """A command's card names the computer it changes by the platform held with it: a Mac, a PC or
-    a computer. A card held with none (an Auto Review block's) says a Mac while a Mac app runs the
-    commands."""
     platform = call.target.get("platform")
     computer = (
         files_computer.of(platform)
@@ -215,7 +201,7 @@ def _card(call: Call) -> ActionCard:
 
 def _name(context: ToolContext, device: str) -> str:
     devices = context.devices
-    on = devices.switched_on(_CONNECTOR) if isinstance(devices, Devices) else []
+    on = devices.switched_on(_CONNECTOR) if devices is not None else ()
     return next((each.name for each in on if each.device_id == device), "this computer")
 
 
@@ -273,11 +259,8 @@ register(
     needs=OnTheMac(_CONNECTOR),
     card=_card,
     namespace="computer",
-    # A Mac or a Windows PC runs them, so its line names no computer.
     status="commands",
     step=("run", "a command on your computer"),
-    # Only where the user's computer is Always allow: Ask every time puts the command before the
-    # user on its own card instead (`computer_commands.through_auto_review`).
     effects=Effects(
         auto_review=AsItRuns("runs a command on the user's own computer, which can change it")
     ),

@@ -1,8 +1,5 @@
-"""A stand-in for a Mac carrying its cloud computer's browsing. It attaches at `/tunnel` with the
-key, as the engine's relay does for a Mac, and opens each stream it is asked for as a real socket
-to that host and port, honouring credit both ways as the Mac's traffic line must. `addresses`
-holds the local address of every socket it opened: the address a site sees when a page comes
-over the Mac route, and never one the Cloud route's sockets have."""
+"""A stand-in for a Mac carrying its cloud computer's browsing, attaching at `/tunnel` as the
+engine's relay does. `addresses` holds the local address of every socket it opened."""
 
 import asyncio
 import threading
@@ -39,12 +36,9 @@ KEY_HEADER = {"Authorization": f"Bearer {KEY}"}
 @dataclass
 class _Carried:
     writer: asyncio.StreamWriter
-    # Bytes the cloud computer may still send before this end grants more.
-    window: int = INITIAL_CREDIT
-    # Bytes this end may still send before the cloud computer grants more.
-    credit: int = INITIAL_CREDIT
+    may_receive: int = INITIAL_CREDIT
+    may_send: int = INITIAL_CREDIT
     credited: asyncio.Event = field(default_factory=asyncio.Event)
-    # The cloud computer's bytes for the site, in order; None once it has closed its side.
     to_site: asyncio.Queue[bytes | None] = field(
         default_factory=lambda: asyncio.Queue[bytes | None]()
     )
@@ -54,14 +48,10 @@ class FakeMac:
     def __init__(
         self, service: TestClient, *, silent: bool = False, refuse: Reason | None = None
     ) -> None:
-        """A stand-in that opens each stream for real, unless `silent` (it never answers an
-        open) or told to `refuse` every open with that reason."""
         self.addresses: set[str] = set()
         self.opened: list[tuple[str, int]] = []
         self.pongs: list[int] = []
-        # The cloud computer sent past the credit this end granted.
         self.overrun = False
-        # How the cloud computer closed the line, if it did.
         self.closed: WebSocketDisconnect | None = None
         self._service = service
         self._silent = silent
@@ -81,7 +71,6 @@ class FakeMac:
         return self
 
     def drop(self) -> None:
-        """The line goes, as when the Mac sleeps or Atlas quits: every socket it opened closes."""
         self._dropped = True
         self._session.__exit__(None, None, None)
         self._reading.join(5)
@@ -135,13 +124,13 @@ class FakeMac:
                 self._spawn(self._open(stream, host, port))
             case Data(stream, data) if stream in self._streams:
                 carried = self._streams[stream]
-                self.overrun |= len(data) > carried.window
-                carried.window -= len(data)
+                self.overrun |= len(data) > carried.may_receive
+                carried.may_receive -= len(data)
                 carried.to_site.put_nowait(data)
             case Close(stream) if stream in self._streams:
                 self._streams[stream].to_site.put_nowait(None)
             case Credit(stream, granted) if stream in self._streams:
-                self._streams[stream].credit += granted
+                self._streams[stream].may_send += granted
                 self._streams[stream].credited.set()
             case Error(stream) if stream in self._streams:
                 self._streams.pop(stream).writer.close()
@@ -175,7 +164,7 @@ class FakeMac:
             while (data := await carried.to_site.get()) is not None:
                 carried.writer.write(data)
                 await carried.writer.drain()
-                carried.window += len(data)
+                carried.may_receive += len(data)
                 self._send(Credit(stream, len(data)))
             carried.writer.write_eof()
         except OSError:
@@ -185,11 +174,11 @@ class FakeMac:
         try:
             while data := await reader.read(MAX_DATA):
                 while data:
-                    while carried.credit == 0:
+                    while carried.may_send == 0:
                         carried.credited.clear()
                         await carried.credited.wait()
-                    piece, data = data[: carried.credit], data[carried.credit :]
-                    carried.credit -= len(piece)
+                    piece, data = data[: carried.may_send], data[carried.may_send :]
+                    carried.may_send -= len(piece)
                     self._send(Data(stream, piece))
         except OSError:
             self._send(Error(stream, "connection_lost"))

@@ -1,4 +1,5 @@
-// `watch-focus` on Windows: focus.app, focus.window and focus.title events as the user moves between apps, windows and tabs.
+// `watch-focus` on Windows: focus.app, focus.window and focus.title events as the user moves
+// between apps, windows and tabs.
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
@@ -119,7 +120,6 @@ internal static class FocusWatch
         }
     }
 
-    /// Reads the empty frame in front again, announcing its app once the frame holds it.
     private static void LookAgain()
     {
         if (emptyFrame == IntPtr.Zero) return;

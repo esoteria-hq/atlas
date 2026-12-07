@@ -1,8 +1,6 @@
-// The user's Account as the gateway answers it, with this computer's key (atlas/api/contracts/
-// account.py, plan.py, billing.py, invite.py): who signs in, the Devices signed in, signing them
-// out, its Plan and what Stripe holds for it, Stripe's own page opened at one step, and its invite
-// link. The engine can't
-// read these, so the window reaches them through window.atlas.account, never its socket.
+// The user's Account as the gateway answers it, with this computer's key: the engine can't read it,
+// so
+// the window reaches it through window.atlas.account, never its socket.
 import {
   answerOf,
   contractAnswer,
@@ -46,7 +44,6 @@ export async function readAccount(server: Connection | null): Promise<AccountVie
   }
 }
 
-/** The Account's Plan, or null where none answers. */
 export async function readPlan(server: Connection | null): Promise<PlanView | null> {
   if (!server) return null;
   try {
@@ -89,14 +86,15 @@ export async function emailInvite(server: Connection | null): Promise<string | n
   }
 }
 
-/** The Plan's page at the rep's own server, in their browser, where they're signed in to the
- * website (the app signed in through it). */
+/** The Plan's page at the user's own server, in their browser, where they're signed in to the
+ * website. */
 export async function openPlan(server: Connection | null, asked?: "delete"): Promise<void> {
   if (server) await shell.openExternal(`${server.serverUrl}/plan${asked ? "?delete=1" : ""}`);
 }
 
-/** Paying for a Plan: the Plan's page in the rep's browser, told it came from the app, so once paid
- * it sends them back here rather than into Atlas in the browser. */
+/**
+ * Paying for a Plan: the Plan's page in the user's browser, told it came from the app, so once paid
+ * it sends them back here. */
 export async function startPlan(
   server: Connection | null,
   open: (url: string) => Promise<void> = (url) => shell.openExternal(url),
@@ -104,7 +102,6 @@ export async function startPlan(
   if (server) await open(`${server.serverUrl}/plan?from=app`);
 }
 
-/** The card and newest invoices Stripe holds for the Plan, or null where none answers. */
 export async function readBilling(server: Connection | null): Promise<BillingView | null> {
   if (!server) return null;
   try {
@@ -118,9 +115,8 @@ export async function readBilling(server: Connection | null): Promise<BillingVie
   }
 }
 
-/** Stripe's customer portal at one step, in the rep's browser: null once it opened, else why
- * not, in words for the rep. The card step opens the website's own card box instead where the
- * server has one, since Stripe's box never loads in this app's window
+/** Stripe's customer portal at one step, in the user's browser: null once it opened, else why not,
+ * in words for the user. The card step opens the website's own card box where the server has one
  * (docs/adr/2026-10-21-the-card-box-is-stripes-own-frame.md). */
 export async function openBilling(
   server: Connection | null,
@@ -150,8 +146,8 @@ export async function openBilling(
   }
 }
 
-/** The Plan cancelled at the end of the month paid for (`renews` false, with the rep's `reason`),
- * or that undone: null once done, else why not, in words for the rep. */
+/** The Plan cancelled at the end of the month paid for (`renews` false, with the user's `reason`),
+ * or that undone: null once done, else why not, in words for the user. */
 export async function setRenewing(
   server: Connection | null,
   renews: boolean,
@@ -205,8 +201,9 @@ async function post(server: Connection | null, path: string): Promise<number> {
   return (await contractAnswer(response, isAccountSignOutResult)).signed_out;
 }
 
-/** window.atlas.account (preload/edges/account.ts), with this computer's key read fresh on every
- * call, so a reconnect picks up an edited client.json. */
+/**
+ * window.atlas.account, its key read fresh on every call, so an edited client.json is picked up.
+ */
 export function answerAccount(): void {
   answer(accountEdge, {
     get: () => readAccount(readConnection()),

@@ -1,5 +1,4 @@
-// The renderer's one timer helper: each timer runs on the tests' fake clock and stops when the
-// cancel it hands back is called.
+// The renderer's one timer helper.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { after, every, keyedTimers, oneTimer, sleep } from "../../src/renderer/lib/timers";
 

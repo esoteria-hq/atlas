@@ -1,5 +1,4 @@
-// The renderer's shape rules, as `bun lint` reads them from .oxlintrc.json (lint/config.mjs): each
-// refuses the mistake and names what to write instead.
+// The renderer's shape rules, as `bun lint` reads them from .oxlintrc.json (lint/config.mjs).
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -88,7 +87,6 @@ describe("effects in the renderer", () => {
     expect(words).toEqual([expect.stringMatching(/^effect-reads\/.*read it with useQuery/)]);
   });
 
-  // Each of the plugin's rules that is on, refusing its own mistake (the plugin's README).
   const effects: [rule: string, body: string][] = [
     [
       "no-derived-state",
@@ -180,7 +178,6 @@ describe("effects in page code", () => {
           typeof count === "number" ? [[path, count] as const] : [],
         )
       : [];
-  /** A component holding `count` effects, each one the plugins above have no quarrel with. */
   const holding = (count: number) =>
     'import { useEffect } from "react";\nexport function Probe() {\n' +
     "  useEffect(() => window.atlas.dock.setBadge(1), []);\n".repeat(count) +

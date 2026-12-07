@@ -1,5 +1,4 @@
-// A decided card retains progress, confirmed acceptance, app links and honest uncertainty; a held
-// action's settled words are its settled line's (`settled-line.test.tsx`).
+// A decided card keeps its progress, confirmed acceptance, app links and honest uncertainty.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -29,14 +28,10 @@ const LINEAR: ApprovalCard = {
   },
 };
 
-/** The rep says yes to `card` in the chat Atlas proposed it in, and the engine sends it, with
- * `link` to what it did. */
 async function sent(card: ApprovalCard, link: string) {
   return decided(card, "sent", null, link);
 }
 
-/** The rep says yes to `card` in the chat Atlas proposed it in, and the engine settles it as
- * `status`, with `problem` and `link`. */
 async function decided(
   card: ApprovalCard,
   status: ApprovalCard["status"],
@@ -45,11 +40,9 @@ async function decided(
 ) {
   const engine = await yesPressed(card);
   await engineDoes(() => engine.settleCard(card.id, status, problem, link));
-  // Decided, it stays in the reply.
   return within(await screen.findByRole("region", { name: cardOf(card.summary) }));
 }
 
-/** The rep says yes to `card` in the chat Atlas proposed it in; the engine that took it. */
 async function yesPressed(card: ApprovalCard) {
   const engine = new FakeEngine();
   const opened = await openSessionPage(engine);
@@ -96,7 +89,6 @@ describe("after a yes", () => {
   });
 
   it("shows the mailbox save's progress without claiming a message is sending", async () => {
-    // The engine's own words for what it is doing, whatever they are.
     const progress = "What Atlas is doing with it now.";
     const engine = await yesPressed(EMAIL);
     await engineDoes(() => {
@@ -112,14 +104,15 @@ describe("after a yes", () => {
 
   it("says who is rate limiting its send and counts down to when Atlas tries again", async () => {
     const engine = await yesPressed(EMAIL);
-    // The clock is faked only once the typing is done (user-event hangs under fake timers).
+    // The clock is faked only once the typing is done: user-event hangs under fake timers.
     vi.useFakeTimers();
+    // On a whole second: the countdown's clock ticks on the second, as the wall clock does.
+    vi.setSystemTime(new Date(2026, 9, 14, 9, 30, 0));
     try {
       await engineDoes(() => engine.rateLimit(EMAIL.id, "Gmail", Date.now() / 1000 + 30));
 
       const shown = within(screen.getByRole("region", { name: cardOf(EMAIL.summary) }));
       expect(shown.getByRole("status")).toHaveTextContent("Retrying in 30 s");
-      // The engine's words for who is rate limiting it.
       expect(shown.getByText(engine.outcome(EMAIL.id).why ?? "")).toBeVisible();
 
       await act(() => vi.advanceTimersByTimeAsync(5_000));
@@ -163,7 +156,6 @@ describe("a tool action's card", () => {
 });
 
 it("a card set aside in a chat says when it's back, and Bring it back now waits for the yes again", async () => {
-  // Live 2026-10-20 such a card showed no keys while its chat read "needs you".
   const engine = new FakeEngine();
   const opened = await openSessionPage(engine);
   await opened.user.type(opened.messageBox(), "Email Priya{Enter}");

@@ -1,13 +1,6 @@
-"""SearchPastChats and ReadTranscript: Atlas recalls earlier sessions of every source, and of the
-current one only what compression compacted.
+"""SearchPastChats and ReadTranscript.
 
-Hermes's `tools/session_search_tool.py` (commit 517b5e1, see THIRD_PARTY_NOTICES.md): its four
-shapes, picked by the arguments (a query discovers matching sessions, a session id reads one, a
-session id with a message id scrolls around it, nothing browses recent sessions), its limits,
-content caps and wording, without profiles, session links, lineage or Hermes's own title match:
-here the full-text index reads each message together with its chat's title. Results are stored
-messages as the user saw them; no model call.
-"""
+Ports Hermes's `tools/session_search_tool.py` (commit 517b5e1); see THIRD_PARTY_NOTICES.md."""
 
 import json
 from collections.abc import Sequence
@@ -31,19 +24,11 @@ from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
 
 _DEFAULT_LIMIT, _MAX_LIMIT = 3, 10
 _DEFAULT_WINDOW, _MAX_WINDOW = 5, 20
-# Matching messages read before keeping one per session: well above the sessions returned, so
-# the rep's own sessions survive when job sessions crowd the best matches.
 _SCAN_LIMIT = 300
-# Tool output is mostly noise for recall.
 _SEARCHED_ROLES: tuple[Role, ...] = ("user", "assistant")
-# Searchable but ranked below the rep's own sessions: a job's recurring vocabulary would
-# otherwise fill every result (Hermes demotes cron the same way).
 _DEMOTED: tuple[Source, ...] = ("job",)
-# The top result's window either side of its match, and its bookends.
 _HIT_WINDOW, _BOOKEND = 5, 3
-# The longest message text each shape returns; scroll returns messages whole.
 _WINDOW_CHARS, _BOOKEND_CHARS, _READ_CHARS = 4000, 1200, 2000
-# A longer session reads as its first and last messages.
 _READ_HEAD, _READ_TAIL = 20, 10
 
 _NO_MATCH = (
@@ -162,8 +147,6 @@ def session_search(args: JsonObject, context: ToolContext) -> str:
 
 
 def _discover(context: ToolContext, zone: tzinfo, query: str, limit: int) -> str:
-    """Matching sessions, best first: the top one with the messages around its match and the
-    session's first and last words, the rest with their matching message only."""
     matches = matching_messages(
         context.database,
         query,
@@ -174,7 +157,6 @@ def _discover(context: ToolContext, zone: tzinfo, query: str, limit: int) -> str
     if not matches:
         return _ok(mode="discover", query=query, results=[], count=0, message=_NO_MATCH)
     best: dict[str, MessageMatch] = {}
-    # A stable sort: the demoted sources go last, each kind still best match first.
     for match in sorted(matches, key=lambda match: match.source in _DEMOTED):
         if len(best) == limit:
             break
@@ -222,7 +204,6 @@ def _hit(context: ToolContext, zone: tzinfo, match: MessageMatch, *, full: bool)
 
 
 def _browse(context: ToolContext, zone: tzinfo, limit: int) -> str:
-    """The most recently active sessions, without their messages."""
     sessions = recent_sessions(context.database, leave_out=context.session_id, limit=limit)
     results = [
         {
@@ -248,7 +229,6 @@ def _browse(context: ToolContext, zone: tzinfo, limit: int) -> str:
 
 
 def _read(context: ToolContext, zone: tzinfo, session_id: str) -> str:
-    """The session's messages: all of them, or its first and last when it is long."""
     session = find_session(context.database, session_id)
     if session is None:
         return tool_error(f"session_id not found: {session_id}", success=False)
@@ -275,7 +255,6 @@ def _read(context: ToolContext, zone: tzinfo, session_id: str) -> str:
 
 
 def _scroll(context: ToolContext, zone: tzinfo, session_id: str, around: Any, window: Any) -> str:
-    """The messages either side of one message, whole: how a long message is read."""
     try:
         anchor = int(around)
     except (TypeError, ValueError):
@@ -319,7 +298,6 @@ def _meta(session: Session, zone: tzinfo) -> JsonObject:
 def _shape(
     message: PastMessage, zone: tzinfo, *, anchor: int | None = None, cap: int | None = None
 ) -> JsonObject:
-    """A message as the model reads it; `cap` cuts its text, marking that it was cut."""
     shaped: JsonObject = {
         "id": message.id,
         "role": message.role,

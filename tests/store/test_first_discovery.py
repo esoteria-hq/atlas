@@ -1,6 +1,7 @@
 """First discovery's durable rules: who is a new profile, each mailbox's own window, and how
 long a conversation that keeps failing is retried."""
 
+import json
 import sqlite3
 from dataclasses import replace
 
@@ -24,8 +25,6 @@ def test_only_the_first_start_decides_a_profile_predates_discovery(
     database: sqlite3.Connection,
 ) -> None:
     discovery.initialize(database, 100.0, preexisting=False)
-    # A later start finds mail that connected after discovery began but never enrolled (the
-    # engine restarted first): it is still a new profile.
     discovery.initialize(database, 200.0, preexisting=True)
 
     state = discovery.state(database)
@@ -52,11 +51,12 @@ def test_a_mailbox_added_later_reads_its_own_recent_month(database: sqlite3.Conn
     }
     assert windows[first.id] == (-20 * DAY, 10 * DAY)
     assert windows[later.id] == (-6 * DAY, 24 * DAY)
-    # The first-value clock still belongs to the first mailbox.
     assert discovery.state(database).started_at == 10 * DAY
 
 
-def _batch(database: sqlite3.Connection, connection_id: str) -> discovery.Batch:
+def _batch(
+    database: sqlite3.Connection, connection_id: str, threads: tuple[str, ...] = ("t1",)
+) -> discovery.Batch:
     observation = observations.Observation(
         "connection.discovery", connection_id, "batch", "first-discovery:1", 0, {}, "connection"
     )
@@ -64,8 +64,8 @@ def _batch(database: sqlite3.Connection, connection_id: str) -> discovery.Batch:
     with transaction(database):
         database.execute(
             "INSERT INTO discovery_batches(observation_id,connection_id,threads_json) "
-            "VALUES(?,?,'[\"t1\"]')",
-            (receipt.id, connection_id),
+            "VALUES(?,?,?)",
+            (receipt.id, connection_id, json.dumps(threads)),
         )
     batch = discovery.for_observation(database, receipt.id)
     assert batch is not None
@@ -90,6 +90,26 @@ def test_a_conversation_whose_evidence_keeps_failing_is_left_out_as_unavailable(
         "Some recent conversations are unavailable."
     )
     assert discovery.batches(database) == []
+
+
+def test_after_forget_everything_the_conversation_a_batch_found_something_in_is_looked_at_again(
+    database: sqlite3.Connection,
+) -> None:
+    mailbox = _connect(database, "maya@northwind.io", 10 * DAY)
+    discovery.enroll(database, mailbox, "mail")
+    discovery.page(database, mailbox.id, [("t1", 9 * DAY, "m1"), ("t2", 8 * DAY, "m2")], None)
+    batch = _batch(database, mailbox.id, ("t1", "t2"))
+    for thread in ("t1", "t2"):
+        discovery.read_thread(database, mailbox.id, thread, "read")
+    found = discovery.Finding(
+        "finding-1", None, mailbox.id, "t2", "m2", "request", "", 8 * DAY, None, "key-m2"
+    )
+    assert discovery.delivered(database, found)
+    assert batch.task_id is None
+
+    discovery.settle(database, batch)
+
+    assert discovery.pending(database, mailbox.id, 4) == ["t2"]
 
 
 def test_a_person_marking_their_own_mail_is_not_bulk() -> None:

@@ -1,7 +1,6 @@
 """routines.changed: a client hears that Routines changed, whoever changed it (a run ending in
 the worker, a routine's change, a finished run's words), so an open page reads again without a
-reload (live 2026-11-06: Routines kept a stuck run's line after Hand back), and looking at
-Routines writes nothing."""
+reload, and looking at Routines writes nothing."""
 
 from contextlib import closing
 
@@ -71,6 +70,5 @@ def test_looking_at_routines_writes_nothing(rpc: Rpc, clock: MovableClock) -> No
             )
 
     assert quiet_for(1.5, remembered)
-    # The desktop's read keeps what it always did: it starts the routine's memory.
     rpc.call("routine.list", {"run_results": False, "run_words": "start"})
     assert remembered()

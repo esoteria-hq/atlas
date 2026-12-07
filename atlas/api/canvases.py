@@ -1,7 +1,4 @@
-"""`canvas.get`: the Canvas a file card names, at its newest version, with its live sources'
-values, for the side pane's sealed frame (.scratch/files-and-documents/issues/16); and
-`canvas.refresh`, which reads its connector sources with the user's own connections as it opens
-and on Refresh (.scratch/live-pages/issues/01)."""
+"""`canvas.get` and `canvas.refresh`: the Canvas a file card names, with its live values."""
 
 import base64
 import json
@@ -26,6 +23,7 @@ from atlas.memory.store import MemoryStore
 from atlas.store import canvas_images, canvases
 from atlas.tools import canvas_sources, registry
 from atlas.tools.canvas_sources import Json
+from atlas.tools.services import DeviceLine, ProviderAccess
 
 
 class Connection(Protocol):
@@ -35,7 +33,7 @@ class Connection(Protocol):
 
 class Accounts(Protocol):
     @property
-    def providers(self) -> object: ...
+    def providers(self) -> ProviderAccess | None: ...
     @property
     def clock(self) -> Callable[[], datetime]: ...
 
@@ -44,7 +42,7 @@ class Reading(Connection, Protocol):
     @property
     def accounts(self) -> Accounts: ...
     @property
-    def devices(self) -> object: ...
+    def devices(self) -> DeviceLine | None: ...
 
 
 def _shown(database: sqlite3.Connection, file_id: str) -> canvases.Canvas | None:
@@ -54,8 +52,6 @@ def _shown(database: sqlite3.Connection, file_id: str) -> canvases.Canvas | None
 
 
 def _declared(found: canvases.Canvas) -> list[canvas_sources.Source]:
-    """The sources the showing version declares; a version written before the block's rules
-    changed that no longer keeps them declares none."""
     assert found.current is not None
     try:
         return canvas_sources.declared(found.current.source)
@@ -102,7 +98,7 @@ async def refresh(connection: Reading, params: CanvasParams) -> CanvasRefreshRes
     clock = connection.accounts.clock
     reading = registry.ToolContext(
         session_id="",
-        memory=MemoryStore(),
+        memory=MemoryStore(clock=clock),
         database=connection.database,
         providers=connection.accounts.providers,
         devices=connection.devices,

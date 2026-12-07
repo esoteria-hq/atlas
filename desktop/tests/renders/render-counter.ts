@@ -1,7 +1,6 @@
 // Counts React's commits and component renders through the DevTools hook, so it loads before
-// react-dom (first in the renders project's setup). Adapted from T3 Code's
-// apps/web/test/renderCounter.ts (MIT; THIRD_PARTY_NOTICES.md): a subtree React bailed out of
-// (child === alternate.child) keeps stale work flags and is skipped.
+// react-dom.
+// Adapted from T3 Code's apps/web/test/renderCounter.ts (MIT; THIRD_PARTY_NOTICES.md).
 
 interface Fiber {
   readonly tag: number;
@@ -13,9 +12,8 @@ interface Fiber {
 }
 
 export interface RenderCount {
-  /** React commits that rendered at least one component. */
+  /** Commits that rendered at least one component. */
   commits: number;
-  /** Function and class component renders. */
   renders: number;
   /** Renders by component, most first. */
   components: Record<string, number>;
@@ -45,13 +43,12 @@ interface CounterState {
   counts: Map<string, number>;
 }
 
-// The setup file and a test file may load this module twice; React reports to the one hook that
-// existed when react-dom loaded, so both share one state.
+// The setup file and a test file may load this twice; React reports to the hook that existed when
+// react-dom loaded.
 const STATE = Symbol.for("atlas.renderCounter");
 const holder = globalThis as { [STATE]?: CounterState };
 const state = (holder[STATE] ??= { on: false, commits: 0, everCommitted: 0, counts: new Map() });
 
-/** Adds the components that rendered under `fiber`; how many did. */
 function visit(fiber: Fiber | null): number {
   let rendered = 0;
   for (let node = fiber; node; node = node.sibling) {
@@ -62,6 +59,7 @@ function visit(fiber: Fiber | null): number {
       state.counts.set(name, (state.counts.get(name) ?? 0) + 1);
       rendered += 1;
     }
+    // A subtree React bailed out of (child === alternate.child) keeps stale work flags: skip it.
     const skipped = node.alternate !== null && node.child === node.alternate.child && !performed;
     if (node.child && !skipped) rendered += visit(node.child);
   }

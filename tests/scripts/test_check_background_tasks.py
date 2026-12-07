@@ -22,7 +22,6 @@ def test_a_bare_task_names_its_function_and_the_owner_to_use(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(check_background_tasks, "EXCEPTIONS", {})
-    # The shape the meetings' transcripts had before they went through the owner.
     _engine(
         tmp_path,
         "atlas/api/recordings.py",
@@ -77,7 +76,6 @@ def test_an_import_renaming_a_way_to_start_a_task_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(check_background_tasks, "EXCEPTIONS", {})
-    # Under a name of its own, each start would read as any other call.
     _engine(
         tmp_path,
         "atlas/api/recordings.py",

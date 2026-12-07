@@ -22,8 +22,7 @@ class RequestEventBus(ResilientEventBus):
     ) -> None:
         """Process once; a cancelled ancestor fences queued work and drains running work.
 
-        Genuine caller cancellation propagates. Cancellation of a separately processed child
-        completes that child without cancelling the SDK's shared queue loop.
+        Genuine caller cancellation propagates.
         """
         if event.event_id in self._cancelled:
             self._cancelled.discard(event.event_id)
@@ -49,8 +48,7 @@ class RequestEventBus(ResilientEventBus):
     async def cancel_descendants(self, event: BaseEvent[Any]) -> None:
         """Fence this event's unprocessed descendants and cancel/join its running descendants.
 
-        Other requests and independent browser notifications remain runnable. SDK cleanup
-        exceptions are collected after cancellation, so they cannot prevent draining siblings.
+        Other requests and independent browser notifications remain runnable.
         """
         pending = list(event.event_children)
         seen: set[str] = set()

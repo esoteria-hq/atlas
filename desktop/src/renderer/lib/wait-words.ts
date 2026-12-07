@@ -1,15 +1,14 @@
-// What a waiting task waits on, in the rep's words: a wait code never reaches the screen.
+// What a waiting task waits on, in the user's words: a wait code never reaches the screen.
 import { WAIT_MEANINGS, type WaitMeaning } from "../../contract/generated";
 
-/** Waits that are still Atlas at work (its own subagents, a command running, a busy provider, a
- * retry, a free place in the queue), not the rep's turn, as the engine's table says. */
+/** Waits that are still Atlas at work, not the user's turn, as the engine's table says. */
 export const WORKING_WAITS = new Set(
   Object.entries(WAIT_MEANINGS)
     .filter(([, meaning]) => meaning === "working")
     .map(([wait]) => wait),
 );
 
-/** Whether a wait is the rep's turn: an approval card's yes, a question's answer or a fix. */
+/** Whether a wait is the user's turn: an approval card's yes, a question's answer or a fix. */
 export function needsTheRep(wait: string | null | undefined): boolean {
   const meaning = WAIT_MEANINGS[wait ?? ""];
   return meaning === "approval" || meaning === "question" || meaning === "stuck";
@@ -24,7 +23,6 @@ export function continues(wait: string | null | undefined): boolean {
   return (meaning === "stuck" || meaning === "held") && wait !== "sign-in";
 }
 
-/** The words for a wait the engine's table names (WAIT_MEANINGS), beyond its meaning's. */
 const WORDS: Record<string, string> = {
   "sign-in": "Atlas needs you to sign in",
   budget: "Paused at its spending limit",
@@ -44,7 +42,6 @@ const WORDS: Record<string, string> = {
   "login-card": "Atlas needs you to sign in",
 };
 
-/** What each meaning reads as, for a wait with no words of its own. */
 const MEANING_WORDS: Record<WaitMeaning, string> = {
   working: "Working",
   held: "Waiting",

@@ -1,5 +1,5 @@
-// The press's sounds in the capsule (old Atlas renderer/lib/cue-audio.ts, shared/cue-spec.ts): one
-// context built once and kept, every cue a buffer in it, played at once, and nothing ever thrown.
+// The press's sounds in the capsule: one context built once, every cue a buffer played at once,
+// never thrown.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CuePlayer } from "../../src/renderer/app/capsule/cue-player";
 import { CUE_TONES, renderCue } from "../../src/renderer/app/capsule/cue-spec";

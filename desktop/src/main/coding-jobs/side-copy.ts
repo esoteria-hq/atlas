@@ -1,33 +1,18 @@
-// A coding job on one of the user's Project folders works in a side copy of it: a git worktree at
-// the job folder's `repo`, on its Work branch, which so is the project's own branch from the start,
-// while the user's checkout, their uncommitted work and the project's git settings stay as they
-// were. Everything the job needs of the project is here: the checks on the folder and where the
-// copy starts, made before anything is (`chooseSideCopy`); the worktree (`makeSideCopy`); what
-// the job's box may write of the project's git folder (`projectGit`, `box.ts`); and the push from
-// that git folder to the project's origin of the branch the job ended on (`publishSideCopy`,
-// `ended-on.ts`). git runs on the project only out of
-// the box, with no hook and no file system monitor, and the worktree's `.git` file, which the job
-// may rewrite, is read once, before the job ever ran
+// A coding job on one of the user's Project folders works in a side copy of it: a git worktree on
+// its Work branch, the user's checkout and git settings left as they were
 // (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
-import {
-  existsSync,
-  lstatSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  statSync,
-} from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { existsSync, lstatSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
+import { lstat, readdir, readFile, realpath, rm } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
 import type { CodingJobOnTheMac, CodingStartParams } from "../../contract/generated";
 import { DeviceRefused } from "../device/asks";
-import { remoteOf } from "../project-folders/find";
+import { refStorageOf, remoteOf } from "../project-folders/find";
 import type { ProjectGit } from "./box";
+import { realLook } from "./look";
 import { quoted } from "./programs";
-import { pushWorkBranch, type Pushed, type Run, type WorkBranch } from "./push";
-import { computerWordOf } from "../../shared/computer-word";
-
-const COMPUTER = computerWordOf(process.platform);
+import { pushWorkBranch, type Pushed, type Run, type WorkBranch, withoutSignIns } from "./push";
+import { workingIn } from "./working";
+import { COMPUTER } from "../computer-word";
 
 /** git on the user's project, outside the box: no hook it holds runs, and no file system monitor
  * starts. */
@@ -37,7 +22,6 @@ export const GIT = "git -c core.hooksPath=/dev/null -c core.fsmonitor=false";
  * really is. */
 export interface SideCopy {
   folder: string;
-  /** The project's name, its folder's, as the user calls it. */
   name: string;
   /** git's folder the project shares with every worktree of it: where the Work branch is, and
    * where the push takes it from. */
@@ -52,9 +36,7 @@ export interface SideCopy {
 }
 
 export interface SideCopyPorts {
-  /** The home folder; a Project folder is in it. */
   home: string;
-  /** The user's own shell, outside the box. */
   run: Run;
   /** Whether a real path is off-limits, Atlas's own folders and its coding jobs' among them. */
   offLimits(real: string): boolean;
@@ -62,11 +44,8 @@ export interface SideCopyPorts {
   jobs: string;
 }
 
-/** The Project folder a start names (`folder`), checked, and where its side copy starts; null for
- * a start with none. Makes nothing. Refuses (`DeviceRefused`, saying why) a folder that isn't in
- * the home folder or isn't there, an off-limits one (Atlas's own and its coding jobs' among them)
- * or one holding Atlas's coding jobs, one with no git project, or whose git folder is any of
- * those, a starting ref it has no commit for, and a project with no commit yet. */
+/** The Project folder a start names, checked, and where its side copy starts; null for a start with
+ * none. Makes nothing; refuses (`DeviceRefused`, saying why) a folder a job may not work in. */
 export async function chooseSideCopy(
   ports: SideCopyPorts,
   params: Pick<CodingStartParams, "folder" | "starting_ref">,
@@ -81,9 +60,26 @@ export async function chooseSideCopy(
   const shut = shutTo(ports, home);
   if (shut(folder)) throw refuse("is a folder Atlas never works in");
   if (lstatOrNull(join(folder, ".git")) === null) throw refuse("isn't a git project (no .git)");
+  // The box keeps a job off the user's branches by their files in `refs` and `packed-refs`; git
+  // 2.45's reftable keeps every ref in shared tables, which a job either writes whole or can't
+  // commit at all. Read before git runs: an older git can't read such a project.
+  const format = await refStorageOf(folder, shut);
+  if (format === null) throw refuse("keeps git settings Atlas can't read");
+  if (format !== "files") {
+    throw refuse(
+      `keeps its branches in git's ${format} format, where Atlas can't keep a coding job from moving the branches the user has checked out`,
+    );
+  }
   const found = await ports.run(`${GIT} rev-parse --path-format=absolute --git-common-dir`, folder);
   const common = found.code === 0 ? realOrNull(found.output.trim()) : null;
-  if (common === null) throw refuse(`isn't a project git can read: ${found.output.trim()}`);
+  if (common === null) {
+    throw refuse(
+      `isn't a project git can read: ${found.output
+        .trim()
+        .split(/\s*\n\s*/)
+        .join(" ")}`,
+    );
+  }
   if (shut(common)) throw refuse("keeps its git data in a folder Atlas never works in");
   const ref = params.starting_ref ?? "HEAD";
   const based = await ports.run(
@@ -143,7 +139,6 @@ export async function makeSideCopy(
   return null;
 }
 
-/** What the job's box knows of its Project folder (`box.ts`); none for a job with no side copy. */
 export function projectGit(copy: SideCopy | undefined): ProjectGit | null {
   if (!copy) return null;
   const { folder, common, admin } = copy;
@@ -165,7 +160,7 @@ export function clearLinks({ common, admin }: Pick<SideCopy, "common" | "admin">
       return;
     }
     if (found.isDirectory()) {
-      for (const name of readdirOrNone(place)) clear(join(place, name));
+      for (const name of realLook.names(place)) clear(join(place, name));
     } else if (!found.isFile()) {
       rmSync(place, { force: true });
     }
@@ -175,11 +170,127 @@ export function clearLinks({ common, admin }: Pick<SideCopy, "common" | "admin">
   }
 }
 
+/** A ref named in capitals at the top of a git folder or a worktree's own (`HEAD`, `ORIG_HEAD`). */
+const TOP_REF_LOCK = /^[A-Z][A-Z_]*\.lock$/;
+
+/** The locks in the project's git folder now, each place's `Lock.id`: what a job's record keeps as
+ * its turn starts (`TurnLocks`). */
+export async function gitLocksNow(common: string): Promise<TurnLocks> {
+  return Object.fromEntries([...(await gitLocks(common))].map(([place, at]) => [place, at.id]));
+}
+
+/** Removes each lock a job's turn left in its project, run once nothing of the job runs: a ref's
+ * (`packed-refs.lock`, a branch's or tag's in `refs`, a `HEAD.lock`, as gc's reflog expiry takes
+ * every worktree's), a reflog's in `logs` (a stash drop's, a reflog expiry's), `shallow.lock`
+ * (a fetch changing its depth), the commit-graph's or `objects/maintenance.lock` (a fetch's
+ * maintenance), any of which would keep the user's git from committing, stashing, fetching,
+ * packing refs or deleting a branch. A lock among `before` (`gitLocksNow` as the turn started) is
+ * the user's git's and stays. One that appeared since is removed once it is `leftMs` old and
+ * stayed unchanged for `watchMs`, and only while no process works in the project
+ * (`workingIn`): git holds a ref lock as long as a hook of the user's runs, so neither age nor an
+ * open file tells the user's git at work apart. Whether none the turn left remains, so the caller
+ * tries again later when one does. Running again ends the same. */
+export async function clearLocksLeft(
+  project: Pick<SideCopy, "folder" | "common">,
+  before: TurnLocks,
+  { leftMs, watchMs }: { leftMs: number; watchMs: number },
+): Promise<boolean> {
+  const made = [...(await gitLocks(project.common))].filter(
+    ([place, at]) => before[place] !== at.id,
+  );
+  if (made.length === 0) return true;
+  const youngest = Math.max(...made.map(([, at]) => at.mtimeMs));
+  const wait = Math.min(leftMs, Math.max(watchMs, youngest + leftMs - Date.now()));
+  await new Promise((done) => setTimeout(done, wait));
+  if (await workingIn(await projectPlaces(project))) return false;
+  let cleared = true;
+  for (const [place, at] of made) {
+    const now = await lockAt(place);
+    if (now?.id === at.id) await rm(place, { force: true });
+    else if (now !== null) cleared = false;
+  }
+  return cleared;
+}
+
+/** Each lock's place in the project's git folder, and its `Lock.id`. */
+export type TurnLocks = Record<string, string>;
+
+interface Lock {
+  /** The file's inode and when it was last written: another lock at the same place differs. */
+  id: string;
+  mtimeMs: number;
+}
+
+async function gitLocks(common: string): Promise<Map<string, Lock>> {
+  const found = new Map<string, Lock>();
+  const add = async (place: string) => {
+    const lock = await lockAt(place);
+    if (lock) found.set(place, lock);
+    else if ((await lstat(place).catch(() => null))?.isDirectory()) {
+      for (const name of await namesIn(place)) await add(join(place, name));
+    }
+  };
+  const info = join(common, "objects", "info");
+  for (const place of [
+    join(common, "packed-refs.lock"),
+    join(common, "shallow.lock"),
+    join(common, "refs"),
+    join(common, "logs"),
+    join(common, "objects", "maintenance.lock"),
+    join(info, "commit-graph.lock"),
+    join(info, "commit-graphs", "commit-graph-chain.lock"),
+  ]) {
+    await add(place);
+  }
+  const worktrees = join(common, "worktrees");
+  const owns = (await namesIn(worktrees)).map((name) => join(worktrees, name));
+  for (const folder of [common, ...owns]) {
+    for (const name of (await namesIn(folder)).filter((each) => TOP_REF_LOCK.test(each))) {
+      await add(join(folder, name));
+    }
+  }
+  for (const own of owns) {
+    await add(join(own, "refs"));
+    await add(join(own, "logs"));
+  }
+  return found;
+}
+
+/** Where a process at work in the project would be: its checkout, its git folder, and each of its
+ * worktrees' checkouts. */
+async function projectPlaces({
+  folder,
+  common,
+}: Pick<SideCopy, "folder" | "common">): Promise<string[]> {
+  const worktrees = join(common, "worktrees");
+  const checkouts = await Promise.all(
+    (await namesIn(worktrees)).map(async (name) => {
+      const named = (
+        await readFile(join(worktrees, name, "gitdir"), "utf8").catch(() => "")
+      ).trim();
+      return named ? await realpath(dirname(named)).catch(() => null) : null;
+    }),
+  );
+  return [folder, common, ...checkouts.filter((each) => each !== null)];
+}
+
+async function lockAt(place: string): Promise<Lock | null> {
+  const found = await lstat(place).catch(() => null);
+  return found?.isFile() && place.endsWith(".lock")
+    ? { id: `${found.ino}:${found.mtimeMs}`, mtimeMs: found.mtimeMs }
+    : null;
+}
+
+async function namesIn(folder: string): Promise<string[]> {
+  return readdir(folder).catch(() => []);
+}
+
 /** The branches checked out now in every worktree of the project but the side copy (`admin`):
  * the user's checkout's, named in the git folder's own HEAD, and each other worktree's. */
 function checkedOutElsewhere(common: string, admin: string | null): string[] {
   const worktrees = join(common, "worktrees");
-  const others = readdirOrNone(worktrees)
+  const others = realLook
+    .names(worktrees)
     .map((name) => join(worktrees, name))
     .filter((place) => realOrNull(place) !== admin);
   const branches = [common, ...others].flatMap((place) => {
@@ -190,14 +301,6 @@ function checkedOutElsewhere(common: string, admin: string | null): string[] {
       : [];
   });
   return [...new Set(branches)];
-}
-
-function readdirOrNone(folder: string): string[] {
-  try {
-    return readdirSync(folder);
-  } catch {
-    return [];
-  }
 }
 
 function readOrNull(file: string): string | null {
@@ -214,12 +317,9 @@ export async function onGitHub(run: Run, copy: SideCopy): Promise<boolean> {
   return origin.code === 0 && remoteOf(origin.output.trim()).kind === "github";
 }
 
-/** Pushes the branch the side copy ended on as every job's is pushed (`pushWorkBranch`), taken
- * from the project's own git folder, never through the side copy, to `origin` as the user's git
- * names it: on GitHub
- * its pull request opens (into the starting ref's branch); elsewhere it is pushed with none; with
- * no origin nothing is pushed. Each end says the branch is in the project too, and how many of the
- * user's own commits the push took to the origin for the first time (`usersUnpushed`). */
+/** Pushes the branch the side copy ended on (`pushWorkBranch`) from the project's own git folder to
+ * `origin`, opening its pull request on GitHub, and counts the user's own commits it took there
+ * first (`usersUnpushed`). */
 export async function publishSideCopy(
   run: Run,
   copies: string,
@@ -265,12 +365,8 @@ export async function publishSideCopy(
   };
 }
 
-/** How many commits a branch's first push by Atlas takes to the origin that the user made and
- * never pushed: those under where the side copy started (where it meets the branch, should the
- * job have rebased off it) that no `refs/remotes/origin/*` holds. Those refs are the user's git's
- * own word for what the origin has, as `git status` counts "ahead"; asking the origin itself
- * would need its whole history fetched. Read outside the box from the project's git folder before
- * the push. None on a later push of the same branch: the first took them. Information only. */
+// `refs/remotes/origin/*` is the user's git's own word for what the origin has, as `git status`
+// counts "ahead"; asking the origin would need its whole history fetched.
 async function usersUnpushed(
   run: Run,
   copy: SideCopy,
@@ -291,8 +387,6 @@ async function usersUnpushed(
   return counted.code === 0 && Number.isFinite(count) ? count : 0;
 }
 
-/** Whether a real path is one no Project folder's job may work in: off-limits, outside the home
- * folder, the home folder itself, or holding Atlas's coding jobs. */
 function shutTo(ports: SideCopyPorts, home: string): (real: string) => boolean {
   const jobs = realOrNull(ports.jobs) ?? ports.jobs;
   return (real) =>
@@ -308,10 +402,10 @@ export async function branchNamed(run: Run, folder: string, ref: string): Promis
   return /^refs\/(?:heads|remotes\/origin)\/(.+)$/.exec(full)?.[1] ?? null;
 }
 
-/** The host an address names, never the sign-in it may carry; none for a folder. */
 function hostOf(url: string): string | null {
   const found =
-    /^[a-z][a-z0-9+.-]*:\/\/(?:[^@/]*@)?([^/:]+)/i.exec(url) ?? /^(?:[^@/]+@)?([^/:]+):/.exec(url);
+    /^[a-z][a-z0-9+.-]*:\/\/([^/:?#]+)/i.exec(withoutSignIns(url)) ??
+    /^(?:[^@/]+@)?([^/:]+):/.exec(url);
   const host = found?.[1];
   return host && host !== "file" ? host : null;
 }

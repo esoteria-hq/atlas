@@ -12,7 +12,6 @@ from tests.fakes.fake_openai import FakeOpenAI
 
 
 def legacy_profile(folder: Path) -> None:
-    """Build an actual earlier schema with a retained report, follow-up, question and answer."""
     folder.mkdir()
     for migration in db.MIGRATIONS.iterdir():
         if (

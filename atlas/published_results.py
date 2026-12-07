@@ -113,11 +113,8 @@ async def publish_pdf_copy(
     now: float,
 ) -> published_files.PublishedFile | None:
     """Convert a published Office file on the cloud computer to PDF with LibreOffice and publish
-    the PDF as its copy, made in the task's folder (`~/chats/<name>/`). An old task's `work/…`
-    or `downloads/…` is where the move put it, which only the cloud computer's file routes find,
-    so the command converts a copy of the published bytes put in the task folder and removes it
-    after. None when it isn't such a file or the conversion fails: the copy only adds pages to
-    look at, so the file stays published without one."""
+    the PDF as its copy, made in the task's folder (`~/chats/<name>/`). None when it isn't such a
+    file or the conversion fails: the file stays published without one."""
     source = file.source_path or ""
     if file.kind != "office" or not source:
         return None
@@ -148,9 +145,6 @@ async def _convert_a_copy(
     inside: str,
     asker: Asker,
 ) -> CommandRun:
-    """Put the published bytes at `inside` in the task folder and convert them, the copy's
-    folder removed after by the same command; should the upload or the command fail before its
-    `rm` (a command that times out is stopped), by one more."""
     uploaded = shlex.quote(str(PurePosixPath(inside).parent))
     try:
         await upload_pieces(
@@ -168,16 +162,12 @@ async def _convert_a_copy(
 
 
 def _in_task_folder(source: str, folder: str) -> str:
-    """A published file's `source` relative to the task folder `folder`: a `~/` path, or a new
-    task's `work/…`, which is in its task folder, or `downloads/…`, the home folder's."""
     if source.startswith("work/"):
         return source
     return _from_task_folder(source if source.startswith("~/") else f"~/{source}", folder)
 
 
 def _from_task_folder(path: str, folder: str) -> str:
-    """The home folder's `path` (`~/…`) relative to the task folder `folder` the command starts
-    in: `../../Acme/deck.pptx` for `~/Acme/deck.pptx` from `chats/<name>`."""
     if folder == home_paths.TOP:
         return path.removeprefix("~/")
     if path.startswith(f"~/{folder}/"):

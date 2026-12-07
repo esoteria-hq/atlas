@@ -1,14 +1,5 @@
-// A long list draws only the parts in view and a few spare, as T3 Code's lists do (Legend List,
-// `@legendapp/list`, sharing the page's own scrollbar): Needs you, What Atlas did and Documents
-// can hold hundreds of rows where five to ten fit on screen. A list at or under `LONG_LIST` rows
-// draws every row as it always has; above it, the page hands its rows over as parts (a heading, a
-// row, a footer), each drawing its own share of the sheet it sits on (`SheetSlice`). Home and End
-// on a row reach the list's true ends, drawing them first; an item named by `inView` (a notice's
-// card, a record asked for elsewhere) is scrolled to and drawn. A part named in `keep` (Needs
-// you's open card) stays drawn however far the list scrolls, so what the user left in it stays.
-// To a screen reader the list is one list of its rows, each saying where it stands among them all
-// (`ListItem`), since most aren't drawn. A long chat draws its messages on the same terms
-// (`app/session/LongChat.tsx`), sharing how a list finds what it scrolls (`useScroller`).
+// A long list draws only the parts in view and a few spare (Legend List), sharing the page's
+// scrollbar.
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import {
   type ComponentProps,
@@ -24,36 +15,22 @@ import {
 } from "react";
 import { attempt } from "../lib/attempt";
 import { prefersReducedMotion } from "../lib/reduced-motion";
+import { scrollerOf } from "../lib/scroll-into-view";
 import { nextFrame } from "../lib/timers";
 import { cn } from "../lib/utils";
 import { rovingRows } from "./use-roving-list";
 
-/** What Legend List holds in place: the part the user reads, through data changes and parts
- * growing above it. */
 const HOLD_IN_PLACE = { data: true, size: true } as const;
 
 /** Above this many rows a list draws only what is in view; at or under it, every row. */
 export const LONG_LIST = 60;
 
-/** Whether a list of `count` rows draws only what is in view. */
 export const isLong = (count: number) => count > LONG_LIST;
 
-/** How far past the screen, above and below, parts stay drawn (px): a few rows' spare. */
 export const SPARE_PX = 400;
 
-/** The element that scrolls the page the list is on: the window's page (`main`), else the nearest
- * ancestor that scrolls. */
-export function scrollerOf(element: HTMLElement): HTMLElement | null {
-  for (let at = element.parentElement; at; at = at.parentElement) {
-    if (at.tagName === "MAIN") return at;
-    const { overflowY } = getComputedStyle(at);
-    if (overflowY === "auto" || overflowY === "scroll") return at;
-  }
-  return null;
-}
-
-/** The element a long list scrolls (`scrollerOf`), found once the list's box (`attach`) is drawn
- * and again as the window resizes: a narrow window may scroll the page instead of a pane. */
+/** The element a long list scrolls, found again as the window resizes: a narrow window may scroll
+ * the page instead of a pane. */
 export function useScroller<Box extends HTMLElement>() {
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
   const box = useRef<Box | null>(null);
@@ -73,7 +50,6 @@ export function useScroller<Box extends HTMLElement>() {
 export const placesOf = <T,>(rows: readonly T[], keyOf: (row: T) => string) =>
   new Map(rows.map((row, at) => [keyOf(row), at + 1]));
 
-/** Where a row of a long list stands: its place among the list's rows, and how many there are. */
 const Place = createContext<{ at: number; of: number } | null>(null);
 
 export function Placed({
@@ -88,29 +64,28 @@ export function Placed({
   return <Place value={at === undefined ? null : { at, of }}>{children}</Place>;
 }
 
-/** A list's row (`li`). In a long list it says where it stands among all the list's rows, drawn
- * or not (WAI-ARIA's `aria-posinset` and `aria-setsize`), and is a list item whatever it is drawn
- * in: each part draws its own `ul role="presentation"`, whose `li` would otherwise be none. */
+/** A list's row (`li`); in a long list it carries its place among all the rows (`aria-posinset`,
+ * `aria-setsize`), as each part draws its own `ul role="presentation"`. */
 export function ListItem(props: ComponentProps<"li">) {
   const place = use(Place);
   if (!place) return <li {...props} />;
   return <li {...props} role="listitem" aria-posinset={place.at} aria-setsize={place.of} />;
 }
 
-/** Where a part of a long list stands among its rows, for a part that is no list item: a long
- * chat's message (`article`), which a log may hold where it may hold no list item. Nothing in a
- * short list, or outside one. */
+/**
+ * A long list part's place among its rows, for a part that is no list item; nothing in a short
+ * list.
+ */
 export function usePlace(): { "aria-posinset"?: number; "aria-setsize"?: number } {
   const place = use(Place);
   return place ? { "aria-posinset": place.at, "aria-setsize": place.of } : {};
 }
 
-/** A row's key, on the row of a list drawn whole, so the place the user reads at is known by it
- * when the list grows long (`KeepsPlace`). */
+/**
+ * A row's key on a list drawn whole, so the place the user reads at survives the list growing long.
+ */
 export const listKey = (key: string) => ({ "data-list-key": key }) as const;
 
-/** Where the user reads in a list drawn whole: the row at the top of what they see, by its key,
- * and how far below the top of the view it starts (above it when negative). */
 interface ReadingPlace {
   key: string;
   top: number;
@@ -118,7 +93,6 @@ interface ReadingPlace {
 
 const StartAt = createContext<RefObject<ReadingPlace | null> | null>(null);
 
-/** The row at the top of what the user sees of a list drawn whole, and where it starts. */
 function readingPlace(box: HTMLElement): ReadingPlace | null {
   const rows = [...box.querySelectorAll<HTMLElement>("[data-list-key]")];
   const scroller = rows[0] ? scrollerOf(rows[0]) : null;
@@ -129,9 +103,8 @@ function readingPlace(box: HTMLElement): ReadingPlace | null {
   return reading && key ? { key, top: reading.getBoundingClientRect().top - edge } : null;
 }
 
-/** Holds a list that grows long under the user (What Atlas did's Show earlier, a card arriving):
- * while it is drawn whole, where they read (`readingPlace`) is noted as it draws and scrolls, and
- * the long list it becomes opens there, so the page never jumps. Adds no box of its own. */
+/** Holds a list that grows long under the user: the long list it becomes opens where they read, so
+ * the page never jumps. Adds no box of its own. */
 export function KeepsPlace({ long, children }: { long: boolean; children: ReactNode }) {
   const box = useRef<HTMLDivElement | null>(null);
   const place = useRef<ReadingPlace | null>(null);
@@ -192,14 +165,12 @@ export function LongList<T>({
 }) {
   const { scroller, box, attach } = useScroller<HTMLDivElement>();
   const list = useRef<LegendListRef | null>(null);
-  // Grown long under the user: open where they read it drawn whole (`KeepsPlace`).
   const startAt = use(StartAt);
   const [start] = useState(() => {
     const at = startAt?.current;
     const index = at ? items.findIndex((item) => keyOf(item) === at.key) : -1;
     return at && index !== -1 ? { index, viewOffset: at.top } : null;
   });
-  // The part holding focus stays drawn, however far the list scrolls, until focus leaves it.
   const [focused, setFocused] = useState<string | null>(null);
   const found = inView !== null && items.some((item) => keyOf(item) === inView);
   useEffect(() => {
@@ -215,8 +186,6 @@ export function LongList<T>({
   const rows = items.filter(isRow);
   const places = placesOf(rows, keyOf);
 
-  // Home and End go to the list's ends, which may not be drawn yet: scroll there, then focus the
-  // row at that end once it is.
   const toEnd = async (event: KeyboardEvent<HTMLDivElement>) => {
     const end = event.key === "End";
     if (!end && event.key !== "Home") return;
@@ -266,9 +235,8 @@ export function LongList<T>({
         drawDistance={SPARE_PX}
         stickyHeaderIndices={stuck}
         initialScrollIndex={start ?? undefined}
-        // Parts put in or grown above what the user reads (earlier records slotting into a day
-        // above it, a card opening) leave it where it is on screen, as the page's own scroll
-        // anchoring does for a list drawn whole.
+        // Parts put in or grown above what the user reads leave it in place, as scroll anchoring
+        // does.
         maintainVisibleContentPosition={HOLD_IN_PLACE}
         alwaysRender={{ keys: focused === null ? [...keep] : [...keep, focused] }}
         extraData={[draw, places]}
@@ -284,10 +252,6 @@ export function LongList<T>({
   );
 }
 
-/** A pinned heading is pushed up as its group ends, as a section's own sticky heading is by its
- * section's end, instead of the next heading drawn over it: how far, as `--pushed` on the list
- * (main-window.css moves the pinned heading by it). Set on the element as the page scrolls, never
- * through a render. */
 function usePushedHeads(
   scroller: HTMLElement | null,
   box: RefObject<HTMLDivElement | null>,
@@ -317,11 +281,8 @@ function usePushedHeads(
   }, [scroller, box, list, stuck, gap]);
 }
 
-/** One part's share of a sheet of rows (a rounded card with a hairline ring): its top corners
- * when it starts the sheet, its bottom ones when it ends it, the ring's sides between, and the
- * hairline above it when a row is above it on the same sheet. `ring` is the sheet's own: `outer`
- * around it, its rows clipped to its corners (Needs you's lines); `inner` inside it, on paper (What
- * Atlas did's days). */
+/** One part's share of a sheet of rows: its corners where it starts or ends the sheet, the ring's
+ * sides between. `ring`: `outer` around the sheet, `inner` inside it, on paper. */
 export function SheetSlice({
   top,
   bottom,
@@ -342,8 +303,6 @@ export function SheetSlice({
       <div className={cn(rule && "border-t border-hair-2", outer && cn("overflow-hidden", round))}>
         {children}
       </div>
-      {/* The sheet's ring cut to this part: drawn whole on a box running past the part's open
-          ends and clipped there, under its rows as a sheet's own ring is. */}
       <span
         aria-hidden="true"
         className={cn(

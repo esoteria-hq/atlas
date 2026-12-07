@@ -1,9 +1,5 @@
-"""Xero's changes on Finance cards, each proposed showing the record as Xero reads it now and made
-once on Approve after reading it again: a contact made, a sales invoice made (a draft, or approved
-so it can be emailed), an invoice emailed to its contact. A record changed in Xero since the card
-was made (its UpdatedDateUTC moved on) stops the card. Every POST and PUT carries an
-`Idempotency-Key` made from the card's id, so a request Atlas sends again (Xero busy) is done
-once."""
+"""Xero's changes on Finance cards, each proposed showing the record as Xero reads it now and
+made once on Approve after reading it again."""
 
 from typing import Any
 
@@ -59,7 +55,6 @@ LINES: list[Json] = [
 
 @pytest.fixture(autouse=True)
 def esoteria(rpc: Rpc, browser: TestClient, fake_xero: FakeXero) -> FakeXero:
-    """Esoteria's Xero, connected by Maya, billing Acme."""
     switch_finance(xero=True)
     fake_xero.add_organisation(ESOTERIA)
     fake_xero.add_user(MAYA, ESOTERIA.tenant_id)
@@ -71,7 +66,6 @@ def esoteria(rpc: Rpc, browser: TestClient, fake_xero: FakeXero) -> FakeXero:
 
 
 def propose(fake_openai: FakeOpenAI, rpc: Rpc, action: str, arguments: Json) -> Json:
-    """A chat run in which the model proposes one Xero change: its card."""
     fake_openai.reply(
         ToolCall(
             "ProposeFinanceChange",

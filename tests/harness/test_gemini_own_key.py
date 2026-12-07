@@ -1,9 +1,6 @@
-"""A profile's model calls on the user's own Gemini key (`harness.generate_content_transport`):
-each goes to Gemini's `streamGenerateContent` with their key in its header and their model, said
-again from the Responses body Atlas writes (instructions, tools and their results, thinking,
-structured output); a function call's thought signature goes back with it; a key Google refuses is
-kept as refused; and the free tier's limits are told plainly, a minute's waited out and a day's
-waited until it renews."""
+"""A profile's model calls on the user's own Gemini key (`harness.generate_content_transport`),
+through Gemini's `streamGenerateContent`, which needs a function call's thought signature sent
+back with it."""
 
 import base64
 import json
@@ -20,6 +17,7 @@ from pydantic import SecretStr
 
 from atlas.harness import own_model
 from atlas.harness.openai_transport import (
+    CallTraced,
     ContextOverflow,
     ModelError,
     ModelNotSetUp,
@@ -107,6 +105,7 @@ def _request(history: list[Message] | None = None, **changed: Any) -> ModelReque
         100,
         tools=[CALENDAR],
         cache_scope="chat",
+        runs_own=False,
         reasoning_summary="auto",
     )
     return replace(request, **changed)
@@ -198,6 +197,18 @@ async def test_a_function_call_and_its_result_go_back_with_the_calls_signature(
     response = results["parts"][0]["functionResponse"]
     assert (response["id"], response["name"]) == ("fc_1", "Calendar")
     assert "Acme, today" in response["response"]["output"]
+
+
+async def test_a_call_on_the_users_gemini_key_names_the_call_it_traced_first_and_in_its_reply(
+    database: sqlite3.Connection, providers: FakeProviders
+) -> None:
+    providers.reply("Acme.")
+
+    parts = await _parts(_atlas(database), _request())
+
+    [(traced,)] = database.execute("SELECT id FROM trace_calls").fetchall()
+    assert parts[0] == CallTraced(traced)
+    assert isinstance(parts[-1], ModelReply) and parts[-1].call_id == traced
 
 
 async def test_calls_gemini_gave_no_id_get_one_each_and_the_signature_rides_the_first(

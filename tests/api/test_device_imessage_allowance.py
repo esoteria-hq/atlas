@@ -40,8 +40,6 @@ def _text(
     *,
     goes: bool = False,
 ) -> tuple[list[Json], Json | None]:
-    """A run that texts; the Mac answers the conversation (none: no such conversation yet) and,
-    when the text `goes`, its send. The run's events and the send's ask."""
     with mac_on_the_line(client, "imessage") as mac:
         start_run(fake_openai, rpc, "imessage_send", arguments)
         read = mac.next_ask()
@@ -161,9 +159,6 @@ def test_an_allowed_person_is_the_same_person_however_their_number_is_written(
 def test_a_person_in_another_country_with_the_same_last_digits_keeps_the_card(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    """New Jersey's +1 551-234-5678 is allowed. A text asked for Mexico City's +52 55 1234 5678
-    that the Mac matched to New Jersey's conversation (its last ten digits are the same) keeps its
-    card, which shows who it would really go to."""
     new_jersey = "+15512345678"
     theirs: Json = {**PRIYAS, "chat_id": "46", "name": new_jersey, "people": [new_jersey]}
     _allow(client, rpc, fake_openai, new_jersey, theirs)
@@ -179,8 +174,7 @@ def test_a_person_in_another_country_with_the_same_last_digits_keeps_the_card(
 def test_an_allowed_person_with_no_conversation_yet_keeps_the_card(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    """With no conversation yet, the Mac may send over SMS when iMessage can't reach them, and an
-    SMS keeps its card."""
+    """With no conversation yet, the Mac may send over SMS, which keeps its card."""
     _allow(client, rpc, fake_openai, PRIYA, PRIYAS)
 
     events, _ = _text(client, rpc, fake_openai, {"person": PRIYA, "text": "Running late"}, None)

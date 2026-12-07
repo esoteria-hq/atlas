@@ -1,10 +1,4 @@
-"""Auto Review in every action that can change something, over /ws with a scripted reviewer
-(.scratch/approvals-auto-review/issues/04): a CRM edit the user asked for is reviewed and runs
-with no card; a block goes back to Atlas with the reviewer's reason and its reminder, and only
-Atlas's retry asking for approval makes the Auto Review card, which waits while the run goes on;
-a changed argument is reviewed again; Allow once, Always allow and Deny each do what they say and
-are kept beside the review; a reply card Atlas prepares is never reviewed; and Needs approval and
-the floor still hold whatever Auto Review would say."""
+"""Auto Review in every action that can change something, over /ws with a scripted reviewer."""
 
 import json
 from contextlib import closing
@@ -46,13 +40,11 @@ def app_options() -> dict[str, Any]:
 
 @pytest.fixture(autouse=True)
 def hubspot(fake_hubspot: FakeHubSpot) -> str:
-    """Maya's HubSpot, and the pages linking the Acme pilot to it."""
     fake_hubspot.crm.add(*MAYAS_RECORDS)
     return crm_cards.seed_pages(fake_hubspot)
 
 
 def _chat(fake_openai: FakeOpenAI, rpc: Rpc, *calls: ToolCall, text: str = "Done.") -> list[Json]:
-    """A chat run in which the model makes `calls`, one per turn, then says `text`."""
     for call in calls:
         fake_openai.reply(call)
     fake_openai.reply(text)
@@ -61,7 +53,6 @@ def _chat(fake_openai: FakeOpenAI, rpc: Rpc, *calls: ToolCall, text: str = "Done
 
 
 def _output(fake_openai: FakeOpenAI, call_id: str) -> Json:
-    """What the call `call_id` answered the model, in the latest run's last request."""
     return json.loads(result_item(fake_openai, call_id)["output"])
 
 
@@ -70,7 +61,6 @@ def _cards(events: list[Json]) -> list[Json]:
 
 
 def _proposed(body: Json) -> Json:
-    """The call a review was asked about."""
     [item] = body["input"]
     content = item["content"]
     text = content if isinstance(content, str) else "".join(part["text"] for part in content)
@@ -89,8 +79,6 @@ def _retry(arguments: Json, call_id: str, reason: str = REASON) -> ToolCall:
 
 
 def _blocked_then_carded(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[list[Json], Json]:
-    """A run whose CRM change Auto Review blocks and whose retry asks for approval: its events
-    and the Auto Review card."""
     review(fake_openai, blocked(REASON, RULE))
     events = _chat(
         fake_openai,
@@ -130,7 +118,6 @@ def test_a_block_goes_back_to_atlas_with_the_reason_and_only_the_retry_makes_the
     assert first["error"].startswith(REASON)
     assert "request_approval set to true AND block_reason" in first["error"]
     assert first["category"] == "auto_review_blocked"
-    # The retry made the card, without reviewing the call again.
     assert len(reviewed(fake_openai)) == 1
     assert "approval_id" in _output(fake_openai, "call-2")
     assert (card["kind"], card["status"], card["yes_word"]) == (
@@ -141,7 +128,6 @@ def test_a_block_goes_back_to_atlas_with_the_reason_and_only_the_retry_makes_the
     assert card["auto_review"]["reason"] == REASON
     assert card["auto_review"]["rule"] == RULE
     assert {"label": "Record", "value": PILOT, "before": None} in card["auto_review"]["lines"]
-    # A spoken approve may decide it: it is no money.
     assert card["click_only"] is False
     assert [c["kind"] for c in rpc.call("approval.list")["cards"]] == ["auto_review.action"]
     assert fake_hubspot.writes == []
@@ -173,8 +159,8 @@ def test_a_retry_with_a_changed_argument_is_reviewed_again_not_carded(
 def test_nothing_else_with_an_effect_starts_in_the_chat_while_the_card_waits(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_hubspot: FakeHubSpot
 ) -> None:
-    """The pending-approval lock: a chat's approval card holds its turn
-    (`docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md`)."""
+    """A chat's approval card holds its turn
+    (docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md)."""
     review(fake_openai, blocked(REASON, RULE))
     amount = {"record": PILOT, "changes": {"amount": "25000"}}
 
@@ -209,7 +195,6 @@ def test_allow_once_runs_that_one_action_as_reviewed_and_is_kept_beside_the_revi
         assert block.run_id is not None
         recorded = [call.call_id for call in traces.tool_calls(database, block.run_id)]
     assert f"auto_review:{block.review_id}" in recorded
-    # The card it held stays a receipt nobody is shown.
     assert [c["kind"] for c in rpc.call("approval.list", {"include_recent": True})["cards"]] == [
         "auto_review.action"
     ]
@@ -225,10 +210,8 @@ def test_always_allow_adds_the_reviewers_sentence_to_allow_automatically_and_run
     assert updates_until_settled(rpc)[-1]["status"] == "sent"
     assert len(fake_hubspot.writes) == 1
     [rule] = rpc.call("auto_review.read")["allow_automatically"]
-    # The reviewer's suggested sentence, saved by the user's click.
     assert (rule["text"], rule["source"], rule["text_source"]) == (RULE, "card", "SERVER_PROPOSAL")
 
-    # Edited in Settings, its words are the user's own.
     edited = rpc.call(
         "auto_review.edit_rule",
         {
@@ -284,8 +267,6 @@ def test_always_allow_requires_a_click_before_saving_or_running(
 def test_allow_once_lasts_the_turn_for_later_edits_of_the_same_kind(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_hubspot: FakeHubSpot
 ) -> None:
-    """The "Allow lasts for this turn": the run's later CRM edits in the same account go
-    without review once the user allowed one; the user's next message ends it."""
     review(fake_openai, blocked(REASON, RULE))
     hold = Hold()
     amount = {"record": PILOT, "changes": {"amount": "25000"}}
@@ -325,8 +306,6 @@ def test_allow_once_lasts_the_turn_for_later_edits_of_the_same_kind(
 def test_a_chat_asks_for_one_approval_at_a_time(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_hubspot: FakeHubSpot
 ) -> None:
-    """One approval at a time: while the first card waits, a second action's
-    retry for approval makes no card of its own."""
     review(fake_openai, blocked(REASON, RULE))
     amount = {"record": PILOT, "changes": {"amount": "25000"}}
     events = _chat(
@@ -367,7 +346,6 @@ def test_after_deny_the_same_action_in_the_same_run_is_refused_without_a_new_car
 
     refused = _output(fake_openai, "call-3")
     assert (refused["error"], refused["category"]) == (auto_review_gate.DENIED, "denied")
-    # Atlas hears of the Deny, never of the card the Auto Review card held.
     [news] = refused["atlas_news"]
     assert "dismissed by the user" in news and "withdrawn by Atlas" not in news
     assert _cards(events) == []
@@ -376,7 +354,6 @@ def test_after_deny_the_same_action_in_the_same_run_is_refused_without_a_new_car
     with closing(connect()) as database:
         block = auto_review_blocks.of_card(database, card["id"])
         assert block is not None and block.decision == "denied"
-        # The user's next message lifts it.
         assert auto_review_blocks.denied(database, session_id, "EditCrmRecord", TO_CONTRACT)
         database.execute(
             "INSERT INTO messages (session_id, role, content, created_at) VALUES (?, 'user', ?, ?)",
@@ -484,9 +461,6 @@ def test_always_allow_never_lifts_the_floor_off_cancelling_a_meeting(
 def test_an_ask_first_rule_pauses_the_edit_on_a_card_that_says_so_to_the_user(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_hubspot: FakeHubSpot
 ) -> None:
-    """The reviewer allowed it but applied the user's Ask first rule, which wins: the call waits
-    on its card at once, with no retry of the model's; the card's reason speaks to the user, and
-    the card names the rule so the window can say "Paused by your Ask first rule"."""
     ask = "Ask me before changing any deal stage"
     rpc.call("auto_review.add_rule", {"text": ask, "kind": "ask_first"})
     review(fake_openai, allowed(ask_rule=ask))
@@ -545,9 +519,6 @@ def test_always_allow_with_a_full_allow_list_is_refused_before_anything_runs(
 def test_always_allow_on_a_rule_that_extends_a_saved_one_rewords_that_rule_in_place(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_hubspot: FakeHubSpot
 ) -> None:
-    """`proposed_allow_rule_replaces`: the suggestion keeps a saved Allow rule's words
-    and adds to them, so Always allow rewords that rule instead of adding a near-copy, even with
-    the list full."""
     saved = "Update deal stages in HubSpot"
     wider = "Update deal stages or amounts in HubSpot"
     for n in range(19):

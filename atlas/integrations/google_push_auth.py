@@ -85,7 +85,6 @@ class Certificates:
         return Valid() if genuine else Invalid()
 
     async def _current(self, now: float) -> tuple[dict[str, str], bool] | Unchecked:
-        """The certificates to check with and whether they are fresh, else why there are none."""
         kept = self._kept
         if kept is not None and now - kept[0] < FRESH_SECONDS:
             return kept[1], True

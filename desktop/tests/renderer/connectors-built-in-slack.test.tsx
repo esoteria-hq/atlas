@@ -1,7 +1,5 @@
-// Connecting Slack on a downloaded Atlas that carries Esoteria's desktop Slack app: the drawer
-// offers Connect at once, as hosted Atlas does, with the user's own app made from the manifest
-// tucked under "Use your own Slack app instead", which says why one might: it reads channel
-// history faster. A token pasted there still connects the workspace.
+// Connecting Slack on a downloaded Atlas that carries Esoteria's desktop Slack app: Connect at
+// once.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

@@ -1,8 +1,4 @@
-// A key the capsule takes from other apps acts once (FIX-SPEC-PILL-2 P-R200). The system hands Tab
-// and Esc to main, not to the capsule's page, so the page's fresh-press guard never sees them:
-// Tab disarms itself before it awaits anything, and an answer it could not put in comes back with
-// no Tab. Esc only ever cancels, stops or closes, so a repeat can close one more layer and never
-// send. The capsule's page has no key handler of its own beyond the guard.
+// A key the capsule takes from other apps acts once.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -23,7 +19,7 @@ async function press(compose: Harness, words: string): Promise<void> {
 const answer = (compose: Harness) =>
   compose.capsule.view as Extract<CapsuleView, { kind: "answer" }> | undefined;
 
-describe("Tab acts once per answer (P-R200)", () => {
+describe("Tab acts once per answer", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -65,28 +61,26 @@ describe("Tab acts once per answer (P-R200)", () => {
       insertable: false,
     });
     expect(compose.tab.armed).toBe(false);
-    // A press the system repeats tries nothing again: the one attempt was the first.
     compose.tab.press();
     await settle();
     expect(compose.helper.inserted).toEqual(["Keep this draft."]);
   });
 });
 
-describe("Esc only ever cancels, stops or closes (P-R200, P-R201)", () => {
+describe("Esc only ever cancels, stops or closes", () => {
   it("escapePressed calls nothing that sends, decides, types or asks the engine", () => {
     const source = readFileSync(join(__dirname, "../../src/main/compose/controller.ts"), "utf8");
     const body = source.slice(source.indexOf("protected escapePressed(): void {"));
     const end = body.indexOf("\n  }\n");
     const handler = body.slice(0, end);
     const calls = [...handler.matchAll(/this\.(?:[\w.?]+\.)?(\w+)\(/g)].map((m) => m[1]);
-    // dropReview drops the words a press holds for review, unsent: a cancel.
     expect(new Set(calls)).toEqual(
       new Set(["listeningEscape", "stop", "dropConfirm", "dropReview", "close"]),
     );
   });
 });
 
-describe("the capsule's page has no key handler of its own (P-R200)", () => {
+describe("the capsule's page has no key handler of its own", () => {
   const files = (dir: string): string[] =>
     readdirSync(dir).flatMap((name) => {
       const path = join(dir, name);

@@ -1,11 +1,5 @@
-"""The apps reached through their own APIs, Copper and Tomba, through the chat socket against a fake
-REST vendor serving each app's committed catalogue: Copper signs in through the app Esoteria
-registers with it, and its tile is unavailable until the key file holds that app's client; Tomba
-registers itself at its own authorization server, naming no resource. The shared pair searches and
-calls their catalogues' methods under the same rules as an MCP app's tools: a read and a change the
-rep asked for run at once, with Copper's own header; a Tomba lookup waits on a cost card with its
-balance; the never-list is hidden and refused by name; a call goes only to the app's own hosts;
-and Tomba's account secret never reaches the model."""
+"""The apps reached through their own APIs, Copper and Tomba, through the chat socket against a
+fake REST vendor serving each app's committed catalogue."""
 
 import json
 from dataclasses import replace
@@ -40,15 +34,12 @@ def query(url: str) -> dict[str, str]:
 
 
 def connect(rpc: Rpc, browser: TestClient, fake: FakeRestVendor, user: VendorUser) -> str:
-    """Connect `user` as the rep does: Connect on the tile, Allow on the app's page, back to
-    Atlas; the page the browser comes back to, as text."""
     url = rpc.call("connection.start", {"provider": fake.vendor.app})["url"]
     code = fake.sign_in(url, user)
     return browser.get("/oauth/callback", params={"code": code, "state": query(url)["state"]}).text
 
 
 def listed_on_a_server(fake_openai: FakeOpenAI) -> dict[str, Json]:
-    """The Connectors list of a server built from its key file, by connector."""
     with (
         rep_client(create_app(openai=fake_openai.client())) as client,
         client.websocket_connect("/ws") as socket,
@@ -138,7 +129,6 @@ def test_tomba_registers_itself_signs_in_without_a_resource_and_refreshes_its_sh
 def copper(
     rpc: Rpc, browser: TestClient, fake_api_apps: dict[str, FakeRestVendor]
 ) -> FakeRestVendor:
-    """Priya's Copper, connected; its requests start empty after."""
     fake = fake_api_apps["copper"]
     connect(rpc, browser, fake, PRIYA)
     fake.requests.clear()
@@ -150,7 +140,6 @@ def copper(
 def tomba(
     rpc: Rpc, browser: TestClient, fake_api_apps: dict[str, FakeRestVendor]
 ) -> FakeRestVendor:
-    """Priya's Tomba, connected, with 120 search credits used; its requests start empty after."""
     fake = fake_api_apps["tomba"]
     connect(rpc, browser, fake, PRIYA)
     fake.used = 120
@@ -196,7 +185,6 @@ def test_moving_a_copper_deal_runs_at_once_when_the_rep_asks(
         {"app": "copper", "action": "updateOpportunity", "arguments": move},
     )
 
-    # It ran on its receipt: what the app answered comes back with the receipt's own fields.
     assert {key: result[key] for key in ("message", "source", "response")} == {
         "message": "Done: updateOpportunity in Copper (priya@acme.com).",
         "source": expected_source(rpc, "copper", "priya@acme.com", "updateOpportunity"),
@@ -326,7 +314,6 @@ def test_a_tomba_lookup_waits_on_a_cost_card_with_its_balance_and_runs_once_on_a
     assert (card["kind"], card["summary"]) == ("credits.spend", "Run EmailFinder in Tomba")
     assert card["app_action"]["estimated_credits"] == 1.0
     assert card["app_action"]["up_to"] is True
-    # Tomba's account read gives its allowance and what was used: 5,000 less 120.
     assert card["app_action"]["balance"] == 4880.0
     assert nothing_yet == []
     assert [call.query for call in tomba.called("EmailFinder")] == [find]
@@ -417,7 +404,6 @@ def test_a_tomba_domain_search_is_held_to_ten_results_before_its_cost_card(
 
     card = card_of(rpc.submit(session_id, "Everyone's email at acme.com, with Tomba"))
 
-    # Each argument by its name in words, never the raw key.
     assert {"name": "Limit", "value": "10"} in card["app_action"]["runs_on"]
     assert card["app_action"]["estimated_credits"] == 1.0
     assert tomba.called("DomainSearch") == []

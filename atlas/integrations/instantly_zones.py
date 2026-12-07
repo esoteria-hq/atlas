@@ -1,13 +1,13 @@
 """The timezones Instantly takes for a campaign's schedule (its API names only these), and the one
-that keeps the rep's clock: the rep's own when Instantly lists it, else one whose offsets from
-UTC match the rep's in winter and summer, from the rep's part of the world first."""
+that keeps the user's clock: the user's own when Instantly lists it, else one whose offsets from UTC
+match the user's in winter and summer, from the user's part of the world first."""
 
 import zoneinfo
 from datetime import datetime
 
 from atlas.integrations.zone_lists import listed_zone
 
-# Instantly's list, in its order (its published API description, read 2026-10-10).
+# Instantly's list, in its order (its published API description).
 ZONES = (
     "Etc/GMT+12",
     "Etc/GMT+11",

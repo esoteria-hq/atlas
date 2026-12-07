@@ -1,5 +1,5 @@
-"""The file times CI deals its test shards by: a full run's when `changes` reached some, put over
-the committed files in every shard, and otherwise the committed files, which the run says."""
+"""The file times CI deals its test shards by: a full run's when `changes` reached some, else the
+committed files."""
 
 import json
 from pathlib import Path
@@ -10,18 +10,18 @@ import shard_times
 
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A checkout's two committed times files, as shard_times finds them."""
     engine = tmp_path / "tests" / "durations.json"
     desktop = tmp_path / "desktop" / "tests" / "bun-durations.json"
     for path, text in ((engine, '{"tests/test_a.py": 9.0}'), (desktop, '{"files": {}}')):
         path.parent.mkdir(parents=True)
         path.write_text(text)
+    (tmp_path / "tests" / "test_a.py").write_text("")
+    (tmp_path / "desktop" / "tests" / "a.test.ts").write_text("")
     monkeypatch.setattr(shard_times, "FILES", {"engine.json": engine, "desktop.json": desktop})
     return tmp_path
 
 
 def kept(folder: Path) -> Path:
-    """A folder as test-times.yml keeps it: both files, and whose times they are."""
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "engine.json").write_text('{"tests/test_a.py": 1.0}')
     (folder / "desktop.json").write_text('{"files": {"tests/a.test.ts": 5}}')
@@ -52,12 +52,10 @@ def test_with_no_full_runs_times_the_committed_files_deal_and_the_run_warns(repo
     assert said.startswith("::warning") and "committed tests/durations.json" in said
     assert used.startswith("Shard times: the committed files")
     assert json.loads((repo / "tests" / "durations.json").read_text()) == {"tests/test_a.py": 9.0}
-    # What the shards are handed says so too, so each says it once more.
     assert (folder / "source.txt").read_text().strip() == "committed"
 
 
 def test_a_cache_missing_a_file_is_no_full_runs_times(repo: Path) -> None:
-    # Half a run's times would deal the engine by one run and the desktop by another file.
     folder = kept(repo / "test-times")
     (folder / "desktop.json").unlink()
 
@@ -121,3 +119,20 @@ def test_each_shard_keeps_committed_times_when_the_selector_found_no_cache(
 
     assert json.loads(shard_times.FILES["engine.json"].read_text()) == {"tests/test_a.py": 9.0}
     assert json.loads(shard_times.FILES["desktop.json"].read_text()) == {"files": {}}
+
+
+def test_a_full_runs_times_leave_out_test_files_this_checkout_deleted(repo: Path) -> None:
+    folder = kept(repo / "test-times")
+    (folder / "engine.json").write_text('{"tests/test_a.py": 1.0, "tests/test_gone.py": 2.0}')
+    (folder / "desktop.json").write_text(
+        '{"version": 1, "files": {"tests/a.test.ts": 5, "tests/gone.test.ts": 7}}'
+    )
+
+    shard_times.chosen(folder, "test-times-12")
+    shard_times.use(folder)
+
+    assert json.loads((repo / "tests" / "durations.json").read_text()) == {"tests/test_a.py": 1.0}
+    assert json.loads((repo / "desktop" / "tests" / "bun-durations.json").read_text()) == {
+        "version": 1,
+        "files": {"tests/a.test.ts": 5},
+    }

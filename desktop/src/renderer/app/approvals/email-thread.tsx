@@ -1,9 +1,4 @@
-// The email a reply card answers, and the thread it's in, read right in the card: who wrote, when
-// and their opening words; the thread oldest first, each message one line until opened, the one
-// the reply answers open; and each message whole as its sender made it (`approval.original`). A
-// message runs sealed with nothing of it running, its pictures from the web blank until the rep
-// asks (loading one can tell the sender it was opened), its links opening in the rep's browser,
-// and the earlier mail it quotes folded away until asked.
+// The email a reply card answers, and its thread, read right in the card, each message run sealed.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { EmailReplyingTo, ThreadMessage } from "../../../contract/generated";
@@ -11,18 +6,16 @@ import { type EngineClient, reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
 import { cn } from "../../lib/utils";
 import { whenOf } from "../../lib/time";
+import { useMinute } from "../../lib/use-now";
 
-/** Who sent the email a reply answers, when, and its opening words; under them, that email whole,
- * or the whole thread when there's more to it. A follow-up on the user's own email (a nudge on a
- * quote nobody answered) says so, never that it replies to their own address. */
 export function ReplyingTo({ cardId, answered }: { cardId: string; answered: EmailReplyingTo }) {
   const [open, setOpen] = useState(false);
   const many = (answered.messages ?? 1) > 1;
   const whose = answered.mine ? "your" : "their";
+  const now = useMinute();
   const engine = useEngine();
   const queries = useQueryClient();
-  // Read as the pointer or the keyboard comes to Show, so it opens at once: never kept on this
-  // computer, as no email is (docs/adr/2026-10-24-the-desktop-keeps-a-page-copy.md).
+  // Read ahead, never kept on this computer (docs/adr/2026-10-24-the-desktop-keeps-a-page-copy.md).
   const readAhead = () => {
     if (many) void queries.prefetchQuery(threadQuery(engine, cardId));
     else void queries.prefetchQuery(originalQuery(engine, cardId, null, false, false));
@@ -44,7 +37,7 @@ export function ReplyingTo({ cardId, answered }: { cardId: string; answered: Ema
         {answered.date && (
           <>
             {" "}
-            <span>· {whenSent(answered.date)}</span>
+            <span>· {whenSent(answered.date, now)}</span>
           </>
         )}
       </p>
@@ -79,8 +72,6 @@ const threadQuery = (engine: EngineClient, cardId: string) => ({
   retry: false,
 });
 
-/** A message of the thread whole, as Atlas reads it; the address main serves it at is read apart,
- * each time it shows. */
 const originalQuery = (
   engine: EngineClient,
   cardId: string,
@@ -100,7 +91,6 @@ const originalQuery = (
   retry: false,
 });
 
-/** The thread oldest first: each message a line, the newest one the rep didn't send open. */
 function Thread({ cardId }: { cardId: string }) {
   const engine = useEngine();
   const read = useQuery(threadQuery(engine, cardId));
@@ -133,7 +123,6 @@ function Thread({ cardId }: { cardId: string }) {
   );
 }
 
-/** One message of the thread: a line with who and when and its opening words, or whole. */
 function InThread({
   cardId,
   message,
@@ -144,6 +133,7 @@ function InThread({
   opensAtFirst: boolean;
 }) {
   const [open, setOpen] = useState(opensAtFirst);
+  const now = useMinute();
   const who = message.draft ? "Your unsent draft" : message.mine ? "You" : nameOf(message.sender);
   return (
     <div
@@ -155,13 +145,13 @@ function InThread({
       <button
         type="button"
         aria-expanded={open}
-        aria-label={`${who}, ${whenSent(message.date)}`}
+        aria-label={`${who}, ${whenSent(message.date, now)}`}
         onClick={() => setOpen(!open)}
         className="flex min-w-0 items-baseline gap-2 text-left focus-visible:outline-none"
       >
         <b className="flex-none font-medium text-ink-2">{who}</b>
         <span className="min-w-0 flex-1 truncate text-ink-3">{open ? "" : message.preview}</span>
-        <span className="flex-none text-ink-3">{whenSent(message.date)}</span>
+        <span className="flex-none text-ink-3">{whenSent(message.date, now)}</span>
       </button>
       {open && (
         <WholeEmail
@@ -175,8 +165,6 @@ function InThread({
   );
 }
 
-/** One message whole: run sealed in a frame as tall as its words, which the user can drag taller;
- * `whose` names it while it opens, or when it can't. */
 function WholeEmail({
   cardId,
   messageId,
@@ -198,8 +186,6 @@ function WholeEmail({
     queryFn: () => window.atlas.pages.serve(page ?? ""),
     enabled: page !== undefined,
     staleTime: Infinity,
-    // Main keeps only its newest pages, so an address isn't kept past this view: shown again,
-    // the email asks for a fresh one rather than one main may have let go ("Not found").
     gcTime: 0,
     retry: false,
   });
@@ -226,7 +212,7 @@ function WholeEmail({
         <iframe
           title={title}
           src={shown.url}
-          // Nothing in it runs; a link it opens goes to the rep's browser.
+          // Nothing in it runs; a link it opens goes to the user's browser.
           sandbox="allow-popups"
           className="block h-full w-full"
         />
@@ -258,7 +244,6 @@ function TextButton({
 }: {
   expanded?: boolean;
   onClick: () => void;
-  /** The pointer or the keyboard came to it: read what it opens ahead. */
   onAhead?: () => void;
   children: React.ReactNode;
 }) {
@@ -271,8 +256,7 @@ function TextButton({
       onFocus={onAhead}
       className={cn(
         "self-start rounded-[4px] text-ink underline decoration-hair underline-offset-[3px] hover:decoration-ink",
-        // A quiet keyboard mark: focus comes back to the button when the window is brought
-        // forward, which would otherwise frame it in black.
+        // Focus returns to the button when the window comes forward; an outline would frame it.
         "focus-visible:bg-paper-3 focus-visible:outline-none",
       )}
     >
@@ -281,17 +265,14 @@ function TextButton({
   );
 }
 
-/** A frame about as tall as the message's lines of words, within reason. */
 const heightOf = (lines: number): number => Math.min(520, Math.max(120, 36 + lines * 22));
 
-/** "Priya Shah <priya@acme.com>" as "Priya Shah"; an address alone as itself. */
 function nameOf(sender: string): string {
   const named = /^\s*"?([^"<]+?)"?\s*</.exec(sender);
   return named?.[1] ?? sender.replace(/[<>]/g, "").trim();
 }
 
-/** A mail service's date ("Mon, 13 Oct 2026 15:02:00 -0700") as the app says times. */
-function whenSent(date: string): string {
+function whenSent(date: string, now: Date): string {
   const at = new Date(date);
-  return Number.isNaN(at.getTime()) ? date : whenOf(at);
+  return Number.isNaN(at.getTime()) ? date : whenOf(at, now);
 }

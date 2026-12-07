@@ -1,7 +1,6 @@
 """Researches under way: one per approved research card, the list and question it covers, the
-rep's balance before it, and its runs in Clay, each with the companies it covers and how far it
-got. A run's Clay id is kept as soon as Clay gives it, so an engine started again carries on
-checking it rather than starting it again."""
+user's balance before it, and its runs in Clay, each with the companies it covers and how far it
+got."""
 
 import json
 import sqlite3
@@ -19,7 +18,6 @@ type JsonObject = dict[str, Any]
 @dataclass(frozen=True)
 class ResearchRun:
     part: int
-    # The companies it covers, as the research's executor wrote them.
     companies: tuple[JsonObject, ...]
     status: RunStatus
     run_id: str | None
@@ -37,7 +35,6 @@ class Research:
     function_id: str
     balance_before: float | None
     started_at: float
-    # Rows it covered dropped before Clay was asked, as people the rep left out.
     left_out: int
     runs: tuple[ResearchRun, ...]
 

@@ -1,7 +1,5 @@
-// A Canvas opens in the side pane in a sealed frame: its newest version's module, served by main
-// on an atlas-page: address (no network, no window.atlas) in the app's theme
-// (.scratch/files-and-documents/issues/16), following each new version while it is open (17); a part pointed at goes on the next message,
-// and a reply button sends its words (18); Download saves a PDF of the newest version (19).
+// A Canvas opens in the side pane in a sealed frame, follows new versions, and sends parts and
+// replies.
 import { focusManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -10,7 +8,7 @@ import { KEEP_MS, MOST_KEPT, SETTLE_MS } from "../../src/renderer/app/files/kept
 import type { ArtifactView, PromptSubmitParams } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, searchTo } from "./open-main-window";
-import { messageBox, openFromRail } from "./open-session";
+import { engineDoes, messageBox, openFromRail, sessionLog } from "./open-session";
 
 const MODULE = 'const canvas_1 = require("atlas/canvas");';
 
@@ -59,7 +57,6 @@ it("opens a Canvas in a sealed frame with no network, drawn from its newest vers
 
 it("follows a Canvas a routine rewrites while it is open", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  // An open window: a hidden one reads nothing again.
   focusManager.setFocused(true);
   try {
     const engine = engineWithACanvas();
@@ -130,8 +127,7 @@ const CANVAS_IN_ACME: ArtifactView = {
   created_at: 1791696600,
 };
 
-/** The Acme chat, whose answer made the Q4 pipeline Canvas, open beside it. */
-async function canvasBesideAcme() {
+async function canvasBesideAcme(prepare: (engine: FakeEngine) => void = () => {}) {
   const engine = engineWithACanvas();
   engine.publishedFiles.set(CANVAS_IN_ACME.id, CANVAS_IN_ACME);
   engine.seed(
@@ -142,12 +138,12 @@ async function canvasBesideAcme() {
     ],
     "Acme",
   );
+  prepare(engine);
   const page = await openMainWindow({ engine });
   await openFromRail("Acme");
   await page.user.click(await screen.findByRole("button", { name: "Open preview" }));
   const pane = await screen.findByRole("complementary", { name: "Preview" });
   const frame = await within(pane).findByTitle("Q4 pipeline");
-  /** The Canvas's frame saying `said` to the window, as the kit's runtime does. */
   const frameSays = (said: object) =>
     act(() => {
       window.dispatchEvent(
@@ -183,7 +179,6 @@ const submitted = (engine: FakeEngine) =>
     request.method === "prompt.submit" ? [request.params as PromptSubmitParams] : [],
   );
 
-// The user, 2026-11-06: above the Canvas it took room the Canvas should have.
 it("beside a chat, Point at a part sits in the pane's top bar, above the Canvas's whole pane", async () => {
   await canvasBesideAcme();
 
@@ -222,6 +217,48 @@ it("puts the part the user points at on their next message", async () => {
     }),
   );
   expect(screen.queryByText(/About this part of the Canvas/)).not.toBeInTheDocument();
+});
+
+it("drops the part pointed at when the open chat is deleted elsewhere", async () => {
+  const { user, engine, frameSays } = await canvasBesideAcme();
+  await user.click(screen.getByRole("button", { name: "Point at a part" }));
+  frameSays({ kind: "selection", at: "14:9", block: "Bars", row: 0, text: "Acme $120,000" });
+  await screen.findByText(/About this part of the Canvas/);
+
+  engine.discard("acme");
+  await engineDoes(() => engine.drop());
+  await engineDoes(() => window.dispatchEvent(new Event("online")));
+  await screen.findByText("Atlas no longer has this session. Send again to start a new one.");
+  expect(screen.queryByText(/About this part of the Canvas/)).not.toBeInTheDocument();
+
+  await user.type(messageBox(), "Anything new?{Enter}");
+  await waitFor(() => expect(submitted(engine)).toHaveLength(1));
+  expect(submitted(engine)[0]?.canvas_selection).toBeUndefined();
+});
+
+it("never puts a part pointed at in one chat on another chat's message", async () => {
+  const { user, engine, frameSays } = await canvasBesideAcme((engine) =>
+    engine.seed(
+      "globex",
+      [
+        ["rep", "And Globex?"],
+        ["atlas", "Globex is quiet."],
+      ],
+      "Globex",
+    ),
+  );
+  await user.click(screen.getByRole("button", { name: "Point at a part" }));
+  frameSays({ kind: "selection", at: "14:9", block: "Bars", row: 0, text: "Acme $120,000" });
+  await screen.findByText(/About this part of the Canvas/);
+
+  await openFromRail("Globex");
+  await within(sessionLog()).findByText("Globex is quiet.");
+  expect(screen.queryByText(/About this part of the Canvas/)).toBeNull();
+  await user.type(messageBox(), "Anything new?{Enter}");
+
+  await waitFor(() => expect(submitted(engine)).toHaveLength(1));
+  expect(submitted(engine)[0]).toMatchObject({ session_id: "globex", text: "Anything new?" });
+  expect(submitted(engine)[0]?.canvas_selection).toBeUndefined();
 });
 
 it("cuts a pick's words to the 300 characters the kit sends", async () => {
@@ -339,8 +376,6 @@ it("stops pointing at a part when a new version replaces the Canvas", async () =
   }
 });
 
-/** The Acme chat with its Canvas cards (the Q4 pipeline's unless `engine` says), the pane still
- * closed. */
 async function acmeWithACanvasCard(engine?: FakeEngine) {
   if (engine === undefined) {
     engine = engineWithACanvas();
@@ -360,12 +395,10 @@ async function acmeWithACanvasCard(engine?: FakeEngine) {
   return { ...page, engine };
 }
 
-// The user, 2026-11-08: the preview took a second to show a Canvas, longest the first time.
 it("draws a chat's Canvas out of sight before Open preview, and the pane shows that drawing", async () => {
   const { user, computer } = await acmeWithACanvasCard();
   await waitFor(() => expect(computer.sealedCanvases).toHaveLength(1));
   const drawn = screen.getByTitle("Q4 pipeline");
-  // Out of sight: nothing reaches it, by pointer, key or screen reader.
   expect(drawn.closest("[inert]")).not.toBeNull();
   expect(screen.queryByRole("complementary", { name: "Preview" })).not.toBeInTheDocument();
 
@@ -391,7 +424,6 @@ it("shows a closed Canvas again from the same drawing", async () => {
 
 it("draws ahead only a chat's newest Canvases", async () => {
   const engine = new FakeEngine();
-  // Listed newest first, as the engine lists a chat's files.
   for (const at of [5, 4, 3, 2, 1]) {
     engine.publishedFiles.set(`canvas-${at}`, {
       ...CANVAS_IN_ACME,
@@ -451,8 +483,9 @@ it("shows a Canvas's outline until its frame has drawn", async () => {
   ).not.toBeInTheDocument();
 });
 
-it("hears nothing from a frame that isn't the Canvas's", async () => {
-  const { engine } = await canvasBesideAcme();
+it("hears nothing from a frame that isn't the Canvas's, even right after a click in the Canvas", async () => {
+  const { engine, clickInFrame } = await canvasBesideAcme();
+  await clickInFrame();
 
   act(() => {
     window.dispatchEvent(
@@ -489,7 +522,6 @@ it("downloads a Canvas as a PDF of the version it shows now, through window.atla
     ]),
   );
 
-  // Rewritten since: the next PDF is of the newest version.
   const rewritten = 'const canvas_1 = require("atlas/canvas"); // with last quarter';
   engine.canvasFiles.set("canvas-v1", "c1");
   engine.canvases = engine.canvases.map((canvas) => ({

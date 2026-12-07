@@ -1,7 +1,6 @@
-// Operations' board (FIX-SPEC-AREAS 6; RULINGS-AREAS S-9): vendors and time; today's meetings are
-// the page's right column. What is still open (a table of Atlas's open items, `OpenTable`), the
-// vendors as faces, what was made, and the reads Operations' skills wrote with today's meeting
-// briefs.
+// Operations' board: vendors and time; today's meetings are the page's right column. What is still
+// open (a table of Atlas's open items, `OpenTable`), the vendors as faces, what was made, and the
+// reads Operations' skills wrote with today's meeting briefs.
 import { useState } from "react";
 import { useRestOfOpenItems } from "../../../api/open-items";
 import { useNavigator } from "../../../store/nav";
@@ -57,7 +56,14 @@ export function OperationsBoard({ reads, shelves, arrived }: BoardProps) {
         keyOf={(entry) => entry.path}
         all={() => navigator.go("rolodex", { tab: "vendors" })}
       >
-        {(entry) => <PersonTile entry={entry} now={now} onOpen={() => openPage(entry.path)} />}
+        {(entry) => (
+          <PersonTile
+            entry={entry}
+            now={now}
+            zone={reads.zone}
+            onOpen={() => openPage(entry.path)}
+          />
+        )}
       </Shelf>
       <MadeShelf made={shelves.made} now={now} documents={reads.documents} />
       <ReadsShelf reads={shelves.reads} now={now} arrived={arrived} />

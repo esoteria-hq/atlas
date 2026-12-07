@@ -1,4 +1,4 @@
-"""Rep edits preserve temporary endings and paused same-goal cancellation through public saves."""
+"""User edits preserve temporary endings and paused same-goal cancellation through public saves."""
 
 from datetime import timedelta
 

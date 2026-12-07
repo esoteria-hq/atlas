@@ -1,10 +1,8 @@
 """The Trail's records kept in the store, each source read whole and worded for What Atlas did:
-routine runs, briefs and published files. A chat reply is no record: the month's answers are
-cards (`month_worth.ANSWERED`). Decided cards are `trail_cards`'s; the
-Rolodex's readings and the pages they updated `trail_rolodex`'s; memory changes are the memory
-log's.
-The LLM wiki's log is never read here, since the app never shows it (ADR
-2026-10-12-the-app-never-shows-the-llm-wiki-skills-or-projects.md). No network and no model."""
+routine runs, briefs and published files.
+
+Never reads the LLM wiki's log:
+docs/adr/2026-10-12-the-app-never-shows-the-llm-wiki-skills-or-projects.md."""
 
 import json
 import sqlite3
@@ -12,14 +10,13 @@ from dataclasses import dataclass
 from email.utils import parseaddr
 from typing import Literal, cast
 
-from atlas.store import published_files, rolodex_pages, round_wake_ups
+from atlas.store import published_files, round_wake_ups
 from atlas.store.briefs import plain
 from atlas.store.lifecycles import TASKS
 from atlas.store.worth import Worth
 from atlas.work_areas import WorkArea
 
 type Kind = Literal["made", "did", "learned"]
-# A record's Undo: the user can press it, or it took.
 type Undo = Literal["offered", "undone"]
 type ByKind = Literal[
     "yes",
@@ -36,9 +33,7 @@ type ByKind = Literal[
     "allowed_once",
 ]
 
-# A Rolodex day names this many people a row each; the rest share one row (`trail_rolodex`).
 PEOPLE_A_DAY = 3
-# The longest an answer's words or a detail runs.
 _ANSWER_CHARS = 4_000
 _LINE_CHARS = 120
 
@@ -58,7 +53,6 @@ _FILE_KINDS: dict[str, str] = {
     "canvas": "Canvas",
     "other": "File",
 }
-# A Doc or Canvas is named by its title, never its file's name (`Plan.doc.md`).
 _TITLED = frozenset({"doc", "canvas"})
 
 
@@ -106,24 +100,14 @@ class Entry:
     by: By | None = None
     worth: Worth | None = None
     answer: bool = False
-    # False for a card that changed only what the user keeps with Atlas (a Rolodex delete): no
-    # figure, researched or the user's, goes with it.
     worth_shown: bool = True
-    # A card that went and changed only what the user keeps with Atlas: done for the user, it
-    # opens its receipt, which names the other pages it changed (`changed`: a delete's ties).
     done: bool = False
     changed: tuple[str, ...] = ()
     sent: Sent | None = None
     run: Run | None = None
-    # A card Atlas carried out with nobody deciding it, which went: one of Home's Results.
     went_without_card: bool = False
-    # The yes word a decided card's yes said, where the store knows it (an invite's Accept).
     yes: str | None = None
-    # How many things the one record stands for: a Rolodex row for the rest of a day's pages
-    # covers each of them.
     covers: int = 1
-    # The task whose work it was, where the store knows it; a Wake-up's end reads its Results by
-    # it (`wake_up_ends`).
     task_id: str | None = None
     # The session it was done or made in, where the store knows it: its work area is that chat's,
     # unless it has its own (`area`).
@@ -151,7 +135,6 @@ def line(text: str, most: int = _LINE_CHARS) -> str:
 
 
 def routine_tasks(database: sqlite3.Connection) -> dict[str, tuple[str, str]]:
-    """Every task a routine ran, delegated ones too, by task id: (the routine's id, its name)."""
     rows = database.execute(
         "WITH RECURSIVE tree(task_id, routine_id) AS ("
         " SELECT task_id, routine_id FROM routine_runs WHERE task_id IS NOT NULL"
@@ -163,8 +146,6 @@ def routine_tasks(database: sqlite3.Connection) -> dict[str, tuple[str, str]]:
 
 
 def atlas_tasks(database: sqlite3.Connection) -> set[str]:
-    """Every task of work Atlas started itself (`execution_cards.atlas_initiated`: an event, a
-    connection review, an Open item's check or a round), delegated ones too."""
     rows = database.execute(
         "WITH RECURSIVE tree(task_id) AS ("
         " SELECT task_id FROM execution_cards WHERE origin_kind IN ('event', 'connection', 'check',"
@@ -176,75 +157,36 @@ def atlas_tasks(database: sqlite3.Connection) -> set[str]:
     return {str(task) for (task,) in rows}
 
 
-@dataclass(frozen=True)
-class Place:
-    """Where a session's work was asked, in words ("On Priya Shah's page"), and the page its row
-    opens."""
-
-    words: str
-    link: Link | None
-
-
-def places(database: sqlite3.Connection) -> dict[str, Place]:
-    """The hidden sessions a page's ask box keeps, by session id: a meeting's (its page), a
-    person's page and a brief's (`page_asks`)."""
-    found: dict[str, Place] = {}
-    for meeting_id, session_id, snapshot in database.execute(
-        "SELECT id, chat_session_id, snapshot FROM meetings WHERE chat_session_id IS NOT NULL"
+def links(database: sqlite3.Connection) -> dict[str, Link | None]:
+    """Where each hidden session a page's ask box keeps opens, by session id."""
+    found: dict[str, Link | None] = {}
+    for meeting_id, session_id in database.execute(
+        "SELECT id, chat_session_id FROM meetings WHERE chat_session_id IS NOT NULL"
     ):
-        title = str(json.loads(snapshot).get("title") or "").strip()
-        found[session_id] = Place(_on_meeting(title), Link("meeting", meeting_id))
+        found[session_id] = Link("meeting", meeting_id)
     for kind, page_id, session_id in database.execute(
         "SELECT kind, page_id, session_id FROM page_asks"
     ):
         if kind == "rolodex":
-            found[session_id] = Place(_on_rolodex_page(page_id), None)
+            found[session_id] = None
         elif kind == "person":
-            # An ask on the old person screen, by a Rolodex id no page keeps.
-            found[session_id] = Place("On their page", Link("person", page_id))
+            found[session_id] = Link("person", page_id)
         else:
-            found[session_id] = Place(_on_brief(database, page_id), Link("document", page_id))
+            found[session_id] = Link("document", page_id)
     return found
 
 
-def place_of_session(places: dict[str, Place], source: str | None, session_id: str) -> Place:
-    """Where a session's work opens: a page's ask on its page, a chat as itself; Compose and
-    Atlas's own sessions are opened nowhere."""
-    if session_id in places:
-        return places[session_id]
-    return Place("In chat", Link("session", session_id) if source == "chat" else None)
-
-
-def _on_meeting(title: str) -> str:
-    if not title:
-        return "On the meeting's page"
-    return f"On the {title}" if title.lower().endswith("meeting") else f"On the {title} meeting"
-
-
-def _on_rolodex_page(path: str) -> str:
-    """ "On Priya Shah's page", by the name the Rolodex's index has for the page."""
-    page = rolodex_pages.indexed(path)
-    return f"On {page.name}'s page" if page else "On their page"
-
-
-def _on_brief(database: sqlite3.Connection, brief_id: str) -> str:
-    row = database.execute("SELECT kind, title FROM briefs WHERE id = ?", (brief_id,)).fetchone()
-    if row is None:
-        return "On a document"
-    kind, title = row
-    about = str(title).partition(": ")[2]
-    if kind == "morning":
-        return "On your morning brief"
-    if about:
-        return f"On the write-up of {about}" if kind == "post" else f"On the brief for {about}"
-    return "On a meeting's brief"
+def link_of_session(
+    links: dict[str, Link | None], source: str | None, session_id: str
+) -> Link | None:
+    """Where a session's work opens; Compose and Atlas's own sessions open nowhere."""
+    if session_id in links:
+        return links[session_id]
+    return Link("session", session_id) if source == "chat" else None
 
 
 def routine_runs(database: sqlite3.Connection) -> list[Entry]:
-    """Each run of the rep's routines that has ended, in its card's words when it made one (its
-    row opens the card); the built-in brief routines' runs are their briefs. A quiet run whose
-    task expired with Atlas's finished work reads as `expired_routine_runs` kept it
-    (`finished_work.outlive`)."""
+    """Each run of the user's routines that has ended, in its card's words when it made one."""
     rows = database.execute(
         "SELECT run.task_id, r.id, r.name, COALESCE(e.title, r.name),"
         " COALESCE(t.status, run.ended), COALESCE(t.updated_at, run.ended_at),"
@@ -277,13 +219,8 @@ def routine_runs(database: sqlite3.Connection) -> list[Entry]:
 
 
 def atlas_results(database: sqlite3.Connection) -> list[Entry]:
-    """Each result Atlas's own work finished with (no routine of the rep's ran it), which stays
-    here after it leaves Home; its row opens the card. Its origin says what started the work
-    (`atlas:check`, an Open item's check; `atlas:event`, a change an app told of; `atlas:round`,
-    the hourly round, whose one-line reason is its `by`'s name; `atlas:tidy_up`, the hourly
-    tidy-up redoing a card, with what changed; …), so What Atlas did can sum it in words. A
-    round's or tidy-up's Wake-up's card keeps the event origin; its observation says which, and
-    its say-so is that run's (`by` kind "round" or "tidy_up"), not Atlas's alone."""
+    """Each result Atlas's own work finished with (no routine of the user's ran it), which stays
+    here after it leaves Home."""
     rows = database.execute(
         "SELECT c.task_id, c.title, c.communication, t.updated_at, c.origin_kind, o.origin_kind,"
         " json_extract(o.context_json, '$.why'), t.session_id"
@@ -314,9 +251,6 @@ def atlas_results(database: sqlite3.Connection) -> list[Entry]:
 
 
 def _started_by(origin_kind: str, why: object, started_by: object) -> tuple[str, By]:
-    """What started Atlas's own work, as its origin and its say-so: the hourly round or the hourly
-    tidy-up (`started_by`, its observation's origin), named with its one-line reason, or the
-    card's own origin with Atlas alone."""
     if started_by in ("round", "tidy_up"):
         kind: ByKind = "tidy_up" if started_by == "tidy_up" else "round"
         return f"atlas:{kind}", By(kind, str(why) if why else None)
@@ -354,10 +288,8 @@ def briefs(database: sqlite3.Connection) -> list[Entry]:
 
 
 def files(database: sqlite3.Connection) -> list[Entry]:
-    """Each finished file Atlas published, with the chat it was made in when that chat has a
-    title: a helper's working file only once its parent handed it over
-    (`published_files.hand_over`), and never a working copy the finished one was made through
-    (`published_files.finished`)."""
+    """Each finished file Atlas published: a helper's working file only once its parent handed it
+    over, never a working copy the finished one was made through."""
     titles = dict(
         database.execute("SELECT id, title FROM sessions WHERE title IS NOT NULL").fetchall()
     )
@@ -386,9 +318,7 @@ def files(database: sqlite3.Connection) -> list[Entry]:
 
 
 def invites(database: sqlite3.Connection) -> list[Entry]:
-    """Each invite the rep sent from Calendar's Find a time (`calendar_creates`), on their say-so:
-    who it went to and the meeting, which its row opens (live 2026-10-20 such an invite left no
-    record)."""
+    """Each invite the user sent from Calendar's Find a time."""
     from atlas.store import calendar_creates
 
     entries: list[Entry] = []
@@ -415,9 +345,7 @@ def invites(database: sqlite3.Connection) -> list[Entry]:
 
 
 def drafts(database: sqlite3.Connection) -> list[Entry]:
-    """Each email draft Atlas saved in the rep's mail when they asked: something it wrote for
-    them, never housekeeping, with who it's for by name and its subject, opening the chat it was
-    asked in."""
+    """Each email draft Atlas saved in the user's mail when they asked, never housekeeping."""
     from atlas.store import saved_drafts
 
     def named(recipients: tuple[str, ...]) -> str:
@@ -442,5 +370,4 @@ def drafts(database: sqlite3.Connection) -> list[Entry]:
 
 
 def _and(words: list[str]) -> str:
-    """ "a, b and c"."""
     return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"

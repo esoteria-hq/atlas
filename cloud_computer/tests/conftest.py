@@ -25,14 +25,10 @@ from cloud_computer.public_address import IPAddress, is_public
 KEY = "cloud-computer-key-for-tests"
 PAGES = Path(__file__).parent / "pages"
 _PAGE_SIGNALS: dict[str, str] = {}
-# Who is asking, as the engine names itself on every request.
 ASKER = {"session_id": "s1", "trigger": "chat"}
 
 
-# Short deadline scenarios use this budget; the service's own default is 25 s.
 GIVE_UP_AFTER = 3.0
-# The service's own budget, for scenarios whose subject isn't how long a step takes: under a
-# short one a busy machine fails them (one Chrome per CPU took over three seconds to navigate).
 PRODUCTION_BUDGET = 25.0
 
 
@@ -45,8 +41,6 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """Keep every n-th test from the i-th on, as the engine's tests are split: dealt one by one,
-    each part gets a share of every file, so slow and fast files spread evenly."""
     shard = str(config.getoption("shard"))
     index, _, count = shard.partition("/")
     if not (index.isdigit() and count.isdigit() and 1 <= int(index) <= int(count)):
@@ -81,7 +75,6 @@ def isolated_service_environment(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv(name, raising=False)
 
 
-# The local test pages listen on a port the system picks.
 ANY_PORT = frozenset(range(1, 65536))
 
 
@@ -92,16 +85,13 @@ def public_or_loopback(address: IPAddress) -> bool:
 def local_proxy(
     route: Route | None = None, *, mac_ports: frozenset[int] = ANY_PORT
 ) -> BrowserProxy:
-    """The browsing proxy, carrying Chrome's loopback test pages too (Chrome sends loopback
-    around a proxy unless told otherwise), on the Mac route too on whatever port they listen on."""
+    """Chrome sends loopback around a proxy unless told otherwise, so this one carries it."""
     return BrowserProxy(
         route or CloudRoute(admits=public_or_loopback), mac_ports=mac_ports, carry_loopback=True
     )
 
 
 class Recorded:
-    """The Cloud route to the local pages, under `name`, noting every site it opens."""
-
     def __init__(self, name: BrowsingRoute = "cloud") -> None:
         self.name: BrowsingRoute = name
         self.opened: list[tuple[str, int]] = []
@@ -121,10 +111,6 @@ def service_on(
     holder_quiet_after: float = 120.0,
     chrome: Path | None = None,
 ) -> TestClient:
-    """The service on `data_dir`, sending the cloud computer's key; Chrome (`chrome`, the
-    installed one unless given one) starts as it opens and browses through `proxy` (the local
-    pages' proxy unless given one), from where `cloud_exit` says the Cloud route comes out
-    (nowhere looked up unless given one)."""
     app = create_app(
         data_dir=data_dir,
         key_hash=hash_of(KEY),
@@ -156,17 +142,13 @@ def data_dir(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def service(data_dir: Path) -> Iterator[TestClient]:
-    """Functional Chrome scenarios; deadline tests select their own short operation budget."""
     with service_on(data_dir, give_up_after=PRODUCTION_BUDGET) as client:
         yield client
 
 
 @pytest.fixture
 def service_with_pages_behind_running(data_dir: Path, tmp_path: Path) -> Iterator[TestClient]:
-    """The service, its Chrome keeping a hidden tab's process at normal priority, for a test that
-    waits on a page behind (a parked one) to change. On a busy Mac a hidden tab's process is
-    dropped to background priority (`ps` pri 4) and gets no CPU at all for 15 s and more (seen
-    2026-11-16 at load 120-400), so such a test would wait on the machine's load, not on Atlas."""
+    """Its Chrome keeps hidden tabs at normal priority: on a busy Mac a hidden tab gets no CPU."""
     wrapper = tmp_path / "chrome-pages-behind-running"
     chrome = shlex.quote(str(find_chrome()))
     wrapper.write_text(f'#!/bin/sh\nexec {chrome} --disable-renderer-backgrounding "$@"\n')
@@ -177,12 +159,10 @@ def service_with_pages_behind_running(data_dir: Path, tmp_path: Path) -> Iterato
 
 @pytest.fixture
 def page_signal() -> str:
-    """An independent test site's change, dispatched only after the test finishes setup."""
     return uuid4().hex
 
 
 def apply_page_change(pages: str, signal: str) -> None:
-    """Ask the external test site to change and await its browser-side acknowledgment."""
     with httpx.Client(base_url=pages, timeout=5) as site:
         assert site.post(f"/page-signals/{signal}").status_code == 204
         deadline = time.monotonic() + 15
@@ -268,7 +248,6 @@ class _QuietHandler(http.server.SimpleHTTPRequestHandler):
         super().do_GET()
 
     def _held_export(self) -> None:
-        """Complete an existing download only after a later independent website action."""
         signal = parse_qs(urlsplit(self.path).query)["signal"][0]
         self.send_response(200)
         self.send_header("Content-Type", "text/csv")
@@ -289,7 +268,6 @@ class _QuietHandler(http.server.SimpleHTTPRequestHandler):
             pass
 
     def _half_page(self) -> None:
-        """The start of a page, the rest held back for a minute: a document still being parsed."""
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         self.end_headers()
@@ -311,7 +289,6 @@ class _QuietHandler(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def _address_stream(self, seen: str) -> None:
-        """The address, then the connection held open (for a minute at most) until it breaks."""
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-store")

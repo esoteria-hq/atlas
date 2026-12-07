@@ -1,10 +1,5 @@
 """The Open items as Atlas reads and edits them: one fixed block per item, its lines and then its
-notes (.scratch/proactivity/spec.md, "OPEN_ITEMS.md and CLOSED_ITEMS.md";
-docs/adr/2026-11-11-open-items-are-records-read-one-at-a-time.md). Atlas reads the list as one
-line per item (`listed`) and one item as its block (`block_of`); OPEN_ITEMS.md and CLOSED_ITEMS.md
-on disk are every block, rendered from the `open_items` table after every store change. Live card,
-Decisions asked, Already told and Work so far are code's lines: rendered from records, never taken
-from a save."""
+notes (docs/adr/2026-11-11-open-items-are-records-read-one-at-a-time.md)."""
 
 import json
 import os
@@ -22,35 +17,20 @@ from atlas.store.lifecycles import OPEN_ITEM_MONITORING
 if TYPE_CHECKING:
     from atlas.store.execution_cards import Card
 
-# An Open item's cards in front of the user, by its id, newest first: as they stand at a clock
-# (`render`), or as stored (`stored`).
 type _Cards = Callable[[str], list[Card]]
 
-# How a block's Whose move reads in the file, and the store's value for it.
 _MOVES = {"user": "user", "them": "them", "atlas": "atlas", "nobody": "none"}
 _MOVE_WORDS = {value: word for word, value in _MOVES.items()}
-# How a closed item's reason reads in CLOSED_ITEMS.md, by its status.
 _CLOSED = {"fulfilled": "done", "not_applicable": "not needed", "dropped": "dropped"}
-# The lines Atlas writes, in order, and the ones code keeps (a closed item's Closed line among
-# them, there when its block is copied to reopen it).
 WRITTEN = ("Done when", "Deadline", "Opened", "People", "Whose move", "Tracking", "Next check")
 KEPT = ("Live card", "Decisions asked", "Already told", "Work so far", "Closed")
-# What the item is about, written by Atlas when it can name it: each source as the file shows it
-# (kind · account · id, or kind · id for one Atlas keeps itself, a Rolodex page above all), or an
-# email thread by its id alone, which the tool resolves from what the run read. Left out, an item
-# keeps the sources it has.
 SOURCES = "Sources"
 SOURCE_PARTS = " · "
-# The account of a source Atlas keeps itself, which has none: a Rolodex page, a file it read. The
-# file shows such a source as kind · id, the way the model writes it (live run
-# 2026-11-17-01-59-13-1892: 11 of 14 chats wrote "rolodex · companies/x.md", were refused, and
-# wrote their item with no sources).
 OWN = "atlas"
-# A new item's heading may end in an empty "(id: )", which is no part of its name.
 _HEADING = re.compile(r"^## (?P<text>.+?)(?: \(id:\s*(?P<id>[0-9a-z-]*)\s*\))?\s*$")
-# The longest heading and Next check reason a block keeps (UpdateOpenItems states both): the rest
-# of what Atlas knows goes in the notes.
 HEADING_CHARS = 120
+# A Next check due at once: the tool that writes the block resolves it to its own clock's now.
+DUE_NOW = "now"
 REASON_CHARS = 300
 _LINE = re.compile(r"^- (?P<name>[A-Za-z ]+?): ?(?P<value>.*)$")
 _ROW = (
@@ -63,30 +43,26 @@ _DAY = "%Y-%m-%d"
 
 @dataclass(frozen=True)
 class Document:
-    """Both files as text."""
-
     open_text: str
     closed_text: str
 
 
 @dataclass(frozen=True)
 class Block:
-    """One block of OPEN_ITEMS.md as Atlas wrote it: its id (None for a new item) and the store
-    values its lines give."""
+    """One block of OPEN_ITEMS.md as Atlas wrote it; `item_id` is None for a new item."""
 
     item_id: str | None
     values: dict[str, Any]
 
 
 def render(database: sqlite3.Connection, *, now: float) -> Document:
-    """Both files from the store, as they read at `now`: a Finding that faded off Home by then
-    is no item's Live card (`execution_cards.live_cards`)."""
+    """Both files as they read at `now`: a Finding that faded off Home by then is no item's Live
+    card."""
     return _document(database, lambda item_id: _live_cards(database, item_id, now))
 
 
 def stored(database: sqlite3.Connection) -> Document:
-    """Both files as stored, with no clock read (`execution_cards.shown_cards`): the copy on disk
-    (`write`)."""
+    """Both files as stored, with no clock read: the copy on disk."""
     return _document(database, lambda item_id: _shown_cards(database, item_id))
 
 
@@ -122,10 +98,7 @@ def block_of(
 def listed(
     database: sqlite3.Connection, *, now: float, marks: Mapping[str, str] | None = None
 ) -> str:
-    """Every open item as one line, most recently updated first: its id, heading, what `marks`
-    says of it (by id: which chat opened it), whose move, deadline, next check and last change,
-    what reading the list costs instead of every block. A Finding that faded off Home by `now` is
-    no item's live card."""
+    """Every open item as one line, most recently updated first."""
     zone = _zone()
     rows = database.execute(
         "SELECT id,text,waiting_on,deadline,check_at,monitoring,updated_at FROM open_items "
@@ -150,8 +123,7 @@ def listed(
 
 
 def closed_listed(database: sqlite3.Connection, most: int = 50) -> str:
-    """The `most` most recently closed items, one line each: id, heading, when and why it
-    closed."""
+    """The `most` most recently closed items, one line each."""
     zone = _zone()
     rows = database.execute(
         "SELECT id,text,status,inactive_reason,updated_at FROM open_items WHERE status!='open' "
@@ -168,9 +140,7 @@ def closed_listed(database: sqlite3.Connection, most: int = 50) -> str:
 
 
 def write(database: sqlite3.Connection) -> Document:
-    """Render both files and replace them on disk, each in one step. The copy on disk is as
-    stored, no clock read: a fade comes with no store change to write it again, so what a run
-    reads is rendered at its own clock (`render`)."""
+    """Replace both files on disk, each in one step, as stored with no clock read."""
     document = stored(database)
     for path, text in (
         (paths.open_items_file(), document.open_text),
@@ -184,10 +154,8 @@ def write(database: sqlite3.Connection) -> Document:
 
 
 def parse(text: str, *, now: float) -> Block:
-    """One block as Atlas wrote it, checked: ValueError naming every problem at once. Its lines
-    run from the heading to the first blank line or line that isn't one of them; everything after
-    is its notes, though a notes line starts like one of the lines. Code's own lines (Live card,
-    Decisions asked, Already told, Work so far, Closed) are passed over, whatever they say."""
+    """One block as Atlas wrote it, checked: ValueError naming every problem at once. Code's own
+    lines (`KEPT`) are passed over, whatever they say."""
     lines = text.strip().splitlines()
     heading = _HEADING.match(lines[0].rstrip()) if lines else None
     if heading is None:
@@ -243,9 +211,6 @@ def _values(fields: dict[str, str], values: dict[str, Any], now: float) -> list[
     return problems + _after_the_deadline(values, now)
 
 
-# A check after a deadline the user still has to meet lets it pass with nobody told (live run
-# 2026-11-17-01-59-13-1892, Tartu: the hold ended at 03:15, and the check moved to 03:20).
-# Someone else's reply due by then, or a deadline already past, may be looked at after it.
 AFTER_THE_DEADLINE = (
     "Next check is after the Deadline, and the move is the user's: set it inside the last hour "
     "before the Deadline, so they hear of it in time."
@@ -260,8 +225,6 @@ def _after_the_deadline(values: dict[str, Any], now: float) -> list[str]:
 
 
 def _sources(text: str, values: dict[str, Any]) -> list[str]:
-    """The Sources line: each source as the file shows it (`source_refs`), or an email thread's id
-    alone (`source_ids`, for the tool to resolve)."""
     refs: list[dict[str, str]] = []
     ids: list[str] = []
     if text.strip().lower() != "none":
@@ -289,9 +252,8 @@ SOURCE_FORMS = (
 
 
 def source_ref(entry: str) -> dict[str, str] | None:
-    """One source as the file shows it, as the item keeps it: kind · account · id, or kind · id
-    for one Atlas keeps itself (`OWN`). A Rolodex page is its path whatever account it was written
-    with ("rolodex · companies · acme.md" is companies/acme.md). None for anything else."""
+    """One source as the file shows it, as the item keeps it; a Rolodex page is its path whatever
+    account it names. None for anything else."""
     parts = [part.strip() for part in entry.split(SOURCE_PARTS.strip())]
     if len(parts) not in (2, 3) or not all(parts):
         return None
@@ -341,9 +303,7 @@ def _next_check(text: str, values: dict[str, Any], zone: tzinfo, now: float) -> 
         return [
             f"Next check is a time ({_WHEN}) or now, with its reason in brackets, or none (why)."
         ]
-    # Now, or a time already passed, is due at the write itself ("now", which the store turns
-    # into its own clock), never a moment the write's check may find just passed.
-    values["check_at"] = moment if moment is not None and moment > now else "now"
+    values["check_at"] = moment if moment is not None and moment > now else DUE_NOW
     return []
 
 
@@ -387,7 +347,6 @@ def _block(
         f"- Opened: {_day(created_at, zone)}",
         f"- People: {people}",
         f"- Whose move: {_MOVE_WORDS.get(waiting_on, waiting_on)}",
-        # A closed item is tracked and checked no more: its Closed line says where it stands.
         *([] if closed else [f"- Tracking: {tracking}", f"- Next check: {check}"]),
         *([f"- {SOURCES}: {sources}"] if (sources := _sources_line(sources_json)) else []),
         *(f"- {name}: {value}" for name, value in _kept(database, item_id, zone, cards, reader)),
@@ -415,7 +374,6 @@ def merged_into(status: str, inactive_reason: str) -> str | None:
 
 
 def _sources_line(sources_json: str | None) -> str:
-    """The item's sources as the file shows them (`shown_source`), separated by ;."""
     refs: list[dict[str, str]] = json.loads(sources_json or "[]")
     return "; ".join(shown_source(ref) for ref in refs)
 
@@ -452,8 +410,6 @@ def _shown_cards(database: sqlite3.Connection, item_id: str) -> list["Card"]:
 
 
 def _live_card(database: sqlite3.Connection, task_id: str, zone: tzinfo) -> str:
-    """The live card by its whole id, the one withdraw_card and joining news take, as every tool
-    result names it (the model always gets whole ids)."""
     from atlas.store import card_expiry
 
     expiry = card_expiry.of(database, task_id)

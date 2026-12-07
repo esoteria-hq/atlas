@@ -1,8 +1,4 @@
-"""An Open item points to the runs that worked on it
-(.scratch/acts-ahead/issues/03-an-item-points-to-the-work-done-on-it.md): a later Wake-up's read
-of the item names the earlier one on Work so far, a quiet one too, by the session ReadTranscript
-opens, and not itself; once both ended the block lists them with how each ended; and a run whose
-session expired is no longer listed."""
+"""An Open item points to the runs that worked on it."""
 
 import sqlite3
 import time

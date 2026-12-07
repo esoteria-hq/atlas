@@ -1,5 +1,4 @@
-// Files on Home's ask box: the chat composer's + key, paste and drop, its chips, and Start carrying
-// them into the new chat ahead of the words, as the composer does for a new chat.
+// Files on Home's ask box.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { noExtras } from "./fake-chat-extras";
@@ -95,7 +94,7 @@ describe("files on Home's ask box", () => {
     expect(engine.calls).not.toContain("prompt.submit");
   });
 
-  it("never send their words into a chat opened while they upload", async () => {
+  it("never send their words into a chat opened while they upload, and leave the box once gone", async () => {
     const engine = new FakeEngine();
     engine.seed("globex", [["atlas", "Globex is quiet."]], "Globex");
     const { user } = await openMainWindow({ engine });
@@ -116,6 +115,9 @@ describe("files on Home's ask box", () => {
     await engineDoes(release);
 
     expect(engine.requests.filter((r) => r.method === "prompt.submit")).toEqual([]);
+    await user.click(railButton("Home"));
+    expect(await screen.findByRole("textbox", { name: "Ask Atlas" })).toHaveValue("Summarise it");
+    expect(screen.queryByText("Big deck.pdf")).toBeNull();
   });
 
   it("show no + key where this Atlas takes no files", async () => {

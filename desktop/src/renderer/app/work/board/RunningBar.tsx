@@ -1,9 +1,8 @@
-// A chat under way (FIX-SPEC-AREAS 4.2, A-R17 as amended; the Work redesign): a chat of this area,
-// in its place at once while Atlas works on it, with no light. `Atlas is on it`, the chat's name
-// (or its first message as the chat list shortens it), a thin plum bar and the step the engine
-// names. The bar fills by the done-of-total when the engine sends one; else it breathes, its length
-// unknown. It opens its chat. A chat is drawn only while its work goes on (`jobWorks`); when the
-// work ends it is gone.
+// A chat under way: a chat of this area, in its place at once while Atlas works on it, with no
+// light. `Atlas is on it`, the chat's name (or its first message as the chat list shortens it), a
+// thin plum bar and the step the engine names. The bar fills by the done-of-total when the engine
+// sends one; else it breathes, its length unknown. It opens its chat. A chat is drawn only while
+// its work goes on (`jobWorks`); when the work ends it is gone.
 import { useQueries } from "@tanstack/react-query";
 import type { TaskListResult } from "../../../../contract/generated";
 import { useEngine } from "../../../api/engine-context";
@@ -51,9 +50,8 @@ export function useWorking(chats: readonly string[]): {
 const count = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : null;
 
-/** A task's done-of-total and current step, read defensively (A-R34): the engine does not send
- * them yet (V66, V29); a field it sends with another shape is left out. Null when it says
- * nothing. */
+/** A task's done-of-total and current step, read defensively: the task contract carries no
+ * `progress`, and a field sent with another shape is left out. Null when it says nothing. */
 export function progressOf(task: object): RunProgress | null {
   const shape: unknown = Reflect.get(task, "progress");
   const said = typeof shape === "object" && shape !== null ? shape : {};
@@ -76,7 +74,7 @@ export function RunningBar({
   onOpen,
 }: {
   title: string;
-  /** How far it has got, when the engine says (A-R34). */
+  /** How far it has got, when the engine says. */
   progress?: RunProgress | null;
   /** Inside a card (the Work page's), on chalk; else a card of its own. */
   inset?: boolean;

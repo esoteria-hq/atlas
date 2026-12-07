@@ -1,8 +1,7 @@
-"""What else the user says to forget stays forgotten, by the mark a forgotten person leaves: a
-company page comes back by no write, by a domain or a name, and a forgotten line comes back in no
-file (a page, a source note, a log heading) and no Touches line, until the user's own word asks
-for it (docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md)."""
+"""What else the user says to forget stays forgotten, by the mark a forgotten person leaves
+(docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md)."""
 
+import datetime
 import logging
 import sqlite3
 
@@ -16,6 +15,8 @@ from atlas.store.rolodex_envelopes import Item
 from atlas.store.rolodex_history import history
 from atlas.store.rolodex_pages import Change, Refused, read, write
 from atlas.store.rolodex_people import leave_out, left_out_of
+
+TODAY = datetime.date(2026, 10, 23)
 
 ACME = """---
 kind: company
@@ -67,7 +68,6 @@ def test_a_forgotten_company_gets_no_page_again_by_a_domain_or_a_name(
     _refused("companies/acme.md", ACME.replace("name: Acme Robotics", "name: AR Inc"))
     _refused("companies/acme-r.md", ACME.replace(_DOMAINS, ""))
     assert read("companies/acme-robotics.md") is None
-    # A forgotten company forgets no person, and no one named like it.
     write([Change("people/priya-shah.md", PRIYA)], by="atlas", why="reading")
     named = PRIYA.replace("Priya Shah", "Acme Robotics").replace("priya@", "ar@")
     write([Change("people/acme-robotics.md", named)], by="atlas", why="reading")
@@ -98,7 +98,6 @@ def test_a_forgotten_line_comes_back_in_no_file(database: sqlite3.Connection) ->
     _refused("raw/2026/10/gm-1.md", "Priya: she is moving to lisbon.\n", "“moving to Lisbon”")
     with pytest.raises(Refused, match="The user said to forget"):
         rolodex_log.add("not kept", "lisbon@x.com: moving to Lisbon", at="2026-10-26 09:00")
-    # Words that only look like it are kept.
     write(
         [Change(page.path, PRIYA + "\n- Moving to Lisbonne's office.\n", page.version)],
         by="atlas",
@@ -155,17 +154,29 @@ def test_an_opt_out_is_never_blocked_by_what_the_user_said_to_forget(
     forgotten.mark(database, [forgotten.of_words(LISBON), tom], now=3_000.0)
     why = "Replied: I'm moving to Lisbon, please stop writing."
 
-    # Someone new, named by the line or by a forgotten person's name, and someone with a page.
-    leave_out("ana@x.com", by="them", why=why, source="campaign", name="Ana (moving to Lisbon)")
-    leave_out("tom@new.com", by="them", why="Unsubscribed.", source="campaign", name="Tom Reed")
-    leave_out("priya@northwind.com", by="them", why=why, source="campaign")
+    leave_out(
+        "ana@x.com",
+        by="them",
+        why=why,
+        source="campaign",
+        name="Ana (moving to Lisbon)",
+        today=TODAY,
+    )
+    leave_out(
+        "tom@new.com",
+        by="them",
+        why="Unsubscribed.",
+        source="campaign",
+        name="Tom Reed",
+        today=TODAY,
+    )
+    leave_out("priya@northwind.com", by="them", why=why, source="campaign", today=TODAY)
 
     left = left_out_of(["ana@x.com", "tom@new.com", "priya@northwind.com"])
     assert sorted(left) == ["ana@x.com", "priya@northwind.com", "tom@new.com"]
     tom_page = read("people/tom-new-com.md")
     assert tom_page is not None
     assert "Tom Reed" not in tom_page.text
-    # The opt-out lifted nothing: the line still stays out of the rest of a page.
     page = read("people/priya-shah.md")
     assert page is not None
     with pytest.raises(Refused, match="The user said to forget"):
@@ -214,5 +225,4 @@ def test_touches_leave_out_a_thread_a_forgotten_line_names(
     assert page is not None
     assert "Pricing" in page.text
     assert "Lisbon" not in page.text
-    # History says the change in the user's words, never the section's name.
     assert history("people/priya-shah.md")[0].why == "Listed the latest emails and meetings"

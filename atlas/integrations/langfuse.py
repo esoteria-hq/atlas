@@ -26,26 +26,8 @@ _REFUSED_ON = frozenset({400, 422})
 # Langfuse deletes at most this many traces per request.
 _DELETE_AT_MOST = 1000
 
-# Whether Langfuse may have taken a request that failed. Langfuse files a span sent twice as two,
-# so an export it may have taken is never sent again; where it can't be told, it may have.
-#
-#   certainly not taken                          | may have been taken
-#   ---------------------------------------------+----------------------------------------------
-#   ConnectError, ConnectTimeout: no connection  | ReadTimeout, ReadError: sent, answer lost
-#   PoolTimeout: never left the client's pool    | WriteTimeout, WriteError: cut off while
-#   ProxyError: the proxy never connected on     |   sending, some or all of it out
-#   UnsupportedProtocol: the address can't be    | CloseError: out, then the connection broke
-#     sent to                                    | RemoteProtocolError: the answer was broken
-#   4xx: Langfuse (or what is in front of it)    | LocalProtocolError: the client broke off mid-
-#     answered that it didn't take it (a 429     |   request, maybe after its headers went
-#     and a 408 too)                             | 500, 502, 504: failed or cut off after it may
-#   503: unavailable, not taking anything        |   have queued it
-#   301, 302, 307, 308: the address moved; what  | 303 and any other 3xx: may answer after it
-#     answered never handled it                  |   handled it
-#   2xx not JSON: something else answers at the  | any other 5xx, any other httpx error
-#     address (Langfuse always answers JSON), so |
-#     the copies wait for the address to be put  |
-#     right rather than be given up on           |
+# Whether Langfuse may have taken a request that failed: it files a span sent twice as two, so an
+# export it may have taken (a lost answer, a 5xx, a broken write) is never sent again.
 _NOT_TAKEN_ERRORS: tuple[type[httpx.HTTPError], ...] = (
     httpx.ConnectError,
     httpx.ConnectTimeout,
@@ -141,7 +123,7 @@ class Langfuse:
     async def observations(self, trace_id: str) -> list[Json]:
         """A trace's observations as Langfuse filed them (v2: user, session, environment, release,
         token buckets), started within the last day."""
-        now = time.time()  # noqa: TID251 - written before the clock rule
+        now = time.time()  # noqa: TID251 - an outside server's time, read against real time
         answer = await self._request(
             "GET",
             "/api/public/v2/observations",
@@ -235,7 +217,6 @@ class Langfuse:
 
 
 def _dataset_path(name: str) -> str:
-    """A dataset's path: its name one segment, whatever characters it holds."""
     return f"/api/public/v2/datasets/{quote(name, safe='')}"
 
 

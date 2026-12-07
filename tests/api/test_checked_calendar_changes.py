@@ -1,11 +1,6 @@
 """An approved calendar update, cancel or answer whose answer was lost is checked by reading the
 meeting back and comparing it with both what the card asked and the meeting as it stood before
-the card's first try: as asked, the card shows done; still as it stood once the change could no
-longer land, it shows not done with Try again; changed any other way (someone else changed it,
-or it is gone after an update), or when the calendar can't say, the user is asked, and a Try
-again never overwrites someone else's change (`atlas/approvals/checked_sends.py`). Each change
-tells the meeting's guests: held by Auto Review, it waits on its card; allowed, it goes at once
-and is checked the same way, the step reading done once Atlas found it."""
+the card's first try."""
 
 import json
 import time
@@ -57,8 +52,6 @@ def utc(day: int, hour: int, minute: int = 0) -> datetime:
 
 
 def _proposed(rpc: Rpc, fake_openai: FakeOpenAI, arguments: Json) -> tuple[str, Json]:
-    """A calendar card the model proposed, which Auto Review held for the user (as it would one
-    nobody asked for): its session and the card."""
     hold_what_reaches_people(fake_openai)
     fake_openai.reply(ToolCall("EditCalendarEvent", arguments, call_id="call-1"))
     fake_openai.reply("Ready for your yes.")
@@ -81,8 +74,6 @@ def _wait_for(done: Callable[[], bool]) -> None:
 
 
 def _google(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, **changes: Any) -> None:
-    """The user's Google calendar holding the Acme call, which they organize unless `changes`
-    say otherwise."""
     config.save_rep_timezone("America/New_York")
     connect_google(rpc, browser, fake_google, GMAIL)
     event = Event(
@@ -128,7 +119,6 @@ def test_a_google_move_whose_answer_was_lost_reads_back_moved_and_shows_done(
     assert (settled["status"], settled["result_id"]) == ("sent", "e1")
     assert _stored(card).outcome == {"said": CHANGE_FOUND}
     assert [c.method for c in fake_google.calendar(GMAIL).changes] == ["PATCH"]
-    # The turn that drafted it, and the one Send woke (`api/chat_wakes.py`): neither asks.
     tasks = rpc.call("task.list", {"session_id": session})["tasks"]
     assert all(task["wait_reason"] != "reconciliation" for task in tasks)
 
@@ -289,7 +279,6 @@ def test_a_move_someone_else_changed_meanwhile_asks_the_user(
 
     decide(rpc, card, "approve")
     _wait_for(lambda: _stored(card).status == "unknown")
-    # Neither the card's time nor the one it had: Atlas can't tell who moved it.
     fake_google.calendar(GMAIL).move("e1", utc(12, 20), utc(12, 20, 30))
     clock.now += timedelta(minutes=3)
 
@@ -335,7 +324,6 @@ def test_try_again_never_overwrites_a_change_someone_else_made_since(
     clock.now += timedelta(minutes=3)
     assert updates_until_settled(rpc)[-1]["status"] == "failed"
     fake_google.drop_event_changes = False
-    # Someone moves the meeting before the user tries again.
     fake_google.calendar(GMAIL).move("e1", utc(12, 20), utc(12, 20, 30))
     clock.now += timedelta(minutes=3)
 
@@ -386,7 +374,6 @@ def test_an_outlook_decline_that_took_the_meeting_off_the_calendar_shows_done(
 
     decide(rpc, card, "approve")
     _wait_for(lambda: _stored(card).status == "unknown")
-    # Outlook usually takes a declined meeting off the calendar.
     outlook = fake_microsoft.calendar(OUTLOOK)
     outlook.events = [event for event in outlook.events if event.event_id != "e1"]
     clock.now += timedelta(minutes=3)
@@ -396,7 +383,6 @@ def test_an_outlook_decline_that_took_the_meeting_off_the_calendar_shows_done(
 
 
 def _gone_at_once(rpc: Rpc, fake_openai: FakeOpenAI, arguments: Json) -> tuple[str, Card]:
-    """A calendar change Auto Review allowed, carried out at once: its session and its card."""
     fake_openai.reply(ToolCall("EditCalendarEvent", arguments, call_id="call-1"))
     fake_openai.reply("Done.")
     session = rpc.call("session.create")["session_id"]
@@ -416,7 +402,6 @@ def test_a_move_gone_at_once_whose_answer_was_lost_reads_back_moved(
     assert (card.status, card.outcome) == ("sent", {"said": CHANGE_FOUND})
     assert [c.method for c in fake_google.calendar(GMAIL).changes] == ["PATCH"]
     assert tool_output(fake_openai)["status"] == "sent"
-    # The turn that drafted it, and the one Send woke (`api/chat_wakes.py`): neither asks.
     tasks = rpc.call("task.list", {"session_id": session})["tasks"]
     assert all(task["wait_reason"] != "reconciliation" for task in tasks)
 

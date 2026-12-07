@@ -132,7 +132,7 @@ def create_app(
     link_name, profile = profile or config.link_name(), profile or config.profile_name()
     providers = providers or providers_from_config()
     cloud_computer = cloud_computer or cloud_computer_from_config()
-    paid = (_web(web, connection), blitz or blitz_from_config())
+    paid = (_web(web, connection, clock), blitz or blitz_from_config())
     sessions = _live_sessions(connection, clock, event_buffers)
     devices = Devices(connection, clock)
     loops = BackgroundLoops()
@@ -142,14 +142,12 @@ def create_app(
     using = Using(connection, providers, clock, cloud_computer=cloud_computer)
 
     async def routine_control(tool: str, args: JsonObject, context: ToolContext) -> str:
-        # A routine change the user allowed on its card runs through the same controls as a run's.
         return await routine_controls.invoke(agent, accounts, tool, args, context)
 
     def wake(cards: list[Card]) -> None:
-        # A chat card's settled outcome, or a card group press's, carries its chat on.
         chat_wakes.wake(agent, connection, cards, now=clock().timestamp())
 
-    clients, language_model, transport = _model(openai, language_model, profile, connection)
+    clients, language_model, transport = _model(openai, language_model, profile, connection, clock)
     desk = _desk(using, sessions, devices, followers, routine_control, wake, one_offs, transport)
     agent = _agent(
         using,
@@ -219,7 +217,6 @@ def _side_work(
     run_briefs: bool,
     one_offs: OneOffTasks,
 ) -> tuple[SideModel, WriteUpReader | None]:
-    """The side model and the meetings' write-ups it reads (with `run_briefs`)."""
     side = SideModel(transport, language_model.effort.rolodex)
     write_ups = WriteUpReader(using.database, side, using.clock, one_offs) if run_briefs else None
     return side, write_ups
@@ -228,8 +225,6 @@ def _side_work(
 def _live_sessions(
     connection: sqlite3.Connection, clock: Clock, event_buffers: EventBuffers | None
 ) -> LiveSessions:
-    """The sessions' live clients, numbering their events, knowing each card they were shown and
-    hearing each saved login row change."""
     sessions = LiveSessions(
         event_buffers,
         numbers=StoredEventNumbers(connection),
@@ -255,8 +250,6 @@ def _sign_ins(
     sessions: LiveSessions,
     one_offs: OneOffTasks,
 ) -> SignIns:
-    """Sign-ins, each connect telling the voice learner (`YourVoice.connected`) and setting up
-    the app's notices."""
 
     def connected(connection_id: str) -> None:
         voice.connected(connection_id)
@@ -275,8 +268,6 @@ def _sign_ins(
 
 
 def _accounts(app: FastAPI, sign_ins: SignIns, rolodex: SideModel, engine: Engine) -> Accounts:
-    """The source and admin-link routes on `app`, the name of the Account the user signed in with
-    kept, and the user's accounts the socket serves."""
     using, instant, hosted = engine.using, engine.instant, engine.hosted
     source_routes(app, using, instant)
     app.add_middleware(RemembersSignInName, database=using.database)
@@ -305,7 +296,6 @@ def _accounts(app: FastAPI, sign_ins: SignIns, rolodex: SideModel, engine: Engin
 
 
 def _app(work: EngineWork) -> FastAPI:
-    """The API, starting and stopping `work` for its lifetime (`app.state.engine_work`)."""
     app = FastAPI(title="Atlas", lifespan=_lifetime(work))
     app.state.engine_work = work
     return app
@@ -325,10 +315,6 @@ def _agent(
     routine_control: Delegator,
     one_offs: OneOffTasks,
 ) -> Agent:
-    """The profile's agent: every run's model calls through the first of `clients`, Auto Review's
-    through the second, its tools handed the providers, Devices, the cloud computer and the
-    clients of the server's paid services (web search, Atlas's lookups), its titles written as
-    one-off tasks (`one_offs`) and published to the session's clients."""
     openai, reviewer = clients
     web, blitz = paid_clients
     cloud_computer = using.cloud_computer
@@ -357,9 +343,6 @@ def _agent(
 
 
 def _profile_database(now: float) -> sqlite3.Connection:
-    """The migrated profile database, what the last process left going settled: its cards and
-    orders, and, killed, its runs, their model calls and the holds on spending they made; with
-    credentials kept out of the logs and primed first, the Vault's saved passwords among them."""
     from atlas.integrations.tokens import prime_credentials
 
     credential_logging.install()
@@ -379,29 +362,25 @@ def _model(
     language_model: config.LanguageModelConfig | None,
     profile: str,
     connection: sqlite3.Connection,
+    clock: Clock,
 ) -> tuple[
     tuple[AsyncOpenAI | None, AsyncOpenAI | None],
     config.LanguageModelConfig,
     openai_transport.OpenAITransport,
 ]:
-    """The model the profile runs on: its client and Auto Review's, the client and settings
-    given, else config's, and the transport its side calls (the LLM wiki, the Rolodex, your
-    voice) go through."""
-    # Auto Review's model, on its own line of models.yaml; a client given is every model's.
     reviewer = openai or openai_transport.client_from_config(config.reviewer_model().model)
     language_model = language_model or config.language_model()
     openai = openai or openai_transport.client_from_config(language_model.model)
     transport = openai_transport.OpenAITransport(
-        openai, model=language_model.model, profile=profile, database=connection
+        openai, model=language_model.model, profile=profile, database=connection, clock=clock
     )
     return (openai, reviewer), language_model, transport
 
 
-def _web(web: Tavily | None, connection: sqlite3.Connection) -> Tavily | None:
-    """The web search given, else the one config names, its spending accounted."""
+def _web(web: Tavily | None, connection: sqlite3.Connection, clock: Clock) -> Tavily | None:
     web = web or tavily_from_config()
     if web:
-        account_web(web, connection)
+        account_web(web, connection, clock)
     return web
 
 
@@ -415,12 +394,9 @@ def _desk(
     one_offs: OneOffTasks,
     transport: openai_transport.OpenAITransport,
 ) -> ApprovalDesk:
-    """The desk taking the rep's decisions, carrying out reviewed actions with the tools'
-    context a run would have, each as a one-off task (`one_offs`), whose coding job's model
-    `transport` says (`coding_wire`)."""
     review_context = ToolContext(
         session_id="",
-        memory=MemoryStore(),
+        memory=MemoryStore(clock=using.clock),
         database=using.database,
         providers=using.providers,
         devices=devices,
@@ -459,14 +435,12 @@ def _engine_jobs(
 
 
 def _sweep(using: Using, desk: ApprovalDesk) -> None:
-    """Each look's chores: chat approval cards that expired, and uploads no message took."""
     now = using.clock().timestamp()
     chat_approvals.expire(desk, using.database, now=now)
     message_files.drop_abandoned(using.database, now=now)
 
 
-def _not_listening(device: OnTheLine, said: LineSaid, before: frozenset[str]) -> None:
-    """Nothing in the engine waits on what a Device's line says beyond the source bootstraps."""
+def _not_listening(device: OnTheLine, said: LineSaid, before: frozenset[str]) -> None: ...
 
 
 def _background(
@@ -478,12 +452,9 @@ def _background(
     language_model: config.LanguageModelConfig,
     learn_your_voice: bool,
 ) -> tuple[YourVoice, TeachingProcessor]:
-    """Build profile background processors, the cloud computer's progress published to the
-    sessions' clients (`_listen_cloud`); teaching follows its recordings on the cloud computer and
-    starts Atlas learning from a finished one in its chat."""
     connection, providers, clock = using.database, using.providers, using.clock
     cloud_computer, effort = using.cloud_computer, language_model.effort
-    _listen_cloud(connection, sessions, cloud_computer)
+    _listen_cloud(connection, sessions, cloud_computer, clock)
     voice = YourVoice(
         Using(connection, providers, clock),
         transport,
@@ -502,19 +473,16 @@ def _background(
 
 
 def _lifetime(work: EngineWork):
-    """The engine's services and its own work for its lifetime (`own_work`, run by
-    `engine_work`): each starts after what it needs and closes before it."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         await work.start()
 
         async def yield_runs() -> None:
-            # Nothing new is taken up; the runs going finish their steps before anything they
-            # use closes (docs/adr/2026-10-25-atlas-keeps-its-own-durable-tasks.md).
+            # Runs finish their steps before anything they use closes
+            # (docs/adr/2026-10-25-atlas-keeps-its-own-durable-tasks.md).
             await work.stop(through=RESTART_YIELD)
 
-        # `atlas serve` calls it before uvicorn closes any connection (`engine_stop.serve`).
         app.state.yield_runs = yield_runs
         try:
             yield
@@ -525,13 +493,14 @@ def _lifetime(work: EngineWork):
 
 
 def _listen_cloud(
-    connection: sqlite3.Connection, sessions: LiveSessions, cloud_computer: CloudComputer | None
+    connection: sqlite3.Connection,
+    sessions: LiveSessions,
+    cloud_computer: CloudComputer | None,
+    clock: Clock,
 ) -> None:
-    """Account computer admission and publish progress after the request answer."""
     if cloud_computer is not None:
-        cloud_computer.account(lambda usage: computer_costs.admit(connection, usage))
+        cloud_computer.account(lambda usage: computer_costs.admit(connection, usage, clock))
 
-        # On the loop's next turn: an update a request caused (take over) follows its answer.
         def publish_update(session_id: str, update: ComputerUpdate) -> None:
             if update.state in {"waiting_for_turn", "ready"}:
                 tasks.resource_wait(connection, session_id, update.state == "waiting_for_turn")

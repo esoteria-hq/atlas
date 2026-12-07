@@ -89,8 +89,6 @@ def _post(
 
 
 def _search(query: str) -> dict[str, object]:
-    """A listing mixes subreddits and profiles, each row with its own subreddit_type; asked for
-    "garbled", one row comes back without its name, as a broken answer would."""
     garbled = query == "garbled"
     row = (
         _post("ghi789", "sales", "public", named=False)

@@ -1,10 +1,4 @@
-"""The profile token check, with separately verified OAuth returns and Linear event deliveries.
-
-Only the token's SHA-256 is stored, and it is read on every request so a rotated token works at
-once. With no stored hash every token-authenticated request is refused. A WebSocket the check
-lets through opens with
-`accept_with_bearer`, so a client that sent its token as a subprotocol gets it echoed.
-"""
+"""The profile token check, with separately verified OAuth returns and Linear event deliveries."""
 
 import hmac
 import os
@@ -77,7 +71,6 @@ def reached_without_the_desktop(scope: Scope) -> bool:
 
 
 def _is_sign_in_return(scope: Scope) -> bool:
-    """`GET /oauth/callback`, or `GET /`, where a sign-in through Esoteria's desktop app returns."""
     return (
         scope["type"] == "http"
         and scope["method"] == "GET"
@@ -96,11 +89,8 @@ def _is_admin_link(scope: Scope) -> bool:
 async def accept_with_bearer(socket: WebSocket) -> None:
     """Accept a WebSocket, echoing the `atlas-bearer.<token>` subprotocol the client offered.
 
-    `RequireProfileToken` has already refused a socket without the profile's token; this only
-    completes the handshake. A browser-style client (the desktop) can't set an Authorization
-    header, so its token rides as a subprotocol, and it drops a connection whose server echoes
-    none (old Atlas ADR-097).
-    """
+    A browser-style client can't set an Authorization header, so its token rides as a subprotocol,
+    and it drops a connection whose server echoes none."""
     offered: list[str] = socket.scope.get("subprotocols", [])
     await socket.accept(
         subprotocol=next((p for p in offered if p.startswith(BEARER_SUBPROTOCOL)), None)

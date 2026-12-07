@@ -6,6 +6,7 @@ import secrets
 import subprocess
 from pathlib import Path
 
+from hours import give_back_this_months_hours
 from run import ask, wait_for_service
 
 
@@ -17,7 +18,7 @@ def verify(key: str) -> None:
     assert os.getuid() == 0 and Path("/etc/cloud-computer/conformance").is_file()
     assert not Path("/opt/cloud-computer/hibernation").exists(), "Run before hibernation checks"
     name = "boot-" + secrets.token_hex(8)
-    Path("/data/task-leases/ceiling-month").unlink(missing_ok=True)
+    give_back_this_months_hours()
     owner = {
         "session_id": name,
         "trigger": "chat",
@@ -40,7 +41,6 @@ def verify(key: str) -> None:
         "cloud-computer-data",
     )
     run("umount", "/data/projects")
-    # The tasks' folders (their browsers) live on the bounded disk, reached through a link.
     assert Path("/data/tasks").is_symlink() and not Path("/data/tasks").exists()
     run(
         "systemctl",
@@ -56,7 +56,6 @@ def verify(key: str) -> None:
         "Saved before a cold boot"
     ]
     ask("/tasks/delete", owner, key, expect=200)
-    # A deleted chat's files stay in the home folder; this check's own go with it.
     file.unlink()
     file.parent.rmdir()
     print(

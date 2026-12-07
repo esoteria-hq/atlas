@@ -1,8 +1,5 @@
-"""Take over and Hand back through the engine: the user takes the cloud computer on the Screen and
-gives it back. When Atlas asked for them, the chat asked (`RequestTakeOver`, once its computerUse
-Subagent reported the step blocked), and handing back carries the
-chat's turn on. A helper's own hand-over, which a profile may keep from before the chat alone
-asked (`helpers_hand_over`), is carried on the same way."""
+"""Take over and Hand back through the engine: the user takes the cloud computer on the Screen
+and gives it back."""
 
 import json
 import time
@@ -26,7 +23,7 @@ from tests.fakes.fake_openai import (
     task_note,
 )
 from tests.fakes.side_calls import is_side_call
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 
 @pytest.fixture(autouse=True)
@@ -35,13 +32,13 @@ def named() -> None:
 
 
 def computer_updates(rpc: Rpc, count: int) -> list[Json]:
-    """The next `count` computer.update events the user's window hears, or those it heard
-    within `HANG_GUARD`."""
     found: list[Json] = []
-    deadline = time.monotonic() + HANG_GUARD
-    while len(found) < count and time.monotonic() < deadline:
-        found += [e["payload"] for e in rpc.received() if e["type"] == "computer.update"]
-        time.sleep(0.05)
+
+    def heard_enough() -> bool:
+        found.extend(e["payload"] for e in rpc.received() if e["type"] == "computer.update")
+        return len(found) >= count
+
+    until(heard_enough)
     return found
 
 
@@ -56,9 +53,6 @@ def a_helper_asked_to_take_over(
     asked: str = "Read my account",
     call_id: str | None = None,
 ) -> Json:
-    """The user asks for work on a site; the chat hands it to a computerUse Subagent (its Task
-    call `call_id`), which asks them to take over itself (`RequestTakeOver` with `arguments`), as
-    one could before the chat alone asked (`helpers_hand_over`). That Subagent's task, waiting."""
     start = {"subagent_type": "computerUse", "description": "The site", "prompt": asked}
     fake_openai.reply(ToolCall("Task", start, call_id=call_id), when=chat)
     fake_openai.reply("Over to you on the Screen when it asks.", when=chat)
@@ -79,16 +73,12 @@ BLOCKED = "Status: blocked\nSales Navigator asks for a sign-in: Email and Passwo
 
 
 def handed_back(body: Json) -> bool:
-    """The chat's request once the user's Hand back carried its turn on."""
     return chat(body) and "Hand back returned control" in task_note(body)
 
 
 def asked_to_take_over(
     fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json, asked: str = "Read my account"
 ) -> Json:
-    """The user asks for work on a site; the chat's computerUse Subagent reports it blocked on a
-    sign-in, and the chat hands the user the screen (`RequestTakeOver` with `arguments`). The
-    chat's turn, waiting on the user."""
     start = {
         "subagent_type": "computerUse",
         "description": "The site",
@@ -100,7 +90,6 @@ def asked_to_take_over(
     fake_openai.reply(ToolCall("RequestTakeOver", arguments), when=chat)
     session = rpc.call("session.create")["session_id"]
     events = rpc.submit(session, asked)
-    # The chat's window draws its Take over card from this, as no tool step reaches it.
     assert [e for e in events if e["type"] == "screen.requested"], [e["type"] for e in events]
     [turn] = [t for t in settled(rpc) if t["session_id"] == session and not t["parent_id"]]
     return turn
@@ -109,9 +98,6 @@ def asked_to_take_over(
 def test_the_chat_hands_the_user_the_screen_and_resumes_its_helper_after_hand_back(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """computerUse "can't talk to the user or hand off the screen" and reports the human step;
-    the chat hands off the screen ("The handoff is the ask") and, after the hand-back, dispatches
-    the Subagent again. The screen handed over is the browser the helper drove: the chat's own."""
     turn = asked_to_take_over(
         fake_openai, rpc, {"reason": "auth", "instruction": "Sign in to Sales Navigator"}
     )
@@ -142,7 +128,6 @@ def test_the_chat_hands_the_user_the_screen_and_resumes_its_helper_after_hand_ba
     assert (handed["task_id"], handed["message_id"]) == (turn["id"], None)
     [hand_back] = [r for r in fake_cloud_computer.requests if r.path == "/screen/hand-back"]
     assert hand_back.body["task_id"] == turn["id"]
-    # The orb hears Atlas has the cloud computer again.
     assert [update["state"] for update in heard][:1] == ["ready"]
     woken = [body for body in fake_openai.requests if handed_back(body)][0]
     assert f"Hand back returned control for task {turn['id']}." in task_note(woken)
@@ -155,7 +140,6 @@ def test_the_chat_hands_the_user_the_screen_and_resumes_its_helper_after_hand_ba
 
 
 def settled(rpc: Rpc) -> list[Json]:
-    """Every task, once none is still to run or running."""
     deadline = time.monotonic() + HANG_GUARD
     listed = rpc.call("task.list")["tasks"]
     while any(
@@ -177,7 +161,6 @@ def settled(rpc: Rpc) -> list[Json]:
 
 
 def quiet(fake_openai: FakeOpenAI, rpc: Rpc) -> int:
-    """The number of run requests once no task runs and none came for a second."""
     while True:
         settled(rpc)
         before = len(fake_openai.requests)
@@ -265,8 +248,6 @@ def test_manual_human_step_retains_its_purpose_and_owned_task(
 
 
 def test_the_step_atlas_asked_for_outlives_the_hand_back(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
-    """The settled card names the step Atlas asked for, its instruction: the step is
-    still read once the chat carries on and finishes."""
     turn = asked_to_take_over(
         fake_openai,
         rpc,
@@ -345,8 +326,6 @@ def test_handback_does_not_restart_a_cancelled_wait_or_change_another_task(
 def test_each_way_back_tells_atlas_what_happened(
     fake_openai: FakeOpenAI, rpc: Rpc, ending: str, told: str
 ) -> None:
-    """I'm done, Skip, or closing the screen (`.scratch/chat-cards/issues/10-take-over-on-the-chat-
-    card.md`): each resumes Atlas with its own words."""
     turn = asked_to_take_over(fake_openai, rpc, {"reason": "a sign-in"})
     rpc.call("screen.take_over", {"session_id": turn["session_id"]})
     computer_updates(rpc, 1)
@@ -370,10 +349,6 @@ def test_each_way_back_tells_atlas_what_happened(
 def test_every_way_back_has_atlas_look_at_the_page_again_first(
     fake_openai: FakeOpenAI, rpc: Rpc, ending: str, took_it: bool
 ) -> None:
-    """Live run 2026-11-17-07-41-04-32650 (b1): the user typed a password and pressed Skip, and the
-    helper reported the password box "empty" from its look before they took the screen. The
-    resume: "start by using the read-only Screenshot tool to see what they changed" and
-    "you never see their password or code"."""
     turn = asked_to_take_over(fake_openai, rpc, {"reason": "a sign-in"})
     if took_it:
         rpc.call("screen.take_over", {"session_id": turn["session_id"]})
@@ -406,8 +381,6 @@ def test_every_way_back_has_atlas_look_at_the_page_again_first(
 def test_a_skip_says_whether_the_user_had_taken_the_screen(
     fake_openai: FakeOpenAI, rpc: Rpc, took_it: bool, told: str, not_told: str
 ) -> None:
-    """Live run 2026-11-16-20-25-09-31054 (b5): told "dismissed your request" after the user took
-    the screen and typed, the chat said the hand-over expired before they took it."""
     turn = asked_to_take_over(fake_openai, rpc, {"reason": "a sign-in"})
     if took_it:
         rpc.call("screen.take_over", {"session_id": turn["session_id"]})
@@ -448,8 +421,6 @@ def test_an_asks_ending_is_kept_for_the_chat_that_shows_it(
 
 
 def _atlas_took_a_turn_of_its_own(session_id: str) -> None:
-    """A finished turn Atlas started itself in the chat, as a decided chat card's hidden wake
-    starts one (`chat_wakes.own_turn`): the chat's newest top-level task."""
     now = time.time()
     with closing(db.connect()) as database:
         woke = sessions.add_message(
@@ -479,10 +450,6 @@ def _atlas_took_a_turn_of_its_own(session_id: str) -> None:
 def test_a_hand_over_is_read_with_its_call_after_a_newer_turn_in_the_chat(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    """A helper's Take over card stays where it was asked, whatever turn comes later, as a
-    hand-over is a transcript entry drawn in place: the chat
-    reads every hand-over of its turns with the Task call that started its helper, though the
-    newest turn's read no longer holds that helper."""
     child = a_helper_asked_to_take_over(
         fake_openai, rpc, {"reason": "a sign-in"}, call_id="task-call"
     )
@@ -512,7 +479,6 @@ def _output(fake_openai: FakeOpenAI, call_id: str) -> Json:
 def _asked_the_chat_meanwhile(
     fake_openai: FakeOpenAI, rpc: Rpc, child: Json, call: ToolCall
 ) -> None:
-    """The user, holding the Screen, asks the chat something that has it make `call`."""
     [parent] = [t for t in rpc.call("task.list")["tasks"] if t["id"] == child["parent_id"]]
     fake_openai.reply(call, when=chat)
     fake_openai.fallback_reply("It waits on you to hand back the screen.", when=chat)
@@ -529,10 +495,6 @@ def _still_waiting_on_the_hand_back(rpc: Rpc, child: Json) -> None:
 def test_a_message_to_a_helper_waiting_on_hand_back_is_refused_and_leaves_its_card(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    """Live run 2026-11-17-07-41-04-32650 (B4): the chat's message woke a helper waiting on the
-    user's Hand back, and its Take over card went while the user still held the Screen. A
-    hand-over ends only on the user's press, and a message to a Subagent that isn't running is
-    refused."""
     child = a_helper_asked_to_take_over(fake_openai, rpc, {"reason": "a sign-in"})
     rpc.call("screen.take_over", {"session_id": child["session_id"]})
     message = {"subagent_id": child["id"], "message": "Also read the invoices."}
@@ -562,8 +524,6 @@ def test_a_message_to_a_helper_waiting_on_hand_back_is_refused_and_leaves_its_ca
 def test_the_chat_cant_stop_a_helper_waiting_on_hand_back(
     fake_openai: FakeOpenAI, rpc: Rpc, by_id: bool
 ) -> None:
-    """Only the user's press ends a hand-over: the chat's
-    StopSubagent leaves the helper waiting and its card up, and says the user ends it."""
     child = a_helper_asked_to_take_over(fake_openai, rpc, {"reason": "a sign-in"})
     rpc.call("screen.take_over", {"session_id": child["session_id"]})
     stop = {"subagent_id": child["id"]} if by_id else {"all": True}
@@ -582,9 +542,6 @@ def test_the_chat_cant_stop_a_helper_waiting_on_hand_back(
 def test_the_users_stop_leaves_a_helper_waiting_on_hand_back(
     fake_openai: FakeOpenAI, rpc: Rpc, stop: str
 ) -> None:
-    """The user's Stop stops what runs, never a hand-over: Stop reaches only a turn in flight
-    and its interrupt never ends the hand-over. The helper keeps waiting, its card stays, and Hand
-    back carries it on to report to the chat, which still waits on it."""
     child = a_helper_asked_to_take_over(fake_openai, rpc, {"reason": "a sign-in"})
     rpc.call("screen.take_over", {"session_id": child["session_id"]})
     [parent] = [t for t in rpc.call("task.list")["tasks"] if t["id"] == child["parent_id"]]
@@ -621,10 +578,6 @@ def _steps_of(rpc: Rpc, task_id: str) -> list[str]:
 def test_a_message_not_yet_read_when_a_helper_asks_to_take_over_is_refused(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    """The chat's message reaches a helper's run while its model call that asks for Take over
-    closes: the run ends waiting on the hand-over, the message is dropped unread and the chat is
-    told it wasn't sent. The turn ends once at a hand-over, and every steer not yet delivered is
-    settled as not delivered."""
     asking = Hold()
     start = {"subagent_type": "computerUse", "description": "The site", "prompt": "Read my account"}
     fake_openai.reply(ToolCall("Task", start), when=chat)
@@ -666,9 +619,6 @@ def _the_chat(body: Json) -> bool:
 
 
 def _held_under(executor: Json) -> str:
-    """A helper under `executor`, waiting on the user's Hand back. Atlas's background work can
-    nest one so (a routine's run starting a computerUse helper), which the chat's executor can't,
-    so it is written here as the store writes it."""
     now = time.time()
     with closing(connect()) as database:
         session = uuid.uuid4().hex
@@ -693,9 +643,6 @@ def _held_under(executor: Json) -> str:
 def test_stopping_a_helpers_parent_leaves_it_waiting_on_hand_back(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    """A helper never holds a hand-over, so no stop
-    from above ends one. The chat's StopSubagent on an executor leaves the helper under it waiting
-    and says so in the words it uses for a helper it was asked to stop."""
     cut = Hold()
     start = {"subagent_type": "executor", "description": "Portal", "prompt": "Check the portal."}
     fake_openai.reply(ToolCall("Task", start), when=_the_chat)

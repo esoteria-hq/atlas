@@ -1,7 +1,7 @@
-// Figure tiles (FIX-SPEC-AREAS 4.2, A-R16): Grow in cobalt, Save in oxblood, each with its book's dot
-// and word; two currencies are two tiles, never added. Finance's money picture (`finance.picture`)
-// in ink: four quiet placeholders while the apps are read, then each figure in each currency, read
-// when and from which apps, and an app that didn't answer named.
+// Figure tiles: Grow in cobalt, Save in oxblood, each with its book's dot and word; two currencies
+// are two tiles, never added. Finance's money picture (`finance.picture`) in ink: four quiet
+// placeholders while the apps are read, then each figure in each currency, read when and from which
+// apps, and an app that didn't answer named.
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { boardShelves, BoardView } from "../../src/renderer/app/work/board";
@@ -177,7 +177,7 @@ describe("the money picture (finance.picture)", () => {
   });
 });
 
-describe("the figure at display size (V-R8)", () => {
+describe("the figure at display size", () => {
   it("is one display step larger, its own text box the drawn thing", () => {
     const [grow] = figuresOf(MONEY);
     const { container } = draw(<FigureTile figure={must(grow)} onOpen={() => {}} />);

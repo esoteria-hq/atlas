@@ -1,6 +1,6 @@
-// Which area a thing belongs to (FIX-SPEC-R6 S4): the `area` the engine puts on it, decided once
-// for the chat the work is in (atlas/store/work_area_rules.py). An area the desktop does not know
-// reads as none. An area's apps are the connectors whose business category it holds.
+// Which area a thing belongs to: the `area` the engine puts on it, decided once for the chat the
+// work is in (atlas/store/work_area_rules.py). An area the desktop does not know reads as none. An
+// area's apps are the connectors whose business category it holds.
 import type { TrailRecord } from "../../api/trail";
 import type { Need } from "../../api/needs";
 import type { RoutineSuggestion } from "../../api/routines";
@@ -9,7 +9,7 @@ import type { Connector } from "../../api/connectors";
 import { AREAS, type AreaId, isAreaId } from "./areas";
 
 /** The engine's own area on a thing, read defensively: absent is null; one the desktop does not
- * know is null too, so the thing shows where it shows today (S24). */
+ * know is null too, so the thing shows where it shows today. */
 function engineArea(thing: object): AreaId | null {
   const area = (thing as { area?: unknown }).area;
   if (area === undefined || area === null) return null;
@@ -24,7 +24,6 @@ export function areaOfCategory(category: Category | null): AreaId | null {
   return AREAS.find((area) => area.apps.includes(category))?.id ?? null;
 }
 
-/** The area of a connector, by its business category. */
 export function areaOfConnector(connector: Connector): AreaId | null {
   return areaOfCategory(connectorCategory(connector));
 }
@@ -43,12 +42,12 @@ export const areaOfSuggestion = (suggestion: RoutineSuggestion): AreaId | null =
 
 /** What needs the user in `area`: the one rule an area page, its card on the Work page and its
  * row in the rail all count by. A held card is part of its blocker and is not counted, as
- * everywhere (R70). */
+ * everywhere. */
 export function needsIn(area: AreaId, needs: readonly Need[]): Need[] {
   return needs.filter((need) => !need.heldBy && areaOfNeed(need) === area);
 }
 
-/** How many things Atlas is stopped on in `area`: the rail's pause mark (S3). */
+/** How many things Atlas is stopped on in `area`: the rail's pause mark. */
 export function stoppedIn(area: AreaId, needs: readonly Need[]): number {
   return needsIn(area, needs).filter((need) => need.when === "now").length;
 }

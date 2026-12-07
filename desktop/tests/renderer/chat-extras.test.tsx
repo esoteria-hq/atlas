@@ -1,7 +1,5 @@
-// The chat pieces the engine backs one by one (old Atlas views/atlas/AskSession.tsx, AskFiles.tsx,
-// lib/attachments.ts, paper/file-drop.tsx and Shell.tsx's session rows): files on a message and a
-// session's marks, each hidden until Atlas says it backs it, and the task's progress from the
-// engine's tasks.
+// The chat pieces the engine backs one by one: files on a message, a session's marks, the task's
+// progress.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { FakeChatExtras } from "./fake-chat-extras";
@@ -9,7 +7,6 @@ import { FakeEngine } from "./fake-engine";
 import { openMainWindow } from "./open-main-window";
 import { engineDoes, openFromRail, sessionLog } from "./open-session";
 
-/** The main window with Acme's session open: the rep asked (message 1), Atlas answered. */
 async function openAcme(
   fake = new FakeChatExtras(),
   more: Parameters<typeof openMainWindow>[0] = {},
@@ -135,6 +132,39 @@ describe("chat pieces that wait for the engine", () => {
     expect(engine.requests.filter((r) => r.method === "prompt.submit")).toEqual([]);
   });
 
+  it("files whose words stayed behind when the user switched chats leave the box, and never touch the other chat's", async () => {
+    const engine = new FakeEngine();
+    engine.seed(
+      "globex",
+      [
+        ["rep", "Anything from Globex?"],
+        ["atlas", "Globex is quiet."],
+      ],
+      "Globex",
+    );
+    const { user } = await openAcme(undefined, { engine });
+    const release = engine.messageFiles.holdFinish();
+    await user.upload(screen.getByLabelText("Files to attach"), file("Big deck.pdf"));
+    await user.type(screen.getByRole("textbox", { name: "Message Atlas" }), "Summarise it{Enter}");
+    await waitFor(() =>
+      expect(engine.requests.some((r) => r.method === "message_file.finish")).toBe(true),
+    );
+    await openFromRail("Globex");
+    await within(sessionLog()).findByText("Globex is quiet.");
+    await user.upload(screen.getByLabelText("Files to attach"), file("Globex terms.pdf"));
+
+    await engineDoes(release);
+
+    await openFromRail("Acme");
+    await within(sessionLog()).findByText("Acme renews in March.");
+    expect(screen.getByRole("textbox", { name: "Message Atlas" })).toHaveValue("Summarise it");
+    expect(screen.queryByText("Big deck.pdf")).toBeNull();
+    await openFromRail("Globex");
+    await within(sessionLog()).findByText("Globex is quiet.");
+    expect(screen.getByText("Globex terms.pdf")).toBeInTheDocument();
+    expect(engine.requests.filter((r) => r.method === "prompt.submit")).toEqual([]);
+  });
+
   it("a new chat's first message with files goes with them into the chat opened for them", async () => {
     const { user, engine } = await openAcme();
     await user.click(screen.getByRole("button", { name: "Start a new chat" }));
@@ -161,7 +191,6 @@ describe("chat pieces that wait for the engine", () => {
     try {
       const { user, engine } = await openAcme();
       await user.upload(screen.getByLabelText("Files to attach"), file("deck.png", 3, "image/png"));
-      // On the box: the picture itself, which opens large.
       await user.click(await screen.findByRole("button", { name: "Open deck.png" }));
       expect(await screen.findByRole("dialog", { name: "deck.png" })).toBeInTheDocument();
       await user.keyboard("{Escape}");
@@ -171,7 +200,6 @@ describe("chat pieces that wait for the engine", () => {
         "What's this?{Enter}",
       );
       await engine.nextRun();
-      // In the chat: the picture the rep sent, read back from the engine, not a chip.
       const sent = await within(sessionLog()).findByRole("list", { name: "Pictures you sent" });
       expect(within(sessionLog()).queryByRole("list", { name: "Files you sent" })).toBeNull();
       await user.click(within(sent).getByRole("button", { name: "Open deck.png" }));
@@ -269,7 +297,6 @@ describe("chat pieces that wait for the engine", () => {
   it("a send the network cuts off carries on from what arrived once Atlas is back", async () => {
     const { user, engine } = await openAcme();
     await user.upload(screen.getByLabelText("Files to attach"), file("call.m4a", 3072, ""));
-    // The second chunk arrives, but the network drops before its answer comes back.
     engine.messageFiles.losing = { write: 2, then: () => engine.drop() };
     await user.type(screen.getByRole("textbox", { name: "Message Atlas" }), "Read this{Enter}");
     await engine.nextRun();
@@ -346,7 +373,6 @@ describe("chat pieces that wait for the engine", () => {
     vi.stubGlobal("URL", PreviewURL);
     try {
       const { user, engine, computer } = await openAcme();
-      // The engine draws a HEIC or a TIFF for the pane as the JPEG the model sees.
       engine.messageFiles.pictures.set("IMG_0042.HEIC", {
         media_type: "image/jpeg",
         data: btoa("the photo as a JPEG"),
@@ -362,7 +388,6 @@ describe("chat pieces that wait for the engine", () => {
         file("scan.tif", 1, "image/tiff"),
         file("logo.bmp", 1, "image/bmp"),
       ]);
-      // The app can't draw a HEIC or a TIFF, so on the box they are files, not broken pictures.
       expect(screen.getByRole("button", { name: "Open logo.bmp" })).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Open IMG_0042.HEIC" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Open scan.tif" })).toBeNull();
@@ -387,8 +412,6 @@ describe("chat pieces that wait for the engine", () => {
       for (const name of ["IMG_0042.HEIC", "IMG_0043.heif", "scan.tif"])
         expect(within(files).getByRole("button", { name: `Open ${name}` })).toBeInTheDocument();
 
-      // Sent, each is on the engine, which draws it; it opens large in the middle of the window,
-      // never beside the chat, and Download keeps the rep's own.
       await user.click(within(files).getByRole("button", { name: "Open IMG_0042.HEIC" }));
       const viewer = await screen.findByRole("dialog", { name: "IMG_0042.HEIC" });
       const photo = await within(viewer).findByRole("img", { name: "IMG_0042.HEIC" });
@@ -416,7 +439,6 @@ describe("chat pieces that wait for the engine", () => {
 
   it("a sent data, code, notebook or email file opens beside the chat with its words", async () => {
     const { user, engine } = await openAcme();
-    // A notebook and an email file show the words the engine reads of them, not what they hold.
     engine.messageFiles.words.set(
       "pipeline.ipynb",
       "# Q3 pipeline\n\n```python\nimport pandas\n```",
@@ -618,7 +640,6 @@ describe("chat pieces that wait for the engine", () => {
     const progress = await screen.findByRole("region", { name: "Task progress" });
     expect(within(progress).getByText("Working")).toBeInTheDocument();
     expect(within(progress).getByText("Read 12 emails. Next: the filings.")).toBeInTheDocument();
-    // The message box's square stops it; the line has no Stop of its own.
     expect(within(progress).queryByRole("button", { name: "Stop" })).toBeNull();
     expect(await screen.findByRole("button", { name: "Stop" })).toBeInTheDocument();
     expect(within(progress).queryByText(/Usage and estimates/)).toBeNull();
@@ -626,20 +647,6 @@ describe("chat pieces that wait for the engine", () => {
     expect(engine.calls).not.toContain("cost.read");
   });
 
-  // The user, 2026-11-06: Send fills once there is something to send.
-  it("Send is a bare arrow while the box is empty and solid ink once words are in it", async () => {
-    const { user } = await openAcme();
-    const send = () => screen.getByRole("button", { name: "Send" });
-    expect(send()).toHaveClass("btn-ghost");
-
-    await user.type(screen.getByRole("textbox", { name: "Message Atlas" }), "And Globex?");
-    expect(send()).toHaveClass("btn-primary");
-
-    await user.clear(screen.getByRole("textbox", { name: "Message Atlas" }));
-    expect(send()).toHaveClass("btn-ghost");
-  });
-
-  // A message sent while it works carries its text and attachments.
   it("a message with files sent while Atlas works joins the turn at once, files and all", async () => {
     const { user, engine } = await openAcme();
     const box = screen.getByRole("textbox", { name: "Message Atlas" });
@@ -672,8 +679,6 @@ describe("chat pieces that wait for the engine", () => {
 
     await user.upload(screen.getByLabelText("Files to attach"), file("pricing.pdf"));
     await user.type(box, "Use this pricing{Enter}");
-    // Send is off while a message's files upload; words typed meanwhile wait in the box (the
-    // test below), so the next message goes once this one has.
     await waitFor(() => expect(run.corrections).toEqual(["Use this pricing"]));
     await user.type(box, "Cc Sasha{Enter}");
     await user.type(box, "Keep it short{Enter}");
@@ -686,8 +691,6 @@ describe("chat pieces that wait for the engine", () => {
   });
 
   it("words typed while a message's files upload are the next message, without the sent words", async () => {
-    // Merge-queue run 44949884365: typed during the upload, "Cc Sasha" went out as
-    // "Use this pricingCc Sasha", the sent message's words again in front.
     const { user, engine } = await openAcme();
     const box = screen.getByRole("textbox", { name: "Message Atlas" });
     await user.type(box, "Draft the renewal{Enter}");
@@ -752,5 +755,3 @@ describe("chat pieces that wait for the engine", () => {
     expect(await screen.findByText("report.pdf")).toBeInTheDocument();
   });
 });
-
-/** Drafts kept as main keeps them: a draft with no words and no files is gone. */

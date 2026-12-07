@@ -1,6 +1,4 @@
-"""Calendar time zones in chat: a time stated in a named zone, each event's and calendar's own
-zone shown beside the user's, every time on a card naming its zone, the calendar's zone kept for
-the [Now: …] line, and free time kept to the working hours the calendar gives."""
+"""Calendar time zones in chat."""
 
 from datetime import UTC, datetime
 from typing import Any
@@ -25,14 +23,12 @@ LA = "America/Los_Angeles"
 
 @pytest.fixture(autouse=True)
 def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
-    # The live case of 2026-10-24: the computer on New York time, the calendar on Pacific.
     config.save_rep_timezone("America/New_York")
     return connect_google(rpc, browser, fake_google, REP)
 
 
 @pytest.fixture(autouse=True)
 def nobody_asked(fake_openai: FakeOpenAI) -> None:
-    """Auto Review holds each invitation here on its card, whose times these tests read."""
     hold_what_reaches_people(fake_openai)
 
 
@@ -144,7 +140,6 @@ def test_an_events_own_zone_and_its_calendars_are_shown_beside_the_users(
         "start": "2026-10-09T18:00:00+01:00",
         "end": "2026-10-09T18:30:00+01:00",
     }
-    # Set in the user's own zone, its times need nothing beside them.
     assert "in_its_zone" not in east
     assert result["times_in"] == "America/New_York"
 
@@ -158,7 +153,6 @@ def test_reading_the_calendar_keeps_its_zone_for_the_now_line(
 
     zone = config.calendar_timezone()
     assert zone is not None and zone.key == LA
-    # The user's clock stays the computer's.
     rep_zone = config.rep_timezone()
     assert rep_zone is not None and rep_zone.key == "America/New_York"
 
@@ -171,7 +165,6 @@ def test_disconnecting_the_calendars_account_forgets_its_zone(
 
     rpc.call("connection.remove", {"connection_id": connected})
 
-    # The [Now: …] line never names a calendar Atlas can no longer read.
     assert config.calendar_timezone() is None
 
 
@@ -203,7 +196,6 @@ def test_a_cards_times_name_the_users_zone_and_the_one_the_time_was_stated_in(
 def test_moving_an_event_set_in_another_zone_names_both_zones(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
-    # O3 of 2026-10-24: 9:15 meant Pacific, written with no zone, read as the computer's.
     fake_google.calendar(REP).add(Event("e1", "Welcome", utc(12, 16), utc(12, 16, 30), zone=LA))
 
     result, _ = run_tool(
@@ -266,8 +258,6 @@ def test_a_new_events_card_names_the_calendars_zone_when_it_keeps_another_clock(
 def test_each_zone_whose_clock_changes_says_when_it_last_did_and_next_will(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle, clock: MovableClock
 ) -> None:
-    # The live case of 2026-11-03: a user in Kolkata, a daily call set on New York time two days
-    # after New York's clocks went back (Sunday 1 November), which the chat said was still to come.
     config.save_rep_timezone("Asia/Kolkata")
     clock.now = datetime(2026, 11, 3, 14, 0, tzinfo=UTC)
     fake_google.calendar(REP).add(

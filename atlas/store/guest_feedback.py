@@ -1,12 +1,6 @@
 """A guest's free week as this profile knows it, the asks Atlas makes in it, and what the user
-tells Esoteria (docs/adr/2026-11-25-a-guests-feedback-reaches-the-developer-through-the-builder.md).
-
-The profile can't read the gateway's Accounts store, so the builder writes the week here
-(`set_week`, through `atlas guest-week` as the profile's user) once the guest's Atlas is built,
-and again when they pay. What the user said, Tell us (`tell_us`) and their first reply in the ask's
-chat after each ask (`said`), and how they used Atlas (`use`) are read by the builder as root,
-read-only, without migrating or writing, so each read here takes only a connection.
-"""
+tells Esoteria
+(docs/adr/2026-11-25-a-guests-feedback-reaches-the-developer-through-the-builder.md)."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -16,8 +10,6 @@ from atlas.store.db import transaction
 from atlas.user_feedback import FeedbackKind, Said
 
 DAY = 86_400.0
-# The days of the week Atlas asks on: day 2 what they tried and what was confusing, day 6
-# whether they'd pay to keep it.
 type AskDay = Literal[2, 6]
 ASK_DAYS: tuple[AskDay, ...] = (2, 6)
 
@@ -31,15 +23,12 @@ class GuestWeek:
 @dataclass(frozen=True)
 class Ask:
     day: AskDay
-    # None once the chat it was asked in is deleted.
     session_id: str | None
     asked_at: float
 
 
 @dataclass(frozen=True)
 class GuestUse:
-    """Whether Gmail is connected, and when the user last wrote to Atlas themselves."""
-
     gmail: bool
     last_wrote_at: float | None
 
@@ -76,7 +65,6 @@ def asks(database: sqlite3.Connection) -> dict[AskDay, Ask]:
 
 
 def tell_us(database: sqlite3.Connection, words: str, *, now: float) -> int:
-    """Keep what the user wrote in Tell us; its id."""
     cursor = database.execute(
         "INSERT INTO feedback (words, said_at) VALUES (?, ?)", (words.strip(), now)
     )
@@ -84,7 +72,6 @@ def tell_us(database: sqlite3.Connection, words: str, *, now: float) -> int:
     return cursor.lastrowid
 
 
-# A message the user wrote themselves: not Atlas's own words for the model (a hidden wake).
 _THE_USERS = (
     "role = 'user' AND summary = 0"
     " AND coalesce(json_extract(display_metadata, '$.from_atlas'), 0) = 0"
@@ -92,8 +79,8 @@ _THE_USERS = (
 
 
 def said(database: sqlite3.Connection) -> list[Said]:
-    """Everything the user told Esoteria, oldest first: each Tell us, and the first message they
-    wrote in an ask's chat after it was asked (and before the next ask there)."""
+    """Everything the user told Esoteria, oldest first: each Tell us, and their first message in an
+    ask's chat after it was asked."""
     found = [
         Said(f"tell-us:{row[0]}", "tell-us", row[1], row[2])
         for row in database.execute("SELECT id, words, said_at FROM feedback")

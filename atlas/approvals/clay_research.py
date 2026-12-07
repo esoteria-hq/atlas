@@ -1,17 +1,5 @@
 """A research card's work after Approve (`credits.spend`, work `clay.research`): the list's
-companies sent to the rep's research function in Clay in runs of up to 100, each run's id kept as
-soon as Clay gives it, then each run checked every `clay.poll_every` (longer when Clay asks) until
-it is done, its answers written on every row of each company. Never through the model.
-
-The function run is the one the card was proposed with (its payload's `function_id`), and anyone
-on the list the rep left out since is dropped before Clay is asked, the outcome saying how many.
-A run is started at most once: a start whose answer was lost, or that Clay failed on its side (a
-5xx), may have spent, so it ends `unknown` and no later run is started; nor are any after Clay
-refuses one. A run still going
-after `clay.give_up_after` is stopped being checked and ends `unknown`. An engine started again
-carries on checking the runs already started (`carry_on`), never starting them again. The outcome
-counts the companies answered, failed and not run, with the credits spent as the balance's drop.
-"""
+companies sent to the user's research function in Clay."""
 
 import logging
 import sqlite3
@@ -56,8 +44,6 @@ CHECK_CLAY = "Check the function's runs in Clay before asking again."
 
 
 async def research(card: Card, reach: Reach, database: sqlite3.Connection) -> Spent:
-    """Research the first `count` companies of the card's list not yet answered for its
-    question, as the card says."""
     payload = card.payload
     list_id, question = str(payload["list_id"]), str(payload["question"])
     chosen = [int(n) for n in cast(list[int], payload.get("rows") or [])]
@@ -79,7 +65,6 @@ async def research(card: Card, reach: Reach, database: sqlite3.Connection) -> Sp
         card.id,
         list_id=list_id,
         question=question,
-        # The function the card was proposed with, never the connection's setting now.
         function_id=str(payload["function_id"]),
         balance_before=before,
         runs=[
@@ -93,13 +78,12 @@ async def research(card: Card, reach: Reach, database: sqlite3.Connection) -> Sp
 
 
 def under_way(database: sqlite3.Connection) -> list[str]:
-    """Approved research cards a previous engine left part way, by id."""
     return researches_under_way(database)
 
 
 async def carry_on(card: Card, reach: Reach, database: sqlite3.Connection) -> Spent:
-    """Carry on a research after the engine started again: a run it was starting may have
-    started, so it is never started again and ends unknown; runs Clay gave an id are checked."""
+    """Carry on a research after the engine started again: a run it was starting is never started
+    again and ends unknown; runs Clay gave an id are checked."""
     found = research_of(database, card.id)
     assert found is not None, "only a research under way is carried on"
     for run in found.runs:
@@ -117,8 +101,6 @@ async def _carry_on(approval_id: str, reach: Reach, database: sqlite3.Connection
 
 
 async def _start_waiting(approval_id: str, reach: Reach, database: sqlite3.Connection) -> None:
-    """Start each run not started yet, in order; once one is refused or its start lost, none
-    after it."""
     found = research_of(database, approval_id)
     assert found is not None
     stopped = any(run.status in RESEARCH_RUNS.group("stops_the_rest") for run in found.runs)
@@ -173,8 +155,6 @@ async def _start_waiting(approval_id: str, reach: Reach, database: sqlite3.Conne
 
 
 async def _check_until_done(approval_id: str, reach: Reach, database: sqlite3.Connection) -> None:
-    """Check each running run every `poll_every` (or as long as Clay asks, when longer) until
-    each is done or past `give_up_after`."""
     settings = config.clay()
     wait = settings.poll_every
     while True:
@@ -236,7 +216,6 @@ def _record_state(
 
 
 def _ended(found: Research, after: float | None) -> Spent:
-    """How the research ended, from its runs, and what it did."""
     runs = found.runs
     outcome = _outcome(found, after)
     said = str(outcome["said"])
@@ -307,8 +286,6 @@ def _gave_up(run: ResearchRun) -> str:
 
 
 def _asked_to_wait(error: ProviderError) -> float:
-    """How long Clay asked Atlas to wait, when it said; Reach's own patience gives up first on a
-    long Retry-After, keeping Clay's on the error it gave up on."""
     cause = error.__cause__
     asked = error.retry_after or (cause.retry_after if isinstance(cause, ProviderError) else None)
     return asked or 0.0

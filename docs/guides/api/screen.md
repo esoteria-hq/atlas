@@ -11,7 +11,7 @@
   `atlas`, after the answer);
   `hand_back` with `continue_session` resumes the same waiting task after a safe handback,
   without inventing a user message. A `hand_back` naming its `ask` (the step's card key: a chat's
-  `browser_ask_user` call id, a helper job's task id, or a website card the user sends
+  `RequestTakeOver` call id, a helper job's task id, or a website card the user sends
   themselves) keeps its `ending` under the chat that shows the card, the root task's session
   (`store/screen_endings.py`; a later hand back of the same ask replaces it); `screen.endings
   {session_id}` returns them (`{ask, ending}`, oldest first), so the card's settled line survives

@@ -15,7 +15,6 @@ from atlas.integrations import google_event_bindings as bindings
 from atlas.integrations import google_observation as google
 from atlas.integrations.route_broker import RouteBroker
 
-# The most calendars one binding watches (`google_event_bindings.validate`).
 _MOST_CALENDARS = 64
 
 
@@ -93,8 +92,6 @@ async def _calendar(reach: Reach, broker: RouteBroker) -> None:
 
 
 async def _calendars_now(reach: Reach, broker: RouteBroker) -> None:
-    """The calendars the rep owns now: one gained or lost since setup changes the binding, whose
-    new revision the observers set up channels for (and stop the old ones)."""
     owned = tuple((await reach.call(lambda token: _own_calendars(reach, token)))[:_MOST_CALENDARS])
     for route, bound in bindings.for_connection(reach.connection.id):
         if bound.product == "calendar" and owned and set(owned) != set(bound.resources):
@@ -106,8 +103,7 @@ async def _drive(reach: Reach, broker: RouteBroker) -> None:
 
 
 async def remove(reach: Reach, broker: RouteBroker) -> None:
-    """Gmail stops posting; each push channel is stopped at Google, one that won't stop leaving
-    the others stopped."""
+    """One push channel that won't stop at Google leaves the others stopped."""
     steps: list[Step] = []
     for route, bound in bindings.for_connection(reach.connection.id):
         if bound.product == "gmail":
@@ -138,7 +134,6 @@ async def _channels(
 
 
 async def _own_calendars(reach: Reach, token: str) -> list[str]:
-    """The calendars the rep owns, their primary first."""
     page = await google.request(
         reach.http,
         token,

@@ -24,7 +24,6 @@ export interface ComposeHelper extends DictateHelper {
   captureSelection(target: string): Promise<string | undefined>;
 }
 
-/** The engine as a Compose press reaches it. */
 export interface ComposeEngine {
   /** Sends the press; resolves with its session's id, then that run's events follow. */
   submit(instruction: string, screen: ComposeScreen): Promise<string>;
@@ -43,7 +42,7 @@ export interface ComposeEngine {
     decision: ApprovalDecision,
     by: DecisionBy,
     expectedRevision?: number,
-    /** V7's fields on a spoken decide (`lit`, `confirm_id`), only for an engine with the rule. */
+    /** The spoken decide's fields (`lit`, `confirm_id`), only for an engine with the rule. */
     spoken?: CapsuleSpoken,
   ): Promise<ApprovalCard>;
   /** A change said to the card the capsule shows (approval.revise): the card rewritten, still
@@ -58,7 +57,7 @@ export interface ComposeEngine {
    * unsubscribe. */
   onCardChange(listener: (card: ApprovalCard) => void): () => void;
   /** Main's connection to the engine opened (true) or stopped being open (false): a waiting card's
-   * keys wait once it has been down for SAY_OUT_OF_REACH_MS (P-R202). */
+   * keys wait once it has been down for SAY_OUT_OF_REACH_MS. */
   onReach?(listener: (open: boolean) => void): () => void;
   /** The connection dropped; durable work continues while its events are reattached. */
   onLost(listener: () => void): () => void;
@@ -78,9 +77,9 @@ export interface ComposePorts {
   escape: EscapePort;
   /** Tab, taken from other apps only while an answer that can be typed in shows. */
   tab: EscapePort;
-  /** ⌘J, the door (P47): taken only while an unsettled sheet with a door shows. */
+  /** ⌘J, the door: taken only while an unsettled sheet with a door shows. */
   door?: EscapePort;
-  /** Brings Atlas's window up on this press's session (P47's door). */
+  /** Brings Atlas's window up on this press's session (the door). */
   openSession?: (session: string) => void;
   /** Rings the window just photographed, so no picture is taken unseen. */
   ring: { show(bounds: Bounds): void };
@@ -89,18 +88,19 @@ export interface ComposePorts {
   /** Why Compose won't listen now (signed out, not set up, Atlas out of reach), as the capsule
    * says it. */
   refusal: () => Refusal | null;
-  /** The gesture taught where it happens (P11). */
+  /** The gesture taught where it happens. */
   teach?: Teaching;
-  /** This computer's platform (P21: only a Mac's capture names a field); process.platform when
-   * left out. */
+  /**
+   * This computer's platform (only a Mac's capture names a field); process.platform when left out.
+   */
   platform?: NodeJS.Platform;
-  /** Whether the Accessibility switch is on (P18: which row a press with no window gets). */
+  /** Whether the Accessibility switch is on: which look row a press with no window gets. */
   accessibilityOn?: () => Promise<boolean>;
-  /** Brings Atlas's window up on Connectors (P20's Connect key). */
+  /** Brings Atlas's window up on Connectors (the Connect key). */
   openConnectors?: () => void;
-  /** Opens the System Settings page the look row's `Allow` names (P18). */
+  /** Opens the System Settings page the look row's `Allow` names. */
   openSettings?: (page: "screen-settings" | "typing-settings") => void;
-  /** How many answers have taught "hold the key to ask more" (P22), kept on this computer. */
+  /** How many answers have taught "hold the key to ask more", kept on this computer. */
   askMore?: { taught(): number; count(): void };
   /** Whether the Compose key's binding shows the bead at key-down (shared/keys.ts beadAtKeyDown). */
   beadAtKeyDown?: () => boolean;
@@ -113,7 +113,6 @@ export interface ComposePorts {
   atlasWindow: AtlasWindowPort;
   /** Each press's timings for its run's Trace (`main/beats.ts`): never what the user said. */
   beat?: Beat;
-  /** What needs the user, as the main window last said it (main/needs.ts), for "what needs me?"
-   * over any app (ESO-101). */
+  /** What needs the user, as the main window last said it, for "what needs me?" over any app. */
   needsNow?: () => NeedsSummary;
 }

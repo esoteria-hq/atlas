@@ -1,6 +1,4 @@
-// A live Canvas in the side pane (.scratch/live-pages/issues/01): it reads its connector sources
-// when it opens and on Refresh, says when they were last read, and hands the values to its frame;
-// a Canvas with no sources has no Refresh.
+// A live Canvas in the side pane: it reads its connector sources on open and on Refresh.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { CanvasSourceView } from "../../src/contract/generated";

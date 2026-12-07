@@ -1,6 +1,4 @@
-// Words said on Make go to Make (FIX-SPEC-R6 S14): with no piece open they start one of any kind,
-// with one open they go to its chat; delete, save to a drive and teach need a click; a page's name
-// still goes there first; and off Make the window's default target is back.
+// Words said on Make go to Make.
 import { screen, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

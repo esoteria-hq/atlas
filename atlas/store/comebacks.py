@@ -1,11 +1,6 @@
 """Where an Open item's due Next check goes
 (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md): back to the user's
-chat that opened the item, as a turn of Atlas's own there (a Comeback), once that chat is quiet;
-held while the chat's turn isn't finished; else, for Atlas's own item or one whose chat is gone,
-a Wake-up as before. Whose item it is was settled by the first work to write it
-(`next_check_authority`). Also what a Comeback is told as it starts (when the user last wrote, the
-chat's Comebacks since and what they said, its other open items), whose turn is one
-(`item_of`), and what each came back for, as the chat's history shows it (`in_chat`)."""
+chat that opened the item, as a turn of Atlas's own there (a Comeback), once that chat is quiet."""
 
 import json
 import sqlite3
@@ -20,21 +15,16 @@ from atlas.store.sessions import REPS_CHAT, SHOWN
 
 
 @dataclass(frozen=True)
-class WakeUp:
-    """Atlas's own item, or one whose chat is gone: the check starts its Wake-up."""
+class WakeUp: ...
 
 
 @dataclass(frozen=True)
 class Comeback:
-    """The chat that opened the item, quiet now: the check comes back there."""
-
     session_id: str
 
 
 @dataclass(frozen=True)
 class Hold:
-    """That chat's turn isn't finished: the check stays due and the next pass looks again."""
-
     why: str
 
 
@@ -43,9 +33,8 @@ type Destination = WakeUp | Comeback | Hold
 
 def destination(database: sqlite3.Connection, item: open_items.Item) -> Destination:
     """Where the item's due Next check goes: a Comeback when a task the user asked for in one of
-    their chats (as their chat list shows it) wrote the item first and that chat's newest turn has
-    finished, or it has none; a Hold while that turn is ready, running or waiting; a Wake-up for
-    any other item."""
+    their chats wrote the item first and that chat's newest turn has finished, or it has none; a
+    Hold while that turn is ready, running or waiting; a Wake-up for any other item."""
     chat = opened_in(database, item.id)
     if chat is None:
         return WakeUp()
@@ -81,8 +70,7 @@ def item_of(database: sqlite3.Connection, task_id: str) -> str | None:
 
 def behind_the_user(database: sqlite3.Connection, task: tasks.Task) -> bool:
     """Whether the ready Comeback `task` waits for the user's turn: they wrote in its chat after it
-    was admitted and that turn hasn't finished, so theirs goes first and the Comeback after it
-    (let go then if their turn moved or ended the check)."""
+    was admitted and that turn hasn't finished."""
     if task.status != "ready" or item_of(database, task.id) is None:
         return False
     newest = tasks.latest_top_level(database, task.session_id)
@@ -91,10 +79,7 @@ def behind_the_user(database: sqlite3.Connection, task: tasks.Task) -> bool:
 
 def passed_over(task: str) -> str:
     """SQL true while the task whose id is the SQL expression `task` is a Comeback that ended
-    (silent, spoke, failed or let go) leaving nothing of its own waiting on the user: no card of
-    its in play. Readers of a chat's newest turn read past it, so a card an earlier turn left
-    waiting still marks the chat, and a turn nobody asked for shows no "Didn't finish"; its retry
-    or its item's stuck card carries a failure."""
+    (silent, spoke, failed or let go) leaving nothing of its own waiting on the user."""
     return (
         f"(EXISTS (SELECT 1 FROM tasks c JOIN proactive_observations o ON o.task_id=c.id "
         f"WHERE c.id={task} AND c.trigger='chat' AND o.source='{next_checks.SOURCE}' "
@@ -128,9 +113,7 @@ class ComebackFor:
 def in_chat(database: sqlite3.Connection, session_id: str, *, now: float) -> dict[int, ComebackFor]:
     """Each of the chat's Comebacks by the id of the hidden wake that started it, with its Open
     item. The item's next check is on its newest Comeback in the chat alone, while the item is
-    open and followed and the check is after `now`; an earlier one's next look has come. That
-    newest one may show nothing (silent, or still at work): the history then says the check under
-    the newest one the user saw, on whatever page holds it (`api.history.history_comebacks`)."""
+    open and followed and the check is after `now`."""
     rows = database.execute(
         "SELECT t.message_id,i.id,i.text,m.created_at,CASE WHEN i.status NOT IN "
         f"{OPEN_ITEMS.sql('closed')} AND i.monitoring NOT IN "
@@ -154,11 +137,9 @@ def in_chat(database: sqlite3.Connection, session_id: str, *, now: float) -> dic
 
 
 def cut_away(database: sqlite3.Connection, session_id: str, message_id: int, *, now: float) -> None:
-    """The user's cut from their message `message_id` (Ask it again, an edit) takes away the hidden
-    wake of each of the chat's Comebacks still waiting for a place after it: each is let go
-    rather than run without its wake, and its item's check comes back (`hand_back`), so the next
-    pass comes back once the user's turn has ended. One running holds the chat: no cut is taken
-    then."""
+    """The user's cut from their message `message_id` lets go of each of the chat's Comebacks
+    still waiting for a place after it, and hands its item's check back (`hand_back`). One running
+    holds the chat: no cut is taken then."""
     waiting = [
         (str(task_id), held)
         for (task_id,) in database.execute(
@@ -186,15 +167,12 @@ def _held_by(database: sqlite3.Connection, task_id: str) -> list[tuple[str, floa
     ]
 
 
-# Why a Comeback's inbox row has no work once its chat is deleted, as its end says it.
 CHAT_DELETED = "its chat was deleted"
 
 
 def leaving(database: sqlite3.Connection, session_id: str) -> list[tuple[str, float]]:
-    """Each Open item whose due check a Comeback in the chat took, by id, with the check time
-    it fired for: the checks the chat's deletion would leave due with no work of their own. The
-    row of each Comeback not finished yet, running or waiting, is marked as going with the chat,
-    so once its work is gone the row ends dropped saying so (`wake_up_ends`)."""
+    """Each Open item whose due check a Comeback in the chat took, by id, with the check time it
+    fired for. Marks the row of each Comeback not finished yet as going with the chat."""
     database.execute(
         "UPDATE proactive_observations SET closed_reason=? WHERE source=? AND task_id IN "
         "(SELECT id FROM tasks WHERE session_id=? AND trigger='chat' "
@@ -216,9 +194,8 @@ def leaving(database: sqlite3.Connection, session_id: str) -> list[tuple[str, fl
 
 def hand_back(database: sqlite3.Connection, held: list[tuple[str, float]], *, now: float) -> None:
     """Once the chat that held them is deleted, check each item `leaving` named again now, when
-    its check still stands as it fired (open, followed and not moved): the firing's row went with
-    the chat's work, so the next pass starts a Wake-up for it with nowhere to come back to. Not a
-    failure, so it counts toward no stuck card."""
+    its check still stands as it fired (open, followed and not moved). Not a failure, so it counts
+    toward no stuck card."""
     for item_id, check_at in held:
         item = open_items.get(database, item_id)
         if item is None or item.status != "open" or item.monitoring != "active":
@@ -230,9 +207,7 @@ def hand_back(database: sqlite3.Connection, held: list[tuple[str, float]], *, no
             item.id,
             item.revision,
             {
-                # A firing is one per check time: at the very time it fired, the next pass
-                # would find that firing used and start nothing.
-                "check_at": max(now, check_at + 1),
+                "check_at": max(now, next_checks.next_firing_after(check_at)),
                 "check_reason": "its chat was deleted while Atlas came back there",
             },
             evidence="The chat this check came back to was deleted before the check ended.",
@@ -242,11 +217,9 @@ def hand_back(database: sqlite3.Connection, held: list[tuple[str, float]], *, no
 
 
 def hand_back_left(database: sqlite3.Connection, *, now: float) -> None:
-    """As the engine starts, hand back each check a deleted chat's Comeback took whose hand-back
-    the last engine never reached: `forget_session` stops the Comeback and marks its row going
-    with the chat (`leaving`) before it awaits, and hands the check back only after, so an engine
-    stopped in between left the check due with its row taken by a turn that will never run.
-    A check handed back already, or moved since, is left as it is (`hand_back`)."""
+    """As the engine starts, hand back each check a deleted chat's Comeback took that the last
+    engine stopped before handing back. A check handed back already, or moved since, is left as
+    it is."""
     hand_back(
         database,
         [
@@ -342,7 +315,6 @@ def others(database: sqlite3.Connection, session_id: str, *, besides: str) -> li
 
 
 def was_sent(result: str) -> bool:
-    """Whether a SendToUser result says its message reached the user."""
     try:
         parsed: object = json.loads(result or "{}")
     except ValueError:
@@ -363,7 +335,6 @@ def text_sent(arguments: str) -> str:
 
 
 def a_users_chat(database: sqlite3.Connection, session_id: str) -> bool:
-    """Whether the session is one of the user's chats, as the chat list shows them."""
     return (
         database.execute(
             f"SELECT 1 FROM sessions WHERE id=? AND {REPS_CHAT}", (session_id,)

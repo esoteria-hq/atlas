@@ -18,7 +18,6 @@ from atlas.store import custom_mcp
 from atlas.store.connections import find_connection
 from atlas.store.db import transaction
 
-# The levels the picker offers; Off is the toggle.
 type Level = Literal["always_allow", "auto_review", "needs_approval"]
 type PermissionLevel = Level | Literal["off"]
 
@@ -31,18 +30,14 @@ class ActionPermission:
 
     @property
     def effective(self) -> PermissionLevel:
-        """The level the engine applies: Off while the toggle is off, else the picked one."""
         return self.level if self.enabled else "off"
 
 
 class AccountGone(ValueError):
-    """A level or Drafts off chosen for an account that isn't connected any more: a card outlives
-    the account it was made on, and a reconnected account is a new one."""
+    """A level or Drafts off chosen for an account that isn't connected any more."""
 
 
 def account_gone(account: str) -> str:
-    """What the user is told when a choice names an account that isn't connected any more: how to
-    connect it again."""
     return (
         f"{account} isn't connected any more, so Atlas can't keep this choice for it. Connect it "
         "again on the Connectors page, then choose again."
@@ -56,9 +51,7 @@ def check_connected(database: sqlite3.Connection, connection_id: str, account: s
 
 
 def permission(database: sqlite3.Connection, connection_id: str, action: str) -> ActionPermission:
-    """The action's permission in that account: as the user last set it, else the default. One of
-    Atlas's own actions asked for by its tool's old name is the tool's now (`own_action`); an
-    app's action is its own, whatever Atlas's tools were once called."""
+    """The action's permission in that account: as the user last set it, else the default."""
     kept = permissions(database, connection_id)
     return (
         kept.get(action)
@@ -69,10 +62,7 @@ def permission(database: sqlite3.Connection, connection_id: str, action: str) ->
 
 def permissions(database: sqlite3.Connection, connection_id: str) -> dict[str, ActionPermission]:
     """Every action of the account the user changed, by action id; for a custom MCP connection,
-    every tool its server listed too, with its selection as the toggle. Atlas's own action's level
-    saved before its tool was renamed is the renamed tool's, until the user changes it there
-    (`own_action`); an app's actions and a custom MCP server's tools keep their own ids, though
-    one is an old tool name (GitHub's `delete_file`)."""
+    every tool its server listed too, with its selection as the toggle."""
     rows = database.execute(
         "SELECT action, enabled, level, drafts_off FROM permission_levels"
         " WHERE connection_id = ? ORDER BY changed_at, rowid",
@@ -95,8 +85,8 @@ def permissions(database: sqlite3.Connection, connection_id: str) -> dict[str, A
 
 
 def drafts_off(database: sqlite3.Connection, connection_id: str, action: str) -> bool:
-    """Whether the user turned the action's drafts off in that account: its sends then skip the
-    draft card (they are still reviewed). False for one never changed."""
+    """Whether the user turned the action's drafts off in that account; False for one never
+    changed."""
     return permission(database, connection_id, action).drafts_off
 
 
@@ -123,8 +113,8 @@ def set_permission(
     drafts_off: bool | None = None,
     now: float,
 ) -> ActionPermission:
-    """Change what is given, keeping the rest; the action's permission as now kept. For a custom
-    MCP tool the toggle changes its selection; ValueError for a tool its server never listed,
+    """Change what is given, keeping the rest; the action's permission as now kept. Only the
+    user's own click may call this. ValueError for a custom MCP tool its server never listed,
     AccountGone for an account that isn't connected any more."""
     check_connected(database, connection_id, "This account")
     with transaction(database):
@@ -164,14 +154,11 @@ def set_permission(
 
 
 def _default(database: sqlite3.Connection, connection_id: str, action: str) -> ActionPermission:
-    """A custom MCP tool its server never listed is off; any other action is on."""
     selection = _mcp_selection(database, connection_id)
     return ActionPermission(enabled=selection is None)
 
 
 def _mcp_selection(database: sqlite3.Connection, connection_id: str) -> dict[str, bool] | None:
-    """A custom MCP connection's tools by name, each with whether the user selected it; None for
-    any other connection."""
     try:
         saved = custom_mcp.get(database, connection_id)
     except ValueError:

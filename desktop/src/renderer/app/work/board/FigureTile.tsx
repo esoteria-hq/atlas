@@ -1,11 +1,10 @@
-// Money shown as itself (FIX-SPEC-AREAS 4.2, A-R16): one figure a tile, at the page title's size,
-// medium and tabular. A figure Atlas found (Grow or Save) wears its book's dot and word and its
-// book's colour, one tile a book and a currency, never added across currencies; its foot says
-// `in play` or `realized this month`, as the account does, and it opens What Atlas did. Finance's
-// money picture (`finance.picture`: cash, owed to you, overdue, spent this month) is ink, one tile
-// a figure and a currency, its foot saying when it was read and which apps gave that currency,
-// and opens nothing; while it is read, each of its four is a quiet placeholder. Hours are never
-// money; no price of Atlas is ever shown.
+// Money shown as itself: one figure a tile, at the page title's size, medium and tabular. A figure
+// Atlas found (Grow or Save) wears its book's dot and word and its book's colour, one tile a book
+// and a currency, never added across currencies; its foot says `in play` or `realized this month`,
+// as the account does, and it opens What Atlas did. Finance's money picture (`finance.picture`:
+// cash, owed to you, overdue, spent this month) is ink, one tile a figure and a currency, its foot
+// saying when it was read and which apps gave that currency, and opens nothing; while it is read,
+// each of its four is a quiet placeholder. Hours are never money; no price of Atlas is ever shown.
 import type { ReactNode } from "react";
 import type { FinancePicture } from "../../../../contract/generated";
 import { minorMoney, preciseMoney } from "../../../../shared/money";
@@ -132,7 +131,7 @@ export function FigureTile({ figure, onOpen }: { figure: Figure; onOpen?: () => 
           </>
         ) : (
           <>
-            {/* One display step larger (V-R8); the figure's own text box is the drawn thing. */}
+            {/* One display step larger; the figure's own text box is the drawn thing. */}
             <span className="mt-auto truncate">
               <span
                 data-figure=""

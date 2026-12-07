@@ -1,10 +1,8 @@
-// Atlas's own small visual on an answer (FIX-SPEC-PILL P23 as reconciled: the catalog's showing
-// lane, kept in shared code, drawn from typed data and never trusted as it arrives). Bounds are
-// enforced before the view is sent: out of bounds, the visual is dropped whole and the words stand.
+// Atlas's own small visual on an answer, its bounds enforced before the view is sent.
 import { describe, expect, it } from "vitest";
 import { answerVisualOf, chartScale } from "../../src/shared/answer-visual";
 
-describe("the answer's visual, bounded (P23)", () => {
+describe("the answer's visual, bounded", () => {
   it("keeps a figure, cutting its label at 40 and its value at 16", () => {
     expect(
       answerVisualOf({ kind: "figure", label: "L".repeat(50), value: "V".repeat(20) }),
@@ -56,7 +54,6 @@ describe("the answer's visual, bounded (P23)", () => {
 
   it("draws the value axis from zero, so a small change is never a cliff", () => {
     const y = chartScale([98, 99, 100], 96);
-    // The lowest point is drawn more than 90% of the way up from the baseline.
     expect(y(98)).toBeLessThan(96 * 0.1);
   });
 });

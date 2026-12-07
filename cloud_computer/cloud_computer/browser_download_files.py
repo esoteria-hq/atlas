@@ -11,14 +11,12 @@ from typing import BinaryIO
 
 from cloud_computer.browser_errors import NotAllowed
 from cloud_computer.contracts import DownloadOutcome
-from cloud_computer.file_flags import NOFOLLOW, NONBLOCK
+from cloud_computer.file_flags import NOFOLLOW, NONBLOCK, OPENS_FOLDERS
 
 
 @dataclass(frozen=True, slots=True)
 class _Folder:
-    """The downloads folder, held open (`fd`) so a link swapped into its place is never
-    followed, and an entry in it named relative to that. Windows can't open a folder: there
-    `fd` is None and an entry is named by its whole path."""
+    """Windows can't open a folder: there `fd` is None and entries go by their whole path."""
 
     path: Path
     fd: int | None
@@ -29,7 +27,7 @@ class _Folder:
 
 @contextmanager
 def _opened(downloads: Path) -> Generator[_Folder]:
-    if os.name == "nt":
+    if not OPENS_FOLDERS:
         yield _Folder(downloads, None)
         return
     descriptor = os.open(downloads, os.O_RDONLY | os.O_DIRECTORY | NOFOLLOW)

@@ -1,11 +1,7 @@
-// What of a Coding tool setup's words may leave this Mac: one line, at most 160 characters, with
-// every secret, link, email and file path put out of it first.
+// What of a Coding tool setup's words may leave this Mac: one short line, secrets and paths put
+// out.
+import { LONGEST_TEXT } from "../../contract/generated";
 
-/** The longest title or excerpt the engine takes (`coding_tool_setup.LONGEST_TEXT`). */
-export const LONGEST = 160;
-
-// Keys and tokens by their known shapes, then any long run of key-like characters after = or :,
-// and any long hex string.
 const SECRETS = [
   /\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}\b/g,
   /\b(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9_]{16,}\b/g,
@@ -24,7 +20,7 @@ const WINDOWS_PATH = /\b[A-Za-z]:\\(?:[^\s\\<>"'`,;)]+\\?)+/g;
 
 /** `text` on one line with its secrets, links, emails and paths replaced by [redacted], [link],
  * [email] and [path], cut to `longest` characters with an ellipsis. */
-export function shortened(text: string, longest = LONGEST): string {
+export function shortened(text: string, longest = LONGEST_TEXT): string {
   let said = text.replace(/\s+/g, " ").trim();
   for (const secret of SECRETS) said = said.replace(secret, "[redacted]");
   said = said
@@ -36,9 +32,12 @@ export function shortened(text: string, longest = LONGEST): string {
 }
 
 /** A command's name from its folders ("team", "standup.md" reads "team:standup"), each part
- * shortened alone, then the whole cut to `LONGEST`. */
+ * shortened alone, then the whole cut to `LONGEST_TEXT`. */
 export function namespaced(parts: readonly string[]): string {
-  return cut(parts.map((part) => shortened(part, Number.POSITIVE_INFINITY)).join(":"), LONGEST);
+  return cut(
+    parts.map((part) => shortened(part, Number.POSITIVE_INFINITY)).join(":"),
+    LONGEST_TEXT,
+  );
 }
 
 function cut(text: string, longest: number): string {

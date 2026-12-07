@@ -1,26 +1,13 @@
 """Xero, through its REST accounting API (`finance_api`), connected by any Xero user with access to
-an organisation, with Esoteria's Xero app (`.scratch/finance-connections/catalogue.md`, Xero): OAuth
-2.0 authorization code with PKCE (S256) at Xero Identity, a confidential client whose secret is in
-the key file (the code exchanged by HTTP Basic with the verifier), asking for `offline_access`,
-OpenID's scopes to say who signed in, and only the granular accounting scopes Atlas's catalogue
-needs (`xero_actions`), never one that records money moving. Access lasts 30 minutes; the refresh
-token is new on every refresh. Removing the connection revokes its sign-in at Xero.
+an organisation, with Esoteria's Xero app: OAuth 2.0 with PKCE at Xero Identity, asking for
+`offline_access`, OpenID's scopes and only the accounting scopes Atlas's catalogue needs. Access
+lasts 30 minutes; the refresh token is new on every refresh.
 
-One sign-in is one organisation. Xero's page lets the user allow Atlas into several at once, but
-one sign-in's tokens reach all of them and its refresh token changes on every refresh, so two
-connections couldn't share them. After the sign-in Atlas lists Xero's connections and keeps those
-that sign-in made (each connection's `authEventId`, the access token's `authentication_event_id`):
-exactly one is the connection, its tenant id kept as the connection's `crm.id` and sent with every
-request as `xero-tenant-id`; several connect none, are disconnected in Xero, and the rep is told to
-connect again picking one, once for each organisation.
-
-Every request keeps within Xero's limits for the organisation: 60 a minute and 5 in flight at once
-(counted in this process). A busy answer (429) is waited out as long as Xero asks; one saying the
-organisation's daily allowance (1,000 or 5,000 a day, by Esoteria's tier) is spent is not retried,
-and says when it resets. Every POST or PUT of a change carries `Idempotency-Key`, made from its
-Finance card's id. Amounts come as decimal numbers of the record's `CurrencyCode` (a payment's, its
-invoice's; a contact's balances and a report's, the organisation's base currency) and become
-Atlas's money.
+One sign-in is one organisation: a sign-in's tokens reach every organisation it allowed and its
+refresh token changes on every refresh, so one that allowed several connects none, and the user is
+told to connect again picking one. Every request keeps within Xero's limits (60 a minute and 5 in
+flight at once); one saying the daily allowance is spent is not retried. Every POST or PUT of a
+change carries `Idempotency-Key`, made from its Finance card's id.
 
 Xero's developer terms forbid using its data to train AI models; Atlas trains none on it.
 """
@@ -142,7 +129,7 @@ async def account(http: httpx.AsyncClient, tokens: Tokens) -> Account:
     tenants = _organisations_of(tokens.access_token, cast(list[Json], _json(listed) or []))
     if len(tenants) != 1:
         # Only organisations this sign-in is known to have made are disconnected: never one an
-        # earlier sign-in (another of the rep's connections) made.
+        # earlier sign-in (another of the user's connections) made.
         if _claims(tokens.access_token).get("authentication_event_id"):
             await _disconnect(http, bearer, tenants)
         raise _not_one(tenants)
@@ -173,8 +160,6 @@ def _organisations_of(access_token: str, connections: list[Json]) -> list[Json]:
 
 
 async def _disconnect(http: httpx.AsyncClient, bearer: dict[str, str], tenants: list[Json]) -> None:
-    """Disconnect in Xero the organisations a sign-in that can't connect allowed, so none is left
-    connected to Esoteria's app unused."""
     for tenant in tenants:
         try:
             await http.delete(
@@ -365,8 +350,6 @@ def _busy(response: httpx.Response) -> ProviderError:
 
 
 def _words(answer: Json) -> str:
-    """Xero's own words for a refusal: each record's validation errors, else its message or
-    detail."""
     said: list[str] = []
     for element in cast(list[Json], answer.get("Elements") or []):
         for error in cast(list[Json], element.get("ValidationErrors") or []):

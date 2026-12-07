@@ -1,11 +1,9 @@
-// R191 on the R6 pages (2d3a49ead): out of reach, an area page's and Make's own Try again wait as
-// every main key does, and nothing beside the top bar's line looks ready.
+// Out of reach, an area page's and Make's own Try again wait as every main key does.
 import { act, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, signIn } from "./open-main-window";
-
-const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+import { wait } from "./open-session";
 
 afterEach(() => {
   signIn.verdict = "signed-in";

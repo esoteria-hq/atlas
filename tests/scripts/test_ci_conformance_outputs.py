@@ -21,10 +21,8 @@ PROOFS = {
     },
     "mac-commands": {"box": "mac-commands / box"},
     "native-helpers": {"mac": "native-helpers / mac", "windows": "native-helpers / windows"},
-    "windows-desktop": {
-        f"tests-{shard}": f"windows-desktop / tests ({shard}/4)" for shard in range(1, 5)
-    },
-    "mac-desktop": {f"tests-{shard}": f"mac-desktop / tests ({shard}/2)" for shard in range(1, 3)},
+    "windows-desktop": {"tests": "windows-desktop / tests"},
+    "mac-desktop": {"tests": "mac-desktop / tests"},
 }
 
 
@@ -111,7 +109,8 @@ def test_conformance_exports_the_test_outcome_and_checked_out_commit() -> None:
         (
             mac,
             "box",
-            "bun run test tests/main/mac-commands-box.test.ts tests/main/coding-jobs-box.test.ts",
+            "bun run test tests/main/mac-commands-box.test.ts tests/main/coding-jobs-box.test.ts"
+            " tests/main/coding-jobs-box-project.test.ts",
         ),
         (helpers, "mac", "python3 desktop/native/conformance/mac_selection_copy.py"),
         (
@@ -120,8 +119,8 @@ def test_conformance_exports_the_test_outcome_and_checked_out_commit() -> None:
             "dotnet run --project "
             "desktop/native/conformance/windows-shortcuts/AtlasShortcutChecks.csproj",
         ),
-        (windows_desktop, "tests", "bun run test --shard=${{ matrix.shard }}/4"),
-        (mac_desktop, "tests", "bun run test --shard=${{ matrix.shard }}/2"),
+        (windows_desktop, "tests", "bun run test"),
+        (mac_desktop, "tests", "bun run test"),
     )
     for spec, job, command in cases:
         steps = cast(list[dict[str, Any]], spec["jobs"][job]["steps"])
@@ -131,18 +130,17 @@ def test_conformance_exports_the_test_outcome_and_checked_out_commit() -> None:
         assert steps.index(checkout) < steps.index(test)
         assert test["run"] == command
         assert not test.get("continue-on-error")
-        if spec is helpers:  # the last of several conformance steps, each passed before it ran
+        if spec is helpers:
             assert steps[-1] is test
             assert not any(step.get("continue-on-error") for step in steps)
         call = spec["on"]["workflow_call"]["outputs"]
         outputs = cast(dict[str, str], spec["jobs"][job]["outputs"])
-        shards = {"service": 3, "tests": 2 if spec is mac_desktop else 4}.get(job)
-        names = [f"{job}-{i}" for i in range(1, shards + 1)] if shards else [job]
+        names = [f"service-{i}" for i in range(1, 4)] if job == "service" else [job]
         for index, name in enumerate(names, 1):
             value = outputs[name]
             assert "steps.tested.outcome == 'success'" in value
             assert "steps.source.outputs.commit" in value
-            if shards:
+            if job == "service":
                 assert f"matrix.shard == {index} &&" in value
             assert call[name]["value"] == "${{ jobs." + job + ".outputs." + name + " }}"
 

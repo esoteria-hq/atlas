@@ -1,6 +1,4 @@
-// A card's picture (a website card's page, a paid purchase's confirmation) is read again when the
-// card shows again: a picture the engine had no answer for at first shows once it lands, and a
-// view that reads pictures another way gets its own answer.
+// A card's picture is read again when the card shows again, so a late answer shows once it lands.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";

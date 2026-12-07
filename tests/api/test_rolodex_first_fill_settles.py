@@ -1,6 +1,6 @@
-"""The Rolodex's first fill settles each person it gave an outcome, however it wrote their heading
-and however many of their threads it read, and is never handed people whose mail only a machine
-or someone else sent them (live 2026-11-08: 234 of 523 people given up on a profile)."""
+"""The Rolodex's first fill settles each person it gave an outcome, however it wrote their
+heading and however many of their threads it read, and is never handed people whose mail only a
+machine or someone else sent them."""
 
 from datetime import UTC, datetime
 from typing import Any
@@ -42,8 +42,6 @@ def _ms(at: datetime) -> int:
 def test_a_not_kept_heading_naming_the_person_by_name_and_address_settles_them(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_openai: FakeOpenAI
 ) -> None:
-    """Live 2026-11-08 226 of the 234 people given up on had a heading written as
-    `Name <address>: why`, which settling never matched."""
     mail_from_priya(fake_google)
     fake_openai.reply(READ_PRIYA)
     fake_openai.reply(
@@ -90,8 +88,6 @@ def test_a_page_written_from_part_of_someones_mail_settles_them(
 def test_mail_only_a_machine_or_someone_else_sent_them_hands_no_one_to_the_first_fill(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_openai: FakeOpenAI
 ) -> None:
-    """Live 2026-11-08 the first fill read 893 threads of 435 people it then didn't keep: an
-    invitation's 38 guests, a payment service's notices, a machine's list of recipients."""
     mail_from_priya(fake_google)
     at = _ms(datetime(2026, 10, 6, 9, 0, tzinfo=UTC))
     fake_google.mailbox("dana@example.com").add(
@@ -149,8 +145,7 @@ def test_mail_only_a_machine_or_someone_else_sent_them_hands_no_one_to_the_first
 def test_a_persons_mail_in_gmails_updates_tab_is_read_when_the_user_wrote_to_them(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_openai: FakeOpenAI
 ) -> None:
-    """A prospect writing through their company's CRM lands in Updates, tabs on or off: the
-    user wrote to them, so that mail is theirs to read, whichever came first."""
+    """A prospect writing through their company's CRM lands in Gmail's Updates, tabs on or off."""
     fake_google.mailbox("dana@example.com").add(
         Mail(
             "t-intro",

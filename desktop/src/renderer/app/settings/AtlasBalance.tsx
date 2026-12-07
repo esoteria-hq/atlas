@@ -1,16 +1,14 @@
-// Settings → Billing's Atlas balance: what is available for the work Atlas supplies itself, big,
-// with what open holds set aside, then its History, every entry the newest first ("Testing grant",
-// when, "+$1,000.00"). Hidden where this Atlas keeps no balance; a read that fails says so rather
-// than show none.
+// Settings → Billing's Atlas balance: what is available for the work Atlas supplies itself, and its
+// History.
 import type { BalanceEntry, BalanceEntryKind } from "../../../contract/generated";
 import { useAtlasBalance } from "../../api/atlas-balance";
 import { Skeleton } from "../../components/page";
 import { dollars } from "../../lib/dollars";
 import { whenOf } from "../../lib/time";
+import { useMinute } from "../../lib/use-now";
 import { Button } from "../../components/ui/button";
 import { Group, NOTE, Row, ROWS, VALUE } from "./settings-parts";
 
-/** What each entry is, in the rep's words. */
 const ENTRY_WORDS: Readonly<Record<BalanceEntryKind, string>> = {
   grant: "Testing grant",
   hold: "Set aside for a quote",
@@ -18,8 +16,6 @@ const ENTRY_WORDS: Readonly<Record<BalanceEntryKind, string>> = {
   release: "Returned",
 };
 
-/** How each entry moves what is available: a grant and a return add, a hold takes away, and a
- * charge is paid from its quote's hold, so moves nothing by itself. */
 const SIGNS: Readonly<Record<BalanceEntryKind, string>> = {
   grant: "+",
   release: "+",
@@ -30,9 +26,8 @@ const SIGNS: Readonly<Record<BalanceEntryKind, string>> = {
 export function AtlasBalanceSection() {
   const read = useAtlasBalance();
   const balance = read.data;
+  const now = useMinute();
   if (balance === null) return null;
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
-  const now = new Date();
   return (
     <>
       <Group title="Atlas balance" anchor="atlas-balance">

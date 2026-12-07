@@ -1,11 +1,11 @@
 """WS /voice/dictate and /voice/compose: binary audio in, transcript events out, one take per
-socket. A Dictate take reports where its text went and is saved; a Compose press is neither."""
+socket."""
 
 import asyncio
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 
 from fastapi import FastAPI, WebSocket
 from pydantic import TypeAdapter, ValidationError
@@ -24,6 +24,7 @@ from atlas.api.contracts.voice import (
     VoiceError,
     VoiceErrorCode,
 )
+from atlas.harness.agent import Clock
 from atlas.integrations.deepgram import Listening
 from atlas.store import db, takes
 from atlas.voice import dictate
@@ -31,21 +32,18 @@ from atlas.voice.stt import SpeechStream, SpeechToText, SpeechToTextUnavailable
 
 _frames: TypeAdapter[DictateFrame] = TypeAdapter(DictateFrame)
 PCM16_BYTES_PER_MS = 32  # 16 kHz mono, two bytes a sample
-OUTCOME_WAIT_S = 10  # typing waits on the helper (5 s at most) and the clipboard
+OUTCOME_WAIT_S = 10
 
 
 class _BadFrame(Exception):
     pass
 
 
-class _Gone(Exception):
-    """The desktop hung up or cancelled: the take is dropped."""
+class _Gone(Exception): ...
 
 
 @dataclass(frozen=True)
 class _Heard:
-    """One listening press, its TranscriptFinal sent."""
-
     start: DictateStart
     started_at: datetime
     text: str
@@ -54,23 +52,25 @@ class _Heard:
     finish_ms: int
 
 
-type _Listener = Callable[[WebSocket, SpeechToText], Awaitable[object]]
+type _Listener = Callable[[WebSocket, SpeechToText, Clock], Awaitable[object]]
 
 
-def add_voice_routes(app: FastAPI, speech_to_text: SpeechToText) -> None:
+def add_voice_routes(app: FastAPI, speech_to_text: SpeechToText, clock: Clock) -> None:
     @app.websocket("/voice/dictate")
     async def dictate_take(socket: WebSocket) -> None:
-        await _serve(socket, speech_to_text, _take)
+        await _serve(socket, speech_to_text, clock, _take)
 
     @app.websocket("/voice/compose")
     async def compose_press(socket: WebSocket) -> None:
-        await _serve(socket, speech_to_text, _press)
+        await _serve(socket, speech_to_text, clock, _press)
 
 
-async def _serve(socket: WebSocket, speech_to_text: SpeechToText, listen: _Listener) -> None:
+async def _serve(
+    socket: WebSocket, speech_to_text: SpeechToText, clock: Clock, listen: _Listener
+) -> None:
     await accept_with_bearer(socket)
     try:
-        await listen(socket, speech_to_text)
+        await listen(socket, speech_to_text, clock)
     except _BadFrame:
         await _fail(socket, "bad_request")
     except _Gone:
@@ -78,12 +78,12 @@ async def _serve(socket: WebSocket, speech_to_text: SpeechToText, listen: _Liste
     await _close(socket)
 
 
-async def _press(socket: WebSocket, speech_to_text: SpeechToText) -> _Heard | None:
-    return await _heard(socket, speech_to_text, "compose")
+async def _press(socket: WebSocket, speech_to_text: SpeechToText, clock: Clock) -> _Heard | None:
+    return await _heard(socket, speech_to_text, clock, "compose")
 
 
-async def _take(socket: WebSocket, speech_to_text: SpeechToText) -> None:
-    heard = await _heard(socket, speech_to_text, "dictation")
+async def _take(socket: WebSocket, speech_to_text: SpeechToText, clock: Clock) -> None:
+    heard = await _heard(socket, speech_to_text, clock, "dictation")
     if heard is None:
         return
     outcome = await _reported_outcome(socket)
@@ -100,13 +100,13 @@ async def _take(socket: WebSocket, speech_to_text: SpeechToText) -> None:
     )
 
 
-async def _heard(socket: WebSocket, speech_to_text: SpeechToText, kind: Listening) -> _Heard | None:
-    """Listen from `start` to `stop` and answer TranscriptFinal. None when speech to text is down
-    (the desktop was told)."""
+async def _heard(
+    socket: WebSocket, speech_to_text: SpeechToText, clock: Clock, kind: Listening
+) -> _Heard | None:
     start = await _receive_frame(socket)
     if not isinstance(start, DictateStart):
         raise _BadFrame
-    started_at = datetime.now(UTC)  # noqa: TID251 - written before the clock rule
+    started_at = clock()
 
     async def relay_partial(text: str) -> None:
         await socket.send_text(TranscriptPartial(text=text).model_dump_json())
@@ -119,8 +119,6 @@ async def _heard(socket: WebSocket, speech_to_text: SpeechToText, kind: Listenin
     try:
         audio_bytes = await _stream_until_stop(socket, stream)
     except BaseException:
-        # Hung up, cancelled, a bad frame, or the engine stopping: the stream goes now, so the
-        # take's line is written and its socket to the service isn't left open.
         await stream.close()
         raise
     stopped = time.monotonic()  # real clock: measures how long the finish took
@@ -132,7 +130,6 @@ async def _heard(socket: WebSocket, speech_to_text: SpeechToText, kind: Listenin
 
 
 async def _stream_until_stop(socket: WebSocket, stream: SpeechStream) -> int:
-    """Forward audio until `stop`; returns the bytes forwarded."""
     audio_bytes = 0
     while True:
         message = await socket.receive()
@@ -167,14 +164,12 @@ def _parse(text: str | None) -> DictateFrame:
 
 
 async def _reported_outcome(socket: WebSocket) -> TakeOutcome | None:
-    """The desktop's outcome frame, or None if it hangs up or stays quiet too long."""
     try:
         async with asyncio.timeout(OUTCOME_WAIT_S):
             while True:
                 message = await socket.receive()
                 if message["type"] == "websocket.disconnect":
                     return None
-                # Mic audio can straggle in after `stop`; it no longer matters.
                 if message.get("text") is None:
                     continue
                 frame = _parse(message["text"])

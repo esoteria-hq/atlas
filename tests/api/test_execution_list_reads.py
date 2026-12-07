@@ -1,8 +1,6 @@
 """Reading the card list (execution.list, which the desktop reads every second) reads the
 profile's tasks, answers and published files, the cards' money, and opens the Rolodex, once,
-however many cards it shows (live 2026-10-26: a list of 119 cards over 4,100 tasks read the task
-table once per card, ~20 s each time, and the engine was too busy to finish connecting to Google;
-ESO-185: the money read once per card was a third of a look at 200 cards)."""
+however many cards it shows."""
 
 import uuid
 from collections.abc import Callable
@@ -32,7 +30,6 @@ Uncertainties: none.
 
 
 def a_result_card(now: float, title: str) -> str:
-    """An Atlas card whose own work finished with a result to know, on Home since `now`."""
     with closing(connect()) as database, transaction(database):
         session = uuid.uuid4().hex
         sessions.create_session(database, session, source="event", model="gpt", now=now)
@@ -59,7 +56,6 @@ def a_result_card(now: float, title: str) -> str:
 def counted(
     monkeypatch: pytest.MonkeyPatch, module: Any, name: str, in_request: ContextVar[bool]
 ) -> list[int]:
-    """Reads attributable to this RPC request; background loops keep their own context."""
     calls = [0]
     real: Callable[..., Any] = getattr(module, name)
 
@@ -92,8 +88,6 @@ def test_the_card_list_reads_the_whole_profile_once_however_many_cards_it_shows(
         a_result_card(now - number, f"Result {number}")
     task_reads = counted(monkeypatch, tasks, "list_tasks", in_request)
     file_reads = counted(monkeypatch, published_files, "list_files", in_request)
-    # Opening the Rolodex is a lock, a git read and a commit: live, a list of 145 cards opened it
-    # 365 times (naming people, deals, the people a card reaches), ~6 s of an 8 s list.
     rolodex_reads = counted(monkeypatch, rolodex_page_index, "open_index", in_request)
     money_reads = counted(monkeypatch, financial, "views", in_request)
 

@@ -12,8 +12,11 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import BaseModel
 
 from atlas import config
+from atlas.api.contracts.events import MessageCompletePayload
+from atlas.api.live_sessions import LiveSession
 from atlas.harness import codex_app_server, codex_program, codex_subscription, codex_turns
 from atlas.harness.codex_subscription import NOT_INSTALLED
 from atlas.harness.codex_turns import NOT_ATLAS, NOT_SIGNED_IN, ON_AN_API_KEY, OWN_TOOL
@@ -109,6 +112,30 @@ def test_a_lookup_then_the_answer_runs_on_codex_through_atlass_tools(
     assert spent and all(model == codex_program.MODEL and cost == 0 for model, _, cost in spent)
 
 
+@pytest.mark.parametrize(
+    "steps",
+    [(Step(_said(ANSWER)),), (Step(Own("commandExecution")),)],
+    ids=["answered", "ended on atlas's side"],
+)
+def test_a_turn_is_told_complete_only_once_its_codex_has_ended(
+    rpc: Rpc, fake_codex: FakeCodex, monkeypatch: pytest.MonkeyPatch, steps: tuple[Step, ...]
+) -> None:
+    publish = LiveSession.publish
+    codex_ended: list[bool] = []
+
+    def noting_codex(session: LiveSession, payload: BaseModel) -> None:
+        if isinstance(payload, MessageCompletePayload):
+            codex_ended.append(all(each.closed for each in fake_codex.runs))
+        publish(session, payload)
+
+    monkeypatch.setattr(LiveSession, "publish", noting_codex)
+    fake_codex.turn(*steps)
+
+    rpc.submit(rpc.call("session.create")["session_id"], "Who is Dana?")
+
+    assert codex_ended == [True]
+
+
 def test_the_runs_record_names_the_model_codex_ran_it_on(rpc: Rpc, fake_codex: FakeCodex) -> None:
     fake_codex.turn(Step(_said(ANSWER)))
     session = rpc.call("session.create")["session_id"]
@@ -135,11 +162,9 @@ def test_codex_is_offered_atlass_tools_alone_with_every_tool_of_its_own_off(
     assert _switched_off(codex.argv) >= {"shell_tool", "unified_exec", "code_mode_host", "apps"}
     assert _switched_off(codex.argv) == set(codex_program.SWITCHED_OFF)
     assert 'web_search="disabled"' in codex.argv
-    # Nothing of Codex's own can run: read-only, nothing asked, nothing kept.
     assert (codex.thread["sandbox"], codex.thread["approvalPolicy"]) == ("read-only", "never")
     assert codex.thread["ephemeral"] is True
     assert codex.thread["cwd"] == str(codex.cwd)
-    # Its model is offered the tools as plain functions: no shell, code mode or search.
     assert codex.models is not None
     [model] = codex.models["models"]
     assert model["slug"] == codex_program.MODEL
@@ -267,7 +292,6 @@ def test_a_question_ends_codexs_turn_there(rpc: Rpc, fake_codex: FakeCodex) -> N
     events = rpc.submit(session, "Email Dana")
 
     [codex] = fake_codex.runs
-    # Codex's turn was interrupted at the question: no answer went back, no later step ran.
     assert codex.interrupted and codex.closed and codex.played == 0
     assert "call_ask" not in codex.answers
     assert not any("Never said" in json.dumps(event) for event in events)
@@ -378,7 +402,6 @@ def test_with_no_codex_installed_the_turn_never_starts(
 ) -> None:
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
-    # This machine's own /usr/local/bin or /opt/homebrew/bin may hold a real one.
     monkeypatch.setattr(
         codex_subscription,
         "INSTALL_PLACES",

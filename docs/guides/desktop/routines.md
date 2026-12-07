@@ -10,18 +10,35 @@ The Routines page, routine cards, routine memory and monitoring, reusing a chat'
   `setMorningTime`, the brief's settings the built-in routine reads); with no such row, they stand
   as a small Morning brief group at the page's top. Under its name the row says what holds it
   (`useMorningBriefLine`): its settings couldn't be read (Try again stands in for its keys), Atlas
-  needs the user's time zone before it can run, or changing it waits until Atlas answers. A routine's schedule and runs in words are
+  needs the user's time zone before it can run, or changing it waits until Atlas answers. The
+  pre-meeting brief's row has Change when (how long before: 15, 30 or 60 minutes or the day before
+  a first outside meeting; and every meeting or only those with someone outside) and the
+  post-meeting brief's Change what (which meetings get a write-up), each a menu that saves at once
+  through `configureBriefs` (`brief.configure`) and then reads the settings and the routines again,
+  so the row's words, written by the engine from the settings, follow (`BriefChanges.tsx`; none
+  while the settings can't be read). Coming up and the summary line's "next is" read
+  `routine.upcoming {days: 7}` (`upcomingRuns`, `useUpcoming`): the runs under the user's day, a
+  pre-meeting brief named by its meeting (`Brief: Acme renewal`), and a quiet line when Atlas
+  couldn't read the calendar (`calendar_unread`) rather than a week without briefs. The summary's
+  next is the first of the user's own runs listed; until that read lands, the soonest next run of
+  their routines that are on, where the engine's list starts. Every change on the page, a brief
+  setting and the morning time read it again. A routine's schedule and runs in words are
   `routine-words.ts` (tested on their own); New routine and Edit read a sentence through
-  `readRoutine` once the user pauses, and templates use that same source-aware reading
-  (`routine-templates.ts`, each sentence written by the writing-routines recipe: the goal at its
-  time, then who gets the result and where, then what happens when nothing is new). The template
-  list shows each by its short `description` (when it runs and what you get, under three lines),
-  never that sentence, which picking it hands to Atlas; while Atlas suggests a routine of the
-  same name (`routine.suggestions`), the row shows that suggestion's evidence in place of the
-  description (`Templates` in `NewRoutine.tsx`). A picked template keeps its own name (the
-  user's to change), not the reading's: a template Atlas also suggests goes by the suggestion's
-  name and says its instruction, so saving it hides that suggestion
-  (`tests/store/test_routine_suggestions.py` holds the two copies together).
+  `readRoutine` once the user pauses, and templates use that same source-aware reading. The
+  templates are the engine's (`routine.templates` through `routineTemplates`; their words live in
+  `atlas/store/routine_templates.py`): the say box's + menu, its four Start from chips (the first
+  four), New routine's Templates tab and Ideas that fit your apps all read that one list, and the
+  desktop keeps only each one's mark. The lists show each by its short `description`, never its
+  sentence, which picking it hands to Atlas; while Atlas suggests it, New routine's Templates tab
+  shows that suggestion's evidence in its place. Ideas lists only the templates whose apps are
+  connected (`fits`), not live as a suggestion, not done by one of Atlas's own that is on
+  (`doneBy`: Meeting prep while the pre-meeting brief is on, which the + menu still lists) and
+  not already one of the user's routines by name, each with the apps it `uses`. A picked template keeps its own name (the user's to
+  change), not the reading's: one Atlas also suggests goes by the suggestion's name, so saving it
+  hides that suggestion. A suggestion's Change it first opens New routine on its cadence and
+  instruction under its name, read as Atlas suggested it (`suggestionReading`), so Create needs no
+  reading until the words change, and saving adds it through `routine.suggestion_add` with the
+  changed words and trigger (it keeps its area and leaves Suggested for you).
   Off or On shows at once and holds until Atlas's fresh read lands; every change, Run now and
   Undo live in `use-routine-changes.ts`. A routine shows its name, what it does in the user's
   words (`RoutineView.description`, `Routine.does`), how often and when next (`howOften` in

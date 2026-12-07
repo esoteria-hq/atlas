@@ -7,10 +7,10 @@ Atlas's coding agent (OpenCode) on the cloud computer: its server, skills, recei
   (`@opencode/cli`, `opencode.py`, installed from `coding_agent/package-lock.json`, driven
   through version 2's `/api` routes and its `/api/event` stream), served for each job as a
   managed command of the job's task through the terminal's `start_long` (the service's own way past
-  the hour a request may ask for, up to a day, `terminal.LONGEST`), in the task's sandbox, on a
-  loopback port with a password made for each start. Its one provider is the engine's model relay
-  on the Responses wire, reached through the server's gateway, with the job's token as a command
-  secret (`CODING_JOB_TOKEN`), so no model key is here
+  the hour a request may ask for, up to a day, `terminal.LONGEST_MANAGED_SECONDS`), in the task's
+  sandbox, on a loopback port with a password made for each start. Its one provider is the engine's
+  model relay on the Responses wire, reached through the server's gateway, with the job's token as a
+  command secret (`CODING_JOB_TOKEN`), so no model key is here
   (`docs/adr/2026-11-07-atlas-s-coding-agent-reaches-the-model-relay-through-the-gateway.md`);
   it runs unattended (no permission asks, no question tool, nothing outside its repository). Its
   sessions run the primary agent `atlas` its configuration defines and makes the default, whose
@@ -61,7 +61,8 @@ Atlas's coding agent (OpenCode) on the cloud computer: its server, skills, recei
   transcript, JSONL at `~/coding-jobs/<job id>.transcript.jsonl`, written
   at every end (its path in the receipt's `transcript`) and by `/coding/dump`. A restart watches working jobs again; one whose server went meanwhile ends `unknown`,
   and a task's Stop or deletion stops its server like any command (the job ends `stopped`). At
-  most two run at once. Each job ends once: one lock per job holds a follow-up, a cancel and the
+  most two run at once. Each job ends once: one lock per job (`coding_receipts.JobLocks`; a step
+  that needs it takes the `Held` lock as an argument) holds a follow-up, a cancel and the
   watch's last look and end apart, so a follow-up told as the turn settles is in the turn the
   watch then sees running or is told after the end, and a cancel that waited on an end answers
   it; a watch that breaks on any error ends the job `failed` (`coding_receipts.UNEXPECTED`), and
@@ -79,7 +80,8 @@ Atlas's coding agent (OpenCode) on the cloud computer: its server, skills, recei
   each with its own records on the data disk, `claude-code/` and `codex/`). Both runners use what
   every coding job shares, `coding_receipts.Receipts` (receipts and transcripts on the data disk,
   the jobs being watched, a start's checks and attachments, the Work branch, commits and work
-  bundle), as a part, neither one a kind of the other. Each coding agent runs at most
+  bundle), as a part, neither one a kind of the other, and the same held-lock type
+  (`coding_receipts.JobLocks`), each with its own set of locks. Each coding agent runs at most
   `MOST_RUNNING` jobs at once: a start past that, or a follow-up starting an ended job again, is
   taken and waits its turn (`waiting`), first come first served, and starts on its own when one
   ends (`Receipts.take_turn`); a cancel while it waits ends it stopped, never started, and a

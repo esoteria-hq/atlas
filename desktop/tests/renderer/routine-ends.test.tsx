@@ -1,5 +1,4 @@
-// The Ends line a routine's panel and New routine's reading show: a routine that runs once ends
-// with its run, so neither says "When you stop it" for it (ESO-396).
+// The Ends line a routine's panel and New routine's reading show.
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RoutineTrigger } from "../../src/contract/generated";

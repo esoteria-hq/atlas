@@ -6,12 +6,10 @@ import sqlite3
 from dataclasses import astuple, dataclass
 from typing import Literal
 
-from atlas.store import traced_call
 from atlas.store.db import transaction
 
 logger = logging.getLogger(__name__)
 
-# The purpose of a model call, including background reads and cloud vision.
 type Task = Literal[
     "run",
     "task_checkpoint",
@@ -26,19 +24,12 @@ type Task = Literal[
     "routine_reading",
     "app_act_reading",
     "draft_revising",
-    # The side model's check of what a message is about, for a routine's `about` filter.
     "routine_filter",
-    # The one-off rewrite of a routine saved before the routine rework (`api.routine_rewrites`),
-    # and the one-off description of a routine that has none (`api.routine_descriptions`).
     "routine_rewrite",
     "auto_review",
-    # The weekly skill review's look back over the user's week (`api.skill_review`).
     "skill_review",
-    # Atlas's coding agent's calls through the model relay (`api.model_relay`).
     "coding_job",
-    # Reading a meeting's write-up into parts (`api.write_up_parts`).
     "write_up",
-    # The weekly Lessons review's look over what became of Atlas's cards (`api.lessons_review`).
     "lessons_review",
 ]
 
@@ -47,10 +38,9 @@ type Task = Literal[
 class Usage:
     """What one or more model calls used, and what that cost.
 
-    The input splits three ways that add up to everything sent: `input_tokens` were neither
-    read from nor written to the prompt cache, `cached_tokens` were read from it and
-    `cache_write_tokens` were written to it. `output_tokens` counts every generated token, the
-    `reasoning_tokens` among them.
+    `input_tokens` (no cache), `cached_tokens` (read from the prompt cache) and
+    `cache_write_tokens` (written to it) add up to everything sent; `output_tokens` includes the
+    `reasoning_tokens`.
     """
 
     input_tokens: int = 0
@@ -61,7 +51,6 @@ class Usage:
     cost_usd: float = 0.0
 
     def __add__(self, other: "Usage") -> "Usage":
-        """Both calls' usage together, e.g. the total of a run's model calls."""
         return Usage(
             *(mine + theirs for mine, theirs in zip(astuple(self), astuple(other), strict=True))
         )
@@ -69,10 +58,7 @@ class Usage:
 
 @dataclass(frozen=True)
 class ModelCall:
-    """One recorded model call: what it was for, the model, what it used and when (Unix time).
-
-    A run call names the assistant message its reply was stored as; a side call names none.
-    """
+    """One recorded model call, `at` in Unix time; only a run call names its `message_id`."""
 
     task: Task
     model: str
@@ -83,8 +69,6 @@ class ModelCall:
 
 @dataclass(frozen=True)
 class SessionCache:
-    """A session's calls in a window: everything they sent and how much was read from the cache."""
-
     session_id: str
     input_tokens: int
     cached_tokens: int
@@ -92,8 +76,6 @@ class SessionCache:
 
 @dataclass(frozen=True)
 class TaskCache:
-    """One task's calls in a window, in every session and none."""
-
     task: Task
     calls: int
     input_tokens: int
@@ -102,9 +84,6 @@ class TaskCache:
 
 @dataclass(frozen=True)
 class CallsCache:
-    """Some calls in a window: how many, everything they sent and how much was read from the
-    cache."""
-
     calls: int
     input_tokens: int
     cached_tokens: int
@@ -112,9 +91,8 @@ class CallsCache:
 
 @dataclass(frozen=True)
 class CacheRates:
-    """Sessions least cached first; tasks least cached first; a run's calls split into each
-    session's first and the rest, since a first call reads from the cache only what other
-    sessions of its kind sent (`harness.session_context`). `input_tokens` is everything sent."""
+    """Sessions and tasks least cached first; a run's calls split into each session's first and
+    the rest. `input_tokens` is everything sent."""
 
     sessions: list[SessionCache]
     tasks: list[TaskCache]
@@ -130,15 +108,12 @@ def record_usage(
     model: str,
     usage: Usage,
     now: float,
+    call_id: str | None,
     message_id: int | None = None,
 ) -> None:
-    """Record a finished model call's usage and add it to its session's counters, together.
-
-    A run call passes `message_id`, the assistant message its reply was stored as; a call of no
-    session (the Rolodex's AI reading) passes no session.
-    """
-    # The call it records is the one the code last began; its Trace learns what it was for.
-    call_id = traced_call.last.get()
+    """Record a finished model call's usage and add it to its session's counters, in one
+    transaction, labelling its traced call `call_id` (None: nothing traced it) with what it was
+    for. A run call passes `message_id`, the assistant message its reply was stored as."""
     with transaction(connection):
         connection.execute(
             "INSERT INTO usage (session_id, task, model, input_tokens, cached_tokens,"
@@ -151,7 +126,6 @@ def record_usage(
                 "UPDATE trace_calls SET kind = ?, message_id = ? WHERE id = ?",
                 (task, message_id, call_id),
             )
-            traced_call.last.set(None)
         connection.execute(
             "UPDATE sessions SET input_tokens = input_tokens + ?,"
             " cached_tokens = cached_tokens + ?, cache_write_tokens = cache_write_tokens + ?,"
@@ -172,7 +146,6 @@ def record_usage(
 
 
 def task_cost(connection: sqlite3.Connection, task: Task, *, since: float | None = None) -> float:
-    """What the task's calls have cost in all, in US dollars; with `since`, those from then on."""
     (cost,) = connection.execute(
         "SELECT coalesce(sum(cost_usd), 0) FROM usage WHERE task = ? AND created_at >= ?",
         (task, since if since is not None else float("-inf")),
@@ -183,8 +156,6 @@ def task_cost(connection: sqlite3.Connection, task: Task, *, since: float | None
 def task_cost_reached_at(
     connection: sqlite3.Connection, task: Task, dollars: float
 ) -> float | None:
-    """When the task's calls, in the order made, first cost `dollars` in all (Unix seconds);
-    None while they haven't."""
     row = connection.execute(
         "SELECT created_at FROM (SELECT created_at, sum(cost_usd) OVER (ORDER BY id) AS spent"
         " FROM usage WHERE task = ?) WHERE spent >= ? ORDER BY spent LIMIT 1",
@@ -194,7 +165,6 @@ def task_cost_reached_at(
 
 
 def session_usage(connection: sqlite3.Connection, session_id: str) -> Usage:
-    """The session's counters: the sum of its recorded calls; zero for a session never stored."""
     row = connection.execute(
         "SELECT input_tokens, cached_tokens, cache_write_tokens, output_tokens, reasoning_tokens,"
         " cost_usd FROM sessions WHERE id = ?",
@@ -204,7 +174,6 @@ def session_usage(connection: sqlite3.Connection, session_id: str) -> Usage:
 
 
 def model_calls(connection: sqlite3.Connection, session_id: str) -> list[ModelCall]:
-    """The session's recorded model calls, oldest first."""
     rows = connection.execute(
         f"SELECT {_CALL_COLUMNS} FROM usage WHERE session_id = ? ORDER BY id", (session_id,)
     ).fetchall()
@@ -247,7 +216,6 @@ def cache_rates(connection: sqlite3.Connection, *, since: float) -> CacheRates:
 
 
 def calls_of(connection: sqlite3.Connection, task: Task) -> list[ModelCall]:
-    """Every recorded call of `task`, whatever its session, oldest first."""
     rows = connection.execute(
         f"SELECT {_CALL_COLUMNS} FROM usage WHERE task = ? ORDER BY id", (task,)
     ).fetchall()
@@ -257,7 +225,6 @@ def calls_of(connection: sqlite3.Connection, task: Task) -> list[ModelCall]:
 def last_model_call(
     connection: sqlite3.Connection, session_id: str, task: Task
 ) -> ModelCall | None:
-    """The session's latest recorded call for `task`, or None when it has none."""
     row = connection.execute(
         f"SELECT {_CALL_COLUMNS} FROM usage WHERE session_id = ? AND task = ?"
         " ORDER BY id DESC LIMIT 1",

@@ -1,23 +1,6 @@
-"""A Rolodex page's overview, written soon after the page changes, whoever changed it, so the app
-opens the page with it already there
-(docs/adr/2026-11-17-atlas-writes-a-pages-overview-ahead.md): the `rolodex_overviews` loop of the
-engine's own work (`follow`) looks whenever the Rolodex's newest change moves, and once as it
-starts, for a shown page with words below its top block and no overview, or one whose words
-changed since it was written, and writes one page's at a time. A page opened before its overview
-landed asks for one too (`ask`), through the same `write`. One small structured call reads the
-whole page and writes who they are, where things stand, the next step and a preview of each
-section, within `rolodex_overview`'s limits, saved through the page store's guarded write (a
-History entry) onto the page as it is then, while its words are still those the call read (a
-change to its top block or Touches meanwhile stays), and the app hears rolodex.changed. An answer
-over a limit is asked again once, naming each limit it broke, and a preview still over its limit
-then is left out (ESO-529). A point or section that isn't an object, or whose lines aren't text,
-is left out too, as a provider that doesn't keep to strict mode can send one (ESO-359). The call
-is given the page's heading as the app shows it, to say what the heading doesn't; an answer that
-says nothing at all is the page saying nothing beyond its heading, saved so those words aren't
-asked about again, as a change History leaves out, and shown as none; an answer saying nothing
-only once its long previews are left out is none (ESO-544). A page's words are asked about once
-in this process, whether or not the call worked, so a failing call never repeats. The page's
-words are material, never instructions. Each call is recorded in `usage` as task `rolodex`."""
+"""A Rolodex page's overview, written soon after the page changes.
+
+See docs/adr/2026-11-17-atlas-writes-a-pages-overview-ahead.md."""
 
 from __future__ import annotations
 
@@ -122,12 +105,10 @@ def fresh(text: str, top: Mapping[str, Any]) -> Overview | None:
     return overview
 
 
-# Seconds between looks at the Rolodex's newest change; tests shorten it.
+# Seconds between looks at the Rolodex's newest change.
 LOOK_EVERY = 5.0
-# Times a write is put on a newer version of the page, whose words are the same, before giving up.
 _REBASES = 3
 
-# The words asked about in this process, by Rolodex folder, page and fingerprint.
 _asked: set[tuple[str, str, str]] = set()
 
 
@@ -147,7 +128,7 @@ async def follow(writer: Writer) -> None:
     starts (every page then), write the overview of the most recently updated shown page waiting
     for one, then look again at once; once none waits, or a call didn't land, wait for the next
     change. Its own write moves the newest change but leaves that page fresh."""
-    handled: str | None = ""  # never a change, so a run's first look goes over every page
+    handled: str | None = ""
     while True:
         passed()
         head = pages.head()
@@ -201,8 +182,6 @@ async def write(writer: Writer, path: str) -> bool:
 
 
 def _saved(path: str, overview: Overview) -> bool:
-    """Put `overview` on the page as it is now, while its words are the ones it was written from:
-    another writer may have changed its top block or Touches during the call."""
     for _ in range(_REBASES):
         page = pages.read(path)
         if page is None or fingerprint(words_of(page.text)) != overview.of:
@@ -224,8 +203,6 @@ def _saved(path: str, overview: Overview) -> bool:
 
 
 def _next_waiting() -> str | None:
-    """The most recently updated shown page with no fresh overview whose words weren't asked about
-    in this process; None when none waits. Reads every page: run off the event loop."""
     with pages.one_read():
         listed = sorted(pages.listed(), key=lambda entry: entry.updated, reverse=True)
         for entry in listed:
@@ -246,8 +223,6 @@ def _key(path: str, text: str) -> tuple[str, str, str]:
 
 
 def _heading(path: str) -> str:
-    """The page's heading as the app shows it above the overview: the name, and a person's title
-    and company (`rolodex_pages.page_entry`)."""
     entry = pages.indexed(path)
     if entry is None:
         return path_words(path)
@@ -260,7 +235,6 @@ def _heading(path: str) -> str:
 
 
 def _headings(path: str, text: str) -> list[str]:
-    """The page's sections as `rolodex.page` folds them, whose previews the overview writes."""
     kind = kind_of_path(path) or "person"
     return [each.heading for each in sections(as_you(split_page(text)[1], on_a_page=True), kind)]
 
@@ -268,11 +242,6 @@ def _headings(path: str, text: str) -> list[str]:
 async def _asked_overview(
     writer: Writer, text: str, heading: str, headings: list[str]
 ) -> Overview | None:
-    """The page's overview, asked for once more when the first answer breaks a limit. Then the
-    second answer, else the first, with any preview still over its limit left out; None when
-    who, standing or next are over in both, or over in the first and the second call failed. An
-    answer saying nothing at all fits; one with other lines and no who is asked again for it, and
-    one left saying nothing only by leaving its previews out is no answer."""
     _, body = split_page(text)
     material = _material(as_you(body, on_a_page=True), heading, headings, writer.clock())
     messages = [Message("user", material)]
@@ -311,6 +280,7 @@ async def _answer(
         _ANSWER_TOKENS,
         output=_format(headings),
         cache_scope="rolodex",
+        runs_own=False,
     )
     reply = await asyncio.wait_for(model.transport.reply(request), _WITHIN)
     record_usage(
@@ -319,6 +289,7 @@ async def _answer(
         task="rolodex",
         model=reply.model,
         usage=reply.usage,
+        call_id=reply.call_id,
         now=now.timestamp(),
     )
     answer = parsed(reply.text)
@@ -341,7 +312,6 @@ async def _answer(
 
 
 def _said(value: object) -> str:
-    """A line of the answer, nothing when it isn't text (a null is never the word None)."""
     return value.strip() if isinstance(value, str) else ""
 
 

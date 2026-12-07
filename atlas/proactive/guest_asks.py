@@ -1,12 +1,6 @@
 """Atlas asks an invited guest how their free week is going: on day 2 what they tried and what was
 confusing, on day 6 whether they would pay to keep Atlas and why not
 (docs/adr/2026-11-25-a-guests-feedback-reaches-the-developer-through-the-builder.md).
-
-Each ask is a hidden turn of Atlas's own (a hidden wake, `api.chat_wakes.own_turn`) in a
-chat Atlas starts for the week, "Your free week", so Atlas speaks through SendToUser as in any
-turn, and the guest's first reply there is their answer (`guest_feedback.said`). Each day is asked
-once, within its own days of the week, while the chat has no turn going; a guest who paid, or a
-user the builder never marked a guest, is never asked.
 """
 
 import logging
@@ -23,10 +17,7 @@ from atlas.store.guest_feedback import DAY, Ask, AskDay
 logger = logging.getLogger(__name__)
 
 CHAT_TITLE = "Your free week"
-# Each ask's days of the week, counted from its start: day 2 until day 5 begins, so it never lands
-# just before day 6's, then day 6 until the week ends.
 _WINDOWS: dict[AskDay, tuple[float, float]] = {2: (1 * DAY, 4 * DAY), 6: (5 * DAY, 7 * DAY)}
-# What each ask asks for in its note; the scripted models know each ask by these words.
 ASKING: dict[AskDay, str] = {
     2: (
         "The people who make Atlas want to hear how it's going: in one short, friendly message,"
@@ -76,7 +67,7 @@ def ask_due(agent: Agent, database: sqlite3.Connection, now: float, *, own_turn:
                 session_id = _started(database, now)
             if guest_feedback.asked(database, day, session_id, now=now):
                 own_turn(agent, database, session_id, _told(day, today), now=now)
-    except Exception:  # tried again at the next pass
+    except Exception:
         logger.exception("asking the guest on day %s failed", day)
 
 
@@ -91,7 +82,6 @@ def _told(day: AskDay, today: int) -> str:
 
 
 def _the_weeks_chat(database: sqlite3.Connection, made: dict[AskDay, Ask]) -> str | None:
-    """The chat an earlier ask was made in, while it is still there."""
     for ask in made.values():
         if ask.session_id is not None and sessions.find_session(database, ask.session_id):
             return ask.session_id
@@ -107,7 +97,5 @@ def _started(database: sqlite3.Connection, now: float) -> str:
     session_id = uuid.uuid4().hex
     model = config.language_model().model
     sessions.create_session(database, session_id, source="chat", model=model, now=now)
-    # Not `derived`, which the titler replaces from the chat's words: Atlas names this chat
-    # itself, kept as a name already given; the guest can still rename it.
     sessions.set_title(database, session_id, CHAT_TITLE, source="llm")
     return session_id

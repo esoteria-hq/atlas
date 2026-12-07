@@ -1,27 +1,15 @@
 // How the app pushes the branch a coding job on this Mac ended on and opens its pull request, with
-// the user's own sign-in, which the job's coding agent never holds (`box.ts`): from a bare copy of
-// the app's own, out of the job's box, into which only the branch is fetched (git's fetch takes
-// nothing but objects from the repository it reads: the job's, or a Project folder's own git
-// folder, `side-copy.ts`), so no hook or setting the job put in its repository runs with the
-// sign-in; its pull request opens on GitHub alone. The branch is the one the job's copy is on
-// (`ended-on.ts`: its Work branch, `atlas/<job id>`, unless it made or renamed another), whatever
-// it changes (.github/ too) and however the job rewrote it: the branch Atlas pushed last goes with
-// `--force-with-lease` on the commit it pushed, so a rewritten branch goes, and any other as a
-// plain push, which only makes it or moves it forward; so a push someone else made is never
-// overwritten. The cloud computer's jobs keep the server's narrower rules
-// (atlas/connections/coding_job_github.py)
-// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
+// the user's own sign-in, from a bare copy outside the job's box so no hook the job planted runs
+// with
+// it (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
 // docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { spawn } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CodingJobOnTheMac } from "../../contract/generated";
 import { quoted } from "./programs";
-import { computerWordOf } from "../../shared/computer-word";
+import { COMPUTER } from "../computer-word";
 
-const COMPUTER = computerWordOf(process.platform);
-
-/** A command line run in the user's own shell, its output and errors together. */
 export type Run = (
   command: string,
   cwd: string,
@@ -34,7 +22,6 @@ export interface PushTo {
   pr: { repo: string; into: string | null } | null;
 }
 
-/** The branch the job ended on as it is pushed. */
 export interface WorkBranch {
   jobId: string;
   /** Where the branch is fetched from: the job's repository on this Mac, or the git folder of the
@@ -50,7 +37,6 @@ export interface WorkBranch {
   lastPushed: string | null;
   title: string;
   draft: boolean;
-  /** Its pull request, once one was opened. */
   prUrl: string | null;
 }
 
@@ -108,9 +94,8 @@ export async function pushWorkBranch(
   }
 }
 
-/** The branches a job's work reaches only through a pull request, each with why: the origin's
- * default branch, as the origin itself names it (`ls-remote`, with the user's sign-in, outside the
- * box: the job may move its copy's own `origin/HEAD`), and the branch its pull request goes into. */
+// The origin's default branch as the origin names it (`ls-remote`): the job may move its copy's
+// own `origin/HEAD`.
 async function guardedOf(run: Run, copy: string, to: PushTo): Promise<Map<string, string>> {
   const guarded = new Map<string, string>();
   const named = await run(`git ls-remote --symref ${quoted(to.url)} HEAD`, copy);
@@ -201,7 +186,23 @@ async function pushFrom(
   return { pr_url: url, not_pushed: null, pushed: at };
 }
 
-/** What git said, without a sign-in an address in it carries (`https://name:token@host`). */
+/** A query's parameter that carries a sign-in, by its name (`private_token`, `access_key`,
+ * `X-Amz-Signature`, `password`). */
+const SIGN_IN_PARAMETER = /token|key|secret|pass|pwd|sig|auth|credential/i;
+
+/** What git said, without the sign-in an address in it carries: all of its host part up to the
+ * last `@` (`https://name:p@ss@host`, the password's own `@` with it), and each parameter of its
+ * query named as a sign-in. */
 export function withoutSignIns(said: string): string {
-  return said.replace(/(\b[a-z][a-z0-9+.-]*:\/\/)[^/@\s]+@/gi, "$1");
+  return said
+    .replace(/(\b[a-z][a-z0-9+.-]*:\/\/)[^/?#\s]*@/gi, "$1")
+    .replace(
+      /(\b[a-z][a-z0-9+.-]*:\/\/[^?#\s]*)\?([^#\s'"]*)/gi,
+      (_, address: string, query: string) => {
+        const kept = query
+          .split("&")
+          .filter((parameter) => !SIGN_IN_PARAMETER.test(parameter.split("=")[0] ?? ""));
+        return kept.length > 0 ? `${address}?${kept.join("&")}` : address;
+      },
+    );
 }

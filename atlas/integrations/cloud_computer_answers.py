@@ -42,9 +42,6 @@ class BrowserSurface(CloudComputerError):
     """The service refused native observation of Chrome before releasing any pixels."""
 
 
-# What the model is told of a page holding a filled password or payment field Atlas didn't type,
-
-
 class FilledFields(CloudComputerError):
     """The page holds a filled password or payment field Atlas didn't type (the service's
     `FilledFieldsRefusal`): final, as the model is told (`FILLED_FIELDS`); `for_the_user` is the
@@ -53,6 +50,11 @@ class FilledFields(CloudComputerError):
     def __init__(self, for_the_user: str) -> None:
         super().__init__(FILLED_FIELDS)
         self.for_the_user = for_the_user
+
+
+class NameTaken(CloudComputerError):
+    """An upload refused because a file already has its path (the service's
+    `NameTakenRefusal`)."""
 
 
 class OlderRelease(CloudComputerError):
@@ -84,9 +86,7 @@ class NoAnswer(CloudComputerError):
 # The requests that act on a page, any of which may have sent a sign-in its email (the service's
 # `acts_on_page`).
 ACTS_ON_PAGE = routes_where("acts_on_page")
-# The requests whose server failure may conceal an effect (`may_have_acted`). Not `ACTS_ON_PAGE`:
-# opening an address or going back only reads (`browser_results.reads_only`), and a page that
-# can't be opened is answered with why (a 502), which the model is told as it is.
+# The requests whose server failure may conceal an effect (`may_have_acted`).
 MAY_HAVE_ACTED = routes_where("may_have_acted")
 # The requests whose 409 still puts the task on the Screen: a protected page belongs there for
 # private Take over (`screen_on_refusal`).
@@ -104,8 +104,19 @@ def answered(response: httpx.Response, answer: dict[str, Any]) -> dict[str, Any]
             raise BrowserSurface(error)
         if answer.get("fields") == "filled":
             raise FilledFields(error)
+        if answer.get("name") == "taken" or _taken_unmarked(response, error):
+            raise NameTaken(error)
         raise CloudComputerError(error)
     raise CloudComputerError(f"Atlas's cloud computer failed (HTTP {response.status_code}).")
+
+
+_TAKEN_WORDS = " is already there: upload it under another name."
+
+
+def _taken_unmarked(response: httpx.Response, error: str) -> bool:
+    """A taken upload path as a cloud computer older than `NameTakenRefusal` refuses it, in
+    these words alone: 0.1.10, the oldest one this engine still serves, is one."""
+    return response.status_code == 409 and error.endswith(_TAKEN_WORDS)
 
 
 def response_object(response: httpx.Response) -> dict[str, Any]:
@@ -133,7 +144,6 @@ _NAMES_FILES = ("/terminal/", "/files/")
 
 
 def _shown(value: object) -> object:
-    """`value` with every machine path of the home folder in it as the model names it."""
     if isinstance(value, str):
         return as_shown(value)
     if isinstance(value, dict):

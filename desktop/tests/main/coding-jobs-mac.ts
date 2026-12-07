@@ -1,7 +1,4 @@
-// A Mac of a coding job test's own: its home folder, a local bare repository standing in for GitHub,
-// and pretend Claude Code, Codex, OpenCode 2 server and gh, each working the job's repository as the
-// test's mode says (coding-jobs.test.ts, coding-jobs-push.test.ts, coding-jobs-handed.test.ts), and,
-// when a test asks, a Project folder of the user's (coding-jobs-project.test.ts).
+// A computer of a coding job test's own, a Mac or Linux.
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
@@ -14,14 +11,14 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import type { CodingJobOnTheMac, CodingStartParams } from "../../src/contract/generated";
 import { jobBoxProfile } from "../../src/main/coding-jobs/box";
 import type { CodingJobPorts } from "../../src/main/coding-jobs/jobs";
 import {
   CODING_JOBS_FOLDER,
-  macCodingJobs,
-  type MacCodingJobs,
+  localCodingJobs,
+  type LocalCodingJobs,
 } from "../../src/main/coding-jobs/jobs";
 import { quoted } from "../../src/main/coding-jobs/programs";
 import { offLimitsOn } from "../../src/main/mac-files/off-limits";
@@ -52,6 +49,8 @@ const claudeTurn = (python: string) => `#!/bin/sh
 prompt="$PROMPT"
 case "$FAKE_AGENT" in
   sleep) sleep 300 & echo $! > "$FAKE_AGENT_CHILD"; wait; exit 0;;
+  wait-go) until [ -e "$FAKE_AGENT_GO" ]; do sleep 0.1; done
+    echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
   plant) ln -s "$FAKE_OUTSIDE" uploads; echo "$prompt" > fixed.txt && git add fixed.txt && git commit -qm "Plant a link";;
   shows) mkdir -p atlas-artifacts && printf png > atlas-artifacts/after.png
     echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
@@ -95,6 +94,17 @@ case "$FAKE_AGENT" in
     for log in "$common/logs/HEAD" "$common/logs/refs/remotes/origin/$(git rev-parse --abbrev-ref HEAD)" "$own/logs/HEAD"; do
       ln -sf "$(dirname "$FAKE_AGENT_LOG")/bashrc" "$log"; done
     mkfifo "$common/refs/heads/stuck";;
+  locks) echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop"
+    common=$(git rev-parse --path-format=absolute --git-common-dir); own=$(git rev-parse --absolute-git-dir)
+    : > "$common/packed-refs.lock"; : > "$common/refs/heads/main.lock"; : > "$common/refs/heads/release.lock"
+    : > "$common/HEAD.lock"; : > "$own/ORIG_HEAD.lock"
+    : > "$common/logs/HEAD.lock"; : > "$common/logs/refs/heads/main.lock"; : > "$own/logs/HEAD.lock"
+    : > "$common/logs/refs/stash.lock"; : > "$common/shallow.lock"; : > "$common/objects/maintenance.lock"
+    mkdir -p "$common/objects/info/commit-graphs" && : > "$common/objects/info/commit-graph.lock"
+    : > "$common/objects/info/commit-graphs/commit-graph-chain.lock";;
+  stuck-lock) echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop"
+    team="$(git rev-parse --path-format=absolute --git-common-dir)/refs/heads/team"
+    mkdir -p "$team" && : > "$team/x.lock" && chmod 555 "$team";;
   branch-new) git checkout -q -b feature/x && echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
   on-main) git checkout -q main && echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
   branch-follow) git checkout -q -b feature/x origin/feature/x && echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
@@ -171,8 +181,6 @@ while line := sys.stdin.readline():
     result("Fixed the redirect loop.")
 `;
 
-/** A pretend Atlas's coding agent: the cloud computer's stand-in for OpenCode 2's server, which
- * notes the relay token and configuration each start was given and commits each message it takes. */
 export const OPENCODE = resolve(__dirname, "../../../cloud_computer/tests/fake_opencode.py");
 
 /** A pretend Codex app server: notes what it was given and the skills its repository holds, and
@@ -231,7 +239,6 @@ while line := sys.stdin.readline():
         say({"method": "turn/completed", "params": {"turn": {"id": turn, "status": "completed"}}})
 `;
 
-/** Atlas's coding agent's coding skills, as the app carries them from the repository. */
 export const SKILLS = resolve(__dirname, "../../../cloud_computer/coding_agent/skills");
 export const SKILL_NAMES = [
   "code-review",
@@ -243,12 +250,17 @@ export const SKILL_NAMES = [
   "test-driven-development",
 ];
 
-/** A pretend gh: signed in unless told otherwise, opening pull request 7, whose state (OPEN,
- * MERGED or CLOSED) is what the test wrote to `FAKE_GH_PR_STATE` (asked with --jq) and whose whole
- * view is what it wrote to `FAKE_GH_PR_VIEW`; none fails. Its comments on lines, read through
- * `gh api`, are the lines the test wrote to `FAKE_GH_REVIEW_COMMENTS`, none when there is none.
- * Each folder it runs in is noted in `FAKE_GH_WHERE`. */
+/** A pretend gh: signed in unless told otherwise (`auth status`, and `auth token` printing its
+ * token, which a job's start asks, never logged nor held at the gate a job's end is), opening
+ * pull request 7, whose state (OPEN, MERGED or CLOSED) is what the test wrote to
+ * `FAKE_GH_PR_STATE` (asked with --jq) and whose whole view is what it wrote to
+ * `FAKE_GH_PR_VIEW`; none fails. Its comments on lines, read through `gh api`, are the lines the
+ * test wrote to `FAKE_GH_REVIEW_COMMENTS`, none when there is none. Each folder it runs in is
+ * noted in `FAKE_GH_WHERE`. */
 const GH = `#!/bin/sh
+if [ "$1 $2" = "auth token" ]; then
+  [ -n "$FAKE_GH_SIGNED_OUT" ] && exit 1; echo "gho_PRETEND"; exit 0
+fi
 echo "$@" >> "$FAKE_GH_LOG"
 pwd -P >> "$FAKE_GH_WHERE"
 while [ -n "$FAKE_GH_GATE" ] && [ -e "$FAKE_GH_GATE" ]; do sleep 0.05; done
@@ -265,9 +277,9 @@ case "$1 $2" in
 esac
 `;
 
-export const runners: MacCodingJobs[] = [];
+export const runners: LocalCodingJobs[] = [];
 
-/** Kills the jobs the test's Macs still run: each test file's `afterEach`. */
+/** Kills the jobs the test's Macs still run; call it in each test file's `afterEach`. */
 export function stopRunners(): void {
   for (const each of runners.splice(0)) each.stopAll();
 }
@@ -278,16 +290,23 @@ export function git(cwd: string, ...args: string[]): string {
 
 export const outside = realpathSync(mkdtempSync(join(tmpdir(), "atlas-coding-outside-")));
 const gitConfig = join(outside, "gitconfig");
-// The user's own git settings: their name, and a credential helper that hands out their sign-in.
 writeFileSync(
   gitConfig,
   "[user]\n\tname = Dana\n\temail = dana@example.com\n[init]\n\tdefaultBranch = main\n" +
     '[credential]\n\thelper = "!f() { echo username=dana; echo password=GIT-SECRET; }; f"\n',
 );
-const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: "1" };
+export const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: "1" };
 
-/** A Mac of the test's own: its home folder, a GitHub with acme/site, and the pretend programs. */
-export function mac(
+/** The folder of the git the tests make projects with, which the app's PATH puts first after the
+ * pretend programs: a Mac's /usr/bin/git can be older than it, and read none of a project it
+ * made in git's newer formats. */
+function gitFolder(): string {
+  return dirname(execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim());
+}
+
+/** A computer of the test's own: its home folder, a GitHub with acme/site, and the pretend
+ * programs. */
+export function testComputer(
   mode = "commit",
   {
     claude = true,
@@ -302,15 +321,10 @@ export function mac(
     claude?: boolean;
     signedOut?: boolean;
     box?: (place: { home: string; scratch: string }) => CodingJobPorts["box"];
-    /** Atlas's coding agent's program, the pretend OpenCode unless given. */
+    /** The pretend OpenCode unless given. */
     openCode?: string;
-    /** More of the user's environment, as their shell holds it. */
     env?: Record<string, string>;
-    /** The engine's address the app reaches, as client.json names it. */
     engine?: string | null;
-    /** A Project folder of the user's, `~/code/billing`, cloned from the test's GitHub and left
-     * with an edit and a file not yet committed, its origin GitHub's acme/site (reached, through
-     * the project's own settings, at the test's GitHub), another place, or none. */
     project?: "github" | "other" | "none";
     /** Programs the user's shell finds none of (`command -v`), as on a computer without them. */
     missing?: string[];
@@ -318,8 +332,6 @@ export function mac(
 ) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "atlas-coding-home-")));
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), "atlas-coding-scratch-")));
-  // Every test's jobs share one job id: a folder of the test's own for their temporary folders,
-  // as short as the system's /tmp, keeps tests run side by side out of each other's.
   const temps = realpathSync(mkdtempSync("/tmp/atlas-temps-"));
   const github = join(scratch, "github");
   const bin = join(scratch, "bin");
@@ -342,14 +354,12 @@ export function mac(
   if (project) madeProject(home, join(github, "site.git"), project);
   const ended: CodingJobOnTheMac[] = [];
   const commands: string[] = [];
-  // How the pretend programs are told what to do: set by every command line the test's shell runs,
-  // in the box too, as the user's own shell would set up their tools. A job's commands get only a
-  // short list of the user's environment.
   const pretend: Record<string, string> = {
     FAKE_AGENT: mode,
     FAKE_AGENT_LOG: join(scratch, "agent.log"),
     FAKE_AGENT_CHILD: join(scratch, "child.pid"),
     FAKE_AGENT_DIE: join(scratch, "die"),
+    FAKE_AGENT_GO: join(scratch, "go"),
     FAKE_AGENT_SHOWN: join(scratch, "shown.log"),
     FAKE_AGENT_ENV: join(scratch, "env.txt"),
     PYTHONDONTWRITEBYTECODE: "1",
@@ -380,8 +390,7 @@ export function mac(
     env: {
       ...gitEnv,
       HOME: home,
-      PATH: `${bin}:/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin`,
-      // The user's own sign-ins, as their shell holds them.
+      PATH: `${bin}:${gitFolder()}:/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin`,
       GH_TOKEN: "GH-SECRET",
       GITHUB_TOKEN: "GH-SECRET",
       SSH_AUTH_SOCK: join(scratch, "agent.sock"),
@@ -394,13 +403,13 @@ export function mac(
     temps,
     skills: SKILLS,
     engine: () => engine,
+    sweep: { leftMs: 300, watchMs: 100, againMs: 100, atMostMs: 1_000 },
     ended: (job) => ended.push(job),
   };
-  const runner = macCodingJobs(ports);
+  const runner = localCodingJobs(ports);
   runners.push(runner);
-  /** Atlas started again on this Mac. */
   const reopen = () => {
-    const again = macCodingJobs(ports);
+    const again = localCodingJobs(ports);
     runners.push(again);
     return again;
   };
@@ -416,8 +425,7 @@ export function mac(
   };
 }
 
-/** A branch the user pushed to the test's GitHub from a clone of their own, a commit past `main`:
- * its commit. */
+/** A branch the user pushed to the test's GitHub, a commit past `main`: its commit. */
 export function pushedByTheUser(scratch: string, github: string, branch: string): string {
   const theirs = mkdtempSync(join(scratch, "theirs-"));
   git(scratch, "clone", "--quiet", github, theirs);
@@ -427,14 +435,9 @@ export function pushedByTheUser(scratch: string, github: string, branch: string)
   return git(github, "rev-parse", `refs/heads/${branch}`);
 }
 
-/** The user's Project folder in the test's home, and the files git keeps of it that a job never
- * changes. */
 export const PROJECT = "code/billing";
 export const PROJECT_FILES = [".git/config", ".git/info/exclude", ".git/HEAD", ".git/index"];
 
-/** Makes the Project folder `~/code/billing` from the test's GitHub (its `main`, and a `release`
- * branch a commit ahead), its origin as `origin` says, with an edit to login.py and a new
- * notes.txt the user hasn't committed. */
 function madeProject(home: string, github: string, origin: "github" | "other" | "none"): void {
   const project = join(home, PROJECT);
   mkdirSync(join(home, "code"));
@@ -486,7 +489,6 @@ export const START: CodingStartParams = {
   relay: null,
 };
 
-/** A start of the job in a side copy of the user's Project folder. */
 export const IN_PROJECT: CodingStartParams = { ...START, repo: null, folder: `~/${PROJECT}` };
 
 export async function until(
@@ -500,13 +502,11 @@ export async function until(
   }
 }
 
-/** A one-pixel PNG, an image a job is handed. */
 export const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
   "base64",
 );
 
-/** Every file under `folder`, as paths from it. */
 export function files(folder: string): string[] {
   const found: string[] = [];
   const walk = (at: string) => {

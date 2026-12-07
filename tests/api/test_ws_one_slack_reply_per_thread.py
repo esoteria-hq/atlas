@@ -20,7 +20,6 @@ def esoteria(rpc: Rpc, browser: TestClient, fake_slack: FakeSlack) -> None:
 
 
 def run(fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json, call_id: str) -> Json:
-    """A chat run of its own in which the model calls slack_send once; the card it proposed."""
     fake_openai.reply(ToolCall("slack_send", arguments, call_id=call_id))
     fake_openai.reply("Done.")
     session_id = rpc.call("session.create")["session_id"]

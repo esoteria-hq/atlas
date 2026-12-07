@@ -1,23 +1,19 @@
 // The Glances kept on this Mac and not yet on the engine: one file each in a folder only the user
-// can read, named so the oldest sorts first, sent `desktop.glances` in batches every few minutes
-// and as soon as the engine is back, and removed only once the engine confirms them, as the meeting
-// outbox does (meetings/outbox.ts). It survives quitting; Forget everything empties it.
+// can read, sent in batches and removed only once the engine confirms them; Forget everything
+// empties it.
 import { chmod, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { DesktopGlancesParams, Glance } from "../../contract/generated";
+import { type DesktopGlancesParams, type Glance, MOST_IN_A_BATCH } from "../../contract/generated";
 import { type ConnectionState, EngineError } from "../../shared/engine-client";
 import { isFiniteNumber, isRecord, isString, isStringOrNull, readJson } from "../../shared/narrow";
 import type { GlanceTally } from "./tally";
 
 /** How often what waits is sent, besides whenever the engine comes back. */
 export const SEND_EVERY_MS = 3 * 60_000;
-/** The most one `desktop.glances` takes (the contract's `MOST_IN_A_BATCH`). */
-const MOST_IN_A_BATCH = 50;
 /** A file the outbox wrote: the time it was taken in milliseconds, padded so names sort by it,
  * then the Glance's id. */
 const FILE = /^\d{15}-[\w-]{1,128}\.json$/;
 
-/** The engine as Glances reach it: Compose's connection from main, as the timings' is. */
 export interface GlanceLine {
   readonly state: ConnectionState;
   once(method: "desktop.glances", params: DesktopGlancesParams): Promise<unknown>;
@@ -27,7 +23,6 @@ export interface GlanceLine {
 export interface GlanceOutboxOptions {
   directory: string;
   line: GlanceLine;
-  /** This Device's id, as its hello on the device line says it. */
   deviceId: () => string;
   /** Whether this Device's Glances switch is on: the engine refuses Glances while it is off. */
   switchedOn: () => boolean;
@@ -36,7 +31,6 @@ export interface GlanceOutboxOptions {
 
 export class GlanceOutbox {
   private sending: Promise<void> | null = null;
-  /** Held for Forget everything (`hold`): sends nothing and keeps nothing. */
   private held = false;
   private timer: ReturnType<typeof setInterval> | undefined;
   private stopListening: (() => void) | undefined;
@@ -74,7 +68,6 @@ export class GlanceOutbox {
     const path = join(this.options.directory, name);
     await writeFile(`${path}.partial`, JSON.stringify(glance), { mode: 0o600 });
     await rename(`${path}.partial`, path);
-    // Held while it was written: Forget everything has already emptied the folder.
     if (this.held) await rm(path, { force: true });
   }
 
@@ -133,7 +126,6 @@ export class GlanceOutbox {
     }
   }
 
-  /** Sends Glances once: kept, refused by the engine, or not reached (they wait either way). */
   private async deliver(glances: Glance[]): Promise<"kept" | "refused" | "unreached"> {
     try {
       await this.options.line.once("desktop.glances", {
@@ -146,10 +138,6 @@ export class GlanceOutbox {
     }
   }
 
-  /** After a refused batch: when the engine takes this Mac's Glances at all (an empty batch is
-   * kept), sends each alone, keeping what it takes and dropping what it refuses, so one Glance it
-   * can't keep never holds the rest up. False, holding all, when it refuses this Mac (the switch
-   * only just went on, say) or can't be reached. */
   private async dropRefused(batch: { name: string; glance: Glance }[]): Promise<boolean> {
     if ((await this.deliver([])) !== "kept") return false;
     for (const { name, glance } of batch) {
@@ -163,7 +151,6 @@ export class GlanceOutbox {
     return true;
   }
 
-  /** The oldest Glances held, at most a batch; a file that can't be read is let go. */
   private async batch(names: string[]): Promise<{ name: string; glance: Glance }[]> {
     const batch: { name: string; glance: Glance }[] = [];
     for (const name of names.slice(0, MOST_IN_A_BATCH)) {
@@ -175,7 +162,6 @@ export class GlanceOutbox {
     return batch;
   }
 
-  /** The files held, oldest first; with `partial`, half-written ones too. */
   private async names(partial = false): Promise<string[]> {
     const names = await readdir(this.options.directory).catch(() => [] as string[]);
     return names

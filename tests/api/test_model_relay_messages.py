@@ -1,9 +1,5 @@
-"""The model relay's Messages API door, for a coding job on the user's own Anthropic or OpenRouter
-key: Atlas's coding agent on the Mac speaks that provider's own API, and the relay passes each
-call through to it with the user's key and model, its stream sent back as the provider sent it,
-the call costing Esoteria nothing, reserved against the job's task, traced and its usage kept.
-Only plain tools pass; a wrong token gets nothing. A job on the Responses API (the cloud
-computer's) still goes on the key file's key beside such a key."""
+"""The model relay's Messages API door, for a coding job on the user's own Anthropic or
+OpenRouter key."""
 
 import base64
 import sqlite3
@@ -39,7 +35,6 @@ def vault_key(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def claude_key(database: sqlite3.Connection) -> Iterator[FakeProviders]:
-    """The user's own Anthropic key saved in Settings › Model."""
     fake = FakeProviders(keys={CLAUDE_KEY})
     own_model.use_http(fake)
     model_keys.save(database, "anthropic", CLAUDE_MODEL, SecretStr(CLAUDE_KEY), now=NOW)
@@ -48,8 +43,6 @@ def claude_key(database: sqlite3.Connection) -> Iterator[FakeProviders]:
 
 
 def _messages(browser: TestClient, token: str, **more: Any) -> Any:
-    """What OpenCode sends on the Messages API: its own model name, the conversation and its
-    tools, streamed."""
     body = {
         "model": "coding",
         "max_tokens": 32_000,

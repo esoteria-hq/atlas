@@ -109,7 +109,7 @@ async function savedFields(path: string): Promise<Record<string, unknown>> {
 }
 
 /** Saves by swapping a whole new file in, never rewriting it in place: a reader meanwhile (a
- * relaunch while the closing app saves its window, live 2026-11-06) sees the old file or the new
+ * relaunch while the closing app saves its window) sees the old file or the new
  * one, never an empty one it would take for a computer that hasn't onboarded. A save that fails
  * leaves the file as it was and says so in the log. A change given as a function is made from the
  * fields the file keeps as the save reads them. */
@@ -204,7 +204,7 @@ export function writeKeyChoices(choices: KeyChoices, path = PATH): void {
   writeRaw(path, { keys: keptKeyChoices(choices) });
 }
 
-/** Whether a press makes its sounds (FIX-SPEC-PILL P14): on unless the user switched them off. */
+/** Whether a press makes its sounds: on unless the user switched them off. */
 export const readSounds = async (path = PATH): Promise<boolean> =>
   (await savedFields(path))["sounds"] !== false;
 
@@ -223,7 +223,7 @@ export function writeCapsuleInRecordings(on: boolean, path = PATH): void {
 const countOf = (taught: unknown): number =>
   isFiniteNumber(taught) && taught > 0 ? Math.floor(taught) : 0;
 
-/** How many presses the capsule has taught the gesture on (FIX-SPEC-PILL P11): it teaches the
+/** How many presses the capsule has taught the gesture on: it teaches the
  * first three that heard words. */
 export const readPressesTaught = (path = PATH): number =>
   countOf(knownFields(path)?.["presses_taught"]);
@@ -261,7 +261,7 @@ function taughtCount(path: string, field: string): { taught(): number; count(): 
  * count). */
 export const pressesTaught = (path = PATH) => taughtCount(path, "presses_taught");
 
-/** The answers that said how to ask more (FIX-SPEC-PILL P22): the first three do. */
+/** The answers that said how to ask more: the first three do. */
 export const answersTaught = (path = PATH) => taughtCount(path, "answers_taught");
 
 /** Whether Atlas already switched open at login on here, the once it does it by itself. */

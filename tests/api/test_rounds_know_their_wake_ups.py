@@ -1,7 +1,4 @@
-"""The Wake-ups a round starts show up for the next round and for the user: the next round's first
-message lists them, each with its Open item, the round's reason and how it ended; the round's
-note names them; and What Atlas did shows a Round's Wake-up as started by the hourly round, with
-its reason (.scratch/round-starts-wake-ups/spec.md, "Where a Round's Wake-up comes from")."""
+"""The Wake-ups a round starts show up for the next round and for the user."""
 
 from contextlib import closing
 from typing import Any
@@ -31,8 +28,6 @@ from tests.waits import quiet_for, until
 
 @pytest.fixture(autouse=True)
 def a_standing_check() -> None:
-    """A round goes over apps that can't tell Atlas of changes and standing checks; give it one,
-    so these rounds have something to do."""
     from atlas.store import heartbeat_file
 
     heartbeat_file.add("Watch for any charge over $100")
@@ -40,7 +35,6 @@ def a_standing_check() -> None:
 
 @pytest.fixture
 def clock() -> MovableClock:
-    # Night in UTC, so the engine's first pass has no round to do.
     return MovableClock(at(3))
 
 
@@ -50,7 +44,6 @@ def app_options() -> dict[str, Any]:
 
 
 def wake_up_tasks() -> list[str]:
-    """Each Wake-up's task status, oldest first."""
     with closing(connect()) as database:
         return [
             str(row[0])
@@ -62,8 +55,6 @@ def wake_up_tasks() -> list[str]:
 
 
 def rounds_ended() -> bool:
-    """Whether every round so far has ended. The test moves the clock on an hour only after this:
-    a round still at work would find its lease an hour stale and its note refused."""
     with closing(connect()) as database:
         return all(
             row[0] == "completed"
@@ -74,7 +65,6 @@ def rounds_ended() -> bool:
 
 
 def part(opening: str, heading: str) -> str:
-    """The paragraph of a round's first message that opens with `heading`."""
     return next(each for each in opening.split("\n\n") if each.startswith(heading))
 
 
@@ -127,7 +117,6 @@ def test_the_next_round_opens_with_the_wake_ups_the_last_one_started_and_how_eac
     assert "Globex's renewal is already in hand." in line_with(started, globex)
     assert initech_why in line_with(started, initech)
     assert "still running" in line_with(started, initech)
-    # Each is listed once, here, not again among the other Wake-ups and checks.
     assert acme_why not in opening.replace(started, "")
 
 
@@ -164,7 +153,6 @@ def test_a_round_hears_how_a_wake_up_an_earlier_round_saw_still_running_ended(
     assert "done quietly, no card" in ended
     assert "Initech's report is read." in ended
     assert "ended Friday, October 09, 2026, 10:30" in ended
-    # Listed once, in the round's own list, not again among the other Wake-ups and checks.
     assert why not in opening.replace(part(opening, "Wake-ups the rounds started"), "")
 
 
@@ -192,8 +180,6 @@ def test_what_atlas_did_shows_a_rounds_wake_up_as_started_by_the_hourly_round_wi
 
 
 def two_starts_on_one_record(fake_openai: FakeOpenAI) -> tuple[str, Hold]:
-    """A round starts Acme's and its pilot's Wake-ups on one HubSpot deal, Acme's still at work:
-    the pilot's item, and the hold on Acme's run."""
     acme = an_open_item("acme-contract", "Acme's deal waits on its contract.")
     pilot = an_open_item("acme-pilot", "Acme's pilot needs a sign-off.")
     working = Hold()

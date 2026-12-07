@@ -1,6 +1,4 @@
-"""The transport's request: with an output schema it asks OpenAI for JSON that fits it (strict),
-and the reply's text is that JSON; an error says its HTTP status; a note goes last, as the
-developer's; the cache key names the profile and the request's scope."""
+"""The transport's request: with an output schema it asks OpenAI for strict JSON that fits it."""
 
 import json
 from dataclasses import replace
@@ -32,6 +30,7 @@ def _request(output: OutputSchema | None = KIND) -> ModelRequest:
         100,
         output=output,
         cache_scope="sorting",
+        runs_own=False,
     )
 
 
@@ -64,7 +63,6 @@ async def test_a_scripted_reply_off_the_schema_fails_as_strict_output_never_woul
     fake_openai.reply({"kind": "novel"})
     transport = OpenAITransport(fake_openai.client(), model="gpt-6-luna", profile="dana")
 
-    # The user reads plain words; the model's own reason stays in the call's Trace.
     with pytest.raises(ModelError, match="couldn't take this request") as failed:
         await transport.reply(_request())
     assert failed.value.status == 400

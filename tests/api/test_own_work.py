@@ -1,8 +1,4 @@
-"""The engine's services and its own work as one list (`api.own_work.concerns`): the services
-first, then every concern in the order it starts, the pass loop's steps in the order each pass
-runs them, the restart yield after them and before the loops that stop with task recovery, and
-each optional name adding its one concern in its place. Each closes before everything it needs,
-whatever the list's order, and the services close in the order the engine closed them by hand."""
+"""The engine's services and its own work as one list (`api.own_work.concerns`)."""
 
 from collections.abc import Iterator, Sequence
 from contextlib import closing
@@ -78,8 +74,6 @@ EVERY_PASS = [
     "reviews",
     "ready_work",
 ]
-# The services, in start order; they close in reverse, as `create_app`'s lifespan closed them by
-# hand before they were declared.
 SERVICES = [
     "database",
     "paid_clients",
@@ -120,15 +114,11 @@ EVERYTHING = [
     "routine_descriptions",
     "waiting_chats",
     *EVERY_PASS[: EVERY_PASS.index("command_wakes")],
-    # The pages' looks, in a loop of their own so a slow one holds back no pass.
     "page_changes",
-    # The Rolodex pages' overviews written ahead, in a loop of its own.
     "rolodex_overviews",
-    # The memory upkeep and the two weekly reviews, jobs looked for in loops of their own.
     "memory_upkeep",
     "skill_review",
     "lessons_review",
-    # The copy of Traces to the user's Langfuse, in a loop of its own.
     "trace_copy",
     *EVERY_PASS[EVERY_PASS.index("command_wakes") : -1],
     "restart_yield",
@@ -155,7 +145,6 @@ class _NoTranscriber:
 
 @pytest.fixture
 def engine(fake_openai: FakeOpenAI) -> Iterator[Engine]:
-    """The engine's collaborators, real but never started: the list only holds them."""
     clock = MovableClock(datetime(2026, 11, 6, 9, 0, tzinfo=UTC))
     model = language_model()
     with closing(connect()) as database:
@@ -269,7 +258,6 @@ def test_each_concern_closes_before_everything_it_needs(engine: Engine) -> None:
 
     _closes_before_what_it_needs(listed)
     closing = _names(start_order(listed))[::-1]
-    # The work stops before any service, and the services close as the engine closed them.
     assert closing[-len(SERVICES) :] == SERVICES[::-1]
     assert closing.index("ready_work") < closing.index("restart_yield")
 

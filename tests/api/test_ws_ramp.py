@@ -1,9 +1,6 @@
-"""Ramp: switched off until Ramp allowlists Atlas's return address; once on, the rep connects
+"""Ramp: switched off until Ramp allowlists Atlas's return address; once on, the user connects
 through Ramp's MCP server as themselves, with that return address and Ramp's authorize query, and
-Ramp sits on the Finance shelf saying what it changes, each only on the rep's yes. A return address
-Ramp hasn't allowlisted is refused before any page opens. Chat reads the rep's transactions (those
-missing a receipt or memo among them) and reimbursements at once, and lists Ramp's actions without
-the Agent Card's numbers; a refresh keeps the refresh token Ramp gave at sign-in."""
+Ramp sits on the Finance shelf saying what it changes, each only on the user's yes."""
 
 from datetime import timedelta
 from typing import Any
@@ -22,7 +19,6 @@ from tests.fakes.fake_ramp import AUTHORIZE_URL, MCP_URL, REGISTER_URL, RETURN, 
 type Json = dict[str, Any]
 
 PRIYA = FinanceUser("ru-priya", "Priya@Acme.com", "Priya", "Rao", "biz-acme")
-# What Atlas's Ramp actions need, and nothing for bills or funds.
 ATLAS_SCOPES = {
     "users:read",
     "transactions:read",
@@ -117,14 +113,11 @@ def test_ramp_switched_on_sits_on_the_finance_shelf_saying_what_it_changes(rpc: 
 
 
 def connected(rpc: Rpc, browser: TestClient, fake_ramp: FakeRamp) -> None:
-    """Ramp switched on and Priya connected; nothing asked of Ramp's tools since."""
     switch_finance(ramp=True)
     connect(rpc, browser, fake_ramp, PRIYA)
 
 
 def calls(fake_ramp: FakeRamp, since: int = 1) -> list[tuple[str, Json]]:
-    """Each tool Ramp was asked for after sign-in, with its arguments less the rationale every
-    call carries (checked here)."""
     asked: list[tuple[str, Json]] = []
     for tool, arguments, _ in fake_ramp.tool_calls[since:]:
         assert str(arguments.pop("rationale")).startswith("Atlas, the user's assistant")

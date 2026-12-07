@@ -1,7 +1,7 @@
 """Scripted fake of Navan's MCP server and its sign-in (`fake_finance_mcp`'s machinery).
 
-Navan answers as its servers' live metadata did (read 2026-10-12, `.scratch/finance-connections/
-catalogue.md`): the MCP server at `https://mcp.navan.com/mcp`, whose protected-resource metadata
+Navan answers as its servers' live metadata did:
+the MCP server at `https://mcp.navan.com/mcp`, whose protected-resource metadata
 is at the host's root and names `https://login.navan.com/` (Auth0, its issuer written with a
 trailing slash), whose metadata names `/authorize`, `/oauth/token`, `/oauth/revoke` and
 registration at `/oidc/register`. `GET https://login.navan.com/userinfo` answers who signed in, as

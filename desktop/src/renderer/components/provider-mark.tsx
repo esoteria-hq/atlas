@@ -1,11 +1,7 @@
-// Google's four-colour G and Microsoft's four squares, on the keys that sign in with them
-// (Welcome's and Connect's Continue with Google / Microsoft) and on Home's offer to connect the
-// account the user signed in with. Welcome's first key is the dark primary one, its mark still in
-// colour on a white disc; the others are the white, outlined button.
+// Google's four-colour G and Microsoft's four squares, on the keys that sign in with them.
 export function ProviderMark({ provider }: { provider: "google" | "microsoft" }) {
   if (provider === "google")
     return (
-      // Google's own four-colour G, as its sign-in buttons show it.
       <svg aria-hidden="true" viewBox="0 0 48 48" className="size-5 flex-none">
         <path
           fill="#EA4335"

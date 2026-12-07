@@ -1,6 +1,5 @@
-// The website's clock (`rep.clock`): each time its socket opens, it says the zone the browser's
-// clock is in, so the rep's time zone follows a rep who travels with only a browser, as it does a
-// computer's on the device line. Nothing on the desktop, whose computer says it there.
+// The website's clock, `rep.clock` (allow-word: rep): each time its socket opens it says the
+// browser's time zone, so the user's zone follows them with only a browser.
 import type { EngineClient } from "../api";
 import { onTheWeb } from "../lib/platform";
 

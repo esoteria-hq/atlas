@@ -1,6 +1,5 @@
 """The Rolodex's throwaway index: its pages' top blocks, handles, links and words in SQLite,
-rebuilt from the files alone and written by nothing else, so deleting it loses nothing
-(.scratch/rolodex-wiki/spec.md, Guardrails code keeps, 5)."""
+rebuilt from the files alone and written by nothing else, so deleting it loses nothing."""
 
 import datetime
 import json
@@ -44,20 +43,14 @@ CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(
 """
 _LINK = re.compile(rf"\[\[({PAGE_LINK})(?:\|[^\]]*)?\]\]")
 _WORD = re.compile(r"\w+", re.UNICODE)
-# Chinese and Japanese characters, which a name runs together with no space between words: each is
-# a word of its own to search, so 雷 finds 李雷.
+# Chinese and Japanese run words together with no space: each character is searched as a word.
 _UNSPACED = re.compile(r"([\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff])")
-# Marks where a search's words matched a page's body, so a match on the name alone says nothing.
-_MATCHED = "\x02"
-# A phone's digits searched from any point a number is typed from: without its country code, or
-# its local number alone.
+_BODY_MATCH_MARK = "\x02"
 _SHORTEST_PHONE = 7
 
 
 @dataclass(frozen=True)
 class IndexedPage:
-    """One page as the index holds it: its path, kind, name and top block's fields."""
-
     path: str
     kind: str
     name: str
@@ -65,14 +58,12 @@ class IndexedPage:
     updated: str
 
 
-# Bumped whenever _SCHEMA, what is searched, `normal_handle` or how a page's handles are read
-# (a phone in brackets) changes: an index of another shape is dropped and rebuilt. 6 stems words.
 _SHAPE = "6"
 
 
 def open_index(file: Path) -> sqlite3.Connection:
-    """The index at `file`; one of another shape, or a file that is no sound database (cut short,
-    overwritten), is thrown away first and starts empty, to be rebuilt from the files."""
+    """The index at `file`; one of another shape, or no sound database, is thrown away first and
+    starts empty, to be rebuilt from the files."""
     connection = sqlite3.connect(file, check_same_thread=False)
     if not _shaped(connection):
         connection.close()
@@ -100,7 +91,6 @@ def indexed_head(index: sqlite3.Connection) -> str | None:
 
 
 def rebuild(index: sqlite3.Connection, folder: Path, head: str | None) -> None:
-    """Every page read again from `folder`, as of commit `head`."""
     with index:
         for table in ("pages", "handles", "links", "search"):
             index.execute(f"DELETE FROM {table}")
@@ -112,7 +102,7 @@ def rebuild(index: sqlite3.Connection, folder: Path, head: str | None) -> None:
 def refresh(
     index: sqlite3.Connection, folder: Path, paths: Iterable[str], head: str | None
 ) -> None:
-    """The pages at `paths` read again (gone ones dropped), now as of commit `head`."""
+    """The pages at `paths` read again, gone ones dropped, now as of commit `head`."""
     with index:
         for path in paths:
             if is_page_path(path):
@@ -146,7 +136,6 @@ def indexed_page(index: sqlite3.Connection, path: str) -> IndexedPage | None:
 
 
 def pages_at(index: sqlite3.Connection, paths: Collection[str]) -> dict[str, IndexedPage]:
-    """The pages at `paths` that are indexed, by path."""
     rows = index.execute(
         "SELECT path, kind, name, top, updated FROM pages"
         " WHERE path IN (SELECT value FROM json_each(?))",
@@ -166,7 +155,8 @@ def indexed_pages(index: sqlite3.Connection, kind: str | None = None) -> list[In
 
 @dataclass(frozen=True)
 class Hit:
-    """A page a search found, with the words around what matched on it."""
+    """A page a search found; `said` is its words around the match, empty when only its name
+    matched."""
 
     page: IndexedPage
     said: str
@@ -174,7 +164,7 @@ class Hit:
 
 @dataclass(frozen=True)
 class Found:
-    """What a search found, best first, and whether each page holds every word or only some."""
+    """`hits` best first; `every_word` whether they hold every word or only some."""
 
     hits: list[Hit]
     every_word: bool
@@ -198,16 +188,15 @@ def _matching(index: sqlite3.Connection, query: str, limit: int) -> list[Hit]:
         " snippet(search, 4, ?, '', '…', 16) FROM search s"
         " JOIN pages p ON p.path = s.path WHERE search MATCH ?"
         " ORDER BY bm25(search, 0, 10, 5, 3, 1) LIMIT ?",
-        (_MATCHED, query, limit),
+        (_BODY_MATCH_MARK, query, limit),
     )
     return [Hit(_page(row[:5]), _said(str(row[5]))) for row in rows]
 
 
 def _said(snippet: str) -> str:
-    """The body's words around a match, or nothing when the body didn't match (the name did)."""
-    if _MATCHED not in snippet:
+    if _BODY_MATCH_MARK not in snippet:
         return ""
-    return " ".join(snippet.replace(_MATCHED, "").split())
+    return " ".join(snippet.replace(_BODY_MATCH_MARK, "").split())
 
 
 def all_links(index: sqlite3.Connection) -> list[tuple[str, str]]:
@@ -263,20 +252,15 @@ def _put(index: sqlite3.Connection, folder: Path, path: str) -> None:
 
 
 def _searchable(words: str) -> str:
-    """Words as search reads them, on a page and in a search alike: one form of each character
-    (an accent typed as its own mark is the accented letter), Chinese and Japanese characters
-    each a word."""
     return _UNSPACED.sub(r" \1 ", unicodedata.normalize("NFKC", words))
 
 
 def _phones(handles: Iterable[str]) -> str:
-    """Each phone handle's digits from every point a number is typed from."""
     digits = [h[1:] for h in handles if h.startswith("+") and h[1:].isdigit()]
     return " ".join(d[at:] for d in digits for at in range(len(d) - _SHORTEST_PHONE + 1))
 
 
 def _facts(value: object) -> str:
-    """Every word the top block holds, for search: titles, companies, handles, deals."""
     if isinstance(value, dict):
         return " ".join(_facts(v) for v in cast("dict[str, object]", value).values())
     if isinstance(value, list):
@@ -286,8 +270,7 @@ def _facts(value: object) -> str:
 
 def links_in(text: str, path: str) -> set[str]:
     """The pages the page at `path` links to when it reads `text`, by its `[[links]]` and its top
-    block (its company, members, people, companies, and its deals' people and pages), as the index
-    keeps them; none when its top block can't be read."""
+    block; none when its top block can't be read."""
     try:
         top = parse_top_block(text, path)
     except TopBlockProblem:

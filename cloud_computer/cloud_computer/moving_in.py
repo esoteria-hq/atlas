@@ -1,22 +1,4 @@
-"""Moving in: the old folders go into the home folder once, by the engine's move list.
-
-Each task's old `work/` goes into `~/earlier/<chat title>/` and its `downloads/` and
-`shared/` into folders of those names there; a task folder the list doesn't name into
-`~/earlier/unnamed-<short id>/`; each Project folder into `~/<project name>/` (` (1)` and on
-when the name is taken); and the legacy `/data/work`, `/data/downloads` and `/data/shared`
-into `~/earlier/before-tasks/` (`downloads` and `shared` folders there). An old task folder
-keeps only its browser profile and download records.
-
-The plan is written before anything moves (`moving-in.json`) and followed again from the start
-after an interruption: each file or folder moves by one rename (or a copy put in place, then the
-original removed, across disks), and one already moved is never moved twice, so a second pass
-finishes the first. When every step is done the plan becomes the record (`moved-in.json`), and
-any later move list changes nothing. The record says where each old task's work went, so an old
-`work/...` path from that task still opens its file (`Workspaces.files`), and which files or
-folders the service couldn't read or move and so left where they were (`left`: a command's
-private ones, or one a disk error stopped). Those are tried again as the service starts, at up to
-three starts in a row (`MovingIn.move_left`), and the record then names only what still stays.
-"""
+"""Moving in: the old folders go into the home folder once, by the engine's move list."""
 
 import base64
 import errno
@@ -34,19 +16,14 @@ from cloud_computer.contracts import MovedIn, MovedSkill, MoveList
 from cloud_computer.contracts_base import EARLIER, HOME_FOLDERS, task_digest
 
 BEFORE_TASKS = f"{EARLIER}/before-tasks"
-# Where a Project's skills sit in its folder.
 SKILL_ROOTS = ("skills", ".atlas/skills", ".agents/skills")
-# A skill package's bounds, as the engine's catalog keeps them.
-_SKILL_FILES = 256
-_SKILL_FILE_BYTES = 512 * 1024
-_SKILL_BYTES = 8 * 1024 * 1024
+SKILL_FILES = 256
+SKILL_FILE_BYTES = 512 * 1024
+SKILL_BYTES = 8 * 1024 * 1024
 _MOST_SKILLS = 256
 
-# How many starts in a row try again what the move-in left.
 _LEFT_TRIES = 3
-# The Mac's own home folders: a Project moved to one of their names would make the user's Mac paths
-# (`~/Documents/…`) read as the cloud computer's, so it is numbered instead.
-_MAC_FOLDERS = frozenset(
+_NAMES_THAT_SHADOW_MAC_PATHS = frozenset(
     {"Applications", "Desktop", "Documents", "Library", "Movies", "Music", "Pictures", "Public"}
 )
 
@@ -57,9 +34,6 @@ class MoveInterrupted(Exception):
 
 @dataclass(frozen=True)
 class _Step:
-    """Move what is in `source` (a folder) into `target` (relative to the home folder); remove
-    `source` when it is emptied, unless `keep`."""
-
     source: str
     target: str
     keep: bool = False
@@ -73,7 +47,6 @@ class MovingIn:
         self._home = home
         self._plan = data / "moving-in.json"
         self.record = data / "moved-in.json"
-        # Tests stop the move after this many files or folders moved, as a power cut would.
         self.interrupt_after: int | None = None
 
     def moved_tasks(self) -> dict[str, str]:
@@ -124,11 +97,14 @@ class MovingIn:
                 _Step(str(folder / "downloads"), f"{target}/downloads"),
                 _Step(str(folder / "shared"), f"{target}/shared"),
             ]
-        # Ordered as the list names them, so the first of two tasks of a chat keeps its names.
         order = {digest: number for number, digest in enumerate(tasks)}
         steps.sort(key=lambda step: order[Path(step.source).parent.name])
         projects: dict[str, str] = {}
-        taken = set(HOME_FOLDERS) | _MAC_FOLDERS | {entry.name for entry in _entries(self._home)}
+        taken = (
+            set(HOME_FOLDERS)
+            | _NAMES_THAT_SHADOW_MAC_PATHS
+            | {entry.name for entry in _entries(self._home)}
+        )
         for project in moves.projects:
             folder = self._data / "projects" / project.id
             if not _real_folder(folder):
@@ -164,11 +140,8 @@ class MovingIn:
             _remove_emptied(source)
 
     def move_left(self) -> bool:
-        """Try again to move each file or folder the recorded move left (a disk error may have
-        passed), to where its step would have put it; the record then names only what still
-        stays. Nothing happens before the move is recorded, nor after `_LEFT_TRIES` starts in a
-        row left something (a damaged file isn't carried at every start forever). Whether it
-        tried to carry anything, so where a task's files are may have changed."""
+        """Try again to move each file or folder the recorded move left, at most `_LEFT_TRIES`
+        starts in a row; whether it tried to carry anything."""
         try:
             record = self._read(self.record)
         except (OSError, ValueError):
@@ -202,14 +175,10 @@ class MovingIn:
         return True
 
     def _provisioned(self, source: Path) -> bool:
-        """`source` is a link provisioning left from a legacy folder to its place on the
-        size-capped disk (`infra/cloud-computer/project_storage.py`), whose contents move."""
         profile = self._data.resolve() / "projects" / ".profile" / source.name
         return source.is_symlink() and source.resolve() == profile and _real_folder(profile)
 
     def _folder(self, relative: str) -> Path:
-        """The folder at `relative` in the home folder, made as needed; refused when a step to
-        it is a link (a command may have left one)."""
         folder = self._home
         for part in PurePosixPath(relative).parts:
             folder = folder / part
@@ -220,11 +189,6 @@ class MovingIn:
         return folder
 
     def _merge(self, source: Path, target: Path, left: list[str]) -> None:
-        """Each entry of `source` into `target`: by one rename when the name is free, a folder
-        merged into one of its name, and a file beside another of its name under a numbered
-        name, unless it is the same file (moved already, before an interruption). An entry that
-        can't be read or moved (a command's private file, a disk error, one that vanished) is
-        left where it is and added to `left`; only a test's interruption stops the move."""
         for entry in sorted(_entries(source)):
             try:
                 self._merge_entry(entry, target, left)
@@ -259,9 +223,6 @@ class MovingIn:
             self._carry(entry, named, left)
 
     def _carry(self, entry: Path, named: Path, left: list[str]) -> None:
-        """Move `entry` to `named` on another disk: a folder made there and each entry carried,
-        a file copied in private staging and put in place, then the original
-        removed (`carry.py`)."""
         if _real_folder(entry):
             named.mkdir(mode=0o770, exist_ok=True)
             self._merge(entry, named, left)
@@ -297,11 +258,9 @@ class MovingIn:
 
     @staticmethod
     def _write(path: Path, plan: dict[str, Any]) -> None:
-        """Put `plan` in place as `path`, readable by the commands' group (`cc-shared`): the
-        terminal finds an old task's moved work by it."""
         partial = path.with_name(path.name + ".partial")
         partial.write_text(json.dumps(plan))
-        # Only a cloud computer moves in; Windows has no `grp`, and Atlas's Chrome imports this.
+        # Windows has no `grp`, and Atlas's Chrome imports this module there.
         import grp
 
         with suppress(KeyError):
@@ -311,8 +270,6 @@ class MovingIn:
 
 
 def _package(package: Path) -> dict[str, str] | None:
-    """The files of the skill package at `package`, base64, by path; None when it is past the
-    bounds a skill keeps or holds a link."""
     files: dict[str, str] = {}
     total = 0
     for path in sorted(package.rglob("*")):
@@ -322,14 +279,13 @@ def _package(package: Path) -> dict[str, str] | None:
             continue
         size = path.stat().st_size
         total += size
-        if len(files) >= _SKILL_FILES or size > _SKILL_FILE_BYTES or total > _SKILL_BYTES:
+        if len(files) >= SKILL_FILES or size > SKILL_FILE_BYTES or total > SKILL_BYTES:
             return None
         files[path.relative_to(package).as_posix()] = base64.b64encode(path.read_bytes()).decode()
     return files
 
 
 def _below(stayed: Path, step: _Step) -> PurePosixPath | None:
-    """Where `stayed` is in `step`'s source (`.` for the source itself); None outside it."""
     for source in {Path(step.source), Path(step.source).resolve()}:
         if stayed == source or source in stayed.parents:
             return PurePosixPath(stayed.relative_to(source).as_posix())
@@ -341,8 +297,6 @@ def _entries(folder: Path) -> list[Path]:
 
 
 def _remove_emptied_upward(stayed: Path, below: PurePosixPath, *, keep: bool) -> None:
-    """Remove the folders moving `stayed` emptied, from it up to its step's source (`below` is
-    where it is in that source), the source itself too unless its step keeps it."""
     upward = [stayed, *stayed.parents][: len(below.parts) + 1]
     for folder in upward[:-1] if keep else upward:
         with suppress(OSError):
@@ -350,7 +304,6 @@ def _remove_emptied_upward(stayed: Path, below: PurePosixPath, *, keep: bool) ->
 
 
 def _remove_emptied(folder: Path) -> None:
-    """Remove `folder` unless something was left in it."""
     try:
         folder.rmdir()
     except OSError as error:
@@ -363,7 +316,6 @@ def _real_folder(path: Path) -> bool:
 
 
 def _free(name: str, taken: set[str]) -> str:
-    """`name`, or the first `name (N)` not in `taken` (compared ignoring case)."""
     lowered = {each.lower() for each in taken}
     for number in range(10_000):
         named = name if number == 0 else f"{name} ({number})"
@@ -373,7 +325,6 @@ def _free(name: str, taken: set[str]) -> str:
 
 
 def _numbered(entry: Path, number: int) -> str:
-    """`entry`'s name with ` (N)` before its extension: `leads (1).csv`."""
     if _real_folder(entry) or not entry.suffix:
         return f"{entry.name} ({number})"
     return f"{entry.stem} ({number}){entry.suffix}"

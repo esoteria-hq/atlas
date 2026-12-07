@@ -1,7 +1,4 @@
-"""Mercury and Expensify, read-only: each connects through its MCP server as the rep (Mercury
-asked for its read scope alone), sits on the Finance shelf with nothing it may change, and answers
-reads from chat; `ProposeFinanceChange` on either is refused in plain words before any request, and
-an ask to move money is told Atlas never moves money between bank accounts."""
+"""Mercury and Expensify, read-only."""
 
 from typing import Any
 
@@ -30,7 +27,6 @@ WIRE: Json = {
 
 
 def scopes_asked(rpc: Rpc, fake: FakeFinanceMcp) -> tuple[set[str], set[str]]:
-    """The scopes the profile registered with, and those the sign-in page was asked for."""
     url = rpc.call("connection.start", {"provider": fake.app().provider})["url"]
     [registration] = fake.registrations
     return set(registration.body.get("scope", "").split()), set(query(url).get("scope", "").split())

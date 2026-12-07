@@ -1,7 +1,4 @@
-// Sample meetings for development (see sample.ts), around the sample documents and people: today's
-// pipeline review and the Globex renewal call (its brief written), yesterday's Acme check-in
-// (written up), a kickoff and an offsite ahead, and an earlier call no one recorded. Dated from
-// the moment they're read.
+// Sample meetings for development (see sample.ts), dated from the moment they're read.
 import type { Meeting, MeetingsRead } from "./meetings";
 import { on } from "./sample-dates";
 

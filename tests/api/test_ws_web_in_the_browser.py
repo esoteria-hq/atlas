@@ -24,8 +24,7 @@ def _redirect(address: str) -> str:
     return f"https://duckduckgo.com/l/?uddg={quote(address, safe='')}&rut=5f1e"
 
 
-# What the browser's find answers on DuckDuckGo's HTML results (browser-use's find_elements, as
-# the service prints it): an ad first, then two results, each a title and its snippet.
+# What browser-use's find_elements answers on DuckDuckGo's HTML results.
 FOUND = "\n".join(
     [
         'Found 6 elements matching ".result__a, .result__snippet":',
@@ -44,7 +43,6 @@ FOUND = "\n".join(
         f' {{class="result__snippet", href="{_redirect(CAREERS)}"}} (0 children)',
     ]
 )
-# What the browser-only service answers; it refuses every other route with 403.
 _ITS_ROUTES = ("/browser/", "/parked/", "/tasks/")
 
 
@@ -54,7 +52,6 @@ def atlas_chrome() -> None:
 
 
 def _search_page(fake: FakeCloudComputer, query: str) -> str:
-    """DuckDuckGo's HTML results for `query`, as Atlas's Chrome opens them; their address."""
     address = "https://html.duckduckgo.com/html/?" + urlencode({"q": query})
     fake.page(address, title=f"{query} at DuckDuckGo", snapshot="results")
     fake.action_results["/browser/find"] = {"text": FOUND}

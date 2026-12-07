@@ -1,11 +1,12 @@
-// Lints a probe as `bun run lint` would the desktop file at its path (desktop/.oxlintrc.json), with
-// no types: the shape rules read none, and a typed lint takes seconds to start.
+// Lints a probe as `bun run lint` would the desktop file at its path, with no types.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const DESKTOP = fileURLToPath(new URL("..", import.meta.url));
-/** The import rules that read a file's module from disk, which `--stdin` has none of: with one
- * on, a probe at a path no file holds fails to lint. None of them is a shape rule. */
+/**
+ * The import rules read a file's module from disk, which `--stdin` lacks: on, a probe at a path no
+ * file holds fails.
+ */
 const MODULE_GRAPH = [
   "import/named",
   "import/namespace",
@@ -19,7 +20,7 @@ export interface Finding {
   /** `plugin/rule`, or a built-in rule's own name (`no-restricted-imports`). */
   rule: string;
   line: number;
-  /** What the user reads: the message, then the help that names the fix when there is one. */
+  /** The message, then the help that names the fix when there is one. */
   text: string;
 }
 
@@ -30,14 +31,15 @@ interface Diagnostic {
   labels?: { span: { line: number } }[];
 }
 
-/** What `bun lint` says of `code` were it the file at `path` (under desktop/); `rules` sets rules
- * as `--rule` does, as in `page-effects/no-new-effect: [error, {counts: "x.json"}]`. */
+/**
+ * What `bun lint` says of `code` were it the file at `path` (under desktop/); `rules` as `--rule`
+ * takes them.
+ */
 export function lintProbe(path: string, code: string, rules: string[] = []): Finding[] {
   const run = spawnSync(
     "bun",
     [
       "lint",
-      // The lint script runs more than the linter; this asks for the linter alone.
       "--no-script",
       "--no-type-aware",
       "--stdin",

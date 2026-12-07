@@ -1,6 +1,5 @@
-"""Moving in sends the move list once at a time: an ask that comes while another waits on the move
-waits for it too, so no task works among files the cloud computer is still moving; a cloud
-computer on the release before is sent it again only after a start, at no cost to each ask."""
+"""Moving in sends the move list once at a time, so no task works among files the cloud computer
+is still moving."""
 
 import asyncio
 from contextlib import closing
@@ -36,8 +35,6 @@ def test_old_tasks_of_one_chat_get_separate_folders_for_their_old_paths() -> Non
 
 
 class _SlowMove:
-    """A cloud computer whose move takes until the test lets it finish."""
-
     address = "https://cloud-computer.test"
 
     def __init__(self) -> None:
@@ -73,8 +70,6 @@ async def test_an_ask_during_the_move_waits_for_it_and_the_list_goes_once() -> N
 
 
 class _Wake:
-    """The machine broker's side of a cloud computer: how often it started it, and every ask."""
-
     def __init__(self) -> None:
         self.starts = 0
         self.asked = 0
@@ -84,8 +79,6 @@ class _Wake:
 
 
 class _OlderRelease:
-    """A cloud computer on the release before, which has no move-in."""
-
     address = "https://cloud-computer.test"
 
     def __init__(self) -> None:

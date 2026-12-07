@@ -1,6 +1,5 @@
-"""The usage table once it takes your voice, the LLM wiki's reading and the Rolodex's: the calls
-recorded before the Rolodex's rebuild keep everything they had, and every task the code records
-fits whichever rebuild ran last, the Rolodex's with no session."""
+"""The usage table across its rebuilds: calls recorded before keep everything they had, and every
+task the code records fits the last."""
 
 import logging
 import shutil
@@ -30,13 +29,19 @@ def test_calls_recorded_before_the_rolodex_are_kept_and_every_task_fits(tmp_path
             " VALUES ('s1', 'chat', 'gpt-5', 1.0, 1.0)"
         )
         for task in ("your_voice", "llm_wiki"):
-            record_usage(database, "s1", task=task, model="gpt-5", usage=CALL, now=1.0)
+            record_usage(
+                database, "s1", task=task, model="gpt-5", usage=CALL, now=1.0, call_id=None
+            )
 
         migrate(database)
         tasks = get_args(Task.__value__)
         for task in tasks:
-            record_usage(database, "s1", task=task, model="gpt-5", usage=CALL, now=2.0)
-        record_usage(database, None, task="rolodex", model="gpt-5", usage=CALL, now=3.0)
+            record_usage(
+                database, "s1", task=task, model="gpt-5", usage=CALL, now=2.0, call_id=None
+            )
+        record_usage(
+            database, None, task="rolodex", model="gpt-5", usage=CALL, now=3.0, call_id=None
+        )
         costs = {task: task_cost(database, task) for task in tasks}
 
     assert {"your_voice", "llm_wiki", "rolodex"} <= set(tasks)
@@ -56,6 +61,7 @@ def test_each_recorded_call_logs_how_much_of_its_input_came_from_the_cache(
             model="gpt-6-luna",
             usage=Usage(input_tokens=200, cached_tokens=600, cache_write_tokens=200),
             now=1.0,
+            call_id=None,
         )
 
     assert caplog.messages == [
@@ -75,10 +81,12 @@ def test_cache_rates_put_the_worst_cached_sessions_first_and_count_each_task() -
             ("warm", "run", Usage(input_tokens=100, cached_tokens=900), 10.0),
             ("cold", "run", Usage(input_tokens=800, cached_tokens=200), 11.0),
             ("cold", "title", Usage(input_tokens=50), 12.0),
-            ("warm", "run", Usage(input_tokens=1_000), 1.0),  # before the window
+            ("warm", "run", Usage(input_tokens=1_000), 1.0),
         ]
         for session, task, usage, at in calls:
-            record_usage(database, session, task=task, model="gpt-6-luna", usage=usage, now=at)
+            record_usage(
+                database, session, task=task, model="gpt-6-luna", usage=usage, now=at, call_id=None
+            )
         rates = cache_rates(database, since=5.0)
 
     assert [

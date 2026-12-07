@@ -21,7 +21,7 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.google_data import Mail
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 
 @pytest.fixture
@@ -30,7 +30,6 @@ def app_options() -> dict[str, Any]:
 
 
 def gmail_tells_atlas(account: str, clock: MovableClock) -> None:
-    """Gmail's notice as its route hands it on: the mailbox is read now, not on a timer."""
     from contextlib import closing
 
     from atlas.store import db, source_wakes
@@ -81,8 +80,6 @@ def test_a_new_mail_change_has_current_thread_context_before_open_items(
     assert cards[0]["category"] == "grow"
     assert rpc.call("session.list")["sessions"] == []
     health = rpc.call("source.list")["connections"]
-    # No Gmail watch was set up here (the test hands the notice on itself), so Connectors never
-    # claims new mail reaches Atlas as it arrives; it says when Atlas last read it.
     mail = next(entry for entry in health if entry["product"] == "Gmail")
     assert mail["state"] == "none"
     assert mail["reason"].startswith("Gmail doesn't tell Atlas of new mail")
@@ -127,7 +124,6 @@ def test_the_users_unsent_draft_in_a_changed_thread_reads_as_a_draft(
     read = request[request.index(FRESH_READ) :]
     drafted = read.index("8% is the best we can do.")
     its_fields = read[read.rindex('"message_id"', 0, drafted) : drafted]
-    # The request's text escapes the marker's apostrophe, so its opening words are looked for.
     assert "Unsent draft, saved in the user" in its_fields
     asked = read.index("Can you do 10% off?")
     assert "Unsent draft" not in read[read.rindex('"message_id"', 0, asked) : asked]
@@ -140,8 +136,6 @@ def test_a_changed_threads_times_are_on_the_users_clock(
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
-    # The live case of 2026-11-03: a result told a user in Kolkata the buyer wrote at "07:41 UTC",
-    # the email's Date header as the wake-up read it.
     config.save_rep_timezone("Asia/Kolkata")
     fake_openai.reply("Connected account reviewed privately; no useful result.")
     account = connect_google(rpc, browser, fake_google, "rep@acme.com")
@@ -192,7 +186,6 @@ def test_an_invitations_event_is_read_from_its_calendar_part_when_it_wakes_atlas
 
     request = json.dumps(fake_openai.requests[-1]["input"])
     fresh = request[request.index(FRESH_READ) :]
-    # The update's first time, on the user's clock and on New York's, which it is set on.
     for said in ('"kind\\": \\"updated invitation', "2026-10-20T21:30:00+05:30", "12:00:00-04:00"):
         assert said in request[: request.index(FRESH_READ)] and said in fresh
 
@@ -204,8 +197,6 @@ def test_an_email_with_a_logo_inside_its_html_wakes_atlas_with_its_words(
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
-    # The live case of 2026-11-10: one email whose signature logo is shown by `cid:` failed every
-    # mail check after it, so no new email woke Atlas.
     fake_openai.reply("Connected account reviewed privately; no useful result.")
     account = connect_google(rpc, browser, fake_google, "rowan@example.com")
     wait_calls(rpc, fake_openai, 1)
@@ -248,7 +239,6 @@ def test_an_email_atlas_cant_record_is_set_aside_once_and_the_rest_wake_atlas(
         kept = whole(thread, account=account, zone=zone, now=now)
         if thread.thread_id == "broken":
             tried.append(thread.thread_id)
-            # The live case's kind: a picture's bytes in the record, which JSON can't hold.
             return {**kept, "inside": b"\x89PNG"}
         return kept
 
@@ -293,8 +283,6 @@ def test_an_email_whose_read_is_cut_off_mid_check_wakes_atlas_on_the_next_check(
     clock: MovableClock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Reconnecting Gmail while a check reads stops that check; the email it was reading is not
-    # Atlas's to give up on, so the reader stays before it and the next check reads it.
     from contextlib import closing
 
     from atlas.authority import AuthorityChanged
@@ -638,8 +626,6 @@ def test_answer_after_a_day_still_refreshes_the_waiting_mail_conversation(
         time.sleep(0.02)
     task = cards[0]["task"]
     question = rpc.call("task.questions", {"task_id": task["id"]})
-    # The user sets the question aside until the next morning, so it is still theirs to answer
-    # a day later, once the day it came in has ended.
     assert rpc.call(
         "execution.attention",
         {"task_id": task["id"], "action": "not_now", "question_id": question["question_id"]},
@@ -726,15 +712,7 @@ def test_removal_during_event_context_read_prevents_atlas_from_receiving_the_sou
         )
     )
     gmail_tells_atlas(identifier, clock)
-    deadline = time.monotonic() + HANG_GUARD
-    # Its Wake-up is admitted and queues behind the held review.
-    while not _admitted("mail.changed"):
-        assert time.monotonic() < deadline, (
-            rpc.call("task.list"),
-            rpc.call("source.list"),
-            [str(request.url) for request in fake_google.gmail_reads("revoked@acme.com")],
-        )
-        time.sleep(0.02)
+    until(lambda: _admitted("mail.changed"))
     if boundary == "read":
         fake_google.slow_gmail(read)
     else:
@@ -749,12 +727,12 @@ def test_removal_during_event_context_read_prevents_atlas_from_receiving_the_sou
     finally:
         review.release()
         read.release()
-    deadline = time.monotonic() + HANG_GUARD
-    while deciding() or any(
-        t["status"] in {"ready", "running"} for t in rpc.call("task.list")["tasks"]
-    ):
-        assert time.monotonic() < deadline
-        time.sleep(0.02)
+    until(
+        lambda: (
+            not deciding()
+            and not any(t["status"] in {"ready", "running"} for t in rpc.call("task.list")["tasks"])
+        )
+    )
     assert len(fake_openai.requests) == 1
     assert rpc.call("execution.list")["cards"] == []
     if boundary == "retry":

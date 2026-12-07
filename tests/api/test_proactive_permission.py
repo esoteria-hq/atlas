@@ -1,4 +1,4 @@
-"""Work Atlas starts itself waits for the rep's click on every external effect it prepares."""
+"""Work Atlas starts itself waits for the user's click on every external effect it prepares."""
 
 import time
 from typing import Any
@@ -9,12 +9,12 @@ from fastapi.testclient import TestClient
 from atlas.integrations.tavily import KEY_NAME
 from tests.api.google_accounts import connect_google
 from tests.api.review_assertions import assert_prepared_reviews
-from tests.api.rpc import Rpc, RpcError
+from tests.api.rpc import Json, Rpc, RpcError
 from tests.api.tool_runs import tool_output
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.fake_tavily import KEY, FakeTavily
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 
 @pytest.fixture
@@ -137,15 +137,14 @@ def test_a_connection_review_reads_a_web_page_without_asking_the_user(
     )
     fake_openai.reply("Read the current pricing page privately.")
     connect_google(rpc, browser, fake_google, "rep@acme.com")
-    # The page is fetched before its result is stored, so wait for the result itself.
-    deadline = time.monotonic() + HANG_GUARD
-    while True:
+
+    def pricing_read() -> Json | None:
         try:
-            output = tool_output(fake_openai, "pricing")
-            break
+            return tool_output(fake_openai, "pricing")
         except StopIteration:
-            assert time.monotonic() < deadline
-            time.sleep(0.02)
+            return None
+
+    output = until(pricing_read)
     assert any(r.path == "/extract" for r in fake_tavily.requests)
     [page] = output["pages"]
     assert page["url"] == "https://acme.com/pricing"

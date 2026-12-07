@@ -35,10 +35,28 @@ from cloud_computer.contracts import Page, PageText, Picture
 from cloud_computer.credential_fields import HOLDS
 from cloud_computer.credentials import refuse_filled_credentials, within
 from cloud_computer.page_calls import evaluate, visible_formatting
+from cloud_computer.page_scripts import called
 from cloud_computer.visual_target import VisualTarget
 
-# Browser-use extracts 100,000 characters for a side call; these reads enter the conversation.
 _READ_CHARS = 30000
+_SELECTOR_PARSES = called("selectorParses", "reading.js")
+
+
+def _find_script(selector: str, attributes: list[str] | None, most: int) -> str:
+    """browser-use's find_elements for `selector`, never answering a hidden input. The selector
+    is parsed alone first, so a group it closes early can't break out of the `:is()` around it;
+    the hidden-input exclusion goes before it, so a comment it leaves open at its end can't
+    swallow the exclusion."""
+    found = _build_find_elements_js(
+        selector=f":not(input[type=hidden i]):is({selector})",
+        attributes=attributes,
+        max_results=most,
+        include_text=True,
+    )
+    return (
+        f"(() => ({_SELECTOR_PARSES})({json.dumps(selector)}) ? {found}"
+        " : {error: 'Invalid CSS selector.'})()"
+    )
 
 
 def _without_values(
@@ -47,12 +65,7 @@ def _without_values(
     typed_in: frozenset[int],
     held: set[str],
 ) -> None:
-    """Takes out of the snapshot the live value of each element of the page in `target_id` a
-    private fill typed in, however short (a three-digit security code is no word to hide in text):
-    browser-use shows an input's value unless its type or autocomplete says it is private. A
-    select's value is its chosen option. An element whose accessible name holds a held value (a
-    checkbox labelled by a label a filled field sits in) loses that name, and the view names it
-    from its own words instead."""
+    """browser-use shows an input's value unless its type or autocomplete says it is private."""
     for node in nodes.values():
         if node.target_id != target_id:
             continue
@@ -220,9 +233,8 @@ class Reading:
         )
 
     async def read(self, start: int = 0) -> PageText:
-        """The page in front as clean Markdown with its links, made by browser-use's own reader
-        (`extract_clean_markdown`, what its extract action reads): the page as the browser shows
-        it, signed-in and dynamic content included, behind the same privacy check as a picture."""
+        """The page in front as clean Markdown with its links, made by browser-use's own reader,
+        behind the same privacy check as a picture."""
         session = self._started()
         try:
             async with within(self._give_up_after * 2):
@@ -284,21 +296,7 @@ class Reading:
         """The elements a CSS selector finds in the page in front, with their text and the
         attributes asked for: browser-use's find_elements, behind the privacy check. Nothing
         when it finds none."""
-        script = _build_find_elements_js(
-            selector=f":not(input[type=hidden i]):is({selector})",
-            attributes=attributes,
-            max_results=most,
-            include_text=True,
-        )
-        # Validate groups before composing; prefix exclusion so EOF comments cannot consume it.
-        script = (
-            "(() => { try { document.querySelector("
-            + json.dumps(selector)
-            + "); } catch (_) { return {error: 'Invalid CSS selector.'}; } return "
-            + script
-            + "; })()"
-        )
-        data = await self._page_script(script)
+        data = await self._page_script(_find_script(selector, attributes, most))
         return str(_format_find_results(data, selector)) if data.get("total") else ""
 
     async def _page_script(self, script: str) -> dict[str, object]:
@@ -353,9 +351,8 @@ class Reading:
         return str(answer.get("short_term_memory") or "")
 
     async def pdf(self, *, landscape: bool = False) -> bytes:
-        """The page in front printed to a PDF, as Chrome's Print to PDF and browser-use's
-        save_as_pdf make it: backgrounds kept, the date, address and page numbers in the
-        margins. Behind the same privacy check as a picture of the page."""
+        """The page in front printed to a PDF as Chrome's Print to PDF makes it, behind the same
+        privacy check as a picture."""
         session = self._started()
         try:
             async with within(self._give_up_after * 2):
@@ -382,10 +379,8 @@ class Reading:
             raise PageStuck("The page didn't print in time, so Atlas gave up on its PDF.") from None
 
     async def picture(self, *, whole_page: bool = False, numbered: bool = False) -> Picture:
-        """What the page in front looks like, as a JPEG of the screen, or with `whole_page` of
-        all of it down to its end (browser-use's and Playwright's full-page capture). `numbered`
-        draws each element Atlas can act on in a box with its number, the number ClickElement
-        takes: browser-use's own highlighted screenshot for its vision mode."""
+        """What the page in front looks like, as a JPEG of the screen, or with `whole_page` of all
+        of it; `numbered` boxes each element Atlas can act on with the number ClickElement takes."""
         session = self._started()
         try:
             async with within(self._give_up_after):

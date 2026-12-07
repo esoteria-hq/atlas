@@ -1,10 +1,8 @@
 """The Windows installer's test computer (tests/scripts/test_install_ps1*.py): scripts/install.ps1
 run by Windows PowerShell 5.1 as the app runs it (-File) or as a person pastes it (iex), in a home
-of its own. uv, the engine
-(`atlas`), Atlas's Chrome's service, schtasks and Chrome are stand-ins that record how they were
-run: one small program, compiled here, that runs the Python fake named after it. Task Scheduler's
-stand-in keeps each task's definition and state as files. The engine's /health and Atlas's
-Chrome's /activity are answered by servers here, as the real ones answer them. Windows only."""
+of its own. uv, the engine (`atlas`), Atlas's Chrome's service, schtasks and Chrome are stand-ins
+that record how they were run: one small program, compiled here, that runs the Python fake named
+after it. Windows only."""
 
 import contextlib
 import ctypes
@@ -288,7 +286,6 @@ class Computer:
         return [line.split("=", 1)[1] for line in lines if line.startswith("ATLAS_VAULT_KEY=")]
 
     def place(self, chrome: Path) -> None:
-        """A Chrome stand-in at `chrome`."""
         chrome.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(self.env["STANDIN"], chrome)
 
@@ -448,7 +445,6 @@ def windows_powershell_environment() -> dict[str, str]:
 
 
 def argv(command_line: str) -> list[str]:
-    """A command line as a Windows program reads it."""
     assert sys.platform == "win32"
     count = ctypes.c_int()
     split = ctypes.windll.shell32.CommandLineToArgvW
@@ -462,7 +458,6 @@ def task(pc: Computer, service: str) -> ElementTree.Element:
 
 
 def runs(definition: ElementTree.Element) -> list[str]:
-    """What a task runs: its program, then its arguments."""
     action = definition.find(f"{TASK}Actions/{TASK}Exec")
     assert action is not None
     return [
@@ -495,7 +490,6 @@ def call(part: str, command: str) -> str:
 
 
 def stand_in(folder: Path) -> Path:
-    """The stand-in program, compiled with the C# compiler Windows PowerShell carries."""
     folder.mkdir(parents=True, exist_ok=True)
     source, program = folder / "StandIn.cs", folder / "standin.exe"
     source.write_text(STAND_IN)

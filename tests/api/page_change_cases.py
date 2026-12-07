@@ -1,7 +1,5 @@
 """What the tests of routines.changed, connections.changed and pages.changed share
-(tests/api/test_page_changes_*.py): the engine with only its page changes running, what the
-client heard since last asked, the looks made often, slow or unable to open the database, and the
-Rolodex, model, calendar and What Atlas did each test changes."""
+(tests/api/test_page_changes_*.py)."""
 
 import asyncio
 import sqlite3
@@ -133,9 +131,6 @@ def cards_in_every_state(database: sqlite3.Connection, now: float) -> None:
     execution_attention.not_now(database, came.id, now - 60)
 
 
-# The Rolodex, the calendar and What Atlas did (with Home's Results, which read the same Trail).
-
-
 @pytest.fixture
 def looks_often(monkeypatch: pytest.MonkeyPatch) -> None:
     """The calendar and What Atlas did, each looked at on a slower cadence of its own on the
@@ -161,8 +156,6 @@ def person(name: str) -> Change:
         f"---\n\n# {name}\n\nMet at the pilot review.\n\nUncertainties: none.\n",
     )
 
-
-# The model's health line (model.health), read again with no chat open and no refocus.
 
 MODEL_OFF = "Atlas's AI service is out of credit. That's on our side, not something you did."
 

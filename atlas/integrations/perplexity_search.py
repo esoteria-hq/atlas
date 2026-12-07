@@ -22,8 +22,7 @@ from atlas.integrations.perplexity_monitors import BASE_URL, KEY_NAME
 from atlas.integrations.tavily import Found, TimeRange, WebAdmission, WebError
 
 _TIMEOUT = httpx.Timeout(30.0, connect=10.0)
-# Perplexity's passages run longer than Tavily's (a median of 1,400 characters against 1,215, at
-# the 90th percentile 3,600 against 1,440), so each is cut to about Tavily's longest.
+# Perplexity's passages run longer than Tavily's, so each is cut to about Tavily's longest.
 SNIPPET_CHARS = 1_500
 _ENDS_A_WORD = re.compile(r"\s+\S*$")
 

@@ -1,6 +1,7 @@
-// Take over from a Mac: the user's ⌘ shortcuts reach the cloud computer's Linux Chrome as Ctrl,
-// and ⌘V types the Mac's clipboard text into it.
-import { afterEach, describe, expect, it } from "vitest";
+// Take over from a Mac.
+// The user's ⌘ shortcuts reach the cloud computer's Linux Chrome as Ctrl, and ⌘V types the Mac's
+// clipboard text into it.
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { macKeysToCloud, PASTE_LIMIT } from "../../src/renderer/app/screen/mac-keys";
 
 const XK_CONTROL_L = 0xffe3;
@@ -21,7 +22,6 @@ function setUp({ clipboard = "", takingInput = true } = {}) {
   document.body.append(target);
   const sent: Sent[] = [];
   const pastes: [typed: number, whole: number][] = [];
-  // What noVNC's own keyboard, listening on its canvas, still hears.
   const novncHeard: string[] = [];
   canvas.addEventListener("keydown", (event) => novncHeard.push(`down ${event.code}`));
   canvas.addEventListener("keyup", (event) => novncHeard.push(`up ${event.code}`));
@@ -189,7 +189,6 @@ describe("⌘V in Take over on a Mac", () => {
 
     expect(sent).toHaveLength(PASTE_LIMIT);
     expect(pastes).toEqual([[PASTE_LIMIT, PASTE_LIMIT + 500]]);
-    // Long enough for any sign-in, code, address or short message.
     expect(PASTE_LIMIT).toBeGreaterThanOrEqual(1_000);
   });
 
@@ -232,5 +231,19 @@ describe("⌘V in Take over on a Mac", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(sent).toEqual([]);
+  });
+
+  it("writes nothing of a paste to the log, the desktop's console included", async () => {
+    const levels = ["log", "info", "warn", "error", "debug"] as const;
+    const spies = levels.map((level) => vi.spyOn(console, level).mockImplementation(() => {}));
+    const { sent, press } = setUp({ clipboard: "my password 1234" });
+
+    press({ key: "v", code: "KeyV", metaKey: true });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const logged = spies.flatMap((spy) => spy.mock.calls);
+    for (const spy of spies) spy.mockRestore();
+    expect(sent).toHaveLength("my password 1234".length);
+    expect(logged).toEqual([]);
   });
 });

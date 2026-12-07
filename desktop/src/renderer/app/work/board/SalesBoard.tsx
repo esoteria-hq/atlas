@@ -1,9 +1,9 @@
-// Sales' board (FIX-SPEC-AREAS 6; RULINGS-AREAS S-9, S-23): pipeline and people. Today's meetings
-// with a prospect or client and the routines added here are the page's right column. The campaigns
-// as funnels, the lists Atlas fills by how full their columns are and then its sheets by their
-// first rows, the people as faces with their deals, the open deals as a table (`DealsTable`), what
-// was made for a deal, and last what Atlas wrote (`Reads`, drawn only when it holds something).
-// Round 6's campaign rows became the campaign tiles.
+// Sales' board: pipeline and people. Today's meetings with a prospect or client and the routines
+// added here are the page's right column. The campaigns as funnels, the lists Atlas fills by how
+// full their columns are and then its sheets by their first rows, the people as faces with their
+// deals, the open deals as a table (`DealsTable`), what was made for a deal, and last what Atlas
+// wrote (`Reads`, drawn only when it holds something). Round 6's campaign rows became the campaign
+// tiles.
 import type { ProspectListView } from "../../../../contract/generated";
 import { useNavigator } from "../../../store/nav";
 import type { Piece } from "../../make";
@@ -78,7 +78,14 @@ export function SalesBoard({ reads, shelves, arrived }: BoardProps) {
         keyOf={(entry) => entry.path}
         all={() => navigator.go("rolodex")}
       >
-        {(entry) => <PersonTile entry={entry} now={now} onOpen={() => openPage(entry.path)} />}
+        {(entry) => (
+          <PersonTile
+            entry={entry}
+            now={now}
+            zone={reads.zone}
+            onOpen={() => openPage(entry.path)}
+          />
+        )}
       </Shelf>
       <Shelf
         id="deals"
@@ -89,7 +96,9 @@ export function SalesBoard({ reads, shelves, arrived }: BoardProps) {
         all={() => navigator.go("rolodex")}
         table={{ head: <DealsHead />, rows: DEAL_ROWS }}
       >
-        {(row) => <DealLine row={row} now={now} onOpen={() => openPage(row.entry.path)} />}
+        {(row) => (
+          <DealLine row={row} now={now} zone={reads.zone} onOpen={() => openPage(row.entry.path)} />
+        )}
       </Shelf>
       <MadeShelf made={shelves.made} now={now} documents={reads.documents} />
       <ReadsShelf reads={shelves.reads} now={now} arrived={arrived} />

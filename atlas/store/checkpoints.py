@@ -31,7 +31,6 @@ def latest(database: sqlite3.Connection, task_id: str) -> tuple[int, str]:
 
 
 def fits(body: str) -> bool:
-    """Whether a closing call's reply can be saved as a checkpoint: words, at most 80 KB."""
     return bool(body.strip()) and len(body.encode()) <= 80_000
 
 
@@ -68,7 +67,7 @@ def check_in(
     now: float,
 ) -> bool:
     """Save a Check-in's answer as the task's checkpoint, fenced as a yield is, and leave the task
-    waiting on the rep (`check-in`) at once, so recovery never claims it again even if the engine
+    waiting on the user (`check-in`) at once, so recovery never claims it again even if the engine
     stops before the run's end is recorded; False changes nothing."""
     with transaction(database):
         if not _save(database, task, body, expected_revision, now=now):
@@ -91,8 +90,6 @@ def _save(
     *,
     now: float,
 ) -> bool:
-    """Save the next checkpoint generation while the fences still match, inside the caller's
-    transaction."""
     if not fits(body):
         return False
     current = tasks.find(database, task.id)

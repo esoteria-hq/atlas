@@ -31,10 +31,6 @@ def app_options() -> dict[str, Any]:
     return {"observe_sources": True}
 
 
-# Custom webhooks: the user's own signed webhook starts its routine
-# (atlas/api/custom_webhook_events.py; v1 signature over "<time>:<body>", five-minute fence).
-
-
 @dataclass(frozen=True)
 class Hook:
     delivery: str = "live-1"
@@ -141,8 +137,6 @@ HOOKS: list[Any] = [
 ]
 
 
-# The webhook rows by what they prove: a delivery's signature, time, repeats and the secret's
-# rotation; then what it carries, where it goes and its routine's state.
 SIGNED_ROWS = (
     "a-signed-delivery-runs-its-routine",
     "the-same-delivery-again-is-a-duplicate",
@@ -231,10 +225,6 @@ def custom_webhook_delivery(
         assert kept[-1]["stage"] == outcome.last_stage, kept
     assert len(runs()) == outcome.runs, runs()
 
-
-# Linear: a signed delivery on the organization's webhook, for ambient work or a routine
-# (atlas/api/linear_events.py): Linear hears 200 for anything it signed, used or not, and a
-# delivery over 60 seconds old, another organization's, team's or kind is received unused.
 
 LINEAR_ROUTE = "a" * 32
 TEAM = "11111111-1111-4111-8111-111111111111"

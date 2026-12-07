@@ -69,8 +69,8 @@ def test_only_knowledgework_loads_skills_and_only_computeruse_drives_the_browser
 
 
 def test_no_subagent_hands_the_user_the_screen() -> None:
-    """The main agent alone hands the user the screen; a computerUse Subagent can't talk to the
-    user or hand over the screen (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md)."""
+    """A computerUse Subagent can't hand the user the screen
+    (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md)."""
     by_type = {each: subagent_manifest(each) for each in SUBAGENT_TYPES}
 
     assert [each for each, m in by_type.items() if "RequestTakeOver" in m.gives] == []
@@ -79,10 +79,9 @@ def test_no_subagent_hands_the_user_the_screen() -> None:
 
 
 def test_only_the_users_own_conversation_hands_the_user_the_screen() -> None:
-    """The main agent alone hands the user the screen. Compose answers within one press
-    (docs/adr/2026-11-04-compose-works-without-the-cloud-computer.md), and work nobody watches
-    leaves a login card (docs/adr/2026-10-29-a-run-nobody-watches-leaves-a-login-card.md); a login
-    card's own sign-in, which the user's Continue started, keeps it."""
+    """Compose and unwatched work never hand over the screen
+    (docs/adr/2026-11-04-compose-works-without-the-cloud-computer.md,
+    docs/adr/2026-10-29-a-run-nobody-watches-leaves-a-login-card.md)."""
     holds = {"chat", "discussion", "brief_discussion", "sign_in"}
     lacks = {"compose", "wake_up", "proactive", "round", "routine", "brief", "first_discovery"}
 
@@ -107,7 +106,6 @@ def test_the_main_agent_may_take_a_screenshot_but_never_drives_the_screen() -> N
 def test_a_readonly_executor_has_no_tool_that_changes_anything() -> None:
     readonly = subagent_manifest("executor", readonly=True)
 
-    # The readonly executor keeps Shell, Read and AwaitShell, told not to modify anything.
     assert {"WebSearch", "SearchEmailThreads", "Read", "Shell", "AwaitShell"} <= readonly.gives
     assert not {"EditCrmRecord", "EditCalendarEvent", "SaveEmailDraft"} & readonly.gives
     assert (
@@ -146,8 +144,6 @@ def test_the_coordinator_only_decides_on_reports_and_changes_nothing_else() -> N
         "RewriteReportRoutine",
         "DropReport",
     }
-    # It reads the Rolodex past the index in its prompt, to know who a report is about, and hands
-    # repository work a report calls for to a coding job, as only the main agent may.
     assert set(tools_in("coordinator")) == decisions | {
         "SearchRolodex",
         "ReadRolodexFile",
@@ -205,8 +201,6 @@ def test_saved_secret_sign_in_tools_stay_in_the_users_own_chat() -> None:
 
 
 def test_executor_and_knowledge_work_read_memory_and_no_subagent_keeps_a_to_do_list() -> None:
-    # The executor and knowledgeWork read memory, the screen drivers are passed
-    # what they need, and none keeps the to-do list, which is the main agent's.
     for reads in ("executor", "knowledgeWork"):
         assert "RecallMemory" in subagent_manifest(reads).gives, reads
         assert "UpdateMemory" not in subagent_manifest(reads).gives, reads
@@ -221,7 +215,6 @@ def test_executor_and_knowledge_work_read_memory_and_no_subagent_keeps_a_to_do_l
 
 
 def test_no_helper_and_no_routine_run_reads_the_vault() -> None:
-    # No helper or routine run gets the vault tools (issue 71).
     assert "ListVaultEntries" in set(tools_in("chat"))
     for kind in (*SUBAGENT_TYPES, "routineRun"):
         manifest = subagent_manifest(kind)

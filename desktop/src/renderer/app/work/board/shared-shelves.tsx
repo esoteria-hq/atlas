@@ -1,6 +1,5 @@
-// The shelves more than one area's board holds (FIX-SPEC-AREAS 6): `Made` (Make's own tile, read
-// only, RULINGS-AREAS S-3) and `Reads`. Each opens what it shows: a piece as Make opens it, a read
-// the document.
+// The shelves more than one area's board holds: `Made` (Make's own tile, read only) and `Reads`.
+// Each opens what it shows: a piece as Make opens it, a read the document.
 import type { DocSummary } from "../../../api/documents";
 import { useNavigator } from "../../../store/nav";
 import { openPiece, type Piece, pieceKindOf, PieceTile } from "../../make";
@@ -9,9 +8,7 @@ import { ListTile } from "./ListTile";
 import { ReadTile } from "./ReadTile";
 import { Shelf } from "./Shelf";
 
-/** Opens a piece as Make's gallery does: Make, on that piece. A file Make's gallery leaves out (a
- * CSV, a markdown or text file) opens as the file opens today (S-27 (3)): its document in the
- * reader when Atlas wrote one for it, else the chat it was published in. */
+/** Opens a piece as Make's gallery does; a file Make leaves out opens its document or its chat. */
 export function useOpenPiece(documents: readonly Pick<DocSummary, "id" | "file">[] = []) {
   const navigator = useNavigator();
   return (piece: Pick<Piece, "id" | "versions">) => {
@@ -23,8 +20,8 @@ export function useOpenPiece(documents: readonly Pick<DocSummary, "id" | "file">
   };
 }
 
-/** One piece in `Made`: a sheet as its first rows (S-23); anything else as Make's own tile, which
- * draws a picture whose bytes cannot be read as its cover (E-3, the live run's F3). */
+/** One piece in `Made`: a sheet as its first rows; anything else as Make's own tile, which
+ * draws a picture whose bytes cannot be read as its cover. */
 function MadePiece({
   piece,
   now,
@@ -46,7 +43,6 @@ export function MadeShelf({
 }: {
   made: readonly Piece[];
   now: number;
-  /** The documents read, so a file Make leaves out opens as the file does. */
   documents?: readonly DocSummary[];
 }) {
   const open = useOpenPiece(documents);
@@ -64,7 +60,6 @@ export function ReadsShelf({
 }: {
   reads: readonly DocSummary[];
   now: number;
-  /** Documents whose work ended a moment ago: they open into their place. */
   arrived: ReadonlySet<string>;
 }) {
   const navigator = useNavigator();

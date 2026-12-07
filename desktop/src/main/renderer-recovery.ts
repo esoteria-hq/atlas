@@ -1,7 +1,6 @@
-// Bringing a window's page back after its renderer process dies (a crash, running out of memory,
-// killed), so the main window never stays blank and the capsule, which owns the microphone, never
-// silently stops Dictate and Compose. A page that keeps dying stops being reloaded, and the user is
-// asked to reload it or quit.
+// Bringing a window's page back after its renderer process dies; a page that keeps dying stops
+// being
+// reloaded, and the user is asked to reload it or quit.
 import { app, dialog, type RenderProcessGoneDetails } from "electron";
 
 /** A page may die this many times within CRASH_WINDOW_MS and be reloaded each time; one more and
@@ -11,7 +10,6 @@ export const CRASH_WINDOW_MS = 60_000;
 
 export type GoneDetails = Pick<RenderProcessGoneDetails, "reason" | "exitCode">;
 
-/** The part of a window's WebContents this needs. */
 export interface CrashablePage {
   on(name: "render-process-gone", listener: (event: unknown, details: GoneDetails) => void): void;
   reload(): void;
@@ -19,12 +17,9 @@ export interface CrashablePage {
 }
 
 export interface RecoveryPorts {
-  /** The window as the log names it. */
   name: string;
-  /** What the user is asked when it keeps dying. */
   asking: string;
   log(line: string): void;
-  /** Asks the user to reload the page or quit Atlas. */
   ask(words: string): Promise<"reload" | "quit">;
   quit(): void;
   /** Told each time the page died, before it is reloaded or the user asked. */
@@ -71,7 +66,6 @@ export function recoverRenderer(page: CrashablePage, ports: RecoveryPorts): void
   });
 }
 
-/** The ports on this computer: the desktop's log, a native dialog and Atlas's own quit. */
 export function recoveryOnThisComputer(name: string, asking: string): RecoveryPorts {
   return {
     name,

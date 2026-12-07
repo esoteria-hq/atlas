@@ -1,12 +1,5 @@
-// This computer as a Device on the device line: its id, made once, the apps the user switched on
-// here, the folders they switched off for Files and whether the cloud computer's browsing goes
-// through this Mac (off until switched on), kept in ~/.atlas/device.json; and its name as the user
-// knows it. A new Mac starts with Files on and Desktop, Documents and Downloads in (iCloud Drive out until
-// the user switches it in, which asks macOS for it), so the LLM wiki's first fill begins
-// once the user lets Atlas into the folders (macOS asks for each, only at the user's own press:
-// onboarding's Your files, or switching Files on), and with Glances on: a Mac kept before
-// Glances started on gets it switched on once (`glances_defaulted`), so one the user turned off
-// later stays off.
+// This computer as a Device on the device line: its id, the apps switched on here and Files'
+// folders, kept in ~/.atlas/device.json; and its name as the user knows it.
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -54,7 +47,6 @@ export function readThisDevice(
   const made: ThisDevice = {
     deviceId: newId(),
     connectors: platform === "darwin" ? ["mac_files", "mac_glances"] : [],
-    // Desktop, Documents and Downloads are what onboarding's Your files asks macOS for.
     foldersOff: platform === "darwin" ? ["icloud_drive"] : [],
     macRoute: false,
     glancesDefaulted: platform === "darwin",
@@ -67,8 +59,6 @@ export function readThisDevice(
   return made;
 }
 
-/** A Mac kept before Glances started on: switched on now, once, and written so it stays the user's
- * after. */
 function withGlancesOnce(kept: ThisDevice, path: string): ThisDevice {
   if (kept.glancesDefaulted) return kept;
   const connectors: DeviceConnector[] = kept.connectors.includes("mac_glances")
@@ -83,10 +73,8 @@ function withGlancesOnce(kept: ThisDevice, path: string): ThisDevice {
   return now;
 }
 
-/** What this Device says in its hello. `mac_route` only when on: an engine older than the Mac
- * route refuses a hello with a field it doesn't know, so a Mac with the switch off still reaches
- * it (the server deploys before the desktop that says it). `files_open`, so, only with Files on:
- * the folders left in for it that `opens` finds Atlas may open now. */
+/** What this Device says in its hello: `mac_route` only when on, as an engine older than the Mac
+ * route refuses a field it doesn't know; `files_open` only with Files on. */
 export function helloOf(
   device: ThisDevice,
   said: Pick<DeviceHello, "name" | "platform" | "timezone">,
@@ -103,7 +91,6 @@ export function helloOf(
   };
 }
 
-/** This Device as device.json keeps it, or null when it has no id or can't be read. */
 function readKept(path: string): ThisDevice | null {
   let raw: unknown;
   try {
@@ -124,7 +111,6 @@ function readKept(path: string): ThisDevice | null {
   };
 }
 
-/** The names in a list read back that this app knows. */
 function known<T extends string>(list: unknown, names: readonly T[]): T[] {
   const isKnown = (name: unknown): name is T => names.some((known) => known === name);
   return Array.isArray(list) ? list.filter(isKnown) : [];
@@ -149,12 +135,11 @@ export function writeThisDevice(device: ThisDevice, path = PATH): void {
   );
 }
 
-/** What kind of computer this is, as its hello tells the engine. */
 export function platformSaid(platform: string = process.platform): DevicePlatform {
   return platform === "darwin" ? "macos" : platform === "linux" ? "linux" : "windows";
 }
 
-/** The computer's name as the rep set it (a Mac's Sharing name), else its host name. */
+/** The computer's name as the user set it (a Mac's Sharing name), else its host name. */
 export function computerName(platform = process.platform): Promise<string> {
   if (platform !== "darwin") return Promise.resolve(hostname());
   return new Promise((resolve) => {
@@ -169,7 +154,6 @@ export function computerName(platform = process.platform): Promise<string> {
   });
 }
 
-/** window.atlas.thisDevice (preload/edges/connection.ts). */
 export function answerThisDevice(): void {
   answer(thisDeviceEdge, { thisDevice: () => readThisDevice().deviceId });
 }

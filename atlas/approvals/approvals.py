@@ -1,22 +1,7 @@
 """propose(...) -> approval card; approve / dismiss; execute an approved card, each kind as its
-entry in `carrying` says: through integrations, or on the user's Mac through `atlas.devices` for a
-card carried out there; a cost card
-(`credits.spend`) through `cost_cards`, a launch card through `launch_cards` (`instantly.send`) or
-`app_launches` (`app.launch`), a Finance card (`finance.write`) through `finance_cards`, an "Add
-rule?" card (`rule.change`) through `rule_changes`, a Sales
-quote (`sales.quote`, Pay and start) through `sales_quotes`, with no connection of the rep's, its
-Atlas mailboxes then bought through `mailbox_orders` (a renewal quote's renewed through
-`mailbox_renewals`); a purchase
-card (`finance.buy`) paid with Link is never approved here, Link's Allow is its yes
-(`link_purchases` pays it), and dismissing it cancels it at Link; one paid with the Ramp Agent Card
-is approved here, as Ramp asks nobody, and paid through `ramp_purchases`; at start, carry on a
-spend the last process left part way (a research whose runs Clay may still be working on).
+entry in `carrying` says.
 
-A tool proposes and returns at once (docs/adr/2026-10-09-proposing-never-blocks-a-run.md). The
-rep approves exactly what the card shows, edited or not; execution builds the request from the
-stored payload alone, never through the model, and a card is executed at most once: a checked
-send tried before (an email, a Slack message, a calendar change) is looked for first, once its
-last try could no longer land (`checked_sends`).
+A tool proposes and returns at once (docs/adr/2026-10-09-proposing-never-blocks-a-run.md).
 """
 
 import logging
@@ -26,7 +11,6 @@ from dataclasses import replace
 from typing import Any
 
 from atlas.approvals import (
-    card_files,
     card_summaries,
     card_worth,
     clay_research,
@@ -51,6 +35,7 @@ from atlas.approvals.approval_authority import (
 from atlas.approvals.approval_authority import (
     NoSuchCard as NoSuchCard,
 )
+from atlas.approvals.approval_authority import already_decided as already_decided
 from atlas.approvals.approval_authority import (
     check_approval as check_approval,
 )
@@ -60,20 +45,21 @@ from atlas.approvals.approval_authority import (
 from atlas.approvals.approval_authority import (
     click_only as click_only,
 )
+from atlas.approvals.approval_authority import waiting_card as waiting_card
+from atlas.approvals.card_endings import finish
 from atlas.approvals.carrying import MAX_ATTACHED as MAX_ATTACHED
 from atlas.approvals.carrying import STILL_RATE_LIMITING as STILL_RATE_LIMITING
 from atlas.approvals.carrying import UNKNOWN as UNKNOWN
 from atlas.approvals.carrying import UNKNOWN_CHANGE as UNKNOWN_CHANGE
 from atlas.approvals.carrying import UNKNOWN_NOTE as UNKNOWN_NOTE
-from atlas.approvals.carrying import UNKNOWN_ON_SITE as UNKNOWN_ON_SITE
 from atlas.approvals.carrying import UNKNOWN_SLACK as UNKNOWN_SLACK
 from atlas.approvals.carrying import UNKNOWN_TEXT as UNKNOWN_TEXT
 from atlas.approvals.carrying import CarriedByItsRun as CarriedByItsRun
-from atlas.approvals.carrying import carrying, outgoing
-from atlas.approvals.carrying import finish as finish
+from atlas.approvals.carrying import carrying
+from atlas.approvals.carrying import edited as edited
 from atlas.approvals.carrying import taking_the_send as taking_the_send
 from atlas.approvals.spend_approval import PasskeyAssertion
-from atlas.card_kinds import KINDS, CardKind, facts
+from atlas.card_kinds import KINDS, CardKind
 from atlas.connections.reach import Reach, Using, reach_by_id
 from atlas.devices.devices import Devices
 from atlas.integrations.errors import AuthorityChanged
@@ -100,10 +86,9 @@ def propose(
     card_id: str | None = None,
     reaching: Sequence[str] = (),
 ) -> Card:
-    """A pending card for the rep, with its worth (`card_worth`); nothing is done until they
-    approve it. `account` names where it acts when the connection has no address (an Instantly
-    workspace's name); `card_id` is the card's id when the tool needed it first (a purchase's
-    spend request is keyed by it); `reaching` is who it reaches when its payload doesn't say."""
+    """A pending card for the user; nothing is done until they approve it. `account` names where
+    it acts when the connection has no address; `card_id` is set when the tool needed the id
+    first; `reaching` is who it reaches when the payload doesn't say."""
     card = cards.create_card(
         database,
         session_id=session_id,
@@ -132,8 +117,6 @@ def propose_on_device(
     summary: str,
     now: float,
 ) -> Card:
-    """A pending card carried out on the rep's Mac `device_id` once they approve it, with its
-    worth (`card_worth`)."""
     card = cards.create_card(
         database,
         session_id=session_id,
@@ -159,11 +142,9 @@ def approve(
     expected_revision: int | None = None,
     passkey: PasskeyAssertion | None = None,
 ) -> Card:
-    """Start the authorized receipt. None records scoped execution without a card click;
-    its caller must establish that exact scope first. Otherwise keep the pressed/spoken yes.
-    Raises NeedsAClick for a spoken yes on a click-only card, NeedsAPasskey for a
-    pressed one on a card that spends without `passkey` (`spend_approval`), and
-    CardRefused when the card is unknown, already decided, or an edit isn't allowed."""
+    """`by` None records a scoped yes without a click; its caller must establish that scope
+    first. Raises NeedsAClick for a spoken yes on a click-only card, NeedsAPasskey for a spend
+    without `passkey`, and CardRefused when the card is unknown, decided, or can't take an edit."""
     card = waiting_card(database, card_id)
     check_revision(card, expected_revision)
     payload = edited(card, edits)
@@ -185,31 +166,6 @@ def approve(
     return approved
 
 
-def edited(card: Card, edits: Mapping[str, Any]) -> JsonObject:
-    """The card's payload with the rep's `edits`, each checked as its kind allows (pressed in the
-    editor, or written from their words by `revising`). Raises CardRefused, in the rep's words,
-    for an edit the card can't take."""
-    refused = set(edits) - facts(card.kind).editable
-    if refused:
-        raise CardRefused(f"These can't be changed on this card: {', '.join(sorted(refused))}.")
-    # `files` names positions, never the files a Slack or text payload keeps under that key.
-    payload = {**card.payload, **{field: edits[field] for field in edits if field != "files"}}
-    payload = carrying(card.kind).checked_edits(card, payload, edits)
-    if "files" in edits:
-        try:
-            payload = card_files.kept(card.kind, card.payload, payload, edits["files"])
-        except card_files.Refused as refused:
-            raise CardRefused(str(refused)) from refused
-    if facts(card.kind).mac_app and not str(payload.get("text", "")).strip():
-        # A text's files go without words; with neither there is nothing to send.
-        if not card_files.carried(card.kind, card.payload):
-            raise CardRefused("Say what to write.")
-        if not card_files.carried(card.kind, payload):
-            raise CardRefused("Keep a file or write some words: there's nothing else to send.")
-        payload["text"] = ""
-    return payload
-
-
 def dismiss(
     database: sqlite3.Connection,
     card_id: str,
@@ -218,8 +174,8 @@ def dismiss(
     by: DecidedBy | None,
     problem: str | None = None,
 ) -> Card:
-    """The rep's no, pressed or spoken (every card takes a spoken no); `by` is None when Atlas
-    withdraws the card itself, with `problem` saying why when there is more to say."""
+    """The user's no, pressed or spoken; `by` is None when Atlas withdraws the card itself, with
+    `problem` saying why when there is more to say."""
     waiting_card(database, card_id)
     dismissed = cards.dismiss(database, card_id, now=now, by=by, problem=problem)
     if dismissed is None:
@@ -228,10 +184,8 @@ def dismiss(
 
 
 def bring_back(database: sqlite3.Connection, card_id: str) -> Card:
-    """The rep's dismissed card waits for their yes again (What Atlas did's Bring back); its
-    yes is checked as any card's is. Raises CardRefused when it isn't dismissed, its work was
-    stopped or changed since, or what it held was let go when it was dismissed (a website's page,
-    a purchase Link cancelled)."""
+    """The user's dismissed card waits for their yes again. Raises CardRefused when it isn't
+    dismissed, its work was stopped or changed since, or what it held was let go."""
     card = cards.find_card(database, card_id)
     if card is None or card.status != "dismissed":
         raise CardRefused("This card isn't dismissed.")
@@ -248,11 +202,8 @@ def bring_back(database: sqlite3.Connection, card_id: str) -> Card:
 
 
 async def execute(card: Card, using: Using, devices: Devices) -> Card:
-    """Do what an approved (`sending`) card says, then record how it ended: sent, failed (with
-    why) or unknown (the provider, the Mac or the site may have done it). Never raises for the
-    provider's sake. A card carried out on the rep's Mac goes to the Device it was proposed on;
-    a send on a website goes to the cloud computer holding its page. A Sales quote is paid only
-    once the run that proposed it has replied (`sales_quotes.replied`)."""
+    """Carry out an approved (`sending`) card and record it sent, failed or unknown. Never raises
+    for the provider's sake. A Sales quote is paid only once its proposing run has replied."""
     using = replace(
         using, before_request=action_permissions.guard(using.database, card, using.before_request)
     )
@@ -267,17 +218,14 @@ async def execute(card: Card, using: Using, devices: Devices) -> Card:
 
 
 async def release(card: Card, using: Using) -> None:
-    """A dismissed card lets go of what it held: a browser.send card's parked page; a purchase
-    card's spend request, cancelled at Link (a Ramp purchase holds nothing until Approve). Never
+    """A dismissed card lets go of what it held (a parked page, a Link spend request). Never
     raises."""
     await carrying(card.kind).release(card, using)
 
 
 def settle_interrupted(database: sqlite3.Connection) -> None:
-    """At start: cards the last process was still sending become unknown, never retried, but for
-    spends that can be carried on (`carried_on`); the lookups it was still asking inside a
-    Sales quote end uncharged, holding none of the quote's room; and an Atlas mailbox order it was
-    still asking is unknown, looked for before it is asked again."""
+    """At start: cards the last process left sending become unknown and are never retried, but
+    for the spends `carried_on` returns."""
     purchase_store.settle_left_paying(
         database, purchases.RAMP, problem=purchases.UNKNOWN_RAMP_PURCHASE
     )
@@ -293,8 +241,8 @@ def settle_interrupted(database: sqlite3.Connection) -> None:
 
 
 def interrupted(database: sqlite3.Connection, card_id: str) -> Card | None:
-    """A card whose carrying out broke part way: unknown at once, as a restart would leave it,
-    since it may have gone first. None when it had already ended."""
+    """Mark a card whose carrying out broke part way unknown, since it may have gone. None when it
+    had already ended."""
     card = cards.find_card(database, card_id)
     if card is None:
         return None
@@ -309,8 +257,8 @@ def carried_on(database: sqlite3.Connection) -> list[Card]:
 
 
 async def carry_on(card: Card, using: Using) -> Card:
-    """Finish a card the last process left part way (`carried_on`), then record how it ended, as
-    `execute` does. Never raises for the provider's sake."""
+    """Finish a card the last process left part way, as `execute` does. Never raises for the
+    provider's sake."""
     reach = reach_by_id(using, card.connection_id) if card.connection_id else None
     if reach is None:
         problem = (
@@ -321,11 +269,6 @@ async def carry_on(card: Card, using: Using) -> Card:
     spent = await cost_cards.carry_on(card, reach, using.database)
     logger.info("carried on a credits.spend card: %s", spent.status)
     return finish(card, using, spent.status, problem=spent.problem, outcome=spent.outcome)
-
-
-def saved_to_drafts(mailbox: str) -> str:
-    """What an email saved to `mailbox`'s Drafts says ("Saved to your Outlook Drafts.")."""
-    return f"Saved to your {mailbox} Drafts."
 
 
 async def save_to_drafts(
@@ -339,25 +282,5 @@ async def save_to_drafts(
     """Save the reviewed email snapshot to Drafts once, sending nothing. Raises CardRefused
     before claiming a stale card; a refused save waits again, an uncertain save stays unknown."""
     return await email_draft_saves.save(
-        card_id, using, outgoing, now=now, edits=edits or {}, expected_revision=expected_revision
+        card_id, using, now=now, edits=edits or {}, expected_revision=expected_revision
     )
-
-
-def waiting_card(database: sqlite3.Connection, card_id: str) -> Card:
-    card = cards.find_card(database, card_id)
-    if card is None:
-        raise NoSuchCard(f"No approval card {card_id!r}.")
-    if card.status != "pending":
-        raise already_decided(database, card_id)
-    return card
-
-
-ALREADY_DISMISSED = "This card was already dismissed."
-ALREADY_APPROVED = "This card was already approved."
-
-
-def already_decided(database: sqlite3.Connection, card_id: str) -> AlreadyDecided:
-    card = cards.find_card(database, card_id)
-    if card is not None and card.status == "dismissed":
-        return AlreadyDecided(ALREADY_DISMISSED)
-    return AlreadyDecided(ALREADY_APPROVED)

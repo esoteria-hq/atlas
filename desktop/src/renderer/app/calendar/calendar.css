@@ -1,13 +1,27 @@
-/* The Calendar (old Atlas styles/paper/screens.css "Calendar + Meeting" and fix-calendar.css): the
-   month in fixed six-week rows and the chosen day beside it, one under the other in a small
-   window (the narrow rule at the end of the file). A month cell shows each meeting as a bar with
-   its time, or a diamond each when the cell (or the window) is small. */
+/* The Calendar: the chosen day and a compact month beside it, one under the other when narrow. */
 
 .cal-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 400px;
-  gap: 18px;
+  gap: 32px;
   align-items: start;
+}
+@media (width > 980px) {
+  .cal-grid {
+    grid-template-columns: minmax(0, 1fr) 316px;
+  }
+  .cal-grid .month {
+    position: sticky;
+    top: 12px;
+  }
+}
+@media (width <= 980px) {
+  .cal-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cal-grid .month {
+    width: 100%;
+    max-width: 420px;
+  }
 }
 
 .cal-grid .month {
@@ -31,7 +45,6 @@
   grid-auto-rows: 116px;
 }
 
-/* a day: every one the same content width, so all seven columns switch to diamonds together */
 .cal-grid .day {
   position: relative;
   min-height: 0;
@@ -58,7 +71,6 @@
   box-shadow: inset 0 0 0 1.5px var(--color-ink);
   pointer-events: none;
 }
-/* the chosen day's ring follows the month's rounded corners */
 .cal-grid .month-days > .day:nth-last-child(7)::after {
   border-bottom-left-radius: var(--radius-paper-2);
 }
@@ -70,14 +82,11 @@
   inset: 0;
   border-radius: 0;
 }
-/* the keyboard's place: the 2 px ink outline every key wears (R122, D-b7), inside the cell */
 :root[data-keyboard] .cal-grid .day-key:focus-visible {
   outline: 2px solid var(--color-ink);
   outline-offset: -2px;
   border-radius: 6px;
 }
-/* ...and on the month's bottom-left day it follows the card's rounded corner, which cut it (10.10).
-   The bottom-right day is always outside the month, and a key moved there moves the month. */
 :root[data-keyboard] .cal-grid .month-days > .day:nth-last-child(7) .day-key:focus-visible {
   border-bottom-left-radius: var(--radius-paper-2);
 }
@@ -106,7 +115,6 @@
   color: var(--color-paper-2);
 }
 
-/* a meeting's bar: its time only, a straight rule on its left in its book's colour */
 .cal-grid .day-bar {
   position: relative;
   display: flex;
@@ -159,7 +167,6 @@
   }
 }
 
-/* the chosen day */
 .cal-grid .chosen-day {
   position: sticky;
   top: 12px;
@@ -207,7 +214,6 @@
   border-top: 1px solid var(--color-hair-2);
 }
 
-/* one meeting on the day: its time, who and its name */
 .cal-grid .meeting-head {
   display: grid;
   grid-template-columns: 44px auto minmax(0, 1fr) 14px;
@@ -275,14 +281,12 @@
 .cal-grid .meeting.is-open .meeting-chev {
   transform: rotate(180deg);
 }
-/* on a narrow phone the name may wrap */
 @media (max-width: 400px) {
   .cal-grid .meeting-name {
     white-space: normal;
   }
 }
 
-/* an open meeting: its documents and keys */
 .cal-grid .meeting-docs {
   display: flex;
   flex-direction: column;
@@ -334,21 +338,11 @@
   margin-top: 6px;
 }
 
-/* Brand v5: the day is the page. The chosen day's meetings take the wide column; the month is a
-   compact picker beside it, a day with meetings in bold (a Grow or Save dot when one carries money), the way
-   Fantastical and Notion Calendar lead with the agenda. A rep reads "what is next", not a grid of
-   empty cells. */
-.cal-grid {
-  grid-template-columns: minmax(0, 1fr) 316px;
-  gap: 32px;
-}
 .cal-grid .chosen-day {
   order: -1;
   position: static;
 }
 .cal-grid .month {
-  position: sticky;
-  top: 12px;
   border-radius: 16px;
   box-shadow: 0 0 0 1px var(--color-hair-2);
 }
@@ -381,8 +375,6 @@
   border-radius: 10px !important;
   box-shadow: inset 0 0 0 1.5px var(--color-ink);
 }
-/* On the month's bottom-left day, while its key wears the ring (which turns at the card's corner
-   there), the box's corner is the card's less its 3 px inset: one centre for card, ring and box. */
 :root[data-keyboard]
   .cal-grid
   .month-days
@@ -393,8 +385,6 @@
   font-size: 0.8125rem;
   font-weight: 500;
 }
-/* One mark per day: the chosen day's ink box, and today's hairline box while another
-   day is chosen; no disc inside a box. The date sits in the box's middle. */
 .cal-grid .day.today .day-number {
   display: inline;
   width: auto;
@@ -411,7 +401,6 @@
   box-shadow: inset 0 0 0 1.5px var(--color-ink-4);
   pointer-events: none;
 }
-/* The same box in grey turns the same corner as the chosen box under the ring (10.11). */
 :root[data-keyboard]
   .cal-grid
   .month-days
@@ -422,7 +411,6 @@
 .cal-grid .day-more {
   display: none;
 }
-/* No dots: a day with meetings shows by its date in full ink and weight. */
 .cal-grid .day.has-meetings:not(.today) .day-number {
   color: var(--color-ink);
   font-weight: 700;
@@ -441,18 +429,11 @@
   border-radius: 16px;
   box-shadow: 0 0 0 1px var(--color-hair-2);
 }
-/* The time column fits "10:30 pm" on one line. */
 .cal-grid .meeting-head {
   grid-template-columns: 72px auto minmax(0, 1fr) 14px;
   gap: 14px;
   padding: 16px 18px;
 }
-/* The keyboard's place on a meeting (DESIGN-ROUND-START-TILES 10.10): the head fills its card, which
-   clips (`.meetings`, kept), so the window's ring outside it was cut to one edge or none. The same
-   ring turned inward instead: 2 px of the card's white, then 2 px of ink, its outer corner 14 px,
-   concentric with the card's 16 px. No raise, no fill; it fires when the window's ring does.
-   Under the pointer the head's tint stops inside the ink (10.11): the gap stays the card's white,
-   its third pixel hidden under the ink so no seam of tint shows. */
 :root[data-keyboard] .cal-grid .meeting-head:focus-visible {
   outline: 2px solid var(--color-ink);
   outline-offset: -4px;
@@ -483,19 +464,6 @@
     0 0 0 2px var(--color-paper-2),
     inset 0 0 0 1px var(--color-hair-2);
 }
-@media (max-width: 980px) {
-  /* Last, so it wins over Brand v5's two columns: the month goes under the day, a picker's size. */
-  .cal-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .cal-grid .month {
-    position: static;
-    width: 100%;
-    max-width: 420px;
-  }
-}
-/* R53: the dimmed month with no calendar marks no day: Atlas cannot see the day, so neither
-   today's hairline box nor the chosen day's ink box is drawn there. */
 .cal-grid .no-calendar .day::after {
   display: none;
 }

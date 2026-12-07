@@ -1,9 +1,6 @@
 """Each chat's hand-over: its cloud computer given to the user, from Take over or Send it myself
-until their Hand back: whether they hold the computer now and the task they took it for, and its
-asks, the website cards whose pages they chose to send themselves, oldest first. The Hand back
-that ends it, whatever it names, has Atlas check them all once (`api.screen_control.hand_back`).
-Kept in the profile, so an engine restart loses neither who holds the Screen nor what its Hand
-back wakes (docs/adr/2026-11-11-the-hand-over-is-kept-in-the-profile.md)."""
+until their Hand back, kept in the profile
+(docs/adr/2026-11-11-the-hand-over-is-kept-in-the-profile.md)."""
 
 import json
 import sqlite3
@@ -12,8 +9,6 @@ from dataclasses import dataclass
 
 from atlas.store.db import transaction
 
-# Why a website card the user chose to send themselves was set aside, as its `problem`: the mark
-# its outcome and the Hand back's wake know it by.
 DOING_IT_YOURSELF = (
     "The user chose to send it themselves on the Screen: Atlas didn't send it, and mustn't send "
     "it again."
@@ -28,7 +23,6 @@ class HandOver:
 
     @property
     def ask(self) -> str | None:
-        """The name its Hand back carries: the card the user chose to send themselves last."""
         return self.asks[-1] if self.asks else None
 
 
@@ -40,10 +34,8 @@ def of_session(database: sqlite3.Connection, session_id: str) -> HandOver | None
 
 
 def taken(database: sqlite3.Connection, session_id: str, task_id: str | None) -> None:
-    """The user took `session_id`'s cloud computer for `task_id`: its hand-over opens, or the one
-    open keeps its asks. A chat not stored yet (made, no message sent) holds no card and can't be
-    opened again, so it keeps no hand-over: who holds the computer is still told live
-    (`computer.update`'s `held_by`)."""
+    """The user took `session_id`'s cloud computer for `task_id`: its hand-over opens, or the open
+    one keeps its asks. A chat not stored yet keeps no hand-over."""
     with transaction(database):
         database.execute(
             "INSERT INTO screen_hand_overs(session_id,holding,task_id) SELECT ?,1,? "
@@ -55,8 +47,7 @@ def taken(database: sqlite3.Connection, session_id: str, task_id: str | None) ->
 
 def send_it_myself(database: sqlite3.Connection, session_id: str, card_id: str) -> None:
     """The user chose to send website card `card_id`'s page themselves on `session_id`'s cloud
-    computer: its hand-over asks for it beside the cards it asks for already, whichever of this
-    and their Take over came first."""
+    computer: its hand-over adds it to its asks, whether or not their Take over came first."""
     with transaction(database):
         asks = (of_session(database, session_id) or HandOver()).asks
         database.execute(
@@ -79,8 +70,7 @@ def handed_back(database: sqlite3.Connection, session_id: str) -> HandOver | Non
 
 def asked(database: sqlite3.Connection, task_id: str, names: Sequence[str]) -> str | None:
     """The arguments of `task_id`'s latest completed Take over call, by any of the `names` the
-    tool has had; None for none. Its steps' results are never read: a card's first read can't
-    afford them (tests/api/test_first_read_budgets.py)."""
+    tool has had; None for none."""
     row = database.execute(
         "SELECT arguments FROM task_steps WHERE task_id=? AND status='completed' "
         f"AND name IN ({','.join('?' * len(names))}) ORDER BY rowid DESC LIMIT 1",

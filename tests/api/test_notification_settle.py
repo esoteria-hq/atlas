@@ -23,7 +23,6 @@ def real_settle(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def pending_question(clock: MovableClock, heading: str) -> tuple[str, str]:
-    """A shown question on a distinct Open item, with its ordinary unasked notice."""
     task = work("event", heading, clock.now)
     now = clock().timestamp()
     with closing(connect()) as database:
@@ -180,7 +179,6 @@ def test_distinct_cards_keep_both_notifications_and_the_comparison_reads_closed_
         )["notifications"]
     ] == [second]
     [request] = [request for request in fake_openai.requests if settling(request)]
-    # One line per closed item, never blocks cut at a character count.
     assert f"- {item.id}: Last week's Windows failure is fixed · closed " in str(request["input"])
     assert "- Done when: Windows is green" not in str(request["input"])
 

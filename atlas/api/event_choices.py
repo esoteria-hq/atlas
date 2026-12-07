@@ -79,7 +79,6 @@ def answer(
             "UPDATE execution_cards SET routine_id=?,title=? WHERE task_id=?",
             (routine.id, routine.name, task.id),
         )
-        # The change may join the routine's waiting run, which can follow an earlier card already.
         database.execute(
             "INSERT OR IGNORE INTO execution_followups VALUES(?,?)", (new_task, task.id)
         )
@@ -115,7 +114,6 @@ def current(database: sqlite3.Connection, task: tasks.Task, now: float) -> bool:
             or not routine.enabled
             or routine.revision != owner.revision
         ):
-            # The rep changed, paused or removed the routine: nothing was given up.
             tasks.fence(
                 database,
                 task.id,

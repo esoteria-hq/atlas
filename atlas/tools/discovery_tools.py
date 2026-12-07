@@ -1,8 +1,5 @@
 """GetDynamicTools's handler: a bounded catalog read by namespace, by tool or by a pattern over
-names, with current connection hints and each connector namespace's status; tool_search's word
-search by a tool's name, task words and description in simple word forms (each look logged); the
-browser and computer working rules with their tools, and the reach check the capability line
-names apps by."""
+names."""
 
 import json
 import logging
@@ -13,7 +10,6 @@ from atlas import files_computer
 from atlas.browser_state import cloud_computer_tools
 from atlas.config import finance_switched_on
 from atlas.connections.reach import Reach
-from atlas.devices.devices import Devices, OnTheLine
 from atlas.store.connections import PROVIDER_NAMES
 from atlas.store.custom_mcp import SavedMcp
 from atlas.tools import custom_mcp
@@ -44,23 +40,22 @@ from atlas.tools.registry import (
     tool_error,
 )
 from atlas.tools.research_and_lookups import PARTNER_DATA, RESEARCH_SOURCES, SCRAPECREATORS_PRODUCTS
+from atlas.tools.services import Device
 from atlas.tools.skill_guides import usage_guides
 from atlas.tools.toolsets import CALL_DYNAMIC_TOOL, GET_DYNAMIC_TOOLS
 from atlas.tools.word_ranking import Entry, ranked
 
 logger = logging.getLogger(__name__)
 
-# Pattern-search and catalog results shorten a description to this many characters.
 _SHORT = 200
 _PATTERN_CHARS = 256
-# How long a pattern may take over one name.
 _PATTERN_SECONDS = 0.1
 _ARGUMENTS = frozenset({"namespace", "toolName", "pattern"})
 
 
 def get_dynamic_tools(args: JsonObject, context: ToolContext) -> str:
     """The catalog, a namespace's tools, one tool, or the names a pattern matches; never grants
-    authority. tool_search's (query, limit) and tool_describe's (name) arguments still work."""
+    authority."""
     if "query" in args:
         return search(args, context)
     if set(args) == {"name"}:
@@ -193,7 +188,6 @@ def _matching(pattern: str, namespace: str | None, context: ToolContext) -> str:
 
 
 def _answer(context: ToolContext, **fields: object) -> str:
-    """A GetDynamicTools result, with the status of each connector namespace the run has."""
     status = {connection.id: status for connection, status in connectors(context)}
     return json.dumps(
         {"catalog_version": VERSION, **fields, **({"namespaceStatus": status} if status else {})},
@@ -202,7 +196,6 @@ def _answer(context: ToolContext, **fields: object) -> str:
 
 
 def _reconnect(connection: SavedMcp, status: str) -> JsonObject:
-    """What a connector that can't be used now says in place of its tools."""
     if status == "ready":
         return {}
     return {
@@ -229,7 +222,6 @@ def _connector(namespace: str, context: ToolContext) -> tuple[SavedMcp, str] | N
 
 
 def _connector_tools(connection: SavedMcp) -> list[JsonObject]:
-    """A connector's turned-on tools as GetDynamicTools gives them: name, description, schema."""
     return [
         {
             "name": tool["name"],
@@ -246,7 +238,6 @@ def _namespace_of(tool: JsonObject) -> str:
 
 
 def _short(tool: JsonObject) -> JsonObject:
-    """A tool's name and its description cut to 200 characters, as the catalog lists it."""
     about: str = tool["description"]
     if len(about) > _SHORT:
         about = about[:_SHORT] + "... [truncated]"
@@ -254,7 +245,6 @@ def _short(tool: JsonObject) -> JsonObject:
 
 
 def _described(tool: JsonObject, context: ToolContext) -> JsonObject:
-    """A tool's full schema in its namespace, with how to use it and what serves it now."""
     return {
         "namespace": _namespace_of(tool),
         **tool,
@@ -271,7 +261,6 @@ def _logged(
     pattern: str | None = None,
     found: list[JsonObject],
 ) -> None:
-    """One line a look, counted to decide from real use which tools to define."""
     logger.info(
         "GetDynamicTools %s",
         json.dumps(
@@ -351,7 +340,6 @@ def _summary(tool: JsonObject, context: ToolContext) -> JsonObject:
     }
 
 
-# The using-guide of each native tool that has one, beside Instantly's tools' using-instantly.
 _GUIDES = {
     "FindApolloProspects": "using-apollo",
     "FindApolloEmails": "using-apollo",
@@ -367,7 +355,6 @@ _GUIDES = {
 
 
 def _working_rules(name: str) -> JsonObject:
-    """How to work a page or a screen, for the browser and computer tools."""
     return {"working_rules": WORKING_RULES} if name in cloud_computer_tools() else {}
 
 
@@ -384,8 +371,6 @@ _PROVIDER_PREFIXES = (
 
 
 def _research_provider(name: str) -> str | None:
-    """The provider whose using-guide a public research tool's description points to: its
-    source's, ScrapeCreators' for what it serves, YouTube's for YouTube's transcripts too."""
     source = RESEARCH_SOURCES.get(name)
     if source in {"youtube", "youtube_transcripts"}:
         return "youtube"
@@ -410,16 +395,14 @@ def _guide(name: str, context: ToolContext) -> JsonObject:
     return result
 
 
-# Its result names the guides of the apps whose actions it found (`apps_api`), so a search that
-# names no app brings no reminder for every app the user connected.
 _SEARCHES_EVERY_APP = frozenset({"SearchAppActions"})
 
 
 def call_guides(name: str, arguments: str, context: ToolContext) -> dict[str, str]:
-    """The connector guides a concrete call of `name` follows, by the name the user knows each
-    app by: the `usage_guides` the tool lookup names for its tool (`_guide`), only the guide of
-    the app the call names when it names one (RunAppAction's `app`), and none for the search over
-    every app's actions naming no app. Only guides the run can load, and none without Skill."""
+    """The connector guides a concrete call of `name` follows, by the name the user knows each app
+    by: the `usage_guides` the tool lookup names for its tool (`_guide`), only the guide of the app
+    the call names when it names one (RunAppAction's `app`), and none for the search over every
+    app's actions naming no app. Only guides the run can load, and none without Skill."""
     linked = _linked(name, context)
     named = (parse_arguments(arguments) or {}).get("app")
     if isinstance(named, str) and named:
@@ -430,8 +413,6 @@ def call_guides(name: str, arguments: str, context: ToolContext) -> dict[str, st
 
 
 def _of_named_app(linked: dict[str, str], named: str) -> dict[str, str]:
-    """The guide of the app a call names by its id or name, in any case; else the custom MCP
-    guide, since a custom server goes by the label the user gave it."""
     wanted = named.casefold()
     for provider, guide in linked.items():
         if wanted in (provider, PROVIDER_NAMES.get(provider, provider).casefold()):
@@ -440,8 +421,6 @@ def _of_named_app(linked: dict[str, str], named: str) -> dict[str, str]:
 
 
 def _linked(name: str, context: ToolContext) -> dict[str, str]:
-    """The guides of the apps `name` reaches, by provider (`usage_guides`)."""
-    # An app's tools are in its namespace; a research source's come from `_research_provider`.
     namespace = namespace_of(name)
     providers = [provider for provider in _PROVIDER_PREFIXES if provider == namespace]
     if researched := _research_provider(name):
@@ -458,8 +437,6 @@ def _linked(name: str, context: ToolContext) -> dict[str, str]:
 
 
 def _availability(tool: JsonObject, context: ToolContext) -> JsonObject:
-    """Configured, and, for a tool registered with what it `needs`, whether anything the rep has
-    serves it: not_connected before the model calls it, rather than after."""
     name: str = tool["name"]
     status: JsonObject = {
         "configured": tool_configured(name),
@@ -496,13 +473,11 @@ def _availability(tool: JsonObject, context: ToolContext) -> JsonObject:
     return status
 
 
-def _reaching(needs: Needs, context: ToolContext) -> tuple[list[Reach], list[OnTheLine]]:
-    """The connections doing a need's work, or the switched-on Devices allowing its connector that
-    can answer it (a Mac's alone for a `macs_only` need)."""
+def _reaching(needs: Needs, context: ToolContext) -> tuple[list[Reach], list[Device]]:
     match needs:
         case OnTheMac(connector):
             devices = context.devices
-            on = devices.switched_on(connector) if isinstance(devices, Devices) else []
+            on = devices.switched_on(connector) if devices is not None else ()
             return [], needs.serving(on)
         case Account(kind, provider):
             reaches = [
@@ -515,7 +490,6 @@ def _reaching(needs: Needs, context: ToolContext) -> tuple[list[Reach], list[OnT
 
 
 def _served(needs: Needs, context: ToolContext) -> Served:
-    """What serves a need now, as the capability line names it."""
     reaches, macs = _reaching(needs, context)
     kind = needs.kind if isinstance(needs, Account) else None
     return Served(
@@ -546,8 +520,6 @@ def _custom_connections(needs: Needs, context: ToolContext) -> list[SavedMcp]:
     return custom_mcp.available(context) if needs == Account("apps") else []
 
 
-# Words a request uses for a tool's work that its name and description may not, scored like the
-# name: the way to make a tool findable by what people ask for.
 _TASK_WORDS = {
     "UpdateLessons": "learned learnt lesson lessons noticed bring cards habits wrong",
     "FindFreeTime": "availability available free busy open slot slots when",
@@ -570,7 +542,6 @@ _TASK_WORDS = {
     "EditCrmRecord": "deal stage won lost pipeline amount close update record contact field "
     "owner move",
     "SearchRolodex": "people companies deals pipeline opportunities accounts contacts",
-    # Shell runs on the user's Mac too, so it carries the words a Mac's app data brings up.
     "Shell": "script command shell code python bash run convert terminal any app apps data chats"
     " conversations messenger whatsapp telegram signal links desktop installed history saved"
     " database sqlite library settings preferences logs computer laptop mac",
@@ -663,6 +634,7 @@ register(
     GET_DYNAMIC_TOOLS,
     SCHEMAS[GET_DYNAMIC_TOOLS],
     get_dynamic_tools,
+    needs=None,
     namespace="atlas",
     step=("look", "for the right way to do this"),
 )
@@ -670,6 +642,7 @@ register(
     CALL_DYNAMIC_TOOL,
     SCHEMAS[CALL_DYNAMIC_TOOL],
     _unresolved,
+    needs=None,
     namespace="atlas",
     step=("take", "the next step"),
 )

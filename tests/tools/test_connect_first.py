@@ -1,6 +1,5 @@
 """Chat's Take over asks for the connection instead (`atlas.tools.connect_first`) when the page
-the work last acted on is a site of an app the user can connect and hasn't; on a site of no app
-the Screen is still the user's to take."""
+is a site of an app the user can connect and hasn't."""
 
 import json
 from contextlib import closing
@@ -12,6 +11,7 @@ from atlas.store.reviewed_calls import LetGo
 from atlas.store.sessions import Message
 from atlas.tools.cloud_computer import browser_ask_user
 from atlas.tools.registry import ToolContext
+from tests.fakes.fake_cloud_computer import Unasked
 
 NOW = 1_800_000_000.0
 TAKE_OVER = {"reason": "auth", "instruction": "Sign in"}
@@ -20,6 +20,9 @@ TAKE_OVER = {"reason": "auth", "instruction": "Sign in"}
 class _Connectable:
     def connectable(self, name: str) -> bool:
         return name in {"hubspot", "salesforce"}
+
+    async def wait(self, seconds: float, /) -> None:
+        raise AssertionError("Take over waits on no provider")
 
 
 def _taken_over_after(page: str) -> dict[str, object]:
@@ -52,7 +55,7 @@ def _taken_over_after(page: str) -> dict[str, object]:
             database,
             trigger="chat",
             task=task,
-            cloud_computer=object(),
+            cloud_computer=Unasked(),
             providers=_Connectable(),
         )
         return json.loads(browser_ask_user(TAKE_OVER, context))

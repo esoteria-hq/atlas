@@ -160,7 +160,6 @@ if sys.platform == "win32":
     _SET_QUOTA, _TERMINATE, _SUSPEND_RESUME = 0x0100, 0x0001, 0x0800
 
     def _gathered(pid: int, memory_mb: float | None) -> Family:
-        """The suspended program `pid` put in a new job and resumed; killed when it can't be."""
         limits = _Limits()
         limits.BasicLimitInformation.LimitFlags = _KILL_ON_JOB_CLOSE | _DIE_ON_UNHANDLED_EXCEPTION
         if memory_mb is not None:

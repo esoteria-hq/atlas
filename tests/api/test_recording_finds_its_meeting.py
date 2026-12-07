@@ -1,16 +1,16 @@
-"""A recording that names no meeting is filed under the meeting on the user's calendar it was made
-in, as the calendar reads now: one the user accepted, that the recording sits mostly inside, the
-same event on two accounts counting once; and a meeting Atlas filed it under by its time is the
-user's to take back with Rename."""
+"""A recording that names no meeting is filed under the meeting on the user's calendar it was
+made in, as the calendar reads now."""
 
 import hashlib
 import uuid
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from atlas.store.db import connect
 from tests.api.conftest import FakeMeetingTranscriber
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc
@@ -27,8 +27,6 @@ def app_options() -> dict[str, Any]:
 
 
 def register(rpc: Rpc, start: datetime, minutes_in: int, minutes_long: int) -> dict[str, Any]:
-    """The menu bar's Record, which names no meeting, for `minutes_long` minutes from
-    `minutes_in` after `start`."""
     began = start + timedelta(minutes=minutes_in)
     return rpc.call(
         "recording.register",
@@ -53,7 +51,6 @@ def read_calendar(rpc: Rpc, start: datetime, connection_id: str | None = None) -
 
 
 def invite(fake_google: FakeGoogle, start: datetime, answer: str) -> None:
-    """An invite from Priya at Acme the user answered `answer`, at the catch-up's time."""
     fake_google.calendar(USER).add(
         Event(
             f"acme-{answer}",
@@ -179,3 +176,8 @@ def test_rename_takes_a_recording_off_the_meeting_atlas_filed_it_under(
     [write_up] = rpc.call("document.list")["documents"]
     assert write_up["meeting_id"] == renamed["meeting"]["id"]
     assert write_up["title"] == "Hiring"
+    shown = rpc.call("document.get", {"id": write_up["id"]})["document"]
+    assert shown["title"] == "Hiring"
+    with closing(connect()) as database:
+        stored = database.execute("SELECT title FROM briefs WHERE id=?", (write_up["id"],))
+        assert stored.fetchone()[0] == "Post-meeting brief: Hiring", "what Atlas 0.1.10 reads"

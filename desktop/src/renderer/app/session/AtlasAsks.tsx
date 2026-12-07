@@ -1,10 +1,4 @@
-// Required chat questions sit in the reply that waits for them. Optional refinements live in
-// a stable place after the replies so independent research cannot discard an answer draft or
-// uploaded files. Exact answers carry their exact task and question through task.answer, with the
-// answer to each question. An answered question stays as its settled line (`SettledAsks`) in the
-// reply whose step asked it, else in the newest reply: the engine keeps it (`task.answered`), so
-// it outlives a reload. A question dismissed in this window stays where it was asked, for this
-// window only.
+// Atlas's questions in a chat: required ones in the reply that waits, optional ones after.
 import { answerOf, failureWords } from "../../api";
 import { attempt } from "../../lib/attempt";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +9,7 @@ import type { EngineClient } from "../../api";
 import { useState } from "react";
 import type { ChatQuestionAnswer, TaskView } from "../../../contract/generated";
 import { refreshQuestionAnswer } from "../../store/question-answers";
+import { ANSWERED_QUESTIONS } from "../../api/chat-pages";
 import { useEngine } from "../../api/engine-context";
 import { kept } from "../../api/page-copy";
 import { useRepZone } from "../../api/settings";
@@ -23,22 +18,18 @@ import { type Answer, AnsweredQuestionCard, QuestionCard } from "../cards/Questi
 import { useTasks, waitsOnAnswer } from "./use-tasks";
 
 const COULD_NOT = "Atlas couldn't take your answer. Try again in a moment.";
-/** Why the press didn't take, by what it asked. */
 const NOT_TAKEN = {
   not_now: "Atlas couldn't set this question aside. Try again in a moment.",
   dismiss: "Atlas couldn't set this question aside. Try again in a moment.",
   back_now: "Atlas couldn't bring this question back. Try again in a moment.",
 } as const;
 
-/** A chat's question the user dismissed in this window: the task as it asked, and the reply it
- * sat in when dismissed (null: after the thread). */
 interface DismissedAsk {
   key: string;
   task: TaskView;
   under: string | null;
 }
 
-/** Each engine's dismissed questions: another profile's never show. */
 const dismissedBy = new WeakMap<EngineClient, WritableAtom<readonly DismissedAsk[]>>();
 
 function useDismissed() {
@@ -51,16 +42,13 @@ function useDismissed() {
   return dismissed;
 }
 
-const answeredKey = (sessionId: string | null) => ["answered-questions", sessionId];
+const answeredKey = (sessionId: string | null) => [ANSWERED_QUESTIONS, sessionId] as const;
 
-/** The chat's answered questions as the engine keeps them, read again on reconnect. Kept
- * (ESO-484): an answered question's settled line came 0.35 s after its chat at a relaunch. */
 function useAnswered(sessionId: string | null): readonly ChatQuestionAnswer[] {
   const engine = useEngine();
   const queries = useQueryClient();
   const read = useQuery({
-    // Written out, so the page copy's shapes (scripts/copy-shapes.ts) find it.
-    queryKey: ["answered-questions", sessionId],
+    queryKey: answeredKey(sessionId),
     enabled: !!sessionId,
     queryFn: async () =>
       (await engine.request("task.answered", { session_id: sessionId ?? "" })).answered,
@@ -82,12 +70,9 @@ function useAnswered(sessionId: string | null): readonly ChatQuestionAnswer[] {
   return read.data ?? [];
 }
 
-/** Whether the question `task` waits on is one the user answered already (the task list not yet
- * read again): answered since the task last changed. */
 const answeredNow = (task: TaskView, answered: readonly ChatQuestionAnswer[]) =>
   answered.some((each) => each.task_id === task.id && each.answered_at >= task.updated_at);
 
-/** One question as asked: a new question from the same task is a new card. */
 const askOf = (task: TaskView) => `${task.id}:${task.optional_question_id ?? task.updated_at}`;
 
 const dismiss = ($dismissed: WritableAtom<readonly DismissedAsk[]>, ask: DismissedAsk) =>
@@ -102,12 +87,8 @@ export function AtlasAsks({
 }: {
   optional?: boolean;
   sessionId: string | null;
-  /** A run is going in this window (its reply streams): its required questions wait. Not the turn
-   * at work, which a parent waiting on its helpers is while a helper's question is the user's. */
   running: boolean;
-  /** A message can go now. */
   canSend: boolean;
-  /** The reply these cards sit in, where a settled one stays; null after the thread. */
   under: string | null;
 }) {
   const read = useTasks({ sessionId, running });
@@ -142,10 +123,7 @@ export interface ShownReply {
   callIds: readonly string[];
 }
 
-/** The settled questions that stay in reply `replyId` (null: after the thread): an answered one
- * in the reply whose step asked it, a dismissed one in the reply it sat in; when `replyId` is
- * `home` (the newest reply, or after the thread), those whose reply doesn't show (a helper's
- * question, asked by a step no reply shows, among them). */
+/** Settled questions in reply `replyId` (null: after the thread); `home` takes unshown replies'. */
 export function SettledAsks({
   sessionId,
   replyId,
@@ -194,7 +172,6 @@ function TaskAsks({
   canSend: boolean;
   refresh: () => void;
   takesWords: boolean;
-  /** Dismissed: it stays as its settled line in this window. */
   onDismissed: () => void;
 }) {
   const engine = useEngine();
@@ -217,13 +194,11 @@ function TaskAsks({
         .then(answerOf),
     );
     const taken = sent.ok && sent.value.accepted;
-    // Its settled line is the engine's record of it, read again with the task.
     if (taken) refreshQuestionAnswer(engine, task.session_id, task.id);
     else setProblem(sent.ok ? COULD_NOT : failureWords(sent.error, COULD_NOT));
     refresh();
     return taken;
   };
-  /** Whether the engine took it; why not, on the card. */
   const attend = async (
     action: keyof typeof NOT_TAKEN,
     questionId?: string | null,
@@ -244,8 +219,6 @@ function TaskAsks({
             toastSetAside(until_at, zone, async () => {
               if (!(await attend("back_now", questionId))) throw new Error(NOT_TAKEN.back_now);
             });
-          // A dismissed question keeps the words it was read with (its stopped run asks nothing
-          // now); one set aside reads that it is, and comes back at its morning.
           if (action === "dismiss") onDismissed();
           else await queries.invalidateQueries({ queryKey: ["task-questions", task.id] });
           refresh();
@@ -274,8 +247,6 @@ function TaskAsks({
       }
       inChat={!task.parent_id}
       problem={problem}
-      // The chat's own question has Dismiss alone (`QuestionCard`'s): Atlas carries on
-      // without an answer. A helper job's keeps Not now and Dismiss, which stops that work.
       notNow={
         task.optional_question_id || !task.parent_id
           ? undefined

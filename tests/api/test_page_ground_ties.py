@@ -1,8 +1,4 @@
-"""What ties a page's subject to the rest of what Atlas holds, read from a seeded store: a
-meeting's day keeps to meetings with all of its people; a meeting to come says when its brief is
-written; a promise says when a draft to its person waits; a person's promises are those made to
-or by them; a document's lines name a company by one of its deals (the second pass of ESO-217's
-round two, from run `2026-11-18-21-16-35-19963`)."""
+"""What ties a page's subject to the rest of what Atlas holds, read from a seeded store."""
 
 import sqlite3
 from collections.abc import Iterator
@@ -62,8 +58,6 @@ def ground(
 def test_a_meeting_s_day_holds_only_the_meetings_with_all_of_its_people(
     database: sqlite3.Connection,
 ) -> None:
-    """Live 2026-11-18 a workshop with Sofia, Luis and Hannah under way was offered "Prep my
-    1:1 with Sofia", a meeting it shares one person with."""
     seed_dana()
     seed_sam()
     meeting_id = a_meeting(
@@ -84,11 +78,9 @@ def test_a_meeting_s_day_holds_only_the_meetings_with_all_of_its_people(
 def test_a_meeting_to_come_says_when_atlas_already_wrote_its_brief(
     database: sqlite3.Connection,
 ) -> None:
-    """Live 2026-11-18 the discovery call's page and the morning brief offered "Prep Kestrel
-    pilot review brief", whose brief Atlas had written."""
     seed_dana()
     renewal = a_meeting(database, "Keel renewal", NOW + timedelta(hours=4), DANA_HANDLE)
-    a_brief(database, "pre", renewal, "Pre-meeting brief: Keel renewal", "Dana signs.")
+    a_brief(database, "pre", renewal, "Keel renewal", "Dana signs.")
     written = "Wednesday 18 November, 2:00 pm Keel renewal, with Dana Kim (Atlas already wrote its"
 
     on_dana = ground(database, PageSubject(kind="rolodex", id="people/dana-kim.md"))
@@ -102,8 +94,6 @@ def test_a_meeting_to_come_says_when_atlas_already_wrote_its_brief(
 def test_a_promise_of_the_user_s_says_when_a_draft_to_its_person_waits(
     database: sqlite3.Connection,
 ) -> None:
-    """Live 2026-11-18 Dana's page offered "Draft Raj's SOC 2 email" while that draft waited on
-    Needs you: the promise read open with nothing to say a draft was ready."""
     seed_dana()
     seed_sam()
     held = a_meeting(database, "Joint call", NOW - timedelta(hours=2), DANA_HANDLE, SAM_HANDLE)
@@ -128,8 +118,6 @@ def test_a_promise_of_the_user_s_says_when_a_draft_to_its_person_waits(
 
 
 def test_a_person_s_promises_are_those_made_to_or_by_them(database: sqlite3.Connection) -> None:
-    """Live 2026-11-18 Raj's page offered "Draft revised terms for Dana Whitlock": the promises of
-    every call he was on, Dana's among them, were his."""
     seed_dana()
     seed_sam()
     held = a_meeting(database, "Joint call", NOW - timedelta(hours=2), DANA_HANDLE, SAM_HANDLE)
@@ -157,8 +145,6 @@ def test_a_person_s_promises_are_those_made_to_or_by_them(database: sqlite3.Conn
 def test_a_document_s_lines_name_a_company_by_one_of_its_deals(
     database: sqlite3.Connection,
 ) -> None:
-    """Live 2026-11-18 the pipeline report's "Brightwell renewal: terms owed to Dana." named no
-    page, so the draft to Dana waiting on Needs you was not prepared there."""
     seed_dana()
     page(
         "companies/keel-marine.md",

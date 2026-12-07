@@ -1,7 +1,4 @@
-// N6 (FIX-SPEC-R5 R6): the card open as Needs you first shows is lit, though the user has not
-// picked it. Until the engine's spoken confirm exists only safe words act on it: "not now" that
-// sets it aside, a change, a figure, "next". A yes, a no or "try again" needs a click, and nothing
-// is heard or decided. A card the user picks (a row, a notice, "next") keeps today's rules.
+// The card open as Needs you first shows is lit; only safe words act on it until the user picks it.
 import { act, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -158,8 +155,6 @@ describe("a failed card lit by arrival, a draft below it as a row", () => {
   });
 });
 
-// R28: the lit card says it is the current one and what to say; the capsule's outcome for words
-// said over the window is written to the window's one status region too.
 describe("the lit card, for a screen reader", () => {
   it("is aria-current, and its description says its words", async () => {
     await arriveWith([EMAIL, OLDER]);
@@ -179,7 +174,6 @@ describe("the lit card, for a screen reader", () => {
   });
 });
 
-// R30: the Compose key is taught once: the first lit card's keycaps pulse, never again.
 describe("the key, taught once", () => {
   it("pulses the first lit card's keycaps, and marks it taught", async () => {
     await arriveWith([EMAIL, OLDER]);
@@ -197,7 +191,6 @@ describe("the key, taught once", () => {
   });
 });
 
-// R41: Home lights the stopping card it draws open, by the same rule as Needs you.
 describe("Home's stopping card, lit by arrival", () => {
   const FAILED: ApprovalCard = {
     ...OLDER,
@@ -245,10 +238,6 @@ describe("Home's stopping card, lit by arrival", () => {
   });
 });
 
-// R40 (blocking): arrival lights the Now card from every page. From a chat whose waiting drafts are
-// also a group on Needs you, a rail click to Needs you once opened the group and lit nothing, and
-// a card the window opened so was not `$arrived`, so a spoken yes could land on a card the user
-// never picked.
 describe("arriving on Needs you from a chat", () => {
   const STUCK: ApprovalCard = {
     ...OLDER,
@@ -280,7 +269,6 @@ describe("arriving on Needs you from a chat", () => {
       drafts.forEach((card, n) => run.proposeCard(`call-${n}`, card));
       run.complete("They wait for your Send.");
     });
-    // The chat shows its cards (a lone draft lit there).
     await screen.findByRole("region", {
       name: grouped ? `${count} emails to send` : (drafts[0]?.summary ?? ""),
     });
@@ -315,15 +303,11 @@ describe("arriving on Needs you from a chat", () => {
     expect((await say("Show me the next one")).kind).toBe("acted");
     await screen.findByRole("region", { name: "Email to person0@acme.com: Following up" });
     expect($arrived.get()).toBeNull();
-    // A notice names a card: it opens, lit, and is no arrival.
     act(() => show("card-draft-1"));
     await screen.findByRole("region", { name: "Email to person1@acme.com: Following up" });
     expect($arrived.get()).toBeNull();
   });
 
-  // The cause: the light falling by itself (lit-in-view.ts's `fell`) wrote a move the list read as
-  // the user's, after the list had taken its first move, so the group a lone chat card belonged to
-  // opened and the arrival's light went out. A move the window makes chooses nothing.
   it("a move the window makes by itself after arrival opens nothing and keeps the arrival", async () => {
     await fromChat();
     await waitFor(() => expect($arrived.get()).toBe(STUCK.id));
@@ -338,7 +322,6 @@ describe("arriving on Needs you from a chat", () => {
   it("the light falling from a decided card is the window's move: the Now card stays open", async () => {
     const { engine } = await fromChat(2, false);
     await waitFor(() => expect($arrived.get()).toBe(STUCK.id));
-    // The user lights a draft row's card, then it is sent elsewhere: the light falls by itself.
     act(() => show("card-draft-0"));
     await screen.findByRole("region", { name: "Email to person0@acme.com: Following up" });
     await engineDoes(() => engine.settleCard("card-draft-0", "sent"));

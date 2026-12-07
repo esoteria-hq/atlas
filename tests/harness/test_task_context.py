@@ -1,8 +1,5 @@
 """The task note's state (`task_context.instructions`): how the task started, what is current at
-this call (the time, the connected accounts, what the run can use), whose words direct it, the
-routine's mandate, Atlas's standing purpose and the change that started it apart from the user's
-words, and what happened: steps, cards with their target, outcome and receipt (a decided one with
-what went after the user's edits and its Open item as it stands), and Subagents."""
+this call, and what happened."""
 
 import json
 import re
@@ -33,7 +30,6 @@ from atlas.tools.capabilities import capability_line
 from atlas.tools.registry import ToolContext
 from tests.store.work_origins import NOW, asked, run_of, saved_routine, subagent, woken
 
-# What every note's state says, in order, whatever started the task.
 EVERY_NOTE = [
     "task_id",
     "origin",
@@ -61,7 +57,8 @@ def database() -> Iterator[sqlite3.Connection]:
 def _state(
     database: sqlite3.Connection, task: tasks.Task, tools: Collection[str] = ()
 ) -> dict[str, Any]:
-    note = instructions(database, task, tool_names=tools, context=_context(database, task))
+    context = _context(database, task)
+    note = instructions(database, task, now=context.clock(), tool_names=tools, context=context)
     framed = note.split(TASK_CONTEXT_MARKER, 1)[1]
     state, _ = json.JSONDecoder().raw_decode(framed[framed.index("{") :])
     return state
@@ -86,12 +83,11 @@ def test_the_note_says_whose_words_direct_a_chat_and_what_is_current_now(
     request = asked(database, "Draft a renewal note to Acme")
     task_directions.add_authority(database, request.id, "Keep it under 100 words", now=NOW + 30)
 
-    note = instructions(database, request, context=_context(database, request))
+    context = _context(database, request)
+    note = instructions(database, request, now=context.clock(), context=context)
     state = _state(database, request)
 
     assert note.startswith("\n\n[CURRENT TASK]\nKeep working on this task until it is done")
-    # What the fields mean, and which wins; what a quote or Atlas's own purpose permits is the
-    # main instructions' to say.
     assert "standing_purpose is Atlas's own standing purpose, for work it started itself." in note
     assert "authorizes only" not in note and "keeping the user's CRM current" not in note
     assert "recorded_steps and action_cards record what actually happened, and win" in note
@@ -204,7 +200,9 @@ def test_the_note_carries_the_live_capability_line_for_the_runs_tools(
     request = asked(database, "Find Dana's last email")
     context = _context(database, request)
 
-    note = instructions(database, request, tool_names={"SearchEmailThreads"}, context=context)
+    note = instructions(
+        database, request, now=context.clock(), tool_names={"SearchEmailThreads"}, context=context
+    )
 
     assert capability_line({"SearchEmailThreads"}, context) in note
 
@@ -215,8 +213,6 @@ PILOT = {"to": ["dana@acme.io"], "subject": "Pilot", "body": "Hi Dana, the pilot
 def _decided(
     database: sqlite3.Connection, task: tasks.Task, sent: dict[str, Any] | None
 ) -> approvals.Card:
-    """An email card the task prepared, sent as `sent` (the user's edits applied), or dismissed
-    when None."""
     card = approvals.create_card(
         database,
         session_id=task.session_id,
@@ -238,7 +234,6 @@ def _decided(
 
 
 def _on_an_item(database: sqlite3.Connection) -> tuple[tasks.Task, open_items.Item]:
-    """A Wake-up whose card belongs to an Open item of the user's."""
     wake_up = woken(database, "Dana asked when the pilot starts")
     item = open_items.add(
         database,
@@ -328,7 +323,6 @@ def test_a_card_of_the_users_own_request_names_no_open_item(
 
 
 def _dismissed_by_the_user(database: sqlite3.Connection, to: str, thread: str, at: float) -> None:
-    """An email card an earlier run of Atlas's own proposed, which the user dismissed at `at`."""
     earlier = woken(database, "Kush wrote about Brace")
     card = approvals.create_card(
         database,
@@ -347,7 +341,6 @@ def _dismissed_by_the_user(database: sqlite3.Connection, to: str, thread: str, a
 def test_work_nobody_asked_for_reads_the_cards_the_user_dismissed_lately(
     database: sqlite3.Connection,
 ) -> None:
-    """8 Nov: first discovery's next batch, a fresh run, never knew the Kush reply was dismissed."""
     _dismissed_by_the_user(database, "kush@brace.so", "1a154a40455a5fa8", NOW - 120)
     _dismissed_by_the_user(database, "old@acme.io", "1a-old", NOW - 31 * 86400)
 
@@ -357,12 +350,10 @@ def test_work_nobody_asked_for_reads_the_cards_the_user_dismissed_lately(
 
     assert kush == {
         "card": "Email to kush@brace.so: Re: love your work",
-        # NOW is 15 Jan 2027, 08:00 UTC; dismissed two minutes before.
         "dismissed_at": "2027-01-15T07:58+00:00",
         "to": ["kush@brace.so"],
         "thread_id": "1a154a40455a5fa8",
     }
-    # A Subagent of Atlas's own work reads them too.
     assert _state(database, subagent(database, wake_up, "Read Kush's thread"))["dismissed_cards"]
 
 
@@ -383,10 +374,9 @@ def test_a_reply_the_user_saved_to_drafts_is_not_read_as_one_they_dismissed(
         now=NOW - 180,
     )
     assert email_draft_saves.claim(database, saved, saved.payload, now=NOW - 60) is not None
-    email_draft_saves.finish(
+    email_draft_saves.saved(
         database,
         saved.id,
-        "dismissed",
         problem="Saved to your Gmail Drafts.",
         draft_id="draft-1",
         mailbox="Gmail",

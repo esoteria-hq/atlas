@@ -1,13 +1,5 @@
-"""Heard, not yet kept: what work someone else's message started (a Wake-up, a round, a routine's
-run, an Outside-woken run) saved to memory. It never reaches USER.md or MEMORY.md on its own: each
-save is a learning in the day's daily file with the status `heard`, learned from the message the
-run began with, quoting the other person's own words the save names (the caller checks them
-against what the run read) and naming who wrote them (`evidence.sender`: never by a name that
-reads as an instruction to Atlas), until the user decides. Keep is the user's
-word: the line enters its file and section with that evidence (`by=heard`, so another person's
-claim stays theirs) and the learning becomes `kept`; Dismiss makes it `dismissed`. Both are in
-the memory log. Every step runs under the lock every memory writer takes
-(docs/adr/2026-10-30-who-may-change-memory.md).
+"""Heard, not yet kept: what work someone else's message started saved to memory, waiting for the
+user's Keep or Dismiss (docs/adr/2026-10-30-who-may-change-memory.md).
 """
 
 from dataclasses import replace
@@ -72,9 +64,9 @@ def waiting(limit: int | None = None) -> list[Learned]:
     return found
 
 
-def keep(learning_id: str, *, kept_out: KeptOut) -> None:
+def keep(learning_id: str, *, now: float, kept_out: KeptOut) -> None:
     """The user's Keep: the heard learning `learning_id` enters its file and section, its evidence
-    the day it was heard, where, who said it and its message, logged as `kept`. Raises
+    the day it was heard, where, who said it and its message, logged as `kept` at `now`. Raises
     MemoryRefused("changed") when it is no longer waiting, or the writer's refusal (full, …)
     having changed nothing."""
 
@@ -105,19 +97,21 @@ def keep(learning_id: str, *, kept_out: KeptOut) -> None:
         change,
         source="kept",
         kept_out=kept_out,
+        now=now,
         then=lambda: daily.set_status(_waiting(learning_id), "kept"),
     )
 
 
-def dismiss(learning_id: str) -> None:
-    """The user's Dismiss: the heard learning `learning_id` leaves Heard, not yet kept, logged
-    as `dismissed`. Raises MemoryRefused("changed") when it is no longer waiting."""
+def dismiss(learning_id: str, *, now: float) -> None:
+    """The user's Dismiss at `now`: the heard learning `learning_id` leaves Heard, not yet kept,
+    logged as `dismissed`. Raises MemoryRefused("changed") when it is no longer waiting."""
     with file_lock(snapshot_lock()):
         heard = _waiting(learning_id)
         daily.set_status(heard, "dismissed")
         log.append(
             heard.target,
             [("dismiss", heard.learning, None)],
+            at=now,
             session_id=None,
             source="dismissed",
             learnings={heard.learning: heard.id},
@@ -125,7 +119,6 @@ def dismiss(learning_id: str) -> None:
 
 
 def _waiting(learning_id: str) -> Learned:
-    """The heard learning `learning_id`, still waiting; read under the writer's lock."""
     found = daily.find([learning_id]).get(learning_id)
     if found is None or found.said.status != "heard":
         raise MemoryRefused("changed")

@@ -1,4 +1,4 @@
-// Make in the main window, loaded when first wanted (app/window-pages.ts; FIX-SPEC-R6 S2).
+// Make in the main window, loaded when first wanted (app/window-pages.ts).
 import type { PageFile } from "../window-pages";
 
 export const pages = {

@@ -1,20 +1,14 @@
-// The Account's Plan in the window: when the server says signed in but the Plan stops Atlas, the
-// Plan's screen takes the window (Start your plan, Setting up, at capacity, ended) and opens
-// Atlas by itself once it works; a renewal whose payment failed shows a line over a working Atlas;
-// and Settings shows the Plan with its page a button away.
-import { act, fireEvent, screen, within } from "@testing-library/react";
+// The Account's Plan in the window.
+import { fireEvent, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { PlanView } from "../../src/contract/generated";
 import { FakeAccount } from "./fake-bridge";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, settingsTo, signIn } from "./open-main-window";
+import { wait } from "./open-session";
 
-const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
-// The Plan's dates are instants, not calendar days: Stripe's current_period_end and an invoice's
-// created are Unix times, and the app prints each as the day it is where the user is (api/plan.ts
-// dayOf). The zone is pinned to New York and each instant falls in the evening there, after
-// midnight UTC, so a formatter that read them in UTC would print the next day and fail on every
-// machine, not only on one behind UTC.
+// Stripe's dates are Unix instants; in New York each falls after midnight UTC, so a UTC formatter
+// prints the next day.
 const ZONE = process.env.TZ;
 beforeAll(() => {
   process.env.TZ = "America/New_York";
@@ -30,8 +24,8 @@ function plan(view: Partial<PlanView> = {}): PlanView {
   return {
     plan: "ok",
     kind: "paid",
-    until: Date.UTC(2026, 10, 18, 3, 5, 12) / 1000, // 17 November, 10:05 pm in New York
-    since: Date.UTC(2026, 9, 18, 2, 5, 12) / 1000, // 17 October, 10:05 pm in New York
+    until: Date.UTC(2026, 10, 18, 3, 5, 12) / 1000,
+    since: Date.UTC(2026, 9, 18, 2, 5, 12) / 1000,
     kept_until: null,
     ended_at: null,
     renews: true,

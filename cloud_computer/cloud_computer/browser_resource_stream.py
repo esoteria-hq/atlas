@@ -91,7 +91,6 @@ async def resource_stream(
     """Own an abortable reader before awaiting headers; close it through bounded cancellation.
 
     Callers verify source/privacy/authority before each retained chunk and enforce total time.
-    The surrounding isolated-world group owns every remote handle.
     """
     result = await world.cdp.cdp_client.send.Runtime.callFunctionOn(
         params={

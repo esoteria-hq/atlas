@@ -1,11 +1,9 @@
 """Settings › Secrets over /ws (ws.HANDLERS takes them from CLOUD_SECRET_ANSWERS): the user's
 secrets for the cloud computer's commands, listed by name, saved and deleted
-(`store.cloud_secrets`). A value comes in only on the user's own save and never goes out; nothing
-here logs one. A Vault this Atlas can't open refuses them all as unavailable."""
+(`store.cloud_secrets`)."""
 
 from __future__ import annotations
 
-import time
 from typing import TYPE_CHECKING
 
 from atlas.api.contracts.cloud_secrets import (
@@ -36,7 +34,12 @@ async def listing(connection: RpcConnection, _: SecretListParams) -> SecretListR
 
 async def save(connection: RpcConnection, params: SecretSaveParams) -> SavedSecret:
     try:
-        saved = cloud_secrets.save(connection.database, params.name, params.value, now=time.time())  # noqa: TID251 - written before the clock rule
+        saved = cloud_secrets.save(
+            connection.database,
+            params.name,
+            params.value,
+            now=connection.now(),
+        )
     except SecretRefused as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
     except VaultUnavailable as error:

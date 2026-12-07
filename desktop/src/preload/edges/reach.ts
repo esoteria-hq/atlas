@@ -1,5 +1,5 @@
-// window.atlas.reach: how far Atlas is out of reach, main's one state. Main answers and tells it
-// in main/window-reach.ts (`followWindowSocket`).
+// window.atlas.reach: main's one state of how far Atlas is out of reach. Main answers and tells it
+// in main/window-reach.ts.
 import type { ConnectionState } from "../../shared/chat-socket";
 import type { Reach } from "../../shared/reach";
 import { edge, event, invoke, send } from "../edge";

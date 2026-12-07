@@ -1,8 +1,5 @@
-"""The weekly skill review's records (`atlas.api.skill_review`): its job (`skill.review`, weekly,
-which the engine runs), the requests the user made in the week before, each as it went
-(the user's words, Atlas's messages, the skills it loaded, its steps and what went wrong in its
-runs), and the skills it has saved or offered before, so a new skill comes once and an update
-the user dismissed or undid doesn't come again."""
+"""The weekly skill review's records (`atlas.api.skill_review`): its job, the requests the user
+made in the week before, and the skills it has saved or offered before."""
 
 import json
 import re
@@ -16,21 +13,16 @@ from atlas.store.approvals import JsonObject
 from atlas.store.comebacks import text_sent, was_sent
 from atlas.store.lifecycles import APPROVALS
 from atlas.store.question_steps import SEND_TO_USER
+from atlas.store.sessions import shown as _shown
 from atlas.tool_names import current_name
 
-# The review's job: a built-in one, its id its kind.
 JOB = "skill.review"
 
-# Where the user asked: their chat, Compose, or their discussion of one of Atlas's cards.
 type Where = Literal["chat", "compose", "card_discussion"]
 
-# A message is read when it is shown in its session: not edited away, compression's summaries
-# aside (`sessions.SHOWN`).
-_SHOWN = "((m.active = 1 OR m.compacted = 1) AND m.summary = 0)"
+_SHOWN = _shown("m")
 
 
-# What went wrong in a request's runs: the user's thumbs down on a reply, a run that failed or
-# crashed, or a flag its Trace raised as it ended (`run_marks.Flag`).
 type Mark = Literal[
     "thumbs_down",
     "failed",
@@ -54,17 +46,11 @@ _MARKS: tuple[Mark, ...] = (
     "length",
 )
 
-# Who a moment of a request is: the user's words, a message Atlas sent them, a skill Atlas loaded,
-# or a step Atlas took.
 type Who = Literal["user", "atlas", "skill", "step"]
 
 
 @dataclass(frozen=True)
 class Moment:
-    """One moment of a request, in order: `text` is the user's words, Atlas's message or the
-    skill's name; for a step, what its result said (its Trace's summary, "" without one), with
-    the call it was (`tool` and its `arguments` as the model sent them) and whether it `failed`."""
-
     who: Who
     text: str
     failed: bool = False
@@ -74,8 +60,8 @@ class Moment:
 
 @dataclass(frozen=True)
 class Request:
-    """One session the user's own words started in the week: when it began, where, what happened
-    in it in order (`moments`) and what went wrong in its runs (`marks`, in `_MARKS`' order)."""
+    """One session the user's own words started in the week: its `moments` in order and its runs'
+    `marks` in `_MARKS`' order."""
 
     session_id: str
     at: float
@@ -95,8 +81,7 @@ class Request:
     @property
     def fell_short(self) -> bool:
         """A skill was loaded and the work it led to went wrong: a run was marked, or the user
-        wrote again after Atlas had answered with the skill loaded (a correction, or a new ask the
-        review tells apart)."""
+        wrote again after Atlas answered with the skill loaded."""
         loaded = answered = False
         for moment in self.moments:
             loaded = loaded or moment.who == "skill"
@@ -109,11 +94,8 @@ class Request:
 def requests_since(
     database: sqlite3.Connection, since: float, discussions: Collection[str]
 ) -> list[Request]:
-    """Every session the user's own words started (a root task their chat or Compose began, or
-    their discussion of a card, told by its toolset among `discussions`) with a message of theirs
-    since `since`, oldest first, as it went: their words in it, never Atlas's carried into a chat;
-    each message Atlas sent them; each skill Atlas loaded; and each other step it took, as its
-    call and what its Trace says its result was, failed or not. With the marks its runs carry."""
+    """Every session the user's own words started with a message of theirs since `since`, oldest
+    first, as it went; never Atlas's words carried into a chat."""
     marks = ",".join("?" * len(discussions))
     rows = database.execute(
         "WITH own AS ("
@@ -190,9 +172,6 @@ def _moment(
     calls: dict[str, tuple[str, str]],
     step: tuple[str | None, int | None, int | None],
 ) -> Moment | None:
-    """The moment one stored message is, or None: an assistant message is a moment only when its
-    words were sent for it; it hands its calls, as (name, arguments) by call id, to `calls`, for
-    their results to read."""
     if role == "user":
         return Moment("user", content)
     if role == "assistant":
@@ -217,7 +196,6 @@ def _moment(
 
 
 def _error_of(result: str) -> str:
-    """What a failed step's result says went wrong: its `error`, else the result itself."""
     try:
         parsed: object = json.loads(result)
     except ValueError:
@@ -230,7 +208,6 @@ def _error_of(result: str) -> str:
 
 
 def _marks(database: sqlite3.Connection, session_ids: list[str]) -> dict[str, tuple[Mark, ...]]:
-    """What went wrong in each session's runs, each mark once, in `_MARKS`' order."""
     if not session_ids:
         return {}
     places = ",".join("?" * len(session_ids))
@@ -256,7 +233,6 @@ def _marks(database: sqlite3.Connection, session_ids: list[str]) -> dict[str, tu
 
 
 def _loaded(content: str) -> str | None:
-    """The skill a Skill result loaded; None for a search or an error."""
     try:
         result: object = json.loads(content)
     except ValueError:
@@ -281,8 +257,7 @@ def offered(database: sqlite3.Connection) -> set[tuple[str, str]]:
 
 def shown_name(name: str) -> str:
     """A skill's name as the user reads it: "renewal-account-summary" is "Renewal account
-    summary", and a name already in words keeps its hyphens ("Renewal one-pager"). An id's
-    hyphens can't tell a hyphen from a space, so "renewal-one-pager" reads "Renewal one pager"."""
+    summary"; a name already in words keeps its hyphens."""
     words = name.strip()
     if " " not in words:
         words = words.replace("-", " ")

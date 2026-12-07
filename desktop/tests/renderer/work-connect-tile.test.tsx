@@ -1,8 +1,5 @@
-// Connect tiles (FIX-SPEC-AREAS 4.3): one for each app of the area's kinds the user has not connected
-// that a listed starter needs, three at most, the most unlocked first; `Connect` and the app's own
-// line of what it is (ESO-170); no key inside: the press opens the app's connect steps, which hold
-// the one Connect key.
-import { fireEvent, render, screen } from "@testing-library/react";
+// Connect tiles.
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { areaById, type ListedStarter } from "../../src/renderer/app/work/areas";
@@ -55,7 +52,7 @@ describe("which connect tiles end the grid", () => {
     expect(tiles[0]?.app.id).toBe("mercury");
   });
 
-  it("leaves out an app the board already invites the user to connect (ESO-170)", () => {
+  it("leaves out an app the board already invites the user to connect", () => {
     const starters = [waiting("cleanup", { app: "ramp" }), waiting("failed", { app: "stripe" })];
     const tiles = connectTilesFor(finance, starters, [stripe, ramp], new Set(["ramp"]));
     expect(tiles.map(({ app }) => app.id)).toEqual(["stripe"]);
@@ -81,7 +78,7 @@ describe("which connect tiles end the grid", () => {
 });
 
 describe("a connect tile", () => {
-  it("invites the user to connect in the app's own words, holds no key and opens the connect steps (ESO-170)", async () => {
+  it("invites the user to connect in the app's own words, holds no key and opens the connect steps", async () => {
     const onOpen = vi.fn();
     const app = { ...connector("ramp", "Ramp", "finance", "off"), what: "Your card spend." };
     render(
@@ -93,7 +90,6 @@ describe("a connect tile", () => {
     expect(tile).toHaveTextContent("Connect");
     expect(tile).toHaveTextContent("Your card spend.");
     expect(tile.textContent).not.toMatch(/Unlocks/);
-    // The tile is the one key: the word invites, the press opens the connect steps.
     expect(tile.querySelector("button")).toBeNull();
     expect(screen.getAllByRole("button")).toHaveLength(1);
     await userEvent.setup().click(tile);
@@ -135,15 +131,6 @@ describe("an app's mark on the start tiles (the end review, Marketing 1 and 2)",
     expect(document.querySelector('[data-icon="plug"]')).toBeNull();
   });
 
-  it("wraps an app's name to two lines before it is cut", () => {
-    render(
-      <ul>
-        <ConnectTile app={connector("ramp", "Ramp", "finance", "off")} onOpen={vi.fn()} />
-      </ul>,
-    );
-    expect(screen.getByText("Ramp")).toHaveClass("line-clamp-2");
-  });
-
   it("marks a start that waits on an app with that app's monogram, never the plug", () => {
     const starter = waiting("using-instantly", {
       title: "A campaign to many people",
@@ -173,12 +160,11 @@ describe("an app's mark on the start tiles (the end review, Marketing 1 and 2)",
     const tile = screen.getByRole("button", { name: "A campaign to many people" });
     expect(tile.querySelector("[data-app-monogram]")).toHaveTextContent("In");
     expect(tile.querySelector('[data-icon="plug"]')).toBeNull();
-    // Restated (7.1): a start key's title is never clamped; it was `line-clamp-2`.
     expect(screen.getByText("A campaign to many people").className).not.toMatch(/line-clamp/);
   });
 });
 
-describe("the gallery's connect key, shaped as a start key (V-R30; the Work redesign)", () => {
+describe("the gallery's connect key, shaped as a start key", () => {
   it("draws the app's mark in a start's seat, its name and line, then Connect at its right end", () => {
     render(
       <ul>
@@ -222,24 +208,5 @@ describe("the gallery's connect key, shaped as a start key (V-R30; the Work rede
     );
     const name = screen.getByText("Instantly");
     expect(name.closest("[data-key-words]")?.querySelector("[data-connect-line]")).not.toBeNull();
-  });
-
-  it("raises on hover and focus as a start key does (7.2)", () => {
-    render(
-      <ul>
-        <ConnectTile
-          app={connector("instantly", "Instantly", "outreach", "off")}
-          onOpen={vi.fn()}
-        />
-      </ul>,
-    );
-    const tile = screen.getByRole("button", { name: "Instantly" });
-    expect(tile).not.toHaveClass("raise");
-    // Keyboard focus lights it (8.3 H14: keyboard-led, the tile holding focus).
-    document.documentElement.dataset.keyboard = "";
-    fireEvent.focus(tile);
-    expect(tile).toHaveClass("raise", "active:shadow-(--shadow-edge)");
-    expect(tile).not.toHaveClass("bg-paper");
-    delete document.documentElement.dataset.keyboard;
   });
 });

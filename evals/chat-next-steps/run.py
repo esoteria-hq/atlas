@@ -17,7 +17,7 @@ from typing import Any
 import httpx
 from openai import AsyncOpenAI
 
-from evals.engine import REP_ADDRESS, Press, recorded_steps
+from evals.engine import REP_ADDRESS, Press, recorded_steps, routines_off
 from evals.mailbox import MAIL
 from evals.runner import models, trial_switches, vault_key, write_report
 from tests.api.cloud_computers import name_cloud_computer
@@ -33,7 +33,6 @@ from tests.fakes.google_data import Mail
 
 HERE = Path(__file__).parent
 
-# Mail that points at Linear: the launch blockers' current status lives there, not in the mail.
 LINEAR_MAIL = [
     Mail(
         "t-activation-blockers",
@@ -56,7 +55,6 @@ LINEAR_MAIL = [
     ),
 ]
 
-# Money owed: the biggest task lives in the mail, and no app needs connecting for it.
 INVOICE_MAIL = [
     Mail(
         "t-globex-invoice",
@@ -69,7 +67,6 @@ INVOICE_MAIL = [
         received=1_761_060_600_000,
     ),
 ]
-# A contract waiting on the customer's signature, with a start date riding on it.
 CONTRACT_MAIL = [
     Mail(
         "t-initech-msa",
@@ -98,8 +95,6 @@ MAIL_SETS = {
 
 
 def run_case(model: str, case: dict[str, Any], *, openai: AsyncOpenAI | None = None) -> list[Press]:
-    """Each turn of the case's chat, in one session: fresh synthetic connections; only the model
-    is billed, within the case's limits."""
     from atlas import config, paths
     from atlas.api.app import create_app
     from atlas.integrations.providers import Providers
@@ -136,11 +131,7 @@ def run_case(model: str, case: dict[str, Any], *, openai: AsyncOpenAI | None = N
                 browser_beside(client) as browser,
             ):
                 rpc = Rpc(socket)
-                # Only the chat is scored: a routine the clock makes due, such as the renewal's
-                # brief once it is under a day away, would run beside the turns and bill the case.
-                for routine in rpc.call("routine.list")["routines"]:
-                    if routine["enabled"]:
-                        rpc.call("routine.set", {"routine_id": routine["id"], "enabled": False})
+                routines_off(rpc)
                 connect_google(rpc, browser, google, REP_ADDRESS)
                 session = rpc.call("session.create")["session_id"]
                 return [_whole_reply(rpc, session, turn) for turn in case["turns"]]
@@ -152,8 +143,6 @@ def run_case(model: str, case: dict[str, Any], *, openai: AsyncOpenAI | None = N
 
 
 def _whole_reply(rpc: Rpc, session: str, text: str, *, batches: int = 6) -> Press:
-    """One turn's events through its last message: work it handed off (a brief being written, a
-    Subagent) answers in a later message, read until the turn's task no longer waits on it."""
     before = len(recorded_steps(session))
     events = rpc.submit(session, text)
     for _ in range(batches):
@@ -168,7 +157,6 @@ def _whole_reply(rpc: Rpc, session: str, text: str, *, batches: int = 6) -> Pres
 
 
 def _linear_to_connect() -> Any:
-    """Linear set up on this Atlas, so a Connect card can offer it, with nothing connected."""
     from atlas.integrations.oauth import OAuthApp
     from atlas.integrations.providers import Provider
 
@@ -186,8 +174,6 @@ def _linear_to_connect() -> Any:
 
 
 def _calendar(kind: str) -> list[Event]:
-    """The user's next meetings: a customer renewal tomorrow, with a routine internal standup or a
-    personal appointment before it."""
     tomorrow = (datetime.now(UTC) + timedelta(days=1)).replace(
         hour=15, minute=0, second=0, microsecond=0
     )
@@ -202,7 +188,6 @@ def _calendar(kind: str) -> list[Event]:
     if kind == "renewal":
         return [renewal]
     if kind == "sam_tomorrow":
-        # Sam's HubSpot and SSO questions in the mail are still unanswered.
         morning = tomorrow.replace(hour=11)
         call = Event(
             "globex-pricing",

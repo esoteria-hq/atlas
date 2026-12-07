@@ -1,7 +1,4 @@
-"""Chat reads a file on the rep's Mac: Read with the Mac's machineId takes its bytes a chunk at a
-time over the device line, checks them against the file's fingerprint, and reads them through the
-common file reader, its lines numbered and paged as Read pages any file, or looks at a picture
-(.scratch/mac-files/issues/02-chat-reads-a-mac-file.md)."""
+"""Chat reads a file on the user's Mac."""
 
 import base64
 import hashlib
@@ -39,7 +36,6 @@ def chunk(
 
 
 def serve_in_chunks(mac: FakeMac, content: bytes, *, cut: int) -> list[Json]:
-    """Answer two asks, the file split at `cut`; returns what was asked."""
     fingerprint = hashlib.sha256(content).hexdigest()
     first = mac.next_ask()
     mac.answer(
@@ -113,7 +109,6 @@ def test_a_long_file_is_read_a_page_at_a_time_and_from_its_end(
         rpc.events_until_complete()
         last = tool_output(fake_openai)
 
-    # A page holds at most 32,000 characters (`line_pages.READ_CHARS`), whatever lines remain.
     assert first["total_lines"] == 3_000 and len(first["content"]) <= 32_000
     assert first["next_offset"] == first["content"].count("\n") + 2 < 2_001
     assert last["content"] == "2999|Northwind pricing line 2999.\n3000|Northwind pricing line 3000."

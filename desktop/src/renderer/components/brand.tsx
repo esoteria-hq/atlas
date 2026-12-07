@@ -4,9 +4,8 @@
 import lockup from "../assets/brand/lockup-small-light.svg";
 import mark from "../assets/brand/mark-small-light.svg";
 
-/** The Atlas mark, the tile alone, at `size` px. (The name stays Knot so every caller keeps
- * working.) */
-export function Knot({ size = 22 }: { size?: number; crop?: boolean }) {
+/** The Atlas mark, the tile alone, at `size` px. */
+export function AtlasMark({ size = 22 }: { size?: number }) {
   return (
     <img
       src={mark}
@@ -21,7 +20,7 @@ export function Knot({ size = 22 }: { size?: number; crop?: boolean }) {
   );
 }
 
-/** The app's one lockup size (V-R10): `Lockup size={21}` is 40 px tall. The open rail and every
+/** The app's one lockup size: `Lockup size={21}` is 40 px tall. The open rail and every
  * takeover header draw it. */
 export const APP_LOCKUP = 21;
 

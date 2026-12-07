@@ -1,12 +1,5 @@
 """What a chat message says of its coding jobs, checked in code as `card_claims` checks claims of a
-card. A message shows a job's card any time it mentions, hands off to or surfaces the job, and
-the verify run's messages about a job went without
-it 2 times in 3 even with the per-turn note (ticket 31). So a message that plainly talks about a
-job of its chat, by its title or as "the coding job", is refused until it lists one; so is one
-saying "the job" in a turn that worked on one (it called CodingAgent or heard how a job ended),
-since elsewhere "the job" is anyone's, a prospect's new one among them. A job's id and
-its folder are Atlas's own and mean nothing to the user, so a message holding either is refused
-too: the title names the job, and where its work is goes in words."""
+card."""
 
 import json
 import re
@@ -19,13 +12,8 @@ from atlas.store.coding_jobs import Job
 from atlas.store.sessions import Message, active_messages
 from atlas.tools.toolsets import CODING_AGENT
 
-# Words that talk about a coding job of the chat without naming which, in any turn.
 _A_CODING_JOB = re.compile(r"\bcoding jobs?\b", re.IGNORECASE)
-# Words that do so only in a turn that worked on a coding job: elsewhere "the job" is anyone's,
-# a prospect's new job among them (ticket 33, the Mac run's case 6).
 _THE_JOB = re.compile(r"\b(?:the|that|this|both) jobs?\b", re.IGNORECASE)
-# A job's id as Atlas makes them, and the folders jobs work in, on the Mac or the cloud computer,
-# a Mac job's temporary folder among them (`jobTemp`, desktop/src/main/coding-jobs/box.ts).
 _INTERNAL = re.compile(
     r"\bjob-[0-9a-f]{8,}\b|\bcoding-jobs/|(?:/private)?/tmp/atlas-[0-9a-f]{12}\b", re.IGNORECASE
 )
@@ -34,10 +22,9 @@ _INTERNAL = re.compile(
 def job_words_refused(
     database: sqlite3.Connection, session_id: str, content: str, listed: Sequence[str]
 ) -> str | None:
-    """Why a message of the chat `session_id` saying `content`, listing the jobs `listed`, can't
-    go: it holds a job's id or folder (`internal`), or talks about a job it doesn't list
-    (`unlisted`). None when it may. SendToUser asks it of every send, and the harness of words a
-    turn ends on without one, so the rule holds whichever way words reach the user."""
+    """Why a message of the chat `session_id` saying `content`, listing the jobs `listed`, can't go:
+    it holds a job's id or folder (`internal`), or talks about a job it doesn't list (`unlisted`).
+    None when it may."""
     return internal(database, session_id, content) or unlisted(
         database, session_id, content, listed
     )
@@ -46,10 +33,10 @@ def job_words_refused(
 def unlisted(
     database: sqlite3.Connection, session_id: str, content: str, listed: Sequence[str]
 ) -> str | None:
-    """Why a message of the chat `session_id` saying `content`, listing the jobs `listed`, can't
-    go: it names one of the chat's jobs by its title and doesn't list it, or talks about a job and
-    lists none: as "a coding job", or as "the job" in a turn that worked on one
-    (`_worked_on_a_job`). None when it may."""
+    """Why a message of the chat `session_id` saying `content`, listing the jobs `listed`, can't go:
+    it names one of the chat's jobs by its title and doesn't list it, or talks about a job and lists
+    none: as "a coding job", or as "the job" in a turn that worked on one (`_worked_on_a_job`). None
+    when it may."""
     jobs = [job for job in coding_jobs.in_the_chat(database, session_id) if not job.deleted_at]
     if not jobs:
         return None
@@ -66,21 +53,13 @@ def unlisted(
 
 
 def _worked_on_a_job(database: sqlite3.Connection, session_id: str) -> bool:
-    """Whether the chat's turn going on worked on a coding job: it called CodingAgent, or heard
-    how a job ended (woken by its end, or told it on a tool result)."""
     turn = _this_turn(active_messages(database, session_id))
-    return any(message.tool_name == CODING_AGENT for message in turn) or any(
-        coding_jobs.NEWS_LEAD in note.evidence or coding_jobs.NEWS_LEAD in note.news
-        for message in turn
-        for note in message.notes
-    )
+    return any(message.tool_name == CODING_AGENT for message in turn) or bool(_heard_of(turn))
 
 
 def jobs_worked_on(database: sqlite3.Connection, session_id: str) -> tuple[str, ...]:
-    """The chat's coding jobs the turn going on worked on, oldest first: each a CodingAgent call
-    of the turn answered about (launched, read, replied to, stopped), or whose end the turn heard.
-    Words the turn ends on that are sent for it show these jobs' cards, as a SendToUser lists
-    them; no job's words are matched."""
+    """The chat's coding jobs the turn going on worked on, oldest first: each a CodingAgent call of
+    the turn answered about (launched, read, replied to, stopped), or whose end the turn heard."""
     turn = _this_turn(active_messages(database, session_id))
     answered = {
         job_id
@@ -89,22 +68,19 @@ def jobs_worked_on(database: sqlite3.Connection, session_id: str) -> tuple[str, 
         for job_id in [_job_of(message.content)]
         if job_id
     }
-    heard = " ".join(
-        note.evidence + note.news
-        for message in turn
-        for note in message.notes
-        if coding_jobs.NEWS_LEAD in note.evidence or coding_jobs.NEWS_LEAD in note.news
-    )
+    heard = _heard_of(turn)
     return tuple(
         job.job_id
         for job in coding_jobs.in_the_chat(database, session_id)
-        if job.job_id in answered or coding_jobs.news_names(job.job_id) in heard
+        if job.job_id in answered or job.job_id in heard
     )
 
 
+def _heard_of(turn: Sequence[Message]) -> frozenset[str]:
+    return coding_jobs.heard_of(note for message in turn for note in message.notes)
+
+
 def _job_of(result: str) -> str | None:
-    """The job a CodingAgent result is about (its `job_id`); None for one about no single job, a
-    list or a refusal."""
     try:
         parsed: object = json.loads(result)
     except ValueError:
@@ -114,8 +90,6 @@ def _job_of(result: str) -> str | None:
 
 
 def _this_turn(history: Sequence[Message]) -> Sequence[Message]:
-    """The turn going on: the message that opened it (the user's, or a wake written as theirs,
-    never words they sent into a run that was working) and every message after it."""
     opened = [
         at
         for at, message in enumerate(history)

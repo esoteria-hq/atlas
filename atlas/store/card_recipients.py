@@ -1,11 +1,4 @@
-"""Who a card reaches, by its payload: one answer per kind (`reach`), which the click-only test,
-a card's worth, What Atlas did's receipt and the model's outcome line all read. An email reaches
-its To, Cc and Bcc; an invite its guests (and those taken off it) but the user's own account; a
-text its person and, in a group, everyone in it. A Slack message names a channel or the people's
-Slack ids, not addresses, so it reaches its conversation; a CRM change its record; a send on a
-website its site; any other card reaches no one by address and names no place. A card that
-changes only what the user keeps with Atlas (`keeps_with_atlas`: a Rolodex delete, a skill saved)
-reaches no one at all."""
+"""Who a card reaches, by its payload: one answer per kind (`reach`)."""
 
 import re
 from dataclasses import dataclass
@@ -34,9 +27,6 @@ _NOBODY = Reach()
 _ONE_ADDRESS = re.compile(r"[^@\s<>,]+@[^@\s<>,]+\.[^@\s<>,.]+")
 _SEPARATORS = re.compile(r"\s*[;,][\s;,]*")
 
-# The held writes that change only what the user keeps with Atlas: a Rolodex delete or forget
-# (its `tool.action` card names the tool, or one of its old names), a skill saved and a Lessons
-# offer's change.
 _KEEPS_WITH_ATLAS_TOOLS = frozenset({"UpdateRolodex", *old_names("UpdateRolodex")})
 # `keeps_with_atlas` over the approvals row `a`, for a query that counts cards.
 KEEPS_WITH_ATLAS = (
@@ -48,8 +38,7 @@ KEEPS_WITH_ATLAS = (
 
 def keeps_with_atlas(kind: CardKind, payload: JsonObject) -> bool:
     """Whether a card of `kind` changes only what the user keeps with Atlas (their Rolodex, their
-    skills): it reaches no one and has no money of its own, so What Atlas did says it done for
-    the user, never sent, and it is none of the month's answers."""
+    skills): it reaches no one and has no money of its own."""
     return kind in ("skill.save", "lessons.offer") or (
         kind == "tool.action" and payload.get("tool") in _KEEPS_WITH_ATLAS_TOOLS
     )
@@ -57,8 +46,7 @@ def keeps_with_atlas(kind: CardKind, payload: JsonObject) -> bool:
 
 def reach(kind: CardKind, payload: JsonObject, account: str = "") -> Reach:
     """Who or what a card of `kind` reaches; `account` is the user's own, which an invite leaves
-    out and a Slack message or CRM change is in when its payload doesn't say. A kind with no case
-    fails type checking at `assert_never`."""
+    out and a Slack message or CRM change is in when its payload doesn't say."""
     match kind:
         case "email.send":
             written = [*strings(payload.get("to")), *strings(payload.get("cc"))]
@@ -110,12 +98,11 @@ def recipients(kind: CardKind, payload: JsonObject, account: str = "") -> list[s
     whole = [_whole_number(each) for each in reached]
     once: dict[str, str] = {}
     for each in reached:
-        once.setdefault(_same_one(each, whole), each)
+        once.setdefault(_person_key(each, whole), each)
     return list(once.values())
 
 
 def website_host(payload: JsonObject) -> str:
-    """The site a website card sends on, by its page's host."""
     url = str(payload.get("url", ""))
     return urlsplit(url).hostname or line(url)
 
@@ -150,19 +137,19 @@ def entries(written: list[str]) -> list[str]:
 
 def one_address(written: str) -> bool:
     """Whether a To, Cc or Bcc entry is exactly one email address ("dana@x.io", "Dana
-    <dana@x.io>"), the only entry an email Atlas sends carries (`approvals.carrying`)."""
+    <dana@x.io>")."""
     address = parseaddr(written)[1] or written
     return _ONE_ADDRESS.fullmatch(address.strip()) is not None
 
 
-def _same_one(reached: str, whole: list[str | None]) -> str:
-    """Who `reached` is, for counting each once: an address by its letters; a number with its
-    country by every digit, so two countries' numbers sharing their last ten digits are two
-    people; a number without one by its last ten digits, as the same person as the one number
-    with its country among `whole` that ends in them ("(415) 555-0123" and "+14155550123")."""
+def _person_key(reached: str, whole: list[str | None]) -> str:
     digits = re.sub(r"\D", "", reached)
     if "@" in reached or len(digits) < 7:
         return reached.lower()
+    return _number_key(reached, digits, whole)
+
+
+def _number_key(reached: str, digits: str, whole: list[str | None]) -> str:
     if (own := _whole_number(reached)) is not None:
         return own
     ending = [number for number in dict.fromkeys(whole) if number and number.endswith(digits[-10:])]
@@ -170,7 +157,6 @@ def _same_one(reached: str, whole: list[str | None]) -> str:
 
 
 def _whole_number(reached: str) -> str | None:
-    """Every digit of a number written with its country ("+1 415…"); None for anything else."""
     digits = re.sub(r"\D", "", reached)
     return digits if reached.strip().startswith("+") and "@" not in reached and digits else None
 

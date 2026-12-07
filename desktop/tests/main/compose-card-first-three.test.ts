@@ -1,7 +1,4 @@
-// The capsule's spoken yes and the engine's first-three count (V7; FIX-SPEC-QUEUE batch 3): a
-// spoken decide on a card the press drafted says `lit: "drafted"` when the card's engine holds
-// the count, and never otherwise; a 4015 opens the confirm from the refusal's own data, a second
-// yes goes once more with its confirm id, and any 4015 the capsule cannot use needs a click.
+// The capsule's spoken yes and the engine's first-three count.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EngineError } from "../../src/shared/engine-client";
 import { draftedCard } from "./compose-harness";

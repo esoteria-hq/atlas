@@ -1,7 +1,6 @@
 """A card raised in a chat lives in that chat (`place: "chat"`); a card from Atlas's own work, a
-routine's run or a page's ask box, lives on Approvals (`place: "approvals"`). The Approvals page
-and Home leave chat cards out
-(`docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md`)."""
+routine's run or a page's ask box, lives on Approvals (`place: "approvals"`)
+(docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md)."""
 
 import hashlib
 from contextlib import closing

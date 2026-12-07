@@ -1,8 +1,8 @@
-// An area's apps (FIX-SPEC-AREAS 4.2, 6; round 6's money app rows, carried over, A-R22, S-18), rows
-// of the area page's right column: a connected app says its state in the Connectors page's own
-// words, wears the pause mark when it needs the user and opens Connectors on that app; with no
-// money app connected, Finance's `Money apps` is led by the not-connected ones, each inviting the
-// user to connect it. And an unread read is marked unread (as round 6's Marketing rows did).
+// An area's apps, rows of the area page's right column: a connected app says its state in the
+// Connectors page's own words, wears the pause mark when it needs the user and opens Connectors on
+// that app; with no money app connected, Finance's `Money apps` is led by the not-connected ones,
+// each inviting the user to connect it. And an unread read is marked unread (as round 6's Marketing
+// rows did).
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -68,7 +68,7 @@ describe("an area's apps", () => {
     expect(boardShelves(reads).moneyApps.map((a) => a.id)).toEqual(["ramp", "mercury"]);
   });
 
-  it("invites the user to connect an app, in the app's own words (ESO-170)", () => {
+  it("invites the user to connect an app, in the app's own words", () => {
     const mercury = {
       ...connector("mercury", "Mercury", "finance", "off"),
       what: "Bank accounts, balances and transactions, read-only",
@@ -112,7 +112,6 @@ describe("an app's own mark (the end review)", () => {
       connector("instantly", "Instantly", "outreach", "off"),
       connector("agentmail", "AgentMail", "outreach", "off"),
       { ...connector("stripe", "Stripe", "finance"), monogram: "St" },
-      // An app on this Mac wears its glyph, as on the Connectors page (ESO-179).
       { ...connector("apple_mail", "Mail", "mail_and_calendar", "off"), glyph: "mail" as const },
     ];
     const { container } = draw(side(apps));

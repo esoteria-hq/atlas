@@ -1,5 +1,4 @@
-// Keys inside a view's sealed frame (FIX-SPEC-R6 S31): main passes the first Escape and Cmd+Return
-// to the view, keeps the second Escape and brings focus out, and hands Cmd+K to the window.
+// Keys inside a view's sealed frame.
 import type { Input } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import { SealedPages } from "../../src/main/sealed-pages";

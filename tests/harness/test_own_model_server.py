@@ -1,9 +1,5 @@
-"""A profile's model calls on the user's own model server (`harness.own_model`, the `model-server`
-row of `model_providers`): they go to the address its check kept, with the model and any key the
-user gave; their budget is the window the server runs the model with; a model that can't call
-tools is sent none, and one that can't take pictures none either, the user told plainly; the
-first word may take many minutes; and a server that stops answering is named in the user's
-words."""
+"""A profile's model calls on the user's own model server (`harness.own_model`) go to the address
+its check kept, within the window it runs the model with."""
 
 import base64
 import sqlite3
@@ -67,6 +63,7 @@ def _request(history: list[Message] | None = None) -> ModelRequest:
         100,
         tools=[{"type": "function", "name": "Calendar", "parameters": {"type": "object"}}],
         cache_scope="chat",
+        runs_own=False,
     )
 
 

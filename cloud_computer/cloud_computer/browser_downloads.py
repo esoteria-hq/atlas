@@ -37,9 +37,8 @@ def retained_status(path: Path) -> Downloads:
 
 
 class Transfers:
-    """One task browser's transfers into `downloads`, which Atlas names `named` and other tasks'
-    browsers may share, kept in the task's own record in `root` so each download stays the task's
-    own (`docs/adr/2026-10-22-task-download-observation-survives-action-requests.md`)."""
+    """One task browser's transfers, kept in the task's own record
+    (`docs/adr/2026-10-22-task-download-observation-survives-action-requests.md`)."""
 
     def __init__(
         self,
@@ -181,7 +180,6 @@ class Transfers:
             raise ElementGone("Transfer ownership changed; completion is unverified.")
 
     async def complete(self, identity: str) -> None:
-        # A cancelled thread waiter must not leave an unowned late file/status mutation.
         await finish_cleanup(self._finish(identity))
 
     def fail(self, identity: str, detail: str, *, unknown: bool = False) -> None:
@@ -266,19 +264,21 @@ class Transfers:
         )
         self._save()
 
+    def _discard_unowned(self, guid: str, state: object) -> None:
+        """Bytes no row will finish (the user's own during Take over, one past capacity) would
+        otherwise stay in downloads, which every command of the task can read."""
+        if state in ("canceled", "completed"):
+            discard(self.downloads, guid)
+
     def _progress(self, info: dict[str, Any]) -> None:
         guid = str(info.get("guid", ""))
         state = info.get("state")
         row = self._rows.get(guid)
         if row is None or row.state != "progressing":
-            # Bytes no row will finish (the user's own during Take over, one past capacity)
-            # would otherwise stay in downloads, which every command of the task can read.
-            if state in ("canceled", "completed"):
-                discard(self.downloads, guid)
+            self._discard_unowned(guid, state)
             return
         if not self._automation_allowed() or self._control_epoch() != self._owners.get(guid):
-            if state in ("canceled", "completed"):
-                discard(self.downloads, guid)
+            self._discard_unowned(guid, state)
             self._rows[guid] = row.model_copy(
                 update={
                     "state": "unknown",

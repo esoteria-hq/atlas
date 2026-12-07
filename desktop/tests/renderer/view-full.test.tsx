@@ -1,11 +1,7 @@
-// Full keeps the box (FIX-SPEC-R6 S30): with the pane expanded, the chat's heading and messages
-// are hidden and the box stays; the Status line once while Atlas works; a waiting card's row over
-// the box whose Show leaves Full; one light and one invitation with nothing waiting, none with a
-// card waiting; Escape goes back to beside.
+// Full keeps the box.
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import type { McpAppCard, McpAppPage } from "../../src/contract/generated";
-import { TEARDOWN_MS } from "../../src/renderer/app/views/view-keeper";
 import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
 import { engineDoes, openSessionPage } from "./open-session";
@@ -51,13 +47,11 @@ async function fullOnAView({ waiting = false }: { waiting?: boolean } = {}) {
   return { engine, run, opened, aside };
 }
 
-/** The lights drawn on screen (a card in the hidden chat draws none). */
 const lights = () =>
   [...document.querySelectorAll(".dotlight")].filter((each) => !each.closest("[hidden]"));
 
-afterEach(async () => {
+afterEach(() => {
   cleanup();
-  await new Promise((done) => setTimeout(done, TEARDOWN_MS + 50));
   document.querySelectorAll("[data-view-parking]").forEach((each) => each.remove());
 });
 
@@ -66,12 +60,9 @@ it("keeps the box in Full and hides the chat's messages", async () => {
   expect(screen.getByRole("textbox", { name: "Message Atlas" })).toBeVisible();
   expect(document.querySelector("article[data-role='atlas']")).not.toBeVisible();
   expect(screen.getAllByRole("textbox", { name: "Message Atlas" })).toHaveLength(1);
-  // Nothing waits: the pane holds the one light and the box the one invitation.
   expect(lights()).toHaveLength(1);
   expect(aside.classList.contains("dotlight")).toBe(true);
   expect(within(aside).getByRole("button", { name: "Show the chat" })).toBeTruthy();
-  // S19 sweep (2026-11-13): the light's far dots reach 38 px past the pane, which in Full spans
-  // the page; the page clips them sideways, so Full never scrolls sideways.
   expect(aside.parentElement?.className).toContain("overflow-x-clip");
 });
 

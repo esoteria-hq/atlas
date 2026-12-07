@@ -1,29 +1,23 @@
 """Every JSON answer the service gives, with each value a private fill typed taken out while a page
-may still hold it (`held_fills`): a page read, a search, an action's evidence or a refusal alike,
-whatever part of the page it came from, as written, as JSON and a web address write it, and a
-number however the page groups its digits ("4242 4242 4242 4242"). The fields themselves stay as
-the site needs them; a snapshot leaves out the live value of each field a fill typed in, however
-short (`browser_reading`)
+may still hold it
 (docs/adr/2026-10-29-a-page-holding-only-atlas-fills-can-be-read-hidden-and-submitted.md)."""
 
 import json
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from typing import cast
 from urllib.parse import quote, quote_plus
 
 from fastapi import FastAPI, Request, Response
 from starlette.responses import StreamingResponse
 
-# A value shorter than this isn't hidden in an answer's text: it would hide ordinary words and
-# numbers. Its field's own value is still left out of a snapshot.
 SHORTEST_HIDDEN = 4
 HIDDEN = "[hidden]"
 
 
 def hide_held_fills(app: FastAPI, held: Callable[[], set[str]]) -> None:
-    """Hide every value `held` names (what any browser's pages may still hold) in every answer;
-    added last, so it wraps every other middleware's answer too."""
+    """Hide every value `held` names in every answer; added last, so it wraps every other
+    middleware's answer too."""
 
     @app.middleware("http")
     async def hidden(
@@ -50,8 +44,7 @@ def hide_held_fills(app: FastAPI, held: Callable[[], set[str]]) -> None:
 def redact(text: str, values: set[str]) -> str:
     """`text` with each of `values` replaced: as written, as JSON and a web address write it, and
     a number with its digits grouped by spaces or dashes."""
-    # Longest first, so a value inside another (a username in its password) hides it whole.
-    for value in sorted((each for each in values if len(each) >= SHORTEST_HIDDEN), key=len)[::-1]:
+    for value in _longest_first(each for each in values if len(each) >= SHORTEST_HIDDEN):
         forms = {
             value,
             json.dumps(value)[1:-1],
@@ -66,9 +59,12 @@ def redact(text: str, values: set[str]) -> str:
     return text
 
 
+def _longest_first(values: Iterable[str]) -> list[str]:
+    """Longest first, so a value inside another (a username in its password) hides it whole."""
+    return sorted(values, key=len, reverse=True)
+
+
 def _grouped(value: str) -> re.Pattern[str] | None:
-    """A number's digits, however a page groups them: by spaces (as JSON or a web address writes
-    them too) or dashes; None for a value that isn't a number of four digits or more."""
     digits = re.sub(r"[\s-]", "", value)
     if not re.fullmatch(r"\d{4,}", digits):
         return None

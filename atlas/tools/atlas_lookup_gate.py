@@ -1,20 +1,4 @@
-"""What Atlas's own lookup tools share (`atlas_search`, `atlas_lookups`): the gate every one passes
-before asking anything (Atlas's lookups switched on, and an accepted Sales quote of the task's
-still covering the step: `sales_quotes.covering`), asking Blitz one call at a time inside that
-quote (`asked`), charging it (`charged`), and reading a search a page at a time until it has found
-enough, the quote's line is used or a call is refused. Each call first claims its room on the
-quote's line, so the task's Subagents asking at once together never pass it; once the line has no
-room, nothing more is asked and the model is told to propose a new quote for the rest. A refused
-call is never charged. One whose answer was lost (timed out, cut off, failing on Blitz's side) is
-recorded uncharged, which Esoteria absorbs, and asked once more; a second loss stops it. After the
-rep's Stop nothing more is asked. A page past the quote's maximum is neither charged nor kept.
-
-Esoteria's one Blitz key serves every Profile, so each call keeps to this Profile's Blitz share
-(`approvals.blitz_share`): it waits its turn within the share's requests a second, every run's in
-the process counted together (`Blitz.sent`), and claims no more than the share's records left this
-month, stopping once they're used. Blitz busy (its 429) is waited on as long as it asks, the rep
-told on the step, and asked again, charging nothing; its record allowance used up (its 402)
-pauses Atlas's lookups for an hour, every quote's, and nothing more is asked or charged."""
+"""What Atlas's own lookup tools share (`atlas_search`, `atlas_lookups`)."""
 
 import asyncio
 import math
@@ -29,7 +13,6 @@ from atlas.approvals.sales_quotes import Asking, Covering, covering
 from atlas.integrations.blitz import PROVIDER, Blitz, BlitzError, lookups_configured, rate_limit
 from atlas.integrations.blitz_search import PAGE, Page
 from atlas.integrations.errors import BUSY
-from atlas.integrations.providers import Providers
 from atlas.store.atlas_balance import NotCovered
 from atlas.tools.registry import ToolContext
 
@@ -44,9 +27,7 @@ PAST_THE_QUOTE = (
     " for the rest."
 )
 STOPPED = "The user pressed Stop, so nothing more was looked up."
-# Blitz as the rep hears of it, on a step that waits on it.
 _PARTNER = "Atlas's data partner"
-# How many times Atlas waits on Blitz busy before giving up, and the longest it waits each time.
 _BUSY_TRIES = 3
 _LONGEST_WAIT = 120.0
 
@@ -78,20 +59,18 @@ def gate(
 async def asked[T](
     context: ToolContext, quote: Covering, most: int, ask: Callable[[int], Awaitable[T]]
 ) -> tuple[Asking, T] | str:
-    """Blitz's answer to `ask(how many)`, for up to `most` of the room `quote`'s line has left,
-    with the claim to charge it to (`charged`); why nothing was asked or charged, for the model:
-    PAST_THE_QUOTE when the line has no room, STOPPED after the rep's Stop, the Profile's Blitz
-    share used up, or Blitz's refusal. An answer that was lost is recorded uncharged and asked
-    for once more; Blitz busy (its 429) is waited on as long as it asks, up to `_BUSY_TRIES`
-    times, and asked again."""
+    """Blitz's answer to `ask(how many)`, for up to `most` of the room `quote`'s line has left, with
+    the claim to charge it to (`charged`); why nothing was asked or charged, for the model:
+    PAST_THE_QUOTE when the line has no room, STOPPED after the user's Stop, the Profile's Blitz
+    share used up, or Blitz's refusal. An answer that was lost is recorded uncharged and asked for
+    once more; Blitz busy (its 429) is waited on as long as it asks, up to `_BUSY_TRIES` times, and
+    asked again."""
     lost = busy = 0
     while True:
         answer = await _once(context, quote, most, ask)
         if not isinstance(answer, BlitzError):
             return answer
         if answer.unknown and not lost:
-            # It may have counted on Blitz's side, so it is never charged; asking again is a
-            # read that changes nothing but Esoteria's cost.
             lost += 1
             continue
         if answer.wait is None:
@@ -155,10 +134,8 @@ async def _once[T](
 
 
 async def free_asked[T](context: ToolContext, ask: Callable[[], Awaitable[T]]) -> T | str:
-    """A free utility shares the Profile's request rate and Stop fence, but needs no quote.
-
-    Refusals are returned without changing the data allowance or charging the balance.
-    """
+    """A free utility shares the Profile's request rate and Stop fence, but needs no quote. Refusals
+    are returned without changing the data allowance or charging the balance."""
     share, lookups = config.blitz_share(), context.blitz
     if share is None or not isinstance(lookups, Blitz) or not lookups_configured():
         return UNAVAILABLE
@@ -173,9 +150,6 @@ async def free_asked[T](context: ToolContext, ask: Callable[[], Awaitable[T]]) -
 
 
 async def _turn(context: ToolContext, lookups: Blitz, share: config.BlitzShare) -> bool:
-    """Wait until the Profile's Blitz share of the rate lets one more request go, counting every
-    run's in this process (`Blitz.sent`), and count it as sent; False when the rep pressed Stop
-    meanwhile."""
     limit = rate_limit(share)
     while True:
         if context.stopped is not None and context.stopped.is_set():
@@ -190,18 +164,14 @@ async def _turn(context: ToolContext, lookups: Blitz, share: config.BlitzShare) 
 
 
 async def _backed_off(context: ToolContext, seconds: float) -> bool:
-    """Wait `seconds` as busy Blitz asked, the rep told on the step while it lasts; False when
-    they pressed Stop meanwhile."""
     told = context.waiting(_PARTNER, BUSY, seconds) if context.waiting else nullcontext()
     with told:
         return await _waited(context, seconds)
 
 
 async def _waited(context: ToolContext, seconds: float) -> bool:
-    """Wait `seconds` (through `Providers.wait`, which tests record), or until the rep presses
-    Stop; whether it waited them all."""
     providers = context.providers
-    wait = providers.wait if isinstance(providers, Providers) else asyncio.sleep
+    wait = providers.wait if providers is not None else asyncio.sleep
     stopped = context.stopped
     if stopped is None:
         await wait(seconds)

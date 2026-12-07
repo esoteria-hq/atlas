@@ -1,14 +1,11 @@
 """`Shell` with a Mac's `machineId`: one read-only command on the user's Mac, run at the moment
 Atlas asks (`atlas.devices`) inside a sealed box the Mac sets up, which lets it read but never
-change the Mac (docs/adr/2026-10-23-atlas-runs-read-only-commands-on-the-mac-inside-a-box.md). The
-box, not this tool, is what keeps it read-only. It asks first all the same, an "Allow this
-on your computer?" card, raised once a Mac has commands switched on (else it says why it can't
-run), which expires after 10 minutes in a chat (`api/chat_approvals.py`)."""
+change the Mac (docs/adr/2026-10-23-atlas-runs-read-only-commands-on-the-mac-inside-a-box.md)."""
 
 import json
 import math
 
-from atlas.devices.devices import Devices
+from atlas.sealed_commands import MOST_SECONDS
 from atlas.tools.arguments import text
 from atlas.tools.on_the_mac import ask_mac, on_mac
 from atlas.tools.registry import JsonObject, ToolContext, tool_error
@@ -16,13 +13,8 @@ from atlas.tools.saved import kept
 from atlas.tools.untrusted import FROM_OTHERS
 
 CONNECTOR = "mac_commands"
-# The most the Mac lets a command run (`atlas/api/contracts/mac_commands.py`).
-MOST_SECONDS = 120
-# How much of what a command printed goes to the model; more is saved whole (the Shell's size).
 _OUTPUT_CHARS = 12_000
-# The Mac has this long beyond the command's own time limit to set up the box and answer.
 _ANSWER_S = 15
-# Only a Mac has the read-only box; Windows runs commands through RunComputerCommand alone.
 _ONLY_A_MAC = (
     "Shell’s sealed command box runs only on a Mac, and none with Commands on is on the line. On"
     " Windows,"
@@ -30,7 +22,6 @@ _ONLY_A_MAC = (
 )
 _NOT_A_MAC = "Shell's machineId runs a command only on a Mac, and {name} isn't one."
 
-# What a command on the Mac can and can't do, for Shell's description.
 ON_THE_MAC = (
     "On the user's Mac a command runs with zsh to read what no other tool reaches: another"
     " app's own data, settings, logs, folders Spotlight skips. It runs in a sealed box: it can"
@@ -67,20 +58,18 @@ async def run_on_mac(command: str, block_ms: int, args: JsonObject, context: Too
     devices = context.devices
     device_id = text(args, "machineId")
     named = context.reviewed_device_id or device_id
-    called = devices.called(named, CONNECTOR) if isinstance(devices, Devices) and named else None
+    called = devices.called(named, CONNECTOR) if devices is not None and named else None
     if called is not None and called.platform != "macos":
         if called.platform == "windows":
             return tool_error(_ONLY_A_MAC)
         return tool_error(_NOT_A_MAC.format(name=called.name))
-    if isinstance(devices, Devices) and devices.switched_on(CONNECTOR):
+    if devices is not None and devices.switched_on(CONNECTOR):
         macs = [d.device_id for d in devices.switched_on(CONNECTOR) if d.platform == "macos"]
         if not macs or (named is not None and named not in macs):
             return tool_error(_ONLY_A_MAC)
-        # The Mac used last, named in its card so Allow once runs it there.
         device_id = named or macs[0]
         args = {**args, "machineId": device_id}
         if context.reviewed_card_id is None and context.prepare_review is not None:
-            # "Allow this on your computer?": the user's Allow runs it.
             return await context.prepare_review("Shell", args, context)
     answered = await ask_mac(
         context,

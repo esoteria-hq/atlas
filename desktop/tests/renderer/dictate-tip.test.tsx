@@ -1,5 +1,4 @@
-// The composer's Dictate tip names the key that dictates on this computer: fn on a Mac, Right Ctrl
-// on Windows, and on Linux, which has no helper, the backup chord main holds there, tapped
+// The Dictate tip names this computer's dictate key
 // (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md).
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -9,7 +8,6 @@ import { FakeEngine } from "./fake-engine";
 import { FakeKeys } from "./fake-keys";
 import { openMainWindow } from "./open-main-window";
 
-/** A chat's composer on `platform` with the keys' `health`, the user in its field. */
 async function composerOn(platform: string, health: KeysHealth): Promise<HTMLElement> {
   const keys = new FakeKeys();
   keys.health = health;

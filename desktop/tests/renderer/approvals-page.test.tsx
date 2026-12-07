@@ -1,17 +1,15 @@
-// The Approvals page (old Atlas views/atlas/ApprovalsScreen.tsx, ApprovalsList.tsx): every card
-// waiting for the rep's yes, whichever session proposed it (credits to spend and campaigns to
-// launch, which the rep's request never does by itself, and older cards), each card open with
-// its yes and Discard or Deny and what was decided under Decided; the rail counts what waits, and the
-// list follows the engine live.
+// The Approvals page: every card waiting for the user's yes, its keys, what was decided, and the
+// rail's count.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setPressUndoMs, undoHeard } from "../../src/renderer/store/voice";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import type { MainWindowPage } from "../../src/preload/bridge";
 import { FakeEngine } from "./fake-engine";
 import { atlasWork } from "./fake-atlas-work";
 import { moreItems, openCard, openMainWindow, pickMore, railTo, rowOf } from "./open-main-window";
+import { wait } from "./open-session";
 import {
   NOW,
   INVITE,
@@ -36,11 +34,8 @@ describe("the Approvals page", () => {
     ]);
     for (const name of [/^(Send|Book)$/, "Discard"])
       expect(within(invite).getByRole("button", { name })).toBeEnabled();
-    // No card has an Edit key: a click on its words opens its editor.
     expect(within(invite).queryByRole("button", { name: "Edit" })).toBeNull();
-    // The line opens its card in place of the one that was open.
     const email = await openCard(user, "Email to sam@globex.com: Pricing for Q4");
-    // An email is edited in place.
     for (const name of [/^(Send|Book)$/, "Discard"])
       expect(within(email).getByRole("button", { name })).toBeEnabled();
     expect(screen.queryByRole("region", { name: INVITE.summary })).toBeNull();
@@ -89,7 +84,6 @@ describe("the Approvals page", () => {
     expect(shown.getByRole("list", { name: "Before you say yes" })).toHaveTextContent(
       "This can't be undone.",
     );
-    // Four keys: Always allow goes behind More (FIX-SPEC-R5 R4), and still saves the rule.
     for (const name of ["More", "Not now", "Deny", "Allow once"])
       expect(shown.getByRole("button", { name })).toBeEnabled();
     expect(shown.queryByRole("button", { name: "Always allow" })).toBeNull();
@@ -119,7 +113,6 @@ describe("the Approvals page", () => {
 
     const card = await screen.findByRole("region", { name: "Run a command on your computer" });
     const shown = within(card);
-    // Five keys: Never, then Always allow, go behind More until three are left.
     for (const name of ["More", "Not now", "Deny", "Allow once"])
       expect(shown.getByRole("button", { name })).toBeEnabled();
     await user.click(shown.getByRole("button", { name: "More" }));
@@ -227,8 +220,6 @@ describe("the Approvals page", () => {
     await waitFor(() => expect(screen.queryByRole("region", { name: email })).toBeNull());
     act(() => engine.settleCard("card-email", "sent"));
 
-    // The waiting card becomes an action receipt line, its pill saying it went, alongside the
-    // remaining pending decisions.
     await waitFor(() =>
       expect(
         within(screen.getByRole("region", { name: "Action updates" })).getByRole("status"),
@@ -271,11 +262,9 @@ describe("the Approvals page", () => {
 
     await act(async () => engine.settleCard("card-email", "dismissed"));
 
-    // One line and the door (R29): no second sentence.
     expect(await screen.findByText("Nothing is stopping Atlas.")).toBeInTheDocument();
     expect(screen.queryByText(/Atlas will bring the next thing here/)).toBeNull();
     expect(screen.getByRole("button", { name: "“What did you do today?”" })).toBeInTheDocument();
-    // Work a rule or Auto Review let go never waited here; the footer points to its record.
     expect(screen.getByRole("button", { name: /See all in What Atlas did/ })).toBeInTheDocument();
   });
 
@@ -301,7 +290,6 @@ describe("the Approvals page", () => {
   it("shows on Home the first few cards holding Atlas's work up, and opens Needs you from All N in Needs you", async () => {
     const engine = new FakeEngine();
     for (let i = 0; i < 6; i++) {
-      // A card that failed with nothing gone is stuck: it holds Atlas's work up, so Home shows it.
       const card = {
         ...structuredClone(EMAIL),
         id: `card-${i}`,
@@ -314,7 +302,6 @@ describe("the Approvals page", () => {
       engine.cards.set(card.id, card);
     }
     const { user } = await openMainWindow({ engine });
-    // Home shows one open and two as rows; the rest are on Needs you, the link says how many.
     const held = await screen.findByRole("region", { name: "Stopping Atlas" });
     expect(await within(held).findAllByRole("region", { name: /^Email to sam/ })).toHaveLength(1);
     expect(within(held).getAllByRole("button", { name: /(^|: )Email to sam/ })).toHaveLength(2);
@@ -323,7 +310,7 @@ describe("the Approvals page", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Needs you" })).toBeInTheDocument();
   });
 
-  it("the Dock's badge counts only what needs the user now: a yes from today doesn't, a stuck card does (C1)", async () => {
+  it("the Dock's badge counts only what needs the user now: a yes from today doesn't, a stuck card does", async () => {
     const badges: number[] = [];
     const engine = new FakeEngine();
     engine.cards.set(EMAIL.id, structuredClone(EMAIL));
@@ -351,10 +338,8 @@ describe("the Approvals page", () => {
     await act(async () => engine.settleCard(EMAIL.id, "failed", "Gmail said the address bounced."));
 
     const stuck = await screen.findByRole("region", { name: EMAIL.summary });
-    // It names its app and kind as it did while it waited; its reason says what went wrong.
     expect(stuck).toHaveTextContent(/^Email/);
     expect(stuck).toHaveTextContent("Gmail said the address bounced.");
-    // Gmail is not connected here, so connecting it is the main key and Try again waits behind More.
     expect(within(stuck).getByRole("button", { name: /^(Connect|Reconnect) / })).toBeVisible();
     expect(await moreItems(user, stuck)).toEqual(["Try again"]);
     expect(screen.getByText(/^Atlas is stopped on 1 thing\./)).toBeInTheDocument();
@@ -380,7 +365,6 @@ describe("the Approvals page", () => {
   it("the open card's keys stay put under the pointer: the first Discard discards it", async () => {
     const { engine, user } = await openApprovals();
     const email = await openCard(user, EMAIL.summary);
-    // Lighting a card adds nothing above its keys: the words it takes sit on the keys' own line.
     const dismiss = within(email).getByRole("button", { name: "Discard" });
 
     await user.hover(dismiss);
@@ -419,7 +403,6 @@ describe("the Approvals page", () => {
   it("edited in place goes at once with the edits", async () => {
     const { engine, user } = await openApprovals();
     const email = await openCard(user, EMAIL.summary);
-    // The opened line hands its focus to the card a frame later; click in once it has.
     await waitFor(() => expect(email.contains(document.activeElement)).toBe(true));
     await user.click(within(email).getByRole("textbox", { name: "Body" }));
     const body = within(email).getByRole("textbox", { name: "Body" });
@@ -441,16 +424,52 @@ describe("the Approvals page", () => {
   });
 });
 
+describe("Needs you with its approval list answering after the work list", () => {
+  it("says nothing and draws no row until both lists are read, then draws both", async () => {
+    const engine = new FakeEngine();
+    atlasWork(
+      engine,
+      "paused-work",
+      {
+        title: "Main still red",
+        needs_you: true,
+        stuck_reason: "Atlas couldn't read why main is failing.",
+        stuck_fix: "try_again",
+      },
+      { status: "waiting", wait_reason: "try-again" },
+    );
+    engine.cards.set(EMAIL.id, structuredClone(EMAIL));
+    const list = engine.handlers["approval.list"];
+    const late: (() => void)[] = [];
+    engine.handlers["approval.list"] = (params, exchange) =>
+      list(params, { ...exchange, answer: (answer) => late.push(() => exchange.answer(answer)) });
+    const { user } = await openMainWindow({ engine });
+    await railTo(user, /^Needs you/);
+    const page = await screen.findByRole("main");
+    await waitFor(() => expect(late.length).toBeGreaterThan(0));
+    await waitFor(() => expect(engine.calls).toContain("execution.list"));
+    const cards = screen.getByRole("region", { name: "What needs you" });
+
+    expect(within(cards).queryByText("Main still red")).toBeNull();
+    expect(page).not.toHaveTextContent(/Atlas is stopped|waits? for you/);
+
+    await act(async () => {
+      for (const answer of late.splice(0)) answer();
+    });
+
+    expect(await within(cards).findByText("Main still red")).toBeInTheDocument();
+    expect(within(cards).getByRole("button", { name: rowOf(EMAIL.summary) })).toBeVisible();
+    expect(page).toHaveTextContent(/Atlas is stopped on 1 thing/);
+  });
+});
+
 describe("an email's yes", () => {
   it("says Send, never who it reaches, however the people change", async () => {
-    // The editor said "Send to Sam" while it sent to the people the user had just typed; now the
-    // title names who it reaches and the key says Send.
     const { user, engine } = await openApprovals([{ ...EMAIL, yes_key: "Send to Sam" }]);
     const email = await screen.findByRole("region", { name: EMAIL.summary });
     expect(within(email).getByRole("button", { name: "Send" })).toBeEnabled();
     expect(within(email).queryByRole("button", { name: /Send to/ })).toBeNull();
 
-    // A draft with no Cc keeps its Cc behind Add Cc.
     expect(within(email).queryByRole("combobox", { name: "Cc" })).toBeNull();
     await user.click(within(email).getByRole("button", { name: "Add Cc" }));
     const cc = within(email).getByRole("combobox", { name: "Cc" });
@@ -476,9 +495,9 @@ describe("an email's yes", () => {
 });
 
 describe("a card with the user's edits in it", () => {
+  afterEach(() => void vi.useRealTimers());
+
   it("is held as the user's while it has their edits, and let go once they take them back", async () => {
-    // What they type lives only here until they press its key: the engine must know the card
-    // is theirs, or a newer reply Atlas drafts on the thread replaces it and the words are lost.
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { engine } = await openApprovals();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -495,7 +514,6 @@ describe("a card with the user's edits in it", () => {
     );
     const editor = engine.editing[0]?.editor;
 
-    // Still open after its hold would lapse: the app said again in time.
     await act(async () => {
       await vi.advanceTimersByTimeAsync(engine.editingHoldSeconds * 1000);
     });
@@ -516,6 +534,39 @@ describe("a card with the user's edits in it", () => {
     });
     expect(engine.editing).toHaveLength(said);
     vi.useRealTimers();
+  });
+
+  it("renews its hold more than once before the hold the engine answered could lapse", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { engine } = await openApprovals();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const email = await openCard(user, EMAIL.summary);
+    await user.type(within(email).getByRole("textbox", { name: "Body" }), "!");
+    await waitFor(() => expect(engine.editing).toHaveLength(1));
+
+    await wait(engine.editingHoldSeconds * 1000 - 1_000);
+
+    expect(engine.editing.filter((said) => said.editing).length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("an email's words being written", () => {
+  it("stay as written until a key pressed meanwhile has taken its click, then show as they'll arrive", async () => {
+    const { user } = await openApprovals();
+    const email = await openCard(user, EMAIL.summary);
+    await user.click(within(email).getByRole("textbox", { name: "Body" }));
+    const writing = () => email.querySelector("textarea[aria-label='Body']") !== null;
+    expect(writing()).toBe(true);
+    const key = within(email).getByRole("button", { name: "Add Cc" });
+    let writingAtClick: boolean | null = null;
+    key.addEventListener("click", () => {
+      writingAtClick = writing();
+    });
+
+    await user.click(key);
+
+    expect(writingAtClick).toBe(true);
+    await waitFor(() => expect(writing()).toBe(false));
   });
 });
 
@@ -640,13 +691,12 @@ describe("deciding by voice on Approvals", () => {
       name: TO_THE_LIST.summary,
     });
     expect(lit.closest(".dotlight")).not.toBeNull();
-    // The others are a line each, the newest among them.
     expect(screen.getByRole("button", { name: rowOf(INVITE.summary) })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: INVITE.summary })).toBeNull();
   });
 });
 
-describe("Show me the next one, from what is open (ESO-101)", () => {
+describe("Show me the next one, from what is open", () => {
   it("with a question open, the first press opens the newest draft, never the one after it", async () => {
     const engine = new FakeEngine();
     for (const each of [INVITE, EMAIL]) engine.cards.set(each.id, structuredClone(each));
@@ -679,7 +729,7 @@ describe("Show me the next one, from what is open (ESO-101)", () => {
   });
 });
 
-describe("the keyboard on Needs you (ESO-101, Apple HIG)", () => {
+describe("the keyboard on Needs you (Apple HIG)", () => {
   it("a line opened from the keyboard hands focus to its card", async () => {
     const { user } = await openApprovals();
     await screen.findByRole("region", { name: INVITE.summary });
@@ -689,5 +739,25 @@ describe("the keyboard on Needs you (ESO-101, Apple HIG)", () => {
 
     const email = await screen.findByRole("region", { name: EMAIL.summary });
     await waitFor(() => expect(email.contains(document.activeElement)).toBe(true));
+  });
+});
+
+describe("the day a card was drafted", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("moves a card drafted today to Whenever once midnight passes, the page left open", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 9, 14, 23, 59, 30));
+    const drafted = new Date(2026, 9, 14, 23, 40).getTime() / 1000;
+    await openApprovals([{ ...EMAIL, proposed_at: drafted }]);
+    const group = (label: string) => screen.queryByRole("region", { name: label });
+    expect(within(group("Today") as HTMLElement).getByText(EMAIL.summary)).toBeInTheDocument();
+
+    await wait(60_000);
+
+    expect(group("Today")).toBeNull();
+    expect(within(group("Whenever") as HTMLElement).getByText(EMAIL.summary)).toBeInTheDocument();
   });
 });

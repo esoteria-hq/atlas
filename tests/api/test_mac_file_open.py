@@ -1,6 +1,5 @@
-"""Atlas opens a file on the rep's Mac in its own app, or shows it in Finder, when the rep asks:
-OpenMacFile asks that Mac over the device line, in chat only
-(.scratch/mac-files/issues/03-mac-file-cards-open-and-show-in-finder.md)."""
+"""Atlas opens a file on the user's Mac in its own app, or shows it in Finder, when the user
+asks: OpenMacFile asks that Mac over the device line, in chat only."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -71,15 +70,12 @@ def test_the_chat_is_told_to_attach_a_mac_file_by_its_path_for_its_card(
     start_run(fake_openai, rpc, "SearchComputerFiles", {"words": "Acme"})
     rpc.events_until_complete()
 
-    # v2 says it in SendToUser's description, where the attaching is done.
     [send] = [tool for tool in fake_openai.requests[0]["tools"] if tool["name"] == "SendToUser"]
     assert "a file on the user's computer by the path a tool there returned" in send["description"]
-    # The live run's model wrote a job's `~/…` out as `/Users/rowan/…` or a file:// URL.
     assert "goes exactly as given, ~/… included" in send["description"]
     assert "MEDIA" not in prompt_sent(fake_openai.requests[0])
 
 
-# Its step's words come on the step events a run without SendToUser streams.
 @pytest.mark.usefixtures("streaming_chat")
 def test_opening_asks_the_mac_used_last_alone_never_the_next_when_it_goes_quiet(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI

@@ -112,7 +112,6 @@ def ask_to_connect(args: JsonObject, context: ToolContext) -> str:
         if isinstance(by_address, str):
             return by_address
         connector, server_url, name = by_address
-    # A custom MCP server's card waits for that address, whatever custom servers there are.
     if (
         not server_url
         and (refused := stuck_cards.connector_refusal(context.database, connector, in_chat=True))
@@ -132,8 +131,6 @@ def ask_to_connect(args: JsonObject, context: ToolContext) -> str:
     assert isinstance(connector, str)
     name = name or connections.PROVIDER_NAMES.get(connector, connector)
     if not connectable_apps.offered(context, connector):
-        # A finding, not a failed step (live 2026-10-20 the chat read "Failed: Asking you to
-        # connect an app."): a Connect card would open a page that doesn't offer it.
         return json.dumps(
             {
                 "connect_card": None,
@@ -182,16 +179,12 @@ def ask_to_connect(args: JsonObject, context: ToolContext) -> str:
         {
             "card": now_a_card(f"Connecting {name}", card.id),
             "connect_card": card.id,
-            # Said to the rep as the step's words too; the description says to stop.
             "message": f"Asked the user to connect {name}; the user's answer carries this work on.",
         }
     )
 
 
 def _by_address(context: ToolContext, args: JsonObject) -> tuple[str, str, str] | str:
-    """The connector, server address and name a card asked for by `server_url` waits for (catalog
-    first: `connect_by_address`); or the tool's answer when there is
-    no card to make: a refusal, the catalog's entry switched off here, or one already connected."""
     typed = args.get("server_url")
     if args.get("connector") is not None:
         return tool_error("Pass connector or server_url, not both.")
@@ -223,7 +216,6 @@ def _cleaned(value: object) -> str:
 def _already_reached(
     context: ToolContext, connector: str, account: str, workspace: str
 ) -> str | None:
-    """Why no card is needed: a connection of `connector` already reaches the target."""
     for each in connections.list_connections(context.database):
         if each.provider == connector and connect_cards.reaches(
             each, account=account, workspace=workspace
@@ -237,8 +229,6 @@ def _already_reached(
 
 
 def _connectable_here(context: ToolContext) -> str:
-    """The apps the user could connect from a Connect card now, by provider id, for the model:
-    the sentence names the tool, so the user's step never shows it (`shown_summary`)."""
     ids = [
         each
         for each in connections.PROVIDER_NAMES
@@ -251,8 +241,6 @@ def _connectable_here(context: ToolContext) -> str:
 
 
 def _ends_run(call: FinishedCall) -> bool:
-    """A call that made a Connect card ends the run; a search carries it on, and so does an app
-    that can't be connected here, which Atlas tells the user about itself."""
     return (
         call.ok
         and not connect_search.is_search(call.args)
@@ -269,6 +257,5 @@ register(
     step=Step(
         ("ask", "you to connect an app"), about=step_words.searched("the apps you can connect")
     ),
-    # A Connect card: connecting, or Not now, is the user's answer.
     waits_on="answer",
 )

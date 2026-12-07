@@ -1,6 +1,4 @@
-// The capsule lab's build (FIX-SPEC-PILL P0): the lab page and the real capsule, as the app's
-// renderer builds them (React's compiler, the @renderer alias, the renderer's public files such as
-// the mic's worklet), into .verify/capsule-lab/ (git-ignored), opened from a file.
+// The capsule lab's build.
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { rendererReact } from "../../renderer-react";

@@ -1,22 +1,4 @@
-// Home's Today, once "Today's output" (.scratch/home-today-output/spec.md; first under
-// the ask box): everything Atlas finished for the user today, since midnight on this computer's
-// clock, that needs nothing from them, in one list, newest first; older ones are on What Atlas
-// did and Documents. Nothing a chat made is here: chat is the reactive part, and its documents and
-// the Results its requests let go stay in the chat, on Documents and on What Atlas did (the user,
-// 2026-11-06); Home is Atlas's own work's and the user's routines'. Wrote: a document Atlas made
-// today, read or unread, the unread ones in full ink, opening in Documents (the unread morning brief is the list's first
-// row, raised, opening in Documents like the rest); one whose run is a Finding is that Finding
-// instead. Found: a Finding, opening in place, the row growing into its body (no second card). Did: a Result, work that went with no card
-// the user hasn't seen (`trail.list`'s `unseen_results`), saying what let it go and opening in
-// place (`HomeResult`), where it stays while read though opening marked it seen; the Results drawn
-// are told to the engine (`trail.shown`), which starts their money research, and their tags change
-// when it finishes (`financial.changed` reads the Trail again, `useFinancial`). One thing is open
-// at a time. Found and Did carry their Grow or Save figure, never an Answer tag (N2). A row's
-// mark says its kind, so no kind word; its time shows under the pointer or the keyboard only.
-// Six show (three while Home shows a holding-up card under this list, one under the unread brief), then how many more
-// today. A returning user with nothing today (D-3) sees "Since you were last here" in its place:
-// the Results they have not seen from earlier days, five at most, then All. Nothing to show: the
-// section isn't drawn.
+// Home's Today: everything Atlas finished for the user today that needs nothing from them.
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
 import { useEffect, useState } from "react";
@@ -33,10 +15,11 @@ import { useDiscoveryVisibility } from "../../api/first-discovery";
 import { aboutWords } from "../../components/card-frame";
 import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { ReadFailed, Skeleton } from "../../components/page";
-import { clockOf, daysFrom, shortWhenOf } from "../../lib/time";
+import { clockIn, daysFrom } from "../../lib/time";
+import { useRepZone, useTimeZone } from "../../api/settings";
+import { useNow } from "../../lib/use-now";
 import { bringOpenedIntoView } from "../shell/open-in-view";
 import { $comingBackTo } from "../shell/keep-place";
-import { useNow } from "../../lib/use-now";
 import { useShorterThan } from "../../lib/use-window-height";
 import { ResultCard } from "../cards/ResultCard";
 import { ReasonPlace } from "../cards/DismissReasons";
@@ -47,7 +30,6 @@ import { docIcon, headingOf, kindName, titleLook, topLine, unreadName } from "..
 import { CategoryTag, WorkCategoryTag } from "../approvals";
 import { byWords, iconOf, isNoCardResult } from "../trail";
 
-/** One line of the list: what Atlas wrote, found or did, and when (ms). */
 type OutputLine =
   | { kind: "wrote"; at: number; doc: DocSummary }
   | { kind: "found"; at: number; work: ExecutionCard }
@@ -62,47 +44,33 @@ const keyOf = (line: OutputLine) =>
 
 const NONE: readonly string[] = [];
 
-/** How Today's output stands, for the sentence under the greeting: "empty" once every read has
- * answered with nothing today, which Home says once, there (R29). */
+/** How Today's output stands; "empty" only once every read has answered with nothing today. */
 export const $homeOutput = atom<"reading" | "failed" | "empty" | "some">("reading");
-/** The most a returning user's first section shows before All. */
 const SINCE_LAST = 5;
 
 export function HomeOutput() {
   const navigator = useNavigator();
   const documents = useDocuments();
   const now = useNow(60_000);
-  const today = (at: number) => daysFrom(at, now) === 0;
+  const timeZone = useTimeZone();
+  const zone = timeZone.data?.name;
+  const today = (at: number) => daysFrom(at, now, zone) === 0;
   const cards = useExecutionCards();
   const unseen = useHomeResults();
-  // R104: today's Results seen or not, so the Today count is what Atlas produced today.
   const todays = useTodayRecords();
-  // Home's holding-up card follows this list: while there is one, the list folds sooner so the
-  // card stays on the first screen (three lines, or one under the open brief card); else six.
-  // R21: until the needs are read, Home draws the folded count (it would rather fold and open
-  // than draw six rows and then fold them away under a card), and tells the Trail nothing shown.
   const needs = useNeeds();
-  const holding = !needs.loaded || needCounts(needs.items).stops > 0;
+  const holding = !needs.bothListsRead || needCounts(needs.items).stops > 0;
   const low = useShorterThan(760);
-  // Under 640 px, one row (R85): the Stopping Atlas label and its cue reach the first screen.
   const lowest = useShorterThan(640);
-  // A status card only says how Atlas's own work went ("23 Open items closed in the move", live
-  // 2026-11-07): no Finding, so What Atlas did keeps it and Today's output never shows it.
-  // R116: a Finding Home showed today stays for the rest of the day, read or not, counted as a read
-  // document and a read Result are; the engine's read leaves it out once its working day ends.
-  // The Finding just dismissed keeps its row while it asks why, counted nowhere.
   const leaving = leavingFinding(useStore($whyDismissed));
   const findings = (
-    cards.data
-      ? foundToday(cards.data.cards, resultsOf(cards.data.cards), new Date(now), leaving)
+    cards.data && !timeZone.isPending
+      ? foundToday(cards.data.cards, resultsOf(cards.data.cards), zone, new Date(now), leaving)
       : []
   ).filter((work) => !work.status_card && today(work.scheduled_at * 1000));
   const asking = findings.some((work) => work.id === leaving?.id) ? 1 : 0;
   const [opened, setOpened] = useState<string | null>(null);
-  // A row closed, or Home left with it open, gives the light up, so the page rests (Rule A.5).
   useEffect(() => (opened ? () => dropRow(opened) : undefined), [opened]);
-  // The Result open now, as it was drawn: opening it marks it seen, so Home's next read (a refocus,
-  // another card settling) leaves it out, and it stays until the user closes it or leaves Home.
   const [reading, setReading] = useState<TrailRecord | null>(null);
   const noCard = (unseen.data ?? []).filter(
     (record) => isNoCardResult(record) && record.link?.to !== "session" && !!record.at,
@@ -118,7 +86,6 @@ export function HomeOutput() {
     ...(todays.data ?? []).filter(
       (record) =>
         !unseenIds.has(record.id) &&
-        // Seen or not: went with no card (isNoCardResult asks for unseen too).
         !!record.wentWithoutCard &&
         record.link?.to !== "session" &&
         isToday(record),
@@ -145,8 +112,6 @@ export function HomeOutput() {
       record,
     })),
   ].sort((a, b) => b.at - a.at);
-  // A returning user (D-3, FIX-SPEC-R5 R32): with nothing today, what Atlas did that they have not
-  // seen since they were last here leads instead, newest first, five at most, then All.
   const earlier: OutputLine[] =
     lines.length === 0 && !brief
       ? keepReading(noCard.filter((record) => !isToday(record)))
@@ -158,20 +123,13 @@ export function HomeOutput() {
           .sort((a, b) => b.at - a.at)
       : [];
   const returning = earlier.length > 0;
-  // Under 760 px of window, two (R10), so the stopping row stays on the first screen; under 640,
-  // one in all (R85): the unread brief if there is one, else the newest.
   const shown = holding ? (lowest ? (brief ? 0 : 1) : brief ? 1 : low ? 2 : 3) : 6;
-  // Coming back to a row behind the fold (a document opened from it, then Escape): the fold opens
-  // again, so the row is there to take focus back (Rule C.6).
   const backTo = useStore($comingBackTo);
   if (!all && !returning && backTo && lines.slice(shown).some((line) => keyOf(line) === backTo))
     setAll(true);
   const rows = returning ? earlier.slice(0, SINCE_LAST) : all ? lines : lines.slice(0, shown);
-  // Until every list has answered afresh (not from the copy kept on this computer, which a reload
-  // draws first), a Result can look like one of the rows shown that a newer document or Finding
-  // then folds away; only the rows drawn once all are in are told.
   const settled =
-    needs.loaded &&
+    needs.bothListsRead &&
     [documents, cards, unseen, todays].every((read) => !read.isPending && !read.isFetching);
   useResultsShown(
     settled ? rows.flatMap((line) => (line.kind === "did" ? [line.record.id] : [])) : NONE,
@@ -185,8 +143,6 @@ export function HomeOutput() {
   useEffect(() => {
     $homeOutput.set(stands);
   }, [stands]);
-  // R29: three rows at their height while nothing has answered; one line where the list would be
-  // when a read failed; nothing here when it is empty (the sentence under the greeting says so).
   if (loading)
     return (
       <HomeSection label="Today">
@@ -205,14 +161,10 @@ export function HomeOutput() {
     );
   if (count === 0) return null;
   const open = (doc: DocSummary) => navigator.go("documents", { id: doc.id });
-  // Opening a row takes the light as a card picked by a click does (R46); closing gives it up.
   const toggle = (key: string) => () => {
     if (opened !== key) {
       pickRow(key);
-      if (key.startsWith("found:")) readFinding(key.slice("found:".length));
-      // R20: a row opened low on the page comes into view whole; one that already fits leaves
-      // the page where it is.
-      // R96: after its last layout, with 12 px clear under its keys.
+      if (key.startsWith("found:")) readFinding(key.slice("found:".length), zone);
       bringOpenedIntoView(() =>
         document.querySelector<HTMLElement>(`main [data-card="${CSS.escape(key)}"]`),
       );
@@ -222,10 +174,8 @@ export function HomeOutput() {
   return (
     <HomeSection
       label={returning ? "Since you were last here" : "Today"}
-      // Over nothing but a dismissed Finding's reasons row, no number: the row is no card.
       count={count - asking || undefined}
       links={[
-        // R45: Documents keeps a door on Home whenever there is a document to open.
         ...((documents.data?.documents.length ?? 0) > 0
           ? [{ label: "Documents", go: () => navigator.go("documents") }]
           : []),
@@ -282,32 +232,21 @@ export function HomeOutput() {
   );
 }
 
-/** A row's time, drawn only under the pointer or as the keyboard's place (REDESIGN-R5 15.16);
- * it stays in the row's accessible description. */
 function RowTime({ at }: { at: string }) {
   return <span className={ROW_TIME}>{at}</span>;
 }
 
-/** A document Atlas wrote today: it opens in Documents. Its heading, unread in full ink and read
- * quieter (`titleLook`), and its one line when it has one; its mark says it was written, so no
- * kind word (REDESIGN-R5 P4), and where it came from is in its description only. */
 function Wrote({ doc, onOpen }: { doc: DocSummary; onOpen: () => void }) {
   const read = doc.readAt !== null;
+  const at = clockIn(new Date(doc.at), useRepZone());
   return (
     <HomeRow
       icon={docIcon(doc)}
       title={<span className={read ? titleLook(read) : undefined}>{headingOf(doc)}</span>}
       line={doc.line || undefined}
-      end={<RowTime at={clockOf(new Date(doc.at))} />}
-      // Its printed heading, word for word, then its state (R120, R136): `, unread` while unread; a
-      // read one says nothing more. What it is goes in the description.
+      end={<RowTime at={at} />}
       label={unreadName(headingOf(doc), !read)}
-      description={[
-        "Wrote",
-        doc.line ? kindName(doc) : null,
-        doc.line || topLine(doc),
-        clockOf(new Date(doc.at)),
-      ]
+      description={["Wrote", doc.line ? kindName(doc) : null, doc.line || topLine(doc), at]
         .filter(Boolean)
         .join(", ")}
       onOpen={onOpen}
@@ -316,8 +255,6 @@ function Wrote({ doc, onOpen }: { doc: DocSummary; onOpen: () => void }) {
   );
 }
 
-/** The card a Result's row puts on screen (Seen): the approval card Atlas carried out, whose record
- * is `card:<its id>`; none for a Result of no card. */
 function resultSeen(record: TrailRecord): readonly SeenCard[] {
   const id = record.id.startsWith(CARD_RECORD) ? record.id.slice(CARD_RECORD.length) : "";
   return id ? [{ card_id: id, card: "approval" }] : [];
@@ -325,8 +262,6 @@ function resultSeen(record: TrailRecord): readonly SeenCard[] {
 
 const CARD_RECORD = "card:";
 
-/** A Result: what Atlas did with no card, by what let it go, with the done mark and its tag (an
- * Answer while it carries no money); opened, it shows in place (`HomeResult`). */
 function Did({
   rowKey,
   record,
@@ -339,21 +274,19 @@ function Did({
   onToggle: () => void;
 }) {
   const lit = useStore($target) === rowKey;
+  const zone = useRepZone();
+  const at = record.at ? clockIn(new Date(record.at), zone) : null;
   return (
     <HomeRow
       icon={iconOf(record)}
       done={record.out ? "out" : true}
-      // R104: a Result the user has seen stays, told by its weight.
       title={
         record.unseen ? record.text : <span className="font-normal text-ink-2">{record.text}</span>
       }
-      // What let it go is a sentence of its own, not where it came from: it stays.
-      // R174: the user's rule quoted here is their content, marked as the open box's was.
       line={ownWordsMarked(byWords(record.by)) || undefined}
       end={
-        // The time before the money, so every row's figure ends on the row's right edge (R26).
         <>
-          {record.at && <RowTime at={clockOf(new Date(record.at))} />}
+          {at && <RowTime at={at} />}
           <CategoryTag
             figureOnly={!open}
             financial={record.financial}
@@ -363,9 +296,7 @@ function Did({
       }
       label={newName(record.text, !!record.unseen)}
       expanded={open}
-      description={["Did", byWords(record.by), record.at ? clockOf(new Date(record.at)) : null]
-        .filter(Boolean)
-        .join(", ")}
+      description={["Did", byWords(record.by), at].filter(Boolean).join(", ")}
       onOpen={onToggle}
       listKey={rowKey}
       card={rowKey}
@@ -383,10 +314,8 @@ function Did({
   );
 }
 
-/** The unread morning brief: the list's first row, raised, its headline and its first line
- * (REDESIGN-R5 01, not a card). Opening it reads it in Documents, which marks it read. */
 function BriefRow({ brief, onRead }: { brief: DocSummary; onRead: () => void }) {
-  const at = clockOf(new Date(brief.at));
+  const at = clockIn(new Date(brief.at), useRepZone());
   return (
     <HomeRow
       icon={docIcon(brief)}
@@ -402,8 +331,6 @@ function BriefRow({ brief, onRead }: { brief: DocSummary; onRead: () => void }) 
   );
 }
 
-/** A Finding, a line (where it came from, and its Grow, Save or Answer at the end); opened, its body
- * shows in place under the row's title, with its keys. A first look's finding counts as seen once its line is on screen. */
 function Finding({
   rowKey,
   work,
@@ -417,8 +344,9 @@ function Finding({
 }) {
   const seen = useDiscoveryVisibility<HTMLSpanElement>(work.id);
   const lit = useStore($target) === rowKey;
-  // R116: one the user opened today stays, told by its weight, as a read Result is (R104).
-  const read = findingRead(work.id) && !open;
+  const zone = useRepZone();
+  const read = findingRead(work.id, zone) && !open;
+  const at = clockIn(work.scheduled_at * 1000, zone);
   return (
     <HomeRow
       icon="eye"
@@ -429,15 +357,13 @@ function Finding({
       }
       end={
         <>
-          <RowTime at={shortWhenOf(work.scheduled_at * 1000)} />
+          <RowTime at={at} />
           <WorkCategoryTag work={work} figureOnly={!open} />
         </>
       }
       label={newName(work.title, !read)}
       expanded={open}
-      description={["Found", aboutWords(work), shortWhenOf(work.scheduled_at * 1000)]
-        .filter(Boolean)
-        .join(", ")}
+      description={["Found", aboutWords(work), at].filter(Boolean).join(", ")}
       onOpen={onToggle}
       listKey={rowKey}
       card={rowKey}

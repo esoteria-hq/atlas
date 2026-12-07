@@ -1,18 +1,5 @@
-// Connectors (ESO-429's design; old Atlas apps/desktop/src/renderer/views/atlas/
-// ConnectorsScreen.tsx, old Atlas ADR-447, ADR-2156): what Atlas can see. Its title, a line of how
-// many apps are connected and how many need the user, and "Add a custom connector" at the right.
-// Then, top to bottom: a banner for each app or custom connection that stopped working, with its
-// fix; Connected, each connected app and custom connection a card with Manage; Add an app, every
-// app to add under one search and a row of section keys; and the files the user can hand Atlas
-// directly. Every Connect opens a drawer that
-// says what Atlas will read, do when asked and never do before the user signs in or pastes a key;
-// a tool is never drawn connected until Atlas says it is. A link naming a tool opens its drawer:
-// Manage for one that is connected, its consent otherwise; one opened for another account
-// (`ADD_ACCOUNT`, a chat's Connect card naming the account the work needs) opens Manage already on
-// Add another account. A link naming a kind opens Add an app on that section. The tiles are the
-// engine's connectors and the user's connections to them, each app once, then those Atlas reaches
-// without a sign-in or key (the apps on this Mac, the Obsidian vault, public research), with their
-// own Manage panel (`LocalManage`).
+// Connectors: what Atlas can see, the apps it reads and the ones to add.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsScreen.tsx.
 import type { McpConnectionView, McpPresetView } from "../../../contract/generated";
 import { McpSetup } from "./McpSetup";
 import {
@@ -58,13 +45,8 @@ import { onTheWeb } from "../../lib/platform";
 import { DisconnectSheet, ManageSheet } from "./ManageSheet";
 import { OtherWaysIn } from "./OtherWaysIn";
 
-/** The tab a link opens a connector on to add another account of it: Manage on Add another account
- * (Change how it connects, for an app that takes a key). */
 export const ADD_ACCOUNT = "add-account";
 
-/** The drawer open: a connector's consent (Manage once it is connected, unless the consent's own
- * key left a step to show), its Manage, its Manage
- * already on Add another account (`ADD_ACCOUNT`), or the Disconnect confirm. */
 type Sheet = { id: string; mode: "connect" | "manage" | "disconnect" | "add" } | null;
 
 export function ConnectorsPage() {
@@ -79,18 +61,14 @@ export function ConnectorsPage() {
   const presets = catalog.data?.presets ?? [];
   const [preset, setPreset] = useState<McpPresetView | null>(null);
   const adding = nav.tab === ADD_ACCOUNT;
-  // The app or connection a link names, read once as the page opens: an app's drawer opens at
-  // once, a custom connection's (a lost one's card links its own) once the custom list has it.
   const [linked] = useState(nav.id);
   const [sheet, setSheet] = useState<Sheet>(
     linked ? { id: linked, mode: adding ? "add" : "connect" } : null,
   );
-  // The section Add an app shows: the one picked, else the one a link named, else All.
   const [picked, setPicked] = useState<SectionPick>(() =>
     sectionOf(nav.view?.shelf ?? (adding ? null : nav.tab)),
   );
   const [pickedCustom, pickCustom] = useState<CustomSheet>(null);
-  // The linked custom connection's drawer shows until the user picks another or closes it.
   const [showsLinked, setShowsLinked] = useState(true);
   const setCustomSheet = (next: CustomSheet) => {
     setShowsLinked(false);
@@ -119,7 +97,6 @@ export function ConnectorsPage() {
       : null);
   const count = connectedCount(list, customs);
   const addRows = list.filter((c) => toAdd(c) && matches(c, shelves, find));
-  // What the search finds already connected, pointed to in Connected rather than said missing.
   const foundConnected = find.trim()
     ? [
         ...connected
@@ -134,10 +111,7 @@ export function ConnectorsPage() {
   return (
     <Page
       title="Connectors"
-      icon="plug"
       right={<AddCustomConnector />}
-      // The line says what is connected and what needs the user. A failed read says so once,
-      // where the cards would be (R29): no line above it.
       line={
         read.isError && !local.length ? undefined : (
           <ConnectorsLine
@@ -198,7 +172,6 @@ export function ConnectorsPage() {
               />
             </section>
           )}
-          {/* Outside Connected, so it shows when nothing else is connected too. */}
           {custom.isError && <CustomReadFailed onRetry={() => void custom.refetch()} />}
           <AddAnApp
             list={list}
@@ -228,8 +201,6 @@ export function ConnectorsPage() {
   );
 }
 
-/** Opens a connector's consent again from a toast that outlives the page: here while the page is
- * open, else by coming back to it. */
 function useAgain(setSheet: (sheet: Sheet) => void) {
   const navigator = useNavigator();
   const mounted = useRef(true);
@@ -245,7 +216,6 @@ function useAgain(setSheet: (sheet: Sheet) => void) {
   };
 }
 
-/** The drawer open, if any. */
 function Sheets({
   list,
   sheet,
@@ -257,9 +227,7 @@ function Sheets({
   onSheet: (sheet: Sheet) => void;
   onAgain: (id: string) => void;
 }) {
-  // ESO-780: a key's step left after Connect (callback URL, token, its asks) keeps its consent.
   const [held, hold] = useState<Sheet>(null);
-  // A link names a connector ("google"): once connected, that is its first connection's tile.
   const c =
     sheet &&
     (list.find((one) => one.id === sheet.id) ?? list.find((one) => one.connector === sheet.id));
@@ -276,7 +244,6 @@ function Sheets({
       />
     );
   }
-  // Adding another account needs one there: else it is the app's own consent.
   if (sheet.mode === "manage" || (c.status === "on" && held !== sheet)) {
     return (
       <ManageSheet
@@ -290,9 +257,6 @@ function Sheets({
   return <ConsentSheet c={c} onDone={close} onClose={close} onStepLeft={() => hold(sheet)} />;
 }
 
-/** The line: how many are connected and how many of them need the user, in the number Connected's
- * heading shows; with nothing connected that reads, what to connect first. What stopped, and its
- * fix, is each lost app's banner under it. */
 function ConnectorsLine({
   list,
   custom,
@@ -315,7 +279,6 @@ function ConnectorsLine({
   const say = (text: ReactNode, acts: readonly LineAct[] = []) => (
     <LineAsk text={text} acts={acts} spec={spec} />
   );
-  // Said, it opens the drawer at once, as clicked; signing in there stays the user's own.
   const opening = (label: string, c: Connector): LineAct => ({
     label,
     run: () => onOpen(c),
@@ -333,7 +296,6 @@ function ConnectorsLine({
   const count = connectedCount(list, custom);
   const need = lostIds(list, custom).length;
   const counts = count > 0 ? countsLine(count, need) : "Nothing is connected yet.";
-  // Browsing through this Mac reads nothing, so alone it leaves the line asking for an app.
   if (need === 0 && custom.length === 0 && !list.some((c) => c.status === "on" && reads(c))) {
     const firstMail = list.find(
       (c) => c.status === "off" && ["google", "microsoft"].includes(c.connector ?? c.id),

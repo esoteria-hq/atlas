@@ -1,7 +1,7 @@
 """Where a task works in the home folder: a chat's or routine's task folder, an old Project's moved
 folder at the top of the home folder that a routine took over, or `~`, the home folder itself,
 for a background task; and a new task's `work/` is a folder in its task folder like any other,
-never a private one deleted with the task. Spec: `.scratch/home-folder/spec.md`."""
+never a private one deleted with the task."""
 
 import asyncio
 import hashlib
@@ -12,7 +12,7 @@ from typing import NoReturn
 import pytest
 from fastapi.testclient import TestClient
 
-from cloud_computer import terminal
+from cloud_computer import cli_logins, terminal
 from cloud_computer.files import FileRefusal
 from cloud_computer.terminal import LocalTerminal
 
@@ -22,7 +22,6 @@ NIGHTLY = {"session_id": "nightly", "trigger": "job", "task_id": "nightly-task"}
 
 
 def _claimed(service: TestClient, task: dict[str, str]) -> dict[str, object]:
-    """`task`, claimed for its first execution, as its requests then name it."""
     claimed: dict[str, object] = {**task, "epoch": 1}
     assert service.post("/tasks/claim", json=claimed).status_code == 200
     return claimed
@@ -119,7 +118,6 @@ def test_a_home_folders_own_folder_or_a_deeper_or_climbing_one_is_no_task_folder
 def test_a_task_folder_through_a_link_a_command_planted_is_refused(
     service: TestClient, data_dir: Path
 ) -> None:
-    """A command can replace `~/routines` with a link; the service makes nothing through it."""
     routines = data_dir / "home" / "routines"
     if routines.exists():
         routines.rmdir()
@@ -139,8 +137,6 @@ def test_a_task_folder_through_a_link_a_command_planted_is_refused(
 def test_a_task_root_a_command_replaced_with_a_link_is_refused(
     service: TestClient, data_dir: Path
 ) -> None:
-    """Commands can write in `/data/tasks`, so one can leave a link where a task's root would be;
-    the service makes nothing through it, though `tasks/` itself may be provisioning's link."""
     elsewhere = data_dir / "elsewhere"
     elsewhere.mkdir()
     digest = hashlib.sha256(NIGHTLY["task_id"].encode()).hexdigest()
@@ -190,7 +186,6 @@ def test_no_command_sees_the_saved_sign_ins_or_the_password_managers_state(
 
 
 def _binding(arguments: list[str], path: str) -> str | None:
-    """How bubblewrap's `arguments` bind `path` at its own path, if they do."""
     for at in range(len(arguments) - 2):
         if arguments[at + 1 : at + 3] == [path, path]:
             return arguments[at]
@@ -204,7 +199,6 @@ def _opened(
     path: str | None,
     folder: str | None,
 ) -> list[str]:
-    """The command line a native app of `monday-task` would start with on display 100."""
     launched: list[list[str]] = []
     started = asyncio.Event()
 
@@ -225,6 +219,15 @@ def _opened(
 
     asyncio.run(open_it())
     return launched[0]
+
+
+@pytest.mark.parametrize(("app", "signed_in"), [("terminal", True), ("editor", False)])
+def test_of_a_task_naming_no_folder_only_the_native_terminal_sees_the_command_line_logins(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, app: str, signed_in: bool
+) -> None:
+    opened = _opened(tmp_path, monkeypatch, app, None, None)
+
+    assert (str(cli_logins.IN_SANDBOX) in opened) is signed_in
 
 
 def test_a_native_app_of_a_task_naming_its_folder_opens_in_the_home_folder(

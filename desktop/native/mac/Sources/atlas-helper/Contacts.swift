@@ -1,7 +1,5 @@
-// The Mac's own Contacts, through the Contacts framework (CNContactStore):
-// `contacts-find` finds people by name, number or email; `contacts-resolve` names the
-// handles a text names (numbers and emails); `contacts-access` says whether macOS lets Atlas in,
-// and with `request` shows macOS's prompt first. Nothing is written.
+// The Mac's own Contacts through CNContactStore: `contacts-find`, `contacts-resolve` and
+// `contacts-access`. Nothing is written.
 import Contacts
 import Foundation
 
@@ -63,8 +61,6 @@ enum ContactsBook {
         return ["ok": true, "names": names]
     }
 
-    /// A name's words, a number and an email, each looked for; a query that is none of them finds
-    /// by name alone.
     private static func predicates(_ query: String) -> [NSPredicate] {
         var all = [CNContact.predicateForContacts(matchingName: query)]
         if query.contains("@") {

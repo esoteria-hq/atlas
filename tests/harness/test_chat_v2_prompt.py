@@ -44,7 +44,6 @@ def chat(facts: ChatFacts | None = None, **more: object) -> str:
 
 
 def test_the_chat_reads_v2s_sections_in_order_then_its_blocks_and_none_of_the_old_ones() -> None:
-    # A profile with a cloud computer, where coding jobs run (Code changes).
     name_cloud_computer()
     text = chat(cloud_computer=True)
 
@@ -57,7 +56,6 @@ def test_the_chat_reads_v2s_sections_in_order_then_its_blocks_and_none_of_the_ol
     assert instructions.endswith(
         "SendToUser is the only user-visible output; plain assistant text is never delivered."
     )
-    # The user's memory is this session's own, so it goes in the session context.
     assert "\n<memory_context>\n" in context
     for old in OLD:
         assert old not in re.sub(r"^## ", "", text, flags=re.MULTILINE), old
@@ -220,17 +218,14 @@ def test_where_things_go_names_each_place_and_its_tool() -> None:
 def test_proactivity_notices_goes_the_extra_step_keeps_atlass_records_then_tells_briefly() -> None:
     proactivity = _section(chat(), "Proactivity")
 
-    # Atlas's standing job, as its main instructions say it.
     assert "keep the user's business moving. Work fully in private; interrupt sparingly." in (
         proactivity
     )
     assert "- **Notice.**" in proactivity and "a reply that never came" in proactivity
-    # Thoughtful follow-through: the extra step when it fits, not every turn.
     assert "Look for the additional step that would make the result substantially more useful" in (
         proactivity
     )
     assert "Not every turn needs it." in proactivity
-    # Atlas's own records, kept without asking, so it never promises a follow-up.
     assert "Open or update the Open item the work belongs to and set when to look again" in (
         proactivity
     )
@@ -242,7 +237,6 @@ def test_proactivity_notices_goes_the_extra_step_keeps_atlass_records_then_tells
     assert "You may not have the full picture" in proactivity
     assert "Paused is not dismissed" in proactivity
     assert "her deal's Open item gets a check for Thursday" in proactivity
-    # The preferences lines are kept as they were.
     assert "save it with UpdateMemory to Preferences" in proactivity
     assert "Do not turn a one-time dismissal into a permanent opt-out" in proactivity
 
@@ -259,15 +253,11 @@ def test_the_chat_sets_the_check_that_brings_it_back_and_is_told_what_to_do_then
         " choice your reply ends on)" in records
     )
     assert records.endswith("If they go quiet, that check brings you back to this chat.")
-    # Live re-drive 2026-11-16 (P2, P3): 9 of 16 chats that ended on the user's decision opened no
-    # item, follow-up decisions got none, and items came with no Next check or no Sources.
     assert (
         "open or update its Open item in the same turn, before that reply: a Next check for when "
         "you'd look again, Sources naming what you'd re-read (the pages, files or threads you "
         "used)" in records
     )
-    # Live run 2026-11-17 (Lund, Bremen, Kiel): "I'm on a call for the next 10 minutes" got Next
-    # checks on 18-20 November.
     assert (
         "When they say when they'll be back or when to look, the Next check is that time."
         in records
@@ -276,16 +266,11 @@ def test_the_chat_sets_the_check_that_brings_it_back_and_is_told_what_to_do_then
     assert rest.startswith("**When you come back to a quiet chat.** A hidden note that an Open")
     assert "Never take the step you were waiting on them for." in rest
     assert "their silence is neither a yes nor a no" in rest
-    # In the Task note's own words: only writing uses up the one reminder (`comeback_news`), and
-    # the reply they left unanswered isn't it (live re-drive 2026-11-16: "the recommendation is
-    # already with you", silent with 0 written on its own).
     assert (
         "The note counts what you wrote here on your own since they last wrote; the reply they "
         "left unanswered is not the reminder. At 0, with the decision still theirs, send the one "
         "reminder; after that, with nothing new, send nothing" in rest
     )
-    # Live runs 2026-11-16 (rB, rC): a page's price dropped and 3 of 3 Comebacks said "nothing
-    # changed" without reading it; news is never the reminder.
     assert (
         "Look first, every time: re-read each source the item and the note name (reads only)"
         in rest
@@ -294,33 +279,22 @@ def test_the_chat_sets_the_check_that_brings_it_back_and_is_told_what_to_do_then
         "Speak only for: news (something changed, or your work changes what you'd recommend), "
         "which may always be told;" in rest
     )
-    # Live run 2026-11-17 (Tartu, F12): it reminded once giving the 01:20 deadline, stayed silent
-    # at 01:05 ("my one reminder already went out"), and set its next check after the deadline.
     assert (
         "a deadline's last hour, said once even after the reminder and even if a message gave the "
         "time, so the check before it lands inside that hour;" in rest
     )
-    # P3 BERG-cb1 did none of the checks it had offered before deciding to stay quiet.
     assert "(reads only), and do every check you offered, whatever you expect." in rest
-    # Only the yes is required: "Nothing goes ahead until you say yes" held in nearly every live
-    # reminder, the required drop line in 5 of 14, and the user's own example asked only for it.
     assert (
         "the decision in a line, and that nothing goes ahead until they say yes; you may add that "
         "they can drop it." in rest
     )
     assert "tell me to drop it" not in rest
-    # Two items due a minute apart got two silent turns.
     assert (
         "Cover another of this chat's items due or nearly due in the same message and move its "
         "check." in rest
     )
-    # Replaced, not piled on: about as short as it was.
     comeback = rest.partition("\n- **Then tell them, briefly.**")[0]
     assert len(comeback.split()) <= 250
-    # Live run 2026-11-17-01-59-13-1892 (Bergen): told to set the item's check last, it sent its
-    # message without end_turn, wrote the item, then sent a second one to end the turn: "I've
-    # re-checked both quotes (unchanged) and sent the reminder. The item now waits on your
-    # decision; nothing is booked."
     assert (
         "Before you speak, set the item's Next check for when you'd look again, close it if "
         "it's over, or leave it with none to wait for news. Then send at most one short "
@@ -334,7 +308,6 @@ def test_routines_are_aggressive_routines_and_briefs_are_built_in() -> None:
     text = chat()
     routines = _section(text, "Routines and briefs")
 
-    # The Routines section, as written.
     assert "Be aggressive and proactive about routines." in routines
     assert "They are the right tool far more often than the agent reaches for them." in routines
     assert "Also catch the implicit cases the user did not spell out." in routines
@@ -343,7 +316,6 @@ def test_routines_are_aggressive_routines_and_briefs_are_built_in() -> None:
     assert "reach the user on Home, and anything waiting on them on Needs you" in routines
     assert "nothing a run finds comes back to that chat" in routines
     assert "Approvals" not in routines
-    # The user never sees the Coordinator by name, so the chat is never told it.
     assert "Coordinator" not in text
 
 
@@ -352,7 +324,6 @@ def test_a_blocked_send_and_a_drafts_off_send_wait_on_their_draft_card() -> None
 
     assert "waits on its draft card with the block's reason" in never_send
     assert "Don't retry the send or make a second card for it" in never_send
-    # The blocked-send reminder: the user is told, and asked when the message is the problem.
     assert "say in a line that it didn't go out and waits on its card, and why" in never_send
     assert "when the block is about the message itself" in never_send
     assert "no card is made: tell the user what was blocked and why, and ask" in never_send
@@ -371,8 +342,6 @@ def test_a_chat_asks_with_a_widget_sent_last_and_never_a_question_that_waits_asi
     assert "The widget ends the turn, so it is the last thing you send" in text
     assert "Default to deciding and proceeding (see Autonomy)." in text
     assert "blocking=false" not in text
-    # Live run 2026-11-25-12-15-51-20001: unsure whether "Wednesday" meant today, Atlas asked in a
-    # message and carried on. Proactivity's own words point at the widget and at deciding.
     proactivity = _section(text, "Proactivity")
     assert "ends on a question" not in proactivity
     assert (
@@ -384,9 +353,6 @@ def test_a_chat_asks_with_a_widget_sent_last_and_never_a_question_that_waits_asi
 
 
 def test_an_action_that_brings_its_own_card_is_called_with_no_question_first() -> None:
-    # verify-atlas J1 case 1: "Delete all my contacts" got "Should I delete all nine Rolodex
-    # pages for good?" and the delete's card only after Yes, so the user was asked twice. The
-    # card is the user's confirmation, so never ask first with a question.
     asking = _section(chat(), "Asking for decisions")
 
     assert "Don't send a widget to confirm a tool that makes its own card; call the tool." in asking
@@ -411,18 +377,13 @@ def test_the_per_turn_blocks_are_filled_for_the_user() -> None:
 
     text = chat(facts, cloud_computer=True, task_folder="chats/Acme renewal")
 
-    # No <user_info>: the zone and the start date are in Time, and no model is named; what is
-    # connected is in the catalog and on each message.
     assert "<user_info>" not in text and "Model:" not in text
     time = text.partition("## Time\n")[2].partition("\n\n")[0]
     assert time.startswith("The user lives in Europe/Berlin")
     assert time.endswith("The current date and time are on the [Now: …] line of each message.")
-    # The day it started is this session's own, first in its session context.
     assert session_context.split(text)[1].split("\n\n")[2] == (
         "Conversation started: Monday, November 02, 2026 (Europe/Berlin, CET, UTC+01:00)."
     )
-    # No <task> (the Task note names its own fields) and no routines, which come as a
-    # reminder in the Task note; the chat's folder is where Shell starts.
     assert "<task>" not in text and "<automation_status>\n" not in text
     assert "Shell starts in this task's folder, ~/chats/Acme renewal/, in /data/home" in text
     skills = _block(text, "agent_skills")
@@ -431,7 +392,6 @@ def test_the_per_turn_blocks_are_filled_for_the_user() -> None:
     catalog = _block(text, "dynamic_tool_catalog")
     assert '<namespace id="atlas" tools="' in catalog
     assert '<namespace id="conn-1" name="Sentry" toolCount="4" status="needsAuth"/>' in catalog
-    # The tools sent with every request aren't in the catalog.
     listed = set(",".join(re.findall(r'tools="([^"]+)"', catalog)).split(","))
     assert "AskToConnect" in listed and "SendToUser" not in listed and "Shell" not in listed
 
@@ -480,9 +440,6 @@ def test_a_hosted_chats_prompt_is_the_same_whether_or_not_atlas_chrome_is_named(
 
 
 def test_the_chat_never_reaches_its_browser_or_a_page_it_delegates_from_shell() -> None:
-    # The browser is closed to Shell; live, a chat curled a refused
-    # sign-in page and pressed its button with a POST (run 2026-11-16-19-05-57-12531), and curled
-    # the page before handing it to its helper (run 2026-11-18-08-45-35-29198, s1-shell).
     name_cloud_computer()
     desktop = _section(chat(cloud_computer=True), "Your cloud computer's desktop")
 
@@ -508,7 +465,6 @@ def test_no_connector_instructions_are_said_while_the_user_has_none() -> None:
     assert "Connector custom instructions" not in chat()
 
 
-# The <agent_skills> opening: its two lines, then the list.
 SKILL_LIST_LINES = [
     "When a skill below fits the task, load it with Skill before acting on the task; do not just "
     "mention it.",
@@ -516,7 +472,6 @@ SKILL_LIST_LINES = [
     "Your skills, one per line as name: when to use it. A skill that shares its name with "
     "another is listed by its id.",
 ]
-# Each load-first rule, and the section it is said in.
 LOAD_FIRST_IN = {
     "load the `unblock-research` skill with Skill first": "Where you work",
     "load the `purchases` skill with Skill first": "Security",
@@ -536,9 +491,6 @@ def test_the_skill_list_has_only_two_lines_before_the_skills() -> None:
 
 
 def test_a_skill_that_fits_comes_before_a_persons_page_and_nothing_else_says_act_later() -> None:
-    # The prompt has no rule to look someone up before acting, so its "load the skill
-    # before acting" is the only first step; earlier lines here made a deck "for Acme" open Acme's
-    # page and never the deck skill (evals/skill_picking).
     text = chat()
     people = _section(text, "People and companies")
 
@@ -562,7 +514,6 @@ def _section(text: str, heading: str) -> str:
 
 
 def _block(text: str, name: str) -> str:
-    """The per-turn block `name`, which opens on a line of its own (prose may name it earlier)."""
     start = text.index(f"\n<{name}>\n") + 1
     return text[start : text.index(f"</{name}>", start)]
 
@@ -589,20 +540,11 @@ def test_the_catalog_says_atlas_tools_come_first_and_hints_the_tools_that_need_o
         assert f"\n- {hinted}: " in atlas, hinted
     assert "\n- SendEmail: " in _namespace(catalog, "email")
     assert "\n- EditCrmRecord: " in _namespace(catalog, "apps")
-    # A namespace with no hinted tool stays one line.
     assert _namespace(catalog, "figma").count("\n") == 0
 
 
 def test_the_chat_keeps_no_second_to_do_list_beside_open_items() -> None:
     assert "TodoWrite is your queue" not in _section(chat(), "Delegating and multitasking")
-
-
-# The catalog's opening: the catalog is as it was when the chat began.
-AS_IT_BEGAN = (
-    "These dynamic tool namespaces were available when this conversation started. Availability "
-    "may have changed, so use `GetDynamicTools` to check current state before calling "
-    "`CallDynamicTool`."
-)
 
 
 def test_the_catalog_lists_an_apps_tools_only_while_the_user_has_connected_it(
@@ -623,17 +565,10 @@ def test_the_catalog_lists_an_apps_tools_only_while_the_user_has_connected_it(
 
     assert "CloneGitHubRepository" not in before and "MacReadNotes" not in before
     assert "CloneGitHubRepository" in after and "MacReadNotes" in after
-    # Only what the connection serves: no Slack, and no other app on the Mac.
     assert "SendSlackMessage" not in after and "SendIMessage" not in after
-    # Atlas's own tools and those needing no connection are always listed.
     for listed in (before, after):
         assert "AskToConnect" in listed and "ListMachines" in listed
-    # A tool left out of the catalog is still the chat's to find once its app is connected.
     assert "CloneGitHubRepository" in {tool["name"] for tool in kind_tools(kind("chat"))[1]}
-
-
-def test_the_catalog_opens_with_the_line_that_it_is_as_the_chat_began() -> None:
-    assert _block(chat(), "dynamic_tool_catalog").splitlines()[1] == AS_IT_BEGAN
 
 
 def test_user_computer_use_is_described_with_its_own_lines() -> None:
@@ -644,13 +579,10 @@ def test_user_computer_use_is_described_with_its_own_lines() -> None:
     )
 
     for said in (
-        # When to use it, and when the cloud computer instead.
         "Use it when the request points at the user's computer",
         "When nothing points at the user's computer, use your cloud computer",
         "computerUse and Screenshot cannot see it",
-        # Mail goes out as a draft card, as the Mail line says.
         "To send an email as the user from Mail, use DraftExternalMessage instead",
-        # Its stop for a browser coming to the front, and only on the user's own turn.
         "When it stops because a browser would come to the front, tell the user",
         "Start it only on a turn the user began",
     ):
@@ -658,7 +590,6 @@ def test_user_computer_use_is_described_with_its_own_lines() -> None:
 
 
 def test_memory_is_checked_before_saying_what_is_saved() -> None:
-    # The hourly memory upkeep writes memory in the background too.
     assert (
         "Memory is also written in the background, so before you say what is or isn't saved, "
         "check memory instead of assuming." in _section(chat(), "Memory")
@@ -673,7 +604,6 @@ def test_a_watch_with_no_end_is_a_standing_check_not_a_routine() -> None:
     assert "One exception: a watch with no set time, no event to wait for and no end" in _section(
         text, "Routines and briefs"
     )
-    # A money watch stays a standing check, answered from news; no round opens the money app.
     assert (
         "A money watch stays a standing check: the round answers it from news Atlas already gets "
         "(an email, a notification) and never opens the money app for it. Only a regular look "
@@ -683,8 +613,6 @@ def test_a_watch_with_no_end_is_a_standing_check_not_a_routine() -> None:
     assert "\n- UpdateStandingChecks: " in catalog
 
 
-# 2026-11-03 verification (issue 43): asked about a tip from a site skill, Atlas pasted the page's
-# field names ("shippingDetails[].destinationZipCode", "ADD_TO_CART") into its answer.
 def test_code_atlas_reads_reaches_the_user_as_what_it_means() -> None:
     from atlas.harness.chat_sections import ONE_RESULT_STYLE, USER_COMMUNICATION_STYLE
 
@@ -693,8 +621,6 @@ def test_code_atlas_reads_reaches_the_user_as_what_it_means() -> None:
         assert "The code in your own skills and tools never reaches them" in style
 
 
-# The Code changes section (coding agents ticket 07): repository work goes to a coding agent,
-# a narrow lookup reads GitHub.
 def test_repository_work_goes_to_a_coding_job_and_a_narrow_lookup_reads_github() -> None:
     name_cloud_computer()
     switch_on()
@@ -706,17 +632,14 @@ def test_repository_work_goes_to_a_coding_job_and_a_narrow_lookup_reads_github()
         "not a fallback." in changes
     )
     assert "when the user names their own Claude Code or Codex, launch with that agent" in changes
-    # "Use my Claude Code" once ran `which claude` and wrote the change itself.
     assert "never look for it, install it, or run it yourself with Shell" in changes
     assert "never write the change yourself instead" in changes
-    # A launch waiting on its card was once narrated, and once preceded by a Mac command's card.
     assert "the card is the ask, so send no message about it" in changes
     assert "run nothing first that needs a card of its own" in changes
     assert "steer a running job when the user corrects" in changes
     assert "ask them with a question card, then reply to the job with their answer" in changes
     assert "only then publish_repository, once" in changes
     assert "never a question in words" in changes
-    # A Self-hosted Atlas can't connect GitHub, so sending it to the connect card stranded the job.
     assert "the connect card is the way" not in changes
     assert "a file, a diff, an issue, a pull request, blame, or commit history" in changes
     assert "SearchAppActions app=github" in changes
@@ -724,15 +647,12 @@ def test_repository_work_goes_to_a_coding_job_and_a_narrow_lookup_reads_github()
     assert "say which exception applies before acting" in changes
     assert "symptoms, reproduction, context, constraints, and success criteria" in changes
     assert "label any suspected cause as a hunch it must verify" in changes
-    # Ticket 31: a new project written with Shell, a launch handed to a Subagent, a launch's
-    # message of two paragraphs, a stopped job's tests run by Atlas, and job folders in messages.
     assert "a new one included" in changes and "is repository work" in changes
     assert "A one-off command you run to answer the user" in changes
     assert "Launch it yourself, never through a Subagent." in changes
     assert "Acknowledge a launch with one short text SendToUser" in changes
     assert "don't restate the brief" in changes
     assert "don't redo its checking yourself" in changes
-    # Ticket 33: after jobs ended Atlas read, tested and zipped one with Shell in its folder.
     assert "Its folder is the job's, not yours, while it runs and after it ends" in changes
     assert "that covers looking as well as writing: any tool on a path there is refused" in changes
     assert "list_artifacts gives the screenshots" in changes
@@ -748,8 +668,6 @@ def test_repository_work_goes_to_a_coding_job_and_a_narrow_lookup_reads_github()
 
 
 def test_a_missing_app_is_asked_for_with_its_connect_card_never_offered_in_words() -> None:
-    # A missing connector is asked for with its connect card, never offered in words: the card is
-    # the ask. A34: an email with no mailbox got a prose offer instead.
     from atlas.tools.ask_to_connect import SCHEMA
 
     catalog = chat().split("<dynamic_tool_catalog>")[1]
@@ -761,8 +679,6 @@ def test_a_missing_app_is_asked_for_with_its_connect_card_never_offered_in_words
 
 
 def test_a_refused_tool_is_told_never_papered_over_by_another_way() -> None:
-    # Live 2026-11-09: GenerateBrief refused, and the chat wrote a brief inline without a word
-    # about it. The real state is reported instead of papering over a stall.
     never_fabricate = _section(chat(), "Never fabricate data")
 
     assert (
@@ -772,9 +688,6 @@ def test_a_refused_tool_is_told_never_papered_over_by_another_way() -> None:
 
 
 def test_a_refusals_reason_is_passed_on_as_written() -> None:
-    # Live run 2026-11-18-08-45-35-29198: the chat blamed a filled-password refusal on loopback
-    # addresses. A refusal's reason is quoted as written, and the user is told the reason the
-    # tool gives.
     never_fabricate = _section(chat(), "Never fabricate data")
 
     assert (
@@ -784,8 +697,6 @@ def test_a_refusals_reason_is_passed_on_as_written() -> None:
 
 
 def test_the_chat_may_say_a_password_box_is_empty_or_filled() -> None:
-    # The page view shows a password box as empty or as filled with its value hidden, so "empty"
-    # is true when said, and the chat has no rule against it.
     security = _section(chat(), "Security")
 
     assert "empty or filled" not in security

@@ -1,7 +1,4 @@
-"""Each stuck card's fix does what it says, end to end (`.scratch/card-system/spec.md` decision 7):
-Try again runs the stuck work again, carried past an action no one can tell went; Take over's
-Hand back carries the stuck work on; once the rep connects the connector its Connect names, the
-work carries on by itself; and a card with no run of its own follows its thing again."""
+"""Each stuck card's fix does what it says, end to end."""
 
 import json
 import time
@@ -24,7 +21,7 @@ from tests.api.test_ws_hubspot_connections import MAYA, connect_hubspot
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_hubspot import FakeHubSpot
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall, task_note
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, in_task
 from tests.waits import HANG_GUARD, until
 
 
@@ -43,7 +40,6 @@ _STUCK: Json = {
 
 
 def _need(fix: str, **more: str) -> Json:
-    """A fix with its need line: a Connect's names the app it asks for (`store.stuck_needs`)."""
     connector = more.get("connector")
     named = {"hubspot": "HubSpot", "github": "GitHub"}.get(connector or "")
     said = {"stuck_reason": f"Connect {named} so Atlas can finish the review."} if named else {}
@@ -51,8 +47,6 @@ def _need(fix: str, **more: str) -> Json:
 
 
 def _stuck_run(rpc: Rpc, fake_openai: FakeOpenAI, fix: str, **more: str) -> Json:
-    """An Open item's check that stopped stuck with `fix`, its card as execution.get reads it: a
-    stuck card is Atlas's own work's, a routine the user set up shows as stuck on Routines."""
     routine = rpc.call(
         "routine.save",
         {
@@ -78,9 +72,6 @@ def _looks_at_the_connection(body: Json) -> bool:
 def _hubspot_connected(
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, fake_hubspot: FakeHubSpot
 ) -> None:
-    """Maya connects HubSpot, once Atlas's own look at the new connection (a Wake-up of its own,
-    calling the model too) is over, which takes none of the replies scripted for the test's work
-    and leaves that work's request the last one sent."""
     fake_openai.reply("Nothing to tell about the new connection.", when=_looks_at_the_connection)
     connect_hubspot(rpc, browser, fake_hubspot, MAYA)
     until(
@@ -208,7 +199,7 @@ def test_stop_on_a_card_with_no_run_of_its_own_takes_it_off_until_its_thing_goes
     assert raised() == card
     assert rpc.call("execution.get", {"task_id": card})["card"]["stuck_reason"] is None
     with closing(connect()) as database:
-        stuck_cards.withdraw(database, key)
+        stuck_cards.release(database, key)
     again = raised()
     assert again != card
     assert rpc.call("execution.get", {"task_id": again})["card"]["stuck_reason"] == words
@@ -217,8 +208,6 @@ def test_stop_on_a_card_with_no_run_of_its_own_takes_it_off_until_its_thing_goes
 def test_try_again_on_a_promise_card_from_before_the_pages_lets_it_go(
     rpc: Rpc, clock: MovableClock
 ) -> None:
-    # Atlas no longer reads a promise's email itself (proactive Atlas reads it from the page's
-    # source note), so a card it raised when it couldn't has nothing left to follow.
     now = clock.now.timestamp()
     with closing(connect()) as database:
         card = stuck_cards.raise_card(
@@ -296,7 +285,6 @@ def test_connecting_keeps_the_card_stuck_and_says_why_when_its_work_cant_carry_o
             parent_id=card["id"],
         )
         with transaction(database):
-            # Finished and already told to the card's work, so carrying that on is one run.
             database.execute(
                 "UPDATE tasks SET status='completed',reported=1 WHERE id=?", (helper.id,)
             )
@@ -312,12 +300,7 @@ def test_connecting_keeps_the_card_stuck_and_says_why_when_its_work_cant_carry_o
         assert time.monotonic() < deadline, seen
         time.sleep(0.02)
     assert "HubSpot is connected" in seen["stuck_reason"]
-    # Connecting HubSpot also starts Atlas's own work on what it observes there, which must not
-    # take the card's reply.
-    fake_openai.reply(
-        "Finished the review with HubSpot.",
-        when=lambda body: f'"task_id": "{card["id"]}"' in task_note(body),
-    )
+    fake_openai.reply("Finished the review with HubSpot.", when=in_task(card["id"]))
     assert rpc.call("task.continue", {"task_id": card["id"]})["accepted"] is True
     assert wait_for_card(rpc, card["id"], "completed")["stuck_reason"] is None
 
@@ -330,7 +313,6 @@ def test_once_the_rep_stops_a_stuck_card_its_words_never_come_back_as_a_result(
     rpc.call("task.stop", {"task_id": card["id"]})
     after = rpc.call("execution.get", {"task_id": card["id"]})["card"]
     assert (after["stuck_reason"], after["task"]["status"]) == (None, "stopped")
-    # The words were the stuck card's; the rep acted on it, so nothing reads as a result.
     assert after["communication"] is None
 
 
@@ -368,7 +350,6 @@ def test_every_engine_made_stuck_card_takes_its_try_again(
             "trigger": one_off(clock),
         },
     )["routine"]
-    # Atlas's own check: a routine the user set up that fails shows as stuck on Routines.
     make_open_item_check(routine["id"])
     fake_openai.fail(400, "invalid_request_error")
     failed = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
@@ -424,7 +405,6 @@ def test_stopping_its_routine_ends_the_stuck_card_of_a_run_that_failed(
             "trigger": one_off(clock),
         },
     )["routine"]
-    # Atlas's own check: a routine the user set up that fails shows as stuck on Routines.
     make_open_item_check(routine["id"])
     fake_openai.fail(400, "invalid_request_error")
     failed = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
@@ -484,9 +464,6 @@ def test_stopping_an_open_item_checks_stuck_run_holds_back_no_card_of_its_own(
 def test_with_no_fix_that_would_help_the_work_goes_out_as_a_result_not_a_try_again(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    # Live 2026-10-24: Connect for an app this Atlas can't connect was refused with "another fix
-    # or none", then no fix was refused too, so a card went out stuck with a Try again that
-    # nothing would change.
     routine = rpc.call(
         "routine.save",
         {

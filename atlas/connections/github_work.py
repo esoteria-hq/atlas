@@ -6,11 +6,18 @@ from typing import Any, cast
 from urllib.parse import quote
 
 from atlas.connections.github import repository, request
-from atlas.connections.reach import Reach
+from atlas.connections.reach import NotConnected, Reach, Using, reachable
 from atlas.integrations.errors import AuthorityChanged, ProviderError
 from atlas.integrations.git_objects import tree_sha
 from atlas.store import github as store
 from atlas.store.connections import find_connection
+
+
+def connection(using: Using, connection_id: str) -> Reach:
+    for line in reachable(using, "repositories"):
+        if line.connection.id == connection_id:
+            return line
+    raise NotConnected("Connect GitHub in Settings and select the existing repositories to use.")
 
 
 def scoped(line: Reach, repository_id: int) -> Reach:
@@ -73,9 +80,8 @@ async def snapshot(line: Reach, repository_id: int) -> dict[str, Any]:
 async def changes(
     line: Reach, receipt: dict[str, object], entries: list[dict[str, Any]]
 ) -> list[dict[str, str]] | None:
-    """What publishing `entries` changes on the task branch (on its base before the first push):
-    each file added, changed or removed, by path, in path order; None when GitHub cut its
-    listing of the branch short (an empty list is a push that changes nothing)."""
+    """In path order; None when GitHub cut its listing of the branch short (an empty list is a
+    push that changes nothing)."""
     repo = await repository(line, int(cast(int, receipt["repository_id"])))
     prefix = "/repos/" + quote(str(repo["full_name"]), safe="/")
     tree = str(receipt.get("published_tree") or receipt["base_tree"])
@@ -185,7 +191,6 @@ async def _publish(
 
 
 async def _blobs_in(line: Reach, prefix: str, tree: str) -> set[str]:
-    """The blob digests the parent's tree holds, none when GitHub cut its listing short."""
     listing = await request(line, "GET", prefix + "/git/trees/" + tree + "?recursive=1")
     if listing.get("truncated"):
         return set()
@@ -201,8 +206,7 @@ async def _commit(
     parent: str,
     message: str,
 ) -> str:
-    """The commit of `entries` on `parent`, uploading only blobs GitHub doesn't hold (`held`):
-    each upload is one of the 80 content-generating requests GitHub allows a minute."""
+    """Each upload is one of the 80 content-generating requests GitHub allows a minute."""
     transferred: list[dict[str, str]] = []
     held = set(held)
     for entry in entries:

@@ -1,9 +1,4 @@
-"""The people a Rolodex reading is handed (.scratch/rolodex-every-person/spec.md, decisions 2-4):
-the next batch from the list (`store.rolodex_to_read`), as the reading's message names them with
-every thread and meeting they are on, and each reading's batch settled once it ends: a person is
-read once a page holds them or log.md has their `not kept` heading, or their `own` heading,
-which rules the address the user's own (`store.own_addresses`), so it is never handed on again,
-however many of the threads handed for them the reading read."""
+"""The people a Rolodex reading is handed, and each reading's batch settled once it ends."""
 
 import re
 import sqlite3
@@ -34,10 +29,7 @@ _ENDED = TASKS.group("finished")
 NOT_KEPT = "not kept"
 # A heading ruling an address the user's own: read, given no page, and the user's from then on.
 OWN = "own"
-# An email address inside a heading's words, however marked up around it: `priya@x.com`,
-# `Priya Shah <priya@x.com>`, `**priya@x.com**`, `[priya@x.com](mailto:priya@x.com)`.
 _ADDRESS_IN = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
-# How a meeting's line says a person's answer to its invitation when it wasn't yes.
 _SAID = {
     "needsAction": "they never answered the invitation",
     "tentative": "they answered maybe",
@@ -126,15 +118,9 @@ def settle_ended(
     held: Collection[str] = (),
     clashed: Mapping[str, Collection[str]] | None = None,
 ) -> int:
-    """Settle the batch of each reading that ended and whose changes are in the Rolodex (its task
-    not in `held`, its held copy applied); how many batches it settled. A person whose page kept
-    a change made meanwhile over the reading's (its task's pages in `clashed`) is not kept by
-    it, so they are read again. A person is not
-    kept by a `not kept` or `own` heading that reading added, never an older one; an `own` heading
-    for someone it was given keeps the address as the user's. A reading that didn't complete
-    (one that ended before its first model call among them) keeps only the people whose page a
-    change of its own wrote, and the rest go back on the list with no try counted: it never got
-    to them."""
+    """Settle the batch of each reading that ended and whose changes are in the Rolodex; how many
+    batches it settled. A person whose page kept a change made meanwhile over the reading's is read
+    again, and a reading that didn't complete keeps only the people whose page it changed."""
     given = to_read.readings_given(database)
     if not given:
         return 0
@@ -164,9 +150,6 @@ def settle_ended(
 
 
 def _addresses(what: str) -> set[str]:
-    """The addresses a `not kept` or `own` heading names: each before the `: ` that ends the
-    first address's part (`raj@x.com, priya@x.com: why`, `Name, Title: priya@x.com: why`), or
-    the first address alone when no reason follows it."""
     found = list(_ADDRESS_IN.finditer(what))
     if not found:
         return set()
@@ -193,9 +176,6 @@ def _person_words(person: Person, accounts: dict[str, str]) -> str:
 
 
 def _meeting_lines(meetings: tuple[Meeting, ...]) -> list[str]:
-    """A meeting a line, newest first; one held under the same title more than once is one line
-    with how many times. A line says when the person didn't accept the invitation, as an
-    invitation alone puts no one in a meeting with the user (RULES.md, Who gets a page)."""
     by_title: dict[str, list[Meeting]] = defaultdict(list)
     for meeting in meetings:
         by_title[meeting.title].append(meeting)
@@ -212,8 +192,6 @@ def _meeting_lines(meetings: tuple[Meeting, ...]) -> list[str]:
 
 
 def _responses(held: list[Meeting]) -> str:
-    """What the person answered the invitations of `held` when it wasn't yes, and how many of
-    them when it wasn't all; "" when they accepted each, or their answers aren't known."""
     words = ""
     for response, said in _SAID.items():
         times = sum(meeting.response == response for meeting in held)
@@ -227,5 +205,4 @@ def _span(first: float, last: float) -> str:
 
 
 def _day(at: float) -> str:
-    """The day `at` falls on, on the user's clock."""
     return datetime.fromtimestamp(at, config.rep_timezone() or UTC).date().isoformat()

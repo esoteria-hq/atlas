@@ -1,7 +1,5 @@
 """What each routine's work still has in play in the user's month: the benefits of the cards its
-runs' work made, each counted once, read for every routine at once (ESO-185: a family query for
-each routine took 28 ms of every look at Routines on 12 routines, which the page makes each
-second)."""
+runs' work made, each counted once, read for every routine at once."""
 
 import sqlite3
 from typing import Any, NamedTuple
@@ -9,9 +7,6 @@ from typing import Any, NamedTuple
 from atlas.store import financial
 from atlas.store.month_worth import Month
 
-# Each routine's work: its runs' tasks, their helpers, and the follow-ups of each Atlas card the
-# work made, each tagged with its routine; then the benefits of that work's cards and of the
-# drafts its sessions made.
 _BENEFITS = (
     "WITH RECURSIVE family(routine,id,session_id) AS ("
     "SELECT r.routine_id,t.id,t.session_id FROM tasks t JOIN routine_runs r ON r.task_id=t.id "
@@ -27,8 +22,7 @@ _BENEFITS = (
 
 
 class RoutinesMoney(NamedTuple):
-    """The month's money in play (`financial.in_play_goals`), and the benefits each routine's work
-    found, by routine id; None holds any routine's."""
+    """`benefits` by routine id; the None key holds any routine's."""
 
     goals: list[dict[str, Any]]
     benefits: dict[str | None, frozenset[str]]

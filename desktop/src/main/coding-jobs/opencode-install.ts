@@ -30,11 +30,10 @@ export interface Machine {
 }
 
 export interface InstallPorts {
-  /** Atlas's own folder for it, in its app data. */
   folder: string;
   machine: Machine;
-  fetch(url: string): Promise<Uint8Array>;
-  /** Unpacks a .tgz into a folder. */
+  /** The server's answer, whatever its status. */
+  fetch(url: string): Promise<Response>;
   untar(archive: string, into: string): Promise<void>;
 }
 
@@ -86,6 +85,11 @@ export function pinned({ platform, arch, musl, avx2 }: Machine): Required<Locked
 }
 
 const installing = new Map<string, Promise<string>>();
+/** How many times the download is tried, and the pause between tries: a brief network change
+ * (Wi-Fi roaming, a VPN coming up) fails a download in flight, and the registry answers with a
+ * server error now and then. */
+const TRIES = 3;
+const PAUSE_MS = 2_000;
 
 /** The pinned OpenCode's program, installed first when it isn't yet; one install at a time. Once
  * it is in place, every other version's download in the folder is deleted. */
@@ -106,8 +110,7 @@ export function installedOpenCode(ports: InstallPorts): Promise<string> {
     .finally(() => installing.delete(binary));
 }
 
-/** Only the pinned version ever runs again: the app's own pin moves only with a desktop release. A
- * job still running an older one keeps it, as an unlinked program runs on. */
+// A job still running an older version keeps it: an unlinked program runs on.
 function removeOtherVersions(folder: string, version: string): void {
   const kept = `opencode-${version}`;
   for (const name of readdirSync(folder)) {
@@ -119,7 +122,7 @@ function removeOtherVersions(folder: string, version: string): void {
 
 async function install(ports: InstallPorts, binary: string): Promise<string> {
   const { version, resolved, integrity } = pinned(ports.machine);
-  const bytes = await ports.fetch(resolved);
+  const bytes = await downloaded(ports, resolved);
   const sum = `sha512-${createHash("sha512").update(bytes).digest("base64")}`;
   if (sum !== integrity) {
     throw new Error(`The download of Atlas's coding agent ${version} didn't match its checksum.`);
@@ -138,4 +141,21 @@ async function install(ports: InstallPorts, binary: string): Promise<string> {
     rmSync(unpacking, { recursive: true, force: true });
   }
   return binary;
+}
+
+async function downloaded(ports: InstallPorts, url: string): Promise<Uint8Array> {
+  for (let tried = 1; ; tried += 1) {
+    try {
+      const answer = await ports.fetch(url);
+      if (!answer.ok) {
+        throw new Error(
+          `The download of Atlas's coding agent failed: its server answered ${answer.status} ${answer.statusText}`.trim(),
+        );
+      }
+      return new Uint8Array(await answer.arrayBuffer());
+    } catch (error) {
+      if (tried === TRIES) throw error;
+      await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
+    }
+  }
 }

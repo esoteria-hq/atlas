@@ -1,29 +1,20 @@
-// Asking the engine about the page the rep is on, in every build: a meeting (`meeting.ask`), a
-// person's record, a Rolodex page (its Fix box, where Atlas changes the page now) or a document
-// (`page.ask`), each kept by the engine under the page's conversation key ("meeting-page:<id>",
-// "person-page:<id>", "rolodex-page:<path>", "document-page:<id>"), with what Atlas's window
-// showed when the question was said over it. The engine acknowledges the work at once; the answer
-// is the task's result, given with the page's session, where a routine Atlas proposed answering
-// waits. Other pages' asks stay hidden (`pageAsks`). What Atlas suggests asking on any page is
-// `page.suggest`, from what the page shows; what the user was shown and picked of it is reported
-// with `suggestion.shown` and `suggestion.picked`, each once per intent.
+// Asking the engine about the page the user is on, and what Atlas suggests asking there.
 import { answerOf } from "../../shared/engine-client";
-import type { AskedPage } from "../../contract/generated";
+import {
+  type AskedPage,
+  LONGEST_PAGE_TITLE,
+  LONGEST_SUGGESTION_ASK,
+  LONGEST_SUGGESTION_LABEL,
+  MOST_PAGE_LINES,
+} from "../../contract/generated";
 import type { EngineClient } from "./index";
 import type { AtlasSources } from "./sources";
 import { sleep } from "../lib/timers";
 
 type Kept = { meeting: string } | { page: AskedPage };
 
-/** The most of a page's lines Atlas suggests from, and of its title and each line sent (the
- * engine's `SuggestedPage`; it cuts each line again). */
-const SUGGESTED_FROM = 80;
-const TITLE_CHARS = 300;
 const LINE_CHARS = 500;
-/** The longest label a report sends (the engine's `SuggestionLabel`). */
-const LABEL_CHARS = 80;
 
-/** The page a conversation key names; a key no page keeps is refused. */
 function keptBy(key: string): Kept {
   const [kind, ...rest] = key.split(":");
   const id = rest.join(":");
@@ -73,8 +64,8 @@ export function livePageAsks(
         await engine.request("page.suggest", {
           page: {
             kind,
-            title: title.slice(0, TITLE_CHARS),
-            lines: lines.slice(0, SUGGESTED_FROM).map((line) => line.slice(0, LINE_CHARS)),
+            title: title.slice(0, LONGEST_PAGE_TITLE),
+            lines: lines.slice(0, MOST_PAGE_LINES).map((line) => line.slice(0, LINE_CHARS)),
             ...(subject && { subject }),
           },
         })
@@ -83,13 +74,13 @@ export function livePageAsks(
       shown: (place, labels) =>
         engine.once("suggestion.shown", {
           place,
-          labels: labels.map((label) => label.slice(0, LABEL_CHARS)),
+          labels: labels.map((label) => label.slice(0, LONGEST_SUGGESTION_LABEL)),
         }),
       picked: (place, { label, ask }, how) =>
         engine.once("suggestion.picked", {
           place,
-          label: label.slice(0, LABEL_CHARS),
-          ask: ask.slice(0, LINE_CHARS),
+          label: label.slice(0, LONGEST_SUGGESTION_LABEL),
+          ask: ask.slice(0, LONGEST_SUGGESTION_ASK),
           how,
         }),
     },
@@ -102,7 +93,6 @@ export function livePageAsks(
   };
 }
 
-/** The accepted task's result once it stops running, or why it stopped. */
 async function taskResult(
   engine: EngineClient,
   sessionId?: string | null,

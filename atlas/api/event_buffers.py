@@ -2,8 +2,7 @@
 session's latest events, kept for replay (`RecentEvents`), with their bounds (`EventBuffers`).
 
 The bounded outbox per client follows the mailboxes of Hermes's `FanoutTransport`
-(`tui_gateway/transport.py`).
-"""
+(`tui_gateway/transport.py`)."""
 
 import asyncio
 from collections import deque
@@ -48,8 +47,6 @@ class Outbox:
     def __init__(self, buffers: EventBuffers) -> None:
         self._max_events = buffers.outbox_events
         self._max_bytes = buffers.outbox_bytes
-        # Each frame with its size in bytes, or None for an answer or a snapshot, which the bound
-        # leaves out; and a snapshot's key.
         self._frames: deque[tuple[str, int | None, str | None]] = deque()
         self._events = 0
         self._bytes = 0
@@ -106,7 +103,6 @@ class RecentEvents:
         self._max_bytes = buffers.replay_bytes
         self._events: deque[tuple[EventParams, int]] = deque()
         self.bytes = 0
-        # Every event numbered up to here may be gone.
         self._dropped_through = dropped_through
 
     def add(self, event: EventParams, size: int) -> None:

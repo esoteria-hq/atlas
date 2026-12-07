@@ -1,12 +1,13 @@
-"""Every run of work Atlas started itself reads LESSONS.md in its first Task note, after the user's
-Preferences, as what Atlas noticed and not the user's rules; the user's chat and a routine's run
-don't (.scratch/proactivity-lessons/spec.md, How Atlas reads the lessons)."""
+"""Every run of work Atlas started itself reads LESSONS.md in its first Task note, after the
+user's Preferences, as what Atlas noticed and not the user's rules; the user's chat and a
+routine's run don't."""
 
 import json
 import time
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from atlas import bringing, paths
@@ -17,17 +18,22 @@ from tests.api.rpc import Rpc
 from tests.api.test_linear_events import ambient, body, post
 from tests.api.test_ws_linear import client as client
 from tests.api.test_ws_linear import linear as linear
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, prompt_sent, task_note
 from tests.waits import HANG_GUARD
 
 LESSON = "The user leaves CI failure mail from GitHub alone."
-# The Linear engine runs on the wall clock, and a line past 35 days lapses.
-TODAY = datetime.now(UTC).date()
-SINCE = TODAY - timedelta(days=16)
 PREFERENCE = "Bring the user anything from Acme at once."
+SINCE_DAYS = 16
 
 
-def written() -> None:
+@pytest.fixture
+def linear_clock(clock: MovableClock) -> MovableClock:
+    return clock
+
+
+def written(clock: MovableClock) -> None:
+    today = clock().date()
     paths.memory_file().write_text(
         f"# MEMORY.md\n## Facts\n## How you sell\n## Preferences\n- {PREFERENCE}\n"
     )
@@ -36,12 +42,12 @@ def written() -> None:
             Add(
                 "Bring less or quietly",
                 LESSON,
-                Evidence(SINCE, TODAY, 5, 0, 2, ("ec_1",)),
+                Evidence(today - timedelta(days=SINCE_DAYS), today, 5, 0, 2, ("ec_1",)),
                 "five seen, none acted on",
             )
         ],
         by="review",
-        now=datetime.now(UTC),
+        now=clock(),
         forgotten=lambda _: False,
     )
 
@@ -54,19 +60,24 @@ def requests_made(fake_openai: FakeOpenAI, count: int) -> None:
 
 
 def test_a_wake_ups_first_task_note_carries_the_lessons_after_the_preferences(
-    rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, isolated_home: Path
+    rpc: Rpc,
+    browser: TestClient,
+    fake_openai: FakeOpenAI,
+    isolated_home: Path,
+    clock: MovableClock,
 ) -> None:
-    written()
+    written(clock)
+    since = clock().date() - timedelta(days=SINCE_DAYS)
     ambient(rpc, browser)
     fake_openai.reply("Nothing to tell.")
 
-    assert post(browser, body()).status_code == 200
+    assert post(browser, body(when=clock.now.timestamp())).status_code == 200
     requests_made(fake_openai, 1)
 
     first = fake_openai.requests[0]
     sent = json.dumps(first["input"], ensure_ascii=False)
     note = task_note(first)
-    assert f"{LESSON} (5 seen, 0 acted on, 2 dismissed, since {SINCE:%b} {SINCE.day})" in note
+    assert f"{LESSON} (5 seen, 0 acted on, 2 dismissed, since {since:%b} {since.day})" in note
     assert READING in note
     assert "ec_1" not in sent
     assert sent.index(PREFERENCE) < sent.index(LESSON)
@@ -81,8 +92,9 @@ def test_a_lesson_past_35_days_is_left_out_of_a_wake_up_while_no_review_has_laps
     browser: TestClient,
     fake_openai: FakeOpenAI,
     isolated_home: Path,
+    clock: MovableClock,
 ) -> None:
-    today = TODAY
+    today = clock().date()
     recruiters = "Recruiter mail: bring it quietly; the user left all five."
     lessons.edit(
         [
@@ -95,13 +107,13 @@ def test_a_lesson_past_35_days_is_left_out_of_a_wake_up_while_no_review_has_laps
             ),
         ],
         by="review",
-        now=datetime.now(UTC) - timedelta(days=35),
+        now=clock() - timedelta(days=35),
         forgotten=lambda _: False,
     )
     ambient(rpc, browser)
     fake_openai.reply("Nothing to tell.")
 
-    assert post(browser, body()).status_code == 200
+    assert post(browser, body(when=clock.now.timestamp())).status_code == 200
     requests_made(fake_openai, 1)
 
     note = task_note(fake_openai.requests[0])
@@ -109,8 +121,10 @@ def test_a_lesson_past_35_days_is_left_out_of_a_wake_up_while_no_review_has_laps
     assert "Recruiter mail" not in note, "a line with no fresh evidence for 35 days has lapsed"
 
 
-def test_the_users_chat_doesnt_carry_the_lessons(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
-    written()
+def test_the_users_chat_doesnt_carry_the_lessons(
+    fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
+) -> None:
+    written(clock)
     fake_openai.reply("Done.")
     session = rpc.call("session.create")["session_id"]
     rpc.submit(session, "What's on today?")
@@ -120,8 +134,10 @@ def test_the_users_chat_doesnt_carry_the_lessons(fake_openai: FakeOpenAI, rpc: R
     assert LESSON not in sent and READING not in sent
 
 
-def test_a_routines_run_doesnt_carry_the_lessons(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
-    written()
+def test_a_routines_run_doesnt_carry_the_lessons(
+    fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
+) -> None:
+    written(clock)
     routine = rpc.call(
         "routine.save",
         {
@@ -140,19 +156,22 @@ def test_a_routines_run_doesnt_carry_the_lessons(fake_openai: FakeOpenAI, rpc: R
 
 
 def test_a_wake_up_is_told_the_quiet_bar_even_with_no_lesson(
-    rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, isolated_home: Path
+    rpc: Rpc,
+    browser: TestClient,
+    fake_openai: FakeOpenAI,
+    isolated_home: Path,
+    clock: MovableClock,
 ) -> None:
     bringing.save_level("quiet")
     ambient(rpc, browser)
     fake_openai.reply("Nothing to tell.")
 
-    assert post(browser, body()).status_code == 200
+    assert post(browser, body(when=clock.now.timestamp())).status_code == 200
     requests_made(fake_openai, 1)
 
     note = task_note(fake_openai.requests[0])
     assert BAR["quiet"] in note
     assert READING in note, "quiet is offered, so the run is told where its reasons rank"
-    # Live on Quiet, panel invitations still rang 2 of 2: the bar says what clearly needs them.
     assert (
         "a buyer or a deal, money, an Open item with a deadline, something they asked Atlas to "
         "watch, or a decision only they can make that can't wait until they next open Atlas" in note
@@ -161,19 +180,21 @@ def test_a_wake_up_is_told_the_quiet_bar_even_with_no_lesson(
 
 
 def test_balanced_tells_a_wake_up_nothing_and_the_chat_is_never_told_the_bar(
-    rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, isolated_home: Path
+    rpc: Rpc,
+    browser: TestClient,
+    fake_openai: FakeOpenAI,
+    isolated_home: Path,
+    clock: MovableClock,
 ) -> None:
     ambient(rpc, browser)
     fake_openai.reply("Nothing to tell.")
-    assert post(browser, body()).status_code == 200
+    assert post(browser, body(when=clock.now.timestamp())).status_code == 200
     requests_made(fake_openai, 1)
     bringing.save_level("eager")
     fake_openai.reply("Done.")
     rpc.submit(rpc.call("session.create")["session_id"], "What's on today?")
 
     sent = [json.dumps(each, ensure_ascii=False) for each in fake_openai.requests]
-    # Live 2026-11-19: with no lesson, a Wake-up still brought a podcast invitation quietly
-    # against the user's Preference asking for them, reasoning from past behaviour.
     note = task_note(fake_openai.requests[0])
     assert READING in note
     assert "A Preference asking for a kind of card outranks any lesson" in READING

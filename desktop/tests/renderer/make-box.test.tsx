@@ -1,11 +1,13 @@
-// Make's box (FIX-SPEC-R6 S11): it holds focus on arrival, its kind key keeps one width and opens
-// the kinds with Video and Audio last and coming, Picture brings the ratio and the paperclip, and
-// Return starts a piece in a chat of its own without leaving the page.
+// Make's box: it holds focus on arrival, its kind key keeps one width, and one make pressed twice
+// starts once.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { ASKED_AGAIN_MS } from "../../src/renderer/api";
 import { FakeEngine } from "./fake-engine";
 import { engineSkill } from "./fake-skills";
+import { makeTask } from "./make-world";
 import { openMainWindow, railTo } from "./open-main-window";
+import { wait } from "./open-session";
 import { goOffline } from "./routines-world";
 
 afterEach(() => vi.useRealTimers());
@@ -26,8 +28,6 @@ it("arrives with focus in the box", async () => {
   expect(box()).toHaveAttribute("placeholder", "Say what to make");
 });
 
-// Run 2026-11-13-15-41-19-20: on Make the window was titled "Atlas" alone, while every other
-// page names itself ("Sales · Atlas").
 it("names the window after the page, as every page does", async () => {
   await openMake();
   await waitFor(() => expect(document.title).toBe("Make · Atlas"));
@@ -99,6 +99,124 @@ it("sends a deck's words in a chat of its own and clears the box, staying on Mak
   expect(screen.getByRole("heading", { level: 1, name: "Make" })).toBeVisible();
 });
 
+const submits = (engine: FakeEngine) =>
+  engine.requests.flatMap((request) =>
+    request.method === "prompt.submit"
+      ? [request.params as { session_id: string; client_message_id: string; file_ids?: string[] }]
+      : [],
+  );
+const chats = (engine: FakeEngine) => new Set(submits(engine).map((each) => each.session_id)).size;
+const messages = (engine: FakeEngine) =>
+  new Set(submits(engine).map((each) => each.client_message_id)).size;
+const makingTiles = () => document.querySelectorAll("[data-making]").length;
+
+it("the same make pressed again in its hold starts nothing more; after that it makes another", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const engine = new FakeEngine();
+  const { user } = await openMake(engine);
+  const counts = () => [chats(engine), messages(engine), makingTiles()];
+  await user.type(box(), "the Acme renewal{Enter}");
+  await waitFor(() => expect(said(engine)).toEqual(["the Acme renewal"]));
+
+  await user.type(box(), "the Acme renewal{Enter}");
+  await wait(500);
+  expect(counts()).toEqual([1, 1, 1]);
+
+  await wait(ASKED_AGAIN_MS);
+  await user.type(box(), "the Acme renewal{Enter}");
+  await waitFor(() => expect(counts()).toEqual([2, 2, 2]));
+});
+
+it("counts the hold from the first press, so pressing again every 4 s still makes another", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const engine = new FakeEngine();
+  const { user } = await openMake(engine);
+  await user.type(box(), "the Acme renewal{Enter}");
+  await waitFor(() => expect(chats(engine)).toBe(1));
+  await wait(4_000);
+  await user.type(box(), "the Acme renewal{Enter}");
+  await wait(500);
+  expect(chats(engine)).toBe(1);
+
+  await wait(4_000);
+  await user.type(box(), "the Acme renewal{Enter}");
+  await waitFor(() => expect(chats(engine)).toBe(2));
+});
+
+it("Try again on a make that ended at once starts a new make, and once however often it is pressed", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const engine = new FakeEngine();
+  const { user } = await openMake(engine);
+  await user.type(box(), "the Acme renewal{Enter}");
+  const run = await engine.nextRun();
+  run.complete("I couldn't reach the deck tool.");
+  makeTask(engine, run.sessionId, "failed");
+  await wait(1_100);
+  await user.click(await screen.findByRole("button", { name: "Try again" }));
+  expect(box()).toHaveValue("the Acme renewal");
+
+  await user.type(box(), "{Enter}");
+  await waitFor(() => expect(chats(engine)).toBe(2));
+  expect(box()).toHaveValue("");
+  await user.type(box(), "the Acme renewal{Enter}");
+  await wait(500);
+  expect([chats(engine), messages(engine)]).toEqual([2, 2]);
+});
+
+it("makes twice from two different pictures with the same name, each with its own", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const engine = new FakeEngine();
+  const { user } = await openMake(engine);
+  await user.click(kindKey());
+  await user.click(await screen.findByRole("menuitemradio", { name: "Picture" }));
+  const pick = () => screen.getByLabelText("Add reference pictures", { selector: "input" });
+  const picture = (bytes: string) => new File([bytes], "harbour.png", { type: "image/png" });
+  const started = () =>
+    engine.requests.filter((request) => request.method === "message_file.start").length;
+
+  await user.upload(pick(), picture("first"));
+  await user.type(box(), "the same harbour at dusk{Enter}");
+  await waitFor(() => expect(chats(engine)).toBe(1));
+  await user.upload(pick(), picture("the second, longer"));
+  await user.type(box(), "the same harbour at dusk{Enter}");
+
+  await waitFor(() => expect(chats(engine)).toBe(2));
+  const [first, second] = submits(engine);
+  expect(first?.file_ids).toHaveLength(1);
+  expect(second?.file_ids).toHaveLength(1);
+  expect(first?.file_ids?.[0]).not.toBe(second?.file_ids?.[0]);
+  expect(started()).toBe(2);
+});
+
+it("a press again while the make is still starting sends nothing, so it can't fail the tile", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const engine = new FakeEngine();
+  const { user } = await openMake(engine);
+  const submit = engine.handlers["prompt.submit"];
+  const held: (() => void)[] = [];
+  engine.handlers["prompt.submit"] = (params, exchange) =>
+    void held.push(() => submit(params, exchange));
+  const create = engine.handlers["session.create"];
+  let creates = 0;
+  engine.handlers["session.create"] = (params, exchange) => {
+    creates += 1;
+    if (creates > 1) return exchange.refuse({ code: -32603, message: "broken" });
+    create(params, exchange);
+  };
+
+  await user.type(box(), "the Acme renewal{Enter}");
+  await waitFor(() => expect(held).toHaveLength(1));
+  await user.type(box(), "the Acme renewal{Enter}");
+  await wait(500);
+  expect(creates).toBe(1);
+  expect(makingTiles()).toBe(1);
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  engine.handlers["prompt.submit"] = submit;
+  await act(async () => held[0]?.());
+  await waitFor(() => expect(chats(engine)).toBe(1));
+  expect(makingTiles()).toBe(1);
+});
+
 it("sends a wide picture with its ratio", async () => {
   const engine = new FakeEngine();
   const { user } = await openMake(engine);
@@ -129,8 +247,6 @@ it("is disabled while Atlas can't be reached, and says so", async () => {
   expect(box()).toBeDisabled();
 });
 
-// The Tool kind (FIX-SPEC-CODING-1 C1-R1 to C1-R3; RULINGS-V1-V2 N-5). These press Return only
-// against the fake engine; the live check never does with Tool chosen.
 function withTool(engine = new FakeEngine()) {
   engine.skills.entries = [engineSkill("app-creation")];
   return engine;
@@ -187,8 +303,10 @@ it("with Tool chosen, Return starts one chat with the sentence and goes there; n
     expect(said(engine)).toEqual(["Build me a little tool where my team logs its demos"]),
   );
   await waitFor(() => expect(screen.queryByRole("heading", { level: 1, name: "Make" })).toBeNull());
-  expect(document.querySelector("[data-making]")).toBeNull();
   expect(said(engine)).toHaveLength(1);
+  await railTo(user, "Make");
+  await screen.findByRole("heading", { level: 1, name: "Make" });
+  expect(document.querySelector("[data-making]")).toBeNull();
 });
 
 it("with Tool chosen, Return does nothing while Atlas can't be reached", async () => {
@@ -203,7 +321,6 @@ it("with Tool chosen, Return does nothing while Atlas can't be reached", async (
   expect(engine.calls).not.toContain("session.create");
 });
 
-// Each row wears the mark its piece wears in the gallery (a Tool's site tile wears the browser).
 it("marks every row of the kind menu with its kind's glyph", async () => {
   const { user } = await openMake(withTool());
   await user.click(kindKey());

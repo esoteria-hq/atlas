@@ -6,7 +6,7 @@ from typing import cast
 
 from atlas import config
 from atlas.approvals import blitz_share
-from atlas.integrations.blitz import Blitz, lookups_configured
+from atlas.integrations.blitz import lookups_configured
 from atlas.integrations.blitz_catalogue import OPERATIONS, Operation
 from atlas.integrations.blitz_data import Answer, ask
 from atlas.store import atlas_data_results
@@ -67,7 +67,7 @@ async def _free(
     operation: Operation, args: JsonObject, context: ToolContext
 ) -> JsonObject | list[JsonObject] | str:
     lookups = context.blitz
-    if not isinstance(lookups, Blitz):
+    if lookups is None:
         return "Atlas's own lookups aren't available."
     result = await free_asked(context, partial(lookups.data, operation.name, args))
     if isinstance(result, str):
@@ -199,8 +199,6 @@ def _schema(operation: Operation) -> JsonObject:
     }
 
 
-# What the step line says of each of the partner's operations (`blitz_catalogue.OPERATIONS`); an
-# operation with none fails here, as Atlas starts.
 _WORDS: dict[str, Words] = {
     "GetPartnerStatus": ("check", "your data service availability"),
     "FindPartnerDecisionMaker": ("find", "a company's decision maker"),
@@ -222,8 +220,6 @@ _WORDS: dict[str, Words] = {
     "GetPartnerEmployeeCountries": ("check", "where a company's employees work"),
     "GetPartnerEmployeeDepartments": ("check", "a company's employee departments"),
 }
-# The operations that look up one person, which the Status line shows as looking up who that
-# is rather than prospecting.
 _STATUS: dict[str, StatusKind] = {
     "ReadPartnerPerson": "people",
     "FindPartnerPersonByEmail": "people",

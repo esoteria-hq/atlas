@@ -1,8 +1,5 @@
-// Every string the board prints (FIX-SPEC-AREAS 8.1), word for word, each once. The shelves' labels,
-// their ends, and the words on each tile. A person's, an app's and a meeting's words are their own
-// pages' (the Rolodex, Connectors, the Calendar) and are called there, not written here.
+// Every string the board prints, word for word, each once.
 
-/** The shelves' labels (8.1). */
 export const SHELF = {
   routines: "Routines",
   underWay: "Under way",
@@ -21,7 +18,6 @@ export const SHELF = {
   vendors: "Vendors",
 } as const;
 
-/** A shelf's end (A-R15): the rest, then back to one row. */
 export const allOf = (n: number) => `All ${n}`;
 export const FEWER = "Fewer";
 
@@ -36,10 +32,9 @@ export const CAMPAIGN = {
 export const campaignCaption = (sent: number, replied: number) =>
   `${sent} sent · ${replied} replied`;
 
-/** The list tile and the list view: `N rows`, `N+ rows` when the sheet was cut. */
+/** `N rows`, or `N+ rows` when the sheet was cut. */
 export const rowsWords = (n: number, more = false) => `${n}${more ? "+" : ""} rows`;
 
-/** The read tile: unread. */
 export const NEW = "New";
 
 /** The figure tile (4.2, 8.1). */
@@ -130,13 +125,12 @@ export const OPEN = {
   wasDue: (day: string) => `Was due ${day}`,
 } as const;
 
-/** A routine added here (A-R29): when it runs next, in the Routines page's words. */
+/** A routine added here: when it runs next, in the Routines page's words. */
 export const ROUTINE = {
-  next: (when: string) => `next ${when}`,
+  next: (when: string) => `Next ${when}`,
 } as const;
 
-/** The next meeting's one key (A-R57): the Calendar's own word for joining. */
+/** The next meeting's one key: the Calendar's own word for joining. */
 export const JOIN = "Join";
 
-/** The running tile's count, when the engine sends one (A-R34): `12 of 40`. */
 export const doneOf = (done: number, total: number) => `${done} of ${total}`;

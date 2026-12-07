@@ -1,4 +1,4 @@
-"""Edit and regenerate over /ws: prompt.submit replacing a rep message and everything after it."""
+"""Edit and regenerate over /ws: prompt.submit replacing a user message and everything after it."""
 
 from collections.abc import Callable
 from contextlib import closing
@@ -25,7 +25,6 @@ def _id_of(rpc: Rpc, session_id: str, text: str) -> int:
 
 
 def _replace(rpc: Rpc, session_id: str, message_id: int, text: str) -> Json:
-    """Submit `text` in place of the rep message `message_id`; returns the answer."""
     return rpc.call(
         "prompt.submit",
         {
@@ -91,7 +90,6 @@ def test_after_an_edit_the_history_shows_the_new_text_and_reply_in_place_of_the_
         ("rep", "And Initech?"),
         ("atlas", "Initech signs on Friday."),
     ]
-    # Messages before the edit keep their ids; the answer names the new one.
     assert [m["id"] for m in after[:2]] == [m["id"] for m in before[:2]]
     assert accepted == {"status": "streaming", "message_id": after[2]["id"]}
 
@@ -164,7 +162,6 @@ def test_regenerate_resubmits_the_last_rep_message_in_place_of_the_last_reply(
         prompt_sent(again).split("\n\n[CURRENT TASK]")[0]
         == prompt_sent(first).split("\n\n[CURRENT TASK]")[0]
     )
-    # Only the message itself goes, with the time it was asked again.
     assert [_summary(item) for item in conversation(again)] == [
         ("user", f"How is Acme doing?\n\n[Now: Friday, October 09, 2026, 15:05 {UNKNOWN_ZONE}]"),
     ]
@@ -176,7 +173,6 @@ def test_regenerate_resubmits_the_last_rep_message_in_place_of_the_last_reply(
 
 
 def _acme_session(fake_openai: FakeOpenAI, rpc: Rpc) -> str:
-    """A session with one exchange: the rep asked about Acme and Atlas answered."""
     fake_openai.reply("Acme renews in March.")
     session_id: str = rpc.call("session.create")["session_id"]
     rpc.submit(session_id, "How is Acme doing?")
@@ -257,7 +253,7 @@ def test_an_edit_while_a_run_is_going_is_refused_and_changes_nothing(
     hold = Hold()
     fake_openai.reply("It moved ", hold, "to April.")
     rpc.call("prompt.submit", {"session_id": session_id, "text": "Did it move?"})
-    hold.wait_reached()  # The run is going, held mid-reply.
+    hold.wait_reached()
 
     with pytest.raises(RpcError) as refused:
         _replace(rpc, session_id, asked, "How is Acme now?")

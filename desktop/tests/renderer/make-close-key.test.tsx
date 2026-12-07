@@ -1,6 +1,4 @@
-// What Make opens in its place (a piece, a project's site view) carries a Close key that does what
-// Escape does: back on the gallery with focus on the tile that opened it (ESO-164: the open picture
-// had no visible way back).
+// What Make opens in its place carries a Close key that does what Escape does.
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it } from "vitest";

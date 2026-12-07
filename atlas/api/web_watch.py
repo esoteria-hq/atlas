@@ -1,19 +1,13 @@
-"""A routine's watch of a topic across the web (`WebWatch`), read through Perplexity's monitors:
-its snapshot is the newest findings of the watch's monitor, which reports only what it hadn't
-found before, so the snapshot changes only when something new turns up
-(`routine_monitoring.compare` does the rest). Each watch has its own monitor
-(`store.web_monitors`), made on its first run; a changed watch is a new one, and the monitors of
-the routine's old watches are deleted on its next run. Atlas drives every run of a monitor
-itself and pauses it again after, however the run went, so a monitor runs and costs nothing
-between a routine's runs. A routine's Stop or Delete leaves its monitors paused, as both can be
-undone."""
+"""A routine's watch of a topic across the web (`WebWatch`), read through Perplexity's monitors,
+which report only what they hadn't found before."""
 
 import hashlib
 import json
 import re
 import sqlite3
+from collections.abc import Callable
 from contextlib import suppress
-from datetime import date
+from datetime import date, datetime
 from typing import Any, cast
 
 from atlas import config
@@ -49,6 +43,7 @@ async def snapshot(
     task: tasks.Task,
     monitors: WebMonitors,
     watch: WebWatch,
+    clock: Callable[[], datetime],
 ) -> str:
     """The newest findings of the watch's monitor after a run of it now, newest first, as sorted
     JSON of each one's address, title, passage and date. A retryable WebError when the run didn't
@@ -60,14 +55,13 @@ async def snapshot(
     await _delete_unwatched(database, monitors, routine_id, _watched(card))
     monitor = await _monitor(database, monitors, routine_id, task, watch)
     try:
-        run = await _run(database, monitors, monitor)
+        run = await _run(database, monitors, monitor, clock)
     except MonitorGone:
-        # Its findings went with it, so the new monitor's first run is a new baseline.
         with transaction(database):
             web_monitors.forget(database, routine_id, key_of(watch))
             routine_memory.new_baseline(database, routine_id)
         monitor = await _monitor(database, monitors, routine_id, task, watch, again=True)
-        run = await _run(database, monitors, monitor)
+        run = await _run(database, monitors, monitor, clock)
     if run.status == "failed":
         raise WebError(f"The web search failed: {run.problem or 'Perplexity gave no reason'}.")
     if run.status != "succeeded":
@@ -110,7 +104,6 @@ def check(watch: WebWatch, monitors: WebMonitors | None) -> None:
 
 
 def _watched(card: execution_cards.Card) -> set[str]:
-    """The keys of the web watches the run's routine had when it was admitted."""
     definition: dict[str, Any] = json.loads(card.definition_json)
     trigger = cast(dict[str, Any], definition.get("trigger") or {})
     watches = cast(list[Any], trigger.get("watches") or [])
@@ -124,8 +117,6 @@ def _watched(card: execution_cards.Card) -> set[str]:
 async def _delete_unwatched(
     database: sqlite3.Connection, monitors: WebMonitors, routine_id: str, watched: set[str]
 ) -> None:
-    """Delete the monitors of the routine's watches it no longer has; one Perplexity won't delete
-    now stays paused and is tried again on a later run."""
     for kept in web_monitors.of_routine(database, routine_id):
         if kept.watch in watched:
             continue
@@ -145,9 +136,6 @@ async def _monitor(
     *,
     again: bool = False,
 ) -> str:
-    """The watch's monitor, made now when it has none. Made once per run: the run's retry gets the
-    monitor its first try made, while a later run never gets one Atlas deleted. `again` makes
-    another in the same run, for one Perplexity lost."""
     key = key_of(watch)
     kept = {each.watch: each.monitor_id for each in web_monitors.of_routine(database, routine_id)}
     if key in kept:
@@ -163,12 +151,15 @@ async def _monitor(
     return monitor
 
 
-async def _run(database: sqlite3.Connection, monitors: WebMonitors, monitor: str) -> MonitorRun:
-    """A run of the monitor now, waited for, its price held against the run's allowance and
-    settled at what Perplexity charges (a succeeded run); the monitor paused again after."""
+async def _run(
+    database: sqlite3.Connection,
+    monitors: WebMonitors,
+    monitor: str,
+    clock: Callable[[], datetime],
+) -> MonitorRun:
     try:
         await monitors.resume(monitor)
-        reservation, price = _reserve(database)
+        reservation, price = _reserve(database, clock)
         runs: int | None = None
         try:
             run = await monitors.finished(monitor, await monitors.run_now(monitor))
@@ -182,14 +173,16 @@ async def _run(database: sqlite3.Connection, monitors: WebMonitors, monitor: str
 
 
 def _reserve(
-    database: sqlite3.Connection,
+    database: sqlite3.Connection, clock: Callable[[], datetime]
 ) -> tuple[Reservation, research_charges.UnitPrice]:
     policy = config.execution_policy()
     price = research_charges.UnitPrice(
         date.fromisoformat(policy.perplexity_price_date), policy.perplexity_monitor_run_usd
     )
     with transaction(database):
-        reservation = allowances.reserve(price.usd_per_unit, profile=database, kind="paid_tool")
+        reservation = allowances.reserve(
+            price.usd_per_unit, profile=allowances.of_profile(database, clock), kind="paid_tool"
+        )
         assert reservation is not None
         research_charges.record(
             reservation, "perplexity", "profile-server-key", "web_monitor_run", 1, price

@@ -1,6 +1,5 @@
-"""A request that waits its turn in a provider's pace is checked again when its turn comes: what
-the user took back meanwhile (a campaign paused or stopped, the work stopped) never goes, though
-it was allowed when it began to wait (formal/campaigns, NothingLeavesAfterPause)."""
+"""A request that waits its turn in a provider's pace is checked again when its turn comes
+(formal/campaigns, NothingLeavesAfterPause)."""
 
 import asyncio
 from collections.abc import Callable
@@ -31,8 +30,6 @@ KEY = "inst-key-acme"
 
 
 def campaign_check(campaign: dict[str, str]) -> Callable[[], None]:
-    """What `campaign_cards.check` asks of each request: the campaign is still running."""
-
     def check() -> None:
         if campaign["status"] != "running":
             raise AuthorityChanged("This campaign changed or paused/stopped; prepare current work.")
@@ -53,7 +50,6 @@ async def test_an_email_waiting_its_turn_in_gmails_quota_doesnt_go_once_the_camp
     campaign = {"status": "running"}
 
     async def wait(seconds: float) -> None:
-        # The user pauses the campaign while an email waits its turn.
         campaign["status"] = "paused"
         clock.now += timedelta(seconds=seconds)
 
@@ -92,7 +88,6 @@ async def test_a_launch_waiting_its_turn_in_instantlys_pace_doesnt_go_once_the_c
 
     async def sleep(seconds: float) -> None:
         if launching[0]:
-            # The user pauses the campaign while its launch waits its turn.
             campaign["status"] = "paused"
         now[0] += seconds
 
@@ -121,7 +116,6 @@ async def test_a_launch_waiting_its_turn_in_instantlys_pace_doesnt_go_once_the_c
     save_key(connection.id, KEY)
     reach = reach_by_id(using, connection.id)
     assert reach is not None
-    # A minute on, the key's check has left the pace; then a second's worth of requests fills it.
     now[0] += 60
     for _ in range(instantly.LIMITS[0][0]):
         await pace.turn()

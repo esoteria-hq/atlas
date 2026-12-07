@@ -51,7 +51,8 @@ update, as the top bar did before the card. The too-old notice stays the whole w
 
 A version's notes are `desktop/release-notes/<version>.json`: `{new: [{name, sentence}], fixed:
 [sentence], more_fixes: N}`. When bumping the version (`desktop/package.json`, `pyproject.toml`,
-`uv.lock`), the developer runs `uv run --script scripts/release_notes.py X.Y.Z` with their own
+`uv.lock`, and the cloud computer's `cloud_computer/pyproject.toml` and `cloud_computer/uv.lock`,
+which name the same release), the developer runs `uv run --script scripts/release_notes.py X.Y.Z` with their own
 Anthropic key in `ANTHROPIC_API_KEY`: it reads the pull requests main merged since the last
 `desktop-vX.Y.Z` tag (titles, labels, the start of each description) and has Claude pick the lines
 by T3 Code's rules adapted to Atlas: New only for what lets the user do something they couldn't,
@@ -93,8 +94,10 @@ desktop:
   min_version: 0.1.0
 ```
 
-The default is `0.0.0` (no floor). With a floor set, old, malformed and unversioned HTTP requests
-and WebSockets receive 426 before their route runs. Sockets carry `atlas-client.<version>` beside
+The floor is never below 0.1.10, the first public release, which is the floor when the profile
+sets none. A desktop naming an older or malformed version receives 426 on HTTP requests and
+WebSockets before their route runs; with `desktop.min_version` set, so does a client naming no
+version. Sockets carry `atlas-client.<version>` beside
 the existing bearer subprotocol; HTTP clients send `X-Atlas-Client-Version`. Authenticated
 `/health` and `/client/compatibility` stay available, and `/oauth/callback` retains its one-time
 state authorization, as admin links (`/connect/…`) and provider event deliveries keep their own
@@ -130,7 +133,7 @@ on `main`, whose merge queue already ran the desktop's suite on that commit on L
 (`mac-desktop.yml`) and an x64 PC (`windows-desktop.yml`). On an x64 and an ARM PC it starts the
 engine and installs Atlas for real with `install.ps1` (`windows-engine.yml`, `install_only`); the
 engine's tests that hold on Windows run on an x64 PC for each PR that reaches them, and on both
-PCs when that workflow is run by hand. `desktop-signing` supplies build secrets,
+PCs each night on `main` and when that workflow is run by hand. `desktop-signing` supplies build secrets,
 to the one step that builds the signed packages alone, never the install or an outside
 action; `desktop-release` gates promotion. Configure required reviewers on that environment before
 use. Both environments deploy only from `main` (a run uses the workflow on its own ref, so one

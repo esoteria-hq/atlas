@@ -6,7 +6,7 @@ from contextvars import ContextVar
 
 
 class AuthorityChanged(Exception):
-    """Stop, reassignment or a rep correction invalidated the previously checked action."""
+    """Stop, reassignment or a user correction invalidated the previously checked action."""
 
 
 _before_read: ContextVar[Callable[[], None] | None] = ContextVar(

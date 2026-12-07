@@ -36,7 +36,6 @@ internal sealed record AppAction(
     /// What one left click tries on an element, in order: a button, a check box, a list item or tab.
     public static readonly AppAction[] Presses = [Invoke, Toggle, Select];
 
-    /// The properties `ListedFor` reads, for a cache request.
     public static IEnumerable<AutomationProperty> CachedProperties =>
         All.Select(action => action.Available).Distinct().Append(ExpandCollapsePattern.ExpandCollapseStateProperty);
 
@@ -47,9 +46,9 @@ internal sealed record AppAction(
     public static AppAction? Named(string name) => All.FirstOrDefault(action => action.Name == name);
 
     /// Performs it on the live element; false when the element doesn't support it now.
-    public bool TryPerform(int pid, AutomationElement element)
+    public bool TryPerform(int pid, AutomationElement element, long deadline)
     {
-        if (Name == "Invoke" && AppButton.Invoke(pid, element)) return true;
+        if (Name == "Invoke" && AppButton.Invoke(pid, element, deadline)) return true;
         if (!element.TryGetCurrentPattern(Pattern, out var pattern)) return false;
         Perform(pattern);
         return true;

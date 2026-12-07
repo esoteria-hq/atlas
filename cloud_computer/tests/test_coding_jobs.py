@@ -37,7 +37,6 @@ def _service(data_dir: Path) -> TestClient:
 
 @pytest.fixture
 def repository(data_dir: Path) -> Path:
-    """A repository with one commit in the chat's task folder."""
     folder = data_dir / "home" / "chats" / "Site" / "site"
     folder.mkdir(parents=True)
     _git(folder, "init", "-q", "-b", "main")
@@ -108,10 +107,7 @@ def test_a_job_comes_back_with_its_branch_commits_and_summary(
     assert job["branch"] == "atlas/job-1"
     assert [commit["subject"] for commit in job["commits"]] == ["Fix the login bug"]
     assert job["commits"][0]["sha"] == _git(repository, "rev-parse", "HEAD").strip()
-    # OpenCode was pointed at the engine's relay and given the job's token, never a model key.
     assert "Relay https://atlas.example.com/model-relay/dana/v1; token yes;" in job["summary"]
-    # Its session runs Atlas's own agent, whose system text is the job's brief, so OpenCode's own
-    # prompt never reaches the model.
     assert "agent atlas;" in job["summary"]
     assert (
         'told "You are Atlas\'s coding agent.\\n\\nCommit your work to atlas/job-1."'
@@ -128,7 +124,6 @@ def test_no_prompt_of_opencode_s_own_reaches_the_model() -> None:
 
     assert config(relay, "Commit your work.")["default_agent"] == "atlas"
     assert agents["atlas"]["system"] == "You are Atlas's coding agent.\n\nCommit your work."
-    # The subagents the atlas agent may hand work to are Atlas's helpers too.
     for name in ("general", "explore"):
         assert agents[name]["system"].startswith("You are a helper of Atlas's coding agent"), name
 
@@ -148,7 +143,6 @@ def test_a_job_gives_the_coding_agent_its_coding_skills(service: TestClient) -> 
 
     job = _ended(service, "job-7")
 
-    # Where the release installs `coding_agent/skills/`, whatever the repository holds.
     assert "skills /opt/cloud-computer/current/coding_agent/skills;" in job["summary"]
 
 
@@ -163,8 +157,6 @@ def test_the_transcript_says_what_the_coding_agent_did(service: TestClient) -> N
     assert [entry["role"] for entry in entries] == ["user", "assistant"]
     assert entries[0]["text"] == "Add a footer"
     assert entries[1]["tools"][0]["tool"] == "shell"
-    # A step says what it acted on, from its own input: its command, with the repository's own
-    # paths from the repository.
     assert entries[1]["tools"][0]["title"] == (
         "cd . && echo done > change-1.txt && git add change-1.txt && git commit -qm 'Add a footer'"
     )
@@ -174,8 +166,7 @@ def test_the_transcript_says_what_the_coding_agent_did(service: TestClient) -> N
 def test_the_coding_agents_temporary_files_live_in_the_jobs_own_folder(
     service: TestClient,
 ) -> None:
-    """OpenCode tells its model to prefer `$TMPDIR/opencode` over /tmp, so a job's scratch files
-    and the paths it prints are its own folder's."""
+    """OpenCode tells its model to prefer `$TMPDIR/opencode` over /tmp."""
     assert _start(service, "job-tmp", "Add a footer").status_code == 200
     job = _ended(service, "job-tmp")
 
@@ -244,7 +235,6 @@ def test_a_done_job_keeps_its_work_branch_as_a_bundle_for_the_engine_to_push(
     assert hashlib.sha256(read.content).hexdigest() == work["digest"]
     bundle = data_dir / "home" / "coding-jobs" / "job-8.work.bundle"
     assert bundle.read_bytes() == read.content
-    # Only the Work branch, from where the job started: what GitHub already has stays out.
     assert _git(repository, "bundle", "list-heads", str(bundle)).split() == [
         work["tip"],
         "refs/heads/atlas/job-8",
@@ -263,7 +253,6 @@ def test_the_screenshots_its_summary_names_come_back_with_the_job(
 
     assert job["state"] == "done", job["error"]
     shot = (repository / "atlas-artifacts" / "header.png").read_bytes()
-    # Only what its report names.
     assert job["artifacts"] == [
         {
             "path": "~/chats/Site/site/atlas-artifacts/header.png",
@@ -272,25 +261,68 @@ def test_the_screenshots_its_summary_names_come_back_with_the_job(
             "bytes": len(shot),
         }
     ]
-    # Its one commit added one line in one file; the screenshots folder is no change.
     assert job["changes"] == {"added": 1, "removed": 0, "files": 1}
     [kept] = job["artifacts"]
     asked = {"task_id": OWNER["task_id"], "folder": OWNER["folder"], "path": kept["path"]}
     read = service.post("/files/read", json={**asked, "expected_digest": kept["digest"]})
     assert read.status_code == 200, read.text
     assert read.content == shot
-    # The folder is never committed with its work.
     ignored = _git(repository, "check-ignore", "atlas-artifacts/header.png").strip()
     assert ignored == "atlas-artifacts/header.png"
+
+
+def test_the_screenshots_earlier_turns_named_stay_with_the_job_once_each_until_they_are_gone(
+    service: TestClient, repository: Path
+) -> None:
+    (repository / "atlas-artifacts").mkdir()
+    (repository / "atlas-artifacts" / "unnamed.png").write_bytes(b"\x89PNG old")
+
+    def turn(text: str) -> list[str]:
+        follow_up = {**OWNER, "job_id": "job-15", "text": text, "model_relay": RELAY}
+        assert service.post("/coding/reply", json=follow_up).status_code == 200
+        return shots(_ended(service, "job-15"))
+
+    def shots(job: dict[str, Any]) -> list[str]:
+        assert job["state"] == "done", job["error"]
+        return [each["path"].rsplit("/", 1)[-1] for each in job["artifacts"]]
+
+    assert _start(service, "job-15", "Fix the header\nSHOT header.png").status_code == 200
+    first = shots(_ended(service, "job-15"))
+    second = turn("Fix the footer\nSHOT footer.png")
+    third = turn("Fix the header again\nSHOT header.png")
+    (repository / "atlas-artifacts" / "footer.png").unlink()
+    fourth = turn("Tidy up")
+
+    assert first == ["header.png"]
+    assert second == ["header.png", "footer.png"]
+    assert third == ["footer.png", "header.png"]
+    assert fourth == ["header.png"]
+
+
+def test_a_job_keeps_the_twelve_newest_pictures_its_summary_names_in_the_order_they_were_saved(
+    service: TestClient, repository: Path
+) -> None:
+    folder = repository / "atlas-artifacts"
+    folder.mkdir()
+    names = [f"shot-{letter}.png" for letter in "abcdefghijklm"]
+    for older, name in enumerate(names):
+        (folder / name).write_bytes(b"\x89PNG shot")
+        saved = (1_000_000 - older) * 1_000_000_000
+        os.utime(folder / name, ns=(saved, saved))
+
+    assert _start(service, "job-22", "Show them\nSAY " + " ".join(names)).status_code == 200
+    job = _ended(service, "job-22")
+
+    assert job["state"] == "done", job["error"]
+    assert [each["path"].rsplit("/", 1)[-1] for each in job["artifacts"]] == [
+        f"shot-{letter}.png" for letter in "lkjihgfedcba"
+    ]
 
 
 @pytest.mark.parametrize("lease", ["held", "lapsed", "stopped", "later"])
 def test_a_jobs_work_and_artifacts_are_read_by_its_owner_whatever_its_tasks_lease(
     service: TestClient, repository: Path, lease: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The engine reads a job's Work branch bundle and artifacts when the job ends, which is after
-    its task's turn: the task's lease may be held, lapsed, stopped, or behind a later execution
-    of the chat not yet on the cloud computer. The job's owner is checked, not that lease."""
     (repository / "atlas-artifacts").mkdir()
     assert _start(service, "job-16", "Fix the header\nSHOT header.png").status_code == 200
     job = _ended(service, "job-16")
@@ -361,7 +393,6 @@ def test_a_working_jobs_status_carries_its_change_counts_and_every_artifact_save
 
     assert job["state"] == "working"
     assert job["changes"] == {"added": 1, "removed": 0, "files": 1}
-    # While it works, every screenshot saved so far, named in its report or not.
     assert [(each["path"].rsplit("/", 1)[-1], each["kind"]) for each in job["artifacts"]] == [
         ("earlier.png", "image"),
         ("header.png", "image"),
@@ -435,7 +466,6 @@ def test_an_ended_jobs_full_transcript_is_written_to_the_home_folder(
         "Commit the change",
     )
     assert "git commit" in tool["input"]
-    # The final report is the last line.
     assert said[-1]["text"].startswith("Committed")
 
 
@@ -493,12 +523,10 @@ def test_images_and_files_reach_the_coding_agent_in_its_repository(
     assert job["state"] == "done", job["error"]
     assert (repository / "uploads" / "mock.png").read_bytes() == PNG
     assert (repository / "uploads" / "error.log").read_text() == "TypeError at line 3\n"
-    # The image is shown to the coding agent as an image, from its copy in the repository.
     assert f"file mock.png file://{repository / 'uploads' / 'mock.png'}." in job["summary"]
     [asked, _] = _lines(home / "coding-jobs" / "job-14.transcript.jsonl")
     assert "uploads/mock.png" in asked["text"]
     assert "uploads/error.log" in asked["text"]
-    # What it was handed is never committed with its work.
     assert _git(repository, "check-ignore", "uploads/error.log").strip() == "uploads/error.log"
 
 
@@ -590,7 +618,6 @@ def test_a_steer_reaches_the_running_turn_which_changes_course_without_starting_
     assert job["state"] == "done", job["error"]
     assert [commit["subject"] for commit in job["commits"]] == ["Leave the rest, fix the header"]
     said = _lines(data_dir / "home" / "coding-jobs" / "job-17.transcript.jsonl")
-    # One turn that took the steer in: both asks, then one reply, nothing stopped.
     assert [line["role"] for line in said] == ["user", "user", "assistant"]
     assert "error" not in said[-1]
 
@@ -669,7 +696,6 @@ def test_a_later_task_of_the_chat_takes_over_an_ended_job_with_its_follow_up(
         "Fix the header",
         "Also fix the footer",
     ]
-    # The job is the later task's now: the task that launched it no longer reaches it.
     assert service.post("/coding/status", json={**OWNER, "job_id": "job-10"}).status_code == 404
 
 
@@ -704,5 +730,4 @@ def test_a_routines_next_run_takes_over_the_job_an_earlier_run_launched_naming_i
     assert (unnamed.status_code, wrong.status_code) == (404, 404)
     assert named.status_code == 200, named.text
     assert _ended(service, "job-12", next_run)["state"] == "done"
-    # The job is the next run's now, in its session: the earlier run no longer reaches it.
     assert service.post("/coding/status", json={**OWNER, "job_id": "job-12"}).status_code == 404

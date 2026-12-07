@@ -1,7 +1,6 @@
 """On the user's own computer, Atlas's Chrome gives back what it isn't using: a task's Chrome
 closes once its run lets go of the browser, or after 10 idle minutes when a run never did, and its
-caches go with it. Its profile stays, with the saved sign-ins, so the next web ask starts a Chrome
-signed in where it was, on its last page. A page that waits on the user keeps its Chrome."""
+caches go with it."""
 
 import logging
 import time
@@ -27,8 +26,6 @@ from tests.test_idle_browsers_close import MINUTE, Checks, Machine, closed, task
 def on_this_computer(
     data_dir: Path, machine: Machine, checks: Checks, *, holder_quiet_after: float = 120.0
 ) -> Generator[TestClient]:
-    """The service as `serve --this-computer` runs it, on the test's clock and idle checks; a
-    run that stops asking lets go of its turn after `holder_quiet_after` real seconds."""
     app = create_app(
         data_dir=data_dir,
         key_hash=hash_of(KEY),
@@ -54,7 +51,6 @@ def kept_in(folder: Path) -> list[str]:
 
 
 def page_says(service: TestClient, asker: dict[str, object], words: str) -> str:
-    """The task's page once it says `words`, read again for a few seconds while it doesn't."""
     deadline = time.monotonic() + 10
     while True:
         snapshot = str(service.post("/browser/snapshot", json=asker).json()["snapshot"])

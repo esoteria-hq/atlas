@@ -1,23 +1,5 @@
 """The user's own changes to what Atlas knows (What Atlas knows' Edit, Remove, Undo, Remember and
-How you sell): each line found as the page showed it, by its point id (`sections.point_id`,
-`selling:<key>`) or by its file and words, and changed through the memory writer
-(`store.change_for_rep`: its lock, layout, caps, threat scan and credential check) or the voice
-file's own writer, logged as the user's word. A line the user adds or corrects is a learning in
-the day's daily file, said on What Atlas knows.
-
-The page shows each line said to the user (`addressing.as_you`) and names it by its stored words;
-new words for a line are read in the voice the page showed it in (`addressing.in_its_voice`), so
-"You prefer long emails." for a line stored as "The user prefers short emails." is stored as "The
-user prefers long emails.", while a line added, or one never shown as "you", keeps the user's
-words as typed.
-
-A line that no longer reads as the page showed it is refused as changed: the line itself is the
-fence, so a change elsewhere in the file never refuses the user's. Remove and correct answer with
-an undo, which `restore` takes to put the line back exactly where and as it was (a line corrected
-to what another line already says is taken out, that other line left as it is); a line Atlas
-moved to Archived memory to make room has one too (`undo_of_archived`), and putting it back takes
-it out of Archived memory. A Remove is logged with the source `forgotten`, its stored name from
-before Forget meant purging the words everywhere (`atlas.memory.forget`).
+How you sell), made through the memory writer and logged as the user's word.
 """
 
 import json
@@ -54,10 +36,6 @@ _SELLING = "selling"
 
 
 class _Undo(TypedDict):
-    """What puts a line back: its file, its section, the line's words and evidence as the file
-    held them, where it stood in its section, and the line a correction wrote in its place (None
-    after a remove)."""
-
     target: Literal["user", "memory", "voice"]
     section: str
     entry: str
@@ -85,12 +63,13 @@ def edit(point: str, text: str, *, at: datetime, kept_out: KeptOut) -> None:
             words,
             "corrected",
             kept_out,
+            at,
             _said(text, at),
         )
 
 
-def remove(point: str, *, kept_out: KeptOut) -> str:
-    """Take the line `point` names out of its file; its undo."""
+def remove(point: str, *, at: datetime, kept_out: KeptOut) -> str:
+    """Take the line `point` names out of its file `at`; its undo."""
     file, key = _point(point)
     if file == _SELLING:
         undo = _change_in(
@@ -99,6 +78,7 @@ def remove(point: str, *, kept_out: KeptOut) -> str:
             None,
             source="forgotten",
             kept_out=kept_out,
+            at=at,
         )
     elif file == "voice":
         undo = _voice_take_off(_voice_line(point))
@@ -107,7 +87,7 @@ def remove(point: str, *, kept_out: KeptOut) -> str:
     else:
         kept = cast(AddableFile, file)
         undo = _change(
-            kept, lambda line: point_id(kept, line.text) == point, None, "forgotten", kept_out
+            kept, lambda line: point_id(kept, line.text) == point, None, "forgotten", kept_out, at
         )
     return json.dumps(undo, ensure_ascii=False)
 
@@ -136,7 +116,9 @@ def add_lines(file: AddableFile, texts: Sequence[str], *, at: datetime, kept_out
         return RepChange(kept, logged)
 
     said = _said(" ".join(words), at)
-    change_for_rep(_TARGETS[file], change, source="told", kept_out=kept_out, said=said)
+    change_for_rep(
+        _TARGETS[file], change, source="told", kept_out=kept_out, now=at.timestamp(), said=said
+    )
     return added
 
 
@@ -154,19 +136,19 @@ def fix_line(file: MemoryFile, line: str, to: str, *, at: datetime, kept_out: Ke
             raise MemoryRefused("changed")
     else:
         undo = _change(
-            file, lambda held: held.text == line, words, "corrected", kept_out, _said(to, at)
+            file, lambda held: held.text == line, words, "corrected", kept_out, at, _said(to, at)
         )
     return json.dumps(undo, ensure_ascii=False)
 
 
-def remove_line(file: MemoryFile, text: str, *, kept_out: KeptOut) -> str | None:
-    """Take the line of `file` that reads `text` out; its undo, or None when it was already
+def remove_line(file: MemoryFile, text: str, *, at: datetime, kept_out: KeptOut) -> str | None:
+    """Take the line of `file` that reads `text` out `at`; its undo, or None when it was already
     gone."""
     if file == "voice":
         undo = _voice_take_off(text)
     else:
         try:
-            undo = _change(file, lambda held: held.text == text, None, "forgotten", kept_out)
+            undo = _change(file, lambda held: held.text == text, None, "forgotten", kept_out, at)
         except MemoryRefused as refused:
             if refused.refusal != "changed":
                 raise
@@ -211,7 +193,14 @@ def save_selling(
                 logged.append(("remove", was.text, None))
         return RepChange(kept, logged)
 
-    change_for_rep("memory", change, source=source, kept_out=kept_out, said=_said(value, at))
+    change_for_rep(
+        "memory",
+        change,
+        source=source,
+        kept_out=kept_out,
+        now=at.timestamp(),
+        said=_said(value, at),
+    )
 
 
 def undo_of_archived(archived: Archived) -> str:
@@ -228,19 +217,19 @@ def undo_of_archived(archived: Archived) -> str:
     return json.dumps(undo, ensure_ascii=False)
 
 
-def restore(undo: str, *, kept_out: KeptOut) -> None:
-    """Undo a remove, a correction or a move to Archived memory: the line back where and as it
-    was (and out of Archived memory), room made for it as for any save. Refused as changed when
+def restore(undo: str, *, at: datetime, kept_out: KeptOut) -> None:
+    """Undo a remove, a correction or a move to Archived memory, `at`: the line back where and as
+    it was (and out of Archived memory), room made for it as for any save. Refused as changed when
     the correction's line or the archived version has changed since; refused as full when the
     line can't fit at all."""
     try:
         back = cast(_Undo, json.loads(undo))
-        target, entry, at, now = back["target"], back["entry"], int(back["at"]), back["now"]
+        target, entry, index, now = back["target"], back["entry"], int(back["at"]), back["now"]
         section, evidence = back.get("section", ""), back.get("evidence", "")
     except (ValueError, KeyError, TypeError, AttributeError) as error:
         raise ValueError("That isn't an undo Atlas gave") from error
     if target == "voice":
-        if not your_voice.put_back(entry, at, instead_of=now):
+        if not your_voice.put_back(entry, index, instead_of=now):
             raise MemoryRefused("changed")
         return
     rule = RULES.get(cast(Section, section))
@@ -262,13 +251,13 @@ def restore(undo: str, *, kept_out: KeptOut) -> None:
             reads = [i for i, held in enumerate(lines) if held.text == now]
             if not reads:
                 raise MemoryRefused("changed")
-            spot = next((i for i in reads if _place(lines, i) == (rule.key, at)), reads[-1])
+            spot = next((i for i in reads if _place(lines, i) == (rule.key, index)), reads[-1])
             back_in = [*lines[:spot], line, *lines[spot + 1 :]]
             return RepChange(back_in, [("replace", entry, now)], stays=(entry,))
         if any(held.text == entry for held in lines):
             return RepChange(lines, [])
         same = [i for i, held in enumerate(lines) if held.section == rule.key]
-        spot = same[at] if at < len(same) else (same[-1] + 1 if same else len(lines))
+        spot = same[index] if index < len(same) else (same[-1] + 1 if same else len(lines))
         return RepChange(
             [*lines[:spot], line, *lines[spot:]], [("add", entry, None)], stays=(entry,)
         )
@@ -277,12 +266,17 @@ def restore(undo: str, *, kept_out: KeptOut) -> None:
         if now is None:
             archive.take_out(target, entry)
 
-    change_for_rep(target, change, source="undone", kept_out=kept_out, then=out_of_archive)
+    change_for_rep(
+        target,
+        change,
+        source="undone",
+        kept_out=kept_out,
+        now=at.timestamp(),
+        then=out_of_archive,
+    )
 
 
 def _answer(key: str, words: str) -> Line:
-    """How you sell's answer to the field `key`; refused as oneSentence when its words aren't one
-    line of the layout."""
     made = layout.labelled(RULES["how_you_sell"], f"{SELLING_LABELS[key]}: {words}")
     if isinstance(made, str):
         raise MemoryRefused("oneSentence")
@@ -290,13 +284,11 @@ def _answer(key: str, words: str) -> Line:
 
 
 def _place(lines: list[Line], index: int) -> tuple[Section, int]:
-    """A line's section and where it stands among that section's lines."""
     section = lines[index].section
     return section, sum(1 for held in lines[:index] if held.section == section)
 
 
 def _new_line(file: AddableFile, words: str, lines: list[Line]) -> Line:
-    """The line `words` make in `file`: About you's naming an empty card field fills it."""
     if file == "about":
         placed = layout.place("user", words, None)
         if isinstance(placed, Line) and placed.section != "context":
@@ -317,15 +309,16 @@ def _change(
     words: str | None,
     source: log.Source,
     kept_out: KeptOut,
+    at: datetime,
     said: Said | None = None,
 ) -> _Undo:
-    """Correct (or, `words` None, remove) the newest line of `file` that `finds`; its undo."""
     return _change_in(
         _TARGETS[file],
         lambda line: page_file(line) == file and finds(line),
         words,
         source=source,
         kept_out=kept_out,
+        at=at,
         said=said,
     )
 
@@ -337,20 +330,20 @@ def _change_in(
     *,
     source: log.Source,
     kept_out: KeptOut,
+    at: datetime,
     said: Said | None = None,
 ) -> _Undo:
     undo: list[_Undo] = []
 
     def change(lines: list[Line]) -> RepChange:
-        at = next((i for i in reversed(range(len(lines))) if finds(lines[i])), None)
-        if at is None:
+        found = next((i for i in reversed(range(len(lines))) if finds(lines[i])), None)
+        if found is None:
             raise MemoryRefused("changed")
-        was = lines[at]
+        was = lines[found]
         new = None if words is None else layout.with_words(was, in_its_voice(was.text, words))
         if isinstance(new, str):
             raise MemoryRefused("oneSentence")
         if new is not None and any(held.text == new.text for held in lines if held is not was):
-            # Another line says it already: the corrected one goes, and Undo puts it back.
             new = None
         undo.append(
             {
@@ -358,20 +351,21 @@ def _change_in(
                 "section": was.section,
                 "entry": was.text,
                 "evidence": was.evidence,
-                "at": _place(lines, at)[1],
+                "at": _place(lines, found)[1],
                 "now": None if new is None else new.text,
             }
         )
         if new is None:
-            return RepChange([*lines[:at], *lines[at + 1 :]], [("remove", was.text, None)])
-        return RepChange([*lines[:at], new, *lines[at + 1 :]], [("replace", new.text, was.text)])
+            return RepChange([*lines[:found], *lines[found + 1 :]], [("remove", was.text, None)])
+        return RepChange(
+            [*lines[:found], new, *lines[found + 1 :]], [("replace", new.text, was.text)]
+        )
 
-    change_for_rep(target, change, source=source, kept_out=kept_out, said=said)
+    change_for_rep(target, change, source=source, kept_out=kept_out, now=at.timestamp(), said=said)
     return undo[0]
 
 
 def _said(words: str, at: datetime) -> Said:
-    """The user's own words on What Atlas knows, as a learning is learned from them."""
     return Said("what_atlas_knows", words.strip(), None, None, at)
 
 
@@ -404,7 +398,6 @@ def _voice_take_off(line: str) -> _Undo | None:
 
 
 def _voice_line(point: str) -> str:
-    """The voice line `point` names; refused as changed when no line has that id any more."""
     for line in voice_lines(your_voice.text() or ""):
         if point_id("voice", line) == point:
             return line
@@ -426,5 +419,4 @@ def _one_line(text: str) -> str:
 
 
 def _same(a: str, b: str) -> bool:
-    """Two lines that say the same, whatever their case and end stop."""
     return a.casefold().rstrip(". ") == b.casefold().rstrip(". ")

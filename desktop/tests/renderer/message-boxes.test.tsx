@@ -1,22 +1,17 @@
-// Atlas's messages in a chat: each in a grey box of its own, back-to-back ones close together,
-// with the answer's keys beside the box the user points at, not under the reply.
-// Every message offers Copy for its own words; the last also rates the reply and asks it again.
+// Atlas's messages in a chat.
 import { within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes, openSessionPage, sessionLog } from "./open-session";
 
-/** Atlas's message rows in the chat, in order: each its box and the keys beside it. */
 const rows = () => [...sessionLog().querySelectorAll<HTMLElement>("[data-msgrow]")];
 
-/** The message row at `index` (negative from the end). */
 function row(index: number): HTMLElement {
   const found = rows().at(index);
   if (!found) throw new Error(`no message row ${index}`);
   return found;
 }
 
-/** The rep asks who they owe a reply, and Atlas answers in two messages. */
 async function answeredInTwo(engine: FakeEngine) {
   const page = await openSessionPage(engine);
   await page.user.type(page.messageBox(), "Who haven't I replied to?{Enter}");
@@ -50,7 +45,6 @@ describe("Atlas's messages", () => {
     );
     expect(first).toEqual(["Copy"]);
     expect(last).toEqual(["Copy", "Good answer", "Bad answer", "Ask it again"]);
-    // No second set under the reply.
     expect(within(sessionLog()).getAllByRole("button", { name: "Good answer" })).toHaveLength(1);
   });
 
@@ -81,5 +75,22 @@ describe("Atlas's messages", () => {
     const run = await engine.nextRun();
     await engineDoes(() => run.send("Checking your inbox now."));
     expect(within(row(0)).queryAllByRole("button")).toEqual([]);
+  });
+
+  it("keep each box's width from Atlas's first word to its last, the keys' room beside it", async () => {
+    const rowLayoutClasses = () =>
+      rows().map((row) => [...row.children].map((part) => part.className));
+    const engine = new FakeEngine();
+    const page = await openSessionPage(engine);
+    await page.user.type(page.messageBox(), "Who haven't I replied to?{Enter}");
+    const run = await engine.nextRun();
+    await engineDoes(() => {
+      run.send("Checking your inbox now.");
+      run.send("Sasha is waiting on your answer to PR #183.");
+    });
+    const working = rowLayoutClasses();
+    await engineDoes(() => run.complete());
+    expect(within(row(-1)).getAllByRole("button").length).toBeGreaterThan(0);
+    expect(rowLayoutClasses()).toEqual(working);
   });
 });

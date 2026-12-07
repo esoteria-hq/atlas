@@ -1,8 +1,5 @@
 """The recovery loop survives one bad item: a step of its upkeep that breaks never stops work
-starting, and work whose preparation breaks ends with its card stuck rather than left running
-(`.scratch/card-system/spec.md` decision 1). A database held past its wait while the loop reads
-the ready work or fails one task is waited out at the next pass, and a cloud upkeep pass that
-breaks is followed by the next; none of them ends its loop, which health shows never restarted."""
+starting, and work whose preparation breaks ends with its card stuck rather than left running."""
 
 import sqlite3
 import time
@@ -62,7 +59,6 @@ def test_work_whose_preparation_breaks_ends_stuck_not_running(
 
 
 def _locked_for(times: int, real: Callable[..., Any]) -> Callable[..., Any]:
-    """`real`, but the first `times` calls find the database held past the wait."""
     left = [times]
 
     def call(*args: Any, **kwargs: Any) -> Any:
@@ -96,8 +92,6 @@ def test_work_starts_after_the_database_was_locked_while_failing_work_that_could
     monkeypatch.setattr("atlas.api.task_recovery.tasks.fail", _locked_for(1, tasks.fail))
     fake_openai.reply("Nothing new this week.")
 
-    # The first try fails and so does recording it; the task is still ready, so the next pass
-    # tries it again.
     assert settled(rpc, routine_run(rpc))["task"]["status"] == "completed"
     assert _restarts(client, "task_recovery") == 0
 

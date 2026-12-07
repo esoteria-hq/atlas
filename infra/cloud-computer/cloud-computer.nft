@@ -2,21 +2,21 @@
 table inet cloud_computer
 delete table inet cloud_computer
 table inet cloud_computer {
+  chain terminal_serves_the_browser {
+    meta skuid "cc-terminal" oif "lo" ct direction reply ct state established accept
+  }
+
   chain output {
     type filter hook output priority 0; policy accept;
 
-    # Only the task proxy is reachable on loopback. Direct public networking also works.
     meta skuid "cc-terminal" ip daddr 127.0.0.1 tcp dport 8888 accept
     meta skuid "tinyproxy" oif "lo" ip daddr 127.0.0.1 tcp sport 8888 ct state established accept
-    # A server the terminal runs answers the browser on this computer, so Atlas can build a web
-    # app and test it in Chrome. Only replies: the terminal still opens nothing on loopback.
-    meta skuid "cc-terminal" oif "lo" ct direction reply ct state established accept
+    jump terminal_serves_the_browser
     @DNS@
     meta skuid { "cc-terminal", "tinyproxy" } ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.0.2.0/24, 192.168.0.0/16, 198.18.0.0/15, 198.51.100.0/24, 203.0.113.0/24, 224.0.0.0/3 } counter reject
     meta skuid { "cc-terminal", "tinyproxy" } ip6 daddr { ::/128, ::1/128, ::ffff:0:0/96, 64:ff9b::/96, 100::/64, 2001:db8::/32, fc00::/7, fe80::/10, ff00::/8 } counter reject
 
-    # Chrome and the service reach the open web, but not instance metadata or private networks
-    # (DNS excepted: the resolver itself is often at a private address).
+    # DNS is let through first: the resolver is often at a private address.
     meta skuid "cc-browser" udp dport 53 accept
     meta skuid "cc-browser" tcp dport 53 accept
     meta skuid "cc-browser" ip daddr @SERVER@ tcp sport 8790 ct state established accept
@@ -28,7 +28,6 @@ table inet cloud_computer {
     type filter hook input priority 0; policy drop;
     iif "lo" accept
     ct state established,related accept
-    # Only the server, and only the service's port.
     ip saddr @SERVER@ tcp dport 8790 accept
   }
 }

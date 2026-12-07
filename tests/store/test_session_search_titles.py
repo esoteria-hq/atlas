@@ -3,6 +3,7 @@ message that names neither whom nor what is found by what its chat is about."""
 
 import shutil
 import sqlite3
+import time
 from contextlib import closing
 from pathlib import Path
 
@@ -29,7 +30,7 @@ def _search(database: sqlite3.Connection, query: str) -> list[MessageMatch]:
 
 
 def _index_holds_its_messages(database: sqlite3.Connection) -> None:
-    # Checks the index against what it reads (messages and their chat's title), not only itself.
+    # FTS5's integrity-check reads the index against its content: messages and their chat's title.
     database.execute("INSERT INTO messages_fts (messages_fts, rank) VALUES ('integrity-check', 1)")
 
 
@@ -83,7 +84,7 @@ def test_deleting_a_chat_leaves_nothing_of_it_in_the_index() -> None:
         _chat(database, "other", "Globex expansion", "send the deck")
         database.commit()
 
-        sessions.delete_session(database, "acme")
+        sessions.delete_session(database, "acme", now=time.time())
 
         assert _search(database, "acme") == []
         assert database.execute(
@@ -98,7 +99,7 @@ def test_deleting_a_chat_with_no_title_leaves_nothing_of_it_in_the_index() -> No
         sessions.add_message(database, "untitled", sessions.Message("user", "send the deck"), now=1)
         database.commit()
 
-        sessions.delete_session(database, "untitled")
+        sessions.delete_session(database, "untitled", now=time.time())
 
         assert _search(database, "deck") == []
         _index_holds_its_messages(database)
@@ -118,10 +119,7 @@ def test_not_leaves_out_only_messages_holding_its_words() -> None:
 
 
 def test_a_search_matches_the_index_once_not_again_for_each_chat() -> None:
-    # The cost is FTS5 reading its index in C, which SQLite's step counter can't see: with each
-    # chat's best message as the outer loop, the whole match runs again for every chat (21.7 s
-    # against 0.94 s on 400,000 messages, scripts/probe_past_chat_search.py). So this reads the
-    # plan: the index has to be the outer loop.
+    # FTS5 reads its index in C, which SQLite's step counter can't see: this reads the query plan.
     with closing(connect()) as database:
         _chat(database, "acme", "Acme renewal pricing", "yes, send it at 40% off")
         database.commit()
@@ -211,5 +209,5 @@ def test_chats_kept_before_the_upgrade_are_found_by_their_titles(tmp_path: Path)
         assert [hit.session_id for hit in _search(database, "acme")] == ["acme"]
         _index_holds_its_messages(database)
         sessions.set_title(database, "acme", "Globex expansion", source="rep")
-        sessions.delete_session(database, "acme")
+        sessions.delete_session(database, "acme", now=time.time())
         _index_holds_its_messages(database)

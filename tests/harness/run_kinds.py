@@ -90,7 +90,6 @@ def prompt_of(
         with closing(connect()) as own:
             return prompt_of(
                 own,
-                # A session of its own, never one an earlier call froze.
                 f"{session_id}-{uuid.uuid4().hex}",
                 trigger=trigger,
                 toolset=toolset,

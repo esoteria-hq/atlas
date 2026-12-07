@@ -6,9 +6,6 @@ on:
         value: ${{ jobs.mac.outputs.mac }}
       windows:
         value: ${{ jobs.windows.outputs.windows }}
-  push:
-    branches: [main]
-    paths: ["desktop/native/**", ".github/workflows/helpers.yml"]
   pull_request:
     # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
@@ -16,7 +13,7 @@ on:
   # Checks a branch's helpers without a PR, as a release branch needs before its dry run.
   workflow_dispatch:
 
-# A PR's newer push replaces its older run; main runs every commit to the end.
+# A PR's newer push replaces its older run; the merge queue checks the commit main will take.
 permissions:
   contents: read
 

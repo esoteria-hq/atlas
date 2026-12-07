@@ -1,18 +1,13 @@
-// The chat's box as other parts of the chat page reach it (FIX-SPEC-R6 S32, S33): focus it, and
-// put words in it only while it is empty and open, unsent, with an optional line over it saying
-// where they came from. Nothing here ever sends: the user reads the words and presses Send.
+// The chat's box as other parts of the chat page reach it; nothing here ever sends.
 import { createContext, use } from "react";
 
 export interface BoxHandle {
-  /** Focuses the box. */
   focus(): void;
-  /** Puts `text` in the box if it is empty and open; true when it did. `from` is the line over
-   * it until the words are sent or cleared. A box with words in it keeps them. */
+  /** Puts `text` in an empty, open box; true when it did. `from` is the line over it until sent. */
   put(text: string, from?: string): boolean;
 }
 
 export interface BoxHandles {
-  /** The handle the box gives while it is drawn. */
   attach(handle: BoxHandle): () => void;
   focus(): void;
   put(text: string, from?: string): boolean;

@@ -1,10 +1,4 @@
-// The orb: Atlas's presence, drawn by the one orb engine the logo and the website use
-// (atlas-orb.js, brand v5). Below 64px the sphere holds still and light passing over its dots tells
-// the state. It pauses whenever it is off screen or the window is hidden, and an idle orb settles
-// (its light eases to rest over about 300 ms, then stops) while Atlas is behind another app: a
-// quiet page costs almost nothing. A state that is doing something, working or
-// alerting, keeps moving so it still reads from across the room; focus moves the orb again at once.
-// Reduced motion draws one still frame. Decorative: the words beside it say what Atlas is doing.
+// The orb: Atlas's presence, drawn by the one orb engine (atlas-orb.js); decorative.
 import { useEffect, useRef } from "react";
 import { createAtlasOrb, type AtlasOrb, type AtlasOrbState } from "./atlas-orb.js";
 
@@ -55,13 +49,12 @@ export function Orb({ size = 30, state = "idle" }: { size?: number; state?: OrbS
       orb.current = null;
       sync.current = () => undefined;
     };
-    // The state follows below without rebuilding the dots.
   }, [size]);
 
   useEffect(() => {
     shown.current = state;
     orb.current?.setState(state);
-    sync.current(); // idle may settle now, or a working orb move again
+    sync.current();
   }, [state]);
 
   return (

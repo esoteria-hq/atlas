@@ -1,7 +1,4 @@
-"""Always allow next time on an expired chat card (`.scratch/card-parity/issues/06-always-allow-
-next-time.md`): an Auto Review card that expired in a chat with a rule to save offers it; the
-user's click saves the rule to Allow automatically, runs nothing and wakes nobody. A card counts
-as expired only while the expiry that dismissed it stands: kept with it, gone once brought back."""
+"""Always allow next time on an expired chat card."""
 
 import time
 from collections.abc import Callable
@@ -49,8 +46,6 @@ def _until(check: Callable[[], bool]) -> None:
 
 
 def _raised(clock: MovableClock, *, source: Source = "chat", rule: str | None = RULE) -> str:
-    """An Auto Review card raised in a turn Atlas started itself in a session of `source`, which
-    nobody waits on; its id."""
     session = f"unattended-{source}"
     now = clock.now.timestamp()
     with closing(db.connect()) as database:
@@ -95,7 +90,6 @@ def _raised(clock: MovableClock, *, source: Source = "chat", rule: str | None = 
 
 
 def _expired(rpc: Rpc, clock: MovableClock, *, rule: str | None = RULE) -> str:
-    """A chat's Auto Review card nobody answered in 30 minutes; its id."""
     card_id = _raised(clock, rule=rule)
     clock.now += timedelta(minutes=31)
     _until(lambda: _card_now(rpc, card_id)["status"] == "dismissed")
@@ -190,7 +184,6 @@ def test_a_card_outside_a_chat_has_no_always_allow_next_time(rpc: Rpc, clock: Mo
     with closing(db.connect()) as database:
         card = approvals.find_card(database, card_id)
         assert card is not None
-        # Expired as a chat card is, though only a chat's cards ever expire.
         approvals.dismiss(
             database, card_id, now=clock.now.timestamp(), problem=expired_problem(card)
         )
@@ -215,7 +208,6 @@ def test_a_chat_card_atlas_withdrew_has_no_always_allow_next_time_though_worded_
 
     shown = _card_now(rpc, card_id)
     assert shown["allow_next_time"] is None
-    # A card counts as expired as the store kept it, never by its words: this one Atlas withdrew.
     assert shown["outcome"]["state"] == "withdrawn"
     with pytest.raises(RpcError):
         _next_time(rpc, card_id)
@@ -226,7 +218,6 @@ def test_an_expired_card_brought_back_and_then_denied_has_no_always_allow_next_t
     rpc: Rpc, clock: MovableClock
 ) -> None:
     card_id = _expired(rpc, clock)
-    # Brought back while its turn's time hadn't run out again, so it waits.
     clock.now -= timedelta(minutes=31)
     rpc.call("trail.bring_back", {"card": "approval", "id": card_id})
     assert _card_now(rpc, card_id)["status"] == "pending"
@@ -242,7 +233,6 @@ def test_an_expired_card_brought_back_and_then_denied_has_no_always_allow_next_t
 
 
 def test_a_card_whose_expiry_cant_be_kept_stays_waiting(rpc: Rpc, clock: MovableClock) -> None:
-    """Expired and kept as expired land together: never a card dismissed with no reason kept."""
     card_id = _raised(clock)
     with closing(db.connect()) as database:
         database.execute(

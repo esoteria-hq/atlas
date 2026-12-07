@@ -1,13 +1,14 @@
-"""What a forget reaches: every line about what is forgotten, however it names them (a link to
-their page, their name across a line break or with odd spacing, a company's domain), and nothing
-else: not a word that is only how their address reads, not Atlas's own rules, not someone else
-of the same name."""
+"""What a forget reaches: every line about what is forgotten, however it names them, and nothing
+else."""
 
+import datetime
 import subprocess
 
 from atlas import paths
 from atlas.store.rolodex_forget import forget
 from atlas.store.rolodex_pages import Change, first_rules, read, write
+
+TODAY = datetime.date(2026, 10, 23)
 
 
 def _person(name: str, handle: str, body: str = "", extra: str = "") -> str:
@@ -52,7 +53,7 @@ def test_every_link_to_a_forgotten_page_goes_index_md_s_among_them() -> None:
     entry = "- [the CFO](people/tom-reed.md): CFO at Northwind\n"
     write([Change("index.md", index.text + entry, index.version)], by="atlas", why="index")
 
-    forget(lines=[], pages=["people/tom-reed.md"], why="the user asked")
+    forget(lines=[], pages=["people/tom-reed.md"], why="the user asked", today=TODAY)
 
     assert "CFO" not in _text("people/priya-shah.md")
     assert "- Likes tea." in _text("people/priya-shah.md")
@@ -88,7 +89,10 @@ def test_a_name_across_a_line_break_or_spaced_oddly_goes_and_a_companys_domain_t
     )
 
     forget(
-        lines=[], pages=["people/tom-reed.md", "companies/acme-robotics.md"], why="the user asked"
+        lines=[],
+        pages=["people/tom-reed.md", "companies/acme-robotics.md"],
+        why="the user asked",
+        today=TODAY,
     )
 
     assert read("raw/2026/10/gm-9.md") is None
@@ -114,7 +118,7 @@ def test_a_page_named_by_its_address_takes_no_word_of_it_from_other_pages_or_the
         why="reading",
     )
 
-    forget(lines=[], pages=["people/sales.md"], why="the user asked")
+    forget(lines=[], pages=["people/sales.md"], why="the user asked", today=TODAY)
 
     assert read("people/sales.md") is None
     assert _text("people/priya-shah.md") == priya
@@ -129,7 +133,9 @@ def test_atlas_s_own_rules_keep_their_lines_whatever_is_forgotten() -> None:
     write([Change("companies/northwind.md", northwind)], by="atlas", why="reading")
     assert "Northwind" in first_rules()
 
-    forget(lines=["Priya Shah"], pages=["companies/northwind.md"], why="the user asked")
+    forget(
+        lines=["Priya Shah"], pages=["companies/northwind.md"], why="the user asked", today=TODAY
+    )
 
     assert _text("RULES.md") == first_rules()
 
@@ -142,7 +148,7 @@ def test_someone_else_of_the_same_name_keeps_their_page_whole() -> None:
         why="reading",
     )
 
-    forget(lines=[], pages=["people/tom-reed.md"], why="the user asked")
+    forget(lines=[], pages=["people/tom-reed.md"], why="the user asked", today=TODAY)
 
     assert read("people/tom-reed.md") is None
     assert _text("people/tom-reed-2.md") == namesake
@@ -157,7 +163,12 @@ def test_a_page_the_forget_finds_nothing_on_keeps_its_version() -> None:
     )
     before = read("people/priya-shah.md")
 
-    forget(lines=["leaving in December"], pages=["people/tom-reed.md"], why="the user asked")
+    forget(
+        lines=["leaving in December"],
+        pages=["people/tom-reed.md"],
+        why="the user asked",
+        today=TODAY,
+    )
 
     assert read("people/priya-shah.md") == before
 
@@ -172,7 +183,6 @@ def test_a_file_the_forget_finds_nothing_in_is_never_rewritten_under_a_reader() 
     file = paths.rolodex_dir() / "people/priya-shah.md"
     before = file.stat().st_ino
 
-    forget(lines=[], pages=["people/tom-reed.md"], why="the user asked")
+    forget(lines=[], pages=["people/tom-reed.md"], why="the user asked", today=TODAY)
 
-    # A reader that takes no lock finds the same file all along, never a gap.
     assert file.stat().st_ino == before

@@ -1,5 +1,4 @@
-// vitest's `vi.waitFor` with the renderer tests' shared wait: it gives up when Testing Library's
-// `findBy…` and `waitFor` do (`configure` in dom-setup.ts), not after its own one second.
+// vitest's `vi.waitFor` with the renderer tests' shared wait, not its own one second.
 import { getConfig } from "@testing-library/react";
 import { vi } from "vitest";
 

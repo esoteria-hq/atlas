@@ -34,7 +34,6 @@ type Json = dict[str, Any]
 PRIYA = ApolloUser("u-priya", "Priya@Acme.com", name="Priya Rao", team_id="t-acme")
 RETURN = "http://testserver/oauth/callback"
 ATLAS_SCOPES = set(SALES_SCOPES)
-# Unix seconds of the test clock (2026-10-09 15:00 UTC).
 NOW = 1_791_558_000.0
 
 

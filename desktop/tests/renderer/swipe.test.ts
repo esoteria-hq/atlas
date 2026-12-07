@@ -1,5 +1,4 @@
-// The trackpad's swipe: one gesture is at most one move, a scroll is never a swipe, and natural
-// scrolling's fingers-right (negative deltaX) is Back. Ported from old Atlas tests/swipe_nav.test.ts.
+// The trackpad's swipe.
 import { describe, expect, it } from "vitest";
 import {
   createSwipeTracker,
@@ -22,7 +21,6 @@ function tracker() {
     back: () => moves.push("back"),
     forward: () => moves.push("forward"),
   });
-  /** Wheel events 16ms apart from `start`; returns the last one's time. */
   const burst = (start: number, deltas: readonly (readonly [number, number?])[]) => {
     let t = start;
     for (const [dx, dy] of deltas) {

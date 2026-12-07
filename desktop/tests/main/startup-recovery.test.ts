@@ -1,7 +1,4 @@
-// When Atlas can't start (its window's page fails to load, never mounts, or dies again and again
-// before the launch counts as started, or main throws while starting), a small window of its own
-// says so instead of nothing, and offers what can get the user going: an update, the last version
-// that started on this computer, and the error to copy into a bug report.
+// When Atlas can't start, a small window of its own says so and offers what can get the user going.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UpdateState } from "../../src/preload/bridge";
 import type { Build, Startups } from "../../src/main/startups";

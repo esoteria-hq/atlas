@@ -1,14 +1,5 @@
-// browser_run_code's worker: one async Playwright function, run on the task's
-// page through an allow-list. The service starts it for one call, writes the call as one JSON line
-// on stdin, answers its questions (does this press send?) one line each, and reads its one answer.
-//
-// The script runs in a fresh vm context that holds nothing of Node's. The page, locators, frame
-// locators, keyboard and mouse it sees are proxies made inside that context: a locator is the chain
-// of factory calls that made it (data), replayed here on the real page when an action or read
-// crosses the one bridge, as JSON. So no object of this process reaches the script to climb out of.
-// String code generation is off, and the process runs under Node's permission model
-// (cloud_computer/browser_run_code.py).
-// docs/adr/2026-11-02-browser-scripts-run-through-an-allow-list.md
+// browser_run_code's worker: one async Playwright function, run on the task's page through an
+// allow-list (docs/adr/2026-11-02-browser-scripts-run-through-an-allow-list.md).
 import readline from "node:readline";
 import vm from "node:vm";
 import { chromium } from "playwright-core";
@@ -39,8 +30,10 @@ await new Promise((resolve) => {
     waiting.delete(reply.id);
   });
 });
+const missing = ["pace", "stdio_bytes"].filter((name) => call[name] == null);
+if (missing.length)
+  throw new Error(`browser_run_code's call has no ${missing.join(" or ")}: the service must send it.`);
 
-/** Asks the service, which keeps the one word check the step tools use. */
 const ask = (question) =>
   new Promise((resolve) => {
     const id = ++asked;
@@ -56,15 +49,13 @@ class Refused extends Error {
 }
 const deny = (api) =>
   new Refused(`Blocked: ${api}. A script uses Playwright's locator calls only; do it another way.`);
-// The user took over the cloud computer: the script stops where it is.
 class TookOver extends Error {
   constructor(message) {
     super(message);
     this.code = "took_over";
   }
 }
-/** Stops the script (TookOver) once the user has taken over, before Atlas's next input. */
-async function stillOurs(doing = "running the script", typed = "", tell = "") {
+async function stopUnlessStillOurs(doing = "running the script", typed = "", tell = "") {
   if ((await ask({ ask: "still" })).took_over)
     throw new TookOver(
       `The user took over while Atlas was ${doing}${typed}, so it stopped there: read the page ` +
@@ -81,8 +72,7 @@ const limited = (options) => {
   return given;
 };
 const ALLOWED_URL = /^(https?:\/\/|about:blank$)/i;
-// The service's own checks, as the step tools run them, with the element first as Playwright
-// passes it rather than as `this`.
+// Playwright passes the element as the first argument, not as `this`.
 const presses = new Function(`return (element, key) => (${call.presses}).call(element, key)`)();
 const sensitive = new Function(`return (element) => (${call.sensitive}).call(element)`)();
 
@@ -96,7 +86,6 @@ for (const each of browser.contexts().flatMap((context) => context.pages())) {
 }
 if (page === null) await end({ error: { code: "page_changed", message: "The page in front closed." }, stdio: [] });
 
-// The factories each kind offers, and the kind each makes: what a chain may hold.
 const FACTORIES = ["locator", "getByRole", "getByText", "getByLabel", "getByPlaceholder", "getByAltText", "getByTitle", "getByTestId"];
 const MAKES = {
   page: Object.fromEntries([...FACTORIES.map((f) => [f, "locator"]), ["frameLocator", "frameLocator"]]),
@@ -112,7 +101,6 @@ const MAKES = {
   ]),
 };
 
-/** Arguments from the wire: a locator for its chain, a RegExp for its pattern, data as it is. */
 function unwire(value) {
   if (Array.isArray(value)) return value.map(unwire);
   if (value && typeof value === "object") {
@@ -123,7 +111,6 @@ function unwire(value) {
   return value;
 }
 
-/** The real object a chain names, replayed from the page through allowed factories only. */
 function resolve(chain) {
   if (!Array.isArray(chain)) throw new Refused("That isn't a locator this call made.");
   let kind = "page";
@@ -168,23 +155,11 @@ const clickLabels = new Function(`return (root) => {
   return JSON.stringify(labels);
 }`)();
 
-// Typing and pointing at a person's pace, as the step tools do (cloud_computer/human_input.py):
-// each key held 60-100 ms with 30-70 ms between keys, scaled down so one text takes at most 9 s;
-// should the page be slower than that, the rest goes in at once once 9 s have passed. A
-// character no US key types is inserted, as Playwright's keyboard.type does.
-const HOLD = [60, 100];
-const GAP = [30, 70];
-const BUDGET = 9000;
-// A Tab is inserted, as the step tools insert it: pressed, it would move the focus elsewhere.
+const { hold: HOLD, gap: GAP, budget: BUDGET, check_every: CHECK_EVERY } = call.pace;
 const ON_KEYBOARD = /^[\x20-\x7e\n\r]$/;
-// Keys typed between two checks that the field keeps the focus and the user hasn't taken over;
-// a space is always checked first: on a focused button or checkbox it presses it
-// (`human_input.CHECK_EVERY`).
-const CHECK_EVERY = 4;
 const holdsFocus = new Function(
   `return (element) => element !== null && (${call.holds_focus}).call(element)`,
 )();
-// What has the focus, followed through open shadow roots.
 const DEEPLY_FOCUSED = () => {
   let focused = document.activeElement;
   while (focused && focused.shadowRoot && focused.shadowRoot.activeElement)
@@ -193,8 +168,6 @@ const DEEPLY_FOCUSED = () => {
 };
 const between =([low, high], scale = 1) => (low + Math.random() * (high - low)) * scale;
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
-// Fields a person types into key by key; the rest (date, time, colour, range, a date picker,
-// a list) are set whole, as browser-use and the step tools set them (`browser_forms._set_whole`).
 const TYPED_IN = (element) => {
   if (element.tagName === "TEXTAREA" || element.isContentEditable) return true;
   if (element.tagName !== "INPUT") return false;
@@ -204,9 +177,6 @@ const TYPED_IN = (element) => {
   return !picker && !["data-datepicker", "data-date-format", "data-provide"].some((mark) => element.hasAttribute(mark));
 };
 
-/** Types `text` into what has the focus; a fill's line breaks go in as text, never Enter. Before
- * the first key, every few keys and before each space it checks that the field it began in keeps
- * the focus and the user hasn't taken over, and stops there if not, as the step tools do. */
 async function typeLikeAPerson(text, { lineBreaksAsText = false } = {}) {
   const characters = [...text];
   const budget = Math.min(BUDGET, left());
@@ -216,7 +186,7 @@ async function typeLikeAPerson(text, { lineBreaksAsText = false } = {}) {
   const still = async (typed) => {
     const count = ` (${typed} of ${characters.length} characters typed)`;
     const told = ` Tell the user ${typed} of ${characters.length} characters went in.`;
-    await stillOurs("typing", count, told);
+    await stopUnlessStillOurs("typing", count, told);
     if (!(await field.evaluate(holdsFocus)))
       throw new Refused(
         `The focus left the field while typing (${typed} of ${characters.length} characters ` +
@@ -248,9 +218,6 @@ async function typeLikeAPerson(text, { lineBreaksAsText = false } = {}) {
   }
 }
 
-// The pointer glides to a click along a slight curve, 8 to 24 moves, from where it last was
-// (`human_input.glide`); a first click starts it a short way off. Every move is on the part of
-// the page that is seen, where the page hears it: the start and the curve's pull are kept there.
 let resting = null;
 function glidePath(start, [x1, y1], [width, height]) {
   const on = ([x, y]) => [Math.min(Math.max(x, 0), width - 1), Math.min(Math.max(y, 0), height - 1)];
@@ -293,17 +260,15 @@ async function clickTarget(locator, options, action) {
     const box = await target.boundingBox();
     if (box) {
       await glideTo(box.x + box.width / 2, box.y + box.height / 2);
-      // Reaching it may change the page (a menu opening): checked again before the press.
       await mayPress(await target.evaluate(clickLabels), "Clicking that");
     }
-    await stillOurs("clicking");
+    await stopUnlessStillOurs("clicking");
     await action(target, bounded);
   } finally {
     await target.dispose();
   }
 }
 
-// The keyboard presses on whatever has focus: a credential field there refuses it.
 async function checkFocused(kind, doing) {
   if ((await page.evaluate(`(${call.focused})()`)) === "yes")
     throw new Refused(
@@ -354,9 +319,8 @@ const LOCATOR = {
     const text = String(value);
     const target = await l.elementHandle(limited(options));
     try {
-      // A date, time, colour or range control, or an empty value, is set whole as before.
       if (!text || !(await target.evaluate(TYPED_IN))) {
-        await stillOurs("pressing keys");
+        await stopUnlessStillOurs("pressing keys");
         await target.fill(text, limited(options));
         return;
       }
@@ -368,7 +332,7 @@ const LOCATOR = {
   },
   async clear(l, options) {
     await notCredential(l, "Typing into");
-    await stillOurs("pressing keys");
+    await stopUnlessStillOurs("pressing keys");
     await l.clear(limited(options));
   },
   async press(l, key, options) {
@@ -378,22 +342,21 @@ const LOCATOR = {
       const kind = await keyKind(String(key));
       await target.focus();
       await checkFocused(kind, `Pressing ${key}`);
-      await stillOurs("pressing keys");
+      await stopUnlessStillOurs("pressing keys");
       await target.press(String(key), limited(options));
     } finally {
       await target.dispose();
     }
   },
   async selectOption(l, values, options) {
-    await stillOurs("choosing an option");
+    await stopUnlessStillOurs("choosing an option");
     await l.selectOption(values, limited(options));
   },
   async dragTo(l, other, options) {
-    // The pointer glides to the source first; Playwright's drag then presses there.
     await l.scrollIntoViewIfNeeded(limited(options));
     const box = await l.boundingBox(limited(options));
     if (box) await glideTo(box.x + box.width / 2, box.y + box.height / 2);
-    await stillOurs("dragging");
+    await stopUnlessStillOurs("dragging");
     await l.dragTo(other, limited(options));
   },
 };
@@ -417,12 +380,12 @@ for (const typing of ["pressSequentially", "type"])
 const KEYBOARD = {
   async press(key, options) {
     await checkFocused(await keyKind(String(key)), `Pressing ${key}`);
-    await stillOurs("pressing keys");
+    await stopUnlessStillOurs("pressing keys");
     await page.keyboard.press(String(key), options);
   },
   async down(key) {
     await checkFocused(await keyKind(String(key)), `Pressing ${key}`);
-    await stillOurs("pressing keys");
+    await stopUnlessStillOurs("pressing keys");
     await page.keyboard.down(String(key));
   },
   async up(key) { await page.keyboard.up(String(key)); },
@@ -432,13 +395,11 @@ const KEYBOARD = {
   },
   async insertText(text) {
     await checkFocused("other", "Typing that");
-    await stillOurs("pressing keys");
+    await stopUnlessStillOurs("pressing keys");
     await page.keyboard.insertText(String(text));
   },
 };
 
-// What a click at a point presses: the element there, inside any shadow roots as the step tools
-// find it (`browser_pixels.AT_POINT`), never a frame Atlas can't see into.
 async function pointAt(x, y) {
   const point = JSON.stringify(JSON.stringify({ x: Number(x), y: Number(y) }));
   const found = await page.evaluate(
@@ -448,12 +409,9 @@ async function pointAt(x, y) {
     throw new Refused("Clicking there lands in a frame or on nothing: click it by its locator instead.");
   await mayPress(found, "Clicking there");
 }
-// Whether `element` is still what a click at `point` (JSON) presses.
 const stillAt = new Function(
   `return ([element, point]) => (${call.at_point})(point) === element`,
 )();
-// A click at a point glides there first, then checks it would press the same element: reaching
-// it may open something over it (a menu), whose press the check before it never saw.
 async function clickAt(x, y, press) {
   await pointAt(x, y);
   const point = JSON.stringify({ x: Number(x), y: Number(y) });
@@ -469,7 +427,7 @@ async function clickAt(x, y, press) {
     await there.dispose();
   }
   await pointAt(x, y);
-  await stillOurs("clicking");
+  await stopUnlessStillOurs("clicking");
   await press();
 }
 const MOUSE = {
@@ -482,7 +440,6 @@ const MOUSE = {
   async wheel(dx, dy) { await page.mouse.wheel(Number(dx), Number(dy)); },
 };
 
-/** The one bridge: (what it is, method, JSON arguments) → JSON answer, or a thrown error. */
 async function bridge(whatJson, method, argsJson) {
   const what = JSON.parse(whatJson);
   const args = unwire(JSON.parse(argsJson));
@@ -561,7 +518,7 @@ context.console = shim.console;
 // STDIO_BYTES in all as the answer line carries them (a control character escaped takes six), so
 // the line stays within what the service reads.
 const STDIO_LINES = 200;
-const STDIO_BYTES = 64 * 1024;
+const STDIO_BYTES = call.stdio_bytes;
 function stdio() {
   const kept = [];
   let bytes = 0;

@@ -1,6 +1,5 @@
-"""Card delivery (`execution_cards.deliver_due`): a card held for later shows once its hold ends,
-and a card delivery declined, or one that never had a hold, costs every later pass nothing; work
-that ends with no run to finish it (a coding job stopped on its card) shows its card itself."""
+"""Card delivery (`execution_cards.deliver_due`): a held card shows once its hold ends, and a
+declined one costs every later pass nothing."""
 
 import sqlite3
 import uuid
@@ -28,7 +27,6 @@ LATER = NOW + 60
 
 
 def _statements(database: sqlite3.Connection, now: float) -> int:
-    """The statements one delivery pass runs."""
     ran: list[str] = []
     database.set_trace_callback(ran.append)
     try:
@@ -73,7 +71,6 @@ def _completed(database: sqlite3.Connection, task_id: str, *, deliver_at: float 
 
 
 def _answered(database: sqlite3.Connection, *, deliver_at: float | None) -> str:
-    """A finished Wake-up's card with words, on a thread the user answered after it was made."""
     receipt = observations.receive(database, _mail("m1", mine=False, at=NOW), NOW).id
     task = _work(database, "Reply to Kush")
     database.execute(
@@ -87,7 +84,6 @@ def _answered(database: sqlite3.Connection, *, deliver_at: float | None) -> str:
 
 
 def _empty(database: sqlite3.Connection, origin: str, *, deliver_at: float | None) -> str:
-    """A finished run's card with nothing to show: no words, no result, nothing it made."""
     routine = scheduled_from(database, asked(database, "Follow Acme's contract"))
     task = run_of(database, routine, check=origin == "check")
     _completed(database, task.id, deliver_at=deliver_at)
@@ -95,7 +91,6 @@ def _empty(database: sqlite3.Connection, origin: str, *, deliver_at: float | Non
 
 
 def _shown_by_the_coordinator(database: sqlite3.Connection) -> tuple[routines.Routine, str]:
-    """A routine run's card with words, held to `LATER`, that the Coordinator chose to show."""
     routine = scheduled_from(database, asked(database, "Follow Acme's contract"))
     task = run_of(database, routine)
     execution_cards.communicate(
@@ -205,7 +200,6 @@ def test_a_deleted_routines_held_card_shows_at_once() -> None:
         execution_cards.deliver_due(database, NOW + 1)
         assert not _visible(database, card)
 
-        # Delete cancels the routine's work this way and leaves the routine's state as it was.
         routine_automation.stop_occurrences(database, routine.id, NOW + 2)
         execution_cards.deliver_due(database, NOW + 3)
 

@@ -1,6 +1,5 @@
-"""Help, Save a debug report…: the desktop posts its log, and the open chat when the user includes
-it, and the engine answers with the report as one zip, keeping nothing. Only the profile's token
-reaches it."""
+"""Help, Save a debug report…: the desktop posts its log, and the open chat when the user
+includes it, and the engine answers with the report as one zip, keeping nothing."""
 
 import gzip
 import io
@@ -101,7 +100,6 @@ def test_the_app_is_answered_while_a_report_reads_a_long_chats_trace(
 
 
 def chat_of(rpc: Rpc, fake_openai: FakeOpenAI, asks: list[str]) -> tuple[str, list[str]]:
-    """A chat with a run for each of `asks`, and its run ids, newest first."""
     session = rpc.call("session.create")["session_id"]
     for ask in asks:
         fake_openai.reply(ToolCall("SendToUser", {"content": f"Done: {ask}", "end_turn": True}))

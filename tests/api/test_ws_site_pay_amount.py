@@ -1,7 +1,5 @@
 """A website's Pay button is paid with the user's passkey over the amount the button says, else
-the page's total: the card shows that amount and the challenge the passkey signs names it, never
-"Not known"; the page's total shows beside the button's amount when the page says another. When
-neither names one amount, the yes is refused and nothing is signed or clicked."""
+the page's total."""
 
 import base64
 import json
@@ -21,7 +19,7 @@ type Json = dict[str, Any]
 
 PAGE = "https://billing.northwind.example/renewal"
 MAC = FakePasskey("device-mac")
-UNREAD = "Atlas couldn't read how much this pays, so you can pay it on the page yourself."
+NO_AMOUNT_SHOWN = "Atlas couldn't read how much this pays, so you can pay it on the page yourself."
 
 
 def _pay_card(
@@ -31,7 +29,6 @@ def _pay_card(
     button: str,
     total: str = "",
 ) -> Json:
-    """Atlas proposes pressing the billing page's `button`; the card waiting for the user."""
     name_cloud_computer()
     fake_cloud_computer.page(PAGE, title="Northwind billing", snapshot=f"[31]<button />{button}")
     fake_cloud_computer.parks(
@@ -58,7 +55,6 @@ def _pay_card(
 
 
 def _signed_words(rpc: Rpc, card: Json) -> Json:
-    """The words the user's passkey would sign to approve `card`."""
     rpc.call(
         "passkey.register",
         {"device_id": MAC.device_id, "public_key": MAC.public_key, "algorithm": MAC.algorithm},
@@ -112,8 +108,8 @@ def test_a_pay_whose_button_and_page_name_no_amount_is_refused_and_nothing_is_cl
             },
         )
 
-    assert challenged.value.message == UNREAD
-    assert approved.value.message == UNREAD
+    assert challenged.value.message == NO_AMOUNT_SHOWN
+    assert approved.value.message == NO_AMOUNT_SHOWN
     assert [each for each in fake_cloud_computer.requests if each.path == "/parked/send"] == []
     [waiting] = [each for each in rpc.call("approval.list")["cards"] if each["id"] == card["id"]]
     assert waiting["status"] == "pending"
@@ -122,10 +118,9 @@ def test_a_pay_whose_button_and_page_name_no_amount_is_refused_and_nothing_is_cl
 def test_a_pay_of_no_amount_says_why_on_its_card_before_any_press(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """Live 2026-11-25 such a card offered Pay now, and only its press said it couldn't go."""
     unread = _pay_card(fake_openai, rpc, fake_cloud_computer, "Pay now")
 
-    assert unread["charge"]["refused"] == UNREAD
+    assert unread["charge"]["refused"] == NO_AMOUNT_SHOWN
 
 
 def test_a_pay_with_an_amount_is_refused_nothing_up_front(
@@ -139,8 +134,6 @@ def test_a_pay_with_an_amount_is_refused_nothing_up_front(
 def test_a_cancel_reads_as_a_cancel_with_no_amount_and_still_takes_the_passkey(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """Live 2026-11-25 "Cancel subscription" read as a payment of "Not known", with the plan's
-    price as its page total."""
     card = _pay_card(
         fake_openai,
         rpc,
@@ -160,8 +153,6 @@ def test_a_cancel_reads_as_a_cancel_with_no_amount_and_still_takes_the_passkey(
 def test_a_fee_for_cancelling_is_a_payment_its_card_shows(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """Hiding a cancellation fee's amount would leave the passkey signing a sum the card never
-    showed."""
     card = _pay_card(fake_openai, rpc, fake_cloud_computer, "Pay $50 cancellation fee")
 
     assert (card["charge"]["cancels"], card["charge"]["amount"]) == (False, "$50")

@@ -2,19 +2,7 @@
 Atlas reads what the user did with the cards it brought unasked and edits LESSONS.md
 (docs/adr/2026-11-19-lessons-are-atlass-own-file-under-the-users-preferences.md).
 
-It reads the Cards log of the last 28 days, the lessons with their records, the user's Preferences
-and Standing checks and the lines the user removed. Lines unchecked for 35 days lapse first. A
-window with fewer than five seen cards and no miss makes no model call; otherwise one side call at
-the memory upkeep's effort, with no tools, answers with line edits, which code holds to the cards
-they cite (`store.lesson_rules`) and writes in one batch with the lapses (`memory.lessons.edit`); an
-edit the writer refuses is dropped and the rest written. What changed is one learned line on What
-Atlas did, read from LESSONS.md's log (`store.lessons_review.learned`), never an action, a card or
-a notice. A run that wrote and died before its job ended well is found by its changes since the
-job's last good run: the next run asks nothing, so nothing is written twice. The same answer may
-hold one Lessons offer, which code holds to its bar and puts on a card that changes nothing until
-the user presses it (`api.lessons_review_offers`;
-docs/adr/2026-11-19-lessons-become-rules-only-by-the-users-yes-on-an-offer.md). The memory upkeep
-reads what the user said; this reads what they did."""
+See docs/adr/2026-11-19-lessons-become-rules-only-by-the-users-yes-on-an-offer.md."""
 
 import json
 import logging
@@ -207,6 +195,7 @@ class LessonsReview:
                 task="lessons_review",
                 model=self._model.transport.model,
                 usage=reply.usage,
+                call_id=reply.call_id,
                 now=self._clock().timestamp(),
             )
             if not jobs.still_running(self._database, job_run_id):
@@ -231,7 +220,6 @@ class LessonsReview:
                 offered,
                 cards=dict(material.cards),
                 lines=lines,
-                # The model names the lesson in the words its own edits just wrote.
                 lessons=lessons.read(),
                 preferences=preferences,
                 checks=heartbeat_file.checks(),
@@ -244,8 +232,6 @@ class LessonsReview:
         return counts
 
     def _write(self, edits: list[Add | Replace | Remove], now: datetime) -> int:
-        """Write `edits` in one batch; an edit the writer refuses is dropped and the rest written,
-        and "full" drops the last add or update. The number written."""
         while edits:
             try:
                 lessons.edit(edits, by="review", now=now, forgotten=self._forgotten)
@@ -262,15 +248,11 @@ class LessonsReview:
         return 0
 
     def _written_since_last_good_run(self) -> list[Change]:
-        """What the review changed since its job last ended well: a run's changes that died before
-        it ended, oldest first."""
         ended = records.ended_well_at(self._database)
         since = datetime.fromtimestamp(ended, UTC) if ended is not None else None
         return [change for change in lessons.history(since) if change.by == "review"]
 
     def _forgotten(self, text: str) -> bool:
-        """Whether `text` brings back something the user said to forget; a name a page the
-        Rolodex keeps goes by may be said."""
         kept = [
             str(name)
             for page in pages.listed()
@@ -309,6 +291,7 @@ def request(
         _ANSWER_TOKENS,
         output=FORMAT,
         cache_scope="lessons_review",
+        runs_own=False,
     )
 
 
@@ -337,8 +320,6 @@ def answered(reply: str) -> list[ProposedEdit]:
 
 
 def _preferences() -> list[str] | None:
-    """MEMORY.md's Preferences, each line's words; None when MEMORY.md can't be read, so the
-    review never writes a lesson it couldn't hold against them."""
     lines = read_lines("memory")
     if lines is None:
         logger.warning("lessons review: MEMORY.md can't be read; no call this run")

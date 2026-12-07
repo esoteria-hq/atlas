@@ -1,6 +1,5 @@
-"""A helper's prompt describes only what that helper has: no
-cloud computer, browser, curl, route order or mail app it lacks
-(.scratch/verification-2026-11-03/issues/58-helpers-told-only-what-exists.md)."""
+"""A helper's prompt describes only what that helper has: no cloud computer, browser, curl, route
+order or mail app it lacks."""
 
 from collections.abc import Collection
 from datetime import UTC, datetime

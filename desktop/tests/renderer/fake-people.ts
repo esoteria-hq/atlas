@@ -1,7 +1,4 @@
-// A fake of the user's people behind the sources, for pages that read the people list as view
-// models (the records with what Atlas reads into them: open deals, next steps, evidence), and the
-// reminders the user sets on someone (by email; they come with proactivity, `reminderSources`).
-// The Rolodex's pages are the fake engine's (fake-rolodex-pages.ts). Every change is recorded.
+// A fake of the user's people behind the sources, and the reminders the user sets on someone.
 import type { Person } from "../../src/renderer/api/people";
 import type { PersonReminder } from "../../src/renderer/api/person";
 import type { AtlasSources } from "../../src/renderer/api/sources";
@@ -20,7 +17,7 @@ export class FakePeople {
     };
   }
 
-  /** The reminders the rep sets on someone, by their address. */
+  /** The reminders the user sets on someone, by their address. */
   get reminderSources(): Partial<AtlasSources> {
     return {
       reminders: async (email) => this.reminders.filter((r) => r.email === email),

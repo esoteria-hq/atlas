@@ -1,6 +1,5 @@
 """The sends Atlas's own work made again and didn't send (`approvals.send_repeats`), each kept on
-the send it repeated once per run, so What Atlas did says that send wasn't sent again
-(`trail_cards`)."""
+the send it repeated once per run."""
 
 import sqlite3
 
@@ -14,5 +13,6 @@ def keep(database: sqlite3.Connection, card_id: str, task_id: str | None, *, now
     )
 
 
-# How many runs made each card's send again: a column of `trail_cards`' read of a card `a`.
-TIMES = "(SELECT COUNT(*) FROM sends_not_made_again r WHERE r.card_id = a.id)"
+def times(card: str) -> str:
+    """SQL: how many runs made again the send of the card whose id is the SQL `card`."""
+    return f"(SELECT COUNT(*) FROM sends_not_made_again r WHERE r.card_id = {card})"

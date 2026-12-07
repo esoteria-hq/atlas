@@ -1,11 +1,10 @@
-// An area's money (FIX-SPEC-R6 S23): the engine counts it (`financial.summary { area }`, only the
-// benefits of that area's work), and the area says it on Home's basis: what was realized this
-// month once anything was, else what is in play (`moneyBasis`). Per book and per currency, never
-// added across currencies.
+// An area's money: the engine counts it (`financial.summary { area }`, only the benefits of that
+// area's work), and the area says it on Home's basis: what was realized this month once anything
+// was, else what is in play (`moneyBasis`). Per book and per currency, never added across
+// currencies.
 import type { FinancialFigure, FinancialSummary } from "../../../contract/generated";
 import { moneyBasis } from "../../api/financial";
 
-/** One figure an area holds: a book's amount in one currency. */
 export type AreaFigure = FinancialFigure;
 
 /** What an area says of its money: the basis Home uses and the area's figures on it. */

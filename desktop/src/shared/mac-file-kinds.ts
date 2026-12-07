@@ -1,7 +1,8 @@
 // What a file on the Mac is, for chat, by its name: the kinds the engine's MacFileKind names.
-// Main names the files it finds so (main/mac-files), and the website the ones it reads through the
-// engine (renderer/api/mac-file-sources.ts).
 import type { MacFileKind } from "../contract/generated";
+
+/** The most a Mac file card previews: past it, the user opens the file in its own app. */
+export const MOST_PREVIEWED = 25 * 1024 * 1024;
 
 const BY_EXTENSION: Record<string, MacFileKind> = {
   ".pdf": "pdf",
@@ -43,7 +44,6 @@ const BY_EXTENSION: Record<string, MacFileKind> = {
 /** Folders macOS shows as one file (a Keynote deck saved as a package). */
 const PACKAGES = new Set([".key", ".pages", ".numbers"]);
 
-/** The kind of the file or folder named `name`. */
 export function kindOf(name: string, isFolder: boolean): MacFileKind {
   const dot = name.lastIndexOf(".");
   const extension = dot > 0 ? name.slice(dot).toLowerCase() : "";

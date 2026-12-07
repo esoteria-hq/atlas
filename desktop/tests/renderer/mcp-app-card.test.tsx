@@ -4,6 +4,8 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { McpAppCard, McpAppPage } from "../../src/contract/generated";
+import { APPS_ON_YOUR_COMPUTER } from "../../src/shared/app-views";
+import { webBridge } from "../../web/bridge";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes, openSessionPage } from "./open-session";
 
@@ -28,8 +30,6 @@ const shown = (sessionId: string): McpAppCard => ({
   tool_result: resultOf("Priya"),
 });
 
-/** A chat whose run read Priya from the CRM, which answered with its app: the card's frame, what
- * the window posts into it, and a way for the frame to speak. */
 async function appInTheChat() {
   const engine = new FakeEngine();
   const opened = await openSessionPage(engine);
@@ -101,7 +101,6 @@ it("tells the app its tool's answer once it is ready", async () => {
 
   frameSays({ jsonrpc: "2.0", method: "ui/notifications/initialized" });
 
-  // The server's CallToolResult as it sent it.
   expect(posted).toContainEqual({
     jsonrpc: "2.0",
     method: "ui/notifications/tool-result",
@@ -199,6 +198,26 @@ it("passes the engine's refusal of a change back to the app in its words", async
       },
     }),
   );
+});
+
+it("on the website says the view shows in Atlas on the user's computer, with nothing to try again", async () => {
+  const engine = new FakeEngine();
+  const opened = await openSessionPage(engine);
+  vi.spyOn(window.atlas.pages, "serveApp").mockImplementation(webBridge().pages.serveApp);
+  await opened.user.type(opened.messageBox(), "Find Priya in our CRM{Enter}");
+  const run = await engine.nextRun();
+  await engineDoes(() => {
+    const card = shown(run.sessionId);
+    engine.mcpApps.push(card);
+    engine.mcpAppPages.push(PAGE);
+    engine.publish(run.sessionId, "mcp_app.card", { card, page: PAGE });
+    run.complete("Here's Priya.");
+  });
+
+  const view = await screen.findByRole("group", { name: NAME });
+  expect(await within(view).findByText(APPS_ON_YOUR_COMPUTER)).toBeInTheDocument();
+  expect(within(view).queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(view.querySelector("iframe")).toBeNull();
 });
 
 it("ignores what any other window says", async () => {

@@ -1,7 +1,5 @@
-"""A check coming due again is a timer firing, not a change to what a Comeback's card was prepared
-from: the draft one Comeback made stays decidable when its item's next check brings a second
-Comeback, and Send on it still sends and wakes Atlas in that chat
-(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
+"""A check coming due again is a timer firing, not a change to what a Comeback's card was
+prepared from (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 import json
 from contextlib import closing

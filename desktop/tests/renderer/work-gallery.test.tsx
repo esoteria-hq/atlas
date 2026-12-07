@@ -1,8 +1,7 @@
-// `Start something` (FIX-SPEC-AREAS 4.3, A-R9 to A-R12): the order (pinned, new, used, table, one
-// that needs an app last); tabs only for kinds with a listed starter; `P` pins (four at most:
-// work-starts-read); a starter whose skill is absent is nowhere; no skill's name reaches the DOM or
-// a name; one list, a row a start, in the page's right column; over 24 starters the `Find` field,
-// the first 12 and `All N`.
+// `Start something`: the order (pinned, new, used, table, one that needs an app last); tabs only
+// for kinds with a listed starter; `P` pins (four at most: work-starts-read); a starter whose skill
+// is absent is nowhere; no skill's name reaches the DOM or a name; one list, a row a start, in the
+// page's right column; over 24 starters the `Find` field, the first 12 and `All N`.
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
@@ -36,7 +35,7 @@ const listed = (id: string, extra: Partial<ListedStarter> = {}): ListedStarter =
   ...extra,
 });
 
-describe("the gallery's order (A-R12)", () => {
+describe("the gallery's order", () => {
   it("puts pinned first, then new, then used newest first, then table order; needs-app last", () => {
     const starters = [
       listed("a"),
@@ -85,7 +84,6 @@ describe("on the page", () => {
     ).toEqual(["All", "People", "Calls"]);
     await user.click(within(tabs).getByRole("tab", { name: "Calls" }));
     expect(titles()).toEqual(["A plan for a call", "A call written up"]);
-    // A starter whose skill the engine doesn't list is nowhere.
     expect(within(main()).queryByRole("button", { name: "Who to answer first" })).toBeNull();
   });
 
@@ -116,7 +114,6 @@ describe("on the page", () => {
     const engine = engineWith();
     const { user } = await open(engine, "Operations");
     const tile = await within(main()).findByRole("button", { name: "Two vendors compared" });
-    // Keyboard-led, as after a Tab: a key that is not lit does nothing from a key (STOP-LINE).
     await user.keyboard("{Tab}");
     tile.focus();
     await user.keyboard("p");

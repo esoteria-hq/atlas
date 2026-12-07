@@ -1,7 +1,4 @@
-// A coding job's turn on this Mac, as `jobs.ts` and the two ways a turn runs share it: the user's
-// own coding agent (`own-agent-turns.ts`) and Atlas's coding agent (`atlas-agent-turns.ts`). What
-// the job keeps, what a turn is asked and told, the job while it works, and what a turn needs of
-// the job's folder and box.
+// A coding job's turn on this Mac, as `jobs.ts` and the two ways a turn runs share it.
 import type { ChildProcess } from "node:child_process";
 import { constants, openSync, readFileSync } from "node:fs";
 import type {
@@ -15,7 +12,7 @@ import type {
 import type { Identity } from "./box";
 import type { OpenCodeServer, PromptFile } from "./opencode";
 import type { Line, Outcome, Shown } from "./programs";
-import type { SideCopy } from "./side-copy";
+import type { SideCopy, TurnLocks } from "./side-copy";
 
 /** What a job keeps in its folder (`job.json`). */
 export interface Kept {
@@ -52,6 +49,10 @@ export interface Kept {
   identity?: Identity | null;
   /** Turns taken, each with its prompt in `turn-<n>.txt`. */
   turns: number;
+  /** The ref locks in its project's git folder as its running turn started, kept here, where its
+   * box can't write, so the ones the turn left are removed as it ends, or as Atlas starts again
+   * when Atlas quit while it ran; none while no turn runs. */
+  turn_locks?: TurnLocks;
   /** The branch its copy was on as its last turn ended (`ended-on.ts`), which Atlas pushes and a
    * cleared-away side copy is made on again; the Work branch until a turn ended. */
   branch?: string;
@@ -65,6 +66,9 @@ export interface Kept {
   /** The commit Atlas last pushed that branch at, which its next push leases on; a job kept before
    * this was recorded pushes it as a branch new to Atlas. */
   pushed_commit?: string | null;
+  /** The files in its repository's `atlas-artifacts/` its turns' summaries named, in the order
+   * they first did; none until its first turn ends. */
+  named?: string[];
   end: CodingJobOnTheMac | null;
   told: boolean;
 }
@@ -117,14 +121,11 @@ export interface Live {
   /** The job's record, the one copy changed while it works. */
   kept: Kept;
   child: ChildProcess | null;
-  /** Atlas's coding agent's server and session, once it answers. */
   served: { server: OpenCodeServer; session: string } | null;
-  /** The user's own coding agent's process, once it runs. */
   session: Session | null;
   /** More work, told once the coding agent is idle (or, for Atlas's coding agent, queued in
    * OpenCode once its server answers). */
   pending: Ask[];
-  /** What is ending the job before its coding agent finished, once something is (`Halt`). */
   halted: Halt | null;
   /** Waiting its turn: this Mac already runs as many of its coding agent's jobs as it may. */
   waiting: boolean;
@@ -137,11 +138,9 @@ export interface Live {
   done: Promise<void>;
 }
 
-/** A command line started in the box's shell inside the job's box, as a process group of its own:
- * `added` in its environment, its standard input a pipe when it is `told` lines, what it prints
- * added to `output` (dropped when null) and its errors to `log`. Those are files in the job's
- * folder, which the box can't write by name: the app opens them, never through a link, and the
- * process writes them only through what it was handed. */
+/** A command line started in the job's box as a process group of its own. Its `output` and `log`
+ * are files in the job's folder the box can't write by name: the app opens them, never through a
+ * link, and the process writes only through what it was handed. */
 export interface Spawned {
   kept: Kept;
   command: string;
@@ -154,15 +153,12 @@ export interface Spawned {
 /** What a turn needs of the job's folder and box, which `jobs.ts` owns. */
 export interface TurnPorts {
   folderOf(jobId: string): string;
-  /** Writes the job's record. */
   keep(kept: Kept): void;
-  /** Starts a command line in the box's shell inside the job's box (`Spawned`). */
   spawnBoxed(spawned: Spawned): Promise<ChildProcess>;
   /** The turn `kept.turns`'s prompt, written with its files put in the repository. */
   take(kept: Kept, ask: Ask): Said;
   /** Stops a turn's process group and everything it started. */
   stop(pid: number): Promise<void>;
-  /** Atlas's coding skills as the app carries them (`skills.ts`). */
   skills: string | undefined;
   /** Atlas's coding agent's model relay, with the token only memory holds. */
   relayOf(kept: Kept): CodingRelay | null;
@@ -173,7 +169,6 @@ export interface TurnPorts {
   keepMessages(jobId: string, messages: Record<string, unknown>[]): void;
 }
 
-// How much of what a coding agent wrote besides its output a failure it didn't explain carries.
 const LOG_TAIL = 600;
 
 /** A failure the coding agent didn't explain carries the end of what it wrote besides, from

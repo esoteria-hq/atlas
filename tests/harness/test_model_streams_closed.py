@@ -1,7 +1,7 @@
 """A model call's response stream is closed on the loop that read it, however the call ends: run
 to its end, broken off, or cancelled. Left suspended, the readers openai and httpx read it
 through stayed alive in a cycle until the garbage collector finalized them from whatever thread
-it ran on, which once crashed a test process (ESO-324)."""
+it ran on, which once crashed a test process."""
 
 import asyncio
 import gc
@@ -26,14 +26,18 @@ pytestmark = [
 
 def _request() -> ModelRequest:
     return ModelRequest(
-        "Help the user.", [Message("user", "Who renews first?")], "high", 100, cache_scope="chat"
+        "Help the user.",
+        [Message("user", "Who renews first?")],
+        "high",
+        100,
+        cache_scope="chat",
+        runs_own=False,
     )
 
 
 def _suspended_readers() -> set[int]:
-    """The async generators still suspended mid-read of a response, by id: openai's, httpx's and
-    Atlas's own readers of a stream. By exact type: `isinstance` asks an object its class, and a
-    weak proxy whose object is gone raises when asked."""
+    """The async generators still suspended mid-read of a response, by exact type: `isinstance`
+    on a dead weak proxy raises."""
     readers = [
         cast(types.AsyncGeneratorType[object, object], found)
         for found in gc.get_objects()
@@ -51,8 +55,7 @@ def _suspended_readers() -> set[int]:
 
 
 def test_a_weak_proxy_left_dead_by_an_earlier_test_does_not_stop_the_count() -> None:
-    # Any earlier test in the process can leave a `weakref.proxy` whose object is gone; asking
-    # one its type raised ReferenceError (CI run 44957113334, shard 2: all three tests here).
+    # A `weakref.proxy` whose object is gone raises ReferenceError when asked its type.
     class Held:
         pass
 
@@ -64,7 +67,6 @@ def test_a_weak_proxy_left_dead_by_an_earlier_test_does_not_stop_the_count() -> 
 
 
 async def _settled() -> None:
-    # A reader dropped on the loop is closed by the loop's own task: let it run.
     await asyncio.sleep(0.05)
 
 

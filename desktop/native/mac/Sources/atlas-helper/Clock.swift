@@ -10,7 +10,6 @@ enum Clock {
     /// nothing stamped.
     static func ns(of event: CGEvent) -> UInt64? { event.timestamp == 0 ? nil : event.timestamp }
 
-    /// A key event's line, with `at_ns` when its event carries a time.
     static func line(_ fields: [String: Any], at event: CGEvent?) -> [String: Any] {
         guard let at = event.flatMap(ns(of:)) else { return fields }
         return fields.merging(["at_ns": at]) { _, new in new }

@@ -37,7 +37,6 @@ class SalesActions:
         ]
 
     async def waits_on_card(self, line: Line, action: str, arguments: Json) -> bool:
-        # Every change of a native sales app waits on exact review already (`require_review`).
         return False
 
     async def run(self, line: Line, action: str, arguments: Json) -> Json:

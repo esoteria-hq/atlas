@@ -1,13 +1,4 @@
-"""Drives the engine's WebSocket JSON-RPC from a test: calls, their answers and session events.
-
-Like the desktop, it approves a card that spends with this computer's passkey: before a pressed
-approve or try again it asks `passkey.begin` for a challenge (registering `THIS_COMPUTER` first
-when the profile has no passkey for it) and sends the signature with the decision. A card that
-spends nothing, or one `passkey.begin` refuses, goes without. `Rpc(socket, passkey=None)` never
-signs, as a client without the passkey.
-
-A chat's turn state (`turn.state`) comes to every client following the chat; only a client made
-with `turn_states=True` reads it, so the other tests read the events they always did."""
+"""Drives the engine's WebSocket JSON-RPC from a test: calls, their answers and session events."""
 
 import itertools
 import time
@@ -22,7 +13,6 @@ from tests.waits import HANG_GUARD
 
 type Json = dict[str, Any]
 
-# This computer's passkey, one for every client in the test process, as one Mac has one.
 THIS_COMPUTER = FakePasskey()
 
 
@@ -46,6 +36,7 @@ class Rpc:
         *,
         turn_states: bool = False,
     ) -> None:
+        """As the desktop, signs a spending card's pressed yes with `passkey`; None never signs."""
         self._socket = socket
         self._turn_states = turn_states
         self._ids = itertools.count(1)
@@ -63,8 +54,6 @@ class Rpc:
         return request_id
 
     def _signed(self, params: Json) -> Json:
-        """The decision with this computer's passkey signature, when it is a pressed yes on a card
-        that spends."""
         passkey = self._passkey
         if (
             passkey is None
@@ -121,9 +110,13 @@ class Rpc:
         reading through to the answer (each event stays to be read after). For a test that an
         answer goes out before the event it caused: the profile's own events, such as
         financial.changed from its own poll, may come at any point."""
+        return [event["type"] for event in self.events_before_answer(request_id)]
+
+    def events_before_answer(self, request_id: int) -> list[Json]:
+        """`before_answer`'s events whole: each event's params."""
         already = len(self._pending)
         self.answer(request_id)
-        return [frame["params"]["type"] for frame in list(self._pending)[already:]]
+        return [frame["params"] for frame in list(self._pending)[already:]]
 
     def frame(self) -> Json:
         frame: Json = self._pending.popleft() if self._pending else self._receive()
@@ -131,7 +124,6 @@ class Rpc:
         return frame
 
     def _receive(self) -> Json:
-        """The next frame off the socket, passing over turn states unless this client reads them."""
         while True:
             frame: Json = self._socket.receive_json()
             if self._turn_states or frame.get("params", {}).get("type") != "turn.state":
@@ -161,7 +153,7 @@ class Rpc:
         return events
 
     def submit(self, session_id: str, text: str) -> list[Json]:
-        """Send the rep's text and return the run's events, through message.complete."""
+        """Send the user's text and return the run's events, through message.complete."""
         accepted = self.call("prompt.submit", {"session_id": session_id, "text": text})
         assert accepted["status"] == "streaming", accepted
         return self.events_until_complete(session_id=session_id)
@@ -179,10 +171,11 @@ class Rpc:
         return events
 
     def settle_review_turns(self) -> None:
-        """Finish automatic receipt turns before queuing the next scripted reply: every task about
-        to run or running, such as one resuming after its card was decided, would take that reply.
-        Their buffered completions are consumed even when the task finished before the snapshot.
-        Found by status, not its steps' words: those are the rep's and needn't name an approval."""
+        """Finish automatic receipt turns before queuing the next scripted reply: every task
+        about to run or running, such as one resuming after its card was decided, would take that
+        reply. Their buffered completions are consumed even when the task finished before the
+        snapshot. Found by status, not its steps' words: those are the user's and needn't name an
+        approval."""
         reviewing = [
             t for t in self.call("task.list")["tasks"] if t["status"] in {"ready", "running"}
         ]

@@ -225,7 +225,7 @@ EVENTS: dict[str, EventContract] = {
     ),
     "message.correction": EventContract(
         MessageCorrectionPayload,
-        "The run took in a message the rep sent while it worked; the reply goes on with it.",
+        "The run took in a message the user sent while it worked; the reply goes on with it.",
     ),
     "status.update": EventContract(
         StatusUpdatePayload,
@@ -243,7 +243,7 @@ EVENTS: dict[str, EventContract] = {
     ),
     "approval.request": EventContract(
         ApprovalRequestPayload,
-        "A tool step proposed something that waits for the rep's yes: the card follows that"
+        "A tool step proposed something that waits for the user's yes: the card follows that"
         " step's tool.complete. Every client gets it, attached to the session or not.",
     ),
     "approval.update": EventContract(
@@ -300,13 +300,14 @@ EVENTS: dict[str, EventContract] = {
     ),
     "computer.update": EventContract(
         ComputerUpdatePayload,
-        "What the rep's cloud computer is doing for this session: starting up, waiting for another"
+        "What the user's cloud computer is doing for this session: starting up, waiting for another"
         " session to finish with its browser, or using it on the page named.",
     ),
     "session.title": EventContract(
         SessionTitlePayload,
         "The session has a new title: the model's, seconds after a message while the session has"
-        " none, or the rep's rename. Every client gets it, whether or not it has the session open.",
+        " none, or the user's rename. Every client gets it, whether or not it has the session"
+        " open.",
     ),
 }
 
@@ -370,14 +371,14 @@ DEVICE_METHODS = by_name(
         "imessage.read",
         ImessageReadParams,
         ImessageReadResult,
-        "Read one conversation's texts before a time, newest first: by its id, or the rep's"
+        "Read one conversation's texts before a time, newest first: by its id, or the user's"
         " one-to-one with a person.",
     ),
     MethodContract(
         "imessage.send",
         ImessageSendParams,
         ImessageSendResult,
-        "Send a text from Messages as the rep, into a conversation or to a handle, the words"
+        "Send a text from Messages as the user, into a conversation or to a handle, the words"
         " then each staged file, each file confirmed by its outgoing row in Messages' database;"
         " only ever asked for an approved card.",
     ),
@@ -484,15 +485,15 @@ DEVICE_METHODS = by_name(
         "files.read",
         FilesReadParams,
         FilesReadResult,
-        "Send up to 1 MiB of any file the rep may reach on the Mac from an offset, base64, with its"
-        " fingerprint; a later chunk is refused once the file changed. A file only in iCloud is"
+        "Send up to 1 MiB of any file the user may reach on the Mac from an offset, base64, with"
+        " its fingerprint; a later chunk is refused once the file changed. A file only in iCloud is"
         " downloaded first.",
     ),
     MethodContract(
         "files.open",
         FilesOpenParams,
         FilesOpenResult,
-        "Open a file or folder on the rep's screen, in its own app or shown in Finder.",
+        "Open a file or folder on the user's screen, in its own app or shown in Finder.",
     ),
     MethodContract(
         "files.change",
@@ -610,6 +611,14 @@ DEVICE_METHODS = by_name(
         " with no sign-in in them.",
     ),
     MethodContract(
+        "coding.artifact",
+        FilesReadParams,
+        FilesReadResult,
+        "Send up to 1 MiB of a screenshot or recording a coding job on a computer with no Files"
+        " (Linux) saved in its repository's atlas-artifacts/, as files.read sends a file; anything"
+        " else, a link the job made included, is refused as not found.",
+    ),
+    MethodContract(
         "apps.list",
         AppsListParams,
         AppsListResult,
@@ -696,7 +705,7 @@ DEVICE_METHODS = by_name(
 )
 
 
-# Events about the rep's profile as a whole, not a session, never numbered or replayed:
+# Events about the user's profile as a whole, not a session, never numbered or replayed:
 # each is sent to the clients it concerns (ProfileEventFrame).
 PROFILE_EVENTS: dict[str, EventContract] = {
     "connections.changed": EventContract(
@@ -719,7 +728,7 @@ PROFILE_EVENTS: dict[str, EventContract] = {
     "rolodex.changed": EventContract(
         RolodexChangedPayload,
         "The Rolodex changed, whoever changed it (the worker's reading, an email Atlas sent, the"
-        " rep): sent to every client that has read it on this socket (rolodex.list,"
+        " user): sent to every client that has read it on this socket (rolodex.list,"
         " rolodex.find, person.get, company.get or reach.list), within seconds, so"
         " open pages read it again; after the answer to the change that caused it.",
     ),

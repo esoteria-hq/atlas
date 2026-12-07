@@ -2,7 +2,8 @@
 word on their own coding agents and the wire keep, and what each coding agent is (`KINDS`): what
 the user reads it as, whether its model calls go through Atlas's model relay, the command secrets
 the user's own is given, and whether it signs in on the cloud computer; and why no model can
-serve a job (`NoModel`). A leaf: it imports nothing of Atlas."""
+serve a job (`NoModel`); and the limits a job runs under wherever it runs. A leaf: it imports
+nothing of Atlas."""
 
 from dataclasses import dataclass
 from typing import Literal
@@ -20,6 +21,11 @@ MAC: Place = "mac"
 PLACES: tuple[Place, ...] = (CLOUD_COMPUTER, MAC)
 # The platforms, as the device line names them, whose app with Commands on takes a coding job.
 TAKES_CODING_JOBS = frozenset({"macos", "linux"})
+# The longest one run of a job works, in seconds, wherever it runs: then its coding agent is
+# stopped.
+LONGEST_JOB = 24 * 60 * 60
+# The jobs one coding agent runs at once on one machine; a run past them waits its turn.
+MOST_RUNNING = 2
 
 
 @dataclass(frozen=True)
@@ -38,16 +44,14 @@ class Kind:
     name: str
     # Only Atlas's coding agent's model calls go through the relay, so only its jobs get a token.
     relayed: bool = False
-    # The only command secrets the user's own is given on the cloud computer: its key first, then
-    # the base address it is pointed at. Any other, a GitHub token among them, would let it act
-    # past the server's push rules, so it stays on the server.
+    # The only command secrets the user's own is given on the cloud computer: its key, then its base
+    # address. Any other, a GitHub token among them, would let it act past the server's push rules.
     secrets: tuple[str, ...] = ()
     # Whether it signs in on the cloud computer (Codex's device sign-in); the user's own that
     # doesn't works there only once its key (`secrets[0]`) is saved.
     signs_in: bool = False
-    # The models a job may name for it, only when the user asks for one:
-    # what it calls them, and what the user is told of them. None for Atlas's coding agent, whose
-    # model is Atlas's own (the model relay's), never picked per job.
+    # The models a job may name for it, only when the user asks for one; None for Atlas's coding
+    # agent.
     models: tuple[str, ...] | None = None
     models_said: str = ""
 
@@ -89,7 +93,6 @@ def model_refused(agent: CodingAgentName, model: str) -> str | None:
     return None
 
 
-# What the user reads each coding agent as, by the name a job keeps.
 AGENT_NAMES: dict[str, str] = {agent: kind.name for agent, kind in KINDS.items()}
 
 

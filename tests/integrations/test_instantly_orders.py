@@ -91,8 +91,6 @@ async def test_an_invalid_order_needs_no_prices() -> None:
 
 @pytest.mark.anyio
 async def test_a_placed_order_missing_a_price_says_so_never_priced_at_nothing() -> None:
-    # Priced at 0, the order would be charged its markup alone (`mailbox_orders._cost`); None
-    # charges it at its quote's price.
     prices = {
         name: value for name, value in _PRICES.items() if name != "price_per_account_per_month"
     }

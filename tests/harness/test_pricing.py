@@ -41,9 +41,7 @@ def _deepseek_cost(at: datetime | None) -> float:
     )
 
 
-# api-docs.deepseek.com/quick_start/pricing, read 2026-10-25: per 1M tokens at peak, input $0.30,
-# cache hit $0.006, output $1.20; peak is 01:00-04:00 and 06:00-10:00 UTC on weekdays, off-peak
-# half. 2026-10-27 is a Tuesday, 2026-10-31 a Saturday.
+# DeepSeek per 1M tokens at peak: input $0.30, cache hit $0.006, output $1.20; off-peak half.
 PEAK = 0.30 + 0.006 + 1.20
 
 
@@ -59,7 +57,6 @@ PEAK = 0.30 + 0.006 + 1.20
         (datetime(2026, 10, 27, 10, 0, tzinfo=UTC), PEAK / 2),
         (datetime(2026, 10, 27, 0, 59, tzinfo=UTC), PEAK / 2),
         (datetime(2026, 10, 31, 2, 0, tzinfo=UTC), PEAK / 2),
-        # 07:30 in India on a Tuesday is 02:00 UTC: peak.
         (datetime(2026, 10, 27, 7, 30, tzinfo=timezone(timedelta(hours=5, minutes=30))), PEAK),
     ],
 )
@@ -86,7 +83,6 @@ def test_lunas_price_is_the_same_at_every_hour() -> None:
         ).cost_usd
         for at in (datetime(2026, 10, 27, 2, tzinfo=UTC), datetime(2026, 10, 31, 2, tzinfo=UTC))
     ]
-    # $0.10, $0.01 and $0.50 per 1M input, cached and output tokens.
     assert bills == pytest.approx([0.016, 0.016])
 
 

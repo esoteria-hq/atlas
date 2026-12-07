@@ -1,9 +1,7 @@
-// What every Settings tab is drawn with (old Atlas apps/desktop/src/renderer/views/atlas/
-// SettingsFrame.tsx `TABS`, SettingsTabs.tsx `Row`, `NotReady`, `offNote`, the confirm drawers of
-// SettingsTabs.tsx and SettingsAccount.tsx): the tabs, a group (its short heading over a light box
-// of rows), a row of one setting with its control, a row showing a value beside its label, a
-// switch this computer keeps, the settings read's two not-ready states, the line while Atlas
-// hasn't answered, and a confirm that keeps things first.
+// What every Settings tab is drawn with: the tabs, groups, rows, a kept switch, not-ready states
+// and a confirm.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/SettingsFrame.tsx and
+// SettingsTabs.tsx `Row`.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useId, useState } from "react";
 import { failureWords } from "../../../shared/engine-client";
@@ -12,7 +10,8 @@ import { Icon, type IconName } from "../../components/icon";
 import { ReadFailed, Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
-import { attempt } from "../../lib/attempt";
+import { type Attempt, attempt } from "../../lib/attempt";
+import { useOffline } from "../../store/reach";
 
 export type SettingsTab =
   | "account"
@@ -28,9 +27,6 @@ export type SettingsTab =
   | "where"
   | "updates";
 
-/** The tabs this window shows: the website has no keys of its own, is never out of date and runs
- * only on Esoteria's server, only a Mac has This Mac, and a self-hosted Atlas has no Billing or
- * Invite, which only Esoteria's gateway backs. */
 export const shownTabs = (selfHosted: boolean): typeof TABS => {
   const hosted = selfHosted ? TABS.filter(([tab]) => tab !== "billing" && tab !== "invite") : TABS;
   if (window.atlas.platform === "web")
@@ -42,9 +38,10 @@ export const shownTabs = (selfHosted: boolean): typeof TABS => {
     : hosted.filter(([tab]) => tab !== "permissions");
 };
 
-/** Settings' sections in the order the list shows them, Updates last behind a line. Auto-review
- * keeps the key `reach` it had as Atlas's reach, Voice and keys `keys` and This Mac
- * `permissions`, so links written before still open them. */
+/**
+ * Settings' sections in order; the old keys `reach`, `keys` and `permissions` stay so old links
+ * open them.
+ */
 export const TABS: readonly (readonly [tab: SettingsTab, label: string, icon: IconName])[] = [
   ["account", "Account", "people"],
   ["reach", "Auto-review", "shield"],
@@ -57,14 +54,11 @@ export const TABS: readonly (readonly [tab: SettingsTab, label: string, icon: Ic
   ["privacy", "Privacy", "eye"],
   ["permissions", "This Mac", "computer"],
   ["where", "Where Atlas runs", "plug"],
-  // A still mark: spark means busy.
   ["updates", "Updates", "download"],
 ];
 
-/** A group's heading: "Devices", "Keys" (14 px, bold, ink), set in a little from its box. */
 const SUBHEAD = "m-0 flex items-baseline gap-2 px-1 text-body font-bold text-ink";
 
-/** A short note under a box of rows. */
 export const NOTE = "m-0 px-1 text-faint text-ink-3";
 
 /** The field Settings' boxes use (Auto-review's rule box), sized to sit at a row's right end. */
@@ -76,27 +70,18 @@ export const FIELD =
 export const SAVED =
   "m-0 flex list-none flex-col p-0 pl-4 [&>li+li]:border-t [&>li+li]:border-hair-2";
 
-/** What a row shows of itself on its right: "None yet". */
 export const VALUE = "text-meta whitespace-nowrap text-ink-3";
 
-/** The light box a group stands on: a hair edge and 14 px corners. */
 export const CARD = "rounded-sheet bg-paper-2 shadow-[inset_0_0_0_1px_var(--color-hair)]";
 
-/** A box of rows, parted by the lighter hairline: the voice keys, the devices. */
 export const BOX = `${CARD} flex flex-col [&>*+*]:border-t [&>*+*]:border-hair-2`;
 
-/** A list of setting rows: the group's box, a hairline between rows. */
 export const ROWS = `${BOX} m-0 list-none p-0`;
 
-/** The start of every sentence about a key that waits for Atlas. */
 export const NOT_ANSWERED = "Atlas hasn't answered yet.";
 
-/** What a failed settings save says. */
 export const NOT_SAVED = "Atlas could not save that. Nothing changed.";
 
-/** What a settings save that threw says: when Atlas did it before or can't say whether it went
- * through, the Client's words, since something changed or may have; the engine's refusal in its
- * words when `refusals`; else `otherwise` (`NOT_SAVED`). */
 export function notSaved(
   error: unknown,
   { otherwise = NOT_SAVED, refusals = false }: { otherwise?: string; refusals?: boolean } = {},
@@ -104,18 +89,30 @@ export function notSaved(
   return failureWords(error, otherwise, { refusals });
 }
 
-/** A switch this computer keeps, as main reads and sets it: what it is now, or null where this
- * Atlas can't keep it. */
+/**
+ * One change at a time across a part of Settings: `locked` from a press until its change lands, and
+ * while Atlas can't be reached, so a second press can't land on top of the first and flicker it.
+ */
+export function useOneChange() {
+  const offline = useOffline();
+  const [busy, setBusy] = useState(false);
+  async function one<T>(change: Promise<T>): Promise<Attempt<T>> {
+    setBusy(true);
+    const done = await attempt(change);
+    setBusy(false);
+    return done;
+  }
+  return { one, locked: busy || offline };
+}
+
 export interface KeptSwitch {
   read(): Promise<boolean | null>;
-  /** Switches it; resolves with what it is now. */
   set(on: boolean): Promise<boolean | null>;
 }
 
-/** A switch kept on this computer (Sounds, the capsule in recordings, Open Atlas at login,
- * Glances), read under `key`: null where there is none or before it is read, never drawn at a
- * guessed default. A flip shows once main says what it is now, and one that didn't take says
- * Nothing changed. */
+/**
+ * A switch kept on this computer, read under `key`: null where there is none or before it is read.
+ */
 export function useKeptSwitch(
   key: string,
   kept: KeptSwitch | undefined,
@@ -138,9 +135,6 @@ export function useKeptSwitch(
   return { on, saving, flip: () => void flip() };
 }
 
-/** One group of a tab: its short heading and, when it needs one, a grey line beside it and a key
- * at its right end (the Vault's Add), over its box (`ROWS`, or one the group draws). `anchor` is
- * its place in the app map (`atlas/ui_map.json`). */
 export function Group({
   title,
   sub,
@@ -169,9 +163,6 @@ export function Group({
   );
 }
 
-/** One setting: its name, a grey line under it when it needs one, and its control on the right (a
- * switch, a key). `anchor` is its row in the app map (`atlas/ui_map.json`), which a link in
- * Atlas's answer opens at. */
 export function Row({
   title,
   sub,
@@ -182,7 +173,6 @@ export function Row({
   title: ReactNode;
   sub?: ReactNode;
   anchor?: string;
-  /** The row's name for a screen reader, when its title alone doesn't say it. */
   label?: string;
   children?: ReactNode;
 }) {
@@ -201,8 +191,6 @@ export function Row({
   );
 }
 
-/** A row that shows a value: its label in the one column every such row shares, the value right
- * beside it (Account's Name and Email). */
 export function ValueRow({
   label,
   anchor,
@@ -220,13 +208,10 @@ export function ValueRow({
   );
 }
 
-/** The settings read while it reads, or the way back when it couldn't: never a control drawn at a
- * guessed default. */
 export function NotReady({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
   return failed ? <ReadFailed what="your settings" onRetry={onRetry} /> : <Skeleton />;
 }
 
-/** What waits while Atlas hasn't answered: "Renaming and signing out wait until it's back." */
 export function OffNote({ waits }: { waits: string }) {
   return (
     <p className="m-0 flex items-center gap-1.5 text-faint text-ink-3">
@@ -235,7 +220,6 @@ export function OffNote({ waits }: { waits: string }) {
   );
 }
 
-/** A confirm: what happens, the key that keeps things first, then the one that goes ahead. */
 export function Confirm({
   title,
   keep,
@@ -248,9 +232,7 @@ export function Confirm({
   children,
 }: {
   title: string;
-  /** "Keep everything". */
   keep: string;
-  /** "Forget everything", and what it says while it works: "Forgetting". */
   go: string;
   going: string;
   busy: boolean;
@@ -277,7 +259,6 @@ export function Confirm({
   );
 }
 
-/** A key as a big cap: "fn". */
 export function BigKey({ children }: { children: string }) {
   return (
     <kbd className="kc h-[46px] min-w-[46px] rounded-[10px] px-3.5 text-[1rem] leading-[18px] kc-big">
