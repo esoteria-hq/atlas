@@ -31,7 +31,7 @@ describe("the capsule window", () => {
     vi.stubEnv("ELECTRON_RENDERER_URL", "http://127.0.0.1:18977/");
     const { window } = await openWindow();
 
-    expect(window.loaded).toMatch(/renderer[\\/]index\.html$/);
+    expect(window.loaded).toMatch(/^file:.*\/renderer\/index\.html#capsule$/);
   });
 
   it("opens no developer tools on a user's install", async () => {

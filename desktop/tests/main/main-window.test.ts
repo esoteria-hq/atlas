@@ -62,14 +62,10 @@ class FakeWindow {
   focus() {
     this.focused = true;
   }
-  /** The page it loaded: a URL, or the packaged file's path. */
+  /** The address of the page it loaded. */
   loaded: string | null = null;
   loadURL(url: string) {
     this.loaded = url;
-    return Promise.resolve();
-  }
-  loadFile(path: string) {
-    this.loaded = path;
     return Promise.resolve();
   }
 }
@@ -116,7 +112,7 @@ describe("the main window", () => {
     const [development, release] = made;
 
     expect(development?.loaded).toBe("http://127.0.0.1:18977/");
-    expect(release?.loaded).toMatch(/renderer[\\/]index\.html$/);
+    expect(release?.loaded).toMatch(/^file:.*\/renderer\/index\.html$/);
   });
 
   it("opens the developer tools in development, never on a user's install", async () => {

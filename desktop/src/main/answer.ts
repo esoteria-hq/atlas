@@ -17,7 +17,7 @@ import {
   type Wired,
 } from "../preload/edge";
 import { isRecord } from "../shared/narrow";
-import { isAppPage } from "./app-page";
+import { isAtlasPage } from "./app-page";
 
 type Answered<F> = F extends (...args: infer A) => infer R
   ? (event: IpcMainInvokeEvent, ...args: A) => Awaited<R> | Promise<Awaited<R>>
@@ -191,7 +191,7 @@ function isHandler(value: unknown): value is Handler {
  * (a sealed page, an MCP App), nor a window that somehow shows another page. */
 function fromAtlas(event: IpcMainEvent | IpcMainInvokeEvent): boolean {
   const frame = event.senderFrame;
-  return !!frame && frame.parent === null && isAppPage(frame.url);
+  return !!frame && frame.parent === null && isAtlasPage(frame.url);
 }
 
 function register(channel: Channel, handler: Handler): void {

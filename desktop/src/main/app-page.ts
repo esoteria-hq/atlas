@@ -3,11 +3,10 @@
 // `window.atlas`, the engine's token through it, and the microphone, so a packaged Atlas never
 // takes its page's address from the environment.
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { app, type BrowserWindow } from "electron";
 
 const PACKAGED_PAGE = join(__dirname, "../renderer/index.html");
-const PACKAGED_URL = pathToFileURL(PACKAGED_PAGE).href;
 
 /** electron-vite's dev server, named in ELECTRON_RENDERER_URL; none in a packaged Atlas. */
 function devServer(): string | null {
@@ -15,28 +14,30 @@ function devServer(): string | null {
   return process.env["ELECTRON_RENDERER_URL"] || null;
 }
 
-/** Loads Atlas's page into `window`, at `hash` when given (the capsule's). */
-export function loadAppPage(window: BrowserWindow, hash?: string): Promise<void> {
+/** Loads Atlas's page into `window`, at `hash` when given (the capsule's). Electron's loadFile
+ * leaves a % in the folder's name unencoded, an address no decoder reads back, so the page's
+ * address is encoded here. */
+export function loadAtlasPage(window: BrowserWindow, hash?: string): Promise<void> {
   const dev = devServer();
   if (dev) return window.loadURL(hash ? `${dev}#${hash}` : dev);
-  return window.loadFile(PACKAGED_PAGE, hash ? { hash } : undefined);
+  const page = pathToFileURL(PACKAGED_PAGE);
+  if (hash) page.hash = hash;
+  return window.loadURL(page.href);
 }
 
-/** Whether `url` is Atlas's own page, at any hash. */
-export function isAppPage(url: string): boolean {
-  const page = parsed(url);
+/** Whether `url` is Atlas's own page, at any hash: the file it names, however the address encodes
+ * it. */
+export function isAtlasPage(url: string): boolean {
+  const page = URL.parse(url);
   if (!page) return false;
   const dev = devServer();
-  if (dev) return page.origin !== "null" && page.origin === parsed(dev)?.origin;
+  if (dev) return page.origin !== "null" && page.origin === URL.parse(dev)?.origin;
+  if (page.protocol !== "file:") return false;
   page.hash = "";
   page.search = "";
-  return page.href === PACKAGED_URL;
-}
-
-const parsed = (url: string): URL | null => {
   try {
-    return new URL(url);
+    return fileURLToPath(page) === PACKAGED_PAGE;
   } catch {
-    return null;
+    return false;
   }
-};
+}

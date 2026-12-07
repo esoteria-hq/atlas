@@ -30,7 +30,9 @@ async function loaded(hash?: string): Promise<string> {
     },
     loadFile: async (path: string, options?: { hash?: string }) => {
       // Electron's loadFile leaves a % in the path as it is, an address no decoder takes back.
-      shown = `file://${path.replaceAll(" ", "%20")}${options?.hash ? `#${options.hash}` : ""}`;
+      const page = pathToFileURL(path);
+      if (options?.hash) page.hash = options.hash;
+      shown = page.href.replaceAll("%25", "%");
     },
   };
   await loadAtlasPage(window as never, hash);

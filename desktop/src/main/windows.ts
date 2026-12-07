@@ -8,7 +8,7 @@ import { watchViewKeys } from "./view-keys";
 import { serveContextMenu } from "./context-menu";
 import { recoverRenderer, recoveryOnThisComputer } from "./renderer-recovery";
 import { keepWindowBounds, savedPlace } from "./window-bounds";
-import { loadAppPage } from "./app-page";
+import { loadAtlasPage } from "./app-page";
 import { mayOpenDevTools } from "./developer";
 import { PAPER } from "./paper";
 import type { Event } from "../preload/edge";
@@ -109,7 +109,7 @@ export function createMainWindow({ shown = true }: { shown?: boolean } = {}): Br
     held: () => standIn?.showing() ?? false,
   });
 
-  void loadAppPage(win);
+  void loadAtlasPage(win);
   mainWindow = win;
   openChatSession = null;
   return win;

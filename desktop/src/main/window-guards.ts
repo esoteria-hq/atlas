@@ -1,9 +1,12 @@
 // What every Atlas window's page may do beyond itself: a page loaded in an Atlas window would get
 // `window.atlas`, and the engine's token through it.
 import { app, type Session, shell, type WebContents } from "electron";
-import { isAppPage } from "./app-page";
+import { isAtlasPage } from "./app-page";
 import { isOutsideLink } from "./links";
 import { SEALED_SCHEME } from "./sealed-pages";
+
+/** This computer's names, which a first launch's engine answers at. */
+const THIS_COMPUTER = ["127.0.0.1", "localhost"];
 
 /** Guard every window made from now on, as Electron makes its page. `server` is the engine's
  * address as client.json names it now. */
@@ -22,14 +25,18 @@ export function guardEveryWindow(server: () => string): void {
  * host, which holds an engine at one as tightly as the rest. */
 function limitSockets(session: Session, server: () => string): void {
   session.webRequest.onHeadersReceived((details, callback) => {
-    if (details.resourceType !== "mainFrame" || !isAppPage(details.url)) {
+    if (details.resourceType !== "mainFrame" || !isAtlasPage(details.url)) {
       callback({});
       return;
     }
     const engine = engineSocket(server());
     // A CSP source can't name an IPv6 address, so an engine at one is allowed by its scheme alone.
     const named = engine && (engine.hostname.startsWith("[") ? engine.protocol : engine.origin);
-    const sockets = ["'self'", ...(named ? [named] : []), "ws://127.0.0.1:*", "ws://localhost:*"];
+    const sockets = [
+      "'self'",
+      ...(named ? [named] : []),
+      ...THIS_COMPUTER.map((host) => `ws://${host}:*`),
+    ];
     callback({
       responseHeaders: {
         ...details.responseHeaders,
@@ -40,32 +47,24 @@ function limitSockets(session: Session, server: () => string): void {
   // A request whose frame is gone counts as the page's.
   session.webRequest.onBeforeRequest({ urls: ["ws://*/*", "wss://*/*"] }, (details, callback) => {
     const from = details.frame?.url;
-    const mine = from === undefined || isAppPage(from);
+    const mine = from === undefined || isAtlasPage(from);
     callback({ cancel: mine && !reachable(details.url, server()) });
   });
 }
 
 /** The ws: or wss: address of the engine at the http: or https: address `server`. */
 function engineSocket(server: string): URL | null {
-  try {
-    const url = new URL(server);
-    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    return new URL(`${url.protocol === "https:" ? "wss:" : "ws:"}//${url.host}`);
-  } catch {
-    return null;
-  }
+  const url = URL.parse(server);
+  if (url?.protocol !== "http:" && url?.protocol !== "https:") return null;
+  return URL.parse(`${url.protocol === "https:" ? "wss:" : "ws:"}//${url.host}`);
 }
 
 /** Whether Atlas's page may open a socket to `url`: the engine `server` names, or this
  * computer's. */
 function reachable(url: string, server: string): boolean {
-  try {
-    const socket = new URL(url);
-    if (socket.origin === engineSocket(server)?.origin) return true;
-    return socket.hostname === "127.0.0.1" || socket.hostname === "localhost";
-  } catch {
-    return false;
-  }
+  const socket = URL.parse(url);
+  if (!socket) return false;
+  return socket.origin === engineSocket(server)?.origin || THIS_COMPUTER.includes(socket.hostname);
 }
 
 function keepNavigationInside(contents: WebContents): void {
@@ -91,11 +90,11 @@ function allowOnlyTheMic(session: Session): void {
   session.setPermissionRequestHandler((_contents, permission, callback, details) => {
     const types = "mediaTypes" in details ? (details.mediaTypes ?? []) : [];
     const theMic = types.length > 0 && types.every((type) => type === "audio");
-    callback(isAppPage(details.requestingUrl) && allowed(permission, theMic));
+    callback(isAtlasPage(details.requestingUrl) && allowed(permission, theMic));
   });
   session.setPermissionCheckHandler((_contents, permission, _origin, details) => {
     const theMic = details.mediaType === "audio";
-    return isAppPage(details.requestingUrl ?? "") && allowed(permission, theMic);
+    return isAtlasPage(details.requestingUrl ?? "") && allowed(permission, theMic);
   });
 }
 

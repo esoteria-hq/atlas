@@ -34,7 +34,7 @@ import { recoverRenderer, recoveryOnThisComputer } from "./renderer-recovery";
 import type { Event } from "../preload/edge";
 import { capsuleEdge } from "../preload/edges/capsule";
 import { tell, type Told } from "./answer";
-import { loadAppPage } from "./app-page";
+import { loadAtlasPage } from "./app-page";
 import { mayOpenDevTools } from "./developer";
 
 type Telling = (contents: WebContents) => void;
@@ -247,7 +247,7 @@ export class CapsuleWindow implements ComposeCapsule {
       ...recoveryOnThisComputer("the capsule", "Dictate and Compose keep stopping unexpectedly."),
       gone: () => this.rendererGone(),
     });
-    void loadAppPage(window, "capsule");
+    void loadAtlasPage(window, "capsule");
     if (parksBy(this.platform) === "transparent")
       window.once("ready-to-show", () => window.showInactive());
     return window;
