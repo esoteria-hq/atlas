@@ -331,6 +331,7 @@ function OnScreen({ expanded }: { expanded: boolean }) {
   const engine = useEngine();
   const screen = useScreenStore();
   const state = useStore(screen.$screen);
+  const asked = waitsForRep(state, useNewestReply());
   return (
     <>
       {(state.pageTitle || state.pageUrl) && (
@@ -339,7 +340,7 @@ function OnScreen({ expanded }: { expanded: boolean }) {
           {state.pageUrl && <span className="truncate">{state.pageUrl}</span>}
         </p>
       )}
-      <ScreenBody engine={engine} screen={screen} expanded={expanded} />
+      <ScreenBody engine={engine} screen={screen} expanded={expanded} asked={asked} />
     </>
   );
 }

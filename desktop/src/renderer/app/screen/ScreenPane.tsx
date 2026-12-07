@@ -61,10 +61,16 @@ function useScreenDrawing(
   screen: Screen,
   target: RefObject<HTMLDivElement | null>,
   picture: Picture | null,
-): { trouble: string | null; note: string | null } {
+  asked: boolean,
+): { trouble: string | null; note: string | null; press: (() => void) | undefined } {
   const state = useStore(screen.$screen);
+  const words = placeWords(state.browser);
   const [clipNote, setClipNote] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
+  const [pressedWhileBusy, setPressedWhileBusy] = useState(false);
+  const busy = (useTasks({ sessionId: state.sessionId }).data?.tasks ?? []).some(
+    (task) => task.session_id === state.sessionId && task.status === "running",
+  );
   const onView = (view: ScreenView) => {
     view.setViewOnly(screen.$screen.get().holder !== "user");
     view.onClipped((way, typed, whole) => setClipNote(clipWords(way, typed, whole)));
@@ -78,28 +84,39 @@ function useScreenDrawing(
   if (clippedUnder !== state.holder) {
     setClippedUnder(state.holder);
     setClipNote(null);
+    setPressedWhileBusy(false);
   }
   const trouble = screenTrouble(state, problem);
   if (trouble && clipNote) setClipNote(null);
 
   useEffect(() => view.current?.setViewOnly(state.holder !== "user"), [view, state.holder]);
-  const closedNote = closed ? placeWords(state.browser).closed : null;
-  return { trouble, note: trouble ? null : (clipNote ?? closedNote) };
+  // A press on a page the user doesn't hold never reaches it: taking over lays the page out at the
+  // pane's size, so where they pressed is no longer the same place.
+  const press =
+    picture === "page" && state.holder !== "user"
+      ? () => (busy ? setPressedWhileBusy(true) : void screen.takeOver(asked))
+      : undefined;
+  const busyNote = pressedWhileBusy && busy ? words.pressWhileBusy : null;
+  const closedNote = closed ? words.closed : null;
+  return { trouble, note: trouble ? null : (clipNote ?? busyNote ?? closedNote), press };
 }
 
+/** `asked`: Atlas waits for the user, so a press on the picture takes over because it asked. */
 export function ScreenBody({
   engine,
   screen,
   expanded = false,
+  asked = false,
 }: {
   engine: EngineClient;
   screen: Screen;
   expanded?: boolean;
+  asked?: boolean;
 }) {
   const state = useStore(screen.$screen);
   const target = useRef<HTMLDivElement>(null);
   const picture = pictureOf(state);
-  const { trouble, note } = useScreenDrawing(engine, screen, target, picture);
+  const { trouble, note, press } = useScreenDrawing(engine, screen, target, picture, asked);
   const words = placeWords(state.browser);
   if (!picture)
     return (
@@ -120,6 +137,8 @@ export function ScreenBody({
         <div
           ref={target}
           data-holder={state.holder}
+          aria-label={words.picture ?? undefined}
+          onMouseDown={press}
           className={cn(
             "bg-black",
             expanded ? "absolute inset-2" : "aspect-[16/10] w-full",
@@ -145,11 +164,17 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
   const state = useStore(screen.$screen);
   const target = useRef<HTMLDivElement>(null);
   const picture = pictureOf(state);
-  const { trouble, note } = useScreenDrawing(
+  const tasks = useTasks({ sessionId: state.sessionId }).data?.tasks ?? [];
+  const waiting = tasks.some(
+    (t) =>
+      t.session_id === state.sessionId && t.status === "waiting" && t.wait_reason === "sign-in",
+  );
+  const { trouble, note, press } = useScreenDrawing(
     engine,
     screen,
     target,
     state.showing ? picture : null,
+    waiting,
   );
   const words = placeWords(state.browser);
   const status =
@@ -158,11 +183,6 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
       : picture
         ? (trouble ?? note ?? state.text)
         : hiddenLine(state, words, trouble);
-  const tasks = useTasks({ sessionId: state.sessionId }).data?.tasks ?? [];
-  const waiting = tasks.some(
-    (t) =>
-      t.session_id === state.sessionId && t.status === "waiting" && t.wait_reason === "sign-in",
-  );
 
   const route = routeWords(state);
 
@@ -212,7 +232,15 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
           </Button>
         </div>
       </header>
-      {picture && <div ref={target} className="screen-view" data-holder={state.holder} />}
+      {picture && (
+        <div
+          ref={target}
+          className="screen-view"
+          data-holder={state.holder}
+          aria-label={words.picture ?? undefined}
+          onMouseDown={press}
+        />
+      )}
       {status && (
         <p className="screen-status" role="status">
           {status}

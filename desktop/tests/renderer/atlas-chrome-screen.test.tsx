@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { BrowserPlace } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { reviewingCard } from "./fake-execution-reviews";
+import { makeTask } from "./make-world";
 import { drawn } from "./fake-screen-view";
 import { openMainWindow, railTo, shownCard } from "./open-main-window";
 import { engineDoes, openSessionPage, sessionLog } from "./open-session";
@@ -17,15 +18,18 @@ const HELD = "You have Atlas's browser. Atlas waits until you press Hand back.";
 const SHOW = "Show Atlas's browser";
 const TAKE_OVER = "Take over";
 const CLOSED = "Atlas's browser is closed. It opens again when Atlas browses.";
+const BROWSING = "Atlas is browsing. Press Take over to use the page.";
+const PAGE = "Atlas's browser's page";
 
 const sidePane = () => screen.getByRole("complementary", { name: "Atlas's browser" });
 const ticketsAsked = (engine: FakeEngine) =>
   engine.requests.filter((request) => request.method === "screen.open");
 
-async function browsing(engine: FakeEngine, browser?: BrowserPlace) {
+async function browsing(engine: FakeEngine, browser?: BrowserPlace, { running = false } = {}) {
   const { user, messageBox } = await openSessionPage(engine);
   await user.type(messageBox(), "Open Acme's pricing{Enter}");
   const run = await engine.nextRun();
+  if (running) makeTask(engine, run.sessionId, "running");
   engine.cloud.browser = browser;
   await engineDoes(() =>
     engine.publish(run.sessionId, "computer.update", {
@@ -41,8 +45,8 @@ async function browsing(engine: FakeEngine, browser?: BrowserPlace) {
   return { user, run };
 }
 
-async function paneOpened(engine: FakeEngine) {
-  const browsed = await browsing(engine, "atlas_chrome");
+async function paneOpened(engine: FakeEngine, { running = false } = {}) {
+  const browsed = await browsing(engine, "atlas_chrome", { running });
   await browsed.user.click(screen.getByRole("button", { name: "Atlas's browser" }));
   return browsed;
 }
@@ -175,6 +179,33 @@ describe("a Hand back that failed as the user closed Atlas's browser's window", 
     await waitFor(() => expect(within(sidePane()).queryByText(HELD)).toBeNull());
     expect(within(sidePane()).getByRole("button", { name: "Take over" })).toBeVisible();
     expect(within(sidePane()).queryByText(failed)).toBeNull();
+  });
+});
+
+describe("a press on Atlas's browser's page while Atlas holds it", () => {
+  it("takes over when Atlas isn't browsing, and never reaches the page", async () => {
+    const engine = new FakeEngine();
+    const { user, run } = await paneOpened(engine);
+    await waitFor(() => expect(drawn).toHaveLength(1));
+
+    await user.click(within(sidePane()).getByLabelText(PAGE));
+
+    expect(engine.screenControl).toEqual([{ asked: "take_over", session: run.sessionId }]);
+    await waitFor(() => expect(within(sidePane()).getByText(HELD)).toBeVisible());
+    expect(within(sidePane()).queryByText(BROWSING)).toBeNull();
+  });
+
+  it("says to press Take over while Atlas is browsing, and takes nothing", async () => {
+    const engine = new FakeEngine();
+    const { user } = await paneOpened(engine, { running: true });
+    await waitFor(() => expect(drawn).toHaveLength(1));
+    await engineDoes(() => undefined);
+
+    await user.click(within(sidePane()).getByLabelText(PAGE));
+
+    await waitFor(() => expect(within(sidePane()).getByText(BROWSING)).toBeVisible());
+    expect(engine.screenControl).toEqual([]);
+    expect(drawn[0]?.viewOnly).toBe(true);
   });
 });
 

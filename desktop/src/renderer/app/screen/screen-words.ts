@@ -154,6 +154,10 @@ export interface PlaceWords {
   open: string;
   /** Said under the last picture while no browser runs for the task. */
   closed: string | null;
+  /** The picture's name, where a press on it can take over. */
+  picture: string | null;
+  /** Said when a press on the picture can't take over, because Atlas is browsing right now. */
+  pressWhileBusy: string | null;
 }
 
 const NO_BROWSER = "Atlas has no browser on this computer.";
@@ -173,6 +177,8 @@ const PLACES: Record<BrowserPlace, PlaceWords> = {
     showWindow: null,
     open: "Open computer",
     closed: null,
+    picture: null,
+    pressWhileBusy: null,
   },
   atlas_chrome: {
     name: "Atlas's browser",
@@ -190,6 +196,8 @@ const PLACES: Record<BrowserPlace, PlaceWords> = {
     showWindow: "Show Atlas's browser",
     open: "Open Atlas's browser",
     closed: "Atlas's browser is closed. It opens again when Atlas browses.",
+    picture: "Atlas's browser's page",
+    pressWhileBusy: "Atlas is browsing. Press Take over to use the page.",
   },
   none: {
     name: "No browser",
@@ -204,6 +212,8 @@ const PLACES: Record<BrowserPlace, PlaceWords> = {
     showWindow: null,
     open: "Open computer",
     closed: null,
+    picture: null,
+    pressWhileBusy: null,
   },
 };
 
