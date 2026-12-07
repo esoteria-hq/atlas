@@ -26,10 +26,11 @@ from atlas.harness.auto_review import (
 )
 from atlas.harness.openai_transport import OpenAITransport
 from atlas.proactive.trace_spans import Labels, run_spans
-from atlas.store import runs, traces
+from atlas.store import run_marks, runs, traces
 from atlas.store.db import connect
 from atlas.store.sessions import DisplayMetadata, Message, create_session
 from atlas.store.sessions import ToolCall as ToolCallMade
+from atlas.store.usage import Usage
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 from tests.fakes.side_calls import is_auto_review_call
 from tests.outside_words import words
@@ -501,6 +502,28 @@ async def test_a_failed_review_shows_in_the_trace_as_failed(
 
     [review] = traces.tool_calls(running.database, running.id)
     assert json.loads(review.output)["decision"] == "REVIEW_FAILED"
+
+
+async def test_a_review_cut_at_its_time_limit_does_not_mark_its_run_corrected(
+    fake_openai: FakeOpenAI, running: runs.Running
+) -> None:
+    fake_openai.reply(Hold(), answer(), when=is_auto_review_call)
+    excerpt = Excerpt(user_messages=("Send it",), question_answers=(), atlas_messages=())
+
+    await auto_review.check(
+        reviewer_on(fake_openai, running.database, timeout_seconds=0.2),
+        SEND_TO_SAM,
+        excerpt,
+        NO_RULES,
+    )
+    runs.end(running.database, running.id, ending="answered", detail=None, usage=Usage(), now=2)
+    run = runs.find(running.database, running.id)
+    assert run is not None
+    run_marks.flag(running.database, run, now=2)
+
+    [call] = traces.calls(running.database, running.id)
+    assert call.status == "cut"
+    assert run_marks.marks_of(running.database, running.id) == {}
 
 
 async def test_a_routines_run_names_the_firing_routine_and_invoked_skills_go_with_it(

@@ -79,7 +79,11 @@ class GeminiTransport(OpenAITransport):
         try:
             started = time.time()  # noqa: TID251 - measures how long a real call took
             traced = traces.begin(
-                self._database, _recorded(body, self.model, scope), model=self.model, now=started
+                self._database,
+                _recorded(body, self.model, scope),
+                model=self.model,
+                now=started,
+                runs_own=request.runs_own,
             )
             taken = self._clock()
             actual = None
