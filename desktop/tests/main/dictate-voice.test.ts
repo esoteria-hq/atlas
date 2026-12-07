@@ -90,6 +90,29 @@ describe("the voice socket's events", () => {
     expect(failures).toEqual([]);
   });
 
+  it("a final text 5 s after the key is let go is the take's text, not its first words", async () => {
+    vi.useFakeTimers();
+    try {
+      const { take, socket, failures } = openTake();
+      socket.says(JSON.stringify({ type: "transcript.partial", text: "Four." }));
+      const stopped = take.stop();
+
+      await vi.advanceTimersByTimeAsync(5_000);
+      socket.says(
+        JSON.stringify({
+          type: "transcript.final",
+          take_id: "take-1",
+          text: "Four people from Acme join the call on Tuesday.",
+        }),
+      );
+
+      await expect(stopped).resolves.toBe("Four people from Acme join the call on Tuesday.");
+      expect(failures).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("a frame that isn't JSON is passed over, and the take goes on", async () => {
     const { take, socket, failures, partials } = openTake();
 
