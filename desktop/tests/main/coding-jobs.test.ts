@@ -1,6 +1,6 @@
 // Coding jobs on this Mac, each in an Atlas folder of its own
 // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -316,6 +316,38 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
         ],
       });
       expect(ended.map((each) => each.state)).toEqual(["stopped"]);
+    },
+  );
+
+  it.runIf(STANDS_IN_FOR_A_MAC)(
+    "keeps each screenshot an earlier turn's summary named at the end of a later turn, once, until it's gone",
+    async () => {
+      const { home, runner, ended } = testComputer();
+      const saved = join(folder(home), "repo", "atlas-artifacts");
+      const shots = (end: number) =>
+        ended[end]?.artifacts?.map((each) => each.path.slice(each.path.lastIndexOf("/") + 1));
+      const turn = async (prompt: string) => {
+        const before = ended.length;
+        const relay = ATLAS.relay;
+        await runner.handlers["coding.reply"]({ job_id: JOB, prompt, relay, mode: "queue" });
+        await until(() => ended.length === before + 1);
+      };
+
+      await runner.handlers["coding.start"]({
+        ...ATLAS,
+        prompt: "Fix the heading\nSHOT heading.png",
+      });
+      await until(() => ended.length === 1);
+      await turn("Fix the footer\nSHOT footer.png");
+      await turn("Fix the heading again\nSHOT heading.png");
+      rmSync(join(saved, "footer.png"));
+      await turn("Tidy up");
+
+      expect(ended.map((each) => each.state)).toEqual(["done", "done", "done", "done"]);
+      expect(shots(0)).toEqual(["heading.png"]);
+      expect(shots(1)).toEqual(["heading.png", "footer.png"]);
+      expect(shots(2)).toEqual(["heading.png", "footer.png"]);
+      expect(shots(3)).toEqual(["heading.png"]);
     },
   );
 
