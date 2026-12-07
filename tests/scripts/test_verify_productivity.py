@@ -9,6 +9,7 @@ from types import ModuleType
 
 import pytest
 
+from atlas.api import rounds, tidy_up
 from tests.waits import HANG_GUARD
 
 
@@ -115,3 +116,21 @@ def test_the_fixture_clock_runs_as_far_ahead_after_an_engine_restart(
     assert again.ahead.total_seconds() == 180
     again.script("clock", {"minutes": 0})
     assert factory.Fixture().ahead.total_seconds() == 0
+
+
+def test_a_fixture_built_in_the_suites_process_leaves_the_engines_rounds_and_tidy_up_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = Path(__file__).resolve().parents[2]
+    monkeypatch.setattr(sys, "path", [str(root / ".claude/skills/verify-atlas"), *sys.path])
+    factory = importlib.import_module("productivity-engine")
+
+    factory.Fixture()
+
+    morning = rounds._morning_settled  # pyright: ignore[reportPrivateUsage] - the one the fixture swaps
+    engines_own = (rounds.Rounds.tick, morning, tidy_up.TidyUp.tick)
+    assert [part.__module__ for part in engines_own] == [
+        "atlas.api.rounds",
+        "atlas.api.rounds",
+        "atlas.api.tidy_up",
+    ]

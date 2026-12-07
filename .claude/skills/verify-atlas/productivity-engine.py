@@ -142,8 +142,6 @@ class Fixture:
             )
         )
         card_tour.calendar(self.google, ADDRESS, datetime.now(UTC))
-        stale_drafts.tidy_up_on_demand()
-        tune_round.rounds_on_demand()
         self.model.fallback_reply(
             "Connected source assessed quietly.",
             when=lambda body: "What changed: connection.ready" in str(body.get("input")),
@@ -709,6 +707,8 @@ def app_factory() -> FastAPI:
     verify_root = Path(__file__).resolve().parents[3] / ".verify"
     if home.name != "home" or home.parent.parent != verify_root:
         raise ValueError("This fixture requires a driver-owned .verify/<run>/home profile.")
+    stale_drafts.tidy_up_on_demand()
+    tune_round.rounds_on_demand()
     fixture = Fixture()
     # Started again after `restart engine`: the fake Google and the wake's reply as they stood.
     send_across_restart.restore(fixture.google, fixture.model, fixture.run_folder)

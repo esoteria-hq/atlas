@@ -35,6 +35,8 @@ class Round(Protocol):
 
 
 def rounds_on_demand() -> None:
+    """Change the engine's round for the whole process, so only the fixture engine's own process
+    (`app_factory`) calls it: a test building a Fixture keeps the engine's rounds."""
     def tick(self: rounds.Rounds, now: float) -> None:
         if not _ASKED:
             return
