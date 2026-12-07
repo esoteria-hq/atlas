@@ -621,10 +621,9 @@ class CloudComputer:
             self._presses_under_way[session_id] -= 1
 
     async def closed_by_the_user(self, session_id: str, task_id: str | None) -> Holder | None:
-        """On Atlas's Chrome, who holds `task_id`'s browser, handed over to the user, once they
-        closed its window: Atlas, as the service says now, at a later epoch than this engine's own
-        last Take over of it answered (any, when it made none since it started), with no Take over
-        or Hand back of `session_id`'s under way; None otherwise. Tells no session."""
+        """Atlas, as Atlas's Chrome says now it holds `task_id`'s handed-over browser, the user
+        having closed its window: at a later epoch than this engine's own last Take over of it
+        answered (any, with none since it started), no press of `session_id`'s under way."""
         held = await screens.screen_holder(self._http, task_id)
         if held is None or held.held_by != "atlas" or self._presses_under_way[session_id] > 0:
             return None
