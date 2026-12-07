@@ -22,9 +22,9 @@ from pathlib import Path
 import affected_tests
 import check_changes
 import check_docs
-import ci_changes
+import ci_jobs
 import desktop_packages
-from ci_changes import TESTS, Check
+from ci_jobs import TESTS, Check
 
 # More test files than this beyond the ones the change touched are left to CI.
 AFFECTED_LIMIT = 5
@@ -35,7 +35,7 @@ DESKTOP_CHECKS = (Check.DESKTOP_STATIC, Check.DESKTOP_TESTS)
 
 def plan(changed: list[str], typed: tuple[str, ...]) -> dict[Check, list[str]]:
     """Each check the change runs, with the changed files it runs on, in the order they report."""
-    return ci_changes.push_plan(changed, typed)
+    return ci_jobs.push_plan(changed, typed)
 
 
 def typed_folders(root: Path) -> tuple[str, ...]:
@@ -287,7 +287,7 @@ def main() -> int:
         if checks:
             checks = with_tests(checks, root, base)
         failed = run_all(checks, root, base)
-    left = ci_changes.left_to_ci(changed)
+    left = ci_jobs.left_to_ci(changed)
     if left:
         print(f"check changed: CI also runs {'; '.join(left)}")
     if failed:

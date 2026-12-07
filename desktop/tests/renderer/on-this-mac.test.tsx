@@ -201,6 +201,27 @@ describe("Connectors → the apps on this Mac", () => {
     expect(computer.reopened).toBe(1);
   });
 
+  it.each(["darwin", "win32", "linux"])(
+    "on %s, Commands is a tile on Engineering, and iMessage stays on Communication",
+    async (platform) => {
+      const computer = aMac();
+      computer.macApps = [
+        { connector: "mac_commands", on: false, needsPermission: false },
+        { connector: "imessage", on: false, needsPermission: false },
+      ];
+      const { user } = await openConnectors(computer, platform);
+      const toAdd = () => within(screen.getByRole("region", { name: "Add an app" }));
+
+      await pickKind(user, /^Engineering/);
+      expect(toAdd().getByRole("article", { name: "Commands" })).toBeVisible();
+      expect(toAdd().queryByRole("article", { name: "iMessage" })).toBeNull();
+
+      await pickKind(user, /^Communication/);
+      expect(toAdd().getByRole("article", { name: "iMessage" })).toBeVisible();
+      expect(toAdd().queryByRole("article", { name: "Commands" })).toBeNull();
+    },
+  );
+
   it("Commands on, its drawer sets Execution on this Mac: Ask every time until changed", async () => {
     const computer = aMac();
     computer.macApps = [{ connector: "mac_commands", on: true, needsPermission: false }];

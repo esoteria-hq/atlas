@@ -37,6 +37,7 @@ from atlas.tools.cloud_computer_asks import (
 from atlas.tools.cloud_computer_schemas import FULL_CHARS, SHORT_CHARS
 from atlas.tools.cloud_computer_schemas import WORKING_RULES as WORKING_RULES
 from atlas.tools.computer_cards import APP, FIELD, PAGE
+from atlas.tools.declarations import WaitsOn
 from atlas.tools.proposed_cards import ProposedCard, proposes
 from atlas.tools.registry import (
     BROWSER_ASK_USER,
@@ -55,7 +56,6 @@ from atlas.tools.registry import (
     register,
     tool_error,
 )
-from atlas.tools.run_counts import WaitsOn
 from atlas.tools.saved import kept
 from atlas.tools.toolsets import LEAVE_LOGIN_CARD
 from atlas.tools.untrusted import FROM_THE_WEB, carries_a_secret, secret_refusal

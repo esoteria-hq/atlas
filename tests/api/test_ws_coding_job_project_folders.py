@@ -25,7 +25,7 @@ NOTES: Json = {
     "name": "notes",
     "path": "~/code/notes",
     "branch": None,
-    "origin": {"kind": "other"},
+    "origin": {"kind": "other", "address": "ssh://git.example.com/esoteria/notes.git"},
 }
 SKETCH: Json = {
     "name": "sketch",
@@ -60,11 +60,35 @@ def test_projects_reads_the_project_folders_on_the_mac_with_their_repositories(
     assert said["computer"] == "Rowan's MacBook Pro" and said["machineId"] == "mac-1"
     assert said["project_folders"] == [
         {"name": "billing", "path": "~/code/billing", "branch": "main", "repo": "esoteria/billing"},
-        {"name": "notes", "path": "~/code/notes", "branch": None, "origin": "not on GitHub"},
-        {"name": "sketch", "path": "~/Developer/sketch", "branch": "try-canvas", "origin": "none"},
+        {
+            "name": "notes",
+            "path": "~/code/notes",
+            "branch": None,
+            "remote": "ssh://git.example.com/esoteria/notes.git",
+        },
+        {"name": "sketch", "path": "~/Developer/sketch", "branch": "try-canvas", "remote": None},
     ]
     assert "untrusted" in said
     assert "more" not in said["message"]
+
+
+def test_a_remote_not_on_github_is_said_as_one_atlas_pushes_to_with_no_pull_request(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    # Live, a project whose origin was a folder of the user's was said to exist only locally, and
+    # Atlas told the user there was nothing to push to, then pushed there.
+    with mac_on_the_line(client, "mac_commands") as mac:
+        session = asks_for_projects(fake_openai, rpc)
+        mac.answer(mac.next_ask(), {"folders": [NOTES, SKETCH], "cut": False, "not_allowed": []})
+        rpc.events_until_complete(session_id=session)
+
+    message = output(fake_openai, "projects")["message"]
+    assert "remote is the address of a project's remote that isn't on GitHub" in message
+    assert "null where it has none" in message
+    assert (
+        "Atlas pushes a job's branch to its project's remote, opening a pull request only on GitHub"
+        in message
+    )
 
 
 def test_a_cut_walk_and_folders_macos_keeps_atlas_out_of_are_said(
