@@ -56,8 +56,10 @@ _EDITS = {
     "sheets.spreadsheets.values.append": "spreadsheetId",
     "sheets.spreadsheets.values.batchUpdate": "spreadsheetId",
 }
-# Comments and replies, which Google lets Atlas write only on a file it made (drive.file)
-# (docs/adr/2026-11-05-google-drive-is-read-only-plus-atlas-files.md).
+# Comments and replies, which Google lets Atlas write only on a file it made (drive.file), by the
+# parameter naming the file
+# (docs/adr/2026-12-04-google-drive-is-the-files-atlas-makes-and-atlas-leaves-google-chat.md).
+# Deleting one is refused like any delete.
 _MADE_ONLY = {
     "drive.comments.create": "fileId",
     "drive.comments.update": "fileId",
@@ -65,7 +67,7 @@ _MADE_ONLY = {
     "drive.replies.update": "fileId",
 }
 COMMENT_REFUSAL = (
-    "Atlas can't comment in this document: it reads Drive but writes only the files it made."
+    "Atlas can't comment in this document: it comments only on the files it made."
     " Answer the person who commented by email or Slack, as a draft, or tell the user."
 )
 # Edits that address positions, which move whenever the file changes: each must name the
@@ -101,11 +103,13 @@ UNGUARDED = (
 # What the model needs to know to edit each app's files, sent with the methods search finds.
 NOTES = {
     "drive": (
-        "Atlas reads every file in the user's Drive but changes only the files it made: renaming,"
-        " moving or sharing another file is refused by Google (403 or 404), and Atlas refuses a"
-        " comment or reply on one. To change what such a file holds, edit it with the docs,"
-        " sheets or slides methods; to share it or move it, ask the user to do it; to answer a"
-        " comment on it, answer the person who commented by email or Slack, as a draft."
+        "In Drive, Atlas may see only the files it made: then listing, reading, renaming, moving"
+        " or sharing another file is refused by Google (404), and Atlas refuses a comment or reply"
+        " on any file it didn't make. Any Google Doc, Sheet or Slides file the user names by its"
+        " link is read and edited with the docs, sheets or slides methods; another of the user's"
+        " files Drive won't show, ask them to send it in the chat; to share or move one, ask the"
+        " user to do it; to answer a comment on it, answer the person who commented by email or"
+        " Slack, as a draft."
     ),
     "docs": (
         "Read with docs.documents.get and fields, such as 'revisionId,body.content(startIndex,"

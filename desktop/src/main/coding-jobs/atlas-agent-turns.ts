@@ -21,13 +21,15 @@ import {
   type Said,
   type TurnPorts,
 } from "./turn";
+import { computerWordOf } from "../../shared/computer-word";
+
+const COMPUTER = computerWordOf(process.platform);
 
 const READY_MS = 60_000;
 const QUIET_MS = 30_000;
 const AGAIN_MS = 200;
 const LOG_TAIL = 600;
-const STOPPED_WORKING =
-  "Atlas's coding agent stopped working on this Mac before it finished; what it did so far is in the job's folder.";
+const STOPPED_WORKING = `Atlas's coding agent stopped working on this ${COMPUTER} before it finished; what it did so far is in the job's folder.`;
 
 /** Atlas's coding agent's work on the job: OpenCode served in the job's box, watched through its
  * event stream until its turn settles; its model calls go through a forwarder that adds the newest

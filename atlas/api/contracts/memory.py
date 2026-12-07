@@ -9,8 +9,12 @@ from pydantic import BaseModel, ConfigDict
 # (`title` the chat's, when it has one), the user's own words, their Keep of a line Atlas heard
 # from someone else, an email the user sent (`title` its subject, `to` whom it went to), or a
 # Slack message the user wrote (`channel` its channel, or `to` whom its DM is with), or what the
-# user wrote in a window on their Mac, read in a Glance (`channel` the app, `title` the window's).
+# user wrote in a window on their computer, read in a Glance (`channel` the app, `title` the
+# window's, `computer` which computer).
 type MemorySourceKind = Literal["chat", "told", "corrected", "kept", "email", "slack", "glance"]
+
+# The computer a Glance was taken on, as "your …" names it (`files_computer.Word`).
+type GlanceComputer = Literal["Mac", "PC", "computer"]
 
 # What a memory in the overview is: a line of About you (USER.md's card), of Context, a
 # Preference, how they write, a Fact (MEMORY.md's Facts; `business` from when it was Your
@@ -46,6 +50,7 @@ class MemorySource(BaseModel):
     title: str | None = None
     to: str | None = None
     channel: str | None = None
+    computer: GlanceComputer | None = None
 
 
 class MemoryPoint(BaseModel):
@@ -147,7 +152,7 @@ class VoiceLearned(BaseModel):
 
 
 class VoiceFile(BaseModel):
-    """Your voice, line by line, with when it was read from the rep's sent mail.
+    """Your voice, line by line, with when it was read from the user's sent mail.
 
     `read_on`: that date (YYYY-MM-DD, the user's time zone); `learned_at`: when, in Unix seconds,
     which says whether its lines are new this week; `read_from`: how many emails, when known.

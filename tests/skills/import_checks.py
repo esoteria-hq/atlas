@@ -16,9 +16,16 @@ from tests.outside_words import mapping
 
 _PROVENANCE = {"SOURCE.json", "CHANGES.md"}
 _SKILL_LINK = re.compile(r"`([a-z0-9][a-z0-9-]*)` skills?\b")
+_SCHEME = r"[a-z][a-z0-9+.-]*:"
+_NO_ADDRESS_ANCHOR_OR_PLACEHOLDER = rf"(?!{_SCHEME}|#|<|\{{)"
+_DOTTED_OR_SLASHED_PATH = r"[^)#\s]*[./][^)#\s]*"
+_PLACE_IN_IT = r"(?:#[^)\s]*)?"
+_STARTS_A_WORD = r"(?<![\w./-])"
+_PACKAGE_FOLDER = r"(?:references|scripts|templates|assets)/"
+_NOT_A_PATTERN = r"(?![\w./-]*\*)"
 _FILE_LINK = re.compile(
-    r"\]\(((?![a-z][a-z0-9+.-]*:|#|<|\{)[^)#\s]*[./][^)#\s]*)(?:#[^)\s]*)?\)"
-    r"|`?(?<![\w./-])((?:references|scripts|templates|assets)/[\w./-]+\w)(?![\w./-]*\*)"
+    rf"\]\(({_NO_ADDRESS_ANCHOR_OR_PLACEHOLDER}{_DOTTED_OR_SLASHED_PATH}){_PLACE_IN_IT}\)"
+    rf"|`?{_STARTS_A_WORD}({_PACKAGE_FOLDER}[\w./-]+\w){_NOT_A_PATTERN}"
 )
 _SOURCE_KEYS = {
     "template": ("template", "skill", "appearances"),

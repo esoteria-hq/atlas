@@ -14,11 +14,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { boxEnvironment, jobBoxProfile } from "../../src/main/coding-jobs/box";
+import { projectGit } from "../../src/main/coding-jobs/side-copy";
 
 describe.runIf(process.platform === "darwin")(
   "a Project folder job's box on this Mac",
   { timeout: 30_000 },
   () => {
+    // bun runs a skipped block's body too, and this one's setup needs a /tmp, which Windows lacks.
+    if (process.platform === "win32") return;
     const home = realpathSync(mkdtempSync(join(tmpdir(), "atlas-side-copy-home-")));
     const jobId = "job-0123456789abcdef01234567";
     const branch = `atlas/${jobId}`;
@@ -67,7 +70,14 @@ describe.runIf(process.platform === "darwin")(
       temp: join(home, "var-folders", "T"),
       ownTemp,
       agent: "atlas",
-      project: { checkout: project, common, admin },
+      project: projectGit({
+        folder: project,
+        name: "billing",
+        common,
+        base: "",
+        into: null,
+        admin,
+      }),
     });
     const env = boxEnvironment(
       { PATH: process.env.PATH, HOME: home },
@@ -130,6 +140,19 @@ describe.runIf(process.platform === "darwin")(
       expect(refs()).not.toContain("refs/heads/old");
       expect(git(project, "rev-parse", "release")).toBe(git(project, "rev-parse", branch));
       expect(git(project, "stash", "list")).toBe("");
+    });
+
+    it("moves neither the user's checked-out branch nor another worktree's, and reads both", () => {
+      const before = ["main", "hotfix"].map((name) => git(project, "rev-parse", name));
+
+      for (const name of ["main", "hotfix"]) {
+        const moved = `git update-ref refs/heads/${name} "$(git commit-tree -m Moved HEAD^{tree})"`;
+        expect(boxed(moved).status, name).not.toBe(0);
+      }
+      const read = boxed("git rev-parse main hotfix");
+
+      expect(read.stdout.trim().split("\n")).toEqual(before);
+      expect(["main", "hotfix"].map((name) => git(project, "rev-parse", name))).toEqual(before);
     });
 
     it("rebases and rewrites its history, then tidies the project's git up", () => {

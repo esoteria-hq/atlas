@@ -1,4 +1,5 @@
-"""A Comeback in a chat whose earlier turn left a draft waiting leaves that card as it was."""
+"""A Comeback in a chat whose earlier turn left a draft waiting leaves that card as it was
+(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 import json
 from contextlib import closing

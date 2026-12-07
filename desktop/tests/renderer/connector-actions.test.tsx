@@ -64,6 +64,19 @@ describe("A connector's actions", () => {
     expect(within(row(list, "Change your calendar")).queryByRole("checkbox")).toBeNull();
   });
 
+  it("says Auto Review still checks an Always allow send in a routine, a Wake-up or a chat that read outside content", async () => {
+    const { drawer, list } = await openManage(gmailEngine());
+
+    expect(
+      within(row(list, "Send email")).getByRole("checkbox", {
+        name: "Drafts off: send without showing you a draft first. Auto Review still checks each send; on Always allow, only one in a routine, a Wake-up or a chat where Atlas has read what others wrote.",
+      }),
+    ).toBeInTheDocument();
+    expect(drawer).toHaveTextContent(
+      "Switch off what Atlas shouldn't do here. Auto-review lets a check look at each change first. Always allow skips it, except a send in a routine, a Wake-up or a chat where Atlas has read what others wrote, such as an email, a web page or a Slack message. Needs approval always brings it to you on a card. Payments, deletes, access changes and sends to many people always come to you.",
+    );
+  });
+
   it("says Save drafts keeps private drafts, never that it only reads", async () => {
     const engine = gmailEngine();
     engine.permissionLevels.accounts.set("conn-gmail", [

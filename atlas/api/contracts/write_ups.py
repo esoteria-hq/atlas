@@ -1,14 +1,12 @@
-"""Acting on a meeting's write-up: Tell Atlas to do one of the rep's promises, the rep's verdict,
+"""Acting on a meeting's write-up: Tell Atlas to do one of the user's promises, the user's verdict,
 and a rewrite with its Undo."""
 
 from typing import Literal
 
 from pydantic import Field
 
-from atlas.api.contracts.meetings import RecordingParams, Wire
+from atlas.api.contracts.meetings import RecordingParams, Wire, WriteUpVerdict
 from atlas.api.contracts.request_keys import Keyed
-
-type WriteUpVerdict = Literal["up", "down"]
 
 
 class WriteUpTellParams(Keyed, RecordingParams):
@@ -18,11 +16,14 @@ class WriteUpTellParams(Keyed, RecordingParams):
     answer: str = Field(min_length=1, max_length=4000)
 
 
+type WriteUpTellStatus = Literal["filed", "busy"]
+
+
 class WriteUpTellResult(Wire):
     """`filed`: Atlas runs it as a task in a chat of its own (the same task when it already was);
     `busy`: Atlas's task queue is full, so nothing was filed."""
 
-    status: Literal["filed", "busy"]
+    status: WriteUpTellStatus
     session_id: str | None = None
     task_id: str | None = None
 

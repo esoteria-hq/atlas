@@ -19,17 +19,29 @@ from typing import Any
 HERE = Path(__file__).parent
 
 
+def _profile_at(home: str) -> None:
+    """The case's throwaway profile at `home`: its own Vault key, which its sign-ins are sealed
+    with, India's time zone and a voice already learned."""
+    from atlas import paths
+    from atlas.memory import your_voice
+    from evals.runner import vault_key
+
+    os.environ["ATLAS_HOME"] = home
+    os.environ["ATLAS_VAULT_KEY"] = vault_key()
+    paths.config_file().write_text("timezone: Asia/Kolkata\n")
+    your_voice.save("Write concise factual replies.", at=time.time())
+
+
 def run_case(args: argparse.Namespace) -> dict[str, Any]:
     sys.path.insert(0, str(args.source.resolve()))
     sys.path.insert(1, str(HERE.resolve()))
     fixture = importlib.import_module("chat_initiative_fixtures")
 
-    from atlas import config, paths
+    from atlas import config
     from atlas.api.app import create_app
     from atlas.harness.model_apis import api_of
     from atlas.harness.prompt import prompt_version
     from atlas.integrations.providers import Providers
-    from atlas.memory import your_voice
     from evals.bounded_model import EvaluationBudget, bounded_client
     from tests.api.rep_client import browser_beside, rep_client
     from tests.api.rpc import Rpc
@@ -40,9 +52,7 @@ def run_case(args: argparse.Namespace) -> dict[str, Any]:
     client = bounded_client(os.environ[api.key_name], budget, base_url=api.base_url)
     google = fixture.google(args.case)
     with tempfile.TemporaryDirectory(prefix="atlas-chat-eval-") as home:
-        os.environ["ATLAS_HOME"] = home
-        paths.config_file().write_text("timezone: Asia/Kolkata\n")
-        your_voice.save("Write concise factual replies.", at=time.time())
+        _profile_at(home)
         web, request_count = _research(args, fixture)
         app = create_app(
             openai=client,

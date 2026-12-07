@@ -62,7 +62,7 @@ async def follow(
     database, now = using.database, using.clock().timestamp()
     order = atlas_mailboxes.find_order(database, atlas_mailboxes.order_in(job_id))
     if order is None or order.state != "placed":
-        jobs.run_at(database, job_id, jobs.RESTING)
+        jobs.run_at(database, job_id, jobs.NEVER)
         return {"gone": 1}
     mine = atlas_mailboxes.mailboxes(database, order.id)
     live = [mailbox for mailbox in mine if mailbox.state in atlas_mailboxes.LIVE]
@@ -83,7 +83,7 @@ async def follow(
         counts["paused"] += len(lapsed)
     untold = _tell(using, order)
     counts["ended"] += await _end(using, order)
-    jobs.run_at(database, job_id, now + _LATER if untold else jobs.RESTING)
+    jobs.run_at(database, job_id, now + _LATER if untold else jobs.NEVER)
     return dict(counts)
 
 

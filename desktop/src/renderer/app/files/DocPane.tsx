@@ -6,6 +6,7 @@ import type { DocView } from "../../../contract/generated";
 import type { OpenFile } from "../../api/files";
 import { useSources } from "../../api/sources";
 import { Markdown } from "../../components/markdown";
+import { ReadFailed } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { FOLLOW_MS } from "./CanvasFrame";
 
@@ -15,15 +16,12 @@ export function DocPane({ file }: { file: OpenFile }) {
   const doc = useQuery({
     queryKey: ["doc", file.id],
     queryFn: () => sources.doc(file.id),
-    refetchInterval: editing ? false : FOLLOW_MS,
+    // Atlas's changes show while it is read; an edit in progress isn't moved under the user.
+    refetchInterval: (query) => (editing || query.state.status === "error" ? false : FOLLOW_MS),
   });
   const shown = doc.data;
   if (doc.isError)
-    return (
-      <p role="alert" className="m-0 text-meta text-ink-2">
-        This Doc can&apos;t be shown right now.
-      </p>
-    );
+    return <ReadFailed what="this Doc" onRetry={() => void doc.refetch()} busy={doc.isFetching} />;
   if (shown === null)
     return (
       <p role="status" className="m-0 text-meta text-ink-3">

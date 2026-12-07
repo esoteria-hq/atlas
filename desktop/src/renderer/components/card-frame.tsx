@@ -2,14 +2,14 @@
 // promise), its parts in one order: the top line with its source and kind
 // and about line, its pill and its time at the end (the pill its Grow/Save/Answer tag while it waits,
 // else its state: working, done, failed or paused, closed, with one line of why under its heading,
-// `CardStatePill`, `CardWhy`; .scratch/home-today-output/issues/05-card-state-in-the-pill.md); its
+// `CardStatePill`, `CardWhy`); its
 // heading; a one-line sub;
 // Details folding the exact request; its content; a rule box; its keys, the main key last and
 // wearing its book's dot (`CardMainKey`); and a warning as a caption under the sheet. The lit one
-// wears the dot light (.scratch/card-system/spec.md decisions 3 and 4,
-// docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md). The about line says where an
+// wears the dot light
+// (docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md). The about line says where an
 // Atlas card came from in a few words ("Weekly prospects routine", or the app item's app and short
-// reference with Open to it: "Linear · ESO-92 · Open"); inside a chat the user's message is the
+// reference with Open to it: "Linear · ENG-92 · Open"); inside a chat the user's message is the
 // context, so it isn't drawn. Settled in a chat, a card shrinks to its settled line
 // whose toggle opens the whole card again, read-only.
 import { useKeysWait, useShownReach } from "../store/reach";
@@ -40,6 +40,7 @@ import { Button } from "./ui/button";
 import { Keycap } from "./ui/keycap";
 import { type Sayable, SayingBars, useSaid } from "./say";
 import { ROVING_ROW } from "./use-roving-list";
+import { WithoutLight, WORK_LIT } from "./lit-card";
 import { prefersReducedMotion } from "../lib/reduced-motion";
 import { teachKeyOnce } from "../store/taught";
 import { CardFold, CardFoldScope, DetailsLayer, keepCardInView } from "./card-details";
@@ -189,6 +190,9 @@ export function CardFrame({
   const inList = use(RovingCards);
   const arrived = useStore($arrived) === id && !!id;
   const shines = lit || arrived;
+  // On a Work page the lit card is marked, not lit: its focus keeps its ring.
+  const glows = shines && !use(WithoutLight);
+  // Come back to after a close (Rule A.5): lit held, with no breath.
   const held = useStore($held) === id && arrived;
   const stop = roving || inList;
   const closes = use(CardCloses);
@@ -207,10 +211,14 @@ export function CardFrame({
     <div
       className={cn(
         "scroll-my-6 rounded-[14px]",
-        shines && "dotlight",
-        held && "dotlight-held",
-        book && `dotlight-${book}`,
+        glows && "dotlight",
+        glows && held && "dotlight-held",
+        glows && book && `dotlight-${book}`,
       )}
+      {...(shines && !glows && WORK_LIT)}
+      // Hover never moves the light (the black key, the say line and a spoken yes go with
+      // it). Focus moves it (a click, Tab or an arrow), and so does a press on the card's body; a
+      // press on one of its keys acts as a click always has.
       onPointerDown={aimable && id ? (event) => onBody(event) && aim(id) : undefined}
       onFocusCapture={aimable && id ? () => aim(id) : undefined}
       onKeyDown={(event) => pressMainKey(event, shines && presses)}
@@ -226,9 +234,10 @@ export function CardFrame({
           FRAME,
           compact ? "rounded-[10px] p-3" : "px-4 pt-3.5 pb-3",
           id && !stop && "outline-none",
-          // Under forced colours or more contrast, where the light may not show, the focus outline
-          // is drawn.
-          shines &&
+          // Lit, its light is its focus mark: no outline round it while it holds focus, but
+          // under forced colours or more contrast, where the light may not show, the outline is
+          // drawn. Its keys, fields and rows keep their own.
+          glows &&
             "focus-visible:outline-none contrast-more:focus-visible:outline-2 contrast-more:focus-visible:outline-solid forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-solid",
         )}
       >

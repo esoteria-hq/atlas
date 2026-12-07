@@ -76,11 +76,11 @@ Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` o
 - Take over and Hand back restart Chrome on the same address, so a form Atlas filled shows empty
   in the window.
 
-`chrome-gives-back` driven 2026-12-01 (ESO-688) in the Tester's systemd container with Google
+`chrome-gives-back` driven 2026-12-01 in the Tester's systemd container with Google
 Chrome, the app on run `2026-12-01-03-04-22-7647`; main kept 48 processes (4.1 GB summed RSS) and
 every profile for the eleven minutes.
 
-Driven 2026-11-30, run `2026-11-30-10-45-00-117` (ESO-621, after) against main's run
+Driven 2026-11-30, run `2026-11-30-10-45-00-117` (after) against main's run
 `2026-11-30-09-12-14-130` (before): every case above, on Linux in a systemd container, live model
 on the Claude plan. Not driven: a Mac (launchd, Google Chrome's window coming to the front, a
 residential address).

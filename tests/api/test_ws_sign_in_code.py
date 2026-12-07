@@ -162,6 +162,7 @@ def test_the_newest_gmail_code_from_the_site_since_the_sign_in_is_filled_and_see
     assert "error" not in read, read
     assert read["status"] == "filled"
     assert read["from"] == "noreply@acme-widgets.example"
+    assert read["received"] == "2026-10-09T15:00:20+00:00"
     assert "read from the user's inbox" in read["message"]
     [typed] = _filled(fake_cloud_computer)
     assert typed["origin"] == "https://app.acme-widgets.example"
@@ -211,10 +212,11 @@ def test_the_newest_outlook_code_from_the_site_is_filled_passing_older_mail_and_
 
     (read,), _ = _signs_in(fake_openai, rpc, ("EnterSignInCode", {"kind": "code", "ref": 7}))
 
-    assert (read["status"], read["from"], read["account"]) == (
+    assert (read["status"], read["from"], read["account"], read["received"]) == (
         "filled",
         "security@mail.acme-widgets.example",
         OUTLOOK,
+        "2026-10-09T15:00:20+00:00",
     )
     [typed] = _filled(fake_cloud_computer)
     assert typed["fields"] == [{"id": "code", "kind": "otp", "target": {"ref": 7}, "value": CODE}]

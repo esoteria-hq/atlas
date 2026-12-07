@@ -1,12 +1,12 @@
 // The Account's Plan in the window.
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { PlanView } from "../../src/contract/generated";
 import { FakeAccount } from "./fake-bridge";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, settingsTo, signIn } from "./open-main-window";
+import { wait } from "./open-session";
 
-const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 // Stripe's dates are Unix instants; in New York each falls after midnight UTC, so a UTC formatter
 // prints the next day.
 const ZONE = process.env.TZ;
@@ -62,12 +62,23 @@ describe("the Account's Plan", () => {
     );
     expect(gives.map((line) => line.textContent)).toEqual([
       "Your own private Atlas, working through your mail, calendar and apps",
-      "Atlas in your browser and the Mac app",
+      "Atlas in your browser and the app on your Mac",
       "Nothing goes out unless you ask or your rules allow it",
     ]);
     fireEvent.click(screen.getByRole("button", { name: "Continue to payment" }));
 
     expect(account.plansStarted).toBe(1);
+  });
+
+  it("on a PC, Start your Atlas offers the app on this PC, not a Mac's", async () => {
+    const account = new FakeAccount(null, plan({ plan: "no-plan", kind: null, until: null }));
+    await openOn("no-plan", account, "win32");
+
+    expect(
+      within(screen.getByRole("list", { name: "What you get" })).getByText(
+        "Atlas in your browser and the app on your PC",
+      ),
+    ).toBeVisible();
   });
 
   it("Start your Atlas checks again for someone who already paid, and opens Atlas", async () => {

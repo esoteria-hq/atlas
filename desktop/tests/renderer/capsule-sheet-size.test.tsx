@@ -4,9 +4,8 @@ import { act } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CapsuleView } from "../../src/preload/bridge";
 import { ANSWER_WORD_MS, REVEAL_MOST_MS } from "../../src/shared/capsule-pace";
+import { ROOM_PX } from "../../src/renderer/app/capsule/Capsule";
 import { openCapsule } from "./capsule-harness";
-
-const ROOM_PX = 40 + 38;
 
 function stackLaysOut(px: () => number) {
   const own = HTMLElement.prototype.getBoundingClientRect;

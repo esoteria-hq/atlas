@@ -1,4 +1,5 @@
-"""Work the Round started never reads the user's money apps either."""
+"""Work the Round started never reads the user's money apps either
+(docs/adr/2026-11-18-the-round-never-reads-money-apps.md)."""
 
 import json
 import time

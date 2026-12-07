@@ -1,5 +1,6 @@
 """A Self-hosted Atlas connecting Slack through the user's own Slack app."""
 
+import base64
 import json
 from datetime import timedelta
 from pathlib import Path
@@ -11,6 +12,7 @@ import pytest
 from atlas.api.app import create_app
 from atlas.integrations.providers import Provider, Providers
 from atlas.integrations.slack import SLACK_SCOPES, slack_app
+from atlas.integrations.tokens import read_private
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc, RpcError
 from tests.api.slack_cards import ESOTERIA, ROWAN, TEAM, propose
@@ -88,7 +90,7 @@ def test_a_pasted_user_token_connects_the_workspace_as_slacks_sign_in_does(
         "https://slack.com/api/users.info",
         {"user": "U0ROWAN"},
     )
-    stored = json.loads((isolated_home / "credentials" / f"{listed['id']}.json").read_text())
+    stored = read_private(isolated_home / "credentials" / f"{listed['id']}.json")
     assert (stored["access_token"], stored["refresh_token"], stored["expires_at"]) == (
         token,
         "",
@@ -103,6 +105,25 @@ def test_the_same_workspace_again_updates_its_connection(rpc: Rpc, fake_slack: F
 
     assert again["id"] == first["id"]
     assert len(rpc.call("connection.list")["connections"]) == 1
+
+
+def test_a_token_pasted_over_a_sign_in_another_vault_key_sealed_is_refused_and_keeps_it(
+    rpc: Rpc, fake_slack: FakeSlack, isolated_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = _connect(rpc, fake_slack.install(ESOTERIA, ROWAN))["connection"]
+    kept = isolated_home / "credentials" / f"{first['id']}.json"
+    sealed = kept.read_bytes()
+    monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(32)).decode())
+
+    with pytest.raises(RpcError) as refused:
+        _connect(rpc, fake_slack.install(ESOTERIA, ROWAN))
+
+    assert refused.value.message == (
+        "Atlas can't open a sign-in it kept: it was sealed with a Vault key this Atlas doesn't"
+        " have. Put your old Vault key back, or disconnect that app on Connectors and connect it"
+        " again."
+    )
+    assert kept.read_bytes() == sealed
 
 
 @pytest.mark.parametrize("pasted", ["xoxb-1-bot-token", "xoxe.xoxp-1-rotating", "", "   "])

@@ -8,10 +8,17 @@ from atlas.api.contracts.compose import OnScreen
 from atlas.api.contracts.events import ToolWaitingPayload
 from atlas.api.contracts.request_keys import Keyed
 from atlas.api.contracts.stored_sessions import HistoryComeback, HistoryPart
+from atlas.work_areas import WorkArea
 
 
 class SessionCreateParams(Keyed):
+    """A new chat; one started from an area page says the `area`, and the `starter` (its skill's
+    id) when a start began it. The chat keeps them from its first message, never changed after."""
+
     model_config = ConfigDict(extra="forbid")
+
+    area: WorkArea | None = None
+    starter: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 class SessionCreateResult(BaseModel):
@@ -45,7 +52,7 @@ class InflightComeback(HistoryComeback):
 
 
 class InflightRun(BaseModel):
-    """A run in progress: the rep's message that started it and the reply so far.
+    """A run in progress: the user's message that started it and the reply so far.
 
     `text` is every word it streamed; `parts` are those words and its tool steps in order, as
     `session.history` shows a reply. `waiting` is the step waiting on a busy provider now, as
@@ -137,7 +144,7 @@ type SubmitStatus = Literal["streaming", "redirected", "steered"]
 
 
 class PromptSubmitResult(BaseModel):
-    """The rep's message is stored; the run's events follow this answer."""
+    """The user's message is stored; the run's events follow this answer."""
 
     model_config = ConfigDict(extra="forbid")
 

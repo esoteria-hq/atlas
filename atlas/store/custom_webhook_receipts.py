@@ -4,7 +4,8 @@ import sqlite3
 
 from atlas.store.db import transaction
 
-REPLAY_SECONDS = 600
+FRESH_SECONDS = 300
+REPLAY_SECONDS = 2 * FRESH_SECONDS
 HISTORY = 20
 
 

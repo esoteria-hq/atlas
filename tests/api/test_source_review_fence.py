@@ -17,6 +17,7 @@ from atlas.integrations.providers import Provider, Providers
 from atlas.store import observations, tasks
 from atlas.store.db import connect
 from tests.api.conftest import Waits
+from tests.api.loop_passes import engine_acted, engine_passes
 from tests.api.open_item_cards import an_open_item
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc, RpcError
@@ -28,7 +29,7 @@ from tests.api.test_ws_linear import Linear
 from tests.api.test_ws_linear import linear as linear
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 from tests.fakes.reviewer import hold_what_reaches_people
-from tests.waits import HANG_GUARD, quiet_for
+from tests.waits import HANG_GUARD
 
 
 @pytest.fixture(autouse=True)
@@ -132,7 +133,8 @@ def test_change_during_preparation_fences_late_review_and_allows_fresh_recheck(
         # Its work waits while its issue's run goes on
         # (docs/adr/2026-11-15-one-run-per-open-item.md).
         late = str(changes[0].task_id)
-        assert quiet_for(0.5, lambda: _status(late) != "ready"), _status(late)
+        engine_passes(fake_openai)
+        assert _status(late) == "ready", _status(late)
         if moment == "ReadRetainedSource":
             fake_openai.reply(comment(account, "Confirming Friday for the pilot."))
         fake_openai.reply("The confirmation waits for review.")
@@ -147,7 +149,8 @@ def test_change_during_preparation_fences_late_review_and_allows_fresh_recheck(
         fake_openai.reply("The current cancellation reply waits for review.")
         rpc.call("approval.decide", {"approval_id": draft["id"], "decision": "dismiss"})
         assert updates_until_settled(rpc)[-1]["status"] == "dismissed"
-        assert quiet_for(0.5, lambda: rpc.call("approval.list")["cards"])
+        engine_acted(fake_openai)
+        assert rpc.call("approval.list")["cards"] == []
         cancellation.release()
         _owner, fresh = reviewing(rpc)
         assert fresh["id"] != draft["id"]

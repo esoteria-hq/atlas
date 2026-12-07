@@ -220,7 +220,7 @@ describe("a result card", () => {
     expect(stuck.queryByText("$40,000")).toBeNull();
   });
 
-  it("is on Home in Today's output, below what stops Atlas while Atlas is stopped (A-R18), and never on Approvals", async () => {
+  it("is on Home in Today's output, below what stops Atlas while Atlas is stopped, and never on Approvals", async () => {
     const engine = new FakeEngine();
     routineRun(engine, "monday-run", "Weekly prospects", {
       title: "Three deals went quiet",
@@ -375,7 +375,7 @@ describe("a stuck card", () => {
         session: session_id ?? null,
         continued: !!continue_session,
       });
-      answer({ holder: "atlas", message_id: null });
+      answer({ holder: "atlas", message_id: null, continuation: "not_requested" });
     };
     const { user } = await openMainWindow({ engine });
     await railTo(user, /^Needs you/);
@@ -436,6 +436,7 @@ describe("a question card", () => {
             question: "Which region should Atlas look in?",
             options: ["Europe"],
             answer_kind: "choice" as const,
+            presentation: "question",
           },
         ],
       });
@@ -639,6 +640,7 @@ describe("Approvals", () => {
             question: "Which pipeline should Atlas read?",
             options: [],
             answer_kind: "text" as const,
+            presentation: "question",
           },
         ],
       });

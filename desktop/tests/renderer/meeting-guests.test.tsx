@@ -103,7 +103,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("a meeting with many guests", () => {
-  it("shows three rows, the people Atlas knows first, never the user, and the rest under one fold (R98)", async () => {
+  it("shows three rows, the people Atlas knows first, never the user, and the rest under one fold", async () => {
     await openMeeting(TOWN_HALL);
     const rows = await waitFor(() => {
       const found = within(guests()).getAllByRole("listitem");
@@ -234,6 +234,8 @@ describe("an invite's card with many guests", () => {
     proposed_at: 1_791_558_000,
     click_only: false,
     yes_word: "Send",
+    place: "approvals",
+    category: "answer",
   };
 
   async function shown(card: ApprovalCard) {

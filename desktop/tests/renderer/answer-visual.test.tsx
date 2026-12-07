@@ -1,7 +1,8 @@
 // Atlas's own small visual on an answer: a figure, a real table or one chart, first in the sheet.
 import { act, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CapsuleView } from "../../src/preload/bridge";
+import { ANSWER_WORD_MS, revealMs } from "../../src/shared/capsule-pace";
 import { openCapsule } from "./capsule-harness";
 
 const answer = (extra: Partial<Extract<CapsuleView, { kind: "answer" }>>): CapsuleView => ({
@@ -12,7 +13,7 @@ const answer = (extra: Partial<Extract<CapsuleView, { kind: "answer" }>>): Capsu
   ...extra,
 });
 
-describe("the answer's visual (P23)", () => {
+describe("the answer's visual", () => {
   it("draws a figure first, above the words", () => {
     openCapsule().view(
       answer({
@@ -77,10 +78,12 @@ describe("the answer's visual (P23)", () => {
     expect(document.querySelector("img")).toBeNull();
   });
 
-  it("shows six rows of a long Markdown table and how many more", async () => {
+  it("shows six rows of a long Markdown table and how many more", () => {
+    vi.useFakeTimers();
     const rows = Array.from({ length: 12 }, (_, i) => `| r${i} | ${i} |`).join("\n");
-    openCapsule().view(answer({ text: `| A | B |\n|---|---|\n${rows}` }));
-    await act(() => new Promise((resolve) => setTimeout(resolve, 700)));
+    const text = `| A | B |\n|---|---|\n${rows}`;
+    openCapsule().view(answer({ text }));
+    act(() => vi.advanceTimersByTime(revealMs(text) + ANSWER_WORD_MS));
     expect(document.querySelectorAll(".sheet-md tbody tr")).toHaveLength(6);
     expect(screen.getByText("6 more rows")).toBeInTheDocument();
   });

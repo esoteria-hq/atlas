@@ -1,9 +1,9 @@
 // No animation in the window runs forever except while Atlas is doing something that moment.
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const SRC = new URL("../src/", import.meta.url).pathname;
+const SRC = join(import.meta.dirname, "../src");
 
 const WHILE_WORKING: Record<string, { why: string; only?: RegExp }> = {
   "wave-waking": { why: "the mic opening, about a second" },
@@ -23,8 +23,11 @@ const FIX =
   "only if it shows just while Atlas is doing something that moment, add it to WHILE_WORKING " +
   "with why";
 
+/** The source's files whose names match `extension`, each named from src/ with `/`. */
 const files = (extension: RegExp) =>
-  readdirSync(SRC, { recursive: true, encoding: "utf8" }).filter((file) => extension.test(file));
+  readdirSync(SRC, { recursive: true, encoding: "utf8" })
+    .filter((file) => extension.test(file))
+    .map((file) => file.split(sep).join("/"));
 
 function neverEnding(): { file: string; keyframes: string; selectors: string[] }[] {
   return files(/\.css$/).flatMap((file) => {

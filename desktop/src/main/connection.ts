@@ -1,5 +1,8 @@
-// The user's server URL and bearer token from ~/.atlas/client.json, and signing this computer out.
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+// Server URL + bearer token from ~/.atlas/client.json: { "server_url": "https://…", "token": "…" },
+// with "self_hosted": true when `atlas setup` made it for the user's own engine (a Self-hosted Atlas),
+// the token this computer's own desktop key (signing in through the browser saves it here), and
+// signing this computer out, which takes the token out of it.
+import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { ServerConnection } from "../preload/bridge";
 import { isRecord, readJson } from "../shared/narrow";
@@ -56,8 +59,9 @@ export function saveConnection(serverUrl: string, token: string, path = CLIENT_F
 export const CLIENT_HERE_FILE = join(atlasHome(), "client-here.json");
 
 /** Points the app at the Self-hosted Atlas at `next`, first setting aside the client.json it
- * replaces when that is this computer's own (`setAside`). The new file is written before anything
- * moves, so a write that fails leaves the app where it was. */
+ * replaces when that is this computer's own (`setAside`), readable by this user alone whatever its
+ * mode was. The new file is written before anything moves, so a write that fails leaves the app
+ * where it was. */
 export function switchConnection(
   next: { serverUrl: string; token: string },
   setAside: boolean,
@@ -71,13 +75,18 @@ export function switchConnection(
     2,
   );
   writeFileSync(path + ".next", text, { mode: 0o600 });
-  if (setAside) renameSync(path, herePath);
+  if (setAside) {
+    chmodSync(path, 0o600);
+    renameSync(path, herePath);
+  }
   renameSync(path + ".next", path);
 }
 
-/** Puts this computer's own client.json back as the app's; false when none was set aside. */
+/** Puts this computer's own client.json back as the app's, readable by this user alone; false
+ * when none was set aside. */
 export function restoreThisComputer(path = CLIENT_FILE, herePath = CLIENT_HERE_FILE): boolean {
   if (!readConnection(herePath)) return false;
+  chmodSync(herePath, 0o600);
   renameSync(herePath, path);
   return true;
 }

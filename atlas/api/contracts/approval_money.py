@@ -1,4 +1,4 @@
-"""Approval cards that spend the rep's money or credits or start sending: credits spent on a
+"""Approval cards that spend the user's money or credits or start sending: credits spent on a
 prospect list, an app's paid action or launch, a campaign's send, a money app's change and a
 purchase, each with what it did."""
 
@@ -40,7 +40,7 @@ class SpendOutcome(BaseModel):
 
 
 class CreditSpend(BaseModel):
-    """Spending the rep's credits in an app on a prospect list; nothing is spent before its
+    """Spending the user's credits in an app on a prospect list; nothing is spent before its
     Spend credits."""
 
     model_config = ConfigDict(extra="forbid")
@@ -70,7 +70,7 @@ class CreditSpend(BaseModel):
 
 
 class AppActionOutcome(BaseModel):
-    """What an app action did once the rep's yes ran it, so far as Atlas can tell."""
+    """What an app action did once the user's yes ran it, so far as Atlas can tell."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -86,7 +86,7 @@ class AppActionOutcome(BaseModel):
 
 
 class AppActionSpend(BaseModel):
-    """An app action that spends the rep's credits, exactly as its yes runs it, once.
+    """An app action that spends the user's credits, exactly as its yes runs it, once.
 
     Nothing is spent before the user's yes, and it can't be edited."""
 
@@ -213,7 +213,7 @@ class FinanceLine(BaseModel):
 
 
 class FinanceMoney(BaseModel):
-    """An amount as Atlas shows money: in the currency's minor units, and as the rep reads it."""
+    """An amount as Atlas shows money: in the currency's minor units, and as the user reads it."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -225,7 +225,7 @@ class FinanceMoney(BaseModel):
 
 
 class FinanceChange(BaseModel):
-    """A change in one of the rep's money apps, exactly as its yes makes it, once, after reading
+    """A change in one of the user's money apps, exactly as its yes makes it, once, after reading
     the record again; nothing changes before. It has no edits: the user asks Atlas for a new
     card."""
 
@@ -263,7 +263,7 @@ class PurchaseReceipt(BaseModel):
 
 
 class FinancePurchase(BaseModel):
-    """Something bought on a checkout Atlas filled on its cloud computer, paid with the rep's Ramp
+    """Something bought on a checkout Atlas filled on its cloud computer, paid with the user's Ramp
     Agent Card or a card in their Link wallet. With Link the user allows or denies it in Link,
     never here: the card follows Link's answer, and Cancel (dismiss) cancels it at Link while it
     waits. Ramp asks nobody, so a Ramp purchase waits for Buy here (Dismiss buys nothing). A

@@ -7,7 +7,6 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas.approvals import spoken_approval
 from atlas.store import approvals, spoken_approvals
 from atlas.store.db import connect
 from tests.api.rpc import Json, Rpc, RpcError
@@ -25,13 +24,6 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 from tests.left_out_pages import person
-
-
-@pytest.fixture(params=[False, True])
-def lit_required(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> bool:
-    required = bool(request.param)
-    monkeypatch.setattr(spoken_approval, "SPOKEN_NEEDS_LIT", required)
-    return required
 
 
 def test_first_spoken_yes_asks_then_the_confirmation_sends_the_exact_draft_once(
@@ -217,25 +209,6 @@ def test_another_spoken_effect_on_a_settled_card_is_already_decided_not_a_new_qu
     assert len(fake_google.sent(ACCOUNT)) == 1
 
 
-def test_a_desktop_without_lit_is_legacy_only_while_the_switch_is_off(
-    rpc: Rpc, fake_openai: FakeOpenAI, fake_google: FakeGoogle, lit_required: bool
-) -> None:
-    card = _draft(rpc, fake_openai)
-    decision = _voice(card)
-    decision.pop("lit")
-    if lit_required:
-        with pytest.raises(RpcError) as refused:
-            rpc.call("approval.decide", decision)
-        assert refused.value.code == 4011
-        assert fake_google.sent(ACCOUNT) == []
-    else:
-        rpc.call("approval.decide", decision)
-        assert updates_until_settled(rpc)[-1]["status"] == "sent"
-        assert len(fake_google.sent(ACCOUNT)) == 1
-    another = _draft(rpc, fake_openai)
-    assert another["spoken_confirm"] is not None
-
-
 def test_a_spoken_yes_or_dismiss_without_lit_needs_a_click_while_a_press_or_typed_yes_goes(
     rpc: Rpc, fake_openai: FakeOpenAI, fake_google: FakeGoogle
 ) -> None:
@@ -272,16 +245,15 @@ def test_a_spoken_yes_or_dismiss_without_lit_needs_a_click_while_a_press_or_type
 
 
 def test_spoken_dismiss_obeys_lit_but_never_asks_or_counts(
-    rpc: Rpc, fake_openai: FakeOpenAI, fake_google: FakeGoogle, lit_required: bool
+    rpc: Rpc, fake_openai: FakeOpenAI, fake_google: FakeGoogle
 ) -> None:
     card = _draft(rpc, fake_openai)
-    if lit_required:
-        with pytest.raises(RpcError) as refused:
-            rpc.call(
-                "approval.decide",
-                {"approval_id": card["id"], "decision": "dismiss", "by": "spoken"},
-            )
-        assert refused.value.code == 4011
+    with pytest.raises(RpcError) as refused:
+        rpc.call(
+            "approval.decide",
+            {"approval_id": card["id"], "decision": "dismiss", "by": "spoken"},
+        )
+    assert refused.value.code == 4011
     answer = rpc.call("approval.decide", _voice(card, decision="dismiss"))
     assert answer["card"]["status"] == "dismissed"
     assert answer["card"]["decided_by"] == "spoken"
@@ -335,18 +307,17 @@ def test_clicking_during_confirmation_never_uses_or_counts_the_spoken_question(
 
 
 def test_the_lit_rule_confirmation_and_expiry_cover_each_ordinary_action_kind(
-    rpc: Rpc, connected: str, clock: MovableClock, lit_required: bool
+    rpc: Rpc, connected: str, clock: MovableClock
 ) -> None:
     for kind in CASES:
         card = seeded(rpc, connected, kind)
         assert not card["click_only"]
         assert card["spoken_confirm"] is not None
-        if lit_required:
-            without_lit = _voice(card)
-            without_lit.pop("lit")
-            with pytest.raises(RpcError) as refused:
-                rpc.call("approval.decide", without_lit)
-            assert refused.value.code == 4011
+        without_lit = _voice(card)
+        without_lit.pop("lit")
+        with pytest.raises(RpcError) as refused:
+            rpc.call("approval.decide", without_lit)
+        assert refused.value.code == 4011
         with pytest.raises(RpcError) as refused:
             rpc.call("approval.decide", _voice(card, lit="drafted"))
         assert refused.value.code == 4011

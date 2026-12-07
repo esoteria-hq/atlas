@@ -2,9 +2,11 @@
 engine module import more (a layer moved or joined, a forbidden module dropped, an import ignored, a
 contract deleted) in `pyproject.toml`'s `[tool.importlinter]`, exempts a file from a ruff rule
 (`[tool.ruff.lint.per-file-ignores]`), or lets more tasks start with no owner
-(`scripts/check_background_tasks.py`'s `EXCEPTIONS`). It passes when the change adds a file in
-`docs/adr/`, or names one that is there on a line it adds to the file it changed. A new module
-taking its place, a boundary drawn tighter, and a contract reworded or renamed pass without one.
+(`scripts/check_background_tasks.py`'s `EXCEPTIONS`). Each loosening passes when the change names an
+ADR that is there on a line it adds within that setting (the contract's table, the file's
+per-file-ignores entry, the `EXCEPTIONS` entry, or the comment lines right above it), or adds a
+file in `docs/adr/` that names the contract or file. A new module taking its place, a boundary
+drawn tighter, and a contract reworded or renamed pass without one.
 """
 
 from __future__ import annotations
@@ -15,17 +17,21 @@ import tomllib
 from collections.abc import Callable
 from itertools import permutations
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, NamedTuple, cast
 
 PYPROJECT = "pyproject.toml"
 TASKS = "scripts/check_background_tasks.py"
 ADRS = "docs/adr/"
 FIX = (
-    "moves an enforced boundary: record why in a new docs/adr/ file, or name the ADR that covers "
-    "it on a line this change adds here"
+    "moves an enforced boundary: name the ADR that covers each on a line this change adds within "
+    "it, or add a docs/adr/ file that names it"
 )
 _ADR = re.compile(r"docs/adr/[\w.-]*\w")
 _MODULE = re.compile(r"\batlas\.(\w+)")
+_TABLE = re.compile(r"\s*(\[\[?[\w.\-\"' ]+\]\]?)\s*(#.*)?")
+_KEY = re.compile(r"""\s*("(?:[^"\\]|\\.)*"|'[^']*'|[\w-]+)\s*=""")
+_CONTRACT = "[[tool.importlinter.contracts]]"
+_RUFF_IGNORES = "[tool.ruff.lint.per-file-ignores]"
 # A contract's words, which bound nothing.
 _WORDS = {"name", "broken_contract_guidance"}
 # The lists a contract loosens by adding to; it loosens every other list by taking away.
@@ -37,6 +43,16 @@ _LOOSER_OFF = {"exhaustive"}
 type Contract = dict[str, Any]
 
 
+class Loosening(NamedTuple):
+    """One setting a change loosens: the file and kind it is in, what an ADR names to cover it (a
+    contract's name, a file), and its lines in the changed file (none once it is deleted)."""
+
+    path: str
+    kind: str
+    name: str
+    lines: range
+
+
 def problems(
     root: Path,
     old_text: Callable[[str], str],
@@ -44,28 +60,63 @@ def problems(
     added: dict[str, list[tuple[int, str]]],
     adrs: frozenset[str],
 ) -> list[str]:
-    """Each file whose change loosens a boundary and names no ADR."""
-    new_adr = any(path.startswith(ADRS) and path not in adrs for path in added)
-    found: list[tuple[str, str]] = []
+    """Each kind of boundary the change loosens with no ADR, naming the settings."""
+    new_adrs = _plain(
+        " ".join(
+            text
+            for path, lines in added.items()
+            if path.startswith(ADRS) and path not in adrs
+            for _, text in lines
+        )
+    )
+    found: list[Loosening] = []
     # A file the base doesn't hold yet moves nothing.
     if PYPROJECT in changed and (was := old_text(PYPROJECT)):
-        old, new = _toml(was), _toml(_read(root / PYPROJECT))
-        if loosened := _contracts_loosened(old, new):
-            found.append((PYPROJECT, f"the engine's import contracts ({', '.join(loosened)})"))
-        if exempted := _ruff_exemptions(old, new):
-            found.append((PYPROJECT, f"ruff's per-file-ignores ({', '.join(exempted)})"))
+        text = _read(root / PYPROJECT)
+        old, new = _toml(was), _toml(text)
+        tables = _tables(text.splitlines())
+        found += _contracts_loosened(old, new, tables)
+        found += _ruff_exemptions(old, new, text.splitlines(), tables)
     tasks_were = old_text(TASKS) if TASKS in changed else ""
-    if tasks_were and _ownerless(_read(root / TASKS)) > _ownerless(tasks_were):
-        found.append((TASKS, "the tasks started with no owner (EXCEPTIONS)"))
-    return [
-        f"{path}:1: {what} {FIX}"
-        for path, what in found
-        if not new_adr and not _names_an_adr(root, added.get(path, []))
-    ]
+    if tasks_were:
+        found += _ownerless_added(tasks_were, _read(root / TASKS))
+    bare: dict[tuple[str, str], list[str]] = {}
+    for loosening in found:
+        lines = [(n, text) for n, text in added.get(loosening.path, []) if n in loosening.lines]
+        if _plain(loosening.name) not in new_adrs and not _names_an_adr(root, lines):
+            names = bare.setdefault((loosening.path, loosening.kind), [])
+            names += [loosening.name] if loosening.name not in names else []
+    return [f"{path}:1: {kind} ({', '.join(names)}) {FIX}" for (path, kind), names in bare.items()]
 
 
 def _names_an_adr(root: Path, lines: list[tuple[int, str]]) -> bool:
     return any((root / adr).is_file() for _, text in lines for adr in _ADR.findall(text))
+
+
+def _plain(text: str) -> str:
+    return " ".join(text.lower().split())
+
+
+def _owned(lines: list[str], start: int) -> int:
+    """The first of the comment lines right above line `start`, which belong to it, or `start`."""
+    while start > 1 and lines[start - 2].lstrip().startswith("#"):
+        start -= 1
+    return start
+
+
+def _spans(lines: list[str], starts: list[int], end: int) -> list[range]:
+    """Each entry from its line in `starts`, with the comments above it, up to the next or `end`."""
+    owned = [_owned(lines, start) for start in starts] + [end]
+    return [range(first, after) for first, after in zip(owned, owned[1:], strict=False)]
+
+
+def _tables(lines: list[str]) -> list[tuple[str, range]]:
+    """Each TOML table's header and its lines."""
+    headers = [
+        (n, match[1]) for n, line in enumerate(lines, 1) if (match := _TABLE.fullmatch(line))
+    ]
+    spans = _spans(lines, [n for n, _ in headers], len(lines) + 1)
+    return [(header, span) for (_, header), span in zip(headers, spans, strict=True)]
 
 
 def _read(file: Path) -> str:
@@ -99,8 +150,10 @@ def _layer(layer: str) -> tuple[list[str], bool]:
     return [part.strip() for part in layer.split("|" if independent else ":")], independent
 
 
-def _contracts_loosened(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
-    """The names of the contracts the change loosens for modules that were there before."""
+def _contracts_loosened(
+    old: dict[str, Any], new: dict[str, Any], tables: list[tuple[str, range]]
+) -> list[Loosening]:
+    """The contracts the change loosens for modules that were there before."""
     before, after = _contracts(old), _contracts(new)
     there = _layer_modules(before)
 
@@ -128,7 +181,13 @@ def _contracts_loosened(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
                 loosened.append(str(contract.get("name")))
         elif _looser(bounds(contract), bounds(now)):
             loosened.append(str(contract.get("name")))
-    return sorted(set(loosened))
+    spans = [span for header, span in tables if header == _CONTRACT]
+    # Contracts written other than as their own tables have no lines to name an ADR on.
+    where = dict(zip((contract.get("name") for contract in after), spans, strict=False))
+    return [
+        Loosening(PYPROJECT, "the engine's import contracts", name, where.get(name, range(0)))
+        for name in sorted(set(loosened))
+    ]
 
 
 def _may_import(contract: Contract, there: set[str]) -> set[tuple[str, str]]:
@@ -175,25 +234,52 @@ def _looser(old: Contract, new: Contract) -> bool:
     return False
 
 
-def _ruff_exemptions(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
+def _ruff_exemptions(
+    old: dict[str, Any], new: dict[str, Any], lines: list[str], tables: list[tuple[str, range]]
+) -> list[Loosening]:
     """The files the change exempts from a ruff rule they weren't exempt from."""
 
     def ignores(config: dict[str, Any]) -> dict[str, list[str]]:
         lint = config.get("tool", {}).get("ruff", {}).get("lint", {})
         return cast("dict[str, list[str]]", lint.get("per-file-ignores", {}))
 
+    entries: dict[str, range] = {}
+    for header, table in tables:
+        if header == _RUFF_IGNORES:
+            keys = [(n, match[1]) for n in table[1:] if (match := _KEY.match(lines[n - 1]))]
+            spans = _spans(lines, [n for n, _ in keys], table.stop)
+            entries |= {
+                next(iter(_toml(f"{key} = 0")), key): span
+                for (_, key), span in zip(keys, spans, strict=True)
+            }
     was = ignores(old)
-    return sorted(
-        pattern for pattern, codes in ignores(new).items() if set(codes) - set(was.get(pattern, []))
-    )
+    return [
+        Loosening(PYPROJECT, "ruff's per-file-ignores", pattern, entries.get(pattern, range(0)))
+        for pattern, codes in sorted(ignores(new).items())
+        if set(codes) - set(was.get(pattern, []))
+    ]
 
 
-def _ownerless(source: str) -> int:
-    """How many tasks `EXCEPTIONS` lets start with no owner, all told."""
+def _ownerless_added(was: str, now: str) -> list[Loosening]:
+    """When `EXCEPTIONS` lets more tasks start with no owner all told, each entry that lets more."""
+    before, after = _exceptions(was), _exceptions(now)
+    if sum(count for count, _, _ in after.values()) <= sum(c for c, _, _ in before.values()):
+        return []
+    return [
+        Loosening(TASKS, "the tasks started with no owner in EXCEPTIONS", file, span)
+        for key, (count, file, span) in after.items()
+        if count > before.get(key, (0, "", range(0)))[0]
+    ]
+
+
+def _exceptions(source: str) -> dict[str, tuple[int, str, range]]:
+    """`EXCEPTIONS`'s entries, as written: how many tasks each lets start with no owner, the file
+    it names, and its lines with the comments above it."""
     try:
         tree = ast.parse(source)
     except SyntaxError:
-        return 0
+        return {}
+    lines = source.splitlines()
     for node in tree.body:
         if isinstance(node, ast.AnnAssign):
             named, value = node.target, node.value
@@ -202,8 +288,25 @@ def _ownerless(source: str) -> int:
         else:
             continue
         if isinstance(named, ast.Name) and named.id == "EXCEPTIONS" and isinstance(value, ast.Dict):
-            return sum(map(_count, value.values))
-    return 0
+            return {
+                ast.unparse(key): (
+                    _count(exception),
+                    _file(key),
+                    range(_owned(lines, key.lineno), (exception.end_lineno or key.lineno) + 1),
+                )
+                for key, exception in zip(value.keys, value.values, strict=True)
+                if key is not None
+            }
+    return {}
+
+
+def _file(key: ast.expr) -> str:
+    """The file an `EXCEPTIONS` key names: `("atlas/a.py", "go")`."""
+    if isinstance(key, ast.Tuple) and key.elts:
+        first = key.elts[0]
+        if isinstance(first, ast.Constant) and isinstance(first.value, str):
+            return first.value
+    return ast.unparse(key)
 
 
 def _count(exception: ast.expr) -> int:

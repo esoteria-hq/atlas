@@ -1,4 +1,5 @@
-"""A Comeback is one run on its Open item."""
+"""A Comeback is one run on its Open item
+(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 from contextlib import closing
 

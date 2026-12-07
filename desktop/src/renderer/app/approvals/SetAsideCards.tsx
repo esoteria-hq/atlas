@@ -1,7 +1,7 @@
 // Needs you's Set aside list: the cards the user put off with Not now,
 // approval cards and Atlas's own, newest first, each its heading, when it comes back and Bring it
-// back now. Live 2026-10-20 a card set aside was nowhere until 8am, so a rep who changed their
-// mind had no way to it. A refusal says why on its row, which stays. None set aside: nothing drawn.
+// back now, so a user who changes their mind has a way to it. A refusal says why on its row,
+// which stays. None set aside: nothing drawn.
 import { answerOf } from "../../api";
 import { useStore } from "@nanostores/react";
 import {
@@ -33,7 +33,7 @@ interface Aside {
   until: number;
 }
 
-function useSetAside() {
+export function useSetAside() {
   const engine = useEngine();
   const waiting = useStore(useApprovals().$approvals).parts.map((part) => part.card.id);
   const works = (useExecutionCards().data?.cards ?? []).map((work) => work.id);
@@ -84,8 +84,9 @@ function lastSetAside(queries: QueryClient): Aside[] | undefined {
   return newest?.[1];
 }
 
-export function SetAsideCards() {
-  const read = useSetAside();
+/** The list as `useSetAside` read it: the page reads it, so its title row says when the list may
+ * be out of date. */
+export function SetAsideCards({ read }: { read: ReturnType<typeof useSetAside> }) {
   const cards = read.data ?? [];
   if (!cards.length) return null;
   return (

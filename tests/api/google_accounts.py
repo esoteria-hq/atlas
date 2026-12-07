@@ -23,11 +23,17 @@ def sign_in(rpc: Rpc, browser: TestClient, code: str) -> str:
 
 
 def connect_google(
-    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, address: str, *, name: str = ""
+    rpc: Rpc,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+    address: str,
+    *,
+    name: str = "",
+    scopes: list[str] | None = None,
 ) -> str:
-    """Connect `address` with every product; its connection id."""
+    """Connect `address` with every product, or with the `scopes` given; its connection id."""
     code = f"code-for-{address}"
-    fake_google.accept_code(code, address, name=name)
+    fake_google.accept_code(code, address, name=name, scopes=scopes)
     sign_in(rpc, browser, code)
     connections = rpc.call("connection.list")["connections"]
     return next(c["id"] for c in connections if c["address"] == address.lower())

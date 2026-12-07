@@ -46,6 +46,11 @@ alone with literal arguments.
    poteto-mode's Autonomy, and its Asking replaces poteto-mode's questions. Done when every case
    has a run id and evidence, or a named reason no run can reach it (a person at the microphone or
    Touch ID, a real account, the cloud computer, a deploy).
+
+   Then the **comment pass**, so the verdict and the PR read the code without the comments it
+   should carry: commit, read `.claude/skills/no-comments/SKILL.md` and follow it over the
+   branch's changes against `main` (the Skill tool can't start it), and commit what it leaves.
+   Prove again any behaviour its fixes changed. Done when its report is in and the tree is clean.
 3. **Get a verdict from agents that didn't write it.** (An item's owner in a list skips this step:
    the coordinator runs it.) Spawn two fresh subagents in one message, each briefed with the goal, the
    branch and the merge base:

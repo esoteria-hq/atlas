@@ -100,7 +100,7 @@ describe("the menu bar", () => {
     expect(ports.open).toHaveBeenCalledWith("settings");
   });
 
-  it("goes to the rail's pages with the keys the window gave, which never move (S3)", () => {
+  it("goes to the rail's pages with the keys the window gave, which never move", () => {
     const { menu, ports } = bar();
     const pages = menu("View").slice(0, 10);
     expect(pages.map((each) => [each.label, each.accelerator])).toEqual([
@@ -123,7 +123,7 @@ describe("the menu bar", () => {
     expect(ports.open).toHaveBeenCalledWith("sales");
   });
 
-  it("holds Home, Needs you, Calendar, Rolodex and Routines before the window gives its list (R199)", () => {
+  it("holds Home, Needs you, Calendar, Rolodex and Routines before the window gives its list", () => {
     const { menu, ports } = bar({ go: FIXED_GO });
     const pages = menu("View").slice(0, 5);
     expect(pages.map((each) => [each.label, each.accelerator])).toEqual([
@@ -153,7 +153,7 @@ describe("the menu bar", () => {
     ).toEqual([{ page: "sales", label: "Sales", key: "4" }]);
   });
 
-  it("names every item that navigates by id, and each id's click goes there (R68)", () => {
+  it("names every item that navigates by id, and each id's click goes there", () => {
     const { menus, ports } = bar({ back: true, forward: true });
     const byId = new Map<string, MenuItemConstructorOptions>();
     const walk = (items: MenuItemConstructorOptions[]) => {
@@ -184,14 +184,14 @@ describe("the menu bar", () => {
     expect(ports.command.mock.calls.flat()).toEqual(["back", "forward"]);
   });
 
-  it("dims Back and Forward while the window has nowhere to go (R68)", () => {
+  it("dims Back and Forward while the window has nowhere to go", () => {
     expect(bar().item("View", "Back").enabled).toBe(false);
     expect(bar().item("View", "Forward").enabled).toBe(false);
     expect(bar({ back: true }).item("View", "Back").enabled).toBe(true);
     expect(bar({ forward: true }).item("View", "Forward").enabled).toBe(true);
   });
 
-  it("lists Documents after Routines, with no key (R45)", () => {
+  it("lists Documents after Routines, with no key", () => {
     const { menu, item, click, ports } = bar();
     const labels = shown(menu("View"));
     expect(labels.indexOf("Documents")).toBe(labels.indexOf("Routines") + 1);

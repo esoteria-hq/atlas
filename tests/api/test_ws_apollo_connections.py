@@ -3,6 +3,7 @@ that registration, Apollo's page asked for with PKCE and only the scopes Atlas's
 sign-in's return reading who signed in through Apollo's MCP server, one connection per Apollo team
 and user, Cancel, and removing it."""
 
+import base64
 import json
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,7 @@ from fastapi.testclient import TestClient
 from atlas.api.app import create_app
 from atlas.apollo_scopes import SALES_SCOPES
 from atlas.integrations.providers import Providers
+from atlas.integrations.tokens import read_private
 from tests.api.apollo_chat import connect_apollo, query, start
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc, RpcError
@@ -99,7 +101,7 @@ def test_old_apollo_scope_registration_is_replaced_on_reconnect_only(
 ) -> None:
     start(rpc)
     kept = isolated_home / "credentials" / "apollo-registration.json"
-    registration = json.loads(kept.read_text())
+    registration = read_private(kept)
     registration.pop("scopes")
     kept.write_text(json.dumps(registration))
 
@@ -173,7 +175,7 @@ def test_coming_back_from_apollo_connects_the_rep_as_their_apollo_team_and_user(
         "notice": None,
         "connected_by": None,
     }
-    stored = json.loads((isolated_home / "credentials" / f"{connection['id']}.json").read_text())
+    stored = read_private(isolated_home / "credentials" / f"{connection['id']}.json")
     assert (stored["access_token"], stored["refresh_token"]) == (
         "apollo-access-1",
         "apollo-refresh-1",
@@ -258,3 +260,70 @@ def test_removing_apollo_signs_atlas_out_there_and_forgets_its_tokens(
     }
     assert rpc.call("connection.list")["connections"] == []
     assert not (isolated_home / "credentials" / f"{connection['id']}.json").exists()
+
+
+def test_a_registration_sealed_under_a_lost_key_goes_with_the_last_connection_so_connect_works(
+    rpc: Rpc,
+    browser: TestClient,
+    fake_apollo: FakeApollo,
+    isolated_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    connect_apollo(rpc, browser, fake_apollo, PRIYA)
+    [connection] = rpc.call("connection.list")["connections"]
+    registration = isolated_home / "credentials" / "apollo-registration.json"
+    sealed = registration.read_bytes()
+    monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32, 64))).decode())
+    asked = len(fake_apollo.requests)
+
+    with pytest.raises(RpcError) as shut:
+        start(rpc)
+
+    assert shut.value.message == (
+        "Atlas can't open a sign-in it kept: it was sealed with a Vault key this Atlas doesn't"
+        " have. Put your old Vault key back, or disconnect that app on Connectors and connect it"
+        " again."
+    )
+    assert len(fake_apollo.requests) == asked
+    assert registration.read_bytes() == sealed
+
+    assert rpc.call("connection.remove", {"connection_id": connection["id"]}) == {}
+    assert not registration.exists()
+    page = connect_apollo(rpc, browser, fake_apollo, PRIYA)
+
+    assert "is connected" in page
+    [again] = rpc.call("connection.list")["connections"]
+    assert (again["address"], again["state"]) == ("priya@acme.com", "connected")
+    assert len(fake_apollo.registrations) == 2
+
+
+def test_removing_one_of_two_apollo_connections_keeps_the_registration_the_other_refreshes_with(
+    rpc: Rpc, browser: TestClient, fake_apollo: FakeApollo, isolated_home: Path
+) -> None:
+    connect_apollo(rpc, browser, fake_apollo, PRIYA)
+    connect_apollo(rpc, browser, fake_apollo, ApolloUser("u-p2", "priya@acme.com", team_id="t-2"))
+    first, _ = rpc.call("connection.list")["connections"]
+
+    rpc.call("connection.remove", {"connection_id": first["id"]})
+
+    assert (isolated_home / "credentials" / "apollo-registration.json").exists()
+    assert query(start(rpc))["client_id"] == "apollo-client-1"
+    assert len(fake_apollo.registrations) == 1
+
+
+def test_a_registration_a_lost_key_sealed_with_no_connection_left_is_made_again_at_connect(
+    rpc: Rpc,
+    browser: TestClient,
+    fake_apollo: FakeApollo,
+    isolated_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    start(rpc)
+    monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32, 64))).decode())
+
+    page = connect_apollo(rpc, browser, fake_apollo, PRIYA)
+
+    assert "is connected" in page
+    assert len(fake_apollo.registrations) == 2
+    [connection] = rpc.call("connection.list")["connections"]
+    assert connection["state"] == "connected"
