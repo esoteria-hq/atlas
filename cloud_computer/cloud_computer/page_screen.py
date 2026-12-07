@@ -477,6 +477,7 @@ class _Lens:
         self._on_frame, self._on_opened, self._on_closed = on_frame, on_opened, on_closed
         self._session: str | None = None
         self._sight: Sight | None = None
+        self._fitted: Fit | None = None
         self._layout: tuple[int, int, float] | None = None
         self._acks: set[asyncio.Task[Any]] = set()
 
@@ -514,7 +515,7 @@ class _Lens:
 
     @property
     def fit(self) -> Fit | None:
-        return self._sight.fit if self._sight else None
+        return self._fitted
 
     def shown(self) -> PageShown | None:
         return self.addresses.get(self.tab) if self.tab else None
@@ -532,9 +533,8 @@ class _Lens:
             self.tab, self._session, self._sight = sight.tab, attached["sessionId"], None
         before = self._sight
         try:
-            if before is None or sight.fit != before.fit:
-                fitted = before is not None and before.fit is not None
-                await self._fit(sight.fit, self._session, fitted=fitted)
+            if sight.fit != self._fitted:
+                await self._fit(sight.fit, self._session)
             if before is None or sight.focused != before.focused:
                 await self._on_page(
                     "Emulation.setFocusEmulationEnabled", {"enabled": sight.focused}
@@ -559,10 +559,10 @@ class _Lens:
             raise
         self._sight = sight
 
-    async def _fit(self, fit: Fit | None, session: str | None, *, fitted: bool) -> None:
+    async def _fit(self, fit: Fit | None, session: str | None) -> None:
         # Chrome shares one layout per page across connections and ignores a repeat: clear first.
-        if fit is None and not fitted:
-            return
+        # Counted as fitted from the first send, so a change cut short is still undone.
+        self._fitted = fit or self._fitted
         await self._send("Emulation.clearDeviceMetricsOverride", {}, session)
         size = (fit.width, fit.height, fit.scale) if fit else self._layout
         if size is not None:
@@ -572,6 +572,7 @@ class _Lens:
                 {"width": width, "height": height, "deviceScaleFactor": scale, "mobile": False},
                 session,
             )
+        self._fitted = fit
 
     async def _let_go(self) -> None:
         session, sight = self._session, self._sight
@@ -579,16 +580,16 @@ class _Lens:
         if session is None:
             return
         with contextlib.suppress(Exception):
+            if self._fitted is not None:
+                await self._fit(None, session)
             if sight is not None:
                 await self._send("Page.stopScreencast", {}, session)
-                if sight.fit is not None:
-                    await self._fit(None, session, fitted=True)
                 if sight.focused:
                     await self._send(
                         "Emulation.setFocusEmulationEnabled", {"enabled": False}, session
                     )
             await self._send("Target.detachFromTarget", {"sessionId": session})
-        self._sight = None
+        self._sight, self._fitted = None, None
 
     async def point(self, pointer: Pointer, x: float, y: float) -> None:
         pressed = _BUTTONS[pointer.button] if pointer.action in ("down", "move") else 0
@@ -714,12 +715,12 @@ class _Lens:
             opener = self.pages.pop(target_id)
             self.addresses.pop(target_id, None)
             if target_id == self.tab:
-                self.tab, self._session, self._sight = None, None, None
+                self.tab, self._session, self._sight, self._fitted = None, None, None, None
             self._on_closed(target_id, opener)
 
     def _detached(self, event: Any, _: str | None) -> None:
         if event.get("sessionId") == self._session:
-            self.tab, self._session, self._sight = None, None, None
+            self.tab, self._session, self._sight, self._fitted = None, None, None, None
 
 
 _SELECTION = """(() => {

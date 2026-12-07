@@ -182,3 +182,18 @@ def test_a_pixel_target_seen_before_the_pane_changed_the_layout_is_looked_at_aga
     assert "LocatePageTarget" in stale.json()["error"]
     assert again.status_code == 200, again.text
     assert again.json()["width"] == 1000
+
+
+@pytest.mark.parametrize("attempt", range(6))
+def test_a_viewer_leaving_as_the_layout_changes_still_gives_atlas_its_own(
+    data_dir: Path, pages: str, attempt: int
+) -> None:
+    with on_this_computer(data_dir, proxy=local_proxy()) as service:
+        assert navigate(service, f"{pages}/painted.html").status_code == 200
+        atlas_layout = in_the_page(data_dir, "here", LAYOUT)
+        with watching(service) as viewer:
+            layout_becomes(data_dir, "here", "900x600@1")
+            viewer.send(View(width=500, height=400, scale=2, keys="pc"))
+            time.sleep(0.05 * attempt)
+
+        layout_becomes(data_dir, "here", str(atlas_layout))
