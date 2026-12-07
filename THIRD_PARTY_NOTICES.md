@@ -521,6 +521,23 @@ from ayghri/i-have-adhd (https://github.com/ayghri/i-have-adhd).
 
 MIT License — Copyright (c) 2026 Ayoub Ghriss
 
+## remorses/playwriter
+
+`desktop/src/renderer/app/screen/page-view.ts` (painting only the newest frame of Atlas's
+Chrome's page) and `page-input.ts` (where a press lands on a letterboxed picture, and a wheel's
+turn in CSS pixels) adapt `website/src/components/cdp-screencast.tsx` from
+https://github.com/remorses/playwriter (commit 00ccfe36), with no Chrome protocol in the renderer.
+
+MIT License — Copyright (c) 2026 Tommy D. Rossi
+
+## microsoft/vscode-edge-devtools
+
+`desktop/src/renderer/app/screen/page-input.ts` (the modifier bits, mouse buttons and click
+counts, and which keys go to the page) adapts `src/screencast/input.ts` from
+https://github.com/microsoft/vscode-edge-devtools (commit 3dd9d562).
+
+MIT License — Copyright (c) Microsoft Corporation. All rights reserved.
+
 ---
 
 ### MIT License (applies to every entry above)

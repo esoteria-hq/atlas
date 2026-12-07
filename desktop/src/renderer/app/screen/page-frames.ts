@@ -76,7 +76,7 @@ const NO_BODY = new Uint8Array(0);
 const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /** The bytes of a message the desktop sends; throws FrameRefused for one the service refuses. */
-export function encode(message: FromViewer): Uint8Array {
+export function encode(message: FromViewer): Uint8Array<ArrayBuffer> {
   const [kind, parse] = FROM_VIEWER[message.type];
   const checked: Header = { ...parse(message, NO_BODY) };
   delete checked.type;
