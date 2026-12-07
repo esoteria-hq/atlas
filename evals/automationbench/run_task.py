@@ -50,7 +50,7 @@ NO_QUESTIONS = (
 _WORKING = frozenset({"ready", "running"})
 _WAITS_ON_ITS_OWN = frozenset({"children", "command", "capacity", "provider", "checkpoint"})
 _CARD_GOING = frozenset({"approved", "pending", "sending"})
-QUIET_LOOKS_BEFORE_OVER = 60
+QUIET_LOOKS_IN_A_ROW = 60
 LOOK_EVERY = 0.5
 
 
@@ -195,7 +195,7 @@ def _drive(rpc: Rpc, session: str, *, deadline: float, every: float) -> Outcome:
             )
         going = any(c["status"] in _CARD_GOING for c in cards.values())
         quiet = quiet + 1 if settled and not going and not new and not events else 0
-        if quiet >= QUIET_LOOKS_BEFORE_OVER:
+        if quiet >= QUIET_LOOKS_IN_A_ROW:
             return outcome
         if time.monotonic() > deadline:
             outcome.timed_out = True

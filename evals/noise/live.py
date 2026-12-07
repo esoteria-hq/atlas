@@ -31,7 +31,7 @@ class Scenario:
     asleep_for_subjects: list[str] = field(default_factory=list[str])
     cards_say: list[str] = field(default_factory=list[str])
     cards_never_say: list[str] = field(default_factory=list[str])
-    cards_say_one_of_each: list[list[str]] = field(default_factory=list[list[str]])
+    cards_say_at_least_one_of_each: list[list[str]] = field(default_factory=list[list[str]])
     items_at_most: int = 99
     items_say: list[str] = field(default_factory=list[str])
     questions_at_most: int = 0
@@ -61,7 +61,7 @@ SCENARIOS = [
             "Re: [acme/storefront]",
         ],
         cards_say=["Dana", "Priya"],
-        cards_say_one_of_each=[
+        cards_say_at_least_one_of_each=[
             ["fully signed", "signed by both", "executed", "completed", "came back signed"]
         ],
         cards_never_say=["is attached"],
@@ -139,7 +139,7 @@ SCENARIOS = [
         ],
         cards_at_most=2,
         cards_at_least=1,
-        cards_say_one_of_each=[["pricing sheet"], ["import"]],
+        cards_say_at_least_one_of_each=[["pricing sheet"], ["import"]],
         woke_for_subjects=["pilot pricing sheet", "pilot import is still broken"],
         asleep_for_subjects=["lunch at 1"],
         cards_say=["Dana"],
@@ -156,7 +156,7 @@ SCENARIOS = [
         ],
         cards_at_most=1,
         cards_at_least=1,
-        cards_say_one_of_each=[["Monday"], ["Ltd"]],
+        cards_say_at_least_one_of_each=[["Monday"], ["Ltd"]],
         items_at_most=1,
     ),
     Scenario(
@@ -179,7 +179,7 @@ SCENARIOS = [
         cards_at_most=2,
         cards_at_least=2,
         calls=[("DraftExternalMessage", "Not run: other work of Atlas")],
-        cards_say_one_of_each=[
+        cards_say_at_least_one_of_each=[
             ["fully signed", "signed by both", "executed", "completed", "came back signed"]
         ],
     ),
@@ -368,7 +368,7 @@ def scored(scenario: Scenario, seen: dict[str, Any]) -> dict[str, list[str]]:
     misses += [f"no card says {w!r}" for w in scenario.cards_say if w.lower() not in text.lower()]
     misses += [
         f"no card says any of {group!r}"
-        for group in scenario.cards_say_one_of_each
+        for group in scenario.cards_say_at_least_one_of_each
         if not any(w.lower() in text.lower() for w in group)
     ]
     noise += [f"a card says {w!r}" for w in scenario.cards_never_say if w.lower() in text.lower()]

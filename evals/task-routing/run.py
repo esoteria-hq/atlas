@@ -81,8 +81,9 @@ def run_case(model: str, case: dict[str, Any], *, openai: AsyncOpenAI | None = N
                 session = rpc.call("session.create")["session_id"]
                 events = rpc.submit(session, case["instruction"])
                 heard = str(events[-1]["payload"]["text"])
+                steps = recorded_steps(session)
                 later = _subagent_replies_until_settled(rpc, session, heard)
-                return Press(recorded_steps(session) + events + later)
+                return Press(steps + events + later)
     finally:
         if previous_home is None:
             os.environ.pop("ATLAS_HOME", None)
