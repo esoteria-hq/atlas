@@ -6,7 +6,7 @@ import type { CanvasSelection, OnScreen, SessionCreateParams } from "../../contr
 import { answerOf, type EngineClient, EngineError, NotSentError, reason } from "../api";
 import { type MessageFile, type SentFiles, sendFiles } from "./chat-files";
 import { isGone, type OpenSession } from "./chat-session";
-import { NotSent, submitOnce, Unconfirmed } from "./sent-once";
+import { NotSent, openedChat, submitOnce, Unconfirmed } from "./sent-once";
 import type { Turns } from "./turns";
 import {
   type ChatState,
@@ -47,8 +47,6 @@ interface Replacement {
   messageId: number;
   before: TranscriptMessage[];
 }
-
-const NEW_CHAT = { fresh: true } as const;
 
 /** What opening a fresh chat's session tells Atlas: the area page it was started from, if any. */
 const createdWith = ({ startedFrom }: ChatState): SessionCreateParams =>
@@ -131,9 +129,7 @@ async function submit(
   try {
     let sessionId = transcript.$chat.get().sessionId;
     if (!sessionId) {
-      sessionId = (
-        await engine.once("session.create", createdWith(transcript.$chat.get()), NEW_CHAT)
-      ).session_id;
+      sessionId = await openedChat(engine, createdWith(transcript.$chat.get()));
       // The user opened another chat meanwhile: the message still goes to the one made for it,
       // and the window stays where they went.
       if (current()) {
@@ -192,12 +188,11 @@ async function openedSession({ engine, transcript, session }: SendContext): Prom
   const open = transcript.$chat.get().sessionId;
   if (open) return open;
   const current = session.watch();
-  const { session_id } = await engine.once(
-    "session.create",
-    createdWith(transcript.$chat.get()),
-    NEW_CHAT,
-  );
-  if (!current()) throw new Error("Another session was opened.");
+  const left = new Error("Another session was opened.");
+  const session_id = await openedChat(engine, createdWith(transcript.$chat.get()), () => {
+    if (!current()) throw left;
+  });
+  if (!current()) throw left;
   session.switchTo(session_id);
   return session_id;
 }

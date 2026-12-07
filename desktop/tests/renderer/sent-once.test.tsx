@@ -188,9 +188,7 @@ it("a first message refused after the user left says so in a toast, with its wor
   ).toBeInTheDocument();
 });
 
-it("a first message whose new chat's answer was lost to the connection goes through once it's back", async () => {
-  const engine = new FakeEngine();
-  const { user, messageBox } = await openSessionPage(engine);
+function dropsTheFirstChatAnswer(engine: FakeEngine) {
   const create = engine.handlers["session.create"];
   let dropped = false;
   engine.handlers["session.create"] = (params, exchange) => {
@@ -198,6 +196,15 @@ it("a first message whose new chat's answer was lost to the connection goes thro
     dropped = true;
     create(params, { ...exchange, answer: () => exchange.socket.lose() });
   };
+}
+
+const chatKeys = (engine: FakeEngine) =>
+  engine.requestKeys.sent.flatMap(({ method, key }) => (method === "session.create" ? [key] : []));
+
+it("a first message whose new chat's answer was lost to the connection goes through once it's back", async () => {
+  const engine = new FakeEngine();
+  const { user, messageBox } = await openSessionPage(engine);
+  dropsTheFirstChatAnswer(engine);
 
   await user.type(messageBox(), "Compare SQLite and Postgres{Enter}");
   await waitFor(() => expect(engine.sockets).toHaveLength(2));
@@ -210,9 +217,29 @@ it("a first message whose new chat's answer was lost to the connection goes thro
   await waitFor(() =>
     expect(said()).toEqual(["youCompare SQLite and Postgres", "atlasSQLite is one file."]),
   );
-  const keys = engine.requestKeys.sent.flatMap(({ method, key }) =>
-    method === "session.create" ? [key] : [],
+  const keys = chatKeys(engine);
+  expect(keys).toHaveLength(2);
+  expect(new Set(keys).size).toBe(1);
+});
+
+it("files started from Home whose new chat's answer was lost go into that chat once it's back", async () => {
+  const engine = new FakeEngine();
+  const { user } = await openSessionPage(engine);
+  dropsTheFirstChatAnswer(engine);
+  await user.upload(
+    await screen.findByLabelText("Files to attach"),
+    new File(["x".repeat(1024)], "report.pdf", { type: "application/pdf" }),
   );
+  await user.type(screen.getByRole("textbox", { name: "Ask Atlas" }), "Summarise this");
+
+  await user.click(screen.getByRole("button", { name: "Start" }));
+
+  const run = await engine.nextRun();
+  expect(run.prompt).toBe("Summarise this");
+  expect([...engine.messageFiles.sent.values()].map((f) => [f.name, f.session_id])).toEqual([
+    ["report.pdf", run.sessionId],
+  ]);
+  const keys = chatKeys(engine);
   expect(keys).toHaveLength(2);
   expect(new Set(keys).size).toBe(1);
 });

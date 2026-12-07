@@ -1,8 +1,10 @@
 // Sending the user's message so it runs once: each goes under an id of its own
 // (`client_message_id`), and when the connection fails before the engine answers, the desktop asks,
-// once connected again, whether it landed (`prompt.status`) instead of calling it refused.
-import type { PromptSubmitParams } from "../../contract/generated";
-import { type EngineClient, EngineError, NeverReceived } from "../api";
+// once connected again, whether it landed (`prompt.status`) instead of calling it refused. A new
+// chat's session opens the same way, under a key that names it (`session.create`).
+import type { PromptSubmitParams, SessionCreateParams } from "../../contract/generated";
+import { RequestKey } from "../../shared/request-keys";
+import { type EngineClient, EngineError, NeverReceived, NotSentError } from "../api";
 
 /** The message hasn't reached Atlas, so the user can send it again: under the same id when it
  * goes through `engine.command`, since the first may still arrive. */
@@ -62,12 +64,59 @@ export async function submitOnce(
 
 /** The stored id of the message sent under `clientId`, asked again on each new connection until
  * the engine says; `stillAsking` throws to give up. */
-async function landed(
+function landed(
   engine: EngineClient,
   sessionId: string,
   clientId: string,
   stillAsking: () => void,
 ): Promise<number> {
+  const ask = async () => {
+    const status = await engine
+      .request(
+        "prompt.status",
+        { session_id: sessionId, client_message_id: clientId },
+        // The engine answers once the message has landed or never will: a correction waits for
+        // the run going to take it in.
+        { waitForRun: true },
+      )
+      .catch((error: unknown) => {
+        throw isConnectionFailure(error) ? error : new Unconfirmed(error);
+      });
+    if (!status.received || status.message_id === null) throw new NotSent();
+    return status.message_id;
+  };
+  return answered(engine, ask, stillAsking);
+}
+
+/**
+ * Open a new chat's session under one key and resolve with its id. When the connection fails
+ * before the answer, it is asked again under that key on each new connection until the engine
+ * answers: the engine opens the chat the key names, the same each time. Rejects with the engine's
+ * refusal as it came, at once when there was no connection to send it on, and with what
+ * `stillAsking` throws to give up.
+ */
+export async function openedChat(
+  engine: EngineClient,
+  params: SessionCreateParams,
+  stillAsking: () => void = () => {},
+): Promise<string> {
+  const under = { under: new RequestKey(crypto.randomUUID()) };
+  const open = async () => (await engine.once("session.create", params, under)).session_id;
+  try {
+    return await open();
+  } catch (error) {
+    if (!isConnectionFailure(error) || error instanceof NotSentError) throw error;
+    return answered(engine, open, stillAsking);
+  }
+}
+
+/** `ask`'s answer, asked again on each new connection while the connection fails before it;
+ * `stillAsking` throws to give up. */
+async function answered<T>(
+  engine: EngineClient,
+  ask: () => Promise<T>,
+  stillAsking: () => void,
+): Promise<T> {
   let open = engine.state === "open" ? null : nextOpen(engine);
   for (;;) {
     if (open) await open.opened;
@@ -75,21 +124,13 @@ async function landed(
     // Listening before asking, so a connection that drops and comes back meanwhile is not missed.
     open = nextOpen(engine);
     try {
-      const status = await engine.request(
-        "prompt.status",
-        { session_id: sessionId, client_message_id: clientId },
-        // The engine answers once the message has landed or never will: a correction waits for
-        // the run going to take it in.
-        { waitForRun: true },
-      );
+      const answer = await ask();
       open.stop();
-      if (!status.received || status.message_id === null) throw new NotSent();
-      return status.message_id;
+      return answer;
     } catch (error) {
-      if (error instanceof NotSent) throw error;
       if (!isConnectionFailure(error)) {
         open.stop();
-        throw new Unconfirmed(error);
+        throw error;
       }
     }
   }
