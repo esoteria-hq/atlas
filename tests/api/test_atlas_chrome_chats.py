@@ -39,6 +39,7 @@ def atlas_chrome(fake_cloud_computer: FakeCloudComputer) -> None:
 class Sent:
     task: str
     browsed_as: set[str]
+    at: set[int]
 
 
 def _chat(body: Json) -> bool:
@@ -54,15 +55,17 @@ def _sending(rpc: Rpc, fake: FakeCloudComputer, session: str, doing: Callable[[]
     before, asked = _messages(rpc, session), len(fake.requests)
     doing()
     [task] = (_messages(rpc, session) - before) or [_newest(rpc, session)]
-    return Sent(
-        task,
-        {
-            request.body["task_id"]
-            for request in fake.requests[asked:]
-            if request.path.startswith("/browser/")
-            and request.path not in {"/browser/release", "/browser/evidence"}
-        },
-    )
+    browsed = _browsed(fake, asked)
+    return Sent(task, {each["task_id"] for each in browsed}, {each["epoch"] for each in browsed})
+
+
+def _browsed(fake: FakeCloudComputer, asked: int) -> list[Json]:
+    return [
+        request.body
+        for request in fake.requests[asked:]
+        if request.path.startswith("/browser/")
+        and request.path not in {"/browser/release", "/browser/evidence"}
+    ]
 
 
 def _newest(rpc: Rpc, session: str) -> str:
@@ -249,4 +252,47 @@ def test_the_chrome_a_message_carries_on_in_is_renewed_while_it_runs(
     reading.release()
     rpc.events_until_complete(session_id=session)
 
-    assert {"task_id": first.task, "epoch": 1} in renewal.body["tasks"]
+    [browsed_at] = {each["epoch"] for each in _browsed(fake_cloud_computer, asked)}
+    assert browsed_at > max(first.at)
+    assert {"task_id": first.task, "epoch": browsed_at} in renewal.body["tasks"]
+
+
+def test_a_lease_that_ran_out_unreleased_leaves_the_chat_browsing_in_its_chrome(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    session = rpc.call("session.create")["session_id"]
+    first = _browse(fake_openai, rpc, fake_cloud_computer, session, OPEN_PRICING)
+    second = _browse(fake_openai, rpc, fake_cloud_computer, session, READ)
+    fake_cloud_computer.fences.lapse(first.task)
+
+    third = _browse(fake_openai, rpc, fake_cloud_computer, session, READ)
+
+    assert second.browsed_as == third.browsed_as == {first.task}
+    assert max(first.at) < min(second.at) <= max(second.at) < min(third.at)
+
+
+def test_stopping_a_message_that_carries_on_stops_the_chrome_at_its_epoch_and_the_next_browses(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    session = rpc.call("session.create")["session_id"]
+    first = _browse(fake_openai, rpc, fake_cloud_computer, session, OPEN_PRICING)
+    reading = Hold()
+    _helped(fake_openai, READ, report=reading)
+    asked = len(fake_cloud_computer.requests)
+    rpc.call("prompt.submit", {"session_id": session, "text": "What does Team cost?"})
+    reading.wait_reached()
+    rpc.call("session.interrupt", {"session_id": session})
+    reading.release()
+    rpc.events_until_complete(session_id=session)
+    [stopped_at] = {each["epoch"] for each in _browsed(fake_cloud_computer, asked)}
+    stops = {
+        (request.body["task_id"], request.body["epoch"])
+        for request in fake_cloud_computer.requests[asked:]
+        if request.path == "/tasks/stop"
+    }
+
+    third = _browse(fake_openai, rpc, fake_cloud_computer, session, READ)
+
+    assert (first.task, stopped_at) in stops
+    assert third.browsed_as == {first.task}
+    assert min(third.at) > stopped_at > max(first.at)
