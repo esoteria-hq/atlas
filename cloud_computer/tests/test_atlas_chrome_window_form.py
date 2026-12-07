@@ -1,4 +1,4 @@
-"""Show Atlas's Chrome and Hand back restart the task's Chrome between a window and headless:
+"""Show Atlas's browser and Hand back restart the task's Chrome between a window and headless:
 the tab's form and scroll come along, never a password or what a private fill typed, and Hand
 back starts it headless again at once. A Chrome the idle check closed starts again with its form
 the same way."""

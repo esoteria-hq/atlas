@@ -131,7 +131,7 @@ class ScreenOpenResult(BaseModel):
 
 class ScreenTakeOverParams(Keyed):
     """The user takes the cloud computer's mouse and keyboard on the Screen, in `session_id`.
-    `window`: Atlas's Chrome opens in a window of its own too (Show Atlas's Chrome)."""
+    `window`: Atlas's Chrome opens in a window of its own too (Show Atlas's browser)."""
 
     model_config = ConfigDict(extra="forbid")
 

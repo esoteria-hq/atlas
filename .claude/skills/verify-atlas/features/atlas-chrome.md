@@ -115,7 +115,7 @@ Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` o
   found the blank tabs and the close right after Hand back, since fixed) and
   `2026-12-07-14-49-09-3490929` (the ask, typed number read back by Atlas, Show on the page alone).
   A chat's next message carries on in its previous message's Chrome (ADR 2026-12-07, a chat's
-  next message carries on in its Chrome): Atlas fills a form, Show Atlas's Chrome (the window
+  next message carries on in its Chrome): Atlas fills a form, Show Atlas's browser (the window
   shows what Atlas typed), type in the window, Hand back (the pane stays live), then a new
   message reads the form back. Before: runs `2026-12-07-16-05-20-4123523` and
   `2026-12-07-16-07-33-4137457` (empty window, `closed` after Hand back, the next message on

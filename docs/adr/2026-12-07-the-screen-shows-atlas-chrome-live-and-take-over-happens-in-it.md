@@ -7,8 +7,14 @@ A self-hosted user saw no picture of Atlas's Chrome in the chat's Screen
 Take over restarted the task's Chrome in a window of its own, which lost what Atlas had typed into
 a form, and failed where there is no screen (a server, Docker). Now the Screen shows the page in
 front of the task's Atlas's Chrome live, through the same ticket and `/screen` socket a cloud
-computer's Screen uses, and the user takes it over there. Show Atlas's Chrome still opens the real
+computer's Screen uses, and the user takes it over there. Show Atlas's browser still opens the real
 window, for what a picture can't show.
+
+This builds on that ADR's 2026-12-07 amendment, and where the two differ, the amendment wins. The
+user calls it Atlas's browser. A web step opens no side pane: the user opens it from the chat's
+entry, and from then on it shows the page live. Closing the shown window hands the task back with
+no Chrome started again, with its closed ending, the engine's own look and the `Atlas` tab group.
+That ADR's "the Screen shows no picture" is superseded by this one, as its second amendment says.
 
 ## Decision
 
@@ -50,9 +56,11 @@ window, for what a picture can't show.
   the tab is laid out at the pane's size (at least 768 wide, scaled below that, pixel ratio at most
   2), so text reads as in a browser that size; that comes off before Hand back answers.
 - **Take over is the pane taking input.** Nothing restarts, so a form keeps what Atlas typed, and
-  no screen is needed. Show Atlas's Chrome is the same take over with `window: true`: it starts the
+  no screen is needed. Show Atlas's browser is the same take over with `window: true`: it starts the
   task's Chrome again in a window (409 with no screen, taking nothing), with the streamed tab in
-  front, and Hand back starts it headless again at once, so the pane stays live. Both restarts
+  front. Hand back pressed while that window is open starts it headless again at once, so the pane
+  stays live. The user closing the window instead hands back with no Chrome left, and the pane says
+  it is closed until Atlas browses again. Both restarts
   carry the tab's form and scroll across in memory, read before Chrome closes and put back through
   each field's own setter with `input` and `change`; a password, file or hidden field, and a value
   a private fill typed, stay behind. A click on a view-only picture is never passed to the page: it takes
@@ -82,7 +90,7 @@ window, for what a picture can't show.
 - **Text is small while watching** a 1920-wide page in a side pane; it reads at the pane's size
   once the user takes over.
 - **What a screencast can't show needs the window**: native select lists, autofill, permission
-  prompts, file pickers. Show Atlas's Chrome is for those, and needs a screen.
+  prompts, file pickers. Show Atlas's browser is for those, and needs a screen.
 - **A pane left open keeps the task's Chrome** for 10 idle minutes after its run ends, and so
   that Chrome's memory; then the picture stays at its last frame, and the pane says that Chrome
   is closed until Atlas browses again.

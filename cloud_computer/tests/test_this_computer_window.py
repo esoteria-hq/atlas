@@ -1,5 +1,5 @@
 """Atlas's Chrome on the user's own computer taken over by the user: Take over keeps it running as
-it is, Show Atlas's Chrome (`window`) opens the task's Chrome in a window of its own, its tabs in a
+it is, Show Atlas's browser (`window`) opens the task's Chrome in a window of its own, its tabs in a
 group named Atlas, and Hand back or the user closing that window gives it back to Atlas."""
 
 import asyncio
@@ -640,8 +640,8 @@ def test_show_atlas_chrome_with_no_screen_says_so_and_takes_nothing(
             "atlas"
         )
     assert NO_SCREEN == (
-        "This computer has no screen to open Atlas's Chrome's window on. Take over in the "
-        "Screen instead."
+        "This computer has no screen to open Atlas's browser's window on. Take over beside the "
+        "chat instead."
     )
 
 

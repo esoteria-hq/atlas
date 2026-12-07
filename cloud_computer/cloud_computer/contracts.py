@@ -584,7 +584,7 @@ class TaskSelection(_Contract):
 
 class TakeOver(TaskSelection):
     """The user takes the task's mouse and keyboard. `window`: Atlas's Chrome on the user's own
-    computer opens in a window of its own too (Show Atlas's Chrome)."""
+    computer opens in a window of its own too (Show Atlas's browser)."""
 
     window: bool = False
 

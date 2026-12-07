@@ -13,18 +13,20 @@ computer live, in the session's side pane (`app/side-pane/SidePane.tsx`).
 `store/screen.ts` (`createScreen(engine, sidePane)`, made once by the main window and handed down
 through `ScreenContext`) follows the open session's `computer.update` events and offers the Screen
 to the side pane when one says Atlas is using the browser on a page; the pane takes it only while
-empty and not closed by the user in that session. Atlas's Chrome on the user's computer draws no
-picture, so its updates offer nothing: there the entry and the pane name `Atlas's browser`, the
-entry shows no stage (its Chrome starts for a step and closes after the run), and the user opens
-the pane from the entry. Its pane offers Show Atlas's browser (`screen.show`, `showBrowser`),
-which opens the window for the user to watch while Atlas keeps it, and says clicks there need Take
-over (`PlaceWords.watching`), beside Take over, which gives the user the browser until Hand back.
-While either waits for the window, the pane says "Opening Atlas's browser…" and both keys wait
-(`ScreenState.opening`, `PlaceWords.opening`), and say so again when the user comes back to that
-chat before the window is up; Show's answer then applies to the chat it was for. The watching line follows `screen.state`'s
-`shown`, read every two seconds while the window is shown (`readWhileWatching`) for the pane's
-own task, so it goes once the user closes the window; a read begun before Show answered is
-dropped. A refused Show says why in the pane.
+empty and not closed by the user in that session. Atlas's Chrome's updates offer nothing, so a
+web step there opens no pane: the entry and the pane name `Atlas's browser`, the entry shows no
+stage (its Chrome starts for a step and closes after the run), and the user opens the pane from
+the entry, which then draws the page live. Take over takes it there, with no window. Its pane
+offers Show Atlas's browser (`screen.show`, `showBrowser`,
+`docs/adr/2026-12-08-showing-atlass-browser-lets-the-user-watch.md`), which opens the window for
+the user to watch while Atlas keeps it, and says clicks there need Take over
+(`PlaceWords.watching`); a Take over then keeps that window. While Show waits for the window, the
+pane says "Opening Atlas's browser…" and its keys wait (`ScreenState.opening`,
+`PlaceWords.opening`), and say so again when the user comes back to that chat before the window
+is up; Show's answer then applies to the chat it was for. The watching line follows
+`screen.state`'s `shown`, read every two seconds while the window is shown (`readWhileWatching`)
+for the pane's own task, so it goes once the user closes the window; a read begun before Show
+answered is dropped. A refused Show says why in the pane.
 The user closing a window they took over ends the hand-over in the engine,
 which keeps `closed` for the waiting ask and tells the chat Atlas holds it; the app sends no Hand
 back. Following a chat reads its Screen before its endings, so a chat opened within the second

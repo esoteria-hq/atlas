@@ -122,8 +122,9 @@ DuckDuckGo's and Brave's bot walls and their results. Where a cloud computer is 
   (`docs/adr/2026-12-03-a-self-hosted-atlas-runs-without-systemd.md`).
 - **Take over restarts Chrome on the same address**, visible, and Hand back hidden again, so what
   Atlas typed into a form doesn't carry into the window; a website card the user sends themselves
-  starts from an empty form (corrected 7 Dec 2026: only Show Atlas's Chrome restarts it so; Take
-  over in the Screen keeps the page as it is:
+  starts from an empty form (corrected 7 Dec 2026: Take over in the Screen keeps the page as it
+  is, and Show Atlas's browser and a Hand back from its open window restart it with the form
+  carried across, less passwords, files and what a private fill typed:
   `docs/adr/2026-12-07-the-screen-shows-atlas-chrome-live-and-take-over-happens-in-it.md`).
 - **If only Atlas's Chrome fails to start, the installer exits 10 and a first launch counts it as
   done**, so the user isn't held on the setup screen over the browser: the screen shows the

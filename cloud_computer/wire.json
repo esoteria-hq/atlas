@@ -8027,7 +8027,7 @@
     },
     "TakeOver": {
       "additionalProperties": false,
-      "description": "The user takes the task's mouse and keyboard. `window`: Atlas's Chrome on the user's own\ncomputer opens in a window of its own too (Show Atlas's Chrome).",
+      "description": "The user takes the task's mouse and keyboard. `window`: Atlas's Chrome on the user's own\ncomputer opens in a window of its own too (Show Atlas's browser).",
       "properties": {
         "task_id": {
           "anyOf": [

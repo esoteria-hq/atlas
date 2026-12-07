@@ -4,7 +4,7 @@
   "covers": {
     "atlas/api/secure_forms.py": {
       "submit": "ae5c1d47af328ab7",
-      "_submitted": "95f8573707b3c2ab",
+      "_submitted": "a7d032e0c54ce162",
       "dismiss": "24c41b5502ab2eaa",
       "end_waiting": "c7c4c5c8f7018a48",
       "on_screen": "ed8d91722ff43e66",
@@ -40,7 +40,7 @@
     "atlas/api/screen_control.py": {
       "take_over": "22e04cea4688e849",
       "hand_back": "27979497a082af19",
-      "_handed_back": "84da07ae015a742c",
+      "_handed_back": "3face7a2172f1ba8",
       "hand_back_closed_windows": "7e50873868eec6c6"
     },
     "atlas/store/screen_hand_overs.py": {

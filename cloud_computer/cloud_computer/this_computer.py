@@ -14,8 +14,8 @@ from cloud_computer.public_address import IPAddress, is_public
 
 ONLY_BROWSES = "Atlas's Chrome on this computer only browses: it has no terminal, files or desktop."
 NO_SCREEN = (
-    "This computer has no screen to open Atlas's Chrome's window on. Take over in the "
-    "Screen instead."
+    "This computer has no screen to open Atlas's browser's window on. Take over beside the "
+    "chat instead."
 )
 CHROME_CANT_START = (
     "Atlas's Chrome can't start on this computer, so Atlas can't browse the web here."

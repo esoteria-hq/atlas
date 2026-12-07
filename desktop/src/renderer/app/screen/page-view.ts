@@ -18,7 +18,7 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
   canvas.style.cssText = "display:block;width:100%;height:100%;object-fit:contain";
   const field = document.createElement("textarea");
   field.tabIndex = -1;
-  field.setAttribute("aria-label", "Atlas's Chrome's page");
+  field.setAttribute("aria-label", "Atlas's browser's page");
   field.autocomplete = "off";
   field.spellcheck = false;
   field.style.cssText =
