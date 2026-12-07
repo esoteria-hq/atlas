@@ -114,7 +114,7 @@ def _running(pid: int) -> bool:
     if Path("/proc/self").exists():
         try:
             return stat.read_text().rsplit(")", 1)[1].split()[0] != "Z"
-        except FileNotFoundError:
+        except OSError:
             return False
     try:
         os.kill(pid, 0)
