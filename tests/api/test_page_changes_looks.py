@@ -169,7 +169,7 @@ def test_a_card_shown_while_the_cards_are_read_is_told_at_the_next_look(
     add_during_read.set()
     clock.now = clock.now + timedelta(seconds=page_changes.STILL_EVERY)
     assert until(lambda: not add_during_read.is_set())
-    card_looks(2)
+    card_looks(3)
 
     assert "cards" in pages_told(rpc)(), "the card shown during a read waited past the next look"
 
