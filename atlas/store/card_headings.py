@@ -35,7 +35,7 @@ _WEB = re.compile(r"https?://\S+|www\.\S+|(?<![\w.-])[\w.-]+\.[a-z]{2,}/\S*", re
 _YEAR_OR_TIME = re.compile(r"(?:19|20)\d\d|\d{10,}(?:\.\d+)?")
 _LABEL = re.compile(
     r"(?<![a-z0-9])(?:amount|arr|balance|budget|cost|deal|fee|mrr|payment|price|revenue|subtotal"
-    r"|total|value)s?(?![a-z])[\w ()]*?\"?\s*(?:[:=|\t-]|\b(?:is|of)\b)\s*\"?$",
+    r"|total|value)s?(?![a-z])[\w ()]*?\\?\"?\s*(?:[:=|\t-]|\b(?:is|of)\b)\s*\\?\"?$",
     re.IGNORECASE,
 )
 _LABEL_REACH = 30
