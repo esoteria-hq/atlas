@@ -129,9 +129,7 @@ def add_screen_routes(app: FastAPI, service: ScreenService, key_hash: str) -> No
     @app.post("/screen/hand-back")
     async def hand_back(request: HandBack | None = None) -> ControlState:
         task_id = request.task_id if request else None
-        control = await _handed_back(
-            service, task_id, checked=not (request and request.declined)
-        )
+        control = await _handed_back(service, task_id, checked=not (request and request.declined))
         return ControlState(holder=control.holder, epoch=control.epoch)
 
     async def window_closed(task_id: str | None) -> None:

@@ -9,6 +9,7 @@ import shlex
 import sys
 import time
 from pathlib import Path
+from typing import Any
 from urllib.request import urlopen
 
 import httpx
@@ -458,18 +459,20 @@ def test_closing_the_shown_window_hands_the_task_back_and_closes_its_chrome(
         assert "--headless=new" in chrome_launches(launches)[-1].split()
 
 
-def tab_groups(data_dir: Path, task_id: str) -> list[dict[str, object]]:
+def tab_groups(data_dir: Path, task_id: str) -> list[dict[str, Any]]:
     """Each tab of the task's Chrome with the title of the group it sits in, as Chrome's own
     tab groups say (read through the extension that keeps them, as no other way reads them)."""
     port, route = (
         (profile_folder(data_dir, task_id) / "DevToolsActivePort").read_text().splitlines()
     )
 
-    async def read() -> list[dict[str, object]]:
+    async def read() -> list[dict[str, Any]]:
         async with websockets.connect(f"ws://127.0.0.1:{port}{route}", max_size=None) as socket:
             asked = 0
 
-            async def call(method: str, params: dict[str, object], session: str = "") -> dict:
+            async def call(
+                method: str, params: dict[str, object], session: str = ""
+            ) -> dict[str, Any]:
                 nonlocal asked
                 asked += 1
                 await socket.send(
@@ -483,19 +486,21 @@ def tab_groups(data_dir: Path, task_id: str) -> list[dict[str, object]]:
                 return answer.get("result", {})
 
             deadline = time.monotonic() + 15
-            while time.monotonic() < deadline:
+            workers: list[dict[str, Any]] = []
+            while not workers and time.monotonic() < deadline:
+                targets: list[dict[str, Any]] = (await call("Target.getTargets", {}))["targetInfos"]
                 workers = [
                     each
-                    for each in (await call("Target.getTargets", {}))["targetInfos"]
+                    for each in targets
                     if each["type"] == "service_worker" and each["url"].endswith("/background.js")
                 ]
-                if workers:
-                    break
-                await asyncio.sleep(0.2)
+                await asyncio.sleep(0 if workers else 0.2)
             assert workers, "No extension marks the shown Chrome's tabs."
-            session = (
-                await call("Target.attachToTarget", {"targetId": workers[0]["targetId"], "flatten": True})
-            )["sessionId"]
+            attached = await call(
+                "Target.attachToTarget", {"targetId": workers[0]["targetId"], "flatten": True}
+            )
+            session: str = attached["sessionId"]
+            tabs: list[dict[str, Any]] = []
             while time.monotonic() < deadline:
                 said = await call(
                     "Runtime.evaluate",
