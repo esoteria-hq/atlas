@@ -98,7 +98,6 @@ _MONEY_HEADER = re.compile(
 _CELL_NUMBER = re.compile(r"\(?-?\$?\s?\d[\d,]*(?:\.\d+)?\s?[kKmMbB]?\)?(?:\s?usd)?", re.I)
 _JSON = json.JSONDecoder()
 _JSON_LINE = re.compile(r"\s*(?=[\[{])")
-_OPENERS = re.compile(r"[\s\[{]*")
 _CLOSER = {"{": "}", "[": "]"}
 _JSON_STARTS = ("{", "[", '"')
 _MEMBER = re.compile(r'\s*"((?:[^"\\]|\\.)*)"\s*:\s*(?=["\d-])')
@@ -252,8 +251,7 @@ def _json_laid_out(text: str) -> str:
             try:
                 value, end = _JSON.raw_decode(text, begin)
             except RecursionError:
-                openers = _OPENERS.match(text, begin)
-                tried_to = openers.end() if openers else begin + 1
+                tried_to = len(text)
             except ValueError as error:
                 tried_to = getattr(error, "pos", begin + 1)
             else:
@@ -341,15 +339,15 @@ def _named(key: str, value: str) -> str:
 
 def _money_cells(text: str) -> set[float]:
     amounts: set[float] = set()
-    header: list[str] = []
+    money: list[bool] = []
     for line in text.split("\n"):
         cells = _cells(line)
         if len(cells) < 2:
-            header = header if not line.strip() else []
+            money = money if not line.strip() else []
         elif not any(_CELL_NUMBER.fullmatch(cell) for cell in cells):
-            header = cells if any(_names_money(cell) for cell in cells) else header
+            named = [_names_money(cell) for cell in cells]
+            money = named if any(named) else money
         else:
-            money = [_names_money(name) for name in header]
             by_row = _names_money(cells[0])
             amounts.update(
                 _amount(found)[0]

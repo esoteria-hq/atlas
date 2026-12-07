@@ -2,6 +2,7 @@
 Atlas as its subject, or a dollar figure written nowhere in what the card came from."""
 
 import json
+import time
 from collections.abc import Callable
 
 import pytest
@@ -410,6 +411,18 @@ def test_a_line_that_only_looks_like_a_sheet_never_vouches(source: str, invented
     assert unwritten_dollars(f"Renewal worth {invented} is due", source) == [invented]
 
 
+def test_a_wide_sheet_reads_in_a_straight_line() -> None:
+    header = ",".join(f"Region {cell}" for cell in range(24_000)) + ",Amount"
+    sheet = header + "\n" + "1,2\n" * 24_000
+
+    start = time.perf_counter()
+    unwritten_dollars("Renewal worth $48k is due", sheet)
+    # Reading the header's money columns again for every row took 37 s for a 16,000-cell header
+    # over 16,000 rows; read once, these take well under a second. The bound leaves room for a
+    # busy machine.
+    assert time.perf_counter() - start < 20
+
+
 @pytest.mark.parametrize(
     "sheet",
     ["Deal,Year,Amount\nAcme,2026,1200", "Account\tClose year\nAcme\t2026", "Deal year\t2026"],
@@ -591,6 +604,18 @@ def test_json_nested_past_any_depth_reads_as_text(opener: str, depth: int) -> No
 
     assert _deep(150, lambda: unwritten_dollars("Pilot at $48k", email)) == []
     assert _deep(150, lambda: unwritten_dollars("Pilot at $94k", email)) == ["$94k"]
+
+
+def test_lines_that_each_open_json_past_any_depth_read_in_a_straight_line() -> None:
+    source = "Budget: 48000\n" + "[\n1,\n" * 80_000
+
+    start = time.perf_counter()
+    found = unwritten_dollars("Pilot at $48k, not $94k", source)
+    # Decoding again from every later "[" line after the first ran out of depth took 42 s on
+    # these 400 KB; read once, they take well under a second. The bound leaves room for a busy
+    # machine.
+    assert time.perf_counter() - start < 20
+    assert found == ["$94k"]
 
 
 @pytest.mark.parametrize(
