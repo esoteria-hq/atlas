@@ -16,13 +16,14 @@ from atlas.harness.claude_turns import AT_ITS_LIMIT
 from atlas.store import tasks
 from atlas.store.db import connect
 from tests.api.comeback_chats import chat_with_item, ended, turn_of
+from tests.api.loop_passes import engine_passes
 from tests.api.rpc import Rpc
 from tests.fakes import fake_claude as claude_code
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_claude import FakeClaude, Session, Step, Use, claude_program, reviewing
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.store.work_origins import woken
-from tests.waits import HANG_GUARD, quiet_for
+from tests.waits import HANG_GUARD
 
 type Json = dict[str, Any]
 
@@ -87,7 +88,7 @@ def _routine(rpc: Rpc) -> str:
 
 
 def test_a_routines_run_at_the_plans_limit_waits_for_the_reset_then_finishes_by_itself(
-    rpc: Rpc, fake_claude: FakeClaude, clock: MovableClock
+    rpc: Rpc, fake_claude: FakeClaude, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
     routine = _routine(rpc)
     resets = clock.now + timedelta(minutes=40)
@@ -103,7 +104,10 @@ def test_a_routines_run_at_the_plans_limit_waits_for_the_reset_then_finishes_by_
     assert (waiting["status"], waiting["wait_reason"]) == ("waiting", "plan-limit")
     assert len(fake_claude.sessions) == 1
     clock.now = resets - timedelta(minutes=1)
-    assert quiet_for(1, lambda: len(fake_claude.sessions) > 1)
+    engine_passes(fake_openai)
+    still = _task(rpc, task_id)
+    assert (still["status"], still["wait_reason"]) == ("waiting", "plan-limit")
+    assert len(fake_claude.sessions) == 1
     fake_claude.plan_resets()
     clock.now = resets + timedelta(minutes=2)
 

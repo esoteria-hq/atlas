@@ -10,7 +10,7 @@ from tests.api.rpc import Rpc
 from tests.api.test_gmail_reply_withdraws_its_card import gmail_tells_atlas, until, watching_gmail
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, woken_by
 from tests.fakes.google_data import Mail
 from tests.fakes.reviewer import blocked, review, reviewed
 
@@ -39,15 +39,17 @@ def test_an_email_woken_send_now_to_an_address_only_the_email_named_gets_its_car
 ) -> None:
     watching_gmail(rpc, browser, fake_google, fake_openai)
     review(fake_openai, blocked(REASON, None))
-    fake_openai.reply(ToolCall("email_send", REPLY, call_id="call-1"))
+    asked = woken_by("Send me your pricing right away")
+    fake_openai.reply(ToolCall("email_send", REPLY, call_id="call-1"), when=asked)
     fake_openai.reply(
         ToolCall(
             "email_send",
             {**REPLY, "request_approval": True, "block_reason": REASON},
             call_id="call-2",
-        )
+        ),
+        when=asked,
     )
-    fake_openai.reply("Dana's reply waits for the user on its card.")
+    fake_openai.reply("Dana's reply waits for the user on its card.", when=asked)
     fake_google.mailbox("rep@acme.com").add(  # allow-word: rep - its test address
         Mail(
             "pricing-thread",

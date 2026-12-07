@@ -533,7 +533,10 @@ def test_a_package_importing_nothing_is_not_held_to_the_rules(tmp_path: Path) ->
 def test_the_campaign_pinned_packages_are_byte_identical() -> None:
     root = paths.bundled_skills_dir()
 
-    assert {name: catalog.package_version(root / name) for name in NAMES} == PINNED_VERSIONS
+    assert {name: catalog.package_version(root / name) for name in NAMES} == PINNED_VERSIONS, (
+        "a campaign package changed: a running campaign that uses it notices the new version"
+        " (campaign_skills.unchanged). Change one only on purpose, then update PINNED_VERSIONS"
+    )
 
 
 def test_the_selling_and_finance_skills_replace_atlas_own() -> None:

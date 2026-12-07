@@ -18,7 +18,7 @@ from tests.api.test_linear_events import ROUTE, TEAM, ambient, body, post
 from tests.api.test_ws_linear import client as client
 from tests.api.test_ws_linear import linear as linear
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 type Json = dict[str, Any]
 
@@ -172,21 +172,19 @@ def test_fenced_work_nobody_has_seen_leaves_no_trace(
         raw = json.loads(body())
         raw["webhookTimestamp"] += 1
         assert post(browser, json.dumps(raw).encode(), delivery="queued").status_code == 200
-        deadline = time.monotonic() + HANG_GUARD
-        while not received("linear.issue", 2):
-            assert time.monotonic() < deadline
-            time.sleep(0.02)
+        until(lambda: received("linear.issue", 2))
         bind(account, revision=2)
     finally:
         hold.release()
-    deadline = time.monotonic() + HANG_GUARD
-    while (
-        deciding()
-        or _unsettled("linear.issue")
-        or any(task["status"] in {"ready", "running"} for task in rpc.call("task.list")["tasks"])
-    ):
-        assert time.monotonic() < deadline
-        time.sleep(0.02)
+    until(
+        lambda: (
+            not deciding()
+            and not _unsettled("linear.issue")
+            and not any(
+                task["status"] in {"ready", "running"} for task in rpc.call("task.list")["tasks"]
+            )
+        )
+    )
     tasks = rpc.call("task.list")["tasks"]
     assert [task["status"] for task in tasks] in (["completed"], ["completed", "stopped"])
     assert len(fake_openai.requests) == 1
