@@ -1,4 +1,5 @@
-// Each editor keeps its own unsent fields and attachment choices, bound to the reviewed revision.
+// Each editor keeps the fields the user changed and their attachment choices, bound to the reviewed
+// revision, so a newer version of the card takes those fields over its own and keeps the rest.
 // An editor that carries on an earlier launch's draft takes it over, so that draft goes.
 import { atom } from "nanostores";
 import { useStore } from "@nanostores/react";
@@ -15,6 +16,7 @@ interface Draft {
   editor: string;
   saved_at: number;
   revision: number;
+  /** The fields the user changed, by name, or a word draft's words; null when none changed. */
   fields: Fields | null;
   files: number[];
 }
@@ -27,6 +29,8 @@ export const CardDraftContext = createContext<{
   revision: number;
   draft?: { current: () => DraftSubmission; saved: (draft: DraftSubmission) => void };
   editor?: string;
+  /** The positions of the files the user took off, on the card as it shows now. */
+  files?: readonly number[];
 } | null>(null);
 
 function failed(id: string, problem: boolean) {
@@ -169,26 +173,11 @@ export function saveDraftFiles({
   saveTakingOver(id, draft, snapshot);
   return { editor: draft.editor, snapshot };
 }
-/** The user kept their unsent edits over a newer version of the card: their fields and files, now
- * bound to `revision`, so a Send carries them over that version. */
-export function rebaseDraft({
-  id,
-  revision,
-  draft,
-}: {
-  id: string;
-  revision: number;
-  draft: DraftSubmission;
-}): DraftSubmission {
-  if (!draft.snapshot) return draft;
-  const snapshot: Draft = {
-    ...draft.snapshot,
-    editor: draft.editor,
-    saved_at: Date.now(),
-    revision,
-  };
-  saveTakingOver(id, draft, snapshot);
-  return { editor: draft.editor, snapshot };
+function changedFrom(initial: Fields, value: Fields): Fields | null {
+  if (typeof initial === "string" || typeof value === "string")
+    return value === initial ? null : value;
+  const changed = Object.entries(value).filter(([name, words]) => words !== initial[name]);
+  return changed.length ? Object.fromEntries(changed) : null;
 }
 function matches<T extends Fields>(value: unknown, template: T): value is T {
   if (typeof template === "string") return typeof value === "string";
@@ -198,7 +187,17 @@ function matches<T extends Fields>(value: unknown, template: T): value is T {
     Object.keys(template).every((key) => typeof value[key] === "string")
   );
 }
-/** Saving grants no action permission. Each editor keeps its own fields, files and base revision. */
+/** `initial` with the user's changed fields in place of its own. */
+function withChanges<T extends Fields>(initial: T, changed: unknown): T {
+  if (!isRecord(initial) || !isRecord(changed))
+    return matches(changed, initial) ? changed : initial;
+  const names = new Set(Object.keys(initial));
+  const theirs = Object.entries(changed).filter(([name]) => names.has(name));
+  const merged: unknown = { ...initial, ...Object.fromEntries(theirs) };
+  return matches(merged, initial) ? merged : initial;
+}
+/** Saving grants no action permission. Each editor keeps the fields its user changed, its files and
+ * its base revision; mounted on a newer version, those fields take the place of that version's. */
 export function useDraftFields<T extends Fields>(
   initial: T,
 ): [T, (value: SetStateAction<T>) => void] {
@@ -209,10 +208,7 @@ export function useDraftFields<T extends Fields>(
       (owner ? draftSubmission({ id: owner.id, owner: owner.editor }) : null),
   );
   const fallback = useRef(restored);
-  const [fields, setFields] = useState<T>(() => {
-    const saved = restored?.snapshot;
-    return saved && matches(saved.fields, initial) ? saved.fields : initial;
-  });
+  const [fields, setFields] = useState<T>(() => withChanges(initial, restored?.snapshot?.fields));
   const latest = useRef(fields);
   const write = (next: SetStateAction<T>) => {
     const value = typeof next === "function" ? next(latest.current) : next;
@@ -223,8 +219,8 @@ export function useDraftFields<T extends Fields>(
         editor: before.editor,
         saved_at: Date.now(),
         revision: owner.revision,
-        fields: value,
-        files: before.snapshot?.files ?? [],
+        fields: changedFrom(initial, value),
+        files: [...(owner.files ?? before.snapshot?.files ?? [])],
       };
       saveTakingOver(owner.id, before, snapshot);
       const next = { editor: before.editor, snapshot };

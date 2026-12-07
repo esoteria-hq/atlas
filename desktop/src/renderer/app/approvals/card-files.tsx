@@ -41,6 +41,27 @@ export function filesNow(
   return { off, kept: { files: kept } };
 }
 
+/** The positions on `to` of the files the user took off `from`; a file `to` no longer has is
+ * dropped, and one Atlas added stays on. */
+export function filesMoved(
+  from: ApprovalCard,
+  to: ApprovalCard,
+  takenOff: readonly number[],
+): number[] {
+  const before = filesOf(from);
+  const after = filesOf(to);
+  const moved = new Set<number>();
+  for (const position of takenOff) {
+    const file = before[position];
+    const at = after.findIndex(
+      (other, index) =>
+        !moved.has(index) && other.name === file?.name && other.source === file.source,
+    );
+    if (at >= 0) moved.add(at);
+  }
+  return [...moved].sort((a, b) => a - b);
+}
+
 export function CardFiles({
   card,
   files,

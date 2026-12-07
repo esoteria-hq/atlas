@@ -32,7 +32,7 @@ import {
   NeedsApprovalMenu,
   offersRecipients,
 } from "./NeedsApprovalMenu";
-import { ChangeInWords, NewVersion, RevisionBar } from "./card-revision";
+import { ChangeInWords, KeptYours, RevisionBar } from "./card-revision";
 import {
   CardAfter,
   CardKeys,
@@ -193,8 +193,12 @@ export function ApprovalCardView({
       {waiting && card.charge && card.kind !== "finance.buy" && !card.spend && (
         <ChargeShown charge={card.charge} />
       )}
-      {waiting && voice.newer && !deciding && (
-        <NewVersion onKeep={voice.keepEdits} onUse={voice.takeNewVersion} />
+      {waiting && voice.updatedFrom && !deciding && (
+        <KeptYours
+          from={voice.updatedFrom}
+          to={card}
+          edits={{ ...inPlace?.draft?.edits, ...shown.filesKept }}
+        />
       )}
       <VoiceBars voice={voice} waiting={waiting} />
       {waiting && inLink && !spoken && <WaitingInLink cardId={card.id} deciding={deciding} />}
@@ -403,7 +407,12 @@ function CardBody({
   };
   return (
     <CardDraftContext
-      value={{ id: card.id, revision: card.content_revision ?? 1, draft: voice.draftOwner }}
+      value={{
+        id: card.id,
+        revision: card.content_revision ?? 1,
+        draft: voice.draftOwner,
+        files: voice.takenOff,
+      }}
     >
       <fieldset ref={fields} disabled={deciding || !!spoken} className="m-0 min-w-0 border-0 p-0">
         {inPlace && face?.inPlace ? (
@@ -415,23 +424,25 @@ function CardBody({
             })}
           </Fragment>
         ) : editing && waiting && face?.editor ? (
-          face.editor({
-            disabled: deciding || !!spoken || !!card.review_problem,
-            yes: yesKey(card),
-            onYes: (edits) => {
-              voice.forget();
-              press(
-                card.id,
-                "approve",
-                card.yes_word,
-                { ...edits, ...filesKept },
-                card,
-                voice.draft(),
-              );
-            },
-            onCancel: stopEditing,
-            onSaveDraft,
-          })
+          <Fragment key={card.content_revision ?? 1}>
+            {face.editor({
+              disabled: deciding || !!spoken || !!card.review_problem,
+              yes: yesKey(card),
+              onYes: (edits) => {
+                voice.forget();
+                press(
+                  card.id,
+                  "approve",
+                  card.yes_word,
+                  { ...edits, ...filesKept },
+                  card,
+                  voice.draft(),
+                );
+              },
+              onCancel: stopEditing,
+              onSaveDraft,
+            })}
+          </Fragment>
         ) : (
           <div onClick={editAt} className={editAt ? "cursor-text" : undefined}>
             {face ? face.shown : <RequestShown card={card} />}

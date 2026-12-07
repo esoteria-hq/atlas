@@ -97,22 +97,47 @@ export function RevisionBar({ revision, onUndo }: { revision: Revision; onUndo: 
   );
 }
 
-/** A newer version arrived over unsent edits, which stay in the fields until the user chooses. */
-export function NewVersion({ onKeep, onUse }: { onKeep: () => void; onUse: () => void }) {
+const YOURS: Record<string, string> = {
+  to: "To",
+  cc: "Cc",
+  bcc: "Bcc",
+  subject: "the subject",
+  body: "the body",
+  text: "the words",
+  files: "the files",
+};
+const AND = new Intl.ListFormat("en-GB", { type: "conjunction" });
+
+function wordsOf(card: ApprovalCard, field: string): string {
+  const draft = card.email ?? card.slack ?? card.text_message;
+  const value: unknown = draft
+    ? Object.entries(draft).find(([name]) => name === field)?.[1]
+    : undefined;
+  return JSON.stringify(value ?? null);
+}
+
+/** Atlas's newer version took the place of `from` under the user's unsent `edits`: theirs stay in
+ * the fields they changed, over Atlas's own change to the same field. */
+export function KeptYours({
+  from,
+  to,
+  edits,
+}: {
+  from: ApprovalCard;
+  to: ApprovalCard;
+  edits: ApprovalEdits;
+}) {
+  const changed = Object.keys(edits);
+  const both = changed.filter(
+    (field) => field !== "files" && wordsOf(from, field) !== wordsOf(to, field),
+  );
+  const named = (fields: string[]) => AND.format(fields.map((field) => YOURS[field] ?? field));
   return (
-    <div
-      role="group"
-      aria-label="Atlas rewrote this draft"
-      className="flex flex-wrap items-center gap-2 rounded-[10px] bg-paper px-3.5 py-2.5 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
-    >
-      <span className="min-w-0 flex-1">Atlas rewrote this draft. Your edits are still here.</span>
-      <Button size="sm" variant="plain" onClick={onKeep}>
-        Keep your edits
-      </Button>
-      <Button size="sm" variant="plain" onClick={onUse}>
-        Use Atlas's version
-      </Button>
-    </div>
+    <p role="status" className="m-0 text-meta text-ink-2">
+      Atlas updated this draft.{" "}
+      {changed.length ? `Your changes to ${named(changed)} are kept.` : "Your edits are kept."}
+      {both.length > 0 && ` It changed ${named(both)} too; your words win.`}
+    </p>
   );
 }
 

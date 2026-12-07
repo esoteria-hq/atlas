@@ -210,11 +210,14 @@ message's or a text's words alone, where it goes read-only), with no Edit key an
 its own; each reports what the card's keys would send (`useReport`), so Send and an email's Save
 to Drafts carry the fields changed, and ⌘/Ctrl+Enter in any field presses Send. A field the
 newest revision changed is tinted and described "Changed in this revision" (a meeting's guests and
-a card's files among them, named Guests, Attached and Files in that line); an unedited card
-follows a newer revision (keyed by `content_revision`), and one holding the user's unsent edits
-keeps them in its fields and asks "Atlas rewrote this draft. Your edits are still here." with Keep
-your edits (bound to the new revision, so Send carries them over it) and Use Atlas's version
-(`card-revision.tsx` `NewVersion`, `card-voice.ts` `newer`). Any other card's editor (a meeting, a
+a card's files among them, named Guests, Attached and Files in that line); a card follows a newer
+revision (its editor keyed by `content_revision`), with no question even over the user's unsent
+edits: what a card keeps of them is the fields they changed (`store/card-drafts.tsx` keeps only
+those), so the newer revision takes those fields' place and keeps its own everywhere else, a
+file they took off stays off where the new revision moved it (`filesMoved`), and Send carries only
+their changed fields over the new revision. A line says "Atlas updated this draft. Your changes to
+the subject are kept.", adding "It changed the body too; your words win." where Atlas changed a
+field they had changed (`card-revision.tsx` `KeptYours`, `card-voice.ts` `updatedFrom`). Any other card's editor (a meeting, a
 note, a CRM change, a website's fields, a cost card's count) opens with Edit or a click on its
 words and keeps Cancel and its own yes. A yes carries the edits (`press(..., edits)`), the fields
 staying until the card goes, so a refusal keeps what the user typed; a spoken yes while they

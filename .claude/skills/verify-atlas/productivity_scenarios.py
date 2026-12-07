@@ -121,13 +121,17 @@ def _routine_read(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]
 
 
 def _edit_waiting_email(_fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
-    """A second client changes persisted content without delivering an event to this UI."""
+    """A second client changes persisted content (`given`'s `body`, `subject` or both) without
+    delivering an event to this UI."""
+    fields = {name: str(given[name]) for name in ("body", "subject") if name in given}
+    if not fields:
+        raise ValueError("Give the body, the subject or both.")
     with closing(connect()) as database:
         before = held_rewrite.the_waiting_email(database, given)
         changed = approvals.revise(
             database,
             before.id,
-            {**before.payload, "body": str(given["body"])},
+            {**before.payload, **fields},
             expected_revision=before.content_revision,
         )
         if changed is None:
