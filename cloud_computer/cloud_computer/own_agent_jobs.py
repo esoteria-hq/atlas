@@ -259,10 +259,10 @@ class OwnAgentJobs:
         kept for it."""
         program = self.program
         follow_ups_kept = bool(record["pending"])
-        crashed = status != "stopped" and went.trouble is None
+        ended_unexplained = status != "stopped" and went.trouble is None
         was_told_one = record["told"] > 0
         key_at_hand = not program.needs_key or program.key in self._keys.get(record["job_id"], {})
-        return follow_ups_kept and crashed and was_told_one and key_at_hand
+        return follow_ups_kept and ended_unexplained and was_told_one and key_at_hand
 
     async def _watched(self, job_id: str) -> None:
         while True:

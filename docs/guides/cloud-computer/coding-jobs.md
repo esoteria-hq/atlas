@@ -80,7 +80,8 @@ Atlas's coding agent (OpenCode) on the cloud computer: its server, skills, recei
   each with its own records on the data disk, `claude-code/` and `codex/`). Both runners use what
   every coding job shares, `coding_receipts.Receipts` (receipts and transcripts on the data disk,
   the jobs being watched, a start's checks and attachments, the Work branch, commits and work
-  bundle), as a part, neither one a kind of the other. Each coding agent runs at most
+  bundle), as a part, neither one a kind of the other, and the same held-lock type
+  (`coding_receipts.JobLocks`), each with its own set of locks. Each coding agent runs at most
   `MOST_RUNNING` jobs at once: a start past that, or a follow-up starting an ended job again, is
   taken and waits its turn (`waiting`), first come first served, and starts on its own when one
   ends (`Receipts.take_turn`); a cancel while it waits ends it stopped, never started, and a
