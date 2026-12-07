@@ -60,7 +60,7 @@ def research_rate(provider: str, operation: str) -> tuple[ResearchRate, int]:
             "storage before reading."
         )
     bound = rate.operations.get(operation, 0)
-    if rate.dated > date.today() or not rate.exclusive_profile or not 1 <= bound <= 100000:  # noqa: TID251 - written before the clock rule
+    if rate.dated > date.today() or not rate.exclusive_profile or not 1 <= bound <= 100000:  # noqa: TID251 - an operator's date, checked against the real calendar
         raise ValueError(
             "Research needs a dated finite endpoint bound and a provider account "
             "assigned exclusively to this Profile."
@@ -204,7 +204,7 @@ def reddit_access(application_id: str | None = None) -> RedditAccess:
     try:
         access = RedditAccess.model_validate(section(load(paths.config_file()), "reddit_access"))
         if (
-            access.reviewed > date.today()  # noqa: TID251 - written before the clock rule
+            access.reviewed > date.today()  # noqa: TID251 - an operator's date, checked against the real calendar
             or not access.identity_free
             or application_id is not None
             and access.application_id != application_id

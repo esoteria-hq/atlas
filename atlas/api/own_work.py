@@ -266,7 +266,7 @@ def _as_it_starts(engine: Engine) -> list[Concern]:
         Concern("brief_notes_moved", start=lambda: brief_notes_moved.move(database)),
         Concern(
             "how_much_moved",
-            start=how_much_moved.move,
+            start=lambda: how_much_moved.move(clock().timestamp()),
             needs=("old_memory_files",),
         ),
         Concern(

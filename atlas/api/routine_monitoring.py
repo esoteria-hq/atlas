@@ -61,7 +61,9 @@ async def prepare(
     assert card is not None
     watches = _watches(card)
     reading = Reading(database, task, clock, web, providers, computer)
-    token = allowances.execution_allowance.set(allowances.ExecutionAllowance(database, task.id))
+    token = allowances.execution_allowance.set(
+        allowances.ExecutionAllowance(database, task.id, clock)
+    )
     try:
 
         def check() -> None:

@@ -1,8 +1,9 @@
 """Reserve bounded computer time and allocate each broker-observed interval only once."""
 
 import sqlite3
-import time
 import uuid
+from collections.abc import Callable
+from datetime import datetime
 from typing import Protocol
 
 from atlas.store import allowances, task_suspension
@@ -24,11 +25,13 @@ class ComputerUsage(Protocol):
 RESERVE_SECONDS = 1200
 
 
-def admit(database: sqlite3.Connection, usage: ComputerUsage) -> None:
+def admit(
+    database: sqlite3.Connection, usage: ComputerUsage, clock: Callable[[], datetime]
+) -> None:
     scope = allowances.execution_allowance.get()
     root = allowances.root_task(database, scope.task_id) if scope and scope.task_id else None
     key = root.id if root else "profile"
-    now = time.time()  # noqa: TID251 - written before the clock rule
+    now = clock().timestamp()
     if usage.out_of_hours:
         if root:
             task_suspension.suspend_family(database, root.id, "budget", now=now)
@@ -49,13 +52,13 @@ def admit(database: sqlite3.Connection, usage: ComputerUsage) -> None:
         return
     amount = usage.hour_usd * RESERVE_SECONDS / 3600
     token = allowances.execution_allowance.set(
-        allowances.ExecutionAllowance(database, root.id if root else None)
+        allowances.ExecutionAllowance(database, root.id if root else None, clock)
     )
     try:
         with transaction(database):
             if existing:
                 _release(database, existing[0], now)
-            reservation = allowances.reserve(amount, profile=database, kind=allowances.COMPUTER)
+            reservation = allowances.reserve(amount, kind=allowances.COMPUTER)
             assert reservation is not None
             database.execute(
                 "INSERT INTO computer_admissions VALUES(?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET "
