@@ -44,3 +44,19 @@ def test_a_smoke_build_given_no_feed_has_none() -> None:
 
     assert done.returncode == 0, done.stderr
     assert json.loads(done.stdout) is None
+
+
+def test_a_smoke_build_given_a_feed_updates_from_it() -> None:
+    done = _feed(base=FEED, release=False, platform="linux", arch="x64")
+
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout) == {"provider": "generic", "url": f"{FEED}/stable/linux/x64/"}
+
+
+def test_a_smoke_build_given_a_feed_not_over_https_is_refused() -> None:
+    done = _feed(
+        base="http://downloads.example.com/atlas", release=False, platform="linux", arch="x64"
+    )
+
+    assert done.returncode != 0
+    assert "ATLAS_DESKTOP_UPDATE_URL must be an HTTPS feed base" in done.stderr
