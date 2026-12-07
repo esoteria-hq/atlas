@@ -1,5 +1,6 @@
 """The `StartWakeUp` tool."""
 
+from atlas.store import heartbeat_file
 from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
 
 SCHEMA: JsonObject = {
@@ -55,6 +56,15 @@ SCHEMA: JsonObject = {
                 "description": (
                     "What you read for it, by connection_id, product and record; empty when "
                     "nothing you read names it."
+                ),
+            },
+            "area": {
+                "type": "string",
+                "enum": list(heartbeat_file.NAMES),
+                "description": (
+                    "When a work area's check found this (a standing check your first message "
+                    'lists as "their Marketing area\'s check"), that area, so what the Wake-up '
+                    "brings shows on the area's page. Leave it out for any other finding."
                 ),
             },
         },

@@ -11,15 +11,18 @@ from atlas.harness.agent import Agent
 from atlas.proactive import event_messages
 from atlas.store import (
     first_discovery,
+    heartbeat_file,
     next_checks,
     observations,
     open_item_asks,
     open_items,
     round_started,
     tasks,
+    work_area_rules,
 )
 from atlas.store.db import transaction
 from atlas.store.observations import Observation as Observation
+from atlas.work_areas import WorkArea
 
 
 def enqueue(
@@ -63,6 +66,7 @@ def enqueue(
         task = agent.admit(
             session, start.heading, trigger="event", toolset=toolset, model_text=start.text
         )
+        work_area_rules.wake_up(database, session, _found_by(observation), start.open_item)
         observations.admit(database, identifier, task.id)
         database.execute(
             (
@@ -146,6 +150,11 @@ def _check(database: sqlite3.Connection, observation: Observation) -> _Start:
         "check",
         identifier or None,
     )
+
+
+def _found_by(observation: Observation) -> WorkArea | None:
+    area = observation.context.get("area") if observation.origin in ("round", "tidy_up") else None
+    return area if area in heartbeat_file.NAMES else None
 
 
 def _citing_item(database: sqlite3.Connection, observation: Observation) -> str | None:

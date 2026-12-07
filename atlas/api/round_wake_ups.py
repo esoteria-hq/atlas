@@ -12,6 +12,7 @@ from atlas.proactive import event_dispatch
 from atlas.store import (
     card_redos,
     execution_cards,
+    heartbeat_file,
     open_item_runs,
     open_items,
     round_wake_ups,
@@ -19,6 +20,7 @@ from atlas.store import (
 )
 from atlas.store.db import transaction
 from atlas.tools.registry import JsonObject, ToolContext, tool_error
+from atlas.work_areas import WorkArea
 
 
 class _QueueFull(Exception): ...
@@ -45,6 +47,12 @@ def start(agent: Agent, args: JsonObject, context: ToolContext) -> str:
     refused = _refused(database, by.task_id, identifier, item, redoing)
     if refused or item is None:
         return tool_error(refused or "")
+    area = args.get("area")
+    if area is not None and area not in {check.area for check in heartbeat_file.kept()}:
+        name = heartbeat_file.NAMES.get(cast(WorkArea, area), str(area))
+        return tool_error(
+            f"{name} has no Tune check: name an area only for what its Tune check found."
+        )
     found = round_wake_ups.observation(
         item,
         str(args.get("why", "")).strip(),
@@ -52,6 +60,7 @@ def start(agent: Agent, args: JsonObject, context: ToolContext) -> str:
         by,
         now,
         card=redoing,
+        area=cast(WorkArea | None, area),
     )
     try:
         with transaction(database):
