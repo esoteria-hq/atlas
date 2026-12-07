@@ -20,8 +20,10 @@ class McpToolView(BaseModel):
     input_schema: dict[str, JsonValue]
     digest: str
     enabled: bool
-    # The `ui://` MCP App its answers show in, as a card in the chat; "" for none.
-    app: str = ""
+    app: str = Field(
+        default="",
+        description='The `ui://` MCP App its answers show in, as a card in the chat; "" for none.',
+    )
 
 
 class McpConnectionView(BaseModel):
@@ -109,16 +111,23 @@ class McpPresetView(BaseModel):
     url: str
     auth: McpAuth
     category: str
-    # The business category Connectors files it under and its cards' area follows
-    # (`work_areas.hosted_category`), so the two never disagree.
-    business: BusinessCategory
+    business: BusinessCategory = Field(
+        description=(
+            "The business category Connectors files it under and its cards' area follows "
+            "(`work_areas.hosted_category`), so the two never disagree."
+        )
+    )
     about: str
     advertised_scopes: list[str]
     offered: bool
     problem: str | None
-    # A Meeting-notes app (its catalog entry names `meeting_notes`): Atlas checks it on its own
-    # after an outside meeting it didn't record, which its Connect dialog says.
-    checks_meeting_notes: bool
+    checks_meeting_notes: bool = Field(
+        description=(
+            "A Meeting-notes app (its catalog entry names `meeting_notes`): Atlas checks "
+            "it on its own after an outside meeting it didn't record, which its Connect "
+            "dialog says."
+        )
+    )
 
 
 class McpCatalogResult(BaseModel):

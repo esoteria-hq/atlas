@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any, cast
 from urllib.parse import urlencode
 
-from atlas.api.contracts.approvals import ActionLine, ApiRequest, ToolAction
+from atlas.api.contracts.approval_actions import ActionLine, ApiRequest, ToolAction
 from atlas.api.yes_words import RUN
 from atlas.integrations import api_catalogue, provider_catalogues
 from atlas.integrations.api_catalogue import BadCall

@@ -24,6 +24,7 @@ import { ViewFoot } from "./ViewFoot";
 import { ViewHead } from "./ViewHead";
 import { ViewRow } from "./ViewRow";
 import { couldNotOpen, GO_IN, openingView, TRY_AGAIN, viewLabel } from "./view-words";
+import { actsOnReturn } from "../../components/fresh-press-guard";
 
 const NEAR = "200% 0px 200% 0px";
 const WIDE = "(min-width: 901px)";
@@ -169,7 +170,7 @@ function CardView({
       aria-description={GO_IN}
       role="group"
       tabIndex={0}
-      data-acts-on-return=""
+      {...actsOnReturn}
       data-view-card={card.id}
       onFocus={() => setRaised(true)}
       onBlur={(event) => {

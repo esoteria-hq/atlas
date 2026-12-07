@@ -41,12 +41,21 @@ class ApprovalDecideAllParams(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # The group's cards as the window showed them, at least two, all of one group.
-    cards: list[GroupMember] = Field(min_length=2, max_length=50)
+    cards: list[GroupMember] = Field(
+        min_length=2,
+        max_length=50,
+        description="The group's cards as the window showed them, at least two, all of one group.",
+    )
     decision: GroupDecision
-    # Each card's decision is kept under this identity and the card's id, so a press sent
-    # again decides nothing twice.
-    decision_id: str | None = Field(default=None, min_length=1, max_length=64)
+    decision_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=64,
+        description=(
+            "Each card's decision is kept under this identity and the card's id, so a press sent "
+            "again decides nothing twice."
+        ),
+    )
 
 
 class CardLeft(BaseModel):

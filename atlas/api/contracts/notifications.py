@@ -19,8 +19,12 @@ class NotificationClaimParams(BaseModel):
     viewing_execution_id: str | None = None
     viewing_execution_ids: list[str] = Field(default_factory=list[str], max_length=200)
     viewing_document_id: str | None = None
-    # The Rolodex person whose page is in front: its ask box's answers are seen there.
-    viewing_person_id: str | None = None
+    viewing_person_id: str | None = Field(
+        default=None,
+        description=(
+            "The Rolodex person whose page is in front: its ask box's answers are seen there."
+        ),
+    )
 
 
 class NotificationTarget(BaseModel):
@@ -29,12 +33,20 @@ class NotificationTarget(BaseModel):
     meeting_id: str | None = None
     execution_id: str | None = None
     document_id: str | None = None
-    # A person's page whose ask box the task answers (a document's goes to document_id).
-    person_id: str | None = None
-    # The one card a click opens on Approvals, by the id Approvals marks it with: an approval
-    # card's own id, else the task a question or stuck card is for (the work's own for its stuck
-    # card); null for a notice no Atlas card owns.
-    card_id: str | None = None
+    person_id: str | None = Field(
+        default=None,
+        description=(
+            "A person's page whose ask box the task answers (a document's goes to document_id)."
+        ),
+    )
+    card_id: str | None = Field(
+        default=None,
+        description=(
+            "The one card a click opens on Approvals, by the id Approvals marks it with: "
+            "an approval card's own id, else the task a question or stuck card is for "
+            "(the work's own for its stuck card); null for a notice no Atlas card owns."
+        ),
+    )
 
 
 # What the card needs from the user: an approval card a yes, a question card an answer, a stuck
@@ -47,9 +59,13 @@ class TaskNotification(NotificationTarget):
     id: str
     task_id: str
     kind: NotificationKind
-    # The card's heading: the approval card's, the question asked, the stuck work's, or the
-    # heading of the routine run's card whose finding was told; a message's own words.
-    heading: str
+    heading: str = Field(
+        description=(
+            "The card's heading: the approval card's, the question asked, the stuck "
+            "work's, or the heading of the routine run's card whose finding was told; a "
+            "message's own words."
+        )
+    )
     created_at: float
 
 

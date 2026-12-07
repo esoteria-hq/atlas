@@ -1,7 +1,14 @@
 // The Glance watcher (a Mac or a PC): while the Glances switch is on, the helper reports the user's
 // moves, and a short pause after the last reads the front window's text; a read on the never-read
 // list, of Atlas's own windows, of an unconnected account or adding nothing is dropped.
-import type { Glance } from "../../contract/generated";
+import {
+  type Glance,
+  LONGEST_GLANCE_APP,
+  LONGEST_GLANCE_BUNDLE_ID,
+  LONGEST_GLANCE_TITLE,
+  LONGEST_GLANCE_URL,
+  MOST_TEXT_CHARS,
+} from "../../contract/generated";
 import type { HelperRequest } from "../helper/client";
 import type { FocusEvent, HelperReply } from "../helper/protocol";
 import { type ConnectedAccounts, isUnconnectedAccount } from "./app-accounts";
@@ -185,11 +192,11 @@ function glanceOf(read: WindowText, id: string, now: number): Glance {
   return {
     id,
     taken_at: now / 1000,
-    app: cut(read.app, 200),
-    bundle_id: cut(read.bundleId ?? "", 300),
-    title: cut(read.title ?? "", 1_000),
-    url: read.url && read.url.length <= 4_096 ? read.url : null,
-    text: cut(read.text, 50_000),
+    app: cut(read.app, LONGEST_GLANCE_APP),
+    bundle_id: cut(read.bundleId ?? "", LONGEST_GLANCE_BUNDLE_ID),
+    title: cut(read.title ?? "", LONGEST_GLANCE_TITLE),
+    url: read.url && read.url.length <= LONGEST_GLANCE_URL ? read.url : null,
+    text: cut(read.text, MOST_TEXT_CHARS),
   };
 }
 

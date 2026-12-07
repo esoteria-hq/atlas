@@ -56,7 +56,7 @@ export function HomeOutput() {
   const unseen = useHomeResults();
   const todays = useTodayRecords();
   const needs = useNeeds();
-  const holding = !needs.loaded || needCounts(needs.items).stops > 0;
+  const holding = !needs.bothListsRead || needCounts(needs.items).stops > 0;
   const low = useShorterThan(760);
   const lowest = useShorterThan(640);
   const leaving = leavingFinding(useStore($whyDismissed));
@@ -126,7 +126,7 @@ export function HomeOutput() {
     setAll(true);
   const rows = returning ? earlier.slice(0, SINCE_LAST) : all ? lines : lines.slice(0, shown);
   const settled =
-    needs.loaded &&
+    needs.bothListsRead &&
     [documents, cards, unseen, todays].every((read) => !read.isPending && !read.isFetching);
   useResultsShown(
     settled ? rows.flatMap((line) => (line.kind === "did" ? [line.record.id] : [])) : NONE,

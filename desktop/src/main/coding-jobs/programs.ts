@@ -118,7 +118,7 @@ export function jsonLines(text: string): Line[] {
     .filter(isRecord);
 }
 
-function claudeFlags(spec: SessionSpec): string[] {
+export function claudeFlags(spec: SessionSpec): string[] {
   return [
     "-p",
     "--input-format",
