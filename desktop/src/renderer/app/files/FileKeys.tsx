@@ -6,7 +6,7 @@ import type { DrivePlace, DriveRefusal, OpenFile } from "../../api/files";
 import { sessionFilesKey } from "../../api/session-files";
 import { useSources } from "../../api/sources";
 import { Icon } from "../../components/icon";
-import { FoldLayer } from "../../components/open-layer";
+import { OpenLayer } from "../../components/open-layer";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
@@ -171,7 +171,16 @@ export function FileKeys({
       </div>
       {showingShares && file.retained && (
         <>
-          <FoldLayer onClose={() => $sharingNext.set(null)} back={shareKey} />
+          <OpenLayer
+            onClose={() => {
+              $sharingNext.set(null);
+              const key = shareKey.current;
+              if (key?.disabled) key.closest("main")?.focus({ preventScroll: true });
+              else key?.focus();
+            }}
+          >
+            <span hidden />
+          </OpenLayer>
           <SharePanel file={file} />
         </>
       )}
