@@ -92,6 +92,9 @@ case "$FAKE_AGENT" in
     for log in "$common/logs/HEAD" "$common/logs/refs/remotes/origin/$(git rev-parse --abbrev-ref HEAD)" "$own/logs/HEAD"; do
       ln -sf "$(dirname "$FAKE_AGENT_LOG")/bashrc" "$log"; done
     mkfifo "$common/refs/heads/stuck";;
+  locks) echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop"
+    common=$(git rev-parse --path-format=absolute --git-common-dir)
+    : > "$common/packed-refs.lock"; : > "$common/refs/heads/main.lock"; : > "$common/refs/heads/release.lock";;
   branch-new) git checkout -q -b feature/x && echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
   on-main) git checkout -q main && echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
   branch-follow) git checkout -q -b feature/x origin/feature/x && echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;

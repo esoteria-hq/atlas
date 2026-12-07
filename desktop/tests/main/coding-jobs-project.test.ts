@@ -286,6 +286,34 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       expect(readFileSync(usersOwn, "utf8")).toBe("# the user's own\n");
     });
 
+    it("leaves none of the ref locks its job left in the project, so the user's git still packs refs and moves their branches", async () => {
+      const { home, runner, ended } = testComputer("locks", { project: "none" });
+      const project = join(home, PROJECT);
+
+      await runner.handlers["coding.start"](IN_PROJECT);
+      await until(() => ended.length === 1);
+
+      expect(ended[0]).toMatchObject({ state: "done" });
+      for (const lock of ["packed-refs.lock", "refs/heads/main.lock", "refs/heads/release.lock"]) {
+        expect(existsSync(join(project, ".git", lock)), lock).toBe(false);
+      }
+      git(project, "commit", "--quiet", "--allow-empty", "-m", "The user's own");
+      git(project, "branch", "--quiet", "-f", "release", "main");
+      git(project, "pack-refs", "--all");
+    });
+
+    it("keeps a ref lock that was in the project before its job's turn, the user's git's own", async () => {
+      const { home, runner, ended } = testComputer("commit", { project: "none" });
+      const lock = join(home, PROJECT, ".git", "refs", "heads", "release.lock");
+      writeFileSync(lock, "");
+
+      await runner.handlers["coding.start"](IN_PROJECT);
+      await until(() => ended.length === 1);
+
+      expect(ended[0]).toMatchObject({ state: "done" });
+      expect(existsSync(lock)).toBe(true);
+    });
+
     it("clears what a job cut short by Atlas quitting left in the project's refs and logs as Atlas starts again", async () => {
       const { home, scratch, runner, reopen } = testComputer("sleep", { project: "none" });
       await runner.handlers["coding.start"](IN_PROJECT);
