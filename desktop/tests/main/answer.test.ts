@@ -82,6 +82,13 @@ it("answers only Atlas's own page in a window's top frame: a frame inside it, or
   }
   expect(badges).toEqual([]);
 
+  // A tool calling a kept handler straight, as verify-atlas once did, gives no event at all.
+  await expect((async () => handled.get("test:guarded-read")?.())()).rejects.toThrow(
+    "only Atlas's own page",
+  );
+  heard.get("test:guarded-badge")?.(undefined, 9);
+  expect(badges).toEqual([]);
+
   expect(await handled.get("test:guarded-read")?.(fromAtlas())).toBe(true);
   expect(await handled.get("test:guarded-read")?.(fromAtlas({}, "capsule"))).toBe(true);
 });

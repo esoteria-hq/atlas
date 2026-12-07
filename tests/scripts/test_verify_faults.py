@@ -7,6 +7,7 @@ from pathlib import Path
 from tests.waits import HANG_GUARD
 
 MODULE = (Path(__file__).resolve().parents[2] / ".claude/skills/verify-atlas/faults.mjs").as_uri()
+SCENES = MODULE.replace("faults.mjs", "update-states.mjs")
 
 
 def _node(script: str) -> None:
@@ -152,5 +153,30 @@ await assert.rejects(
   }),
 );
 assert.match(said, /never a kept profile/);
+"""
+    )
+
+
+def test_update_off_gives_the_channel_back_and_shows_the_apps_own_state() -> None:
+    _node(
+        f"import {{ appUpdateScene, UPDATE_SCENES }} from {SCENES!r};"
+        + """
+import assert from 'node:assert/strict';
+const frame = { url: 'file:///atlas/index.html', parent: null };
+const pushed = [];
+const contents = { mainFrame: frame, send: (channel, s) => pushed.push([channel, s.phase]) };
+const require = () => ({
+  app: { getVersion: () => '0.1.11' },
+  BrowserWindow: { getAllWindows: () => [{ webContents: contents }] },
+});
+const own = async (event) => {
+  if (event.senderFrame !== frame) throw new Error('answers only Atlas own page');
+  return { phase: 'idle' };
+};
+const ipcMain = { _invokeHandlers: new Map([['atlas:update-state', own]]) };
+assert.equal(await appUpdateScene({ state: UPDATE_SCENES.ready }, ipcMain, require), 'ready');
+assert.equal(await appUpdateScene({ state: null }, ipcMain, require), 'idle');
+assert.equal(ipcMain._invokeHandlers.get('atlas:update-state'), own);
+assert.deepEqual(pushed, [['atlas:update-state', 'ready'], ['atlas:update-state', 'idle']]);
 """
     )
