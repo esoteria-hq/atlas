@@ -4,6 +4,7 @@ import json
 import sqlite3
 from collections.abc import Callable
 from contextlib import closing
+from copy import deepcopy
 from dataclasses import replace
 from datetime import datetime
 from typing import Literal
@@ -159,14 +160,18 @@ async def make_pending_contact(
             tasks.complete_step(database, task, "read-other", json.dumps(observed))
 
         proposal = {**entered, "action": _CREATE, "arguments": {"body": _CONTACT}}
+        original = deepcopy(proposal)
+        requests = len(hubspot.requests)
         made = json.loads(
             await apps_api_call(proposal, replace(context, tool_call_id="add-contact"))
         )
         assert "approval_id" in made, made
         card = approvals.find_card(database, made["approval_id"])
         assert card is not None
+        assert proposal == original
+        assert len(hubspot.requests) == requests
         assert not hubspot.writes
-        return card, proposal
+        return card, original
     finally:
         await providers.aclose()
         tasks.finish(database, task, "completed", now=now)

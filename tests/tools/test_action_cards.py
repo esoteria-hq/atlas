@@ -307,17 +307,7 @@ def test_an_app_action_named_by_its_api_path_titles_its_row_by_its_description()
     )
 
 
-@pytest.mark.parametrize(
-    ("names", "linked_to"),
-    [
-        ({"210001": "Paper Kite", "210002": "Paper Kite pilot"}, "Paper Kite and Paper Kite pilot"),
-        ({"210001": "Paper Kite"}, "Paper Kite and 1 unnamed record"),
-        ({}, "2 unnamed records"),
-    ],
-)
-def test_a_hubspot_contact_card_names_the_contact_and_links_without_changing_the_call(
-    names: dict[str, str], linked_to: str
-) -> None:
+def test_a_hubspot_contact_card_can_still_read_flat_stored_arguments() -> None:
     card = _card(
         "RunAppAction",
         {
@@ -355,7 +345,6 @@ def test_a_hubspot_contact_card_names_the_contact_and_links_without_changing_the
             }
         },
     )
-    card.payload["names"] = names
     original = deepcopy(card.payload)
 
     view = card_view(card)
@@ -370,7 +359,7 @@ def test_a_hubspot_contact_card_names_the_contact_and_links_without_changing_the
         ("Last name", "Quill", None),
         ("Email", "avery.quill@paper-kite.example", None),
         ("Job title", "Test systems lead", None),
-        ("Linked to", linked_to, None),
+        ("Linked to", "2 unnamed records", None),
     ]
     assert (view.status, view.yes_word, view.no_word) == ("pending", "Allow", "Deny")
     assert card.payload == original
