@@ -117,3 +117,26 @@ it("Settings lists secrets by name, adds one with a masked value and deletes it"
   await waitFor(() => expect(secrets.queryByText("APIFY_TOKEN")).toBeNull());
   expect(engine.secrets.saved.has("APIFY_TOKEN")).toBe(false);
 });
+
+it("Settings empties a secret's box on Save, so a refused one keeps nothing typed on the page", async () => {
+  const engine = new FakeEngine();
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, "Settings");
+  await user.click(
+    within(screen.getByRole("navigation", { name: "Settings" })).getByRole("button", {
+      name: "Vault",
+    }),
+  );
+  const secrets = within(await screen.findByRole("region", { name: "Secrets" }));
+  await user.click(secrets.getByRole("button", { name: /Add a secret/ }));
+  await user.type(secrets.getByLabelText("Name"), "PATH");
+  await user.type(secrets.getByLabelText("Value"), "sk-typed-then-refused");
+
+  await user.click(secrets.getByRole("button", { name: "Save" }));
+
+  expect(
+    await secrets.findByText("PATH is set by the cloud computer itself: choose another name."),
+  ).toBeVisible();
+  expect(secrets.getByLabelText("Value")).toHaveValue("");
+  expect(engine.secrets.saved.size).toBe(0);
+});
