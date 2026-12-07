@@ -68,7 +68,8 @@ def tidy_up_on_demand() -> None:
     running `TidyUp` itself, and no setting moves it: in this fixture the first pass comes before
     `stale-drafts` has seeded anything, so it finds nothing on Home, and the next would be an
     hour away. Atlas has no reason to run the tidy-up on demand, so the fixture holds every pass
-    until asked rather than the engine growing a setting only a fixture uses."""
+    until asked rather than the engine growing a setting only a fixture uses. Only the fixture
+    engine's own process (`app_factory`) calls it: a test building a Fixture keeps the engine's."""
     hourly = tidy_up.TidyUp.tick
 
     def tick(self: tidy_up.TidyUp, now: float) -> None:
