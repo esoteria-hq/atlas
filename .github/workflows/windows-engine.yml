@@ -3,12 +3,16 @@ name: windows-engine
 # new profile and answers /health, then the engine tests that hold on Windows pass, the Windows
 # installer's among them. The list grows as each part of Atlas comes to Windows. pytest runs
 # directly, since scripts/check is bash. The installer is also read by PowerShell's parser on Linux.
-# A PR runs them on an x64 PC. Run by hand or by the desktop release, they run on an ARM PC too
-# (about 27 minutes to the x64 PC's 9), where the engine is the same x64 program under Windows 11's
-# emulation, as install.ps1 installs it (docs/adr/2026-12-04-an-arm-pc-runs-atlas-native-and-its-engine-as-x64.md),
-# and each PC also installs Atlas for real.
+# A PR runs them on an x64 PC. Run by hand, they run on an ARM PC too (about 18 minutes to the x64
+# PC's 9), where the engine is the same x64 program under Windows 11's emulation, as install.ps1
+# installs it (docs/adr/2026-12-04-an-arm-pc-runs-atlas-native-and-its-engine-as-x64.md), and each
+# PC also installs Atlas for real. Each night it runs so on main, both PCs whole, since no PR or
+# merge candidate runs the ARM PC or main's combined commit. The desktop release runs it on both
+# PCs `install_only`: the engine starts and Atlas installs for real, without the tests main passed.
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "41 3 * * *"
   workflow_call:
     inputs:
       ref:
@@ -19,6 +23,11 @@ on:
         description: The commit already validated by the release workflow
         required: false
         type: string
+      install_only:
+        description: Skip the engine's tests, keeping the start and the real install
+        required: false
+        type: boolean
+        default: false
   pull_request:
     # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
@@ -117,6 +126,7 @@ jobs:
       # links, which the runner's account, an administrator, may. pytest's own temporary folder is
       # under AppData, where the engine reads nothing, so the tests make their homes elsewhere.
       - name: engine tests that hold on Windows
+        if: ${{ !inputs.install_only }}
         run: >
           uv run pytest -p no:cacheprovider -rs "--basetemp=$env:RUNNER_TEMP\pytest"
           tests/test_file_locks.py
@@ -172,9 +182,9 @@ jobs:
           --deselect "tests/api/test_engine_files.py::test_secrets_anywhere_in_an_open_folder_are_never_listed_searched_read_or_changed[mounted]"
           --deselect tests/api/test_engine_files.py::test_files_read_refuses_a_file_that_changed_while_it_was_read
       # Everything it downloads, Chrome for Testing among it: minutes and hundreds of megabytes, so
-      # only when run by hand or by the release, whether or not the tests passed.
+      # only when run by hand, each night or by the release, whether or not the tests passed.
       - name: install.ps1 installs Atlas for real, then removes it
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+        if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') }}
         run: |
           $env:ATLAS_HOME = Join-Path $env:RUNNER_TEMP "installed-home"
           $dir = "$env:LOCALAPPDATA\atlas"
