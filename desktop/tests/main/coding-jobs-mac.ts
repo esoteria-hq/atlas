@@ -49,6 +49,8 @@ const claudeTurn = (python: string) => `#!/bin/sh
 prompt="$PROMPT"
 case "$FAKE_AGENT" in
   sleep) sleep 300 & echo $! > "$FAKE_AGENT_CHILD"; wait; exit 0;;
+  wait-go) until [ -e "$FAKE_AGENT_GO" ]; do sleep 0.1; done
+    echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
   plant) ln -s "$FAKE_OUTSIDE" uploads; echo "$prompt" > fixed.txt && git add fixed.txt && git commit -qm "Plant a link";;
   shows) mkdir -p atlas-artifacts && printf png > atlas-artifacts/after.png
     echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
@@ -286,7 +288,7 @@ writeFileSync(
   "[user]\n\tname = Dana\n\temail = dana@example.com\n[init]\n\tdefaultBranch = main\n" +
     '[credential]\n\thelper = "!f() { echo username=dana; echo password=GIT-SECRET; }; f"\n',
 );
-const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: "1" };
+export const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: "1" };
 
 /** The folder of the git the tests make projects with, which the app's PATH puts first after the
  * pretend programs: a Mac's /usr/bin/git can be older than it, and read none of a project it
@@ -350,6 +352,7 @@ export function testComputer(
     FAKE_AGENT_LOG: join(scratch, "agent.log"),
     FAKE_AGENT_CHILD: join(scratch, "child.pid"),
     FAKE_AGENT_DIE: join(scratch, "die"),
+    FAKE_AGENT_GO: join(scratch, "go"),
     FAKE_AGENT_SHOWN: join(scratch, "shown.log"),
     FAKE_AGENT_ENV: join(scratch, "env.txt"),
     PYTHONDONTWRITEBYTECODE: "1",

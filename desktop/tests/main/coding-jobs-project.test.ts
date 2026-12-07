@@ -15,6 +15,7 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
+import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -23,6 +24,7 @@ import {
   BRANCH,
   COMPUTER,
   git,
+  gitEnv,
   IN_PROJECT,
   JOB,
   testComputer,
@@ -316,6 +318,45 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       git(project, "branch", "--quiet", "-f", "release", "main");
       git(project, "pack-refs", "--all");
     });
+
+    it(
+      "never removes a ref lock the user's own git holds as the turn ends, and removes the one the job left once nothing works in the project",
+      { timeout: 60_000 },
+      async () => {
+        const { home, scratch, runner, ended } = testComputer("wait-go", { project: "none" });
+        const project = join(home, PROJECT);
+        await runner.handlers["coding.start"](IN_PROJECT);
+        await until(() => existsSync(join(scratch, "agent.log")));
+        const held = join(scratch, "held");
+        // git holds the branch's lock while this hook runs; the job's own commits run it too.
+        writeFileSync(
+          join(project, ".git", "hooks", "reference-transaction"),
+          `#!/bin/sh\n[ "$1" = prepared ] && [ "$(pwd -P)" = '${project}' ] && touch '${held}' && sleep 8\nexit 0\n`,
+          { mode: 0o755 },
+        );
+        const commit = spawn(
+          "git",
+          ["commit", "--quiet", "--allow-empty", "-m", "The user's own"],
+          {
+            cwd: project,
+            env: gitEnv,
+            stdio: "ignore",
+          },
+        );
+        const committed = new Promise<number | null>((done) => commit.on("exit", done));
+        await until(() => existsSync(held));
+        const left = join(project, ".git", "refs", "heads", "release.lock");
+        writeFileSync(left, "");
+
+        writeFileSync(join(scratch, "go"), "");
+        await until(() => ended.length === 1, 30_000);
+
+        expect(ended[0]).toMatchObject({ state: "done" });
+        expect(await committed, "the user's commit").toBe(0);
+        expect(git(project, "log", "-1", "--format=%s", "main")).toBe("The user's own");
+        await until(() => !existsSync(left), 30_000);
+      },
+    );
 
     it("keeps a ref lock that was in the project before its job's turn, the user's git's own", async () => {
       const { home, runner, ended } = testComputer("commit", { project: "none" });
