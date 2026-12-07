@@ -33,6 +33,16 @@ def of_session(database: sqlite3.Connection, session_id: str) -> HandOver | None
     return _hand_over(row) if row else None
 
 
+def holding(database: sqlite3.Connection) -> list[tuple[str, HandOver]]:
+    """Each chat whose cloud computer the user holds now, with its hand-over."""
+    return [
+        (session_id, _hand_over((holding, task_id, asks)))
+        for session_id, holding, task_id, asks in database.execute(
+            "SELECT session_id,holding,task_id,asks FROM screen_hand_overs WHERE holding=1"
+        )
+    ]
+
+
 def taken(database: sqlite3.Connection, session_id: str, task_id: str | None) -> None:
     """The user took `session_id`'s cloud computer for `task_id`: its hand-over opens, or the open
     one keeps its asks. A chat not stored yet keeps no hand-over."""
@@ -73,6 +83,17 @@ def asked(database: sqlite3.Connection, task_id: str, names: Sequence[str]) -> s
     tool has had; None for none."""
     row = database.execute(
         "SELECT arguments FROM task_steps WHERE task_id=? AND status='completed' "
+        f"AND name IN ({','.join('?' * len(names))}) ORDER BY rowid DESC LIMIT 1",
+        (task_id, *names),
+    ).fetchone()
+    return row[0] if row else None
+
+
+def asked_in(database: sqlite3.Connection, task_id: str, names: Sequence[str]) -> str | None:
+    """The call id of `task_id`'s latest completed Take over call, by any of the `names` the tool
+    has had; None for none."""
+    row = database.execute(
+        "SELECT call_id FROM task_steps WHERE task_id=? AND status='completed' "
         f"AND name IN ({','.join('?' * len(names))}) ORDER BY rowid DESC LIMIT 1",
         (task_id, *names),
     ).fetchone()

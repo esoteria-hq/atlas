@@ -28,6 +28,7 @@ from atlas.api import (
     rolodex_overviews,
     routine_descriptions,
     routine_rewrites,
+    screen_control,
     source_observers,
     task_recovery,
     upkeep_jobs,
@@ -312,7 +313,22 @@ def _loops(engine: Engine) -> list[Concern]:
     return [
         Concern("financial_research", cadence=Loop(lambda: _financial_research(engine))),
         *(
-            [Concern("computer_stages", cadence=Loop(computer.follow_broker, passes=False))]
+            [
+                Concern("computer_stages", cadence=Loop(computer.follow_broker, passes=False)),
+                Concern(
+                    "closed_windows",
+                    cadence=Every(
+                        lambda: screen_control.CLOSED_WINDOWS_EVERY,
+                        lambda: screen_control.hand_back_closed_windows(
+                            screen_control.HandBackUsing(database, engine.desk, agent),
+                            computer,
+                            clock,
+                        ),
+                        failed="handing back the windows the user closed failed; the next look "
+                        "tries again",
+                    ),
+                ),
+            ]
             if computer is not None
             else []
         ),

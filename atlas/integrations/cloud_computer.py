@@ -172,6 +172,7 @@ class CloudComputer:
         self._wait = wait
         self._open_screen = open_screen or WebSocketScreen.opener(address, key)
         self._holding: dict[str, Asker] = {}
+        self._handing_back: set[str | None] = set()
         self._acted: dict[str, float] = {}
         self._claims: dict[str, int] = {}
         self._storage_policy: tuple[int, int] | None = None
@@ -603,13 +604,27 @@ class CloudComputer:
     ) -> None:
         """The user gives them back to Atlas; `session_id` hears it. `declined`: they skipped the
         step, and the cloud computer checks no page."""
-        await self._control("/screen/hand-back", task_id, session_id, declined=declined)
+        self._handing_back.add(session_id)
+        try:
+            await self._control("/screen/hand-back", task_id, session_id, declined=declined)
+        finally:
+            self._handing_back.discard(session_id)
 
     async def held_by_the_user(self, task_id: str | None) -> bool:
         """Whether the user still holds `task_id`'s browser, as the service says now; so when it
         doesn't answer."""
         held = await screens.screen_holder(self._http, task_id)
         return held is None or held.held_by == "user"
+
+    async def given_back_by_itself(self, session_id: str, task_id: str | None) -> bool:
+        """Whether Atlas holds `task_id`'s browser again with no Hand back of `session_id`'s under
+        way, as the service says now: on Atlas's Chrome, the user closed its window. Then
+        `session_id`, and every other session on the task, hears Atlas holds it."""
+        held = await screens.screen_holder(self._http, task_id)
+        if held is None or held.held_by != "atlas" or session_id in self._handing_back:
+            return False
+        self.updates.control_moved(session_id, task_id, held)
+        return True
 
     async def _control(
         self, path: str, task_id: str | None, session_id: str | None, *, declined: bool = False

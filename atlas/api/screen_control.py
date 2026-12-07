@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from atlas.api import chat_wakes
@@ -45,9 +46,13 @@ from atlas.store import (
     tasks,
 )
 from atlas.store.db import transaction
+from atlas.tool_names import old_names
+from atlas.tools.registry import BROWSER_ASK_USER
 
 if TYPE_CHECKING:
+    from atlas.api.approval_cards import ApprovalDesk
     from atlas.api.ws import RpcConnection
+    from atlas.harness.agent import Agent, Clock
 
 
 def selected_task(
@@ -167,8 +172,36 @@ async def hand_back(connection: RpcConnection, params: ScreenHandBackParams) -> 
             raise RpcError(RpcErrorCode.UNAVAILABLE, error.for_the_user) from error
         except CloudComputerError as error:
             raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
-    database = connection.database
-    now = connection.accounts.clock().timestamp()
+    return _handed_back(
+        HandBackUsing(connection.database, connection.accounts.desk, connection.agent),
+        params,
+        task,
+        heard_in,
+        took_it=took_it,
+        now=connection.now(),
+    )
+
+
+@dataclass(frozen=True)
+class HandBackUsing:
+    """What ending a hand-over uses: the profile, its cards, and the agent a chat carries on in."""
+
+    database: sqlite3.Connection
+    desk: ApprovalDesk
+    agent: Agent
+
+
+def _handed_back(
+    using: HandBackUsing,
+    params: ScreenHandBackParams,
+    task: tasks.Task | None,
+    heard_in: str | None,
+    *,
+    took_it: bool,
+    now: float,
+) -> ScreenControlResult:
+    """The chat's hand-over ends as `params` says, the cloud computer given back already."""
+    database = using.database
     held: tuple[str, ...] = ()
     with transaction(database):
         if heard_in is not None and (ended := screen_hand_overs.handed_back(database, heard_in)):
@@ -188,26 +221,24 @@ async def hand_back(connection: RpcConnection, params: ScreenHandBackParams) -> 
                 params.ending,
                 now=now,
             )
-        connection.accounts.desk.restate(held)
+        using.desk.restate(held)
     to_check = chat_wakes.sent_yourself(database, held)
     result = ScreenControlResult(holder="atlas", task_id=task.id if task else None)
     if not params.continue_session or params.session_id is None:
         return result
     result.continuation = "not_waiting"
     with transaction(database):
-        current = tasks.find(connection.database, task.id) if task else None
+        current = tasks.find(database, task.id) if task else None
         if (
             current
             and current.status == "waiting"
             and current.wait_reason == "sign-in"
             and not current.stop_requested
         ):
-            admitted = tasks.continue_task(connection.database, current.id, now=now)
+            admitted = tasks.continue_task(database, current.id, now=now)
             result.continuation = "queued" if admitted else "refused"
         elif current and current.status == "waiting" and current.wait_reason == "blocked":
-            admitted = stuck_fixes.handed_back(
-                connection.database, params.session_id, now, task_id=current.id
-            )
+            admitted = stuck_fixes.handed_back(database, params.session_id, now, task_id=current.id)
             result.continuation = "queued" if admitted else "refused"
         if result.continuation == "queued" and current is not None:
             checks = f" {card_wakes.sent_yourself_too(to_check)}" if to_check else ""
@@ -217,17 +248,62 @@ async def hand_back(connection: RpcConnection, params: ScreenHandBackParams) -> 
                 else HANDED_BACK[params.ending]
             )
             task_directions.add_authority(
-                connection.database,
-                tasks.root(connection.database, current).id,
+                database,
+                tasks.root(database, current).id,
                 f"Hand back returned control for task {current.id}. {told}" + checks,
                 now=now,
             )
     if result.continuation == "not_waiting" and to_check:
         chat_wakes.after_sending_it_yourself(
-            connection.agent, database, to_check, params.ending, now=now
+            using.agent, database, to_check, params.ending, now=now
         )
         result.continuation = "queued"
     return result
+
+
+# How often the engine asks Atlas's Chrome whether the user closed a window they hold, in seconds.
+CLOSED_WINDOWS_EVERY = 1.0
+
+
+async def hand_back_closed_windows(
+    using: HandBackUsing, computer: CloudComputer, clock: Clock
+) -> None:
+    """On Atlas's Chrome, each hand-over whose window the user closed (the service holding the
+    browser again by itself) ends as a closed Screen does, carrying its chat on, whichever chat the
+    app shows or none."""
+    database = using.database
+    holding = screen_hand_overs.holding(database)
+    if not holding or where_atlas_browses() != "atlas_chrome":
+        return
+    for session_id, handed in holding:
+        task = tasks.find(database, handed.task_id) if handed.task_id else None
+        if not await computer.given_back_by_itself(
+            session_id, tasks.browser_owner(database, task).id if task else None
+        ):
+            continue
+        now_held = screen_hand_overs.of_session(database, session_id)
+        if now_held is None or not now_held.holding:
+            continue
+        ask = _open_ask(database, task)
+        _handed_back(
+            using,
+            ScreenHandBackParams(
+                session_id=session_id, continue_session=True, ending="closed", ask=ask
+            ),
+            task,
+            session_id,
+            took_it=True,
+            now=clock().timestamp(),
+        )
+
+
+def _open_ask(database: sqlite3.Connection, task: tasks.Task | None) -> str | None:
+    """The Take over call the task waits on the user for, if it does."""
+    if task is None or task.status != "waiting" or task.wait_reason != "sign-in":
+        return None
+    return screen_hand_overs.asked_in(
+        database, task.id, (BROWSER_ASK_USER, *old_names(BROWSER_ASK_USER))
+    )
 
 
 def _user_holds(
