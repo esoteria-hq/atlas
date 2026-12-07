@@ -4,6 +4,7 @@ page, and its row agrees with what the code checks."""
 import pytest
 
 from atlas.connector_action_words import Row
+from atlas.tools.declarations import Effects
 from atlas.tools.registry import (
     Account,
     Drafts,
@@ -12,7 +13,7 @@ from atlas.tools.registry import (
     row_of,
     tools_where,
 )
-from atlas.tools.tool_effects import Effects, changes_something
+from atlas.tools.tool_effects import changes_something
 
 
 def _nothing(_args: dict[str, object], _context: object) -> str:

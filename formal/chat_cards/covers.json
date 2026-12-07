@@ -53,7 +53,7 @@
       "settle_interrupted": "d40b29f3d15dea3f",
       "interrupted": "0eabb4f647a4ed44"
     },
-    "atlas/approvals/carrying.py": {
+    "atlas/approvals/card_endings.py": {
       "finish": "7fc05f505ecdc182"
     },
     "atlas/approvals/checked_sends.py": {

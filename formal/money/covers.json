@@ -45,7 +45,7 @@
       "settle_waiting": "0dcfd75f3999b79d",
       "settle_left_paying": "404e46d63d13358e"
     },
-    "atlas/approvals/carrying.py": {
+    "atlas/approvals/card_endings.py": {
       "finish": "7fc05f505ecdc182"
     },
     "atlas/approvals/ramp_purchases.py": {

@@ -2,6 +2,7 @@
 import type { DocKind } from "../../api/documents";
 import type { MonthBy, TrailPage, TrailRecord } from "../../api/trail";
 import type { IconName } from "../../components/icon";
+import { dateIn, daysFrom } from "../../lib/time";
 import { KIND } from "../documents";
 
 export type TrailTab = "all" | "grow" | "save" | "answer";
@@ -239,21 +240,19 @@ export function iconOf(record: TrailRecord): IconName {
   return "doc";
 }
 
-export function dayOf(at: string | null, now: Date): string {
+export function dayOf(at: string | null, now: Date, zone: string | undefined): string {
   if (!at) return "Earlier";
-  const date = new Date(at);
-  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const days = Math.round((day(now) - day(date)) / 86_400_000);
+  const then = Date.parse(at);
+  const days = -daysFrom(then, now.getTime(), zone);
   if (days === 0) return "Today";
   if (days === 1) return "Yesterday";
-  return date
-    .toLocaleDateString("en-US", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-      ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
-    })
-    .replace(",", "");
+  const year = (when: number | Date) => dateIn(when, zone, { year: "numeric" });
+  return dateIn(then, zone, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    ...(year(then) === year(now) ? {} : { year: "numeric" }),
+  }).replace(",", "");
 }
 
 interface Chore {

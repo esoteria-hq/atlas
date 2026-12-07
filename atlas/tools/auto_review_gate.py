@@ -45,8 +45,6 @@ from atlas.tools.action_decision.run_rules import brings_no_card, left_to_check
 from atlas.tools.action_decision.sends import direct_sends, reaches_people, skips_review
 from atlas.tools.auto_review_calls import (
     APP_TOOL,
-    ReviewAnswer,
-    ReviewedCall,
     only_looks,
     reviewed,
     site_of,
@@ -68,7 +66,7 @@ from atlas.tools.registry import (
     tool_error,
 )
 from atlas.tools.step_words import asked
-from atlas.tools.tool_context import no_reviewer
+from atlas.tools.tool_context import ReviewAnswer, ReviewedCall, no_reviewer
 from atlas.tools.tool_effects import private_work
 
 # The calls that open or read a page by the address they name, whose Allow once covers that

@@ -74,7 +74,7 @@ async def checkout(args: JsonObject, context: ToolContext) -> str:
     if context.task is None:
         return tool_error("Private checkout must belong to a durable task.")
     try:
-        line = github.connection(using(context), text(args, "connection_id") or "")
+        line = github_work.connection(using(context), text(args, "connection_id") or "")
         identity = hashlib.sha256(
             (context.task.id + "\0" + context.tool_call_id).encode()
         ).hexdigest()[:32]
@@ -152,7 +152,7 @@ def _checkout(args: JsonObject, context: ToolContext) -> tuple[dict[str, object]
     receipt = _record(context, text(args, "checkout_id") or "")
     if context.action_connection_id not in (None, str(receipt["connection_id"])):
         raise ValueError("The checkout's selected account changed. Prepare the action again.")
-    return receipt, github.connection(using(context), str(receipt["connection_id"]))
+    return receipt, github_work.connection(using(context), str(receipt["connection_id"]))
 
 
 def _scoped(line: Reach, receipt: dict[str, object]) -> Reach:
