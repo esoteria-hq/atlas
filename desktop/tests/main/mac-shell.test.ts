@@ -1,8 +1,9 @@
 // Commands that may change this computer, run as the user.
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { DeviceRefused } from "../../src/main/device/asks";
 import { macShell, type MacShell, shellOf, stopTree } from "../../src/main/mac-commands/shell";
 
@@ -32,13 +33,14 @@ const say = WINDOWS
     };
 /** PowerShell takes a moment to start where sh doesn't. */
 const STARTS_SECONDS = WINDOWS ? 5 : 1;
+const env = WINDOWS
+  ? { ...process.env, ATLAS_TEST_USER: "rowan" }
+  : { PATH: "/usr/bin:/bin", ATLAS_TEST_USER: "rowan" };
 
 function shell(): MacShell {
   const made = macShell({
     home,
-    env: WINDOWS
-      ? { ...process.env, ATLAS_TEST_USER: "rowan" }
-      : { PATH: "/usr/bin:/bin", ATLAS_TEST_USER: "rowan" },
+    env,
     shell: WINDOWS
       ? shellOf("win32")
       : (command) => ({ program: "/bin/sh", args: ["-c", command] }),
@@ -51,9 +53,34 @@ function shell(): MacShell {
 /** What a command printed, its lines ended as on a Mac. */
 const printed = (output: string) => output.replaceAll("\r\n", "\n");
 
+// The first PowerShell a busy Windows runner starts takes 3 to over 15 s to print anything, the
+// next ones under 2 s. The tests time a command, not that first start, so it happens here.
+beforeAll(() => {
+  if (!WINDOWS) return;
+  const { program, args } = shellOf("win32")(
+    `${say.folder}; ${say.user}; ${say.madeAndRead}; ${say.text("ready")}; ${say.wait(0)}`,
+  );
+  spawnSync(program, args, {
+    cwd: mkdtempSync(join(tmpdir(), "atlas-shell-first-")),
+    env,
+    timeout: 80_000,
+    windowsHide: true,
+  });
+}, 90_000);
+
 afterEach(() => {
   for (const each of shells.splice(0)) each.stopAll();
 });
+
+/** The process id a command wrote to `file`, once it has. */
+function pidIn(file: string): number | undefined {
+  try {
+    const pid = Number(readFileSync(file, "utf8"));
+    return pid > 0 ? pid : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 async function aliveAfterAMoment(pid: number): Promise<boolean> {
   for (let tries = 0; tries < 20; tries += 1) {
@@ -167,14 +194,13 @@ describe("commands that change the computer", { timeout: 20_000 }, () => {
       cwd: null,
     });
     await handlers["commands.shell"]({
-      command: `${say.pidTo(join(folder, "back"))}; ${say.wait(30)}`,
-      seconds: 5,
+      command: `${say.pidTo(join(folder, "back"))}; ${say.text("started")}; ${say.wait(30)}`,
+      seconds: 10,
       background: true,
       cwd: null,
     });
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const fore = Number(readFileSync(join(folder, "fore"), "utf8"));
-    const back = Number(readFileSync(join(folder, "back"), "utf8"));
+    const fore = await vi.waitUntil(() => pidIn(join(folder, "fore")), { timeout: 10_000 });
+    const back = await vi.waitUntil(() => pidIn(join(folder, "back")), { timeout: 10_000 });
 
     stopAll();
 
