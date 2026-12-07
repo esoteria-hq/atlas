@@ -137,7 +137,7 @@ describe("a coding job's box profile", () => {
     }
   });
 
-  it("makes no lock of the user's staged work or settings, nor of another worktree's staged work", () => {
+  it("makes no lock of the user's staged work or settings, nor of another worktree's staged work, and never makes the project shallow", () => {
     const common = `${home}/code/billing/.git`;
     const admin = `${common}/worktrees/repo`;
     const lines = jobBoxProfile({
@@ -159,13 +159,13 @@ describe("a coding job's box profile", () => {
       );
     const writable = lastWrite("allow", `(subpath "${common}")`);
 
-    for (const name of ["index.lock", "config.lock"]) {
+    for (const name of ["index.lock", "config.lock", "shallow", "shallow.lock"]) {
       expect(lastWrite("deny", `(literal "${common}/${name}")`), name).toBeGreaterThan(writable);
     }
     const others = lastWrite("deny", "/(HEAD|index|index\\.lock|");
     expect(others).toBeGreaterThan(writable);
     expect(lines[others]).toContain(`(require-not (subpath "${admin}"))`);
-    for (const name of ["HEAD.lock", "packed-refs.lock", "shallow.lock"]) {
+    for (const name of ["HEAD.lock", "packed-refs.lock"]) {
       expect(lastWrite("deny", `(literal "${common}/${name}")`), name).toBe(-1);
     }
   });

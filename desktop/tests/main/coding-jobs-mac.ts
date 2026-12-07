@@ -97,7 +97,11 @@ case "$FAKE_AGENT" in
   locks) echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop"
     common=$(git rev-parse --path-format=absolute --git-common-dir); own=$(git rev-parse --absolute-git-dir)
     : > "$common/packed-refs.lock"; : > "$common/refs/heads/main.lock"; : > "$common/refs/heads/release.lock"
-    : > "$common/HEAD.lock"; : > "$own/ORIG_HEAD.lock";;
+    : > "$common/HEAD.lock"; : > "$own/ORIG_HEAD.lock"
+    : > "$common/logs/HEAD.lock"; : > "$common/logs/refs/heads/main.lock"; : > "$own/logs/HEAD.lock"
+    : > "$common/logs/refs/stash.lock"; : > "$common/shallow.lock"; : > "$common/objects/maintenance.lock"
+    mkdir -p "$common/objects/info/commit-graphs" && : > "$common/objects/info/commit-graph.lock"
+    : > "$common/objects/info/commit-graphs/commit-graph-chain.lock";;
   stuck-lock) echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop"
     team="$(git rev-parse --path-format=absolute --git-common-dir)/refs/heads/team"
     mkdir -p "$team" && : > "$team/x.lock" && chmod 555 "$team";;

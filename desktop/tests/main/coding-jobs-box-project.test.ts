@@ -324,6 +324,8 @@ describe.runIf(process.platform === "darwin")(
       const blocking = [
         join(common, "index.lock"),
         join(common, "config.lock"),
+        join(common, "shallow.lock"),
+        join(common, "shallow"),
         join(theirAdmin, "index.lock"),
       ];
       const tries = blocking.map((path) => [path, boxed(`: > '${path}'`).status] as const);

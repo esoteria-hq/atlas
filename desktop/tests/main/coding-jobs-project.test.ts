@@ -298,7 +298,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       expect(readFileSync(usersOwn, "utf8")).toBe("# the user's own\n");
     });
 
-    it("leaves none of the ref locks its job left in the project, so the user's git still packs refs and moves their branches", async () => {
+    it("leaves none of the git locks its job left in the project, so the user's git still packs refs, moves their branches, stashes and writes its commit-graph", async () => {
       const { home, runner, ended } = testComputer("locks", { project: "none" });
       const project = join(home, PROJECT);
 
@@ -308,16 +308,32 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       const admin = git(join(home, "Atlas", "coding-jobs", JOB, "repo"), "rev-parse", "--git-dir");
       expect(ended[0]).toMatchObject({ state: "done" });
       for (const lock of [
-        ...["packed-refs.lock", "refs/heads/main.lock", "refs/heads/release.lock", "HEAD.lock"].map(
-          (name) => join(project, ".git", name),
-        ),
+        ...[
+          "packed-refs.lock",
+          "refs/heads/main.lock",
+          "refs/heads/release.lock",
+          "HEAD.lock",
+          "logs/HEAD.lock",
+          "logs/refs/heads/main.lock",
+          "logs/refs/stash.lock",
+          "shallow.lock",
+          "objects/maintenance.lock",
+          "objects/info/commit-graph.lock",
+          "objects/info/commit-graphs/commit-graph-chain.lock",
+        ].map((name) => join(project, ".git", name)),
         join(admin, "ORIG_HEAD.lock"),
+        join(admin, "logs", "HEAD.lock"),
       ]) {
         expect(existsSync(lock), lock).toBe(false);
       }
       git(project, "commit", "--quiet", "--allow-empty", "-m", "The user's own");
       git(project, "branch", "--quiet", "-f", "release", "main");
       git(project, "pack-refs", "--all");
+      git(project, "stash", "push", "--quiet", "--include-untracked");
+      git(project, "stash", "drop", "--quiet");
+      git(project, "reflog", "expire", "--expire=now", "--all");
+      git(project, "commit-graph", "write", "--reachable");
+      git(project, "maintenance", "run", "--task=commit-graph");
     });
 
     it(
