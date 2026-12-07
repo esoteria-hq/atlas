@@ -15,6 +15,7 @@ from atlas.store.card_headings import (
     source_of,
     unwritten_dollars,
 )
+from atlas.tools.registry import JsonObject
 
 CHAT = "Priya: the pilot is $30,000 for the year. Globex renewal is 12.5k. Seats: 25."
 WOKEN = (
@@ -590,6 +591,58 @@ def test_an_amount_in_a_connectors_own_json_shape_vouches(result: str, figure: s
 )
 def test_a_count_or_cents_in_a_connectors_json_is_not_dollars(result: str, invented: str) -> None:
     assert unwritten_dollars(f"Globex is worth {invented}", result) == [invented]
+
+
+STRIPE = {"id": "in_1Qx", "object": "invoice", "currency": "usd", "livemode": True}
+
+
+@pytest.mark.parametrize(
+    ("result", "figure", "invented"),
+    [
+        ({"object": "opportunity", "amount": 4800000, "currency": "USD"}, "$4.8M", "$48,000"),
+        ({**STRIPE, "total": 1250000, "discounts": [], "lines": {"data": []}}, "$12,500", "$1.25M"),
+        (
+            {"object": "balance", "livemode": False, "available": [{"amount": 4800000}]},
+            "$48,000",
+            "$4.8M",
+        ),
+        (
+            {
+                **STRIPE,
+                "object": "event",
+                "data": {"previous_attributes": {"plan": {"amount": 990000}}},
+            },
+            "$9,900",
+            "$990k",
+        ),
+        (
+            {**STRIPE, "object": "price", "unit_amount_decimal": "4800000"},
+            "$48,000",
+            "$4.8M",
+        ),
+        (
+            {"invoice": {"object": "invoice", "total": 480000, "currency_code": "USD"}},
+            "$4,800",
+            "$480k",
+        ),
+        ({"payment": {"amount_money": {"amount": 480000, "currency": "USD"}}}, "$4,800", "$480k"),
+    ],
+)
+def test_an_amount_in_cents_reads_as_dollars_only_where_its_api_writes_cents(
+    result: JsonObject, figure: str, invented: str
+) -> None:
+    source = json.dumps(result, indent=1)
+
+    assert unwritten_dollars(f"Globex is worth {figure}", source) == []
+    assert unwritten_dollars(f"Globex is worth {invented}", source) == [invented]
+
+
+def test_cents_in_another_currency_never_vouch_for_dollars() -> None:
+    balance = {"object": "balance", "livemode": False, "available": [{"amount": 4800000}]}
+    available = {"amount": 4800000, "currency": "eur"}
+    source = json.dumps({**balance, "available": [available]})
+
+    assert unwritten_dollars("$48,000 is available", source) == ["$48,000"]
 
 
 def _deep(depth: int, read: Callable[[], list[str]]) -> list[str]:

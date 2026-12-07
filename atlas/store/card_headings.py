@@ -6,7 +6,7 @@ import functools
 import json
 import logging
 import re
-from typing import Any, cast
+from typing import Any, NamedTuple, cast
 
 logger = logging.getLogger(__name__)
 
@@ -108,6 +108,41 @@ _CUT_JSON = re.compile(r"\{[^\S\n]*\"|\[[^\S\n]*[\[{\"]")
 _ESCAPE = re.compile(r"\\(?:u([0-9a-fA-F]{4})|(.))", re.DOTALL)
 _ESCAPED = {"n": "\n", "r": "\r", "t": "\t", "b": " ", "f": " "}
 _MOST_CENTS = 10**15
+_DECIMAL = re.compile(r"-?\d{1,15}(?:\.\d+)?")
+_CURRENCY = ("currency", "currency_code", "currencyCode", "CurrencyIsoCode")
+_CENTS_OBJECTS = frozenset(
+    {
+        "application_fee",
+        "balance",
+        "balance_transaction",
+        "charge",
+        "checkout.session",
+        "coupon",
+        "credit_note",
+        "credit_note_line_item",
+        "customer",
+        "customer_balance_transaction",
+        "dispute",
+        "event",
+        "invoice",
+        "invoiceitem",
+        "line_item",
+        "payment_intent",
+        "payment_link",
+        "payout",
+        "plan",
+        "price",
+        "promotion_code",
+        "quote",
+        "refund",
+        "subscription",
+        "subscription_item",
+        "subscription_schedule",
+        "topup",
+        "transfer",
+        "transfer_reversal",
+    }
+)
 _CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 _PAIR = {"name", "label", "value", "id", "type"}
 _GLUED_MONEY = re.compile(
@@ -303,20 +338,30 @@ def _unescaped(escape: re.Match[str]) -> str:
     return chr(int(code, 16)) if code else _ESCAPED.get(char, char)
 
 
+class _Money(NamedTuple):
+    """How a JSON object writes its money: in cents (Stripe, Chargebee, Square), and in which
+    currency. Nested values inherit both, as Stripe's balance, events and line items do."""
+
+    cents: bool = False
+    currency: str = ""
+
+
 def _laid_out(value: object) -> list[str]:
     lines: list[str] = []
-    waiting: list[tuple[object, str, bool]] = [(value, "", False)]
+    waiting: list[tuple[object, str, bool, _Money]] = [(value, "", False, _Money())]
     while waiting:
-        item, key, in_rows = waiting.pop()
+        item, key, in_rows, money = waiting.pop()
         if isinstance(item, dict):
-            fields = _fields(cast(dict[str, Any], item), key)
-            waiting += [(field, name, False) for name, field in reversed(fields)]
+            named = cast(dict[str, Any], item)
+            money = _money_of(named, key, money)
+            fields = _fields(named, key, money)
+            waiting += [(field, name, False, money) for name, field in reversed(fields)]
         elif isinstance(item, list):
             items = cast(list[Any], item)
             if in_rows and all(isinstance(cell, str | int | float) for cell in items):
                 lines.append("\t".join(str(cell) for cell in items if not isinstance(cell, bool)))
             else:
-                waiting += [(cell, key, True) for cell in reversed(items)]
+                waiting += [(cell, key, True, money) for cell in reversed(items)]
         elif isinstance(item, str):
             words = _json_laid_out(item)
             lines.append(f"{key}:\n{words}" if key and "\n" in words else _named(key, words))
@@ -325,21 +370,58 @@ def _laid_out(value: object) -> list[str]:
     return lines
 
 
-def _fields(named: dict[str, Any], key: str) -> list[tuple[str, object]]:
+def _money_of(named: dict[str, Any], key: str, around: _Money) -> _Money:
+    kind = named.get("object")
+    currency = next(
+        (code for name in _CURRENCY if isinstance(code := named.get(name), str)), around.currency
+    )
+    cents = (
+        around.cents
+        or (
+            isinstance(kind, str)
+            and (
+                kind in _CENTS_OBJECTS
+                or isinstance(named.get("livemode"), bool)
+                or "currency_code" in named
+            )
+        )
+        or (key.endswith("money") and "amount" in named and named.keys() <= {"amount", "currency"})
+    )
+    return _Money(cents, currency.strip().upper())
+
+
+def _fields(named: dict[str, Any], key: str, money: _Money) -> list[tuple[str, object]]:
     kind, name = named.get("type"), named.get("name", named.get("label"))
     if key and isinstance(kind, str) and kind != "type" and kind in named:
         return [(key, named[kind])]
     if isinstance(name, str) and "value" in named and named.keys() <= _PAIR:
         return [(f"value ({name})", named["value"])]
-    listed = any(isinstance(field, list) for field in named.values())
-    in_cents = isinstance(named.get("object"), str) and isinstance(named.get("currency"), str)
+    listed = not money.cents and any(isinstance(field, list) for field in named.values())
     fields: list[tuple[str, object]] = []
     for name, field in named.items():
         words = "total count" if listed and name == "total" else _key_words(name)
-        if in_cents and type(field) is int and abs(field) < _MOST_CENTS and _names_money(words):
-            field = field / 100
+        if (money.cents or money.currency not in ("", "USD")) and _names_money(words):
+            field = _as_written(field, name, money)
         fields.append((words, field))
     return fields
+
+
+def _as_written(field: object, name: str, money: _Money) -> object:
+    if isinstance(field, bool) or not isinstance(field, int | float | str):
+        return field
+    if isinstance(field, str):
+        if not (money.cents and name.endswith("_decimal") and _DECIMAL.fullmatch(field)):
+            return field
+        amount: float = float(field) / 100
+    elif money.cents and type(field) is int:
+        if abs(field) >= _MOST_CENTS:
+            return field
+        amount = field / 100
+    else:
+        amount = field
+    if money.currency == "USD" and money.cents:
+        return f"${amount:,.2f}"
+    return f"{money.currency} {amount}" if money.currency not in ("", "USD") else amount
 
 
 def _key_words(name: str) -> str:
