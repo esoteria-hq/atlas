@@ -688,7 +688,6 @@ async def _evaluate(socket: websockets.ClientConnection, expression: str) -> obj
 
 
 def _the_page(data_dir: Path, task_id: str, *, visible: bool) -> dict[str, str]:
-    """The task's first page target, or with `visible` the one in front."""
     targets = page_targets(data_dir, task_id)
     if not visible:
         return targets[0]
@@ -714,8 +713,6 @@ def in_the_page(data_dir: Path, task_id: str, expression: str, *, visible: bool 
 def users_own_navigation(
     data_dir: Path, task_id: str, url: str, *, visible: bool = False, until: str = "true"
 ) -> None:
-    """The user opens `url` in the task's page (the one in front, with `visible`), and it loads
-    and says `until`."""
     page = _the_page(data_dir, task_id, visible=visible)
     loaded = f"document.readyState === 'complete' && location.href === {json.dumps(url)}"
 

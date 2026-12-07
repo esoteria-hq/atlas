@@ -51,8 +51,6 @@ _LOG = logging.getLogger(__name__)
 TICK = 0.25
 JPEG_QUALITY = 75
 NARROWEST_HELD = 768
-"""The narrowest the page is laid out while the user holds it in the pane, in CSS pixels; a
-narrower pane shows it scaled down rather than in a phone's layout."""
 SHARPEST = 2.0
 CLOSES_UNREADABLE = 4400
 _SHAPES_KEPT = 64
@@ -70,8 +68,6 @@ type Input = Pointer | Key | Text | Copy
 
 @dataclass(frozen=True, slots=True)
 class Fit:
-    """The page's layout while the user holds it in the pane: CSS size and pixel ratio."""
-
     width: int
     height: int
     scale: float
@@ -79,8 +75,6 @@ class Fit:
 
 @dataclass(frozen=True, slots=True)
 class Sight:
-    """What a task's viewers should see now: `tab` None shows nothing new."""
-
     tab: str | None
     fit: Fit | None
     focused: bool
@@ -88,8 +82,6 @@ class Sight:
 
 
 def held_fit(view: View) -> Fit:
-    """The pane's CSS size, widened to NARROWEST_HELD keeping its shape, at its pixel ratio up to
-    SHARPEST."""
     scale = min(view.scale, SHARPEST)
     if view.width >= NARROWEST_HELD:
         return Fit(view.width, view.height, scale)
@@ -97,8 +89,6 @@ def held_fit(view: View) -> Fit:
 
 
 def picture_box(view: View | None) -> tuple[int, int]:
-    """The largest picture the pane can show, in device pixels: Chrome fits the page's shape in
-    it, so no pixel is sent that the pane can't show."""
     if view is None:
         return 1280, 800
     scale = min(view.scale, SHARPEST)
@@ -106,8 +96,6 @@ def picture_box(view: View | None) -> tuple[int, int]:
 
 
 class PageScreens:
-    """Every task's page Screen on this computer."""
-
     def __init__(
         self,
         browsers: Browsers,
@@ -116,8 +104,6 @@ class PageScreens:
         platform: str = sys.platform,
         tick: float = TICK,
     ) -> None:
-        """`hidden`: text with each value a private fill typed taken out, applied to copied
-        text before it leaves the service."""
         self._browsers = browsers
         self._hidden = hidden
         self._keys: Keys = "mac" if platform == "darwin" else "pc"
@@ -126,7 +112,6 @@ class PageScreens:
         self._stopping: dict[str | None, asyncio.Task[None]] = {}
 
     def watched(self, task_id: str | None) -> bool:
-        """Whether at least one viewer watches the task's page now."""
         return task_id in self._screens
 
     async def serve(
@@ -171,7 +156,6 @@ class PageScreens:
             sending.cancel()
             if screen.leave(watcher):
                 self._screens.pop(task_id, None)
-                # Its own task, so the last viewer's socket closes without waiting on Chrome.
                 stopping = self._stopping[task_id] = asyncio.create_task(screen.stop())
                 stopping.add_done_callback(lambda _: self._stopped(task_id, stopping))
 
@@ -199,7 +183,6 @@ class _Viewer:
         self._ready = asyncio.Event()
 
     def show(self, frame: bytes) -> None:
-        """Latest wins: a viewer that falls behind skips pictures, never queues them."""
         self.frame = frame
         self._ready.set()
 
@@ -219,8 +202,6 @@ class _Viewer:
 
 
 class _PageScreen:
-    """One task's follower, its viewers and its user's input."""
-
     def __init__(
         self,
         task_id: str | None,
@@ -257,7 +238,6 @@ class _PageScreen:
         self._nudged.set()
 
     def leave(self, viewer: _Viewer) -> bool:
-        """Whether that was the last viewer."""
         self._viewers.discard(viewer)
         return not self._viewers
 
@@ -266,8 +246,6 @@ class _PageScreen:
         self._nudged.set()
 
     def put(self, said: Input, viewer: _Viewer) -> None:
-        """In order, with a run of pointer moves kept to the latest, so a slow page never builds a
-        backlog of moves but loses no press, key or text."""
         if (
             isinstance(said, Pointer)
             and said.action == "move"
@@ -408,9 +386,6 @@ def _cut_to(text: str, units: int) -> str:
 
 
 class _Lens:
-    """One connection to one Chrome: the screencast of one tab, the user's input into it, and the
-    pane's layout while the user holds it."""
-
     def __init__(
         self,
         chrome: Browser,
@@ -421,7 +396,6 @@ class _Lens:
     ) -> None:
         self.chrome = chrome
         self.pages: dict[str, str | None] = {}
-        """Every page target (no frames, no workers), and the page it was opened from."""
         self.tab: str | None = None
         self._client = client
         self._on_frame, self._on_opened, self._on_closed = on_frame, on_opened, on_closed
@@ -462,8 +436,6 @@ class _Lens:
         return reading is None or reading.done()
 
     async def aim(self, sight: Sight, *, layout: tuple[int, int, float] | None = None) -> None:
-        """Make the lens match `sight`, changing only what differs, so running it twice ends as
-        running it once. `layout`: Atlas's own, put back when the pane's fit comes off."""
         if layout is not None or self._layout is None:
             self._layout = layout
         if sight.tab != self.tab or self._session is None:
@@ -503,7 +475,6 @@ class _Lens:
         self._sight = sight
 
     async def _fit(self, fit: Fit | None, session: str | None, *, fitted: bool) -> None:
-        """The pane's layout, or with None Atlas's own back once the pane's was `fitted`."""
         # Chrome keeps one layout per page whichever connection set it, clearing it clears
         # browser-use's too, and a connection setting the values it set before changes nothing:
         # so clear first, then set what should hold, Atlas's own included.
@@ -577,8 +548,6 @@ class _Lens:
         await self._on_page("Input.insertText", {"text": text})
 
     async def selection(self, *, cut: bool) -> str:
-        """The selection of the streamed tab's focused frame: a field's selected value (never a
-        password field's), else the document's. A frame of another site reads as nothing."""
         answer = await self._on_page(
             "Runtime.evaluate",
             {

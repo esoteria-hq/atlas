@@ -36,11 +36,9 @@ MAX_SEQ = 2**53 - 1
 MAX_COUNT = 2**31 - 1
 
 ALT, CTRL, META, SHIFT = 1, 2, 4, 8
-"""Modifier bits, the same in `pointer` and `key`."""
 
 Chrome = Literal["live", "closed"]
 Keys = Literal["mac", "pc"]
-"""Whose shortcut keys the user presses: a Mac's (Command) or a PC's (Control)."""
 PointerAction = Literal["down", "up", "move", "wheel"]
 Button = Literal["left", "middle", "right", "none"]
 KeyAction = Literal["down", "up"]
@@ -72,8 +70,6 @@ class Status:
 
 @dataclass(frozen=True, slots=True)
 class Copied:
-    """The page's selection, answering a `copy`."""
-
     text: str
 
 
@@ -120,8 +116,6 @@ class Key:
 
 @dataclass(frozen=True, slots=True)
 class Text:
-    """Text to insert at the page's caret: composed by an input method, or pasted."""
-
     text: str
 
 
@@ -197,8 +191,6 @@ def _no_constant(name: str) -> None:
 
 
 def _json(header: dict[str, Any]) -> str:
-    """The header as JSON.stringify writes it, so both codecs write the same bytes: integral
-    numbers without `.0`, and a lone surrogate escaped."""
     plain = {
         name: int(value) if isinstance(value, float) and value.is_integer() else value
         for name, value in header.items()

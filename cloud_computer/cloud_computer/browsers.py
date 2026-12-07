@@ -40,8 +40,6 @@ from cloud_computer.web_bot_auth import Signer
 
 _LOG = logging.getLogger(__name__)
 
-# Forms of closed Chromes stay in memory only, never on disk. Four times the Chromes that run at
-# once covers the chats a user comes back to; the oldest goes past it.
 _KEPT_FORMS = 16
 
 
@@ -366,7 +364,6 @@ class Browsers:
         return entry.browser if entry is not None and entry.browser.running else None
 
     def shown(self, task_id: str | None) -> bool:
-        """Whether the task's Chrome is open in a window of its own."""
         entry = self._owned.get(task_id)
         return entry is not None and entry.shown
 
@@ -407,9 +404,7 @@ class Browsers:
             checkpoint(page_note(self.root(task_id)), in_front)
 
     async def _reopen(self, entry: OwnedBrowser, task_id: str | None, *, shown: bool) -> None:
-        """The task's Chrome starts again, in a window when `shown` and headless otherwise, on the
-        same profile and page, with what the forms of the tab in front held, less private fills'
-        values. Call holding the entry's mutex."""
+        """Within `_between_steps`, which holds the entry's mutex."""
         form = await self._form_to_carry(entry)
         await self._close_on_its_page(entry, task_id)
         entry.browser = self._browser(task_id, entry.display, self._place(), shown=shown)
@@ -425,7 +420,6 @@ class Browsers:
             await entry.browser.screen.fill(form)
 
     async def _form_to_carry(self, entry: OwnedBrowser) -> TabForm | None:
-        """What the forms of the tab in front hold, less private fills' values, thawed to read."""
         await entry.thawed_for_closing()
         form = await entry.browser.screen.form() if entry.browser.running else None
         return form.without(self.held_fill_values()) if form is not None else None
@@ -519,7 +513,6 @@ class Browsers:
         )
 
     async def _close_idle(self, entry: OwnedBrowser) -> None:
-        """Close the task's Chrome, keeping its form in memory for when the task starts it again."""
         if (form := await self._form_to_carry(entry)) is not None and form.fields:
             self._kept_forms.pop(entry.task_id, None)
             self._kept_forms[entry.task_id] = form

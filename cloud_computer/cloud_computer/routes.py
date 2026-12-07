@@ -42,8 +42,6 @@ class Route:
     # It writes the task's files, so file holds are refreshed first.
     writes_files: bool = False
     # `browser`: served with the task's browser selected (made if need be), else straight.
-    # `display`: as `browser` on a cloud computer; straight on the user's own computer, whose
-    # Screen needs no Chrome running.
     surface: Surface = "none"
     # The selection restores the task's browser, and sign-ins are saved after the answer.
     restores_browser: bool = False

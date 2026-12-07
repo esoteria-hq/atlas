@@ -34,7 +34,6 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
   let leaving = false;
   const listening = new AbortController();
   const { signal } = listening;
-  /** The frame on screen, which a press is aimed at. */
   let shown: number | null = null;
   let pressed = false;
   let lastView = "";

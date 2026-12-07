@@ -203,7 +203,6 @@ async def _handed_back(
 
 
 async def _bridged(service: ScreenService, task_id: str | None, viewer: WebSocket) -> None:
-    """A cloud computer's virtual screen to the accepted `viewer`."""
     try:
         async with service.browsers.select(task_id, create=False) as owned:
             if owned.screen_socket is None:

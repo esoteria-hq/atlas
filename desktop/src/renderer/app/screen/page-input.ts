@@ -40,7 +40,6 @@ export function onPicture(
   return x < 0 || y < 0 || x > 1 || y > 1 ? null : { x, y };
 }
 
-/** A press, release or move as the page gets it, but for where (`seq`, `x`, `y`). */
 export function pointerOf(
   event: MouseEvent,
   action: "down" | "up" | "move",
@@ -64,7 +63,6 @@ export function pointerOf(
   };
 }
 
-/** A wheel's turn in CSS pixels, its lines and pages counted as playwriter counts them. */
 export function wheelOf(event: WheelEvent, pageHeight: number): Omit<Pointer, "seq" | "x" | "y"> {
   const factor = event.deltaMode === 1 ? WHEEL_LINE : event.deltaMode === 2 ? pageHeight : 1;
   return {
@@ -78,7 +76,6 @@ export function wheelOf(event: WheelEvent, pageHeight: number): Omit<Pointer, "s
   };
 }
 
-/** Copy, cut and paste by the platform's shortcut, which the clipboard's own events carry. */
 const clipboardShortcut = (event: KeyboardEvent, platform: string) => {
   const command =
     platform === "darwin" ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;

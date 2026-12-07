@@ -151,13 +151,9 @@ export interface PlaceWords {
    * keeping it (#258's Show), and the reason said before it under the picture; null where there is
    * none. */
   showWindow: { why: string; key: string } | null;
-  /** The key on a hand-over card, after its step ended, that opens the Screen. */
   open: string;
-  /** Said under the last picture while no browser runs for the task. */
   closed: string | null;
-  /** The picture's name, where a press on it can take over. */
   picture: string | null;
-  /** Said when a press on the picture can't take over, because Atlas is browsing right now. */
   pressWhileBusy: string | null;
 }
 
@@ -220,7 +216,6 @@ const PLACES: Record<BrowserPlace, PlaceWords> = {
 
 export const placeWords = (browser: BrowserPlace | null): PlaceWords => PLACES[browser ?? UNSAID];
 
-/** A cloud computer's whole desktop (noVNC), or Atlas's Chrome's page (page frames). */
 export type Picture = "desktop" | "page";
 
 const PICTURES: Record<BrowserPlace, Picture | null> = {
@@ -229,11 +224,9 @@ const PICTURES: Record<BrowserPlace, Picture | null> = {
   none: null,
 };
 
-/** What the Screen draws where Atlas browses, if anything. */
 export const pictureOf = (screen: Pick<ScreenState, "browser">): Picture | null =>
   PICTURES[screen.browser];
 
-/** Teaching, the route line and the cloud computer's title are a cloud computer's alone. */
 export const isCloudComputer = (screen: Pick<ScreenState, "browser">): boolean =>
   screen.browser === "cloud_computer";
 

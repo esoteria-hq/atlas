@@ -39,7 +39,6 @@ export function ScreenTeaching({ engine, screen }: { engine: EngineClient; scree
   ) : null;
 }
 
-/** Show Atlas's browser (#258): its window opens for the user to watch, Atlas keeping it. */
 function ShowWindowKey({ screen }: { screen: Screen }) {
   const state = useStore(screen.$screen);
   const words = placeWords(state.browser);
@@ -90,8 +89,6 @@ function useScreenDrawing(
   if (trouble && clipNote) setClipNote(null);
 
   useEffect(() => view.current?.setViewOnly(state.holder !== "user"), [view, state.holder]);
-  // A press on a page the user doesn't hold never reaches it: taking over lays the page out at the
-  // pane's size, so where they pressed is no longer the same place.
   const press =
     picture === "page" && state.holder !== "user"
       ? () => (busy ? setPressedWhileBusy(true) : void screen.takeOver(asked))
@@ -101,7 +98,6 @@ function useScreenDrawing(
   return { trouble, note: trouble ? null : (clipNote ?? busyNote ?? closedNote), press };
 }
 
-/** `asked`: Atlas waits for the user, so a press on the picture takes over because it asked. */
 export function ScreenBody({
   engine,
   screen,

@@ -2,14 +2,11 @@
 import RFB from "@novnc/novnc";
 import { macKeysToCloud } from "./mac-keys";
 
-/** Atlas's Chrome's word on itself: whether one runs for the task, and whether it is open in a
- * window of its own too. */
 export interface ViewStatus {
   chrome: "live" | "closed";
   window: boolean;
 }
 
-/** Text cut short on its way: `typed` of `whole` characters pasted in, or copied out. */
 export type Clipped = (way: "pasted" | "copied", typed: number, whole: number) => void;
 
 export interface ScreenView {

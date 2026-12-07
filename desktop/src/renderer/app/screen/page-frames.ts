@@ -17,7 +17,6 @@ export const META = 4;
 export const SHIFT = 8;
 const MODIFIERS = ALT | CTRL | META | SHIFT;
 
-/** Whose shortcut keys the user presses: a Mac's (Command) or a PC's (Control). */
 export type Keys = "mac" | "pc";
 
 /**
@@ -65,7 +64,6 @@ export type FromViewer =
   | { type: "text"; text: string }
   | { type: "copy"; cut: boolean };
 
-/** Bytes that aren't a message of this layout, or a message the layout can't carry. */
 export class FrameRefused extends Error {}
 
 type Header = Record<string, unknown>;
@@ -197,7 +195,6 @@ const TO_VIEWER = new Map<number, Parse<ToViewer>>([
   ],
 ]);
 
-// Each parse writes its fields in the order the service writes them, so both write the same bytes.
 const FROM_VIEWER: {
   [T in FromViewer["type"]]: [kind: number, parse: Parse<Extract<FromViewer, { type: T }>>];
 } = {

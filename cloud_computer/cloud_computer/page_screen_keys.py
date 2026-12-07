@@ -15,8 +15,6 @@ from cloud_computer.page_screen_frames import ALT, CTRL, META, SHIFT, Key, Keys
 
 @dataclass(frozen=True, slots=True)
 class ChromeKey:
-    """Input.dispatchKeyEvent's parameters."""
-
     type: Literal["keyDown", "rawKeyDown", "keyUp"]
     key: str
     code: str
@@ -58,8 +56,6 @@ _SWAPPED_KEYS = {
 
 
 def chrome_key(key: Key, *, viewer: Keys, chrome: Keys) -> ChromeKey:
-    """`viewer`: whose shortcut keys the user presses; `chrome`: the kind of computer Atlas's
-    Chrome runs on."""
     name, code, key_code, modifiers = key.key, key.code, key.key_code, key.modifiers
     if viewer != chrome:
         modifiers = _swapped(modifiers)

@@ -37,7 +37,6 @@ def type_in(
 def users_own_typing(
     data_dir: Path, field: str, text: str, *, visible: bool = False, task_id: str = "here"
 ) -> None:
-    """The user types `text` into the field with id `field` of the task's page."""
     typed = in_the_page(
         data_dir,
         task_id,

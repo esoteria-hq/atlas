@@ -51,8 +51,6 @@ LAYOUT = "innerWidth + 'x' + innerHeight + '@' + devicePixelRatio"
 
 
 class Watching:
-    """One viewer of a task's Screen, reading what the service sends as the desktop does."""
-
     def __init__(self, socket: WebSocketTestSession) -> None:
         self._socket = socket
         self._got: queue.Queue[ToViewer | None] = queue.Queue()
@@ -69,7 +67,6 @@ class Watching:
             self._got.put(None)
 
     latest: PageFrame | None = None
-    """The picture the user sees now."""
 
     def send(self, message: FromViewer) -> None:
         self._socket.send_bytes(encode(message))
@@ -92,7 +89,6 @@ class Watching:
         return self.until(PageFrame, lambda frame: paint_of(frame) == colour)
 
     def nothing_but_frames(self, seconds: float) -> None:
-        """Nothing but pictures comes for `seconds`."""
         with pytest.raises(AssertionError, match="No"):
             self.until(Copied, seconds=seconds)
 
@@ -132,8 +128,6 @@ def layout_becomes(data_dir: Path, task_id: str, wanted: str) -> None:
 
 
 def press_on(viewer: Watching, data_dir: Path, task_id: str, element: str) -> None:
-    """A click on `element`'s middle in the picture the viewer sees now, once that picture shows
-    the page as it is laid out now."""
     where = in_the_page(
         data_dir,
         task_id,

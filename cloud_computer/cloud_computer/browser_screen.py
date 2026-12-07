@@ -92,9 +92,6 @@ _FILL = f"""((form) => {{
 
 
 class FormField(BaseModel, frozen=True):
-    """One control of a tab's form: what it holds and where to find it again, by `id`, else by
-    `name` and `type` and its place among those, else by its place among its tag and type."""
-
     tag: str
     type: str
     id: str
@@ -116,7 +113,6 @@ class TabForm(BaseModel, frozen=True):
     scroll_y: float
 
     def without(self, values: set[str]) -> "TabForm":
-        """This form less every field holding one of `values` (what private fills typed)."""
         return self.model_copy(
             update={"fields": [each for each in self.fields if each.value not in values]}
         )

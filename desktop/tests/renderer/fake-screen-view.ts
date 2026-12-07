@@ -2,15 +2,12 @@
 import type { Clipped, ScreenView, ViewStatus } from "../../src/renderer/app/screen/screen-view";
 
 export interface Drawn {
-  /** Which view drew it: noVNC's for a cloud computer's desktop, or the page view's. */
   picture: "desktop" | "page";
   url: string;
   protocols: string[];
   /** The stream drops, as when the cloud computer goes away. */
   closed: () => void;
-  /** Atlas's Chrome's word on itself, as the page view passes it on. */
   status: (status: ViewStatus) => void;
-  /** Text cut short on its way: `typed` of `whole` characters pasted in or copied out. */
   clipped: Clipped;
   disconnected: boolean;
   viewOnly: boolean;
@@ -55,5 +52,4 @@ function drawing(picture: Drawn["picture"]) {
 
 export const openScreenView = drawing("desktop");
 
-/** Stands in for page-view.ts (dom-setup.ts mocks it with this). */
 export const openPageView = drawing("page");

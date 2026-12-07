@@ -642,7 +642,6 @@ class CloudComputer:
         declined: bool = False,
         window: bool = False,
     ) -> Holder:
-        # Only a flag that's set is sent, so a service a version behind still takes the rest.
         body: dict[str, Any] = {
             "task_id": task_id,
             **({"declined": True} if declined else {}),

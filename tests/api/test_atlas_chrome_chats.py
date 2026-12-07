@@ -37,8 +37,6 @@ def atlas_chrome(fake_cloud_computer: FakeCloudComputer) -> None:
 
 @dataclass(frozen=True)
 class Sent:
-    """A message the user sent: its task, and the tasks its browser requests named."""
-
     task: str
     browsed_as: set[str]
 
@@ -53,8 +51,6 @@ def _messages(rpc: Rpc, session: str) -> set[str]:
 
 
 def _sending(rpc: Rpc, fake: FakeCloudComputer, session: str, doing: Callable[[], object]) -> Sent:
-    """What `doing` (the user sending a message, or answering one) led to: the message task it
-    added (or the newest one) and the tasks its requests to work in a browser named."""
     before, asked = _messages(rpc, session), len(fake.requests)
     doing()
     [task] = (_messages(rpc, session) - before) or [_newest(rpc, session)]
@@ -84,7 +80,6 @@ def _helped(fake_openai: FakeOpenAI, *calls: ToolCall, report: Hold | None = Non
 def _browse(
     fake_openai: FakeOpenAI, rpc: Rpc, fake: FakeCloudComputer, session: str, *calls: ToolCall
 ) -> Sent:
-    """A message in `session`'s chat whose computerUse Subagent makes `calls`."""
     _helped(fake_openai, *calls)
     fake_openai.reply("Done.", when=_chat)
     return _sending(rpc, fake, session, lambda: rpc.submit(session, "Next, please."))
