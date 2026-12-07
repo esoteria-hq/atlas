@@ -20,7 +20,8 @@ the pane from the entry. Its pane offers Show Atlas's browser (`screen.show`, `s
 which opens the window for the user to watch while Atlas keeps it, and says clicks there need Take
 over (`PlaceWords.watching`), beside Take over, which gives the user the browser until Hand back.
 While either waits for the window, the pane says "Opening Atlas's browser…" and both keys wait
-(`ScreenState.opening`, `PlaceWords.opening`). The watching line follows `screen.state`'s
+(`ScreenState.opening`, `PlaceWords.opening`), and say so again when the user comes back to that
+chat before the window is up; Show's answer then applies to the chat it was for. The watching line follows `screen.state`'s
 `shown`, read every two seconds while the window is shown (`readWhileWatching`) for the pane's
 own task, so it goes once the user closes the window; a read begun before Show answered is
 dropped. A refused Show says why in the pane.

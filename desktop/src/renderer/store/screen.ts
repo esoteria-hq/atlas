@@ -151,6 +151,7 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
     revision: 0,
     heard: 0,
     opens: 0,
+    openingIn: null,
   };
   const readEndings = (sessionId: string | null) => {
     if (!sessionId) return;
@@ -230,6 +231,7 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
           sessionId,
           paneSessionId: sessionId,
           showing: shown(sessionId),
+          opening: core.openingIn !== null && core.openingIn === sessionId,
         });
         readHolderThenEndings(sessionId);
       }
@@ -286,6 +288,9 @@ interface ScreenCore {
   revision: number;
   /** Counts the Shows and Take overs begun: only the latest clears `opening` as it answers. */
   opens: number;
+  /** The chat whose browser the latest Show or Take over is opening, so coming back to it says
+   * Opening again. */
+  openingIn: string | null;
   heard: number;
 }
 
@@ -412,15 +417,17 @@ function aim(core: ScreenCore, step?: AskedStep) {
 async function showBrowser(core: ScreenCore) {
   const { $screen, engine } = core;
   if ($screen.get().opening) return;
-  const revision = ++core.revision;
+  core.revision++;
   const opened = ++core.opens;
   const now = $screen.get();
+  core.openingIn = now.sessionId;
   $screen.set({ ...now, problem: null, opening: true });
+  const stillThere = () => $screen.get().sessionId === now.sessionId;
   try {
     const result = await engine
       .once("screen.show", { session_id: now.sessionId, task_id: now.taskId })
       .then(answerOf);
-    if (revision !== core.revision) return;
+    if (!stillThere()) return;
     core.revision++;
     $screen.set({
       ...$screen.get(),
@@ -428,7 +435,7 @@ async function showBrowser(core: ScreenCore) {
       watching: result.holder !== "rep",
     });
   } catch (error) {
-    if (revision !== core.revision) return;
+    if (!stillThere()) return;
     $screen.set({ ...$screen.get(), problem: reason(error) });
   } finally {
     doneOpening(core, opened);
@@ -436,7 +443,11 @@ async function showBrowser(core: ScreenCore) {
 }
 
 function doneOpening(core: ScreenCore, opened: number) {
-  if (core.opens === opened) core.$screen.set({ ...core.$screen.get(), opening: false });
+  if (core.opens !== opened) return;
+  const openedIn = core.openingIn;
+  core.openingIn = null;
+  const now = core.$screen.get();
+  if (now.opening && now.sessionId === openedIn) core.$screen.set({ ...now, opening: false });
 }
 
 async function takeOver(core: ScreenCore, asked: boolean, step?: AskedStep) {
@@ -448,6 +459,7 @@ async function takeOver(core: ScreenCore, asked: boolean, step?: AskedStep) {
   const now = $screen.get();
   pane.open(now.paneSessionId, SCREEN_ITEM);
   const opening = now.browser === "atlas_chrome";
+  core.openingIn = opening ? now.sessionId : null;
   $screen.set({ ...$screen.get(), available: true, problem: null, opening });
   try {
     const result = await engine
