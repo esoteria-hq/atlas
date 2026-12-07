@@ -280,6 +280,17 @@ describe("the main window", () => {
     expect(within(rail()).getByText("Home")).toBeInTheDocument();
   });
 
+  it("on a narrow window the menu closes once the user picks a page from it", async () => {
+    windowWidth(700);
+    const { user } = await openMainWindow();
+    await user.click(screen.getByRole("button", { name: "Menu" }));
+    expect(rail()).not.toHaveAttribute("inert");
+
+    await user.click(page("Calendar"));
+    expect(page("Calendar")).toHaveAttribute("aria-current", "page");
+    expect(rail()).toHaveAttribute("inert");
+  });
+
   it("the brand sits beside a Mac's traffic lights, as it does where there are none", async () => {
     // Beside the traffic lights the lockup, smaller, on the button home: the mark alone read as empty.
     await openMainWindow({ platform: "darwin" });
