@@ -38,7 +38,7 @@ async def save(connection: RpcConnection, params: SecretSaveParams) -> SavedSecr
             connection.database,
             params.name,
             params.value,
-            now=connection.accounts.clock().timestamp(),
+            now=connection.now(),
         )
     except SecretRefused as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None

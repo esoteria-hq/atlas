@@ -64,11 +64,7 @@ async def listing(connection: RpcConnection, _: VaultListParams) -> VaultListRes
 
 async def save(connection: RpcConnection, params: VaultSaveParams) -> VaultEntry:
     try:
-        return _view(
-            vault.save_contact(
-                connection.database, params.details, now=connection.accounts.clock().timestamp()
-            )
-        )
+        return _view(vault.save_contact(connection.database, params.details, now=connection.now()))
     except VaultUnavailable as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
 
@@ -80,7 +76,7 @@ async def update(connection: RpcConnection, params: VaultUpdateParams) -> VaultE
                 connection.database,
                 params.id,
                 params.details,
-                now=connection.accounts.clock().timestamp(),
+                now=connection.now(),
             )
         )
     except EntryUnreadable as error:
@@ -94,11 +90,7 @@ async def update(connection: RpcConnection, params: VaultUpdateParams) -> VaultE
 async def save_login(connection: RpcConnection, params: VaultSaveLoginParams) -> VaultEntry:
     login = LoginDetails.model_validate({**params.login.sealed_form(), "created_by": "user"})
     try:
-        return _view(
-            vault.save_login(
-                connection.database, login, now=connection.accounts.clock().timestamp()
-            )
-        )
+        return _view(vault.save_login(connection.database, login, now=connection.now()))
     except VaultUnavailable as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
 
@@ -111,9 +103,7 @@ async def update_login(connection: RpcConnection, params: VaultUpdateLoginParams
             {**edit.model_dump(), "password": password.get_secret_value()}
         )
         return _view(
-            vault.change_login(
-                connection.database, params.id, login, now=connection.accounts.clock().timestamp()
-            )
+            vault.change_login(connection.database, params.id, login, now=connection.now())
         )
     except ValidationError as error:
         wrong = sorted({".".join(map(str, each["loc"])) for each in error.errors()})

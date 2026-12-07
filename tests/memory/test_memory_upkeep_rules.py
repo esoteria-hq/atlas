@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from atlas.memory import learnings, rep_word
+from atlas.memory import learnings, log, rep_word
 from atlas.memory.daily import Said
 from atlas.memory.layout import Line
 from atlas.memory.store import MemoryStore, prompt_blocks
@@ -149,6 +149,21 @@ def test_a_new_value_of_a_one_line_field_updates_it_under_the_same_rule() -> Non
 
     assert apply([newer, older], kept_out=no_vault, clock=CLOCK) == ["updated", "left"]
     assert MemoryStore().entries("user") == ["Name: Viv"]
+
+
+def test_each_learning_in_one_batch_is_logged_at_its_own_time() -> None:
+    ticks = iter(AT + timedelta(seconds=second) for second in range(10))
+    batch = [
+        _learning("Lives in Pune", _said("I live in Pune", 1, 8)),
+        _learning("Sells to hospitals", _said("we sell to hospitals", 2, 8)),
+    ]
+
+    assert apply(batch, kept_out=no_vault, clock=lambda: next(ticks)) == ["added", "added"]
+
+    changes = log.read()
+    assert changes is not None
+    first, second = [change.at for change in changes if change.op == "add"]
+    assert first < second
 
 
 def test_the_prompt_says_a_line_was_inferred() -> None:

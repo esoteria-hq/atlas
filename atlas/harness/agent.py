@@ -127,7 +127,9 @@ class Agent:
         self.one_offs = one_offs or OneOffTasks()
         self._own_one_offs = one_offs is None
         self._messages = RunMessages(connection, self.owner)
-        self._reviews = RunReviews(connection, auto_review.reviewer(reviewer_openai, connection))
+        self._reviews = RunReviews(
+            connection, auto_review.reviewer(reviewer_openai, connection, clock=clock)
+        )
         self._controls: dict[str, RunControl] = {}
         self._restarting = False
         self._delegations = Delegations(

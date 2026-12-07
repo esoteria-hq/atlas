@@ -91,9 +91,7 @@ async def memo_audio(
         audio = voice_memo_audio.kept(database, *key)
         if audio is None:
             audio = await _speak(database, cut[params.segment], voice, connection.accounts.clock)
-            voice_memo_audio.keep(
-                database, *key, audio, now=connection.accounts.clock().timestamp()
-            )
+            voice_memo_audio.keep(database, *key, audio, now=connection.now())
     _making.pop(key, None)
     return VoiceMemoAudioResult(
         data=base64.b64encode(audio).decode(), media_type=deepgram_speak.MEDIA_TYPE

@@ -89,7 +89,7 @@ def reserve(
             try:
                 reservation = allowances.reserve(
                     bound * rate.usd_per_unit,
-                    profile=allowances.ExecutionAllowance(database, None, clock),
+                    profile=allowances.of_profile(database, clock),
                     kind="paid_tool",
                 )
             except allowances.AllowanceExceeded as error:

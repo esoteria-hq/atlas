@@ -151,7 +151,7 @@ async def clock(connection: RpcConnection, params: RepClockParams) -> RepClockRe
         raise RpcError(
             RpcErrorCode.INVALID_PARAMS, f"Atlas doesn't know the zone {params.timezone}."
         )
-    now = connection.accounts.clock().timestamp()
+    now = connection.now()
     moved = devices.website_zone_moved(connection.database, connection.website, current, now=now)
     if moved:
         config.save_rep_timezone(current)
@@ -167,7 +167,7 @@ async def forget_device(
 async def export(connection: RpcConnection, _: RepExportParams) -> RepExportResult:
     held = memory.MemoryStore(clock=connection.accounts.clock)
     return RepExportResult(
-        exported_at=connection.accounts.clock().timestamp(),
+        exported_at=connection.now(),
         sessions=[
             _exported(connection, session)
             for session in stored.the_reps_sessions(connection.database)

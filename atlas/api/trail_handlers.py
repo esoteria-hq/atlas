@@ -74,9 +74,7 @@ if TYPE_CHECKING:
 
 
 async def list_trail(connection: RpcConnection, params: TrailListParams) -> TrailListResult:
-    return trail_answers(
-        connection.database, [params], now=connection.accounts.clock().timestamp()
-    )[0]
+    return trail_answers(connection.database, [params], now=connection.now())[0]
 
 
 @dataclass(frozen=True)
@@ -169,9 +167,7 @@ def _answer(
 
 
 async def read_trail(connection: RpcConnection, params: TrailReadParams) -> TrailReadResult:
-    trail_seen.mark_seen(
-        connection.database, params.ids, now=connection.accounts.clock().timestamp()
-    )
+    trail_seen.mark_seen(connection.database, params.ids, now=connection.now())
     return TrailReadResult()
 
 
@@ -186,7 +182,7 @@ async def shown_results(connection: RpcConnection, params: TrailShownParams) -> 
             for record in params.ids
             if record.startswith(trail_cards.CARD)
         ],
-        connection.accounts.clock().timestamp(),
+        connection.now(),
     )
     return TrailShownResult()
 
@@ -199,9 +195,7 @@ async def undo_record(connection: RpcConnection, params: TrailUndoParams) -> Tra
     if card is None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "That record isn't on What Atlas did.")
     try:
-        undone = skill_suggestions.undo(
-            connection.database, card, now=connection.accounts.clock().timestamp()
-        )
+        undone = skill_suggestions.undo(connection.database, card, now=connection.now())
     except ValueError as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
     return TrailUndoResult(undone=undone.undone, said=undone.said)
@@ -211,7 +205,7 @@ async def cards_seen(connection: RpcConnection, params: CardSeenParams) -> CardS
     card_seen.mark(
         connection.database,
         [(each.card_id, each.card) for each in params.cards],
-        now=connection.accounts.clock().timestamp(),
+        now=connection.now(),
     )
     return CardSeenResult()
 

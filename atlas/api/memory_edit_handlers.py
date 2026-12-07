@@ -99,7 +99,7 @@ async def edit(connection: RpcConnection, params: MemoryEditParams) -> MemoryCha
 
 async def remove(connection: RpcConnection, params: MemoryRemoveParams) -> MemoryUndoResult:
     if memory_briefs.owns(params.id):
-        now = connection.accounts.clock().timestamp()
+        now = connection.now()
         return MemoryUndoResult(
             undo=_changing(lambda: memory_briefs.forget(connection.database, params.id, now))
         )
@@ -112,7 +112,7 @@ async def remove(connection: RpcConnection, params: MemoryRemoveParams) -> Memor
 
 async def restore(connection: RpcConnection, params: MemoryRestoreParams) -> MemoryChangedResult:
     if brief_notes.undoes(params.undo):
-        now = connection.accounts.clock().timestamp()
+        now = connection.now()
         _changing(lambda: brief_notes.restore(connection.database, params.undo, now=now))
     else:
 
@@ -168,7 +168,7 @@ async def save_selling(
 
 async def keep_heard(connection: RpcConnection, params: MemoryHeardParams) -> MemoryChangedResult:
     heard_line = daily.find([params.key]).get(params.key)
-    now = connection.accounts.clock().timestamp()
+    now = connection.now()
     _changing(lambda: heard.keep(params.key, now=now, kept_out=_kept_out(connection)))
     if heard_line is not None:
         _their_word(connection, heard_line.learning)
@@ -178,7 +178,7 @@ async def keep_heard(connection: RpcConnection, params: MemoryHeardParams) -> Me
 async def dismiss_heard(
     connection: RpcConnection, params: MemoryHeardParams
 ) -> MemoryChangedResult:
-    now = connection.accounts.clock().timestamp()
+    now = connection.now()
     _changing(lambda: heard.dismiss(params.key, now=now))
     return MemoryChangedResult()
 

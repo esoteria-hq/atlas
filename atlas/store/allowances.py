@@ -6,6 +6,7 @@ from collections.abc import Callable
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime
+from typing import overload
 
 from atlas.store import tasks
 from atlas.store.db import transaction
@@ -43,6 +44,14 @@ def root_task(database: sqlite3.Connection, task_id: str) -> tasks.Task:
     return tasks.root(database, task)
 
 
+@overload
+def of_profile(
+    database: sqlite3.Connection, clock: Callable[[], datetime]
+) -> ExecutionAllowance: ...
+@overload
+def of_profile(
+    database: sqlite3.Connection | None, clock: Callable[[], datetime]
+) -> ExecutionAllowance | None: ...
 def of_profile(
     database: sqlite3.Connection | None, clock: Callable[[], datetime]
 ) -> ExecutionAllowance | None:

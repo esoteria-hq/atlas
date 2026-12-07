@@ -95,9 +95,9 @@ def of_line(words: str) -> Forgetting:
 
 def purge(forgetting: Forgetting, *, now: float) -> None:
     """Take the words out of every memory store at `now`, under the writers' lock, the memory log
-    last. A
-    store that can't be read is left as it is (`still_holding` names it). Raises RuntimeError or
-    OSError when a store can't be rewritten, leaving the stores after it for the next Forget."""
+    last. A store that can't be read is left as it is (`still_holding` names it). Raises
+    RuntimeError or OSError when a store can't be rewritten, leaving the stores after it for the
+    next Forget."""
     with file_lock(snapshot_lock()):
         convert_unlocked()
         with file_lock(path_of("user")), file_lock(path_of("memory")):

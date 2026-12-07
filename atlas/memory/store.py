@@ -287,7 +287,7 @@ class MemoryStore:
         *,
         session_id: str | None = None,
         said: Callable[[], Said | None] | None = None,
-        clock: Callable[[], datetime] = lambda: datetime.now(UTC),  # noqa: TID251 - a default tests replace
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),  # noqa: TID251 - real time for evals and tests that build a store outside the engine, which passes its clock
     ) -> None:
         self._consolidation_failures = 0
         self._session_id = session_id

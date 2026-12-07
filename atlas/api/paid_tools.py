@@ -13,7 +13,7 @@ from atlas.store.db import transaction
 def account_web(web: Tavily, database: sqlite3.Connection, clock: Callable[[], datetime]) -> None:
     """Charge Tavily's credits as web retrieval and, when it searches through Perplexity, each
     Perplexity search as one web search, each charge stamped by `clock`."""
-    profile = allowances.ExecutionAllowance(database, None, clock)
+    profile = allowances.of_profile(database, clock)
 
     def admit(credits: int) -> WebAdmission:
         policy = config.execution_policy()
