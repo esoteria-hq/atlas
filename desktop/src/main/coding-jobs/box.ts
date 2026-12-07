@@ -223,11 +223,14 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
  * the branch; and `packed-refs`, so git can't drop or edit a held branch that is only packed. Its
  * lock stays makeable, since every ref deletion takes it (a stash dropped, a cherry-pick's state
  * cleared); renaming or linking anything onto `packed-refs` fails, so deleting a branch or tag git
- * has packed and `git pack-refs` fail, and `git gc` packs no ref. Nor is the lock of the user's
+ * has packed and `git pack-refs` fail, and `git gc` packs no ref. `shallow` and its lock are
+ * denied, so a fetch that changes the project's depth fails, as on Linux, and a full project never
+ * turns shallow under the user; a plain fetch takes neither. Nor is the lock of the user's
  * checkout's or another worktree's `index` made, or of C's `config`, which the job's git never
  * takes: one left would keep the user's git from staging or changing settings, and git holds
- * `index.lock` through the editor in `git commit -a`, so no sweep after the turn could tell a left
- * one from the user's at work, as it does a ref lock (`clearLocksLeft`). No
+ * `index.lock` through the editor in `git commit -a`. A ref's, a reflog's or the commit-graph's
+ * lock stays makeable, as a stash drop and `commit-graph write` take them, and the app removes
+ * those a turn left once nothing works in the project (`clearLocksLeft`). No
  * link is made anywhere in C: git outside the box appends a reflog through one, so a link to a file
  * of the user's would write it (the app also clears any after each turn, `clearLinks`). The user's
  * checkout is written by nothing. Denied first whatever an earlier rule allowed (a project in a
@@ -250,6 +253,8 @@ function projectGitRules({ checkout, common, admin, held }: ProjectGit): string[
     "objects/info/alternates",
     "objects/info/http-alternates",
     "packed-refs",
+    "shallow",
+    "shallow.lock",
     "worktrees",
   ];
   const subpaths = ["hooks", "info", "modules"];

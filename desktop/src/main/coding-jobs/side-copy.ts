@@ -183,12 +183,13 @@ export async function gitLocksNow(common: string): Promise<TurnLocks> {
   return Object.fromEntries([...(await gitLocks(common))].map(([place, at]) => [place, at.id]));
 }
 
-/** Removes each lock a job's turn left in its project, run once nothing of the job runs:
- * `packed-refs.lock`, a branch's or tag's in `refs`, or a `HEAD.lock` (gc's reflog expiry takes
- * every worktree's), which would keep the user's git from packing refs, deleting a branch or
- * committing. A lock
- * among `before` (`gitLocksNow` as the turn started) is the user's git's and stays. One that
- * appeared since is removed once it is `LEFT_LOCK_MS` old and stayed unchanged for `WATCH_MS`,
+/** Removes each lock a job's turn left in its project, run once nothing of the job runs: a ref's
+ * (`packed-refs.lock`, a branch's or tag's in `refs`, a `HEAD.lock`, as gc's reflog expiry takes
+ * every worktree's), a reflog's in `logs` (a stash drop's, a reflog expiry's), `shallow.lock`
+ * (a fetch changing its depth), the commit-graph's or `objects/maintenance.lock` (a fetch's
+ * maintenance), any of which would keep the user's git from committing, stashing, fetching,
+ * packing refs or deleting a branch. A lock among `before` (`gitLocksNow` as the turn started) is
+ * the user's git's and stays. One that appeared since is removed once it is `LEFT_LOCK_MS` old and stayed unchanged for `WATCH_MS`,
  * and only while no process works in the project (`workingIn`): git holds a ref lock as long as a
  * hook of the user's runs, so neither age nor an open file tells the user's git at work apart.
  * Whether none the turn left remains, so the caller tries again later when one does. Running again
@@ -232,14 +233,28 @@ async function gitLocks(common: string): Promise<Map<string, Lock>> {
       for (const name of await namesIn(place)) await add(join(place, name));
     }
   };
-  await add(join(common, "packed-refs.lock"));
-  await add(join(common, "refs"));
+  const info = join(common, "objects", "info");
+  for (const place of [
+    join(common, "packed-refs.lock"),
+    join(common, "shallow.lock"),
+    join(common, "refs"),
+    join(common, "logs"),
+    join(common, "objects", "maintenance.lock"),
+    join(info, "commit-graph.lock"),
+    join(info, "commit-graphs", "commit-graph-chain.lock"),
+  ]) {
+    await add(place);
+  }
   const worktrees = join(common, "worktrees");
   const owns = (await namesIn(worktrees)).map((name) => join(worktrees, name));
   for (const folder of [common, ...owns]) {
     for (const name of (await namesIn(folder)).filter((each) => TOP_REF_LOCK.test(each))) {
       await add(join(folder, name));
     }
+  }
+  for (const own of owns) {
+    await add(join(own, "refs"));
+    await add(join(own, "logs"));
   }
   return found;
 }
