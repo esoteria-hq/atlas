@@ -1,7 +1,10 @@
 """A card's heading as Atlas wrote it, checked before it is kept
 (docs/adr/2026-10-14-card-headings-are-written-by-atlas-and-checked.md)."""
 
+import csv
+import json
 import re
+from collections.abc import Iterator
 from typing import Any, cast
 
 MOST_CHARS = 70
@@ -16,7 +19,7 @@ _MACHINE = re.compile(
 )
 _DOLLARS = re.compile(r"\$\s?(?P<digits>\d[\d,]*(?:\.\d+)?)\s?(?P<scale>[kKmMbB])?\b")
 _FIGURE = re.compile(
-    r"(?P<sign>\$\s?|\bUSD\s?)?(?<![\w.:])(?P<digits>\d+(?:,\d{3})*(?:\.\d+)?)"
+    r"(?P<sign>\$\s?|\bUSD\s?)?(?<![\w.])(?<![^\"]:)(?P<digits>\d+(?:,\d{3})*(?:\.\d+)?)"
     r"\s?(?P<scale>[kKmMbB](?![a-zA-Z]))?"
     r"(?P<word>\s?(?i:dollars|usd)\b)?(?![\w:])"
 )
@@ -36,14 +39,44 @@ _WEB = re.compile(
     r"(?:[?#][^\s\"'{}\[\]]*)?",
     re.IGNORECASE,
 )
+_YEAR_SPAN = re.compile(r"\b(?:19|20)\d\d[^\S\n]?[-–/][^\S\n]?(?:(?:19|20)\d\d|\d\d)\b")
 _YEAR_OR_TIME = re.compile(r"(?:19|20)\d\d|\d{10,}(?:\.\d+)?")
+_MONEY = (
+    r"amount|arr|mrr|acv|tcv|balance|budget|commission|cost|deal[ _]size|deposit|discount|fee"
+    r"|payment|pipeline|price|refund|revenue|salary|spend|subtotal|total|usd|value"
+)
 _LABEL = re.compile(
-    r"(?<![a-z0-9])(?:amount|arr|balance|budget|cost|deal|fee|mrr|payment|price|revenue|subtotal"
-    r"|total|value)s?(?![a-z])[a-z_ ()]*?\\?\"?\s*(?:[:=|\t-]|\b(?:is|of)\b)\s*\\?\"?$",
+    rf"(?<![a-z0-9])(?:{_MONEY})s?(?![a-z])"
+    r"(?:[a-z0-9_ ()$]*?\\?[\"']?[^\S\n]*[:=|\t][^\S\n]*\n?|[a-z_ ()]*?[^\S\n]*(?:-|\bis\b|\bof\b))"
+    r"[^\S\n]*\\?[\"']?\Z",
+    re.IGNORECASE,
+)
+_NOT_MONEY = re.compile(
+    r"(?<![a-z])(?<!per )(?<!per_)(?:years?|dates?|days?|ids?|numbers?|no|count|names?|stage|qty"
+    r"|quantity|seats?|units?|cents|minor|percent|pct|versions?|codes?|zip|phone|time)(?![a-z])",
+    re.IGNORECASE,
+)
+_PRICED = re.compile(
+    r"(?<![a-z])(?:costs?|costing|priced at|worth|paid|pays|owes?|owed|charged|spent|totals"
+    r"|totall?ing|comes to|came (?:in at|to))[^\S\n]+\Z",
+    re.IGNORECASE,
+)
+_MONEY_BEFORE = re.compile(rf"(?<![a-z0-9])(?:{_MONEY})s?[^\S\n]+\Z", re.IGNORECASE)
+_MONEY_AFTER = re.compile(
+    r"[^\S\n]+(?:in[^\S\n]+)?(?:arr|mrr|acv|tcv|revenue|budget)(?![a-z])", re.I
+)
+_YEAR_ENDS = re.compile(
+    r"[^\S\n]*(?:[\r\n.,;)|\"'}\]/]|\Z)|[^\S\n]+(?:per|a|an|each|every|annually|monthly|yearly"
+    r"|quarterly|upfront|flat)(?![a-z])",
     re.IGNORECASE,
 )
 _LABEL_REACH = 30
-_WORD_NEXT = re.compile(r" +[a-z]", re.IGNORECASE)
+_JSON = json.JSONDecoder()
+_JSON_LINE = re.compile(r"\s*(?=[\[{])")
+_JSON_TEXT = re.compile(r"\{[^\S\n]*\"|\[[^\S\n]*[\[{\"]")
+_ESCAPE = re.compile(r"\\(?:u([0-9a-fA-F]{4})|(.))", re.DOTALL)
+_ESCAPED = {"n": "\n", "r": "\r", "t": "\t", "b": " ", "f": " "}
+_CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 
 
 def source_of(summary: str, payload: object, chat: str) -> str:
@@ -88,10 +121,8 @@ def checked(heading: object, source: str, *, other_currency: bool = False) -> st
         return None
     if other_currency and _DOLLARS.search(line):
         return None
-    written = _figures(source)
-    for dollars in _DOLLARS.finditer(line):
-        if not any(_same(_amount(dollars), figure) for figure in written):
-            return None
+    if unwritten_dollars(line, source):
+        return None
     if len(line) > MOST_CHARS:
         return None
     return line[:1].upper() + line[1:]
@@ -99,12 +130,11 @@ def checked(heading: object, source: str, *, other_currency: bool = False) -> st
 
 def unwritten_dollars(text: str, source: str) -> list[str]:
     """Each dollar figure `text` names, as written, that `source` writes nowhere."""
-    written = _figures(source)
-    return [
-        found.group(0)
-        for found in _DOLLARS.finditer(text)
-        if not any(_same(_amount(found), figure) for figure in written)
-    ]
+    named = [(found.group(0), _amount(found)) for found in _DOLLARS.finditer(text)]
+    if not named:
+        return []
+    written = _figures(source, [amount for _, amount in named])
+    return [said for said, amount in named if not any(_same(amount, figure) for figure in written)]
 
 
 def _amount(found: re.Match[str]) -> tuple[float, float]:
@@ -116,25 +146,118 @@ def _amount(found: re.Match[str]) -> tuple[float, float]:
     return value, step / 2 if scale else 0.5
 
 
-def _figures(source: str) -> list[float]:
-    unescaped = source.replace("\\n", "\n").replace("\\r", "\r").replace("\\t", "\t")
-    text = _ID.sub(" ", _DATE.sub(" ", _WEB.sub(" ", unescaped)))
+def _figures(source: str, named: list[tuple[float, float]]) -> list[float]:
+    """The dollar amounts `source` writes that come to one of the `named` amounts: a figure with a
+    money mark, a k/M/B scale or thousands grouping, or a bare number of 1,000 or more that a money
+    label, a price word or a sheet's money column goes with. Any other bare number may be a phone,
+    a ZIP code, an order or a time."""
+    read = _tables(_decoded(source))
+    text = _YEAR_SPAN.sub(" ", _ID.sub(" ", _DATE.sub(" ", _WEB.sub(" ", read))))
     figures: list[float] = []
     for found in _FIGURE.finditer(text):
         value = _amount(found)[0]
+        if not any(_same(amount, value) for amount in named):
+            continue
         money = found.group("sign") or found.group("scale") or found.group("word")
-        if money or "," in found.group("digits") or _bare_amount(value, found, text):
+        if money or "," in found.group("digits") or (value >= 1000 and _labelled(found, text)):
             figures.append(value)
     return figures
 
 
-def _bare_amount(value: float, found: re.Match[str], text: str) -> bool:
-    if value < 1000:
-        return False
+def _labelled(found: re.Match[str], text: str) -> bool:
+    start, end = found.start(), found.end()
+    reach = max(0, start - _LABEL_REACH)
+    label = _LABEL.search(text, reach, start)
+    if label and _NOT_MONEY.search(label.group(0)):
+        label = None
     if not _YEAR_OR_TIME.fullmatch(found.group("digits")):
-        return True
-    labelled = _LABEL.search(text, max(0, found.start() - _LABEL_REACH), found.start())
-    return bool(labelled) and not _WORD_NEXT.match(text, found.end())
+        return bool(
+            label
+            or _PRICED.search(text, reach, start)
+            or _MONEY_BEFORE.search(text, reach, start)
+            or _MONEY_AFTER.match(text, end)
+        )
+    labelled = (label and "\n" not in label.group(0)) or _PRICED.search(text, reach, start)
+    return bool(labelled) and bool(_YEAR_ENDS.match(text, end))
+
+
+def _decoded(text: str) -> str:
+    """`text` with each line that holds JSON (a tool result) laid out a value a line,
+    `key: value`, so its escaped line breaks, slashes and quotes read as written and its keys as
+    labels; a cut-off line of JSON has its escapes read. A backslash anywhere else is only a
+    backslash."""
+    return "\n".join(_line_decoded(line) for line in text.split("\n"))
+
+
+def _line_decoded(line: str) -> str:
+    start = _JSON_LINE.match(line)
+    if not start:
+        return line
+    try:
+        value, end = _JSON.raw_decode(line, start.end())
+    except (ValueError, RecursionError):
+        return _ESCAPE.sub(_unescaped, line) if _JSON_TEXT.match(line, start.end()) else line
+    return "\n".join([*_laid_out(value), line[end:]])
+
+
+def _unescaped(escape: re.Match[str]) -> str:
+    code, char = escape.groups()
+    return chr(int(code, 16)) if code else _ESCAPED.get(char, char)
+
+
+def _laid_out(value: object, key: str = "", in_rows: bool = False) -> Iterator[str]:
+    named = f"{key}: " if key else ""
+    if isinstance(value, dict):
+        for name, item in cast(dict[str, Any], value).items():
+            yield from _laid_out(item, _CAMEL.sub(" ", name))
+    elif isinstance(value, list):
+        items = cast(list[Any], value)
+        if in_rows and all(isinstance(item, str | int | float) for item in items):
+            yield "\t".join(str(item) for item in items if not isinstance(item, bool))
+        else:
+            for item in items:
+                yield from _laid_out(item, key, in_rows=True)
+    elif isinstance(value, str):
+        words = _decoded(value)
+        yield f"{key}:\n{words}" if key and "\n" in words else named + words
+    elif isinstance(value, int | float) and not isinstance(value, bool):
+        yield f"{named}{value}"
+
+
+def _tables(text: str) -> str:
+    """`text` with each row under a header that names money followed by its cells as
+    `header: cell` lines, so a sheet's amount reads under its column's label."""
+    lines: list[str] = []
+    header: list[str] = []
+    for line in text.split("\n"):
+        lines.append(line)
+        cells = _cells(line)
+        if header and len(cells) == len(header):
+            lines += [f"{name}: {cell}" for name, cell in zip(header, cells, strict=True) if cell]
+        elif len(cells) > 1 and any(_names_money(cell) for cell in cells):
+            header = cells
+        else:
+            header = []
+    return "\n".join(lines)
+
+
+def _cells(line: str) -> list[str]:
+    row = line.strip()
+    if row.startswith("|"):
+        return [cell.strip() for cell in row.strip("|").split("|")]
+    if "\t" in row:
+        return [cell.strip() for cell in row.split("\t")]
+    if "," not in row:
+        return []
+    try:
+        return [cell.strip() for cell in next(csv.reader([row]))]
+    except csv.Error:
+        return []
+
+
+def _names_money(cell: str) -> bool:
+    label = _LABEL.search(cell + ":") if len(cell) <= _LABEL_REACH else None
+    return bool(label) and not _NOT_MONEY.search(cell)
 
 
 def _same(written: tuple[float, float], figure: float) -> bool:

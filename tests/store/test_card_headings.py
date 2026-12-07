@@ -316,6 +316,8 @@ def test_a_range_and_a_plain_amount_still_vouch() -> None:
         (json.dumps({"body": "Acme Inc\nSan Francisco, CA\n94105"}), "$94k"),
         (json.dumps({"body": "Total:\n2026 was a good year"}), "$2k"),
         (json.dumps({"body": "Total:\n2026"}), "$2k"),
+        (json.dumps({"body": "Budget -\n2026\nPlanning notes"}), "$2k"),
+        ("{'url': 'https://acme.com/o/48213', 'name': 'Acme'}", "$48k"),
     ],
 )
 def test_a_number_with_no_money_mark_or_label_is_not_money(source: str, invented: str) -> None:
@@ -371,7 +373,7 @@ def test_a_row_of_cells_from_a_sheet_reads_under_its_header() -> None:
 
 @pytest.mark.parametrize(
     "sheet",
-    ["Deal,Year,Amount\nAcme,2026,1500", "Account\tClose year\nAcme\t2026", "Deal year\t2026"],
+    ["Deal,Year,Amount\nAcme,2026,1200", "Account\tClose year\nAcme\t2026", "Deal year\t2026"],
 )
 def test_a_year_in_a_sheet_is_not_money(sheet: str) -> None:
     assert unwritten_dollars("Renewal worth $2k is due", sheet) == ["$2k"]
@@ -393,6 +395,11 @@ def test_a_year_in_a_sheet_is_not_money(sheet: str) -> None:
         ('{"amount":2000}', "$2,000"),
         ('{"dealAmount": "12500"}', "$12,500"),
         ('{"UnitPrice": 1200.5}', "$1,200.50"),
+        ('{"price_per_seat": 1200}', "$1,200"),
+        ('{"deal_size": 48000}', "$48k"),
+        ("discount: 2000", "$2,000"),
+        ("Item,USD\nLaptop,12000", "$12k"),
+        ("{'url': 'https://acme.com/o?ids=1,2', 'amount': 12500}", "$12,500"),
     ],
 )
 def test_a_labelled_or_priced_amount_vouches(source: str, figure: str) -> None:
