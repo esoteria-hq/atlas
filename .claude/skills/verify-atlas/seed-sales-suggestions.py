@@ -3,7 +3,8 @@
 contact this week without a model: Rolodex pages for a company with an open deal (Contoso), a client
 (Fabrikam), a prospect (Globex) and a partner (Initech, counted by none of them), a colleague (Sam
 Lee), and a one-on-one with him tomorrow on the connected Google calendar. The pages go through the
-engine's own page writer, the meeting through the store's, as the calendar's read saves it.
+engine's own page writer, added to those `seed` wrote when it ran first, the meeting through the
+store's, as the calendar's read saves it.
 
 Usage, from the repo root, after `$V fixture connect` (Google must be connected; then `$V reload`):
 
@@ -21,11 +22,12 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
+from seeded_pages import added  # beside this file, on the script's path
+
 from atlas.store import meetings, routine_suggestions
 from atlas.store.connections import list_connections
 from atlas.store.db import connect
 from atlas.store.rolodex_pages import Change, write
-from atlas.store.rolodex_people import with_top_block
 
 # Writes test data, so only into the profile ATLAS_HOME names: never the developer's own
 # ~/.atlas, where atlas.paths falls back when ATLAS_HOME is unset (it once seeded 19 cards there).
@@ -35,7 +37,7 @@ if not _HOME or Path(_HOME).expanduser().resolve() == (Path.home() / ".atlas").r
 
 
 def page(path: str, fields: dict[str, Any]) -> Change:
-    return Change(path, with_top_block(fields, f"\n# {fields['name']}\n"))
+    return added(path, fields, f"\n# {fields['name']}\n")
 
 
 def company(name: str, domain: str, today: datetime.date, **fields: Any) -> Change:

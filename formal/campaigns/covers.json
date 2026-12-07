@@ -1,5 +1,5 @@
 {
-  "sync": "efbc7273dc46cc2528827871d87164c53a2be424",
+  "sync": "c5b01f5be00231f8e446422cbc58a9fc104b5fd0",
   "skill": "formal-campaigns",
   "covers": {
     "atlas/store/campaign_lifecycles.py": {
@@ -28,7 +28,8 @@
     },
     "atlas/store/action_reviews.py": {
       "check": "ee17819671697f5b",
-      "settle": "43f463ba56d8dc75"
+      "settle": "53e888114641f5dc",
+      "_waits_again": "6c9d1afa7ffd8905"
     },
     "atlas/store/failed_cards.py": {
       "*": "d65e519aabe60294"

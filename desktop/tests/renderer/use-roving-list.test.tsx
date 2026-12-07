@@ -6,15 +6,25 @@ import {
   useFromRest,
   useRovingList,
 } from "../../src/renderer/components/use-roving-list";
+import { WORK_LIT } from "../../src/renderer/components/lit-card";
 import { SearchField } from "../../src/renderer/components/ui/search-field";
 
-function Rows({ lit, columns = false }: { lit?: string; columns?: boolean }) {
+function Rows({
+  lit,
+  columns = false,
+  work = false,
+}: {
+  lit?: string;
+  columns?: boolean;
+  /** The lit card is a Work page's: marked, with no dot light. */
+  work?: boolean;
+}) {
   const walk = useRovingList<HTMLDivElement>({ fromRest: true, columns });
   return (
     <div ref={walk.ref} onKeyDown={walk.onKeyDown} onFocus={walk.onFocus}>
       {["One", "Two", "Three", "Four"].map((name) =>
         name === lit ? (
-          <div key={name} className="dotlight">
+          <div key={name} {...(work ? WORK_LIT : { className: "dotlight" })}>
             <section {...ROVING_ROW} aria-label={name} />
           </div>
         ) : (
@@ -42,6 +52,13 @@ describe("from rest", () => {
 
   it("enters at the lit card when it is one of the stops", () => {
     render(<Rows lit="Three" />);
+    press("ArrowDown");
+    expect(focused()).toBe(screen.getByRole("region", { name: "Three" }));
+  });
+
+  it("enters at a Work page's lit card, found by Work's marker with no dot light", () => {
+    render(<Rows lit="Three" work />);
+    expect(document.querySelector(".dotlight")).toBeNull();
     press("ArrowDown");
     expect(focused()).toBe(screen.getByRole("region", { name: "Three" }));
   });
@@ -137,7 +154,7 @@ function FieldOverRows() {
   );
 }
 
-describe("a page's search field (R54)", () => {
+describe("a page's search field", () => {
   it("ArrowDown in the field goes to the list's first row; ArrowUp on that row comes back", () => {
     render(<FieldOverRows />);
     const field = screen.getByLabelText("Find someone");
@@ -161,7 +178,7 @@ function DayFromRest({ dialog = false }: { dialog?: boolean }) {
   );
 }
 
-describe("useFromRest (R54)", () => {
+describe("useFromRest", () => {
   it("ArrowDown from rest focuses the page's first place, and nothing while a dialog is open", () => {
     const { unmount } = render(<DayFromRest dialog />);
     press("ArrowDown");
@@ -173,7 +190,7 @@ describe("useFromRest (R54)", () => {
   });
 });
 
-describe("from rest, after the arrows were in the list (R195)", () => {
+describe("from rest, after the arrows were in the list", () => {
   it("arrows to the third row, focus dropped, ArrowDown: the third row", () => {
     render(<Rows />);
     press("ArrowDown");

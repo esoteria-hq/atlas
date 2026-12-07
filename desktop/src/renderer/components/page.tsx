@@ -5,6 +5,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type Ref,
+  use,
   useEffect,
   useId,
   useRef,
@@ -15,6 +16,7 @@ import { useSomethingLit } from "../store/lit-card";
 import { useKeysWait } from "../store/reach";
 import type { SaidAs } from "../store/say";
 import { Icon, type IconName } from "./icon";
+import { WithoutLight } from "./lit-card";
 import { Orb } from "./orb/Orb";
 import { ComposeKeycaps, SayingBars, useSaid } from "./say";
 import { Button } from "./ui/button";
@@ -58,8 +60,7 @@ export function Page({
   children,
 }: {
   title?: ReactNode;
-  icon?: IconName;
-  /** A page that is one person draws its own head in place of the icon and title. */
+  /** A page that is one person draws its own head in place of the title. */
   head?: ReactNode;
   /** The page draws its title itself, so the frame draws no head. */
   ownTitle?: boolean;
@@ -153,7 +154,7 @@ export interface LineExample {
 
 /** What Atlas noticed here, in one sentence beside its orb, with at most two moves. With `ask`,
  * the orb and the sentence are a key to the page's ask. With `example`, the line's right end
- * offers that sentence in the cue's place. */
+ * offers that sentence in the cue's place. On a Work page (`WithoutLight`) the line has no orb. */
 export function AtlasLine({
   text,
   acts = [],
@@ -185,12 +186,16 @@ export function AtlasLine({
     <div className="min-w-0 grow basis-auto text-body text-ink [&_span]:text-ink-3">{text}</div>
   );
   const cue = example && <LineExampleCue example={example} />;
+  const plain = use(WithoutLight);
   if (!ask) {
     return (
       <div className="@container flex min-h-12 items-start gap-3">
-        <span className="flex-none self-start pt-3">
-          <Orb size={24} />
-        </span>
+        {/* The orb stays beside the sentence's first line, its centre on that line's centre. */}
+        {!plain && (
+          <span className="flex-none self-start pt-3">
+            <Orb size={24} />
+          </span>
+        )}
         <div className={WORDS_BOX}>
           {said}
           {cue}
@@ -438,6 +443,7 @@ export function Tabs<K extends string>({
   moreLabel = "More",
   fold = true,
   look = "segments",
+  snug = false,
 }: {
   tabs: readonly TabSpec<K>[];
   current: K;
@@ -449,6 +455,9 @@ export function Tabs<K extends string>({
   fold?: boolean;
   /** Segments on one grey track, or keys apart with the picked one in ink. */
   look?: "segments" | "keys";
+  /** Segments 8 px each side of their word with no gap between them, so more fit one line (an
+   * area's kinds in its 300 px right column). */
+  snug?: boolean;
 }) {
   const row = useRef<HTMLDivElement>(null);
   const keys = look === "keys";
@@ -483,7 +492,7 @@ export function Tabs<K extends string>({
         role="tablist"
         aria-label={label}
         onKeyDown={onKey}
-        className={cn("flex flex-wrap", keys ? "gap-1.5" : "gap-0.5")}
+        className={cn("flex flex-wrap", keys ? "gap-1.5" : snug ? "gap-0" : "gap-0.5")}
       >
         {shown.map((tab, i) => {
           const on = tab.key === current;
@@ -496,7 +505,11 @@ export function Tabs<K extends string>({
               data-ui-anchor={tab.anchor}
               tabIndex={on || ((inRest || nonePicked) && i === 0) ? 0 : -1}
               onClick={() => onPick(tab.key)}
-              className={keys ? cn(KEY, keyLook(on)) : cn(SEGMENT, segmentLook(on, !!tab.flag))}
+              className={
+                keys
+                  ? cn(KEY, keyLook(on))
+                  : cn(SEGMENT, snug && "px-2", segmentLook(on, !!tab.flag))
+              }
             >
               {tab.icon && <Icon name={tab.icon} size="s" />}
               {tab.label}
@@ -593,7 +606,6 @@ export function Empty({
   inline = false,
   children,
 }: {
-  icon?: IconName;
   title: ReactNode;
   inline?: boolean;
   /** The one key, when the user can cause what will appear here. */
@@ -616,18 +628,23 @@ export function ReadFailed({
   what,
   onRetry,
   busy = false,
+  refresh = false,
 }: {
   /** What Atlas couldn't read: "its cards", "your people". */
   what: string;
   onRetry: () => void;
   busy?: boolean;
+  /** An earlier read still shows: Atlas couldn't refresh it. */
+  refresh?: boolean;
 }) {
   useSaid([{ words: "Try again", run: onRetry, effect: "goes", doing: "Trying again" }]);
   const unreachable = useKeysWait();
   return (
     <p role="alert" data-read-failed="" className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1">
       <span className="text-body font-medium text-ink">
-        Atlas couldn&apos;t read {what}. Nothing was changed.
+        {refresh
+          ? `Atlas couldn't refresh ${what}.`
+          : `Atlas couldn't read ${what}. Nothing was changed.`}
       </span>
       <Button variant="ghost" size="sm" disabled={busy || unreachable} onClick={onRetry}>
         Try again

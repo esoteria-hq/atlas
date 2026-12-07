@@ -1,6 +1,6 @@
 // Settings › Auto-review › Texts: two rows
 // (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md).
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { FakeSettings } from "./fake-settings";
@@ -67,6 +67,37 @@ describe("Settings › Auto-review, texts", () => {
 
     await waitFor(() => expect(within(texts).queryByText("Sam Ortiz")).toBeNull());
     expect(engine.textSends.removed).toEqual(["+15550000001"]);
+  });
+
+  it("takes one change at a time: a press while a change lands does nothing", async () => {
+    const engine = new FakeEngine();
+    engine.textSends.allow("Sam Ortiz", "+15550000001");
+    const flip = engine.handlers["text_sends.without_asking"];
+    let land = () => {};
+    engine.handlers["text_sends.without_asking"] = (params, exchange) => {
+      land = () => flip(params, exchange);
+    };
+    const { user, texts } = await openTexts(engine);
+    const anyone = await within(texts).findByRole("switch", {
+      name: "Text anyone without asking",
+    });
+    const remove = within(texts).getByRole("button", { name: "Remove Sam Ortiz" });
+    const changes = () =>
+      engine.requests.filter(
+        (request) =>
+          request.method.startsWith("text_sends.") && request.method !== "text_sends.read",
+      ).length;
+
+    await user.click(anyone);
+    await waitFor(() => expect(changes()).toBe(1));
+    await user.click(remove);
+    await user.click(anyone);
+    expect(changes()).toBe(1);
+
+    act(() => land());
+    await waitFor(() => expect(anyone).toHaveAttribute("aria-checked", "true"));
+    await user.click(remove);
+    await waitFor(() => expect(engine.textSends.removed).toEqual(["+15550000001"]));
   });
 
   it("says when there are none", async () => {

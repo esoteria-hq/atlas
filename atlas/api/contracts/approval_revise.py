@@ -1,4 +1,4 @@
-"""A waiting card changed in the rep's words on the wire: `approval.revise` rewrites its editable
+"""A waiting card changed in the user's words on the wire: `approval.revise` rewrites its editable
 fields from what they said ("make it shorter"), still waiting, and `approval.revise_undo` puts
 back the version before."""
 
@@ -14,16 +14,26 @@ class ApprovalReviseParams(Keyed):
 
     approval_id: str
     expected_revision: int | None = Field(default=None, ge=1)
-    # The change, in the user's words, spoken or typed: "make it shorter", "say Thursday instead".
-    words: str = Field(min_length=1, max_length=2000)
-    # The fields the user changed on the card and hasn't sent, as approval.decide takes them: the
-    # change is made over them, and the new version keeps them, as a card's edits travel
-    # with its Send.
-    edits: ApprovalEdits | None = None
+    words: str = Field(
+        min_length=1,
+        max_length=2000,
+        description=(
+            'The change, in the user\'s words, spoken or typed: "make it shorter", "say '
+            'Thursday instead".'
+        ),
+    )
+    edits: ApprovalEdits | None = Field(
+        default=None,
+        description=(
+            "The fields the user changed on the card and hasn't sent, as approval.decide "
+            "takes them: the change is made over them, and the new version keeps them, as "
+            "a card's edits travel with its Send."
+        ),
+    )
 
 
 class ApprovalReviseResult(BaseModel):
-    """The card with the change made, still waiting for the rep's yes (`edited` true)."""
+    """The card with the change made, still waiting for the user's yes (`edited` true)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -38,7 +48,7 @@ class ApprovalReviseUndoParams(Keyed):
 
 
 class ApprovalReviseUndoResult(BaseModel):
-    """The card as it was before the rep's last change in words, still waiting."""
+    """The card as it was before the user's last change in words, still waiting."""
 
     model_config = ConfigDict(extra="forbid")
 

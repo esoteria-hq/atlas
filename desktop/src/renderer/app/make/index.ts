@@ -8,7 +8,9 @@ export {
   CoverGlyph,
   type CoverKind,
   coverLines,
+  GRID,
   PieceTile,
 } from "./PieceTile";
 export { type Piece, pieceKindOf, piecesFrom, titleOf } from "./pieces";
 export { versionsWords } from "./make-words";
+export { CloseKey } from "./CloseKey";

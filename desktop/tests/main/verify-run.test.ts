@@ -156,7 +156,7 @@ describe("verify-atlas's say on window.atlas", () => {
     expect(shown).toHaveLength(1);
   });
 
-  it("on a verify run, tells Atlas's window the capsule holds the words, as questions do (P-R199 c)", async () => {
+  it("on a verify run, tells Atlas's window the capsule holds the words, as questions do", async () => {
     const holds: boolean[] = [];
     const capsule = {
       show: () => undefined,

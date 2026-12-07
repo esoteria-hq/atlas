@@ -26,8 +26,11 @@ class MacExecutionEntry(BaseModel):
 class MacExecutionListResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Every computer Atlas has seen with Commands switched on, the one seen last first.
-    computers: list[MacExecutionEntry]
+    computers: list[MacExecutionEntry] = Field(
+        description=(
+            "Every computer Atlas has seen with Commands switched on, the one seen last first."
+        )
+    )
 
 
 class MacExecutionSetParams(Keyed):

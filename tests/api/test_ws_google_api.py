@@ -81,6 +81,15 @@ def test_deleting_and_forwarding_are_never_offered(fake_openai: FakeOpenAI, rpc:
     assert not [m for m in found if "delete" in m.lower() or ".settings." in m]
 
 
+def test_google_chat_is_never_offered(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
+    found = search(fake_openai, rpc, "Chat spaces messages send a message in a space")
+    result, _ = run_tool(fake_openai, rpc, "RunGoogleMethod", {"method": "chat.spaces.list"})
+
+    assert found
+    assert not [method for method in found if method.startswith("chat.")]
+    assert result == {"error": "No method 'chat.spaces.list'. Find it with SearchGoogleMethods."}
+
+
 def test_a_read_runs_at_once_and_its_answer_comes_back(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
@@ -343,8 +352,8 @@ def test_trashing_is_refused_like_deleting(
     assert "approval.request" not in [e["type"] for e in events]
 
 
-# Google refuses a reply to a comment on a file Atlas didn't make under drive.readonly and
-# drive.file.
+# A reply to a comment on a document Atlas didn't make: with drive.file Google refuses it, so a
+# card for it could only fail after the user approved it.
 @pytest.mark.parametrize(
     ("method", "parameters"),
     [
@@ -370,7 +379,7 @@ def test_a_comment_on_a_file_atlas_didnt_make_is_refused_before_any_card(
     )
 
     assert result["error"] == (
-        "Atlas can't comment in this document: it reads Drive but writes only the files it made."
+        "Atlas can't comment in this document: it comments only on the files it made."
         " Answer the person who commented by email or Slack, as a draft, or tell the user."
     )
     assert "approval.request" not in [e["type"] for e in events]

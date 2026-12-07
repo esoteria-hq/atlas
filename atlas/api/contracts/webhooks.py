@@ -1,4 +1,4 @@
-"""Rep-owned custom webhook configuration and bounded signed delivery contracts."""
+"""User-owned custom webhook configuration and bounded signed delivery contracts."""
 
 from typing import Literal
 

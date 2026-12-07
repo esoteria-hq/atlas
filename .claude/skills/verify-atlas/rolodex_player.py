@@ -228,7 +228,7 @@ class Player:
         # Headings written marked up (`**a@x**: why.`, `[a@x](mailto:a@x): why`), one naming
         # every person a reading keeps no page for, as a live model sometimes writes them.
         self.markdown = False
-        # Overviews answered with a plain line where a point and a section belong (ESO-359).
+        # Overviews answered with a plain line where a point and a section belong.
         self.mixed_overviews = False
 
     def hold_readings(self) -> None:

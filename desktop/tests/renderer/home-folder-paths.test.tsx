@@ -123,4 +123,22 @@ describe("a card for a file in the home folder", () => {
     await waitFor(() => expect(card).toHaveTextContent("This file isn't available"));
     expect(card).not.toHaveTextContent("Not on this computer");
   });
+
+  it("announces a file's card busy while it waits for the session's files, and not once they land", async () => {
+    const engine = new FakeEngine();
+    const listAnswers: (() => void)[] = [];
+    const list = engine.handlers["artifact.list"];
+    engine.handlers["artifact.list"] = (params, exchange) => {
+      listAnswers.push(() => list(params, exchange));
+    };
+    await openAcme("Here:\n\nMEDIA:~/Acme (1)/deck.pptx", [], ["Acme (1)"], engine);
+
+    const card = await within(sessionLog()).findByRole("group", { name: "deck.pptx", busy: true });
+    await waitFor(() => expect(listAnswers.length).toBeGreaterThan(0));
+    engine.handlers["artifact.list"] = list;
+    for (const answer of listAnswers.splice(0)) answer();
+
+    await waitFor(() => expect(card).not.toHaveAttribute("aria-busy"));
+    expect(card).toHaveTextContent("This file isn't available");
+  });
 });

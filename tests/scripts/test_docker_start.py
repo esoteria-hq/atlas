@@ -101,7 +101,8 @@ def container(tmp_path: Path) -> Iterator[Container]:
     programs.mkdir()
     (tmp_path / "data").mkdir()
     a_program(programs, "atlas", FAKES["atlas-engine"])
-    (programs / "python3").symlink_to(sys.executable)
+    # The image's python3 is the engine's own, which reads the profile's database.
+    a_program(programs, "python3", f'exec "{sys.executable}" "$@"\n')
     a_program(
         programs,
         "chromium",

@@ -21,8 +21,12 @@ class GraphNotification(BaseModel):
 
 class GraphEnvelope(BaseModel):
     model_config = ConfigDict(extra="ignore")
-    # Graph batches changes with no documented limit; the callback's body size bounds it.
-    value: list[GraphNotification] = Field(min_length=1)
+    value: list[GraphNotification] = Field(
+        min_length=1,
+        description=(
+            "Graph batches changes with no documented limit; the callback's body size bounds it."
+        ),
+    )
 
 
 class GraphReceipt(BaseModel):

@@ -51,6 +51,12 @@ _current: contextvars.ContextVar[_Loop | None] = contextvars.ContextVar(
 )
 
 
+async def still_going(going: list[asyncio.Future[Any]]) -> set[asyncio.Future[Any]]:
+    """What of `going`, stopped or waited for, still runs `STOPS_WITHIN` seconds on."""
+    _, stuck = await asyncio.wait(going, timeout=STOPS_WITHIN)
+    return stuck
+
+
 class NotStopped(RuntimeError):
     """A loop's run went on after it was cancelled (`paused`)."""
 
@@ -130,7 +136,7 @@ class BackgroundLoops:
         going += one_offs
         if not going:
             return
-        _, stuck = await asyncio.wait(going, timeout=STOPS_WITHIN)
+        stuck = await still_going(going)
         if stuck:
             names = sorted(loop.name for loop in loops if loop.running in stuck)
             names += self.one_offs.kinds(list(stuck))

@@ -50,11 +50,14 @@ const UPLOAD = /^[0-9a-f]{8,64}$/;
 /** Entries looked at, at most, for where passwords are kept before moving a folder. */
 const MOST_LOOKED = 100_000;
 
+/** Changing files on this Mac, looking through at most `mostLooked` entries of a folder for where
+ * passwords are kept before changing it. */
 export function macFileChanges(
   ports: AnywherePorts,
+  mostLooked = MOST_LOOKED,
 ): Pick<DeviceHandlers, "files.change" | "files.write"> {
   return {
-    "files.change": (params) => change(ports, params),
+    "files.change": (params) => change(ports, params, mostLooked),
     "files.write": (params) => write(ports, params),
   };
 }
@@ -125,7 +128,11 @@ async function sizeOf(path: string): Promise<number | null> {
   }
 }
 
-async function change(ports: AnywherePorts, params: FilesChangeParams): Promise<FilesChangeResult> {
+async function change(
+  ports: AnywherePorts,
+  params: FilesChangeParams,
+  mostLooked: number,
+): Promise<FilesChangeResult> {
   const place = places(ports);
   const fixed = fixedPlaces(ports);
   const guard = (at: Resolved | string) =>
@@ -139,12 +146,8 @@ async function change(ports: AnywherePorts, params: FilesChangeParams): Promise<
   }
   const source = await place.entry(params.path);
   guard(source);
-  if (await holdsSecrets(place, source.real)) {
-    throw new DeviceRefused(
-      "off_limits",
-      `${source.shown} holds where passwords and sign-ins are kept, which Atlas never moves.`,
-    );
-  }
+  const why = await whyLeftAsIs(place, source.real, mostLooked);
+  if (why) throw refusal(why, source.shown, mostLooked);
   if (params.action === "trash") {
     await ports.trash(source.real);
     return { path: source.shown, trashed: [source.shown] };
@@ -236,8 +239,51 @@ function fixedPlaces(ports: AnywherePorts): Set<string> {
   );
 }
 
-async function holdsSecrets(place: Places, real: string): Promise<boolean> {
-  if (!(await lstat(real)).isDirectory()) return false;
+/** Why an entry isn't changed: it holds where passwords and sign-ins are kept, or it is a folder
+ * that couldn't be checked for one: too big to look through, one it can't read, or holding one it
+ * can't read. */
+type Unchanged = "holds_secrets" | "too_big" | "unreadable" | "holds_unreadable";
+
+function refusal(why: Unchanged, shown: string, mostLooked: number): DeviceRefused {
+  switch (why) {
+    case "holds_secrets":
+      return new DeviceRefused(
+        "off_limits",
+        `${shown} holds where passwords and sign-ins are kept, which Atlas never moves.`,
+      );
+    case "too_big":
+      return new DeviceRefused(
+        "bad_request",
+        `${shown} holds more than ${mostLooked.toLocaleString("en-US")} files and folders, too` +
+          " many for Atlas to check for where passwords and sign-ins are kept, so Atlas left it" +
+          " as it was.",
+      );
+    case "unreadable":
+      return new DeviceRefused(
+        "bad_request",
+        `Atlas can't look inside ${shown}, so Atlas can't check it for where passwords and` +
+          " sign-ins are kept and left it as it was.",
+      );
+    case "holds_unreadable":
+      return new DeviceRefused(
+        "bad_request",
+        `${shown} holds a folder Atlas can't look inside, so Atlas can't check it for where` +
+          " passwords and sign-ins are kept and left it as it was.",
+      );
+    default: {
+      const _exhaustive: never = why;
+      return _exhaustive;
+    }
+  }
+}
+
+/** Why the entry at `real` isn't changed, or null when it can be. Links are never followed. */
+async function whyLeftAsIs(
+  place: Places,
+  real: string,
+  mostLooked: number,
+): Promise<Unchanged | null> {
+  if (!(await lstat(real)).isDirectory()) return null;
   const queue = [real];
   let looked = 0;
   for (let folder = queue.shift(); folder !== undefined; folder = queue.shift()) {
@@ -245,17 +291,17 @@ async function holdsSecrets(place: Places, real: string): Promise<boolean> {
     try {
       entries = await readdir(folder, { withFileTypes: true });
     } catch {
-      return true;
+      return folder === real ? "unreadable" : "holds_unreadable";
     }
     for (const entry of entries) {
       looked += 1;
-      if (looked > MOST_LOOKED) return true;
+      if (looked > mostLooked) return "too_big";
       const at = join(folder, entry.name);
-      if (place.offLimits(at)) return true;
+      if (place.offLimits(at)) return "holds_secrets";
       if (entry.isDirectory()) queue.push(at);
     }
   }
-  return false;
+  return null;
 }
 
 async function exists(path: string): Promise<boolean> {

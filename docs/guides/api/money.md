@@ -1,6 +1,29 @@
 # Money
 
-The month at a glance (`worth.tally`) and canonical financial values (`financial.summary`). Moved from `atlas/api/AGENTS.md`.
+The month at a glance (`worth.tally`), canonical financial values (`financial.summary`) and
+Finance's money picture (`finance.picture`). Moved from `atlas/api/AGENTS.md`.
+
+- Finance's money picture (`finance_picture.py`, `registry_finance.py`): `finance.picture {}`
+  runs each connected money app's catalogue reads at once (Stripe's balance and open invoices,
+  QuickBooks' unpaid invoices and this month's profit and loss, Xero's unpaid invoices; the app
+  table `READS`) and answers `{cash, owed_to_you, overdue, spent_this_month, read_at, failed,
+  cut}`. Unpaid invoices are read page after page (Stripe after the last id, QuickBooks from a
+  start position, Xero by page), up to 1,000 an app; an app with more is named in `cut`, its owed
+  and overdue holding only its newest 1,000.
+  Each figure is `{amounts, apps}`: one amount per currency (`{currency, amount_minor, apps}`,
+  its `apps` those whose answers hold that currency), summed across apps and never across
+  currencies, and the apps that answered for it, so `apps` with no `amounts` means none (nothing
+  overdue). Owed and overdue are the books' alone while QuickBooks or Xero is connected, so a
+  Stripe invoice synced into them counts once; Stripe's open invoices count only with no books
+  connected (`Read.ceded_to`), and never stand in for books that didn't answer. Cash and spend
+  keep their apps. Overdue is past its due moment (Stripe) or due day (the books), in the user's
+  time zone; spent is the profit and loss's cost of sales, expenses and other expenses from the
+  month's first day to today. An app with any read failing, or answering in a shape the picture
+  can't read, leaves all its figures out and is named in `failed`. Nothing is kept, and only the
+  user's ask reads it: Finance calls it when it opens and on the user's refresh, never on a
+  timer, and no job of the engine's imports it (`tests/api/test_finance_picture.py`;
+  `docs/adr/2026-11-18-the-round-never-reads-money-apps.md`). Other money apps have no reads in
+  it yet.
 
 - The month at a glance (`month_worth.py`, `registry_worth.py`): `worth.tally {month?}` (the
   user's month as "2026-10", in their time zone, UTC until a computer says theirs; the one under
@@ -63,12 +86,18 @@ amount and authoritative category; unknown is null. `financial.changed` is sent 
 all clients. Reconnect, focus and month rollover reread summaries. Financial runs are internal
 research tasks; ordinary task lists omit them. A run reads its card and the card's context as
 `financial_evidence.readable` text (indented JSON, every JSON text inside decoded), the same text
-`SubmitFinancialFindings` checks a quote against, so a passage copied from it matches as written
-(`.scratch/verification-2026-11-03/issues/66-financial-helper-reads-the-card-plainly.md`).
+`SubmitFinancialFindings` checks a quote against, so a passage copied from it matches as written.
 The existing durable Agent recovers their work;
 read-only financial steps can be safely repeated after interruption. Authored revisions,
 connection/Stop checks, observation cursors and benefit revision snapshots reject stale results.
 Meetings carry no stake, and pre/post/morning brief amounts are null. `worth.tally` remains a legacy
 compatibility interface, while routine figures and the new breakdown read canonical benefits.
+
+`financial.summary {month?, area?}` with a work area answers only that area's money: the
+benefits whose cards are in it, by a card's own area or else its chat's
+(`store.financial.placed`), their breakdowns, what of them is in play, and the month's realization
+of them alone. A benefit behind cards of two areas counts in
+the first in `WorkArea`'s order, so the areas never count one benefit twice; one behind cards of
+no area counts in none. Without `area` the answer is the whole profile's, as before.
 For assessed cards, `approval.value` corrects additional conditional benefit, with user provenance;
 it never recognizes money. Unassessed legacy cards keep the older Worth behavior.

@@ -4,7 +4,7 @@ import type { Meeting } from "../../api/meetings";
 import type { PersonReminder } from "../../api/person";
 import type { RolodexPage } from "../../api/rolodex-pages";
 import type { LineAct } from "../../components/page";
-import { clockOf } from "../../lib/time";
+import { clockOf, inSentence } from "../../lib/time";
 import { lower } from "../../lib/words";
 import type { SaidAs } from "../../store/say";
 import { reminderWhen } from "./reminder-words";
@@ -17,6 +17,7 @@ export interface PageFacts {
   reminder: PersonReminder | null;
   meeting: Meeting | null;
   now: number;
+  zone: string | undefined;
 }
 
 export interface PageMoves {
@@ -40,8 +41,8 @@ const mainMove = (label: keyof typeof SAID, run: () => void): LineAct => ({
 
 type Line = { text: ReactNode | null; acts: LineAct[] };
 
-const owedWords = (what: string, due: string | null, now: number) => {
-  const when = due ? dueWords(due, now) : null;
+const owedWords = (what: string, due: string | null, now: number, zone: string | undefined) => {
+  const when = due ? dueWords(due, now, zone) : null;
   return `${what}${when ? `, ${when}` : ""}`;
 };
 
@@ -76,17 +77,21 @@ export function pageLine(facts: PageFacts, moves: PageMoves): Line {
     return {
       text: (
         <>
-          <b>Next:</b> {owedWords(yours.what, yours.due, now)}.
+          <b>Next:</b> {owedWords(yours.what, yours.due, now, facts.zone)}.
         </>
       ),
       acts: [mainMove("Do it", () => moves.doIt(yours.what))],
     };
   }
-  return laterLine(facts, moves, theirs ? owedWords(theirs.what, theirs.due, now) : null);
+  return laterLine(
+    facts,
+    moves,
+    theirs ? owedWords(theirs.what, theirs.due, now, facts.zone) : null,
+  );
 }
 
 function laterLine(facts: PageFacts, moves: PageMoves, theirs: string | null): Line {
-  const { page, short, meeting, now } = facts;
+  const { page, short, meeting, now, zone } = facts;
   const { entry } = page;
   const lapsed = page.owes.find((owed) => owed.who === "user" && owed.lapsed);
   if (meeting) {
@@ -107,19 +112,19 @@ function laterLine(facts: PageFacts, moves: PageMoves, theirs: string | null): L
     return {
       text: (
         <>
-          <b>Quiet since {dayOf(entry.last_touch, now)}.</b> Still open from then:{" "}
+          <b>Quiet since {inSentence(dayOf(entry.last_touch, now, zone))}.</b> Still open from then:{" "}
           {lower(lapsed.what)}.
         </>
       ),
       acts: [mainMove("Draft a check-in", () => moves.doIt("Draft a check-in"))],
     };
   }
-  if (isCold(entry, now)) {
+  if (isCold(entry, now, zone)) {
     return {
       text: (
         <>
           <b>
-            {short} has been quiet since {dayOf(entry.last_touch, now)}.
+            {short} has been quiet since {inSentence(dayOf(entry.last_touch, now, zone))}.
           </b>
         </>
       ),
@@ -138,7 +143,7 @@ function laterLine(facts: PageFacts, moves: PageMoves, theirs: string | null): L
   }
   if (entry.waiting_on_user)
     return { text: `${short} wrote last and is waiting on you.`, acts: [] };
-  const last = dayOf(entry.last_touch, now);
+  const last = inSentence(dayOf(entry.last_touch, now, zone));
   return {
     text: last ? `Last in touch ${last}.` : null,
     acts: [],

@@ -165,7 +165,7 @@ def saved_in_its_session(card: Card) -> Save:
         except OSError:
             logger.exception("couldn't save %s", title)
             return None
-        return f"saved/{saved.name}.txt"
+        return saved_results.saved_path(saved.name)
 
     return save
 

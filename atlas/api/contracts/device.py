@@ -59,6 +59,8 @@ from atlas.api.contracts.mac_coding_jobs import (
     CodingDumpParams,
     CodingDumpResult,
     CodingJobOnTheMac,
+    CodingPullRequestParams,
+    CodingPullRequestResult,
     CodingRemoveParams,
     CodingRemoveResult,
     CodingReplyParams,
@@ -131,20 +133,35 @@ class DeviceHello(BaseModel):
 
     type: Literal["hello"]
     device_id: str
-    # The computer's name as the user knows it, such as "Rowan's MacBook Pro".
-    name: str
+    name: str = Field(
+        description="The computer's name as the user knows it, such as \"Rowan's MacBook Pro\"."
+    )
     platform: DevicePlatform
     connectors: list[DeviceConnector]
-    # The zone the computer's clock is in, an IANA name such as "Asia/Kolkata" (an older name is
-    # taken as its current one). An older Atlas leaves it out.
-    timezone: str | None = None
-    # Whether the cloud computer's browsing goes through this Mac: the user's switch, on even
-    # while this Mac's traffic line is closed. An older Atlas leaves it out.
-    mac_route: bool = False
-    # With Files on, the folders left in for it that macOS lets Atlas open now: none until the
-    # user's own press asks macOS for one, or with Full Disk Access. An older Atlas, and one with
-    # Files off, leaves it out (None: not known).
-    files_open: list[FilesFolder] | None = None
+    timezone: str | None = Field(
+        default=None,
+        description=(
+            'The zone the computer\'s clock is in, an IANA name such as "Asia/Kolkata" (an '
+            "older name is taken as its current one). An older Atlas leaves it out."
+        ),
+    )
+    mac_route: bool = Field(
+        default=False,
+        description=(
+            "Whether the cloud computer's browsing goes through this Mac: the user's "
+            "switch, on even while this Mac's traffic line is closed. An older Atlas "
+            "leaves it out."
+        ),
+    )
+    files_open: list[FilesFolder] | None = Field(
+        default=None,
+        description=(
+            "With Files on, the folders left in for it that macOS lets Atlas open now: "
+            "none until the user's own press asks macOS for one, or with Full Disk "
+            "Access. An older Atlas, and one with Files off, leaves it out (None: not "
+            "known)."
+        ),
+    )
 
 
 class DeviceConnectors(BaseModel):
@@ -190,7 +207,7 @@ class DeviceCodingJobEnded(BaseModel):
 
 
 class DeviceActive(BaseModel):
-    """The rep is using this Device now; Atlas asks the one used last first."""
+    """The user is using this Device now; Atlas asks the one used last first."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -214,13 +231,12 @@ class NoteFound(BaseModel):
     id: str
     title: str
     folder: str
-    # The Notes account it is in, such as iCloud or On My Mac.
-    account: str
-    # When it last changed, ISO 8601 with the Mac's offset.
-    modified: str
+    account: str = Field(description="The Notes account it is in, such as iCloud or On My Mac.")
+    modified: str = Field(description="When it last changed, ISO 8601 with the Mac's offset.")
     snippet: str
-    # Whether other people can see it; null when Notes won't say.
-    shared: bool | None
+    shared: bool | None = Field(
+        description="Whether other people can see it; null when Notes won't say."
+    )
     locked: bool
 
 
@@ -228,8 +244,7 @@ class NotesSearchResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     notes: list[NoteFound]
-    # More notes matched than the limit.
-    more: bool
+    more: bool = Field(description="More notes matched than the limit.")
 
 
 class NotesReadParams(BaseModel):
@@ -269,8 +284,7 @@ class NoteRef(BaseModel):
     title: str
     folder: str
     account: str
-    # Null when Notes won't say, which counts as shared.
-    shared: bool | None
+    shared: bool | None = Field(description="Null when Notes won't say, which counts as shared.")
 
 
 class NotesCreateParams(BaseModel):
@@ -304,8 +318,9 @@ class NotesAppendResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     note: NoteRef
-    # False when `private_only` kept the words off a note others can (or may) see.
-    appended: bool
+    appended: bool = Field(
+        description="False when `private_only` kept the words off a note others can (or may) see."
+    )
 
 
 class FilesScopeParams(BaseModel):
@@ -357,31 +372,37 @@ class FilesChangedParams(BaseModel):
 
 
 class MacFile(BaseModel):
-    """A file on the rep's Mac as it is now."""
+    """A file on the user's Mac as it is now."""
 
     model_config = ConfigDict(extra="forbid")
 
-    # Where it is, from the user's home folder: "~/Desktop/Acme_orgchart.pdf".
-    path: str
-    # In bytes.
-    size: int
-    # When its contents last changed, Unix seconds.
-    changed: float
-    # The pages Spotlight counts in it; null when the Mac doesn't know.
-    pages: int | None
-    # SHA-256 of its contents, hex.
-    fingerprint: str
+    path: str = Field(
+        description='Where it is, from the user\'s home folder: "~/Desktop/Acme_orgchart.pdf".'
+    )
+    size: int = Field(description="In bytes.")
+    changed: float = Field(description="When its contents last changed, Unix seconds.")
+    pages: int | None = Field(
+        description="The pages Spotlight counts in it; null when the Mac doesn't know."
+    )
+    fingerprint: str = Field(description="SHA-256 of its contents, hex.")
 
 
 class FilesChangedResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     files: list[MacFile]
-    # Pass it back for the next page; null when this page was the last. A page may hold fewer
-    # files than others, even none, while more follow.
-    cursor: str | None
-    # Enabled folder prefixes the Mac could not read; absence is never empty coverage.
-    incomplete_folders: list[str] = Field(default_factory=list)
+    cursor: str | None = Field(
+        description=(
+            "Pass it back for the next page; null when this page was the last. A page may "
+            "hold fewer files than others, even none, while more follow."
+        )
+    )
+    incomplete_folders: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Enabled folder prefixes the Mac could not read; absence is never empty coverage."
+        ),
+    )
 
 
 class MacFileListed(BaseModel):
@@ -411,18 +432,19 @@ type MacFilePlace = Literal["here", "moved", "gone"]
 class MacFilePresence(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # As asked.
-    path: str
+    path: str = Field(description="As asked.")
     place: MacFilePlace
-    # Where it is now, when moved.
-    moved_to: str | None
+    moved_to: str | None = Field(description="Where it is now, when moved.")
 
 
 class FilesPresentResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Classified files, in request order; unknown paths are omitted, never called gone.
-    files: list[MacFilePresence]
+    files: list[MacFilePresence] = Field(
+        description=(
+            "Classified files, in request order; unknown paths are omitted, never called gone."
+        )
+    )
     incomplete_folders: list[str] = Field(default_factory=list)
     unknown_paths: list[str] = Field(default_factory=list)
 
@@ -445,12 +467,9 @@ class FilesFetchParams(BaseModel):
 class FilesFetchResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # The bytes, base64.
-    data: str
-    # The whole file's size in bytes.
-    size: int
-    # These bytes reach the end of the file.
-    end: bool
+    data: str = Field(description="The bytes, base64.")
+    size: int = Field(description="The whole file's size in bytes.")
+    end: bool = Field(description="These bytes reach the end of the file.")
 
 
 type DeviceMethod = Literal[
@@ -496,6 +515,7 @@ type DeviceMethod = Literal[
     "coding.transcript",
     "coding.remove",
     "coding.projects",
+    "coding.pull_request",
     "apps.list",
     "apps.resolve",
     "apps.permissions",
@@ -554,6 +574,7 @@ type DeviceParams = (
     | CodingTranscriptParams
     | CodingRemoveParams
     | CodingProjectsParams
+    | CodingPullRequestParams
     | AppsListParams
     | AppsResolveParams
     | AppsPermissionsParams
@@ -608,6 +629,7 @@ type DeviceResult = (
     | CodingTranscriptResult
     | CodingRemoveResult
     | CodingProjectsResult
+    | CodingPullRequestResult
     | AppsListResult
     | AppsResolveResult
     | AppsPermissionsResult
@@ -653,7 +675,7 @@ type DeviceRefusalCode = Literal[
 
 
 class DeviceRefusal(BaseModel):
-    """The Device didn't do the ask with this id; `message` says why in the rep's words."""
+    """The Device didn't do the ask with this id; `message` says why in the user's words."""
 
     model_config = ConfigDict(extra="forbid")
 

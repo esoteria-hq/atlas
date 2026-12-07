@@ -14,6 +14,7 @@ from atlas.api import google_observers, graph_observers
 from atlas.integrations.google_event_bindings import WHOLE_DRIVE
 from atlas.store import db
 from tests.api.google_accounts import connect_microsoft
+from tests.api.loop_passes import Passes
 from tests.api.model_calls import wait_calls
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc
@@ -85,7 +86,11 @@ def test_a_page_too_long_for_one_pass_resumes_where_it_stopped(
 
 
 def test_a_notice_channel_google_refuses_waits_its_back_off_before_it_is_asked_again(
-    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_openai: FakeOpenAI
+    rpc: Rpc,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+    fake_openai: FakeOpenAI,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     fake_google.answer(
         "POST",
@@ -106,8 +111,10 @@ def test_a_notice_channel_google_refuses_waits_its_back_off_before_it_is_asked_a
             for call in fake_google.calls("www.googleapis.com")
         )
 
+    looks = Passes(monkeypatch, "atlas.api.source_observers.receive_promises")
     until(lambda: asked() >= 1)
-    assert quiet_for(3, lambda: asked() > 1)
+    looks.wait(more=3)
+    assert asked() == 1
 
 
 def test_an_outlook_page_too_long_for_one_pass_resumes_where_it_stopped(

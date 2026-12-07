@@ -15,6 +15,7 @@ import {
 } from "react";
 import { attempt } from "../lib/attempt";
 import { prefersReducedMotion } from "../lib/reduced-motion";
+import { scrollerOf } from "../lib/scroll-into-view";
 import { nextFrame } from "../lib/timers";
 import { cn } from "../lib/utils";
 import { rovingRows } from "./use-roving-list";
@@ -27,18 +28,6 @@ export const LONG_LIST = 60;
 export const isLong = (count: number) => count > LONG_LIST;
 
 export const SPARE_PX = 400;
-
-/**
- * The element that scrolls the page the list is on: `main`, else the nearest ancestor that scrolls.
- */
-export function scrollerOf(element: HTMLElement): HTMLElement | null {
-  for (let at = element.parentElement; at; at = at.parentElement) {
-    if (at.tagName === "MAIN") return at;
-    const { overflowY } = getComputedStyle(at);
-    if (overflowY === "auto" || overflowY === "scroll") return at;
-  }
-  return null;
-}
 
 /** The element a long list scrolls, found again as the window resizes: a narrow window may scroll
  * the page instead of a pane. */

@@ -4,7 +4,7 @@ import type { ApprovalCard } from "../../src/contract/generated";
 import { DraftedCard, type DraftedCardPorts } from "../../src/main/compose/drafted-card";
 import { draftedCard } from "./compose-harness";
 
-describe("a drafted card's `asked` (P-R197)", () => {
+describe("a drafted card's `asked`", () => {
   it("has no default, and without it a spoken yes decides nothing", () => {
     const decided: string[] = [];
     const ports: DraftedCardPorts = {

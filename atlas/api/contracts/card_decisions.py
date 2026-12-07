@@ -14,7 +14,15 @@ class CardDecisionStatusParams(BaseModel):
 class CardDecisionStatusResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Null means no accepted decision was found; it never asserts an external action failed.
-    card: ApprovalCard | None
-    # Accepted handover whose later navigation failed; the underlying send remains unapproved.
-    problem: str | None = None
+    card: ApprovalCard | None = Field(
+        description=(
+            "Null means no accepted decision was found; it never asserts an external action failed."
+        )
+    )
+    problem: str | None = Field(
+        default=None,
+        description=(
+            "Accepted handover whose later navigation failed; the underlying send remains "
+            "unapproved."
+        ),
+    )

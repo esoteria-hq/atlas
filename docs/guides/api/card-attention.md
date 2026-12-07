@@ -17,7 +17,7 @@ reason}` keeps their one-tap reason on each, or on none
 (`card_dismissals.reason`, read by `card_dismissals.reason_of`), the last one given; a new
 dismissal starts with none, and `stop_bringing` also writes that Preference from the heading of the
 work's card. It is refused, saying why, for a card not dismissed, one Atlas withdrew itself
-(`withdrawn_reason` stays Atlas's), a chat's card and a card of work the user asked for (ESO-156).
+(`withdrawn_reason` stays Atlas's), a chat's card and a card of work the user asked for.
 A stuck card's Dismiss leaves it failed and keeps its dismissal, so it takes a reason too; What
 Atlas did's Dismissed list leaves it out, since Bring back can't make it wait again. Not now sets the card aside until the first 8am
 after now in the user's time zone (`execution_attention.next_morning`, `config.rep_timezone()`, UTC
@@ -120,7 +120,7 @@ for an app already connected and working (`stuck_cards.connector_refusal`, as `A
 is): the model picks Try again. Stop is
 `task.stop`, on every stuck card whatever its work's state (`stuck_cards.stopped`): the card
 leaves, notices settled; a `raise_card` card's key raises no card again until that thing goes well
-(`stopped_checks`, cleared by `withdraw`), and a connection's card stays off until its trouble
+(`stopped_checks`, cleared by `release`), and a connection's card stays off until its trouble
 clears. Try again is never the fix of work no Try again could carry on (its routine stopped or
 past its deadline, as an expired routine's unfinished run is: `stuck_cards.carries_on`): that
 work reaches the user as a result card saying it ended before it finished and what it got done
@@ -283,7 +283,7 @@ engine, never linked by the model, and an approval appears on at most one card. 
 result whose review still waits needs the user (`tests/api/test_execution_needs_you.py`). Home/Approvals
 render each review inside its card with the ordinary approval component and decide it through
 `approval.decide`; the file opens on What Atlas did. Notifications
-(`store/notifications.py`, `.scratch/card-system/spec.md` decision 12) are for a card that
+(`store/notifications.py`) are for a card that
 needs the user, and a Comeback's message: `kind` is `approval`, `question` (an `answer` or `reconciliation` wait) or
 `stuck` (a stuck card, or a wait such as `check-in`, `sign-in`, `budget`, `connect` or
 `try-again`), each wait's meaning read from the one table the desktop reads too
@@ -311,7 +311,7 @@ waiting for a yes is never silent; a Device claiming with that chat in its focus
 (`viewing_session_id`) settles it unshown, and only then does the OS banner stay away. Every projected `ApprovalCard` names its optional owning
 `execution_id`, including while its owner is postponed; chat reviews have none. Clients show a
 pending review on its own wherever its owner isn't on the page (postponed, or only a line), so
-no review is hidden by the work that prepared it (`.scratch/card-system/spec.md`, decision 10).
+no review is hidden by the work that prepared it.
 Viewing expanded cards in the focused window (`viewing_execution_ids`, bounded to 200) acknowledges
 only those owners' notices; the singular `viewing_execution_id` remains supported for older clients.
 Card attention and notice writes commit together. See

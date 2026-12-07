@@ -10,6 +10,7 @@ from atlas.store.approvals import proposed_by
 from atlas.store.question_steps import SEND_TO_USER
 from atlas.store.search import SnippetPart, snippet_parts
 from atlas.store.sessions import NOT_HIDDEN, REPS_CHAT, SHOWN, preview
+from atlas.work_areas import WorkArea
 
 
 @dataclass(frozen=True)
@@ -20,6 +21,10 @@ class SessionListEntry:
     preview: str
     last_activity_at: float
     last_reply_at: float | None
+    # The work area it was started from; None for none.
+    area: WorkArea | None = None
+    # The starter it was started with (its id); None for none.
+    starter: str | None = None
 
 
 # A SendToUser send counts as said (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
@@ -72,7 +77,7 @@ def _columns(active: str) -> str:
     return (
         "sessions.id, COALESCE(title, ''), COALESCE((SELECT content FROM messages"
         f" WHERE session_id = sessions.id AND role = 'user' AND {SHOWN} AND {NOT_HIDDEN}"
-        f" ORDER BY id LIMIT 1), ''), {active}, {_REPLIED}"
+        f" ORDER BY id LIMIT 1), ''), {active}, {_REPLIED}, sessions.area, sessions.starter"
     )
 
 
@@ -92,9 +97,13 @@ def list_chat_sessions(connection: sqlite3.Connection, *, limit: int) -> list[Se
     return [_listed(row) for row in connection.execute(_NEWEST, (limit,)).fetchall()]
 
 
-def _listed(row: tuple[str, str, str, float, float | None]) -> SessionListEntry:
-    session_id, title, first, last_activity_at, last_reply_at = row
-    return SessionListEntry(session_id, title, preview(first), last_activity_at, last_reply_at)
+def _listed(
+    row: tuple[str, str, str, float, float | None, WorkArea | None, str | None],
+) -> SessionListEntry:
+    session_id, title, first, last_activity_at, last_reply_at, area, starter = row
+    return SessionListEntry(
+        session_id, title, preview(first), last_activity_at, last_reply_at, area, starter
+    )
 
 
 @dataclass(frozen=True)

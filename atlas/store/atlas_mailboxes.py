@@ -33,8 +33,8 @@ class Order:
     problem: str | None
     mailboxes_charged: int | None
     domains_charged: int | None
-    # The quote's priced lines it is charged within; None for an order begun before they were kept.
-    lines: list[dict[str, object]] | None = None
+    # The quote's priced lines it is charged within.
+    lines: list[dict[str, object]]
     told_not_ready: bool = False
 
 
@@ -426,6 +426,6 @@ def _order(row: tuple[object, ...]) -> Order:
         problem=None if row[9] is None else str(row[9]),
         mailboxes_charged=None if row[10] is None else int(cast(int, row[10])),
         domains_charged=None if row[11] is None else int(cast(int, row[11])),
-        lines=None if row[12] is None else cast(list[dict[str, object]], json.loads(str(row[12]))),
+        lines=cast(list[dict[str, object]], json.loads(str(row[12]))),
         told_not_ready=row[13] is not None,
     )

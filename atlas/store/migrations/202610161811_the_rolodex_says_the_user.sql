@@ -1,12 +1,12 @@
--- The Rolodex says "user" where it said "rep" (.scratch/instructions-rewrite/spec.md, 3): whose a
--- promise is (`commitments.whose`), who ticked one closed (`commitments.closed_by`), whose move a
--- deal's next step is (`deals.next_step_whose`, and its facts), and the promises quoted in the
--- proactive context saved for them. Old values are migrated, never read both ways. A promise may
--- now depend on an event (`condition`, as its words say it): `condition_status` is met (the
--- promise is due) or failed (it no longer applies, and is closed by `closed_by` 'condition'),
--- with the later words that show it and their touch. SQLite changes a CHECK only by rebuilding,
--- so both tables are rebuilt with every column and rowid, and their indexes and counting triggers
--- (202610101701) made again; migrations run with foreign keys off, so the rows naming them stay.
+-- The Rolodex says "user" where it said "rep": whose a promise is (`commitments.whose`), who ticked
+-- one closed (`commitments.closed_by`), whose move a deal's next step is (`deals.next_step_whose`,
+-- and its facts), and the promises quoted in the proactive context saved for them. Old values are
+-- migrated, never read both ways. A promise may now depend on an event (`condition`, as its words
+-- say it): `condition_status` is met (the promise is due) or failed (it no longer applies, and is
+-- closed by `closed_by` 'condition'), with the later words that show it and their touch. SQLite
+-- changes a CHECK only by rebuilding, so both tables are rebuilt with every column and rowid, and
+-- their indexes and counting triggers (202610101701) made again; migrations run with foreign keys
+-- off, so the rows naming them stay.
 
 CREATE TABLE commitments_rebuilt (
     id TEXT PRIMARY KEY,

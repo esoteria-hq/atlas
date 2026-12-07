@@ -65,7 +65,7 @@ def refusal(address: str, left: LeftOut, *, of_every: str = "draft") -> str:
     """Words for the model, about "the user"; the user's own are
     `approval_authority.refusal_to_user`."""
     why = f" ({left.why})" if left.why else ""
-    if left.by == "them":
+    if not left.user_can_lift:
         return (
             f"Atlas leaves {left.name} ({address}) out of every {of_every}: they asked not to be"
             f" written to{why}."
