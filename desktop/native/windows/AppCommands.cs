@@ -29,7 +29,7 @@ internal static class AppCommands
     /// provider that throws where no step names why (it hung, or broke) is `automation_failed`.
     public static JsonObject Handle(string cmd, JsonObject request)
     {
-        try { return Answer(cmd, new Fields(request)); }
+        try { return Answer(cmd, new Fields(request), Deadline.Start()); }
         catch (Refusal refusal) { return Failure(refusal.Code); }
         catch (ElementNotAvailableException) { return Failure("element_not_found"); }
         // ElementNotEnabledException is an InvalidOperationException.
@@ -48,7 +48,7 @@ internal static class AppCommands
             Thread.Sleep(Math.Max(1, (int)Math.Ceiling(milliseconds - elapsed.Elapsed.TotalMilliseconds)));
     }
 
-    private static JsonObject Answer(string cmd, Fields fields)
+    private static JsonObject Answer(string cmd, Fields fields, Deadline deadline)
     {
         switch (cmd)
         {
@@ -78,9 +78,9 @@ internal static class AppCommands
             case "app-click":
                 var clicks = fields.OptionalLong("clicks") ?? 1;
                 if (clicks is < 1 or > 3) throw Fields.Bad;
-                return AppInput.Click(pid, window, fields.ReadAim(), fields.Button(), (int)clicks);
+                return AppInput.Click(pid, window, fields.ReadAim(), fields.Button(), (int)clicks, deadline);
             case "app-drag":
-                return AppPointer.Drag(pid, window, fields.Point("from"), fields.Point("to"), fields.Button());
+                return AppPointer.Drag(pid, window, fields.Point("from"), fields.Point("to"), fields.Button(), deadline);
             case "app-move": return AppPointer.Move(pid, window, fields.ReadAim());
             case "app-scroll":
                 var direction = fields.String("direction") switch
@@ -93,7 +93,7 @@ internal static class AppCommands
                 };
                 var amount = fields.OptionalLong("amount") ?? 3;
                 if (amount is < 1 or > 50) throw Fields.Bad;
-                return AppPointer.Scroll(pid, window, fields.ReadAim(), direction, (int)amount);
+                return AppPointer.Scroll(pid, window, fields.ReadAim(), direction, (int)amount, deadline);
             case "app-key":
                 var combo = KeyCombo.Parse(fields.String("key")) ?? throw new Refusal("unknown_key");
                 if (!combo.ReachesBackground) throw new Refusal("modifiers_unsupported");
@@ -101,9 +101,9 @@ internal static class AppCommands
             case "app-type":
                 var text = fields.String("text");
                 if (text.Length > LongestText) throw Fields.Bad;
-                return AppInput.Type(pid, text, fields.Has("element") ? fields.ReadAim() : null);
-            case "app-set-value": return AppInput.SetValue(pid, fields.ReadElementAim(), fields.Value());
-            case "app-action": return AppInput.Action(pid, fields.ReadElementAim(), fields.String("action"));
+                return AppInput.Type(pid, text, fields.Has("element") ? fields.ReadAim() : null, deadline);
+            case "app-set-value": return AppInput.SetValue(pid, fields.ReadElementAim(), fields.Value(), deadline);
+            case "app-action": return AppInput.Action(pid, fields.ReadElementAim(), fields.String("action"), deadline);
             default: return Failure("unknown_command");
         }
     }

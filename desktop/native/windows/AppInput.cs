@@ -22,7 +22,7 @@ internal static class AppInput
     /// A single left click an element answers is a UI Automation press (`ax_press`: Invoke, else
     /// Toggle, else Select, on it or one of its three nearest ancestors), unless it is a field;
     /// anything else is posted mouse messages (`events`). A point is hit-tested in the app's window.
-    public static JsonObject Click(int pid, long? id, Aim aim, AppMouseButton button, int clicks)
+    public static JsonObject Click(int pid, long? id, Aim aim, AppMouseButton button, int clicks, Deadline deadline)
     {
         AppTarget.App(pid);
         var target = Element(pid, aim);
@@ -34,7 +34,6 @@ internal static class AppInput
             aimed = (window, point);
             target = Hit(window, point);
         }
-        var deadline = Environment.TickCount64 + AppWin32.BusyAppAnswerMs;
         if (clicks > 1 && button == AppMouseButton.Left && target is not null
             && target.Current.ControlType == ControlType.Button)
         {
@@ -53,7 +52,7 @@ internal static class AppInput
         if (target is not null && AppEdit.Handle(pid, target) is not null)
         {
             if (button != AppMouseButton.Left) throw new Refusal("input_failed");
-            AppEdit.Select(pid, target, clickedPoint, null, clicks);
+            AppEdit.Select(pid, target, clickedPoint, null, clicks, deadline);
             Used[pid] = target;
             return AppCommands.Via("ax");
         }
@@ -64,7 +63,7 @@ internal static class AppInput
 
     /// Inserts at the field's selection and reads it back: the element given, else the field the
     /// app's last click, press or app-type used, else the app's focused element.
-    public static JsonObject Type(int pid, string text, Aim? aim)
+    public static JsonObject Type(int pid, string text, Aim? aim, Deadline deadline)
     {
         AppTarget.App(pid);
         var field = (aim is null ? null : Element(pid, aim))
@@ -72,14 +71,14 @@ internal static class AppInput
             ?? (AppWindow.Frontmost(pid) is { } window ? AppState.Focused(pid, window) : null)
             ?? throw new Refusal("no_focused_field");
         if (field.Current.IsPassword) throw new Refusal("secure_field");
-        AppText.Insert(pid, field, text);
+        AppText.Insert(pid, field, text, deadline);
         Used[pid] = field;
         return AppCommands.Via("ax");
     }
 
     /// Sets the element's whole value and reads it back: a number through its range value when it
     /// has one, else its value as text.
-    public static JsonObject SetValue(int pid, Aim aim, object wanted)
+    public static JsonObject SetValue(int pid, Aim aim, object wanted, Deadline deadline)
     {
         AppTarget.App(pid);
         var element = Element(pid, aim) ?? throw Fields.Bad;
@@ -97,7 +96,8 @@ internal static class AppInput
             var text = wanted as string ?? Convert.ToString(wanted, CultureInfo.InvariantCulture) ?? "";
             if (AppEdit.Handle(pid, element) is { } edit)
             {
-                if (!AppEdit.Write(pid, edit, text, replaceSelection: false, expected: text)) throw new Refusal("not_settable");
+                if (!AppEdit.Write(pid, edit, text, replaceSelection: false, expected: text, deadline))
+                    throw new Refusal("not_settable");
                 return AppCommands.Via("ax");
             }
             value.SetValue(text);
@@ -110,13 +110,13 @@ internal static class AppInput
     }
 
     /// One of the actions `app-state` listed for the element, such as `Invoke` or `Expand`.
-    public static JsonObject Action(int pid, Aim aim, string name)
+    public static JsonObject Action(int pid, Aim aim, string name, Deadline deadline)
     {
         AppTarget.App(pid);
         var element = Element(pid, aim) ?? throw Fields.Bad;
         var action = AppAction.Named(name) ?? throw new Refusal("action_unsupported");
         bool performed;
-        try { performed = action.TryPerform(pid, element, Environment.TickCount64 + AppWin32.BusyAppAnswerMs); }
+        try { performed = action.TryPerform(pid, element, deadline); }
         catch (InvalidOperationException) { throw new Refusal("action_failed"); }
         if (!performed) throw new Refusal("action_unsupported");
         if (action.Name == "Invoke") Used[pid] = element;
@@ -171,7 +171,7 @@ internal static class AppInput
         return current;
     }
 
-    private static AutomationElement? Press(int pid, AutomationElement element, AppMouseButton button, long deadline)
+    private static AutomationElement? Press(int pid, AutomationElement element, AppMouseButton button, Deadline deadline)
     {
         if (button != AppMouseButton.Left || Editable(element)) return null;
         foreach (var each in Lineage(element))

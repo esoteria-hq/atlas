@@ -5,7 +5,6 @@ using System.Windows.Automation;
 internal static class AppEditScroll
 {
     private const int MultilineStyle = 0x4;
-    private const uint TimeoutMs = 500;
     private const int ThumbPosition = 4;
 
     public static bool Available(int pid, AutomationElement field, AppScrollDirection direction)
@@ -17,7 +16,7 @@ internal static class AppEditScroll
             && (long)info.Max - info.Min + 1 > info.Page;
     }
 
-    public static void Scroll(int pid, AutomationElement field, AppScrollDirection direction, int amount)
+    public static void Scroll(int pid, AutomationElement field, AppScrollDirection direction, int amount, Deadline deadline)
     {
         var handle = AppEdit.Handle(pid, field) ?? throw new Refusal("input_failed");
         if (!field.Current.IsEnabled || !AppWin32.IsWindowEnabled(handle)
@@ -35,9 +34,7 @@ internal static class AppEditScroll
         if (wanted == before.Position) return;
         if (AppEdit.Handle(pid, field) != handle) throw new Refusal("element_not_found");
         var message = vertical ? 0x0115u : 0x0114u;
-        if (AppWin32.SendMessageTimeout(handle, message, AppWin32.Pack(ThumbPosition, (int)wanted), 0,
-            AppWin32.SMTO_ABORTIFHUNG, TimeoutMs, out _) == IntPtr.Zero)
-            throw new Refusal("not_confirmed");
+        AppWin32.Ask(handle, message, AppWin32.Pack(ThumbPosition, (int)wanted), 0, deadline);
         if (AppEdit.Handle(pid, field) != handle || Read(handle, bar).Position != wanted)
             throw new Refusal("not_confirmed");
     }

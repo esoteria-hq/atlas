@@ -117,8 +117,12 @@ enabled?: false, focused?: true, selected?: true, frame?, actions?}`: `id` is wh
   (`ax_press`), using `WM_COMMAND`/`BN_CLICKED` for native Buttons so Invoke cannot focus the app;
   dragging a Button refuses with `input_failed`, since its mouse-down activates
   the app. Native handles are checked against the requested process before messages are sent.
-  A busy app gets up to 2 s after an EDIT write's own 500 ms send to answer its readback, and
-  2 s in all for a request's `WM_COMMAND` Button presses.
+  Every message these send (a write and its readback, a selection, a scroll, each Button press)
+  draws on one 3 s per request, counted from its arrival, so a request to a busy app answers well
+  inside main's 5 s whatever path it takes. A message the app doesn't answer in that time is
+  `automation_failed` and nothing more is sent: the app may still act on it, as a Button whose
+  handler opens a modal dialog answers only once the dialog closes. `not_confirmed` is a readback
+  that answered with something else.
 - `app-scroll`: `amount` steps, each a tenth of the scroll area's visible size. The scroll area
   at the aim (or holding it) has its scroll bar moved (`ax`), else its page actions run, a page
   per 10 steps (`ax`), else a scroll wheel of 3 lines a step is posted (`events`).
@@ -173,7 +177,8 @@ On Windows (how it does each: "How Windows does it", below):
   `no_window`.
 - Every command with `pid` answers `elevated_window` (after `app_not_running`) for an app running
   as administrator, which drops what Atlas sends. `automation_failed`: a UI Automation provider
-  threw or timed out where no other code says why. `accessibility_denied` and
+  threw or timed out, or the app didn't answer a message within its request's 3 s, where no other
+  code says why: it may or may not have done it. `accessibility_denied` and
   `screen_recording_denied` never happen: Windows asks for neither.
 
 Windows' commands were ported from old Atlas's helper.

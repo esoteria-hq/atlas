@@ -28,7 +28,7 @@ internal static class AppPointer
     };
 
     /// Down at `from`, moves, up at `to`, all to the window under `from`, as mouse capture would send them.
-    public static JsonObject Drag(int pid, long? id, Aim from, Aim to, AppMouseButton button)
+    public static JsonObject Drag(int pid, long? id, Aim from, Aim to, AppMouseButton button, Deadline deadline)
     {
         AppTarget.App(pid);
         var window = AppWindow.Resolve(pid, id);
@@ -39,7 +39,7 @@ internal static class AppPointer
         {
             if (button != AppMouseButton.Left || !field.Current.BoundingRectangle.Contains(end))
                 throw new Refusal("input_failed");
-            AppEdit.Select(pid, field, start, end, 1);
+            AppEdit.Select(pid, field, start, end, 1, deadline);
             AppInput.UsedField(pid, field);
             return AppCommands.Via("ax");
         }
@@ -70,7 +70,7 @@ internal static class AppPointer
 
     /// `amount` steps in `direction` in the scroll area under the aim (or holding it): its scroll
     /// position set through UI Automation's scroll pattern, else a scroll wheel posted.
-    public static JsonObject Scroll(int pid, long? id, Aim aim, AppScrollDirection direction, int amount)
+    public static JsonObject Scroll(int pid, long? id, Aim aim, AppScrollDirection direction, int amount, Deadline deadline)
     {
         AppTarget.App(pid);
         var window = AppWindow.Resolve(pid, id);
@@ -81,7 +81,7 @@ internal static class AppPointer
         {
             if (area.Native)
             {
-                AppEditScroll.Scroll(pid, area.Element, direction, amount);
+                AppEditScroll.Scroll(pid, area.Element, direction, amount, deadline);
                 return AppCommands.Via("ax");
             }
             if (Scrolled(area.Element, direction, amount)) return AppCommands.Via("ax");
