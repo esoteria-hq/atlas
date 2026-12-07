@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 
 from atlas.listened import Listening
-from atlas.voice.stt import OnPartial, SpeechToTextUnavailable
+from atlas.voice.stt import OnChecked, OnPartial, SpeechToTextUnavailable
 
 
 @dataclass
@@ -45,6 +45,7 @@ class ScriptedSpeechToText:
         self,
         on_partial: OnPartial | None = None,
         *,
+        on_checked: OnChecked | None = None,
         kind: Listening = "dictation",
         take_id: str | None = None,
     ) -> ScriptedStream:

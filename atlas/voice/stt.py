@@ -6,6 +6,11 @@ from typing import Protocol
 from atlas.listened import Listening
 
 OnPartial = Callable[[str], Awaitable[None]]
+# How far into the take, in ms, the engine has heard with no words in it yet.
+OnChecked = Callable[[int], Awaitable[None]]
+
+FINISH_WITHIN = 30.0
+"""The seconds a take's `finish` may take: past them it gives up on the take's text."""
 
 
 class SpeechToTextUnavailable(Exception):
@@ -22,7 +27,9 @@ class SpeechStream(Protocol):
     async def send(self, audio: bytes) -> None: ...
 
     async def finish(self) -> str:
-        """Flush the stream and return the whole take's text, even if the service stalls."""
+        """Flush the stream and return the whole take's text within `FINISH_WITHIN` seconds.
+        Raises SpeechToTextUnavailable when it can't give the whole take's text (a part heard
+        on this computer stalled or failed)."""
         ...
 
     async def close(self) -> None:
@@ -35,11 +42,14 @@ class SpeechToText(Protocol):
         self,
         on_partial: OnPartial | None = None,
         *,
+        on_checked: OnChecked | None = None,
         kind: Listening = "dictation",
         take_id: str | None = None,
     ) -> SpeechStream:
-        """Connect a stream; `on_partial` hears the take's running text as it changes. `kind`
-        and `take_id` name the take in the line it leaves as it ends.
+        """Connect a stream; `on_partial` hears the take's running text as it changes, and
+        `on_checked`, from a stream that hears the take on this computer, how far it has heard
+        while no words came. `kind` and `take_id` name the take in the line it leaves as it
+        ends.
 
         Raises SpeechToTextUnavailable when the service can't be reached, SpeechToTextPreparing
         while the model is still downloading.

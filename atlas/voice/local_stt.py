@@ -11,21 +11,28 @@ from pathlib import Path
 import numpy as np
 
 from atlas.listened import Listened, Listening, log_listened
-from atlas.local_models import ENGINE, Installed, LocalModels, on_disk
+from atlas.local_models import Installed, LocalModels, on_disk
 from atlas.speech_models import LocalModel
-from atlas.voice.stt import OnPartial, SpeechToTextPreparing, SpeechToTextUnavailable
+from atlas.voice.stt import (
+    FINISH_WITHIN,
+    OnChecked,
+    OnPartial,
+    SpeechToTextPreparing,
+    SpeechToTextUnavailable,
+)
 
 A_SECOND = 32_000
 LOOK_EVERY = A_SECOND
 LOOK_UNTIL = 8 * A_SECOND
+# Each look hears from this far before where the last one ended: a word cut there is heard whole.
+LOOK_BACK = A_SECOND
 PART = 20 * A_SECOND
 PAUSE_WITHIN = 4 * A_SECOND
 _FRAME = A_SECOND // 20
-FINISH_WITHIN = 30.0
 
 
 class LocalStt:
-    def __init__(self, model: LocalModel, models: LocalModels = ENGINE) -> None:
+    def __init__(self, model: LocalModel, models: LocalModels) -> None:
         self._models = models
         self._model = model
 
@@ -33,6 +40,7 @@ class LocalStt:
         self,
         on_partial: OnPartial | None = None,
         *,
+        on_checked: OnChecked | None = None,
         kind: Listening = "dictation",
         take_id: str | None = None,
     ) -> "LocalStream":
@@ -42,7 +50,9 @@ class LocalStt:
         run it."""
         installed = on_disk(self._model)
         if installed is not None:
-            return LocalStream(installed, self._model, on_partial, kind=kind, take_id=take_id)
+            return LocalStream(
+                installed, self._model, on_partial, on_checked, kind=kind, take_id=take_id
+            )
         state = self._models.state(self._model)
         if state in ("missing", "failed"):
             self._models.want(self._model)
@@ -55,13 +65,15 @@ class LocalStt:
 
 
 class LocalStream:
-    """One take. However it ends (finished, or dropped by its caller), it leaves one line."""
+    """One take. Until its first words it looks at the newest audio once a second, saying how far
+    it has heard. However it ends (finished, or dropped by its caller), it leaves one line."""
 
     def __init__(
         self,
         installed: Installed,
         model: LocalModel,
         on_partial: OnPartial | None,
+        on_checked: OnChecked | None,
         *,
         kind: Listening,
         take_id: str | None,
@@ -69,6 +81,7 @@ class LocalStream:
         self._installed = installed
         self._model = model
         self._on_partial = on_partial
+        self._on_checked = on_checked
         self._kind: Listening = kind
         self._take_id = take_id
         self._began = time.monotonic()  # real clock: measures how long a take lasted
@@ -90,30 +103,34 @@ class LocalStream:
         self._more.set()
 
     async def finish(self) -> str:
-        self._finishing = True
+        """The whole take's text, its part in flight and its last part heard within
+        `FINISH_WITHIN` seconds. Raises SpeechToTextUnavailable when one stalled or failed:
+        never the words of the parts before it as if they were the take."""
+        finished = time.monotonic()  # real clock: measures how long the finish took
         try:
-            await self._stop_listening()
-            rest = bytes(self._audio[self._heard_to :])
-            finished = time.monotonic()  # real clock: measures how long the last part took
             try:
                 async with asyncio.timeout(FINISH_WITHIN):
-                    last = await self._hear(rest) if any(rest) else ""
+                    await self._stop_listening(drop_a_part=False)
+                    rest = bytes(self._audio[self._heard_to :])
+                    last = await self._hear(rest) if any(rest) and not self._problem else ""
             except TimeoutError:
                 self._problem = f"stalled: no text within {FINISH_WITHIN:g} s of finishing"
             except (OSError, RuntimeError) as error:
                 self._problem = f"error {type(error).__name__}"
             else:
                 self._parts += [last] if last else []
-            if not self._parts and self._first_words:
+            if not self._parts and self._first_words and not self._problem:
                 self._parts = [self._first_words]
-            # real clock: measures how long the last part took
+            # real clock: measures how long the finish took
             self._ended(f"finished in {time.monotonic() - finished:.1f} s")
         finally:
             await self.close()
+        if self._problem:
+            raise SpeechToTextUnavailable(f"{self._model.name} {self._problem}")
         return self._text()
 
     async def close(self) -> None:
-        await self._stop_listening()
+        await self._stop_listening(drop_a_part=True)
         self._ended("dropped by Atlas before it finished")
 
     def _text(self) -> str:
@@ -121,6 +138,8 @@ class LocalStream:
 
     async def _listen(self) -> None:
         try:
+            if self._on_checked:
+                await self._on_checked(0)
             while not self._finishing:
                 await self._more.wait()
                 self._more.clear()
@@ -137,16 +156,18 @@ class LocalStream:
             self._problem = f"error {type(error).__name__} while it was spoken"
 
     async def _look_for_first_words(self) -> None:
-        self._looked_at = len(self._audio)
+        start, self._looked_at = max(0, self._looked_at - LOOK_BACK), len(self._audio)
         self._looking = True
         try:
-            words = await self._hear(bytes(self._audio))
+            words = await self._hear(bytes(self._audio[start : self._looked_at]))
         finally:
             self._looking = False
         if words:
             self._first_words = words
             if self._on_partial:
                 await self._on_partial(words)
+        elif self._on_checked:
+            await self._on_checked(self._looked_at * 1000 // A_SECOND)
 
     async def _hear_a_part(self) -> None:
         end = self._heard_to + PART
@@ -157,10 +178,11 @@ class LocalStream:
         if self._on_partial and self._parts:
             await self._on_partial(self._text())
 
-    async def _stop_listening(self) -> None:
+    async def _stop_listening(self, *, drop_a_part: bool) -> None:
+        """A look in flight is dropped; a part in flight is waited for unless `drop_a_part`."""
         self._finishing = True
         self._more.set()
-        if self._looking:
+        if self._looking or drop_a_part:
             self._listener.cancel()
         await asyncio.wait([self._listener])
 

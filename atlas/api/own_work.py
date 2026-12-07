@@ -4,7 +4,7 @@ import asyncio
 import logging
 import sqlite3
 from collections.abc import Callable, Collection
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Literal, get_args
 
 from atlas import config, local_models
@@ -72,11 +72,12 @@ from atlas.integrations.blitz import Blitz
 from atlas.integrations.outbound_watchdog import Systemd, outbound_check, watchdog_for
 from atlas.integrations.tavily import Tavily
 from atlas.integrations.typesafe import Decider, typesafe_from_config
+from atlas.local_models import LocalModels
 from atlas.memory.store import convert_old_files
 from atlas.proactive import guest_asks, next_check_wakes, scheduler, trace_copy
 from atlas.side_model import SideModel
 from atlas.skills import catalog as skill_catalog
-from atlas.speech_models import LocalModel
+from atlas.speech_models import SPEAKER_LABELS, LocalModel
 from atlas.store import (
     background_commands,
     cloud_secrets,
@@ -131,7 +132,8 @@ LOCAL_MODEL_DOWNLOAD_STALLS = 6 * 3600.0
 class Engine:
     """The engine's services and what its own work uses, built by `create_app`. `write_ups` is
     None unless briefs run; `instant` is None unless apps tell Atlas of changes; `decider` None
-    reads the server's key. Stopping, it waits `restart_within` seconds for its runs' steps."""
+    reads the server's key. Stopping, it waits `restart_within` seconds for its runs' steps.
+    `speech_downloads` is what it knows of its local speech models' downloads."""
 
     loops: BackgroundLoops
     using: Using
@@ -156,6 +158,7 @@ class Engine:
     blitz: Blitz | None
     hosted: HostedMcp
     sign_ins: SignIns
+    speech_downloads: LocalModels = field(default_factory=LocalModels)
 
 
 # The service every piece of the engine's own work needs: its one-off tasks, which need in turn
@@ -563,16 +566,14 @@ def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
     chosen = speech_model()
     if "local_models" not in work or not isinstance(chosen, LocalModel):
         return []
-    devices, clock = engine.devices, engine.using.clock
+    devices, clock, models = engine.devices, engine.using.clock, engine.speech_downloads
     warmed = False
 
     async def look() -> None:
         nonlocal warmed
-        await local_models.ENGINE.keep_ready(
-            chosen,
-            desktop_on_line=bool(devices.on_line() - {ENGINE_DEVICE_ID}),
-            now=clock().timestamp(),
-        )
+        desktop_on_line = bool(devices.on_line() - {ENGINE_DEVICE_ID})
+        for model in (chosen, SPEAKER_LABELS):
+            await models.keep_ready(model, desktop_on_line=desktop_on_line, now=clock().timestamp())
         if not warmed and local_models.on_disk(chosen) is not None:
             warmed = True
             await local_stt.warm_up(chosen)

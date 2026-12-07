@@ -70,12 +70,14 @@ def location() -> Installed:
 
 def on_disk(*models: LocalModel) -> Installed | None:
     """The runtime and `models` when each is complete on disk; None when one is missing or no
-    runtime is pinned for this computer. Reads only the files' sizes, so it never waits."""
+    runtime is pinned for this computer. Reads only the files' sizes, after moving in what the
+    first local meetings downloaded, so it never waits."""
     try:
         archive = _runtime()
     except LocalModelsUnavailable:
         return None
     installed = _where(archive)
+    _adopt_meeting_folder(installed.folder)
     present = _runnable(installed.executable) and all(
         _present(model.weights, installed.weights(model)) for model in models
     )
@@ -91,6 +93,7 @@ async def install(*models: LocalModel, http: httpx.AsyncClient | None = None) ->
     runtime = installed.executable.parent.parent
     try:
         async with _install_lock(installed.folder):
+            await asyncio.to_thread(_clear_unfinished, installed.folder)
             await asyncio.to_thread(_adopt_meeting_folder, installed.folder)
             needs_runtime = not _runnable(installed.executable)
             missing = [
@@ -99,7 +102,7 @@ async def install(*models: LocalModel, http: httpx.AsyncClient | None = None) ->
                 if not _present(model.weights, installed.weights(model))
             ]
             if needs_runtime or missing:
-                client = nullcontext(http) if http is not None else httpx.AsyncClient(timeout=60)
+                client = nullcontext(http) if http is not None else _network()
                 async with client as fetcher:
                     if needs_runtime:
                         await _install_runtime(fetcher, archive, runtime)
@@ -173,7 +176,8 @@ class LocalModels:
         logger.info("Local speech model %s is ready", model.id)
 
 
-ENGINE = LocalModels()
+def _network() -> httpx.AsyncClient:
+    return httpx.AsyncClient(timeout=60)
 
 
 def _runtime() -> Pinned:
@@ -207,9 +211,23 @@ def _adopt_meeting_folder(folder: Path) -> None:
     if not old.is_dir():
         return
     for entry in old.iterdir():
-        if not entry.name.startswith(".") and not (folder / entry.name).exists():
-            entry.rename(folder / entry.name)
+        if not entry.name.startswith(".") and not entry.name.endswith(".partial"):
+            with suppress(OSError):
+                if not (folder / entry.name).exists():
+                    entry.rename(folder / entry.name)
     shutil.rmtree(old, ignore_errors=True)
+
+
+def _clear_unfinished(folder: Path) -> None:
+    """What a stopped download left: no install is running while the lock is held."""
+    for place in (folder, folder / "meetings"):
+        if not place.is_dir():
+            continue
+        for entry in place.iterdir():
+            if entry.name.endswith(".partial"):
+                entry.unlink(missing_ok=True)
+            elif entry.name.startswith(".runtime-") and entry.is_dir():
+                shutil.rmtree(entry, ignore_errors=True)
 
 
 @asynccontextmanager

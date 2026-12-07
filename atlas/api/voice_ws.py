@@ -4,6 +4,7 @@ socket."""
 import asyncio
 import time
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -114,10 +115,16 @@ async def _heard(
     started_at = clock()
 
     async def relay_partial(text: str) -> None:
-        await socket.send_text(TranscriptPartial(text=text).model_dump_json())
+        await socket.send_text(TranscriptPartial(text=text).model_dump_json(exclude_none=True))
+
+    async def relay_checked(heard_ms: int) -> None:
+        partial = TranscriptPartial(text="", heard_ms=heard_ms)
+        await socket.send_text(partial.model_dump_json(exclude_none=True))
 
     try:
-        stream = await speech_to_text.open(relay_partial, kind=kind, take_id=start.take_id)
+        stream = await speech_to_text.open(
+            relay_partial, on_checked=relay_checked, kind=kind, take_id=start.take_id
+        )
     except SpeechToTextPreparing:
         await _fail(socket, "stt_preparing")
         return None
@@ -130,7 +137,11 @@ async def _heard(
         await stream.close()
         raise
     stopped = time.monotonic()  # real clock: measures how long the finish took
-    text = dictate.text_to_type(await stream.finish())
+    try:
+        text = dictate.text_to_type(await _finished_unless_cancelled(socket, stream))
+    except SpeechToTextUnavailable:
+        await _fail(socket, "stt_unavailable")
+        return None
     # real clock: measures how long the finish took
     finish_ms = round((time.monotonic() - stopped) * 1000)
     await socket.send_text(TranscriptFinal(take_id=start.take_id, text=text).model_dump_json())
@@ -153,6 +164,32 @@ async def _stream_until_stop(socket: WebSocket, stream: SpeechStream) -> int:
         if isinstance(frame, DictateCancel):
             raise _Gone
         raise _BadFrame
+
+
+async def _finished_unless_cancelled(socket: WebSocket, stream: SpeechStream) -> str:
+    """The take's text; a `cancel` (Esc) or the desktop leaving while it is heard drops it."""
+    finishing = asyncio.ensure_future(stream.finish())
+    leaving = asyncio.ensure_future(_until_cancelled(socket))
+    await asyncio.wait([finishing, leaving], return_when=asyncio.FIRST_COMPLETED)
+    if leaving.done():
+        finishing.cancel()
+        await asyncio.wait([finishing])
+        if not finishing.cancelled():
+            finishing.exception()
+        raise _Gone
+    leaving.cancel()
+    await asyncio.wait([leaving])
+    return finishing.result()
+
+
+async def _until_cancelled(socket: WebSocket) -> None:
+    while True:
+        message = await socket.receive()
+        if message["type"] == "websocket.disconnect":
+            return
+        with suppress(_BadFrame):
+            if isinstance(_parse(message.get("text")), DictateCancel):
+                return
 
 
 async def _receive_frame(socket: WebSocket) -> DictateFrame:

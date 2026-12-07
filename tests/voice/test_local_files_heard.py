@@ -74,7 +74,9 @@ async def test_a_long_call_is_heard_turn_by_turn_with_who_spoke_and_when(
     call = wav(95, [(1, 2), (91, 92)])
 
     with caplog.at_level(logging.INFO, logger="atlas.listened"):
-        heard = await ParakeetFiles(PARAKEET_V3).transcribe(sent(call), "audio/wav", about="f-1")
+        heard = await ParakeetFiles(PARAKEET_V3, LocalModels()).transcribe(
+            sent(call), "audio/wav", about="f-1"
+        )
 
     assert heard == Transcript(
         (Turn(1.1, "Speaker 1", "Sarah,"), Turn(91.1, "Speaker 2", "pilot")), seconds=95.0
@@ -104,7 +106,7 @@ async def test_every_audio_and_video_kind_chat_takes_is_heard(
     clip = tone(3.5, rate, [(0, 3.5)])
     sent_file = recording(container, clip, codec=codec, rate=rate, video=picture)
 
-    heard = await ParakeetFiles(PARAKEET_V3).transcribe(
+    heard = await ParakeetFiles(PARAKEET_V3, LocalModels()).transcribe(
         sent(sent_file), message_files.media_type_of(f"clip{ending}", ""), about="f-1"
     )
 
@@ -116,12 +118,14 @@ async def test_a_video_with_no_sound_says_so(speech_on_disk: None) -> None:
     silent_film = recording("mp4", None, video="mpeg4", pictures=3.0)
 
     with pytest.raises(ListenFailed, match="no sound"):
-        await ParakeetFiles(PARAKEET_V3).transcribe(sent(silent_film), "video/mp4", about="f-1")
+        await ParakeetFiles(PARAKEET_V3, LocalModels()).transcribe(
+            sent(silent_film), "video/mp4", about="f-1"
+        )
 
 
 async def test_a_file_that_isnt_a_recording_says_so(speech_on_disk: None) -> None:
     with pytest.raises(ListenFailed, match="couldn't hear this file's audio"):
-        await ParakeetFiles(PARAKEET_V3).transcribe(
+        await ParakeetFiles(PARAKEET_V3, LocalModels()).transcribe(
             sent(b"ID3 not really audio"), "audio/mpeg", about="f-1"
         )
 

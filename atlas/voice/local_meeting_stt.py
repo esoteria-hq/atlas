@@ -18,7 +18,6 @@ from pydantic import BaseModel, Field
 from atlas.integrations.deepgram import UNREADABLE, ListenFailed, Transcript, transcript_of
 from atlas.listened import Listened, log_listened
 from atlas.local_models import (
-    ENGINE,
     Installed,
     LocalModels,
     LocalModelsUnavailable,
@@ -112,7 +111,7 @@ class ParakeetFiles:
     """A recording or video the user sent in chat, heard by `model` once it is on disk, one file
     at a time. Each file leaves one line (`log_listened`)."""
 
-    def __init__(self, model: LocalModel, models: LocalModels = ENGINE) -> None:
+    def __init__(self, model: LocalModel, models: LocalModels) -> None:
         self._model = model
         self._models = models
         self._slot = asyncio.Lock()

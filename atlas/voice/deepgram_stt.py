@@ -19,7 +19,7 @@ from websockets.frames import CloseCode
 
 from atlas import config
 from atlas.listened import Listened, Listening, log_listened
-from atlas.voice.stt import OnPartial, SpeechToTextUnavailable
+from atlas.voice.stt import OnChecked, OnPartial, SpeechToTextUnavailable
 from atlas.voice.vocabulary import UserVocabulary
 
 LISTEN_URL = "wss://api.deepgram.com/v1/listen"
@@ -73,10 +73,12 @@ class DeepgramStt:
         self,
         on_partial: OnPartial | None = None,
         *,
+        on_checked: OnChecked | None = None,
         kind: Listening = "dictation",
         take_id: str | None = None,
     ) -> "DeepgramStream":
-        """The take, opened. Whatever keeps it from opening leaves its one line: dropped by its
+        """The take, opened; Deepgram hears as fast as the user speaks, so says nothing to
+        `on_checked`. Whatever keeps it from opening leaves its one line: dropped by its
         caller while connecting (INFO), or why it failed (WARNING)."""
         began = time.monotonic()  # real clock: measures how long a take lasted
         try:
