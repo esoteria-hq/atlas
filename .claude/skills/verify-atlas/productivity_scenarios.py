@@ -15,6 +15,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 import card_tour  # beside this file, on the path as the script's own folder
+import held_rewrite  # beside this file, on the script's path
 import pay_tags  # beside this file, on the script's path
 import productivity_briefs  # beside this file, on the script's path
 import productivity_checks  # beside this file, on the script's path
@@ -580,6 +581,10 @@ SCENARIOS: dict[str, Scenario] = {
     # `{"asked": …}`.
     "chat-routine": _chat_routine,
     "edit-waiting-email": _edit_waiting_email,
+    # The next card words read as "make it shorter", and that email's rewrite waits:
+    # `{"card_id": …}`, then `release-rewrite`.
+    "rewrite-held": held_rewrite.hold,
+    "release-rewrite": _alone(held_rewrite.release),
     # What a send's card shows while it goes, when Gmail fails it, and a second card for one
     # email.
     "newer-email": _alone(_newer_email),
