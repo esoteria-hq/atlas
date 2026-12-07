@@ -13,6 +13,7 @@ from cloud_computer.async_cleanup import finish_cleanup
 from cloud_computer.browser import Browser, BrowserRefusal, NotAllowed
 from cloud_computer.browser_checkpoint import checkpoint, page_note
 from cloud_computer.browser_proxy import BrowserProxy
+from cloud_computer.browser_screen import TabForm
 from cloud_computer.browsing_place import CloudExit, Place, where
 from cloud_computer.challenges import ChallengeLog, add_counts
 from cloud_computer.chrome import (
@@ -38,6 +39,10 @@ from cloud_computer.turns import Turns
 from cloud_computer.web_bot_auth import Signer
 
 _LOG = logging.getLogger(__name__)
+
+# Forms of closed Chromes stay in memory only, never on disk. Four times the Chromes that run at
+# once covers the chats a user comes back to; the oldest goes past it.
+_KEPT_FORMS = 16
 
 
 class DisplayBusy(BrowserRefusal):
@@ -138,6 +143,7 @@ class Browsers:
         self._controls: dict[str | None, Control] = {}
         self._downloads: dict[str | None, tuple[Path, str]] = {}
         self._owned: dict[str | None, OwnedBrowser] = {}
+        self._kept_forms: dict[str | None, TabForm] = {}
         self._lock = asyncio.Lock()
         self._waiting: dict[str | None, tuple[float, float]] = {}
         self._selection: ContextVar[OwnedBrowser] = ContextVar("owned_browser")
@@ -404,10 +410,7 @@ class Browsers:
         """The task's Chrome starts again, in a window when `shown` and headless otherwise, on the
         same profile and page, with what the forms of the tab in front held, less private fills'
         values. Call holding the entry's mutex."""
-        await entry.thawed_for_closing()
-        form = await entry.browser.screen.form() if entry.browser.running else None
-        if form is not None:
-            form = form.without(self.held_fill_values())
+        form = await self._form_to_carry(entry)
         await self._close_on_its_page(entry, task_id)
         entry.browser = self._browser(task_id, entry.display, self._place(), shown=shown)
         entry.shown, entry.frozen, entry.closed_by_the_user = shown, False, False
@@ -420,6 +423,12 @@ class Browsers:
             raise
         if form is not None:
             await entry.browser.screen.fill(form)
+
+    async def _form_to_carry(self, entry: OwnedBrowser) -> TabForm | None:
+        """What the forms of the tab in front hold, less private fills' values, thawed to read."""
+        await entry.thawed_for_closing()
+        form = await entry.browser.screen.form() if entry.browser.running else None
+        return form.without(self.held_fill_values()) if form is not None else None
 
     async def freeze_idle(self) -> None:
         """Freeze the pages of each task browser nothing has used for `freeze_after` seconds: no
@@ -446,7 +455,7 @@ class Browsers:
         """Close each task browser idle past `IdleClosing`'s time, or whose run let go of it when
         `when_its_run_ends` and no one `watched` it (a window shown once its run had ended waits
         for a later run's end or the idle time), oldest-idle first and at most `at_most` a check;
-        its next request reopens it on its last page."""
+        its next request reopens it on its last page, with the form its tab in front held."""
         rule = self._idle_closing
         low = rule.memory_low()
         after = rule.after_when_low if low else rule.after
@@ -510,7 +519,12 @@ class Browsers:
         )
 
     async def _close_idle(self, entry: OwnedBrowser) -> None:
-        await entry.thawed_for_closing()
+        """Close the task's Chrome, keeping its form in memory for when the task starts it again."""
+        if (form := await self._form_to_carry(entry)) is not None:
+            self._kept_forms.pop(entry.task_id, None)
+            self._kept_forms[entry.task_id] = form
+            while len(self._kept_forms) > _KEPT_FORMS:
+                del self._kept_forms[next(iter(self._kept_forms))]
         try:
             await entry.browser.close()
         finally:
@@ -687,6 +701,8 @@ class Browsers:
             if display:
                 await display.close()
             raise
+        if (form := self._kept_forms.pop(task_id, None)) is not None:
+            await browser.screen.fill(form)
         if shown:
             self._hand_back_when_closed(browser, task_id)
         return OwnedBrowser(
@@ -786,11 +802,13 @@ class Browsers:
             self._controls.pop(task_id, None)
             self._waiting.pop(task_id, None)
             self._downloads.pop(task_id, None)
+            self._kept_forms.pop(task_id, None)
 
     async def close(self) -> None:
         """Close every display, retaining leases/control but never caching a closed browser."""
         failure: Exception | None = None
         async with self._lock:
+            self._kept_forms.clear()
             for task_id, entry in list(self._owned.items()):
                 try:
                     try:
