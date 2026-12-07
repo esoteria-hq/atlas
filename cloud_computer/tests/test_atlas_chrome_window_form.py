@@ -249,3 +249,41 @@ def test_what_a_private_fill_typed_stays_behind_when_the_idle_check_closes_its_c
             "[document.getElementById('notes').value, document.getElementById('search').value]",
         )
         assert started_again == ["Call Lee on Monday", ""]
+
+
+def test_a_number_a_private_fill_typed_stays_behind_though_the_page_grouped_it(
+    data_dir: Path, pages: str
+) -> None:
+    done, checks = task("done"), Checks()
+    with with_runs_ending(data_dir, Machine(), checks) as service:
+        opened = service.post(
+            "/browser/navigate", json={**done, "url": f"{pages}/private-masked.html"}
+        )
+        assert opened.status_code == 200, opened.text
+        type_in(service, opened.json()["snapshot"], "Notes", "Call Lee on Monday", done)
+        filled = service.post(
+            "/browser/fill-private",
+            json={
+                **done,
+                "origin": pages,
+                "fields": [
+                    {
+                        "id": "member",
+                        "kind": "plain",
+                        "target": {"label": "Member number"},
+                        "value": "441722901185",
+                    }
+                ],
+                "submit_after_fill": False,
+            },
+        )
+        assert filled.status_code == 200, filled.text
+        grouped = in_the_page(data_dir, "done", "document.getElementById('member').value")
+        assert grouped == "4417 2290 1185"
+        closed_by_the_idle_check(service, checks, data_dir, done)
+
+        again = service.post("/browser/snapshot", json=done)
+
+        assert again.status_code == 200, again.text
+        assert "4417" not in again.json()["snapshot"], again.text
+        assert '"Notes" = "Call Lee on Monday"' in again.json()["snapshot"], again.text

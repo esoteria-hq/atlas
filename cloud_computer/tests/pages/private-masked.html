@@ -1,0 +1,14 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Membership</title></head>
+<body>
+  <label>Member number <input id="member" name="member" inputmode="numeric"></label>
+  <label>Notes <textarea id="notes" name="notes"></textarea></label>
+  <script>
+    const member = document.getElementById("member");
+    member.addEventListener("input", () => {
+      member.value = member.value.replace(/\D/g, "").replace(/(\d{4})(?=\d)/g, "$1 ");
+    });
+  </script>
+</body>
+</html>
