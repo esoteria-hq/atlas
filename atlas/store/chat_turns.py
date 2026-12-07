@@ -14,7 +14,7 @@ def marks(database: sqlite3.Connection, *, now: float) -> dict[str, str]:
     it waits on waits on the user, else "working"; a chat waiting only on what the user set aside
     with Not now gets no mark until its morning."""
     rows = [
-        (row[0], row[1], *_answered(row[2], row[3], row[4]))
+        (row[0], row[1], *_as_the_rail_reads(row[2], row[3], row[4]))
         for row in database.execute(
             f"SELECT id,session_id,status,wait_reason,{proposed_by('t.id', ('pending',))} "
             f"FROM tasks t WHERE parent_id IS NULL AND (status IN {TASKS.sql('unfinished')} "
@@ -32,21 +32,8 @@ def marks(database: sqlite3.Connection, *, now: float) -> dict[str, str]:
             tuple(waits.ON_THE_REP),
         )
     }
-    set_aside = {
-        session
-        for (session,) in database.execute(
-            "SELECT a.session_id FROM approvals a WHERE a.status='pending' GROUP BY a.session_id "
-            "HAVING SUM(a.id NOT IN (SELECT card_id FROM approval_attention WHERE until_at > ?))"
-            " = 0",
-            (now,),
-        )
-    }
-    questions_aside = {
-        task
-        for (task,) in database.execute(
-            "SELECT task_id FROM question_attention WHERE until_at > ?", (now,)
-        )
-    }
+    set_aside = _sessions_set_aside(database, now)
+    questions_aside = _questions_set_aside(database, now)
     return {
         session: "needs_you"
         if status == "waiting" and (reason in waits.ON_THE_REP or task_id in helpers_waiting)
@@ -63,7 +50,28 @@ def marks(database: sqlite3.Connection, *, now: float) -> dict[str, str]:
     }
 
 
-def _answered(status: str, reason: str | None, card_waits: int) -> tuple[str, str | None]:
+def _sessions_set_aside(database: sqlite3.Connection, now: float) -> set[str]:
+    return {
+        session
+        for (session,) in database.execute(
+            "SELECT a.session_id FROM approvals a WHERE a.status='pending' GROUP BY a.session_id "
+            "HAVING SUM(a.id NOT IN (SELECT card_id FROM approval_attention WHERE until_at > ?))"
+            " = 0",
+            (now,),
+        )
+    }
+
+
+def _questions_set_aside(database: sqlite3.Connection, now: float) -> set[str]:
+    return {
+        task
+        for (task,) in database.execute(
+            "SELECT task_id FROM question_attention WHERE until_at > ?", (now,)
+        )
+    }
+
+
+def _as_the_rail_reads(status: str, reason: str | None, card_waits: int) -> tuple[str, str | None]:
     if status != "completed":
         return status, reason
     return ("waiting", waits.APPROVAL) if card_waits else ("running", None)

@@ -12,7 +12,7 @@ from atlas.store.lifecycles import CoordinatorReportStatus as Status
 
 type Decision = Literal["show", "drop", "stuck"]
 
-_UNDECIDED = (
+_NEWER_NEWS_REOPENS = (
     "claimed_by=CASE WHEN decision IS NULL THEN claimed_by END,"
     "number=CASE WHEN decision IS NULL THEN number END,"
     "reported_at=CASE WHEN decision IS NULL THEN reported_at ELSE excluded.reported_at END,"
@@ -50,7 +50,7 @@ def stuck(
         "INSERT INTO coordinator_reports(task_id,status,reported_at,stuck_reason,stuck_fix,"
         "connector,question) VALUES(?,'stuck',?,?,?,?,?) ON CONFLICT(task_id) DO UPDATE SET "
         "status='stuck',stuck_reason=excluded.stuck_reason,stuck_fix=excluded.stuck_fix,"
-        f"connector=excluded.connector,question=excluded.question,{_UNDECIDED}",
+        f"connector=excluded.connector,question=excluded.question,{_NEWER_NEWS_REOPENS}",
         (task_id, now, blocker.reason, blocker.fix, blocker.connector, blocker.question),
     )
 
@@ -65,7 +65,7 @@ def failed(
         "INSERT INTO coordinator_reports(task_id,status,reported_at,stuck_reason,stuck_fix) "
         "VALUES(?,'failed',?,?,?) ON CONFLICT(task_id) DO UPDATE SET status='failed',"
         "stuck_reason=excluded.stuck_reason,stuck_fix=excluded.stuck_fix,connector=NULL,"
-        f"question=NULL,{_UNDECIDED} WHERE decision IS NOT NULL",
+        f"question=NULL,{_NEWER_NEWS_REOPENS} WHERE decision IS NOT NULL",
         (task_id, now, blocker.reason, blocker.fix),
     )
 

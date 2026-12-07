@@ -120,7 +120,7 @@ for an app already connected and working (`stuck_cards.connector_refusal`, as `A
 is): the model picks Try again. Stop is
 `task.stop`, on every stuck card whatever its work's state (`stuck_cards.stopped`): the card
 leaves, notices settled; a `raise_card` card's key raises no card again until that thing goes well
-(`stopped_checks`, cleared by `withdraw`), and a connection's card stays off until its trouble
+(`stopped_checks`, cleared by `release`), and a connection's card stays off until its trouble
 clears. Try again is never the fix of work no Try again could carry on (its routine stopped or
 past its deadline, as an expired routine's unfinished run is: `stuck_cards.carries_on`): that
 work reaches the user as a result card saying it ended before it finished and what it got done

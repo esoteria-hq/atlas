@@ -167,7 +167,7 @@ async def _follow_one(
         offers.found_thread(using.database, offer.id, thread_id)
     thread = await mail.read_thread(reach, thread_id)
     if offers.readable(using.database, offer.id):
-        stuck_cards.withdraw(using.database, _key(offer))
+        stuck_cards.release(using.database, _key(offer))
     rep = rep_addresses(using.database) | {reach.account.lower()}
     replies = [
         message
@@ -191,7 +191,7 @@ async def _follow_one(
         return "unread"
     offers.read(using.database, offer.id, [message.message_id for message in replies])
     if reading.status == "partial":
-        stuck_cards.withdraw(using.database, _key(offer))
+        stuck_cards.release(using.database, _key(offer))
         return "partial"
     if reading.status != "picked" or reading.pick is None:
         _stuck(using, offer, _unsettled(offer, reading))
@@ -218,7 +218,7 @@ async def _follow_one(
         now=now.timestamp(),
     )
     offers.picked(using.database, offer.id, booking.id)
-    stuck_cards.withdraw(using.database, _key(offer))
+    stuck_cards.release(using.database, _key(offer))
     proposed(booking)
     return "picked"
 
