@@ -352,6 +352,40 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
   );
 
   it.runIf(STANDS_IN_FOR_A_MAC)(
+    "keeps the screenshots its earlier turns named when Atlas quit during a later one",
+    async () => {
+      const { home, runner, reopen, ended } = testComputer();
+      const record = join(folder(home), "job.json");
+      await runner.handlers["coding.start"]({
+        ...ATLAS,
+        prompt: "Fix the heading\nSHOT heading.png",
+      });
+      await until(() => ended.length === 1);
+      await runner.handlers["coding.reply"]({
+        job_id: JOB,
+        prompt: "Carry on SLOW",
+        relay: ATLAS.relay,
+        mode: "queue",
+      });
+      await until(() => JSON.parse(readFileSync(record, "utf8")).end === null);
+      // What's on disk the moment Atlas quits: this runner, unlike a quit app, goes on to end the
+      // turn.
+      const asAtlasQuit = readFileSync(record, "utf8");
+      runner.stopAll();
+      await until(() => ended.length === 2);
+      writeFileSync(record, asAtlasQuit);
+
+      const status = await reopen().handlers["coding.status"]({ job_id: JOB });
+
+      expect(status).toMatchObject({ state: "failed" });
+      expect(status.error).toContain("quit while the job worked");
+      expect(status.artifacts?.map((each) => each.path)).toEqual([
+        `~/Atlas/coding-jobs/${JOB}/repo/atlas-artifacts/heading.png`,
+      ]);
+    },
+  );
+
+  it.runIf(STANDS_IN_FOR_A_MAC)(
     "keeps the twelve newest pictures its summary names, in the order they were saved",
     async () => {
       const { home, scratch, runner, ended } = testComputer();
