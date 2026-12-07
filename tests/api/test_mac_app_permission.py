@@ -143,7 +143,7 @@ def test_the_first_use_of_an_app_asks_and_allow_lets_the_call_run_with_changes_s
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     click = {"pid": 412, "x": 300, "y": 120}
-    review(fake_openai, allowed(), allowed())
+    review(fake_openai, allowed())
     _asks_for_notes(
         fake_openai,
         ToolCall("mac_app_state", {"pid": 412}, call_id="again"),
@@ -176,10 +176,7 @@ def test_the_first_use_of_an_app_asks_and_allow_lets_the_call_run_with_changes_s
     assert (read["method"], clicked["method"]) == ("apps.state", "apps.click")
     assert _output(fake_openai, "state")["approval_id"] == card["id"]
     assert _card_now(card["id"]).status == "sent"
-    assert [proposed(body)["tool"] for body in reviewed(fake_openai)] == [
-        "Task",
-        "ClickInComputerApp",
-    ]
+    assert [proposed(body)["tool"] for body in reviewed(fake_openai)] == ["ClickInComputerApp"]
     assert _asked_in(session) == 1
 
 

@@ -60,10 +60,6 @@ def _about(name: str, arguments: JsonObject, context: ToolContext) -> str | None
             context.database, str(arguments.get("id") or arguments.get("routine_id") or "")
         )
         said = routine.name if routine else None
-    elif name == "Task":
-        said = arguments.get("description") or arguments.get("prompt")
-    elif name == "MessageSubagent":
-        said = arguments.get("message")
     elif name == "UpdateSkill":
         said = _skill_name(arguments)
     else:

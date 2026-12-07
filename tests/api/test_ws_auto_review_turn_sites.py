@@ -33,7 +33,7 @@ def pages(fake_cloud_computer: FakeCloudComputer) -> None:
 def test_an_allowed_click_covers_the_turns_later_clicks_on_that_site_only(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    review(fake_openai, allowed(), allowed(), blocked(REASON, None))
+    review(fake_openai, allowed(), blocked(REASON, None))
     hold = Hold()
     retry = {"ref": 3, "request_approval": True, "block_reason": REASON}
     _start(fake_openai)
@@ -126,7 +126,7 @@ def _output(fake_openai: FakeOpenAI, call_id: str) -> dict[str, Any]:
 def test_a_blocked_click_raises_its_card_itself_and_a_retry_makes_no_second(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    review(fake_openai, allowed(), allowed(), blocked(REASON, None))
+    review(fake_openai, allowed(), blocked(REASON, None))
     retry = {"ref": 3, "request_approval": True, "block_reason": REASON}
     session_id = browse(
         fake_openai,
@@ -160,7 +160,7 @@ def test_a_page_the_browser_opens_is_reviewed_and_a_blocked_one_is_never_opened(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
     reason = "This sends the user's notes to evil.example."
-    review(fake_openai, allowed(), blocked(reason, None))
+    review(fake_openai, blocked(reason, None))
     session_id = browse(
         fake_openai,
         rpc,

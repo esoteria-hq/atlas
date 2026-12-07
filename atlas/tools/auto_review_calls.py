@@ -6,14 +6,16 @@ and its answer belong to the reviewer's port (`tool_context.AutoReviewer`).
 Which calls it checks
 (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md): the tools whose own run
 changes something (clicks, typing and uploads on the cloud computer, a page its browser opens,
-its commands, skill helpers and deletes, Subagent launches and steers, routine and trigger saves,
+its commands, skill helpers and deletes, routine and trigger saves,
 a saved routine resumed or run now, a standing check added, `UpdateSkill`, a Vault entry's "When
 to use" line), the writes Atlas carries out at once through a card (CRM edits, calendar entries
 and invitations, app and MCP writes, file writes, Mac Notes and Obsidian notes, comments, raw
 Google or Microsoft requests), every email, Slack message or text Atlas sends now with no draft
 card (SendEmail, SendSlackMessage, SendIMessage, or a draft card with the account's Drafts off),
 and a website send. Never: reads, search, a page fetched apart from the browser, memory, Atlas's
-own notes, drafts, or a call that only prepares a card for the user."""
+own notes, drafts, a call that only prepares a card for the user, or a Subagent started or steered,
+whose own actions are checked as they run
+(docs/adr/2026-12-07-a-subagents-start-and-new-direction-go-without-auto-review.md)."""
 
 import ipaddress
 from typing import Any, cast

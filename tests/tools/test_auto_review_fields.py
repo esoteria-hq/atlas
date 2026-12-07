@@ -24,7 +24,8 @@ def test_every_checked_tool_but_a_screens_takes_the_retry_fields_and_no_other_do
     offered = _offered()
 
     checked = {name for name in offered if reviewed(name) and not works_a_screen(name)}
-    assert {"EditCrmRecord", "EditCalendarEvent", "Task", "UpdateSkill"} <= checked
+    assert {"EditCrmRecord", "EditCalendarEvent", "UpdateSkill"} <= checked
+    assert not {"Task", "MessageSubagent"} & checked
     for name in ("FillVaultLogin", "EnterSignInCode", "UsePasswordManager"):
         assert isinstance(effects(name).auto_review, AsItRuns), name
     for name in checked:

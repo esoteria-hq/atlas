@@ -2,6 +2,8 @@
 
 Amended by [2026-11-16-a-spoken-yes-needs-a-lit-card-and-first-three-confirmation.md](./2026-11-16-a-spoken-yes-needs-a-lit-card-and-first-three-confirmation.md): lit cards only and confirmation for the first three spoken approvals per kind.
 
+Amended by [2026-12-07-a-subagents-start-and-new-direction-go-without-auto-review.md](./2026-12-07-a-subagents-start-and-new-direction-go-without-auto-review.md): starting or steering a Subagent is not checked; each action the Subagent takes still is.
+
 Status: accepted; implemented (`.scratch/approvals-auto-review/`)
 
 Atlas brought the user a card for every send, and nothing the user said could change that. The

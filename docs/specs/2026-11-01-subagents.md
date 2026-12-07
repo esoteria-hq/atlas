@@ -262,7 +262,8 @@ Subagents cannot change routines, memory, skills or the profile; Atlas makes tho
   stopped.
 - The old tool names (`subagent_spawn`, `subagent_status`) are retired. A session stored with
   them has its prompt rebuilt at its next run, as for any prompt version change.
-- Auto Review keeps checking `subagent_start` and `subagent_message` as launches.
+- Auto Review doesn't check `subagent_start` or `subagent_message`; it checks each action the
+  Subagent takes (`docs/adr/2026-12-07-a-subagents-start-and-new-direction-go-without-auto-review.md`).
 
 ### computerUse and the browser
 

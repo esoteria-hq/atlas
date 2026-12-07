@@ -21,7 +21,7 @@ from tests.api.model_calls import at_rest
 from tests.api.rpc import Json, Rpc
 from tests.api.test_ws_browser_vision import page_picture
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, prompt_sent
-from tests.fakes.reviewer import allowed, blocked, proposed, review, reviewed
+from tests.fakes.reviewer import blocked, proposed, review, reviewed
 from tests.fakes.side_calls import is_side_call, is_vision_call
 from tests.outside_words import outside_words
 from tests.waits import HANG_GUARD
@@ -417,7 +417,7 @@ def test_a_key_that_deletes_for_good_or_a_click_on_send_keeps_its_card_whatever_
 def test_an_app_input_is_reviewed_and_allow_once_reaches_no_other(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    review(fake_openai, allowed(), blocked(REASON, None))
+    review(fake_openai, blocked(REASON, None))
     click = {"pid": 412, "x": 300, "y": 120}
     fake_openai.reply(_start("In Notes, open the Acme call note."), when=_parent)
     fake_openai.reply("On it.", when=_parent)
@@ -449,7 +449,6 @@ def test_an_app_input_is_reviewed_and_allow_once_reaches_no_other(
 
     assert (clicked["method"], pressed["method"]) == ("apps.click", "apps.key")
     assert [proposed(body)["tool"] for body in reviewed(fake_openai)] == [
-        "Task",
         "ClickInComputerApp",
         "PressKeyInComputerApp",
     ]

@@ -419,7 +419,7 @@ def test_a_run_outside_the_users_chat_is_refused_a_vault_fill(
 def test_auto_review_checks_a_saved_logins_fill_and_a_block_types_nothing(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    review(fake_openai, allowed(), allowed(), blocked("Nobody asked to sign in to Acme.", None))
+    review(fake_openai, allowed(), blocked("Nobody asked to sign in to Acme.", None))
     entry_id = _saved_login(rpc)
     username, password = f"vault.{entry_id}.username", f"vault.{entry_id}.password"
     fill = {"fields": [{"reference": username, "ref": 4}, {"reference": password, "ref": 5}]}

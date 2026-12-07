@@ -1,5 +1,5 @@
-"""Allow once on the Auto Review card of a tool that runs only inside Atlas's run (a Subagent
-launch, a routine saved, a skill saved): what runs on Allow is Atlas's next turn."""
+"""Allow once on the Auto Review card of a tool that runs only inside Atlas's run (a routine
+saved, a skill saved): what runs on Allow is Atlas's next turn."""
 
 import json
 from contextlib import closing
@@ -23,12 +23,12 @@ SKILL = (
     "---\nname: pricing-notes\ndescription: How the user writes pricing notes\n---\n"
     "Lead with the number."
 )
+HELPER: Json = {
+    "subagent_type": "executor",
+    "description": "Subagent",
+    "prompt": "Find Acme's pricing page",
+}
 CALLS: dict[str, Json] = {
-    "Task": {
-        "subagent_type": "executor",
-        "description": "Subagent",
-        "prompt": "Find Acme's pricing page",
-    },
     "UpdateRoutine": {
         "action": "create",
         "name": "Acme pricing watch",
@@ -77,14 +77,10 @@ def _output(fake_openai: FakeOpenAI, call_id: str) -> Json:
 
 
 def _done(tool: str) -> bool:
+    if tool != "UpdateRoutine":
+        return False
     with closing(connect()) as database:
-        if tool == "Task":
-            query = "SELECT COUNT(*) FROM tasks WHERE parent_id IS NOT NULL"
-        elif tool == "UpdateRoutine":
-            query = "SELECT COUNT(*) FROM routines"
-        else:
-            return False
-        return database.execute(query).fetchone()[0] > 0
+        return database.execute("SELECT COUNT(*) FROM routines").fetchone()[0] > 0
 
 
 def _skill_saved(rpc: Rpc) -> bool:
@@ -129,7 +125,7 @@ def test_allow_once_lasts_the_turn_for_calls_of_the_same_kind(
 ) -> None:
     session_id, card = _carded(fake_openai, rpc, "UpdateRoutine")
     globex = {**CALLS["UpdateRoutine"], "name": "Globex pricing watch"}
-    review(fake_openai, allowed(), allowed())
+    review(fake_openai, allowed())
     fake_openai.reply(
         ToolCall("UpdateRoutine", CALLS["UpdateRoutine"], call_id="call-3"), when=_parent
     )
@@ -138,11 +134,7 @@ def test_allow_once_lasts_the_turn_for_calls_of_the_same_kind(
     if during_helper_report:
         fake_openai.reply(child, "Status: done", when=_is_child)
     fake_openai.reply(
-        ToolCall(
-            "Task",
-            {**CALLS["Task"], "run_in_background": during_helper_report},
-            call_id="call-5",
-        ),
+        ToolCall("Task", {**HELPER, "run_in_background": during_helper_report}, call_id="call-5"),
         when=_parent,
     )
     fake_openai.reply("Done.", when=_parent)
@@ -158,10 +150,8 @@ def test_allow_once_lasts_the_turn_for_calls_of_the_same_kind(
 
     assert "error" not in _output(fake_openai, "call-3")
     assert "error" not in _output(fake_openai, "call-4")
-    assert [_proposed(body)["tool"] for body in reviewed(fake_openai)] == [
-        "UpdateRoutine",
-        "Task",
-    ]
+    assert "error" not in _output(fake_openai, "call-5")
+    assert [_proposed(body)["tool"] for body in reviewed(fake_openai)] == ["UpdateRoutine"]
     with closing(connect()) as database:
         names = {row[0] for row in database.execute("SELECT name FROM routines")}
     assert {"Acme pricing watch", "Globex pricing watch"} <= names
@@ -178,21 +168,23 @@ def test_allow_once_lasts_the_turn_for_calls_of_the_same_kind(
         rpc.submit(session_id, "And one for Initech")
 
     assert "error" not in _output(fake_openai, "call-6")
-    assert [_proposed(body)["arguments"]["name"] for body in reviewed(fake_openai)[2:]] == [
+    assert [_proposed(body)["arguments"]["name"] for body in reviewed(fake_openai)[1:]] == [
         "Initech pricing watch"
     ]
 
 
 def test_deny_carries_the_turn_on_with_the_call_refused(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
-    session_id, card = _carded(fake_openai, rpc, "Task")
-    fake_openai.reply(ToolCall("Task", CALLS["Task"], call_id="call-3"), when=_parent)
+    session_id, card = _carded(fake_openai, rpc, "UpdateRoutine")
+    fake_openai.reply(
+        ToolCall("UpdateRoutine", CALLS["UpdateRoutine"], call_id="call-3"), when=_parent
+    )
     fake_openai.reply("You denied it, so I'll leave it.", when=_parent)
 
     rpc.call("approval.decide", {"approval_id": card["id"], "decision": "dismiss"})
     rpc.events_until_complete(session_id=session_id)
 
     assert _output(fake_openai, "call-3")["category"] == "denied"
-    assert not _done("Task")
+    assert not _done("UpdateRoutine")
     assert len(reviewed(fake_openai)) == 1
 
 

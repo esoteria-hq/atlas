@@ -60,7 +60,7 @@ Each account's permission level and how a call finds its account, Auto Review (w
   command, its folder and its surface `isolated_box` in the proposed call (`_command`; a
   helper's script as its one bounded executable definition, its inner command never reviewed
   again; `AwaitShell` and a command on the user's own computer are never reviewed), a
-  Subagent launched or steered (`MessageSubagent`), a routine or trigger saved, a saved routine
+  routine or trigger saved, a saved routine
   resumed or run now (`UpdateRoutine` create/update/resume/run; get, pause and reversible delete
   are not reviewed; an update, resume or run shows the reviewer the routine as saved and what the
   call changes), a standing check added (`UpdateStandingChecks` add, with its provenance),
@@ -72,7 +72,9 @@ Each account's permission level and how a call finds its account, Auto Review (w
   `change`, an app action that doesn't wait on the user's exact click) runs at once only through
   Auto Review, in the user's own work outside Compose; anything else keeps its card. Never reads, search,
   a page fetched apart from the browser (`WebFetch`), memory,
-  Atlas's own notes, drafts or a card the user decides. Every checked tool takes the retry
+  Atlas's own notes, drafts, a card the user decides, or a Subagent started or steered (`Task`,
+  `MessageSubagent`: each action the Subagent then takes is checked on its own,
+  `docs/adr/2026-12-07-a-subagents-start-and-new-direction-go-without-auto-review.md`). Every checked tool takes the retry
   fields (`request_approval`, `block_reason`), added in `added_fields.offered_parameters` and stripped before
   the handler (`ToolContext.dispatched` carries the call and whether it asks). The reviewer is the
   run's, a port (`ToolContext.auto_review`, `tool_context.AutoReviewer`, which states what it is

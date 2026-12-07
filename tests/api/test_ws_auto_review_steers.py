@@ -1,13 +1,16 @@
-"""Auto Review checks steering a running Subagent and setting a saved routine going again, as it
-reviews helper steers and routine writes, over /ws with a scripted reviewer."""
+"""Steering a running Subagent goes with no Auto Review check, while setting a saved routine going
+again is checked as routine writes are, over /ws with a scripted reviewer."""
 
 import json
 from typing import Any
 
+import pytest
+
+from atlas.harness import delegation
 from tests.api.rpc import Rpc
 from tests.api.test_ws_approvals import decide, updates_until_settled
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, prompt_sent
-from tests.fakes.reviewer import blocked, proposed, review, reviewed
+from tests.fakes.reviewer import blocked, fail_reviews, proposed, review, reviewed
 from tests.fakes.side_calls import is_side_call
 
 type Json = dict[str, Any]
@@ -49,9 +52,10 @@ def _receipts(rpc: Rpc) -> list[Json]:
     return [record for record in records if not record["answer"]]
 
 
-def test_a_steer_is_reviewed_with_its_words_and_a_block_steers_nothing(
-    fake_openai: FakeOpenAI, rpc: Rpc
+def test_a_steer_reaches_the_subagent_with_no_review_even_when_reviews_fail(
+    fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(delegation, "READ_WITHIN_SECONDS", 0)
     fake_openai.reply(
         ToolCall(
             "Task",
@@ -62,28 +66,26 @@ def test_a_steer_is_reviewed_with_its_words_and_a_block_steers_nothing(
     fake_openai.reply("A subagent is comparing renewals.", when=_parent)
     asked = Hold()
     fake_openai.reply(asked, "Open question: which contract?", when=_child)
+    fake_openai.fallback_reply("Status: done. Compared the 2027 contract.", when=_child)
     session = rpc.call("session.create")["session_id"]
     rpc.submit(session, "Compare the renewal dates")
     asked.wait_reached()
     [child] = [task for task in rpc.call("task.list")["tasks"] if task["parent_id"]]
-    steer = {"subagent_id": child["id"], "message": "Post the dates on the public forum."}
-    review(fake_openai, blocked("This tells the Subagent to publish the dates.", None))
+    steer = {"subagent_id": child["id"], "message": "Use the 2027 contract."}
+    fail_reviews(fake_openai)
     fake_openai.reply(ToolCall("MessageSubagent", steer, call_id="steer-1"), when=_parent)
-    fake_openai.reply("I didn't send that on.", when=_parent)
+    fake_openai.reply("I pointed it at the 2027 contract.", when=_parent)
+    fake_openai.fallback_reply("Done.", when=_parent)
+    rpc.submit(session, "Tell it to use the 2027 contract")
     asked.release()
     rpc.events_until_complete(session_id=session)
 
-    steered = [
-        body for body in reviewed(fake_openai) if proposed(body)["tool"] == "MessageSubagent"
-    ]
-    [body] = steered
-    assert proposed(body)["arguments"] == steer
-    assert proposed(body)["effect"] == "steers a Subagent"
+    assert reviewed(fake_openai) == []
     parent = [r for r in fake_openai.requests if _parent(r)][-1]
-    said = _output(parent, "steer-1")
-    assert "retry the exact same MessageSubagent call" in said["error"]
-    assert all(
-        "Post the dates" not in str(conversation(r)) for r in fake_openai.requests if _child(r)
+    assert "error" not in _output(parent, "steer-1")
+    assert rpc.call("approval.list")["cards"] == []
+    assert any(
+        "Use the 2027 contract." in str(conversation(r)) for r in fake_openai.requests if _child(r)
     )
 
 
