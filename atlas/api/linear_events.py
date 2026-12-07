@@ -147,6 +147,7 @@ async def recover(
     clock: Callable[[], datetime],
     decider: Decider | None = None,
 ) -> None:
+    linear_events.due_on_start(database, clock().timestamp())
     while True:
         for receipt, route, connection_id, routine_id, revision, payload in linear_events.pending(
             database, clock().timestamp(), ambient=config.proactivity_settings().enabled

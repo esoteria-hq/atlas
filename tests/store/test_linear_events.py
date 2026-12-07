@@ -43,3 +43,16 @@ def test_a_deferred_receipt_backs_off_within_a_bound(database: sqlite3.Connectio
     retry = "SELECT retry_at FROM linear_event_receipts WHERE id=?"
     assert database.execute(retry, (fresh[0],)).fetchone()[0] == 5002
     assert database.execute(retry, (waiting[0],)).fetchone()[0] == 1120
+
+
+def test_a_receipt_left_waiting_is_due_once_the_engine_starts(
+    database: sqlite3.Connection,
+) -> None:
+    failed, deferred = receive(database, 2, "routine-one", 0)
+    linear_events.problem(database, failed, "Linear was down.", 10)
+    linear_events.defer(database, deferred, 10)
+    assert linear_events.pending(database, 11) == []
+
+    linear_events.due_on_start(database, 11)
+
+    assert [row[0] for row in linear_events.pending(database, 11)] == [failed, deferred]
