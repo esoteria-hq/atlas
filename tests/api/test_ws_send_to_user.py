@@ -1,4 +1,5 @@
-"""In a chat the user sees only what Atlas sends with SendToUser."""
+"""In a chat the user sees only what Atlas sends with SendToUser
+(docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md)."""
 
 from contextlib import closing
 from datetime import timedelta

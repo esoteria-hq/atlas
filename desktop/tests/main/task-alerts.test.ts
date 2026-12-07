@@ -178,7 +178,7 @@ describe("notifications", () => {
   });
 });
 
-describe("an everyday card's keys (ESO-101)", () => {
+describe("an everyday card's keys", () => {
   beforeEach(() => {
     native.shown = [];
   });

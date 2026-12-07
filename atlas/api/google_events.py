@@ -32,8 +32,6 @@ PRODUCT_NAMES = {
     "gmail": "Gmail",
     "calendar": "Calendar",
     "drive": "Drive",
-    "chat": "Chat",
-    "meet": "Meet",
 }
 
 

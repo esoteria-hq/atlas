@@ -21,10 +21,15 @@ file or a private link, a cancelled meeting, a website button that pays or delet
 effect the code can't name) is never passed on, for every card and every setting. Three
 lemmas carry it: a kept card is never clear of the floor (`keptIsNotClear`), never a clear send
 (`keptIsNotASendClear`), and never an ordinary edit when it reaches nobody (`keptIsNotOrdinary`).
+Lean also proves `outsideSendsMeetTheReviewer`: a card reaching people in a run that has read
+outside content (`outside_content.read`) never goes on the user's Always allow unreviewed
+(`sends.skips_review`).
 
-`main` prints `table.json`: the answer for each card in `representatives` under all 1,536
-settings. `tests/tools/test_action_floor_proof.py` builds each of those cards for real, runs it
-through `at_once` under each setting, and fails on any answer that differs. The proof covers
+`main` prints `table.json`: the answer for each card in `representatives` under all 3,072
+settings ("0" waits, "1" passed on, "2" a send passed on that goes unreviewed).
+`tests/tools/test_action_floor_proof.py` builds each of those cards for real, runs it through
+`at_once` under each setting (a send through the real Auto Review gate with a reviewer that allows
+everything), and fails on any answer that differs. The proof covers
 the model; the table and the test hold the Python to the model.
 
 ## Does the change touch it
@@ -72,7 +77,9 @@ For drift across many commits, read `.claude/skills/maintain-formal-verification
 
 ## What it leaves out
 
-- Auto Review's own verdict, rules and Ask first: the proof stops where a card is passed on.
+- Auto Review's own verdict, rules and Ask first: the proof stops where a card is passed on,
+  and, for a send, at whether it meets the reviewer. Whether an edit passed on meets it turns on
+  its tool and is left out.
 - The call before its card (`decide_call`): the command floor, refusals, Mac apps, scope.
 - How a card's features are read from its payload (recipients counted, private links matched,
   a button's words): `tests/tools/test_floor.py` and `test_send_floor.py` cover those.

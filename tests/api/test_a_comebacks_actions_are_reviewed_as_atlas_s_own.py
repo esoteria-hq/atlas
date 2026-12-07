@@ -1,4 +1,6 @@
-"""Auto Review judges an action of a Comeback as work nobody asked for, the strict way."""
+"""Auto Review judges an action of a Comeback as work nobody asked for, the strict way
+(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md,
+docs/adr/2026-11-01-atlas-own-actions-go-through-auto-review.md)."""
 
 import json
 

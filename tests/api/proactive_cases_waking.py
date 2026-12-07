@@ -1,4 +1,6 @@
-"""The waking proof suite's rows and driver (tests/api/test_proactive_cases_waking_*.py)."""
+"""The waking proof suite's rows and driver (tests/api/test_proactive_cases_waking_*.py)
+(docs/adr/2026-11-11-automated-mail-wakes-atlas-only-when-asked.md,
+docs/adr/2026-11-01-jev-decides-which-ambient-events-wake-atlas.md)."""
 
 from typing import Any
 

@@ -3,8 +3,18 @@
 import sqlite3
 from typing import cast
 
-from atlas.harness.routine_reading import ANY_APP_OF
+from atlas.harness import routine_reading
 from atlas.store.connections import PROVIDER_NAMES, list_connections
+from atlas.store.routine_suggestions import CRMS
+
+# What a need names besides one app by its id, and the apps any one of which serves it: the
+# reader's mail and calendar, and a routine template's CRM.
+ANY_APP_OF = {**routine_reading.ANY_APP_OF, "crm": tuple(sorted(CRMS))}
+
+
+def apps_serving(need: str) -> tuple[str, ...]:
+    """The apps any one of which, connected, serves `need`."""
+    return ANY_APP_OF.get(need, (need,))
 
 
 def not_connected(database: sqlite3.Connection, needs: object) -> str | None:

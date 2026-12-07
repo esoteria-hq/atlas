@@ -53,89 +53,12 @@ const NATIVE_CATEGORY: Readonly<Record<string, Category>> = {
   whatsapp_business: "communication",
   agentmail: "communication",
 };
-const HOSTED_CATEGORY: Readonly<Record<string, Category>> = {
-  communications: "communication",
-  sales: "sales",
-  research: "research",
-  productivity: "productivity",
-  data: "data",
-  design: "design",
-  engineering: "engineering",
-  automation: "automation",
-};
-const HOSTED_SERVICE_CATEGORY: Readonly<Record<string, Category>> = {
-  airops: "marketing",
-  athenahq: "marketing",
-  profound: "marketing",
-  "ryze-ai": "marketing",
-  migma: "marketing",
-  nitrosend: "marketing",
-  "qrstuff-mcp-server": "marketing",
-  "fast-io": "productivity",
-  allo: "communication",
-  speko: "communication",
-  "listen-labs": "research",
-  usertesting: "research",
-  "tubealfred-youtube": "research",
-  "pi-security": "engineering",
-  githits: "engineering",
-  readme: "engineering",
-  tinyfish: "automation",
-  atlan: "data",
-  flexport: "operations",
-  freightright: "operations",
-  envoy: "operations",
-  raisely: "finance",
-  aleph: "finance",
-  daloopa: "finance",
-  monid: "research",
-  "sp-global": "finance",
-  "you--you-finance": "finance",
-  revenuecat: "finance",
-  beehiiv: "marketing",
-  brevo: "marketing",
-  buffer: "marketing",
-  clickfunnels: "marketing",
-  "customer-io": "marketing",
-  kit: "marketing",
-  klaviyo: "marketing",
-  mailerlite: "marketing",
-  postiz: "marketing",
-  zernio: "marketing",
-  ahrefs: "marketing",
-  semrush: "marketing",
-  webflow: "marketing",
-  wix: "marketing",
-  "wordpress-com": "marketing",
-  plain: "support",
-  kapa: "support",
-  ashby: "hr",
-  greenhouse: "hr",
-  workable: "hr",
-  "windmill-hr": "hr",
-  upwork: "hr",
-  feishu: "communication",
-  lark: "communication",
-  basecamp: "productivity",
-  smartsheet: "productivity",
-  excalidraw: "design",
-  "cloudinary--cloudinary-asset-mgmt": "design",
-  "cloudinary--cloudinary-env-config": "design",
-  "cloudinary--cloudinary-smd": "design",
-  context7: "engineering",
-  "context-dev": "engineering",
-  postman: "engineering",
-  prisma: "engineering",
-};
-
 export const connectorCategory = (c: Connector): Category =>
   NATIVE_CATEGORY[c.connector ?? c.id] ?? categoryForShelf(c.shelf);
 
-export const presetCategory = (p: McpPresetView): Category =>
-  HOSTED_SERVICE_CATEGORY[p.id] ??
-  HOSTED_SERVICE_CATEGORY[p.service_id] ??
-  HOSTED_CATEGORY[p.category] ??
-  "productivity";
+/** A hosted app's category is the engine's (`work_areas.hosted_category`), which also places its
+ * cards' area. */
+export const presetCategory = (p: McpPresetView): Category => p.business;
 
 /** Resolve old shelf links as well as current category links, without changing account routing. */
 export function categoryForShelf(shelf: string): Category {

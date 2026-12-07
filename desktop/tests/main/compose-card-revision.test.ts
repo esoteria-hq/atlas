@@ -54,7 +54,7 @@ const reword = (compose: Harness) => () =>
 const card = (compose: Harness) =>
   (compose.capsule.view as Extract<CapsuleView, { kind: "answer" }> | undefined)?.card;
 
-describe("a word acts on the card as it read at key-down (P-R205)", () => {
+describe("a word acts on the card as it read at key-down", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

@@ -57,7 +57,7 @@ How the engine reaches the user's cloud computer: paying at a checkout, filling 
   sleep idle boots still holding that sleep (the service keeps it on its disk) until a wake
   releases it, and a status read meanwhile says sleeping: the early wake releases its own start
   with one more wake, and a status read while a wake of the engine's follows a start (a Screen
-  opening) says that start's stage, so no window goes Starting, Sleeping, Ready (ticket 22). A sleep the broker decides
+  opening) says that start's stage, so no window goes Starting, Sleeping, Ready. A sleep the broker decides
   itself (idle, or at the month's hours) reaches the engine as it is decided: the engine's own
   work keeps one `follow` asked of the broker (`CloudComputer.follow_broker`, the
   `computer_stages` loop), answered once the stop went through with the stage a status read then
@@ -83,7 +83,7 @@ How the engine reaches the user's cloud computer: paying at a checkout, filling 
   serialize and persist pending stop intent. The client wakes/retries once only for an explicit
   pre-dispatch `Atlas-Machine-State: sleeping` refusal; unknown dispatched effects never replay.
   A call that never wakes the machine, an owed Stop, a deleted task's cleanup, or following,
-  publishing or deleting a demonstration's recording (ESO-212; publishing and deleting keep a
+  publishing or deleting a demonstration's recording (publishing and deleting keep a
   step's 75 s for the encoder, which the machine gives 10 s to close the file), waits for a wake untried: once one can't connect to a machine the broker wakes, later ones raise `Asleep`
   without touching the network, so a Forget everything on a stopped machine waits on one 3 s
   connect, not 5 s per task. Any word from the broker that the machine is ready releases that
@@ -96,7 +96,7 @@ How the engine reaches the user's cloud computer: paying at a checkout, filling 
   the cleanups, each 8 at a time, the next as one answers, none started once 5 s of the pass
   have gone apiece on the upkeep's clock (`task_cleanup.Budget`, `PASS_BUDGET`); the ones in
   flight then run past it, up to one more answer each. So a reset's queues (a Stop and a cleanup
-  per task) drain in minutes without holding up the pass's renewals (ESO-211); an error other
+  per task) drain in minutes without holding up the pass's renewals; an error other
   than the machine's (the database held by another writer) stops the queue's other sends before
   it reaches the pass, so none goes on outside it. A delete of the user's own sends at most 8 cleanups, at once. Without a broker, a cleanup that can't connect counts a
   try and waits longer each time, and an owed Stop that can't connect is skipped uncounted and
@@ -109,8 +109,7 @@ How the engine reaches the user's cloud computer: paying at a checkout, filling 
   persisted operation identity and an OS workload fence. `cloud_computer_wake.py` admits work
   only after required-release and current Task reconciliation; `Using` binds that
   authority to the Profile database. Passive broker status never starts EC2. Private Take over
-  remains independent of ready events; uncertain actions never replay. Root backup/migration
-  tooling is `infra/server/machine_data.py`; deployment/AWS acceptance stays separately gated.
+  remains independent of ready events; uncertain actions never replay.
   See `docs/adr/2026-10-16-ec2-cloud-computers-preserve-running-state-during-idle-sleep.md`.
 
 - Every request `CloudComputer` sends names the user's time zone as the profile knows it then
@@ -127,6 +126,14 @@ request once: the server persists before launch and returns the existing receipt
 receipts remain unknown; unmanaged commands and ordinary UI actions never redeliver. See
 `docs/adr/2026-10-20-managed-command-delivery-keeps-one-identity.md`.
 Unknown outcomes retain their command identity and are never restarted automatically.
+
+The engine works with cloud computers from Atlas 0.1.10, the first public release, on
+(`versions.OLDEST_SUPPORTED`, checked by `refuse_older` in `integrations/cloud_computer_http.py`):
+an answer whose `wire.json` version header names an older release raises CloudComputerError, which
+the user and the model both read word for word: it names the release and says to restart the cloud
+computer, or on a Self-hosted Atlas to run the installer again. One naming no version is from 0.1.10
+or before and is let in, so the floor turns a cloud computer away only from the release after
+0.1.10 on.
 
 Cloud-computer HTTP requests use fresh connections: a server idle-close race must not lose
 non-idempotent input on a reused socket. This adds connection setup to each request and does

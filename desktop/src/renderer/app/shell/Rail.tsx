@@ -1,11 +1,20 @@
-// The rail: the brand, Search, the pages, the user's chats, and the account row at the foot.
-// Ported from old Atlas apps/desktop/src/renderer/paper/shell/Shell.tsx `Rail`.
+// The rail (old Atlas apps/desktop/src/renderer/paper/shell/Shell.tsx `Rail`): the brand, Search,
+// the pages (Home, Needs you, the Work row with the work areas its chevron shows or hides under it,
+// then the records), the user's chats taking all the room left, and the foot: a new Atlas's card,
+// Tell us, which opens a box for a few words to Esoteria (TellUs.tsx; not on a self-hosted Atlas,
+// whose notes nobody at Esoteria reads), and the account row, whose
+// menu opens upward with the account line, What Atlas did, Connectors, counting the apps that need
+// the user (old Atlas paper/shell/connectors-need.ts), and Settings. The pages are few rows so the
+// chats have the rail's room. RAIL_WIDTH wide or folded to icons, a menu over the page on a narrow
+// window. On a Mac the brand sits on its own row under the window's traffic lights, and
+// their row drags the window. The Dock's badge counts what needs the user now (the set that rings,
+// so it clears as they act: Apple HIG, a badge counts what's unread).
 import { useStore } from "@nanostores/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useCustomMcp } from "../../api/custom-mcp";
 import { useLostConnectors } from "../../api/local-connectors";
 import { useSelfHosted } from "../../api/self-hosted";
-import { APP_LOCKUP, Knot, Lockup } from "../../components/brand";
+import { APP_LOCKUP, AtlasMark, Lockup } from "../../components/brand";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { onPcKeyboard } from "../../lib/platform";
@@ -15,11 +24,12 @@ import { useNavigator } from "../../store/nav";
 import { lostIds } from "../connectors/connector-words";
 import { useReadPageAhead } from "../page-reads";
 import { RailSessions } from "../session";
-import { ACCOUNT_MENU, type Destination, DAY, RECORDS, WORK } from "./nav";
+import { ACCOUNT_MENU, type Destination, DAY, RECORDS } from "./nav";
 import { Keycap } from "../../components/ui/keycap";
 import { bringClear, FadeScroll } from "../../components/fade-scroll";
 import type { RailFold } from "../../store/rail-fold";
-import { AccountMenu, WorkMenu } from "./RailMenus";
+import { AccountMenu } from "./RailMenus";
+import { RailWork } from "./RailWork";
 import { RailIcon } from "./RailIcon";
 import { UpdateCard } from "./UpdateCard";
 import { useUpdateFoot } from "./use-update";
@@ -120,15 +130,15 @@ export function Rail({
     </RailButton>
   );
 
+  // The pages are one even column, the day, the Work row and its areas, and the records. A screen
+  // reader still hears the day, the work areas and the records as groups.
   const rows = cn("flex flex-col gap-0.5", SHORT_OPEN_ROWS, fold.folded && SHORT_FOLDED_ROWS_GAP);
   const pages = (
     <div data-rail-pages="" className={cn("flex-none", rows)}>
       <div role="group" aria-label="Today" className={rows}>
         {DAY.map(page)}
       </div>
-      {WORK.length > 0 && (
-        <WorkMenu here={WORK.some(({ section }) => section === lit)} folded={fold.folded} />
-      )}
+      <RailWork lit={lit} folded={fold.folded} rows={rows} />
       <div role="group" aria-label="Records" className={rows}>
         {RECORDS.map(page)}
       </div>
@@ -294,10 +304,11 @@ function RailHead({
           <button
             type="button"
             aria-label="Atlas home"
-            className={cn("no-drag flex min-w-0 items-center", folded && "rounded-full")}
+            // Folded, the key is the tile alone, so its ring takes the tile's corners.
+            className={cn("no-drag flex min-w-0 items-center", folded && "rounded-[4px]")}
             onClick={() => navigator.go("home")}
           >
-            {folded ? <Knot size={20} /> : <Lockup size={RAIL_LOCKUP} />}
+            {folded ? <AtlasMark size={20} /> : <Lockup size={RAIL_LOCKUP} />}
           </button>
           {fold.menu ? (
             <Button

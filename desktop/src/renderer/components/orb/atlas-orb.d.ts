@@ -1,4 +1,4 @@
-// Types for the one orb engine (brand v5, esoteria-brand-assets 06; ORB-SPEC.md). Same file as the website and the logo kit.
+// Types for the orb engine in atlas-orb.js.
 export type AtlasOrbState =
   | "idle"
   | "listening"
@@ -13,6 +13,9 @@ export type AtlasOrbState =
   | "verifying"
   | "undo"
   | "done";
+/** How long settle() eases the light to rest, and how long a new state blends in. */
+export const SETTLE_MS: number;
+export const BLEND_MS: number;
 export interface AtlasOrb {
   setState(s: AtlasOrbState): void;
   state(): AtlasOrbState;
@@ -23,7 +26,8 @@ export interface AtlasOrb {
   resize(s?: number): void;
   pause(): void;
   resume(): void;
-  /** Ease the light to rest over `ms` (default 300), then stop. resume() moves it again at once. */
+  /** Ease the light to rest over `ms` (default SETTLE_MS), then stop. resume() moves it again at
+   * once. */
   settle(ms?: number): void;
   dispose(): void;
   appear(): void;

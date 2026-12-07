@@ -77,8 +77,7 @@ OWN_APPS: dict[str, OwnAppSteps] = {
             "In Google Cloud, create a project for Atlas, or pick one of yours.",
             "Under APIs and services, Library, enable the Gmail, Google Calendar, Google"
             " Drive, Google Docs, Google Sheets, Google Slides, People, Tasks, Google Meet"
-            " REST, Google Chat and Google Forms APIs. The Chat API also asks for an app name"
-            " on its Configuration tab.",
+            " REST and Google Forms APIs.",
             "Under Google Auth Platform, Branding, give the app a name. Choose Internal if"
             " yours is a Google Workspace account; otherwise choose External, add yourself"
             " as a test user, then under Audience press Publish app, or Google ends your"

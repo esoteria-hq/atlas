@@ -1,5 +1,5 @@
 // The browser preview's world (desktop/preview) over the main window, as the tests open it.
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { seedWorld } from "../../preview/world";
@@ -82,14 +82,11 @@ describe("the preview's world", () => {
 
     await openFromRail("Q4 territory research");
     expect(screen.queryByRole("region", { name: cardOf("Plan") })).toBeNull();
-    await waitFor(() =>
-      expect(
-        within(within(sessionLog()).getByRole("group", { name: "Q4 territory.xlsx" })).getByRole(
-          "button",
-          { name: "Open preview" },
-        ),
-      ).toBeInTheDocument(),
-    );
+    const file = await within(sessionLog()).findByRole("group", {
+      name: "Q4 territory.xlsx",
+      busy: false,
+    });
+    expect(within(file).getByRole("button", { name: "Open preview" })).toBeInTheDocument();
     expect(await shownCard("Count Wingtip's contractors too?")).toBeInTheDocument();
   });
 

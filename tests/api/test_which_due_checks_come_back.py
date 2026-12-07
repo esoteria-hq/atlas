@@ -1,4 +1,5 @@
-"""Which due checks of the user's chats come back, and how many at once."""
+"""Which due checks of the user's chats come back, and how many at once
+(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 import json
 from contextlib import closing

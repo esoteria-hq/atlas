@@ -28,7 +28,15 @@ type JsonObject = dict[str, Any]
 
 PREVIEW_CHARS = 60
 SNIPPET_TOKENS = 12
-SHOWN = "((active = 1 OR compacted = 1) AND summary = 0)"
+
+
+def shown(alias: str = "") -> str:
+    """The SQL test for a message the user sees in the chat, on `messages` or its `alias`."""
+    on = f"{alias}." if alias else ""
+    return f"(({on}active = 1 OR {on}compacted = 1) AND {on}summary = 0)"
+
+
+SHOWN = shown()
 NOT_HIDDEN = "coalesce(json_extract(display_metadata, '$.hidden'), 0) = 0"
 _NOT_A_PAGE_ASK = (
     "NOT EXISTS (SELECT 1 FROM meetings WHERE chat_session_id=sessions.id)"

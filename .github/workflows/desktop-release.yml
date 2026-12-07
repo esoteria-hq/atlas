@@ -86,13 +86,14 @@ jobs:
       # them stops here, saying how to write them (desktop/scripts/check-release-notes.ts).
       - name: Check the release notes
         run: bun desktop/scripts/check-release-notes.ts --release
-      # The desktop's suite is written for POSIX paths and runs in CI on Linux; on Windows 272 of its
-      # tests fail on paths and shells alone (desktop release dry run, 2026-12-04), so a Windows build
-      # checks types and leaves the suite to its Linux and Mac builds of the same commit.
+      # Each build runs the desktop's suite on the computer it builds for, the x64 PC's included. An
+      # ARM PC's checks types alone: GitHub's ARM runner starts PowerShell too slowly for the tests
+      # that run it (29 of them timed out in dry run 47500942621), and the x64 PC's build of this
+      # commit runs the same suite.
       - name: Check types and run the tests
         run: |
           bun run --cwd desktop typecheck
-          if [ "${{ matrix.platform }}" != win32 ]; then bun run --cwd desktop test; fi
+          if [ "${{ matrix.os }}" != windows-11-arm ]; then bun run --cwd desktop test; fi
       # `package` builds the platform's native helper itself (scripts/package-desktop.mjs).
       # The signing identity reaches this step alone: the others run the packages' code, the
       # tests and outside actions, any of which could carry it off.

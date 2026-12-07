@@ -17,7 +17,7 @@ import { type RateRequest, replyRatings } from "./chat-rating";
 import { runEventListener } from "./chat-run-events";
 import { createSending, type SentWith } from "./chat-send";
 import { createOpenSession } from "./chat-session";
-import { type ChatState, createTranscript } from "./chat-transcript";
+import { type ChatState, createTranscript, type StartedFrom } from "./chat-transcript";
 import { type ChatTurn, createTurns } from "./turns";
 
 export type {
@@ -30,6 +30,7 @@ export type {
   ReplyPart,
   ReplyText,
   SentMessage,
+  StartedFrom,
   ToolStep,
   TranscriptMessage,
 } from "./chat-transcript";
@@ -77,8 +78,9 @@ export interface Chat {
   open(sessionId: string): void;
   /** Reload only if this is still the current chat, after an externally answered question. */
   reload(sessionId: string): void;
-  /** Leave the open session for a fresh one; the engine hears of it with its first message. */
-  startNew(): void;
+  /** Leave the open session for a fresh one; the engine hears of it with its first message, and
+   * of the area page it was started `from`, if any. */
+  startNew(from?: StartedFrom | null): void;
   /** Load the open session's messages before those shown (`ChatState.older`). */
   showOlder(): Promise<void>;
   /** Read the open chat's earlier pages for its waiting cards (by key) not among what it shows,

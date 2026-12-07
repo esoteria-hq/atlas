@@ -42,23 +42,24 @@ message changes (`tests.fakes.google_drafts`); `fake.reword_draft` is the user r
 Gmail.
 
 Calendar keeps each account's events (`fake.calendar(address).add(Event(...))`), lists them as
-Google does (by window or since a sync token; `tests.fakes.google_calendar`), answers free/busy
-from them, and from `fake.busy(email, [(start, end)])` for other people; every change the engine
-makes is recorded with whether guests were told (`fake.calendar(address).changes`), with
+Google does (by window or since a sync token; `tests.fakes.google_calendar`), answers free/busy from
+them, and from `fake.busy(email, [(start, end)])` for other people; every change the engine makes is
+recorded with whether guests were told (`fake.calendar(address).changes`), with
 `fake.calendar(address).refuse_inserts` set every new event is refused with that status, with
-`fake.calendar_hold` set each new event waits there until the test releases it, with
-`fake.lose_event_response` set each change (a new event, an update, a cancel, an answer) is made
-but its answer is lost, with `fake.drop_event_changes` set each times out before Calendar made it,
-with `fake.calendar(address).refuse_reads` set every read of one event is refused with that
-status, and `fake.calendar_reads(address)` is every listing of the account's events.
+`fake.calendar_hold` (`calendar_list_hold`) set each new event (listing) waits there until the test
+releases it, with `fake.lose_event_response` set each change (a new event, an update, a cancel, an
+answer) is made but its answer is lost, with `fake.drop_event_changes` set each times out before
+Calendar made it, with `fake.calendar(address).refuse_reads` set every read of one event is refused
+with that status, and `fake.calendar_reads(address)` is every listing of the account's events.
 
 Drive keeps each account's files (`fake.drive(address).add(DriveFile(...))`): Google Docs, Sheets
 and Slides export as text, PDF and the Office file (`tests.fakes.google_editors`), Sheets answer
 their `sheets` through the Sheets API, other files download their `content`, and a file's `comments`
 list as Drive lists them, page by page, failing first with each of its `comments_failing`
-(`tests.fakes.google_comments`); a search records its `q` and answers the
-files its `name contains` matches from the start of a word of the name, as Drive does
-(`DriveBox.matching`), at most its `pageSize`; uploads and folders made land in it
+(`tests.fakes.google_comments`); a search records its `q` and answers the files its `name
+contains` matches from the start of a word of the name, as Drive does (`DriveBox.matching`), at
+most its `pageSize`; a file not `given_to_atlas` Drive shows only to a grant of all of Drive, as
+`drive.file` works, while Docs, Sheets and Slides read it; uploads and folders made land in it
 (`tests.fakes.google_drive_writes`; with `fake.folder_hold` set, making a folder waits there until
 the test releases it), an Office file sent as a Google type converted (`fake.drive_writes.losing`
 makes conversions lose a chart, formulas or a slide) and each file's `parents` and `trashed` kept as
@@ -181,8 +182,9 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         self.refresh_hold: Hold | None = None
         self._refresh_failure: int | None = None
         self.send_hold: Hold | None = None
-        # Set, each event the calendar is asked to make waits there until the test releases it.
+        # Set, each event made (each listing of events) waits there until the test releases it.
         self.calendar_hold: Hold | None = None
+        self.calendar_list_hold: Hold | None = None
         # Set, each folder Drive is asked to make waits there until the test releases it.
         self.folder_hold: Hold | None = None
         self.lose_send_response = False
@@ -428,6 +430,8 @@ class FakeGoogle(httpx.AsyncBaseTransport):
             case (method, "www.googleapis.com", path) if path.startswith(_CALENDAR):
                 if method == "POST" and self.calendar_hold is not None:
                     await self.calendar_hold.reach()
+                if method == "GET" and path.endswith("/events") and self.calendar_list_hold:
+                    await self.calendar_list_hold.reach()
                 if method != "GET" and self.drop_event_changes:
                     raise httpx.ReadTimeout("Calendar never took the change", request=request)
                 answered = self._calendar(request, recorded, method, path.removeprefix(_CALENDAR))
@@ -538,10 +542,13 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         return self.gmail_quota.charge(address, request.method, within, self._clock.now)
 
     def _account_of(self, headers: httpx.Headers) -> str | None:
+        grant = self._grant_of(headers)
+        return grant.address.lower() if grant else None
+
+    def _grant_of(self, headers: httpx.Headers) -> _Grant | None:
         token = headers.get("authorization", "").removeprefix("Bearer ")
         with self._lock:
-            grant = self._tokens.get(token)
-        return grant.address.lower() if grant else None
+            return self._tokens.get(token)
 
     def _gmail(self, request: httpx.Request, path: str) -> httpx.Response:
         address = self._account_of(request.headers)
@@ -714,7 +721,8 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         address = self._owner_of(request)
         if address is None:
             return _error(401, "authError", "Request had invalid authentication credentials.")
-        drive = self.drive(address)
+        drive, grant = self.drive(address), self._grant_of(request.headers)
+        scopes = grant.scopes if grant else ()
         if path == "/files":
             query, order = request.url.params.get("q", ""), request.url.params.get("orderBy", "")
             drive.queries.append(query)
@@ -727,11 +735,11 @@ class FakeGoogle(httpx.AsyncBaseTransport):
                     "Sorting is not supported for queries with fullText terms. Results are always"
                     " in descending relevance order.",
                 )
-            found = [file_json(f, address) for f in drive.matching(query)]
+            found = [file_json(f, address) for f in drive.matching(query, scopes)]
             size = request.url.params.get("pageSize")
             return httpx.Response(200, json={"files": found[: int(size)] if size else found})
         file_id, _, rest = path.removeprefix("/files/").partition("/")
-        found = drive.find(file_id)
+        found = drive.find(file_id, scopes)
         if found is None:
             return _error(404, "notFound", f"File not found: {file_id}.")
         if rest == "comments":

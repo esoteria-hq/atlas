@@ -37,6 +37,7 @@ from typing import Any
 
 import seeded_link  # beside this file, on the script's path
 
+import atlas.tools  # noqa: F401  a card's area reads its tool's app from the tools, as in the engine
 from atlas import config
 from atlas.approvals import card_worth
 from atlas.integrations import tokens
@@ -188,6 +189,7 @@ WAITING: list[tuple[approvals.CardKind, str | None, str, str, Json]] = [
             "schedule": ["Mon,Tue,Wed,Thu,Fri 09:00-17:00 America/New_York"],
             "daily_limit": 40,
             "stop_on_reply": True,
+            "as_proposed": {},
         },
     ),
     (

@@ -1,20 +1,11 @@
-// The shelves several areas hold: `Under way`, `Made` and `Reads`, each opening what it shows.
+// The shelves more than one area's board holds: `Made` (Make's own tile, read only) and `Reads`.
+// Each opens what it shows: a piece as Make opens it, a read the document.
 import type { DocSummary } from "../../../api/documents";
-import type { Meeting } from "../../../api/meetings";
-import { usePeople } from "../../../api/people";
-import type { Routine } from "../../../api/routines";
 import { useNavigator } from "../../../store/nav";
 import { openPiece, type Piece, pieceKindOf, PieceTile } from "../../make";
-import { useMe } from "../../calendar";
-import type { Area } from "../areas";
-import type { StartedHere } from "../started-here";
 import { SHELF } from "./board-words";
-import type { RunProgress } from "./board-data";
 import { ListTile } from "./ListTile";
-import { briefOf, guestFaces, guestWords, joinsNow, MeetingTile } from "./MeetingTile";
 import { ReadTile } from "./ReadTile";
-import { RoutineTile } from "./RoutineTile";
-import { RunningTile, runningTitle } from "./RunningTile";
 import { Shelf } from "./Shelf";
 
 /** Opens a piece as Make's gallery does; a file Make leaves out opens its document or its chat. */
@@ -29,30 +20,8 @@ export function useOpenPiece(documents: readonly Pick<DocSummary, "id" | "file">
   };
 }
 
-export function UnderWayShelf({
-  area,
-  running,
-  progress,
-}: {
-  area: Area;
-  running: readonly StartedHere[];
-  progress?: ReadonlyMap<string, RunProgress> | undefined;
-}) {
-  const navigator = useNavigator();
-  return (
-    <Shelf id="underWay" label={SHELF.underWay} items={running} keyOf={(one) => one.id}>
-      {(one) => (
-        <RunningTile
-          title={runningTitle(area, one)}
-          record={one}
-          progress={one.session ? (progress?.get(one.session) ?? null) : null}
-          onOpen={() => navigator.go("session", { id: one.session ?? undefined })}
-        />
-      )}
-    </Shelf>
-  );
-}
-
+/** One piece in `Made`: a sheet as its first rows; anything else as Make's own tile, which
+ * draws a picture whose bytes cannot be read as its cover. */
 function MadePiece({
   piece,
   now,
@@ -109,59 +78,6 @@ export function ReadsShelf({
           now={now}
           arrived={arrived.has(doc.id)}
           onOpen={() => navigator.go("documents", { id: doc.id })}
-        />
-      )}
-    </Shelf>
-  );
-}
-
-export function TodayShelf({ meetings, now }: { meetings: readonly Meeting[]; now: number }) {
-  const navigator = useNavigator();
-  const people = usePeople(meetings.flatMap((m) => m.attendees)).data?.people ?? [];
-  const me = useMe();
-  return (
-    <Shelf
-      id="today"
-      label={SHELF.today}
-      count
-      items={meetings}
-      keyOf={(m) => m.id}
-      all={() => navigator.go("calendar")}
-    >
-      {(meeting, i) => (
-        <MeetingTile
-          meeting={meeting}
-          who={guestWords(meeting, people, me)}
-          faces={guestFaces(meeting, people, me)}
-          onOpen={() => {
-            const brief = briefOf(meeting);
-            if (brief) navigator.go("documents", { id: brief });
-            else navigator.go("meeting", { id: meeting.id });
-          }}
-          joinable={i === 0 && joinsNow(meeting, now)}
-          now={now}
-        />
-      )}
-    </Shelf>
-  );
-}
-
-export function RoutinesShelf({ routines, now }: { routines: readonly Routine[]; now: number }) {
-  const navigator = useNavigator();
-  return (
-    <Shelf
-      id="routines"
-      label={SHELF.routines}
-      count
-      items={routines}
-      keyOf={(r) => r.id}
-      all={() => navigator.go("routines")}
-    >
-      {(routine) => (
-        <RoutineTile
-          routine={routine}
-          now={now}
-          onOpen={() => navigator.go("routines", { id: routine.id })}
         />
       )}
     </Shelf>

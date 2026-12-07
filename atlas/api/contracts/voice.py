@@ -17,7 +17,7 @@ class DictateStart(BaseModel):
 
 
 class DictateStop(BaseModel):
-    """The rep let go: flush and answer TranscriptFinal."""
+    """The user let go: flush and answer TranscriptFinal."""
 
     model_config = ConfigDict(extra="forbid")
 

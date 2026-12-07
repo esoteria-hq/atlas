@@ -1,9 +1,7 @@
 """A stuck card's need line: the first line under its heading, one plain
 sentence saying what Atlas needs from the user and why ("Connect GitHub so Atlas can read why main
 is failing"), which its one main key does. What happened goes in the card's message, folded under
-Details. Live 2026-11-07 a check's card led with "The failed job's annotation and traceback are
-only visible to an account with access to acme/storefront." and four paragraphs, and never
-said what the user was to do.
+Details.
 
 Atlas writes the line as its stuck_reason, refused unless it is one such sentence (`refusal`); a
 card the engine raised, or one written before the rule, gets the fix's own line (`need`), naming

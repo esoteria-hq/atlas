@@ -16,7 +16,7 @@ afterEach(() => {
   $heard.set({});
 });
 
-describe("an open letter's chip (R190)", () => {
+describe("an open letter's chip", () => {
   const priced = (
     card: ApprovalCard,
     cents: number,
@@ -111,7 +111,7 @@ describe("an open letter's chip (R190)", () => {
   });
 });
 
-describe("a card group and a returned card (Q-R9)", () => {
+describe("a card group and a returned card", () => {
   const returned = (card: ApprovalCard): ApprovalCard =>
     ({ ...card, failed_before: { at: NOW - 600, connection_id: "connection-1" } }) as ApprovalCard;
   const parts = (cards: ApprovalCard[]) => cards.map((card) => waitingPart(card));

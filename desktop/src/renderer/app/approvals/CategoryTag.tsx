@@ -162,13 +162,12 @@ function shownFigure({ financial, worth, estimate, category }: CategoryOf): Show
   };
 }
 
-/** The figure a card's tag shows, as the value behind it; null for an Answer. */
-export function shownValue(
-  of: CategoryOf,
-): { financial: FinancialView; book: Book } | { worth: Worth } | null {
+/** The figure a card's tag shows, as the value behind it: the researched one (its `assessment`
+ * says how it was worked out), else the deal's, the user's own or Atlas's estimate (its `how` and
+ * `source`); null for an Answer. What `FigureSource` reads under Details. */
+export function shownValue(of: CategoryOf): { financial: FinancialView } | { worth: Worth } | null {
   const { financial, worth, estimate, category } = of;
-  if (financial && hasFigure(financial))
-    return { financial, book: financial.category === "save" ? "save" : "grow" };
+  if (financial && hasFigure(financial)) return { financial };
   const value =
     worth ??
     (estimate && category && category !== "answer" ? worthFromEstimate(estimate, category) : null);

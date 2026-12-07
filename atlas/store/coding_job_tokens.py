@@ -10,8 +10,6 @@ from atlas.store.db import transaction
 
 LIFETIME = 15 * 60
 
-_ENDS = f"COALESCE(expires_at, created_at + {LIFETIME})"
-
 
 @dataclass(frozen=True)
 class Holder:
@@ -65,8 +63,8 @@ def holder(database: sqlite3.Connection, token: str, *, now: float) -> Holder | 
     """The job a presented token belongs to while it is live at `now`; None for one never minted,
     revoked or lapsed."""
     row = database.execute(
-        f"SELECT job_id, task_id FROM coding_job_tokens WHERE token_sha256 = ?"
-        f" AND revoked_at IS NULL AND {_ENDS} > ?",
+        "SELECT job_id, task_id FROM coding_job_tokens WHERE token_sha256 = ?"
+        " AND revoked_at IS NULL AND expires_at > ?",
         (token_digest(token), now),
     ).fetchone()
     return None if row is None else Holder(row[0], row[1])

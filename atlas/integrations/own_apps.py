@@ -4,13 +4,12 @@ Atlas). One 0600 file per provider in the profile's credentials folder, written 
 connection's tokens (`tokens.write_private`); the secret never leaves it but for the vendor's
 token requests, and is remembered as a credential so nothing shows it."""
 
-import json
 import logging
 from dataclasses import dataclass
 
 from atlas import paths
 from atlas.credential_values import remember
-from atlas.integrations.tokens import write_private
+from atlas.integrations.tokens import CredentialsShut, read_private, write_private
 
 logger = logging.getLogger(__name__)
 
@@ -25,10 +24,12 @@ class OwnApp:
 def load(provider: str) -> OwnApp | None:
     """The own app kept for `provider`; None when none is, or its file can't be read."""
     try:
-        stored = json.loads(paths.own_app(provider).read_text())
+        stored = read_private(paths.own_app(provider))
         client_id, client_secret = str(stored["client_id"]), str(stored["client_secret"])
     except FileNotFoundError:
         return None
+    except CredentialsShut:
+        raise
     except (OSError, ValueError, KeyError, TypeError):
         logger.warning("the own app kept for %s can't be read", provider)
         return None

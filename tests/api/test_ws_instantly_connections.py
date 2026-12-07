@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from tests.api.rpc import Rpc, RpcError
+from tests.credential_files import files_holding
 from tests.fakes.fake_instantly import FakeInstantly
 
 type Json = dict[str, Any]
@@ -117,7 +118,7 @@ def test_a_wrong_key_is_refused_in_plain_words_and_nothing_is_stored(
         "setup": None,
     }
     assert instantly(rpc)["connections"] == []
-    assert not _files_holding(isolated_home, b"inst-key-typo")
+    assert not files_holding(isolated_home, b"inst-key-typo")
 
 
 def test_a_plan_without_api_access_is_refused_apart_from_a_wrong_key(
@@ -262,7 +263,7 @@ def test_the_key_lives_only_in_a_file_only_the_profile_can_read(
 ) -> None:
     listed = str(add_key(rpc)) + str(rpc.call("connector.list"))
 
-    holding = _files_holding(isolated_home, KEY.encode())
+    holding = files_holding(isolated_home, KEY.encode())
     assert [path.parent.name for path in holding] == ["credentials"]
     assert all(path.stat().st_mode & 0o777 == 0o600 for path in holding)
     assert KEY not in listed
@@ -274,7 +275,7 @@ def test_removing_it_forgets_the_key(rpc: Rpc, acme: FakeInstantly, isolated_hom
     rpc.call("connection.remove", {"connection_id": connection["id"]})
 
     assert instantly(rpc)["connections"] == []
-    assert not _files_holding(isolated_home, KEY.encode())
+    assert not files_holding(isolated_home, KEY.encode())
 
 
 def test_instantly_is_never_started_as_a_sign_in(rpc: Rpc) -> None:
@@ -282,7 +283,3 @@ def test_instantly_is_never_started_as_a_sign_in(rpc: Rpc) -> None:
         rpc.call("connection.start", {"provider": "instantly"})
 
     assert "instantly" not in rpc.call("connection.list")["providers"]
-
-
-def _files_holding(home: Path, secret: bytes) -> list[Path]:
-    return [path for path in home.rglob("*") if path.is_file() and secret in path.read_bytes()]
