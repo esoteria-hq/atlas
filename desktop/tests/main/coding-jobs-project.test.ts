@@ -6,6 +6,7 @@
 // is refused at the start. What the box lets it write of the project's git data is
 // coding-jobs-box-project.test.ts'.
 import {
+  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -18,7 +19,7 @@ import {
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { DeviceRefused } from "../../src/main/device/asks";
 import {
   BRANCH,
@@ -357,6 +358,18 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
         await until(() => !existsSync(left), 30_000);
       },
     );
+
+    it("ends its turn as it would when a lock it left can't be removed", async () => {
+      const { home, runner, ended } = testComputer("stuck-lock", { project: "none" });
+      const team = join(home, PROJECT, ".git", "refs", "heads", "team");
+      onTestFinished(() => chmodSync(team, 0o755));
+
+      await runner.handlers["coding.start"](IN_PROJECT);
+      await until(() => ended.length === 1);
+
+      expect(ended[0]).toMatchObject({ state: "done", error: null });
+      expect(ended[0]?.commits?.map((each) => each.subject)).toEqual(["Fix the login loop"]);
+    });
 
     it("keeps a ref lock that was in the project before its job's turn, the user's git's own", async () => {
       const { home, runner, ended } = testComputer("commit", { project: "none" });
