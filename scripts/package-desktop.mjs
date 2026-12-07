@@ -7,7 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { desktopIdentity } from "./desktop-identity.mjs";
 import { esoteriaApps } from "./esoteria-apps.mjs";
-import { artifactNames } from "./release-artifacts.mjs";
+import { artifactNames, updateFeed } from "./release-artifacts.mjs";
 import { installerInclude, releaseFuses, windowsSigning } from "./windows-release.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -48,8 +48,7 @@ if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) throw new Error
 const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
 const commit = git("rev-parse", "HEAD");
 if (!smoke && git("status", "--porcelain", "--", "desktop", "scripts/package-desktop.mjs", "scripts/desktop-identity.mjs", "scripts/esoteria-apps.mjs", "scripts/release-artifacts.mjs")) throw new Error("Commit desktop changes before building a release.");
-const base = process.env.ATLAS_DESKTOP_UPDATE_URL;
-if (!smoke && (!base || new URL(base).protocol !== "https:" || new URL(base).username || new URL(base).password || new URL(base).search || new URL(base).hash)) throw new Error("ATLAS_DESKTOP_UPDATE_URL must be an HTTPS feed base without credentials or query.");
+const feed = updateFeed({ base: process.env.ATLAS_DESKTOP_UPDATE_URL, release: !smoke, platform, arch });
 const signing = smoke ? { signed: false } : made.sign(process.env);
 made.helper?.make(chip);
 if (made.helper && !existsSync(made.helper.path)) throw new Error("Build the release native helper first.");
@@ -95,7 +94,7 @@ const config = {
     ...(made.helper ? [{ from: dirname(made.helper.path), to: ".", filter: [made.helper.to] }] : []), { from: join(resources, "atlas-release.json"), to: "atlas-release.json" }, { from: join(root, "cloud_computer/coding_agent/skills"), to: "coding-skills" }, ...made.installer.map((name) => ({ from: join(root, "scripts", name), to: name })), { from: join(resources, "esoteria-apps.json"), to: "esoteria-apps.json" }],
   forceCodeSigning: signing.signed, electronFuses: releaseFuses(platform, !smoke), releaseInfo: { releaseName: commit, ...(notes && { releaseNotes: JSON.stringify(notes) }) },
   artifactName: names.update,
-  publish: smoke ? null : { provider: "generic", url: `${base.replace(/\/$/, "")}/stable/${platform}/${arch}/` },
+  publish: feed,
   mac: {
     target: smoke ? ["dir"] : ["dmg", "zip"], category: "public.app-category.productivity",
     // The logo's tile, made by scripts/make_app_icon.py.
