@@ -55,7 +55,6 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
         1,
         "the reader of one speech stream",
     ),
-    # A local take heard while it is spoken.
     ("atlas/voice/local_stt.py", "LocalStream.__init__"): (
         1,
         "the listener of one speech stream, ended with it",

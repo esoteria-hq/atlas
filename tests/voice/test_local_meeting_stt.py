@@ -22,7 +22,6 @@ def test_only_an_explicit_choice_sends_the_users_speech_to_deepgram(
     paths.config_file().write_text("voice:\n  speech_model: deepgram-nova-3\n")
     assert speech_model() == DEEPGRAM_NOVA_3
 
-    # Chosen for meetings before one setting chose for all listening.
     paths.config_file().write_text("voice:\n  meeting_transcription: deepgram\n")
     assert speech_model() == DEEPGRAM_NOVA_3
 

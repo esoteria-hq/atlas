@@ -25,8 +25,6 @@ pytestmark = [
     pytest.mark.skipif(sys.platform == "win32", reason="Atlas pins no speech runtime for Windows"),
 ]
 
-# How each kind chat takes is written to make one: a container, its sound's codec and rate, and a
-# picture codec for a video.
 WRITTEN = {
     ".mp3": ("mp3", "mp3", 44_100, None),
     ".m4a": ("ipod", "aac", 48_000, None),
@@ -49,8 +47,6 @@ WRITTEN = {
 
 @pytest.fixture
 def speech_on_disk() -> None:
-    """The runtime and both models where the installer leaves them, each model's weights a sparse
-    file of its pinned size."""
     place = local_models.location()
     fake_speech_runtime.install(place.executable)
     for model in (PARAKEET_V3, SPEAKER_LABELS):
@@ -75,13 +71,11 @@ def wav(seconds: float, loud: list[tuple[float, float]]) -> bytes:
 async def test_a_long_call_is_heard_turn_by_turn_with_who_spoke_and_when(
     speech_on_disk: None, caplog: pytest.LogCaptureFixture
 ) -> None:
-    # Sound in its 2nd second and its 92nd, which falls in the second 90 s window.
     call = wav(95, [(1, 2), (91, 92)])
 
     with caplog.at_level(logging.INFO, logger="atlas.listened"):
         heard = await ParakeetFiles(PARAKEET_V3).transcribe(sent(call), "audio/wav", about="f-1")
 
-    # The fake hears the word of the second's place in its window: 1 in the first, 3 in the next.
     assert heard == Transcript(
         (Turn(1.1, "Speaker 1", "Sarah,"), Turn(91.1, "Speaker 2", "pilot")), seconds=95.0
     )

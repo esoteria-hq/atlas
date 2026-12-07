@@ -56,9 +56,8 @@ class Transcript:
 
 @runtime_checkable
 class Transcriber(Protocol):
-    """Hears one recording the user sent (`Deepgram`, the local model's
-    `voice.local_meeting_stt.ParakeetFiles`, or a test's fake), `about` naming it (the message
-    file's id) in the log, never its contents. Raises ListenFailed."""
+    """Hears one recording the user sent, `about` naming it (the message file's id) in the log,
+    never its contents. Raises ListenFailed."""
 
     async def transcribe(
         self, audio: AsyncIterable[bytes], media_type: str, *, about: str | None = None
@@ -202,7 +201,6 @@ def deepgram_from_config() -> Deepgram | None:
 
 
 def transcript_from(body: Json) -> Transcript:
-    """The turns of a one-channel answer (`transcript_of`)."""
     channels: list[Json] = body.get("results", {}).get("channels", [])
     alternatives: list[Json] = channels[0].get("alternatives", []) if channels else []
     words: list[Json] = alternatives[0].get("words", []) if alternatives else []

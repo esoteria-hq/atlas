@@ -1,9 +1,6 @@
 """The local speech models on this computer: the pinned NeMo-Speech.cpp runtime and the models
-`speech_models` declares, downloaded once into the profile's `models/` folder, checked against
-their pinned size and SHA-256, and shared by every feature that runs them (Dictate and Compose,
-meetings). `install` fetches what is missing; `on_disk` says, without fetching, whether a model is
-there; `LocalModels` is the one owner of what each model is doing in this engine (installed,
-downloading, missing, failed), which the background download and a press read."""
+`speech_models` declares, downloaded once into the profile's `models/` folder and checked against
+their pinned size and SHA-256."""
 
 import asyncio
 import hashlib
@@ -27,8 +24,6 @@ from atlas.speech_models import RUNTIME_VERSION, RUNTIMES, LocalModel, Pinned
 
 logger = logging.getLogger(__name__)
 
-# How long after a failed download the background download tries again unprompted; a press asks
-# for it at once (`LocalModels.want`).
 RETRY_AFTER = 300.0
 
 type ModelState = Literal["installed", "downloading", "missing", "failed", "unsupported"]
@@ -40,8 +35,6 @@ class LocalModelsUnavailable(RuntimeError):
 
 @dataclass(frozen=True)
 class Installed:
-    """The runtime and the models asked for, each complete on disk."""
-
     executable: Path
     folder: Path
 
@@ -121,15 +114,9 @@ async def install(*models: LocalModel, http: httpx.AsyncClient | None = None) ->
 
 
 class LocalModels:
-    """What each local model is doing in this engine. On disk is read from the files every time;
-    this keeps only what the files can't say: a download going, the last one failing, and a
-    model a press asked for."""
-
     def __init__(self) -> None:
         self._downloading: dict[str, int] = {}
-        # The models whose last download failed.
         self._failed: set[str] = set()
-        # When the background download may try each failed model again unasked (epoch seconds).
         self._next_try: dict[str, float] = {}
         self._wanted: set[str] = set()
 
@@ -167,9 +154,8 @@ class LocalModels:
 
     async def keep_ready(self, model: LocalModel, *, desktop_on_line: bool, now: float) -> None:
         """One look of the background download at `now` (epoch seconds): fetch `model` when it
-        isn't on disk and a press wants it, or a desktop is on the line (so never behind the first
-        launch's setup screen, whose app connects only once setup is done), unless its last
-        download here failed less than `RETRY_AFTER` ago and no press has asked since."""
+        isn't on disk and a press wants it, or a desktop is on the line, unless its last download
+        here failed less than `RETRY_AFTER` ago and no press has asked since."""
         wanted = model.id in self._wanted
         state = self.state(model)
         if state in ("installed", "unsupported", "downloading") or not (wanted or desktop_on_line):
@@ -187,7 +173,6 @@ class LocalModels:
         logger.info("Local speech model %s is ready", model.id)
 
 
-# This engine's: the one the voice routes, meetings and the background download share.
 ENGINE = LocalModels()
 
 
@@ -218,8 +203,6 @@ def _runnable(executable: Path) -> bool:
 
 
 def _adopt_meeting_folder(folder: Path) -> None:
-    """Moves what the first local meetings downloaded into `models/meetings/` up into the shared
-    folder, so it isn't downloaded again."""
     old = folder / "meetings"
     if not old.is_dir():
         return

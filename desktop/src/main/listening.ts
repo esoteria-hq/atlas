@@ -380,9 +380,6 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
   private soundStart(press: Press<Voice>): void {
     if (press.started || !press.micLive || !press.voice) return;
     press.started = true;
-    // A tap that latched by accident shouldn't hold the mic open; a held key already ends itself.
-    // Its time counts from the tone, which tells the user to speak: the first press after launch
-    // can wait seconds for its mic.
     if (press.latched) press.noSpeechTimer = setTimeout(() => this.heardNoSpeech(), NO_SPEECH_MS);
     this.ports.capsule.cue("start");
     this.ports.capsule.announce?.("Listening");

@@ -25,15 +25,11 @@ MB = 1024 * 1024
 
 @pytest.fixture
 def chosen_model() -> str | None:
-    """The speech model config.yaml's `voice:` names; none by default."""
     return None
 
 
 @pytest.fixture
 def app_options(monkeypatch: pytest.MonkeyPatch, chosen_model: str | None) -> dict[str, Any]:
-    """No Deepgram key, the user's choice written before the engine starts, and the runtime and
-    both models where the installer leaves them, each model's weights a sparse file of its pinned
-    size."""
     monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
     if chosen_model:
         paths.config_file().write_text(f"voice:\n  speech_model: {chosen_model}\n")

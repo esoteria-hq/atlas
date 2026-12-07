@@ -123,11 +123,7 @@ RESTART_YIELD = "restart_yield"
 
 # Seconds between retries of the campaign exclusions a provider hasn't removed yet.
 EXCLUSIONS_EVERY = 5.0
-# Seconds between looks at whether the local speech model needs downloading, so a press that
-# found it missing starts its download within this long.
 LOCAL_MODELS_EVERY = 5.0
-# Seconds a look downloading the model may run before it reads stalled: a slow connection takes
-# an hour over Parakeet's 714 MB.
 LOCAL_MODEL_DOWNLOAD_STALLS = 6 * 3600.0
 
 
@@ -564,10 +560,6 @@ def _upkeep_jobs(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
 
 
 def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
-    """The local speech model the user listens with, downloaded in the background before their
-    first press and heard once when it is there (`local_stt.warm_up`), in a loop of its own so a
-    download holds back no pass; Forget everything leaves it going, since it touches none of the
-    user's data."""
     chosen = speech_model()
     if "local_models" not in work or not isinstance(chosen, LocalModel):
         return []

@@ -1,6 +1,5 @@
-"""Transcribe a recording with local Parakeet and Nemotron models: a meeting's, kept with its
-two channels (`ParakeetMeetings`), or one the user sent in chat, an audio file or a video's
-sound (`ParakeetFiles`). Both cut it into the same windows and tell voices apart the same way."""
+"""Transcribe a recording with local Parakeet and Nemotron models: a meeting's, or one the user
+sent in chat."""
 
 import asyncio
 import logging
@@ -73,9 +72,6 @@ class _Diarized(BaseModel):
 
 
 class ParakeetMeetings:
-    """A meeting heard by `model`, with `SPEAKER_LABELS` for who spoke; `installed` gives both,
-    downloading what is missing."""
-
     def __init__(self, model: LocalModel, installed: Callable[[], Awaitable[Installed]]) -> None:
         self._model = model
         self._installed = installed
@@ -105,8 +101,6 @@ class _Unreadable(Exception):
 
 @dataclass
 class _Going:
-    """How hearing one sent file is going, for its line: the step it is on, then how it ended."""
-
     closed: str = "not ready"
     seconds: float | None = None
     bytes: int = 0
@@ -115,11 +109,8 @@ class _Going:
 
 
 class ParakeetFiles:
-    """A recording or video the user sent in chat, heard by `model` once it is on disk, with
-    `SPEAKER_LABELS` telling its voices apart when they are there or download now; `models`
-    follows the downloads (the engine's own, `local_models.ENGINE`, unless a test gives
-    another). One file at a time, as a run takes the computer's cores. Each file leaves one line
-    (`log_listened`)."""
+    """A recording or video the user sent in chat, heard by `model` once it is on disk, one file
+    at a time. Each file leaves one line (`log_listened`)."""
 
     def __init__(self, model: LocalModel, models: LocalModels = ENGINE) -> None:
         self._model = model
@@ -169,8 +160,6 @@ class ParakeetFiles:
             )
 
     async def _ready(self, going: _Going) -> Installed:
-        """The runtime and the model, with the speaker labels when they are there or download
-        now. Raises ListenFailed while the model itself isn't on disk, asking for it."""
         installed = on_disk(self._model)
         if installed is None:
             state = self._models.state(self._model)
@@ -227,7 +216,6 @@ _TRY_LATER = (
     "Atlas is still downloading its speech model, so it can't listen to this recording yet."
     " Tell the user, and read it again in a minute or two."
 )
-# What the model is told of a file heard while the speech model is in each state.
 _NOT_READY: dict[ModelState, str] = {
     "missing": _TRY_LATER,
     "downloading": _TRY_LATER,
@@ -244,7 +232,6 @@ _NOT_READY: dict[ModelState, str] = {
 
 
 async def _kept(audio: AsyncIterable[bytes], path: Path) -> int:
-    """`audio` written to `path` as it arrives, never held whole; how many bytes it was."""
     size = 0
     with path.open("wb") as file:
         async for chunk in audio:
@@ -254,9 +241,6 @@ async def _kept(audio: AsyncIterable[bytes], path: Path) -> int:
 
 
 def _mono(source: Path, target: Path) -> float:
-    """`source`'s first sound track, whatever kind of file holds it, as a 16 kHz mono WAV at
-    `target`; how many seconds it runs. Raises _NoSound for a file with none, and _Unreadable for
-    one av can't read."""
     # Only once a file is heard: loading av's FFmpeg libraries slows the engine's start.
     import av
     import av.error
@@ -279,8 +263,6 @@ def _mono(source: Path, target: Path) -> float:
 
 
 def _fill_speakers(words: list[Json]) -> None:
-    """Gives a word whose speaker the labels left unsure the speaker of the word before it, or of
-    the first labelled word at the start; speaker 0 when none is labelled."""
     labelled = [word["speaker"] for word in words if "speaker" in word]
     last = labelled[0] if labelled else 0
     for word in words:
@@ -288,8 +270,6 @@ def _fill_speakers(words: list[Json]) -> None:
 
 
 async def _in_thread[T](work: Callable[[], T]) -> T:
-    """`work` off the event loop. Cancelled, it still waits for the worker, which may be writing
-    into a temporary directory its caller is about to delete."""
     running = asyncio.get_running_loop().run_in_executor(None, work)
     try:
         return await asyncio.shield(running)

@@ -12504,10 +12504,7 @@ export interface VaultUpdateLoginParams {
 // atlas.api.contracts.voice: WS /voice/dictate and /voice/compose: one take's frames, desktop →
 // server and back. A Compose press uses the same frames, its id as `take_id`, and sends no outcome.
 
-/**
- * How long the desktop waits for TranscriptFinal after `stop`, longer than a speech model takes to
- * finish a take: Deepgram within 3 s, the model on this computer within 30 s of its last part.
- */
+/** How long the desktop waits for TranscriptFinal after `stop`. */
 export const FINAL_TEXT_WITHIN_MS = 40000;
 
 /** First frame of a take; binary PCM16 mono 16 kHz audio frames follow. */

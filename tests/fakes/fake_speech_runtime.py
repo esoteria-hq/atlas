@@ -52,8 +52,6 @@ def install(executable: Path) -> None:
 
 
 def tone(seconds: float, rate: int, loud: list[tuple[float, float]]) -> np.ndarray:
-    """`seconds` of mono float audio at `rate`: a 440 Hz tone over each (start, end) of `loud`,
-    silence elsewhere."""
     times = np.arange(int(seconds * rate)) / rate
     sound = np.zeros_like(times, dtype=np.float32)
     for start, end in loud:

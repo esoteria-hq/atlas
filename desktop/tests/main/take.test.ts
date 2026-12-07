@@ -533,8 +533,6 @@ describe("a Dictate take", () => {
   });
 
   it("a hands-free take's 4 s without speech count from its start tone, not the key", async () => {
-    // Measured in the Linux container: the first press after launch heard its mic 1.5 to 2 s
-    // after the key, and its first words came after the 4 s from the key had run out.
     const take = harness();
     take.controller.handle({ kind: "prepare" });
     await settle();
@@ -609,7 +607,6 @@ describe("a Dictate take", () => {
 
   it.each([
     ["stt_unavailable", "Speech is down. Try again in a moment."],
-    // The engine's local speech model is still downloading: never "Speech is down".
     ["stt_preparing", "Speech is still downloading. Try again soon."],
   ])("the speech service failing mid-take (%s) drains audio and says why", async (code, says) => {
     const take = harness();

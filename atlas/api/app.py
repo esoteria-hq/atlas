@@ -208,8 +208,6 @@ def create_app(
 
 
 def _meeting_stt() -> MeetingTranscriber:
-    """Meetings heard by the speech model the user chose, with Nemotron's speaker labels when it
-    runs on this computer."""
     chosen = speech_model()
     if not isinstance(chosen, LocalModel):
         return DeepgramMeetings()
@@ -217,8 +215,6 @@ def _meeting_stt() -> MeetingTranscriber:
 
 
 def _file_stt() -> Transcriber | None:
-    """A recording or video the user sends in chat heard by the speech model they chose, as
-    Dictate, Compose and meetings are; None when they chose Deepgram and the server has no key."""
     chosen = speech_model()
     if isinstance(chosen, LocalModel):
         return ParakeetFiles(chosen)

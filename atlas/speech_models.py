@@ -1,8 +1,6 @@
 """The speech models Atlas can use, each declared once: the local ones it downloads and runs on
 this computer through the pinned NeMo-Speech.cpp runtime, and the cloud ones it reaches with the
-user's own key. config.yaml's `voice: speech_model:` names one of `CHOICES` by its id
-(`config_voice.speech_model`); `local_models` downloads and checks the pins. A new local model is
-one `LocalModel` here, and one of `CHOICES` when the user may listen with it."""
+user's own key."""
 
 from dataclasses import dataclass
 
@@ -39,7 +37,6 @@ class CloudModel:
 type SpeechModel = LocalModel | CloudModel
 
 RUNTIME_VERSION = "0.3.1"
-# NVIDIA's CPU builds of NeMo-Speech.cpp, by (system, machine): each archive's size and SHA-256.
 RUNTIMES: dict[tuple[str, str], tuple[int, str]] = {
     ("linux", "x86_64"): (
         9620111,
@@ -70,7 +67,6 @@ PARAKEET_V3 = LocalModel(
         "e3880d0aaaaf2c308ea2c35016b2b895c423eb3fda924c1b463d1c19b7f4d32e",
     ),
 )
-# Who spoke when, for a meeting's recording: never a choice to listen with.
 SPEAKER_LABELS = LocalModel(
     "nemotron-3-diarization",
     "Nemotron speaker labels",
@@ -84,11 +80,9 @@ SPEAKER_LABELS = LocalModel(
 )
 DEEPGRAM_NOVA_3 = CloudModel("deepgram-nova-3", "Deepgram Nova-3", "DEEPGRAM_API_KEY")
 
-# What the user may listen with, the default first.
 CHOICES: tuple[SpeechModel, ...] = (PARAKEET_V3, DEEPGRAM_NOVA_3)
 DEFAULT: SpeechModel = CHOICES[0]
 
 
 def choice(model_id: str) -> SpeechModel | None:
-    """The model `model_id` names among `CHOICES`; None for an id Atlas doesn't know."""
     return next((model for model in CHOICES if model.id == model_id), None)

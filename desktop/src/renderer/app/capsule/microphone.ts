@@ -14,7 +14,6 @@ interface TakeAudio {
   chunker: Pcm16Chunker;
   stream?: MediaStream;
   source?: MediaStreamAudioSourceNode;
-  /** Its first samples arrived: main was told the mic is live. */
   live: boolean;
   state:
     | { kind: "open"; timer: Cancel }
@@ -164,8 +163,7 @@ export class Microphone {
       if (data.kind === "drained") this.finishClose({ audio, drained: true });
       else {
         if (audio.state.kind === "open" && data.pcm.length) {
-          // Main sounds the start tone on this, so it means the mic hears (old Atlas ADR-2012):
-          // the first press after launch connected its stream 1.3 to 2.0 s before any sample.
+          // Main sounds the start tone here; a stream may connect seconds before its first sample.
           if (!audio.live) {
             audio.live = true;
             window.atlas.capsule.sendMic({ takeId: audio.takeId, kind: "live" });

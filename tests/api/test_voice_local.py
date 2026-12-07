@@ -18,8 +18,6 @@ pytestmark = pytest.mark.skipif(
 SPEECH = b"\x00\x10" * 16_000
 SILENCE = b"\x00\x00" * 16_000
 
-# Stands in for `nemo-speech transcribe <take.wav> --model <weights> ... -o <text file>`: hears
-# "Hi Sarah." in any take with sound in it, nothing in silence.
 _RUNTIME = f"""#!{sys.executable}
 import sys
 import wave
@@ -35,8 +33,6 @@ Path(options[options.index("-o") + 1]).write_text("Hi Sarah." if sound else "")
 
 @pytest.fixture
 def parakeet_on_disk(monkeypatch: pytest.MonkeyPatch) -> Path:
-    """The pinned runtime and Parakeet v3 where the installer leaves them, Parakeet's weights a
-    sparse file of their pinned size."""
     monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
     place = local_models.location()
     place.executable.parent.mkdir(parents=True)
@@ -62,7 +58,6 @@ def test_a_press_with_no_deepgram_key_is_heard_on_this_computer(parakeet_on_disk
 
 
 def test_a_tapped_press_hears_its_first_words_before_its_release(parakeet_on_disk: Path) -> None:
-    # The desktop ends a tapped press with "Didn't catch that" unless words arrive within 4 s.
     client = rep_client(create_app())
 
     with client.websocket_connect("/voice/dictate") as socket:

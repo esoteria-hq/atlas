@@ -1,7 +1,5 @@
 """The one log line every session of listening to the user leaves as it ends, whoever listened:
-Deepgram (its live takes, `voice.deepgram_stt`, and its batch requests, `integrations.deepgram`)
-or Parakeet on this computer (`voice.local_stt`'s takes, `voice.local_meeting_stt`'s chat files).
-Never its audio or its words."""
+never its audio or its words."""
 
 import logging
 from dataclasses import dataclass
@@ -12,7 +10,6 @@ from atlas.text_security import redact
 logger = logging.getLogger(__name__)
 
 type Listening = Literal["dictation", "compose", "meeting", "file"]
-# Who heard the audio: a service it was sent to, or a model on this computer.
 type Listener = Literal["Deepgram", "Parakeet"]
 
 

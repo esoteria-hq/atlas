@@ -54,8 +54,6 @@ it("drains queued worklet audio before flushing the final partial chunk and clos
 });
 
 it("says the mic is live with its first samples, not when its stream connects", async () => {
-  // The first press after launch connected its stream 1.3 to 2.0 s before its first samples
-  // (Linux container), and the start tone told the user to speak into that gap.
   const { mic, events, port } = microphone();
   await mic.open("press");
   expect(events).toEqual([]);

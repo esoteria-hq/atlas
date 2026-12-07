@@ -104,7 +104,6 @@ def mac_route(
 
 
 def _speech_to_text() -> SpeechToText:
-    """Dictate and Compose heard by the speech model the user chose (`speech_model`)."""
     chosen = speech_model()
     if isinstance(chosen, LocalModel):
         return LocalStt(chosen)

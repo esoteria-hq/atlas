@@ -569,9 +569,6 @@ def _chat_reply(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
 
 
 def _chat_reads_files(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
-    """The next run whose conversation holds `asked` reads each of the `files` files its message
-    sent with `ReadMessageFile`, then says what each read returned, word for word (a recording's
-    transcript, or why Atlas can't hear it): `{"asked": "What do these say?", "files": 2}`."""
     asked, files = str(given["asked"]), int(given["files"])
 
     def asking(body: dict[str, Any]) -> bool:
@@ -597,7 +594,6 @@ def _chat_reads_files(fixture: Scripted, given: dict[str, Any]) -> dict[str, obj
 
 
 def _sent_files(body: dict[str, Any]) -> list[str]:
-    """The ids of the files the conversation's messages sent, first sent first."""
     return list(dict.fromkeys(re.findall(r"mf_[0-9a-f]{32}", json.dumps(body.get("input")))))
 
 
