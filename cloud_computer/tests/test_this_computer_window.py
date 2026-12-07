@@ -84,14 +84,134 @@ def test_show_atlas_chrome_opens_a_window_on_the_tasks_page_and_hand_back_closes
 
         assert handed.status_code == 200, handed.text
         assert handed.json()["holder"] == "atlas"
-        assert not chrome_is_running(data_dir, "here")
-        again = service.post("/browser/snapshot", json=TASK)
-        assert again.status_code == 200, again.text
-        assert again.json()["url"] == url
+        assert chrome_is_running(data_dir, "here"), "Hand back left the task's Chrome closed."
         hidden = chrome_launches(launches)[-1]
         assert len(chrome_launches(launches)) == 3
         assert "--headless=new" in hidden.split()
         assert profile_of(hidden) == profile_of(working)
+        again = service.post("/browser/snapshot", json=TASK)
+        assert again.status_code == 200, again.text
+        assert again.json()["url"] == url
+        assert len(chrome_launches(launches)) == 3
+
+
+def type_in(service: TestClient, snapshot: str, name: str, text: str) -> None:
+    typed = service.post(
+        "/browser/type", json={**TASK, "ref": ref(snapshot, "textbox", name), "text": text}
+    )
+    assert typed.status_code == 200, typed.text
+
+
+def users_own_typing(data_dir: Path, field: str, text: str, *, visible: bool = False) -> None:
+    """The user types `text` into the field with id `field` of the task's page."""
+    typed = in_the_page(
+        data_dir,
+        "here",
+        f"""(() => {{
+            const field = document.getElementById({json.dumps(field)});
+            field.value = {json.dumps(text)};
+            field.dispatchEvent(new Event("input", {{bubbles: true}}));
+            return field.value;
+        }})()""",
+        visible=visible,
+    )
+    assert typed == text
+
+
+def test_show_atlas_chrome_keeps_the_form_and_where_the_page_was_scrolled(
+    data_dir: Path, pages: str, recording_chrome: Path, a_screen: None
+) -> None:
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        opened = navigate(service, f"{pages}/form.html")
+        type_in(service, opened.json()["snapshot"], "Name", "Dana")
+        in_the_page(
+            data_dir, "here", "document.getElementById('plan').value = 'Team'; scrollTo(0, 1200)"
+        )
+
+        assert service.post("/screen/take-over", json=SHOW).status_code == 200
+
+        in_the_window = in_the_page(
+            data_dir,
+            "here",
+            "[document.getElementById('name').value, document.getElementById('plan').value,"
+            " scrollY]",
+            visible=True,
+        )
+        assert in_the_window == ["Dana", "Team", 1200]
+
+
+def test_hand_back_from_the_window_starts_atlas_chrome_again_with_what_the_user_typed(
+    data_dir: Path, pages: str, recording_chrome: Path, launches: Path, a_screen: None
+) -> None:
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        assert navigate(service, f"{pages}/form.html").status_code == 200
+        assert service.post("/screen/take-over", json=SHOW).status_code == 200
+        users_own_typing(data_dir, "name", "Lee", visible=True)
+
+        handed = service.post("/screen/hand-back", json={"task_id": "here"})
+
+        assert handed.status_code == 200, handed.text
+        assert chrome_is_running(data_dir, "here"), "Hand back left the task's Chrome closed."
+        assert "--headless=new" in chrome_launches(launches)[-1].split()
+        assert in_the_page(data_dir, "here", "document.getElementById('name').value") == "Lee"
+        again = service.post("/browser/snapshot", json=TASK)
+        assert again.status_code == 200, again.text
+        assert '"Name" = "Lee"' in again.json()["snapshot"], again.text
+
+
+def test_show_atlas_chrome_leaves_a_password_behind(
+    data_dir: Path, pages: str, recording_chrome: Path, a_screen: None
+) -> None:
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        opened = navigate(service, f"{pages}/private-login.html")
+        type_in(service, opened.json()["snapshot"], "Email", "lee@acme.com")
+        users_own_typing(data_dir, "password", "typed-by-the-user-4417")
+
+        assert service.post("/screen/take-over", json=SHOW).status_code == 200
+
+        in_the_window = in_the_page(
+            data_dir,
+            "here",
+            "[document.getElementById('email').value, document.getElementById('password').value]",
+            visible=True,
+        )
+        assert in_the_window == ["lee@acme.com", ""]
+
+
+def test_show_atlas_chrome_leaves_what_a_private_fill_typed_behind(
+    data_dir: Path, pages: str, recording_chrome: Path, a_screen: None
+) -> None:
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        opened = navigate(service, f"{pages}/private-kinds.html")
+        type_in(service, opened.json()["snapshot"], "Notes", "Call Lee on Monday")
+        filled = service.post(
+            "/browser/fill-private",
+            json={
+                **TASK,
+                "origin": pages,
+                "fields": [
+                    {
+                        "id": "query",
+                        "kind": "plain",
+                        "target": {"label": "Search"},
+                        "value": "acme-4417",
+                    }
+                ],
+                "submit_after_fill": False,
+            },
+        )
+        assert filled.status_code == 200, filled.text
+        assert [each["status"] for each in filled.json()["fields"]] == ["filled"]
+
+        assert service.post("/screen/take-over", json=SHOW).status_code == 200
+
+        in_the_window = in_the_page(
+            data_dir,
+            "here",
+            "[document.getElementById('notes').value, document.getElementById('search').value]",
+            visible=True,
+        )
+        assert in_the_window == ["Call Lee on Monday", ""]
 
 
 def close_the_window_as_the_user_does(data_dir: Path, task_id: str) -> None:
