@@ -450,6 +450,10 @@ def computer(tmp_path: Path, os_name: str = "Linux") -> Computer:
                 continue
             if not (tools / program.name).exists():
                 (tools / program.name).symlink_to(program)
+    if not (tools / "timeout").exists():
+        # A Mac has no GNU timeout; perl's alarm outlives the exec, as timeout's limit does.
+        (tools / "timeout").write_text("#!/bin/sh\nexec perl -e 'alarm shift; exec @ARGV' \"$@\"\n")
+        (tools / "timeout").chmod(0o755)
     for name, body in FAKES.items():
         (fakes / name).write_text("#!/bin/bash\n" + body)
         (fakes / name).chmod(0o755)
