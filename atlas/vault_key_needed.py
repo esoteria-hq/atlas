@@ -21,7 +21,7 @@ from atlas import config, paths
 from atlas.integrations import tokens
 from atlas.store import vault
 
-# EX_CONFIG, as the Mac launch agent's shell exits with no Vault key (scripts/install.sh); the
+# EX_CONFIG, as the Mac launch agent's shell exits with no Vault key (install-unix/services.sh); the
 # Linux unit doesn't start an engine again that exited with it.
 NO_VAULT_KEY = 78
 KEYCHAIN_SERVICE = "ai.esoteria.atlas"

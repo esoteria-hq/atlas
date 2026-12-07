@@ -185,8 +185,8 @@ def credentials_dir() -> Path:
 
 def engine_cant_start() -> Path:
     """engine-cant-start.txt: why the engine last stopped as it started, for the app on this
-    computer to show while it can't reach it; gone once an engine starts
-    (`vault_key_needed`). The Mac launch agent's shell writes it too (scripts/install.sh)."""
+    computer to show while it can't reach it; gone once an engine starts (`vault_key_needed`).
+    The Mac launch agent's shell writes it too (scripts/install-unix/services.sh)."""
     return atlas_home() / "engine-cant-start.txt"
 
 
