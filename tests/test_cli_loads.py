@@ -52,9 +52,6 @@ def test_a_profiles_own_command_runs_without_loading_the_engine(
 
 
 def test_the_engine_starts_without_loading_ffmpeg(isolated_home: Path) -> None:
-    """The engine's app loads no av, whose FFmpeg libraries, loaded for the first time, took 7.6 s
-    of a fresh install's 17 s first engine start on a Mac: a meeting recording loads it when it is
-    read."""
     done = subprocess.run(
         [sys.executable, "-c", "import sys, atlas.api.app; print('av' in sys.modules)"],
         capture_output=True,

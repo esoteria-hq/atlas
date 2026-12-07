@@ -133,8 +133,6 @@ function Get-ZipComment([string]$Zip) {
   return ""
 }
 
-# The Agent SDK is built from its source, as install.sh does: its wheel carries a copy of Claude
-# Code Atlas never runs, the largest of every download here.
 function Get-Packages {
   Say-Step packages "Installing Python and Atlas's packages (the first time takes a few minutes)"
   if ($script:OnArm) { Say-Note "This PC has an ARM processor, so Atlas's engine runs as an x64 program, which Windows 11 runs on ARM." }

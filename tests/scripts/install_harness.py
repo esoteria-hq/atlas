@@ -62,8 +62,7 @@ FAKES = {
     # `uv sync` makes the environment: an `atlas` stand-in and the tests' own Python, which reads
     # client.json and the profile's database as the installed one does, or in cloud_computer/ the
     # service's `cloud-computer`. With KILL_INSTALL there it kills the install, as a closed
-    # terminal or a lost power cut it short. The engine's sync says the file UV_SAYS names, as uv
-    # says what it downloads, and waits up to 5 s for its last line to reach install.log.
+    # terminal or a lost power cut it short.
     "uv": f"""[ -n "${{FAIL_UV:-}}" ] && exit 1
 mkdir -p .venv/bin
 if [ "${{PWD##*/}}" = cloud_computer ]; then

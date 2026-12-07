@@ -48,7 +48,7 @@ def cancel_bleed(source: Path, target: Path) -> float | None:
     recorded when it heard none. Every sample keeps its time. Returns how many seconds late the
     bleed came, or None when there was none. Raises ValueError for a recording that isn't stereo,
     and av's own error for audio it can't read; `target` is then incomplete."""
-    import av  # only once a recording is read, as stereo_samples says
+    import av
 
     late = _bleed_delay(stereo_samples(source))
     with av.open(str(target), "w", format="flac") as written:
@@ -78,8 +78,6 @@ def cancel_bleed(source: Path, target: Path) -> float | None:
 
 def stereo_samples(source: Path) -> Iterator[Stereo]:
     """`source` as 16 kHz 16-bit stereo, a piece at a time: (samples, 2) arrays."""
-    # av is imported only when a recording is read: on a fresh install, loading its FFmpeg
-    # libraries for the first time took 7.6 s of the engine's 17 s first start, on a Mac.
     import av
 
     with av.open(str(source)) as recording:

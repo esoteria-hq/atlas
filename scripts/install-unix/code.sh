@@ -71,12 +71,8 @@ uv_env() {
     "$uv" "$@"
 }
 
-# What uv says, read from stdin, goes to the log; with --machine, each download it finishes also
-# says how many MB it has downloaded for step $1 so far (`progress <step> <MB>`), so the app shows
-# the step moving. uv names each download of 1 MiB or more, and its size, as it starts it
-# ("Downloading numpy (5.2MiB)"), and names it again once it has it (" Downloaded numpy"). Read by
-# bash a line at a time: Debian's awk (mawk) reads a pipe in blocks, so every count came at the end.
-log_downloads() {
+# uv says "Downloading numpy (5.2MiB)" as a download starts and " Downloaded numpy" once it has it.
+log_and_count_downloads() {
   sizes=""
   got=0
   while IFS= read -r line; do
@@ -106,12 +102,10 @@ EOF
   done
 }
 
-# The Agent SDK is built from its source: its wheel carries a copy of Claude Code (158 MB) that
-# Atlas never runs (claude_subscription.users_claude), the largest of every download here.
 get_packages() {
   say_step packages "Installing Python and Atlas's packages (the first time takes a few minutes)"
   (cd "$code" && uv_env sync --locked --no-dev --extra claude --no-binary-package claude-agent-sdk \
-    </dev/null 2>&1) | log_downloads packages ||
+    </dev/null 2>&1) | log_and_count_downloads packages ||
     fail 7 "couldn't install Atlas's packages."
   atlas="$code/.venv/bin/atlas"
   python="$code/.venv/bin/python"
