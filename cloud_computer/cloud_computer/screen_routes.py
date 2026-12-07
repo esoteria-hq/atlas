@@ -133,8 +133,15 @@ def add_screen_routes(app: FastAPI, service: ScreenService, key_hash: str) -> No
         return ControlState(holder=control.holder, epoch=control.epoch)
 
     async def hand_back_on_close(task_id: str | None) -> None:
-        if service.browsers.control(task_id).holder == "rep":
+        control = service.browsers.control(task_id)
+        if control.holder != "rep":
+            return
+        try:
             await _handed_back(service, task_id, checked=False)
+        finally:
+            if control.holder == "rep":
+                await control.hand_back_safely()
+                service.site_holds.hand_back(task_id)
 
     service.browsers.hand_back_on_close = hand_back_on_close
 
@@ -161,8 +168,10 @@ async def _shown_to_the_user(service: ScreenService, task_id: str | None, contro
 async def _kept_from_the_user(
     service: ScreenService, task_id: str | None, *, checked: bool
 ) -> None:
+    if _window_closed_by_the_user(service, task_id):
+        return
     async with service.browsers.select(task_id) as owner, owner.mutex:
-        if _window_closed_by_the_user(service, owner):
+        if _window_closed_by_the_user(service, task_id):
             return
         if checked:
             await _holds_no_private_field(service, owner)
@@ -170,10 +179,11 @@ async def _kept_from_the_user(
         await owner.browser.managers.save(theirs=True)
 
 
-def _window_closed_by_the_user(service: ScreenService, owner: OwnedBrowser) -> bool:
-    """On the user's own computer, a window the user closed left no page to check or read: its
-    sign-ins were written back as they changed (`Browsers.keep_saving_sign_ins`)."""
-    return service.this_computer is not None and not owner.browser.running
+def _window_closed_by_the_user(service: ScreenService, task_id: str | None) -> bool:
+    """On the user's own computer, a window the user closed left no page to check or read, and no
+    Chrome to start again for it: its sign-ins were written back as they changed
+    (`Browsers.keep_saving_sign_ins`)."""
+    return service.this_computer is not None and not service.browsers.running(task_id)
 
 
 async def _holds_no_private_field(service: ScreenService, owner: OwnedBrowser) -> None:

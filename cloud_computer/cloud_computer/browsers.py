@@ -292,7 +292,7 @@ class Browsers:
         async def hand_back() -> None:
             try:
                 await handing_back(task_id)
-            except Exception:  # noqa: BLE001 - Hand back from the app still gives it back
+            except Exception:  # noqa: BLE001 - Atlas holds the task again all the same
                 _LOG.warning("Handing %s back as its window closed failed", task_id, exc_info=True)
 
         def closed() -> None:
@@ -474,6 +474,11 @@ class Browsers:
         if task_id not in self._controls:
             self._controls[task_id] = Control(state_file=self.root(task_id) / "control.json")
         return self._controls[task_id]
+
+    def running(self, task_id: str | None) -> bool:
+        """Whether the task's Chrome is running now; never starts one."""
+        entry = self._owned.get(task_id)
+        return entry is not None and entry.browser.running
 
     def page_url(self, task_id: str | None) -> str:
         entry = self._owned.get(task_id)
