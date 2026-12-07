@@ -14,7 +14,6 @@ export interface ScreenView {
   setViewOnly(viewOnly: boolean): void;
   disconnect(): void;
   onClosed(listener: () => void): void;
-  /** The page view's alone; a cloud computer's desktop never calls it. */
   onStatus(listener: (status: ViewStatus) => void): void;
   onClipped(listener: Clipped): void;
 }

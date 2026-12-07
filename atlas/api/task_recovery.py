@@ -58,8 +58,7 @@ UPKEEP_EVERY = 10.0
 class TaskRecovery:
     """Ready work taken up a pass at a time (`take_up_ready`, the pass's last step), with the work
     it is preparing (reading its source first), which `close` stops; and the cloud computer's
-    upkeep (`cloud_upkeep`), which renews what is running and preparing and the browsers they
-    use (`tasks.browser_owner`)."""
+    upkeep (`cloud_upkeep`), which renews what is running and preparing."""
 
     def __init__(
         self,

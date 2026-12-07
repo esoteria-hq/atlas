@@ -34,8 +34,6 @@ def holder_of(control: dict[str, Any]) -> Holder | None:
 
 
 def control_body(task_id: str | None, **flags: bool) -> dict[str, Any]:
-    """A Take over's or Hand back's body. Only a flag that's set is sent, so a service a version
-    behind still takes the rest."""
     return {"task_id": task_id, **{name: True for name, on in flags.items() if on}}
 
 

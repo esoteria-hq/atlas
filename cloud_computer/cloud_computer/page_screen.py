@@ -475,9 +475,7 @@ class _Lens:
         self._sight = sight
 
     async def _fit(self, fit: Fit | None, session: str | None, *, fitted: bool) -> None:
-        # Chrome keeps one layout per page whichever connection set it, clearing it clears
-        # browser-use's too, and a connection setting the values it set before changes nothing:
-        # so clear first, then set what should hold, Atlas's own included.
+        # Chrome shares one layout per page across connections and ignores a repeat: clear first.
         if fit is None and not fitted:
             return
         await self._send("Emulation.clearDeviceMetricsOverride", {}, session)
