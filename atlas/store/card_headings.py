@@ -66,9 +66,15 @@ _PRICED = re.compile(
     r"[^\S\n]+\Z",
     re.IGNORECASE,
 )
-_MONEY_BEFORE = re.compile(rf"(?<![a-z0-9])(?:{_MONEY})s?[^\S\n]+\Z", re.IGNORECASE)
+_MONEY_BEFORE = re.compile(
+    rf"(?<![a-z0-9])(?:{_MONEY})s?(?:[^\S\n]+(?:due|owed|outstanding|remaining))?[^\S\n]+\Z",
+    re.IGNORECASE,
+)
 _MONEY_AFTER = re.compile(
-    r"[^\S\n]+(?:in[^\S\n]+)?(?:arr|mrr|acv|tcv|revenue|budget)(?![a-z])", re.I
+    r"[^\S\n]+(?:in[^\S\n]+)?(?:arr|mrr|acv|tcv|revenue|budget)(?![a-z])"
+    r"|[^\S\n]*/[^\S\n]*(?:yr|year|mo|month|seat|user)(?![a-z])"
+    r"|[^\S\n]+(?:per|a)[^\S\n]+(?:year|month|seat|user)(?![a-z])",
+    re.I,
 )
 _YEAR_ENDS = re.compile(
     r"[^\S\n]*(?:[\r\n.,;)|\"'}\]/]|\Z)|[^\S\n]+(?:per|a|an|each|every|annually|monthly|yearly"
@@ -246,7 +252,8 @@ def _json_laid_out(text: str) -> str:
             try:
                 value, end = _JSON.raw_decode(text, begin)
             except RecursionError:
-                tried_to = _OPENERS.match(text, begin).end()  # type: ignore[union-attr]
+                openers = _OPENERS.match(text, begin)
+                tried_to = openers.end() if openers else begin + 1
             except ValueError as error:
                 tried_to = getattr(error, "pos", begin + 1)
             else:

@@ -464,6 +464,9 @@ def test_a_labelled_or_priced_amount_vouches(source: str, figure: str) -> None:
         ("Net income: 48000", "$48k"),
         ("Sales: 48000\nExpenses: 12000", "$12k"),
         ("Bookings this week: 48000", "$48k"),
+        ("Amount due 12450.00 by Jan 15", "$12,450"),
+        ("Pro plan: 9999/yr", "$9,999"),
+        ("The team plan is 1500 per month.", "$1,500"),
     ],
 )
 def test_an_amount_as_mail_and_chat_write_it_vouches(source: str, figure: str) -> None:
