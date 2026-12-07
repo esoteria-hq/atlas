@@ -126,9 +126,9 @@ enabled?: false, focused?: true, selected?: true, frame?, actions?}`: `id` is wh
   handler opens a modal dialog answers only once the dialog closes. `not_confirmed` is a readback
   that answered with something else. A UI Automation call (a lookup, a property, a pattern, the
   hit test's walk) and `PrintWindow` take no timeout and wait on an app that stops answering, so
-  every request with a `pid` runs on a thread of its own once its fields, `app_not_running` and
-  `elevated_window` are checked: unfinished 0.25 s after its 3 s, it is `automation_failed` and the
-  helper takes up the next request. Until that thread returns, every request to the same app (that
+  every request with a `pid` runs on a thread of its own once its fields, `app_not_running`,
+  `elevated_window` and `app_changed` are checked: unfinished 0.25 s after its 3 s, it is
+  `automation_failed` and the helper takes up the next request. Until that thread returns, every request to the same app (that
   process, not a later one given its pid) is `app_not_responding` at once and nothing is done, so
   an app that never answers again holds one thread. The thread changes nothing in the app after its
   3 s: a pattern call or message that began before then can still land, but no later one, no value

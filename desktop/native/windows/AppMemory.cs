@@ -60,6 +60,8 @@ internal static class AppMemory
             }
         }
 
+        /// Saving must be the request's last call to the app: once a worker has saved, the helper
+        /// waits for it with no limit.
         public void Keep(Action write)
         {
             lock (Guard)

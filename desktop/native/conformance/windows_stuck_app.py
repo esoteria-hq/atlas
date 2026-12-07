@@ -20,7 +20,7 @@ from windows_app_launch import eventually
 REQUEST_SECONDS = 3
 # Past the helper's 3.25 s, under the 5 s after which Windows draws a ghost window over a hung one.
 STALL_SECONDS = 4.5
-SHORT_STALL_SECONDS = 2.6
+SHORT_STALL_SECONDS = 2.75
 AUTOMATION_FAILED = {"ok": False, "error": "automation_failed"}
 NOT_RESPONDING = {"ok": False, "error": "app_not_responding"}
 MOVED = {"ok": True, "via": "events"}
