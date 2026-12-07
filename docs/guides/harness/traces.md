@@ -60,9 +60,9 @@ Run records, Traces of every model and tool call and how long they are kept, des
   same way, held against the spending cap (`allowances.reserve`) and priced from
   `pricing.PRICES`: its Trace keeps Gemini's system instruction as `instructions`, its contents
   as `input` and its `generationConfig`, each as sent, and its `scope` (`<profile>:<cache_scope>`,
-  which an OpenAI call sends as its prompt cache key); its video (`inline_data`) is kept only as media type, size and fingerprint; it ends
-  `failed` with Gemini's status, its `status` word (`INVALID_ARGUMENT`) as the code and its
-  message. Its usage is Gemini's `usageMetadata`: the prompt count holds the cached tokens, which
+  which an OpenAI call sends as its prompt cache key); its video (`inline_data`) is kept only as
+  media type, size and fingerprint; it ends `failed` with Gemini's status, its `status` word
+  (`INVALID_ARGUMENT`) as the code and its message. Its usage is Gemini's `usageMetadata`: the prompt count holds the cached tokens, which
   come off it once, and Gemini counts its thinking (`thoughtsTokenCount`) apart from the answer
   (`candidatesTokenCount`) and bills both as output, so its output is their sum, the thinking
   among it as reasoning, as `Usage` counts it. A single-call Rerun of it refuses

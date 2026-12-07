@@ -110,7 +110,6 @@ class ModelRequest:
 
     picture: Picture | None = None
     cache_scope: str = field(kw_only=True)
-    # The run's loop makes it, as against a side call beside the run (a title, Auto Review).
     runs_own: bool = field(default=False, kw_only=True)
     # An API with no way to forbid calls (Kimi's) gets a wrap-up call without its tools.
     calls_allowed: bool = field(default=True, kw_only=True)

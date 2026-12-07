@@ -3,8 +3,6 @@
 ALTER TABLE trace_calls ADD COLUMN runs_own INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE trace_calls ADD COLUMN redirected INTEGER NOT NULL DEFAULT 0;
 
--- A run still going is flagged when the engine next starts: its calls traced before this release
--- are its own when their prompt cache was its session's.
 UPDATE trace_calls SET runs_own = 1
 WHERE runs_own = 0
     AND EXISTS (
