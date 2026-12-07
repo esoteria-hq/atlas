@@ -14,7 +14,7 @@ import pytest
 from atlas.store import tasks
 from atlas.store.db import connect
 from atlas.store.lifecycle import Expression, Lifecycle
-from atlas.store.lifecycles import DECLARED, TASKS
+from atlas.store.lifecycles import APPROVALS, DECLARED, TASKS
 from tests.store import every_table
 from tests.store.test_notifications import card_work
 
@@ -293,3 +293,19 @@ def test_a_state_held_as_null_is_written_and_moved_from_as_null() -> None:
         assert door.move(database, "back", "open")
         held = dict(database.execute("SELECT id, state FROM doors").fetchall())
         assert held == {"front": "shut", "back": None}
+
+
+def test_the_card_versions_trigger_reports_again_on_exactly_the_settled_cards() -> None:
+    with closing(connect()) as database:
+        (sql,) = database.execute(
+            "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='approval_versions'"
+        ).fetchone()
+    spelled = [
+        {state.strip(" '") for state in listed.split(",")}
+        for listed in re.findall(r"NEW\.status IN \(([^)]*)\)", sql)
+    ]
+    assert spelled, "the approval_versions trigger no longer names the states it reports on"
+    assert all(each == set(APPROVALS.group("settled")) for each in spelled), (
+        f"approval_versions spells {spelled}, APPROVALS' settled group is "
+        f"{sorted(APPROVALS.group('settled'))}: a migration must make the two agree"
+    )

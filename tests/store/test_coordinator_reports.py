@@ -148,6 +148,28 @@ def test_a_shown_run_that_later_fails_or_sticks_waits_for_the_coordinator_again(
         assert coordinator_reports.blocker(database, sticking) == signed_out
 
 
+def test_an_undecided_report_that_sticks_keeps_its_place_and_its_coordinator_run() -> None:
+    blocker = routine_stuck.Stuck("HubSpot refused Atlas's sign-in.", "take_over", None)
+    with closing(connect()) as database:
+        first, second = _routine_run(database), _routine_run(database)
+        coordinator_reports.report(database, first, "done", NOW)
+        coordinator_reports.report(database, second, "done", NOW + 1)
+
+        coordinator_reports.stuck(database, first, blocker, NOW + 2)
+        waiting = coordinator_reports.waiting_reports(database)
+        assert [(each.task_id, each.status) for each in waiting] == [
+            (first, "stuck"),
+            (second, "done"),
+        ]
+
+        coordinator = _routine_run(database)
+        coordinator_reports.claim(database, coordinator, waiting)
+        coordinator_reports.stuck(database, second, blocker, NOW + 3)
+        assert coordinator_reports.claimed(database, coordinator, 2) == coordinator_reports.Report(
+            second, "stuck", 2
+        )
+
+
 def _statements(database: sqlite3.Connection, now: float) -> int:
     ran: list[str] = []
     database.set_trace_callback(ran.append)
