@@ -399,7 +399,8 @@ export function NeedsList({
   );
 }
 
-const OPEN_CARD_AS_SECTION_GAP = "not-first:mt-3 not-last:mb-3 [&+li>button>div]:border-t-0";
+const OPEN_CARD_GAP = "not-first:mt-3 not-last:mb-3";
+const NO_LINE_ON_NEXT_ROW = "[&+li>button>div]:border-t-0";
 
 function oneListWithOpenCard(
   needs: readonly Need[],
@@ -409,7 +410,7 @@ function oneListWithOpenCard(
 ): ReactNode[] {
   return needs.map((need) =>
     need === open ? (
-      <li key={`open:${need.key}`} className={OPEN_CARD_AS_SECTION_GAP}>
+      <li key={`open:${need.key}`} className={cn(OPEN_CARD_GAP, NO_LINE_ON_NEXT_ROW)}>
         {opened(need)}
       </li>
     ) : (
