@@ -12,7 +12,6 @@ export const code = (text: string) =>
 
 export const READS_RETURN = /["']Enter["']/;
 
-/** The guard's mark spread on an element that acts on a plain Return. */
 const MARKED = /\{\.\.\.actsOnReturn\}/;
 
 function braced(text: string, from: number): string {
