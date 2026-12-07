@@ -3,7 +3,8 @@ them, else on GitHub-hosted runners
 (docs/adr/2026-12-07-ci-runs-on-githubs-machines-unless-ours-has-room-for-the-whole-run.md,
 docs/adr/2026-11-30-cis-other-linux-checks-run-on-our-own-ci-machine-too.md).
 
-python3 scripts/own_runners.py    reads SHARDS (the plan), GH_TOKEN, RUNNERS_TOKEN,
+python3 scripts/own_runners.py    reads SHARDS (the plan), OTHER_JOBS (how many more jobs the
+                                  run sends the machine), GH_TOKEN, RUNNERS_TOKEN,
 HEAD_REPOSITORY and the run's own variables; writes
 `shards=` and, while the machine is up, `machine=` to
 $GITHUB_OUTPUT, never for a fork's pull request
@@ -27,9 +28,6 @@ LABEL = "atlas-ci"
 OWN = " own"
 OWN_SHARD = "own-"
 STUCK = 30.0
-# ci.yml's other Linux checks a run sends the machine with its shards: python-static, the six
-# desktop jobs, real-app and formal, at most.
-OTHER_CHECKS = 9
 DEADLINE = 12.0
 REQUEST_SECONDS = 3.0
 RETRY_PAUSE = 0.5
@@ -182,7 +180,7 @@ def main(get: Get = _get) -> int:
             tokens,
             env["GITHUB_REPOSITORY"],
             int(env["GITHUB_RUN_ID"]),
-            len(shards) + OTHER_CHECKS,
+            len(shards) + int(env.get("OTHER_JOBS", "0")),
         )
     except (OSError, ValueError, KeyError, TypeError) as error:
         # urllib's errors and TimeoutError are OSErrors; a JSON one is a ValueError.
