@@ -526,6 +526,22 @@ def test_take_over_on_linux_with_no_screen_says_so_and_takes_nothing(
     assert NO_SCREEN == "This computer has no screen to show Atlas's browser on."
 
 
+@pytest.mark.skipif(sys.platform == "darwin", reason="a Mac always has a screen")
+def test_show_atlas_chrome_with_no_screen_says_so_and_takes_nothing(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("DISPLAY", raising=False)
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    with on_this_computer(data_dir, proxy=local_proxy()) as service:
+        taken = service.post("/screen/take-over", json={"task_id": "here", "window": True})
+
+        assert taken.status_code == 409, taken.text
+        assert taken.json() == {"error": NO_SCREEN}
+        assert service.get("/screen/control", params={"task_id": "here"}).json()["holder"] == (
+            "atlas"
+        )
+
+
 def chrome_is_running(data_dir: Path, task_id: str) -> bool:
     if not (profile_folder(data_dir, task_id) / "DevToolsActivePort").is_file():
         return False

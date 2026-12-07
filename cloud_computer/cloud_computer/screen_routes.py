@@ -20,6 +20,7 @@ from cloud_computer.contracts import (
     ScreenControl,
     ScreenTicket,
     ScreenTicketRequest,
+    TakeOver,
     TaskSelection,
 )
 from cloud_computer.screen import Control, Tickets, bridge
@@ -138,7 +139,7 @@ def _add_control_routes(app: FastAPI, service: ScreenService) -> None:
             )
 
     @app.post("/screen/take-over")
-    async def take_over(request: TaskSelection | None = None) -> ControlState:
+    async def take_over(request: TakeOver | None = None) -> ControlState:
         """The user takes the mouse and keyboard: their input reaches the screen, Atlas waits.
         On the user's own computer, the task's Chrome is shown to them in a window instead."""
         task_id = request.task_id if request else None

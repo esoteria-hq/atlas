@@ -451,6 +451,17 @@ def test_the_screen_isnt_streamed_from_atlas_chrome_and_feeds_say_they_need_a_cl
     assert fake_cloud_computer.requests == []
 
 
+def test_show_atlas_chrome_takes_over_asking_for_the_window_and_take_over_asks_for_none(
+    rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    assert rpc.call("screen.take_over", {"window": True})["holder"] == "rep"
+    assert fake_cloud_computer.requests[-1].body == {"task_id": None, "window": True}
+    rpc.call("screen.hand_back")
+
+    assert rpc.call("screen.take_over")["holder"] == "rep"
+    assert fake_cloud_computer.requests[-1].body == {"task_id": None}
+
+
 def test_chat_is_offered_the_computer_use_subagent_and_no_cloud_computer_tools(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:

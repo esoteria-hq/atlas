@@ -602,10 +602,13 @@ class CloudComputer:
         """Atlas's Chrome shows `task_id`'s browser for the user to watch; its holder stays."""
         return await self._control("/screen/show", task_id, session_id)
 
-    async def take_over(self, session_id: str | None, task_id: str | None = None) -> Holder:
-        """The user takes the cloud computer's mouse and keyboard; `session_id` hears it."""
+    async def take_over(
+        self, session_id: str | None, task_id: str | None = None, *, window: bool = False
+    ) -> Holder:
+        """The user takes the cloud computer's mouse and keyboard; `session_id` hears it.
+        `window`: Atlas's Chrome opens in a window of its own too."""
         async with self._presses.pressing(session_id):
-            return await self._control("/screen/take-over", task_id, session_id)
+            return await self._control("/screen/take-over", task_id, session_id, window=window)
 
     async def hand_back(
         self, session_id: str | None, task_id: str | None = None, *, declined: bool = False
@@ -631,9 +634,20 @@ class CloudComputer:
         return await screens.user_holds(self._http, task_id, self._wait)
 
     async def _control(
-        self, path: str, task_id: str | None, session_id: str | None, *, declined: bool = False
+        self,
+        path: str,
+        task_id: str | None,
+        session_id: str | None,
+        *,
+        declined: bool = False,
+        window: bool = False,
     ) -> Holder:
-        body: dict[str, Any] = {"task_id": task_id, **({"declined": True} if declined else {})}
+        # Only a flag that's set is sent, so a service a version behind still takes the rest.
+        body: dict[str, Any] = {
+            "task_id": task_id,
+            **({"declined": True} if declined else {}),
+            **({"window": True} if window else {}),
+        }
         response = await self._send(path, body)
         holder = screens.moved_holder(answered(response, response_object(response)))
         self.updates.control_moved(session_id, task_id, holder)

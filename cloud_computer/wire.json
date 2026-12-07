@@ -8025,6 +8025,33 @@
       "title": "TabsRequest",
       "type": "object"
     },
+    "TakeOver": {
+      "additionalProperties": false,
+      "description": "The user takes the task's mouse and keyboard. `window`: Atlas's Chrome on the user's own\ncomputer opens in a window of its own too (Show Atlas's Chrome).",
+      "properties": {
+        "task_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Task Id"
+        },
+        "window": {
+          "default": false,
+          "title": "Window",
+          "type": "boolean"
+        }
+      },
+      "title": "TakeOver",
+      "type": "object"
+    },
     "TaskClaimRequest": {
       "additionalProperties": false,
       "properties": {
@@ -11082,7 +11109,7 @@
         "takes_turn": false,
         "writes_files": false
       },
-      "request": "#/$defs/TaskSelection"
+      "request": "#/$defs/TakeOver"
     },
     "/screen/teaching/delete": {
       "answers": [

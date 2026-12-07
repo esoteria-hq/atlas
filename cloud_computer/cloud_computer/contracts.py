@@ -582,6 +582,13 @@ class TaskSelection(_Contract):
     task_id: str | None = Field(default=None, min_length=1, max_length=128)
 
 
+class TakeOver(TaskSelection):
+    """The user takes the task's mouse and keyboard. `window`: Atlas's Chrome on the user's own
+    computer opens in a window of its own too (Show Atlas's Chrome)."""
+
+    window: bool = False
+
+
 class HandBack(TaskSelection):
     """The user gives the task back. `declined`: they skipped the step Atlas asked for (a
     Skip), and control returns without checking the page: every read,
