@@ -8,12 +8,12 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from cloud_computer.coding_pictures import ARTIFACTS, saved_order
 from cloud_computer.file_flags import NOFOLLOW
 from cloud_computer.files import FileRefusal, Files, NoSuchFile, opened_folder
 
 FOLDER = "coding-jobs"
 UPLOADS = "uploads"
-ARTIFACTS = "atlas-artifacts"
 MOST_ARTIFACTS = 12
 EACH_BYTES = 25_000_000
 VIDEO_BYTES = 15_000_000
@@ -89,28 +89,15 @@ class Saved:
     bytes: int
 
 
-def named_in(repository: Path, summary: str, named: list[str]) -> list[str]:
-    """`named`, then each file in the repository's `atlas-artifacts/` a turn's `summary` names
-    that `named` doesn't yet, by name."""
-    folder = repository / ARTIFACTS
-    if folder.is_symlink() or not folder.is_dir():
-        return named
-    added = sorted(
-        each.name for each in folder.iterdir() if each.name in summary and each.name not in named
-    )
-    return [*named, *added]
-
-
 def artifacts(home: Path, repository: Path, named: list[str] | None) -> list[Saved]:
     """The screenshots and recordings in the repository's `atlas-artifacts/`, each within the
-    limit for an attachment: the last `MOST_ARTIFACTS` of those `named` names, in its order, or
-    the first by name of all saved so far (`named` None)."""
+    limit for an attachment: those `named` names, or every one saved so far (`named` None), in
+    the order they were saved, the newest `MOST_ARTIFACTS` of them."""
     folder = repository / ARTIFACTS
     if folder.is_symlink() or not folder.is_dir():
         return []
     found: list[Saved] = []
-    listed = sorted(folder.iterdir()) if named is None else [folder / name for name in named]
-    for each in listed:
+    for each in saved_order(folder, os.listdir(folder) if named is None else named):
         suffix = each.suffix.lower()
         if (suffix not in _IMAGES and suffix not in _VIDEOS) or each.is_symlink():
             continue
@@ -121,7 +108,7 @@ def artifacts(home: Path, repository: Path, named: list[str] | None) -> list[Sav
             continue
         kind = "video" if suffix in _VIDEOS else "image"
         found.append(Saved(f"~/{each.relative_to(home).as_posix()}", kind, size))
-    return found[:MOST_ARTIFACTS] if named is None else found[-MOST_ARTIFACTS:]
+    return found[-MOST_ARTIFACTS:]
 
 
 def told(text: str, delivered: list[Delivered]) -> str:

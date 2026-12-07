@@ -46,14 +46,31 @@ export async function progressIn(
 }
 
 /** `named`, then each file in the repository's `atlas-artifacts/` a turn's `summary` names that
- * `named` doesn't yet, by name. */
+ * `named` doesn't yet. */
 export function namedIn(repository: string, summary: string, named: readonly string[]): string[] {
   const folder = join(repository, ARTIFACTS);
   if (!lstatOrNull(folder)?.isDirectory()) return [...named];
-  const added = readdirSync(folder)
-    .sort()
-    .filter((name) => summary.includes(name) && !named.includes(name));
+  const added = readdirSync(folder).filter((name) => !named.includes(name) && names(summary, name));
   return [...named, ...added];
+}
+
+// The cloud computer's twin uses Python's `\w`: letters, numbers and `_`.
+const NAME_GOES_ON_BEFORE = /[\p{L}\p{N}_./-]$/u;
+const NAME_GOES_ON_AFTER = /^(?:[\p{L}\p{N}_/-]|\.[\p{L}\p{N}_-])/u;
+
+/** Whether `summary` names the file `name` whole: bare, or at the end of a path into
+ * `atlas-artifacts/`, never inside a longer name (`banana.png`, `a.png.bak`) or another folder's
+ * path. A sentence's last full stop ends a name. The cloud computer matches the same way
+ * (cloud_computer/coding_pictures.py): both pass cloud_computer/tests/picture_names.json. */
+function names(summary: string, name: string): boolean {
+  for (let at = summary.indexOf(name); at !== -1; at = summary.indexOf(name, at + 1)) {
+    const before = summary.slice(0, at);
+    const after = summary.slice(at + name.length);
+    const starts =
+      before === "" || before.endsWith(`${ARTIFACTS}/`) || !NAME_GOES_ON_BEFORE.test(before);
+    if (starts && !NAME_GOES_ON_AFTER.test(after)) return true;
+  }
+  return false;
 }
 
 /** The commits in `range` (the Work branch's since the job started), oldest first. */
@@ -85,9 +102,9 @@ export function counted(numstat: string): CodingChangesOnTheMac {
 }
 
 /** The screenshots and recordings in the repository's `atlas-artifacts/`, each within the
- * limit for an attachment: the last `MOST_ARTIFACTS` of those `named` names, in its order, or the
- * first by name of every one saved so far (`named` null); `shown` gives a path as the user sees
- * it (`~/…`). */
+ * limit for an attachment: those `named` names, or every one saved so far (`named` null), in the
+ * order they were saved (then by name), the newest `MOST_ARTIFACTS` of them; `shown` gives a path
+ * as the user sees it (`~/…`). */
 export function savedArtifacts(
   repository: string,
   named: readonly string[] | null,
@@ -96,16 +113,24 @@ export function savedArtifacts(
   const folder = join(repository, ARTIFACTS);
   const found = lstatOrNull(folder);
   if (!found?.isDirectory()) return [];
-  const saved: CodingArtifactOnTheMac[] = [];
-  for (const name of named ?? readdirSync(folder).sort()) {
+  const saved: { name: string; at: number; artifact: CodingArtifactOnTheMac }[] = [];
+  for (const name of named ?? readdirSync(folder)) {
     const suffix = extname(name).toLowerCase();
     const kind = IMAGES.has(suffix) ? "image" : VIDEOS.has(suffix) ? "video" : null;
     const file = lstatOrNull(join(folder, name));
     if (kind === null || !file?.isFile()) continue;
     if (file.size > MOST_BYTES[kind]) continue;
-    saved.push({ path: shown(join(folder, name)), kind, bytes: file.size });
+    const artifact: CodingArtifactOnTheMac = {
+      path: shown(join(folder, name)),
+      kind,
+      bytes: file.size,
+    };
+    saved.push({ name, at: file.mtimeMs, artifact });
   }
-  return named ? saved.slice(-MOST_ARTIFACTS) : saved.slice(0, MOST_ARTIFACTS);
+  return saved
+    .sort((one, other) => one.at - other.at || (one.name < other.name ? -1 : 1))
+    .slice(-MOST_ARTIFACTS)
+    .map((each) => each.artifact);
 }
 
 function lstatOrNull(path: string) {

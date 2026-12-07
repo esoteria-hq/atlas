@@ -33,6 +33,7 @@ name, its type when shown as an image, and its bytes.
 """
 
 import hashlib
+import importlib.util
 import json
 import mimetypes
 import os
@@ -51,6 +52,20 @@ from tests.fakes.fake_cloud_computer_files import answer
 type Json = dict[str, Any]
 
 _SHA = re.compile(r"^[0-9a-f]{40}$")
+
+
+def _service_pictures() -> Any:
+    """The service's own `coding_pictures.py`, loaded as a file: it needs only the standard
+    library, and the service's package lives in an environment of its own."""
+    path = Path(__file__).parents[2] / "cloud_computer" / "cloud_computer" / "coding_pictures.py"
+    spec = importlib.util.spec_from_file_location("cloud_computer_coding_pictures", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_PICTURES = _service_pictures()
 
 
 class FakeCodingJobs:
@@ -118,12 +133,11 @@ class FakeCodingJobs:
         place = self._coding_places.get(job_id)
         if place is None or not (self.coding_checkout(job_id) / "atlas-artifacts").is_dir():
             return []
-        folder = self.coding_checkout(job_id) / "atlas-artifacts"
-        named = self._coding_named.setdefault(job_id, [])
-        named += sorted(each.name for each in folder.iterdir() if each.name in summary)
-        named[:] = list(dict.fromkeys(named))
+        checkout = self.coding_checkout(job_id)
+        named = _PICTURES.named_in(checkout, summary, self._coding_named.get(job_id, []))
+        self._coding_named[job_id] = named
         found: list[Json] = []
-        for each in (folder / name for name in named):
+        for each in _PICTURES.saved_order(checkout / "atlas-artifacts", named):
             if each.is_file():
                 path = f"{place['directory']}/atlas-artifacts/{each.name}"
                 self._files[path] = each.read_bytes()

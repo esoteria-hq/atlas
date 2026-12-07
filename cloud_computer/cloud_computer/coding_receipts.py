@@ -23,10 +23,10 @@ from cloud_computer.coding_files import (
     artifacts,
     checked,
     deliver,
-    named_in,
     transcript_path,
     write_transcript,
 )
+from cloud_computer.coding_pictures import named_in
 from cloud_computer.contracts import CommandStatusRequest, ManagedCommand
 from cloud_computer.contracts_coding import (
     CodingArtifact,

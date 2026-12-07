@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from cloud_computer.coding_files import named_in
+from cloud_computer.coding_pictures import named_in
 
 CASES: list[dict[str, Any]] = json.loads(
     (Path(__file__).parent / "picture_names.json").read_text()
