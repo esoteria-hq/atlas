@@ -1,6 +1,6 @@
 // Home's two Today lists on the user's own clock, not this computer's.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import type { Meeting } from "../../src/renderer/api/meetings";
 import { routineRun } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
@@ -79,5 +79,26 @@ describe("Home's Today in the user's time zone", () => {
     expect(within(output).getByRole("button", { name: /^Contoso is ready/ })).toHaveTextContent(
       "10:20 am",
     );
+  });
+
+  it("shows a meeting changed on the user's day when this computer is already in the next month", async () => {
+    // 8:00 pm on December 31 in Honolulu, already January 1 on this computer's UTC clock.
+    vi.setSystemTime(new Date("2027-01-01T06:00:00Z"));
+    const engine = new FakeEngine();
+    engine.pages.follows = ["calendar"];
+    engine.calendar.meetings = [meeting("acme", "Acme pilot review", "2027-01-01T08:00:00Z")];
+    await openMainWindow({
+      engine,
+      served: { meetings: "engine" },
+      sources: { timeZone: HONOLULU },
+    });
+    await screen.findByRole("button", { name: "10:00 pm Acme pilot review" });
+
+    engine.calendar.meetings = [meeting("acme", "Acme renewal review", "2027-01-01T08:00:00Z")];
+    act(() => engine.pages.changed(["calendar"]));
+
+    expect(
+      await screen.findByRole("button", { name: "10:00 pm Acme renewal review" }),
+    ).toBeInTheDocument();
   });
 });
