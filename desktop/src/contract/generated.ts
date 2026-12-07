@@ -8150,9 +8150,8 @@ export interface MemoryForgetParams {
 /**
  * A "don't relearn" marker: what one Forget keeps out until the marker is removed. `topics`:
  * the topic of each wording the forgotten line had, in a few of its words, the forgotten
- * wording's first; `topic`: that first one, as older desktops show it. An engine from before
- * 2026-11-13 sends no `topics`, so the field may be absent (its default) and a desktop reads
- * `[topic]` then; this engine always sends it. `at`: Unix seconds it was kept.
+ * wording's first; `topic`: that first one, which a 0.1.10 desktop's type still names. `at`:
+ * Unix seconds it was kept.
  */
 export interface MemoryMarker {
   id: number;
