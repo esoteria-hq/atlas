@@ -17,7 +17,11 @@ Progress and errors that do not end the run go to stderr.
               A check skipped in that run passes (a path filter
               skipped it), except a required one. A run from while the PR was a
               draft, all of its jobs skipped, waits for the run marking it ready
-              starts. A draft is never green: CI skips a draft's jobs
+              starts. A finished run that skipped every job, a required one among
+              them, is such a draft run whenever it registered: a ready PR's
+              required checks skip only for a draft, and GitHub can register a
+              draft's runs minutes after the PR turns ready. A draft is never
+              green: CI skips a draft's jobs
   ready      green, Greptile or Macroscope reviewed the current head, and no
               review thread is unresolved (default)
   any-change  stop after the first poll that prints an event, draft or not
@@ -268,23 +272,29 @@ def run_row(run: Json, bucket: str, conclusion: str = "") -> Json:
     }
 
 
-def ran_as_draft(suite: Json, ready_at: str | None) -> bool:
-    """A run from before the PR was last marked ready that skipped every job: CI skips drafts."""
+def ran_as_draft(suite: Json, ready_at: str | None, required: set[str]) -> bool:
+    """A finished run that skipped every job, from before the PR was last marked ready or with a
+    required check among its jobs: CI skips drafts, and only a draft's run skips a required check."""
     return (
-        bool(ready_at)
-        and suite["workflowRun"]["createdAt"] < ready_at
-        and suite["status"] == "COMPLETED"
+        suite["status"] == "COMPLETED"
         and all(row["conclusion"] == "skipped" for row in suite["rows"])
+        and (
+            bool(ready_at) and suite["workflowRun"]["createdAt"] < ready_at
+            or any(row["name"] in required for row in suite["rows"])
+        )
     )
 
 
 def workflow_rows(
-    suites_oldest_first: list[Json], ready_at: str | None, attempt_started: Callable[[int], str]
+    suites_oldest_first: list[Json],
+    ready_at: str | None,
+    required: set[str],
+    attempt_started: Callable[[int], str],
 ) -> list[Json]:
     """One workflow's checks. Its newest run decides, and stays pending until that run completes:
     a job that waits on another isn't created until that one finishes, so an older run cancelled
     by this one may be the only copy of it for a while."""
-    counted = [suite for suite in suites_oldest_first if not ran_as_draft(suite, ready_at)]
+    counted = [suite for suite in suites_oldest_first if not ran_as_draft(suite, ready_at, required)]
     if counted and counted[-1]["status"] == "COMPLETED":
         newest = counted[-1]
         if not newest["rows"] and newest["conclusion"] in ("FAILURE", "STARTUP_FAILURE"):
@@ -315,10 +325,12 @@ def workflow_rows(
     return [*rows, run_row(run, "pending")]
 
 
-def head_checks(pr: Json, attempt_started: Callable[[int], str]) -> dict[str, Json]:
+def head_checks(pr: Json, required: set[str], attempt_started: Callable[[int], str]) -> dict[str, Json]:
     commit = ((pr.get("commits") or {}).get("nodes") or [{}])[-1].get("commit") or {}
-    ready = ((pr.get("timelineItems") or {}).get("nodes") or [{}])[-1].get("createdAt")
-    ready_at = None if pr.get("isDraft") else ready
+    ready_at = ((pr.get("timelineItems") or {}).get("nodes") or [{}])[-1].get("createdAt")
+    if pr.get("isDraft"):
+        # A draft's skipped runs are its checks' final word.
+        ready_at, required = None, set()
     rows: list[Json] = []
     workflows: dict[int, list[Json]] = {}
     for suite in (commit.get("checkSuites") or {}).get("nodes") or []:
@@ -335,7 +347,7 @@ def head_checks(pr: Json, attempt_started: Callable[[int], str]) -> dict[str, Js
             rows += suite_rows
     for suites in workflows.values():
         suites.sort(key=lambda suite: (suite["workflowRun"]["createdAt"], suite["workflowRun"]["databaseId"]))
-        rows += workflow_rows(suites, ready_at, attempt_started)
+        rows += workflow_rows(suites, ready_at, required, attempt_started)
     for status in (commit.get("status") or {}).get("contexts") or []:
         rows.append({
             "name": status["context"],
@@ -528,7 +540,7 @@ class Watcher:
             gate = ", ".join(sorted(self.required)) or "none set, so every CI check gates"
             log(f"watching {self.repo}#{self.pr} until {self.until}; required checks: {gate}")
         try:
-            checks = head_checks(pr, self.attempt_started)
+            checks = head_checks(pr, self.required, self.attempt_started)
         except Unreadable as error:
             self.finish(1, [f"pr-wait stopped: {error}"])
         head = pr["headRefOid"]
