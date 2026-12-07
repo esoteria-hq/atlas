@@ -18,8 +18,9 @@ key, WebSearch and WebFetch go through it.
   and offers `Show Atlas's browser`; pressed, a visible Chrome window opens on the same page,
   with no Chrome warning bar ("unsupported command-line flag") above it, its tabs in a blue
   tab group named `Atlas`, and the pane says `Atlas's browser is open in its own window. Atlas waits until you hand back.`;
-  `Hand back` closes it, and so does the user closing the window: no new tab opens, that Chrome
-  exits, and within a few seconds the pane says the browser runs hidden again (a Hand back with
+  `Hand back` closes it, and so does the user closing the window: on Linux and Windows that
+  Chrome exits; on a Mac the driver opens a tab in a minimised window and the service closes
+  that Chrome; either way no new window shows, and within a few seconds the pane says the browser runs hidden again (a Hand back with
   the closed ending).
 - `chrome-entry`: a chat whose web step went through Atlas's Chrome names `Atlas's browser`
   beside its title, with no stage (never `Cloud computer · Awake`), and the side pane stays

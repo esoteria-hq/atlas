@@ -365,6 +365,9 @@ class Chrome:
         if signing is not None:
             await signing.close()
         process, self._process = self._process, None
+        if self._quit_watch is not None:
+            self._quit_watch.cancel()
+            self._quit_watch = None
         if process is None or process.returncode is not None:
             return
         with contextlib.suppress(OSError, websockets.WebSocketException, TimeoutError):

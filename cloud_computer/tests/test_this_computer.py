@@ -26,7 +26,7 @@ import cloud_computer.browser_proxy as browser_proxy
 from cloud_computer.app import create_app
 from cloud_computer.browser_proxy import BrowserProxy, Upstream
 from cloud_computer.browsers import Browsers
-from cloud_computer.chrome import find_chrome, reduced_user_agent
+from cloud_computer.chrome import ATLAS_TABS, find_chrome, reduced_user_agent
 from cloud_computer.cli import main
 from cloud_computer.contracts_base import task_digest
 from cloud_computer.keys import hash_of
@@ -467,12 +467,9 @@ def test_closing_the_shown_window_hands_the_task_back_and_closes_its_chrome(
 
         close_the_window(data_dir, "here")
 
-        deadline = time.monotonic() + 30
-        while time.monotonic() < deadline and (
-            service.get("/screen/control", params={"task_id": "here"}).json()["holder"] != "atlas"
-            or chrome_is_running(data_dir, "here")
-        ):
-            time.sleep(0.2)
+        until(
+            lambda: holder(service, "here") == "atlas" and not chrome_is_running(data_dir, "here")
+        )
         assert service.get("/screen/control", params={"task_id": "here"}).json()["holder"] == (
             "atlas"
         ), "Closing the window left the task in the user's hands."
@@ -508,22 +505,35 @@ def test_a_closed_window_whose_hand_back_fails_still_leaves_atlas_holding_the_ta
 
         quit_chrome_as_its_last_window_closes(data_dir, "here")
 
-        deadline = time.monotonic() + 30
-        while (
-            time.monotonic() < deadline
-            and service.get("/screen/control", params={"task_id": "here"}).json()["holder"]
-            != "atlas"
-        ):
-            time.sleep(0.2)
+        until(lambda: holder(service, "here") == "atlas")
         assert service.get("/screen/control", params={"task_id": "here"}).json()["holder"] == (
             "atlas"
         ), "A failed hand back left the task in the user's hands."
     assert any("The window wouldn't close." in str(each.exc_info) for each in caplog.records)
 
 
+def until(check: Callable[[], bool], seconds: float = 30) -> None:
+    """Return once `check` holds or `seconds` passed; the caller asserts what it waited for."""
+    deadline = time.monotonic() + seconds
+    while not check() and time.monotonic() < deadline:
+        time.sleep(0.2)
+
+
+def holder(service: TestClient, task_id: str) -> str:
+    """Who holds `task_id`'s mouse and keyboard, as the service says."""
+    return service.get("/screen/control", params={"task_id": task_id}).json()["holder"]
+
+
+def test_atlass_tabs_asks_chrome_for_tab_groups_alone() -> None:
+    manifest = json.loads((ATLAS_TABS / "manifest.json").read_text())
+
+    assert manifest["permissions"] == ["tabGroups"]
+    assert "host_permissions" not in manifest
+
+
 def tab_groups(data_dir: Path, task_id: str, first: str = "") -> list[dict[str, Any]]:
-    """Each tab's window, group and its title, read once every tab is grouped (or 15 s passed) and
-    only through the extension that keeps them, which runs `first` before."""
+    """Each tab's window, group and its title and colour, read once every tab is grouped (or 15 s
+    passed) and only through the extension that keeps them, which runs `first` before."""
     port, route = devtools_port(data_dir, task_id)
 
     async def read() -> list[dict[str, Any]]:
@@ -576,8 +586,8 @@ def tab_groups(data_dir: Path, task_id: str, first: str = "") -> list[dict[str, 
                 tabs = await evaluate(
                     "Promise.all([chrome.tabs.query({}), chrome.tabGroups.query({})])"
                     ".then(([tabs, groups]) => tabs.map((tab) => ({window: tab.windowId, group:"
-                    " tab.groupId, title: (groups.find((g) => g.id === tab.groupId) || {}).title"
-                    " ?? null})))"
+                    " tab.groupId, ...(({title, color}) => ({title: title ?? null, color}))"
+                    "(groups.find((g) => g.id === tab.groupId) || {})})))"
                 )
                 if tabs and all(tab["title"] for tab in tabs):
                     return tabs
@@ -598,6 +608,7 @@ def test_the_shown_chromes_tabs_sit_in_a_group_named_atlas(
 
     assert tabs, "The shown Chrome has no tab."
     assert {tab["title"] for tab in tabs} == {"Atlas"}, tabs
+    assert {tab["color"] for tab in tabs} == {"blue"}, tabs
 
 
 def test_two_tabs_opened_at_once_in_the_shown_chrome_share_one_atlas_group(
