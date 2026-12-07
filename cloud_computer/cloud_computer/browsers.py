@@ -495,9 +495,7 @@ class Browsers:
         entry = self._owned.get(task_id)
         return entry.browser if entry else None
 
-    def held_from_before(self) -> list[str | None]:
-        """Each task whose control, as kept on disk, the user holds: on the user's own computer
-        no window survives the service, so none of them can be shown when it starts."""
+    def held_by_the_user_on_disk(self) -> list[str | None]:
         roots: list[tuple[str | None, Path]] = [(None, self._data)]
         for named in (self._data / "tasks").glob("*/task-id"):
             roots.append((named.read_text(), named.parent))

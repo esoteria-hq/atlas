@@ -16,11 +16,15 @@ _TEXT: dict[ComputerState, str] = {
     "out_of_hours": "The cloud computer is out of hours this month",
     "unavailable": "The cloud computer isn't available",
 }
-# Atlas's Chrome never sleeps, wakes or runs out of hours: only these are ever told of it.
 _ATLAS_CHROME_TEXT: dict[ComputerState, str] = {
+    "starting": "Starting Atlas's browser…",
+    "sleeping": "Atlas's browser isn't running",
+    "recovering": "Getting Atlas's browser ready…",
+    "updating": "Updating Atlas's browser…",
     "ready": "Using Atlas's browser",
     "waiting_for_turn": "Waiting for Atlas's browser…",
     "rep_has_control": "You have Atlas's browser. Atlas waits until you press Hand back.",
+    "out_of_hours": "Atlas's browser isn't available",
     "unavailable": "Atlas's browser isn't available",
 }
 
@@ -37,7 +41,7 @@ def computer_update(update: ComputerUpdate) -> ComputerUpdatePayload:
     return ComputerUpdatePayload(
         browser=place,
         state=update.state,
-        text=update.reason or worded.get(update.state, _TEXT[update.state]),
+        text=update.reason or worded[update.state],
         page_title=update.page_title,
         page_url=update.page_url,
         task_id=update.task_id,

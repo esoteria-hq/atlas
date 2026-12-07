@@ -620,7 +620,7 @@ class CloudComputer:
         """Atlas, as Atlas's Chrome says it holds `task_id`'s handed-over browser again (its window
         closed, or the service lost the hold), read with no Take over or Hand back pressed
         meanwhile nor any of `session_id`'s under way: never a read from before a press."""
-        pressed = self._presses.started
+        pressed = self._presses.stamp()
         held = await screens.screen_holder(self._http, task_id)
         if held is None or held.held_by != "atlas":
             return None

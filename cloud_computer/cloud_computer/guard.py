@@ -46,9 +46,7 @@ USER_HAS_ATLAS_BROWSER = (
 )
 
 
-def user_has_control(service: Service) -> str:
-    """Why Atlas's browser step waits while the user holds the browser, in words that say what
-    the user presses to give it back."""
+def refusal_while_the_user_holds(service: Service) -> str:
     return USER_HAS_ATLAS_BROWSER if service.this_computer else REP_HAS_CONTROL
 
 
@@ -242,8 +240,12 @@ async def _controlled(
             return response
     except ControlHeld:
         if approved_send:
-            return JSONResponse(Busy(error=user_has_control(service)).model_dump(), status_code=423)
-        return JSONResponse(Refusal(error=user_has_control(service)).model_dump(), status_code=409)
+            return JSONResponse(
+                Busy(error=refusal_while_the_user_holds(service)).model_dump(), status_code=423
+            )
+        return JSONResponse(
+            Refusal(error=refusal_while_the_user_holds(service)).model_dump(), status_code=409
+        )
 
 
 async def _lands_on(service: Service, route: Route, body: Body) -> str:
@@ -261,7 +263,9 @@ async def _in_its_turn(
     if not route.takes_turn:
         return await call_next(request)
     if _user_holds(service):
-        return JSONResponse(Refusal(error=user_has_control(service)).model_dump(), status_code=409)
+        return JSONResponse(
+            Refusal(error=refusal_while_the_user_holds(service)).model_dump(), status_code=409
+        )
     try:
         asker = Asker.model_validate_json(body.raw)
     except ValidationError:
@@ -272,7 +276,9 @@ async def _in_its_turn(
     except NotYourTurn:
         return JSONResponse(Busy(error=BUSY).model_dump(), status_code=423)
     if _user_holds(service):
-        return JSONResponse(Refusal(error=user_has_control(service)).model_dump(), status_code=409)
+        return JSONResponse(
+            Refusal(error=refusal_while_the_user_holds(service)).model_dump(), status_code=409
+        )
     if route.linkedin != "none":
         target = _target_url(body.raw) if route.lands == "target" else service.browser.page_url
         if service.linkedin.covers(target):

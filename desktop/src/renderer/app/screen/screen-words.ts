@@ -142,7 +142,6 @@ export interface PlaceWords {
   show: string | null;
   takeOver: string;
   atlasHolds: string | null;
-  /** While the user watches a shown browser, and what their clicks there need. */
   watching: string | null;
   userHolds: string;
   signIn: string;

@@ -418,7 +418,7 @@ def test_a_take_over_whose_answer_was_lost_still_hands_the_browser_over_the_serv
     assert rpc.call("screen.state", {"session_id": session})["holder"] == "rep"
 
 
-def test_a_hand_over_left_held_from_before_ends_once_atlas_chrome_says_atlas_holds_it(
+def test_a_hand_over_left_held_by_the_user_on_disk_ends_once_atlas_chrome_says_atlas_holds_it(
     fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(screen_control, "CLOSED_WINDOW_LOOK_SECONDS", 0.05)

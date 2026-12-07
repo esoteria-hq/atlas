@@ -132,16 +132,13 @@ class WebSocketScreen:
 
 
 class Presses:
-    """The user's Take overs and Hand backs, counted as they start and while they run, so a look
-    at who holds a browser can tell a read taken before their latest press from one after."""
-
     def __init__(self) -> None:
-        self.started = 0
+        self._started = 0
         self._under_way: Counter[str | None] = Counter()
 
     @asynccontextmanager
     async def pressing(self, session_id: str | None) -> AsyncIterator[None]:
-        self.started += 1
+        self._started += 1
         self._under_way[session_id] += 1
         try:
             yield
@@ -150,6 +147,8 @@ class Presses:
             if not self._under_way[session_id]:
                 del self._under_way[session_id]
 
-    def none_since(self, started: int, session_id: str | None) -> bool:
-        """Whether no press started since `started` was read and none of `session_id`'s runs."""
-        return self.started == started and session_id not in self._under_way
+    def stamp(self) -> int:
+        return self._started
+
+    def none_since(self, stamp: int, session_id: str | None) -> bool:
+        return self._started == stamp and session_id not in self._under_way

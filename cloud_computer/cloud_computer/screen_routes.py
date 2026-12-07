@@ -164,9 +164,6 @@ def _add_control_routes(app: FastAPI, service: ScreenService) -> None:
             return ControlState(holder=control.holder, epoch=control.epoch)
 
     async def hand_back_on_close(task_id: str | None, closed: Browser) -> None:
-        """The user closed `closed`'s window: a window they watched only hides, and one they held
-        gives the task back to Atlas, unless a Take over since shows it in another or a Hand back
-        already gave it back."""
         async with one_move_at_a_time[task_id]:
             control = service.browsers.control(task_id)
             if not service.browsers.showing(task_id, closed):
@@ -222,15 +219,12 @@ async def _kept_from_the_user(
 def _window_closed_by_the_user(service: ScreenService, task_id: str | None) -> bool:
     """On the user's own computer, a window the user closed left no page to check or read, and no
     Chrome to start again for it: its sign-ins were written back as they changed
-    (`Browsers.keep_saving_sign_ins`), and its profile on disk still holds what they did in their
-    password manager."""
+    (`Browsers.keep_saving_sign_ins`)."""
     return service.this_computer is not None and service.browsers.window_closed(task_id)
 
 
 def hand_back_what_no_window_shows(service: ScreenService) -> None:
-    """As the service starts on the user's own computer: a task the user still held when it last
-    stopped has no window left to hold it in, so Atlas holds it again and its sites are free."""
-    for task_id in service.browsers.held_from_before():
+    for task_id in service.browsers.held_by_the_user_on_disk():
         control = service.browsers.control(task_id)
         control.hand_back_if_unchanged(control.epoch)
         service.site_holds.hand_back(task_id)

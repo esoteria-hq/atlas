@@ -1,5 +1,4 @@
-// A self-hosted Atlas browsing in its own hidden Chrome: no stream; Show Atlas's browser opens its
-// window for the user to watch while Atlas keeps it, and only Take over gives it to the user.
+// A self-hosted Atlas browsing in its own hidden Chrome.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { BrowserPlace } from "../../src/contract/generated";

@@ -149,8 +149,6 @@ SKIPPED_AFTER_TAKING_IT = (
 
 
 async def show(connection: RpcConnection, params: ScreenShowParams) -> ScreenControlResult:
-    """Atlas's Chrome shows the chat's browser in its own window for the user to watch; who holds
-    it, and the chat's hand-over, stay as they were."""
     if where_atlas_browses() != "atlas_chrome":
         raise RpcError(RpcErrorCode.UNAVAILABLE, _ON_THE_SCREEN)
     task = selected_task(connection, params.session_id, params.task_id)

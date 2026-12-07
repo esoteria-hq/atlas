@@ -56,7 +56,7 @@ from cloud_computer.feed_network import FeedNetwork
 from cloud_computer.feed_routes import add_feed_routes
 from cloud_computer.file_holds import FileHolds
 from cloud_computer.files import FileRefusal, NameTaken
-from cloud_computer.guard import BUSY, add_guard, refusal_of, user_has_control
+from cloud_computer.guard import BUSY, add_guard, refusal_of, refusal_while_the_user_holds
 from cloud_computer.idle_closing import ON_THIS_COMPUTER, IdleClosing
 from cloud_computer.idle_sleep_routes import add_idle_sleep_routes
 from cloud_computer.linkedin import LinkedInPace
@@ -340,7 +340,9 @@ def _error_handlers(app: FastAPI, service: _Service) -> None:
 
     @app.exception_handler(ControlHeld)
     async def control_held(_: Request, _error: ControlHeld) -> Response:
-        return JSONResponse(Refusal(error=user_has_control(service)).model_dump(), status_code=409)
+        return JSONResponse(
+            Refusal(error=refusal_while_the_user_holds(service)).model_dump(), status_code=409
+        )
 
     @app.exception_handler(FileRefusal)
     async def file_refused(_: Request, error: FileRefusal) -> Response:
@@ -362,7 +364,9 @@ def _parked_routes(app: FastAPI, service: _Service) -> None:
         """The user approved: send the parked page, taking a turn on the browser as a chat run
         would, and waiting while the user has control."""
         if service.control.holder == "rep":
-            return JSONResponse(Busy(error=user_has_control(service)).model_dump(), status_code=423)
+            return JSONResponse(
+                Busy(error=refusal_while_the_user_holds(service)).model_dump(), status_code=423
+            )
         asker = f"approval:{request.parked_id}"
         try:
             await service.turns.take(asker, "chat", run=False)

@@ -10,8 +10,7 @@
 // card's own work, or the task that checks in); Not now sets it aside, and Dismiss stops the work
 // (a card with no run of its own stops being raised) and takes the card off for good (What Atlas
 // did brings it back), so the card has no Stop of its own. A check-in or a sign-in reads the same
-// way, with Continue or Take over. With a self-hosted Atlas browsing in its own Chrome on the
-// user's computer, Take over opens that browser in its own window for the user (`placeWords`).
+// way, with Continue or Take over.
 import { answerOf } from "../../api";
 import { useStore } from "@nanostores/react";
 import { useQueryClient } from "@tanstack/react-query";

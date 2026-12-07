@@ -232,8 +232,7 @@ class Chrome:
         """`signer` signs its page loads and API calls (Web Bot Auth); with none, nothing is.
         `languages` are those its pages read and its requests name, and `user_agent` what it
         calls itself, Chrome's own unless given. `shown`: a window on the user's own computer,
-        its tabs grouped as Atlas's, its pages drawn on while it is minimised or covered, since
-        Atlas may work in it while the user watches."""
+        its tabs grouped as Atlas's, its pages drawn on while it is minimised or covered."""
         self._shown = shown
         self._environment = environment or {}
         self._group = task_digest(task_id) if task_id else None

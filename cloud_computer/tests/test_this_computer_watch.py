@@ -1,6 +1,4 @@
-"""Atlas's Chrome on the user's own computer, shown for the user to watch: Show opens the task's
-Chrome in a window while Atlas keeps working in it, closing that window only hides it, and the
-browser is the user's only by their Take over."""
+"""Atlas's Chrome on the user's own computer, shown for the user to watch."""
 
 from collections.abc import Callable
 from pathlib import Path
