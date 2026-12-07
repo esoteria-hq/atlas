@@ -98,7 +98,7 @@ describe("a change in words", () => {
     expect(engine.cards.get(EMAIL.id)?.status).toBe("pending");
   });
 
-  it("a spoken yes while Atlas changes it waits for the change, deciding nothing meanwhile", async () => {
+  it("a spoken yes while Atlas changes it decides nothing, then or once the change lands; a yes after it goes", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { engine, say, compose, card } = await openWith([EMAIL]);
     engine.revisions.rewrite = shorterEmail;
@@ -111,7 +111,20 @@ describe("a change in words", () => {
     expect(await within(card).findByText("Wait for the change first.")).toBeInTheDocument();
     await wait(UNDO_MS);
     expect(engine.decisions).toEqual([]);
+
     release();
+
+    expect(await within(card).findByText(SHORTER)).toBeInTheDocument();
+    expect(await within(card).findByText("Changed. It waits for your yes.")).toBeInTheDocument();
+    await wait(UNDO_MS);
+    expect(engine.decisions).toEqual([]);
+    expect(within(card).queryByText(/Nothing was sent/)).toBeNull();
+    expect(within(card).queryByText("Wait for the change first.")).toBeNull();
+
+    await act(async () => void (await compose.say("send it", {})));
+
+    await waitFor(() => expect(engine.decisions).toHaveLength(1));
+    expect(engine.decisions[0]).toMatchObject({ decision: "approve", expected_revision: 2 });
   });
 
   it("Undo puts back the version before", async () => {

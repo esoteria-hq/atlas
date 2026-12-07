@@ -15,6 +15,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 import card_tour  # beside this file, on the path as the script's own folder
+import held_rewrite  # beside this file, on the script's path
 import pay_tags  # beside this file, on the script's path
 import productivity_briefs  # beside this file, on the script's path
 import productivity_checks  # beside this file, on the script's path
@@ -62,6 +63,7 @@ class Scripted(Protocol):
     forget_hold: Hold | None
     brief_hold: Hold | None
     check_hold: Hold | None
+    rewrite_hold: Hold | None
     forget_refused: bool
 
 
@@ -120,15 +122,7 @@ def _routine_read(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]
 def _edit_waiting_email(_fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
     """A second client changes persisted content without delivering an event to this UI."""
     with closing(connect()) as database:
-        waiting = [
-            card
-            for card in approvals.waiting_cards(database)
-            if card.kind == "email.send"
-            and (not given.get("card_id") or card.id == given["card_id"])
-        ]
-        if len(waiting) != 1:
-            raise ValueError("Choose exactly one waiting email for the stale-screen fault.")
-        before = waiting[0]
+        before = held_rewrite.the_waiting_email(database, given)
         changed = approvals.revise(
             database,
             before.id,
@@ -580,6 +574,10 @@ SCENARIOS: dict[str, Scenario] = {
     # `{"asked": …}`.
     "chat-routine": _chat_routine,
     "edit-waiting-email": _edit_waiting_email,
+    # The next card words read as "make it shorter", and that email's rewrite waits:
+    # `{"card_id": …}`, then `release-rewrite`.
+    "rewrite-held": held_rewrite.hold,
+    "release-rewrite": _alone(held_rewrite.release),
     # What a send's card shows while it goes, when Gmail fails it, and a second card for one
     # email.
     "newer-email": _alone(_newer_email),
