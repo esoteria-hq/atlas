@@ -22,9 +22,12 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 
 import cloud_computer.screen_routes as screen_routes
+from cloud_computer.browser import Browser
+from cloud_computer.browser_errors import RepTookOver
 from cloud_computer.browsers import Browsers
 from cloud_computer.chrome import ATLAS_TABS, find_chrome
 from cloud_computer.contracts_base import task_digest
+from cloud_computer.screen_routes import UNCHECKED_ON_HAND_BACK
 from cloud_computer.this_computer import (
     NO_SCREEN,
 )
@@ -240,6 +243,31 @@ def test_a_take_over_pressed_while_a_closed_window_is_handed_back_leaves_the_use
             "The closed window's hand back undid the Take over."
         )
         assert chrome_is_running(data_dir, "here"), "The new Take over shows no window."
+
+
+def test_a_hand_back_whose_page_check_fails_says_so_in_the_users_words(
+    data_dir: Path,
+    pages: str,
+    recording_chrome: Path,
+    a_screen: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def unverified(_browser: Browser) -> None:
+        raise RepTookOver(
+            "Atlas could not verify every frame on this page. No page content was captured. "
+            "Use another public source, or Take over if human interaction is needed."
+        )
+
+    monkeypatch.setattr(Browser, "check_capture", unverified)
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        assert navigate(service, f"{pages}/pricing.html").status_code == 200
+        assert service.post("/screen/take-over", json={"task_id": "here"}).status_code == 200
+
+        handing_back = service.post("/screen/hand-back", json={"task_id": "here"})
+
+        assert handing_back.status_code == 409, handing_back.text
+        assert handing_back.json() == {"error": UNCHECKED_ON_HAND_BACK}
+        assert holder(service, "here") == "rep"
 
 
 def held_close_hand_back(

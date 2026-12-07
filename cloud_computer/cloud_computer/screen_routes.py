@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from cloud_computer import keys
 from cloud_computer.activity import Activity
 from cloud_computer.browser import Browser, BrowserRefusal
+from cloud_computer.browser_errors import FilledFields, RepTookOver
 from cloud_computer.browsers import Browsers, OwnedBrowser
 from cloud_computer.computer import Computer
 from cloud_computer.contracts import (
@@ -203,8 +204,19 @@ def _window_closed_by_the_user(service: ScreenService, task_id: str | None) -> b
     return service.this_computer is not None and service.browsers.window_closed(task_id)
 
 
+UNCHECKED_ON_HAND_BACK = (
+    "Atlas couldn't check the page before taking the browser back. You still have control; "
+    "let the page finish loading, then hand it back again."
+)
+
+
 async def _holds_no_private_field(service: ScreenService, owner: OwnedBrowser) -> None:
     """A declined Hand back (the user's Skip) leaves this check to every later read."""
-    await owner.browser.check_capture()
+    try:
+        await owner.browser.check_capture()
+    except FilledFields:
+        raise
+    except RepTookOver as refused:
+        raise RepTookOver(UNCHECKED_ON_HAND_BACK) from refused
     if owner.display is not None:
         await service.computer.verify_surface(owner.display)
