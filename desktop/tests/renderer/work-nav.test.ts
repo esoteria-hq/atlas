@@ -1,5 +1,5 @@
-// The places and the Go keys (S3): the Work page, then the drawn areas under it (all five, R208,
-// the business areas first and Make last), an area not drawn is in no list a user can reach, and
+// The places and the Go keys: the Work page, then the drawn areas under it (all five, the
+// business areas first and Make last), an area not drawn is in no list a user can reach, and
 // each key is fixed by the table's order so it never moves.
 import { describe, expect, it } from "vitest";
 import {
@@ -92,7 +92,7 @@ describe("the Go keys", () => {
     ]);
   });
 
-  it("less its areas, equal the menu's list from launch (R199), so the two cannot drift", () => {
+  it("less its areas, equal the menu's list from launch, so the two cannot drift", () => {
     expect(GO_MENU.filter((g) => !isAreaId(g.page))).toEqual(FIXED_GO);
   });
 });

@@ -95,12 +95,12 @@ describe("Atlas's ask for a step in its browser", () => {
     const engine = new FakeEngine();
     const { user, run } = await browsing(engine, "atlas_chrome");
     await engineDoes(() =>
-      run.toolStart("ask", "browser_ask_user", {
+      run.toolStart("ask", "RequestTakeOver", {
         reason: "Sign in to LinkedIn",
         purpose: "sign-in",
       }),
     );
-    await engineDoes(() => run.toolComplete("ask", "browser_ask_user", true, "Asked you"));
+    await engineDoes(() => run.toolComplete("ask", "RequestTakeOver", true, "Asked you"));
     await engineDoes(() => run.complete());
     const card = within(sessionLog()).getByRole("region", { name: "Atlas needs you to sign in" });
     return { engine, user, run, card };

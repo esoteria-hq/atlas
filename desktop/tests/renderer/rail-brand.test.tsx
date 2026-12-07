@@ -43,7 +43,7 @@ it("open in full screen on a Mac (no lights): 40 px", async () => {
   expect(lockup().style.height).toBe("40px");
 });
 
-it("folded: the mark alone at 20 px, in the open head's box (10.21 G1)", async () => {
+it("folded: the mark alone at 20 px, in the open head's box", async () => {
   localStorage.setItem("atlas.rail.folded", "1");
   await openMainWindow({ platform: "darwin" });
   const home = within(rail()).getByRole("button", { name: "Atlas home" });
@@ -73,7 +73,7 @@ describe("the open rail's rows under 760 px of window height", () => {
     for (const group of all) expect(group).toHaveClass("gap-0.5", SHORT_OPEN_ROWS);
   });
 
-  it("folded, the rows take the open rail's sizes, and R211's short rows only under their ceiling (10.21 G3, G4)", async () => {
+  it("folded, the rows take the open rail's sizes, and the short rows only under their ceiling", async () => {
     localStorage.setItem("atlas.rail.folded", "1");
     await openMainWindow({ platform: "darwin" });
     for (const group of groups()) expect(group).toHaveClass("gap-0.5", SHORT_OPEN_ROWS);
@@ -118,7 +118,7 @@ describe("the open rail's middle", () => {
     );
   });
 
-  it("folded, the middle is R214's own, unchanged", async () => {
+  it("folded, the middle is its own, unchanged", async () => {
     localStorage.setItem("atlas.rail.folded", "1");
     await openMainWindow({ platform: "darwin" });
     expect(rail().querySelector("[data-rail-open-middle]")).toBeNull();

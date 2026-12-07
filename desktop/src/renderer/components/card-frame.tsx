@@ -9,7 +9,7 @@
 // wears the dot light
 // (docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md). The about line says where an
 // Atlas card came from in a few words ("Weekly prospects routine", or the app item's app and short
-// reference with Open to it: "Linear · ESO-92 · Open"); inside a chat the user's message is the
+// reference with Open to it: "Linear · ENG-92 · Open"); inside a chat the user's message is the
 // context, so it isn't drawn. Settled in a chat, a card shrinks to its settled line
 // whose toggle opens the whole card again, read-only.
 import { useKeysWait, useShownReach } from "../store/reach";
@@ -216,7 +216,7 @@ export function CardFrame({
         glows && book && `dotlight-${book}`,
       )}
       {...(shines && !glows && WORK_LIT)}
-      // R194: hover never moves the light (the black key, the say line and a spoken yes go with
+      // Hover never moves the light (the black key, the say line and a spoken yes go with
       // it). Focus moves it (a click, Tab or an arrow), and so does a press on the card's body; a
       // press on one of its keys acts as a click always has.
       onPointerDown={aimable && id ? (event) => onBody(event) && aim(id) : undefined}
@@ -234,7 +234,7 @@ export function CardFrame({
           FRAME,
           compact ? "rounded-[10px] p-3" : "px-4 pt-3.5 pb-3",
           id && !stop && "outline-none",
-          // Lit, its light is its focus mark (R83): no outline round it while it holds focus, but
+          // Lit, its light is its focus mark: no outline round it while it holds focus, but
           // under forced colours or more contrast, where the light may not show, the outline is
           // drawn. Its keys, fields and rows keep their own.
           glows &&

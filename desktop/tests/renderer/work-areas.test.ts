@@ -14,7 +14,7 @@ const skill = (name: string, extra: { enabled?: boolean; problem?: string | null
 const ALL_SKILLS = AREAS.flatMap((area) => area.starters.map((s) => skill(s.skill)));
 
 describe("the areas table", () => {
-  it("holds five areas, all drawn, in table order (R208)", () => {
+  it("holds five areas, all drawn, in table order", () => {
     expect(AREAS.map((area) => area.id)).toEqual([
       "make",
       "sales",
@@ -63,7 +63,7 @@ describe("the areas table", () => {
     }
   });
 
-  it("marks exactly the seven that act in another app, and fails a row without the flag (S-6)", () => {
+  it("marks exactly the seven that act in another app, and fails a row without the flag", () => {
     const all = AREAS.flatMap((area) => area.starters);
     for (const starter of all) expect(typeof Reflect.get(starter, "acts")).toBe("boolean");
     expect(all.filter((s) => s.acts).map((s) => s.title)).toEqual([
@@ -204,7 +204,7 @@ describe("area names come from the table alone", () => {
   });
 });
 
-describe("a start's list key is its title (steward S-68, A-KEYS-7 ruling 1)", () => {
+describe("a start's list key is its title", () => {
   it.each(AREAS.filter((area) => area.starters.length > 0).map((area) => [area.id, area] as const))(
     "%s: no two starts in the table share a title",
     (_, area) => {

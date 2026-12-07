@@ -5,7 +5,7 @@
 // 24 listed starters, the `Find` field over the tabs, the first 12 and `All N` at the label's right
 // end. The page orders the starters (starter-order.ts). Until `skill.list` answers, one row of
 // breathing cells. A whole starter that only reads starts on the press; an unfinished one, or one
-// that acts in another app, goes into the box (S-6).
+// that acts in another app, goes into the box.
 import { type ReactNode, useState } from "react";
 import type { ArtifactView, SessionListEntry } from "../../../contract/generated";
 import type { Connector } from "../../api/connectors";
@@ -59,7 +59,7 @@ export function StartGallery({
   connectors: readonly Connector[];
   invitedOnBoard?: ReadonlySet<string>;
   documents: readonly DocSummary[];
-  /** The user's chats, and every published file: what a start last made (V-R5). */
+  /** The user's chats, and every published file: what a start last made. */
   chats?: readonly Pick<SessionListEntry, "id" | "starter">[];
   files?: readonly ArtifactView[];
   subjectOf?: (starterId: string) => Subject | null;
@@ -90,8 +90,8 @@ export function StartGallery({
   const found = many ? filterStarters(ofKind, find) : ofKind;
   const cut = many && !all ? found.slice(0, CUT_STARTS) : found;
   const connects = connectTilesFor(area, starters, connectors, invitedOnBoard);
-  // The one app a start works through (its 40 px mark leads the tile, V-R5), or the app it waits
-  // on. The app a start works through or waits on (V-R5): its named app; else, for one that needs a
+  // The one app a start works through (its 40 px mark leads the tile), or the app it waits
+  // on. The app a start works through or waits on: its named app; else, for one that needs a
   // kind of app, the connected one of that kind, or the one it waits on.
   const appOf = (one: ListedStarter): Connector | null => {
     if (one.app) return connectors.find((c) => (c.connector ?? c.id) === one.app) ?? null;
@@ -133,7 +133,7 @@ export function StartGallery({
           snug
         />
       )}
-      {/* All N by the pointer leaves focus here, never on a key (S-72 ruling 1). */}
+      {/* All N by the pointer leaves focus here, never on a key. */}
       <ul className={wide ? WIDE_LIST : LIST} aria-label={GALLERY_NAME} tabIndex={-1}>
         {cut.map((one) => (
           <StarterTile

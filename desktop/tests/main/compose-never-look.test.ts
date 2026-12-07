@@ -15,7 +15,7 @@ import { FakeHelperChild } from "./fake-helper";
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
-describe("the never-look lists (P24, P-R203)", () => {
+describe("the never-look lists", () => {
   it("normalizes a terminal DNS dot without widening host boundaries", () => {
     for (const host of [
       "accounts.google.com.",
@@ -74,7 +74,7 @@ describe("the never-look lists (P24, P-R203)", () => {
   });
 });
 
-describe("the helper's capture for a press (P24, P-R203)", () => {
+describe("the helper's capture for a press", () => {
   function helper() {
     const child = new FakeHelperChild();
     const client = new HelperClient({ spawn: () => child, onKeyEvent: () => undefined });
@@ -113,7 +113,7 @@ describe("the helper's capture for a press (P24, P-R203)", () => {
   });
 });
 
-describe("a press over a never-look window (P-R203)", () => {
+describe("a press over a never-look window", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -169,7 +169,7 @@ describe("a press over a never-look window (P-R203)", () => {
   });
 });
 
-describe("a never-look page is named by its host, kept on this computer (REVIEW-1-3 F1)", () => {
+describe("a never-look page is named by its host, kept on this computer", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

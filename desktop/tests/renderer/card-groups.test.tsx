@@ -162,7 +162,7 @@ describe("a card group", () => {
     expect(await screen.findByRole("region", { name: "3 emails to send" })).toBeInTheDocument();
   });
 
-  it("open, it wears the light and prints no words, so the page's one phrase shows (R62, R83)", async () => {
+  it("open, it wears the light and prints no words, so the page's one phrase shows", async () => {
     const { say, engine } = await openNeeds([...FOLLOW_UPS, TO_MANY]);
     const group = await screen.findByRole("region", { name: "3 emails to send" });
     const hint = () => screen.getByRole("button", { name: "“Show me the next one”" });
@@ -182,7 +182,7 @@ describe("a card group", () => {
   });
 });
 
-describe("a card group with a letter open (R148)", () => {
+describe("a card group with a letter open", () => {
   const mainKeys = () => [...document.querySelectorAll("main [data-main-key]")];
 
   it("has one black key, the open letter's Send, and Send all is quiet in its place", async () => {
@@ -262,7 +262,7 @@ describe("a card group in a chat", () => {
   });
 });
 
-describe("a card group with a letter open, and Escape (R170)", () => {
+describe("a card group with a letter open, and Escape", () => {
   const mainKeys = () => [...document.querySelectorAll("main [data-main-key]")];
   const LETTER = "Email to sam@globex.com: Following up";
 
@@ -340,7 +340,7 @@ function blackKeysWithoutLight(): string[] {
     .map((key) => key.textContent ?? "");
 }
 
-describe("a card group waiting in a chat (R171)", () => {
+describe("a card group waiting in a chat", () => {
   async function chatWith(groups: ApprovalCard[][]) {
     const engine = new FakeEngine();
     const page = await openMainWindow({ engine });
@@ -413,7 +413,7 @@ it("on Needs you no card's black key is drawn without the light (Rule A.6)", asy
   expect(blackKeysWithoutLight()).toEqual([]);
 });
 
-describe("a card group's open letter (R175)", () => {
+describe("a card group's open letter", () => {
   const PRICED: ApprovalCard = {
     ...followUp("card-sam", "sam@globex.com", 2),
     heading: "Email Sam Lee",
@@ -456,7 +456,7 @@ describe("a card group's open letter (R175)", () => {
   });
 });
 
-describe("a chat's single card and card group waiting together (R189)", () => {
+describe("a chat's single card and card group waiting together", () => {
   async function openCase(order: "single-then-group" | "group-then-single") {
     const engine = new FakeEngine();
     const page = await openMainWindow({ engine });
@@ -568,7 +568,7 @@ describe("a chat's single card and card group waiting together (R189)", () => {
   });
 });
 
-describe("hover and the chat's light (R194)", () => {
+describe("hover and the chat's light", () => {
   it("a pointer brushing the older card moves nothing; a press on its body lights it", async () => {
     const engine = new FakeEngine();
     const page = await openMainWindow({ engine });
