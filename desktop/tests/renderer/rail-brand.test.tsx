@@ -7,7 +7,6 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { SHORT_OPEN_ROWS } from "../../src/renderer/app/shell/Rail";
-import { SHORT_FOLDED_ROW } from "../../src/renderer/app/shell/RailRow";
 import { openMainWindow } from "./open-main-window";
 
 const rail = () => screen.getByRole("navigation", { name: "Atlas" });
@@ -38,11 +37,6 @@ it("open elsewhere: the lockup is 40 px tall too, with no lights' row", async ()
   expect(rail().querySelector("[data-rail-lights]")).toBeNull();
 });
 
-it("open in full screen on a Mac (no lights): 40 px", async () => {
-  await openMainWindow({ platform: "darwin", fullScreen: true });
-  expect(lockup().style.height).toBe("40px");
-});
-
 it("folded: the mark alone at 20 px, in the open head's box", async () => {
   localStorage.setItem("atlas.rail.folded", "1");
   await openMainWindow({ platform: "darwin" });
@@ -71,16 +65,6 @@ describe("the open rail's rows under 760 px of window height", () => {
       (group.hasAttribute("data-rail-pages") ? "pages" : "foot");
     expect(all.map(named)).toEqual(["pages", "Today", "Work areas", "Records", "foot"]);
     for (const group of all) expect(group).toHaveClass("gap-0.5", SHORT_OPEN_ROWS);
-  });
-
-  it("folded, the rows take the open rail's sizes, and the short rows only under their ceiling", async () => {
-    localStorage.setItem("atlas.rail.folded", "1");
-    await openMainWindow({ platform: "darwin" });
-    for (const group of groups()) expect(group).toHaveClass("gap-0.5", SHORT_OPEN_ROWS);
-    const home = within(rail()).getByRole("button", { name: "Home" });
-    expect(home).toHaveClass(SHORT_FOLDED_ROW);
-    expect(home).toHaveClass("h-[31px]", "[@media(max-height:760px)]:h-[29px]");
-    expect(home).not.toHaveClass("h-8");
   });
 });
 

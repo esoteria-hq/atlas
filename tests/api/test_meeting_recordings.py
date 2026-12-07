@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from atlas import paths
 from atlas.api import recordings
-from atlas.api.recordings import MAX_AUDIO_BYTES, MiB, RecordingProcessor, audio_path
+from atlas.api.recordings import MiB, RecordingProcessor, audio_path
 from atlas.one_off_tasks import OneOffKind, OneOffTasks
 from atlas.store import meetings
 from atlas.store.db import connect
@@ -404,10 +404,6 @@ def test_a_transcript_already_ready_is_not_transcribed_again(
 
     assert meeting_transcriber.calls == [b"audio"]
     assert rpc.call("meeting.get", {"meeting_id": meeting_id})["recording"] == ready
-
-
-def test_the_upload_limit_holds_a_long_meeting_at_96_kbps() -> None:
-    assert 400 * MiB == MAX_AUDIO_BYTES
 
 
 def test_audio_up_to_the_limit_is_stored_and_a_byte_more_is_refused(

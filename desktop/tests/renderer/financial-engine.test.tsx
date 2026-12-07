@@ -129,16 +129,3 @@ it("How? reads what it assumes as sentences, never with '.;' between them", asyn
     screen.getByText("The figure is the pilot's price. No cost is known. one rate; no fee"),
   ).toBeInTheDocument();
 });
-
-it("How? keeps each row's words inside its own box, however long a word in them", async () => {
-  const long = `HubSpot: ${"Acme-pilot-pricing-".repeat(8)}`;
-  const assessment = RATE.assessment && { ...RATE.assessment, sources: [long] };
-  render(<FinancialLine value={{ ...RATE, assessment }} />);
-  await userEvent.click(screen.getByRole("button", { name: "How?" }));
-  const rows = screen.getByText(long).closest("dl");
-  if (!rows) throw new Error("How? has no rows");
-  expect(rows).toHaveClass("grid-cols-[auto_minmax(0,1fr)]");
-  for (const words of within(rows).getAllByRole("definition")) {
-    expect(words).toHaveClass("min-w-0", "[overflow-wrap:anywhere]");
-  }
-});

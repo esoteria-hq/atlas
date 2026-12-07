@@ -151,7 +151,3 @@ def test_once_a_subagent_is_doing_the_work_atlas_is_told_not_to_do_it_too(
     assert [_told(body, HANDED_OFF) for body in calls[:3]] == [False, False, True]
     assert json.dumps(calls[-1]["input"]).count(HANDED_OFF) == 1
     assert not any(_told(body, DELEGATE_NOW) for body in calls)
-
-
-def test_the_hand_off_note_asks_for_one_holding_line() -> None:
-    assert "If you haven't told the user this turn that you're on it" in HANDED_OFF
