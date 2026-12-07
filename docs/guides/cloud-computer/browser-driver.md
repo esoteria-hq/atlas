@@ -60,7 +60,9 @@ connections from the browser/service UID.
   old driver and creates a fresh Chrome on the same task display/profile. The control epoch and
   input references are invalidated; the last safe address is restored without replaying input.
   Peer browsers and native windows remain. Native-only work, passive viewing and private Take over do not trigger
-  replacement, and task/lease validation still precedes allocation and input.
+  replacement, and task/lease validation still precedes allocation and input. On the user's own
+  computer a Hand back never replaces a Chrome whose shown window the user closed: it checks no
+  page and leaves the start to the next browser work (`this-computer.md`).
   A task browser nothing has used for 30 seconds (no request, no turn held, not in the user's
   hands, and no capture or teaching running) has every tab frozen through Chrome's page
   lifecycle; any non-passive use thaws it first, and its window is minimized and restored,

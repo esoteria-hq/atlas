@@ -64,7 +64,8 @@ DuckDuckGo's and Brave's bot walls and their results. Where a cloud computer is 
   to a site or watch; Hand back hides it again. The saved sign-ins store carries what they signed
   in to every later browser. The Screen shows no picture of Atlas's Chrome: it says where the
   browser is and offers to show it. (Amended 2026-12-07.) Closing that window is a Hand back too,
-  with the closed ending, and the shown window's tabs sit in a tab group named Atlas, through a
+  with the closed ending, which the engine ends itself once the service holds the browser again,
+  so it needs no app on the chat, and the shown window's tabs sit in a tab group named Atlas, through a
   small extension of Atlas's own, so it never passes for the user's own Chrome. The chat names it
   `Atlas's browser`, with no stage, and its updates open no side pane: there is no picture to
   show, and the cloud computer's words (`Cloud computer · Awake`) read as a machine waking for a
