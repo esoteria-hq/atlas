@@ -132,6 +132,36 @@ def test_a_round_naming_no_work_area_is_refused(
     assert "'legal' is not a work area" in said
 
 
+def test_a_round_must_say_which_areas_check_found_its_work_or_none(
+    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
+) -> None:
+    config.save_rep_timezone("UTC")
+    heartbeat_file.add("Watch Fieldline's pricing page", "marketing")
+    item = an_open_item("fieldline-pricing", "Fieldline's pricing page changed.")
+    why = "Their Marketing area's check found Fieldline cut its Pro price."
+    fake_openai.reply(
+        ToolCall("StartWakeUp", {"open_item": item, "why": why, "sources": []}), when=is_round
+    )
+    fake_openai.reply(ToolCall("WriteRoundNote", {"note": "Started Fieldline's."}), when=is_round)
+
+    clock.now = at(9)
+
+    [said, *_] = until(
+        lambda: [
+            _said(body, "") for body in fake_openai.requests if is_round(body) and _said(body, "")
+        ]
+    )
+    assert "Name the area" in said and "none" in said
+    assert not any(is_wake_up(body) for body in fake_openai.requests)
+    [schema] = [
+        tool["parameters"]
+        for tool in next(body for body in fake_openai.requests if is_round(body))["tools"]
+        if tool.get("name") == "StartWakeUp"
+    ]
+    assert "area" in schema["required"]
+    assert schema["properties"]["area"]["enum"][-1] == "none"
+
+
 def _said(body: dict[str, Any], word: str = "Tune") -> str:
     return next(
         (
