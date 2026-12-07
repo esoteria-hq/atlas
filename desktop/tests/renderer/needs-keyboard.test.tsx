@@ -185,6 +185,37 @@ describe("Needs you by keyboard", () => {
     expect(screen.getByRole("button", { name: rowOf(EMAIL.summary) })).toHaveFocus();
   });
 
+  it("Escape on a row beside the open card closes it to its own row", async () => {
+    const { user } = await openNeedsYou();
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    const beside = screen.getByRole("button", { name: rowOf(EMAIL.summary) });
+    expect(beside).toHaveFocus();
+    vi.useFakeTimers();
+
+    fireEvent.keyDown(beside, { key: "Escape" });
+    await wait(CLOSE_MS);
+    expect(screen.queryByRole("region", { name: INVITE.summary })).toBeNull();
+    await wait(FOCUS_WAIT_MS);
+    expect(screen.getByRole("button", { name: rowOf(INVITE.summary) })).toHaveFocus();
+  });
+
+  it("moving up to the card that opens next while a card closes puts focus on that card", async () => {
+    const { user } = await openNeedsYou();
+    await user.click(screen.getByRole("button", { name: rowOf(EMAIL.summary) }));
+    const email = await screen.findByRole("region", { name: EMAIL.summary });
+    await waitFor(() => expect(email).toHaveFocus());
+    vi.useFakeTimers();
+
+    fireEvent.keyDown(email, { key: "Escape" });
+    fireEvent.keyDown(email, { key: "ArrowUp" });
+    expect(screen.getByRole("button", { name: rowOf(INVITE.summary) })).toHaveFocus();
+
+    await wait(CLOSE_MS);
+    expect(screen.queryByRole("region", { name: EMAIL.summary })).toBeNull();
+    await wait(FOCUS_WAIT_MS);
+    expect(screen.getByRole("region", { name: INVITE.summary })).toHaveFocus();
+  });
+
   it("a card closed just before the user leaves never pulls focus to its row when they come back", async () => {
     const { user } = await openNeedsYou();
     await user.click(screen.getByRole("button", { name: rowOf(EMAIL.summary) }));
