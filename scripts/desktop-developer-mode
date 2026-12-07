@@ -5,15 +5,13 @@
 #   scripts/desktop-developer-mode on | off | status
 set -euo pipefail
 
-if [ -n "${ATLAS_HOME:-}" ]; then
-  folder="$ATLAS_HOME/desktop-data"
-else
-  case "$(uname -s)" in
-    Darwin) folder="$HOME/Library/Application Support/atlas-desktop" ;;
-    MINGW* | MSYS* | CYGWIN*) folder="${APPDATA:?APPDATA is not set}/atlas-desktop" ;;
-    *) folder="${XDG_CONFIG_HOME:-$HOME/.config}/atlas-desktop" ;;
-  esac
-fi
+# Never the profile ATLAS_HOME names: an installed Atlas started with one ignores the file there,
+# and an unpackaged Atlas is in developer mode anyway.
+case "$(uname -s)" in
+  Darwin) folder="$HOME/Library/Application Support/atlas-desktop" ;;
+  MINGW* | MSYS* | CYGWIN*) folder="${APPDATA:?APPDATA is not set}/atlas-desktop" ;;
+  *) folder="${XDG_CONFIG_HOME:-$HOME/.config}/atlas-desktop" ;;
+esac
 file="$folder/developer"
 
 case "${1:-}" in
