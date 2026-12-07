@@ -72,7 +72,7 @@ import { OpenCodeDown } from "./opencode";
 import { relayAddress } from "./relay";
 import { ownSession, saidSince, tellOwn } from "./own-agent-turns";
 import { jsonLines, PROGRAMS, quoted } from "./programs";
-import { commitsIn, type GitRead, progressIn } from "./progress";
+import { commitsIn, type GitRead, namedIn, progressIn } from "./progress";
 import { collected, pushWorkBranch, workRange } from "./push";
 import { clearDoneSideCopies, removeJob } from "./clear-away";
 import { endedOn } from "./ended-on";
@@ -262,8 +262,8 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
         join(folderOf(kept.job_id), REPOSITORY),
         await boxEnvOf(kept),
       );
-  const progressOf = (kept: Kept, summary: string | null) =>
-    progressIn(readerOf(kept), join(folderOf(kept.job_id), REPOSITORY), kept.start, summary, shown);
+  const progressOf = (kept: Kept, named: readonly string[] | null) =>
+    progressIn(readerOf(kept), join(folderOf(kept.job_id), REPOSITORY), kept.start, named, shown);
 
   const report = async (kept: Kept, restarted = false): Promise<CodingJobOnTheMac> => {
     if (kept.end && !live.has(kept.job_id)) return { ...kept.end, restarted };
@@ -466,7 +466,9 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       kept.branch = await endedOn(run, kept, folderOf(kept.job_id));
       const commits = await commitsOf(kept, kept.branch);
       const ended = state.halted === null ? outcome : { ...outcome, ...HALTS[state.halted] };
-      const progress = await progressOf(kept, outcome.summary);
+      const repository = join(folderOf(kept.job_id), REPOSITORY);
+      kept.named = namedIn(repository, outcome.summary, kept.named ?? []);
+      const progress = await progressOf(kept, kept.named);
       const published =
         ended.state === "done" && state.pending.length === 0
           ? await publish(kept, kept.branch, commits, outcome.summary)

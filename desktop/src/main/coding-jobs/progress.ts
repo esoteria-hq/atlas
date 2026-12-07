@@ -27,12 +27,12 @@ export const IMAGES = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
 export const VIDEOS = new Set([".mp4", ".mov", ".webm", ".m4v", ".mkv", ".avi"]);
 
 /** How far the job got: its change counts against `start` and the screenshots and recordings it
- * saved (those `summary` names once it ended, every one so far without one). */
+ * saved (those `named` names once a turn ended, every one so far while it works). */
 export async function progressIn(
   read: GitRead,
   repository: string,
   start: string | null,
-  summary: string | null,
+  named: readonly string[] | null,
   shown: (path: string) => string,
 ): Promise<Pick<CodingJobOnTheMac, "changes" | "artifacts">> {
   if (!existsSync(join(repository, ".git"))) return { changes: null, artifacts: [] };
@@ -41,8 +41,19 @@ export async function progressIn(
   );
   return {
     changes: diffed.code === 0 ? counted(diffed.output) : null,
-    artifacts: savedArtifacts(repository, summary, shown),
+    artifacts: savedArtifacts(repository, named, shown),
   };
+}
+
+/** `named`, then each file in the repository's `atlas-artifacts/` a turn's `summary` names that
+ * `named` doesn't yet, by name. */
+export function namedIn(repository: string, summary: string, named: readonly string[]): string[] {
+  const folder = join(repository, ARTIFACTS);
+  if (!lstatOrNull(folder)?.isDirectory()) return [...named];
+  const added = readdirSync(folder)
+    .sort()
+    .filter((name) => summary.includes(name) && !named.includes(name));
+  return [...named, ...added];
 }
 
 /** The commits in `range` (the Work branch's since the job started), oldest first. */
@@ -74,19 +85,19 @@ export function counted(numstat: string): CodingChangesOnTheMac {
 }
 
 /** The screenshots and recordings in the repository's `atlas-artifacts/`, each within the
- * limit for an attachment, the first `MOST_ARTIFACTS` by name: those `summary` names, or every one
- * saved so far without one; `shown` gives a path as the user sees it (`~/…`). */
+ * limit for an attachment: the last `MOST_ARTIFACTS` of those `named` names, in its order, or the
+ * first by name of every one saved so far (`named` null); `shown` gives a path as the user sees
+ * it (`~/…`). */
 export function savedArtifacts(
   repository: string,
-  summary: string | null,
+  named: readonly string[] | null,
   shown: (path: string) => string,
 ): CodingArtifactOnTheMac[] {
   const folder = join(repository, ARTIFACTS);
   const found = lstatOrNull(folder);
   if (!found?.isDirectory()) return [];
   const saved: CodingArtifactOnTheMac[] = [];
-  for (const name of readdirSync(folder).sort()) {
-    if (summary !== null && !summary.includes(name)) continue;
+  for (const name of named ?? readdirSync(folder).sort()) {
     const suffix = extname(name).toLowerCase();
     const kind = IMAGES.has(suffix) ? "image" : VIDEOS.has(suffix) ? "video" : null;
     const file = lstatOrNull(join(folder, name));
@@ -94,7 +105,7 @@ export function savedArtifacts(
     if (file.size > MOST_BYTES[kind]) continue;
     saved.push({ path: shown(join(folder, name)), kind, bytes: file.size });
   }
-  return saved.slice(0, MOST_ARTIFACTS);
+  return named ? saved.slice(-MOST_ARTIFACTS) : saved.slice(0, MOST_ARTIFACTS);
 }
 
 function lstatOrNull(path: string) {

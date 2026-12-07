@@ -62,6 +62,9 @@ export interface Kept {
   /** The commit Atlas last pushed that branch at, which its next push leases on; a job kept before
    * this was recorded pushes it as a branch new to Atlas. */
   pushed_commit?: string | null;
+  /** The files in its repository's `atlas-artifacts/` its turns' summaries named, in the order
+   * they first did; a job kept before this was recorded has named none. */
+  named?: string[];
   end: CodingJobOnTheMac | null;
   told: boolean;
 }
