@@ -2,6 +2,7 @@
 never its content, logged, and read back by `atlas trace why --source`."""
 
 import json
+import logging
 from contextlib import closing
 from datetime import timedelta
 from pathlib import Path
@@ -10,6 +11,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from atlas.api.notice_refusals import note
 from atlas.store import notices
 from atlas.store.db import connect
 from tests.api.rpc import Rpc
@@ -91,3 +93,34 @@ def test_a_flood_of_refused_notices_keeps_at_most_a_hundred_an_hour(
     clock.now = clock.now + timedelta(hours=1)
     browser.post(f"/events/slack/{'0' * 32}", content=b"{}")
     assert len(kept()) == 101
+
+
+def test_junk_to_one_route_hides_no_refusal_on_another() -> None:
+    with closing(connect()) as database:
+        for at in range(150):
+            notices.refused(database, "slack", "f" * 32, "unknown binding", status=404, now=at)
+            notices.refused(database, "slack", "a" * 32, "bad signature", status=401, now=at)
+
+        assert notices.refused(database, "slack", "b" * 32, "bad signature", status=401, now=200)
+        assert notices.refused(database, "github", "e" * 32, "unknown route", status=404, now=200)
+        assert not notices.refused(
+            database, "slack", "c" * 32, "unknown binding", status=404, now=200
+        )
+        assert not notices.refused(
+            database, "slack", "a" * 32, "bad signature", status=401, now=200
+        )
+
+
+def test_refused_notices_past_the_cap_are_counted_in_one_line_when_the_hour_is_out(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with closing(connect()) as database, caplog.at_level(logging.WARNING):
+        for at in range(notices.MOST_AN_HOUR + 30):
+            note(database, "slack", "f" * 32, "unknown binding", status=404, now=at)
+        note(database, "slack", "f" * 32, "unknown binding", status=404, now=4000)
+
+    said = [r.getMessage() for r in caplog.records if r.name == "atlas.api.notice_refusals"]
+    assert len(said) == notices.MOST_AN_HOUR + 2, said[-3:]
+    assert said[-2] == (
+        "30 more refused slack notices on unknown routes were dropped, past the 100 an hour kept"
+    ), said[-2]
