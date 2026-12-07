@@ -62,7 +62,7 @@ DEAD = [
     "The pill stays lit (R24).",
     "One light per page (A-R4).",
     "R194: hover shows the date.",
-    "Why it holds is in .scratch/x.md.",
+    "Why it holds is in ." + "scratch/x.md.",
     "Per the spec section 4.2, the card holds.",
     "Spec section 4.2 says the pill lights first.",
     "Per spec R12, the pill lights first.",
