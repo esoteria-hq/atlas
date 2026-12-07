@@ -2,6 +2,7 @@
 (docs/adr/2026-10-14-card-headings-are-written-by-atlas-and-checked.md)."""
 
 import csv
+import functools
 import json
 import re
 from typing import Any, cast
@@ -83,6 +84,7 @@ _COUNTED = re.compile(
     r"|Way|Ln|Lane|Pkwy|Parkway|Ct|Court|Pl|Place|Plaza|Hwy|Highway)\b",
 )
 _LABEL_REACH = 30
+_WORD = re.compile(r"[A-Za-z]{2}")
 _MONEY_HEADER = re.compile(
     r"(?<![a-z0-9])(?:sales|expenses?|debits?|credits?|bookings?|contract|quotes?)(?![a-z]).*\Z",
     re.IGNORECASE,
@@ -92,6 +94,7 @@ _JSON = json.JSONDecoder()
 _JSON_LINE = re.compile(r"\s*(?=[\[{])")
 _OPENERS = re.compile(r"[\s\[{]*")
 _CLOSER = {"{": "}", "[": "]"}
+_JSON_STARTS = ("{", "[", '"')
 _MEMBER = re.compile(r'\s*"((?:[^"\\]|\\.)*)"\s*:\s*(?=["\d-])')
 _CUT_JSON = re.compile(r"\{[^\S\n]*\"|\[[^\S\n]*[\[{\"]")
 _ESCAPE = re.compile(r"\\(?:u([0-9a-fA-F]{4})|(.))", re.DOTALL)
@@ -175,12 +178,11 @@ def _amount(found: re.Match[str]) -> tuple[float, float]:
 
 
 def _figures(source: str, named: list[tuple[float, float]]) -> list[float]:
-    read = _money_columns_labelled(_json_laid_out(source))
-    text = _YEAR_SPAN.sub(" ", _ID.sub(" ", _DATE.sub(" ", _WEB.sub(" ", read)))).replace("*", " ")
-    figures: list[float] = []
+    text, cells = _read(source)
+    figures = [cell for cell in cells if any(_same(amount, cell) for amount in named)]
     for found in _FIGURE.finditer(text):
         value = _amount(found)[0]
-        if not any(_same(amount, value) for amount in named):
+        if value in cells or not any(_same(amount, value) for amount in named):
             continue
         money = found.group("sign") or found.group("word")
         if not money and _COUNTED.match(text, found.end()):
@@ -192,9 +194,20 @@ def _figures(source: str, named: list[tuple[float, float]]) -> list[float]:
     return figures
 
 
+@functools.lru_cache(maxsize=2)
+def _read(source: str) -> tuple[str, set[float]]:
+    read = _json_laid_out(source)
+    text = _YEAR_SPAN.sub(" ", _ID.sub(" ", _DATE.sub(" ", _WEB.sub(" ", read)))).replace("*", " ")
+    return text, _money_cells(read)
+
+
 def _labelled(found: re.Match[str], text: str) -> bool:
     start, end = found.start(), found.end()
     reach = max(0, start - _LABEL_REACH)
+    if not _WORD.search(text, reach, start):
+        return not _YEAR_OR_TIME.fullmatch(found.group("digits")) and bool(
+            _MONEY_AFTER.match(text, end)
+        )
     label = _LABEL.search(text, reach, start)
     if label and _NOT_MONEY.search(label.group(0)):
         label = None
@@ -211,16 +224,17 @@ def _labelled(found: re.Match[str], text: str) -> bool:
 
 def _json_laid_out(text: str) -> str:
     lines: list[str] = []
-    at, tried_to = 0, 0
-    while at <= len(text):
-        stop = _line_end(text, at)
-        line = text[at:stop]
-        start = _JSON_LINE.match(line)
-        if not start or line[start.end() + 1 :].strip():
-            lines.append(_json_line_laid_out(line))
-        elif (begin := at + start.end()) < tried_to:
-            lines.append(line)
-        else:
+    at, tried_to, decoded_to = 0, 0, 0
+    for line in text.split("\n"):
+        begin, at = at, at + len(line) + 1
+        if begin < decoded_to:
+            continue
+        opener = line.strip()
+        if opener not in _CLOSER:
+            lines.append(_json_line_laid_out(line) if opener[:1] in _JSON_STARTS else line)
+            continue
+        begin += line.index(opener)
+        if begin >= tried_to:
             try:
                 value, end = _JSON.raw_decode(text, begin)
             except RecursionError:
@@ -228,17 +242,11 @@ def _json_laid_out(text: str) -> str:
             except ValueError as error:
                 tried_to = getattr(error, "pos", begin + 1)
             else:
-                stop = _line_end(text, end)
-                lines += [*_laid_out(value), text[end:stop]]
-            if begin < tried_to:
-                lines.append(line)
-        at = stop + 1
+                decoded_to = (text.find("\n", end) + 1) or len(text) + 1
+                lines += [*_laid_out(value), text[end : decoded_to - 1]]
+                continue
+        lines.append(line)
     return "\n".join(lines)
-
-
-def _line_end(text: str, at: int) -> int:
-    stop = text.find("\n", at)
-    return len(text) if stop < 0 else stop
 
 
 def _json_line_laid_out(line: str) -> str:
@@ -316,11 +324,10 @@ def _named(key: str, value: str) -> str:
     return f"{key}: {value}" if key else value
 
 
-def _money_columns_labelled(text: str) -> str:
-    lines: list[str] = []
+def _money_cells(text: str) -> set[float]:
+    amounts: set[float] = set()
     header: list[str] = []
     for line in text.split("\n"):
-        lines.append(line)
         cells = _cells(line)
         if len(cells) < 2:
             header = header if not line.strip() else []
@@ -329,13 +336,13 @@ def _money_columns_labelled(text: str) -> str:
         else:
             money = [_names_money(name) for name in header]
             by_row = _names_money(cells[0])
-            lines += [
-                f"amount: {cell}"
+            amounts.update(
+                _amount(found)[0]
                 for column, cell in enumerate(cells)
-                if _CELL_NUMBER.fullmatch(cell)
-                and ((by_row and column) or (column < len(money) and money[column]))
-            ]
-    return "\n".join(lines)
+                if (by_row and column) or (column < len(money) and money[column])
+                if _CELL_NUMBER.fullmatch(cell) and (found := _FIGURE.search(cell))
+            )
+    return amounts
 
 
 def _cells(line: str) -> list[str]:
