@@ -10,7 +10,8 @@ import { Icon, type IconName } from "../../components/icon";
 import { ReadFailed, Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
-import { attempt } from "../../lib/attempt";
+import { type Attempt, attempt } from "../../lib/attempt";
+import { useOffline } from "../../store/reach";
 
 export type SettingsTab =
   | "account"
@@ -60,6 +61,12 @@ const SUBHEAD = "m-0 flex items-baseline gap-2 px-1 text-body font-bold text-ink
 
 export const NOTE = "m-0 px-1 text-faint text-ink-3";
 
+/** The field Settings' boxes use (Auto-review's rule box), sized to sit at a row's right end. */
+export const FIELD =
+  "w-[260px] max-w-full rounded-[10px] bg-paper-3 px-3 py-2 text-meta text-ink outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-60";
+
+/** The items listed under a row of their kind (the people Atlas texts), set in a little and parted
+ * by hairlines, inside the row's box. */
 export const SAVED =
   "m-0 flex list-none flex-col p-0 pl-4 [&>li+li]:border-t [&>li+li]:border-hair-2";
 
@@ -80,6 +87,22 @@ export function notSaved(
   { otherwise = NOT_SAVED, refusals = false }: { otherwise?: string; refusals?: boolean } = {},
 ): string {
   return failureWords(error, otherwise, { refusals });
+}
+
+/**
+ * One change at a time across a part of Settings: `locked` from a press until its change lands, and
+ * while Atlas can't be reached, so a second press can't land on top of the first and flicker it.
+ */
+export function useOneChange() {
+  const offline = useOffline();
+  const [busy, setBusy] = useState(false);
+  async function one<T>(change: Promise<T>): Promise<Attempt<T>> {
+    setBusy(true);
+    const done = await attempt(change);
+    setBusy(false);
+    return done;
+  }
+  return { one, locked: busy || offline };
 }
 
 export interface KeptSwitch {

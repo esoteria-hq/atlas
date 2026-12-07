@@ -28,6 +28,7 @@ COPIED = (
     "scripts/comment_width.py",
     "scripts/formal.py",
     "scripts/glossary_words.py",
+    "scripts/hand_rolled_waits.py",
     "scripts/scratch_links.py",
     "scripts/shard_parts.py",
     "scripts/prompt_sources.py",

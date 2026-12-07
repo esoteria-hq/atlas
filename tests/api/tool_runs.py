@@ -121,21 +121,17 @@ def in_computer_use(body: Json) -> bool:
 
 def _run_in_computer_use(fake_openai: FakeOpenAI, rpc: Rpc, name: str, arguments: Json) -> Called:
     asked = "Perform " + name + " with these requested arguments: " + json.dumps(arguments)
-
-    def chat(body: Json) -> bool:
-        return not in_computer_use(body) and not is_side_call(body)
-
+    session_id = rpc.call("session.create")["session_id"]
     start = {
         "subagent_type": "computerUse",
         "description": "The page",
         "prompt": asked,
         "run_in_background": False,
     }
-    fake_openai.reply(ToolCall("Task", start, call_id="start"), when=chat)
+    fake_openai.reply(ToolCall("Task", start, call_id="start"), when=in_session(session_id))
     fake_openai.reply(ToolCall(name, arguments, call_id="call-1"), when=in_computer_use)
     fake_openai.reply("Status: done", when=in_computer_use)
-    fake_openai.fallback_reply("Done.", when=chat)
-    session_id = rpc.call("session.create")["session_id"]
+    fake_openai.fallback_reply("Done.", when=in_session(session_id))
     rpc.submit(session_id, asked)
     *_, child = (task for task in rpc.call("task.list")["tasks"] if task["parent_id"])
     [recorded] = [s for s in child["steps"] if s["call_id"] == "call-1"]

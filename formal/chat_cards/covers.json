@@ -1,5 +1,5 @@
 {
-  "sync": "f6ccc19f0e80b5ae443d0f119165c3a7ccb00d3f",
+  "sync": "99fe4e38225b2a8e4827e0488138bc49674f4ebc",
   "skill": "formal-chat-cards",
   "covers": {
     "atlas/api/approval_cards.py": {
@@ -54,7 +54,7 @@
       "finish": "7fc05f505ecdc182"
     },
     "atlas/approvals/checked_sends.py": {
-      "before_trying": "a302c9c324f6630f",
+      "before_trying": "1f367de1d1e13b25",
       "settle_by_looking": "a15260207178adc5",
       "lookable": "88b04b090b2949ce"
     },

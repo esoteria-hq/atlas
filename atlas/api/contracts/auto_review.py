@@ -29,10 +29,11 @@ class AutoReviewRule(BaseModel):
     text: str
     kind: AutoReviewRuleKind
     source: AutoReviewRuleSource
-    # Unix seconds.
-    created_at: float
-    # Always set by the engine; optional only for older desktops' fakes.
-    text_source: AutoReviewRuleTextSource | None = None
+    created_at: float = Field(description="Unix seconds.")
+    text_source: AutoReviewRuleTextSource | None = Field(
+        default=None,
+        description="Always set by the engine; optional only for older desktops' fakes.",
+    )
 
 
 class AutoReviewSettings(BaseModel):

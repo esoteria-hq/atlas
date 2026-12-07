@@ -24,8 +24,11 @@ class TeachingChangeParams(Keyed, TeachingParams):
 
 class TeachingStartParams(Keyed, TeachingParams):
     session_id: str = Field(min_length=1, max_length=128)
-    # What the user said they will show, if anything; Teach a task asks nothing.
-    goal: str = Field(default="", max_length=4000)
+    goal: str = Field(
+        default="",
+        max_length=4000,
+        description="What the user said they will show, if anything; Teach a task asks nothing.",
+    )
 
 
 class TeachingView(BaseModel):

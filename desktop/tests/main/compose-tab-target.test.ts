@@ -24,7 +24,7 @@ const sources = () =>
     .filter((name) => name.endsWith(".ts"))
     .map((name) => ({ name, text: readFileSync(join(COMPOSE, name), "utf8") }));
 
-describe("Tab only where there is somewhere to type (P21)", () => {
+describe("Tab only where there is somewhere to type", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -75,7 +75,7 @@ describe("Tab only where there is somewhere to type (P21)", () => {
   });
 });
 
-describe("never silent (P21)", () => {
+describe("never silent", () => {
   it("typing and pasting are reached only through Tab's insert()", () => {
     for (const { name, text } of sources())
       expect(text.match(/\bdeliver\(\{/g)?.length ?? 0, name).toBe(

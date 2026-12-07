@@ -18,5 +18,8 @@ class RolodexUploadCsvParams(Keyed):
 class RolodexUploadCsvResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # The rows under the header, blank ones aside: a reading writes them onto pages.
-    rows: int
+    rows: int = Field(
+        description=(
+            "The rows under the header, blank ones aside: a reading writes them onto pages."
+        )
+    )

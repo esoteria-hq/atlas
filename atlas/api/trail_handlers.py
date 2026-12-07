@@ -56,6 +56,7 @@ from atlas.memory import lessons, log
 from atlas.memory.addressing import as_you
 from atlas.store import (
     card_seen,
+    chat_areas,
     financial,
     how_much_moved,
     lessons_review,
@@ -67,6 +68,7 @@ from atlas.store import (
 from atlas.store.approvals import find_card
 from atlas.store.trail import By, Entry, Link
 from atlas.tools.step_words import shown_summary
+from atlas.work_areas import WorkArea
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
@@ -145,6 +147,7 @@ def _answer(
     more = len(shown) > params.limit
     opens = _opens(database, page, now)
     figures = financial.views(database, [key for e in page if (key := _financial_key(e))])
+    areas = chat_areas.areas(database, (e.session_id for e in page if e.session_id))
     return TrailListResult(
         records=[
             _record(
@@ -152,6 +155,7 @@ def _answer(
                 seen=_seen(e, seen, now),
                 opens=opens.get(e.id),
                 financial_value=figures.get(_financial_key(e) or ""),
+                area=e.area or areas.get(e.session_id or ""),
             )
             for e in page
         ],
@@ -315,6 +319,7 @@ def _record(
     seen: bool,
     opens: TrailOpens | None,
     financial_value: dict[str, Any] | None,
+    area: WorkArea | None,
 ) -> TrailRecord:
     worth = entry.worth
     return TrailRecord(
@@ -354,6 +359,7 @@ def _record(
         covers=entry.covers,
         yes_word=entry.yes,
         undo=entry.undo,
+        area=area,
     )
 
 

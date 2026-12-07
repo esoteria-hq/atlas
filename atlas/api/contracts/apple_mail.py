@@ -44,17 +44,18 @@ class MailSearchParams(BaseModel):
 class MailSummary(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Where it is, for mail.read and mail.draft: its account, mailbox and Mail's id for it.
-    id: str
+    id: str = Field(
+        description=(
+            "Where it is, for mail.read and mail.draft: its account, mailbox and Mail's id for it."
+        )
+    )
     subject: str
     sender: str
-    # When it came, ISO 8601 in UTC.
-    received: str
+    received: str = Field(description="When it came, ISO 8601 in UTC.")
     mailbox: str
     account: str
     read: bool
-    # Its first words.
-    snippet: str
+    snippet: str = Field(description="Its first words.")
 
 
 class MailSearchResult(BaseModel):
@@ -77,8 +78,7 @@ class MailMessage(MailSummary):
     to: list[str]
     cc: list[str]
     body: str
-    # The body went past `max_chars` and was cut there.
-    truncated: bool
+    truncated: bool = Field(description="The body went past `max_chars` and was cut there.")
 
 
 class MailReadResult(BaseModel):
@@ -105,7 +105,10 @@ class MailDraftParams(BaseModel):
 class MailDraftResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # It was found in Drafts after saving; false when Mail took it but it didn't show there.
-    saved: bool
+    saved: bool = Field(
+        description=(
+            "It was found in Drafts after saving; false when Mail took it but it didn't show there."
+        )
+    )
     subject: str
     account: str

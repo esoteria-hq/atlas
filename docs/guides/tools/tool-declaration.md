@@ -174,7 +174,7 @@ How a tool is registered and what it declares where it registers: the handler, i
   their app as a prefix: code that picks a tool's app reads its namespace
   (`registry.namespace_of`), and a check over several tools names them in a set.
 
-- Merged and split tools (ticket 09): `WriteDocument` is `document_create` and `document_edit`
+- Merged and split tools: `WriteDocument` is `document_create` and `document_edit`
   (mode edit, or a source that isn't a skill's template with no mode, edits into a new copy;
   `document_edit` stands for mode edit); `UpdateCampaign` is `campaign_plan` and
   `campaign_manage` (action create, revise, pause, resume, stop); `UpdateSkill` is `skill_save`

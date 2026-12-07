@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { join, relative } from "node:path";
 import { openAppPage } from "./app-page.mjs";
 
-/** The plain views `capsule show` hands the capsule window (FIX-SPEC-PILL P0). */
+/** The plain views `capsule show` hands the capsule window. */
 const CAPSULE_VIEWS = {
   listening: { kind: "listening" },
   "listening-bead": { kind: "listening", bead: true },

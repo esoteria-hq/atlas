@@ -1,8 +1,7 @@
 """Every wait a task can wait on is declared once (`atlas.store.waits`), with its kind and what it
 means for the user, and every wait the code writes or names is one of them; a reader asks a kind
-or a named group there rather than listing waits. The column takes no
-CHECK: older releases wrote waits no longer written (`try_again`), which a profile may still hold
-(.scratch/state-machines/issues/16-wake-ups-and-waits.md)."""
+or a named group there rather than listing waits. The column takes no CHECK: older releases
+wrote waits no longer written (`try_again`), which a profile may still hold."""
 
 import ast
 import re

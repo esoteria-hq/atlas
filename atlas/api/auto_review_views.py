@@ -3,7 +3,8 @@
 import json
 from typing import Any, cast
 
-from atlas.api.contracts.approvals import ActionLine, AutoReviewBlock
+from atlas.api.contracts.approval_actions import ActionLine
+from atlas.api.contracts.approvals import AutoReviewBlock
 from atlas.store import card_headings
 from atlas.store.approvals import Card
 from atlas.store.connections import PROVIDER_NAMES

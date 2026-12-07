@@ -2,10 +2,10 @@
 CLI logins print (GitHub's, GitLab's, npm's) and the keys their config files keep them under."""
 
 import json
-import time
 
 import pytest
 
+from atlas import text_security
 from atlas.credential_values import remember
 from atlas.text_security import redact, redact_screen
 
@@ -112,17 +112,27 @@ def test_a_value_remembered_after_a_text_was_scrubbed_is_masked_in_it_next_time(
     assert redact(text) == "Acme's renewal note mentions [REDACTED] twice: [REDACTED]."
 
 
-def test_the_history_every_model_call_sends_again_is_not_scrubbed_again() -> None:
-    history = [f"Turn {n}: renew 40 seats for Acme; Bearer abc{n}def. " * 400 for n in range(60)]
-    start = time.perf_counter()
-    first = [redact(message) for message in history]
-    once = time.perf_counter() - start
+def test_the_history_every_model_call_sends_again_is_not_scrubbed_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    scrubbed = 0
+    match = text_security.redact_values
 
-    start = time.perf_counter()
+    def counted(text: str) -> str:
+        nonlocal scrubbed
+        scrubbed += 1
+        return match(text)
+
+    monkeypatch.setattr(text_security, "redact_values", counted)
+    history = [f"Turn {n}: renew 40 seats for Acme; Bearer abc{n}def. " * 400 for n in range(60)]
+    first = [redact(message) for message in history]
+    once = scrubbed
     for _ in range(20):
         for message in history:
             redact(message)
-    assert time.perf_counter() - start < once
+
+    assert once >= len(history)
+    assert scrubbed == once, "a model call sending the history again scrubbed it again"
     assert [redact(message) for message in history] == first
 
 

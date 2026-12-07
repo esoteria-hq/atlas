@@ -1,8 +1,18 @@
-"""The test jobs a pull request's change can affect, for ci.yml's `changes` job.
+"""The test jobs a pull request's change can affect, for ci.yml's `changes` job: which jobs run
+(`ci_jobs.jobs_for`), the engine test shards, and the suites a merge candidate runs.
 
-python3 scripts/ci_changes.py    writes `<job>=true|false` for each job and suite, and the
-engine test shards as `python-tests-shards`, to $GITHUB_OUTPUT (a merge candidate's base from
-MERGE_BASE)
+On a pull request the engine's test shards run only the test files the change can reach
+(scripts/selected_tests.py); the merge queue runs every file. A merge candidate runs the cloud
+computer's suite, the Mac commands check and the desktop's tests on Windows only when its change,
+against the queue's base, reaches their files (`SUITES`, the paths their own workflows run on for
+a pull request), or when that change can't be read.
+
+    python3 scripts/ci_changes.py    writes `<job>=true|false` for each job and suite, and the
+                                     engine test shards as `python-tests-shards`, to
+                                     $GITHUB_OUTPUT (a merge candidate's base from MERGE_BASE)
+
+Standard library only, so the job needs no install. CI's pull request checkout is the merge
+commit fetched two deep, so the change is the merge against its first parent.
 """
 
 from __future__ import annotations
@@ -11,12 +21,15 @@ import json
 import os
 import subprocess
 import sys
+from fnmatch import fnmatch
 from pathlib import Path
 
 from ci_jobs import JOBS, jobs_for
 from selected_tests import shards_for
 
-# The suites a merge candidate runs only when its change reaches them, as their workflows say.
+# The suites a merge candidate runs only when its change reaches them: the paths each one's own
+# workflow runs on for a pull request (cloud-computer.yml, mac-commands.yml, windows-desktop.yml),
+# a folder by its trailing slash, a file whole and a pattern by GitHub's `**`, any characters.
 SUITES = {
     "cloud-computer": (
         "cloud_computer/",
@@ -36,6 +49,27 @@ SUITES = {
         "desktop/tests/main/processes.ts",
         ".github/workflows/mac-commands.yml",
     ),
+    "windows-desktop": (
+        "desktop/",
+        "cloud_computer/coding_agent/",
+        "cloud_computer/tests/fake_opencode.py",
+        "atlas/devices/off_limits.json",
+        "atlas/harness/codex_program.py",
+        "atlas/harness/plan_installs.py",
+        "atlas/api/mcp_app_cards.py",
+        "tests/**.json",
+        "cloud_computer/tests/**.json",
+        "evals/skill_picking/cases.json",
+        "scripts/desktop-developer-mode",
+        "scripts/install-bun.mjs",
+        "scripts/package-desktop.mjs",
+        "scripts/install.sh",
+        "scripts/install-unix/",
+        ".github/actions/desktop-packages/",
+        ".github/workflows/windows-desktop.yml",
+        ".github/workflows/ci.yml",
+        ".gitattributes",
+    ),
 }
 
 
@@ -46,7 +80,9 @@ def suites_for(changed: list[str] | None) -> dict[str, bool]:
         return dict.fromkeys(SUITES, True)
     return {
         suite: any(
-            path == place or (place.endswith("/") and path.startswith(place))
+            path == place
+            or (place.endswith("/") and path.startswith(place))
+            or ("**" in place and fnmatch(path, place))
             for path in changed
             for place in places
         )

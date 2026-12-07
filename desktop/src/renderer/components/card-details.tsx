@@ -48,7 +48,7 @@ export function CardFoldScope({ children }: { children: ReactNode }) {
  * sent, folded until the user opens it. Its toggle is a button, so a keyboard and a screen reader
  * reach it by name and hear whether it is open. */
 /** What a card keeps under Details at its foot's left, as an approval card's folded fields are
- * (R83): drawn into the foot's panel, which opens over the keys; with no foot to fold into, Details
+ * drawn into the foot's panel, which opens over the keys; with no foot to fold into, Details
  * in place. */
 export function CardFolded({
   first = false,

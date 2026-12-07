@@ -120,6 +120,7 @@ const LISTS: AskedQuestion = {
   question: "Which list should I add these 40 leads to?",
   options: ["Q4 Outbound", "Enterprise renewals", "A new list"],
   answer_kind: "choice",
+  presentation: "question",
 };
 
 it("a question's own words box takes focus once per Something else, never again when the card is drawn anew", async () => {

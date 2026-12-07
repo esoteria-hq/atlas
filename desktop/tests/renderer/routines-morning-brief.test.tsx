@@ -14,7 +14,7 @@ afterEach(() => vi.useRealTimers());
 
 async function briefRow(): Promise<HTMLElement> {
   const own = await screen.findByRole("region", { name: "Atlas's own" });
-  const row = within(own).getByRole("button", { name: "Morning brief" }).closest("li");
+  const row = within(own).getByText("Morning brief").closest("li");
   if (!row) throw new Error("the Morning brief has no row");
   return row;
 }
@@ -28,9 +28,7 @@ describe("the morning brief on Routines", () => {
     const engine = new FakeEngine();
     const brief = routine({ id: "brief:morning", name: "Morning brief", builtIn: true });
     const { user } = await openRoutines(new FakeRoutines([MARKET, brief]), {}, engine);
-    const own = await screen.findByRole("region", { name: "Atlas's own" });
-    const row = within(own).getByRole("button", { name: "Morning brief" }).closest("li");
-    if (!row) throw new Error("the Morning brief has no row");
+    const row = await briefRow();
     const on = await within(row).findByRole("switch", { name: "Morning brief" });
     expect(on).toBeChecked();
     const time = within(row).getByLabelText("Morning brief time");
@@ -68,14 +66,11 @@ describe("the morning brief on Routines", () => {
     expect(within(row).queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
 
-  it("with no Morning brief row to stand beside, its switch is a small group at the top", async () => {
+  it("with no Morning brief row to stand beside, its switch is a small group in the side column", async () => {
     const engine = new FakeEngine();
     const { user } = await openRoutines(new FakeRoutines([MARKET]), {}, engine);
     const group = await screen.findByRole("region", { name: "Morning brief" });
-    expect(
-      group.compareDocumentPosition(screen.getByRole("region", { name: "Your routines" })) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(screen.getByRole("complementary")).toContainElement(group);
     await user.click(within(group).getByRole("switch", { name: "Morning brief" }));
     await waitFor(() => expect(engine.morningBrief).toBe(false));
   });
@@ -83,7 +78,16 @@ describe("the morning brief on Routines", () => {
   it("says on its row that it needs the user's time zone before it can run", async () => {
     const engine = new FakeEngine();
     engine.handlers["brief.settings"] = (_, { answer }) =>
-      answer({ morning: true, pre: true, post: true, morning_time: "06:00", timezone: null });
+      answer({
+        morning: true,
+        pre: true,
+        post: true,
+        morning_time: "06:00",
+        timezone: null,
+        pre_lead: "day_before",
+        pre_meetings: "all",
+        post_meetings: "all",
+      });
     await openRoutines(new FakeRoutines([MARKET, BRIEF]), {}, engine);
     const row = await briefRow();
     expect(

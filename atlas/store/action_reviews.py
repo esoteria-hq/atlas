@@ -22,6 +22,7 @@ from atlas.store import (
 from atlas.store.approvals import proposed_by
 from atlas.store.db import transaction
 from atlas.store.lifecycles import APPROVALS
+from atlas.tool_names import current_name, old_names
 
 _CHAT_TURNS = frozenset({"chat", "compose"})
 _IN_PLAY = APPROVALS.group("in_play")
@@ -126,12 +127,13 @@ def carries_on_waiting(database: sqlite3.Connection, task_id: str) -> bool:
     if waiting(database, task_id, kinds=kinds_where(lambda each: each.carries_on)):
         return True
     in_run = auto_review_blocks.RETRIED_IN_ITS_RUN
+    key = auto_review_blocks.RETRIED_IN_ITS_RUN_KEY
     return (
         database.execute(
             "SELECT 1 FROM action_reviews r JOIN approvals a ON a.id=r.card_id WHERE r.task_id=? "
             f"AND a.status IN ({','.join('?' * len(_IN_PLAY))}) AND a.kind='auto_review.action' "
             f"AND (json_extract(a.payload, '$.tool') IN ({','.join('?' * len(in_run))}) "
-            f"OR json_extract(a.payload, '$.{auto_review_blocks.IN_RUN}') = 1) LIMIT 1",
+            f"OR json_extract(a.payload, '$.{key}') = 1) LIMIT 1",
             (task_id, *_IN_PLAY, *sorted(in_run)),
         ).fetchone()
         is not None
@@ -143,18 +145,26 @@ RETRY_WORDING = frozenset({"request_approval", "block_reason"})
 
 
 def repeat(database: sqlite3.Connection, task: tasks.Task, name: str, args: str) -> str | None:
-    """None when the task has no card for the same reviewed effect. Card wording and retry asks
-    never make it new; a card for an app on the user's Mac is never a repeat."""
+    """The status of the card an unchanged task already has for the same reviewed effect, which
+    a new tool-call ID cannot replay; None when it has none. `args` are the call's own arguments;
+    how the card is worded (`CARD_WORDING`), or a retry asking for approval (`RETRY_WORDING`),
+    never makes it new. An allowed Auto Review card whose call the run is to make again
+    (`auto_review_blocks.use_allowance`) is no repeat until that call used it, and a card asking
+    to use an app on the user's Mac never is: its call runs once allowed. A step the task made
+    before its tool was renamed holds the card under the tool's old name (`atlas.tool_names`)."""
     authority = task_directions.rep_instructions(database, tasks.root(database, task))
+    now = current_name(name)
+    named = (now, *old_names(now))
     rows = database.execute(
         "SELECT s.arguments,a.status,r.authority FROM action_reviews r "
         "JOIN approvals a ON a.id=r.card_id JOIN task_steps s "
         "ON s.task_id=r.task_id AND s.call_id=a.tool_call_id "
-        "WHERE r.task_id=? AND s.name=? AND a.kind!='mac_app.use' "
+        f"WHERE r.task_id=? AND s.name IN ({','.join('?' * len(named))}) "
+        "AND a.kind!='mac_app.use' "
         "AND NOT EXISTS (SELECT 1 FROM auto_review_blocks b "
         "WHERE b.card_id=a.id AND b.decision IN ('allowed_once','always_allowed') "
         f"AND b.allowance_used_at IS NULL AND {auto_review_blocks.retried_in_run_sql()})",
-        (task.id, name),
+        (task.id, *named),
     )
     for arguments, status, directions in rows:
         if _effect(arguments) == _effect(args) and json.loads(directions) == authority:

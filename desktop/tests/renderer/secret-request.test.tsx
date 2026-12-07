@@ -65,6 +65,20 @@ it("sends the key on its own request only, empties the box and says it is saved"
   expect(JSON.stringify(sent)).not.toContain(KEY);
 });
 
+it("empties the box as the key is sent, before the engine answers", async () => {
+  const engine = new FakeEngine();
+  const { user, card } = await asked(engine);
+
+  await user.type(card.getByLabelText("Stripe API key"), KEY);
+  engine.answering = false;
+  await user.click(card.getByRole("button", { name: "Submit" }));
+
+  await waitFor(() =>
+    expect(engine.requests.map((request) => request.method)).toContain("secret_request.submit"),
+  );
+  expect(card.getByLabelText("Stripe API key")).toHaveValue("");
+});
+
 it("dismisses, saving nothing", async () => {
   const engine = new FakeEngine();
   const { user, card } = await asked(engine);
@@ -102,4 +116,27 @@ it("Settings lists secrets by name, adds one with a masked value and deletes it"
   await user.click(secrets.getByRole("button", { name: "Delete APIFY_TOKEN" }));
   await waitFor(() => expect(secrets.queryByText("APIFY_TOKEN")).toBeNull());
   expect(engine.secrets.saved.has("APIFY_TOKEN")).toBe(false);
+});
+
+it("Settings empties a secret's box on Save, so a refused one keeps nothing typed on the page", async () => {
+  const engine = new FakeEngine();
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, "Settings");
+  await user.click(
+    within(screen.getByRole("navigation", { name: "Settings" })).getByRole("button", {
+      name: "Vault",
+    }),
+  );
+  const secrets = within(await screen.findByRole("region", { name: "Secrets" }));
+  await user.click(secrets.getByRole("button", { name: /Add a secret/ }));
+  await user.type(secrets.getByLabelText("Name"), "PATH");
+  await user.type(secrets.getByLabelText("Value"), "sk-typed-then-refused");
+
+  await user.click(secrets.getByRole("button", { name: "Save" }));
+
+  expect(
+    await secrets.findByText("PATH is set by the cloud computer itself: choose another name."),
+  ).toBeVisible();
+  expect(secrets.getByLabelText("Value")).toHaveValue("");
+  expect(engine.secrets.saved.size).toBe(0);
 });

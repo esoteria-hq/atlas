@@ -175,7 +175,7 @@ describe("Home's Today's output", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "What Atlas did" })).toBeVisible();
   });
 
-  it("R104: counts what Atlas produced today, seen or not; a seen Result stays, lighter", async () => {
+  it("counts what Atlas produced today, seen or not; a seen Result stays, lighter", async () => {
     const engine = new FakeEngine();
     report(engine, "Pipeline check.md", "Pipeline check", 4);
     engine.trail.records = [
@@ -195,7 +195,7 @@ describe("Home's Today's output", () => {
     expect(within(row).getByText(/^Moved Globex/)).toHaveClass("font-normal", "text-ink-2");
   });
 
-  it("keeps a door to Documents beside All while there are documents (R45)", async () => {
+  it("keeps a door to Documents beside All while there are documents", async () => {
     const engine = new FakeEngine();
     report(engine, "Pipeline check.md", "Pipeline check", 4);
     const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
@@ -232,7 +232,7 @@ describe("Home's Today's output", () => {
     await eventually(() => expect([...new Set(engine.trail.shown)].sort()).toEqual(drawn(9)));
   });
 
-  it("draws the folded three until the needs are read, and tells the engine nothing shown till then (R21)", async () => {
+  it("draws the folded three until the needs are read, and tells the engine nothing shown till then", async () => {
     const engine = new FakeEngine();
     engine.trail.records = Array.from({ length: 7 }, (_, index) =>
       did({
@@ -552,7 +552,7 @@ describe("Home's Today's output", () => {
     ["past the window's foot, comes into view with 20 px under it", 700, 220],
     ["in view but under 20 px from the foot, comes up to 20 px clear", 495, 15],
     ["already in view with room, leaves the page still", 400, null],
-  ] as const)("a Finding opened low on the page, %s (R20, R96)", async (_, bottom, target) => {
+  ] as const)("a Finding opened low on the page, %s", async (_, bottom, target) => {
     const engine = new FakeEngine();
     routineRun(engine, "wingtip-run", "Hiring signals", {
       title: "Wingtip is hiring 40 sales reps", // allow-word: rep

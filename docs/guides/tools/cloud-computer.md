@@ -142,7 +142,7 @@ The cloud computer's browser, Shell and screen tools, and the browser's inputs, 
   (`auto_review_gate.as_it_runs`, as the user's computer); a follow-up is Auto Reviewed as on the
   cloud computer. A Mac asleep or with Atlas closed (`Devices.unreachable`), a Windows PC, or the
   user's coding agent not installed there fail the launch saying so and offering the cloud
-  computer. `get` answers from the store (working until the Mac tells the end, `api/
+  computer when the profile has one, and Atlas's coding agent in place of the user's own. `get` answers from the store (working until the Mac tells the end, `api/
   mac_coding_jobs.py`); its images and files, named the same ways, are read and checked against
   the attachment limits by the engine (`coding_attachments.for_the_mac`), at most 12 MB together on
   one call since one ask over the device line carries 16 MiB, and go base64 with the start or

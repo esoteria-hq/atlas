@@ -1,4 +1,5 @@
-"""The user's secrets for the cloud computer's commands, through the engine."""
+"""The user's secrets for the cloud computer's commands, through the engine
+(docs/adr/2026-11-02-the-cloud-computers-commands-get-the-users-secrets.md)."""
 
 import base64
 import json

@@ -496,6 +496,7 @@ register(
     status="prospecting",
     effects=Effects(scope_checked=True),
     row=("Find people", "spends"),
+    from_others=True,
 )
 register(
     "ReadProspectList",
@@ -505,6 +506,7 @@ register(
     namespace="atlas",
     step=("read", "a prospect list"),
     status="reading",
+    from_others=True,
 )
 register(
     "EditProspectList",

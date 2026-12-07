@@ -11,6 +11,9 @@ from ci_changes import SUITES
 from ci_jobs import JOBS
 from release import ROOT
 
+# The workflows only a merge candidate runs through ci.yml: each suite, and the native helpers.
+MERGE_ONLY = (*SUITES, "native-helpers")
+
 
 def ci_jobs() -> dict[str, dict[str, Any]]:
     return yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text())["jobs"]
@@ -39,6 +42,7 @@ def needs(outcome: str, **others: str) -> dict[str, Any]:
         "cloud-computer": {"result": "skipped", "outputs": {}},
         "mac-commands": {"result": "skipped", "outputs": {}},
         "native-helpers": {"result": "skipped", "outputs": {}},
+        "windows-desktop": {"result": "skipped", "outputs": {}},
     }
     for job in JOBS:
         results[job] = {"result": others.get(job.replace("-", "_"), outcome), "outputs": {}}
@@ -76,18 +80,18 @@ def test_the_ci_gate_fails_when_changes_itself_failed() -> None:
     ("result", "passes"),
     [("success", True), ("skipped", False), ("failure", False), ("cancelled", False)],
 )
-@pytest.mark.parametrize("workflow", ["cloud-computer", "mac-commands", "native-helpers"])
+@pytest.mark.parametrize("workflow", MERGE_ONLY)
 def test_the_merge_gate_requires_each_merge_only_workflow_to_pass(
     workflow: str, result: str, passes: bool
 ) -> None:
     results = needs("success")
-    for name in ("cloud-computer", "mac-commands", "native-helpers"):
+    for name in MERGE_ONLY:
         results[name] = {"result": result if name == workflow else "success", "outputs": {}}
 
     assert gate_passes(results, event="merge_group") is passes
 
 
-@pytest.mark.parametrize("suite", ["cloud-computer", "mac-commands"])
+@pytest.mark.parametrize("suite", SUITES)
 def test_the_merge_gate_passes_a_suite_the_candidates_change_doesnt_reach(suite: str) -> None:
     results = needs("success")
     for name in (*SUITES, "native-helpers"):

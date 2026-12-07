@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { DeviceAsk } from "../../src/contract/generated";
 import { answerer } from "../../src/main/device/asks";
 import { macFiles } from "../../src/main/mac-files/files";
+import { ON_WINDOWS } from "./posix-only";
 
 function lockedMac() {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "atlas-home-")));
@@ -24,7 +25,7 @@ function lockedMac() {
 }
 
 describe("a folder Atlas may not open yet", () => {
-  it("refuses a path in it, or the folder itself, for permission", async () => {
+  it.skipIf(ON_WINDOWS)("refuses a path in it, or the folder itself, for permission", async () => {
     const answer = lockedMac();
 
     for (const [path, folder] of [

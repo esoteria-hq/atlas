@@ -6,15 +6,10 @@ import json
 from pathlib import Path
 from typing import Any
 
+from atlas.api.contracts.approval_actions import SlackDestination, SlackMessage
 from atlas.api.contracts.approval_email import EmailDraft
 from atlas.api.contracts.approval_quotes import SalesQuote
-from atlas.api.contracts.approvals import (
-    ApprovalCard,
-    CardRateLimited,
-    MacAppUse,
-    SlackDestination,
-    SlackMessage,
-)
+from atlas.api.contracts.approvals import ApprovalCard, CardRateLimited, MacAppUse
 from atlas.api.outcome_views import outcome_view
 from atlas.store.approvals import Card
 from atlas.store.card_outcomes import Cancelled, Ending, Expired, SentYourself, card_outcome

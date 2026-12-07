@@ -196,7 +196,7 @@ describe("a site tile", () => {
     expect(inset).toHaveAttribute("data-tile-visual");
   });
 
-  it("wears the browser glyph at 28 px with neither, never a blank cover (M-8)", async () => {
+  it("wears the browser glyph at 28 px with neither, never a blank cover", async () => {
     acrossChats([card("a", "Sign-up page", { state: "starting" })]);
     const { container } = drawSites(<SitesShelf now={NOW} />);
     const glyph = await waitFor(() => {
@@ -209,7 +209,7 @@ describe("a site tile", () => {
     expect(glyph.querySelectorAll("svg")).toHaveLength(1);
   });
 
-  describe("never draws an answer it does not have (C4-1b)", () => {
+  describe("never draws an answer it does not have", () => {
     const SUMMARY = "A table of every renewal due soon.";
     const held = (summaries: Record<string, string>, refused: string[] = []) => {
       acrossChats([card("a", "Renewal tracker")]);
@@ -283,7 +283,7 @@ describe("a site tile", () => {
     });
   });
 
-  describe("asks the shell's main whether it is near view (C4-1a)", () => {
+  describe("asks the shell's main whether it is near view", () => {
     const options: (IntersectionObserverInit | undefined)[] = [];
     const recording = () => {
       options.length = 0;

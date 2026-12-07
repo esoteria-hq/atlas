@@ -4,7 +4,7 @@ See docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subsc
 docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md."""
 
 import sqlite3
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from atlas import config
 from atlas.store import model_keys
@@ -13,6 +13,11 @@ from atlas.store.model_keys import SubscriptionName
 if TYPE_CHECKING:
     from atlas.harness.openai_transport import ModelRequest
 
+# A subscription's program on the engine's computer: not installed, installed but not signed in to
+# the plan (a key's sign-in counts as not), or signed in to it.
+type Program = Literal["missing", "signed-out", "signed-in"]
+
+# The model choices in the profile's config.yaml that run chat turns on a subscription.
 IN_CONFIG: dict[str, SubscriptionName] = {
     "claude-subscription": "claude",
     "chatgpt-subscription": "chatgpt",

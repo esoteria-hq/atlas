@@ -51,6 +51,8 @@ const HELD: ApprovalCard = {
   yes_word: "Allow once",
   no_word: "Deny",
   always_allow: true,
+  place: "approvals",
+  category: "answer",
 };
 
 async function shown(...cards: ApprovalCard[]) {
@@ -274,7 +276,7 @@ describe("a card's Details", () => {
   });
 });
 
-describe("the fields that don't decide the yes (FIX-SPEC-R5 R8)", () => {
+describe("the fields that don't decide the yes", () => {
   const INVITE: ApprovalCard = {
     ...HELD,
     id: "card-invite",

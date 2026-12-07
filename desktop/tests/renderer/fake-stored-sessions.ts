@@ -11,6 +11,8 @@ import {
   type RpcMethods,
 } from "../../src/contract/generated";
 
+type WorkArea = NonNullable<RpcMethods["session.create"]["params"]["area"]>;
+
 /** A session the engine has stored: it is listed once its first message is. */
 export interface StoredSession {
   title: string;
@@ -30,6 +32,14 @@ export const nextLooks = ({ messages }: StoredSession): NextLook[] =>
 export class FakeStoredSessions extends Map<string, StoredSession> {
   private now = Date.UTC(2026, 9, 9, 15, 0) / 1000;
   private ids = 0;
+  /** The area page each chat was started from, kept the first time `session.create` says it. */
+  private readonly areas = new Map<string, WorkArea>();
+
+  /** The new chat `sessionId` was started from `area`'s page, kept for good; returns its id. */
+  startedFrom(sessionId: string, area: WorkArea | null | undefined): string {
+    if (area) this.areas.set(sessionId, area);
+    return sessionId;
+  }
 
   /**
    * Stores a message and returns its id. A reply's parts default to its text alone, as the engine
@@ -93,6 +103,7 @@ export class FakeStoredSessions extends Map<string, StoredSession> {
         preview: session.messages.find((message) => message.role === "rep")?.text ?? "",
         last_activity_at: session.lastActivityAt,
         last_reply_at: lastReply(session),
+        area: this.areas.get(id) ?? null,
       }));
   }
 

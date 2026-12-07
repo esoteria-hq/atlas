@@ -559,7 +559,7 @@ def overview(body: Json) -> str:
 
 def mixed(answer: str) -> str:
     """The overview answer with a plain line where a point and a section belong, as a provider
-    that doesn't keep to strict mode once sent one (ESO-359)."""
+    that doesn't keep to strict mode once sent one."""
     found = json.loads(answer)
     found["standing"] = ["It is your move.", *found["standing"]]
     found["sections"] = ["About them: someone you know", *found["sections"]]

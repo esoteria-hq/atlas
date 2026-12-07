@@ -1,0 +1,3 @@
+# The desktop's text files keep LF on every checkout, a PC's included: Git for Windows writes CRLF
+# by default, and the desktop's tests read its source and styles line by line.
+/desktop/** text=auto eol=lf

@@ -484,7 +484,7 @@ def _summary(thread: Json) -> ThreadSummary:
         messages=len(messages),
         unread=any("UNREAD" in message.get("labelIds", []) for message in messages),
         snippet=html.unescape(str(messages[-1].get("snippet", ""))),
-        received=int(messages[-1].get("internalDate", 0)),
+        received=int(messages[-1].get("internalDate", 0)) / 1000,
     )
 
 

@@ -1,104 +1,26 @@
-// Routine scope, built-in controls, suggestions and a routine's panel with each of its runs.
-import { useEffect, useRef, useState } from "react";
-import { OpenLayer } from "../../components/open-layer";
+// A routine's panel with each of its runs.
+import { useState } from "react";
 import { type ConnectFirst, ConnectToRun } from "./ConnectToRun";
 import { Markdown } from "../../components/markdown";
 import { withoutMedia } from "../../components/media-lines";
 import { cn } from "../../lib/utils";
 import { WebhookSetup } from "./WebhookSetup";
 import { useNavigator } from "../../store/nav";
-import {
-  ENDED_WORDS,
-  type Routine,
-  type RoutineSuggestion,
-  endsSaid,
-  useRunWords,
-  watchingSaid,
-} from "../../api/routines";
+import { ENDED_WORDS, type Routine, endsSaid, useRunWords, watchingSaid } from "../../api/routines";
 import { Drawer } from "../../components/drawer";
 import { Icon } from "../../components/icon";
-import { Mark } from "../../components/mark";
-import { ProposalCard } from "../../components/proposal-card";
 import { Button } from "../../components/ui/button";
 import { cap } from "../../lib/words";
 import { useOffline } from "../../store/reach";
-import { press } from "../../store/voice";
 import { RoutineAutomationFacts } from "./RoutineAutomationFacts";
-import { LIST, ModeSwitch, Named, ROW } from "./RoutineRows";
-import { READS_NOTHING, type RunRow, howOften, plainLine, waitsOn } from "./routine-words";
+import { LIST } from "./RoutineRows";
+import { READS_NOTHING, type RunRow, howOften, plainLine } from "./routine-words";
 import { RunMark } from "./RunMark";
-import { SuggestionStakes } from "./SuggestionStakes";
-import { CardCloses, CardMainKey, RovingCards } from "../../components/card-frame";
-import { HomeRow, HomeRows } from "../home";
-import { after, nextFrame } from "../../lib/timers";
-import { prefersReducedMotion } from "../../lib/reduced-motion";
-import { focusFree, notePress, type PressNote } from "../shell/keep-place";
 
-const CLOSE_MS = 150;
 import { WorthLine } from "../approvals";
 import { Facts } from "../person";
 
-const LIMITS = [
-  { term: "May", value: "Read and draft, and send what one of your rules lets go" },
-  { term: "Always asks", value: "Before it pays, buys or deletes for good" },
-];
 const OFFLINE = "Atlas hasn't answered yet. Try again when it's back.";
-
-export function BuiltInsSheet({
-  rows,
-  lastOf,
-  onSet,
-  onConnect,
-  onClose,
-}: {
-  rows: readonly Routine[];
-  lastOf: (r: Routine) => string | null;
-  onSet: (r: Routine, on: boolean) => void;
-  onConnect: (r: Routine) => void;
-  onClose: () => void;
-}) {
-  return (
-    <Drawer title="Built-in routines" onClose={onClose}>
-      <p className="m-0 text-meta text-ink-2">
-        Atlas runs these for everyone, from day one, as part of staying ahead of your day. Off means
-        it reads nothing. Draft means it works and drafts; a draft waits on its card for your Send
-        unless one of your rules lets it go.
-      </p>
-      <ul aria-label="Built-in routines" className={LIST}>
-        {rows.map((r) => {
-          const last = lastOf(r);
-          return (
-            <li key={r.id} className={ROW}>
-              <Mark icon={r.icon ?? "repeat"} />
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <Named name={r.name} quiet={!r.on}>
-                  {r.does}
-                </Named>
-                <span className="mt-0.5 flex items-center gap-1.5 text-faint text-ink-3">
-                  <Icon name="repeat" size="xs" />
-                  <span>
-                    {r.cadence}
-                    {r.on ? (last ? ` · ${last}` : "") : ` · ${READS_NOTHING}`}
-                  </span>
-                </span>
-              </span>
-              <div className="flex items-center gap-1.5">
-                {r.on && waitsOn(r) && (
-                  <Button size="sm" onClick={() => onConnect(r)}>
-                    <Icon name="plug" size="xs" />
-                    Connect
-                  </Button>
-                )}
-                <ModeSwitch r={r} onSet={(on) => onSet(r, on)} />
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      <Facts facts={LIMITS} />
-    </Drawer>
-  );
-}
 
 export interface RunReview {
   id: string;
@@ -183,7 +105,7 @@ export function RoutineRuns({
           ...(r.on && next ? [{ term: "Next", value: cap(next) }] : []),
           ...(r.builtIn || r.trigger?.kind === "once"
             ? []
-            : [{ term: "Ends", value: endsSaid(r.endsAt) ?? "When you stop it" }]),
+            : [{ term: "Ends", value: endsSaid(r.endsAt, r.timezone) ?? "When you stop it" }]),
           ...(r.on
             ? []
             : [{ term: "Mode", value: r.ended ? ENDED_WORDS[r.ended].line : cap(READS_NOTHING) }]),
@@ -268,7 +190,7 @@ function RunLine({
     run.cut || run.text.length > CUT_CHARS || run.text.split("\n").filter(Boolean).length > 2;
   const head = (
     <>
-      <RunMark state={review ? "waiting" : run.found ? "found" : "quiet"} book={run.book} />
+      <RunMark state={review ? "waiting" : run.found ? "found" : "quiet"} />
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="text-meta">
           <b className="font-medium text-ink">{run.at}</b>
@@ -398,155 +320,5 @@ function RunsKeys({
         </Button>
       )}
     </>
-  );
-}
-
-const FOCUS_FRAMES = 60;
-
-/** Focuses what `selector` names once React has drawn it, each frame for about a second: React can
- * draw a change made in a timer after the next frame. */
-function focusWhenDrawn(selector: string, press: PressNote): void {
-  let placed = false;
-  let moved = false;
-  const onFocus = (event: FocusEvent) => {
-    if (placed && event.target !== document.querySelector(selector)) moved = true;
-  };
-  document.addEventListener("focusin", onFocus);
-  const look = (frames: number) =>
-    nextFrame(() => {
-      const here = document.querySelector<HTMLElement>(selector);
-      const active = document.activeElement;
-      const lost =
-        !active || active === document.body || active.tagName === "MAIN" || !active.isConnected;
-      const over =
-        (!placed && !focusFree(document.querySelector("main"), press)) ||
-        (placed && (moved || (!lost && active !== here)));
-      if (!over && here && active !== here && (!placed || lost)) {
-        here.focus();
-        placed = placed || document.activeElement === here;
-      }
-      if (over || frames === 0) document.removeEventListener("focusin", onFocus);
-      else look(frames - 1);
-    });
-  look(FOCUS_FRAMES);
-}
-
-export function Suggestions({
-  list,
-  busy,
-  onAdd,
-  onDismiss,
-}: {
-  list: readonly RoutineSuggestion[];
-  busy: string | null;
-  onAdd: (s: RoutineSuggestion) => void;
-  onDismiss: (s: RoutineSuggestion) => void;
-}) {
-  const [open, setOpen] = useState<string | null>(null);
-  const [closing, setClosing] = useState<string | null>(null);
-  const closedBy = useRef<PressNote | null>(null);
-  const opening = (s: RoutineSuggestion) => {
-    setClosing(null);
-    setOpen(s.id);
-    focusWhenDrawn(`[data-suggestion="${CSS.escape(s.id)}"] section`, notePress());
-  };
-  const closed = (id: string) => {
-    setClosing(null);
-    setOpen(null);
-    focusWhenDrawn(`[data-suggestion-row="${CSS.escape(id)}"]`, closedBy.current ?? notePress());
-    closedBy.current = null;
-  };
-  useEffect(() => {
-    if (!closing) return;
-    return after(CLOSE_MS, () => closed(closing));
-  }, [closing]);
-  const close = (id: string) => () => {
-    closedBy.current = notePress();
-    if (prefersReducedMotion()) closed(id);
-    else setClosing(id);
-  };
-  return (
-    <HomeRows>
-      {list.map((s) =>
-        open === s.id ? (
-          <li key={s.id}>
-            <OpenLayer onClose={close(s.id)}>
-              <div
-                data-suggestion={s.id}
-                className={cn(
-                  "motion-reduce:animate-none has-[.dotlight]:my-5",
-                  closing === s.id ? "animate-close" : "animate-open",
-                )}
-              >
-                <RovingCards value>
-                  <CardCloses value={close(s.id)}>
-                    <ProposalCard
-                      id={`routine-suggestion-${s.id}`}
-                      icon="repeat"
-                      kind="Suggestion"
-                      meta={cap(s.cadence)}
-                      why={s.evidence}
-                      title={s.name}
-                      waiting
-                      aimOnShow
-                      doing="Adding the routine"
-                      yesWord="Add"
-                      onVerb={(verb) =>
-                        verb === "dismiss" || verb === "not_now"
-                          ? onDismiss(s)
-                          : verb === "approve" && onAdd(s)
-                      }
-                      say={[
-                        {
-                          words: "Add it",
-                          run: () => press(`routine-suggestion-${s.id}`, "approve", "Add it"),
-                        },
-                        { words: "Not now", run: () => onDismiss(s) },
-                      ]}
-                      keys={
-                        <>
-                          <Button
-                            variant="decline"
-                            size="sm"
-                            disabled={busy === s.id}
-                            onClick={() => onDismiss(s)}
-                          >
-                            Dismiss
-                          </Button>
-                          <CardMainKey
-                            disabled={busy === s.id}
-                            aria-busy={busy === s.id || undefined}
-                            onClick={() =>
-                              press(`routine-suggestion-${s.id}`, "approve", "Add routine")
-                            }
-                          >
-                            <Icon name="plus" size="s" />
-                            Add routine
-                          </CardMainKey>
-                        </>
-                      }
-                    >
-                      <p className="m-0 text-meta text-ink-2">{cap(s.what)}</p>
-                      <SuggestionStakes suggestion={s} />
-                    </ProposalCard>
-                  </CardCloses>
-                </RovingCards>
-              </div>
-            </OpenLayer>
-          </li>
-        ) : (
-          <HomeRow
-            key={s.id}
-            title={s.name}
-            end={<span className="whitespace-nowrap">{cap(s.cadence)}</span>}
-            label={s.name}
-            description={`Suggestion, ${cap(s.cadence)}. ${cap(s.what)}`}
-            expanded={false}
-            onOpen={() => opening(s)}
-            data={{ "data-suggestion-row": s.id }}
-          />
-        ),
-      )}
-    </HomeRows>
   );
 }

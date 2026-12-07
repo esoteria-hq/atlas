@@ -12,6 +12,11 @@ entered it yet until the driver says what GitHub answers next (`POST /verificati
 Linear, GitHub, Figma, Pipedrive and Notion also take one good key each (`keys` in the evidence),
 each only as its vendor takes it (Linear's alone, Figma's in X-Figma-Token, Pipedrive's in
 x-api-token, GitHub's and Notion's as a Bearer); any other key is refused.
+
+With `--offered` the key file holds none of the desktop apps' IDs, as on an Atlas installed with
+the one-line command: a stand-in for Atlas on another computer, which the app connected to it
+offers its own (`connector.built_in.offer`). `--host 0.0.0.0` serves it at the container's own
+address, as the installer's `--listen` does.
 `/verification/evidence` lists each token request the engine sent: its client ID, return address
 and grant, and whether it carried a secret (never the secret itself) or a verifier, and GitHub's
 code requests."""
@@ -262,12 +267,13 @@ def _verification_routes(app: FastAPI, vendors: _Vendors, keys: dict[str, str]) 
         )
 
 
-def app_factory():
+def app_factory(offered: bool = False):
     home = paths.atlas_home().resolve()
     verify = Path(__file__).resolve().parents[3] / ".verify"
     if home.name != "home" or home.parent.parent != verify:
         raise ValueError("This fixture requires a driver-owned throwaway profile.")
-    os.environ.update(BUILT_IN)
+    if not offered:
+        os.environ.update(BUILT_IN)
     vendors = _vendors()
     keys = {
         "linear": LINEAR_KEY,
@@ -302,5 +308,7 @@ def app_factory():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, required=True)
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--offered", action="store_true")
     args = parser.parse_args()
-    uvicorn.run(app_factory(), host="127.0.0.1", port=args.port, access_log=False)
+    uvicorn.run(app_factory(args.offered), host=args.host, port=args.port, access_log=False)

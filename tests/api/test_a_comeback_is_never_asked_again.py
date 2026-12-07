@@ -1,4 +1,5 @@
-"""Nobody asked for a Comeback's turn, so nothing of it is asked again."""
+"""Nobody asked for a Comeback's turn, so nothing of it is asked again
+(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 from typing import Any
 

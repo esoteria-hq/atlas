@@ -59,7 +59,7 @@ describe("the menu's commands", () => {
     expect(page("Acme")).toHaveAttribute("aria-current", "page");
   });
 
-  it("tells the menu whether Back and Forward have somewhere to go, so they dim when not (R68)", async () => {
+  it("tells the menu whether Back and Forward have somewhere to go, so they dim when not", async () => {
     const { user, send, navs } = await openWithAcme();
     expect(navs.at(-1)).toEqual([false, false]);
     await user.click(page("Acme"));
@@ -68,7 +68,7 @@ describe("the menu's commands", () => {
     expect(navs.at(-1)).toEqual([false, true]);
   });
 
-  it("gives the menu the rail's pages with keys fixed by the areas table (S3, R208)", async () => {
+  it("gives the menu the rail's pages with keys fixed by the areas table", async () => {
     const { gos } = await openWithAcme();
     expect(gos.at(-1)?.map((each) => [each.label, each.key])).toEqual([
       ["Home", "1"],

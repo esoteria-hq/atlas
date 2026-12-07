@@ -1,5 +1,6 @@
 """A chat's to-do list beside its question: a run that ends on the user's question gets no
-reminder to settle its list, and the user's answer carries on the step that waited on it."""
+reminder to settle its list, and the user's answer carries on the step that waited on it
+(docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md)."""
 
 from atlas.harness.prompt_text import TODO_REMINDER
 from tests.api.rpc import Rpc

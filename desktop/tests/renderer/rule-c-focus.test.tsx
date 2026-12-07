@@ -1,9 +1,13 @@
-// Where focus goes after open, close and a page change.
-import { act, screen, waitFor } from "@testing-library/react";
+// Rule C: where focus goes after open, close and a page change. A page arrives with focus on main
+// (C.1); a chat in its composer (C.3); Settings' arrows move the pane and ArrowRight enters it
+// (C.4); coming back up a crumb finds the row left (C.6); What Atlas knows with nothing in it takes
+// ArrowDown on its field (C.2); ArrowUp from Home's first row reaches the ask box (C.8).
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { entryOf, pageOf } from "./fake-rolodex-pages";
 import { openMainWindow, railTo, settingsTo } from "./open-main-window";
+import { sessionLog } from "./open-session";
 
 const rest = () => act(() => (document.activeElement as HTMLElement | null)?.blur());
 
@@ -42,6 +46,26 @@ it("C.3: the chat already open, picked again in the rail, puts focus back in its
   await waitFor(() => expect(box).toHaveFocus());
   await user.click(entry);
   await waitFor(() => expect(box).toHaveFocus());
+});
+
+it("C.3: a click in a chat's messages gives the keyboard what scrolls them, not a Tab stop", async () => {
+  const engine = new FakeEngine();
+  engine.seed(
+    "acme",
+    [
+      ["rep", "How is Acme doing?"],
+      ["atlas", "Acme moved its renewal to April."],
+    ],
+    "Acme",
+  );
+  const { user } = await openMainWindow({ engine });
+  await user.click(await screen.findByRole("button", { name: "Acme" }));
+  const box = await screen.findByRole("textbox", { name: "Message Atlas" });
+  await waitFor(() => expect(box).toHaveFocus());
+  await user.click(await within(sessionLog()).findByText("Acme moved its renewal to April."));
+  // Home, End and the Page keys scroll what holds focus. Main doesn't scroll a chat: its log does.
+  expect(sessionLog()).toHaveFocus();
+  expect(sessionLog().tabIndex).toBe(-1);
 });
 
 it("C.4: Settings' arrows move the pane with them; ArrowRight goes into the pane", async () => {

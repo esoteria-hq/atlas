@@ -8,12 +8,14 @@ import pytest
 
 from atlas import config, paths
 from atlas.store.db import connect
+from tests.api.loop_passes import engine_acted, move_clock
 from tests.api.open_item_steps import into_an_ask_box, perform
 from tests.api.rpc import Rpc
 from tests.api.test_open_item_identity import initial
-from tests.api.test_rounds import ROUNDS, openings, quiet, wait_rounds, wait_until
+from tests.api.test_rounds import ROUNDS, openings, wait_rounds
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, conversation, prompt_sent
+from tests.waits import until
 
 
 @pytest.fixture(autouse=True)
@@ -79,9 +81,9 @@ def test_nothing_runs_at_8pm(rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableCl
     fake_openai.reply("Nothing needs the user.")
 
     clock.now = at(20, 1)
-    quiet()
+    engine_acted(fake_openai)
     clock.now = at(21)
-    quiet()
+    engine_acted(fake_openai)
 
     assert len(fake_openai.requests) == before
 
@@ -97,8 +99,8 @@ def test_every_check_left_with_nothing_to_run_it_runs_without_waiting_for_a_roun
 
     for item in items:
         strand(item, (clock() - timedelta(minutes=1)).timestamp())
-    wait_until(lambda: len(checked(fake_openai)) == 25)
-    quiet()
+    until(lambda: len(checked(fake_openai)) == 25)
+    engine_acted(fake_openai)
 
     checks = checked(fake_openai)
     assert len(checks) == 25 and all(any(item in check for check in checks) for item in items)
@@ -122,9 +124,9 @@ def test_a_full_queue_leaves_the_rest_of_the_slots_checks_and_its_round_for_late
     for item in items:
         strand(item, (at(9) - timedelta(minutes=1)).timestamp())
 
-    clock.now = at(9)
-    wait_until(lambda: len(checked(fake_openai)) == 5 and len(openings(fake_openai)) == 1)
-    quiet()
+    move_clock(clock, at(9))
+    until(lambda: len(checked(fake_openai)) == 5 and len(openings(fake_openai)) == 1)
+    engine_acted(fake_openai)
 
     checks = checked(fake_openai)
     assert len(checks) == 5 and all(any(item in check for check in checks) for item in items)
@@ -140,7 +142,7 @@ def test_the_days_last_round_is_told_it_closes_the_day(
 
     clock.now = at(18)
     wait_rounds(fake_openai, 1)
-    quiet()
+    engine_acted(fake_openai)
     clock.now = at(19)
     first, last = wait_rounds(fake_openai, 2)
 
@@ -164,8 +166,8 @@ def test_outside_the_users_hours_an_overdue_check_still_starts(
     fake_openai.reply("Nothing has changed; stay quiet.", when=is_check)
 
     strand(item, (clock() - timedelta(minutes=1)).timestamp())
-    wait_until(lambda: len(checked(fake_openai)) == 1)
-    quiet()
+    until(lambda: len(checked(fake_openai)) == 1)
+    engine_acted(fake_openai)
 
     checks = checked(fake_openai)
     assert len(checks) == 1 and item in checks[0]
@@ -181,7 +183,7 @@ def test_the_days_last_round_closes_it_after_the_users_hours_end(
 
     clock.now = at(18)
     wait_rounds(fake_openai, 1)
-    quiet()
+    engine_acted(fake_openai)
     clock.now = at(19)
     first, last = wait_rounds(fake_openai, 2)
 
