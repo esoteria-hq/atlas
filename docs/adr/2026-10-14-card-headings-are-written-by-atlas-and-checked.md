@@ -19,11 +19,15 @@ money: with $ or USD, a k/m/b scale or grouping commas, after a money label or p
 ("Budget:", "the quote is", "paying"), before a money word ("48000 ARR"), or in a sheet's money
 column or row. A bare number never vouches, because mail, chats and tool results are full of ZIP
 codes, phone, order and ticket numbers, years and counts, and the model took them for a deal's
-worth. Tool results are read as their fields, a JSON key being its value's label, including
-pretty-printed and cut answers, Notion's typed properties, one-word CRM fields such as
-`estimatedvalue`, and Stripe's cents. The trade is a real amount written with no sign of money
+worth. Nor does a count's number, even grouped or scaled ("Seats: 48,000", a sheet's headcount
+column), or a number in another currency ("€48,000", a record priced in EUR). Tool results are
+read as their fields, a JSON key being its value's label, including pretty-printed and cut
+answers, Notion's typed properties, one-word CRM fields such as `estimatedvalue`, and the cents
+Stripe, Chargebee and Square write. The trade is a real amount written with no sign of money
 ("closed Globex for 36000") refused; the model then leaves the figure out or names it as the
-source wrote it. The same rule checks the words of Atlas's own cards, questions and briefs.
+source wrote it. The same rule checks the words of Atlas's own cards, questions and briefs. A
+heading goes on each card of a call whose own words and chat write its figures, and a source the
+check can't read refuses the figure rather than failing the call.
 
 ## Considered Options
 
