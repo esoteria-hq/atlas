@@ -46,13 +46,19 @@ export function dayWord(
   return inSentence(dayLabel(day, now, zone));
 }
 
-export function dueWords(day: string | null | undefined, now: number): string | null {
-  const due = day ? Date.parse(`${day}T12:00:00`) : Number.NaN;
+export function dueWords(
+  day: string | null | undefined,
+  now: number,
+  zone: string | null | undefined,
+): string | null {
+  const due = day ? Date.parse(`${day}T12:00:00Z`) : Number.NaN;
   if (!Number.isFinite(due)) return null;
-  const noon = new Date(now);
-  noon.setHours(12, 0, 0, 0);
-  const days = Math.round((due - noon.getTime()) / DAY_MS);
-  const md = new Date(due).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const days = Math.round((due - Date.parse(`${dayKeyIn(now, zone)}T12:00:00Z`)) / DAY_MS);
+  const md = new Date(due).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
   if (days === 0) return "due today";
   if (days === 1) return "due tomorrow";
   return days < 0 ? `overdue since ${md}` : `due ${md}`;

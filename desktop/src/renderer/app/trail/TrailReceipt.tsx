@@ -9,7 +9,8 @@ import { Icon } from "../../components/icon";
 import { Markdown } from "../../components/markdown";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
-import { clockOf } from "../../lib/time";
+import { useRepZone } from "../../api/settings";
+import { clockIn, dateIn } from "../../lib/time";
 import { useLinks } from "../shell/links";
 import { byAtlasItself, byWords } from "./trail-words";
 import { FinancialLine, WorthLine } from "../approvals";
@@ -34,10 +35,13 @@ const LEADS: Record<string, string> = {
 export function TrailReceipt({ record, onClose }: { record: TrailRecord; onClose: () => void }) {
   const links = useLinks();
   const by = byWords(record.by);
+  const zone = useRepZone();
   const when = record.at
-    ? `${new Date(record.at)
-        .toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })
-        .replace(",", "")}, ${clockOf(new Date(record.at))}`
+    ? `${dateIn(new Date(record.at), zone, {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      }).replace(",", "")}, ${clockIn(new Date(record.at), zone)}`
     : null;
   return (
     <article
