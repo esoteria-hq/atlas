@@ -11,7 +11,8 @@ import { readConnection } from "./connection";
 /** The most of the words the window is given, so a file grown by mistake never fills it. */
 const MOST = 2_000;
 
-/** The words, and when the engine left them (the file's modified time, on this computer's clock). */
+/** The words, and when the engine left them: the file's modified time, on this computer's
+ * clock. */
 export function engineCantStart(): { said: string; at: number } | null {
   const server = readConnection();
   if (!server || !onThisComputer(server.serverUrl)) return null;
