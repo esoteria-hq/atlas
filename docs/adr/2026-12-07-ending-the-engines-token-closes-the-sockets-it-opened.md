@@ -10,15 +10,16 @@ at once.
 
 **The token check keeps the sockets it let in.** `RequireProfileToken` hands each WebSocket it
 accepts to `OpenSockets`, which wraps that socket's receive and send. Ending the token closes each
-one with 1008 (policy violation), turns its next receive into a disconnect and drops anything it
-would still send. The client dials again and is refused (401), and the desktop shows Signed out.
+one with 1008 (policy violation) and drops anything it would still send; the client's answer to
+the close, or any message it sends first, ends the socket unread. Receiving stays a plain await:
+racing each receive against the token ending put two tasks and a turn of the event loop before
+every message, and the chat socket's answers then went out of order under load. The client dials again and is refused (401), and the desktop shows Signed out.
 A socket a share, an admin link or a provider's event delivery opened never carried the token and
 stays outside it.
 
-Two tasks per socket start with no owner (`scripts/check_background_tasks.py`'s `EXCEPTIONS`): a
-race between the next message and the token ending, which the socket's receive awaits, and the
-close a socket gets when its token ends, cancelled when the socket's app returns. Both end with
-their socket.
+One task per socket starts with no owner (`scripts/check_background_tasks.py`'s `EXCEPTIONS`): the
+close a socket gets when its token ends, cancelled when the socket's app returns, so it ends with
+its socket.
 
 A profile the gateway serves has nothing of its own to end: it answers `signed_out: 0`, so a
 computer on a shared key that reaches it isn't told its Sign out failed.

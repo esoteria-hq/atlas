@@ -164,7 +164,8 @@ background work. Recovery and routine rewrites then reuse the admitted package s
   when none is stored. The desktop's Sign out on an engine no gateway fronts posts
   `/account/sign-out`, which deletes that hash, so the old token stops working until `atlas
   setup` makes a new one, and closes every socket the token opened (`auth.OpenSockets`, close
-  code 1008), dropping anything they send after; dialling again is refused. A profile the gateway
+  code 1008), sending them nothing more and reading none of what they send after; dialling again
+  is refused. A profile the gateway
   serves answers it `signed_out: 0`. Tests build clients with `tests/api/rep_client.py`, which stores and sends a token;
   the `client` and `rpc` fixtures (`tests/api/conftest.py`) use it, and `tests/api/test_auth.py`
   proves ordinary routes and sockets refuse without it. OAuth returns and registered Linear

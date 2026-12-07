@@ -53,7 +53,9 @@ def forget_token() -> None:
 
 class OpenSockets:
     """The WebSockets the profile's token let in, so ending the token closes them: each is
-    closed with `TOKEN_ENDED` and hears nothing more, and dialling again is refused."""
+    closed with `TOKEN_ENDED`, sends nothing more, and its next message (or the client's answer to
+    the close) ends it unread; dialling again is refused. Receiving stays a plain await, so a
+    socket's messages are handled as promptly and in the same order as without it."""
 
     def __init__(self) -> None:
         self._open: set[asyncio.Event] = set()
@@ -71,14 +73,10 @@ class OpenSockets:
                 await send({"type": "websocket.close", "code": TOKEN_ENDED})
 
         async def receiving() -> Message:
-            heard = asyncio.ensure_future(receive())
-            ending = asyncio.ensure_future(ended.wait())
-            await asyncio.wait((heard, ending), return_when=asyncio.FIRST_COMPLETED)
+            message = await receive()
             if ended.is_set():
-                heard.cancel()
                 return {"type": "websocket.disconnect", "code": TOKEN_ENDED}
-            ending.cancel()
-            return heard.result()
+            return message
 
         async def sending(message: Message) -> None:
             if not ended.is_set():

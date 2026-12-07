@@ -35,8 +35,6 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
     ("atlas/harness/claude_turns.py", "_Turn.events"): (1, _AWAITED),
     ("atlas/devices/devices.py", "_within"): (2, _AWAITED),
     ("atlas/proactive/worker.py", "Worker._run_held"): (2, _AWAITED),
-    # docs/adr/2026-12-07-ending-the-engines-token-closes-the-sockets-it-opened.md
-    ("atlas/api/auth.py", "OpenSockets.carry.<locals>.receiving"): (2, _AWAITED),
     # Each cadence's page looks, a task group the page-change Loop concern awaits.
     ("atlas/api/page_changes.py", "PageChanges.follow"): (2, _AWAITED),
     # Awaited, shielded, by every run that needs it; Forget everything stops the runs.
