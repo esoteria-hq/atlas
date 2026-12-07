@@ -26,9 +26,9 @@ from atlas.store import (
 from atlas.store.db import transaction
 from atlas.tools import card_arrival, card_shapes, connect_first, hand_backs, useful_until
 from atlas.tools.card_claims import NO_APPROVAL_CARD, points_at_a_card
+from atlas.tools.declarations import Effects, cites_an_open_item
 from atlas.tools.open_item_words import KEEPS_ITS_OWN
 from atlas.tools.registry import JsonObject, ToolContext, connectable, register, tool_error
-from atlas.tools.tool_effects import Effects, cites_an_open_item
 
 _WAITS_FOR_RECONNECT = (
     "This run now waits for the user to reconnect that account, with no card of its own: the "

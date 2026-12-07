@@ -9,7 +9,6 @@ server, a Mac) whether a Mac app is the user's: none while every computer rememb
 said in the words of the ones the user has (`coding_computer`). Every other process keeps
 "Mac"."""
 
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
@@ -92,28 +91,21 @@ def apps_word() -> Word:
     return apps_computer() or "Mac"
 
 
-def coding_computer() -> str:
-    """The computer a coding job runs on, as "a …" names it to the model: "Linux computer" while a
-    Linux app with Commands on is the user's (Atlas running on Linux is no place for one);
-    "Mac or Linux computer" while a Mac app with Commands on is the user's too; else "Mac", the
-    one other computer that takes one."""
+# What a computer that takes coding jobs is, as "a …" names it to the model, by its platform.
+_TAKES_CODING_JOBS = {"macos": "Mac", "linux": "Linux computer"}
+
+
+def coding_computer(platform: str | None = None) -> str:
+    """The computer a coding job runs on, as "a …" names it to the model, for the {computer} of
+    the words written of one: the one on `platform` when it is known; else "Linux computer" while
+    a Linux app with Commands on is the user's (Atlas running on Linux is no place for one), "Mac
+    or Linux computer" while a Mac app with Commands on is the user's too, else "Mac", the one
+    other computer that takes one."""
+    if platform:
+        return _TAKES_CODING_JOBS.get(platform, "Mac")
     if not _computers.linux_commands:
         return "Mac"
     return "Mac or Linux computer" if _computers.commands else "Linux computer"
-
-
-# What a computer that takes coding jobs is, as "a …" names it to the model, by its platform.
-_TAKES_CODING_JOBS = {"macos": "Mac", "linux": "Linux computer"}
-# A Mac said in words written of a coding job on one.
-_A_MAC = re.compile(r"\bMac(s?)\b")
-
-
-def coding_said(words: str, platform: str | None = None) -> str:
-    """`words`, written of a coding job on a Mac, said of the computer it runs on: the one on
-    `platform` when it is known, else those of the user's that take one (`coding_computer`). Any
-    name in them goes in after, so a computer called "Mac mini" stays so."""
-    computer = _TAKES_CODING_JOBS.get(platform or "", "Mac") if platform else coding_computer()
-    return words if computer == "Mac" else _A_MAC.sub(lambda mac: computer + mac[1], words)
 
 
 def coding_word() -> str:

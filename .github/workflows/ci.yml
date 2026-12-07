@@ -9,7 +9,7 @@ on:
     # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     # No paths-ignore: the merge waits on `check`, so a PR CI skipped could never merge. A change
-    # only to notes runs python-static alone (scripts/ci_changes.py counts `.scratch/` as docs).
+    # only to notes runs python-static alone (scripts/ci_jobs.py counts `.scratch/` as docs).
 
 # A PR's newer push replaces its older run; a queued change runs to the end.
 concurrency:

@@ -94,9 +94,7 @@ import {
 } from "./turn";
 import { deliver, IMAGE_TYPES, NotHanded, told } from "./uploads";
 import { foundBy, refuseWithoutGit, withoutGh } from "./user-tools";
-import { computerWordOf } from "../../shared/computer-word";
-
-const COMPUTER = computerWordOf(process.platform);
+import { COMPUTER } from "../computer-word";
 
 export const CODING_JOBS_FOLDER = "Atlas/coding-jobs";
 
@@ -133,7 +131,7 @@ export interface CodingJobPorts {
   ended(job: CodingJobOnTheMac): void;
 }
 
-export interface MacCodingJobs {
+export interface LocalCodingJobs {
   handlers: Pick<
     DeviceHandlers,
     | "coding.start"
@@ -169,7 +167,7 @@ const HALTS: Record<Halt, Pick<CodingJobOnTheMac, "state" | "error">> = {
   },
 };
 
-export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
+export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
   const root = join(ports.home, CODING_JOBS_FOLDER);
   const live = new Map<string, Live>();
   const queue: { state: Live; go: () => void }[] = [];
@@ -732,11 +730,10 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     },
     clearAway: () => {
       const working = (jobId: string) => live.has(jobId);
-      clearing ??= clearDoneSideCopies({ jobs: root, read, working, run, temp: tempOf }).finally(
-        () => {
-          clearing = null;
-        },
-      );
+      const ports = { jobs: root, read, keep, working, run, temp: tempOf };
+      clearing ??= clearDoneSideCopies(ports).finally(() => {
+        clearing = null;
+      });
       return clearing;
     },
   };

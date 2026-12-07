@@ -319,7 +319,7 @@ class RolodexReadings:
     def tick(self, now: float) -> None:
         """Start the reading that is due, if any and none is at work."""
         local = datetime.fromtimestamp(now, ZoneInfo(clock_zone(None)))
-        self._carry_over_once(local)
+        self._carry_over_once(local, now)
         waiting = self._land_ended_readings(local)
         if waiting or rolodex_readings.at_work(self._database):
             return
@@ -334,13 +334,13 @@ class RolodexReadings:
         else:
             self._start_glances(state)
 
-    def _carry_over_once(self, local: datetime) -> None:
+    def _carry_over_once(self, local: datetime, now: float) -> None:
         if self._carried:
             return
         ensure_folder()
         with contextlib.suppress(Refused):
             upgrade_rules()
-            carry_over(self._database, today=local.date())
+            carry_over(self._database, today=local.date(), now=now)
             self._carried = True
 
     def _land_ended_readings(self, local: datetime) -> bool:

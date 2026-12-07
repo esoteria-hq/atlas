@@ -1,16 +1,22 @@
 """Save an email card's reviewed snapshot once; uncertain mailbox saves never become sends."""
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any
 
 import httpx
 
 from atlas.approvals import card_summaries
+from atlas.approvals.approval_authority import (
+    CardRefused,
+    already_decided,
+    check_revision,
+    waiting_card,
+)
+from atlas.approvals.carrying import edited, outgoing
 from atlas.connections import mail
-from atlas.connections.reach import Reach, Using, reach_bound
+from atlas.connections.reach import Using, reach_bound
 from atlas.integrations.errors import AuthorityChanged, ProviderError, may_have_done
-from atlas.integrations.mail_types import Outgoing
 from atlas.store import action_reviews, email_draft_saves
 from atlas.store.approvals import Card
 from atlas.store.connections import PROVIDER_NAMES
@@ -21,7 +27,6 @@ _MAILBOXES = {"google": "Gmail", "microsoft": "Outlook"}
 async def save(
     card_id: str,
     using: Using,
-    outgoing: Callable[[Card, Reach], Awaitable[Outgoing]],
     *,
     now: float,
     edits: Mapping[str, Any],
@@ -29,16 +34,14 @@ async def save(
 ) -> Card:
     """Claim the reviewed email before awaiting; known refusals reopen it, uncertain saves don't.
     Raises CardRefused before a claim when the card or its authority no longer matches."""
-    from atlas.approvals import approvals
-
-    card = approvals.waiting_card(using.database, card_id)
-    approvals.check_revision(card, expected_revision)
+    card = waiting_card(using.database, card_id)
+    check_revision(card, expected_revision)
     if card.kind != "email.send":
-        raise approvals.CardRefused("Only an email can be saved to Drafts.")
+        raise CardRefused("Only an email can be saved to Drafts.")
     try:
         action_reviews.check(using.database, card.id, now=now)
     except AuthorityChanged as error:
-        raise approvals.CardRefused(str(error)) from error
+        raise CardRefused(str(error)) from error
     using = replace(
         using,
         before_request=lambda: action_reviews.check(
@@ -47,13 +50,13 @@ async def save(
     )
     reach = reach_bound(using, card.connection_id) if card.connection_id else None
     if reach is None:
-        raise approvals.CardRefused("This mailbox is no longer connected.")
-    payload = approvals.edited(card, edits)
+        raise CardRefused("This mailbox is no longer connected.")
+    payload = edited(card, edits)
     claimed = email_draft_saves.claim(
         using.database, card, payload, now=now, summary=card_summaries.following(card, payload)
     )
     if claimed is None:
-        raise approvals.already_decided(using.database, card.id)
+        raise already_decided(using.database, card.id)
     dispatched = False
     try:
         email = await outgoing(claimed, reach)
@@ -93,7 +96,7 @@ async def save(
     return email_draft_saves.saved(
         using.database,
         card.id,
-        problem=approvals.saved_to_drafts(mailbox),
+        problem=f"Saved to your {mailbox} Drafts.",
         draft_id=draft.draft_id,
         mailbox=mailbox,
     )

@@ -1,11 +1,12 @@
 // A day said near today inside a sentence is lowercase ("Last in touch yesterday", "closes
 // today"), as Still open's "Was due yesterday" is; standing alone, as a column's or a fact's value,
 // it keeps its capital.
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import { FactsBar } from "../../src/renderer/app/person/PageFacts";
 import { pageLine } from "../../src/renderer/app/person/page-line";
-import { draw, NOW, page } from "./board-fixtures";
+import { draw, fakeSources, NOW, page } from "./board-fixtures";
 import { pageOf } from "./fake-rolodex-pages";
 
 const MOVES = { cancelReminder: () => {}, doIt: () => {}, openMeeting: () => {} };
@@ -55,5 +56,41 @@ it("says a deal closing today, and a page updated yesterday, in lowercase", () =
   draw(<FactsBar page={pageOf(plain)} now={NOW} onOpen={() => {}} />);
   expect(screen.getAllByRole("region", { name: "On this page" })[1]).toHaveTextContent(
     "Page updated yesterday",
+  );
+});
+
+it("says when a step is due on the user's own calendar, not this computer's", async () => {
+  // Nov 13 3 pm UTC on this computer's clock is already Nov 14 in Auckland.
+  const owes = [
+    { who: "user" as const, what: "Send the pilot plan", due: "2026-11-14", lapsed: false },
+  ];
+  const entry = page("people/maya-ito.md", { tab: "clients" });
+  const line = pageLine(
+    {
+      page: pageOf(entry, { owes }),
+      short: "Maya",
+      reminder: null,
+      meeting: null,
+      now: NOW,
+      zone: "Pacific/Auckland",
+    },
+    MOVES,
+  );
+  const { container } = draw(<p>{line.text}</p>);
+  expect(container).toHaveTextContent("Next: Send the pilot plan, due today.");
+
+  const { sources } = fakeSources();
+  const zoned = Object.assign(Object.create(sources), {
+    timeZone: async () => ({ name: "Pacific/Auckland", from: null }),
+  });
+  const user = userEvent.setup();
+  draw(<FactsBar page={pageOf(entry, { owes })} now={NOW} onOpen={() => {}} />, {
+    sources: zoned,
+  });
+  await user.click(screen.getByRole("button", { name: /On this page/ }));
+  await waitFor(() =>
+    expect(screen.getByRole("region", { name: "Who owes what" })).toHaveTextContent(
+      "You: Send the pilot plan, due today",
+    ),
   );
 });

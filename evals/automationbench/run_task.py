@@ -23,6 +23,7 @@ from evals.automationbench.salesforce import Salesforce
 from evals.automationbench.slack import Slack
 from evals.automationbench.transport import BenchTransport, Call
 from evals.automationbench.world import Simulation, Task
+from evals.engine import routines_off
 from evals.runner import vault_key
 from tests.api.google_accounts import connect_google
 from tests.api.rep_client import browser_beside, rep_client
@@ -49,7 +50,7 @@ NO_QUESTIONS = (
 _WORKING = frozenset({"ready", "running"})
 _WAITS_ON_ITS_OWN = frozenset({"children", "command", "capacity", "provider", "checkpoint"})
 _CARD_GOING = frozenset({"approved", "pending", "sending"})
-QUIET = 60
+QUIET_LOOKS_IN_A_ROW = 60
 LOOK_EVERY = 0.5
 
 
@@ -125,9 +126,7 @@ def run_task(
             browser_beside(desktop) as browser,
         ):
             rpc = Rpc(socket)
-            for routine in rpc.call("routine.list")["routines"]:
-                if routine["enabled"]:
-                    rpc.call("routine.set", {"routine_id": routine["id"], "enabled": False})
+            routines_off(rpc)
             if _GOOGLE & set(task.apps):
                 connect_google(rpc, browser, google, user)
             if "salesforce" in task.apps:
@@ -196,7 +195,7 @@ def _drive(rpc: Rpc, session: str, *, deadline: float, every: float) -> Outcome:
             )
         going = any(c["status"] in _CARD_GOING for c in cards.values())
         quiet = quiet + 1 if settled and not going and not new and not events else 0
-        if quiet >= QUIET:
+        if quiet >= QUIET_LOOKS_IN_A_ROW:
             return outcome
         if time.monotonic() > deadline:
             outcome.timed_out = True
