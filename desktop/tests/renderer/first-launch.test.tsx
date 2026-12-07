@@ -608,22 +608,26 @@ describe("Setting up your ChatGPT plan", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       "Which AI should Atlas use?",
     );
+    expect(fake.isSigningIn("chatgpt")).toBe(false);
   });
 
-  it("an install that ends after Back opens no sign-in", async () => {
+  it("Back, then Set it up again while the install still runs, opens one sign-in, from the new set-up", async () => {
     const { user, fake } = await openedOnThisMac();
-    await user.click(
-      await within(rowOf("My ChatGPT plan")).findByRole("button", {
-        name: "Set it up",
-      }),
-    );
+    const setUp = async () =>
+      user.click(
+        await within(rowOf("My ChatGPT plan")).findByRole("button", { name: "Set it up" }),
+      );
+    await setUp();
     expect(await screen.findByText("Installing Codex…")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Back" }));
     expect(await heading("Which AI should Atlas use?")).toBeVisible();
+    await setUp();
+    expect(await screen.findByText("Installing Codex…")).toBeVisible();
 
     await act(async () => fake.installed("chatgpt"));
 
-    expect(fake.isSigningIn("chatgpt")).toBe(false);
+    expect(await screen.findByText("Finish in the browser window that opened.")).toBeVisible();
+    expect(fake.signInsStarted).toEqual(["chatgpt"]);
   });
 });
 

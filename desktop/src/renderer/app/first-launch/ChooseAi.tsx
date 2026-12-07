@@ -64,14 +64,15 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
 
   const setUp = async (name: PlanName, from: PlanProgram) => {
     const mine = ++currentSetUp.current;
+    const stillCurrent = () => currentSetUp.current === mine;
     const show = (stage: Stage) => {
-      if (currentSetUp.current === mine) setSetting({ name, stage });
+      if (stillCurrent()) setSetting({ name, stage });
     };
     const bridge = selfHosting();
     if (from === "missing") {
       show("installing");
       const installed = await attempt(bridge.installPlan(name));
-      if (currentSetUp.current !== mine) return;
+      if (!stillCurrent()) return;
       if (!installed.ok || installed.value !== "done") return show("install-failed");
     }
     show("signing-in");
