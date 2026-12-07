@@ -1,16 +1,15 @@
 // One take's voice socket (atlas/api/voice_ws.py): frames out, transcript events in.
 import { clientProtocols } from "../../shared/client-version";
-import type {
-  DictateFrame,
-  TakeOutcome,
-  TranscriptFinal,
-  TranscriptPartial,
+import {
+  type DictateFrame,
+  FINAL_TEXT_WITHIN_MS,
+  type TakeOutcome,
+  type TranscriptFinal,
+  type TranscriptPartial,
 } from "../../contract/generated";
 import { isRecord, readJson } from "../../shared/narrow";
 import { type Connection, socketUrl } from "../connection";
 import type { OpenVoice, VoiceHandlers, VoiceTake } from "./take";
-
-const FINAL_TEXT_MS = 4_000;
 
 type VoiceEvent =
   TranscriptPartial | Pick<TranscriptFinal, "type" | "text"> | { type: "failure"; code: string };
@@ -64,7 +63,7 @@ class SocketVoiceTake implements VoiceTake {
     if (this.finalText !== undefined) return Promise.resolve(this.finalText);
     return new Promise<string>((resolve, reject) => {
       this.awaitingFinal = { resolve, reject };
-      setTimeout(() => reject(new Error("no final text in time")), FINAL_TEXT_MS);
+      setTimeout(() => reject(new Error("no final text in time")), FINAL_TEXT_WITHIN_MS);
       this.frame({ type: "stop" });
     });
   }

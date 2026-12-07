@@ -5,6 +5,10 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+# How long the desktop waits for TranscriptFinal after `stop`, longer than a speech model takes to
+# finish a take: Deepgram within 3 s, the model on this computer within 30 s of its last part.
+FINAL_TEXT_WITHIN_MS = 40_000
+
 
 class DictateStart(BaseModel):
     """First frame of a take; binary PCM16 mono 16 kHz audio frames follow."""

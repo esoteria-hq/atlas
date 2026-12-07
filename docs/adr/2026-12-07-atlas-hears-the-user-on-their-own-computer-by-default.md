@@ -41,7 +41,8 @@ NeMo-Speech.cpp runtime, downloaded on the first recording.
   partial: a tapped press ends 4 s after its start tone without words. The tone sounds with the
   microphone's first samples and the 4 s count from it, not the key: in the Linux container the
   first press after launch got its first samples 1.3 to 2.0 s after the key. A take past 20 s is heard in parts cut at the user's pauses while they speak, since a
-  whole two-minute take took 4.6 s and the desktop waits 4 s for the text.
+  whole two-minute take took 4.6 s. The desktop waits up to 40 s for that text: its first words
+  alone, typed when a slow take missed an earlier 4 s wait, read as a different sentence.
 - **Every take still leaves one line.** `Listened` and `log_listened` move to `atlas/listened.py`
   and name who listened: `Parakeet ... s of audio heard on this computer` or `Deepgram ... s of
   audio sent`. Never the audio or the words.

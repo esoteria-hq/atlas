@@ -3,9 +3,8 @@ another) run through the pinned runtime (`atlas.local_models`), so the user's sp
 it. A take keeps its audio in memory. Until its first words are heard it is heard again about
 every second, so a tapped press, which the desktop ends after 4 s without words, gets them. A long
 take is heard in parts while the user speaks, each cut where they paused, so only the last part
-is left to hear once they let go: the desktop waits 4 s for the text, and a two-minute take heard
-whole takes longer than that. Each take, opened or not, leaves one line
-(`listened.log_listened`)."""
+is left to hear once they let go: a two-minute take heard whole took 4.6 s. Each take, opened or
+not, leaves one line (`listened.log_listened`)."""
 
 import asyncio
 import tempfile

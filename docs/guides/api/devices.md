@@ -174,7 +174,7 @@ heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, whi
   `transcript.partial`, so a tapped press, which the desktop ends 4 s after its start tone without
   words, keeps going. A take longer than 20 s is heard in parts while the user speaks, each cut at
   the quietest 50 ms of its last 4 s, so only its last part is heard once they let go (the desktop
-  waits 4 s for `transcript.final`). While the model isn't on disk a press is refused with
+  waits up to 40 s for `transcript.final`, `FINAL_TEXT_WITHIN_MS`, before it falls back to the words heard so far). While the model isn't on disk a press is refused with
   `stt_preparing` when it is missing or downloading (the desktop's "Speech is still downloading. Try again soon.") and
   `stt_unavailable` when its download failed or this computer has no runtime (Windows); a refused
   press asks for the model, and the engine's `local_models` loop (`LocalModels.keep_ready`, every
