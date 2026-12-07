@@ -1,13 +1,12 @@
 // Starting a piece: the ask goes to Atlas in a chat of its own without leaving the page.
 import type { QueryClient } from "@tanstack/react-query";
 import type { CanvasSelection } from "../../../contract/generated";
-import { type EngineClient, reason } from "../../api";
+import type { RequestKey } from "../../../shared/request-keys";
+import { ASKED_AGAIN_MS, type EngineClient, reason } from "../../api";
 import { sendFiles } from "../../store/chat-files";
 import { submitOnce } from "../../store/sent-once";
 import { askOf, type MakeKind, type Ratio } from "./kinds";
-import { markFailed, placeSession, recordMade } from "./made-here";
-
-export const ASKED_AGAIN_MS = 5_000;
+import { markFailed, placeSession, recordOrResume } from "./made-here";
 
 export interface PieceTo {
   engine: EngineClient;
@@ -20,51 +19,74 @@ export interface PieceAsk {
   ratio: Ratio;
   words: string;
   files: readonly File[];
+  /** The make whose Try again brought these words back, so they make anew. */
+  after?: string;
 }
+
+/** The makings this window started, by request key: the same make pressed again shares its
+ * making and sends nothing; one that failed is let go, so pressing again carries it on. */
+const makings = new Map<string, Promise<void>>();
 
 /**
  * Starts the piece; false, and nothing sent, offline or with no words. The make's record goes by
- * its request key, so the same make pressed again before its hold ends starts nothing more.
+ * its request key, so the same make pressed again in its hold starts nothing more.
  */
 export function startPiece(to: PieceTo, ask: PieceAsk): boolean {
-  const { engine, queries } = to;
   const words = ask.words.trim();
-  if (!words || engine.state !== "open") return false;
+  if (!words || to.engine.state !== "open") return false;
   const text = askOf(ask.kind, words, ask.ratio);
-  const files = [...ask.files];
-  const names = files.map((file) => file.name);
-  let id: string | null = null;
-  engine
+  const files = ask.files.map((file) => [file.name, file.size, file.lastModified]);
+  to.engine
     .command(
       "make a piece",
-      { text, files: names },
-      async (key) => {
-        id = key.value;
-        recordMade(queries, {
-          id,
-          session: null,
-          kind: ask.kind.id,
-          ratio: ask.ratio,
-          words,
-          files: names,
-          startedAt: Date.now(),
-        });
-        const { session_id } = await engine.once("session.create", {}, { under: key });
-        placeSession(queries, key.value, session_id);
-        const sent = files.length ? await sendFiles(engine, session_id, files) : [];
-        const fileIds = sent.flatMap((file) => (file.id ? [file.id] : []));
-        await submitOnce(
-          engine,
-          { session_id, text, ...(fileIds.length ? { file_ids: fileIds } : {}) },
-          { current: () => true, id: key.value },
-        );
-      },
+      { text, files, after: ask.after },
+      (key) => makingUnder(key.value, () => make(to, key, { ...ask, words, text })),
       { repeatMs: ASKED_AGAIN_MS },
     )
-    .then(to.refreshChats, (error: unknown) => {
-      if (id) markFailed(queries, id, reason(error));
-    });
+    .then(to.refreshChats, () => undefined);
   return true;
+}
+
+function makingUnder(id: string, start: () => Promise<void>): Promise<void> {
+  const going = makings.get(id);
+  if (going) return going;
+  const making = start();
+  makings.set(id, making);
+  making.catch(() => makings.delete(id));
+  return making;
+}
+
+/** Records the make under its key and sends it; only this, the press that owns the making, marks
+ * its tile failed. */
+async function make(
+  { engine, queries }: PieceTo,
+  key: RequestKey,
+  ask: PieceAsk & { text: string },
+): Promise<void> {
+  const id = key.value;
+  recordOrResume(queries, {
+    id,
+    session: null,
+    kind: ask.kind.id,
+    ratio: ask.ratio,
+    words: ask.words,
+    files: ask.files.map((file) => file.name),
+    startedAt: Date.now(),
+  });
+  try {
+    const { session_id } = await engine.once("session.create", {}, { under: key });
+    placeSession(queries, id, session_id);
+    const sent = ask.files.length ? await sendFiles(engine, session_id, ask.files) : [];
+    const fileIds = sent.flatMap((file) => (file.id ? [file.id] : []));
+    await submitOnce(
+      engine,
+      { session_id, text: ask.text, ...(fileIds.length ? { file_ids: fileIds } : {}) },
+      { current: () => true, id },
+    );
+  } catch (error) {
+    markFailed(queries, id, reason(error));
+    throw error;
+  }
 }
 
 /** Sends a change to an open piece's chat in the background; false, and nothing sent, offline. */
