@@ -39,7 +39,7 @@ it("an engine that stopped as it started says why while Atlas can't be reached, 
   await wait(2_000);
   expect(why()).not.toBeInTheDocument();
 
-  engineStart.cantStart = SAID;
+  engineStart.cantStart = { said: SAID, at: Date.now() };
   await wait(19_000);
   expect(screen.getByRole("status", { name: "Offline" })).toBeInTheDocument();
   expect(why()).toHaveTextContent(SAID);
@@ -63,11 +63,11 @@ it("words left after the window settled offline show, and change, without Atlas'
   expect(screen.getByRole("status", { name: "Offline" })).toBeInTheDocument();
   expect(why()).not.toBeInTheDocument();
 
-  engineStart.cantStart = SAID;
+  engineStart.cantStart = { said: SAID, at: Date.now() };
   await wait(6_000);
   expect(why()).toHaveTextContent(SAID);
 
-  engineStart.cantStart = NOT_A_KEY;
+  engineStart.cantStart = { said: NOT_A_KEY, at: Date.now() };
   await wait(6_000);
   expect(why()).toHaveTextContent(NOT_A_KEY);
 });

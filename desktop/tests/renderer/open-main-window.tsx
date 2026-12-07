@@ -58,8 +58,10 @@ export const signIn: { verdict: SignInVerdict; asked: number } = {
   asked: 0,
 };
 
-/** Why Atlas on this computer stopped as it started; a test sets it. */
-export const engineStart: { cantStart: string | null } = { cantStart: null };
+/** Why Atlas on this computer stopped as it started, and when it said so; a test sets it. */
+export const engineStart: { cantStart: { said: string; at: number } | null } = {
+  cantStart: null,
+};
 
 /** Main's one connection state (`shared/reach.ts`), a fresh one for each window opened. */
 export const main = { atlasReach: new AtlasReach() };

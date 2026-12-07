@@ -41,17 +41,17 @@ const CANT_START_EVERY = 5_000;
 function CantStartLine() {
   const reach = useStore(useReach().$reach);
   const out = reach === "checking" || reach === "reconnecting" || reach === "offline";
-  const said = useQuery({
+  const note = useQuery({
     queryKey: ["engine-cant-start", reach],
     queryFn: () => window.atlas.reach.cantStart().catch(() => null),
     enabled: out,
     refetchInterval: CANT_START_EVERY,
     gcTime: 0,
   }).data;
-  if (!out || !said) return null;
+  if (!out || !note) return null;
   return (
     <Banner name="Atlas didn't start" icon="alert">
-      {said}
+      {note.said}
     </Banner>
   );
 }
