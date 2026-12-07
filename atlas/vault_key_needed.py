@@ -9,13 +9,14 @@ anything; a well-formed key that isn't the profile's isn't caught here.
 The engine (`api.app`, as `atlas serve` or any other process makes it) and `atlas worker` call
 `refuse_without_vault_key` first, before anything reads or refreshes a credential. It says why
 on stderr, where the service's log keeps it, and leaves the same words in the profile
-(`paths.engine_cant_start`) for the app on this computer, which can't reach the engine to ask;
-an engine that starts takes them away. It changes nothing else, and says the same words each
-time, so a supervisor starting it again ends where the first start did until the key is back."""
+(`paths.engine_cant_start`), when its folder is there, for the app on this computer, which can't
+reach the engine to ask; an engine that starts takes them away. It changes nothing else, and says
+the same words each time, so a supervisor starting it again ends where the first start did until
+the key is back."""
 
 import sqlite3
 import sys
-from contextlib import closing
+from contextlib import closing, suppress
 
 from atlas import config, paths
 from atlas.integrations import tokens
@@ -36,7 +37,10 @@ def refuse_without_vault_key() -> None:
         note.unlink(missing_ok=True)
         return
     print(said, file=sys.stderr, flush=True)
-    note.write_text(said + "\n")
+    # A profile folder that isn't there yet (or can't be written) has no app reading it, and the
+    # refusal must still exit NO_VAULT_KEY: a crash would have the Linux unit start it again.
+    with suppress(OSError):
+        note.write_text(said + "\n")
     sys.exit(NO_VAULT_KEY)
 
 
