@@ -183,9 +183,9 @@ function remove(id: string, snapshot: Draft): void {
 }
 const changedOf = (draft: Draft | null): Fields | null =>
   draft === null ? null : draft.kind === "changed" ? draft.changed : draft.fields;
-/** Saves the user's edits as `draft`'s editor's on `revision`. When that editor carried on another's
- * draft (an earlier launch's: each launch edits as a new editor), the other's goes, unless it
- * changed since. */
+/** Saves the user's edits as `draft`'s editor's on `revision`. When that editor carried on
+ * another's draft (an earlier launch's: each launch edits as a new editor), the other's goes,
+ * unless it changed since. */
 function saveDraft({
   id,
   draft,
