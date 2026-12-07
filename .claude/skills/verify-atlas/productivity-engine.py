@@ -180,6 +180,13 @@ class Fixture:
         )
         return {"status": status, "words": words}
 
+    def reviews_fail(self, times: int) -> dict[str, object]:
+        """The next `times` Auto Review checks fail (the reviewer's API answers 503), so each
+        call they check waits on its card reading that Auto Review couldn't check it."""
+        for _ in range(times):
+            self.model.fail(503, when=is_auto_review_call)
+        return {"failing_reviews": times}
+
     def press_answers(self, words: str, answer: str) -> dict[str, object]:
         """The next run's model call carrying `words` (a press's, as `model_fails` matches it)
         answers `answer`, written as the model writes it: `[to type]` or `[to read]` first when the
@@ -234,6 +241,7 @@ class Fixture:
             "model-fails": lambda _fixture, given: self.model_fails(
                 int(given["status"]), str(given["words"])
             ),
+            "reviews-fail": lambda _fixture, given: self.reviews_fail(int(given.get("times", 1))),
             "press-answers": lambda _fixture, given: self.press_answers(
                 str(given["words"]), str(given["answer"])
             ),
