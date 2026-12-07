@@ -15,7 +15,7 @@ import time
 import tomllib
 from collections.abc import Callable, Generator
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -281,11 +281,16 @@ def main() -> int:
     if base is None:
         print("check changed: no origin/main and no parent to compare with; nothing checked")
         return 0
-    with holding(lock_path(root), f"the check of {root} (pid {os.getpid()})"):
-        changed = changed_files(repo, base)
-        checks = plan(changed, typed_folders(root))
-        if checks:
-            checks = with_tests(checks, root, base)
+    changed = changed_files(repo, base)
+    checks = plan(changed, typed_folders(root))
+    if checks:
+        checks = with_tests(checks, root, base)
+    gate = (
+        nullcontext()
+        if checks.keys() <= {Check.CHANGE_RULES, Check.DOCS}
+        else holding(lock_path(root), f"the check of {root} (pid {os.getpid()})")
+    )
+    with gate:
         failed = run_all(checks, root, base)
     left = ci_jobs.left_to_ci(changed)
     if left:

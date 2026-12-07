@@ -9,7 +9,7 @@ from urllib.parse import parse_qsl, urlsplit
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas.integrations import google_event_bindings, graph_event_bindings, slack_events
+from atlas.integrations import google, google_event_bindings, graph_event_bindings, slack_events
 from atlas.integrations.microsoft import MICROSOFT_SCOPES
 from tests.api.google_accounts import connect_google, connect_microsoft
 from tests.api.rpc import Rpc
@@ -161,7 +161,8 @@ def test_one_notice_that_wont_stop_leaves_the_others_stopped_on_disconnect(
 
     calendars(fake_google)
     expires = str(int((time.time() + 86400) * 1000))
-    for calendar in ("rep@acme.com", "team@group.calendar.google.com"):
+    calendar_ids = {route_broker.mailbox, "team@group.calendar.google.com"}
+    for calendar in calendar_ids:
         fake_google.answer(
             "POST",
             "www.googleapis.com",
@@ -177,23 +178,33 @@ def test_one_notice_that_wont_stop_leaves_the_others_stopped_on_disconnect(
         status=500,
     )
     fake_openai.reply("Connected source assessed privately.")
-    account = connect_google(rpc, browser, fake_google, "rep@acme.com")
+    scopes = [scope for product, scope in google.PRODUCTS if product in {"Gmail", "Calendar"}]
+    account = connect_google(rpc, browser, fake_google, route_broker.mailbox, scopes=scopes)
     calendar_route = eventually(
         lambda: [
             r for r, b in google_event_bindings.for_connection(account) if b.product == "calendar"
         ],
         bool,
     )[0]
-    watched = eventually(lambda: channels.for_route(calendar_route), bool)
+    watched = eventually(
+        lambda: channels.for_route(calendar_route),
+        lambda found: {channel.resource for channel in found} == calendar_ids,
+    )
 
     rpc.call("connection.remove", {"connection_id": account})
 
     stopped = [
-        call
+        call.body
         for call in fake_google.calls("www.googleapis.com")
-        if call.url.path.endswith("/channels/stop")
+        if call.url.path == "/calendar/v3/channels/stop"
     ]
     assert len(stopped) == len(watched)
+    for channel in watched:
+        assert {"id": channel.id, "resourceId": channel.resource_id} in stopped
+    assert any(
+        call.url.path == "/gmail/v1/users/me/stop"
+        for call in fake_google.calls("gmail.googleapis.com")
+    )
     assert route_broker.ops("forget") == [{"op": "forget", "connection_id": account}]
 
 

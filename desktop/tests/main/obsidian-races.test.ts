@@ -73,6 +73,7 @@ vi.mock("node:fs/promises", async (load) => {
 
 let root: string;
 let vault: string;
+const notes = () => obsidian({ vault: () => vault, hidden: async () => false });
 beforeEach(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), "atlas-vault-race-")));
   vault = join(root, "vault");
@@ -90,7 +91,7 @@ afterEach(async () => {
 it("preserves a rep save arriving as Atlas commits an append", async () => {
   const note = join(vault, "Pilot.md");
   await writeFile(note, "Read version\n");
-  const tools = obsidian({ vault: () => vault });
+  const tools = notes();
   const read = await tools["obsidian.read"]({ path: "Pilot.md" });
   saveBeforeCommit = note;
   await expect(
@@ -114,14 +115,14 @@ it("refuses an ancestor replaced with an escaping symlink after its path check",
   await writeFile(join(folder, "Secret.md"), "authorized note");
   await writeFile(join(outside, "Secret.md"), "outside private content");
   replaceAfterCheck = { file: join(folder, "Secret.md"), folder, outside };
-  const tools = obsidian({ vault: () => vault });
+  const tools = notes();
   await expect(tools["obsidian.read"]({ path: "Folder/Secret.md" })).rejects.toThrow();
 });
 
 it("recovers an interrupted publication on the next requested read", async () => {
   const note = join(vault, "Pilot.md");
   await writeFile(note, "Original note\n");
-  const tools = obsidian({ vault: () => vault });
+  const tools = notes();
   const read = await tools["obsidian.read"]({ path: "Pilot.md" });
   interrupted = note;
   await expect(
@@ -141,7 +142,7 @@ it("recovers an interrupted publication on the next requested read", async () =>
 it("never replaces a rep save made while publishing the new note", async () => {
   const note = join(vault, "Pilot.md");
   await writeFile(note, "Original note\n");
-  const tools = obsidian({ vault: () => vault });
+  const tools = notes();
   const read = await tools["obsidian.read"]({ path: "Pilot.md" });
   saveDuringPublication = note;
   await expect(
@@ -164,7 +165,7 @@ it("refuses creation when an ancestor changes before opening without writing out
   const outside = join(root, "outside");
   await mkdir(folder);
   await mkdir(outside);
-  const tools = obsidian({ vault: () => vault });
+  const tools = notes();
   const search = await tools["obsidian.search"]({
     query: "",
     limit: 20,
@@ -191,7 +192,7 @@ it("refuses staging when its ancestor changes without leaking the edit outside t
   await mkdir(folder);
   await mkdir(outside);
   await writeFile(join(folder, "Pilot.md"), "Original note\n");
-  const tools = obsidian({ vault: () => vault });
+  const tools = notes();
   const read = await tools["obsidian.read"]({ path: "Folder/Pilot.md" });
   replaceOnOpen = { folder, outside, suffix: ".tmp" };
   await expect(
