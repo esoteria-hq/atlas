@@ -5,6 +5,7 @@ import type { TrailRecord } from "../../api/trail";
 import { isLong, KeepsPlace } from "../../components/long-list";
 import { useRovingList } from "../../components/use-roving-list";
 import { cn } from "../../lib/utils";
+import { useMinute } from "../../lib/use-now";
 import { BehindLine, DayHead, daysOf, FLAT_ROWS, Row, type Weight, WroteHead } from "./trail-rows";
 import { TrailLong } from "./TrailLong";
 import { FoldRow } from "../home";
@@ -13,7 +14,6 @@ export { rowId } from "./trail-rows";
 
 export function TrailList({
   records,
-  now,
   offline,
   openRun,
   narrow,
@@ -26,7 +26,6 @@ export function TrailList({
   children,
 }: {
   records: readonly TrailRecord[];
-  now: Date;
   offline: boolean;
   openRun: string | null;
   narrow: boolean;
@@ -38,6 +37,7 @@ export function TrailList({
   inView?: string | null;
   children?: ReactNode;
 }) {
+  const now = useMinute();
   const row = (record: TrailRecord, weight: Weight) => (
     <Row
       key={record.id}

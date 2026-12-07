@@ -741,3 +741,23 @@ describe("the keyboard on Needs you (Apple HIG)", () => {
     await waitFor(() => expect(email.contains(document.activeElement)).toBe(true));
   });
 });
+
+describe("the day a card was drafted", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("moves a card drafted today to Whenever once midnight passes, the page left open", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 9, 14, 23, 59, 30));
+    const drafted = new Date(2026, 9, 14, 23, 40).getTime() / 1000;
+    await openApprovals([{ ...EMAIL, proposed_at: drafted }]);
+    const group = (label: string) => screen.queryByRole("region", { name: label });
+    expect(within(group("Today") as HTMLElement).getByText(EMAIL.summary)).toBeInTheDocument();
+
+    await wait(60_000);
+
+    expect(group("Today")).toBeNull();
+    expect(within(group("Whenever") as HTMLElement).getByText(EMAIL.summary)).toBeInTheDocument();
+  });
+});

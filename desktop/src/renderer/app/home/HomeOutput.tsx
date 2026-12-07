@@ -16,9 +16,9 @@ import { aboutWords } from "../../components/card-frame";
 import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { ReadFailed, Skeleton } from "../../components/page";
 import { clockOf, daysFrom, shortWhenOf } from "../../lib/time";
+import { useMinute, useNow } from "../../lib/use-now";
 import { bringOpenedIntoView } from "../shell/open-in-view";
 import { $comingBackTo } from "../shell/keep-place";
-import { useNow } from "../../lib/use-now";
 import { useShorterThan } from "../../lib/use-window-height";
 import { ResultCard } from "../cards/ResultCard";
 import { ReasonPlace } from "../cards/DismissReasons";
@@ -344,6 +344,7 @@ function Finding({
   onToggle: () => void;
 }) {
   const seen = useDiscoveryVisibility<HTMLSpanElement>(work.id);
+  const now = useMinute();
   const lit = useStore($target) === rowKey;
   const read = findingRead(work.id) && !open;
   return (
@@ -356,13 +357,13 @@ function Finding({
       }
       end={
         <>
-          <RowTime at={shortWhenOf(work.scheduled_at * 1000)} />
+          <RowTime at={shortWhenOf(work.scheduled_at * 1000, now)} />
           <WorkCategoryTag work={work} figureOnly={!open} />
         </>
       }
       label={newName(work.title, !read)}
       expanded={open}
-      description={["Found", aboutWords(work), shortWhenOf(work.scheduled_at * 1000)]
+      description={["Found", aboutWords(work), shortWhenOf(work.scheduled_at * 1000, now)]
         .filter(Boolean)
         .join(", ")}
       onOpen={onToggle}

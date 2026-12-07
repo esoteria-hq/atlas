@@ -10,5 +10,9 @@
   "typing to Atlas": {
     "commits": 21,
     "renders": 87
+  },
+  "a minute passing on a person's page": {
+    "commits": 1,
+    "renders": 8
   }
 }

@@ -24,7 +24,7 @@ export const EMPTY_SAYS: Record<TrailTab, string> = {
   answer: "No answers yet",
 };
 
-export const inTab = (record: TrailRecord, tab: TrailTab, now = new Date()): boolean => {
+export const inTab = (record: TrailRecord, tab: TrailTab, now: Date): boolean => {
   if (tab === "all") return true;
   const month = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   if (!record.at || Date.parse(record.at) < month) return false;
