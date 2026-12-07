@@ -1,0 +1,356 @@
+"""The Screen's page messages: Atlas's Chrome's page, live, to the desktop, and the user's input
+back, through the engine's byte relay
+(docs/adr/2026-12-07-the-screen-shows-atlas-chrome-live-and-take-over-happens-in-it.md).
+
+Every message is one WebSocket binary message:
+
+    offset 0       u8          kind
+    offset 1       u32 BE      H, the header's length in bytes (0 < H <= MAX_HEADER)
+    offset 5       H bytes     the header: a UTF-8 JSON object
+    offset 5 + H   the rest    the body: a JPEG for `frame`, empty for every other known kind
+
+Kinds 0x01-0x3F go to the viewer, 0x40-0x7F come from it. A kind this side doesn't know decodes
+to None and is skipped, since the app and a service on another computer can be a version apart.
+A known kind with a bad header, a message going the wrong way, or bytes that aren't this layout
+are refused (FrameRefused): the service closes the socket 4400, the desktop drops it and
+reconnects. The desktop's twin is desktop/src/renderer/app/screen/page-frames.ts; both pass
+tests/page_screen_frames.json.
+"""
+
+import json
+import math
+import re
+import struct
+from collections.abc import Callable
+from dataclasses import dataclass, fields
+from typing import Any, Literal, cast, get_args
+
+MAX_HEADER = 1024 * 1024
+MAX_TEXT = 256 * 1024
+"""The most UTF-16 code units (a JavaScript string's length) a `text` or `copied` carries."""
+MAX_JPEG = 8 * 1024 * 1024
+MAX_SIDE = 16_384
+MAX_SCALE = 16
+MAX_SEQ = 2**53 - 1
+"""The largest integer a JSON number carries exactly to JavaScript."""
+MAX_COUNT = 2**31 - 1
+
+ALT, CTRL, META, SHIFT = 1, 2, 4, 8
+"""Modifier bits, the same in `pointer` and `key`."""
+
+Chrome = Literal["live", "closed"]
+Keys = Literal["mac", "pc"]
+"""Whose shortcut keys the user presses: a Mac's (Command) or a PC's (Control)."""
+PointerAction = Literal["down", "up", "move", "wheel"]
+Button = Literal["left", "middle", "right", "none"]
+KeyAction = Literal["down", "up"]
+
+
+class FrameRefused(ValueError):
+    """Bytes that aren't a message of this layout, a message going the wrong way, or a message
+    the layout can't carry."""
+
+
+@dataclass(frozen=True, slots=True)
+class PageFrame:
+    """One picture of the page in front, a JPEG in the page's own shape. `seq` rises with each
+    frame on a socket; a `pointer` names the frame it was aimed at."""
+
+    seq: int
+    jpeg: bytes
+
+
+@dataclass(frozen=True, slots=True)
+class Status:
+    """`live`: a Chrome runs for the task and its page streams. `closed`: none runs now; the
+    socket stays, and frames start again when one does. `window`: the task's Chrome is open in a
+    window of its own too (Show Atlas's Chrome)."""
+
+    chrome: Chrome
+    window: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Copied:
+    """The page's selection, answering a `copy`."""
+
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class View:
+    """The viewer's drawing area in CSS pixels, its display's pixel ratio, and the user's
+    shortcut keys. Sent first, and again on every resize."""
+
+    width: int
+    height: int
+    scale: float
+    keys: Keys
+
+
+@dataclass(frozen=True, slots=True)
+class Pointer:
+    """`x`, `y`: where on frame `seq`'s picture, 0 to 1 from its top left. `dx`, `dy`: a wheel's
+    deltas in the viewer's CSS pixels, 0 for every other action."""
+
+    seq: int
+    x: float
+    y: float
+    action: PointerAction
+    button: Button
+    clicks: int
+    modifiers: int
+    dx: float
+    dy: float
+
+
+@dataclass(frozen=True, slots=True)
+class Key:
+    """A key as the viewer's DOM saw it (`KeyboardEvent.key`, `.code`, `.keyCode`, `.location`;
+    `keyCode` on the wire). Text an input method composes comes as `text` instead."""
+
+    action: KeyAction
+    key: str
+    code: str
+    key_code: int
+    modifiers: int
+    repeat: bool
+    location: int
+
+
+@dataclass(frozen=True, slots=True)
+class Text:
+    """Text to insert at the page's caret: composed by an input method, or pasted."""
+
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class Copy:
+    """Copy the page's selection out, answered by `copied`; `cut` deletes it after."""
+
+    cut: bool
+
+
+type ToViewer = PageFrame | Status | Copied
+type FromViewer = View | Pointer | Key | Text | Copy
+
+_HEAD = struct.Struct(">BI")
+_JPEG_START = b"\xff\xd8"
+_SURROGATE = re.compile("[\ud800-\udfff]")
+_WIRE_NAMES = {"key_code": "keyCode"}
+
+
+def encode(message: ToViewer | FromViewer) -> bytes:
+    """The message's bytes. FrameRefused for one the other side would refuse."""
+    kind = _KIND_OF[type(message)]
+    body = message.jpeg if isinstance(message, PageFrame) else b""
+    header = {
+        _WIRE_NAMES.get(field.name, field.name): getattr(message, field.name)
+        for field in fields(message)
+        if field.name != "jpeg"
+    }
+    _PARSERS[kind](header, body)
+    raw = _json(header).encode("utf-8")
+    if len(raw) > MAX_HEADER:
+        raise FrameRefused(f"a header carries at most {MAX_HEADER} bytes")
+    return _HEAD.pack(kind, len(raw)) + raw + body
+
+
+def decode_from_viewer(data: bytes) -> FromViewer | None:
+    """What a viewer sent; None for a viewer's kind this service doesn't know."""
+    kind, header, body = _split(data)
+    if not 0x40 <= kind <= 0x7F:
+        raise FrameRefused(f"kind {kind:#04x} doesn't come from the viewer")
+    parse = _FROM_VIEWER.get(kind)
+    return parse(header, body) if parse else None
+
+
+def decode_to_viewer(data: bytes) -> ToViewer | None:
+    """What the service sent, read as the desktop reads it; None for a kind it doesn't know."""
+    kind, header, body = _split(data)
+    if not 0x01 <= kind <= 0x3F:
+        raise FrameRefused(f"kind {kind:#04x} doesn't go to the viewer")
+    parse = _TO_VIEWER.get(kind)
+    return parse(header, body) if parse else None
+
+
+def _split(data: bytes) -> tuple[int, dict[str, Any], bytes]:
+    if len(data) < _HEAD.size:
+        raise FrameRefused("shorter than a message's head")
+    kind, length = _HEAD.unpack_from(data)
+    if not 0 < length <= MAX_HEADER or length > len(data) - _HEAD.size:
+        raise FrameRefused("the header's length doesn't fit the message")
+    try:
+        header: object = json.loads(
+            data[_HEAD.size : _HEAD.size + length].decode("utf-8"), parse_constant=_no_constant
+        )
+    except ValueError as error:
+        raise FrameRefused("the header isn't UTF-8 JSON") from error
+    if not isinstance(header, dict):
+        raise FrameRefused("the header isn't a JSON object")
+    return kind, cast(dict[str, Any], header), data[_HEAD.size + length :]
+
+
+def _no_constant(name: str) -> None:
+    raise FrameRefused(f"JSON has no {name}")
+
+
+def _json(header: dict[str, Any]) -> str:
+    """The header as JSON.stringify writes it, so both codecs write the same bytes: integral
+    numbers without `.0`, and a lone surrogate escaped."""
+    plain = {
+        name: int(value) if isinstance(value, float) and value.is_integer() else value
+        for name, value in header.items()
+    }
+    text = json.dumps(plain, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    return _SURROGATE.sub(lambda unit: f"\\u{ord(unit[0]):04x}", text)
+
+
+def _field(header: dict[str, Any], name: str) -> Any:
+    if name not in header:
+        raise FrameRefused(f"the header has no {name}")
+    return header[name]
+
+
+def _int(header: dict[str, Any], name: str, least: int, most: int) -> int:
+    value = _field(header, name)
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    if isinstance(value, bool) or not isinstance(value, int) or not least <= value <= most:
+        raise FrameRefused(f"{name} is a whole number from {least} to {most}")
+    return value
+
+
+def _number(header: dict[str, Any], name: str, least: float, most: float) -> float:
+    value = _field(header, name)
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int | float)
+        or not math.isfinite(value)
+        or not least <= value <= most
+    ):
+        raise FrameRefused(f"{name} is a number from {least} to {most}")
+    return float(value)
+
+
+def _bool(header: dict[str, Any], name: str) -> bool:
+    value = _field(header, name)
+    if not isinstance(value, bool):
+        raise FrameRefused(f"{name} is true or false")
+    return value
+
+
+def _string(header: dict[str, Any], name: str, most: int = MAX_HEADER) -> str:
+    value = _field(header, name)
+    if not isinstance(value, str) or len(value.encode("utf-16-le", "surrogatepass")) > 2 * most:
+        raise FrameRefused(f"{name} is text of at most {most} UTF-16 units")
+    return value
+
+
+def _one_of[T: str](header: dict[str, Any], name: str, choices: tuple[T, ...]) -> T:
+    value = _field(header, name)
+    for choice in choices:
+        if value == choice:
+            return choice
+    raise FrameRefused(f"{name} is one of {', '.join(choices)}")
+
+
+def _no_body(body: bytes) -> None:
+    if body:
+        raise FrameRefused("only a frame carries a body")
+
+
+def _frame(header: dict[str, Any], body: bytes) -> PageFrame:
+    if not body.startswith(_JPEG_START) or len(body) > MAX_JPEG:
+        raise FrameRefused(f"a frame carries a JPEG of at most {MAX_JPEG} bytes")
+    return PageFrame(_int(header, "seq", 0, MAX_SEQ), bytes(body))
+
+
+def _status(header: dict[str, Any], body: bytes) -> Status:
+    _no_body(body)
+    return Status(_one_of(header, "chrome", get_args(Chrome)), _bool(header, "window"))
+
+
+def _copied(header: dict[str, Any], body: bytes) -> Copied:
+    _no_body(body)
+    return Copied(_string(header, "text", MAX_TEXT))
+
+
+def _view(header: dict[str, Any], body: bytes) -> View:
+    _no_body(body)
+    scale = _number(header, "scale", 0, MAX_SCALE)
+    if scale == 0:
+        raise FrameRefused("scale is above 0")
+    return View(
+        _int(header, "width", 1, MAX_SIDE),
+        _int(header, "height", 1, MAX_SIDE),
+        scale,
+        _one_of(header, "keys", get_args(Keys)),
+    )
+
+
+def _pointer(header: dict[str, Any], body: bytes) -> Pointer:
+    _no_body(body)
+    return Pointer(
+        _int(header, "seq", 0, MAX_SEQ),
+        _number(header, "x", 0, 1),
+        _number(header, "y", 0, 1),
+        _one_of(header, "action", get_args(PointerAction)),
+        _one_of(header, "button", get_args(Button)),
+        _int(header, "clicks", 0, MAX_COUNT),
+        _int(header, "modifiers", 0, ALT | CTRL | META | SHIFT),
+        _number(header, "dx", -math.inf, math.inf),
+        _number(header, "dy", -math.inf, math.inf),
+    )
+
+
+def _key(header: dict[str, Any], body: bytes) -> Key:
+    _no_body(body)
+    return Key(
+        _one_of(header, "action", get_args(KeyAction)),
+        _string(header, "key"),
+        _string(header, "code"),
+        _int(header, "keyCode", 0, MAX_COUNT),
+        _int(header, "modifiers", 0, ALT | CTRL | META | SHIFT),
+        _bool(header, "repeat"),
+        _int(header, "location", 0, 3),
+    )
+
+
+def _text(header: dict[str, Any], body: bytes) -> Text:
+    _no_body(body)
+    return Text(_string(header, "text", MAX_TEXT))
+
+
+def _copy(header: dict[str, Any], body: bytes) -> Copy:
+    _no_body(body)
+    return Copy(_bool(header, "cut"))
+
+
+_TO_VIEWER: dict[int, Callable[[dict[str, Any], bytes], ToViewer]] = {
+    0x01: _frame,
+    0x02: _status,
+    0x03: _copied,
+}
+_FROM_VIEWER: dict[int, Callable[[dict[str, Any], bytes], FromViewer]] = {
+    0x41: _view,
+    0x42: _pointer,
+    0x43: _key,
+    0x44: _text,
+    0x45: _copy,
+}
+_PARSERS: dict[int, Callable[[dict[str, Any], bytes], ToViewer | FromViewer]] = {
+    **_TO_VIEWER,
+    **_FROM_VIEWER,
+}
+_KIND_OF: dict[type, int] = {
+    PageFrame: 0x01,
+    Status: 0x02,
+    Copied: 0x03,
+    View: 0x41,
+    Pointer: 0x42,
+    Key: 0x43,
+    Text: 0x44,
+    Copy: 0x45,
+}
