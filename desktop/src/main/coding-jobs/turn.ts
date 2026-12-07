@@ -63,7 +63,7 @@ export interface Kept {
    * this was recorded pushes it as a branch new to Atlas. */
   pushed_commit?: string | null;
   /** The files in its repository's `atlas-artifacts/` its turns' summaries named, in the order
-   * they first did; a job kept before this was recorded has named none. */
+   * they first did; none until its first turn ends. */
   named?: string[];
   end: CodingJobOnTheMac | null;
   told: boolean;
