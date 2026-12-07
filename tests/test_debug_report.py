@@ -94,7 +94,14 @@ def test_every_text_has_the_key_files_values_and_credential_shapes_masked(
     assert at.service_logs is not None
     at.key_file.write_text(f"ACME_SERVICE_TOKEN={PLANTED}\nexport SHORT=abc\n")
     (at.service_logs / "engine.log").write_text(f'{{"msg": "called acme with {PLANTED}"}}\n')
-    desktop = f"sent {PLANTED}\nAuthorization: Bearer eyJhbGciOiJIUzI1NiJ9.payload.signature\n"
+    google = (
+        "ya29.a0AfB_byC7xQ9kLmN2pR4sT6uV8wX0yZ1aB3cD5eF7gH9",
+        "1//0gRefreshTOKEN-L9Irabcdefghij",
+    )
+    desktop = (
+        f"sent {PLANTED}\nAuthorization: Bearer eyJhbGciOiJIUzI1NiJ9.payload.signature\n"
+        f"Google said access_token {google[0]}, refresh {google[1]}\n"
+    )
 
     files = opened(debug_report.built(made=MADE, chat=None, desktop_log=desktop, places=at))
 
@@ -103,6 +110,8 @@ def test_every_text_has_the_key_files_values_and_credential_shapes_masked(
         assert PLANTED not in text, name
         assert "[REDACTED]" in text, name
     assert "eyJhbGciOiJIUzI1NiJ9" not in files["desktop.log"].decode()
+    for token in google:
+        assert token not in files["desktop.log"].decode(), token
 
 
 def test_every_text_has_the_secret_in_an_admin_link_share_or_event_route_masked(

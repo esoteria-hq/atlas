@@ -14,5 +14,7 @@ CREDENTIAL_PATTERN = re.compile(
     r"|xox[abposr]-[0-9]{6,}-[A-Za-z0-9-]{6,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}"
     r"|tvly-[A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9]{20,}"
     r"|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}"
+    # Google's OAuth access and refresh tokens.
+    r"|ya29\.[A-Za-z0-9_.-]{20,}|1//0[A-Za-z0-9_-]{20,}"
     r")(?![A-Za-z0-9_-])"
 )

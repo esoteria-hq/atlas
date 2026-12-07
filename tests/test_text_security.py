@@ -25,6 +25,10 @@ GITHUB = "gho_FakeGitHubTokenForTests0000000000000"
         "npm_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789",
         # DeepSeek's keys are lower-case hex.
         "sk-0123456789abcdef0123456789abcdef",
+        # Google's access and refresh tokens.
+        "ya29.a0AfB_byC7xQ9kLmN2pR4sT6uV8wX0yZ1aB3cD5eF7gH9iJ1kL3",
+        "ya29.c.b0Aaekm1KpQ9-r5T7vW9xY1zA3bC5dE7fG",
+        "1//0gVERIFYrefreshTOKEN-L9IrabcdefghijklmnopqrstuvwxyzABCDEFG",
     ],
 )
 def test_a_cli_token_is_scrubbed_in_plain_text_and_in_json(token: str) -> None:
