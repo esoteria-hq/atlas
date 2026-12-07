@@ -104,7 +104,7 @@ describe("Connectors: connected apps", () => {
     expect(await screen.findByRole("heading", { level: 1, name: /^Calendar/ })).toBeInTheDocument();
   });
 
-  it("R100: a lost connection's Reconnect is the page's one black key; a healthy page has none", async () => {
+  it("a lost connection's Reconnect is the page's one black key; a healthy page has none", async () => {
     await openConnectors();
     const lost = await screen.findByRole("region", { name: "HubSpot stopped working" });
     const keys = document.querySelectorAll('main [data-variant="primary"]');

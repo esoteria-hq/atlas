@@ -31,9 +31,9 @@ export function PersonTile({
   const waiting = waitingWords(entry);
   const deal = dealWords(entry);
   const role = roleLine(entry);
-  // The last touch in the Rolodex's words. With no waiting words it is the foot, at rest (Fable's
-  // end review: a foot is never empty); else, with no role, it is the line under the name (E-2:
-  // never a name alone); only with both a role and waiting words is it the raised caption.
+  // The last touch in the Rolodex's words. With no waiting words it is the foot, at rest (a
+  // foot is never empty); else, with no role, it is the line under the name (a
+  // name is never alone); only with both a role and waiting words is it the raised caption.
   const touch = touchWords(entry, now, zone);
   const footLeft = waiting ?? touch;
   const lineShown = role ?? (waiting ? touch : null);

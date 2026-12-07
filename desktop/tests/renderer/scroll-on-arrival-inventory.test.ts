@@ -161,7 +161,7 @@ it("every call that sets a scroll is named, with when it runs", () => {
   expect(calls()).toEqual(NAMED.map(([file, line]) => `${file}: ${line}`).sort());
 });
 
-it("the calls a page makes as it arrives are the ones R3 keeps, unchanged", () => {
+it("the calls a page makes as it arrives are the ones that stand, unchanged", () => {
   expect(
     NAMED.filter(([, , kind]) => kind === ARRIVAL)
       .map(([file]) => file)

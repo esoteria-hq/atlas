@@ -10,7 +10,7 @@ from atlas import paths
 from atlas.api.desktop_crashes import KEPT_CRASHES, MAX_CRASH_BYTES
 from tests.fakes.clock import MovableClock
 
-DESKTOP = {"X-Atlas-Client-Version": "0.1.5"}
+DESKTOP = {"X-Atlas-Client-Version": "0.1.10"}
 
 
 def kept() -> list[str]:
@@ -27,7 +27,7 @@ def test_the_desktop_sends_a_crash_report_and_the_server_keeps_it_privately(
     assert response.status_code == 200
     [name] = kept()
     assert response.json() == {"id": name.removesuffix(".dmp")}
-    assert name.endswith("-0.1.5.dmp")
+    assert name.endswith("-0.1.10.dmp")
     report = paths.desktop_crashes_dir() / name
     assert report.read_bytes() == b"MDMP crash"
     assert stat.S_IMODE(report.stat().st_mode) == 0o600
@@ -52,12 +52,16 @@ def test_only_the_newest_reports_are_kept(client: TestClient, clock: MovableCloc
     assert kept() == sorted(f"{id}.dmp" for id in sent[2:])
 
 
-def test_a_version_that_is_no_version_is_kept_as_unknown_inside_the_folder(
+def test_a_version_that_is_no_version_is_refused_and_a_missing_one_kept_as_unknown(
     client: TestClient,
 ) -> None:
-    response = client.post(
+    refused = client.post(
         "/client/crashes", content=b"MDMP", headers={"X-Atlas-Client-Version": "../x"}
     )
+    assert refused.status_code == 426
+    assert kept() == []
+
+    response = client.post("/client/crashes", content=b"MDMP")
 
     assert response.status_code == 200
     [name] = kept()

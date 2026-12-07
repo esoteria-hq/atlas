@@ -374,10 +374,9 @@ def test_a_reply_the_user_saved_to_drafts_is_not_read_as_one_they_dismissed(
         now=NOW - 180,
     )
     assert email_draft_saves.claim(database, saved, saved.payload, now=NOW - 60) is not None
-    email_draft_saves.finish(
+    email_draft_saves.saved(
         database,
         saved.id,
-        "dismissed",
         problem="Saved to your Gmail Drafts.",
         draft_id="draft-1",
         mailbox="Gmail",

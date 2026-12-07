@@ -87,7 +87,7 @@ describe("the answer's clock", () => {
   });
 });
 
-describe("the heard line (P10, D2)", () => {
+describe("the heard line", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

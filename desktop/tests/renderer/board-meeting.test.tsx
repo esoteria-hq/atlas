@@ -55,7 +55,7 @@ describe("a meeting in the area's day", () => {
     expect(navigator.$nav.get()).toMatchObject({ section: "meeting", id: "m2" });
   });
 
-  it("prints its time as the Calendar does, with am or pm (E-5)", () => {
+  it("prints its time as the Calendar does, with am or pm", () => {
     const m = meeting("m3", 16);
     const { container } = draw(today([m]));
     expect(container.querySelector("[data-meeting-time]")).toHaveTextContent(

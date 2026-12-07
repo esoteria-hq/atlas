@@ -62,7 +62,7 @@ const ORDER: Record<string, string[]> = {
 };
 
 describe("the board's shelves", () => {
-  it("holds each area's order as the steward set it (S-9)", () => {
+  it("holds each area's order as the steward set it", () => {
     expect(SHELF_ORDER).toEqual({
       sales: [
         "today",
@@ -115,7 +115,7 @@ describe("the board's shelves", () => {
   });
 });
 
-describe("Sales' Reads (S-23)", () => {
+describe("Sales' Reads", () => {
   it("comes last on Sales when it holds something", () => {
     const reads = emptyReads("sales", {
       campaigns: [campaign("c1")],
@@ -138,7 +138,7 @@ describe("Sales' Reads (S-23)", () => {
   });
 });
 
-describe("useBoardHolds (A-R23)", () => {
+describe("useBoardHolds", () => {
   it("is false when every shelf is empty", () => {
     for (const id of ["sales", "marketing", "finance", "operations"] as const)
       expect(boardHolds(emptyReads(id))).toBe(false);
@@ -159,7 +159,7 @@ describe("useBoardHolds (A-R23)", () => {
   });
 });
 
-describe("tile shapes (E-1)", () => {
+describe("tile shapes", () => {
   it("draws face tiles at a fixed 128 px and peek tiles in Make's 4:3 cell", () => {
     const reads = fullReads("operations");
     const { container } = draw(
@@ -173,7 +173,7 @@ describe("tile shapes (E-1)", () => {
   });
 });
 
-describe("Marketing's Channels (A-R38)", () => {
+describe("Marketing's Channels", () => {
   it("is led by the marketing apps offered when none is connected", () => {
     const reads = emptyReads("marketing", {
       notConnected: [

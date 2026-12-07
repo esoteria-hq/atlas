@@ -143,7 +143,7 @@ describe("the site view", () => {
     expect(container.querySelector('[class*="aspect-"]')).toBeNull();
   });
 
-  it("says the site's state under its name in its tile's words, at the app's sub-line size and 4 px under it, and nothing when there is nothing to say (C3-1)", async () => {
+  it("says the site's state under its name in its tile's words, at the app's sub-line size and 4 px under it, and nothing when there is nothing to say", async () => {
     const state = () => document.querySelector("[data-site-view-head] [data-site-view-state]");
     acrossChats([card("r", { pull_request: { url: "https://example.invalid/1", state: "open" } })]);
     const first = drawSites(<SiteView site="Quote builder" onClose={() => {}} />);
@@ -170,7 +170,7 @@ describe("the site view", () => {
     expect(document.querySelector("[data-site-view-state]")).toBeNull();
   });
 
-  it("holds exactly one orb while a job is under way, inside that job's row; the state under the name is words only (C3-1)", async () => {
+  it("holds exactly one orb while a job is under way, inside that job's row; the state under the name is words only", async () => {
     acrossChats(JOBS);
     const { container } = drawSites(<SiteView site="Quote builder" onClose={() => {}} />);
     await waitFor(() => expect(rows()).toHaveLength(6));
@@ -183,7 +183,7 @@ describe("the site view", () => {
     expect(orbs[0]?.closest("[data-change]")).toHaveAttribute("data-change", "new");
   });
 
-  it("with no picture, puts the summary its tile shows between the head and Changes, held to the rows and cut at three lines (C3-2)", async () => {
+  it("with no picture, puts the summary its tile shows between the head and Changes, held to the rows and cut at three lines", async () => {
     acrossChats([card("d", { state: "done" })]);
     const { container, reads } = drawSites(<SiteView site="Quote builder" onClose={() => {}} />, {
       summaries: { d: "A quote page that adds up line items and shows the total." },
@@ -209,7 +209,7 @@ describe("the site view", () => {
     expect(list?.classList).toContain("max-w-[760px]");
   });
 
-  it("with no picture and no summary, draws the glyph, the name, the state and Changes only (C3-2)", async () => {
+  it("with no picture and no summary, draws the glyph, the name, the state and Changes only", async () => {
     acrossChats([card("f", { state: "failed" })]);
     const { container } = drawSites(<SiteView site="Quote builder" onClose={() => {}} />);
     await waitFor(() => expect(rows()).toHaveLength(1));
@@ -221,7 +221,7 @@ describe("the site view", () => {
     expect(container.querySelector("[data-site-view-summary]")).toBeNull();
   });
 
-  it("draws no summary when a finished job's summary cannot be read (C3-2)", async () => {
+  it("draws no summary when a finished job's summary cannot be read", async () => {
     acrossChats([card("d", { state: "done" })]);
     const { container, reads } = drawSites(<SiteView site="Quote builder" onClose={() => {}} />);
     await waitFor(() => expect(reads).toContain("coding_job.work:d"));
@@ -229,7 +229,7 @@ describe("the site view", () => {
     expect(container.querySelector("[data-site-view-summary]")).toBeNull();
   });
 
-  it("draws no summary when the site has a picture (C3-2)", async () => {
+  it("draws no summary when the site has a picture", async () => {
     acrossChats([
       card("done-before", { started_at: NOW / 1000 - 7200 }),
       ...WITH_PICTURE.map((job) => ({ ...job, state: "done" as const })),
@@ -264,7 +264,7 @@ describe("the site view", () => {
     expect(ink("failed")).toBe("ink");
   });
 
-  it("sets Ready for your yes medium in a row; the rest of the states stay regular (C3-3)", async () => {
+  it("sets Ready for your yes medium in a row; the rest of the states stay regular", async () => {
     acrossChats([...JOBS, card("done", { started_at: NOW / 1000 - 9000 })]);
     drawSites(<SiteView site="Quote builder" onClose={() => {}} />);
     await waitFor(() => expect(rows()).toHaveLength(7));
@@ -330,7 +330,7 @@ describe("the site view", () => {
     expect(rows()[1]?.querySelector("[data-change-work]")).not.toBeNull();
   });
 
-  it("shows an opened job's work without its head line and its commits (C4-2)", async () => {
+  it("shows an opened job's work without its head line and its commits", async () => {
     const user = userEvent.setup();
     acrossChats(JOBS);
     drawSites(<SiteView site="Quote builder" onClose={() => {}} />, {

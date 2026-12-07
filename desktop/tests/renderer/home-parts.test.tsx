@@ -27,7 +27,7 @@ it("draws no sheet around the rows and a hairline from the text column between t
   expect(screen.getByRole("button", { name: /4 more today/ })).toHaveAttribute("data-roving");
 });
 
-it("raises only the keyboard's place; an unread row at rest wears the resting card (R134)", () => {
+it("raises only the keyboard's place; an unread row at rest wears the resting card", () => {
   rows(true);
   const first = screen.getByRole("button", { name: "First" });
   expect(first.className).toContain(
@@ -43,7 +43,7 @@ it("raises only the keyboard's place; an unread row at rest wears the resting ca
   expect(second.closest("li")).toHaveClass("[&+li_div]:border-transparent");
 });
 
-it("paper.css draws unread at rest with the card shadow, no outline, at weight 500 (R134)", () => {
+it("paper.css draws unread at rest with the card shadow, no outline, at weight 500", () => {
   const css = readFileSync(
     join(__dirname, "../../src/renderer/components/ui/paper.css"),
     "utf8",
