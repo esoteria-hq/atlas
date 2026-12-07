@@ -187,3 +187,32 @@ it("a first message refused after the user left says so in a toast, with its wor
     ),
   ).toBeInTheDocument();
 });
+
+it("a first message whose new chat's answer was lost to the connection goes through once it's back", async () => {
+  const engine = new FakeEngine();
+  const { user, messageBox } = await openSessionPage(engine);
+  const create = engine.handlers["session.create"];
+  let dropped = false;
+  engine.handlers["session.create"] = (params, exchange) => {
+    if (dropped) return create(params, exchange);
+    dropped = true;
+    create(params, { ...exchange, answer: () => exchange.socket.lose() });
+  };
+
+  await user.type(messageBox(), "Compare SQLite and Postgres{Enter}");
+  await waitFor(() => expect(engine.sockets).toHaveLength(2));
+  await engineDoes(() => undefined);
+  expect(within(sessionLog()).queryByText(/Waiting to confirm/)).not.toBeInTheDocument();
+  const run = await engine.nextRun();
+  await engineDoes(() => run.delta("SQLite is one file."));
+  await engineDoes(() => run.complete());
+
+  await waitFor(() =>
+    expect(said()).toEqual(["youCompare SQLite and Postgres", "atlasSQLite is one file."]),
+  );
+  const keys = engine.requestKeys.sent.flatMap(({ method, key }) =>
+    method === "session.create" ? [key] : [],
+  );
+  expect(keys).toHaveLength(2);
+  expect(new Set(keys).size).toBe(1);
+});
