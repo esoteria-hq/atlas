@@ -447,6 +447,46 @@ def test_a_labelled_or_priced_amount_vouches(source: str, figure: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("source", "figure"),
+    [
+        ("**Budget:** 50000\n**Timeline:** Q1", "$50k"),
+        ("*Deal size:* 40000", "$40k"),
+        ("Budget: **50000**", "$50k"),
+        ("Budget: ~50000", "$50k"),
+        ("Budget: about 50000", "$50k"),
+        ("Budget — 50000", "$50k"),
+        ("They're currently paying 36000 annually for the old tool.", "$36k"),
+        ("They pay 36000 a year.", "$36k"),
+        ("The quote is 18000 for the year.", "$18k"),
+        ("We'll send an invoice for 12450 tomorrow.", "$12,450"),
+        ("Hi Sam, the renewal is 48000 for next year.", "$48k"),
+        ("Gross profit: 48000", "$48k"),
+        ("Net income: 48000", "$48k"),
+        ("Sales: 48000\nExpenses: 12000", "$12k"),
+        ("Bookings this week: 48000", "$48k"),
+    ],
+)
+def test_an_amount_as_mail_and_chat_write_it_vouches(source: str, figure: str) -> None:
+    assert unwritten_dollars(f"Renewal worth {figure} is due", source) == []
+
+
+@pytest.mark.parametrize(
+    ("source", "invented"),
+    [
+        ("Globex has 1,200 seats on the old plan.", "$1,200"),
+        ("Globex has 48k followers on LinkedIn.", "$48k"),
+        ("Total: 1500 emails sent this week", "$1,500"),
+        ("Invoice 1042 is attached.", "$1,042"),
+        ("Expense report\nCost center: 4100\nApprover: Lee", "$4,100"),
+        ("Remit payment to:\n4821 Commerce Dr, Dallas TX", "$4,821"),
+        ("Budget: 1600 Amphitheatre Parkway", "$1,600"),
+    ],
+)
+def test_a_count_or_a_document_number_is_not_money(source: str, invented: str) -> None:
+    assert unwritten_dollars(f"Renewal worth {invented} is due", source) == [invented]
+
+
+@pytest.mark.parametrize(
     "source",
     [
         "Price: 2026 edition",

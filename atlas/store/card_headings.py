@@ -42,12 +42,14 @@ _YEAR_SPAN = re.compile(r"\b(?:19|20)\d\d[^\S\n]?[-–/][^\S\n]?(?:(?:19|20)\d\d
 _YEAR_OR_TIME = re.compile(r"(?:19|20)\d\d|\d{10,}(?:\.\d+)?")
 _MONEY = (
     r"amount|arr|mrr|acv|tcv|balance|budget|commission|cost|deal[ _]size|deposit|discount|fee"
-    r"|payment|pipeline|price|refund|revenue|salary|spend|subtotal|total|usd|value"
+    r"|income|payment|pipeline|price|profit|quote|refund|renewal|revenue|salary|sales|spend"
+    r"|subtotal|total|usd|value|expenses?|bookings?"
 )
 _LABEL = re.compile(
     rf"(?<![a-z0-9])(?:{_MONEY})s?(?![a-z])"
-    r"(?:[a-z0-9_ ()$]*?\\?[\"']?[^\S\n]*[:=|\t][^\S\n]*\n?|[a-z_ ()]*?[^\S\n]*(?:-|\bis\b|\bof\b))"
-    r"[^\S\n]*\\?[\"']?\Z",
+    r"(?:[a-z0-9_ ()$]*?\\?[\"']?[^\S\n]*[:=|\t][^\S\n]*\n?"
+    r"|[a-z_ ()]*?[^\S\n]*(?:[-—–]|\bis\b|\bof\b))"
+    r"[^\S\n]*\\?[\"']?(?:(?:~|about|approx\.?|approximately|around|roughly)[^\S\n]*)?\Z",
     re.IGNORECASE,
 )
 _NOT_MONEY = re.compile(
@@ -59,7 +61,8 @@ _NOT_MONEY = re.compile(
 )
 _PRICED = re.compile(
     r"(?<![a-z])(?:costs?|costing|priced at|worth|paid|pays|owes?|owed|charged|spent|totals"
-    r"|totall?ing|comes to|came (?:in at|to))[^\S\n]+\Z",
+    r"|totall?ing|comes to|came (?:in at|to)|pay|paying|invoiced?(?: at| for| of)|quoted(?: at)?)"
+    r"[^\S\n]+\Z",
     re.IGNORECASE,
 )
 _MONEY_BEFORE = re.compile(rf"(?<![a-z0-9])(?:{_MONEY})s?[^\S\n]+\Z", re.IGNORECASE)
@@ -70,6 +73,14 @@ _YEAR_ENDS = re.compile(
     r"[^\S\n]*(?:[\r\n.,;)|\"'}\]/]|\Z)|[^\S\n]+(?:per|a|an|each|every|annually|monthly|yearly"
     r"|quarterly|upfront|flat)(?![a-z])",
     re.IGNORECASE,
+)
+_COUNTED = re.compile(
+    r"(?i:[^\S\n]+(?:seats?|users?|licen[cs]es?|employees|people|members|followers|subscribers"
+    r"|customers|contacts|leads|emails|messages|views|visits|downloads|installs|signups|orders"
+    r"|tickets|units|items|rows|records|calls|meetings|hours|minutes|days|weeks|months|years"
+    r"|miles|words|pages)(?![a-z]))"
+    r"|(?:[^\S\n]+[A-Z][a-z]+){1,3}[^\S\n]+(?:St|Street|Ave|Avenue|Rd|Road|Dr|Drive|Blvd|Boulevard"
+    r"|Way|Ln|Lane|Pkwy|Parkway|Ct|Court|Pl|Place|Plaza|Hwy|Highway)\b",
 )
 _LABEL_REACH = 30
 _MONEY_HEADER = re.compile(
@@ -165,13 +176,16 @@ def _amount(found: re.Match[str]) -> tuple[float, float]:
 
 def _figures(source: str, named: list[tuple[float, float]]) -> list[float]:
     read = _money_columns_labelled(_json_laid_out(source))
-    text = _YEAR_SPAN.sub(" ", _ID.sub(" ", _DATE.sub(" ", _WEB.sub(" ", read))))
+    text = _YEAR_SPAN.sub(" ", _ID.sub(" ", _DATE.sub(" ", _WEB.sub(" ", read)))).replace("*", " ")
     figures: list[float] = []
     for found in _FIGURE.finditer(text):
         value = _amount(found)[0]
         if not any(_same(amount, value) for amount in named):
             continue
-        money = found.group("sign") or found.group("scale") or found.group("word")
+        money = found.group("sign") or found.group("word")
+        if not money and _COUNTED.match(text, found.end()):
+            continue
+        money = money or found.group("scale")
         grouped = "," in found.group("digits") and text[found.start("digits") - 1] != ","
         if money or grouped or (value >= 1000 and _labelled(found, text)):
             figures.append(value)
