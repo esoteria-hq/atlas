@@ -6,11 +6,13 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-# The bound: the most project folders one read gives, and the longest name, path and branch.
+# The bound: the most project folders one read gives, and the longest name, path, branch and
+# GitHub repository (owner/name).
 MOST_PROJECT_FOLDERS = 200
 LONGEST_NAME = 255
 LONGEST_PATH = 1024
 LONGEST_BRANCH = 255
+LONGEST_REPO = 201
 
 # A folder in the home folder macOS keeps Atlas out of until the user lets it in (Files' folders but
 # iCloud Drive, which is in ~/Library, never walked).
@@ -30,7 +32,9 @@ class GitHubOrigin(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["github"]
-    repo: Annotated[str, Field(pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", max_length=201)]
+    repo: Annotated[
+        str, Field(pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", max_length=LONGEST_REPO)
+    ]
 
 
 class OtherOrigin(BaseModel):

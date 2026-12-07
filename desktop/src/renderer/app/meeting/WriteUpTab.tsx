@@ -16,6 +16,7 @@ import { captureCaveats, commitmentState, unbackedFold } from "./record-words";
 import { timeOfDay } from "../calendar";
 import { firstNameOf } from "../rolodex";
 import { FocusForPress } from "../shell/keep-place";
+import { actsOnReturn } from "../../components/fresh-press-guard";
 
 const LABEL = "label m-0 mt-2";
 const BOX =
@@ -289,7 +290,7 @@ function TellAtlas({
       <textarea
         ref={boxRef}
         rows={1}
-        data-acts-on-return=""
+        {...actsOnReturn}
         value={text}
         placeholder={needs}
         aria-label={needs}

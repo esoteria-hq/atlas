@@ -1,4 +1,5 @@
 // Settings › Auto-review: what Atlas can do without asking the user.
+import { MANY_PEOPLE } from "../../../contract/generated";
 import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";
 import { AutoReviewSection } from "./AutoReview";
@@ -12,7 +13,7 @@ const ALWAYS_ASKS = [
   "Deleting for good",
   "Access changes",
   "Campaigns",
-  "Sends to more than 10 people",
+  `Sends to more than ${MANY_PEOPLE} people`,
   "Attachments and private links",
 ] as const;
 
