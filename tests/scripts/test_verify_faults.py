@@ -157,12 +157,35 @@ assert.match(said, /never a kept profile/);
     )
 
 
+def test_update_off_asks_through_the_window_showing_atlass_page() -> None:
+    _node(
+        f"import {{ appUpdateScene, UPDATE_SCENES }} from {SCENES!r};"
+        + """
+import assert from 'node:assert/strict';
+const page = { url: 'file:///opt/Atlas/resources/app.asar/out/renderer/index.html', parent: null };
+const other = { url: 'data:text/html,Atlas%20couldn%27t%20start', parent: null };
+const window = (frame) => ({ webContents: { mainFrame: frame, send: () => {} } });
+const require = () => ({
+  app: { getVersion: () => '0.1.11' },
+  BrowserWindow: { getAllWindows: () => [window(other), window(page)] },
+});
+const own = async (event) => {
+  if (event.senderFrame !== page) throw new Error('answers only Atlas own page');
+  return { phase: 'idle' };
+};
+const ipcMain = { _invokeHandlers: new Map([['atlas:update-state', own]]) };
+await appUpdateScene({ state: UPDATE_SCENES.ready }, ipcMain, require);
+assert.equal(await appUpdateScene({ state: null }, ipcMain, require), 'idle');
+"""
+    )
+
+
 def test_update_off_gives_the_channel_back_and_shows_the_apps_own_state() -> None:
     _node(
         f"import {{ appUpdateScene, UPDATE_SCENES }} from {SCENES!r};"
         + """
 import assert from 'node:assert/strict';
-const frame = { url: 'file:///atlas/index.html', parent: null };
+const frame = { url: 'file:///atlas/desktop/out/renderer/index.html', parent: null };
 const pushed = [];
 const contents = { mainFrame: frame, send: (channel, s) => pushed.push([channel, s.phase]) };
 const require = () => ({
