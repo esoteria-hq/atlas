@@ -54,8 +54,7 @@ def note(
     except sqlite3.Error:
         logger.exception("Could not keep a refused %s notice", provider)
         kept = True
-    # A route is the address anyone can post to: its first four characters tell routes apart.
-    named = f"route {route[:4]}…"
+    named = in_logs(route)
     on = "unknown routes" if status == notices.UNKNOWN_ROUTE else named
     if not kept:
         _dropped[provider, on] += 1
@@ -69,6 +68,12 @@ def note(
             notices.MOST_AN_HOUR,
         )
     logger.warning("%s notice refused on %s: %s %s", provider, named, reason, detail)
+
+
+def in_logs(route: str) -> str:
+    """A route as a log line names it. A route is the address anyone can post to: its first four
+    characters tell routes apart."""
+    return f"route {route[:4]}…"
 
 
 class Refuser(Protocol):

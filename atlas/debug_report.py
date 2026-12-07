@@ -40,11 +40,17 @@ TRACE_BYTES = 10 * 1000 * 1000
 MOST_RUNS = 500
 # Room kept for README.txt, written last since it names what the cap left out.
 _README_ROOM = 64 * 1024
-# The last part of an admin link, a share's address or an event route, each a secret, as a path or
-# as a refused notice's log line named it; the log's own `/connect/…` or `route 3f9a…` is none.
+# The last part of an admin link, a share's address or an event route, each a secret, as a path
+# names it; the log's own `/connect/…` is none.
 _SECRET_IN_A_PATH = re.compile(
-    f"({re.escape(ADMIN_LINK_PREFIX)}|{re.escape(SHARE_PREFIX)}|/events/(?:{'|'.join(PROVIDERS)})/"
-    r"| notice refused on route )(?![^\s/?#\"':]*…)[^\s/?#\"':]+"
+    f"({re.escape(ADMIN_LINK_PREFIX)}|{re.escape(SHARE_PREFIX)}|/events/(?:{'|'.join(PROVIDERS)})/)"
+    r"(?![^\s/?#\"':]*…)[^\s/?#\"':]+"
+)
+# A whole event route or link however a line named it, as an older engine's log may: a route
+# after the word route, an admin link's or share's `<profile>.<random>`. `route 3f9a…` is none.
+_SECRETS_BY_THEIR_SHAPE = (
+    re.compile(r"(\broute[\s=:]+)[0-9a-f]{32}\b"),
+    re.compile(r"(\b[a-z][a-z0-9-]{0,25}\.)[0-9a-f]{64}\b"),
 )
 # A key file's value shorter than this is no secret worth masking (`export SHORT=1`).
 _SHORTEST_SECRET = 8
@@ -378,6 +384,8 @@ def _masked(text: str, secrets: tuple[str, ...]) -> bytes:
     if home != "/":
         text = re.sub(re.escape(home) + r"(?![\w-]|\.[\w-])", "~", text)
     text = _SECRET_IN_A_PATH.sub(r"\1[REDACTED]", text)
+    for shape in _SECRETS_BY_THEIR_SHAPE:
+        text = shape.sub(r"\1[REDACTED]", text)
     return redact(text).encode()
 
 
