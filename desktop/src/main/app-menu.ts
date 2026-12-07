@@ -1,5 +1,6 @@
 // The Mac's menu bar and Dock: Atlas's app menu, Edit, View, Window and Help, and the Dock's menu
-// and badge. A Linux window has no menu bar at all, nor does a Windows one outside developer mode.
+// and badge. A Linux window has no menu bar at all; a Windows one outside developer mode has a
+// short one.
 import { app, Menu, type MenuItemConstructorOptions, type WebContents } from "electron";
 import { answer } from "./answer";
 import type { Channel } from "../preload/edge";
@@ -217,14 +218,33 @@ export const ONLY_ON_A_MAC: readonly Channel[] = [
   dockEdge.part.setBadge,
 ];
 
+/** Electron's Windows menus without the View items that reload the page and open the developer
+ * tools: its zoom, close and full-screen keys work only through a menu. */
+const WINDOWS_MENU: MenuItemConstructorOptions[] = [
+  { role: "fileMenu" },
+  { role: "editMenu" },
+  {
+    label: "View",
+    submenu: [
+      { role: "resetZoom" },
+      { role: "zoomIn" },
+      { role: "zoomOut" },
+      { type: "separator" },
+      { role: "togglefullscreen" },
+    ],
+  },
+  { label: "Window", submenu: [{ role: "minimize" }, { role: "close" }] },
+];
+
 /** Installs the menu bar and the Dock's menu on a Mac, rebuilt when the window names a new Undo,
  * the tray's state changes or a window comes forward; serves the Dock's badge. On Linux, takes
  * away the File, Edit, View and Window menus Electron gives every window: a text field's keys
- * (copy, paste, undo) work without them. Windows does too outside developer mode, since its View
- * menu reloads the page and opens the developer tools. */
+ * (copy, paste, undo) work without them. Outside developer mode, Windows gets WINDOWS_MENU in
+ * place of Electron's. */
 export function startMenuBar(ports: MenuBarPorts, platform: string = process.platform): void {
-  if (platform === "linux" || (platform === "win32" && !ports.developer()))
-    Menu.setApplicationMenu(null);
+  if (platform === "linux") Menu.setApplicationMenu(null);
+  if (platform === "win32" && !ports.developer())
+    Menu.setApplicationMenu(Menu.buildFromTemplate(WINDOWS_MENU));
   if (platform !== "darwin") return;
   let undo: string | null = null;
   let redo: string | null = null;
