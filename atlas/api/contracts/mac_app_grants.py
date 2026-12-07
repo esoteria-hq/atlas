@@ -15,10 +15,10 @@ class MacAppGrant(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     bundle_id: str = Field(min_length=1)
-    # Its name, as the card asking for it named it.
-    app: str
-    # When the user pressed Always allow, in seconds since the epoch.
-    granted_at: float
+    app: str = Field(description="Its name, as the card asking for it named it.")
+    granted_at: float = Field(
+        description="When the user pressed Always allow, in seconds since the epoch."
+    )
 
 
 # The computer whose apps Apps drives, as "your …" names it (`files_computer.apps_computer`).
@@ -35,9 +35,12 @@ class MacAppGrantsResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     apps: list[MacAppGrant]
-    # Whose apps they are; None while no Mac or Windows app is the user's (Linux), where Settings
-    # shows no apps.
-    computer: AppsComputer | None
+    computer: AppsComputer | None = Field(
+        description=(
+            "Whose apps they are; None while no Mac or Windows app is the user's (Linux), "
+            "where Settings shows no apps."
+        )
+    )
 
 
 class MacAppGrantsRemoveParams(Keyed):

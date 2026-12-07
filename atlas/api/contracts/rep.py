@@ -35,8 +35,7 @@ class RepDevice(BaseModel):
     id: str
     name: str
     platform: DevicePlatform
-    # Unix seconds.
-    last_seen: float
+    last_seen: float = Field(description="Unix seconds.")
     signed_in_as: str | None
 
 
@@ -44,10 +43,12 @@ class RepTimezone(BaseModel):
     """The user's time zone: the zone of the computer whose own clock moved there last."""
 
     model_config = ConfigDict(extra="forbid")
-    # The zone's current IANA name, such as "Asia/Kolkata".
-    name: str
-    # The computer it came from, one of `devices`; null when none still listed says it.
-    device_id: str | None
+    name: str = Field(description='The zone\'s current IANA name, such as "Asia/Kolkata".')
+    device_id: str | None = Field(
+        description=(
+            "The computer it came from, one of `devices`; null when none still listed says it."
+        )
+    )
 
 
 class RepView(BaseModel):
@@ -66,8 +67,12 @@ class RepView(BaseModel):
 
 class RepRenameParams(Keyed):
     model_config = ConfigDict(extra="forbid")
-    # Spaces are collapsed and trimmed; empty after that, or over 60 characters, is refused.
-    name: str = Field(min_length=1)
+    name: str = Field(
+        min_length=1,
+        description=(
+            "Spaces are collapsed and trimmed; empty after that, or over 60 characters, is refused."
+        ),
+    )
 
 
 class RepRenameResult(BaseModel):
@@ -111,8 +116,7 @@ class RepForgetDeviceParams(Keyed):
 
 class RepForgetDeviceResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # False when the computer wasn't listed.
-    forgotten: bool
+    forgotten: bool = Field(description="False when the computer wasn't listed.")
 
 
 class RepClockParams(Keyed):
@@ -145,34 +149,35 @@ class ExportedMessage(BaseModel):
     model_config = ConfigDict(extra="forbid")
     said_by: ExportedSpeaker
     text: str
-    # When, in seconds since the epoch.
-    at: float
+    at: float = Field(description="When, in seconds since the epoch.")
 
 
 class ExportedSession(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
     kind: ExportedSessionKind
-    # Empty until it has a title.
-    title: str
+    title: str = Field(description="Empty until it has a title.")
     last_activity_at: float
     messages: list[ExportedMessage]
 
 
 class ExportedMemory(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # Who the user is (USER.md's entries).
-    about_you: list[str]
-    # Atlas's notes on the user's world (MEMORY.md's entries).
-    notes: list[str]
-    # How the user writes, learned from mail they sent; null until it is.
-    your_voice: str | None
+    about_you: list[str] = Field(description="Who the user is (USER.md's entries).")
+    notes: list[str] = Field(description="Atlas's notes on the user's world (MEMORY.md's entries).")
+    your_voice: str | None = Field(
+        description="How the user writes, learned from mail they sent; null until it is."
+    )
 
 
 class ExportedRolodexFile(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # Its path in the Rolodex's folder (people/priya-shah.md, raw/2026/10/gm-7.md, index.md).
-    path: str
+    path: str = Field(
+        description=(
+            "Its path in the Rolodex's folder (people/priya-shah.md, raw/2026/10/gm-7.md, "
+            "index.md)."
+        )
+    )
     text: str
 
 
@@ -181,8 +186,7 @@ class ExportedGlance(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     id: str
-    # When it was taken, in seconds since the epoch.
-    taken_at: float
+    taken_at: float = Field(description="When it was taken, in seconds since the epoch.")
     app: str
     bundle_id: str
     title: str
@@ -204,8 +208,7 @@ class RepExportResult(BaseModel):
     Glances kept, by day (the newest first), as one file."""
 
     model_config = ConfigDict(extra="forbid")
-    # In seconds since the epoch.
-    exported_at: float
+    exported_at: float = Field(description="In seconds since the epoch.")
     sessions: list[ExportedSession]
     memory: ExportedMemory
     rolodex: list[ExportedRolodexFile]
@@ -220,10 +223,12 @@ class RepForgetResult(BaseModel):
     """What Forget everything did: the sessions and memory it deleted, and who it kept Left out."""
 
     model_config = ConfigDict(extra="forbid")
-    # How many sessions were deleted.
-    sessions: int
-    # Whether Atlas held any memory of the user to forget.
-    memory: bool
-    # How many people who asked not to be written to, or whom the user left out, Atlas still
-    # keeps, by their address alone and Left out, so it never writes to them.
-    kept_left_out: int
+    sessions: int = Field(description="How many sessions were deleted.")
+    memory: bool = Field(description="Whether Atlas held any memory of the user to forget.")
+    kept_left_out: int = Field(
+        description=(
+            "How many people who asked not to be written to, or whom the user left out, "
+            "Atlas still keeps, by their address alone and Left out, so it never writes "
+            "to them."
+        )
+    )

@@ -2,7 +2,7 @@
 // path.
 import { MESSAGE_FILES } from "../../contract/generated";
 import type { MacFileBytes, MacFileHere } from "../../preload/bridge";
-import { kindOf } from "../../shared/mac-file-kinds";
+import { kindOf, MOST_PREVIEWED } from "../../shared/mac-file-kinds";
 import type { EngineClient } from "../../shared/engine-client";
 import type { AtlasSources } from "./sources";
 import type { OpenFile } from "./files";
@@ -16,8 +16,6 @@ export interface MacFiles {
   /** Whether it is on this computer, so it opens in its own app and shows in Finder. */
   here: boolean;
 }
-
-export const MOST_PREVIEWED = 25 * 1024 * 1024;
 
 export const onThisMac: MacFiles = {
   file: (path) => window.atlas.mac.file(path),

@@ -28,14 +28,20 @@ type DesktopBeatKind = Literal[
 class DesktopBeat(BaseModel):
     model_config = ConfigDict(extra="forbid")
     kind: DesktopBeatKind
-    # When, in Unix seconds on the user's computer.
-    at: float
-    # The session it belongs to, once known (a press's, once sent; an error's, the chat open in
-    # the main window then); null for one of none.
-    session_id: str | None
-    # A short word on it: the app typed into, why it failed; an error's scrubbed text. Never what
-    # the user said.
-    detail: str = Field(max_length=MAX_ERROR_DETAIL)
+    at: float = Field(description="When, in Unix seconds on the user's computer.")
+    session_id: str | None = Field(
+        description=(
+            "The session it belongs to, once known (a press's, once sent; an error's, the "
+            "chat open in the main window then); null for one of none."
+        )
+    )
+    detail: str = Field(
+        max_length=MAX_ERROR_DETAIL,
+        description=(
+            "A short word on it: the app typed into, why it failed; an error's scrubbed "
+            "text. Never what the user said."
+        ),
+    )
 
     @model_validator(mode="after")
     def _short_but_an_error(self) -> Self:
@@ -46,8 +52,10 @@ class DesktopBeat(BaseModel):
 
 class DesktopBeatsParams(Keyed):
     model_config = ConfigDict(extra="forbid")
-    # Oldest first; those held while the engine was out of reach come together.
-    beats: list[DesktopBeat] = Field(max_length=500)
+    beats: list[DesktopBeat] = Field(
+        max_length=500,
+        description="Oldest first; those held while the engine was out of reach come together.",
+    )
 
 
 class DesktopBeatsResult(BaseModel):

@@ -30,6 +30,9 @@ await new Promise((resolve) => {
     waiting.delete(reply.id);
   });
 });
+const missing = ["pace", "stdio_bytes"].filter((name) => call[name] == null);
+if (missing.length)
+  throw new Error(`browser_run_code's call has no ${missing.join(" or ")}: the service must send it.`);
 
 const ask = (question) =>
   new Promise((resolve) => {
@@ -152,11 +155,8 @@ const clickLabels = new Function(`return (root) => {
   return JSON.stringify(labels);
 }`)();
 
-const HOLD = [60, 100];
-const GAP = [30, 70];
-const BUDGET = 9000;
+const { hold: HOLD, gap: GAP, budget: BUDGET, check_every: CHECK_EVERY } = call.pace;
 const ON_KEYBOARD = /^[\x20-\x7e\n\r]$/;
-const CHECK_EVERY = 4;
 const holdsFocus = new Function(
   `return (element) => element !== null && (${call.holds_focus}).call(element)`,
 )();
@@ -518,7 +518,7 @@ context.console = shim.console;
 // STDIO_BYTES in all as the answer line carries them (a control character escaped takes six), so
 // the line stays within what the service reads.
 const STDIO_LINES = 200;
-const STDIO_BYTES = 64 * 1024;
+const STDIO_BYTES = call.stdio_bytes;
 function stdio() {
   const kept = [];
   let bytes = 0;

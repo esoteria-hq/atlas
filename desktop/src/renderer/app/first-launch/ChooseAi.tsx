@@ -41,7 +41,7 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
   const [form, setForm] = useState<KeyFormOn | null>(null);
   const [using, setUsing] = useState<PlanName | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const run = useRef(0);
+  const currentSetUp = useRef(0);
   const opening = useRef(false);
   const open = (on: KeyFormOn) => {
     opening.current = form !== on;
@@ -63,9 +63,9 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
   };
 
   const setUp = async (name: PlanName, from: PlanProgram) => {
-    const mine = ++run.current;
+    const mine = ++currentSetUp.current;
     const show = (stage: Stage) => {
-      if (run.current === mine) setSetting({ name, stage });
+      if (currentSetUp.current === mine) setSetting({ name, stage });
     };
     const bridge = selfHosting();
     if (from === "missing") {
@@ -83,7 +83,7 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
 
   const back = () => {
     if (setting) void attempt(selfHosting().cancelPlanSignIn(setting.name));
-    run.current += 1;
+    currentSetUp.current += 1;
     setSetting(null);
     setProblem(null);
     void queries.invalidateQueries({ queryKey: ["self-hosting", "plan"] });

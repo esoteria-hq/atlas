@@ -8,7 +8,7 @@ import re
 from collections.abc import Collection
 
 # The home folder's machine path, as a whole path segment (`/data/homework` is something else).
-_ON_THE_MACHINE = re.compile(r"(?<![\w./-])/data/home(?=/|(?![\w.-]))")
+ON_THE_MACHINE = re.compile(r"(?<![\w./-])/data/home(?=/|(?![\w.-]))")
 # The home folder's own folders, coding jobs' among them (a job on the Mac works in
 # `~/Atlas/coding-jobs/`). No Mac path Atlas's Mac tools give begins with one (the Mac's own is
 # `~/Downloads`), so a `~/` path into one is on the cloud computer.
@@ -35,7 +35,7 @@ def task_digest(task_id: str) -> str:
 
 def as_shown(text: str) -> str:
     """`text` with each of the home folder's machine paths (`/data/home/…`) as `~/…`."""
-    return _ON_THE_MACHINE.sub("~", text)
+    return ON_THE_MACHINE.sub("~", text)
 
 
 def shown(folder: str) -> str:

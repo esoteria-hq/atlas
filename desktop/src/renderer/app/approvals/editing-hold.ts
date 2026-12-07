@@ -6,15 +6,13 @@ import { oneTimer } from "../../lib/timers";
 
 const RETRY_MS = 5_000;
 
-// Several renewals per hold, so one late from a slow network or a throttled background window
-// still lands before the hold lapses.
 const RENEWALS_PER_HOLD = 3;
 
 export function useEditingHold(approvalId: string, held: boolean): void {
   const engine = useEngine();
   useEffect(() => {
     if (!held) return;
-    const editor = crypto.randomUUID();
+    const thisWindowsHold = crypto.randomUUID();
     let stopped = false;
     const next = oneTimer();
     const say = async () => {
@@ -23,7 +21,7 @@ export function useEditingHold(approvalId: string, held: boolean): void {
         const { held_for_seconds } = await engine
           .once("approval.editing", {
             approval_id: approvalId,
-            editor,
+            editor: thisWindowsHold,
             editing: true,
           })
           .then(answerOf);
@@ -39,7 +37,11 @@ export function useEditingHold(approvalId: string, held: boolean): void {
       stopped = true;
       next.cancel();
       engine
-        .once("approval.editing", { approval_id: approvalId, editor, editing: false })
+        .once("approval.editing", {
+          approval_id: approvalId,
+          editor: thisWindowsHold,
+          editing: false,
+        })
         .catch(() => undefined);
     };
   }, [engine, approvalId, held]);

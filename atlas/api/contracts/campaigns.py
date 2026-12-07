@@ -73,8 +73,9 @@ class CampaignView(BaseModel):
     status: str
     origin_task_id: str
     session_id: str
-    # The work area of the chat it was made in; null for none.
-    area: WorkArea | None = None
+    area: WorkArea | None = Field(
+        default=None, description="The work area of the chat it was made in; null for none."
+    )
     plan: CampaignPlanView
     skill_versions: dict[str, str]
     progress: CampaignProgressView

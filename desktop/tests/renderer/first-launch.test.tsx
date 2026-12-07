@@ -591,6 +591,24 @@ describe("Setting up your ChatGPT plan", () => {
       ),
     ).toBeVisible();
   });
+
+  it("an install that ends after Back stays unshown", async () => {
+    const { user, fake } = await openedOnThisMac();
+    await user.click(
+      await within(rowOf("My ChatGPT plan")).findByRole("button", {
+        name: "Set it up",
+      }),
+    );
+    expect(await screen.findByText("Installing Codex…")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(await heading("Which AI should Atlas use?")).toBeVisible();
+
+    await act(async () => fake.installed("chatgpt"));
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Which AI should Atlas use?",
+    );
+  });
 });
 
 describe("the whole first launch", () => {

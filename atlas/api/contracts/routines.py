@@ -5,7 +5,6 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from atlas.api.contracts.events import JsonValue
-from atlas.api.contracts.financial import FinancialFigure
 from atlas.api.contracts.request_keys import Keyed
 from atlas.api.contracts.tasks import TaskView
 from atlas.api.contracts.worth import MonthFigure
@@ -325,9 +324,14 @@ class RoutineSaveParams(Keyed):
     description: str | None = Field(default=None, min_length=1, max_length=600)
     trigger: RoutineTrigger
     ends_at: float | None = Field(default=None, allow_inf_nan=False)
-    # Left out, a new routine starts as its trigger has it (`routine_triggers.starts_on`: a custom
-    # webhook's off until its signed test, every other on) and an edit keeps the routine's state.
-    enabled: bool | None = None
+    enabled: bool | None = Field(
+        default=None,
+        description=(
+            "Left out, a new routine starts as its trigger has it "
+            "(`routine_triggers.starts_on`: a custom webhook's off until its signed test, "
+            "every other on) and an edit keeps the routine's state."
+        ),
+    )
     max_delay_seconds: int = Field(default=3600, ge=0, le=604800)
 
 
@@ -404,8 +408,12 @@ class RoutineStuck(BaseModel):
     reason: str
     fix: RoutineStuckFix
     connector: str | None = None
-    # What it asks the user, for the fix `answer`; their answer goes to routine.fix.
-    question: str | None = None
+    question: str | None = Field(
+        default=None,
+        description=(
+            "What it asks the user, for the fix `answer`; their answer goes to routine.fix."
+        ),
+    )
 
 
 class RoutineRunWords(BaseModel):
@@ -416,9 +424,13 @@ class RoutineRunWords(BaseModel):
     model_config = ConfigDict(extra="forbid")
     heading: str | None = None
     text: str = ""
-    # `text` is only the start of what the run delivered, as a list asked for it: the whole comes
-    # with routine.run_words.
-    cut: bool = False
+    cut: bool = Field(
+        default=False,
+        description=(
+            "`text` is only the start of what the run delivered, as a list asked for it: "
+            "the whole comes with routine.run_words."
+        ),
+    )
 
 
 class RoutineView(BaseModel):
@@ -438,30 +450,53 @@ class RoutineView(BaseModel):
     cadence: str | None = None
     id: str
     name: str
-    # The work area its runs take: the suggestion's it was added from, the chat's it was made in,
-    # or the task's it finishes; null for none.
-    area: WorkArea | None = None
+    area: WorkArea | None = Field(
+        default=None,
+        description=(
+            "The work area its runs take: the suggestion's it was added from, the chat's it was "
+            "made in, or the task's it finishes; null for none."
+        ),
+    )
     instruction: str
     description: str | None = None
     trigger: RoutineTrigger | None
     ends_at: float | None = None
-    # The zone the routine's clock keeps now: the user's when the trigger names none.
-    timezone: str
+    timezone: str = Field(
+        description=(
+            "The zone the routine's clock keeps now: the user's when the trigger names none."
+        )
+    )
     enabled: bool
-    # Set while the routine is stuck: no run starts until the user fixes it.
-    stuck: RoutineStuck | None = None
+    stuck: RoutineStuck | None = Field(
+        default=None,
+        description="Set while the routine is stuck: no run starts until the user fixes it.",
+    )
     next_at: float | None
     max_delay_seconds: int = 3600
     skipped: list[SkippedOccurrence] = Field(default_factory=list[SkippedOccurrence])
     runs: list[TaskView] = Field(default_factory=list[TaskView])
-    # The document each of its runs wrote, by the run's task id: a brief's, which its Open the
-    # result opens (a brief is a document, never a card on Approvals).
-    documents: dict[str, str] = Field(default_factory=dict[str, str])
-    # What each of its runs said, by the run's task id: its card's heading and words.
-    run_words: dict[str, RoutineRunWords] = Field(default_factory=dict[str, RoutineRunWords])
-    # What the cards its runs proposed and that went out this month (the user's) are worth: one
-    # figure per book and currency, as worth.tally counts them; empty when none had a deal.
-    worth: list[MonthFigure] = Field(default_factory=list[MonthFigure])
+    documents: dict[str, str] = Field(
+        default_factory=dict[str, str],
+        description=(
+            "The document each of its runs wrote, by the run's task id: a brief's, which "
+            "its Open the result opens (a brief is a document, never a card on "
+            "Approvals)."
+        ),
+    )
+    run_words: dict[str, RoutineRunWords] = Field(
+        default_factory=dict[str, RoutineRunWords],
+        description=(
+            "What each of its runs said, by the run's task id: its card's heading and words."
+        ),
+    )
+    worth: list[MonthFigure] = Field(
+        default_factory=list[MonthFigure],
+        description=(
+            "What the cards its runs proposed and that went out this month (the user's) "
+            "are worth: one figure per book and currency, as worth.tally counts them; "
+            "empty when none had a deal."
+        ),
+    )
 
 
 class RoutineFixParams(Keyed):
@@ -487,11 +522,16 @@ type RoutineRunWordsShown = Literal["whole", "start"]
 class RoutineListParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
     include_deleted: bool = False
-    # False leaves each run's `result` empty in `runs`: its words come once, in `run_words`. A
-    # desktop that doesn't ask, as 0.1.4 doesn't, reads the result.
-    run_results: bool = True
-    # A desktop that doesn't ask reads each run's words whole.
-    run_words: RoutineRunWordsShown = "whole"
+    run_results: bool = Field(
+        default=True,
+        description=(
+            "False leaves each run's `result` empty in `runs`: its words come once, in "
+            "`run_words`. A desktop that doesn't ask, as 0.1.4 doesn't, reads the result."
+        ),
+    )
+    run_words: RoutineRunWordsShown = Field(
+        default="whole", description="A desktop that doesn't ask reads each run's words whole."
+    )
 
 
 class RoutineRunWordsParams(BaseModel):
@@ -510,9 +550,14 @@ class RoutineRunWordsResult(BaseModel):
 class RoutineListResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     routines: list[RoutineView]
-    # What every routine's cards that went out this month are worth together, each deal once (the
-    # Routines page's total): routines switched off or deleted since count too.
-    worth: list[MonthFigure] = Field(default_factory=list[MonthFigure])
+    worth: list[MonthFigure] = Field(
+        default_factory=list[MonthFigure],
+        description=(
+            "What every routine's cards that went out this month are worth together, each "
+            "deal once (the Routines page's total): routines switched off or deleted "
+            "since count too."
+        ),
+    )
 
 
 class RoutineCardsParams(BaseModel):
@@ -551,16 +596,24 @@ type RoutineRunStatus = Literal[
 
 class RoutineRunResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # `nothing`: there is nothing for it to run on now (no meeting with outside guests in the
-    # next 7 days for a pre-meeting brief, no recorded meeting for a write-up); `said` says so.
-    # `attached`: the event joined the routine's run that waits to start (`task_id`), which
-    # handles it with the rest.
-    status: RoutineRunStatus
+    status: RoutineRunStatus = Field(
+        description=(
+            "`nothing`: there is nothing for it to run on now (no meeting with outside guests in "
+            "the next 7 days for a pre-meeting brief, no recorded meeting for a write-up); "
+            "`said` says so. `attached`: the event joined the routine's run that waits to start "
+            "(`task_id`), which handles it with the rest."
+        )
+    )
     task_id: str | None = None
     said: str | None = None
-    # With `nothing`, the connector the run needs connected first (a provider id such as
-    # google), shown as a Connect card whose why is `said`; null when connecting won't help.
-    connect: str | None = None
+    connect: str | None = Field(
+        default=None,
+        description=(
+            "With `nothing`, the connector the run needs connected first (a provider id "
+            "such as google), shown as a Connect card whose why is `said`; null when "
+            "connecting won't help."
+        ),
+    )
 
 
 class RoutineReadParams(BaseModel):
@@ -594,115 +647,11 @@ class EventIngestParams(Keyed):
     payload: dict[str, JsonValue] = Field(default_factory=dict[str, JsonValue])
 
 
-class RoutineSuggestionsParams(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    # Only this work area's suggestions; every area's when null.
-    area: WorkArea | None = None
-
-
-class RoutineSuggestionSubject(BaseModel):
-    """A Rolodex page a suggestion's evidence names: a person or a company."""
-
-    model_config = ConfigDict(extra="forbid")
-    name: str
-    # Its path in the Rolodex: `people/<slug>.md` or `companies/<slug>.md`.
-    page: str
-
-
-class RoutineSuggestionView(BaseModel):
-    """A routine Atlas suggests from its fixed catalogue, while its evidence holds."""
-
-    model_config = ConfigDict(extra="forbid")
-    id: str
-    # The work area whose page offers it; the routine its Add saves runs in that area.
-    area: WorkArea
-    name: str
-    # What it does and when it runs, in the user's words.
-    what: str
-    cadence: str
-    # What Atlas found in the user's work that earned it, in one sentence.
-    evidence: str
-    # The built-in routine Add switches on instead of saving a new one ("brief:pre").
-    turns_on: str | None = None
-    # The people or companies the evidence names, most relevant first, three at most; empty when
-    # it names none (a pipeline read, a money app).
-    subjects: list[RoutineSuggestionSubject] = Field(default_factory=list[RoutineSuggestionSubject])
-    # What is at stake: the largest open deal with an amount behind the evidence, in its book and
-    # currency; null when no deal is behind it (a colleague's one-on-one) or none has an amount.
-    figure: FinancialFigure | None = None
-    # The instruction its Add saves, which Change it first opens the composer with; its five-field
-    # cron, run in the user's time zone; and its first run if added now (Unix seconds). All null
-    # for one that `turns_on` a built-in: brief settings hold that one's timing, and its personal
-    # skill its workflow.
-    instruction: str | None = None
-    schedule: str | None = None
-    next_at: float | None = None
-
-
-class RoutineSuggestionsResult(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    suggestions: list[RoutineSuggestionView]
-
-
-class RoutineTemplatesParams(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
-class RoutineTemplateView(BaseModel):
-    """A routine to start from, as the composer's Templates and the page's Ideas list it."""
-
-    model_config = ConfigDict(extra="forbid")
-    id: str
-    name: str
-    # When it runs and what you get, in under three lines.
-    description: str
-    # The sentence the composer opens with, when it runs said in front, and its five-field cron,
-    # run in the user's time zone.
-    instruction: str
-    schedule: str
-    # The apps its runs read or change: an app by its id, or email, calendar or crm for any app
-    # that holds those.
-    needs: list[str]
-    # Every app it needs is connected, as `routine.save` checks a routine's.
-    fits: bool
-    # The apps it uses in the user's words ("Calendar, Gmail"), each need by the connected app
-    # serving it, else by what it is ("CRM"); null when it needs no app.
-    uses: str | None = None
-    # Atlas's suggestion of the same work (of the same id, or Deals gone cold for Deals gone
-    # quiet), while its evidence holds.
-    suggestion: RoutineSuggestionView | None = None
-    # Atlas's own routine that does this work, by its id ("brief:pre" for Meeting prep): while it
-    # is on, the page leaves it out of its ideas.
-    done_by: str | None = None
-
-
-class RoutineTemplatesResult(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    templates: list[RoutineTemplateView]
-
-
-class RoutineSuggestionParams(Keyed):
-    model_config = ConfigDict(extra="forbid")
-    suggestion_id: str = Field(min_length=1, max_length=64)
-
-
-class RoutineSuggestionAddParams(RoutineSuggestionParams):
-    """A suggestion's Add, with the composer's draft when the user changed it first.
-
-    Each field left out is kept as the suggestion has it; its description only while its
-    instruction and trigger are. Refused for a suggestion that `turns_on` a built-in when any is
-    given."""
-
-    name: str | None = Field(default=None, min_length=1, max_length=80)
-    instruction: str | None = Field(default=None, min_length=1, max_length=6000)
-    description: str | None = Field(default=None, min_length=1, max_length=600)
-    trigger: RoutineTrigger | None = None
-
-
 class RoutineUpcomingParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # How many of the user's days, today first.
-    days: int = Field(default=7, ge=1, le=14)
+    days: int = Field(
+        default=7, ge=1, le=14, description="How many of the user's days, today first."
+    )
 
 
 # A run of the user's own routine, Atlas's morning brief, or its brief before one meeting.
@@ -717,24 +666,30 @@ class UpcomingMeeting(BaseModel):
 
 class UpcomingRun(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # Unix seconds: a scheduled routine's time, a brief's time to be written.
-    at: float
+    at: float = Field(
+        description="Unix seconds: a scheduled routine's time, a brief's time to be written."
+    )
     routine_id: str
-    # The routine's name, as Routines lists it.
-    name: str
+    name: str = Field(description="The routine's name, as Routines lists it.")
     kind: UpcomingRunKind
-    # The meeting a pre-meeting brief is for; null for every other run.
-    meeting: UpcomingMeeting | None = None
+    meeting: UpcomingMeeting | None = Field(
+        default=None,
+        description="The meeting a pre-meeting brief is for; null for every other run.",
+    )
 
 
 class UpcomingDay(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # The user's local date, YYYY-MM-DD.
-    date: str
+    date: str = Field(description="The user's local date, YYYY-MM-DD.")
     runs: list[UpcomingRun]
-    # The routines that run more often that day than `runs` lists (`routine_upcoming.RUNS_A_DAY`),
-    # by id: their first runs are listed, the rest left out.
-    more_of: list[str] = Field(default_factory=list[str])
+    more_of: list[str] = Field(
+        default_factory=list[str],
+        description=(
+            "The routines that run more often that day than `runs` lists "
+            "(`routine_upcoming.RUNS_A_DAY`), by id: their first runs are listed, the rest left "
+            "out."
+        ),
+    )
 
 
 class RoutineUpcomingResult(BaseModel):
@@ -746,8 +701,13 @@ class RoutineUpcomingResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     timezone: str
     days: list[UpcomingDay]
-    # Pre-meeting briefs are on and the selected calendar couldn't be read, so none are listed.
-    calendar_unread: bool = False
+    calendar_unread: bool = Field(
+        default=False,
+        description=(
+            "Pre-meeting briefs are on and the selected calendar couldn't be read, so none are "
+            "listed."
+        ),
+    )
 
 
 class RoutinesChangedPayload(BaseModel):
