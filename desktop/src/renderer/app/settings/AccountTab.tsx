@@ -6,7 +6,7 @@ import type { BrowserAlertsBridge } from "../../../preload/bridge";
 import { useMailAccount } from "../../api/mail";
 import { useAccountView, usePlan } from "../../api/plan";
 import { REP_KEY, useRep } from "../../api/rep";
-import { useSelfHosted } from "../../api/self-hosted";
+import { useEngineComputer, useSelfHosted } from "../../api/self-hosted";
 import { DEVICES_KEY, type Device, useDevices, useSettings } from "../../api/settings";
 import { useSources } from "../../api/sources";
 import { Icon, type IconName } from "../../components/icon";
@@ -321,6 +321,12 @@ function SignOut() {
   const sources = useSources();
   const navigator = useNavigator();
   const offline = useOffline();
+  const account = useAccountView();
+  const selfHosted = useSelfHosted();
+  const computer = useEngineComputer();
+  // With no gateway answering for the Account, the engine's sign-out ends the one key every
+  // computer `atlas connect` set up shares.
+  const everyComputer = selfHosted || (account.isSuccess && account.data === null);
   const [asking, setAsking] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const signOut = async () => {
@@ -352,7 +358,9 @@ function SignOut() {
           <p className="m-0 text-body">
             {onTheWeb()
               ? "This browser will be signed out. You can sign in again with your work account. Your other devices stay signed in, and your data stays."
-              : "Atlas stops working on this computer until Esoteria signs it back in. Your other computers stay signed in, and your data stays."}
+              : everyComputer
+                ? `This signs out every computer that uses this Atlas, this one too. To sign back in, run atlas setup on ${computer}. Your chats, what Atlas knows and your connections stay.`
+                : "Atlas stops working on this computer until Esoteria signs it back in. Your other computers stay signed in, and your data stays."}
           </p>
           {offline && <OffNote waits="Signing out waits" />}
         </Confirm>
