@@ -104,12 +104,10 @@ WORKING = Hold()
 # Where the `helper` chat's Subagent holds its answer until `release-helper`, after Atlas's
 # turn has ended: a Subagent that ends first is told in Atlas's next call, with no report turn.
 HELPER = Hold()
-# Where the `results` chat's turn waits, its long answer sent, until `release-results`.
 RESULTS = Hold()
 # The fixture's scenarios that let each go.
 HOLDS = {"release-work": WORKING, "release-helper": HELPER, "release-results": RESULTS}
-# The `results` chat's answer, long enough to wrap across the chat's width.
-PILOT_RESULTS = (
+PILOT_RESULTS_LONG_ENOUGH_TO_WRAP = (
     "The Acme pilot went well: 41 of the 50 seats were active in the last two weeks, support "
     "tickets fell by a third against the month before, and Priya said the team wants to keep "
     "the weekly pipeline review it gave them. The one open point is single sign-on, which their "
@@ -722,17 +720,7 @@ def _talking(model: FakeOpenAI) -> None:
         say("Initech renews on 1 April.", end_turn=True),
         when=lambda body: helper(body) and not _assigned(body) and _told_nobody_saw(body),
     )
-    # A turn that says it is on it, sends a long answer and holds before it ends, so the answer
-    # shows while the turn works and again once it is over (`release-results`); the words it ends
-    # on are the answer's, which the user already has.
-    results = _holding(CHATS["results"])
-    model.reply(
-        say("Checking the results now."),
-        ToolCall("SetStatus", {"status": "is reading the pilot results"}),
-        when=results,
-    )
-    model.reply(say(PILOT_RESULTS), ToolCall("SetStatus", {"status": "is wrapping up"}), when=results)
-    model.reply(RESULTS, PILOT_RESULTS, when=results)
+    _long_answer_held_then_ending_on_it(model)
     # A small thanks: a reaction on the user's message is the whole reply.
     model.reply(
         ToolCall(
@@ -745,6 +733,21 @@ def _talking(model: FakeOpenAI) -> None:
         ),
         when=_holding(CHATS["thanks"]),
     )
+
+
+def _long_answer_held_then_ending_on_it(model: FakeOpenAI) -> None:
+    results = _holding(CHATS["results"])
+    model.reply(
+        say("Checking the results now."),
+        ToolCall("SetStatus", {"status": "is reading the pilot results"}),
+        when=results,
+    )
+    model.reply(
+        say(PILOT_RESULTS_LONG_ENOUGH_TO_WRAP),
+        ToolCall("SetStatus", {"status": "is wrapping up"}),
+        when=results,
+    )
+    model.reply(RESULTS, PILOT_RESULTS_LONG_ENOUGH_TO_WRAP, when=results)
 
 
 def _assigned(body: Json) -> bool:

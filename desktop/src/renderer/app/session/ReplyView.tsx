@@ -101,9 +101,7 @@ export function ReplyView({
           shown={shown}
           streaming={streaming}
           keys={keysShow}
-          // Beside a message its keys take the narrow chat's width while the pane shows (the
-          // user, 2026-11-06): they and their room step aside until it closes.
-          room={!paneShowing}
+          keysRoom={!paneShowing}
           lastMessage={lastMessage}
           rating={messageRating}
           askAgain={askAgain}
@@ -159,16 +157,13 @@ function ReplyEnding({ reply, words }: { reply: Reply; words: string }) {
   );
 }
 
-/** The reply's parts in order: its messages (the keys beside each, while `keys`, in their room
- * while `room`), words, corrections and cards, a card group made in it drawn once, where its
- * first card was. */
 function ReplyParts({
   litGroup,
   onGroup,
   shown,
   streaming,
   keys,
-  room,
+  keysRoom,
   lastMessage,
   rating,
   askAgain,
@@ -178,7 +173,7 @@ function ReplyParts({
   shown: Reply["parts"];
   streaming: boolean;
   keys: boolean;
-  room: boolean;
+  keysRoom: boolean;
   lastMessage: number;
   rating: Rating | null;
   askAgain: AskAgain | null;
@@ -192,7 +187,7 @@ function ReplyParts({
           <SentMessageView
             key={part.callId ?? `m${index}`}
             message={part}
-            room={room}
+            keysRoom={keysRoom}
             keys={
               !keys ? null : (
                 <AnswerKeys
@@ -257,14 +252,15 @@ function sentPaths(reply: Reply): string[] {
   );
 }
 
+const WIDEST_KEYS = "w-[118px]";
+
 function SentMessageView({
   message,
-  room,
+  keysRoom,
   keys,
 }: {
   message: SentMessage;
-  /** Room beside the box for its keys, kept from Atlas's first word. */
-  room: boolean;
+  keysRoom: boolean;
   keys: ReactNode;
 }) {
   const sessionId = useSessionId();
@@ -300,11 +296,8 @@ function SentMessageView({
           <CodingJobCards sessionId={sessionId} ids={message.codingJobs} />
         )}
       </div>
-      {room && (
-        // As wide as the most keys a message has (Copy, the thumbs, Ask it again), so the box
-        // keeps its width as they come once Atlas is done, and whichever of them show: added
-        // later, they narrowed the box and its words jumped (desktop-v0.1.11, 2026-12-07).
-        <div className="w-[118px] flex-none">
+      {keysRoom && (
+        <div className={cn(WIDEST_KEYS, "flex-none")}>
           {keys && (
             <div
               ref={barRef}
