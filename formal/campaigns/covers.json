@@ -1,5 +1,5 @@
 {
-  "sync": "095808d3aa09bc72a1cfd2e0c2f665c2e0090379",
+  "sync": "8e4fbf1bb46aff36b4f7f8a4196f00d09e5f0365",
   "skill": "formal-campaigns",
   "covers": {
     "atlas/store/campaign_lifecycles.py": {
@@ -28,7 +28,8 @@
     },
     "atlas/store/action_reviews.py": {
       "check": "ee17819671697f5b",
-      "settle": "43f463ba56d8dc75"
+      "settle": "53e888114641f5dc",
+      "_waits_again": "6c9d1afa7ffd8905"
     },
     "atlas/store/failed_cards.py": {
       "*": "d65e519aabe60294"
@@ -57,10 +58,7 @@
       "ApprovalDesk.decide": "f36bff7af8dbf4de",
       "ApprovalDesk._try_again": "4d414ae1b46d38a0",
       "ApprovalDesk._execute": "f88cc2c368d237dd",
-      "ApprovalDesk._carry_out": "ad618c6590aa5be9",
-      "ApprovalDesk._wake_then_publish": "bf4a79361fb15f20",
-      "ApprovalDesk._looked": "c1f04f485d0e686f",
-      "ApprovalDesk._publish_settled_rule": "25452d6aa0e16231"
+      "ApprovalDesk._carry_out": "ad618c6590aa5be9"
     },
     "atlas/connections/reach.py": {
       "Reach.call": "34237dc428301145",

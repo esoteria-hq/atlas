@@ -181,8 +181,10 @@ it("with Tool chosen, Return starts one chat with the sentence and goes there; n
     expect(said(engine)).toEqual(["Build me a little tool where my team logs its demos"]),
   );
   await waitFor(() => expect(screen.queryByRole("heading", { level: 1, name: "Make" })).toBeNull());
-  expect(document.querySelector("[data-making]")).toBeNull();
   expect(said(engine)).toHaveLength(1);
+  await railTo(user, "Make");
+  await screen.findByRole("heading", { level: 1, name: "Make" });
+  expect(document.querySelector("[data-making]")).toBeNull();
 });
 
 it("with Tool chosen, Return does nothing while Atlas can't be reached", async () => {
