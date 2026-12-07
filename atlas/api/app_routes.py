@@ -64,18 +64,19 @@ def source_routes(app: FastAPI, using: Using, instant: InstantSources | None) ->
 def http_routes(
     app: FastAPI,
     using: Using,
-    speech_to_text: SpeechToText,
+    speech_to_text: SpeechToText | None,
     recordings: RecordingProcessor,
     devices: Devices,
     heard: Heard,
     sign_ins: SignIns,
     loops: BackgroundLoops,
+    local_models: LocalModels,
 ) -> None:
     app.get("/client/compatibility")(compatibility)
     add_desktop_crash_routes(app, using.clock)
     add_debug_report_routes(app, using.database, using.clock)
     app.get("/health")(_health(loops))
-    add_voice_routes(app, speech_to_text, using.clock)
+    add_voice_routes(app, speech_to_text or _speech_to_text(local_models), using.clock)
     add_recording_routes(app, recordings)
     add_device_routes(app, devices, heard=heard, coding_ended=mac_coding_jobs.ended_with(devices))
     add_sign_in_routes(app, sign_ins)
@@ -104,7 +105,7 @@ def mac_route(
     add_mac_route(app, relay)
 
 
-def speech_to_text_for(models: LocalModels) -> SpeechToText:
+def _speech_to_text(models: LocalModels) -> SpeechToText:
     """What hears Dictate and Compose: the chosen speech model, on this computer from `models`."""
     chosen = speech_model()
     if isinstance(chosen, LocalModel):

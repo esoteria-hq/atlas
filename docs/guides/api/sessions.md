@@ -126,7 +126,7 @@ A chat's session on the socket: the turn state, live and stored sessions, messag
   to the stored user message, which `session.history` lists them on (`files`). An edit names them
   again to keep them; `session.delete` deletes them, with the transcripts kept of audio ones.
   `create_app(transcriber=)` hears a recording the user sent when `ReadMessageFile` first reads
-  it (when not given, `app._file_stt()` as the engine starts: the speech model
+  it (when not given, `app._files()` as the engine starts: the speech model
   `voice.speech_model` chose, `voice.local_meeting_stt.ParakeetFiles` on this computer by
   default, `integrations.deepgram.deepgram_from_config()` when Deepgram is chosen, None without
   its key; tests pass a fake, `tests/api/test_ws_audio_message_files.py`, or put a stand-in

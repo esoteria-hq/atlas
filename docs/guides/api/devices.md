@@ -190,7 +190,7 @@ heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, whi
   the next press; once the model is on disk the loop hears it once (`local_stt.warm_up`), so the
   first press doesn't pay for loading it; it downloads the speaker labels model for chat
   recordings and meetings the same way. Each engine keeps its own `LocalModels`
-  (`create_app(local_models=)`). `speech_model: deepgram-nova-3` sends both to Deepgram on
+  (`Engine.speech_downloads`). `speech_model: deepgram-nova-3` sends both to Deepgram on
   `DEEPGRAM_API_KEY` instead, as does an engine with that key and neither `speech_model` nor
   `meeting_transcription` set. Deepgram listens for the user's words as keyterms on every take
   (`voice.deepgram_stt.within_limits`, inside Deepgram's 100 terms and 500 tokens): `voice:`'s

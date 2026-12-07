@@ -23,7 +23,7 @@ from atlas.api import (
     turn_states,
 )
 from atlas.api.admin_links import AdminLinks, add_admin_link_routes
-from atlas.api.app_routes import http_routes, mac_route, source_routes, speech_to_text_for
+from atlas.api.app_routes import http_routes, mac_route, source_routes
 from atlas.api.approval_cards import ApprovalDesk
 from atlas.api.background_loops import BackgroundLoops
 from atlas.api.canvas_pages import add_canvas_page_routes
@@ -124,27 +124,21 @@ def create_app(
     mac_route_timing: MacRouteTiming | None = None,
     restart_within: float = engine_stop.WAIT_FOR_STEPS,
     systemd: Systemd | None = None,
-    local_models: LocalModels | None = None,
 ) -> FastAPI:
     """Build a migrated profile API; configuration supplies missing collaborators (`decider`, the
     Decision model). With `observe_sources`, each app that tells Atlas of a change is set up through
     `route_broker` (the server's, by default) as the user connects it and at every start. `own_work`
     names the optional concerns of its own work it runs (`atlas serve`: all; `api.own_work`), and
-    `systemd` the watchdog it pings. Stopping, it waits `restart_within` seconds for its steps.
-    `local_models` is what this engine knows of its speech models' downloads."""
+    `systemd` the watchdog it pings. Stopping, it waits `restart_within` seconds for its steps."""
     connection = _profile_database(clock().timestamp())
     link_name, profile = profile or config.link_name(), profile or config.profile_name()
     providers = providers or providers_from_config()
     cloud_computer = cloud_computer or cloud_computer_from_config()
     paid = (_web(web, connection, clock), blitz or blitz_from_config())
-    sessions = _live_sessions(connection, clock, event_buffers)
-    devices = Devices(connection, clock)
-    loops = BackgroundLoops()
+    sessions, devices = _live_sessions(connection, clock, event_buffers), Devices(connection, clock)
+    loops, local = BackgroundLoops(), LocalModels()
     one_offs = loops.one_offs
-    models = local_models or LocalModels()
-    recordings = RecordingProcessor(
-        connection, meeting_transcriber or _meeting_stt(models), one_offs
-    )
+    recordings = RecordingProcessor(connection, meeting_transcriber or _meetings(local), one_offs)
     followers = RolodexFollowers(loops, check_every=rolodex_check_every)
     using = Using(connection, providers, clock, cloud_computer=cloud_computer)
 
@@ -166,7 +160,7 @@ def create_app(
         followers,
         desk,
         paid,
-        transcriber or _file_stt(models),
+        transcriber or _files(local),
         routine_control,
         one_offs,
     )
@@ -200,12 +194,11 @@ def create_app(
         paid[1],
         HostedMcp(connection, providers, clock, link_name),
         (sign_ins := _sign_ins(using, link_name, voice, instant, sessions, one_offs)),
-        models,
+        local,
     )
     app = _app(EngineWork(loops, concerns(engine, own_work, systemd), clock))
     heard = device_bootstrap.listener(using, _not_listening) if observe_sources else _not_listening
-    hearing = speech_to_text or speech_to_text_for(models)
-    http_routes(app, using, hearing, recordings, devices, heard, sign_ins, loops)
+    http_routes(app, using, speech_to_text, recordings, devices, heard, sign_ins, loops, local)
     mac_route(app, mac_tunnel or tunnel_from_config(), cloud_computer, devices, mac_route_timing)
     accounts = _accounts(app, sign_ins, side, engine)
     add_model_relay_routes(app, connection, transport, language_model.effort.run, profile, clock)
@@ -215,14 +208,14 @@ def create_app(
     return app
 
 
-def _meeting_stt(models: LocalModels) -> MeetingTranscriber:
+def _meetings(models: LocalModels) -> MeetingTranscriber:
     chosen = speech_model()
     if not isinstance(chosen, LocalModel):
         return DeepgramMeetings()
     return ParakeetMeetings(chosen, lambda: models.fetch(chosen, SPEAKER_LABELS))
 
 
-def _file_stt(models: LocalModels) -> Transcriber | None:
+def _files(models: LocalModels) -> Transcriber | None:
     chosen = speech_model()
     if isinstance(chosen, LocalModel):
         return ParakeetFiles(chosen, models)
