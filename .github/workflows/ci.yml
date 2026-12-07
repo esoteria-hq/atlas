@@ -161,7 +161,7 @@ jobs:
     timeout-minutes: 25
     env:
       PYTEST_ADDOPTS: "-o faulthandler_timeout=300"
-    # The shards `changes` planned (scripts/selected_tests.py `plan`): every file in eight, or on
+    # The shards `changes` planned (scripts/selected_tests.py `plan`): every file in 24, or on
     # a pull request the files its change reaches, in as few as fit half a full shard's time each.
     strategy:
       fail-fast: false
@@ -180,6 +180,22 @@ jobs:
       timing-6: ${{ strategy.job-index == 5 && steps.timing_after.outputs.record || '' }}
       timing-7: ${{ strategy.job-index == 6 && steps.timing_after.outputs.record || '' }}
       timing-8: ${{ strategy.job-index == 7 && steps.timing_after.outputs.record || '' }}
+      timing-9: ${{ strategy.job-index == 8 && steps.timing_after.outputs.record || '' }}
+      timing-10: ${{ strategy.job-index == 9 && steps.timing_after.outputs.record || '' }}
+      timing-11: ${{ strategy.job-index == 10 && steps.timing_after.outputs.record || '' }}
+      timing-12: ${{ strategy.job-index == 11 && steps.timing_after.outputs.record || '' }}
+      timing-13: ${{ strategy.job-index == 12 && steps.timing_after.outputs.record || '' }}
+      timing-14: ${{ strategy.job-index == 13 && steps.timing_after.outputs.record || '' }}
+      timing-15: ${{ strategy.job-index == 14 && steps.timing_after.outputs.record || '' }}
+      timing-16: ${{ strategy.job-index == 15 && steps.timing_after.outputs.record || '' }}
+      timing-17: ${{ strategy.job-index == 16 && steps.timing_after.outputs.record || '' }}
+      timing-18: ${{ strategy.job-index == 17 && steps.timing_after.outputs.record || '' }}
+      timing-19: ${{ strategy.job-index == 18 && steps.timing_after.outputs.record || '' }}
+      timing-20: ${{ strategy.job-index == 19 && steps.timing_after.outputs.record || '' }}
+      timing-21: ${{ strategy.job-index == 20 && steps.timing_after.outputs.record || '' }}
+      timing-22: ${{ strategy.job-index == 21 && steps.timing_after.outputs.record || '' }}
+      timing-23: ${{ strategy.job-index == 22 && steps.timing_after.outputs.record || '' }}
+      timing-24: ${{ strategy.job-index == 23 && steps.timing_after.outputs.record || '' }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
@@ -201,11 +217,14 @@ jobs:
         name: install document rendering dependencies
         run: |
           mkdir -p ~/apt-archives/partial ~/apt-archives/lists/partial
+          # The man page index and fsync after each file took half the install's 27 s.
+          sudo rm -f /var/lib/man-db/auto-update
+          echo force-unsafe-io | sudo tee /etc/dpkg/dpkg.cfg.d/ci-unsafe-io > /dev/null
           kept=(-o Dir::Cache::Archives="$HOME/apt-archives" -o Dir::State::Lists="$HOME/apt-archives/lists" -o Acquire::GzipIndexes=true -o APT::Keep-Downloaded-Packages=true)
           packages=(libreoffice-writer libreoffice-calc libreoffice-impress poppler-utils fonts-dejavu fonts-liberation ffmpeg)
-          if ! sudo apt-get install -y --no-download "${kept[@]}" "${packages[@]}"; then
+          if ! sudo apt-get install -y --no-download --no-install-recommends "${kept[@]}" "${packages[@]}"; then
             sudo apt-get update "${kept[@]}"
-            sudo apt-get install -y "${kept[@]}" "${packages[@]}"
+            sudo apt-get install -y --no-install-recommends "${kept[@]}" "${packages[@]}"
           fi
           sudo chown -R "$USER" ~/apt-archives
       # The Canvas compiler the engine runs is Node with the desktop's pinned TypeScript and its
@@ -238,7 +257,7 @@ jobs:
           SHARD_TIMES: ${{ needs.changes.outputs.shard-times }}
       # Each shard records its files' times and keeps them; on a merge-queue run, main keeps the
       # shards' times for the next runs to deal by (test-times.yml, scripts/durations_from_ci.py).
-      # `--shard=i/8`, or a selected shard's test files.
+      # `--shard=i/24`, or a selected shard's test files.
       - *timing-before
       - run: scripts/check python-tests --record-durations $TESTS
         id: timing_test

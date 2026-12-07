@@ -10,6 +10,7 @@ from atlas import files_computer
 from atlas.config import has_cloud_computer
 from atlas.store import devices
 from atlas.store.connections import PROVIDER_NAMES
+from atlas.tools.declarations import configured_names
 from atlas.tools.registry import (
     Account,
     Needs,
@@ -18,7 +19,6 @@ from atlas.tools.registry import (
     connectable,
     files_locked,
     needs_of,
-    tool_configured,
 )
 from atlas.tools.research_and_lookups import research_tools
 
@@ -256,7 +256,7 @@ def capability_line(tool_names: Collection[str], context: ToolContext | None = N
     """The line "Available now: …", naming each kind of work whose tools are among `tool_names`, in
     the design's order."""
     live = context if _serving is not None else None
-    names = frozenset(name for name in tool_names if live is None or tool_configured(name))
+    names = frozenset(tool_names) if live is None else configured_names(tool_names)
     shown = [each for group in _GROUPS if (each := _shown(group, names, live)) is not None]
     named_elsewhere = {
         connection.provider

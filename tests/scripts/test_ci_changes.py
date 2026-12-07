@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from ci_changes import SUITES, main, suites_for
 from ci_jobs import JOBS, jobs_for
+from selected_tests import SHARDS
 
 EVERY_JOB = dict.fromkeys(JOBS, True)
 EVERY_TEST_JOB = EVERY_JOB | {"formal": False}
@@ -235,7 +236,7 @@ def shards(path: Path) -> list[str]:
     return [shard["tests"] for shard in json.loads(outputs(path)["python-tests-shards"])]
 
 
-EVERY_SHARD = [f"--shard={i}/8" for i in range(1, 9)]
+EVERY_SHARD = [f"--shard={i}/{SHARDS}" for i in range(1, SHARDS + 1)]
 
 
 def test_a_pull_request_writes_each_jobs_answer_for_its_jobs_to_read(
