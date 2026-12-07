@@ -91,6 +91,10 @@ function stillOn(want: NonNullable<FocusWanted>): boolean {
     : !!active?.closest(`[data-need="${key}"]`);
 }
 
+function rowWithFocus(): string | undefined {
+  return document.activeElement?.closest<HTMLElement>("[data-need-row]")?.dataset.needRow;
+}
+
 function focusLost(): boolean {
   const active = document.activeElement;
   return !active || active === document.body || active.tagName === "MAIN" || !active.isConnected;
@@ -289,10 +293,7 @@ export function NeedsList({
     const restsOn = items.find((one) => one.key === pickedFromOutside) ?? items[0];
     const card = document.querySelector<HTMLElement>(`[data-need="${CSS.escape(need.key)}"]`);
     const wasAt = card?.getBoundingClientRect().top ?? null;
-    // A row the user moved to while the card closed can be drawn anew under the card that opens
-    // next, so focus goes back to it.
-    const movedTo =
-      document.activeElement?.closest<HTMLElement>("[data-need-row]")?.dataset.needRow;
+    const movedTo = rowWithFocus();
     if (movedTo) watchFocus({ key: movedTo, to: "row", wasAt: null });
     else watchFocus({ key: need.key, to: "row", wasAt }, closedBy.current ?? notePress());
     closedBy.current = null;
