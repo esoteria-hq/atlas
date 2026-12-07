@@ -108,6 +108,26 @@ Claude Code or Codex there, and Google, Microsoft and Slack connect through an
 app you register with each, as on any Self-hosted Atlas that isn't the Mac
 app's own (**Connectors** shows you how).
 
+### Behind a company proxy that inspects HTTPS
+
+The Atlas app ignores `NODE_EXTRA_CA_CERTS`. A release turns off the setting
+that reads it, along with `NODE_OPTIONS`, so no other program can change how the
+app runs. A certificate your company's proxy signs with can't be added that way
+for the requests the app makes itself, such as those to your engine at an
+`https://` address.
+
+Instead, add the company's certificate to the computer's own trust store
+(Keychain Access on a Mac, the Windows certificate store, the system's
+certificate store on Linux), and start the app with `NODE_USE_SYSTEM_CA=1` set.
+The app's own requests then trust what the computer trusts. Its window already
+does, without the setting.
+
+- **Mac:** run `launchctl setenv NODE_USE_SYSTEM_CA 1`, then quit and open
+  Atlas. It lasts until you restart the Mac.
+- **Windows:** run `setx NODE_USE_SYSTEM_CA 1` in PowerShell, then quit and open
+  Atlas.
+- **Linux:** start it as `NODE_USE_SYSTEM_CA=1 ~/Applications/Atlas.AppImage`.
+
 ## Run in Docker
 
 Atlas's image runs anywhere Docker does, on x64 or arm64: a home server, a NAS,
