@@ -52,7 +52,7 @@ describe("key trouble on the window's health line", () => {
     await waitFor(() => expect(line()).toBeNull());
   });
 
-  it("R119: while the keys are in trouble every invitation says Tap, never Hold; Hold once well", async () => {
+  it("while the keys are in trouble every invitation says Tap, never Hold; Hold once well", async () => {
     const keys = new FakeKeys();
     keys.health = { ...HEALTHY, trouble: "helper_missing" };
     await openMainWindow({ keys, platform: "darwin" });
@@ -64,7 +64,7 @@ describe("key trouble on the window's health line", () => {
     expect(main().textContent).not.toMatch(/Tap\s*⌥/);
   });
 
-  it("R119: in a chat while the keys are in trouble, the composer never offers Hold fn to dictate", async () => {
+  it("in a chat while the keys are in trouble, the composer never offers Hold fn to dictate", async () => {
     const keys = new FakeKeys();
     keys.health = { ...HEALTHY, trouble: "helper_missing" };
     const engine = new FakeEngine();

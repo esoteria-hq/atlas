@@ -148,7 +148,7 @@ def _headers(message: Json) -> MailHeaders | None:
         provider_id=str(message["id"]),
         message_id=str(message.get("internetMessageId") or "").strip(),
         thread_id=str(message.get("conversationId") or ""),
-        received=_seconds(str(message.get("receivedDateTime") or "")),
+        received=received_seconds(str(message.get("receivedDateTime") or "")),
         subject=str(message.get("subject") or ""),
         sender=senders[0] if senders else None,
         to=_addresses(message.get("toRecipients")),
@@ -185,7 +185,8 @@ def _moment(seconds: int) -> str:
     return datetime.fromtimestamp(seconds, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _seconds(moment: str) -> float:
+def received_seconds(moment: str) -> float:
+    """Graph's `receivedDateTime` as a Unix time; 0 for what isn't one."""
     try:
         return datetime.fromisoformat(moment).timestamp()
     except ValueError:

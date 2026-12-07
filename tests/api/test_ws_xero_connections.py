@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from tests.api.finance_chat import query, run_tool, switch_finance
 from tests.api.rpc import Rpc, RpcError
+from tests.credential_files import files_holding
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.fake_xero import (
@@ -122,10 +123,10 @@ def test_signing_in_connects_the_organisation_picked_on_xeros_page(
         "Maya Patel",
         {"id": ACME.tenant_id, "name": "Acme Ltd"},
     )
-    assert not _files_holding(isolated_home, exchange.body["code_verifier"].encode())
-    assert not _files_holding(isolated_home, who.token.encode(), outside="credentials")
+    assert not files_holding(isolated_home, exchange.body["code_verifier"].encode())
+    assert not files_holding(isolated_home, who.token.encode(), outside="credentials")
     secret = base64.b64encode(f"{CLIENT_ID}:{CLIENT_SECRET}".encode())
-    assert not _files_holding(isolated_home, secret)
+    assert not files_holding(isolated_home, secret)
 
 
 def test_allowing_several_organisations_at_once_connects_none_and_asks_to_pick_one(
@@ -234,14 +235,4 @@ def test_removing_one_organisation_revokes_its_sign_in_and_leaves_the_other(
     assert revoke.body == {"token": "xero-refresh-4"}
     assert acme.connections(MAYA) == [ACME_AU.tenant_id]
     assert [a["response"]["Name"] for a in result["accounts"]] == ["Acme Pty"]
-    assert not _files_holding(isolated_home, b"xero-refresh-4")
-
-
-def _files_holding(home: Path, secret: bytes, outside: str | None = None) -> list[Path]:
-    return [
-        path
-        for path in home.rglob("*")
-        if path.is_file()
-        and secret in path.read_bytes()
-        and (outside is None or outside not in path.parts)
-    ]
+    assert not files_holding(isolated_home, b"xero-refresh-4")

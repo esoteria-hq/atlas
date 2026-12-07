@@ -15,6 +15,7 @@ import {
   openDeviceLine,
   QUIET_MS,
 } from "../../src/main/device/line";
+import { FIRST_WAIT_MS, LONGEST_WAIT_MS, redialWait } from "../../src/shared/redial";
 
 const SERVER = { serverUrl: "https://dana.atlas.example.com", token: "rep-token" };
 
@@ -231,7 +232,7 @@ describe("the device line", () => {
     foldersOpen(["documents"]);
     latest().opens();
     latest().drops();
-    vi.advanceTimersByTime(1_000);
+    vi.advanceTimersByTime(FIRST_WAIT_MS);
     latest().opens();
     opened.switched();
 
@@ -285,7 +286,7 @@ describe("the device line", () => {
   it("spreads its redials, so lines dropped together don't all come back at once", () => {
     const { sockets, latest } = line(undefined, { random: () => 0.9 });
     latest().drops();
-    vi.advanceTimersByTime(549);
+    vi.advanceTimersByTime(redialWait("failed", 1, () => 0.9, { spread: true }) - 1);
     expect(sockets).toHaveLength(1);
     vi.advanceTimersByTime(1);
     expect(sockets).toHaveLength(2);
@@ -308,7 +309,7 @@ describe("the device line", () => {
     expect(latest().closed).toBe(false);
     vi.advanceTimersByTime(1);
     expect(latest().closed).toBe(true);
-    vi.advanceTimersByTime(1_000);
+    vi.advanceTimersByTime(FIRST_WAIT_MS);
     expect(sockets).toHaveLength(2);
   });
 
@@ -316,7 +317,7 @@ describe("the device line", () => {
     const { sockets, latest } = line();
     vi.advanceTimersByTime(ANSWER_MS);
     expect(latest().closed).toBe(true);
-    vi.advanceTimersByTime(1_000);
+    vi.advanceTimersByTime(FIRST_WAIT_MS);
     expect(sockets).toHaveLength(2);
 
     latest().opens();
@@ -340,12 +341,12 @@ describe("the device line", () => {
     });
     for (let drop = 0; drop < 8; drop += 1) {
       latest().drops();
-      vi.advanceTimersByTime(60_000);
+      vi.advanceTimersByTime(LONGEST_WAIT_MS);
     }
     latest().drops();
     const dials = sockets.length;
     opened.check();
-    vi.advanceTimersByTime(224);
+    vi.advanceTimersByTime(redialWait("network-returned", 0, () => 0.9) - 1);
     expect(sockets).toHaveLength(dials);
     vi.advanceTimersByTime(1);
     expect(sockets).toHaveLength(dials + 1);
@@ -356,7 +357,7 @@ describe("the device line", () => {
     expect(latest().sent.at(-1)).toEqual({ type: "timezone", timezone: "Asia/Kolkata" });
     vi.advanceTimersByTime(ANSWER_MS);
     expect(latest().closed).toBe(true);
-    vi.advanceTimersByTime(1_000);
+    vi.advanceTimersByTime(FIRST_WAIT_MS);
     expect(sockets).toHaveLength(dials + 2);
   });
 
@@ -368,11 +369,11 @@ describe("the device line", () => {
     opened.sleep();
     expect(latest().closed).toBe(true);
     latest().drops();
-    vi.advanceTimersByTime(60_000);
+    vi.advanceTimersByTime(LONGEST_WAIT_MS);
     expect(sockets).toHaveLength(1);
 
     opened.check();
-    vi.advanceTimersByTime(225);
+    vi.advanceTimersByTime(redialWait("network-returned", 0, () => 0.9));
     expect(sockets).toHaveLength(2);
   });
 
@@ -381,7 +382,7 @@ describe("the device line", () => {
     latest().drops();
 
     opened.sleep();
-    vi.advanceTimersByTime(60_000);
+    vi.advanceTimersByTime(LONGEST_WAIT_MS);
 
     expect(sockets).toHaveLength(1);
   });
@@ -411,7 +412,7 @@ describe("the device line", () => {
       random: () => 0,
     });
     expect(dials).toBe(1);
-    expect(() => vi.advanceTimersByTime(1_000)).not.toThrow();
+    expect(() => vi.advanceTimersByTime(FIRST_WAIT_MS)).not.toThrow();
     expect(dials).toBe(2);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("Invalid URL"));
     warn.mockRestore();
@@ -458,7 +459,7 @@ describe("the device line", () => {
 
     expect(latest().closed).toBe(true);
     latest().drops();
-    vi.advanceTimersByTime(60_000);
+    vi.advanceTimersByTime(LONGEST_WAIT_MS);
     expect(sockets).toHaveLength(1);
   });
 });

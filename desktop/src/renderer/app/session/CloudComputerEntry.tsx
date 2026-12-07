@@ -9,7 +9,8 @@ import { useScreenStore } from "../../store/screen";
 import { SCREEN_ITEM, useSidePane } from "../../store/side-pane";
 import { stageDetail, stageWords } from "../screen";
 
-const LIT_AFTER_MS = 2_500;
+/** How long the entry stays lit after Atlas leaves the computer. */
+export const LIT_AFTER_MS = 2_500;
 
 const BUSY = "Atlas is using its cloud computer right now";
 

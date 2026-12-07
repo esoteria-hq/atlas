@@ -52,6 +52,11 @@ class FilledFields(CloudComputerError):
         self.for_the_user = for_the_user
 
 
+class NameTaken(CloudComputerError):
+    """An upload refused because a file already has its path (the service's
+    `NameTakenRefusal`)."""
+
+
 class OlderRelease(CloudComputerError):
     """The cloud computer has no such route: it still runs the release before the one that added
     it, until it next sleeps and wakes on the new one."""
@@ -99,8 +104,19 @@ def answered(response: httpx.Response, answer: dict[str, Any]) -> dict[str, Any]
             raise BrowserSurface(error)
         if answer.get("fields") == "filled":
             raise FilledFields(error)
+        if answer.get("name") == "taken" or _taken_unmarked(response, error):
+            raise NameTaken(error)
         raise CloudComputerError(error)
     raise CloudComputerError(f"Atlas's cloud computer failed (HTTP {response.status_code}).")
+
+
+_TAKEN_WORDS = " is already there: upload it under another name."
+
+
+def _taken_unmarked(response: httpx.Response, error: str) -> bool:
+    """A taken upload path as a cloud computer older than `NameTakenRefusal` refuses it, in
+    these words alone: 0.1.10, the oldest one this engine still serves, is one."""
+    return response.status_code == 409 and error.endswith(_TAKEN_WORDS)
 
 
 def response_object(response: httpx.Response) -> dict[str, Any]:

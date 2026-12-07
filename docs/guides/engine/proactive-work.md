@@ -127,7 +127,7 @@ Across the engine:
   transaction, work Atlas started itself adding an item that cites a source an open item already
   cites (the same kind, account and id, the sources its run was started by included) adds nothing,
   and the write is refused with that item's block to write onto, unless it names the item in
-  `separate_from` (`open_items.add`, `_sharing`, `tools.open_items._found_first`). People never
+  `separate_from` (`open_items.add`, `_sharing`, `tools.second_items.found_first`). People never
   match; a source naming a whole account or Mac (`observations.WHOLE_CONNECTION`), an item the run
   already wrote and a distinct observed promise's conversation never stop an add, and the user's own
   work adds as before. `OPEN_ITEMS.md` and `CLOSED_ITEMS.md` in `memories/` are every
@@ -197,7 +197,7 @@ Across the engine:
   (`events._item_hint`), with the verdict that the change ends it when `ends_item` reaches the
   yes threshold, and how to close it (`docs/adr/2026-11-16-the-card-saying-an-item-is-over-closes-it.md`).
   When the user asked for that item, the hint quotes their own words (`store/open_item_asks.py`,
-  which Jev reads too) and says a card tells them only what those words ask to hear (ESO-285).
+  which Jev reads too) and says a card tells them only what those words ask to hear.
 
 - The hourly round starts the same Wake-up for an Open item it finds needing work now
   (`StartWakeUp`, `api/round_wake_ups.py`, `docs/adr/2026-11-05-the-round-starts-wake-ups.md`):
@@ -349,8 +349,7 @@ Across the engine:
   after an upgrade ends the ones older releases left (live 2026-11-11: a draft to Phil pending
   342 hours after its card was withdrawn;
   `docs/adr/2026-11-11-a-draft-ends-with-its-card-and-is-never-redone.md`).
-  A yes that failed on a card of Atlas's own work is never lost (`store/failed_yeses.py`,
-  `.scratch/proactivity-lessons/spec.md`, "When a yes fails"): once the approval desk publishes
+  A yes that failed on a card of Atlas's own work is never lost (`store/failed_yeses.py`): once the approval desk publishes
   an approved card of work Atlas started itself (`execution_cards.atlas_initiated`) ended
   `failed`, its open item's Decisions asked keeps the yes as answered, with why it didn't go
   (`open_item_notes.yes_failed`), and the item waits on Atlas, its Next check soon
@@ -513,10 +512,10 @@ Across the engine:
   item, of a Wake-up still waiting to start joins that Wake-up instead of starting its own
   (`observations.waiting_wake_up`, `events.enqueue`); the Task note of the shared run names each
   (`arrived_with`), and an item it opens cites them all (`open_item_sources.observed`). A change
-  whose source an open item already cites (`open_item_sources.of_change`, `open_items.citing`: the
-  match `_sharing` makes, whole-account sources and people never matching) is that item's from
-  admission, its Wake-up's card written with it (`events._citing_item`); otherwise its thread
-  keys it until its run claims an item. An Outlook email (`graph.mail`) is matched by its message,
+  whose source an open item already cites (`open_item_sources.of_change`,
+  `open_items.citing_change`: the match `_sharing` makes, whole-account sources and people never
+  matching) is that item's from admission, its Wake-up's card written with it
+  (`events._citing_item`); otherwise its thread keys it until its run claims an item. An Outlook email (`graph.mail`) is matched by its message,
   not its conversation.
 
 - Ambient model text stays private; communication goes through `PublishResultCard` or `AskUserQuestion`

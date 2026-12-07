@@ -3,8 +3,7 @@ import { act, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, signIn } from "./open-main-window";
-
-const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+import { wait } from "./open-session";
 
 afterEach(() => {
   signIn.verdict = "signed-in";

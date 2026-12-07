@@ -111,7 +111,7 @@ describe("the capsule's paint", () => {
   });
 });
 
-describe("the lit sheet (R5, RULINGS-PILL merge ruling 2026-11-10)", () => {
+describe("the lit sheet", () => {
   it("breathes three times as the card arrives, then holds: never an endless breath", () => {
     const v5 = css("capsule-v5.css");
     expect(rule(v5, ".sheet-light::before,\n.sheet-light::after")).toContain(
@@ -122,7 +122,7 @@ describe("the lit sheet (R5, RULINGS-PILL merge ruling 2026-11-10)", () => {
   });
 });
 
-describe("the held answer is opaque (P29)", () => {
+describe("the held answer is opaque", () => {
   it("stays chalk and whole under a follow-up, its words muted, its shadow the ring and a lift", () => {
     const sheet = css("sheet.css");
     const held = rule(sheet, ".sheet[data-held]");
@@ -138,7 +138,7 @@ describe("the held answer is opaque (P29)", () => {
   });
 });
 
-describe("the rim (P30)", () => {
+describe("the rim", () => {
   it("is one value everywhere, 0.72 and 0.8 under more contrast", () => {
     expect(all).not.toContain("rgba(237, 235, 240, 0.34)");
     const v5 = css("capsule-v5.css");
@@ -149,7 +149,7 @@ describe("the rim (P30)", () => {
   });
 });
 
-describe("the light, one table (P31, P-R198)", () => {
+describe("the light, one table", () => {
   const v5 = () => css("capsule-v5.css");
   const alone = (text: string, selector: string): string => {
     let at = text.indexOf(`\n${selector} {`);
@@ -180,7 +180,7 @@ describe("the light, one table (P31, P-R198)", () => {
     ).toContain("opacity: 1;");
   });
 
-  it("lights a drafted card with no dollar, and the done beat, with paired ink and chalk dots and no seat (REVIEW-FINAL 5)", () => {
+  it("lights a drafted card with no dollar, and the done beat, with paired ink and chalk dots and no seat", () => {
     const NEAR =
       "radial-gradient(circle, rgba(18, 17, 23, 0.9) 1.4px, transparent 1.9px), radial-gradient(circle, rgba(237, 235, 240, 0.95) 1.4px, transparent 1.9px)";
     const FAR =
@@ -222,7 +222,7 @@ describe("the light, one table (P31, P-R198)", () => {
   });
 });
 
-describe("the check-in (P35)", () => {
+describe("the check-in", () => {
   it("is the bar's own height, its minute a 1px vermilion line along the bar's foot", () => {
     const meeting = css("meeting.css");
     const bar = rule(meeting, '.capsule[data-view="meeting-check-in"]');
@@ -237,7 +237,7 @@ describe("the check-in (P35)", () => {
   });
 });
 
-describe("the capsule's keys are the window's keys (P-R197, as amended at checkpoint 35)", () => {
+describe("the capsule's keys are the window's keys", () => {
   const paper = readFileSync(join(__dirname, "../../src/renderer/components/ui/paper.css"), "utf8");
   const btn = (name: string): string => {
     const value = new RegExp(`--${name}:([^;]+);`).exec(paper)?.[1] ?? "";
@@ -280,7 +280,7 @@ describe("the capsule's keys are the window's keys (P-R197, as amended at checkp
   });
 });
 
-describe("radii, written down (P41)", () => {
+describe("radii, written down", () => {
   it("are 18 (bar, sheet), 999 (keys, chips), 5 (keycaps, inline code), 8 (code block), 1 (lines)", () => {
     const found = new Set<string>();
     for (const { css: text } of sheets)
@@ -293,7 +293,7 @@ describe("radii, written down (P41)", () => {
   });
 });
 
-describe("the scroll cue (P40)", () => {
+describe("the scroll cue", () => {
   it("is a mask on the body's last 20px, only while there is more", () => {
     expect(rule(css("sheet.css"), ".sheet-body[data-more]")).toContain(
       "mask-image: linear-gradient(#000 calc(100% - 20px), transparent);",
@@ -301,7 +301,7 @@ describe("the scroll cue (P40)", () => {
   });
 });
 
-describe("keycaps (P46)", () => {
+describe("keycaps", () => {
   it("are 12px everywhere in the capsule", () => {
     expect(rule(css("capsule.css"), ".capsule-cap")).toContain("font: 500 12px/1 var(--font);");
     expect(rule(css("sheet.css"), ".sheet-cap")).toContain("font: 500 12px/1 var(--font);");

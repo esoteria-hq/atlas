@@ -5,6 +5,7 @@ from typing import Any
 import httpx
 from jsonschema.exceptions import SchemaError
 
+from atlas import work_areas
 from atlas.api.contracts.custom_mcp import (
     McpAttemptParams,
     McpCatalogResult,
@@ -108,6 +109,7 @@ async def catalog(connection: Any, _: McpEmpty) -> McpCatalogResult:
             McpPresetView.model_validate(
                 {
                     **p.model_dump(exclude={"source", "starts_on", "meeting_notes"}),
+                    "business": work_areas.hosted_category(p),
                     "offered": problem(p) is None,
                     "problem": problem(p),
                     "checks_meeting_notes": bool(p.meeting_notes),

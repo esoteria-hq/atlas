@@ -1,5 +1,5 @@
 """A Comeback runs beside the check quarter (`next_checks.room`, a quarter of the places for work
-at once)."""
+at once) (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 import pytest
 

@@ -462,19 +462,6 @@ it("Don't relearn lists one marker for every wording a forgotten line had, remov
   expect(changes(engine)).toEqual([["memory.remove_marker", { id: 7 }]]);
 });
 
-it("Don't relearn lists and removes a marker from an engine that sends only its topic", async () => {
-  const engine = engineThatKnows();
-  engine.whatAtlasKnows.markers = [{ id: 3, topic: "Lives Pune", at: 1_791_000_000 }];
-  const { user } = await openKnows(engine);
-
-  const markers = await screen.findByRole("region", { name: "Don't relearn" });
-  expect(within(markers).getAllByRole("listitem")).toHaveLength(1);
-  await user.click(within(markers).getByRole("button", { name: "Remove marker: Lives Pune" }));
-
-  await waitFor(() => expect(screen.queryByRole("region", { name: "Don't relearn" })).toBeNull());
-  expect(changes(engine)).toEqual([["memory.remove_marker", { id: 3 }]]);
-});
-
 it("Forget says where the words still are when Atlas's check finds them", async () => {
   const engine = engineThatKnows();
   engine.whatAtlasKnows.stillIn = ["Rolodex"];

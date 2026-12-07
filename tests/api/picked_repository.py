@@ -14,6 +14,7 @@ from atlas.integrations.providers import Provider
 from tests.api.rpc import Rpc
 from tests.fakes.fake_github import FakeGitHub
 
+# Bind `github`, `fake_providers` and `picked` in a test module to use these fixtures.
 PICKED = "acme/private"
 
 

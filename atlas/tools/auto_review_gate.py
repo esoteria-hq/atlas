@@ -14,6 +14,8 @@ import json
 from typing import Literal, cast
 
 from atlas import home_paths
+from atlas.card_kinds import AUTO_REVIEW_CARD
+from atlas.coding_agent_kinds import TAKES_CODING_JOBS
 from atlas.skills import catalog
 from atlas.store import (
     action_reviews,
@@ -23,7 +25,7 @@ from atlas.store import (
     tasks,
 )
 from atlas.store.approvals import Card, create_card, forget_unseen
-from atlas.store.auto_review_blocks import IN_RUN
+from atlas.store.auto_review_blocks import RETRIED_IN_ITS_RUN_KEY
 from atlas.store.auto_review_rules import auto_review_rules
 from atlas.store.card_recipients import recipients
 from atlas.store.requested_actions import ASKED, Allowed
@@ -40,10 +42,9 @@ from atlas.tools.action_decision.decision import (
 )
 from atlas.tools.action_decision.floor import app_input_clear
 from atlas.tools.action_decision.run_rules import brings_no_card, left_to_check
-from atlas.tools.action_decision.sends import direct_sends, reaches_people
+from atlas.tools.action_decision.sends import direct_sends, reaches_people, skips_review
 from atlas.tools.auto_review_calls import (
     APP_TOOL,
-    AUTO_REVIEW_CARD,
     ReviewAnswer,
     ReviewedCall,
     only_looks,
@@ -70,6 +71,10 @@ from atlas.tools.step_words import asked
 from atlas.tools.tool_context import no_reviewer
 from atlas.tools.tool_effects import private_work
 
+# The calls that open or read a page by the address they name, whose Allow once covers that
+# site alone.
+_BY_ADDRESS = frozenset({"OpenUrl", "WebFetch"})
+# The execution surface of a command run on the cloud computer, never the user's own computer.
 ISOLATED_BOX = "isolated_box"
 USERS_COMPUTER = "users_computer"
 CODING_AGENT = "CodingAgent"
@@ -199,6 +204,8 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
     check = effects(name).auto_review
     if not isinstance(check, AsItRuns) or only_looks(name, parsed):
         return None
+    if check.could_carry_out is not None and not check.could_carry_out(parsed, context):
+        return None
     effect = check.effect
     command = parsed.get("command")
     if name == "Shell" and isinstance(command, str) and not floor.command_clear(command):
@@ -212,9 +219,13 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
         parsed = {**parsed, "device_id": chosen_computer(parsed, context)}
     on_the_mac = name == CODING_AGENT and goes_to_the_mac(parsed, context)
     if on_the_mac and parsed.get("action") == "launch":
+        # A coding job on the Mac is approved once at launch by that computer's Execution
+        # setting: only Always allow leaves it to Auto Review; Ask every time puts the whole job
+        # on its card and Never allow refuses it (`coding_on_the_mac`).
+        device = chosen_computer(parsed, context, preferring=TAKES_CODING_JOBS)
+        parsed = {**parsed, "where": "mac", "device_id": device}
         if not through_auto_review(parsed, context):
             return None
-        parsed = {**parsed, "where": "mac", "device_id": chosen_computer(parsed, context)}
     if on_the_mac:
         effect = _CODING_ON_THE_MAC
     account = (
@@ -389,10 +400,21 @@ async def _checked(
     command: JsonObject | None = None,
     kept: str | None = None,
 ) -> Review | ReviewAnswer | Allowance | None:
+    """What the check says in the call's place (the block, its card); else the reviewer's ALLOW, the
+    user's earlier Allow that lets it go unreviewed (`Allowance`), or None when nothing checked it:
+    outside a run, on a decided card, or for an action set to Always allow or Needs approval (but
+    a card reaching people after outside content, `sends.skips_review`). With
+    no reviewer every review fails into the user's card (`tool_context.AutoReviewer`). A call the
+    floor `kept` (its reason) is blocked with no review, whatever the level, the rules or the
+    reviewer, and only the user's Allow on its card lets it go."""
     task = context.task
     if task is None or context.run.decided_card:
         return None
-    if kept is None and context.permission_level not in (None, "auto_review"):
+    if kept is None and (
+        skips_review(holds, context)
+        if holds is not None
+        else context.permission_level not in (None, "auto_review")
+    ):
         return None
     if auto_review_blocks.use_allowance(
         context.database, task.id, name, arguments, now=context.clock().timestamp()
@@ -411,15 +433,19 @@ async def _checked(
             now=context.clock().timestamp(),
         )
         return _card(held, context, holds, account, said=f"{kept}\n\n{COMPUTER_WAITS}")
+    # The user allowed a call of this kind on its card earlier in the turn; a cloud computer
+    # input or a page read by its address only on the same site, and never when its site can't be
+    # known.
     site = (
+        # A page the browser opens or WebFetch reads is on the site its address names.
         site_of({"url": arguments.get("url")})
-        if name == "OpenUrl"
+        if name in _BY_ADDRESS
         else site_of(context.action_evidence)
         if works_the_computer(name)
         else None
     )
     turn = {task.id, tasks.root(context.database, task).id}
-    if (site is not None or not works_a_screen(name)) and any(
+    if (site is not None or not (works_a_screen(name) or name in _BY_ADDRESS)) and any(
         auto_review_blocks.allowed_this_turn(context.database, each, name, account, effect, site)
         for each in turn
     ):
@@ -533,7 +559,7 @@ def _card(
             "evidence": context.expected_evidence,
             "context": context.action_evidence,
             "device_id": context.reviewed_device_id,
-            IN_RUN: subagent,
+            RETRIED_IN_ITS_RUN_KEY: subagent,
         },
         summary=holds.summary if holds else asked(block.tool, arguments),
         now=context.clock().timestamp(),

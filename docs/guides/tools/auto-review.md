@@ -34,7 +34,8 @@ Each account's permission level and how a call finds its account, Auto Review (w
   through the gate `permission_gate.apply_level` installs in `action_decision.levels`): Off
   refuses saying the user switched it off; Needs approval sets `review_required`, and a tool that makes no card of
   its own goes to `prepare_review`; Always allow sets `permission_level`, and `edits.waits`
-  then runs any card `floor.clear_of_floor` allows; Auto-review leaves the call to Auto Review
+  then runs any card `floor.clear_of_floor` allows, with no review but for a send in a chat that
+  has read outside content, which meets Auto Review first (`sends.skips_review`); Auto-review leaves the call to Auto Review
   (below). A row that only reads, or keeps a private draft (effect `drafts`: Save drafts), has
   its toggle alone, and so does one whose tool declares `Effects(always_asks=True)` (a money app's Buy and pay
   and Make changes), every card of which the floor keeps: its row says Always asks you. The floor keeps
@@ -89,7 +90,7 @@ Each account's permission level and how a call finds its account, Auto Review (w
   actions raise their card on their own): the model is told it waits on the user's card
   (`COMPUTER_WAITS`), and a retry anyway finds that card (`action_reviews.repeat`), never a second.
   A Subagent's card waits in its root's chat, bound to the Subagent's task and holding no card
-  (`payload.in_run`, `auto_review_blocks.IN_RUN`): Allow wakes the Subagent to make that exact
+  (`payload.in_run`, `auto_review_blocks.RETRIED_IN_ITS_RUN_KEY`): Allow wakes the Subagent to make that exact
   call again, which passes review once (`use_allowance`), and only the Subagent hears it; a
   Subagent's send (Atlas sends what it drafts) and a round's work (its Subagents' included) make no card and are told so. Allow
   once (or Always allow) on an Auto Review card lasts the turn: the root task's later calls

@@ -469,6 +469,8 @@ export function draftedCard(changes: Partial<ApprovalCard> = {}): ApprovalCard {
     proposed_at: 1_791_558_000,
     click_only: false,
     yes_word: "Book",
+    place: "approvals",
+    category: "answer",
     ...changes,
   };
 }

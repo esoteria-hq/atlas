@@ -1,5 +1,5 @@
 {
-  "sync": "efbc7273dc46cc2528827871d87164c53a2be424",
+  "sync": "c5b01f5be00231f8e446422cbc58a9fc104b5fd0",
   "skill": "formal-wake-ups",
   "covers": {
     "atlas/proactive/next_check_wakes.py": {
@@ -14,14 +14,14 @@
       "behind_the_user": "e66b507426ece06b",
       "cut_away": "6473d4da834367a6",
       "leaving": "8ffc1cafd0d22bfe",
-      "hand_back": "32f1bfb1b991dbb4",
+      "hand_back": "2ed09917cc48cf5e",
       "hand_back_left": "5ce4bf957f291b66"
     },
     "atlas/store/next_checks.py": {
       "observation": "ac7a54165f226693",
       "current": "edb186c5946dd5ca",
       "no_longer_due": "44c9f29f97d97c37",
-      "completed": "214323dde8adce13",
+      "completed": "835ab9c39b4dbc00",
       "failed": "df80af1da7c28687",
       "stopped_by_user": "50513d17459c22e2",
       "stopped_with": "ab7d942774ba07a3",
@@ -29,7 +29,8 @@
       "_rearm": "8570773f2f9c711a",
       "_later": "f7b821b65a8ce118",
       "_set_by_its_own_work": "0a99f6edc5b6c5e0",
-      "_writer_of": "9763439c450e82b5"
+      "_writer_of": "9763439c450e82b5",
+      "next_firing_after": "c13ac50a15e5ad79"
     },
     "atlas/store/open_item_runs.py": {
       "keys": "768362a5f4bc0c8b",
@@ -56,7 +57,7 @@
       "stop": "9a17862449fd8943"
     },
     "atlas/api/ws.py": {
-      "_start_run": "e35a4b2a0809e7aa"
+      "_start_run": "4115fc1e67a71ca0"
     },
     "atlas/proactive/event_dispatch.py": {
       "enqueue": "1757ccde819a9d94"

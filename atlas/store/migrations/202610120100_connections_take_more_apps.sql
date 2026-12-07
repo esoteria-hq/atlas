@@ -1,15 +1,15 @@
--- Connections may be with any of the 29 CRMs and prospecting apps of the apps table
--- (.scratch/more-apps/spec.md), all admitted at once so each app that joins the table later needs
--- no rebuild of its own: Attio, Close, folk, Streak, Day.ai, Affinity, ActiveCampaign, Copper,
--- Nutshell, Hunter, Prospeo, RocketReach, Anymail Finder, Findymail, Lusha, LeadMagic, Dropcontact,
--- Bouncer, SignalHire, Tomba, Icypeas, FullEnrich, ZeroBounce, TheirStack, Store Leads, Explorium,
--- Coresignal, Smartlead and n8n. An app that says who is signed in keys its connections by the
--- fields that make its account (Hunter's team and email, such as 1001:priya@acme.com); one that
--- doesn't keeps one connection, keyed by the empty string. SQLite can't change a CHECK in place, so
--- the table is rebuilt naming every provider every earlier rebuild named, Linear, Figma and the
--- public research sources (ScrapeCreators, YouTube, X, Xquik, Reddit) of the rebuilds before this
--- one among them; it runs after the last of those (202610120018), so it decides the list. Every
--- column and row is kept with its rowid, which is the order the rep made them in
+-- Connections may be with any of the 29 CRMs and prospecting apps of the apps table, all admitted
+-- at once so each app that joins the table later needs no rebuild of its own: Attio, Close, folk,
+-- Streak, Day.ai, Affinity, ActiveCampaign, Copper, Nutshell, Hunter, Prospeo, RocketReach, Anymail
+-- Finder, Findymail, Lusha, LeadMagic, Dropcontact, Bouncer, SignalHire, Tomba, Icypeas,
+-- FullEnrich, ZeroBounce, TheirStack, Store Leads, Explorium, Coresignal, Smartlead and n8n. An app
+-- that says who is signed in keys its connections by the fields that make its account (Hunter's
+-- team and email, such as 1001:priya@acme.com); one that doesn't keeps one connection, keyed by the
+-- empty string. SQLite can't change a CHECK in place, so the table is rebuilt naming every provider
+-- every earlier rebuild named, Linear, Figma and the public research sources (ScrapeCreators,
+-- YouTube, X, Xquik, Reddit) of the rebuilds before this one among them; it runs after the last of
+-- those (202610120018), so it decides the list. Every column and row is kept with its rowid, which
+-- is the order the rep made them in
 -- (docs/adr/2026-10-11-provider-rebuilds-preserve-every-provider.md). Migrations run with foreign
 -- keys off, so the rows that name a connection stay as they are.
 

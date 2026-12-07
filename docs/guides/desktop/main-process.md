@@ -64,7 +64,7 @@ engine, so it carries no request key. A verify run can't press a native dialog's
 and deletes crash reports not yet sent (`answerSignOut`'s `forget`), so neither reaches the next
 user.
 
-Every beat is first counted on this computer (`main/speech-counts.ts`, FIX-SPEC-QUEUE Q2):
+Every beat is first counted on this computer (`main/speech-counts.ts`):
 numbers only, by local day, into `$ATLAS_HOME/speech-counts.json` (else
 `~/.atlas/speech-counts.json`). A press's and Dictate's kinds are counted, and for a press and its
 answer only `where`, `look`, `follow`, `shown`, `outcome` and the run's status; never a word, an

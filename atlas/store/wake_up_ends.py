@@ -1,5 +1,5 @@
 """How each row of the Wake-up inbox ended, read from the row and the work
-it started, with no state of its own (.scratch/one-inbox/spec.md, rule 3): still new, waiting (why
+it started, with no state of its own: still new, waiting (why
 and since when), asleep (the Decision model's why), held behind another run on its Open item or
 thread, working, done (did it, asked, told or nothing), dropped (why) or failed. "Did it" is the
 Results its work produced (`trail_cards`, `trail_reviewed`); a Comeback that sent a message told

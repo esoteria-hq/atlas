@@ -1,7 +1,6 @@
 // A routine's schedule and runs in words (ported from old Atlas tests/routines_paper.test.tsx).
 import { describe, expect, it } from "vitest";
 import type { Routine, Run } from "../../src/renderer/api/routines";
-import { TEMPLATES } from "../../src/renderer/app/routines/routine-templates";
 import {
   cadenceOf,
   howOften,
@@ -51,6 +50,17 @@ describe("each routine's runs", () => {
     expect(runAt(at(26, 7, 1), now)).toBe("Yesterday, 7:01 am");
     expect(runAt(at(22, 7, 3), now)).toBe("Tuesday, 7:03 am");
     expect(runAt(at(10, 7, 3), now)).toBe("Sep 10, 7:03 am");
+  });
+
+  it("says a run's day and time on the clock of the user's time zone, not this computer's", () => {
+    // Monday 3 am on this computer's clock (UTC) is Sunday 8 pm in Los Angeles.
+    const monday = new Date("2026-09-28T03:00:00Z");
+    const zone = "America/Los_Angeles";
+    expect(runWhen("2026-09-27T15:00:00Z", monday, zone)).toBe("8:00 am");
+    expect(runAt("2026-09-27T15:00:00Z", monday, zone)).toBe("Today, 8:00 am");
+    expect(runAt("2026-09-26T15:00:00Z", monday, zone)).toBe("Yesterday, 8:00 am");
+    expect(runAt("2026-09-25T15:00:00Z", monday, zone)).toBe("Friday, 8:00 am");
+    expect(runWhen("2026-09-10T06:00:00Z", monday, zone)).toBe("Sep 9");
   });
 
   it("a card says its last run in one line; a skip the user caused is not news", () => {
@@ -210,8 +220,7 @@ describe("when a routine runs next, in words", () => {
 });
 
 describe("a routine in a sentence", () => {
-  it("templates say their time of day, and Edit starts from what the routine does in the user's words", () => {
-    for (const t of TEMPLATES) expect(t.sentence, t.name).toMatch(/ at \d{1,2} (am|pm),/);
+  it("Edit starts from what the routine does in the user's words", () => {
     expect(
       sentenceOf({
         cadence: "every Monday at 7 am",
@@ -242,17 +251,6 @@ describe("a routine in a sentence", () => {
     expect(whenSaid({ kind: "github", repo: "acme/site", events: ["pr-opened"] }, null)).toBe(
       "On GitHub events in acme/site",
     );
-  });
-
-  it("templates end saying who gets the result and what happens when nothing is new", () => {
-    for (const t of TEMPLATES) {
-      const sentences = t.sentence.split(/(?<=\.) /);
-      const [delivered, nothingNew] = sentences.slice(-2);
-      expect(delivered, t.name).toMatch(/ comes? to me as this routine's result/);
-      expect(nothingNew, t.name).toMatch(
-        /^When .+, (finish quietly without telling me|send me one line saying so)\.$/,
-      );
-    }
   });
 
   it("the row's words fit in 40 characters", () => {

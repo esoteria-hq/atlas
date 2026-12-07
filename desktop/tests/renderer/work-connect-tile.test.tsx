@@ -52,7 +52,7 @@ describe("which connect tiles end the grid", () => {
     expect(tiles[0]?.app.id).toBe("mercury");
   });
 
-  it("leaves out an app the board already invites the user to connect (ESO-170)", () => {
+  it("leaves out an app the board already invites the user to connect", () => {
     const starters = [waiting("cleanup", { app: "ramp" }), waiting("failed", { app: "stripe" })];
     const tiles = connectTilesFor(finance, starters, [stripe, ramp], new Set(["ramp"]));
     expect(tiles.map(({ app }) => app.id)).toEqual(["stripe"]);
@@ -78,7 +78,7 @@ describe("which connect tiles end the grid", () => {
 });
 
 describe("a connect tile", () => {
-  it("invites the user to connect in the app's own words, holds no key and opens the connect steps (ESO-170)", async () => {
+  it("invites the user to connect in the app's own words, holds no key and opens the connect steps", async () => {
     const onOpen = vi.fn();
     const app = { ...connector("ramp", "Ramp", "finance", "off"), what: "Your card spend." };
     render(
@@ -173,8 +173,8 @@ describe("an app's mark on the start tiles (the end review, Marketing 1 and 2)",
   });
 });
 
-describe("the gallery's connect key, shaped as a start key (V-R30; DESIGN-ROUND-START-TILES 2.1)", () => {
-  it("draws the app's 24 px seat, Connect at the top right, its name and line at the foot", () => {
+describe("the gallery's connect key, shaped as a start key", () => {
+  it("draws the app's mark in a start's seat, its name and line, then Connect at its right end", () => {
     render(
       <ul>
         <ConnectTile
@@ -188,25 +188,25 @@ describe("the gallery's connect key, shaped as a start key (V-R30; DESIGN-ROUND-
       </ul>,
     );
     const tile = screen.getByRole("button", { name: "Instantly" });
-    expect(tile).toHaveClass("h-36", "bg-paper");
-    expect(tile).not.toHaveClass("min-h-[120px]");
+    // Was a 144 px chalk key; now a start's row, flat at rest.
+    expect(tile).toHaveClass("min-h-13", "items-center");
+    expect(tile).not.toHaveClass("h-36");
     expect(tile.className).not.toMatch(/aspect-|shadow-\(--shadow-card\)/);
     const mark = tile.querySelector("[data-connect-app]");
-    expect(mark).toHaveClass("[&>span]:size-6", "[&>span]:rounded-[6px]");
-    expect(mark).toHaveClass(
-      "[&>span]:bg-paper-2",
-      "[&>span]:shadow-[inset_0_0_0_1px_var(--color-hair-2)]",
-    );
+    expect(mark).toHaveClass("[&>span]:size-[34px]");
     expect(mark?.querySelector("[data-app-monogram]")).toHaveTextContent("In");
-    expect(mark?.parentElement).toHaveTextContent("Connect");
     const line = tile.querySelector("[data-connect-line]");
     expect(line).toHaveTextContent("Your cold email campaigns.");
     expect(line?.className).not.toMatch(/line-clamp|truncate|text-ellipsis/);
     expect(line).toHaveAttribute("data-line-form", "whole");
+    const word = tile.querySelector("[data-connect-word]");
+    expect(word).toHaveTextContent("Connect");
+    expect(tile.lastElementChild).toBe(word);
+    // Nothing waits for hover: there is no caption under the tile.
     expect(tile.closest("li")?.querySelector("[data-tile-caption]")).toBeNull();
   });
 
-  it("sets its name and line together at the key's foot, as a start key's words (2.1)", () => {
+  it("sets its name and line together, as a start key's words", () => {
     render(
       <ul>
         <ConnectTile
@@ -216,8 +216,7 @@ describe("the gallery's connect key, shaped as a start key (V-R30; DESIGN-ROUND-
       </ul>,
     );
     const name = screen.getByText("Instantly");
-    expect(name).not.toHaveClass("pt-3");
-    expect(name.closest("[data-key-words]")).toHaveClass("mt-auto");
+    expect(name.closest("[data-key-words]")?.querySelector("[data-connect-line]")).not.toBeNull();
   });
 
   it("raises on hover and focus as a start key does (7.2)", () => {

@@ -1,4 +1,6 @@
-// The places and the Go keys.
+// The places and the Go keys: the Work page, then the drawn areas under it (all five, the
+// business areas first and Make last), an area not drawn is in no list a user can reach, and
+// each key is fixed by the table's order so it never moves.
 import { describe, expect, it } from "vitest";
 import {
   DAY,
@@ -9,59 +11,34 @@ import {
   PAGES,
   RECORDS,
   WORK,
-  workRows,
 } from "../../src/renderer/app/shell/nav";
 import { FIXED_GO } from "../../src/preload/bridge";
-import { AREAS, type Area, isAreaId } from "../../src/renderer/app/work/areas";
-
-const area = (id: string, rail = true): Area => ({
-  ...(AREAS[1] as Area),
-  id: id as Area["id"],
-  label: id,
-  rail,
-});
+import { isAreaId } from "../../src/renderer/app/work/areas";
 
 describe("the rail's groups", () => {
-  it("are the day, the five areas, then the records", () => {
+  it("are the day, the Work page and its five areas, then the records", () => {
     expect(DAY.map((p) => p.label)).toEqual(["Home", "Needs you"]);
     expect(WORK.map((p) => p.label)).toEqual([
-      "Make",
       "Sales",
       "Marketing",
       "Finance",
       "Operations",
+      "Make",
     ]);
     expect(RECORDS.map((p) => p.label)).toEqual(["Calendar", "Rolodex", "Routines"]);
     expect(PAGES.map((p) => p.label)).toEqual([
       "Home",
       "Needs you",
-      "Make",
+      "Work",
       "Sales",
       "Marketing",
       "Finance",
       "Operations",
+      "Make",
       "Calendar",
       "Rolodex",
       "Routines",
     ]);
-  });
-
-  it("draws every area in table order once all five are drawn, and no More row", () => {
-    const rows = workRows(AREAS.map((each) => ({ ...each, rail: true })));
-    expect(rows.map((r) => r.section)).toEqual([
-      "make",
-      "sales",
-      "marketing",
-      "finance",
-      "operations",
-    ]);
-  });
-
-  it("draws five work rows and More with six drawn areas", () => {
-    const six = ["a", "b", "c", "d", "e", "f"].map((id) => area(id));
-    const rows = workRows(six);
-    expect(rows.map((r) => r.section)).toEqual(["a", "b", "c", "d", "e", "work"]);
-    expect(rows.at(-1)?.label).toBe("More");
   });
 
   it("keeps Make's place while a piece is open", () => {
@@ -70,12 +47,12 @@ describe("the rail's groups", () => {
 });
 
 describe("an area not drawn is reachable from nowhere", () => {
-  it("every drawn area is among the pages ⌘K, the phrases, the links and a reload know", () => {
+  // ⌘K's pages, the shell's phrases, chat links and a reload's places all read EVERY_PAGE.
+  it("the Work page and every drawn area are among the pages ⌘K, the phrases, the links and a reload know", () => {
     const sections = EVERY_PAGE.map((p) => p.section as string);
     expect(sections).toEqual(
-      expect.arrayContaining(["make", "sales", "marketing", "finance", "operations"]),
+      expect.arrayContaining(["work", "make", "sales", "marketing", "finance", "operations"]),
     );
-    expect(sections).not.toContain("work");
   });
 
   it("keeps a key for every area, drawn or not, so no key moves", () => {
@@ -115,7 +92,7 @@ describe("the Go keys", () => {
     ]);
   });
 
-  it("less its areas, equal the menu's list from launch (R199), so the two cannot drift", () => {
+  it("less its areas, equal the menu's list from launch, so the two cannot drift", () => {
     expect(GO_MENU.filter((g) => !isAreaId(g.page))).toEqual(FIXED_GO);
   });
 });

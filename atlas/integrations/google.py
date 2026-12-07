@@ -1,7 +1,11 @@
-"""Google: Atlas's OAuth client, the scopes it asks for, and the account a sign-in belongs to. One
-sign-in asks for every Workspace product at once
-(docs/adr/2026-10-09-google-and-microsoft-through-their-own-apis.md); Drive is read-only plus the
-files Atlas makes (docs/adr/2026-11-05-google-drive-is-read-only-plus-atlas-files.md).
+"""Google: Atlas's OAuth client, the scopes it asks for, and the account a sign-in belongs to.
+
+One sign-in asks for every Workspace product at once, so a rep never signs in again when Atlas
+starts using another (docs/adr/2026-10-09-google-and-microsoft-through-their-own-apis.md). Each
+scope is the narrowest that still gives full use of its product. Drive is the files Atlas makes
+or is given, and Docs, Sheets and Slides are read and edited through their own scopes, so Atlas
+asks for no restricted scope but Gmail's
+(docs/adr/2026-12-04-google-drive-is-the-files-atlas-makes-and-atlas-leaves-google-chat.md).
 """
 
 from typing import Any
@@ -17,11 +21,10 @@ _SCOPE = "https://www.googleapis.com/auth/"
 PRODUCTS: tuple[tuple[str, str], ...] = (
     ("Gmail", f"{_SCOPE}gmail.modify"),
     ("Calendar", f"{_SCOPE}calendar"),
-    ("Drive", f"{_SCOPE}drive.readonly"),
+    ("Drive", f"{_SCOPE}drive.file"),
     ("Contacts", f"{_SCOPE}contacts"),
     ("Tasks", f"{_SCOPE}tasks"),
     ("Meet", f"{_SCOPE}meetings.space.readonly"),
-    ("Chat", f"{_SCOPE}chat.messages"),
     ("Forms", f"{_SCOPE}forms.body"),
 )
 
@@ -30,18 +33,19 @@ GOOGLE_SCOPES: tuple[str, ...] = (
     f"{_SCOPE}userinfo.email",
     f"{_SCOPE}userinfo.profile",
     *(scope for _, scope in PRODUCTS),
-    f"{_SCOPE}drive.file",
     f"{_SCOPE}documents",
     f"{_SCOPE}spreadsheets",
     f"{_SCOPE}presentations",
     f"{_SCOPE}contacts.other.readonly",
     f"{_SCOPE}directory.readonly",
-    f"{_SCOPE}chat.spaces.readonly",
     f"{_SCOPE}forms.responses.readonly",
 )
 
-# Accounts connected before Drive went read-only hold the full Drive scope, which covers it.
-_BROADER = {f"{_SCOPE}drive.readonly": f"{_SCOPE}drive"}
+# Scopes an account connected earlier may hold instead, which cover the product's: all of Drive
+# read, or all of it read and changed.
+_BROADER: dict[str, tuple[str, ...]] = {
+    f"{_SCOPE}drive.file": (f"{_SCOPE}drive.readonly", f"{_SCOPE}drive"),
+}
 
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 _USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
@@ -80,5 +84,13 @@ async def revoke(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens) -> None
 def products(scopes: tuple[str, ...]) -> list[str]:
     """The products the granted `scopes` let Atlas use, in Atlas's order."""
     return [
-        product for product, scope in PRODUCTS if scope in scopes or _BROADER.get(scope) in scopes
+        product
+        for product, scope in PRODUCTS
+        if any(held in scopes for held in (scope, *_BROADER.get(scope, ())))
     ]
+
+
+def all_of_drive(scopes: tuple[str, ...]) -> bool:
+    """Whether the account granted all of Drive, as accounts connected before Drive became only
+    the files Atlas makes did, so Drive shows Atlas every file in it."""
+    return any(scope in scopes for scope in _BROADER[f"{_SCOPE}drive.file"])

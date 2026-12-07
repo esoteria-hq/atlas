@@ -5,7 +5,10 @@ reply as Anthropic's server-sent events, and Gemini's `streamGenerateContent`, s
 Gemini's chunks (its key check and a refused key answer 400 `API_KEY_INVALID`, as Google's do).
 OpenAI's Responses API, for the user's own OpenAI key, goes to `openai` (a `FakeOpenAI`) when one
 is given. A request with no tools is a side call (a chat's title, a summary) and takes
-`side_reply`, never a scripted reply meant for a run.
+`side_reply`, never a scripted reply meant for a run. Each provider's model list answers as its
+API reference documents one (`provider_model_lists.LISTS`), and Save's small call to try a model
+(`model_tries`) is answered on its own, refused for a model in `missing`, `toolless` or
+`unthinking` as that provider refuses one, never taking a reply scripted for a run.
 
     fake = FakeProviders(keys={"sk-ant-good-key"})
     fake.reply("Hel", "lo")                               # one text block, two deltas
@@ -17,16 +20,27 @@ is given. A request with no tools is a side call (a chat's title, a summary) and
     fake.busy.add("AIza-a-key")                           # every call on it: Google's 503
     fake.side_reply = HIGH_DEMAND                         # every side call refused so
     fake.requests                                        # each Messages request: (headers, body)
+    fake.missing.add("gpt-6-lunar")                       # no such model for any key
+    fake.toolless.add("deepseek-flash")                   # a model that takes no tools
+    fake.unthinking.add("gpt-4o")                         # refuses a chat's reasoning settings
+    fake.tries                                           # each model tried: "<host> <model>"
 """
 
 import json
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import httpx2
 
+from atlas.harness.model_tries import TRY_TOOL
 from tests.fakes.fake_openai import FakeOpenAI
+from tests.fakes.provider_model_lists import (
+    LISTS,
+    no_such_model,
+    refuses_thinking,
+    takes_no_tools,
+)
 
 
 @dataclass(frozen=True)
@@ -148,6 +162,16 @@ class FakeProviders(httpx2.AsyncBaseTransport):
     busy: set[str] = field(default_factory=set[str])
     # What a run's call takes when nothing is scripted (a fixture's model); None: a 400.
     fallback: tuple[Part, ...] | None = None
+    # Each provider's model list, by its host and path.
+    lists: dict[str, dict[str, Any]] = field(default_factory=lambda: dict(LISTS))
+    # Models no provider has, and models that take no tools.
+    missing: set[str] = field(default_factory=set[str])
+    toolless: set[str] = field(default_factory=set[str])
+    # Models that refuse a call asking for reasoning effort or thinking, as a chat's calls do.
+    unthinking: set[str] = field(default_factory=set[str])
+    # What the provider answers a try of a model for another reason, by the model.
+    refusals: dict[str, httpx2.Response] = field(default_factory=dict[str, httpx2.Response])
+    tries: list[str] = field(default_factory=list[str])
     _script: list[tuple[Any, ...] | int | Refusal] = field(
         default_factory=list[tuple[Any, ...] | int | Refusal]
     )
@@ -166,10 +190,12 @@ class FakeProviders(httpx2.AsyncBaseTransport):
             if request.url.host in self.unreachable:
                 raise httpx2.ConnectError("scripted: unreachable", request=request)
             if _key(request.headers) in self.keys | self.busy:
-                return httpx2.Response(200, json={})
+                return httpx2.Response(200, json=self.lists.get(f"{request.url.host}{path}", {}))
             if request.url.host == GOOGLE:
                 return _google_error(400, "INVALID_ARGUMENT", KEY_NOT_VALID, "API_KEY_INVALID")
             return httpx2.Response(401, json={})
+        if _a_try(request.content):
+            return self._tried(request)
         if path.endswith("/responses") and self.openai is not None:
             self.responses.append((f"{request.url.host}{path}", request.headers))
             return await self.openai.handle_async_request(request)
@@ -206,6 +232,67 @@ class FakeProviders(httpx2.AsyncBaseTransport):
         return httpx2.Response(
             200, headers={"content-type": "text/event-stream"}, content=events.encode()
         )
+
+    def _tried(self, request: httpx2.Request) -> httpx2.Response:
+        host, path = request.url.host, request.url.path
+        body = json.loads(request.content)
+        model = body.get("model") or path.rsplit("/", 1)[-1].removesuffix(":generateContent")
+        self.tries.append(f"{host} {model}")
+        if _key(request.headers) not in self.keys:
+            return _error(401, "invalid x-api-key")
+        if model in self.missing:
+            return no_such_model(host, model)
+        if model in self.toolless:
+            return takes_no_tools(host, model)
+        if model in self.refusals:
+            return self.refusals[model]
+        if model in self.unthinking and _thinks(body):
+            return refuses_thinking(host)
+        call = {"word": "ready"}
+        if host == GOOGLE:
+            said = {"functionCall": {"name": TRY_TOOL, "args": call}}
+            return httpx2.Response(
+                200, json={"candidates": [{"content": {"role": "model", "parts": [said]}}]}
+            )
+        if path.endswith("/responses"):
+            item = {
+                "type": "function_call",
+                "call_id": "call_1",
+                "name": TRY_TOOL,
+                "arguments": json.dumps(call),
+            }
+            return httpx2.Response(
+                200, json={"id": "resp_1", "status": "completed", "output": [item]}
+            )
+        used = {"type": "tool_use", "id": "toolu_1", "name": TRY_TOOL, "input": call}
+        return httpx2.Response(
+            200, json={"type": "message", "content": [used], "stop_reason": "tool_use"}
+        )
+
+
+def _a_try(content: bytes) -> bool:
+    """Whether the request is Save's small call to try a model, by the one tool it offers."""
+    try:
+        body = json.loads(content)
+    except ValueError:
+        return False
+    if not isinstance(body, dict):
+        return False
+    tools = cast("list[dict[str, Any]]", cast("dict[str, Any]", body).get("tools") or [])
+    names = [
+        one.get("name")
+        for each in tools
+        for one in cast("list[dict[str, Any]]", each.get("functionDeclarations") or [each])
+    ]
+    return names == [TRY_TOOL]
+
+
+def _thinks(body: dict[str, Any]) -> bool:
+    """Whether the call asks for reasoning effort or thinking, in any provider's words."""
+    generation = cast("dict[str, Any]", body.get("generationConfig") or {})
+    return bool({"reasoning", "output_config", "thinking"} & body.keys()) or (
+        "thinkingConfig" in generation
+    )
 
 
 def _key(headers: httpx2.Headers) -> str:

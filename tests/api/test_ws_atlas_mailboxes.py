@@ -19,6 +19,7 @@ from atlas.integrations.blitz import KEY_NAME
 from atlas.integrations.providers import Providers
 from atlas.store.db import connect
 from tests.api.instantly_chat import ACME_KEY, connect_instantly
+from tests.api.loop_passes import Passes
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc, RpcError
 from tests.api.sales_quotes import (
@@ -480,13 +481,18 @@ def test_bought_months_are_kept_when_the_work_stops_and_only_the_rest_goes_back(
 
 
 def test_an_order_cut_off_keeps_its_hold_and_is_found_among_the_orders_never_ordered_twice(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_instantly: FakeInstantly, clock: MovableClock
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_instantly: FakeInstantly,
+    clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    looks = Passes(monkeypatch, "atlas.api.task_recovery.follow_mailboxes")
     session_id, card = propose(fake_openai, rpc, MAILBOXES, "Get me 6 mailboxes")
     fake_instantly.cut_off("POST", ORDERS)
 
     pay(fake_openai, rpc, session_id, card, "Your mailboxes are on their way.")
-    time.sleep(0.7)
+    looks.wait()
     held = rpc.call("balance.read")["held_micro_usd"]
     told = task_note(fake_openai.requests[-1])
     clock.now += timedelta(seconds=61)

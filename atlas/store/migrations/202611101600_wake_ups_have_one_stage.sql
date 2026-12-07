@@ -1,9 +1,8 @@
--- A Wake-up's stage before its work, one declared column (`proactive_lifecycles.WAKE_UPS`;
--- .scratch/state-machines/issues/16-wake-ups-and-waits.md) in place of five that encoded it:
--- `admitted`, `task_id`, `closed_reason`, `waiting_reason` with `waiting_since`, and
--- `held_owners`. The five stay, written with every move (`observations`), because the release
--- before reads them; a later release drops what no kept release reads. A row nothing says
--- otherwise of is admitted, as `admitted` defaults to 1.
+-- A Wake-up's stage before its work, one declared column (`proactive_lifecycles.WAKE_UPS`) in place
+-- of five that encoded it: `admitted`, `task_id`, `closed_reason`, `waiting_reason` with
+-- `waiting_since`, and `held_owners`. The five stay, written with every move (`observations`),
+-- because the release before reads them; a later release drops what no kept release reads. A row
+-- nothing says otherwise of is admitted, as `admitted` defaults to 1.
 ALTER TABLE proactive_observations ADD COLUMN stage TEXT NOT NULL DEFAULT 'admitted'
     CHECK (stage IN ('pending', 'waiting', 'held', 'admitted', 'cancelled'));
 

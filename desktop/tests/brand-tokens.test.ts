@@ -1,5 +1,5 @@
 // The app's colours reconciled with the brand's in the open.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, it } from "vitest";
 
@@ -23,4 +23,16 @@ it("draws the quiet fills and Answer in the brand's own neutrals", () => {
 it("keeps no unused off-palette money shades", () => {
   expect(token("grow-2")).toBeUndefined();
   expect(token("save-2")).toBeUndefined();
+});
+
+it("draws Routines' sheets by the sheet's tokens, not its sizes written out", () => {
+  const routines = resolve(__dirname, "../src/renderer/app/routines");
+  const written = readdirSync(routines).flatMap((file) =>
+    (
+      readFileSync(resolve(routines, file), "utf8").match(
+        /\b(?:rounded-\[14px\]|p[xy]?-\[18px\])/g,
+      ) ?? []
+    ).map((size) => `${file}: ${size}`),
+  );
+  expect(written).toEqual([]);
 });

@@ -37,7 +37,7 @@ def title_of(name: str) -> str:
     return Path(name).stem or name
 
 
-_FULL_PATH = re.compile(r"^/((?:work|downloads|projects)/.+)$")
+FULL_PATH = re.compile(r"^/((?:work|downloads|projects)/.+)$")
 
 
 def normal_path(path: str, *, folder: str | None = None) -> str:
@@ -48,7 +48,7 @@ def normal_path(path: str, *, folder: str | None = None) -> str:
     while spelled.startswith("./"):
         spelled = spelled[2:]
     spelled = spelled.rstrip("/")
-    full = _FULL_PATH.match(OLD_TASK_FOLDER.sub("/", spelled, count=1))
+    full = FULL_PATH.match(OLD_TASK_FOLDER.sub("/", spelled, count=1))
     if full:
         return full.group(1)
     if (

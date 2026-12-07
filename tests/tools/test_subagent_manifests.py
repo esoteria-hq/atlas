@@ -123,12 +123,17 @@ def test_only_usercomputeruse_drives_the_users_own_apps_and_nothing_else() -> No
     by_type = {each: subagent_manifest(each) for each in SUBAGENT_TYPES}
     driving = by_type["userComputerUse"]
 
-    assert [each for each, m in by_type.items() if "ClickInMacApp" in m.gives] == [
+    assert [each for each, m in by_type.items() if "ClickInComputerApp" in m.gives] == [
         "userComputerUse"
     ]
-    assert {"ListMacApps", "ReadMacAppState", "LookAtMacApp", "TypeInMacApp"} <= driving.gives
+    assert {
+        "ListComputerApps",
+        "ReadComputerAppState",
+        "LookAtComputerApp",
+        "TypeInComputerApp",
+    } <= driving.gives
     assert driving.gives <= DRIVES_THE_USERS_COMPUTER
-    assert "userComputerUse Subagent" in (by_type["executor"].reason("ClickInMacApp") or "")
+    assert "userComputerUse Subagent" in (by_type["executor"].reason("ClickInComputerApp") or "")
     assert "computerUse drives the cloud computer" in (driving.reason("ClickElement") or "")
 
 

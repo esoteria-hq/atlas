@@ -5,8 +5,7 @@ How sessions name themselves, and the one-off tasks titles run as. Moved from `a
 - **Sessions name themselves** (`titles.py`, Hermes's title prompt and checks), all but Compose
   sessions, which are never shown: `Run.events` hands
   the saved user message to the `Titler` as the run starts. A session has no title until the
-  model's lands (the app shows a chat as "New chat"), never one cut from the message (issue 77 of
-  `.scratch/verification-2026-11-03/`). While it has none (or only a `derived` placeholder: a chat
+  model's lands (the app shows a chat as "New chat"), never one cut from the message. While it has none (or only a `derived` placeholder: a chat
   Atlas started, or a chat's first line from before), each user message starts a one-off task
   calling the model at the `title` effort, unless one is already naming it, asking for a short title as JSON from
   the user's words so far (`store.session_titles.users_words`), in their own language and

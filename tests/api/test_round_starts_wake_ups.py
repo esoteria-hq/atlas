@@ -1,5 +1,5 @@
 """The hourly Round starts the same Wake-up Jev's yes starts when it finds an Open item needing
-work now."""
+work now (docs/adr/2026-11-15-one-run-per-open-item.md)."""
 
 import json
 import time
@@ -14,6 +14,7 @@ from atlas import config, paths
 from atlas.store import open_items, runs
 from atlas.store.db import connect
 from tests.api.atlas_card_results import RESULT
+from tests.api.loop_passes import engine_passes, move_clock
 from tests.api.open_item_cards import an_open_item
 from tests.api.open_item_steps import perform
 from tests.api.proactive_cases_rounds import rounds_ended
@@ -264,7 +265,10 @@ def test_a_wake_up_the_round_starts_waits_while_another_works_its_thread(
         wait_until(lambda: len([body for body in fake_openai.requests if is_round(body)]) >= 3)
         started, held = outputs(fake_openai)[:2]
         assert started["started"] is True and held["started"] is True
-        assert quiet_for(0.75, lambda: any(for_item(pilot)(body) for body in fake_openai.requests))
+        engine_passes(fake_openai)
+        waiting = rpc.call("task.list", {"task_id": held["task_id"]})["tasks"][0]
+        assert waiting["status"] == "ready", waiting
+        assert not any(for_item(pilot)(body) for body in fake_openai.requests)
     finally:
         working.release()
 
@@ -315,7 +319,7 @@ def test_a_rounds_start_for_an_item_whose_check_is_running_waits_for_it(
         "done_when": "Acme's PO has arrived.",
         "next": "Chase the PO.",
         "waiting_on": "them",
-        "check_at": at(9, 30).timestamp(),
+        "check_at": at(9, 59).timestamp(),
         "evidence": "The user asked to track Acme's PO.",
     }
     acme = str(perform(fake_openai, rpc, session, added)["item"]["id"])
@@ -328,10 +332,10 @@ def test_a_rounds_start_for_an_item_whose_check_is_running_waits_for_it(
 
     clock.now = at(9)
     wait_until(lambda: any(is_round(body) for body in fake_openai.requests) and rounds_ended())
-    clock.now = at(9, 30)
+    move_clock(clock, at(9, 59))
     checking.wait_reached()
     try:
-        clock.now = at(10)
+        move_clock(clock, at(10))
         wait_until(lambda: len([body for body in fake_openai.requests if is_round(body)]) >= 3)
         [held] = outputs(fake_openai)[:1]
         assert held["started"] is True and "starts once it ends" in held["waits"]
