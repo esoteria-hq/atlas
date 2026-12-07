@@ -57,7 +57,11 @@ def test_every_rows_words_are_in_the_file_that_draws_them() -> None:
     missing = [
         (surface, row["anchor"], words)
         for surface, row in ROWS
-        for words in [row["label"], *row.get("controls", []), *filter(None, [row.get("confirm")])]
+        for words in [
+            row["label"],
+            *row.get("controls", []),
+            *filter(None, [row.get("confirm"), row.get("self_hosted_label")]),
+        ]
         if words not in _drawn_words(row["source"])
     ]
     assert missing == []
