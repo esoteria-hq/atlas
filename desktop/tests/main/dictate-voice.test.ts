@@ -1,5 +1,6 @@
 // One take's voice socket from main.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FINAL_TEXT_WITHIN_MS } from "../../src/contract/generated";
 import { voiceOpener } from "../../src/main/dictate/voice";
 
 class ServerSocket {
@@ -113,6 +114,47 @@ describe("the voice socket's events", () => {
 
       await expect(stopped).resolves.toBe("Four people from Acme join the call on Tuesday.");
       expect(failures).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("each part heard after the key is let go gives the take another full wait for its text", async () => {
+    vi.useFakeTimers();
+    try {
+      const { take, socket, failures } = openTake();
+      const stopped = take.stop();
+      let settled = false;
+      stopped.then(
+        () => (settled = true),
+        () => (settled = true),
+      );
+
+      for (let part = 1; part <= 4; part += 1) {
+        await vi.advanceTimersByTimeAsync(FINAL_TEXT_WITHIN_MS - 1_000);
+        socket.says(JSON.stringify({ type: "transcript.partial", text: `Part ${part}.` }));
+      }
+      await vi.advanceTimersByTimeAsync(FINAL_TEXT_WITHIN_MS - 1_000);
+      expect(settled).toBe(false);
+      socket.says(JSON.stringify({ type: "transcript.final", text: "Part 1. Part 2." }));
+
+      await expect(stopped).resolves.toBe("Part 1. Part 2.");
+      expect(failures).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("no word from the engine for the whole wait still ends the take", async () => {
+    vi.useFakeTimers();
+    try {
+      const { take } = openTake();
+      const stopped = take.stop();
+      const failed = expect(stopped).rejects.toThrow("no final text in time");
+
+      await vi.advanceTimersByTimeAsync(FINAL_TEXT_WITHIN_MS);
+
+      await failed;
     } finally {
       vi.useRealTimers();
     }

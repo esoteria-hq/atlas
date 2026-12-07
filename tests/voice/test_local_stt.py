@@ -19,7 +19,7 @@ from atlas.speech_models import PARAKEET_V3, LocalModel
 from atlas.store import db, takes
 from atlas.voice import local_stt
 from atlas.voice.local_stt import LocalStt
-from atlas.voice.stt import SpeechToTextPreparing
+from atlas.voice.stt import SpeechToTextPreparing, SpeechToTextUnavailable
 from tests.api.rep_client import rep_client
 from tests.waits import HANG_GUARD
 
@@ -30,8 +30,9 @@ pytestmark = pytest.mark.skipif(
 SPEECH = b"\x00\x10" * 16_000
 SILENCE = b"\x00\x00" * 16_000
 
-# Hears "Hi Sarah." in any sound; writes each run's seconds of audio to `runs` beside it, and waits
-# 20 s on a take longer than 3 s while a `slow` file is beside it (a computer too busy to keep up).
+# Hears "Hi Sarah." in any sound; writes each run's seconds of audio to `runs` beside it, waits
+# 20 s on a take longer than 3 s while a `slow` file is beside it (a computer too busy to keep up),
+# and takes the seconds a `pace` file beside it says for each second it hears (a slow computer).
 _RUNTIME = f"""#!{sys.executable}
 import asyncio
 import sys
@@ -48,6 +49,8 @@ with (here / "runs").open("a") as runs:
     runs.write(f"{{len(frames) / 32000:g}}\\n")
 if (here / "slow").exists() and len(frames) > 3 * 32000:
     time.sleep(20)
+if (here / "pace").exists():
+    time.sleep(float((here / "pace").read_text()) * len(frames) / 32000)
 Path(options[options.index("-o") + 1]).write_text("Hi Sarah." if any(frames) else "")
 """
 
@@ -147,6 +150,25 @@ def test_a_part_that_hangs_ends_the_take_in_an_error_not_the_words_so_far(
     assert takes.recent(db.connect()) == []
 
 
+def test_a_long_retry_on_a_slow_computer_is_heard_part_by_part_within_the_deadline(
+    runtime: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(local_stt, "FINISH_WITHIN", 2.0)
+    (runtime / "pace").write_text("0.02")
+    client = rep_client(create_app())
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        for _ in range(120):
+            socket.send_bytes(SPEECH)
+        socket.send_json({"type": "stop"})
+        while (event := socket.receive_json())["type"] == "transcript.partial":
+            pass
+
+    assert event["type"] == "transcript.final", event
+    assert max(_runs(runtime)) <= 20
+
+
 def test_esc_while_the_last_words_are_heard_drops_the_take(runtime: Path) -> None:
     client = rep_client(create_app())
 
@@ -201,6 +223,25 @@ def test_a_press_after_a_failed_download_asks_again_and_says_it_is_still_downloa
     asyncio.run(models.keep_ready(PARAKEET_V3, desktop_on_line=False, now=0.0))
 
     assert tried == [1]
+
+
+def test_a_press_once_its_retry_failed_too_says_speech_is_down(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    models = local_models.LocalModels()
+    monkeypatch.setattr(
+        local_models,
+        "_network",
+        lambda: httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(503))),
+    )
+    asyncio.run(models.keep_ready(PARAKEET_V3, desktop_on_line=True, now=0.0))
+    with pytest.raises(SpeechToTextPreparing):
+        asyncio.run(LocalStt(PARAKEET_V3, models).open())
+    asyncio.run(models.keep_ready(PARAKEET_V3, desktop_on_line=True, now=5.0))
+
+    with pytest.raises(SpeechToTextUnavailable) as refused:
+        asyncio.run(LocalStt(PARAKEET_V3, models).open())
+    assert not isinstance(refused.value, SpeechToTextPreparing)
 
 
 def test_a_warm_up_hears_half_a_second_of_silence_once(runtime: Path) -> None:

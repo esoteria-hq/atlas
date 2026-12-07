@@ -7,36 +7,43 @@ from pathlib import Path
 import pytest
 
 from atlas import paths
-from atlas.config_voice import speech_model
-from atlas.local_models import Installed
+from atlas.api import app
+from atlas.config_voice import meeting_speech_model, speech_model
+from atlas.local_models import Installed, LocalModels
 from atlas.speech_models import DEEPGRAM_NOVA_3, PARAKEET_V3, LocalModel, Pinned
 from atlas.voice.local_meeting_stt import ParakeetMeetings
+from atlas.voice.meeting_stt import DeepgramMeetings
 
 
-def test_with_no_choice_a_deepgram_key_keeps_deepgram_and_no_key_hears_here(
+def test_with_no_choice_a_deepgram_key_keeps_dictation_on_deepgram_and_meetings_stay_here(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
-    assert speech_model() == PARAKEET_V3
+    assert (speech_model(), meeting_speech_model()) == (PARAKEET_V3, PARAKEET_V3)
 
     monkeypatch.setenv("DEEPGRAM_API_KEY", "configured-voice-key")
-    assert speech_model() == DEEPGRAM_NOVA_3
-
-    paths.config_file().write_text("voice:\n  speech_model: parakeet-tdt-0.6b-v3\n")
-    assert speech_model() == PARAKEET_V3
+    assert (speech_model(), meeting_speech_model()) == (DEEPGRAM_NOVA_3, PARAKEET_V3)
+    assert isinstance(app._meetings(LocalModels()), ParakeetMeetings)
 
     paths.config_file().write_text("voice:\n  meeting_transcription: local\n")
-    assert speech_model() == PARAKEET_V3
+    assert (speech_model(), meeting_speech_model()) == (DEEPGRAM_NOVA_3, PARAKEET_V3)
+
+    paths.config_file().write_text("voice:\n  meeting_transcription: deepgram\n")
+    assert (speech_model(), meeting_speech_model()) == (DEEPGRAM_NOVA_3, DEEPGRAM_NOVA_3)
+    assert isinstance(app._meetings(LocalModels()), DeepgramMeetings)
+
+    paths.config_file().write_text("voice:\n  speech_model: parakeet-tdt-0.6b-v3\n")
+    assert (speech_model(), meeting_speech_model()) == (PARAKEET_V3, PARAKEET_V3)
 
     monkeypatch.delenv("DEEPGRAM_API_KEY")
     paths.config_file().write_text("voice:\n  speech_model: deepgram-nova-3\n")
-    assert speech_model() == DEEPGRAM_NOVA_3
+    assert (speech_model(), meeting_speech_model()) == (DEEPGRAM_NOVA_3, DEEPGRAM_NOVA_3)
 
     paths.config_file().write_text("voice:\n  meeting_transcription: deepgram\n")
-    assert speech_model() == DEEPGRAM_NOVA_3
+    assert (speech_model(), meeting_speech_model()) == (PARAKEET_V3, DEEPGRAM_NOVA_3)
 
     paths.config_file().write_text("voice:\n  speech_model: whisper-large\n")
-    assert speech_model() == PARAKEET_V3
+    assert (speech_model(), meeting_speech_model()) == (PARAKEET_V3, PARAKEET_V3)
 
 
 @pytest.mark.anyio

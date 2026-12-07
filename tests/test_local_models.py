@@ -5,6 +5,7 @@ import asyncio
 import hashlib
 import io
 import tarfile
+from collections.abc import AsyncIterator
 from pathlib import Path
 
 import httpx
@@ -257,3 +258,118 @@ def test_the_download_line_is_logged_only_when_something_is_fetched(
 
     with caplog.at_level("INFO", logger="atlas.local_models"):
         asyncio.run(exercise())
+
+
+def _keep_trying(
+    models: local_models.LocalModels, until: float, pressed: tuple[float, ...] = ()
+) -> None:
+    async def exercise() -> None:
+        for second in range(0, int(until) + 1, 5):
+            if second in pressed:
+                models.want(PARAKEET)
+            await models.keep_ready(PARAKEET, desktop_on_line=True, now=float(second))
+
+    asyncio.run(exercise())
+
+
+def _network_answering(
+    monkeypatch: pytest.MonkeyPatch,
+    assets: dict[str, bytes],
+    tried: list[httpx.Request],
+    answer: httpx.Response,
+) -> None:
+    """The runtime as pinned, and `answer` for the model, each try of it kept in `tried`."""
+
+    def request(query: httpx.Request) -> httpx.Response:
+        name = Path(query.url.path).name
+        if name != "parakeet.gguf":
+            return httpx.Response(200, content=assets[name])
+        tried.append(query)
+        return answer
+
+    monkeypatch.setattr(
+        local_models, "_network", lambda: httpx.AsyncClient(transport=httpx.MockTransport(request))
+    )
+
+
+def test_a_download_that_keeps_failing_waits_twice_as_long_each_time_up_to_an_hour(
+    assets: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = [0.0]
+    tried: list[float] = []
+
+    def request(query: httpx.Request) -> httpx.Response:
+        tried.append(clock[0])
+        return httpx.Response(503)
+
+    monkeypatch.setattr(
+        local_models, "_network", lambda: httpx.AsyncClient(transport=httpx.MockTransport(request))
+    )
+    models = local_models.LocalModels()
+
+    async def exercise() -> None:
+        for second in range(0, 4 * 3600, 5):
+            clock[0] = float(second)
+            await models.keep_ready(PARAKEET, desktop_on_line=True, now=clock[0])
+
+    asyncio.run(exercise())
+    waits = [later - earlier for earlier, later in zip(tried, tried[1:], strict=False)]
+    assert waits[:5] == [30.0, 60.0, 120.0, 240.0, 480.0]
+    assert max(waits) == 3600.0
+
+
+def test_a_download_that_arrives_wrong_waits_an_hour(
+    assets: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tried: list[httpx.Request] = []
+    _network_answering(monkeypatch, assets, tried, httpx.Response(200, content=b"parakeeT"))
+    models = local_models.LocalModels()
+
+    _keep_trying(models, until=3595)
+    assert len(tried) == 1
+    _keep_trying(models, until=3600)
+    assert len(tried) == 2
+
+
+def test_a_press_skips_the_wait_once_between_the_engines_own_tries(
+    assets: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tried: list[httpx.Request] = []
+    _network_answering(monkeypatch, assets, tried, httpx.Response(503))
+    models = local_models.LocalModels()
+
+    _keep_trying(models, until=25, pressed=(10, 15, 20))
+
+    assert len(tried) == 2
+    assert models.want(PARAKEET) is False
+
+
+def test_a_cut_download_goes_on_from_where_it_stopped(assets: dict[str, bytes]) -> None:
+    body = assets["parakeet.gguf"]
+    asked: list[str | None] = []
+
+    class Cut(httpx.AsyncByteStream):
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            yield body[:3]
+            raise httpx.ReadError("the network went away")
+
+    def request(query: httpx.Request) -> httpx.Response:
+        name = Path(query.url.path).name
+        if name != "parakeet.gguf":
+            return httpx.Response(200, content=assets[name])
+        asked.append(query.headers.get("range"))
+        if query.headers.get("range") == "bytes=3-":
+            return httpx.Response(
+                206, content=body[3:], headers={"content-range": f"bytes 3-7/{len(body)}"}
+            )
+        return httpx.Response(200, stream=Cut())
+
+    async def exercise() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(request)) as client:
+            with pytest.raises(local_models.LocalModelsUnavailable):
+                await local_models.install(PARAKEET, http=client)
+            await local_models.install(PARAKEET, http=client)
+
+    asyncio.run(exercise())
+    assert asked == [None, "bytes=3-"]
+    assert (paths.local_models_dir() / "parakeet.gguf").read_bytes() == body
