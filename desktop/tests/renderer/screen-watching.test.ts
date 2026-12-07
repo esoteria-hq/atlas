@@ -94,3 +94,22 @@ it("reads the Screen of the task Show showed, not whichever the chat selects now
   expect(reads.at(-1)?.params).toEqual({ session_id: "chat", task_id: "pane-task" });
   screen.stop();
 });
+
+it("a chat left while its browser opened says Opening again on coming back, then watching once Show answers", async () => {
+  const { screen, reads, shown, showing } = await watching();
+  screen.follow("another chat");
+  for (const read of reads.splice(0)) read.answer({});
+  await settled();
+
+  screen.follow("chat");
+  expect(screen.$screen.get().opening).toBe(true);
+  for (const read of reads.splice(0)) read.answer({});
+  await settled();
+  expect(screen.$screen.get().opening).toBe(true);
+
+  shown.settle({ result: { holder: "atlas", message_id: null, continuation: "not_requested" } });
+  await showing;
+
+  expect(screen.$screen.get()).toMatchObject({ opening: false, watching: true });
+  screen.stop();
+});
