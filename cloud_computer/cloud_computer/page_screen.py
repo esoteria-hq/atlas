@@ -455,7 +455,9 @@ class _Lens:
                 await self._on_page(
                     "Emulation.setFocusEmulationEnabled", {"enabled": sight.focused}
                 )
-            if before is None or sight.picture != before.picture:
+            # A running screencast may send nothing for a new layout of a page that doesn't
+            # otherwise change; a started one always sends its first picture.
+            if before is None or sight.picture != before.picture or sight.fit != before.fit:
                 if before is not None:
                     await self._on_page("Page.stopScreencast", {})
                 width, height = sight.picture
