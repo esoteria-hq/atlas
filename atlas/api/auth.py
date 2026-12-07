@@ -8,16 +8,15 @@ import re
 import time
 from collections.abc import Callable
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException
 from starlette.types import ASGIApp, Receive, Scope, Send
 from starlette.websockets import WebSocket
 
-from atlas import paths
+from atlas import config, paths
 from atlas.api.contracts.account import AccountSignOutResult
 from atlas.api.sign_ins import CALLBACK_PATH
 from atlas.bearer import (
     BEARER_SUBPROTOCOL,
-    DEVICE_KIND_HEADER,
     presented_token,
     refuse,
     token_digest,
@@ -50,14 +49,15 @@ def forget_token() -> None:
 
 
 def add_sign_out_route(app: FastAPI) -> None:
-    """`POST /account/sign-out`, the desktop's Sign out on an engine no gateway fronts: it ends the
-    profile's token, so a copy of it stops working too. The gateway answers this path for its own
-    Devices; one it forwarded anyway names its Device, and is refused, since the profile's token
-    is the gateway's to present."""
+    """`POST /account/sign-out`, the desktop's Sign out on a self-hosted engine: it ends the
+    profile's token, which every computer `atlas connect` set up shares, so each of them, and any
+    copy of it, stops working. A profile the gateway serves refuses it, however it came, since
+    the profile's token is the gateway's to present; the gateway answers this path for its own
+    Devices."""
 
     @app.post("/account/sign-out")
-    async def sign_out(request: Request) -> AccountSignOutResult:
-        if DEVICE_KIND_HEADER in request.headers:
+    async def sign_out() -> AccountSignOutResult:
+        if not config.self_hosted():
             raise HTTPException(404)
         forget_token()
         return AccountSignOutResult(signed_out=1)
