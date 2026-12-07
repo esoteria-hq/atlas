@@ -422,8 +422,52 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
         expect(ended).toEqual([]);
       },
     );
+
+    it.each([
+      ["as git writes it", "[extensions]\n\trefStorage = reftable\n"],
+      ["on the section's line", '[Extensions] refstorage = "reftable" # tables\n'],
+    ])(
+      "refuses a project whose config names reftable (%s) in the same words whatever git it has",
+      async (_, extensions) => {
+        const { home, runner, ended } = testComputer("commit", { project: "none" });
+        const asked = { ...IN_PROJECT, ...made(home, "code/tables", "project") };
+        claimsFormatOne(join(home, "code", "tables"), extensions);
+
+        const refused = await runner.handlers["coding.start"](asked).catch(
+          (error: unknown) => error,
+        );
+
+        expect(refused instanceof DeviceRefused && refused.message).toBe(
+          "~/code/tables keeps its branches in git's reftable format, where Atlas can't keep a coding job from moving the branches the user has checked out, so nothing started.",
+        );
+        expect(existsSync(join(home, "Atlas", "coding-jobs", JOB))).toBe(false);
+        expect(ended).toEqual([]);
+      },
+    );
+
+    it("refuses a project git can't read with git's whole reason on one line", async () => {
+      const { home, runner } = testComputer("commit", { project: "none" });
+      const asked = { ...IN_PROJECT, ...made(home, "code/odd", "project") };
+      claimsFormatOne(join(home, "code", "odd"), "[extensions]\n\tnoSuchThing = yes\n");
+
+      const refused = await runner.handlers["coding.start"](asked).catch((error: unknown) => error);
+
+      expect(refused instanceof DeviceRefused && refused.message).toMatch(
+        /^~\/code\/odd isn't a project git can read: fatal: [^\n\t]*nosuchthing[^\n\t]*, so nothing started\.$/,
+      );
+    });
   },
 );
+
+/** Gives a project's config git's repository format 1 and the extensions named. */
+function claimsFormatOne(folder: string, extensions: string) {
+  const config = join(folder, ".git", "config");
+  const said = readFileSync(config, "utf8");
+  writeFileSync(
+    config,
+    said.replace("repositoryformatversion = 0", "repositoryformatversion = 1") + extensions,
+  );
+}
 
 function made(
   home: string,
