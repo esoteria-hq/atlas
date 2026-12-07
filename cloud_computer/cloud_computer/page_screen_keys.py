@@ -57,6 +57,8 @@ _SWAPPED_KEYS = {
 
 def chrome_key(key: Key, *, viewer: Keys, chrome: Keys) -> ChromeKey:
     name, code, key_code, modifiers = key.key, key.code, key.key_code, key.modifiers
+    if viewer == "pc" and _altgr(key):
+        modifiers &= ~(CTRL | ALT)
     if viewer != chrome:
         modifiers = _swapped(modifiers)
         name, code, key_code = _SWAPPED_KEYS.get((name, code), (name, code, key_code))
@@ -77,6 +79,13 @@ def chrome_key(key: Key, *, viewer: Keys, chrome: Keys) -> ChromeKey:
         auto_repeat=key.repeat,
         location=key.location,
     )
+
+
+def _altgr(key: Key) -> bool:
+    """Windows reports AltGr as Control and Alt: a character typed with both and no Windows key
+    is that character, which Chrome on Linux or a Mac types only without them."""
+    held = key.modifiers & (ALT | CTRL | META)
+    return held == ALT | CTRL and len(key.key) == 1 and key.key.isprintable()
 
 
 def _swapped(modifiers: int) -> int:
