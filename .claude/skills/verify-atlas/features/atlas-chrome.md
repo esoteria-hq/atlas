@@ -70,7 +70,7 @@ Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` o
   the customer name, and click Submit order." A `browser.send` card waits (`sqlite3 -readonly
   <home>/atlas.db "select kind, status from approvals order by rowid desc limit 1"`); httpbin's
   test form reads as an order, so it offers `Discard` and `Send it myself`. Discard it.
-- Show: `click button "Show Atlas's Chrome" --exact`, then `DISPLAY=<the screen> xwininfo -root
+- Show: `click button "Show Atlas's browser" --exact`, then `DISPLAY=<the screen> xwininfo -root
   -tree` lists `<page> - Google Chrome…` whose class names the task's profile under
   `atlas-chrome/tasks/`; `ffmpeg -f x11grab` in the container pictures it. `click button "Hand
   back" --exact`, and the window is gone.

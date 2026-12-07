@@ -45,7 +45,7 @@ describe("the chat's entry, with Atlas's Chrome", () => {
     const engine = new FakeEngine();
     const { user } = await browsing(engine, "atlas_chrome");
 
-    expect(screen.queryByRole("complementary", { name: "Screen" })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Atlas's browser" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Cloud computer" })).toBeNull();
     const entry = screen.getByRole("button", { name: "Atlas's browser" });
     expect(entry).not.toHaveTextContent("Awake");

@@ -41,9 +41,8 @@ tile on the Research shelf, [Connectors](./connectors.md) `connectors-mac-route`
   reason as its tooltip; a reloaded or reopened chat shows the stage the engine last told it, and
   none for a chat the engine hasn't told since it started), `aria-expanded` true while
   the Screen shows. While Atlas or a helper is on the computer, and 2.5 s after, it is lit: its
-  description adds `Atlas is using its cloud computer right now` (on Atlas's Chrome the key is
-  `button "Atlas's Chrome"` and the line `Atlas is browsing in Atlas's Chrome right now`; with no
-  browser there is no key). A click opens the Screen (or hides
+  description adds `Atlas is using its cloud computer right now` (on Atlas's Chrome it is
+  [Atlas's browser](./atlas-chrome.md); with no browser there is no key). A click opens the Screen (or hides
   it while shown), watching only: it never wakes the machine. It stays after the work ends, after
   the Screen is closed and after a reload. Replies carry no compact computer card. The Status line
   reads `On its cloud computer…` while Atlas or a helper it handed browsing to is on it. When Atlas asks
@@ -71,7 +70,7 @@ tile on the Research shelf, [Connectors](./connectors.md) `connectors-mac-route`
   event's run whose saved sign-in ran out leaves one login card for that site on Needs you instead
   of waiting.
 - The Screen opens beside the chat (`complementary "Cloud computer"`, named for where Atlas
-  browses: `Atlas's Chrome` on a self-hosted Atlas, [Atlas's Chrome](./atlas-chrome.md)). Its
+  browses: `Atlas's browser` on a self-hosted Atlas, [Atlas's Chrome](./atlas-chrome.md)). Its
   header names what it shows (`Showing Cloud computer`, a menu of what the chat has opened), then
   `Take over` (or `Hand back`), the teaching button, `Expand` (`Show the chat` when expanded) and `Close`. While the user holds it,
   its foot reads `You're in control. Atlas waits until you hand back.`

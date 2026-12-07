@@ -18,9 +18,9 @@ Running it again updates Atlas; `--uninstall` removes it.
 
 Where Linux has no systemd user session, such as a Docker container or WSL
 without systemd, the installer starts Atlas itself. After a restart, start it
-again with `~/.local/share/atlas/atlas-service start`. In Docker, Atlas's Chrome
+again with `~/.local/share/atlas/atlas-service start`. In Docker, Atlas's browser
 needs the container started with `--cap-add=SYS_ADMIN`. On arm64 Linux, Atlas's
-Chrome uses your own Google Chrome or Chromium, not a snap; the installer says
+browser uses your own Google Chrome or Chromium, not a snap; the installer says
 how to get one. To run Atlas in Docker, use its image instead (below).
 
 ### On Windows
@@ -131,7 +131,7 @@ does, without the setting.
 ## Run in Docker
 
 Atlas's image runs anywhere Docker does, on x64 or arm64: a home server, a NAS,
-a cloud server or your own computer. The engine and Atlas's Chrome run in one
+a cloud server or your own computer. The engine and Atlas's browser run in one
 container, and everything of yours stays in a Docker volume, never in the image.
 
 ```sh
@@ -196,7 +196,7 @@ docker restart atlas
 To keep it in a folder of your own instead, give the folder to the container's user, uid 1000
 (`sudo chown -R 1000:1000 <folder>`), and mount it with `-v <folder>:/data`.
 Choose your AI in **Settings → Model**: your own AI key works as it is. Take
-over can't show Atlas's Chrome from a container, which has no screen.
+over can't show Atlas's browser from a container, which has no screen.
 
 On Linux and on a Windows PC, Atlas reads the documents in your Desktop,
 Documents and Downloads folders for its Rolodex and for chat; on Windows, where

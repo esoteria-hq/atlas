@@ -1,5 +1,5 @@
 // Where Atlas browses goes by one name in every place it shows: Cloud computer on a cloud
-// computer, Atlas's Chrome on a self-hosted Atlas browsing in its own Chrome, and nothing at all
+// computer, Atlas's browser on a self-hosted Atlas browsing in its own Chrome, and nothing at all
 // when Atlas has no browser.
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -25,8 +25,8 @@ const PLACES = [
   },
   {
     browser: "atlas_chrome",
-    name: "Atlas's Chrome",
-    busy: "Atlas is browsing in Atlas's Chrome right now",
+    name: "Atlas's browser",
+    busy: "Atlas is using its browser right now",
   },
 ] as const;
 
@@ -41,20 +41,6 @@ async function browsingThroughAHelper(browser: BrowserPlace) {
   return { engine, user, run };
 }
 
-const told = (engine: FakeEngine, sessionId: string) =>
-  engineDoes(() =>
-    engine.publish(sessionId, "computer.update", {
-      state: "ready",
-      text: "Using the browser",
-      page_title: "Acme pricing",
-      page_url: "https://acme.com/pricing",
-      task_id: "helper-task",
-      held_by: "atlas",
-      route: "cloud",
-      lifecycle: "ready",
-    }),
-  );
-
 describe.each(PLACES)("with Atlas browsing on $browser", ({ browser, name, busy }) => {
   it(`the chat's key is ${name}, lit with its own busy line`, async () => {
     await browsingThroughAHelper(browser);
@@ -65,8 +51,8 @@ describe.each(PLACES)("with Atlas browsing on $browser", ({ browser, name, busy 
   });
 
   it(`the side pane and its switcher are named ${name}`, async () => {
-    const { engine, run } = await browsingThroughAHelper(browser);
-    await told(engine, run.sessionId);
+    const { user } = await browsingThroughAHelper(browser);
+    await user.click(await screen.findByRole("button", { name }));
 
     const pane = await screen.findByRole("complementary", { name });
     expect(within(pane).getByRole("button", { name: `Showing ${name}` })).toHaveTextContent(name);
@@ -81,7 +67,7 @@ describe("with Atlas browsing nowhere", () => {
     );
     await engineDoes(() => undefined);
 
-    for (const name of ["Cloud computer", "Atlas's Chrome"])
+    for (const name of ["Cloud computer", "Atlas's browser"])
       expect(screen.queryByRole("button", { name })).toBeNull();
     expect(screen.queryByRole("complementary")).toBeNull();
   });
@@ -89,7 +75,7 @@ describe("with Atlas browsing nowhere", () => {
 
 describe("a chat reopened after a reload", () => {
   it.each([
-    ["atlas_chrome", "Atlas's Chrome"],
+    ["atlas_chrome", "Atlas's browser"],
     ["none", null],
   ] as const)(
     "on %s, names no place on its key until the engine says where Atlas browses",
@@ -111,7 +97,7 @@ describe("a chat reopened after a reload", () => {
       await waitFor(() => expect(held.length).toBeGreaterThan(0));
 
       expect(screen.queryByRole("button", { name: "Cloud computer" })).toBeNull();
-      expect(screen.queryByRole("button", { name: "Atlas's Chrome" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Atlas's browser" })).toBeNull();
       await engineDoes(() => held.forEach((answer) => answer()));
       if (name) expect(await screen.findByRole("button", { name })).toBeVisible();
       else expect(screen.queryByRole("button", { name: "Cloud computer" })).toBeNull();
@@ -128,8 +114,8 @@ describe("a sign-in's stuck card says the place's own words", () => {
     ],
     [
       "atlas_chrome",
-      "Atlas needs you to sign in. Show Atlas's Chrome, sign in, then hand it back and Atlas carries on.",
-      "Show Atlas's Chrome",
+      "Atlas needs you to sign in. Show Atlas's browser, sign in, then hand it back and Atlas carries on.",
+      "Show Atlas's browser",
     ],
     ["none", "Atlas needs you to sign in, but it has no browser on this computer.", "Take over"],
   ] as const)("on %s", async (browser, words, key) => {
@@ -146,7 +132,7 @@ describe("a sign-in's stuck card says the place's own words", () => {
 
     expect(await card.findByText(words)).toBeVisible();
     expect(card.getByRole("button", { name: key })).toBeVisible();
-    expect(card.queryByText(/Atlas's browser/)).toBeNull();
+    expect(card.queryByText(/Atlas's Chrome/)).toBeNull();
   });
 });
 
