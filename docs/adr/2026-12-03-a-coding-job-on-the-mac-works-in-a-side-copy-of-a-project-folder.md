@@ -53,6 +53,27 @@ path, not those of what it holds, so `mv refs/heads` (or `refs`) aside dropped t
 `main`, packed or loose. The box now also denies writing `refs`, `refs/heads` and each folder from
 there down to a held branch, as a Linux box binds each onto itself.
 
+Amended on 7 Dec 2026, two edges left after the Linux box. **A lock a job left** blocked the user's
+git: a job that dies mid-write, or a hostile one, can leave `packed-refs.lock` (the user's `git
+pack-refs` and deleting a packed branch then fail), a branch's lock in `refs` (committing on it
+fails, the user's checked-out `main` too) or a `HEAD.lock`. After each turn, with nothing of the
+job running, the app removes each ref lock that wasn't there as the turn started (`locksLeft`):
+`packed-refs.lock`, any in `refs`, and a capitalised one (`HEAD.lock`, `ORIG_HEAD.lock`) at the git
+folder's top or in a worktree's own folder. It waits until the lock is five seconds old and
+unchanged first: git holds a ref lock only while it writes and waits at most a second for another
+git's (`core.packedRefsTimeout`), so the user's git at work keeps its lock, and one there before
+the turn stays whatever its age. A lock the user's git can hold for long can't be told apart that
+way (git holds `index.lock` through the editor in `git commit -a`), so the box denies making the
+user's checkout's `index.lock`, the git folder's `config.lock` and another worktree's `index.lock`,
+none of which the job's git takes; `HEAD.lock` stays makeable, as gc's reflog expiry takes every
+worktree's. A job cut short by Atlas quitting has no turn start to compare with, so the sweep as
+Atlas starts again clears links alone. **A project in git's reftable format** (git 2.45 and later,
+`extensions.refStorage = reftable`) keeps every ref in shared tables in `reftable/`, where the
+held-branch and `packed-refs` rules protect nothing. Measured with git 2.47.1 in the Linux box:
+with `reftable/` read-only the job's own commit fails (`reftable: transaction prepare: I/O error`),
+and writable it would let a job rewrite any branch. `coding.start` refuses such a project, on the
+Mac and Linux alike (below).
+
 A Self-hosted Atlas can't connect GitHub, so a Mac job could only start a new project. The user's
 code is already on their Mac, with branches never pushed and their local setup. A clone would miss
 all of that; the user's checkout would collide with their open files and uncommitted work. A
@@ -69,7 +90,13 @@ user's checkout stays as it was.
   project's current commit) and the branch its pull request goes into.
 - **Checked before anything is made.** `coding.start` refuses a folder outside the home folder,
   off-limits, Atlas's own or holding Atlas's coding jobs, one with no `.git`, a project whose git
-  folder is any of those, a starting ref with no commit, and a project with no commit yet. A linked
+  folder is any of those, a starting ref with no commit, a project with no commit yet, and one
+  whose git keeps its refs in any format but files ("~/code/site keeps its branches in git's
+  reftable format, where Atlas can't keep a coding job from moving the branches the user has
+  checked out, so nothing started."); a git older than 2.45 reads no reftable project, which is
+  refused as one git can't read. git 2.47.1's `git refs migrate` refuses a project with worktrees
+  (measured), so one can't turn reftable while a job's side copy is in it; a later git that
+  allows it would find the job's next turn unguarded. A linked
   worktree of the user's own is taken: its project's git folder is what git names.
 - **The side copy.** The app runs, outside the box, `git worktree add -b atlas/<job id> <job
   folder>/repo <base>` with hooks and the file system monitor off, then reads the copy's own folder
@@ -100,7 +127,8 @@ user's checkout stays as it was.
   - What isn't the job's: the user's checkout's own `HEAD` and `index` (its branch and staged
     work), and every other worktree's `HEAD`, `index` and `modules/` (the user's other checkouts,
     other jobs' side copies). Their logs and `HEAD.lock` stay writable: gc's reflog expiry writes
-    them. And the loose ref of each branch one of them has checked out as the box is made
+    them. The `index.lock` of each, and the git folder's `config.lock`, are denied (7 Dec 2026,
+    above). And the loose ref of each branch one of them has checked out as the box is made
     (`ProjectGit.held`, read from each worktree's `HEAD`): added 5 Dec 2026, after a Linux job
     briefed to commit on the user's checked-out `main` ran `git update-ref refs/heads/main`, which
     git allows though it refuses a second checkout, and left the user's files a staged reversal of
@@ -115,7 +143,8 @@ user's checkout stays as it was.
     which git outside the box appends a line naming a branch to as the user switches to it. After
     every turn, and as Atlas starts again after quitting mid-turn, the app also removes every link,
     pipe or socket under the project's `refs/`, `logs/` and the side copy's own folder, following
-    none (`clearLinks`), before any git of its own reads the project.
+    none (`clearLinks`), before any git of its own reads the project. After every turn it then
+    removes each ref lock the turn left (`locksLeft`, 7 Dec 2026, above).
 
   The user's checkout's files stay unwritable: the side copy exists so the user's open work is
   never touched. The box reads the project's git folder.
@@ -271,9 +300,11 @@ user's checkout stays as it was.
   is free within the hour while Atlas runs.
 - **A follow-up to a job whose side copy was cleared away** makes it again from the Work branch,
   or from where the job first started when the branch is gone.
-- **Refs kept in git's newer reftable format** live in `reftable/`, which the box now writes too
-  (changed 4 Dec 2026: the 3 Dec box's rules named loose ref files, so a commit there failed).
-  Unmeasured: the git 2.43 measured has no reftable.
+- **A project in git's reftable format gets no job** (7 Dec 2026, above): the user who wants one
+  there converts it back with `git refs migrate --ref-format=files`. The 4 Dec box wrote
+  `reftable/` like the rest, which held no branch.
+- **A lock the user's own git left before a turn stays**, as does one a job made in the last
+  moments of a turn cut short by Atlas quitting; the user removes it as git's message says.
 - **Proven on a Mac only by CI:** `desktop/tests/main/coding-jobs-box-project.test.ts` holds the box
   to these rules (a commit, an amend, a reset, a stash, tags, branches made and moved, a rebase,
   an interactive rebase, `commit-graph write` and `git config` into the job's own settings
@@ -281,7 +312,8 @@ user's checkout stays as it was.
   `update-ref -d` of a checked-out branch, and replacing, renaming the lock onto, linking or
   appending to `packed-refs` fail, and `gc` packs no ref; moving `refs`, `refs/heads` or a folder
   above a checked-out branch aside or another into its place fails; the project's settings, hooks,
-  ignore list, a submodule's settings, the copy's `gitdir` and `commondir`, a lock, alternates, the user's
+  ignore list, a submodule's settings, the copy's `gitdir` and `commondir`, a lock, the user's
+  checkout's or another worktree's `index.lock`, the settings' `config.lock`, alternates, the user's
   checkout's `HEAD` and `index`, another worktree's folder and state, moving a branch another
   worktree has checked out, moving the git folder,
   `objects/`, `objects/info/` or `worktrees/`, and the checkout are refused). The strace
