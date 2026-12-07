@@ -1,0 +1,160 @@
+"""On a self-hosted Atlas with no web search key, WebFetch reads a page with one plain web request
+first, as a person's browser would ask for it but naming Atlas, and opens it in Atlas's Chrome only
+when the page needs a browser: robots.txt keeps Atlas out, the site blocks the request or asks for
+a sign-in, or what came back is too short to be the page."""
+
+import httpx
+import pytest
+
+from atlas.integrations import plain_pages
+from tests.api.cloud_computers import name_atlas_chrome
+from tests.api.rpc import Rpc
+from tests.api.tool_runs import run_tool
+from tests.fakes.fake_cloud_computer import FakeCloudComputer
+from tests.fakes.fake_openai import FakeOpenAI
+
+PRICING = "https://acme.test/pricing"
+ARTICLE = (
+    "<html><head><title>Acme pricing</title><script>track()</script></head><body>"
+    "<nav>Home · Blog</nav><h1>Acme pricing</h1>"
+    + "".join(
+        f"<p>The Team plan costs $40 a seat a month and includes feature {n} for every seat.</p>"
+        for n in range(12)
+    )
+    + "</body></html>"
+)
+
+
+class PlainWeb:
+    """The web as the engine's own requests reach it: each page's answer by address, robots.txt
+    allowing everything unless set, and every request kept."""
+
+    def __init__(self) -> None:
+        self.pages: dict[str, httpx.Response] = {}
+        self.robots: dict[str, str] = {}
+        self.requests: list[httpx.Request] = []
+
+    def page(self, url: str, html: str, status: int = 200, **headers: str) -> None:
+        self.pages[url] = httpx.Response(
+            status, text=html, headers={"content-type": "text/html; charset=utf-8", **headers}
+        )
+
+    def serve(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        if request.url.path == "/robots.txt":
+            robots = self.robots.get(request.url.host)
+            return httpx.Response(404) if robots is None else httpx.Response(200, text=robots)
+        return self.pages.get(str(request.url), httpx.Response(404, text="Not found"))
+
+    def asked(self) -> list[str]:
+        return [str(request.url) for request in self.requests]
+
+
+@pytest.fixture(autouse=True)
+def atlas_chrome() -> None:
+    name_atlas_chrome()
+
+
+@pytest.fixture
+def plain_web(monkeypatch: pytest.MonkeyPatch) -> PlainWeb:
+    web = PlainWeb()
+    monkeypatch.setattr(plain_pages, "transport", lambda: httpx.MockTransport(web.serve))
+    return web
+
+
+def test_a_page_is_read_with_one_plain_request_naming_atlas_and_the_browser_hears_nothing(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    plain_web: PlainWeb,
+) -> None:
+    plain_web.page(PRICING, ARTICLE)
+
+    called = run_tool(fake_openai, rpc, "WebFetch", {"url": PRICING})
+
+    [page] = called.result["pages"]
+    assert page["url"] == PRICING
+    assert "# Acme pricing" in page["text"]
+    assert "The Team plan costs $40 a seat a month" in page["text"]
+    assert "track()" not in page["text"]
+    assert page["provider"] == "a plain web request"
+    assert plain_web.asked() == ["https://acme.test/robots.txt", PRICING]
+    assert all("Atlas" in r.headers["user-agent"] for r in plain_web.requests)
+    assert fake_cloud_computer.requests == []
+
+
+@pytest.mark.parametrize(
+    ("robots", "answer", "html"),
+    [
+        ("User-agent: Atlas\nDisallow: /\n", 200, ARTICLE),
+        (None, 403, "<html><body>Forbidden</body></html>"),
+        (
+            None,
+            200,
+            "<html><head><title>Just a moment...</title></head><body>Checking your browser"
+            " before accessing acme.test. Enable JavaScript and cookies to continue."
+            "</body></html>",
+        ),
+        (None, 200, "<html><body><div id='root'></div><script>render()</script></body></html>"),
+        (
+            None,
+            200,
+            "<html><body><form><input type='password' name='p'></form>Sign in to continue"
+            "</body></html>",
+        ),
+    ],
+    ids=["robots-keeps-atlas-out", "blocked", "a-check", "built-by-scripts", "a-sign-in"],
+)
+def test_a_page_only_a_browser_gets_is_opened_in_atlas_chrome(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    plain_web: PlainWeb,
+    robots: str | None,
+    answer: int,
+    html: str,
+) -> None:
+    if robots is not None:
+        plain_web.robots["acme.test"] = robots
+    plain_web.page(PRICING, html, status=answer)
+    fake_cloud_computer.page(PRICING, title="Acme pricing", snapshot="Acme")
+
+    called = run_tool(fake_openai, rpc, "WebFetch", {"url": PRICING})
+
+    [page] = called.result["pages"]
+    assert page["provider"] == "Atlas's Chrome"
+    assert page["text"]
+    assert fake_cloud_computer.paths() == ["/browser/navigate", "/browser/read"]
+    if robots is not None:
+        assert plain_web.asked() == ["https://acme.test/robots.txt"]
+
+
+def test_a_page_the_site_says_isnt_there_is_not_opened_in_the_browser(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    plain_web: PlainWeb,
+) -> None:
+    called = run_tool(fake_openai, rpc, "WebFetch", {"url": "https://acme.test/gone"})
+
+    assert "no such page (404)" in called.result["error"]
+    assert fake_cloud_computer.requests == []
+
+
+def test_pages_read_at_once_keep_their_order_and_only_the_one_needing_it_opens_the_browser(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    plain_web: PlainWeb,
+) -> None:
+    plain_web.page(PRICING, ARTICLE)
+    plain_web.page("https://acme.test/app", "<html><body><div id='app'></div></body></html>")
+    fake_cloud_computer.page("https://acme.test/app", title="Acme app", snapshot="Acme")
+
+    called = run_tool(fake_openai, rpc, "WebFetch", {"urls": ["https://acme.test/app", PRICING]})
+
+    browser, plain = called.result["pages"]
+    assert browser["provider"] == "Atlas's Chrome"
+    assert (plain["url"], plain["provider"]) == (PRICING, "a plain web request")
+    navigate, _ = fake_cloud_computer.asked()
+    assert navigate.body["url"] == "https://acme.test/app"

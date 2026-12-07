@@ -8,6 +8,7 @@ from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -15,6 +16,7 @@ from atlas import config, config_profile
 from atlas.api.app import create_app
 from atlas.harness import claude_turns, codex_app_server
 from atlas.harness.agent import Clock, utc_now
+from atlas.integrations import plain_pages
 from atlas.integrations.providers import Provider, Providers
 from atlas.voice.meeting_stt import MeetingTranscript
 from tests.api.corrections_while_held import Handed
@@ -33,6 +35,17 @@ from tests.fakes.fake_perplexity import FakePerplexity
 from tests.fakes.fake_tavily import FakeTavily
 from tests.fakes.reviewer import allowed
 from tests.fakes.side_calls import is_vision_call
+
+
+@pytest.fixture(autouse=True)
+def no_plain_web(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The engine's own page requests reach no web: every site answers 503, so its robots.txt
+    keeps Atlas out and a page goes to the browser, unless a test serves its own
+    (`tests/api/test_ws_web_plain_pages.py`)."""
+    monkeypatch.setattr(
+        plain_pages, "transport", lambda: httpx.MockTransport(lambda _: httpx.Response(503))
+    )
+    monkeypatch.setattr(plain_pages, "_robots", {})
 
 
 @pytest.fixture

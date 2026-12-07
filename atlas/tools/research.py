@@ -1,7 +1,9 @@
 """WebSearch and WebFetch."""
 
+import asyncio
 import hashlib
 import json
+import logging
 from collections.abc import Sequence
 from dataclasses import asdict
 from typing import Any
@@ -10,7 +12,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from atlas.browsing_place import where_atlas_browses
-from atlas.integrations import web_pictures
+from atlas.integrations import plain_pages, web_pictures
 from atlas.integrations.cloud_computer import cloud_computer_configured
 from atlas.integrations.tavily import WebError, web_search_configured
 from atlas.source_refs import record_source
@@ -34,6 +36,7 @@ from atlas.tools.untrusted import FROM_THE_WEB, carries_a_secret, secret_refusal
 from atlas.tools.web_addresses import fetch_could_carry_out, search_could_carry_out
 from atlas.tools.wording import counted
 
+logger = logging.getLogger(__name__)
 _RESULTS, _MOST_RESULTS = 5, 20
 _MOST_PAGES = 5
 PAGE_CHARS, _LEAST_PAGE_CHARS, _MOST_PAGE_CHARS = 15_000, 4_000, 32_000
@@ -48,6 +51,9 @@ _PICTURES_KEPT = (
     "To show a picture, keep it with WebFetch on its url: it becomes a file that shows in the chat."
 )
 _NOT_SET_UP = "Web search isn't set up on this server."
+
+
+type _ReadPage = WebPage | web_in_the_browser.ReadPage | plain_pages.Read | plain_pages.Missing
 
 
 def _in_atlas_chrome() -> bool:
@@ -165,7 +171,7 @@ async def web_fetch(args: JsonObject, context: ToolContext) -> str:
         return tool_error(secret_refusal(secret[0]))
     chars = max(_LEAST_PAGE_CHARS, count(args, "max_chars", PAGE_CHARS, at_most=_MOST_PAGE_CHARS))
     if _in_atlas_chrome():
-        return _pages_read(await web_in_the_browser.read(urls, context), chars, context, "")
+        return _pages_read(await _read_plainly_first(urls, context), chars, context, "")
     web = context.web
     if web is None:
         return tool_error(_NOT_SET_UP)
@@ -181,8 +187,19 @@ async def web_fetch(args: JsonObject, context: ToolContext) -> str:
     return _pages_read(pages, chars, context, browser)
 
 
+async def _read_plainly_first(urls: list[str], context: ToolContext) -> list[_ReadPage]:
+    """Each page read with a plain request, and in Atlas's Chrome only those that need a
+    browser, in the order asked."""
+    plain = await asyncio.gather(*(plain_pages.read(url) for url in urls))
+    needs = [read for read in plain if isinstance(read, plain_pages.NeedsBrowser)]
+    for each in needs:
+        logger.info("%s needs Atlas's Chrome: %s", each.url, each.why)
+    opened = iter(await web_in_the_browser.read([each.url for each in needs], context))
+    return [next(opened) if isinstance(read, plain_pages.NeedsBrowser) else read for read in plain]
+
+
 def _pages_read(
-    pages: Sequence[WebPage] | Sequence[web_in_the_browser.ReadPage],
+    pages: Sequence[_ReadPage],
     chars: int,
     context: ToolContext,
     browser: str,
