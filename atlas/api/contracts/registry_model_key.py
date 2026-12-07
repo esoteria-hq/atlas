@@ -12,6 +12,8 @@ from atlas.api.contracts.model_key import (
     ModelKeyProgramsView,
     ModelKeyRemoveParams,
     ModelKeySaveParams,
+    ModelKeyTestParams,
+    ModelKeyTestView,
     ModelKeyUseSubscriptionParams,
     ModelKeyView,
     ModelListView,
@@ -45,6 +47,14 @@ MODEL_KEY_SAVE = MethodContract(
     " key, has no such model or won't run it, the model can't call tools, or there is no key to"
     " keep; unavailable when the provider can't be asked or the Vault can't be opened. Nothing is"
     " kept unless it works.",
+)
+MODEL_KEY_TEST = MethodContract(
+    "model_key.test",
+    ModelKeyTestParams,
+    ModelKeyTestView,
+    "Ask the provider about the key typed, or the one saved for it, in the same free read Save"
+    " makes, and say in a sentence whether it works; for the user's own model server, check it"
+    " again at its address with its model. Keeps and changes nothing.",
 )
 MODEL_KEY_REMOVE = MethodContract(
     "model_key.remove",
@@ -110,6 +120,7 @@ MODEL_KEY_METHODS = (
     MODEL_KEY_GET,
     MODEL_KEY_MODELS,
     MODEL_KEY_SAVE,
+    MODEL_KEY_TEST,
     MODEL_KEY_REMOVE,
     MODEL_KEY_SAVE_BACKGROUND,
     MODEL_KEY_REMOVE_BACKGROUND,

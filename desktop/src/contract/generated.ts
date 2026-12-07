@@ -8650,11 +8650,11 @@ export interface ModelHealthResult {
 }
 
 // atlas.api.contracts.model_key: The user's own model key on the wire: Settings › Model's methods
-// (model_key.get, .models, .save, .remove), and the user's choice to run their chats on their own
-// Claude or ChatGPT subscription instead (.use_subscription, .leave_subscription), and whether the
-// program each subscription runs through is on the engine's computer and which account it is signed
-// in to (.programs). The key, and a sign-in token from `claude setup-token`, cross the wire only
-// into the engine, on the user's own save; no answer ever holds either
+// (model_key.get, .models, .save, .test, .remove), and the user's choice to run their chats on
+// their own Claude or ChatGPT subscription instead (.use_subscription, .leave_subscription), and
+// whether the program each subscription runs through is on the engine's computer and which account
+// it is signed in to (.programs). The key, and a sign-in token from `claude setup-token`, cross the
+// wire only into the engine, on the user's own save; no answer ever holds either
 // (docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md,
 // docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md,
 // docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md).
@@ -8828,6 +8828,25 @@ export interface ModelKeySaveParams {
   key?: string | null;
   address?: string | null;
   keep_subscription?: boolean;
+}
+
+/**
+ * The provider whose key to ask about: the key the user typed, used for this one read and
+ * never kept, else the one saved for it. For the user's own model server, the saved one at its
+ * address, with its model.
+ */
+export interface ModelKeyTestParams {
+  provider: ModelProviderName;
+  key?: string | null;
+}
+
+/**
+ * What the provider, or the user's own model server, said of the key: whether it works, in a
+ * sentence for the user. Never the key.
+ */
+export interface ModelKeyTestView {
+  works: boolean;
+  said: string;
 }
 
 export interface ModelKeyRemoveParams {
@@ -13982,6 +14001,12 @@ export interface RpcMethods {
    * upkeep) without changing the primary chat model or active subscription.
    */
   "model_key.save_background": { params: ModelKeySaveParams; result: ModelKeyView };
+  /**
+   * Ask the provider about the key typed, or the one saved for it, in the same free read Save
+   * makes, and say in a sentence whether it works; for the user's own model server, check it again
+   * at its address with its model. Keeps and changes nothing.
+   */
+  "model_key.test": { params: ModelKeyTestParams; result: ModelKeyTestView };
   /**
    * Check the subscription named, then run the user's chats on it in place of any other: for
    * Claude, that the user's own Claude Code is installed and signed in to a Claude plan, with one

@@ -11,6 +11,8 @@ from __future__ import annotations
 import asyncio
 from typing import TYPE_CHECKING
 
+from pydantic import SecretStr
+
 from atlas.api import data_recipients
 from atlas.api.contracts.model_key import (
     BackgroundModelView,
@@ -25,6 +27,8 @@ from atlas.api.contracts.model_key import (
     ModelKeyProgramsView,
     ModelKeyRemoveParams,
     ModelKeySaveParams,
+    ModelKeyTestParams,
+    ModelKeyTestView,
     ModelKeyUseSubscriptionParams,
     ModelKeyView,
     ModelListView,
@@ -44,6 +48,7 @@ from atlas.api.contracts.registry_model_key import (
     MODEL_KEY_REMOVE_BACKGROUND,
     MODEL_KEY_SAVE,
     MODEL_KEY_SAVE_BACKGROUND,
+    MODEL_KEY_TEST,
     MODEL_KEY_USE_SUBSCRIPTION,
 )
 from atlas.api.contracts.rpc import RpcErrorCode
@@ -77,8 +82,6 @@ from atlas.store.vault import VaultUnavailable
 
 if TYPE_CHECKING:
     import sqlite3
-
-    from pydantic import SecretStr
 
     from atlas.api.ws import RpcConnection
     from atlas.model_providers import Provider
@@ -206,18 +209,64 @@ async def remove_background(connection: RpcConnection, _: ModelKeyRemoveParams) 
 async def _checked_key(chosen: Provider, key: SecretStr) -> None:
     match await own_model.check_key(chosen, key):
         case "refused":
-            raise RpcError(
-                RpcErrorCode.INVALID_PARAMS,
-                f"{chosen.shown} refused that key. Check you copied all of it, or make a new one"
-                f" at {chosen.keys_page}.",
-            )
+            raise RpcError(RpcErrorCode.INVALID_PARAMS, _refused(chosen))
         case "unreached":
-            raise RpcError(
-                RpcErrorCode.UNAVAILABLE,
-                f"Atlas couldn't reach {chosen.shown} to check the key. Try again in a moment.",
-            )
+            raise RpcError(RpcErrorCode.UNAVAILABLE, _unreached(chosen))
         case "works":
             pass
+
+
+def _refused(chosen: Provider) -> str:
+    return (
+        f"{chosen.shown} refused that key. Check you copied all of it, or make a new one at"
+        f" {chosen.keys_page}."
+    )
+
+
+def _unreached(chosen: Provider) -> str:
+    return f"Atlas couldn't reach {chosen.shown} to check the key. Try again in a moment."
+
+
+async def test(connection: RpcConnection, params: ModelKeyTestParams) -> ModelKeyTestView:
+    """What the provider says of the key typed, else the one saved for it, in Save's free read;
+    for the user's own model server, its check again at the saved address with the saved model.
+    Keeps and changes nothing."""
+    chosen = PROVIDERS[params.provider]
+    if not model_keys.takes(chosen):
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, model_keys.RUN_IT_YOURSELF)
+    if chosen.base_url is None:
+        return await _tested_server(connection)
+    key = params.key
+    if key is None:
+        try:
+            key = model_keys.kept(connection.database, chosen.name, None)
+        except KeyRefused:
+            return ModelKeyTestView(works=False, said=f"Paste your {chosen.shown} key to test it.")
+        except VaultUnavailable as error:
+            raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+    match await own_model.check_key(chosen, SecretStr(key.get_secret_value().strip())):
+        case "works":
+            return ModelKeyTestView(works=True, said=f"{chosen.shown} took your key.")
+        case "refused":
+            return ModelKeyTestView(works=False, said=_refused(chosen))
+        case "unreached":
+            return ModelKeyTestView(works=False, said=_unreached(chosen))
+
+
+async def _tested_server(connection: RpcConnection) -> ModelKeyTestView:
+    own = model_keys.saved(connection.database)
+    if own is None or own.server is None:
+        return ModelKeyTestView(
+            works=False, said="Set up your model server first: its address and a model."
+        )
+    try:
+        key = model_keys.kept(connection.database, own.provider, own.server.address)
+        await model_server.check(server_address(own.server.address), own.model, key)
+    except (KeyRefused, AddressRefused, ServerUnfit, ServerUnreached) as error:
+        return ModelKeyTestView(works=False, said=str(error))
+    except VaultUnavailable as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+    return ModelKeyTestView(works=True, said=f"Your model server answered with {own.model}.")
 
 
 async def _tried(connection: RpcConnection, chosen: Provider, model: str, key: SecretStr) -> None:
@@ -462,6 +511,7 @@ MODEL_KEY_ANSWERS = (
     answered_by(MODEL_KEY_GET, get),
     answered_by(MODEL_KEY_MODELS, models),
     answered_by(MODEL_KEY_SAVE, save),
+    answered_by(MODEL_KEY_TEST, test),
     answered_by(MODEL_KEY_REMOVE, remove),
     answered_by(MODEL_KEY_SAVE_BACKGROUND, save_background),
     answered_by(MODEL_KEY_REMOVE_BACKGROUND, remove_background),
