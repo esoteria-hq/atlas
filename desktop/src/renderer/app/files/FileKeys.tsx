@@ -6,7 +6,7 @@ import type { DrivePlace, DriveRefusal, OpenFile } from "../../api/files";
 import { sessionFilesKey } from "../../api/session-files";
 import { useSources } from "../../api/sources";
 import { Icon } from "../../components/icon";
-import { OpenLayer } from "../../components/open-layer";
+import { FoldLayer } from "../../components/open-layer";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
@@ -51,6 +51,7 @@ export function FileKeys({
   const [saving, setSaving] = useState(false);
   const showingShares = useStore($sharingNext) === file.id;
   const shareKey = useRef<HTMLButtonElement>(null);
+  const shareReturn = useRef<HTMLElement>(null);
   const [placing, setPlacing] = useState(false);
   const [drive, setDrive] = useState<DrivePlace>();
   const driveFile = file.driveFile;
@@ -171,16 +172,14 @@ export function FileKeys({
       </div>
       {showingShares && file.retained && (
         <>
-          <OpenLayer
+          <FoldLayer
             onClose={() => {
-              $sharingNext.set(null);
               const key = shareKey.current;
-              if (key?.disabled) key.closest("main")?.focus({ preventScroll: true });
-              else key?.focus();
+              shareReturn.current = key?.disabled ? key.closest("main") : key;
+              $sharingNext.set(null);
             }}
-          >
-            <span hidden />
-          </OpenLayer>
+            back={shareReturn}
+          />
           <SharePanel file={file} />
         </>
       )}
