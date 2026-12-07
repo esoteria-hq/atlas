@@ -13,7 +13,7 @@ import { Icon, type IconName } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";
-import { useOutOfReachSince, useReach } from "../../store/reach";
+import { useOutOfReach, useOutOfReachSince, useReach } from "../../store/reach";
 import { forgetUnsent } from "../../store/unsent";
 import { useMacAppLineDismissed } from "../../store/dismissed-lines";
 import { landingPlace } from "../onboarding/landing";
@@ -42,7 +42,7 @@ const CANT_START_EVERY = 5_000;
 function CantStartLine() {
   const reach = useStore(useReach().$reach);
   const lastReached = useOutOfReachSince();
-  const out = reach === "checking" || reach === "reconnecting" || reach === "offline";
+  const out = useOutOfReach();
   const note = useQuery({
     queryKey: ["engine-cant-start", reach],
     queryFn: () => window.atlas.reach.cantStart().catch(() => null),
