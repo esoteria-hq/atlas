@@ -223,12 +223,11 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
  * the branch; and `packed-refs`, so git can't drop or edit a held branch that is only packed. Its
  * lock stays makeable, since every ref deletion takes it (a stash dropped, a cherry-pick's state
  * cleared); renaming or linking anything onto `packed-refs` fails, so deleting a branch or tag git
- * has packed and `git pack-refs` fail, and `git gc` packs no ref. No other lock is made at C's top
- * but `shallow.lock` (a fetch in a shallow project), nor any in another worktree's folder: the
- * job's own index and HEAD are in its side copy's folder, and a lock it left there (`index.lock`,
- * `config.lock`, `HEAD.lock`) would keep the user's git from staging, changing settings or
- * committing; git holds `index.lock` through the editor in `git commit -a`, so no sweep after the
- * turn could tell a left one from the user's at work, as it does a ref lock (`locksLeft`). No
+ * has packed and `git pack-refs` fail, and `git gc` packs no ref. Nor is the lock of the user's
+ * checkout's or another worktree's `index` made, or of C's `config`, which the job's git never
+ * takes: one left would keep the user's git from staging or changing settings, and git holds
+ * `index.lock` through the editor in `git commit -a`, so no sweep after the turn could tell a left
+ * one from the user's at work, as it does a ref lock (`locksLeft`). No
  * link is made anywhere in C: git outside the box appends a reflog through one, so a link to a file
  * of the user's would write it (the app also clears any after each turn, `clearLinks`). The user's
  * checkout is written by nothing. Denied first whatever an earlier rule allowed (a project in a
@@ -244,6 +243,8 @@ function projectGitRules({ checkout, common, admin, held }: ProjectGit): string[
     "commondir",
     "HEAD",
     "index",
+    "index.lock",
+    "config.lock",
     "objects",
     "objects/info",
     "objects/info/alternates",
@@ -253,13 +254,11 @@ function projectGitRules({ checkout, common, admin, held }: ProjectGit): string[
   ];
   const subpaths = ["hooks", "info", "modules"];
   const pointers = `${inC("worktrees")}/[^/]+(/(gitdir|commondir|config\\.worktree|locked))?$`;
-  const othersState = `${inC("worktrees")}/[^/]+/(HEAD|index|[^/]+\\.lock|modules(/.*)?)$`;
-  const takenLocks = ["packed-refs.lock", "shallow.lock"];
+  const othersState = `${inC("worktrees")}/[^/]+/(HEAD|index|index\\.lock|modules(/.*)?)$`;
   return [
     `(deny file-write* (subpath ${quotedPath(checkout)}) (subpath ${quotedPath(common)}))`,
     `(allow file-write* (require-all (subpath ${quotedPath(common)}) (require-not (literal ${quotedPath(common)}))))`,
     `(deny file-write* ${literals.map((path) => `(literal ${at(path)})`).join(" ")} ${subpaths.map((path) => `(subpath ${at(path)})`).join(" ")} (regex #"${pointers}"))`,
-    `(deny file-write* (require-all (regex #"${inC("")}/[^/]+\\.lock$") ${takenLocks.map((name) => `(require-not (literal ${at(name)}))`).join(" ")}))`,
     `(deny file-write* (require-all (regex #"${othersState}")${admin ? ` (require-not (subpath ${quotedPath(admin)}))` : ""}))`,
     ...(held.length > 0
       ? [
