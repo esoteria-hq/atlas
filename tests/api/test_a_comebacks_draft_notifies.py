@@ -1,6 +1,6 @@
 """A draft a Comeback made notifies as its card does, an approval's notice, and as Atlas writing
 first it waits for the user's hours (`writing_first.hours`)
-(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md, spec E7)."""
+(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 from datetime import time
 

@@ -6,6 +6,8 @@ import re
 import sqlite3
 from typing import Any, cast
 
+from atlas.store.traces import stored_tool_calls
+
 _TEXT_HOLDS = "trace_text_holds"
 _ANSWER_HOLDS = "trace_answer_holds"
 _ESCAPED_UNIT = re.compile(r"\\u([0-9a-fA-F]{4})")
@@ -18,7 +20,7 @@ def register(database: sqlite3.Connection) -> None:
 
 
 _LIKE = "LIKE ? ESCAPE '\\'"
-_EMPTY_OUTPUT = json.dumps(
+_OUTPUT_KEYS = json.dumps(
     {
         "text": "",
         "tool_calls": [],
@@ -39,7 +41,7 @@ def answer_holding(column: str, words: str) -> tuple[str, list[object]]:
     """A clause true when `column`, a model call's stored output, holds `words` in a value, and
     the values it binds."""
     loose = _loose(words)
-    whole = "" if words.lower() in _EMPTY_OUTPUT else f"{column} {_LIKE} AND "
+    whole = "" if _in_every_outputs_keys(words) else f"{column} {_LIKE} AND "
     found = (
         f"{whole}EXISTS (SELECT 1 FROM json_tree({column}) WHERE type = 'text'"
         # SQLite writes a tool call's path `$.tool_calls[0]` or `$."tool_calls"[0]`, by version.
@@ -49,6 +51,10 @@ def answer_holding(column: str, words: str) -> tuple[str, list[object]]:
         _confirmed(found, f"{_ANSWER_HOLDS}({column}, ?)"),
         [*([loose] * (2 if whole else 1)), words],
     )
+
+
+def _in_every_outputs_keys(words: str) -> bool:
+    return words.lower() in _OUTPUT_KEYS
 
 
 def _confirmed(found: str, confirm: str) -> str:
@@ -98,10 +104,9 @@ def _answer_holds(output: object, words: str) -> bool:
     if not isinstance(read, dict):
         return False
     answered = cast(dict[str, Any], read)
-    calls: list[Any] = answered.get("tool_calls") or []
     values: list[object] = [
         answered.get("text"),
         *(answered.get("reasoning") or []),
-        *(part for call in calls if isinstance(call, list) for part in cast(list[Any], call)[1:3]),
+        *(part for call in stored_tool_calls(answered) for part in (call.name, call.arguments)),
     ]
     return any(_text_holds(value, words) for value in values)

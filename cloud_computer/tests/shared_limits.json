@@ -1,0 +1,10 @@
+{
+  "about": "Limits the cloud computer and the engine each keep, which must be equal. The service's tests (tests/test_shared_limits.py) and the engine's (tests/integrations/test_cloud_computer_limits.py) check their own values against this file, so change both sides and this file together. The Mac reads the engine's coding job values from the generated contract (CODING_JOBS).",
+  "coding_job_seconds": 86400,
+  "coding_jobs_at_once": 2,
+  "skill_package": {
+    "files": 256,
+    "file_bytes": 524288,
+    "bytes": 8388608
+  }
+}

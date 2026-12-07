@@ -27,7 +27,7 @@ function pane(scroll: number, rowTop: number) {
 }
 
 describe("the shared least move", () => {
-  it("never leaves a row under the pinned label: it rests 8 px under it (W6)", () => {
+  it("never leaves a row under the pinned label: it rests 8 px under it", () => {
     const row = pane(300, 320);
     expect(scrollTarget(row)).toBe(320 - 36 - 8);
   });
@@ -59,7 +59,7 @@ function Rows() {
 }
 
 describe("an arrow", () => {
-  it("moves focus without the browser's own scroll, and asks the shared move at once (W14)", () => {
+  it("moves focus without the browser's own scroll, and asks the shared move at once", () => {
     const focus = vi.spyOn(HTMLElement.prototype, "focus");
     const moves: boolean[] = [];
     brought.watch = (_, smooth) => moves.push(smooth);

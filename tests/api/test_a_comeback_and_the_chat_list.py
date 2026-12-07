@@ -1,4 +1,5 @@
-"""A Comeback that showed the user nothing is no activity and no reply in its chat."""
+"""A Comeback that showed the user nothing is no activity and no reply in its chat
+(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 from datetime import timedelta
 from typing import Any

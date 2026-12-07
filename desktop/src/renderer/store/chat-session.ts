@@ -12,6 +12,7 @@ import {
   type ChatState,
   ERRORS,
   isStreaming,
+  type StartedFrom,
   type Transcript,
   type TranscriptMessage,
 } from "./chat-transcript";
@@ -65,7 +66,7 @@ export function createOpenSession(
     soughtThisVisit = new Map();
     stopSessionEvents?.();
     stopSessionEvents = sessionId ? engine.onSession(sessionId, onEvent) : undefined;
-    update(() => ({ sessionId, refreshWhenBack: false, ...state }));
+    update(() => ({ sessionId, refreshWhenBack: false, startedFrom: null, ...state }));
   };
 
   const load = async (sessionId: string) => {
@@ -138,9 +139,9 @@ export function createOpenSession(
       for (const card of seeking) soughtThisVisit.set(card, (soughtThisVisit.get(card) ?? 0) + 1);
       await showOlderOnce();
     },
-    startNew() {
+    startNew(from: StartedFrom | null = null) {
       keep();
-      switchTo(null, { messages: [], opening: false, older: null });
+      switchTo(null, { messages: [], opening: false, older: null, startedFrom: from });
     },
     /** Follow the engine while the store is observed; returns the way to stop. */
     listen(): () => void {

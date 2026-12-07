@@ -88,6 +88,9 @@ export class FakeSecureForms {
         text: "You have the cloud computer",
         page_title: null,
         page_url: null,
+        route: "cloud",
+        held_by: "user",
+        lifecycle: "ready",
       });
       answer({ form: this.settle(form, "on_screen") });
     },

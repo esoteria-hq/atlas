@@ -6,12 +6,12 @@ import logging
 from dataclasses import dataclass
 
 from atlas.store import saved_results
+from atlas.store.saved_results import saved_path
 from atlas.text_security import redact
 from atlas.tools.registry import JsonObject, ToolContext
 
 logger = logging.getLogger(__name__)
 
-SAVED = "saved/"
 _CANT_READ = (
     "This chat began before Atlas kept long results whole, so it can't open the rest: ask for"
     " less, or ask again in a new chat."
@@ -26,18 +26,6 @@ class Kept:
 
     text: str
     saved: JsonObject
-
-
-def saved_path(name: str) -> str:
-    """The path a saved result shows as: `saved/<name>.txt`."""
-    return f"{SAVED}{name}.txt"
-
-
-def saved_name(path: str) -> str | None:
-    """The saved result a path names (`saved/<name>.txt` or `saved/<name>`); None for another."""
-    if not path.startswith(SAVED):
-        return None
-    return path.removeprefix(SAVED).removesuffix(".txt")
 
 
 def kept(context: ToolContext, title: str, text: str, chars: int) -> Kept:

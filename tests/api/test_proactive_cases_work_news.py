@@ -1,4 +1,4 @@
-"""Proof suite, the Wake-up's work."""
+"""Proof suite, the Wake-up's work (docs/adr/2026-11-01-an-open-item-has-one-card.md)."""
 
 import pytest
 from fastapi.testclient import TestClient

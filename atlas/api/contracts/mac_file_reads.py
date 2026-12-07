@@ -1,4 +1,4 @@
-"""`mac_file.read`: a file on the rep's Mac read through the engine, a chunk at a time, from the
+"""`mac_file.read`: a file on the user's Mac read through the engine, a chunk at a time, from the
 Mac that has it, for a window with no Mac of its own to read from (the website)."""
 
 from typing import Annotated
@@ -20,16 +20,11 @@ class MacFileReadParams(BaseModel):
 
 class MacFileReadResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # Its name and its folder, as the user sees them ("~/Work").
-    name: str
+    name: str = Field(description='Its name and its folder, as the user sees them ("~/Work").')
     folder: str
-    # The whole file's size in bytes.
-    size: int
-    # These bytes, base64; they reach the end of the file when `end`.
-    data: str
+    size: int = Field(description="The whole file's size in bytes.")
+    data: str = Field(description="These bytes, base64; they reach the end of the file when `end`.")
     end: bool
-    # SHA-256 of the whole file's contents, hex.
-    fingerprint: str
-    # The Mac that read it.
-    device_id: str
+    fingerprint: str = Field(description="SHA-256 of the whole file's contents, hex.")
+    device_id: str = Field(description="The Mac that read it.")
     device_name: str

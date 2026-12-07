@@ -160,7 +160,7 @@ mailbox is "Ready to send" independently of campaign activity; one awaiting conf
 cancellation says "Ending" with its "End date", and only a confirmed ended one says "Ended".
 
 Settings › What Atlas brings you (`app/settings/BringingTab.tsx`, `api/bringing.ts`, the engine's
-`bringing.*`; `.scratch/proactivity-lessons/spec.md`, The page) is read in one call and every change
+`bringing.*`) is read in one call and every change
 answers the whole page, kept as the window's copy; each goes under a request key and a refusal
 toasts the engine's words. Six groups in order, each its rows in the group's box: How much Atlas
 brings (Quiet, Balanced, Eager as a radio list, a row each with its line, the chosen one ticked),

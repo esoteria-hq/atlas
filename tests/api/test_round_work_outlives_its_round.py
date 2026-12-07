@@ -1,4 +1,5 @@
-"""The Round's work stays the Round's after the Round's own session is gone."""
+"""The Round's work stays the Round's after the Round's own session is gone
+(docs/adr/2026-11-18-the-round-never-reads-money-apps.md)."""
 
 import sqlite3
 from collections.abc import AsyncIterator

@@ -101,6 +101,7 @@ let routines: Routine[] = [
 let suggestions: RoutineSuggestion[] = [
   {
     id: "s-pipeline",
+    area: "sales",
     name: "Friday pipeline recap",
     what: "recap the week's pipeline changes: new deals, moved stages and anything slipping",
     cadence: "every Friday at 5 pm",

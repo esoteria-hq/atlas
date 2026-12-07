@@ -2,7 +2,7 @@
 
 One small native binary per OS — `mac/` (Swift) and `windows/` (C#) — implementing the
 same commands. The Electron main process (`src/main/helper/`) spawns it and talks
-line-delimited JSON over stdin/stdout: one request object per line in, one reply object
+line-delimited JSON over stdin/stdout, in UTF-8 both ways: one request object per line in, one reply object
 per line out, in order. Closing stdin ends the helper.
 
 Every reply is either `{"ok": true, ...}` or `{"ok": false, "error": "<code>"}`. Each
@@ -13,23 +13,24 @@ inside one.
 
 ## Commands
 
-| `cmd`          | Mac      | Windows  | Request                                                                                                                                                     | Reply (`ok: true`)                                                                                                                 | Errors                                                                                                                                            |
-| -------------- | -------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ping`         | **done** | **done** | —                                                                                                                                                           | `platform`: `"macos"` \| `"windows"`                                                                                               | —                                                                                                                                                 |
-| `audio-inputs` | **done** | **done** | —                                                                                                                                                           | `devices`: input id, name, isDefault                                                                                               | `audio_devices_unavailable`                                                                                                                       |
-| `keys-suspend` | **done** | **done** | `on`: boolean                                                                                                                                               | —                                                                                                                                  | `bad_request`                                                                                                                                     |
-| `keys`         | **done** | **done** | `compose`?: the Compose chord; `dictate`?: the Dictate key (below)                                                                                          | — (then key events stream)                                                                                                         | `bad_request`, `accessibility_denied`, `input_monitoring_denied`, `tap_refused`                                                                   |
-| `insert-text`  | **done** | **done** | `text`: non-empty string; `target`?: Mac capture identity                                                                                                   | — (the text is in the focused field)                                                                                               | `bad_request`, `accessibility_denied`, `no_focused_field`, `not_insertable`, `not_confirmed`, `target_changed` (Mac), `elevated_window` (Windows) |
-| `paste`        | **done** | **done** | `target`?: Mac capture identity                                                                                                                             | — (⌘V / Ctrl+V was sent to the front app)                                                                                          | `bad_request`, `target_changed` (Mac), `accessibility_denied`, `elevated_window` (Windows)                                                        |
-| `frontmost`    | **done** | **done** | —                                                                                                                                                           | `app`: name, `pid`, `bundle_id` (Mac, when known), `window_bounds` (below)                                                         | `no_frontmost_app`                                                                                                                                |
-| `clock`        | **done** | **done** | —                                                                                                                                                           | `now_ns`: the helper's monotonic clock, the one key events' `at_ns` read                                                           | —                                                                                                                                                 |
-| `announce`     | **done** | —        | `text`: non-empty words; `priority`?: `"low"` \| `"medium"` \| `"high"` (the default)                                                                       | — (an accessibility announcement was posted, below)                                                                                | `bad_request`                                                                                                                                     |
-| `secure-input` | **done** | **done** | —                                                                                                                                                           | `enabled`: a password field owns the keyboard; on Mac, `screen_recording`: the current preflight permission observation            | —                                                                                                                                                 |
-| `permissions`  | **done** | **done** | `request`?: `"accessibility"` \| `"input_monitoring"` \| `"screen_recording"` \| `"meeting_audio"` shows that prompt first; `automation`?: bundle ids (Mac) | `accessibility`, `input_monitoring`, `screen_recording`: booleans; on a Mac also `meeting_audio`, `contacts`, `automation` (below) | `bad_request`                                                                                                                                     |
-| `capture`      | **done** | **done** | `blocked`?: where no picture is taken (below); `expected_app`?: Mac press-time app                                                                          | What's in front (below)                                                                                                            | `bad_request`, `no_frontmost_app`, `target_changed` (Mac)                                                                                         |
-| `window-text`  | **done** | **done** | `blocked`?: as `capture`'s; `pid`?: read this app instead of the front one                                                                                  | The window's text (below)                                                                                                          | `bad_request`, `no_frontmost_app`, `app_not_running`, the refusals below                                                                          |
-| `watch-focus`  | **done** | **done** | `on`: boolean                                                                                                                                               | — (then focus events stream, below)                                                                                                | `bad_request`, `accessibility_denied`                                                                                                             |
-| `activate`     | **done** | —        | `pid`: a running app                                                                                                                                        | `activated`: whether macOS took the request to make that app the active one                                                        | `bad_request`, `app_not_running`                                                                                                                  |
+| `cmd`           | Mac      | Windows  | Request                                                                                                                                                     | Reply (`ok: true`)                                                                                                                 | Errors                                                                                                                                            |
+| --------------- | -------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ping`          | **done** | **done** | —                                                                                                                                                           | `platform`: `"macos"` \| `"windows"`                                                                                               | —                                                                                                                                                 |
+| `audio-inputs`  | **done** | **done** | —                                                                                                                                                           | `devices`: input id, name, isDefault                                                                                               | `audio_devices_unavailable`                                                                                                                       |
+| `keys-suspend`  | **done** | **done** | `on`: boolean                                                                                                                                               | —                                                                                                                                  | `bad_request`                                                                                                                                     |
+| `keys`          | **done** | **done** | `compose`?: the Compose chord; `dictate`?: the Dictate key (below)                                                                                          | — (then key events stream)                                                                                                         | `bad_request`, `accessibility_denied`, `input_monitoring_denied`, `tap_refused`                                                                   |
+| `insert-text`   | **done** | **done** | `text`: non-empty string; `target`?: Mac capture identity                                                                                                   | — (the text is in the focused field)                                                                                               | `bad_request`, `accessibility_denied`, `no_focused_field`, `not_insertable`, `not_confirmed`, `target_changed` (Mac), `elevated_window` (Windows) |
+| `paste`         | **done** | **done** | `target`?: Mac capture identity                                                                                                                             | — (⌘V / Ctrl+V was sent to the front app)                                                                                          | `bad_request`, `target_changed` (Mac), `accessibility_denied`, `elevated_window` (Windows)                                                        |
+| `frontmost`     | **done** | **done** | —                                                                                                                                                           | `app`: name, `pid`, `bundle_id` (Mac, when known), `window_bounds` (below)                                                         | `no_frontmost_app`                                                                                                                                |
+| `clock`         | **done** | **done** | —                                                                                                                                                           | `now_ns`: the helper's monotonic clock, the one key events' `at_ns` read                                                           | —                                                                                                                                                 |
+| `announce`      | **done** | —        | `text`: non-empty words; `priority`?: `"low"` \| `"medium"` \| `"high"` (the default)                                                                       | — (an accessibility announcement was posted, below)                                                                                | `bad_request`                                                                                                                                     |
+| `secure-input`  | **done** | **done** | —                                                                                                                                                           | `enabled`: a password field owns the keyboard; on Mac, `screen_recording`: the current preflight permission observation            | —                                                                                                                                                 |
+| `screen-reader` | —        | **done** | —                                                                                                                                                           | `on`: a screen reader runs (below)                                                                                                 | —                                                                                                                                                 |
+| `permissions`   | **done** | **done** | `request`?: `"accessibility"` \| `"input_monitoring"` \| `"screen_recording"` \| `"meeting_audio"` shows that prompt first; `automation`?: bundle ids (Mac) | `accessibility`, `input_monitoring`, `screen_recording`: booleans; on a Mac also `meeting_audio`, `contacts`, `automation` (below) | `bad_request`                                                                                                                                     |
+| `capture`       | **done** | **done** | `blocked`?: where no picture is taken (below); `expected_app`?: Mac press-time app                                                                          | What's in front (below)                                                                                                            | `bad_request`, `no_frontmost_app`, `target_changed` (Mac)                                                                                         |
+| `window-text`   | **done** | **done** | `blocked`?: as `capture`'s; `pid`?: read this app instead of the front one                                                                                  | The window's text (below)                                                                                                          | `bad_request`, `no_frontmost_app`, `app_not_running`, the refusals below                                                                          |
+| `watch-focus`   | **done** | **done** | `on`: boolean                                                                                                                                               | — (then focus events stream, below)                                                                                                | `bad_request`, `accessibility_denied`                                                                                                             |
+| `activate`      | **done** | —        | `pid`: a running app                                                                                                                                        | `activated`: whether macOS took the request to make that app the active one                                                        | `bad_request`, `app_not_running`                                                                                                                  |
 
 ### The Mac's Contacts
 
@@ -173,8 +174,8 @@ On Windows (how it does each: "How Windows does it", below):
   threw or timed out where no other code says why. `accessibility_denied` and
   `screen_recording_denied` never happen: Windows asks for neither.
 
-Windows' commands were ported from old Atlas's helper (`.scratch/dictate/issues/10-windows-helper-dictate-commands.md`,
-`.scratch/compose/issues/12-windows.md`). There `insert-text` and `paste` also refuse with
+Windows' commands were ported from old Atlas's helper.
+There `insert-text` and `paste` also refuse with
 `elevated_window` when the front window runs as administrator, which drops whatever Atlas sends
 (old Atlas ADR-1419): the text then stays on the clipboard. Windows reports `click` points and
 `capture`'s `bounds` in physical pixels; main turns them into Electron's points.
@@ -204,7 +205,7 @@ chord, `dictate.*` follow that chord exactly as `compose.*` follow Compose's, an
 nothing. Anything else is `bad_request`. Sending `keys` again re-binds it; a Dictate press in
 progress then ends with `clean: false`.
 
-### `frontmost`, `clock` and `announce`: a press's first moments
+### `frontmost`, `clock`, `announce` and `screen-reader`: a press's first moments
 
 Main asks `frontmost` as a key goes down, before the microphone opens. Its `window_bounds` is the
 window `capture` would picture, `{x, y, width, height}` as `capture`'s `bounds` are (global points,
@@ -219,8 +220,10 @@ its own clock's offset from a `clock` round trip and starts a press's timing at 
 user's app, as the capsule never takes it. The desktop sends `Listening` once a press listens.
 Windows answers `unknown_command`, and the desktop never sends it there: Narrator speaks only what
 the focused window raises, so a UI Automation notification from the helper, or a live region in the
-capsule, goes unheard. The main window's live region says the words instead, heard while Atlas's
-window has focus (`main/announcer.ts`).
+capsule, goes unheard. The main window's live region says the words while that window has focus;
+otherwise, while `screen-reader` (Windows) answers `on: true`, a silent Windows notification says
+them, which Narrator reads with another app in front (`main/announcer.ts`). `on` is Windows's
+screen reader flag, which NVDA and JAWS set, or a running Narrator, which leaves it off.
 
 ### Captured destinations (Mac)
 
@@ -463,8 +466,7 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   the helper.
 - `capture`, the URL: the `AXURL` of the first `AXWebArea` under the window, read through
   Accessibility so no Automation prompt appears (old Atlas asked each browser over AppleScript).
-  Measured in Arc; the other browsers are checked by hand
-  (`.scratch/compose/issues/14-live-on-a-real-mac.md`).
+  Measured in Arc; the other browsers are checked by hand.
 - `capture`, the selection: the focused element's `AXSelectedText`. A Chromium browser doesn't
   answer that for web content (old Atlas ADR-760), so in a supported browser, when it comes back
   empty and secure input is off, a ⌘C round trip: snapshot every pasteboard item and type, post
@@ -529,13 +531,20 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   every window's system menu) unless `compose` names another, its `keycode` a Windows virtual key (or physical scan code)
   and its modifiers `control`, `option` (Alt), `shift` and `command` (the Windows key). No
   permission is needed; a hook Windows refuses is `tap_refused`.
-- `insert-text`: Unicode `SendInput`, only into a focused control UI Automation says is editable
-  (`no_focused_field`, `not_insertable` otherwise), never a line break or more than 4,000
-  characters (`not_insertable`: paste instead, as Enter sends in chat boxes), never into an
-  administrator's window (`elevated_window`); fewer events taken than sent is `not_confirmed`.
+- `insert-text`: only into a focused control UI Automation says is editable (`no_focused_field`,
+  `not_insertable` otherwise), never a line break or more than 4,000 characters (`not_insertable`:
+  paste instead, as Enter sends in chat boxes), never into an administrator's window
+  (`elevated_window`). A rich edit control in focus (Notepad's included) takes the text as one
+  undoable `EM_REPLACESEL`, answered `ok` once Windows has it, even while the app is still slow to
+  take it: it then goes in when the app gets to it, as key events do, and any other answer would
+  have the app paste it again. Windows refusing the message is `not_confirmed`. Any other field, a
+  classic edit included, gets Unicode `SendInput`, which keeps the app's own rules (a numbers-only
+  box takes only digits), where fewer events taken than sent is `not_confirmed`. Windows 11 Notepad
+  turns a fast run of Unicode key events after a space into one character repeated.
 - `paste`: Ctrl+V; `elevated_window` as above.
 - `frontmost`: the foreground window's process, a Store app unwrapped from ApplicationFrameHost,
-  named by its executable's description ("Google Chrome"); `window_bounds` is that window's frame
+  named by its executable's description ("Google Chrome"); a frame holding no app (a minimized
+  Store app's, which can stay in front) is `no_frontmost_app`; `window_bounds` is that window's frame
   as `capture` crops it, absent while it is minimized or hidden.
 - `clock` and `at_ns`: `QueryPerformanceCounter` in nanoseconds, the clock Node's `performance.now`
   reads; a key's `at_ns` is read in the low-level hook as the key arrives (the hook's own `time` is
@@ -550,12 +559,17 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   every clipboard format back once the clipboard moved, even when reading it failed.
   `screen_recording_denied` never happens there.
 - app-\*, the app and window (`AppWindow.cs`, `Apps.cs`): `EnumWindows` in z-order, a Store app's
-  ApplicationFrameHost frame counted as the app's; the app's windows are those shown, not
+  ApplicationFrameHost frame counted as the app's, and one holding no app's window (a minimized
+  Store app's frame lets go of it, the app's own window then standing for it) left out; the app's windows are those shown, not
   minimized, not cloaked (another virtual desktop) and not tool windows, framed as `capture` is,
   the frontmost first. An app is running while it has a taskbar button (an unowned, non-tool
   window, minimized or not). `app-resolve` with `launch` opens it with `ShellExecuteEx` and
   `SW_SHOWNOACTIVATE`, then waits for its taskbar window, holding `LockSetForegroundWindow`
-  meanwhile. Finding and opening it share 10 s, since a Store app's first launch after Windows
+  meanwhile: the process it started, else once that exits (a launcher such as `calc.exe`, which
+  starts the Store app `CalculatorApp.exe`), an app that started while the launcher ran and that
+  its file description names ("Windows Calculator" names Calculator, which started 44-57 ms into
+  `calc.exe`'s 200-250 ms on Windows 11); any other is not taken, as nothing else ties them, so
+  Settings opened after `powercfg.exe` ("Power Settings Command-Line Tool") is not. Finding and opening it share 10 s, since a Store app's first launch after Windows
   starts took up to 5.6 s on an ARM PC; an app still opening then is `automation_failed`, as it may
   yet open. Windows lets a process the front app started take the
   foreground, and whatever that process starts: Atlas starts the helper, so without the lock an app
@@ -595,7 +609,9 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   back without its page's text for the same reason.
 - `watch-focus`: WinEvent hooks out of context on a thread with its own message loop:
   `EVENT_SYSTEM_FOREGROUND` for `focus.app` and `focus.window` (a Store app unwrapped from
-  ApplicationFrameHost), and `EVENT_OBJECT_NAMECHANGE` on the foreground window itself for
+  ApplicationFrameHost; a frame that comes to the front holding no app yet, as a Store app's does
+  coming back from minimized, is read again every 50 ms while it stays in front, for up to 2 s, and
+  its app announced once the frame holds it), and `EVENT_OBJECT_NAMECHANGE` on the foreground window itself for
   `focus.title`, hooked only in the process that owns that window and moved with it.
 
 ## Error codes (all commands)
@@ -610,10 +626,12 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
 `conformance/run.py <path-to-binary>` runs the same checks against either binary, picking the
 cases for the platform `ping` names. CI runs it on a macOS runner and a Windows runner
 (`.github/workflows/helpers.yml`). A command is **done** only when it is in the conformance
-suite. `insert-text` with real text never runs there and `paste` runs only in CI, because both
-type into whatever is in front; `capture` runs everywhere and checks the reply's shape, and may
-send ⌘C to a browser in front (the pasteboard is put back). Real key presses, clicks, windows and
-highlights need a person. Check those by hand.
+suite. `insert-text` with real text and `paste` run only in CI, because both type into whatever
+is in front: on Windows `insert-text` types a long line of mixed scripts into a Notepad and a
+fixture's slow rich edit and numbers-only box that it brings to the front, and reads each back
+(`conformance/windows_insert.py`), and never runs on a Mac; `capture` runs everywhere and checks
+the reply's shape, and may send ⌘C to a browser in front (the pasteboard is put back). Real key
+presses, clicks, windows and highlights need a person. Check those by hand.
 
 `conformance/press_start.py` (run by `run.py`) asks `clock` twice and checks it moved forward, and
 asks `frontmost` then `capture`: when
@@ -657,9 +675,17 @@ On Windows, `conformance/windows_app_driving.py` (run by `run.py`) does the same
 `windows-app-fixture/`, a WinForms app it builds with `dotnet build`, whose window opens without
 activating at the bottom of the z-order and shows the long text's first visible line in a label, so
 scrolling is read from the app itself. Posted keys and clicks land after the reply, so their effects
-are read back for up to 2 s. It also checks `modifiers_unsupported`, and launches and closes Notepad
-through `app-resolve`, by the name the Start menu shows (checking that `app-resolve` and `app-list`
-name it so) and by its executable. Without the .NET SDK on PATH it skips the fixture, saying so.
+are read back for up to 2 s. It also checks `modifiers_unsupported`, and through
+`conformance/windows_app_launch.py` launches and closes Notepad with `app-resolve`, by the name the Start menu shows (checking that `app-resolve` and `app-list`
+name it so) and by its executable. It launches Calculator by `calc.exe`, brings it to the front,
+minimizes it and checks `app-list` still names it Calculator and never lists Application Frame
+Host, nor does `frontmost` while the empty frame stays in front; then, with Character Map in front,
+restores it and brings it forward, and checks `watch-focus` announces Calculator. It launches `calc.exe` with
+Character Map opened 0.1 s before (its Calculator, the classic one on Windows Server, or a failure, never Character Map),
+`rundll32.exe`, which opens no app, with Character Map opened 1 s after (a failure), and
+`powercfg.exe`, which opens none though its description names Settings, with Settings opened 1 s
+after (never Settings). These skip
+where Calculator isn't installed. Without the .NET SDK on PATH it skips the fixture, saying so.
 `elevated_window` needs an administrator's window, so a person checks it.
 `conformance/windows_window_text.py` checks `window-text` there as on the Mac: the fixture read
 by `pid`, its password never read, refused as a `blocked` app, cut at the cap; registered for
@@ -707,8 +733,8 @@ beside the persistent JSON-lines helper. These modes never accept JSON hotkey re
   keeps cloud speaker labels. It refuses audio whose rate is not 16 kHz.
 - `browser-url` (Windows): HTTPS address of the foreground browser, or empty; read through UI
   Automation without changing focus. Mac detection uses fixed, named-browser AppleScripts.
-- `passkey-create <keyPath>` (Mac): makes this computer's passkey for approving purchases
-  (`.scratch/approvals-auto-review/issues/11-purchases-need-a-passkey.md`), a CryptoKit P-256 key
+- `passkey-create <keyPath>` (Mac): makes this computer's passkey for approving purchases,
+  a CryptoKit P-256 key
   in the Secure Enclave whose every use needs Touch ID or the Mac's password
   (`.privateKeyUsage` + `.userPresence`), and writes the enclave's wrapped blob, useless on any
   other Mac, to `keyPath` (0600; its folder 0700). CryptoKit keeps no keychain item, so the

@@ -1,11 +1,11 @@
 // The user's own figure on a card (approval.value).
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard, Book, Worth } from "../../src/contract/generated";
 import { $heard, $target } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import { FakeKeys } from "./fake-keys";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow, railTo, undoRunsOut } from "./open-main-window";
 
 const NOW = Date.UTC(2026, 9, 9, 15, 0) / 1000;
 
@@ -55,6 +55,8 @@ const EMAIL: ApprovalCard = {
   proposed_at: NOW,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 
 const LUNCH: ApprovalCard = {
@@ -101,9 +103,7 @@ describe("the rep's own figure", () => {
       kind: "acted",
       notice: "Setting it to $30,000.",
     });
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(5_100);
-    });
+    await undoRunsOut();
     await waitFor(() => expect(card).toHaveTextContent("Grow: $30,000 Grow · You said"));
     expect(engine.cardValues.said).toEqual([
       { approval_id: LUNCH.id, amount_cents: 3_000_000, currency: "USD" },
@@ -120,9 +120,7 @@ describe("the rep's own figure", () => {
       kind: "acted",
       notice: "Setting it to 30,000.",
     });
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(5_100);
-    });
+    await undoRunsOut();
 
     await waitFor(() => expect(card).toHaveTextContent("Grow: $30,000 Grow · You said"));
     expect(engine.cardValues.said).toEqual([{ approval_id: EMAIL.id, amount_cents: 3_000_000 }]);
@@ -133,9 +131,7 @@ describe("the rep's own figure", () => {
     const { say } = await approvalsWith([LUNCH]);
 
     await say("it's worth 200 dollars", 200, null);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(5_100);
-    });
+    await undoRunsOut();
 
     expect(
       await within(region(LUNCH.summary)).findByText(
@@ -170,9 +166,7 @@ describe("the rep's own figure", () => {
     const { say } = await approvalsWith([spend]);
 
     await say("it's worth 30k", 30_000, null);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(5_100);
-    });
+    await undoRunsOut();
 
     expect(
       await within(region(spend.summary)).findByText(

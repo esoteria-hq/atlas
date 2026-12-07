@@ -1,16 +1,15 @@
-// verify-atlas's stand-in Mac for one Glance (ESO-240): Glances' own code from
-// desktop/src/main/glances (the watcher, the connected accounts it follows and the outbox) run
-// against a run's real engine over a connection of its own, as Compose's is, with a stand-in
-// helper whose front window is the one named here. Glances need a Mac's native helper and
-// Accessibility, which the Linux container has neither of; what the watcher does with the window
-// it reads is as on a Mac. Prints the accounts it followed, the `[glances]` line and how many
-// Glances wait unsent.
+// verify-atlas's stand-in Mac for one Glance: Glances' own code from desktop/src/main/glances (the
+// watcher, the connected accounts it follows and the outbox) run against a run's real engine over a
+// connection of its own, as Compose's is, with a stand-in helper whose front window is the one
+// named here. Glances need a Mac's native helper and Accessibility, which the Linux container has
+// neither of; what the watcher does with the window it reads is as on a Mac. Prints the accounts it
+// followed, the `[glances]` line and how many Glances wait unsent.
 //
 //   infra/verify-linux/verify exec bun .claude/skills/verify-atlas/glances-front-window.ts \
 //     "Inbox (3) - someone@example.com - Gmail" "https://mail.google.com/mail/u/1/#inbox" "<text>"
 //
 // The window is Google Chrome's unless a bundle id and app name follow the text; a Mac app's
-// window has no address, so its url is "" (ESO-567):
+// window has no address, so its url is "":
 //
 //   … glances-front-window.ts "Inbox – someone@example.com" "" "<text>" com.apple.mail Mail
 //

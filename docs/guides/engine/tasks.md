@@ -2,8 +2,7 @@
 
 Tasks and their runs: the task runtime and action policy, costs without dollar caps, why a task waits, compaction and task continuity, and to-do lists. Moved from `atlas/AGENTS.md`. A code path in it that doesn't start at the repo root (`store/vault.py`, `api/rounds.py`) is under `atlas/`.
 
-Current task/approval/computer behavior is defined by `docs/specs/2026-10-10-atlas-task-runtime.md`
-and `.scratch/cloud-computer-reliability/spec.md`. The controlling action policy is
+Current task/approval/computer behavior is defined by `docs/specs/2026-10-10-atlas-task-runtime.md`. The controlling action policy is
 `docs/specs/2026-10-15-requested-work-autonomy.md`: supported requested reversible edits run
 within checked scope, as do permitted research/navigation and private preparation. Outbound
 communication, sharing and campaign sends require their action-specific card; protected and

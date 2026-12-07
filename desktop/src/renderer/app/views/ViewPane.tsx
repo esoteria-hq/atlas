@@ -8,6 +8,7 @@ import { useViewKeeper, useViewState } from "./view-keeper";
 import { ViewFoot } from "./ViewFoot";
 import { ViewSlot, useServedView } from "./ViewCard";
 import { GO_IN, OUT_OF_DATE, SHOW_NEWEST, viewLabel } from "./view-words";
+import { actsOnReturn } from "../../components/fresh-press-guard";
 
 export function ViewPane({ sessionId, item }: { sessionId: string | null; item: PaneView }) {
   const keeper = useViewKeeper();
@@ -30,7 +31,7 @@ export function ViewPane({ sessionId, item }: { sessionId: string | null; item: 
       <div
         role="group"
         tabIndex={0}
-        data-acts-on-return=""
+        {...actsOnReturn}
         data-view-body={card.id}
         aria-label={viewLabel(card.server)}
         aria-description={GO_IN}

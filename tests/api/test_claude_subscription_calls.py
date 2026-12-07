@@ -1,5 +1,6 @@
 """The calls Atlas makes beside a run (a chat's title, a summary, Auto Review, a side model's
-answer) on the user's Claude subscription."""
+answer) on the user's Claude subscription
+(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md)."""
 
 import asyncio
 import json

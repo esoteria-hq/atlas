@@ -111,13 +111,32 @@ class ConnectionStartParams(Keyed):
     model_config = ConfigDict(extra="forbid")
 
     provider: Provider
-    # Answers to the connector's settings asked before its sign-in (`asked: "before_sign_in"`), by
-    # setting id: n8n's `address`, the user's own n8n. Empty for every other provider.
-    settings: dict[str, str] = Field(default_factory=dict[str, str])
-    # The email to sign in as (the Account's), so Google or Microsoft skips its account chooser
-    # and shows only Allow; ignored by every other provider.
+    settings: dict[str, str] = Field(
+        default_factory=dict[str, str],
+        description=(
+            "Answers to the connector's settings asked before its sign-in (`asked: "
+            "\"before_sign_in\"`), by setting id: n8n's `address`, the user's own n8n. "
+            "Empty for every other provider."
+        ),
+    )
     login_hint: str | None = Field(
-        default=None, max_length=254, pattern=r"^[^@\s&?#=]+@[^@\s&?#=]+$"
+        default=None,
+        max_length=254,
+        pattern=r"^[^@\s&?#=]+@[^@\s&?#=]+$",
+        description=(
+            "The email to sign in as (the Account's), so Google or Microsoft skips its "
+            "account chooser and shows only Allow; ignored by every other provider."
+        ),
+    )
+    relay_port: int | None = Field(
+        default=None,
+        ge=1,
+        le=65535,
+        description=(
+            "Where the app's sign-in relay listens on the user's computer, while Atlas runs on "
+            "another: a sign-in through Esoteria's desktop app comes back to this port there in "
+            "place of the engine's, and the app hands it on. Every other sign-in ignores it."
+        ),
     )
 
 
@@ -129,8 +148,7 @@ class DeviceCodeView(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     user_code: str
-    # When the code runs out, in Unix seconds.
-    expires_at: float
+    expires_at: float = Field(description="When the code runs out, in Unix seconds.")
 
 
 class ConnectionStartResult(BaseModel):
@@ -141,11 +159,16 @@ class ConnectionStartResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     url: str
-    # The host that page is on, for an app at the user's own address (n8n), which the desktop opens
-    # for this one sign-in; null for every other provider, whose sign-in hosts it knows.
-    sign_in_host: str | None
-    # The code to type at `url`; null for every sign-in that comes back to Atlas.
-    device: DeviceCodeView | None
+    sign_in_host: str | None = Field(
+        description=(
+            "The host that page is on, for an app at the user's own address (n8n), which "
+            "the desktop opens for this one sign-in; null for every other provider, whose "
+            "sign-in hosts it knows."
+        )
+    )
+    device: DeviceCodeView | None = Field(
+        description="The code to type at `url`; null for every sign-in that comes back to Atlas."
+    )
 
 
 class ConnectionInviteParams(Keyed):
@@ -155,13 +178,14 @@ class ConnectionInviteParams(Keyed):
 
 
 class ConnectionInviteResult(BaseModel):
-    """An admin link: the rep sends it to their finance admin, who opens it to sign in."""
+    """An admin link: the user sends it to their finance admin, who opens it to sign in."""
 
     model_config = ConfigDict(extra="forbid")
 
     url: str
-    # When it stops working (Unix seconds): seven days after it was made.
-    expires_at: float
+    expires_at: float = Field(
+        description="When it stops working (Unix seconds): seven days after it was made."
+    )
 
 
 class Workspace(BaseModel):
@@ -172,12 +196,15 @@ class Workspace(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # The provider's own id for it: Slack's team id (T0ACME), Notion's workspace id. The Mac's
-    # Glances match it with a page's address (desktop/src/main/glances/app-accounts.ts).
-    id: str
+    id: str = Field(
+        description=(
+            "The provider's own id for it: Slack's team id (T0ACME), Notion's workspace "
+            "id. The Mac's Glances match it with a page's address "
+            "(desktop/src/main/glances/app-accounts.ts)."
+        )
+    )
     name: str
-    # Its address, such as acme.slack.com; empty for Notion.
-    address: str
+    address: str = Field(description="Its address, such as acme.slack.com; empty for Notion.")
 
 
 class CrmAccount(BaseModel):
@@ -187,46 +214,74 @@ class CrmAccount(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # The provider's own id for it: HubSpot's portal id (12345678), a Salesforce org's id. The
-    # Mac's Glances match it with a page's address (desktop/src/main/glances/app-accounts.ts).
-    id: str
-    # As the user knows it: HubSpot's account domain, such as northwind.io; a Salesforce org's or
-    # Pipedrive company's name, such as Northwind.
-    name: str
+    id: str = Field(
+        description=(
+            "The provider's own id for it: HubSpot's portal id (12345678), a Salesforce "
+            "org's id. The Mac's Glances match it with a page's address "
+            "(desktop/src/main/glances/app-accounts.ts)."
+        )
+    )
+    name: str = Field(
+        description=(
+            "As the user knows it: HubSpot's account domain, such as northwind.io; a "
+            "Salesforce org's or Pipedrive company's name, such as Northwind."
+        )
+    )
 
 
 class ConnectionView(BaseModel):
-    """One of the rep's accounts Atlas is linked to, as Settings shows it. No token, ever."""
+    """One of the user's accounts Atlas is linked to, as Settings shows it. No token, ever."""
 
     model_config = ConfigDict(extra="forbid")
 
     id: str
     provider: Provider | KeyProvider
-    # In Slack or Notion, the user’s workspace email; in a CRM, the user’s email there; for an app
-    # at the user's own address that gives none (n8n), the host it is at; empty where the provider
-    # gives none (Instantly).
-    address: str
-    # The name the account goes by (an Instantly workspace's); empty when the provider gave none.
-    name: str
+    address: str = Field(
+        description=(
+            "In Slack or Notion, the user’s workspace email; in a CRM, the user’s email "
+            "there; for an app at the user's own address that gives none (n8n), the host "
+            "it is at; empty where the provider gives none (Instantly)."
+        )
+    )
+    name: str = Field(
+        description=(
+            "The name the account goes by (an Instantly workspace's); empty when the "
+            "provider gave none."
+        )
+    )
     state: ConnectionState
-    # The products the account let Atlas use, such as "Gmail" and "Calendar".
-    products: list[str]
-    # Why it needs reconnecting, in the user's words; null while connected.
-    problem: str | None
-    # The Slack or Notion workspace; null for any other provider.
-    workspace: Workspace | None
-    # The CRM account it is in; null for any other provider.
-    crm_account: CrmAccount | None
-    # Answers the user gave when connecting it, by setting id (the connector's `settings`), such
-    # as Instantly's `crm_recording` or n8n's `address`; empty when it asks none or none was
-    # answered yet.
-    settings: dict[str, str]
-    # What the user should know of it while it works, in their words, from its last connect: a
-    # Clay research function Clay couldn't find; null when nothing.
-    notice: str | None
-    # Who signed in to make it through an admin link, as the provider reports them
-    # (finance@acme.com); null when the user made it.
-    connected_by: str | None
+    products: list[str] = Field(
+        description='The products the account let Atlas use, such as "Gmail" and "Calendar".'
+    )
+    problem: str | None = Field(
+        description="Why it needs reconnecting, in the user's words; null while connected."
+    )
+    workspace: Workspace | None = Field(
+        description="The Slack or Notion workspace; null for any other provider."
+    )
+    crm_account: CrmAccount | None = Field(
+        description="The CRM account it is in; null for any other provider."
+    )
+    settings: dict[str, str] = Field(
+        description=(
+            "Answers the user gave when connecting it, by setting id (the connector's "
+            "`settings`), such as Instantly's `crm_recording` or n8n's `address`; empty "
+            "when it asks none or none was answered yet."
+        )
+    )
+    notice: str | None = Field(
+        description=(
+            "What the user should know of it while it works, in their words, from its "
+            "last connect: a Clay research function Clay couldn't find; null when "
+            "nothing."
+        )
+    )
+    connected_by: str | None = Field(
+        description=(
+            "Who signed in to make it through an admin link, as the provider reports them "
+            "(finance@acme.com); null when the user made it."
+        )
+    )
 
 
 class ConnectionListParams(BaseModel):
@@ -234,25 +289,36 @@ class ConnectionListParams(BaseModel):
 
 
 class SignInProblem(BaseModel):
-    """Why the rep's last sign-in didn't connect, in their words."""
+    """Why the user's last sign-in didn't connect, in their words."""
 
     model_config = ConfigDict(extra="forbid")
 
     provider: Provider
     text: str
-    # Where their company's IT admin approves Atlas, when that is what it needs; else null.
-    admin_link: str | None
+    admin_link: str | None = Field(
+        description=(
+            "Where their company's IT admin approves Atlas, when that is what it needs; else null."
+        )
+    )
 
 
 class ConnectionListResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # In the order the user first made them; the first with email is their default for new emails.
-    connections: list[ConnectionView]
-    # The providers this server can connect, in the Connectors page's order.
-    providers: list[Provider]
-    # The last sign-in that didn't connect, until the next one starts; null otherwise.
-    sign_in_problem: SignInProblem | None
+    connections: list[ConnectionView] = Field(
+        description=(
+            "In the order the user first made them; the first with email is their default "
+            "for new emails."
+        )
+    )
+    providers: list[Provider] = Field(
+        description="The providers this server can connect, in the Connectors page's order."
+    )
+    sign_in_problem: SignInProblem | None = Field(
+        description=(
+            "The last sign-in that didn't connect, until the next one starts; null otherwise."
+        )
+    )
 
 
 class ConnectionRemoveParams(Keyed):
@@ -270,11 +336,13 @@ class ConnectionAddKeyParams(Keyed):
 
     connector: KeyProvider
     secrets: dict[str, str] = Field(default_factory=dict, repr=False)
-    # The key as the user pasted it.
-    key: str
-    # Answers to the connector's settings asked beside the key (`asked: "with_key"`), by setting
-    # id; a setting left out takes its default.
-    settings: dict[str, str]
+    key: str = Field(description="The key as the user pasted it.")
+    settings: dict[str, str] = Field(
+        description=(
+            "Answers to the connector's settings asked beside the key (`asked: "
+            '"with_key"`), by setting id; a setting left out takes its default.'
+        )
+    )
 
 
 class SettingGuess(BaseModel):
@@ -305,13 +373,17 @@ class ConnectionAddKeyResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # Null when refused.
-    connection: ConnectionView | None
-    # Why the key wasn't taken, in the user's words; null once connected.
-    refused: str | None
-    # Atlas's guesses at the settings asked once the key is good (`asked: "after_key"`), by
-    # setting id: Instantly's `crm_recording` is "yes" when its webhooks point at a CRM recorder.
-    guesses: dict[str, SettingGuess]
+    connection: ConnectionView | None = Field(description="Null when refused.")
+    refused: str | None = Field(
+        description="Why the key wasn't taken, in the user's words; null once connected."
+    )
+    guesses: dict[str, SettingGuess] = Field(
+        description=(
+            "Atlas's guesses at the settings asked once the key is good (`asked: "
+            '"after_key"`), by setting id: Instantly\'s `crm_recording` is "yes" when its '
+            "webhooks point at a CRM recorder."
+        )
+    )
     setup: MessagingSetupView | None = None
 
 
@@ -319,8 +391,12 @@ class ConnectionUpdateParams(Keyed):
     model_config = ConfigDict(extra="forbid")
 
     connection_id: str
-    # Answers to the connector's settings, by setting id; settings left out keep their answers.
-    settings: dict[str, str]
+    settings: dict[str, str] = Field(
+        description=(
+            "Answers to the connector's settings, by setting id; settings left out keep "
+            "their answers."
+        )
+    )
 
 
 class ConnectionUpdateResult(BaseModel):

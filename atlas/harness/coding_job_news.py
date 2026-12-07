@@ -4,6 +4,7 @@ screenshots and recordings its summary names and its coding agent's summary."""
 
 import sqlite3
 
+from atlas import files_computer
 from atlas.coding_agent_kinds import AGENT_NAMES, MAC
 from atlas.coding_job_results import Result
 from atlas.store import coding_jobs, tasks
@@ -43,6 +44,12 @@ _USERS_COMMITS = (
     " Work branch started on top of them."
 )
 
+# A job on the user's computer has no sign-in: a push it tried itself, as a prompt may have told
+# it to, fails whatever the remote is.
+_ATLAS_PUSHES = (
+    "\nSay how the push went from Atlas's words here, never the job's summary: the job has no"
+    " sign-in, so a push it tried itself fails, which says nothing of the remote."
+)
 
 _LIST_IT = (
     "\nIf you tell the user about it, list its job_id in SendToUser coding_jobs, so its card shows"
@@ -118,10 +125,12 @@ def _ended(job: Job, result: Result, *, watched: bool = False) -> str:
         said += f"\n{result.not_pushed}"
     if result.pushed_users_commits:
         said += _USERS_COMMITS.format(count=result.pushed_users_commits)
+    if job.place == MAC and (result.pr_url or result.not_pushed):
+        said += _ATLAS_PUSHES
     if result.transcript and job.place == MAC:
-        said += (
-            f"\nTranscript: {result.transcript} on the user's Mac (JSONL, the coding agent's own"
-            " events, one a line; its final report is near the end)."
+        said += f"\nTranscript: {result.transcript}" + files_computer.coding_said(
+            " on the user's Mac (JSONL, the coding agent's own events, one a line; its final"
+            " report is near the end)."
         )
     elif result.transcript:
         said += (
@@ -132,7 +141,11 @@ def _ended(job: Job, result: Result, *, watched: bool = False) -> str:
         counted = result.changes
         said += f"\nChanges: +{counted.added} −{counted.removed}, {counted.files} files."
     if result.artifacts:
-        where = "the user's Mac" if job.place == MAC else "the cloud computer"
+        where = (
+            files_computer.coding_said("the user's Mac")
+            if job.place == MAC
+            else "the cloud computer"
+        )
         said += (
             f"\nScreenshots and recordings it saved, on {where} (attach the ones that show the"
             " user its work by their paths exactly as written here; its card shows them too): "

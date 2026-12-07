@@ -242,7 +242,7 @@ it("keeps an older sending action visible even with fifty newer receipts", async
   expect(updates.getByText("Sending…")).toBeInTheDocument();
 });
 
-it("R95: 200 decided cards draw as three rows and one fold, a sending one above them", async () => {
+it("200 decided cards draw as three rows and one fold, a sending one above them", async () => {
   const engine = new FakeEngine();
   engine.cards.set("moving", {
     ...structuredClone(PRICING_DRAFT),

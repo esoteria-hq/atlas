@@ -36,10 +36,11 @@ def quoted(text: object) -> str:
     return "'" + str(text).replace("\\", "").replace("'", "\\'") + "'"
 
 
-def _select(entity: str, *where: str, order: str = "") -> str:
+def _select(entity: str, *where: str, order: str = "", start: int = 1) -> str:
     condition = f" WHERE {' AND '.join(where)}" if where else ""
     ordered = f" ORDERBY {order}" if order else ""
-    return f"SELECT * FROM {entity}{condition}{ordered} MAXRESULTS {_MOST}"
+    from_row = f" STARTPOSITION {start}" if start > 1 else ""
+    return f"SELECT * FROM {entity}{condition}{ordered}{from_row} MAXRESULTS {_MOST}"
 
 
 def _rows(entity: str) -> Callable[[Json, Json], Json]:
@@ -78,7 +79,8 @@ def _invoices_query(arguments: Json) -> Json:
         where.append(f"CustomerRef = {quoted(arguments['customer_id'])}")
     if arguments.get("unpaid_only"):
         where.append("Balance > '0'")
-    return {"query": _select("Invoice", *where, order="TxnDate DESC")}
+    start = int(arguments.get("start_position") or 1)
+    return {"query": _select("Invoice", *where, order="TxnDate DESC", start=start)}
 
 
 async def _items_search(send: Send, arguments: Json) -> Json:
@@ -195,7 +197,9 @@ _READS = (
     _read("invoices_list", QUERY,
           "Invoices, newest first, of a customer or all, or only those not fully paid: number,"
           " total, balance still owed, due date and whether emailed. \"Has Acme paid?\"",
-          arguments=_object({"customer_id": _ID, "unpaid_only": {"type": "boolean"}}),
+          arguments=_object({"customer_id": _ID, "unpaid_only": {"type": "boolean"},
+                             "start_position": {"type": "integer", "description":
+                                                "The row to start from, 1 first; 100 a page."}}),
           server_arguments=_invoices_query, answer=_rows("Invoice")),
     _read("invoice_get", "GET /invoice/{invoice_id}",
           "One invoice with its lines: total, balance owed, due date, email status, bill email.",

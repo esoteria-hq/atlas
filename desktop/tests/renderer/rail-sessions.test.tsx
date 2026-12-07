@@ -237,7 +237,7 @@ describe("sessions in the rail", () => {
   });
 });
 
-describe("the rail's foot never moves, and a folded rail reaches the chats (R81)", () => {
+describe("the rail's foot never moves, and a folded rail reaches the chats", () => {
   it("with fifteen chats only the chats scroll: the rail does not, and the foot stays in it", async () => {
     const engine = new FakeEngine();
     for (let i = 1; i <= 15; i++) engine.seed(`s${i}`, [["rep", `Question ${i}`]], `Session ${i}`);

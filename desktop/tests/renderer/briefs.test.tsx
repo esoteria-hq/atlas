@@ -314,6 +314,7 @@ it("a meeting offer's Open brief opens the meeting on its brief", async () => {
       briefs_enabled: true,
       brief_state: "ready",
       brief_id: "pre-doc",
+      write_up_state: "absent",
     },
   ];
   engine.documents.set("pre-doc", {

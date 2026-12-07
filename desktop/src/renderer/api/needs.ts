@@ -282,15 +282,15 @@ function reminderOf(
   return reminder ? { reminder } : {};
 }
 
-/** Everything that needs the user, read live, with whether both reads have arrived (`loaded`) and
- * whether one failed with nothing read before (`failed`): a failed read is not an empty one. */
+/** Everything that needs the user, read live, whether both its lists have been read, and whether
+ * one failed with nothing read before (`failed`): a failed read is not an empty one. */
 export function useNeeds(): {
   /** What needs the user: what every count, sentence, badge and menu reads. */
   items: Need[];
   /** What a list of cards draws: `items`, with the card the user just dismissed kept in its
    * place while it asks why. Only the lists read it, never a count. */
   shown: Need[];
-  loaded: boolean;
+  bothListsRead: boolean;
   failed: boolean;
   /** Once both reads are in: since when the latest refresh has been failing with no read
    * succeeding; null while both last succeeded. */
@@ -322,7 +322,7 @@ export function useNeeds(): {
     leaving,
   });
   const items = leaving ? shown.filter((need) => !need.leaving) : shown;
-  const loaded = state.loaded && read.data !== undefined;
+  const bothListsRead = state.loaded && read.data !== undefined;
   const reached = useReachNow() === "open";
   const outSince = useOutOfReachSince();
   const since = [
@@ -334,9 +334,9 @@ export function useNeeds(): {
   return {
     items,
     shown,
-    loaded,
-    failed: reached && !loaded && (read.isError || !!state.failed),
-    failingSince: loaded && since.length ? Math.min(...since) : null,
+    bothListsRead,
+    failed: reached && !bothListsRead && (read.isError || !!state.failed),
+    failingSince: bothListsRead && since.length ? Math.min(...since) : null,
     retry: () => {
       approvals.refresh();
       void read.refetch();

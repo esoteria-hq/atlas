@@ -11,7 +11,7 @@ import {
 } from "../../src/main/desktop-state";
 import { DEFAULT_KEYS } from "../../src/shared/keys";
 
-it("keeps a meeting override distinct from inheritance and preserves keyboard preferences", () => {
+it("keeps a meeting override distinct from inheritance and preserves keyboard preferences", async () => {
   const path = join(mkdtempSync(join(tmpdir(), "atlas-audio-prefs-")), "desktop-state.json");
   writeKeyChoices({ ...DEFAULT_KEYS, composeMode: "tap" }, path);
   const prefs = {
@@ -19,8 +19,8 @@ it("keeps a meeting override distinct from inheritance and preserves keyboard pr
     meetings: [],
   } as const;
   writeAudioPreferences({ preferences: prefs, path });
-  expect(readAudioPreferences(path)).toEqual(prefs);
-  expect(readKeyChoices(path).composeMode).toBe("tap");
+  expect(await readAudioPreferences(path)).toEqual(prefs);
+  expect(readKeyChoices(path)?.composeMode).toBe("tap");
   writeAudioPreferences({ preferences: { ...prefs, meetings: null }, path });
-  expect(readAudioPreferences(path).meetings).toBeNull();
+  expect((await readAudioPreferences(path)).meetings).toBeNull();
 });

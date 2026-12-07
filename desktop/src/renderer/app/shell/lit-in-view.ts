@@ -8,6 +8,7 @@ import {
   cardFoot,
   wholeInView,
 } from "../../lib/scroll-into-view";
+import { LIT_CARD } from "../../components/lit-card";
 import { type Cancel, nextFrame } from "../../lib/timers";
 import { useLitCard } from "../../store/lit-card";
 import { useNavigator } from "../../store/nav";
@@ -70,7 +71,7 @@ export function useChatArrivesLit(
     let second: Cancel = () => undefined;
     const first = nextFrame(() => {
       second = nextFrame(() => {
-        const frame = log.current?.querySelector<HTMLElement>(".dotlight");
+        const frame = log.current?.querySelector<HTMLElement>(LIT_CARD);
         if (!frame || done.current === arrival) return;
         done.current = arrival;
         bringLitOnArrival(frame);

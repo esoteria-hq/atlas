@@ -2,8 +2,10 @@
 found, through an allow-list; a press that would send is refused for its card, and sign-in fields
 stay out of reach."""
 
+import json
 import re
 import shutil
+import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -12,7 +14,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from cloud_computer.browser_run_code import WORKER
+from cloud_computer.browser_run_code import STDIO_BYTES, WORKER
 from tests.conftest import ASKER, service_on
 from tests.test_working_a_page import open_page, ref_of
 
@@ -20,6 +22,10 @@ pytestmark = pytest.mark.skipif(
     shutil.which("node") is None or not (WORKER / "node_modules" / "playwright-core").is_dir(),
     reason="browser_run_code's worker isn't installed (npm ci in cloud_computer/run_code)",
 )
+
+
+# How much of each line a script logs the worker keeps.
+LOGGED_LINE_CHARS = 4000
 
 
 def run(service: TestClient, code: str) -> dict[str, Any]:
@@ -343,16 +349,67 @@ def test_a_script_that_says_or_returns_too_much_gets_a_clean_answer(
     )
     long_lines = run(
         service,
-        "async (page) => { for (let i = 0; i < 200; i++) console.log('x'.repeat(4000)); "
-        "return 1; }",
+        "async (page) => { for (let i = 0; i < 200; i++) "
+        f"console.log('x'.repeat({LOGGED_LINE_CHARS})); return 1; }}",
     )
     wide_result = run(service, "async (page) => '漢'.repeat(200000)")
 
     assert many_lines["result"] == 1 and len(many_lines["stdio"]) == 200
     assert many_lines["stdio"][0]["text"] == "row 0"
     assert long_lines["result"] == 1
-    assert sum(len(each["text"].encode()) for each in long_lines["stdio"]) <= 64 * 1024
+    assert len(long_lines["stdio"]) == STDIO_BYTES // LOGGED_LINE_CHARS
     assert wide_result["error"]["code"] == "limit_exceeded"
+
+
+@pytest.mark.parametrize("left_out", ["pace", "stdio_bytes"])
+def test_a_call_without_its_pace_or_output_cap_stops_the_worker_before_it_connects(
+    left_out: str,
+) -> None:
+    call = {
+        "pace": {"hold": [50, 90], "gap": [80, 160], "budget": 2000, "check_every": 5},
+        "stdio_bytes": STDIO_BYTES,
+    }
+    del call[left_out]
+
+    worker = subprocess.run(
+        ["node", str(WORKER / "worker.mjs")],
+        input=json.dumps(call) + "\n",
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+
+    assert worker.returncode != 0
+    assert worker.stdout == ""
+    assert f"browser_run_code's call has no {left_out}: the service must send it." in worker.stderr
+
+
+def test_a_result_within_the_limit_comes_back_whole(service: TestClient, pages: str) -> None:
+    service.post("/browser/navigate", json={"url": f"{pages}/form.html", **ASKER})
+
+    ran = run(service, "async (page) => 'a'.repeat(250000)")
+
+    assert ran["error"] is None, ran["error"]
+    assert ran["result"] == "a" * 250000
+
+
+def test_a_script_that_logs_control_characters_gets_its_result_back(
+    service: TestClient, pages: str
+) -> None:
+    service.post("/browser/navigate", json={"url": f"{pages}/form.html", **ASKER})
+
+    ran = run(
+        service,
+        "async (page) => { for (let i = 0; i < 20; i++) "
+        f"console.log(String.fromCharCode(1).repeat({LOGGED_LINE_CHARS})); "
+        "return 'a'.repeat(150000); }",
+    )
+
+    assert ran["error"] is None, ran["error"]
+    assert ran["result"] == "a" * 150000
+    assert ran["stdio"][0] == {"stream": "stdout", "text": "\x01" * LOGGED_LINE_CHARS}
+    assert sum(len(json.dumps(each["text"])) for each in ran["stdio"]) <= 64 * 1024
 
 
 def test_a_script_that_throws_or_returns_no_function_says_so(

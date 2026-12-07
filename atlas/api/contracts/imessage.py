@@ -14,15 +14,19 @@ class ImessageSearchParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     query: str | None
-    # A phone number or email as Messages knows them.
-    person: str | None
+    person: str | None = Field(description="A phone number or email as Messages knows them.")
     after: str | None
     before: str | None
     limit: int
-    # Each text whole (`TextMessage`'s guid, mentions, edits, unsends; reactions, replies and
-    # group events where a conversation is read). An engine that leaves it out gets the shape
-    # it knows.
-    full: bool = Field(default=False, exclude_if=lambda value: not value)
+    full: bool = Field(
+        default=False,
+        exclude_if=lambda value: not value,
+        description=(
+            "Each text whole (`TextMessage`'s guid, mentions, edits, unsends; reactions, "
+            "replies and group events where a conversation is read). An engine that "
+            "leaves it out gets the shape it knows."
+        ),
+    )
     cursor: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
@@ -45,8 +49,7 @@ class Reaction(BaseModel):
 
     kind: ReactionKind
     emoji: str | None = Field(default=None, exclude_if=_unset)
-    # Who reacted: a phone number or email, or "me".
-    sender: str
+    sender: str = Field(description='Who reacted: a phone number or email, or "me".')
 
 
 class ImessageAttachment(BaseModel):
@@ -54,13 +57,20 @@ class ImessageAttachment(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # Messages' own id for the file, which imessage.attachment takes with the text's guid.
-    id: str
+    id: str = Field(
+        description=(
+            "Messages' own id for the file, which imessage.attachment takes with the text's guid."
+        )
+    )
     name: str
     mime: str | None = Field(default=None, exclude_if=_unset)
     bytes: int | None = Field(default=None, exclude_if=_unset)
-    # Messages has the file on this Mac; one still in iCloud or never downloaded can't be read.
-    downloaded: bool
+    downloaded: bool = Field(
+        description=(
+            "Messages has the file on this Mac; one still in iCloud or never downloaded "
+            "can't be read."
+        )
+    )
 
 
 class TextMessage(BaseModel):
@@ -69,36 +79,56 @@ class TextMessage(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     message_id: str | None = Field(default=None, exclude_if=_missing_id)
-    # The conversation it is in, for imessage_read.
-    chat_id: str
-    # The conversation as it reads: a group's name or people, else the other person's handle.
-    chat: str
+    chat_id: str = Field(description="The conversation it is in, for imessage_read.")
+    chat: str = Field(
+        description=(
+            "The conversation as it reads: a group's name or people, else the other "
+            "person's handle."
+        )
+    )
     group: bool
-    # Who sent it: a phone number or email, or "me".
-    sender: str
+    sender: str = Field(description='Who sent it: a phone number or email, or "me".')
     from_me: bool
-    # When it was sent, ISO 8601 in UTC.
-    sent: str
-    # iMessage, SMS or RCS.
-    service: str
-    # The words; for an event, what happened ("renamed the conversation “Acme deal”"); "[unsent]"
-    # for a text its sender took back.
-    text: str
-    # The rest only when asked `full`. Messages' own id for it, which replies and files name.
-    guid: str | None = Field(default=None, exclude_if=_unset)
-    # Not a text: someone joined, left or renamed a group, which `text` says.
-    event: bool = Field(default=False, exclude_if=lambda value: not value)
+    sent: str = Field(description="When it was sent, ISO 8601 in UTC.")
+    service: str = Field(description="iMessage, SMS or RCS.")
+    text: str = Field(
+        description=(
+            'The words; for an event, what happened ("renamed the conversation “Acme '
+            'deal”"); "[unsent]" for a text its sender took back.'
+        )
+    )
+    guid: str | None = Field(
+        default=None,
+        exclude_if=_unset,
+        description=(
+            "The rest only when asked `full`. Messages' own id for it, which replies and "
+            "files name."
+        ),
+    )
+    event: bool = Field(
+        default=False,
+        exclude_if=lambda value: not value,
+        description="Not a text: someone joined, left or renamed a group, which `text` says.",
+    )
     reactions: list[Reaction] = Field(default_factory=list[Reaction], exclude_if=_unset)
-    # The guid of the text it replies to, in a thread.
-    reply_to: str | None = Field(default=None, exclude_if=_unset)
-    # Handles it @-mentions.
-    mentions: list[str] = Field(default_factory=list[str], exclude_if=_unset)
-    # When it was last edited, or taken back, ISO 8601 in UTC.
-    edited_at: str | None = Field(default=None, exclude_if=_unset)
+    reply_to: str | None = Field(
+        default=None,
+        exclude_if=_unset,
+        description="The guid of the text it replies to, in a thread.",
+    )
+    mentions: list[str] = Field(
+        default_factory=list[str], exclude_if=_unset, description="Handles it @-mentions."
+    )
+    edited_at: str | None = Field(
+        default=None,
+        exclude_if=_unset,
+        description="When it was last edited, or taken back, ISO 8601 in UTC.",
+    )
     unsent_at: str | None = Field(default=None, exclude_if=_unset)
-    # The files it carries.
     attachments: list[ImessageAttachment] = Field(
-        default_factory=list[ImessageAttachment], exclude_if=_unset
+        default_factory=list[ImessageAttachment],
+        exclude_if=_unset,
+        description="The files it carries.",
     )
 
 
@@ -106,17 +136,29 @@ class ImessageSearchResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     messages: list[TextMessage]
-    # More texts matched than the limit.
-    more: bool
-    # The name in the Mac's Contacts of each handle shown, when Contacts is on there and the
-    # engine asked `full`.
-    names: dict[str, str] = Field(default_factory=dict[str, str], exclude_if=_unset)
-    # The earliest time searched, ISO 8601 in UTC: `after`, the first text there is, or how far
-    # back a search that stopped early reached.
-    searched_from: str
-    # Where to go on from, given back as `cursor`; null when nothing older is left. Only to an
-    # engine that asks `full`.
-    next_cursor: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    more: bool = Field(description="More texts matched than the limit.")
+    names: dict[str, str] = Field(
+        default_factory=dict[str, str],
+        exclude_if=_unset,
+        description=(
+            "The name in the Mac's Contacts of each handle shown, when Contacts is on "
+            "there and the engine asked `full`."
+        ),
+    )
+    searched_from: str = Field(
+        description=(
+            "The earliest time searched, ISO 8601 in UTC: `after`, the first text there "
+            "is, or how far back a search that stopped early reached."
+        )
+    )
+    next_cursor: str | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description=(
+            "Where to go on from, given back as `cursor`; null when nothing older is "
+            "left. Only to an engine that asks `full`."
+        ),
+    )
 
 
 def _no_ids(value: bool) -> bool:
@@ -124,7 +166,7 @@ def _no_ids(value: bool) -> bool:
 
 
 class ImessageReadParams(BaseModel):
-    """One conversation, by its id from a search, or the rep's one-to-one with `person`: its
+    """One conversation, by its id from a search, or the user's one-to-one with `person`: its
     newest texts before `before` (ISO 8601; null: now), newest first; with `cursor` (a page's
     `next_cursor`), those older than the oldest text that page showed, to the nanosecond and then
     in Messages' own order, so none sent the same second is skipped."""
@@ -137,8 +179,9 @@ class ImessageReadParams(BaseModel):
     limit: int
     cursor: str | None = None
     include_ids: bool = Field(default=False, exclude_if=_no_ids)
-    # As ImessageSearchParams' `full`.
-    full: bool = Field(default=False, exclude_if=_no_ids)
+    full: bool = Field(
+        default=False, exclude_if=_no_ids, description="As ImessageSearchParams' `full`."
+    )
 
 
 # The service a conversation goes over, as Messages names it; the Mac says iMessage for any other.
@@ -155,10 +198,14 @@ class Conversation(BaseModel):
     chat_id: str
     name: str
     group: bool
-    # Everyone in it besides the user, by phone number or email.
-    people: list[str]
-    # The service it goes over. A Mac running an older Atlas leaves it out.
-    service: ImessageService | None = Field(default=None, exclude_if=_unsaid)
+    people: list[str] = Field(
+        description="Everyone in it besides the user, by phone number or email."
+    )
+    service: ImessageService | None = Field(
+        default=None,
+        exclude_if=_unsaid,
+        description="The service it goes over. A Mac running an older Atlas leaves it out.",
+    )
 
 
 class ImessageReadResult(BaseModel):
@@ -166,13 +213,20 @@ class ImessageReadResult(BaseModel):
 
     conversation: Conversation
     messages: list[TextMessage]
-    # Older texts are there.
-    more: bool
-    # As ImessageSearchResult's `names`.
-    names: dict[str, str] = Field(default_factory=dict[str, str], exclude_if=_unset)
-    # Reads on from the oldest text shown, given back as `cursor`; null when there are no older.
-    # A Mac running an older Atlas leaves it out (its desktop updates on its own).
-    next_cursor: str | None = None
+    more: bool = Field(description="Older texts are there.")
+    names: dict[str, str] = Field(
+        default_factory=dict[str, str],
+        exclude_if=_unset,
+        description="As ImessageSearchResult's `names`.",
+    )
+    next_cursor: str | None = Field(
+        default=None,
+        description=(
+            "Reads on from the oldest text shown, given back as `cursor`; null when there "
+            "are no older. A Mac running an older Atlas leaves it out (its desktop "
+            "updates on its own)."
+        ),
+    )
 
 
 def _no_files(files: list[str]) -> bool:
@@ -180,7 +234,7 @@ def _no_files(files: list[str]) -> bool:
 
 
 class ImessageSendParams(BaseModel):
-    """A text sent from Messages as the rep: into the conversation `chat_id` (a group, or a
+    """A text sent from Messages as the user: into the conversation `chat_id` (a group, or a
     one-to-one over the service it uses: iMessage, SMS or RCS), else to `to`'s handle over
     iMessage. The words go first (none when `text` is empty), then each of `files` as its own
     bubble, each a path `imessage.stage` gave; a path anywhere else is refused before anything
@@ -197,11 +251,20 @@ class ImessageSendParams(BaseModel):
 class ImessageSendResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # The conversation or handle Messages was given it for; Messages may still fail to deliver.
-    sent_to: str
-    # Messages wrote each file's outgoing row within about 10 seconds; false when one didn't
-    # show (or one failed after the words went), so it may not have gone. True with no files.
-    confirmed: bool = True
+    sent_to: str = Field(
+        description=(
+            "The conversation or handle Messages was given it for; Messages may still "
+            "fail to deliver."
+        )
+    )
+    confirmed: bool = Field(
+        default=True,
+        description=(
+            "Messages wrote each file's outgoing row within about 10 seconds; false when "
+            "one didn't show (or one failed after the words went), so it may not have "
+            "gone. True with no files."
+        ),
+    )
 
 
 class ImessageStageParams(BaseModel):
@@ -215,20 +278,25 @@ class ImessageStageParams(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # The card the text is: hex, never a path.
-    card: Annotated[str, Field(pattern=r"^[0-9a-f]{8,64}$")]
+    card: Annotated[
+        str,
+        Field(pattern=r"^[0-9a-f]{8,64}$", description="The card the text is: hex, never a path."),
+    ]
     name: Annotated[str, Field(min_length=1)]
     offset: Annotated[int, Field(ge=0)]
-    # The bytes, base64.
-    data: str
+    data: str = Field(description="The bytes, base64.")
     end: bool
 
 
 class ImessageStageResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Where the file is staged (or, before its last chunk, will be): the path imessage.send takes.
-    path: str
+    path: str = Field(
+        description=(
+            "Where the file is staged (or, before its last chunk, will be): the path "
+            "imessage.send takes."
+        )
+    )
 
 
 class ImessageAttachmentParams(BaseModel):
@@ -250,12 +318,9 @@ class ImessageAttachmentResult(BaseModel):
 
     name: str
     mime: str | None
-    # The bytes, base64.
-    data: str
-    # The whole file's size in bytes.
-    size: int
-    # These bytes reach the end of the file.
-    end: bool
+    data: str = Field(description="The bytes, base64.")
+    size: int = Field(description="The whole file's size in bytes.")
+    end: bool = Field(description="These bytes reach the end of the file.")
 
 
 class ImessageChatsParams(BaseModel):
@@ -265,8 +330,7 @@ class ImessageChatsParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str | None
-    # A phone number or email as Messages knows them.
-    person: str | None
+    person: str | None = Field(description="A phone number or email as Messages knows them.")
     limit: Annotated[int, Field(ge=1, le=500)]
 
 
@@ -278,8 +342,9 @@ class ImessageChat(BaseModel):
     group: bool
     people: list[str]
     service: ImessageService
-    # When its newest text came, ISO 8601 in UTC; null for one with none.
-    last: str | None
+    last: str | None = Field(
+        description="When its newest text came, ISO 8601 in UTC; null for one with none."
+    )
 
 
 class ImessageChatsResult(BaseModel):
@@ -287,8 +352,11 @@ class ImessageChatsResult(BaseModel):
 
     chats: list[ImessageChat]
     more: bool
-    # As ImessageSearchResult's `names`.
-    names: dict[str, str] = Field(default_factory=dict[str, str], exclude_if=_unset)
+    names: dict[str, str] = Field(
+        default_factory=dict[str, str],
+        exclude_if=_unset,
+        description="As ImessageSearchResult's `names`.",
+    )
 
 
 class ImessageActivityParams(BaseModel):
@@ -309,11 +377,9 @@ class ImessageActivityChat(BaseModel):
     name: str
     group: bool
     people: list[str]
-    # Texts in the window, and how many of them the user sent.
-    count: int
+    count: int = Field(description="Texts in the window, and how many of them the user sent.")
     sent_by_me: int
-    # The newest text in the window, ISO 8601 in UTC.
-    last: str
+    last: str = Field(description="The newest text in the window, ISO 8601 in UTC.")
 
 
 class ImessageActivityResult(BaseModel):

@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+import httpx
 import pytest
 
 from atlas import paths
@@ -10,6 +11,8 @@ from atlas.integrations.cloud_computer_answers import (
     ACTS_ON_PAGE,
     MAY_HAVE_ACTED,
     SCREEN_ON_REFUSAL,
+    NameTaken,
+    answered,
 )
 from atlas.integrations.cloud_computer_checkout import CheckoutResult, checkout_result
 from atlas.integrations.cloud_computer_parked import parked_from, send_result
@@ -141,3 +144,11 @@ def test_the_route_sets_are_the_services_declarations() -> None:
     assert {"/browser/navigate", "/browser/back"} <= ACTS_ON_PAGE - MAY_HAVE_ACTED
     assert {"/browser/click", "/terminal/run", "/computer/action"} <= MAY_HAVE_ACTED
     assert {"/browser/navigate", "/computer/open"} == SCREEN_ON_REFUSAL
+
+
+def test_a_refusal_the_service_marks_taken_is_a_taken_name_whatever_its_words() -> None:
+    taken = wire()["$defs"]["NameTakenRefusal"]["properties"]["name"]["const"]
+    refused = httpx.Response(409, json={"error": "Pick another name.", "name": taken})
+
+    with pytest.raises(NameTaken):
+        answered(refused, refused.json())

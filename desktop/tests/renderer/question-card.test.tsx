@@ -2,9 +2,10 @@
 import { act, fireEvent, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { AskedQuestion } from "../../src/contract/generated";
+import { SAY_OUT_OF_REACH_MS } from "../../src/shared/reach";
 import { FakeEngine } from "./fake-engine";
 import { atlasWork } from "./fake-atlas-work";
-import { openMainWindow, railTo, shownCard, signIn } from "./open-main-window";
+import { openMainWindow, railTo, settle, shownCard, signIn, undoRunsOut } from "./open-main-window";
 
 async function asking(question: AskedQuestion) {
   const engine = new FakeEngine();
@@ -44,6 +45,7 @@ const LISTS: AskedQuestion = {
   question: "Which list should I add these 40 leads to?",
   options: ["Q4 Outbound", "Enterprise renewals", "A new list"],
   answer_kind: "choice",
+  presentation: "question",
 };
 
 it("a focused card's letter key answers it with that option, with no Answer key", async () => {
@@ -61,6 +63,26 @@ it("a focused card's letter key answers it with that option, with no Answer key"
     expect(answers).toEqual([
       { task_id: "leads", question_id: "q-1", text: "Enterprise renewals" },
     ]),
+  );
+});
+
+it("one click on an option answers it, with no Answer key", async () => {
+  const { user, card, shown, answers } = await asking(LISTS);
+  await user.click(shown.getByRole("button", { name: "Enterprise renewals" }));
+  await waitFor(() =>
+    expect(answers).toEqual([
+      { task_id: "leads", question_id: "q-1", text: "Enterprise renewals" },
+    ]),
+  );
+  expect(keysOf(card)).not.toContain("Answer");
+});
+
+it("Enter on a focused option answers it", async () => {
+  const { user, shown, answers } = await asking(LISTS);
+  shown.getByRole("button", { name: "A new list" }).focus();
+  await user.keyboard("{Enter}");
+  await waitFor(() =>
+    expect(answers).toEqual([{ task_id: "leads", question_id: "q-1", text: "A new list" }]),
   );
 });
 
@@ -98,7 +120,7 @@ it("off-chat spoken Done keeps its Undo and spoken provenance", async () => {
     await user.click(shown.getByRole("button", { name: "A new list" }));
     await say("Done");
     expect(answers).toEqual([]);
-    await act(() => vi.advanceTimersByTimeAsync(5_100));
+    await undoRunsOut();
     await waitFor(() =>
       expect(answers).toEqual([
         {
@@ -144,10 +166,10 @@ it("out of reach for 2 s, its answers and Skip wait; before that they stay", asy
     signIn.verdict = "unreachable";
     engine.refusing = true;
     await act(async () => engine.drop());
-    await act(() => vi.advanceTimersByTimeAsync(1_900));
+    await act(() => vi.advanceTimersByTimeAsync(SAY_OUT_OF_REACH_MS / 2));
     expect(answers().every((key) => !(key as HTMLButtonElement).disabled)).toBe(true);
     expect(skip()).toBeEnabled();
-    await act(() => vi.advanceTimersByTimeAsync(200));
+    await act(() => vi.advanceTimersByTimeAsync(SAY_OUT_OF_REACH_MS / 2));
     expect(answers().every((key) => (key as HTMLButtonElement).disabled)).toBe(true);
     expect(skip()).toBeDisabled();
     expect(card.queryByText(/could not be read/)).toBeNull();
@@ -162,11 +184,11 @@ it("a held letter's repeats answer nothing; its fresh press answers once", async
   const option = shown.getByRole("button", { name: "Q4 Outbound" });
   option.focus();
   for (let i = 0; i < 5; i++) fireEvent.keyDown(option, { key: "b", repeat: true });
-  await new Promise((done) => setTimeout(done, 100));
+  await settle();
   expect(answers).toEqual([]);
   fireEvent.keyDown(option, { key: "b" });
   for (let i = 0; i < 5; i++) fireEvent.keyDown(option, { key: "b", repeat: true });
   await waitFor(() => expect(answers).toHaveLength(1));
-  await new Promise((done) => setTimeout(done, 100));
+  await settle();
   expect(answers).toHaveLength(1);
 });

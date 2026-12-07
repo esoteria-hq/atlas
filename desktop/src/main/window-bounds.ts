@@ -46,17 +46,25 @@ export function savedPlace(least: {
   return placed && { ...placed, maximized: saved.maximized, fullScreen: saved.fullScreen };
 }
 
-/** Saves the window's place as the user moves and sizes it, and as it closes or Atlas quits. */
-export function keepWindowBounds(win: BrowserWindow, least: { width: number; height: number }) {
+/** Saves the window's place as the rep moves and sizes it, and as it closes or Atlas quits; a
+ * display taken away with the window on it brings the window back onto one still there. */
+export function keepWindowBounds(
+  win: BrowserWindow,
+  least: { width: number; height: number },
+  path?: string,
+) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const save = () => {
     clearTimeout(timer);
     if (win.isDestroyed()) return;
-    writeWindowBounds({
-      ...win.getNormalBounds(),
-      maximized: win.isMaximized(),
-      fullScreen: win.isFullScreen(),
-    });
+    try {
+      writeWindowBounds(
+        { ...win.getNormalBounds(), maximized: win.isMaximized(), fullScreen: win.isFullScreen() },
+        path,
+      );
+    } catch {
+      // Said in the log; the window opens where it was last saved.
+    }
   };
   const later = () => {
     clearTimeout(timer);

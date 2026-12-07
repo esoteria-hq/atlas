@@ -1,4 +1,4 @@
-"""The rep's own RPC descriptors: the rep as Account shows them, their business address, and
+"""The user's own RPC descriptors: the user as Account shows them, their business address, and
 Privacy's export and forget."""
 
 from atlas.api.contracts.registry_types import MethodContract

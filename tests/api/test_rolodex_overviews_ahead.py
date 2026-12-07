@@ -1,4 +1,5 @@
-"""A Rolodex page's overview written ahead of its first open."""
+"""A Rolodex page's overview written ahead of its first open
+(docs/adr/2026-11-17-atlas-writes-a-pages-overview-ahead.md)."""
 
 import json
 from collections.abc import Callable, Generator

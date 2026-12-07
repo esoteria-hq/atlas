@@ -121,7 +121,7 @@ def available() -> bool:
             row = database.execute("SELECT vault_id, key_check FROM vault_key").fetchone()
             if row is None or _opens_check(_derived(server_key, str(row[0])), cast(bytes, row[1])):
                 return True
-            return not _holds_entries(database)
+            return not holds_sealed(database)
     except sqlite3.Error:
         return True
 
@@ -375,7 +375,7 @@ def saved_details(database: sqlite3.Connection) -> list[str] | None:
             )
         ]
     except VaultUnavailable:
-        return None if _holds_entries(database) else []
+        return None if holds_sealed(database) else []
 
 
 def memory_refusal(database: sqlite3.Connection, written: list[str]) -> MemoryRefusal | None:
@@ -423,23 +423,15 @@ def sealing_key(database: sqlite3.Connection) -> bytes:
 
 
 def _vault_key(database: sqlite3.Connection, server_key: bytes) -> bytes:
-    row = database.execute("SELECT vault_id, key_check FROM vault_key").fetchone()
-    if row is not None:
-        key = _derived(server_key, str(row[0]))
-        if _opens_check(key, cast(bytes, row[1])):
-            return key
-        if _holds_entries(database):
-            raise VaultUnavailable(_cant_open(), cause=_NOT_ITS_KEY)
+    if (key := _stored_key(database, server_key)) is not None:
+        return key
     vault_id = secrets.token_hex(16)
     key = _derived(server_key, vault_id)
     nonce = secrets.token_bytes(_NONCE)
     check = nonce + AESGCM(key).encrypt(nonce, _KEY_CHECK, b"vault-key-check")
     with transaction(database):
-        current = database.execute("SELECT vault_id, key_check FROM vault_key").fetchone()
-        if current != row:
-            return _vault_key(database, server_key)
-        if row is not None and _holds_entries(database):
-            raise VaultUnavailable(_cant_open(), cause=_NOT_ITS_KEY)
+        if (made := _stored_key(database, server_key)) is not None:
+            return made
         database.execute(
             "INSERT INTO vault_key (only, vault_id, key_check) VALUES (1, ?, ?) "
             "ON CONFLICT (only) DO UPDATE SET vault_id = excluded.vault_id, "
@@ -447,6 +439,18 @@ def _vault_key(database: sqlite3.Connection, server_key: bytes) -> bytes:
             (vault_id, check),
         )
     return key
+
+
+def _stored_key(database: sqlite3.Connection, server_key: bytes) -> bytes | None:
+    row = database.execute("SELECT vault_id, key_check FROM vault_key").fetchone()
+    if row is None:
+        return None
+    key = _derived(server_key, str(row[0]))
+    if _opens_check(key, cast(bytes, row[1])):
+        return key
+    if holds_sealed(database):
+        raise VaultUnavailable(_cant_open(), cause=_NOT_ITS_KEY)
+    return None
 
 
 def _derived(server_key: bytes, vault_id: str) -> bytes:
@@ -461,27 +465,6 @@ def _opens_check(key: bytes, check: bytes) -> bool:
         return False
 
 
-def opens(key_text: str, database: sqlite3.Connection) -> bool:
-    """Whether `key_text` as ATLAS_VAULT_KEY leaves this profile's Vault readable. Only reads."""
-    tables = {row[0] for row in database.execute("SELECT name FROM sqlite_master")}
-    if not any(
-        database.execute(f"SELECT 1 FROM {table} WHERE {sealed} LIMIT 1").fetchone()
-        for table, sealed in _SEALED_IN
-        if table in tables
-    ):
-        return True
-    row = database.execute("SELECT vault_id, key_check FROM vault_key").fetchone()
-    try:
-        server_key = base64.urlsafe_b64decode(key_text.strip())
-    except (binascii.Error, ValueError):
-        return False
-    return (
-        row is not None
-        and len(server_key) == 32
-        and _opens_check(_derived(server_key, str(row[0])), cast(bytes, row[1]))
-    )
-
-
 _SEALED_IN = (
     ("vault_entries", "1"),
     ("cloud_secrets", "1"),
@@ -490,10 +473,16 @@ _SEALED_IN = (
 )
 
 
-def _holds_entries(database: sqlite3.Connection) -> bool:
+def holds_sealed(database: sqlite3.Connection) -> bool:
+    """Whether anything is sealed with the Vault's key: an entry, a secret for commands, the
+    user's own model key, or the sign-in token for their Claude subscription. Only reads, and
+    reads a database from before any of those tables as holding nothing; the installers ask it
+    before making a new key (scripts/install.sh's VAULT_SEALED_CHECK)."""
+    tables = {row[0] for row in database.execute("SELECT name FROM sqlite_master")}
     return any(
         database.execute(f"SELECT 1 FROM {table} WHERE {sealed} LIMIT 1").fetchone() is not None
         for table, sealed in _SEALED_IN
+        if table in tables
     )
 
 

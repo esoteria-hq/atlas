@@ -34,6 +34,8 @@ logger = logging.getLogger(__name__)
 
 # A provider that took a send as Atlas's 30 s request wait ran out has finished it by then.
 LANDS_WITHIN = timedelta(minutes=2)
+type SendIt = Literal["send it"]
+SEND_IT: SendIt = "send it"
 # The provider's clock and the engine's may differ.
 _CLOCKS_DIFFER_BY = timedelta(minutes=1)
 _GLANCE = 1.0
@@ -95,12 +97,12 @@ def checked(card: Card) -> bool:
             return False
 
 
-async def before_trying(card: Card, using: Using) -> Card | None:
+async def before_trying(card: Card, using: Using) -> Card | SendIt:
     """Record that a try of the card's checked send begins. A card tried before is looked for
     first, once its last try could no longer land: found, it ends sent; unclear, it ends failed.
-    None: send it, then call `after_trying`."""
+    SEND_IT: send it, then call `after_trying`."""
     if not checked(card):
-        return None
+        return SEND_IT
     latest = checked_tries.find(using.database, card.id)
     if latest is not None:
         await _wait_until(using, _landed_by(card, latest, using))
@@ -125,7 +127,7 @@ async def before_trying(card: Card, using: Using) -> Card | None:
             return ended or find_card(using.database, card.id) or card
     before = await _as_it_stands(card, using) if latest is None else None
     checked_tries.tried(using.database, card.id, now=using.clock().timestamp(), before=before)
-    return None
+    return SEND_IT
 
 
 def refused(card: Card, using: Using) -> None:

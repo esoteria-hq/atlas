@@ -14,6 +14,7 @@ from atlas.store import published_files, rolodex_pages, round_wake_ups
 from atlas.store.briefs import plain
 from atlas.store.lifecycles import TASKS
 from atlas.store.worth import Worth
+from atlas.work_areas import WorkArea
 
 type Kind = Literal["made", "did", "learned"]
 type Undo = Literal["offered", "undone"]
@@ -108,6 +109,14 @@ class Entry:
     yes: str | None = None
     covers: int = 1
     task_id: str | None = None
+    # The session it was done or made in, where the store knows it: its work area is that chat's,
+    # unless it has its own (`area`).
+    session_id: str | None = None
+    # Its own work area: a card's, as its rules gave it when it was made; None to read its
+    # session's.
+    area: WorkArea | None = None
+    # The user's Undo of it: offered while it can be pressed, undone once it took; None for
+    # anything with no Undo (a skill the review saved itself has one, `trail_cards`).
     undo: Undo | None = None
 
 
@@ -210,7 +219,7 @@ def routine_runs(database: sqlite3.Connection) -> list[Entry]:
     rows = database.execute(
         "SELECT run.task_id, r.id, r.name, COALESCE(e.title, r.name),"
         " COALESCE(t.status, run.ended), COALESCE(t.updated_at, run.ended_at),"
-        " COALESCE(e.communication, t.result, run.words), e.communication IS NOT NULL"
+        " COALESCE(e.communication, t.result, run.words), e.communication IS NOT NULL, t.session_id"
         " FROM (SELECT task_id, routine_id, NULL AS ended, NULL AS ended_at, NULL AS words"
         "  FROM routine_runs WHERE task_id IS NOT NULL"
         "  UNION SELECT task_id, routine_id, NULL, NULL, NULL FROM execution_cards"
@@ -232,8 +241,9 @@ def routine_runs(database: sqlite3.Connection) -> list[Entry]:
             origin=f"cron:{routine_id}",
             link=Link("card", task_id) if carded else Link("routines"),
             by=By("routine", name),
+            session_id=session_id,
         )
-        for task_id, routine_id, name, title, status, at, result, carded in rows
+        for task_id, routine_id, name, title, status, at, result, carded, session_id in rows
     ]
 
 
@@ -242,7 +252,7 @@ def atlas_results(database: sqlite3.Connection) -> list[Entry]:
     here after it leaves Home."""
     rows = database.execute(
         "SELECT c.task_id, c.title, c.communication, t.updated_at, c.origin_kind, o.origin_kind,"
-        " json_extract(o.context_json, '$.why')"
+        " json_extract(o.context_json, '$.why'), t.session_id"
         " FROM execution_cards c"
         " JOIN tasks t ON t.id = c.task_id"
         " LEFT JOIN proactive_observations o ON o.id = c.origin_id AND o.source = ?"
@@ -251,7 +261,7 @@ def atlas_results(database: sqlite3.Connection) -> list[Entry]:
         (round_wake_ups.SOURCE,),
     ).fetchall()
     entries: list[Entry] = []
-    for task_id, title, communication, at, origin_kind, started_by, why in rows:
+    for task_id, title, communication, at, origin_kind, started_by, why, session_id in rows:
         origin, by = _started_by(origin_kind, why, started_by)
         entries.append(
             Entry(
@@ -263,6 +273,7 @@ def atlas_results(database: sqlite3.Connection) -> list[Entry]:
                 origin=origin,
                 link=Link("card", task_id),
                 by=by,
+                session_id=session_id,
             )
         )
     return entries
@@ -278,11 +289,11 @@ def _started_by(origin_kind: str, why: object, started_by: object) -> tuple[str,
 def briefs(database: sqlite3.Connection) -> list[Entry]:
     """Each brief written, and each one being written now (live) or waiting partway."""
     rows = database.execute(
-        "SELECT b.id, b.kind, b.title, b.created_at, b.body, t.status FROM briefs b"
+        "SELECT b.id, b.kind, b.title, b.created_at, b.body, t.status, t.session_id FROM briefs b"
         " JOIN tasks t ON t.id = b.task_id WHERE b.stale = 0"
     ).fetchall()
     entries: list[Entry] = []
-    for brief_id, kind, title, at, body, status in rows:
+    for brief_id, kind, title, at, body, status, session_id in rows:
         live: Literal["writing", "paused"] | None = None
         if not body:
             if status not in TASKS.group("unfinished"):
@@ -299,6 +310,7 @@ def briefs(database: sqlite3.Connection) -> list[Entry]:
                 origin=f"document:{kind}",
                 live=live,
                 link=Link("document", brief_id),
+                session_id=session_id,
             )
         )
     return entries
@@ -328,6 +340,7 @@ def files(database: sqlite3.Connection) -> list[Entry]:
                 detail=f"{kind} · from “{title}”" if title else kind,
                 origin="file",
                 link=Link("file", file.id),
+                session_id=file.session_id,
             )
         )
     return entries
@@ -379,6 +392,7 @@ def drafts(database: sqlite3.Connection) -> list[Entry]:
             origin="email_draft",
             link=Link("session", draft.session_id),
             by=By("asked"),
+            session_id=draft.session_id,
         )
         for draft in saved_drafts.all_saved(database)
     ]

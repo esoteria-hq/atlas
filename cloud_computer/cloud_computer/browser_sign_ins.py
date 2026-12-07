@@ -87,6 +87,7 @@ class BrowserSignIns:
         self._changed_origins = {}
         self._closing = False
         session.cdp_client.register.Page.frameNavigated(self._navigated)
+        # Chrome's storage events keep what a page changed before leaving its origin (a sign-out).
         for changed in (
             session.cdp_client.register.DOMStorage.domStorageItemAdded,
             session.cdp_client.register.DOMStorage.domStorageItemUpdated,

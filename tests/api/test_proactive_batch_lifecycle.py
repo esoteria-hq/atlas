@@ -18,7 +18,7 @@ from tests.api.test_proactive_card_recovery import waiting_card
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.store.rolodex_page_records import keep, person
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 
 def item_output(fake: FakeOpenAI) -> dict[str, Any]:
@@ -189,24 +189,27 @@ def test_obsolete_promise_question_does_not_cancel_the_advanced_outcome_check(
         )
         fake_openai.reply("The renewed source stage was tracked quietly.")
         keep(person("Priya Shah", "priya@acme.com"))
-        deadline = time.monotonic() + HANG_GUARD
-        while len(fake_openai.requests) < 4 or any(
-            task["status"] in {"ready", "running"} for task in rpc.call("task.list")["tasks"]
-        ):
-            assert time.monotonic() < deadline
-            time.sleep(0.02)
+        until(
+            lambda: (
+                len(fake_openai.requests) >= 4
+                and not any(
+                    task["status"] in {"ready", "running"}
+                    for task in rpc.call("task.list")["tasks"]
+                )
+            )
+        )
         assert item_output(fake_openai)["revision"] == 2
         assert len(item_output(fake_openai)["source_refs"]) == 30
         rpc.call(
             "task.answer",
             {"task_id": card["id"], "question_id": question["question_id"], "text": "One year"},
         )
-        while (
-            rpc.call("execution.get", {"task_id": card["id"]})["card"]["task"]["status"]
-            != "stopped"
-        ):
-            assert time.monotonic() < deadline
-            time.sleep(0.02)
+        until(
+            lambda: (
+                rpc.call("execution.get", {"task_id": card["id"]})["card"]["task"]["status"]
+                == "stopped"
+            )
+        )
         time.sleep(0.7)
         session = rpc.call("session.create")["session_id"]
         current = perform(fake_openai, rpc, session, {"action": "get", "id": item["id"]})["item"]
