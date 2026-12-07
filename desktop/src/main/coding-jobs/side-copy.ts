@@ -2,7 +2,8 @@
 // its Work branch, the user's checkout and git settings left as they were
 // (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { existsSync, lstatSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { lstat, readdir, readFile, realpath, rm } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
 import type { CodingJobOnTheMac, CodingStartParams } from "../../contract/generated";
 import { DeviceRefused } from "../device/asks";
 import { refStorageOf, remoteOf } from "../project-folders/find";
@@ -10,6 +11,7 @@ import type { ProjectGit } from "./box";
 import { realLook } from "./look";
 import { quoted } from "./programs";
 import { pushWorkBranch, type Pushed, type Run, type WorkBranch, withoutSignIns } from "./push";
+import { workingIn } from "./working";
 import { COMPUTER } from "../computer-word";
 
 /** git on the user's project, outside the box: no hook it holds runs, and no file system monitor
@@ -167,36 +169,52 @@ export function clearLinks({ common, admin }: Pick<SideCopy, "common" | "admin">
   }
 }
 
-/** How old a ref lock that appeared during a job's turn is before Atlas takes it for one the job
- * left: git holds one only while it writes a ref, and waits at most a second for another git's
- * (`core.packedRefsTimeout`), so a lock older than this is no git's at work. */
+/** How long a lock that appeared during a job's turn stays before Atlas may take it for one the
+ * job left, and how long it then watches it for a change, however old it is. */
 const LEFT_LOCK_MS = 5_000;
+const WATCH_MS = 1_000;
 
 /** A ref named in capitals at the top of a git folder or a worktree's own (`HEAD`, `ORIG_HEAD`). */
 const TOP_REF_LOCK = /^[A-Z][A-Z_]*\.lock$/;
 
-/** The ref locks in the project's git folder now, each place's `Lock.id`: what a job's record keeps
- * as its turn starts (`TurnLocks`). */
-export function refLocksNow(common: string): TurnLocks {
-  return Object.fromEntries([...refLocks(common)].map(([place, at]) => [place, at.id]));
+/** The locks in the project's git folder now, each place's `Lock.id`: what a job's record keeps as
+ * its turn starts (`TurnLocks`). */
+export async function gitLocksNow(common: string): Promise<TurnLocks> {
+  return Object.fromEntries([...(await gitLocks(common))].map(([place, at]) => [place, at.id]));
 }
 
-/** Removes each ref lock a job's turn left, run once nothing of the job runs: `packed-refs.lock`, a
- * branch's or tag's in `refs`, or a `HEAD.lock` (gc's reflog expiry takes every worktree's), which
- * would keep the user's git from packing refs, deleting a branch or committing. A lock among
- * `before` (`refLocksNow` as the turn started) is the user's git's and stays; one that appeared
- * since is removed once it is `LEFT_LOCK_MS` old and unchanged. Running again ends the same. */
-export async function clearLocksLeft(common: string, before: TurnLocks): Promise<void> {
-  const made = [...refLocks(common)].filter(([place, at]) => before[place] !== at.id);
-  const youngest = Math.max(0, ...made.map(([, at]) => at.mtimeMs));
-  const wait = Math.min(LEFT_LOCK_MS, youngest + LEFT_LOCK_MS - Date.now());
-  if (made.length > 0 && wait > 0) await new Promise((done) => setTimeout(done, wait));
+/** Removes each lock a job's turn left in its project, run once nothing of the job runs:
+ * `packed-refs.lock`, a branch's or tag's in `refs`, or a `HEAD.lock` (gc's reflog expiry takes
+ * every worktree's), which would keep the user's git from packing refs, deleting a branch or
+ * committing. A lock
+ * among `before` (`gitLocksNow` as the turn started) is the user's git's and stays. One that
+ * appeared since is removed once it is `LEFT_LOCK_MS` old and stayed unchanged for `WATCH_MS`,
+ * and only while no process works in the project (`workingIn`): git holds a ref lock as long as a
+ * hook of the user's runs, so neither age nor an open file tells the user's git at work apart.
+ * Whether none the turn left remains, so the caller tries again later when one does. Running again
+ * ends the same. */
+export async function clearLocksLeft(
+  project: Pick<SideCopy, "folder" | "common">,
+  before: TurnLocks,
+): Promise<boolean> {
+  const made = [...(await gitLocks(project.common))].filter(
+    ([place, at]) => before[place] !== at.id,
+  );
+  if (made.length === 0) return true;
+  const youngest = Math.max(...made.map(([, at]) => at.mtimeMs));
+  const wait = Math.min(LEFT_LOCK_MS, Math.max(WATCH_MS, youngest + LEFT_LOCK_MS - Date.now()));
+  await new Promise((done) => setTimeout(done, wait));
+  if (await workingIn(await projectPlaces(project))) return false;
+  let cleared = true;
   for (const [place, at] of made) {
-    if (lockAt(place)?.id === at.id) rmSync(place, { force: true });
+    const now = await lockAt(place);
+    if (now?.id === at.id) await rm(place, { force: true });
+    else if (now !== null) cleared = false;
   }
+  return cleared;
 }
 
-/** Each ref lock's place in the project's git folder, and its `Lock.id`. */
+/** Each lock's place in the project's git folder, and its `Lock.id`. */
 export type TurnLocks = Record<string, string>;
 
 interface Lock {
@@ -205,34 +223,54 @@ interface Lock {
   mtimeMs: number;
 }
 
-function refLocks(common: string): Map<string, Lock> {
+async function gitLocks(common: string): Promise<Map<string, Lock>> {
   const found = new Map<string, Lock>();
-  const add = (place: string) => {
-    const lock = lockAt(place);
+  const add = async (place: string) => {
+    const lock = await lockAt(place);
     if (lock) found.set(place, lock);
-    else if (lstatOrNull(place)?.isDirectory()) {
-      for (const name of realLook.names(place)) add(join(place, name));
+    else if ((await lstat(place).catch(() => null))?.isDirectory()) {
+      for (const name of await namesIn(place)) await add(join(place, name));
     }
   };
-  add(join(common, "packed-refs.lock"));
-  add(join(common, "refs"));
+  await add(join(common, "packed-refs.lock"));
+  await add(join(common, "refs"));
   const worktrees = join(common, "worktrees");
-  for (const folder of [
-    common,
-    ...realLook.names(worktrees).map((name) => join(worktrees, name)),
-  ]) {
-    for (const name of realLook.names(folder).filter((each) => TOP_REF_LOCK.test(each))) {
-      add(join(folder, name));
+  const owns = (await namesIn(worktrees)).map((name) => join(worktrees, name));
+  for (const folder of [common, ...owns]) {
+    for (const name of (await namesIn(folder)).filter((each) => TOP_REF_LOCK.test(each))) {
+      await add(join(folder, name));
     }
   }
   return found;
 }
 
-function lockAt(place: string): Lock | null {
-  const found = lstatOrNull(place);
+/** Where a process at work in the project would be: its checkout, its git folder, and each of its
+ * worktrees' checkouts. */
+async function projectPlaces({
+  folder,
+  common,
+}: Pick<SideCopy, "folder" | "common">): Promise<string[]> {
+  const worktrees = join(common, "worktrees");
+  const checkouts = await Promise.all(
+    (await namesIn(worktrees)).map(async (name) => {
+      const named = (
+        await readFile(join(worktrees, name, "gitdir"), "utf8").catch(() => "")
+      ).trim();
+      return named ? await realpath(dirname(named)).catch(() => null) : null;
+    }),
+  );
+  return [folder, common, ...checkouts.filter((each) => each !== null)];
+}
+
+async function lockAt(place: string): Promise<Lock | null> {
+  const found = await lstat(place).catch(() => null);
   return found?.isFile() && place.endsWith(".lock")
     ? { id: `${found.ino}:${found.mtimeMs}`, mtimeMs: found.mtimeMs }
     : null;
+}
+
+async function namesIn(folder: string): Promise<string[]> {
+  return readdir(folder).catch(() => []);
 }
 
 /** The branches checked out now in every worktree of the project but the side copy (`admin`):

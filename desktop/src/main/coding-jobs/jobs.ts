@@ -82,10 +82,10 @@ import {
   chooseSideCopy,
   clearLinks,
   clearLocksLeft,
+  gitLocksNow,
   makeSideCopy,
   projectGit,
   publishSideCopy,
-  refLocksNow,
 } from "./side-copy";
 import { fromRepository, newest, openCodeEntries } from "./transcript";
 import {
@@ -165,6 +165,10 @@ export interface LocalCodingJobs {
 const QUIT = `Atlas on this ${COMPUTER} quit while the job worked; what it did so far is in its folder.`;
 const BROKE = `The job stopped on this ${COMPUTER} because of a fault in Atlas; what it did so far is in its folder.`;
 const ATLAS_NAME = "Atlas's coding agent";
+/** When Atlas looks again for the locks a job left while its project wasn't still: after this,
+ * twice as long each time, at most `SWEEP_AT_MOST_MS` apart. */
+const SWEEP_AGAIN_MS = 5_000;
+const SWEEP_AT_MOST_MS = 5 * 60_000;
 const HALTS: Record<Halt, Pick<CodingJobOnTheMac, "state" | "error">> = {
   stopped: { state: "stopped", error: null },
   quit: { state: "failed", error: QUIT },
@@ -309,17 +313,42 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     letIn();
   };
 
-  /** Removes the ref locks the job's turn left in its project (`turn_locks`), then forgets the
-   * turn's, unless a later turn noted its own meanwhile. Running again ends the same. */
+  /** Removes the locks the job's turn left in its project (`turn_locks`), then forgets the turn's,
+   * unless a later turn noted its own meanwhile; while something works in the project, tries again
+   * later (`sweepLater`). Running again ends the same. */
   const clearTurnLocks = async (kept: Kept) => {
     const before = kept.turn_locks;
     if (!kept.project || !before) return;
-    await clearLocksLeft(kept.project.common, before);
+    if (!(await clearLocksLeft(kept.project, before))) return sweepLater(kept.job_id);
+    sweeps.delete(kept.job_id);
     const now = live.get(kept.job_id)?.kept ?? read(kept.job_id);
     if (now && JSON.stringify(now.turn_locks) === JSON.stringify(before)) {
       delete now.turn_locks;
       keep(now);
     }
+  };
+  /** Each job whose left locks wait for its project to be still: its next try and how many came
+   * before. A job at work waits for its turn's end, which sweeps them. */
+  const sweeps = new Map<string, { timer: NodeJS.Timeout; tries: number }>();
+  const sweepLater = (jobId: string) => {
+    const tries = sweeps.get(jobId)?.tries ?? 0;
+    clearTimeout(sweeps.get(jobId)?.timer);
+    const timer = setTimeout(
+      () => {
+        const kept = read(jobId);
+        if (live.has(jobId)) sweepLater(jobId);
+        else if (kept) {
+          clearTurnLocks(kept).catch((error: unknown) => {
+            console.warn(
+              `[coding-jobs] ${jobId}: clearing the locks it left failed: ${String(error)}`,
+            );
+          });
+        }
+      },
+      Math.min(SWEEP_AGAIN_MS * 2 ** tries, SWEEP_AT_MOST_MS),
+    );
+    timer.unref();
+    sweeps.set(jobId, { timer, tries: tries + 1 });
   };
 
   const keepMessages = (jobId: string, messages: Record<string, unknown>[]) => {
@@ -477,8 +506,10 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       });
     }
     for (let ask = first; ;) {
-      if (kept.project) {
-        kept.turn_locks = refLocksNow(kept.project.common);
+      // Locks an earlier turn left that are still waiting keep that turn's start, so this turn's
+      // end sweeps them too.
+      if (kept.project && !kept.turn_locks) {
+        kept.turn_locks = await gitLocksNow(kept.project.common);
         keep(kept);
       }
       const outcome =
@@ -750,6 +781,8 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     },
     busy: () => live.size > 0,
     stopAll: () => {
+      for (const { timer } of sweeps.values()) clearTimeout(timer);
+      sweeps.clear();
       for (const state of live.values()) {
         state.halted ??= "quit";
         const pid = state.child?.pid;
