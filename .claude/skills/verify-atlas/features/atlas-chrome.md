@@ -122,6 +122,12 @@ Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` o
   about:blank). After: runs `2026-12-07-16-18-37-215002` (window and Hand back only) and
   `2026-12-07-16-45-18-464248` (all of it: Atlas read back `Proof Test` and the number typed in
   the window, and a new chat's Chrome was its own, on about:blank).
+- Closed Screen: Atlas fills Customer name and Telephone, `click button "Close" --exact` on the
+  pane, wait until no Chrome runs on `atlas-chrome/tasks/` (`pgrep -f -- --user-data-dir=…`),
+  then a new message asks what the two fields hold; Atlas reads both back. Before: runs
+  `2026-12-07-17-10-55-600891` and `2026-12-07-17-15-39-659045` (both fields empty). After:
+  runs `2026-12-07-17-25-36-912030` and `2026-12-07-17-28-21-948640` (11 Chrome processes, then
+  none, then both values read back).
 - Rerun: have Atlas open `https://httpbin.org/cookies/set?atlas_proof=kept`, take a digest of
   `atlas-chrome/sign-ins/` and `credentials/atlas-chrome.key` (never their contents), run the
   installed `scripts/install.sh --no-app --machine` with the run's `ATLAS_HOME`, and the digests
