@@ -299,7 +299,9 @@ def test_a_newer_run_that_finished_replaces_the_cancelled_one(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     replacing: Run = (
-        *REPLACING_EVIDENCE[:3],
+        "evidence",
+        47876852578,
+        "2026-12-07T17:17:02Z",
         [("evidence", "SUCCESS", 146830839917), ("move-uploads", "SUCCESS", 146830975070)],
     )
     runs = [*DRAFT_RUNS, *WITHOUT_READY_EVIDENCE, REPLACED_EVIDENCE, replacing]
@@ -383,10 +385,11 @@ def test_a_run_with_more_jobs_than_one_read_returns_stops_the_watcher(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     pr = pull_request(DRAFT_RUNS + READY_RUNS)
+    suites: list[dict[str, Any]] = pr["commits"]["nodes"][0]["commit"]["checkSuites"]["nodes"]
     ci = next(
         suite
-        for suite in pr["commits"]["nodes"][0]["commit"]["checkSuites"]["nodes"]
-        if (suite["workflowRun"] or {}).get("databaseId") == 47868924446
+        for suite in suites
+        if suite["workflowRun"] and suite["workflowRun"]["databaseId"] == 47868924446
     )
     ci["checkRuns"]["totalCount"] = 101
 
