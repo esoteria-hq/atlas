@@ -265,6 +265,12 @@ describe("Still on your last ask. carries the esc cap from its first frame", () 
     other.view({ kind: "working", going: true, line: "Reading the thread" });
     expect(screen.queryByLabelText("Esc stops Atlas")).toBeNull();
   });
+
+  it("shows it with Dictate's still hearing line, before Atlas has the words", () => {
+    const { view } = openCapsule();
+    view({ kind: "working", going: false, line: "Still hearing you…", escNow: true });
+    expect(screen.queryByLabelText("Esc stops Atlas")).not.toBeNull();
+  });
 });
 
 describe("a long answer shows that it scrolls", () => {
