@@ -38,6 +38,8 @@ for Testing has no ARM build for Windows.
 
 - The engine runs under emulation on an ARM PC: slower to start and to install its packages than
   natively. Moving to an ARM engine is a change of `$Python` once every package has an ARM wheel.
+- Chrome for Testing's first start on an ARM PC now and then sticks rather than runs slow, so
+  `install.ps1` tries once more a trial start that doesn't finish in a minute.
 - A release waits on GitHub's `windows-11-arm` runner, as it waits on `ubuntu-24.04-arm`.
 - `scripts/package-desktop.mjs --arch=arm64` builds an ARM PC's release on an x64 PC, which can't
   run it.

@@ -18,15 +18,19 @@ function Get-ChromeCommand {
     "--port", [string]$script:ChromePort, "--chrome", $script:Chrome)
 }
 
-# Whether Chrome $Chrome starts with its sandbox on: headless, on a throwaway profile. When it
-# doesn't, ChromeSaid is the line it stopped on.
+# How long one trial start may take. Chrome for Testing's first start under an ARM PC's x64
+# emulation takes about 10 s and later ones about 5 s, but now and then the first one sticks: on
+# GitHub's windows-11-arm, 2 of 10 fresh installs' first starts went idle and never finished in
+# 4 minutes, and the start after each took 3 s (measured 2026-12-07).
+$ChromeTrialSeconds = 60
+
+# Whether Chrome $Chrome starts with its sandbox on: headless, on a throwaway profile, tried once
+# more when the first try doesn't finish in time, since waiting longer doesn't help a stuck start.
+# When it doesn't, ChromeSaid is the line it stopped on.
 function Test-ChromeStarts([string]$Chrome) {
   $script:ChromeSaid = ""
-  $trial = Join-Path ([IO.Path]::GetTempPath()) ("atlas-chrome-trial-" + [guid]::NewGuid().ToString("N"))
-  New-Folder $trial
-  $result = Invoke-Program $Chrome @("--headless", "--no-first-run", "--user-data-dir=$trial\profile",
-    "--dump-dom", "about:blank") -Seconds 60
-  Remove-Item -LiteralPath $trial -Recurse -Force -ErrorAction SilentlyContinue
+  $result = Invoke-ChromeTrial $Chrome
+  if ($result.Code -eq -1) { $result = Invoke-ChromeTrial $Chrome }
   if ($result.Code -eq 0) { return $true }
   $fatal = @($result.Err -split "`r?`n" | Where-Object { $_ -match '^\[[^\]]*:FATAL:[^\]]*\] *(.*)' } | ForEach-Object { $Matches[1] })
   if ($fatal.Count -gt 0) { $said = $fatal[-1] }
@@ -35,6 +39,15 @@ function Test-ChromeStarts([string]$Chrome) {
   $said = $said -replace "`t", " "
   $script:ChromeSaid = $said.Substring(0, [Math]::Min(300, $said.Length))
   return $false
+}
+
+function Invoke-ChromeTrial([string]$Chrome) {
+  $trial = Join-Path ([IO.Path]::GetTempPath()) ("atlas-chrome-trial-" + [guid]::NewGuid().ToString("N"))
+  New-Folder $trial
+  $result = Invoke-Program $Chrome @("--headless", "--no-first-run", "--user-data-dir=$trial\profile",
+    "--dump-dom", "about:blank") -Seconds $ChromeTrialSeconds
+  Remove-Item -LiteralPath $trial -Recurse -Force -ErrorAction SilentlyContinue
+  return $result
 }
 
 function Get-GoogleChrome {
