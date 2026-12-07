@@ -117,13 +117,13 @@ function Add-ServiceLog([string]$Name) {
 }
 
 # Up once /health answers: 200 with the token EngineClient holds, or 401 once the user signed out
-# (that token ended); any answer without one.
+# (the profile has no token); any answer without one.
 function Wait-Engine {
   $token = ""
   if ($script:EngineClient) { $token = Get-ClientField "token" $script:EngineClient }
   for ($try = 0; $try -lt 120; $try++) {
     $status = Get-Status "http://127.0.0.1:$($script:Port)/health" $token
-    if ($token -and $status -eq 401) {
+    if ($token -and $status -eq 401 -and -not (Test-Path (Join-Path $script:AtlasHome "token.sha256"))) {
       Say-Note "The app on this computer is signed out of this Atlas. To sign it back in, run in PowerShell: `$env:ATLAS_HOME=$(Get-Quoted $script:AtlasHome); & $(Get-Quoted $script:Atlas) setup --address http://127.0.0.1:$($script:Port)"
       return
     }

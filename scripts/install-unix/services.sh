@@ -233,7 +233,7 @@ engine_log_tail() {
 }
 
 # Up once /health answers: 200 with the token engine_client holds, or 401 once the user signed
-# out (that token ended); any answer without one.
+# out (the profile has no token); any answer without one.
 wait_for_engine() {
   token=""
   [ -n "$engine_client" ] && token=$(client_field token "$engine_client")
@@ -242,7 +242,7 @@ wait_for_engine() {
     if [ -n "$token" ]; then
       status=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "http://127.0.0.1:$port/health" 2>/dev/null)
       [ "$status" = 200 ] && return 0
-      if [ "$status" = 401 ]; then
+      if [ "$status" = 401 ] && [ ! -e "$atlas_home/token.sha256" ]; then
         say_note "The app on this computer is signed out of this Atlas. To sign it back in, run: ATLAS_HOME=$atlas_home $atlas setup --address http://127.0.0.1:$port"
         return 0
       fi
