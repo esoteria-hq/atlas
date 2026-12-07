@@ -312,6 +312,22 @@ describe("the page view", () => {
     expect(input()).toEqual([example("Command-A on a Mac").message]);
   });
 
+  it("sends AltGr's character on Windows as a key with Control and Alt, for the page to type", async () => {
+    window.atlas = { ...window.atlas, platform: "win32" };
+    const { field, input } = await opened();
+
+    const down = key(field, {
+      key: "@",
+      code: "KeyQ",
+      keyCode: 81,
+      ctrlKey: true,
+      altKey: true,
+    } as KeyboardEventInit);
+
+    expect(down.defaultPrevented).toBe(true);
+    expect(input()).toEqual([example("AltGr-Q on a German Windows keyboard").message]);
+  });
+
   it("sends what an input method composes as text, and none of its keys", async () => {
     const { field, input } = await opened();
 

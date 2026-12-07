@@ -1,8 +1,19 @@
 """A key the user presses in the Screen of Atlas's Chrome reaches the page as Chrome on that
 computer expects it."""
 
-from cloud_computer.page_screen_frames import ALT, CTRL, META, SHIFT, Key
-from cloud_computer.page_screen_keys import chrome_key
+import json
+from pathlib import Path
+
+from cloud_computer.page_screen_frames import (
+    ALT,
+    CTRL,
+    META,
+    SHIFT,
+    Key,
+    Keys,
+    decode_from_viewer,
+)
+from cloud_computer.page_screen_keys import ChromeKey, chrome_key
 
 
 def down(key: str, code: str, key_code: int, modifiers: int = 0) -> Key:
@@ -79,3 +90,33 @@ def test_a_held_key_repeats_and_a_keypad_key_says_so() -> None:
     assert held.auto_repeat
     assert held.location == 3
     assert held.is_keypad
+
+
+def test_altgr_from_a_pc_viewer_types_its_character_on_any_chrome() -> None:
+    def altgr(key: str, code: str, key_code: int, chrome: Keys) -> ChromeKey:
+        return chrome_key(down(key, code, key_code, CTRL | ALT), viewer="pc", chrome=chrome)
+
+    [sent] = [
+        bytes.fromhex(example["hex"])
+        for example in json.loads((Path(__file__).parent / "page_screen_frames.json").read_text())[
+            "messages"
+        ]
+        if example["name"] == "AltGr-Q on a German Windows keyboard"
+    ]
+    pressed = decode_from_viewer(sent)
+    assert isinstance(pressed, Key)
+    at_sign = chrome_key(pressed, viewer="pc", chrome="pc")
+    euro = altgr("€", "KeyE", 69, "pc")
+    ogonek = altgr("ą", "KeyA", 65, "mac")
+    shortcut = altgr("Delete", "Delete", 46, "pc")
+
+    assert (at_sign.type, at_sign.text, at_sign.modifiers) == ("keyDown", "@", 0)
+    assert (euro.text, euro.modifiers) == ("€", 0)
+    assert (ogonek.text, ogonek.modifiers, ogonek.commands) == ("ą", 0, ())
+    assert (shortcut.type, shortcut.text, shortcut.modifiers) == ("rawKeyDown", None, CTRL | ALT)
+
+
+def test_control_option_on_a_mac_viewer_stays_a_shortcut() -> None:
+    pressed = chrome_key(down("q", "KeyQ", 81, CTRL | ALT), viewer="mac", chrome="mac")
+
+    assert (pressed.type, pressed.text) == ("rawKeyDown", None)

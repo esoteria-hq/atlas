@@ -113,6 +113,20 @@
       "hex": "43 00000060 7b22616374696f6e223a22646f776e222c226b6579223a2261222c22636f6465223a224b657941222c226b6579436f6465223a36352c226d6f64696669657273223a342c22726570656174223a66616c73652c226c6f636174696f6e223a307d"
     },
     {
+      "name": "AltGr-Q on a German Windows keyboard",
+      "message": {
+        "type": "key",
+        "action": "down",
+        "key": "@",
+        "code": "KeyQ",
+        "keyCode": 81,
+        "modifiers": 3,
+        "repeat": false,
+        "location": 0
+      },
+      "hex": "43 00000060 7b22616374696f6e223a22646f776e222c226b6579223a2240222c22636f6465223a224b657951222c226b6579436f6465223a38312c226d6f64696669657273223a332c22726570656174223a66616c73652c226c6f636174696f6e223a307d"
+    },
+    {
       "name": "text an input method composed",
       "message": {
         "type": "text",

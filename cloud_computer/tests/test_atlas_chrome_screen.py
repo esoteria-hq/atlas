@@ -24,6 +24,8 @@ from starlette.testclient import WebSocketTestSession
 from starlette.websockets import WebSocketDisconnect
 
 from cloud_computer.page_screen_frames import (
+    ALT,
+    CTRL,
     Copied,
     Copy,
     FromViewer,
@@ -338,6 +340,20 @@ def test_input_reaches_the_page_only_while_the_user_holds_it(data_dir: Path, pag
             viewer.send(Text("bc"))
 
             field_becomes(data_dir, "here", "abc")
+
+
+def test_altgr_from_a_windows_pane_types_its_character(data_dir: Path, pages: str) -> None:
+    with on_this_computer(data_dir, proxy=local_proxy()) as service:
+        assert navigate(service, f"{pages}/painted.html").status_code == 200
+        with watching(service) as viewer:
+            take_over(service)
+            layout_becomes(data_dir, "here", "900x600@2")
+            press_on(viewer, data_dir, "here", "field")
+            for character, code, key_code in (("@", "KeyQ", 81), ("€", "KeyE", 69)):
+                for action in ("down", "up"):
+                    viewer.send(Key(action, character, code, key_code, CTRL | ALT, False, 0))
+
+            field_becomes(data_dir, "here", "@€")
 
 
 def test_the_page_is_laid_out_at_the_panes_size_while_held_and_atlas_gets_its_own_back(
