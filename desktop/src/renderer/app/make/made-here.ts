@@ -33,8 +33,14 @@ export function useMadeHere(): readonly MadeHere[] {
 const change = (queries: QueryClient, edit: (all: MadeHere[]) => MadeHere[]) =>
   queries.setQueryData<MadeHere[]>(MADE_HERE_KEY, (all = []) => edit(all).slice(0, KEEP_MOST));
 
-export const recordMade = (queries: QueryClient, made: MadeHere) =>
-  change(queries, (all) => [made, ...all.filter((one) => one.id !== made.id)]);
+/** Records `made`, or, already recorded under its id, takes it up again: the same make sent again
+ * keeps its place and chat and is no longer failed. */
+export const recordOrResume = (queries: QueryClient, made: MadeHere) =>
+  change(queries, (all) =>
+    all.some((one) => one.id === made.id)
+      ? all.map((one) => (one.id === made.id ? { ...one, failed: undefined } : one))
+      : [made, ...all],
+  );
 
 export const placeSession = (queries: QueryClient, id: string, session: string) =>
   change(queries, (all) => all.map((one) => (one.id === id ? { ...one, session } : one)));

@@ -1,5 +1,6 @@
 // The renderer's only way to the engine: its WebSocket JSON-RPC client, on main's settings.
 import { type EngineAddress, EngineClient } from "../../shared/engine-client";
+export { ASKED_AGAIN_MS } from "../../shared/request-keys";
 import { onTheWeb } from "../lib/platform";
 import { keptRequestKeys } from "../store/request-keys-kept";
 
