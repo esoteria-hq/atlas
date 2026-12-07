@@ -26,7 +26,9 @@ internal static class AppCommands
     private const int LongestText = 20000;
 
     /// Every malformed field is `bad_request`, checked before the app is looked up. A UI Automation
-    /// provider that throws where no step names why (it hung, or broke) is `automation_failed`.
+    /// provider that throws where no step names why (it hung, or broke) is `automation_failed`, and
+    /// so is an app that doesn't answer a message within the request's 3 s. The 3 s starts here,
+    /// when the helper's one-at-a-time loop takes the request up, not when main sent it.
     public static JsonObject Handle(string cmd, JsonObject request)
     {
         try { return Answer(cmd, new Fields(request), Deadline.Start()); }

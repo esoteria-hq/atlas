@@ -102,7 +102,7 @@ internal sealed class Fixture : Form
         }) { IsBackground = true }.Start();
     }
 
-    // The first press answers late: the helper must wait for a slow app, not call it unconfirmed.
+    // The first press answers 1.2 s late: a slow app's press is still confirmed inside the request's 3 s.
     protected override void WndProc(ref Message message)
     {
         if (message.Msg == 0x0111 && !pressDelayed && ((long)message.WParam >> 16 & 0xFFFF) == 0
@@ -131,9 +131,8 @@ internal sealed class Fixture : Form
     private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int width, int height, uint flags);
 }
 
-// The first native insertion completes after the helper's send timeout: confirmation must read
-// the original effect, never send the insertion again. The first replacement keeps the readback
-// waiting longer still: the helper must wait for a slow app's answer, not call it unconfirmed.
+// The first native insertion answers 650 ms late and the first replacement 1.2 s late: a slow
+// app's write is still confirmed inside the request's 3 s.
 internal sealed class DelayedEdit : TextBox
 {
     private bool delayed;

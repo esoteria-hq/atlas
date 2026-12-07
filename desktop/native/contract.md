@@ -118,8 +118,10 @@ enabled?: false, focused?: true, selected?: true, frame?, actions?}`: `id` is wh
   dragging a Button refuses with `input_failed`, since its mouse-down activates
   the app. Native handles are checked against the requested process before messages are sent.
   Every message these send (a write and its readback, a selection, a scroll, each Button press)
-  draws on one 3 s per request, counted from its arrival, so a request to a busy app answers well
-  inside main's 5 s whatever path it takes. A message the app doesn't answer in that time is
+  draws on one 3 s per request, counted from when the helper takes the request up (it reads
+  requests one at a time), so a request to a busy app answers well inside main's 5 s whatever
+  path it takes. Main's 5 s runs from when it sends, so a request queued behind a slow one can
+  still answer past it. A message the app doesn't answer in that time is
   `automation_failed` and nothing more is sent: the app may still act on it, as a Button whose
   handler opens a modal dialog answers only once the dialog closes. `not_confirmed` is a readback
   that answered with something else.
