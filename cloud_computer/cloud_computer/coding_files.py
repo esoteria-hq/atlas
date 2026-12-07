@@ -89,18 +89,29 @@ class Saved:
     bytes: int
 
 
-def artifacts(home: Path, repository: Path, summary: str | None) -> list[Saved]:
+def named_in(repository: Path, summary: str, named: list[str]) -> list[str]:
+    """`named`, then each file in the repository's `atlas-artifacts/` a turn's `summary` names
+    that `named` doesn't yet, by name."""
+    folder = repository / ARTIFACTS
+    if folder.is_symlink() or not folder.is_dir():
+        return named
+    added = sorted(
+        each.name for each in folder.iterdir() if each.name in summary and each.name not in named
+    )
+    return [*named, *added]
+
+
+def artifacts(home: Path, repository: Path, named: list[str] | None) -> list[Saved]:
     """The screenshots and recordings in the repository's `atlas-artifacts/`, each within the
-    limit for an attachment, the first `MOST_ARTIFACTS` by name: those `summary` names, or
-    all saved so far without one."""
+    limit for an attachment: the last `MOST_ARTIFACTS` of those `named` names, in its order, or
+    the first by name of all saved so far (`named` None)."""
     folder = repository / ARTIFACTS
     if folder.is_symlink() or not folder.is_dir():
         return []
-    named: list[Saved] = []
-    for each in sorted(folder.iterdir()):
+    found: list[Saved] = []
+    listed = sorted(folder.iterdir()) if named is None else [folder / name for name in named]
+    for each in listed:
         suffix = each.suffix.lower()
-        if summary is not None and each.name not in summary:
-            continue
         if (suffix not in _IMAGES and suffix not in _VIDEOS) or each.is_symlink():
             continue
         if not each.is_file():
@@ -109,8 +120,8 @@ def artifacts(home: Path, repository: Path, summary: str | None) -> list[Saved]:
         if size > (VIDEO_BYTES if suffix in _VIDEOS else EACH_BYTES):
             continue
         kind = "video" if suffix in _VIDEOS else "image"
-        named.append(Saved(f"~/{each.relative_to(home).as_posix()}", kind, size))
-    return named[:MOST_ARTIFACTS]
+        found.append(Saved(f"~/{each.relative_to(home).as_posix()}", kind, size))
+    return found[:MOST_ARTIFACTS] if named is None else found[-MOST_ARTIFACTS:]
 
 
 def told(text: str, delivered: list[Delivered]) -> str:
