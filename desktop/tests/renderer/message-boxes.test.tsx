@@ -76,4 +76,21 @@ describe("Atlas's messages", () => {
     await engineDoes(() => run.send("Checking your inbox now."));
     expect(within(row(0)).queryAllByRole("button")).toEqual([]);
   });
+
+  it("keep each box's width from Atlas's first word to its last, the keys' room beside it", async () => {
+    const rowLayoutClasses = () =>
+      rows().map((row) => [...row.children].map((part) => part.className));
+    const engine = new FakeEngine();
+    const page = await openSessionPage(engine);
+    await page.user.type(page.messageBox(), "Who haven't I replied to?{Enter}");
+    const run = await engine.nextRun();
+    await engineDoes(() => {
+      run.send("Checking your inbox now.");
+      run.send("Sasha is waiting on your answer to PR #183.");
+    });
+    const working = rowLayoutClasses();
+    await engineDoes(() => run.complete());
+    expect(within(row(-1)).getAllByRole("button").length).toBeGreaterThan(0);
+    expect(rowLayoutClasses()).toEqual(working);
+  });
 });
