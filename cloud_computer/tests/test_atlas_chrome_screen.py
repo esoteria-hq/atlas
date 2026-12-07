@@ -220,24 +220,63 @@ def test_the_screen_follows_chrome_when_it_dies_and_starts_again(
             viewer.painted("green")
 
 
-def test_watching_keeps_no_chrome_alive_after_its_run_ends(
+def test_a_watched_chrome_outlasts_its_runs_end_until_10_idle_minutes(
     data_dir: Path, pages: str, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.INFO, logger="cloud_computer.browsers")
-    done, checks = task("done"), Checks()
-    with with_runs_ending(data_dir, Machine(), checks) as service:
-        opened_page = service.post(
-            "/browser/navigate", json={**done, "url": f"{pages}/painted.html?paint=red"}
-        )
-        assert opened_page.status_code == 200, opened_page.text
-        with watching(service, "done") as viewer:
+    machine, checks = Machine(), Checks()
+    with with_runs_ending(data_dir, machine, checks) as service:
+        for name in ("watched", "unwatched"):
+            opened_page = service.post(
+                "/browser/navigate", json={**task(name), "url": f"{pages}/painted.html?paint=red"}
+            )
+            assert opened_page.status_code == 200, opened_page.text
+        with watching(service, "watched") as viewer:
             viewer.painted("red")
-            assert service.post("/browser/release", json=done).status_code == 200
+            for name in ("watched", "unwatched"):
+                assert service.post("/browser/release", json=task(name)).status_code == 200
 
             checks.run()
+            assert closed(caplog) == ["unwatched"]
 
-            assert closed(caplog) == ["done"]
+            machine.now += 9 * MINUTE
+            checks.run()
+            assert closed(caplog) == ["unwatched"]
+
+            machine.now += 2 * MINUTE
+            checks.run()
+            assert closed(caplog) == ["unwatched", "watched"]
             assert viewer.until(Status).chrome == "closed"
+
+
+def test_hand_back_with_the_pane_open_keeps_what_the_user_typed_for_the_next_run(
+    data_dir: Path, pages: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger="cloud_computer.browsers")
+    done, machine, checks = task("done"), Machine(), Checks()
+    with (
+        with_runs_ending(data_dir, machine, checks) as service,
+        watching(service, "done") as viewer,
+    ):
+        opened_page = service.post(
+            "/browser/navigate", json={**done, "url": f"{pages}/painted.html"}
+        )
+        assert opened_page.status_code == 200, opened_page.text
+        assert service.post("/browser/release", json=done).status_code == 200
+        checks.run()
+        take_over(service, "done")
+        layout_becomes(data_dir, "done", "900x600@2")
+        in_the_page(data_dir, "done", "field.focus()", visible=True)
+        viewer.send(Text("Dana"))
+        field_becomes(data_dir, "done", "Dana")
+
+        hand_back(service, "done")
+        checks.run()
+        again = service.post("/browser/snapshot", json=done)
+
+    assert closed(caplog) == []
+    assert again.status_code == 200, again.text
+    assert '"Field" = "Dana"' in again.json()["snapshot"], again.text
 
 
 def test_the_screen_shows_atlas_tab_in_a_chrome_started_again_on_its_last_page(
