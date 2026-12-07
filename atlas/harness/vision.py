@@ -12,7 +12,8 @@ from atlas.pictures import Picture
 from atlas.store.db import transaction
 from atlas.store.sessions import Message
 from atlas.store.usage import record_usage
-from atlas.tools.registry import Look, LookFailed, LookUnavailable
+from atlas.tools.registry import Look, LookFailed
+from atlas.tools.tool_context import LookUnavailable
 
 VISION_INSTRUCTIONS = (
     "You are looking at a screenshot of a web page in Atlas's own browser. Answer the question"

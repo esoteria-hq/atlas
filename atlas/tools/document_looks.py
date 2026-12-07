@@ -10,7 +10,8 @@ from typing import Any, cast
 
 from atlas.document_models import Generated, Verification
 from atlas.pictures import Picture
-from atlas.tools.registry import JsonObject, LookFailed, LookUnavailable, ToolContext
+from atlas.tools.registry import JsonObject, LookFailed, ToolContext
+from atlas.tools.tool_context import LookUnavailable
 
 
 @dataclass(frozen=True)

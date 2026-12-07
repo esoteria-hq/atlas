@@ -14,12 +14,14 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import SecretStr
 
 from atlas import config, paths
+from atlas.harness.model_errors import YourKeyNeeded
 from atlas.store import model_keys
 from atlas.store.model_keys import SignInFolder, SubscriptionName
 
 if TYPE_CHECKING:
     from atlas.harness.events import RunFailure
     from atlas.harness.openai_transport import ModelRequest
+    from atlas.harness.own_model import OwnModel
 
 logger = logging.getLogger(__name__)
 _SIGN_OUT_SECONDS = 30.0
@@ -205,6 +207,21 @@ def coding_needs_a_key(database: sqlite3.Connection | None) -> str | None:
     """What a coding job with no key says while the chats run on a subscription; None on a key."""
     on = chosen(database)
     return CODING_NEEDS_A_KEY[on] if on else None
+
+
+def unseen(
+    database: sqlite3.Connection | None, own: "OwnModel | None", *, atlas_key: bool
+) -> str | None:
+    """Why a call that shows a picture has nowhere to go, in the user's words: on their
+    subscription, which takes none (`plan_answers`), with no key of theirs (`own`'s) or Atlas's
+    to send it on. None while it can go somewhere."""
+    words = needs_a_key(database)
+    if words is None or atlas_key:
+        return None
+    try:
+        return words if own is None or own.transport() is None else None
+    except YourKeyNeeded:
+        return words
 
 
 def plan_answers(request: "ModelRequest") -> bool:

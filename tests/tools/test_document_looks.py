@@ -8,7 +8,8 @@ from typing import cast
 from atlas.document_models import Generated, Verification
 from atlas.pictures import Picture
 from atlas.tools.document_looks import inspect_images
-from atlas.tools.registry import LookFailed, LookUnavailable, ToolContext
+from atlas.tools.registry import LookFailed, ToolContext
+from atlas.tools.tool_context import LookUnavailable
 
 
 def looked(question: str, name: str) -> list[str]:

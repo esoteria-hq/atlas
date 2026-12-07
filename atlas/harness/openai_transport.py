@@ -260,17 +260,8 @@ class OpenAITransport:
         return self._client is not None
 
     def unseen(self) -> str | None:
-        """Why a call that shows a picture has nowhere to go, in the user's words: on their
-        subscription, which takes none (`subscription_choice.plan_answers`), with no key of
-        theirs or Atlas's to send it on. None while it can go somewhere."""
-        words = subscription_choice.needs_a_key(self._database)
-        if words is None:
-            return None
-        try:
-            own = self._own.transport() if self._own is not None else None
-        except YourKeyNeeded:
-            return words
-        return None if own is not None or self._client is not None else words
+        """Why a call showing a picture has nowhere to go (`subscription_choice.unseen`)."""
+        return subscription_choice.unseen(self._database, self._own, atlas_key=self.atlas_key)
 
     def relayed(self) -> RelayModel | str:
         """The model a coding job's calls through the model relay go to: the user's own key while a
