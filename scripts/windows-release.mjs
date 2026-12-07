@@ -42,7 +42,8 @@ export function windowsSigning(env) {
 }
 
 /** The Electron fuses a build gets, or null for Electron's defaults: every release turns off
- * running Atlas as Node and loads only its checked app.asar; a smoke build stays open for
+ * running Atlas as Node and loads only its app.asar, checked against its digest on a Mac and
+ * Windows (Linux's Electron ignores the integrity fuse); a smoke build stays open for
  * verify-atlas, which drives it through Node's inspector. */
 export function releaseFuses(_platform, release) {
   if (!release) return null;

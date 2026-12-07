@@ -46,3 +46,5 @@ Atlas went public for everyone on any computer.
   signed they must stay signed by the same publisher: a signed Atlas refuses an unsigned update.
 - Mac and Linux releases kept Electron's default fuses until each was proven with them; since
   2026-12-06 every release sets the fuses a Windows release does (`scripts/windows-release.mjs`).
+  Linux's Electron ignores the integrity fuse, so a Linux release loads only `app.asar` but
+  checks no digest; a Mac or Windows release checks it.
