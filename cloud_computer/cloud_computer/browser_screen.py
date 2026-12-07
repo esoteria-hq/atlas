@@ -13,6 +13,7 @@ from typing import Any, cast
 from browser_use.browser.events import SwitchTabEvent
 from pydantic import BaseModel
 
+from cloud_computer.answer_hiding import holds_any
 from cloud_computer.browser_session_state import open_tabs
 from cloud_computer.browser_startup import ReadySession
 from cloud_computer.chrome import Chrome
@@ -114,7 +115,7 @@ class TabForm(BaseModel, frozen=True):
 
     def without(self, values: set[str]) -> "TabForm":
         return self.model_copy(
-            update={"fields": [each for each in self.fields if each.value not in values]}
+            update={"fields": [each for each in self.fields if not holds_any(each.value, values)]}
         )
 
 
