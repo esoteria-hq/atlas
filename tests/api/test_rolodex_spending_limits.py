@@ -197,3 +197,19 @@ def test_a_hosted_atlas_caps_its_first_fill_at_its_share_of_the_limit(
 
     wait_until(lambda: ended("first_fill") == ["completed"])
     assert _caps() == [pytest.approx(100.0 * READING_SHARE)]
+
+
+def test_a_days_reading_its_limit_cant_pay_for_leaves_the_first_fill_its_turn(
+    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
+) -> None:
+    paths.config_file().write_text(yaml.safe_dump({"rolodex": {"daily_usd": 0.0001}}))
+    config.save_rep_timezone("UTC")
+    clock.now = START.replace(hour=21, minute=30)
+    fake_openai.reply("Read back a year.")
+
+    connect_crm("dana@example.com")
+
+    wait_until(lambda: ended("first_fill") == ["completed"])
+    [fill] = readings(fake_openai)
+    assert fill.startswith("The Rolodex's first fill")
+    assert ended("nightly") == []
