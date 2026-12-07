@@ -4,7 +4,7 @@ may still hold it
 
 import json
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from typing import cast
 from urllib.parse import quote, quote_plus
 
@@ -44,7 +44,7 @@ def hide_held_fills(app: FastAPI, held: Callable[[], set[str]]) -> None:
 def redact(text: str, values: set[str]) -> str:
     """`text` with each of `values` replaced: as written, as JSON and a web address write it, and
     a number with its digits grouped by spaces or dashes."""
-    for value in sorted((each for each in values if len(each) >= SHORTEST_HIDDEN), key=len)[::-1]:
+    for value in _longest_first(each for each in values if len(each) >= SHORTEST_HIDDEN):
         forms = {
             value,
             json.dumps(value)[1:-1],
@@ -57,6 +57,11 @@ def redact(text: str, values: set[str]) -> str:
         if grouped := _grouped(value):
             text = grouped.sub(HIDDEN, text)
     return text
+
+
+def _longest_first(values: Iterable[str]) -> list[str]:
+    """Longest first, so a value inside another (a username in its password) hides it whole."""
+    return sorted(values, key=len, reverse=True)
 
 
 def _grouped(value: str) -> re.Pattern[str] | None:

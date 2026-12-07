@@ -9,7 +9,6 @@ from atlas import files_computer
 from atlas.coding_agent_kinds import ATLAS, KINDS, MAC, CodingAgentName, model_refused
 from atlas.coding_job_results import ASK_THE_USER, SHOW_IT_AND_SUM_UP
 from atlas.integrations.cloud_computer import (
-    CloudComputer,
     CloudComputerError,
     NoAnswer,
     cloud_computer_configured,
@@ -24,6 +23,7 @@ from atlas.tools.cloud_computer_asks import (
     STOPPED,
     Stopped,
     ask_cloud_computer,
+    computer_client,
     saved_secrets,
 )
 from atlas.tools.coding_agent_choice import Chosen, chosen
@@ -109,7 +109,7 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
     task = context.task
     if task is None:
         return tool_error("A coding job needs a task to belong to.")
-    if not isinstance(context.cloud_computer, CloudComputer) or not cloud_computer_configured():
+    if computer_client(context) is None or not cloud_computer_configured():
         return tool_error(NO_CLOUD_COMPUTER)
     relayed = KINDS[agent].relayed
     relay = await model_relay_address() if relayed else None

@@ -2,7 +2,6 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from typing import cast
 
 from atlas.config import cloud_capabilities, has_cloud_computer
 from atlas.integrations.cloud_computer import Asker, CloudComputer, CloudComputerError
@@ -31,10 +30,16 @@ def saved_secrets(context: ToolContext) -> dict[str, str]:
         return {}
 
 
+def computer_client(context: ToolContext) -> CloudComputer | None:
+    """The run's cloud computer as the client its asks go through; None when the run has none."""
+    computer = context.cloud_computer
+    return computer if isinstance(computer, CloudComputer) else None
+
+
 async def ask_cloud_computer[T](context: ToolContext, ask: Ask[T]) -> T:
     """`ask` of the run's cloud computer, given up on when the user presses Stop (`Stopped`). Raises
     CloudComputerError with its reason in words for the model."""
-    computer = cast(CloudComputer | None, context.cloud_computer)
+    computer = computer_client(context)
     if computer is None:
         raise CloudComputerError(NO_CLOUD_COMPUTER)
     if context.reviewed_card_id:
@@ -65,7 +70,7 @@ async def ask_whole_cloud_computer[T](context: ToolContext, ask: Ask[T]) -> T:
     """`ask_cloud_computer`, for an ask only a whole cloud computer answers (its commands,
     files, repositories, feeds and coding jobs): never sent to Atlas's Chrome, which only
     browses, but refused with CloudComputerError saying so."""
-    if context.cloud_computer is not None and not has_cloud_computer():
+    if computer_client(context) is not None and not has_cloud_computer():
         raise CloudComputerError(NO_WHOLE_CLOUD_COMPUTER)
     return await ask_cloud_computer(context, ask)
 

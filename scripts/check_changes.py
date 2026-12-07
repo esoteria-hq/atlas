@@ -41,7 +41,7 @@ import workaround_comments
 
 FILE_LIMIT = 800
 FUNCTION_LIMIT = 100
-SIZED = (".py", ".ts", ".tsx", ".mjs", ".ps1", ".sh")
+SIZED = (".py", ".ts", ".tsx", ".mjs", ".js", ".ps1", ".sh")
 GUIDE = "AGENTS.md"
 # A guide is measured in words, so joining its wrapped lines makes no room: 800 lines at this
 # repo's 13 words a line.
@@ -55,7 +55,7 @@ MAKE_ROOM = (
 # A guide's detail, a file per topic that the guide's map names (scripts/check_docs.py).
 TOPIC_FILES = "docs/guides/"
 SPLIT_TOPIC = "split it by topic into files of their own, each named in its guide's map"
-WORDED = (".py", ".ts", ".tsx", ".mjs", ".md", ".css", ".html", ".yaml", ".yml", ".sh")
+WORDED = (".py", ".ts", ".tsx", ".mjs", ".js", ".md", ".css", ".html", ".yaml", ".yml", ".sh")
 SKIPPED = (
     ".scratch/",
     "desktop/src/contract/generated.ts",

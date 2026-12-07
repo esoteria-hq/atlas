@@ -12,7 +12,6 @@ from dataclasses import dataclass, field
 from typing import Any, cast
 
 from atlas import files_computer
-from atlas.devices.devices import Answered
 from atlas.pictures import Picture
 from atlas.tools.arguments import text
 from atlas.tools.mac_app_permission import FIND_IT_FIRST, app_of
@@ -30,6 +29,7 @@ from atlas.tools.registry import (
     register,
     tool_error,
 )
+from atlas.tools.services import DeviceAnswer
 from atlas.tools.status_line import on_your
 from atlas.tools.toolsets import USERS_APPS
 from atlas.tools.untrusted import FROM_OTHERS
@@ -174,7 +174,7 @@ def _handler(spec: _Spec) -> Callable[[JsonObject, ToolContext], Any]:
 
 
 async def _looked(
-    args: JsonObject, result: JsonObject, reply: Answered, context: ToolContext
+    args: JsonObject, result: JsonObject, reply: DeviceAnswer, context: ToolContext
 ) -> str:
     """Only the side call's answer reaches the model, never the window's picture."""
     if context.look_at is None:

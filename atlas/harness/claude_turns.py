@@ -146,7 +146,7 @@ async def claude_turns(
         async for compacted in compress_due(run):
             yield compacted
         run.skill_note = await skill_context_prompt(replace(run.tool_context, offered=offered))
-        for taken in await take_corrections(run):
+        for taken in await take_corrections(run, cut=None):
             yield taken
         conversation_notes.write(run, False)
         spent = (left := _steps_left(run)) <= 0
@@ -478,6 +478,7 @@ class _Turn:
             usage=usage,
             now=self._run.now(),
             message_id=message_id,
+            call_id=None,
         )
         self.total += usage
 

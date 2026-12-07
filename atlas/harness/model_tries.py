@@ -125,6 +125,7 @@ def _request() -> ModelRequest:
         RUN_ANSWER_TOKENS,
         [_TOOL],
         cache_scope=_SCOPE,
+        runs_own=False,
         reasoning_summary=chat.reasoning_summary,
     )
 

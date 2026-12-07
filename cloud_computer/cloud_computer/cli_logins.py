@@ -265,6 +265,17 @@ def link_netrc(logins: int, home: Path, seen_at: Path) -> None:
         placed.unlink()
 
 
+def _planted_by_another(found: os.stat_result) -> bool:
+    """The browser's user may write in the home folder, so a `.netrc` there that isn't a private
+    file of this user's own, with no second name, may be theirs."""
+    return (
+        not stat.S_ISREG(found.st_mode)
+        or found.st_uid != os.geteuid()
+        or found.st_nlink != 1
+        or bool(stat.S_IMODE(found.st_mode) & 0o077)
+    )
+
+
 def _take_back(kept: int, found: Path) -> None:
     try:
         descriptor = os.open(found, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -272,14 +283,7 @@ def _take_back(kept: int, found: Path) -> None:
         return
     try:
         facts = os.fstat(descriptor)
-        if (
-            not stat.S_ISREG(facts.st_mode)
-            or facts.st_uid != os.geteuid()
-            or facts.st_nlink != 1
-            or stat.S_IMODE(facts.st_mode) & 0o077
-        ):
-            return
-        if facts.st_size > MOST_NETRC_BYTES:
+        if _planted_by_another(facts) or facts.st_size > MOST_NETRC_BYTES:
             return
         content = os.read(descriptor, MOST_NETRC_BYTES + 1)
     finally:

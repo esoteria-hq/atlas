@@ -19,14 +19,16 @@ if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
 
 
-async def take_corrections(run: "RunContext") -> list[CorrectionTaken]:
+async def take_corrections(run: "RunContext", *, cut: str | None) -> list[CorrectionTaken]:
     """Store every correction waiting, in the order they came, each as a user message whose sent
-    copy carries the [Now: …] line, and tell each waiting submitter its id."""
+    copy carries the [Now: …] line, and tell each waiting submitter its id. `cut` is the traced
+    call the run's model call just cut short was (None: none, or nothing traced it), which a
+    correction that cut it marks redirected."""
     corrections = run.control.take_corrections()
     if not corrections:
         return []
-    if any(correction.status == "redirected" for correction in corrections):
-        traces.redirected(run.connection)
+    if cut is not None and any(correction.status == "redirected" for correction in corrections):
+        traces.redirected(run.connection, cut)
     now = run.clock()
     accepted: list[tuple[Correction, int]] = []
     for index, correction in enumerate(corrections):

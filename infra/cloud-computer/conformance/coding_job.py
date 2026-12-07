@@ -323,6 +323,14 @@ def recorded_relay(
         subprocess.run(["ip", "address", "del", address + "/32", "dev", "lo"], check=True)
 
 
+def _claimed_by_a_later_execution(ask: Ask, task: dict[str, Any], key: str) -> dict[str, Any]:
+    """The chat's next message may claim its task again before the engine reads a job's work, so
+    the job's owner is checked, not the lease."""
+    later = {**task, "epoch": task["epoch"] + 1}
+    assert ask("/tasks/claim", later, key)[0] == 200
+    return later
+
+
 def _job_file(job: Mapping[str, object], digest: str, key: str) -> bytes:
     from run import SERVICE
 
@@ -406,8 +414,7 @@ def verify_coding_job(ask: Ask, key: str) -> None:
         steps = [s for e in objects_in(transcript[1]["entries"]) for s in objects_in(e["tools"])]
         assert steps and all(s["title"] for s in steps), steps
         assert not any("/site/" in s["title"] for s in steps), steps
-        task = {**task, "epoch": 2}
-        assert ask("/tasks/claim", task, key)[0] == 200
+        task = _claimed_by_a_later_execution(ask, task, key)
         for kept in (cast(dict[str, Any], receipt["work"]), shot):
             read = _job_file({**job, "epoch": 1, "path": kept["path"]}, str(kept["digest"]), key)
             assert hashlib.sha256(read).hexdigest() == kept["digest"], kept

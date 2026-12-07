@@ -8,7 +8,7 @@ from atlas.integrations.cloud_computer import CloudComputerError
 from atlas.integrations.cloud_computer_config import whole_cloud_computer
 from atlas.pictures import Picture, Unreadable, prepared
 from atlas.tools.arguments import text
-from atlas.tools.cloud_computer_asks import STOPPED, Stopped
+from atlas.tools.cloud_computer_asks import STOPPED, Stopped, computer_client
 from atlas.tools.cloud_computer_copies import upload_to_cloud_computer
 from atlas.tools.on_the_mac import ask_mac
 from atlas.tools.registry import (
@@ -84,7 +84,7 @@ async def _looked(
 
 
 async def _brought(context: ToolContext, name: str, content: bytes, mac: str) -> str:
-    if whole_cloud_computer(context.cloud_computer) is None:
+    if whole_cloud_computer(computer_client(context)) is None:
         return tool_error("This profile has no cloud computer to bring the file onto.")
     try:
         path = await upload_to_cloud_computer(context, name, content)

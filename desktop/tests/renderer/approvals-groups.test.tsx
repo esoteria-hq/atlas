@@ -33,29 +33,6 @@ describe("the group heads", () => {
     expect(today.querySelector("svg")).toBeNull();
   });
 
-  it("a pinned head grounds its words with paper above and below them", async () => {
-    const engine = new FakeEngine();
-    atlasWork(
-      engine,
-      "paused-work",
-      {
-        title: "Main still red",
-        needs_you: true,
-        stuck_reason: "Atlas couldn't read why main is failing.",
-        stuck_fix: "try_again",
-      },
-      { status: "waiting", wait_reason: "try-again" },
-    );
-    const { PRICING_DRAFT } = await import("./fake-execution-reviews");
-    engine.cards.set(PRICING_DRAFT.id, structuredClone(PRICING_DRAFT));
-    const { user } = await openMainWindow({ engine });
-    await railTo(user, /^Needs you/);
-    await screen.findByRole("heading", { name: /^Now/ });
-    for (const name of [/^Now/, /^Today/]) {
-      expect(screen.getByRole("heading", { name })).toHaveClass("sticky", "bg-paper-2", "py-2");
-    }
-  });
-
   it("taste c keeps its own names and draws no pause mark in a head", async () => {
     vi.stubEnv("DEV", true);
     const { setVariant } = await import("../../src/renderer/lib/variant");

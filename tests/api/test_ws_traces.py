@@ -297,6 +297,32 @@ def test_deleting_an_earlier_chat_keeps_the_texts_a_later_chats_trace_shares_wit
         assert _asked(traces.sent(database, call.id)) == _asked(fake_openai.requests[1])
 
 
+def test_each_calls_usage_is_recorded_on_the_traced_call_that_made_it(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    remember = {"action": "write", "section": "Notes", "fact": "Covers the Nordics."}
+    fake_openai.reply('{"title": "Nordics"}', when=is_title_call)
+    fake_openai.reply(ToolCall("UpdateMemory", remember, call_id="call-1"))
+    fake_openai.reply("Saved.", usage=Usage(input_tokens=2_000, output_tokens=10))
+    session_id = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session_id, "Remember that I cover the Nordics")
+
+    with closing(connect()) as database:
+        [run] = runs.recent(database)
+        calls = {call.id: call for call in traces.calls(database, run.id)}
+        recorded = database.execute(
+            "SELECT call_id, task, message_id, cost_usd FROM usage WHERE session_id = ?",
+            (session_id,),
+        ).fetchall()
+    assert sorted(task for _, task, _, _ in recorded) == ["run", "run", "title"]
+    for call_id, task, message_id, cost in recorded:
+        call = calls[call_id]
+        assert (call.kind, call.message_id, call.status) == (task, message_id, "answered")
+        assert call.usage.cost_usd == cost
+    assert len(calls) == len(recorded)
+
+
 def test_every_call_a_chat_makes_carries_its_run(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
     remember = {"action": "write", "section": "Notes", "fact": "Covers the Nordics."}
     fake_openai.reply('{"title": "Nordics"}', when=is_title_call)

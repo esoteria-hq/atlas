@@ -156,7 +156,9 @@ def tidy_cases() -> list[TidyCase]:
 
 def _tidy_call(kind: str, item: str, card: str, other: str) -> ToolCall:
     if kind == "start":
-        return ToolCall("StartWakeUp", {"open_item": item, "why": MOVED, "sources": []})
+        return ToolCall(
+            "StartWakeUp", {"open_item": item, "why": MOVED, "sources": [], "area": "none"}
+        )
     if kind == "withdraw":
         return ToolCall(
             "UpdateOpenItems",

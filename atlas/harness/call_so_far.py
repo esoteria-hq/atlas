@@ -6,6 +6,7 @@ from dataclasses import dataclass, field, replace
 from typing import cast
 
 from atlas.harness.openai_transport import (
+    CallTraced,
     ModelReply,
     ReasoningDone,
     ReasoningStarted,
@@ -46,9 +47,11 @@ def safe_call(call: ToolCall) -> ToolCall:
 @dataclass
 class SoFar:
     """What a model call has finished so far, which a stop or a correction that cuts it short
-    keeps; its reply once the whole of it has arrived."""
+    keeps; its reply once the whole of it has arrived, and the traced call it is (None: nothing
+    traced it)."""
 
     model: str
+    call_id: str | None = None
     text: str = ""
     reasoning: list[JsonObject] = field(default_factory=list[JsonObject])
     calls: list[ToolCall] = field(default_factory=list[ToolCall])
@@ -57,6 +60,8 @@ class SoFar:
 
     def add(self, part: object) -> None:
         match part:
+            case CallTraced(call_id=call_id):
+                self.call_id = call_id
             case TextDelta(text=text):
                 self.text += text
             case ReasoningStarted():

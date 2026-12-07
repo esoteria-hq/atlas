@@ -40,6 +40,7 @@ import send_across_restart  # beside this file, on the script's path
 import send_it_myself  # beside this file, on the script's path
 import stale_drafts  # beside this file, on the script's path
 import take_over_chat  # beside this file, on the script's path
+import tune_round  # beside this file, on the script's path
 import web_found  # beside this file, on the script's path
 from fixture_model import scripted_model  # beside this file, on the script's path
 from productivity_scenarios import Scenario  # beside this file, on the script's path
@@ -141,9 +142,8 @@ class Fixture:
             )
         )
         card_tour.calendar(self.google, ADDRESS, datetime.now(UTC))
-        # The hourly tidy-up runs only when `fixture tidy-up` asks.
         stale_drafts.tidy_up_on_demand()
-        # Collaborator calls stay quiet.
+        tune_round.rounds_on_demand()
         self.model.fallback_reply(
             "Connected source assessed quietly.",
             when=lambda body: "What changed: connection.ready" in str(body.get("input")),
@@ -753,7 +753,8 @@ def app_factory() -> FastAPI:
         observe_sources=True,
         learn_your_voice=False,
         run_briefs=False,
-        own_work={"page_changes", "tidy_up", "memory_upkeep", "lessons_review", "trace_copy"},
+        own_work={"page_changes", "tidy_up", "memory_upkeep", "lessons_review", "trace_copy"}
+        | tune_round.OWN_WORK,
         look_every=0.1,
     )
 

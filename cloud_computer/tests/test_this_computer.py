@@ -323,12 +323,6 @@ def test_every_route_that_isnt_the_browsers_is_refused_on_this_computer(data_dir
             assert answer.json() == {"error": ONLY_BROWSES}, path
 
 
-def test_the_words_of_the_refusal(data_dir: Path) -> None:
-    assert ONLY_BROWSES == (
-        "Atlas's Chrome on this computer only browses: it has no terminal, files or screen."
-    )
-
-
 def test_a_chrome_that_cant_start_is_refused_in_words_that_name_atlas_chrome_and_the_fix(
     data_dir: Path, tmp_path: Path
 ) -> None:

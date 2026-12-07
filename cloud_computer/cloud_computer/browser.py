@@ -126,8 +126,9 @@ class Browser:
         user_agent: str | None = None,  # what its Chrome calls itself, Chrome's own unless given
     ) -> None:
         os.environ["BROWSER_USE_CONFIG_DIR"] = str(data_dir / "browser-use")
+        own_downloads = downloads is None
         self.downloads, named = downloads or (data_dir / "downloads", "downloads")
-        self.work = None if downloads else data_dir / "work"
+        self.work = data_dir / "work" if own_downloads else None
         self._chrome = Chrome(
             data_dir / "browser-profile",
             headless=headless,

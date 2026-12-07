@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from cloud_computer import private_fill
+from cloud_computer import browser_private_input, private_fill
 from cloud_computer.app import create_app
 from cloud_computer.checkout import CHANGED, LEFT_SITE, NO_FIELDS, UNCHECKED
 from cloud_computer.keys import hash_of
@@ -88,6 +88,21 @@ def test_the_pointer_glides_onto_pay_before_its_click(service: TestClient, pages
     moves = re.search(r"(\d+) pointer moves before Pay", str(paid["page"]["snapshot"]))
     assert moves, paid["page"]["snapshot"]
     assert int(moves[1]) >= 8
+
+
+def test_a_pointer_that_cant_glide_onto_pay_still_clicks_it(
+    service: TestClient, pages: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def stuck(*_: object) -> None:
+        raise RuntimeError("The pointer couldn't move.")
+
+    monkeypatch.setattr(browser_private_input, "glide_onto", stuck)
+    page = open_checkout(service, f"{pages}/checkout.html")
+    pay = ref_of(page, "Pay $20.00")
+
+    paid = fill_and_pay(service, pay, recorded(service, pay))
+
+    assert paid["outcome"] == "confirmed", paid
 
 
 def test_card_fields_inside_a_same_origin_frame_are_filled(service: TestClient, pages: str) -> None:
@@ -210,6 +225,32 @@ def test_a_declined_card_answers_the_sites_words_and_leaves_no_card_on_the_page(
     assert "4000000000000002" not in str(paid)
     after = service.post("/browser/snapshot", json=OWNER)
     assert after.status_code == 200, after.json()
+
+
+def test_a_country_list_is_chosen_and_a_two_digit_year_is_typed_short(
+    service: TestClient, pages: str
+) -> None:
+    page = open_checkout(service, f"{pages}/checkout-lists.html")
+    pay = ref_of(page, "Pay $90.00")
+
+    paid = fill_and_pay(service, pay, recorded(service, pay))
+
+    assert paid["outcome"] == "confirmed", paid
+    snapshot = str(paid["page"]["snapshot"])
+    assert "Card ending 4242, expiring 04/31, billed in US." in snapshot
+
+
+def test_a_declined_card_is_cleared_from_its_field_and_any_field_the_page_copied_it_into(
+    service: TestClient, pages: str
+) -> None:
+    page = open_checkout(service, f"{pages}/checkout-lists.html")
+    pay = ref_of(page, "Pay $90.00")
+
+    paid = fill_and_pay(service, pay, recorded(service, pay), DECLINED)
+
+    assert paid["outcome"] == "declined", paid
+    snapshot = str(service.post("/browser/snapshot", json=OWNER).json()["snapshot"])
+    assert "Card 0 long, again 0 long, email dana@acme.com" in snapshot
 
 
 def test_a_page_still_holding_a_privately_typed_code_comes_back_without_a_picture(

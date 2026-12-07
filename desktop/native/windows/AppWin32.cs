@@ -42,6 +42,9 @@ internal static class AppWin32
     public const uint EM_SETSEL = 0x00B1;
     public const uint SMTO_NORMAL = 0x0000;
     public const uint SMTO_ABORTIFHUNG = 0x0002;
+    /// How long a busy app gets to answer an EDIT write's readback, or all of one request's Button
+    /// presses: well inside the desktop's 5 s per request.
+    public const uint BusyAppAnswerMs = 2_000;
     public const uint CWP_SKIPINVISIBLE = 0x0001;
     public const uint CWP_SKIPTRANSPARENT = 0x0004;
     public const uint MAPVK_VK_TO_VSC = 0;

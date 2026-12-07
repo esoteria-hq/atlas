@@ -26,7 +26,12 @@ pytestmark = [
 
 def _request() -> ModelRequest:
     return ModelRequest(
-        "Help the user.", [Message("user", "Who renews first?")], "high", 100, cache_scope="chat"
+        "Help the user.",
+        [Message("user", "Who renews first?")],
+        "high",
+        100,
+        cache_scope="chat",
+        runs_own=False,
     )
 
 

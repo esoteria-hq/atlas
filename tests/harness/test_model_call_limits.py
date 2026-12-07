@@ -33,6 +33,7 @@ def _request(history: list[Message] | None = None) -> ModelRequest:
         "high",
         1_000,
         cache_scope="chat",
+        runs_own=False,
     )
 
 

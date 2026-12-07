@@ -49,6 +49,14 @@ class Waiting(threading.Thread):
         self.answered_at = time.monotonic()
 
 
+def test_a_browser_request_naming_no_session_is_refused_as_invalid(
+    turns_service: TestClient,
+) -> None:
+    refused = turns_service.post("/browser/snapshot", json={"trigger": "chat"})
+
+    assert (refused.status_code, refused.json()) == (422, {"error": "Invalid request."})
+
+
 def test_a_second_session_waits_until_the_first_lets_go(turns_service: TestClient) -> None:
     assert snapshot(turns_service, "first") == 200
     second = Waiting(turns_service, "second", "chat")

@@ -102,7 +102,13 @@ def _call(
             now=NOW + 2,
         )
         record_usage(
-            database, running.session_id, task=kind, model="gpt-6-luna", usage=usage, now=NOW + 2
+            database,
+            running.session_id,
+            task=kind,
+            model="gpt-6-luna",
+            usage=usage,
+            now=NOW + 2,
+            call_id=begun.id if begun else None,
         )
     finally:
         runs.current.reset(token)

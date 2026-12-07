@@ -2,6 +2,7 @@
 (`private_fill.preflight`) and paying at a recorded checkout with a one-time card
 (`checkout.pay`), all typed by the service itself."""
 
+import contextlib
 from collections.abc import Awaitable, Callable
 
 from browser_use.browser.events import ClickElementEvent
@@ -114,8 +115,9 @@ class PrivateInput:
         async def click() -> None:
             await self._dispatched(session, ClickElementEvent(node=button))
 
-        async def approach() -> None:
-            await glide_onto(session, button)
+        async def glide_if_you_can() -> None:
+            with contextlib.suppress(Exception):
+                await glide_onto(session, button)
 
         site = private_fill.page_origin(await page.get_url())
         if not site:
@@ -128,7 +130,7 @@ class PrivateInput:
             hushed=session.held_fills.typing(page._target_id),  # pyright: ignore[reportPrivateUsage] - browser_use's page keeps its target id private
             click=click,
             give_up_after=self._give_up_after,
-            approach=approach,
+            approach=glide_if_you_can,
         )
         if paid.outcome == "take_over":
             return paid

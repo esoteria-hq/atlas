@@ -120,6 +120,7 @@ def test_a_call_that_asks_for_json_gets_claudes_json(fake_claude: FakeClaude) ->
         100,
         output=OutputSchema("routine_about", schema),
         cache_scope="routine_about",
+        runs_own=False,
     )
 
     reply = _reply(request)
@@ -134,7 +135,7 @@ def test_a_call_that_asks_for_json_gets_claudes_json(fake_claude: FakeClaude) ->
 def test_claude_failing_a_call_fails_it_as_a_model_error(fake_claude: FakeClaude) -> None:
     fake_claude.answer(None)
     request = ModelRequest(
-        "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title"
+        "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title", runs_own=False
     )
 
     with pytest.raises(ModelError) as failed:
@@ -148,7 +149,7 @@ def test_a_call_on_claude_signed_out_is_the_users_to_fix_and_names_the_subscript
 ) -> None:
     fake_claude.signed_in = False
     request = ModelRequest(
-        "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title"
+        "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title", runs_own=False
     )
 
     with pytest.raises(ModelNotSetUp) as failed:
@@ -167,6 +168,7 @@ def test_a_look_at_a_picture_still_needs_an_api_key(fake_claude: FakeClaude) -> 
         200,
         picture=Picture("image/png", "iVBORw0KGgo="),
         cache_scope="vision",
+        runs_own=False,
     )
 
     with pytest.raises(ModelNotSetUp, match="this still needs an AI key"):

@@ -147,6 +147,7 @@ async def run_case(
                 RUN_ANSWER_TOKENS,
                 tools,
                 cache_scope=f"skill-picking-{setup}",
+                runs_own=False,
             )
         )
         cost += _cost(model, reply.usage)

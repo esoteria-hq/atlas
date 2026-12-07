@@ -22,9 +22,14 @@ RUN_THE_INSTALLER_AGAIN = (
 )
 
 
+_INSTALLER_ONLY_CHECKS_THE_SERVICE = frozenset({"darwin"})
+
+
 def chrome_cant_start(platform: str = sys.platform) -> str:
     """What the model is told when Atlas's Chrome can't start on `platform`."""
-    return CHROME_CANT_START + ("" if platform == "darwin" else RUN_THE_INSTALLER_AGAIN)
+    if platform in _INSTALLER_ONLY_CHECKS_THE_SERVICE:
+        return CHROME_CANT_START
+    return CHROME_CANT_START + RUN_THE_INSTALLER_AGAIN
 
 
 NOT_THE_BROWSERS = ("/terminal/", "/files/", "/home/", "/repositories/", "/coding/", "/computer/")
