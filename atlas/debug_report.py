@@ -46,8 +46,8 @@ _SECRET_IN_A_PATH = re.compile(
     f"({re.escape(ADMIN_LINK_PREFIX)}|{re.escape(SHARE_PREFIX)}|/events/(?:{'|'.join(PROVIDERS)})/)"
     r"(?![^\s/?#\"':]*…)[^\s/?#\"':]+"
 )
-# A whole event route or link however a line named it, as an older engine's log may: a route
-# after the word route, an admin link's or share's `<profile>.<random>`. `route 3f9a…` is none.
+# A whole event route or link however a log line names it: a route after the word route, an admin
+# link's or share's `<profile>.<random>`. `route 3f9a…` is none.
 _SECRETS_BY_THEIR_SHAPE = (
     re.compile(r"(\broute[\s=:]+)[0-9a-f]{32}\b"),
     re.compile(r"(\b[a-z][a-z0-9-]{0,25}\.)[0-9a-f]{64}\b"),

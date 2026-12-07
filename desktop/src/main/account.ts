@@ -30,7 +30,8 @@ import { answer } from "./answer";
 const TIMEOUT_MS = 10_000;
 
 /** The Account; null with no server set up or a server with no gateway in front (the engine's
- * 404). A gateway out of reach, or any other answer, rejects, so nothing takes it for no gateway. */
+ * 404). A gateway out of reach, or any other answer, rejects, so nothing takes it for no
+ * gateway. */
 export async function readAccount(server: Connection | null): Promise<AccountView | null> {
   if (!server) return null;
   const response = await fetch(`${server.serverUrl}/account`, {
