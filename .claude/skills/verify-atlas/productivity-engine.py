@@ -27,6 +27,7 @@ import card_tour  # beside this file, on the path as the script's own folder
 import comeback_scenario  # beside this file, on the script's path
 import fixture_computer  # beside this file, on the script's path
 import fixture_vault  # beside this file, on the script's path
+import free_search  # beside this file, on the script's path
 import held_last_call  # beside this file, on the script's path
 import live_drive  # beside this file, on the script's path
 import lost_slack  # beside this file, on the script's path
@@ -256,6 +257,9 @@ class Fixture:
             "release-item-run": lambda _fixture, _given: self.release_item_run(),
             "read-private": lambda _fixture, _given: self.read_private(),
             "web-found": lambda _fixture, _given: self.web.switch_on(self.model),
+            "free-search": lambda _fixture, _given: free_search.switch_on(
+                self.model, self.pretend_computer()
+            ),
             **{name: partial(self.release, name) for name in card_tour.HOLDS},
             **{
                 name: lambda _fixture, _given, scenario=scenario: scenario(self)
