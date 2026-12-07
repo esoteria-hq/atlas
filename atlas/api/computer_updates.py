@@ -1,7 +1,7 @@
 """Updates from where Atlas browses as the user sees them: `computer.update` events, worded by
-that place's name, and where the browser they are about is."""
+that place's name."""
 
-from atlas.api.contracts.computer import BrowserPlace, ComputerState, ComputerUpdatePayload
+from atlas.api.contracts.computer import ComputerState, ComputerUpdatePayload
 from atlas.browsing_place import where_atlas_browses
 from atlas.integrations.cloud_computer import ComputerUpdate
 
@@ -29,14 +29,8 @@ _ATLAS_CHROME_TEXT: dict[ComputerState, str] = {
 }
 
 
-def browser_place() -> BrowserPlace:
-    """Where Atlas's browser is, for the desktop: its cloud computer, Atlas's Chrome on the user's
-    own computer, or none."""
-    return where_atlas_browses()
-
-
 def computer_update(update: ComputerUpdate) -> ComputerUpdatePayload:
-    place = browser_place()
+    place = where_atlas_browses()
     worded = _ATLAS_CHROME_TEXT if place == "atlas_chrome" else _TEXT
     return ComputerUpdatePayload(
         browser=place,

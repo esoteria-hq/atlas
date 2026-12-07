@@ -2539,8 +2539,7 @@ export type BrowserHealthParams = Record<string, never>;
 /**
  * `why` Atlas's Chrome can't start and `fix`, what the user does about it, in their words,
  * with `command`, the one to run for it: Atlas's install command unless another fixes it. All
- * null while nothing says it can't. `browser` is where Atlas browses, for what only a cloud
- * computer uses, such as browsing through the user's Mac.
+ * null while nothing says it can't.
  */
 export interface BrowserHealthResult {
   why: string | null;

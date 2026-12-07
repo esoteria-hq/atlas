@@ -1,5 +1,5 @@
 // The fake engine's reads for the top bar's health line: model.health and browser.health, none
-// until set; browser.health names where Atlas browses as screen.state does.
+// until set.
 import type { FakeEngine } from "./fake-engine";
 
 type HealthMethod = "model.health" | "browser.health";

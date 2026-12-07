@@ -294,8 +294,6 @@ interface ScreenCore {
   heard: number;
 }
 
-/** Shows the Screen in `sessionId`'s pane (`offer`: only into a pane the user left empty), unless
- * Atlas has no browser to show. */
 function showScreen(core: ScreenCore, sessionId: string | null, how: "open" | "offer" = "open") {
   if (core.$screen.get().browser !== "none") core.pane[how](sessionId, SCREEN_ITEM);
 }

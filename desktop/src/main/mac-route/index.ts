@@ -12,8 +12,7 @@ interface StoredSwitch {
   write(on: boolean): void;
 }
 
-/** The switch and its line; null off a Mac, where the window shows no switch, as it shows none
- * where Atlas browses on no cloud computer. */
+/** The switch and its line; null off a Mac, where the window shows no switch. */
 export function startMacRoute(stored: StoredSwitch): MacRoute | null {
   if (process.platform !== "darwin") {
     answer(macEdge, {

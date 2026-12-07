@@ -19,7 +19,6 @@ export interface PaneFile {
   id: string;
   name: string;
 }
-/** Named by where Atlas browses (`placeWords`), which the pane reads as it draws. */
 export interface PaneScreen {
   kind: "screen";
   id: "screen";

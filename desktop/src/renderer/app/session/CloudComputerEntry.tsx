@@ -1,5 +1,5 @@
 // The chat's entry for where Atlas browses: the cloud computer's stage, lit while Atlas works
-// there; opens the Screen. None when Atlas has no browser.
+// there; opens the Screen.
 // The Screen only watches (docs/adr/2026-11-10-the-cloud-computers-state-is-the-engines.md).
 import { useStore } from "@nanostores/react";
 import { useEffect, useId, useState } from "react";

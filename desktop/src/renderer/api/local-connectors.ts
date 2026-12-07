@@ -21,7 +21,6 @@ import type { EngineClient } from "../../shared/engine-client";
 export const MAC_APPS_KEY = ["mac-apps"] as const;
 export const VAULT_KEY = ["obsidian-vault"] as const;
 export const MAC_ROUTE_KEY = ["mac-route"] as const;
-/** Where Atlas browses, read for the Mac route's tile. */
 export const BROWSER_PLACE_KEY = ["browser-place"] as const;
 export const PUBLIC_SOURCES_KEY = ["public-research"] as const;
 export const PUBLIC_FEEDS_KEY = ["public-feeds"] as const;
@@ -171,15 +170,12 @@ export function useLocalConnectors(): Connector[] {
   return [...useThisComputerConnectors(useOnCloudComputer()), ...usePublicResearchConnectors()];
 }
 
-/** The connectors that need the user, for the rail: the engine's, and this computer's. The Mac
- * route's tile never needs the user, so the rail asks nothing of where Atlas browses. */
+/** The connectors that need the user, for the rail: the engine's, and this computer's. */
 export function useLostConnectors(): Connector[] {
   const engine = useConnectors().data?.connectors ?? [];
   return [...engine, ...useThisComputerConnectors(false)].filter(needsYou);
 }
 
-/** Whether a cloud computer is where Atlas browses, the one place the Mac route carries; false
- * until the engine says. */
 function useOnCloudComputer(): boolean {
   const engine = useEngine();
   const place = useQuery({

@@ -19,14 +19,11 @@ type ComputerState = ComputerLifecycle | computer_lifecycle.ComputerActivity
 # How the cloud computer's browser reaches sites: the Cloud route, or the Mac route through a
 # Mac's own connection (docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md).
 type BrowsingRoute = Literal["cloud", "mac"]
-# Where Atlas browses: its cloud computer, Atlas's Chrome, a Chrome of its own on the user's own
-# computer (a Self-hosted Atlas with no cloud computer), whose Screen has no picture and whose
-# Take over shows that Chrome in a window of its own, or nowhere (atlas/browsing_place.py).
+
 type BrowserPlace = Literal["cloud_computer", "atlas_chrome", "none"]
 
 
 def on_the_cloud_computer(place: BrowserPlace) -> bool:
-    """Whether a `browser` field goes unsaid: a desktop takes its absence for the cloud computer."""
     return place == "cloud_computer"
 
 
