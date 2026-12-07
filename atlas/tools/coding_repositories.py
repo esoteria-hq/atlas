@@ -2,12 +2,14 @@
 (docs/adr/2026-11-12-a-new-project-is-published-only-on-the-users-answer.md)."""
 
 import shlex
+from contextlib import suppress
 from dataclasses import dataclass
 
 from atlas.connections import coding_job_github
 from atlas.connections.coding_job_github import NotPicked
 from atlas.connections.reach import NotConnected, reachable
 from atlas.integrations.cloud_computer import CloudComputerError
+from atlas.integrations.cloud_computer_answers import NameTaken
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.git_scratch import ScratchError
 from atlas.store import coding_job_repositories
@@ -85,11 +87,8 @@ async def repository(
         await _run(context, f"git init -q -b {branch} {folder} && {named}", "check it out")
     else:
         bundle = f"{folder}.bundle"
-        try:
+        with suppress(NameTaken):
             await upload_to_cloud_computer(context, bundle, checkout.bundle, at=bundle)
-        except CloudComputerError as error:
-            if "already there" not in str(error):
-                raise
         await _run(
             context,
             f"{{ test -d {folder}/.git || git clone -q --branch"

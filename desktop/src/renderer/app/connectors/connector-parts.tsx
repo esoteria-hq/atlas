@@ -8,6 +8,7 @@ import { Icon, type IconName } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { logoOf } from "./connector-logos";
 import { cn } from "../../lib/utils";
+import { actsOnReturn } from "../../components/fresh-press-guard";
 
 export const OFFLINE = "Atlas hasn't answered yet. Connect when it's back.";
 
@@ -46,7 +47,7 @@ export function AppTile({
       tabIndex={-1}
       data-roving=""
       data-app-tile=""
-      data-acts-on-return=""
+      {...actsOnReturn}
       onKeyDown={(event) => {
         if (event.key !== "Enter" || event.target !== event.currentTarget) return;
         event.preventDefault();

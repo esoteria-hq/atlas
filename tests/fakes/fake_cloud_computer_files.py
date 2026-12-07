@@ -32,6 +32,8 @@ class FakeFiles:
         self.old_task_folders = False
         # What `/files/delete` moved to the trash, by the path it had.
         self.trashed: list[str] = []
+        # Whether a taken upload path is refused in words alone, as on 0.1.10.
+        self.taken_in_words = False
 
     def file(self, path: str, content: bytes) -> None:
         """A file in the cloud computer's downloads or work folder."""
@@ -90,7 +92,8 @@ class FakeFiles:
 
     def _uploaded(self, name: str, body: Json) -> httpx.Response:
         if name in self._files:
-            return answer(409, {"error": f"{name} is already there: upload it under another name."})
+            taken = {"error": f"{name} is already there: upload it under another name."}
+            return answer(409, taken if self.taken_in_words else {**taken, "name": "taken"})
         staged = self._uploading.get(name, b"") if body["offset"] else b""
         if len(staged) != body["offset"]:
             return answer(409, {"error": f"A piece of {name} went missing: upload it again."})

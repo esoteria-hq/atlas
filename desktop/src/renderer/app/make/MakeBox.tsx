@@ -15,15 +15,12 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { PromptField } from "../../components/ui/prompt-field";
-import type { CanvasSelection } from "../../../contract/generated";
+import { type CanvasSelection, REFERENCE_PICTURES } from "../../../contract/generated";
 import { FileChips, type MessageFiles, PickedChip } from "../session";
 import { KIND_KEY_CH, type MakeKind, RATIOS, type Ratio, sentenceKind } from "./kinds";
 import { comingName, MAKE_WORDS } from "./make-words";
 
-export const REFERENCE_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
-export const MOST_REFERENCES = 16;
-export const MOST_REFERENCE_BYTES = 50 * 1024 * 1024;
-export const REFERENCES_REFUSED = "Up to 16 pictures, 50 MB each.";
+export const REFERENCES_REFUSED = `Up to ${REFERENCE_PICTURES.most} pictures, ${REFERENCE_PICTURES.mostBytes / 1024 / 1024} MB each.`;
 
 export function referencesOf(
   files: readonly File[],
@@ -34,10 +31,10 @@ export function referencesOf(
   const add = (more: File[]) => {
     const pictures = more.filter(
       (file) =>
-        (REFERENCE_TYPES as readonly string[]).includes(file.type) &&
-        file.size <= MOST_REFERENCE_BYTES,
+        (REFERENCE_PICTURES.types as readonly string[]).includes(file.type) &&
+        file.size <= REFERENCE_PICTURES.mostBytes,
     );
-    const next = [...files, ...pictures].slice(0, MOST_REFERENCES);
+    const next = [...files, ...pictures].slice(0, REFERENCE_PICTURES.most);
     setRefusal(next.length < files.length + more.length ? REFERENCES_REFUSED : null);
     setFiles(next);
   };
@@ -282,7 +279,7 @@ function ReferencesKey({ references, disabled }: { references: MessageFiles; dis
         multiple
         hidden
         tabIndex={-1}
-        accept={REFERENCE_TYPES.join(",")}
+        accept={REFERENCE_PICTURES.types.join(",")}
         aria-label={MAKE_WORDS.addReferences}
         onChange={(event) => {
           references.add(Array.from(event.target.files ?? []));

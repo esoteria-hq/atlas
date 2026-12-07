@@ -1,6 +1,12 @@
 // The desktop's timings for the Trace of the run each belongs to (`desktop.beats`): sent in order,
 // held while the engine is out of reach and sent once it is back; past `holds` the oldest go.
-import { type DesktopBeat, type DesktopBeatKind, RPC_ERROR_CODES } from "../contract/generated";
+import {
+  type DesktopBeat,
+  type DesktopBeatKind,
+  MAX_DETAIL,
+  MAX_ERROR_DETAIL,
+  RPC_ERROR_CODES,
+} from "../contract/generated";
 import { type ConnectionState, EngineError } from "../shared/engine-client";
 import { tallySpeech } from "./speech-counts";
 
@@ -26,11 +32,6 @@ export type Beat = (
   detail?: string,
   at?: number,
 ) => void;
-
-/** The most a beat's detail keeps (`atlas.api.contracts.desktop_beats.MAX_DETAIL`), and an
- * error's, enough of its stack to read (`MAX_ERROR_DETAIL`). */
-const MAX_DETAIL = 300;
-const MAX_ERROR_DETAIL = 4_000;
 
 /** Each error `log` writes, already scrubbed, as a beat of the chat `chatOf` names for the page
  * that logged it (null for main's own): the main window's open chat for its own errors, so they

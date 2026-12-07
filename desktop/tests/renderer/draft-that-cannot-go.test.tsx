@@ -1,11 +1,13 @@
 // A draft that cannot go says so before the yes: Reconnect is its main key, and no yes is drawn or
 // heard.
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
+import { UNDO_MS } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
 import { openMainWindow, railTo, cardOf } from "./open-main-window";
+import { engineDoes, messageBox, wait } from "./open-session";
 
 const ACCOUNT = "dana@northwind.io";
 
@@ -57,6 +59,8 @@ async function openPost(lost: boolean) {
   const card = await screen.findByRole("region", { name: cardOf(POST.summary) });
   return { engine, page, card };
 }
+
+afterEach(() => void vi.useRealTimers());
 
 const keysOf = (card: HTMLElement) =>
   within(card)
@@ -114,6 +118,39 @@ describe("a draft whose connection is lost", () => {
     const menu = within(card).queryByRole("button", { name: /Needs approval/ });
     if (lost) expect(menu).toBeNull();
     else expect(menu).not.toBeNull();
+  });
+
+  it("in a chat keeps its Post key, but never prints or hears its Post", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const engine = slackRun({ lost: true });
+    engine.cards.delete(POST.id);
+    const page = await openMainWindow({ engine });
+    await page.user.type(messageBox(), "Tell #deals about Acme{Enter}");
+    const run = await engine.nextRun();
+    await engineDoes(() => {
+      run.proposeCard("call-1", {
+        ...structuredClone(POST),
+        place: "chat",
+        session_id: run.sessionId,
+      });
+      run.complete("It waits for your Post.");
+    });
+    const card = await screen.findByRole("region", { name: cardOf(POST.summary) });
+    await page.user.click(card);
+    await waitFor(() => expect(document.querySelector(".dotlight")?.contains(card)).toBe(true));
+
+    expect(within(card).getByRole("button", { name: "Post" })).toBeVisible();
+    expect(card.querySelector("[data-card-say]")?.textContent ?? "").not.toContain("“Post”");
+    expect(await page.say("post")).toMatchObject({
+      kind: "refused",
+      notice: "Reconnect Slack first.",
+    });
+    for (const words of ["post", "post it", "go ahead and post it"]) {
+      engine.reader.fits(words, "Post");
+      expect((await page.say(words, undefined, false)).kind).not.toBe("acted");
+    }
+    await wait(UNDO_MS);
+    expect(engine.requests.filter((request) => request.method === "approval.decide")).toEqual([]);
   });
 
   it("with the connection on, its own Post key and word are back", async () => {

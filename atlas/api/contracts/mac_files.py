@@ -36,24 +36,26 @@ class FoundMacFile(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     path: str
-    # In bytes; 0 for a folder.
-    size: int
-    # When its contents last changed, Unix seconds.
-    changed: float
+    size: int = Field(description="In bytes; 0 for a folder.")
+    changed: float = Field(description="When its contents last changed, Unix seconds.")
     kind: MacFileKind
-    # macOS keeps it only in iCloud now: reading it downloads it first.
-    only_in_icloud: bool
+    only_in_icloud: bool = Field(
+        description="macOS keeps it only in iCloud now: reading it downloads it first."
+    )
 
 
 class FilesSearchResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     files: list[FoundMacFile]
-    # More matched than `limit`.
-    more: bool
-    # Spotlight couldn't search somewhere asked (off, it found nothing, or a drive it doesn't
-    # index), so files from there came from a walk over names, which never looks inside files.
-    walked: bool
+    more: bool = Field(description="More matched than `limit`.")
+    walked: bool = Field(
+        description=(
+            "Spotlight couldn't search somewhere asked (off, it found nothing, or a drive "
+            "it doesn't index), so files from there came from a walk over names, which "
+            "never looks inside files."
+        )
+    )
 
 
 class FilesListParams(BaseModel):
@@ -71,20 +73,16 @@ class MacFolderEntry(BaseModel):
 
     name: str
     folder: bool
-    # In bytes; 0 for a folder.
-    size: int
-    # Unix seconds.
-    changed: float
+    size: int = Field(description="In bytes; 0 for a folder.")
+    changed: float = Field(description="Unix seconds.")
 
 
 class FilesListResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # The folder, spelled from the home folder where it is under it.
-    path: str
+    path: str = Field(description="The folder, spelled from the home folder where it is under it.")
     entries: list[MacFolderEntry]
-    # How many entries were left out past `limit`.
-    more: Annotated[int, Field(ge=0)]
+    more: Annotated[int, Field(ge=0, description="How many entries were left out past `limit`.")]
 
 
 class FilesReadParams(BaseModel):
@@ -103,18 +101,12 @@ class FilesReadParams(BaseModel):
 class FilesReadResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Where the file really is, as the user sees it.
-    path: str
-    # The bytes, base64.
-    data: str
-    # The whole file's size in bytes.
-    size: int
-    # These bytes reach the end of the file.
-    end: bool
-    # SHA-256 of the whole file's contents, hex.
-    fingerprint: str
-    # When its contents last changed, Unix seconds.
-    changed: float
+    path: str = Field(description="Where the file really is, as the user sees it.")
+    data: str = Field(description="The bytes, base64.")
+    size: int = Field(description="The whole file's size in bytes.")
+    end: bool = Field(description="These bytes reach the end of the file.")
+    fingerprint: str = Field(description="SHA-256 of the whole file's contents, hex.")
+    changed: float = Field(description="When its contents last changed, Unix seconds.")
 
 
 type OpenWith = Literal["app", "finder"]
@@ -133,8 +125,7 @@ class FilesOpenParams(BaseModel):
 class FilesOpenResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Where it really is, as the user sees it.
-    path: str
+    path: str = Field(description="Where it really is, as the user sees it.")
 
 
 # rename: `path` to `name` in its folder. move, copy: `path` into the folder `to`, as `name` when
@@ -162,10 +153,12 @@ class FilesChangeParams(BaseModel):
 class FilesChangeResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Where it is now, as the user sees it; for trash, where it was.
-    path: str
-    # What went to the Trash, as the user saw it: the file trashed, or one replaced.
-    trashed: list[str]
+    path: str = Field(description="Where it is now, as the user sees it; for trash, where it was.")
+    trashed: list[str] = Field(
+        description=(
+            "What went to the Trash, as the user saw it: the file trashed, or one replaced."
+        )
+    )
 
 
 class FilesWriteParams(BaseModel):
@@ -179,11 +172,15 @@ class FilesWriteParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     path: str
-    # The same for every chunk of one file: hex, never a path.
-    upload: Annotated[str, Field(pattern=r"^[0-9a-f]{8,64}$")]
+    upload: Annotated[
+        str,
+        Field(
+            pattern=r"^[0-9a-f]{8,64}$",
+            description="The same for every chunk of one file: hex, never a path.",
+        ),
+    ]
     offset: Annotated[int, Field(ge=0)]
-    # The bytes, base64.
-    data: str
+    data: str = Field(description="The bytes, base64.")
     end: bool
     replace: bool
 
@@ -191,7 +188,12 @@ class FilesWriteParams(BaseModel):
 class FilesWriteResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Where the file is (or, before its last chunk, will be asked to go), as the user sees it.
-    path: str
-    # What a replaced file went to the Trash as, as the user saw it.
-    trashed: list[str]
+    path: str = Field(
+        description=(
+            "Where the file is (or, before its last chunk, will be asked to go), as the "
+            "user sees it."
+        )
+    )
+    trashed: list[str] = Field(
+        description="What a replaced file went to the Trash as, as the user saw it."
+    )

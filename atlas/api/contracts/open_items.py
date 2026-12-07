@@ -25,25 +25,24 @@ class OpenItemListParams(BaseModel):
 class OpenItemView(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
-    # At most 120 characters.
-    heading: str
+    heading: str = Field(description="At most 120 characters.")
     whose_move: OpenItemMove
-    # The people it names, as Atlas wrote them.
-    people: list[str]
-    # When it was opened, Unix seconds.
-    since: float
+    people: list[str] = Field(description="The people it names, as Atlas wrote them.")
+    since: float = Field(description="When it was opened, Unix seconds.")
     deadline: float | None
-    # When Atlas looks at it again; null while following it is paused or stopped.
-    next_check: float | None
-    # The work area of the task that started it; null for none.
-    area: WorkArea | None
-    # The chat the work that started it is for; null when no task started it.
-    session_id: str | None
+    next_check: float | None = Field(
+        description="When Atlas looks at it again; null while following it is paused or stopped."
+    )
+    area: WorkArea | None = Field(
+        description="The work area of the task that started it; null for none."
+    )
+    session_id: str | None = Field(
+        description="The chat the work that started it is for; null when no task started it."
+    )
 
 
 class OpenItemListResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     items: list[OpenItemView]
     total: int
-    # Null on the last page.
-    next_offset: int | None
+    next_offset: int | None = Field(description="Null on the last page.")

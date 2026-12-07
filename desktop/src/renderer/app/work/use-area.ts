@@ -81,7 +81,7 @@ export function areaView(id: AreaId, reads: AreaReads): AreaView {
  * connectors and the skills (`skill.list`). `counted` once the needs and the Trail's first
  * page are read, so a count drawn from them is true. */
 function useAreaReads(): { reads: Omit<AreaReads, "summary">; counted: boolean } {
-  const { items, loaded } = useNeeds();
+  const { items, bothListsRead } = useNeeds();
   const connectors = useConnectors().data?.connectors ?? [];
   const trail = useTrail();
   const suggestions = useRoutineSuggestions().data ?? [];
@@ -101,7 +101,7 @@ function useAreaReads(): { reads: Omit<AreaReads, "summary">; counted: boolean }
       suggestions,
       skills,
     },
-    counted: loaded && !trail.isPending,
+    counted: bothListsRead && !trail.isPending,
   };
 }
 
@@ -122,6 +122,6 @@ export function useAreas(ids: readonly AreaId[]): { views: AreaView[]; counted: 
 /** What needs the user in each area, by the area page's own rule, from the needs alone (the
  * rail): nothing until the needs are read. */
 export function useAreaNeeds(): (id: AreaId) => Need[] {
-  const { items, loaded } = useNeeds();
-  return (id) => (loaded ? needsIn(id, items) : []);
+  const { items, bothListsRead } = useNeeds();
+  return (id) => (bothListsRead ? needsIn(id, items) : []);
 }

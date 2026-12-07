@@ -7,8 +7,7 @@ import { open, realpath, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import type { FilesOpenParams } from "../../contract/generated";
 import type { MacFileBytes, MacFileHere } from "../../preload/bridge";
-import { kindOf } from "../../shared/mac-file-kinds";
-import { MOST_PREVIEWED } from "../mac-files/anywhere";
+import { kindOf, MOST_PREVIEWED } from "../../shared/mac-file-kinds";
 import { ARTIFACTS, IMAGES, VIDEOS } from "./progress";
 import { CODING_JOBS_FOLDER } from "./jobs";
 

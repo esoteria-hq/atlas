@@ -25,8 +25,9 @@ class PageParams(Wire):
 
 class PageAskParams(Keyed, PageParams):
     text: str = Field(min_length=1, max_length=32000)
-    # Said over Atlas's window, not typed: what the window showed.
-    on_screen: OnScreen | None = None
+    on_screen: OnScreen | None = Field(
+        default=None, description="Said over Atlas's window, not typed: what the window showed."
+    )
 
 
 class PageAnswerResult(Wire):

@@ -31,26 +31,31 @@ class CanStart(BaseModel):
     id: str
     skill: str
     title: str
-    # A whole sentence, or the first words of one ending in a space.
-    say: str
-    # True: `say` starts at once. False: it waits for the user to finish it.
-    whole: bool
-    # Where a whole `say` may stop on a key when it doesn't fit, longest first; null for none.
-    ends: list[str] | None
-    # Its kind, a tab of the area's Start something.
-    kind: str
-    # It acts in another app, so pressed it fills the box and waits for Return.
-    acts: bool
-    # It needs an app of this category connected; null for none.
-    needs: BusinessCategory | None
-    # The one app it needs, by connector id; null for none.
-    app: str | None
-    # Its own glyph's name; null wears its kind's.
-    mark: str | None
-    # When it came to Atlas, epoch seconds (midnight UTC of its day).
-    added_at: float
-    # When the newest chat started with it began, epoch seconds; null when none was.
-    last_used_at: float | None
+    say: str = Field(description="A whole sentence, or the first words of one ending in a space.")
+    whole: bool = Field(
+        description="True: `say` starts at once. False: it waits for the user to finish it."
+    )
+    ends: list[str] | None = Field(
+        description=(
+            "Where a whole `say` may stop on a key when it doesn't fit, longest first; null for "
+            "none."
+        )
+    )
+    kind: str = Field(description="Its kind, a tab of the area's Start something.")
+    acts: bool = Field(
+        description="It acts in another app, so pressed it fills the box and waits for Return."
+    )
+    needs: BusinessCategory | None = Field(
+        description="It needs an app of this category connected; null for none."
+    )
+    app: str | None = Field(description="The one app it needs, by connector id; null for none.")
+    mark: str | None = Field(description="Its own glyph's name; null wears its kind's.")
+    added_at: float = Field(
+        description="When it came to Atlas, epoch seconds (midnight UTC of its day)."
+    )
+    last_used_at: float | None = Field(
+        description="When the newest chat started with it began, epoch seconds; null when none was."
+    )
     pinned: bool
 
 

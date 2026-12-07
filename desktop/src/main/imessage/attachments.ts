@@ -7,13 +7,12 @@ import { tmpdir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, relative, sep } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
-import type { ImessageAttachment } from "../../contract/generated";
+import { type ImessageAttachment, TEXT_FILE_MOST_BYTES } from "../../contract/generated";
 import { type DeviceHandlers, DeviceRefused } from "../device/asks";
 import { isStringOrNull } from "../../shared/narrow";
 import { reading } from "./messages";
 
 const CHUNK = 1_048_576;
-export const MOST_BYTES = 100 * 1024 * 1024;
 
 export interface FilePorts {
   open(): DatabaseSync;
@@ -157,7 +156,7 @@ async function inMessagesFolder(path: string, home: string): Promise<string> {
     throw new DeviceRefused("off_limits", "That file isn't in Messages' own folder.");
   const info = await stat(real);
   if (!info.isFile()) throw new DeviceRefused("not_found", "Messages has no such file.");
-  if (info.size > MOST_BYTES)
+  if (info.size > TEXT_FILE_MOST_BYTES)
     throw new DeviceRefused("bad_request", "That file is over 100 MB, more than Atlas reads.");
   return real;
 }
