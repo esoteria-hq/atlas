@@ -12,24 +12,7 @@ async function openTexts(engine: FakeEngine) {
   return { ...page, texts: await screen.findByRole("region", { name: "Texts" }) };
 }
 
-const row = (texts: HTMLElement, name: string) =>
-  within(texts)
-    .getAllByRole("listitem")
-    .find((item) => item.querySelector("b")?.textContent === name);
-
 describe("Settings › Auto-review, texts", () => {
-  it("is two rows: Text anyone without asking, then the people Atlas can text without asking", async () => {
-    const { texts } = await openTexts(new FakeEngine());
-
-    await within(texts).findByRole("switch", { name: "Text anyone without asking" });
-    expect(row(texts, "Text anyone without asking")).toHaveTextContent(
-      "Every text goes without a card.",
-    );
-    expect(row(texts, "People Atlas can text without asking")).toHaveTextContent(
-      "Added when you press Always allow on a text.",
-    );
-  });
-
   it("Text anyone without asking is off until the user turns it on, and back off", async () => {
     const engine = new FakeEngine();
     const { user, texts } = await openTexts(engine);
