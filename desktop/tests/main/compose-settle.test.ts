@@ -19,7 +19,7 @@ const view = (compose: Harness) =>
   compose.capsule.view as Extract<CapsuleView, { kind: "answer" }> | undefined;
 const outside = { x: 20, y: 20 };
 
-describe("a click outside settles the answer, never closes it (P22, P-R206)", () => {
+describe("a click outside settles the answer, never closes it", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -118,7 +118,7 @@ describe("a click outside settles the answer, never closes it (P22, P-R206)", ()
   });
 });
 
-describe("taught three times: hold the key to ask more (P22)", () => {
+describe("taught three times: hold the key to ask more", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -142,7 +142,7 @@ describe("taught three times: hold the key to ask more (P22)", () => {
   });
 });
 
-describe("a follow-up looks again (P22)", () => {
+describe("a follow-up looks again", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

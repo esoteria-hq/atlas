@@ -687,7 +687,7 @@ describe("Routines", () => {
     expect(screen.queryByRole("region", { name: "Atlas's own" })).toBeNull();
   });
 
-  it("R94: with the routines' read pending no section is drawn, then all draw together", async () => {
+  it("with the routines' read pending no section is drawn, then all draw together", async () => {
     const routines = new FakeRoutines([MARKET, COLD, ...BUILT_INS], [PIPELINE]);
     let answer: () => void = () => undefined;
     const held = new Promise<void>((resolve) => (answer = resolve));
@@ -711,7 +711,7 @@ describe("Routines", () => {
     expect(document.querySelector("main [data-skeleton]")).toBeNull();
   });
 
-  it("R94: a failed read draws its error line with the other sections", async () => {
+  it("a failed read draws its error line with the other sections", async () => {
     const routines = new FakeRoutines([MARKET, ...BUILT_INS], [PIPELINE]);
     routines.failing = true;
     await openRoutines(routines);

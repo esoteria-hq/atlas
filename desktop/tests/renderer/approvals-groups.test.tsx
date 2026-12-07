@@ -5,7 +5,7 @@ import { FakeEngine } from "./fake-engine";
 import { atlasWork } from "./fake-atlas-work";
 import { openMainWindow, railTo } from "./open-main-window";
 
-describe("the group heads (R59)", () => {
+describe("the group heads", () => {
   it("Now in ink with the pause mark; Today's why is read, not drawn; taste c unchanged", async () => {
     const engine = new FakeEngine();
     atlasWork(
@@ -87,7 +87,7 @@ describe("the group heads (R59)", () => {
   });
 });
 
-describe("taste set T1 d (R60)", () => {
+describe("the needs variant d", () => {
   const withD = async (run: () => Promise<void>) => {
     vi.stubEnv("DEV", true);
     const { setVariant } = await import("../../src/renderer/lib/variant");

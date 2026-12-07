@@ -1,4 +1,4 @@
-// An area's routines (A-R29), in the page's right column: a routine is placed only by a record of
+// An area's routines, in the page's right column: a routine is placed only by a record of
 // this area's `Add routine` press (by the built-in it turns on, else by name); its row says its
 // cadence and its next run in the Routines page's words, from the routine's own fields.
 import { screen, waitFor } from "@testing-library/react";

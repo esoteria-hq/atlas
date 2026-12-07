@@ -20,8 +20,8 @@ export function useOpenPiece(documents: readonly Pick<DocSummary, "id" | "file">
   };
 }
 
-/** One piece in `Made`: a sheet as its first rows (S-23); anything else as Make's own tile, which
- * draws a picture whose bytes cannot be read as its cover (E-3, the live run's F3). */
+/** One piece in `Made`: a sheet as its first rows; anything else as Make's own tile, which
+ * draws a picture whose bytes cannot be read as its cover. */
 function MadePiece({
   piece,
   now,

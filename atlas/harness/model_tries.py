@@ -157,10 +157,10 @@ def _refusal(chosen: Provider, model: str, status: int, said: str) -> ModelUnfit
 
 # How a 400 says the model doesn't exist: DeepSeek's "Model Not Exist", OpenRouter's "is not a
 # valid model ID". OpenAI's 400 for a model it has that the Responses API doesn't serve ("is not
-# supported with the Responses API", live 2026-12-05) names the model too, so it isn't one.
+# supported with the Responses API") names the model too, so it isn't one.
 _NO_SUCH = ("not exist", "not a valid model", "not found")
 # How each provider says the model takes no tools. A refusal of the tool Atlas offers ("Invalid
-# schema for function 'Ready'…", OpenAI and DeepSeek live 2026-12-05) is Atlas's, not the model's.
+# schema for function 'Ready'…", from OpenAI and DeepSeek) is Atlas's, not the model's.
 _NO_TOOLS = (
     # OpenRouter's 404 for a model none of its providers runs with tools: "No endpoints found that
     # support tool use" (github.com/continuedev/continue/issues/3849).
@@ -179,10 +179,10 @@ _NO_TOOLS = (
 # verified"), the free tier or the moment says nothing of the model and isn't kept.
 _MODEL_SAID_NO = (
     # OpenAI, for a model it lists that its Responses API doesn't serve (its audio, search,
-    # transcription and realtime families, live 2026-12-05).
+    # transcription and realtime families).
     "not supported with the responses api",
     # OpenAI, for a setting the model never takes: "Unsupported parameter: 'reasoning.effort' is
-    # not supported with this model." (gpt-4.1 and gpt-4o, live 2026-12-05).
+    # not supported with this model." (gpt-4.1 and gpt-4o).
     "is not supported with this model",
     # Anthropic: "This model does not support the effort parameter." (claudeissues.com/issue/30010).
     "this model does not support",

@@ -173,7 +173,7 @@ describe("an app's mark on the start tiles (the end review, Marketing 1 and 2)",
   });
 });
 
-describe("the gallery's connect key, shaped as a start key (V-R30; the Work redesign)", () => {
+describe("the gallery's connect key, shaped as a start key", () => {
   it("draws the app's mark in a start's seat, its name and line, then Connect at its right end", () => {
     render(
       <ul>

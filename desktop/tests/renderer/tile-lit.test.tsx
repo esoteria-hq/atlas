@@ -135,7 +135,7 @@ afterEach(() => {
   delete document.documentElement.dataset.keyboard;
 });
 
-describe.each(KINDS)("$name: one tile lit in the window (H14)", (kind) => {
+describe.each(KINDS)("$name: one tile lit in the window", (kind) => {
   const [first, second] = names[kind.name] ?? ["", ""];
   const keys = () => [
     screen.getByRole("button", { name: first }),
