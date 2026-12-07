@@ -198,7 +198,7 @@ export function refusedInWords(error: unknown): string | null {
 export const MEMORY_KEY = ["memory"] as const;
 
 export function useMemoryOverview() {
-  return useQuery(memoryOverviewQuery(useSources()));
+  return useQuery({ ...memoryOverviewQuery(useSources()), refetchOnMount: "always" });
 }
 
 export const memoryOverviewQuery = (sources: Pick<AtlasSources, "memoryOverview">) =>

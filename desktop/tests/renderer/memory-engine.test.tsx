@@ -192,7 +192,7 @@ it.each(["Privacy", "the command palette"])(
       expect(screen.queryByText("Atlas hasn't learned anything yet.")).not.toBeInTheDocument();
 
       refreshed.resolve(undefined);
-      expect(await screen.findByRole("button", { name: "Acme renews in May." })).toBeVisible();
+      expect(await screen.findByRole("button", { name: /^Acme renews in May\./ })).toBeVisible();
       expect(screen.getByRole("textbox", { name: "Find a memory" })).toBeVisible();
       expect(screen.getByRole("button", { name: "Everything Atlas knows" })).toBeVisible();
     } finally {
