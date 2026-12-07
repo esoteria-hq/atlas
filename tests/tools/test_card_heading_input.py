@@ -165,7 +165,7 @@ def test_a_heading_naming_one_cards_figure_is_kept_only_on_that_card(
             session_id=session,
             tool_call_id="c1",
             connection_id=None,
-            account="rep@acme.com",
+            account="sam@acme.com",
             kind="email.send",
             payload=payload,
             summary=summary,

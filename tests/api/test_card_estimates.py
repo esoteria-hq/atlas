@@ -190,7 +190,7 @@ def test_a_publish_reads_what_its_work_read_once_for_its_words_and_its_heading(
         said["evidence"] = EVIDENCE
     fake_openai.reply(ToolCall("ReadEmailThread", {"account": ACCOUNT, "thread_id": "t1"}))
     fake_openai.reply(ToolCall("PublishResultCard", said))
-    read = card_headings._read.__wrapped__  # pyright: ignore[reportPrivateUsage]
+    read = card_headings._read.__wrapped__  # pyright: ignore[reportPrivateUsage] - counts layouts
     laid_out: list[str] = []
 
     @functools.lru_cache(maxsize=2)

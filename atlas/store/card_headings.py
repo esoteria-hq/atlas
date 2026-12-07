@@ -42,8 +42,11 @@ _CURRENCY_AFTER = re.compile(
     rf"[^\S\n]?(?:(?:{_CODES})\b|(?i:euros?|pounds?|sterling|yen|rupees?|francs?|yuan)\b)"
 )
 _DOLLARS_ELSEWHERE = re.compile(r"(?<![A-Za-z])(?!USD?\Z)[A-Z]{1,3}\Z")
-_SCALE = {"k": 1_000, "thousand": 1_000, "m": 1_000_000, "million": 1_000_000, "mn": 1_000_000}
-_SCALE |= {"b": 1_000_000_000, "billion": 1_000_000_000, "bn": 1_000_000_000}
+_SCALE = {
+    **dict.fromkeys(("k", "thousand"), 1_000),
+    **dict.fromkeys(("m", "million", "mn"), 1_000_000),
+    **dict.fromkeys(("b", "billion", "bn"), 1_000_000_000),
+}
 _DATE = re.compile(
     r"\b(?:\d{1,2}(?:st|nd|rd|th)?\s)?(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may"
     r"|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?"
