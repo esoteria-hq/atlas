@@ -4,8 +4,11 @@
 import csv
 import functools
 import json
+import logging
 import re
 from typing import Any, cast
+
+logger = logging.getLogger(__name__)
 
 MOST_CHARS = 70
 
@@ -104,6 +107,7 @@ _MEMBER = re.compile(r'\s*"((?:[^"\\]|\\.)*)"\s*:\s*(?=["\d-])')
 _CUT_JSON = re.compile(r"\{[^\S\n]*\"|\[[^\S\n]*[\[{\"]")
 _ESCAPE = re.compile(r"\\(?:u([0-9a-fA-F]{4})|(.))", re.DOTALL)
 _ESCAPED = {"n": "\n", "r": "\r", "t": "\t", "b": " ", "f": " "}
+_MOST_CENTS = 10**15
 _CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 _PAIR = {"name", "label", "value", "id", "type"}
 _GLUED_MONEY = re.compile(
@@ -148,6 +152,14 @@ def checked(heading: object, source: str, *, other_currency: bool = False) -> st
     """`heading` tidied for the card, or None when it can't be kept. `source` is everything the
     card came from as words (`source_of`), where any dollar figure the heading names must be
     written; `other_currency` refuses any dollar figure, the card's money being in another."""
+    try:
+        return _checked(heading, source, other_currency)
+    except Exception:
+        logger.exception("A card's heading couldn't be checked, so it is refused")
+        return None
+
+
+def _checked(heading: object, source: str, other_currency: bool) -> str | None:
     if not isinstance(heading, str):
         return None
     line = " ".join(_DASH.sub(", ", _MARKS.sub("", heading)).split())
@@ -177,7 +189,11 @@ def unwritten_dollars(text: str, source: str) -> list[str]:
     named = [(found.group(0), _amount(found)) for found in _DOLLARS.finditer(text)]
     if not named:
         return []
-    written = _figures(source, [amount for _, amount in named])
+    try:
+        written = _figures(source, [amount for _, amount in named])
+    except Exception:
+        logger.exception("A card's sources couldn't be read for money, so its figures are refused")
+        return [said for said, _ in named]
     return [said for said, amount in named if not any(_same(amount, figure) for figure in written)]
 
 
@@ -320,7 +336,7 @@ def _fields(named: dict[str, Any], key: str) -> list[tuple[str, object]]:
     fields: list[tuple[str, object]] = []
     for name, field in named.items():
         words = "total count" if listed and name == "total" else _key_words(name)
-        if in_cents and type(field) is int and _names_money(words):
+        if in_cents and type(field) is int and abs(field) < _MOST_CENTS and _names_money(words):
             field = field / 100
         fields.append((words, field))
     return fields

@@ -7,6 +7,7 @@ from collections.abc import Callable
 
 import pytest
 
+from atlas.store import card_headings
 from atlas.store.card_headings import (
     MOST_CHARS,
     checked,
@@ -616,6 +617,30 @@ def test_lines_that_each_open_json_past_any_depth_read_in_a_straight_line() -> N
     # machine.
     assert time.perf_counter() - start < 20
     assert found == ["$94k"]
+
+
+def test_an_amount_too_large_for_a_float_reads_as_no_figure() -> None:
+    invoice = '{\n"object": "invoice", "currency": "usd", "amount": 1' + "0" * 400 + "\n}"
+
+    assert unwritten_dollars("Globex owes $48k", invoice) == ["$48k"]
+    assert checked("Globex owes $48k", invoice) is None
+
+
+def test_a_check_that_fails_inside_refuses_the_figure_and_never_throws(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken(*_: object) -> list[float]:
+        raise ValueError("a source no rule foresaw")
+
+    monkeypatch.setattr(card_headings, "_figures", broken)
+
+    assert unwritten_dollars("Globex owes $48k and $12,000", "Budget: 48000") == [
+        "$48k",
+        "$12,000",
+    ]
+    assert checked("Globex owes $48k", "Budget: 48000") is None
+    assert checked("Reply to Globex", "Budget: 48000") == "Reply to Globex"
+    assert "a source no rule foresaw" in caplog.text
 
 
 @pytest.mark.parametrize(
