@@ -274,6 +274,24 @@ it("never says there is nothing here above Done", async () => {
   expect(main().querySelector("[data-area-account]")).toBeNull();
 });
 
+it("says when Atlas did each thing under Done on the user's own clock, not this computer's", async () => {
+  const engine = engineWith();
+  engine.rep.timezone = { name: "Pacific/Auckland", device_id: null }; // allow-word: rep
+  engine.trail.records = [
+    wireRecord({
+      id: "a1",
+      kind: "did",
+      at: Date.UTC(2026, 10, 2, 6, 35) / 1000,
+      text: "Sent the recap",
+      area: "sales",
+    }),
+  ];
+  await open(engine, "Sales");
+  const row = await within(main()).findByRole("button", { name: /^Sent the recap/ });
+  await waitFor(() => expect(row).toHaveTextContent("7:35 pm"));
+  expect(row).not.toHaveTextContent("6:35 am");
+});
+
 it("draws the account's words with no orb beside them: Work's pages wear no dots", async () => {
   await open(engineWith(), "Sales");
   const account = await within(main()).findByText("Atlas has nothing to show here yet.");
