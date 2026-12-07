@@ -20,6 +20,14 @@ import {
   paneShows,
 } from "./file-cards-world";
 
+// pdf.js and the worker it runs in this window load on the first PDF the pane shows: once here, so
+// no test's own limit pays for them.
+beforeAll(async () => {
+  await import("../../src/renderer/app/files/PdfPages");
+  const { getDocument } = await import("pdfjs-dist");
+  await getDocument({ data: new TextEncoder().encode("not a PDF") }).promise.catch(() => undefined);
+}, 60_000);
+
 describe("previews in the side pane", () => {
   beforeAll(() => colourLines("", "python"), 60_000);
 

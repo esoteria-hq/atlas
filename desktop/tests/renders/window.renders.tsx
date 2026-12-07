@@ -21,7 +21,12 @@ const WRITE =
 
 const STEP_MS = 16;
 
-beforeEach(() => vi.useFakeTimers());
+// A second past a whole minute, not the real time: the window's minute clock ticks on each whole
+// minute, and a scenario that crossed one drew that tick's redraw too (once in 20 to 30 runs).
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 10, 10, 12, 0, 1));
+});
 afterEach(() => vi.useRealTimers());
 afterAll(() => {
   if (writing) writeFileSync(BUDGETS, `${JSON.stringify(counted, null, 2)}\n`);

@@ -1,18 +1,22 @@
 // The Rolodex, the Calendar, What Atlas did and Routines' Coming up are read once, then only when
 // the engine names them.
 import { act } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { ChangedPage } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo, settle } from "./open-main-window";
+import { openMainWindow, railTo, settle, userOnTheClock } from "./open-main-window";
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.setSystemTime(new Date(2026, 10, 10, 12));
 });
-afterEach(() => vi.useRealTimers());
+// The clock goes back to real in dom-setup's clean-up (`userOnTheClock`).
 
 const after = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+// How long a test leaves its page: past the 5 s a read stays fresh and the calendar's 30 s between
+// reads, and no longer, since Home reads again every fake second (ten minutes were 1,100 reads, 2
+// to 5 s on CI's Mac).
+const AWAY_MS = 60_000;
 
 const reads = (engine: FakeEngine, method: string) =>
   engine.requests.filter((request) => request.method === method).length;
@@ -26,9 +30,10 @@ const PAGES = [
 
 async function openOn(engine: FakeEngine, place: string) {
   const window = await openMainWindow({ engine, served: { meetings: "engine" } });
-  await railTo(window.user, place);
+  const user = userOnTheClock();
+  await railTo(user, place);
   await after(1_000);
-  return window;
+  return { ...window, user };
 }
 
 it.each(PAGES)(
@@ -40,7 +45,7 @@ it.each(PAGES)(
     const read = reads(engine, method);
 
     await railTo(user, "Home");
-    await after(10 * 60_000);
+    await after(AWAY_MS);
     await railTo(user, place);
     await settle();
 
@@ -68,7 +73,7 @@ it.each(PAGES)(
     const read = reads(engine, method);
 
     await railTo(user, "Home");
-    await after(10 * 60_000);
+    await after(AWAY_MS);
     await railTo(user, place);
     await after(1_000);
 
