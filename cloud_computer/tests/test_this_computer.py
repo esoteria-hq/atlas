@@ -3,11 +3,13 @@
 only the browser's routes, and shown in a window of its own while the user holds Take over."""
 
 import asyncio
+import contextlib
 import json
 import re
 import shlex
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from urllib.request import urlopen
@@ -433,14 +435,38 @@ def close_the_window_as_the_user_does(data_dir: Path, task_id: str) -> None:
             pass
 
 
+def quit_chrome_as_its_last_window_closes(data_dir: Path, task_id: str) -> None:
+    """On Linux and Windows, Chrome quits once the user closes its last window."""
+    port, route = (
+        (profile_folder(data_dir, task_id) / "DevToolsActivePort").read_text().splitlines()
+    )
+
+    async def quit_it() -> None:
+        async with websockets.connect(f"ws://127.0.0.1:{port}{route}") as socket:
+            await socket.send(json.dumps({"id": 1, "method": "Browser.close"}))
+            with contextlib.suppress(websockets.ConnectionClosed):
+                await socket.recv()
+
+    asyncio.run(quit_it())
+
+
+@pytest.mark.parametrize(
+    "close_the_window",
+    [close_the_window_as_the_user_does, quit_chrome_as_its_last_window_closes],
+)
 def test_closing_the_shown_window_hands_the_task_back_and_closes_its_chrome(
-    data_dir: Path, pages: str, recording_chrome: Path, launches: Path, a_screen: None
+    data_dir: Path,
+    pages: str,
+    recording_chrome: Path,
+    launches: Path,
+    a_screen: None,
+    close_the_window: Callable[[Path, str], None],
 ) -> None:
     with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
         assert navigate(service, f"{pages}/pricing.html").status_code == 200
         assert service.post("/screen/take-over", json={"task_id": "here"}).status_code == 200
 
-        close_the_window_as_the_user_does(data_dir, "here")
+        close_the_window(data_dir, "here")
 
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline and (
