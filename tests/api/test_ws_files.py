@@ -333,6 +333,19 @@ def test_find_contacts_on_a_new_google_connection_asks_for_microsoft_not_google(
     assert "Google" not in result["error"]
 
 
+def test_find_contacts_naming_no_account_looks_in_the_second_account_that_has_them(
+    fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
+) -> None:
+    older = "older@example.com"
+    connect_google(rpc, browser, fake_google, older, scopes=EARLIER_SCOPES)
+    fake_google.contacts(older).append(Person("Priya Rao", ["priya@acme.com"]))
+
+    result, _ = run_tool(fake_openai, rpc, "FindContacts", {"query": "priya"})
+
+    assert [(c["account"], c["name"]) for c in result["contacts"]] == [(older, "Priya Rao")]
+    assert "problems" not in result
+
+
 @pytest.mark.usefixtures("connected_earlier")
 def test_an_account_connected_with_contacts_earlier_is_still_offered_find_contacts(
     fake_openai: FakeOpenAI, rpc: Rpc

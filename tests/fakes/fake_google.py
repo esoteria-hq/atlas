@@ -311,7 +311,7 @@ class FakeGoogle(httpx.AsyncBaseTransport):
             r
             for r in self.requests
             if r.url.path.startswith(f"{_GMAIL}/messages")
-            and self._account_of(r.headers) == address.lower()
+            and self.account_of(r.headers) == address.lower()
         ]
 
     def calendar_reads(self, address: str) -> list[Recorded]:
@@ -322,7 +322,7 @@ class FakeGoogle(httpx.AsyncBaseTransport):
             if r.method == "GET"
             and r.url.path.startswith(f"{_CALENDAR}/calendars/")
             and r.url.path.endswith("/events")
-            and self._account_of(r.headers) == address.lower()
+            and self.account_of(r.headers) == address.lower()
         ]
 
     def history_reads(self, address: str) -> list[Recorded]:
@@ -330,7 +330,7 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         return [
             r
             for r in self.requests
-            if r.url.path == f"{_GMAIL}/history" and self._account_of(r.headers) == address.lower()
+            if r.url.path == f"{_GMAIL}/history" and self.account_of(r.headers) == address.lower()
         ]
 
     def searches(self, address: str) -> list[str]:
@@ -338,7 +338,7 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         return [
             r.url.params.get("q", "")
             for r in self.requests
-            if r.url.path.endswith("/threads") and self._account_of(r.headers) == address.lower()
+            if r.url.path.endswith("/threads") and self.account_of(r.headers) == address.lower()
         ]
 
     def sent(self, address: str) -> list[Sent]:
@@ -530,7 +530,7 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         )
 
     def _gmail_patience(self, request: httpx.Request) -> httpx.Response | None:
-        address = self._account_of(request.headers) or ""
+        address = self.account_of(request.headers) or ""
         if address in self._gmail_timeouts:
             raise httpx.ReadTimeout("The fake Gmail never answered.", request=request)
         return rate_limited(self._gmail_busy.get(address))
@@ -539,11 +539,11 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         if self.gmail_quota is None:
             return None
         assert self._clock is not None, "Gmail's quota is kept on a fake clock"
-        address = self._account_of(request.headers) or ""
+        address = self.account_of(request.headers) or ""
         within = path.removeprefix(_GMAIL)
         return self.gmail_quota.charge(address, request.method, within, self._clock.now)
 
-    def _account_of(self, headers: httpx.Headers) -> str | None:
+    def account_of(self, headers: httpx.Headers) -> str | None:
         grant = self._grant_of(headers)
         return grant.address.lower() if grant else None
 
@@ -553,7 +553,7 @@ class FakeGoogle(httpx.AsyncBaseTransport):
             return self._tokens.get(token)
 
     def _gmail(self, request: httpx.Request, path: str) -> httpx.Response:
-        address = self._account_of(request.headers)
+        address = self.account_of(request.headers)
         token = request.headers.get("authorization", "").removeprefix("Bearer ")
         if address is None or token in self._dead:
             return _error(401, "authError", "Request had invalid authentication credentials.")
@@ -619,7 +619,7 @@ class FakeGoogle(httpx.AsyncBaseTransport):
     async def _gmail_write(
         self, request: httpx.Request, recorded: Recorded, path: str
     ) -> httpx.Response:
-        address = self._account_of(request.headers)
+        address = self.account_of(request.headers)
         token = request.headers.get("authorization", "").removeprefix("Bearer ")
         if address is None or token in self._dead:
             return _error(401, "authError", "Request had invalid authentication credentials.")
@@ -679,7 +679,7 @@ class FakeGoogle(httpx.AsyncBaseTransport):
     def _calendar(
         self, request: httpx.Request, recorded: Recorded, method: str, path: str
     ) -> httpx.Response:
-        address = self._account_of(request.headers)
+        address = self.account_of(request.headers)
         token = request.headers.get("authorization", "").removeprefix("Bearer ")
         if address is None or token in self._dead:
             return _error(401, "authError", "Request had invalid authentication credentials.")
@@ -715,7 +715,7 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         return httpx.Response(200, json={"data": encoded_bytes(content), "size": len(content)})
 
     def _owner_of(self, request: httpx.Request) -> str | None:
-        address = self._account_of(request.headers)
+        address = self.account_of(request.headers)
         token = request.headers.get("authorization", "").removeprefix("Bearer ")
         return None if token in self._dead else address
 

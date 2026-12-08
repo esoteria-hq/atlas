@@ -361,6 +361,52 @@ def test_a_new_connection_refuses_a_held_back_method_as_unknown_and_calls_nothin
     assert fake_google.calls("tasks.googleapis.com") == []
 
 
+OLDER = "older@example.com"
+
+
+@pytest.fixture
+def new_first_then_older(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, connected: str
+) -> None:
+    """Two Google accounts: USER connected anew first, without Tasks, and OLDER second, connected
+    before Connect Google held Tasks back."""
+    connect_anew(rpc, browser, fake_google, connected)
+    connect_google(rpc, browser, fake_google, OLDER, scopes=EARLIER_SCOPES)
+
+
+@pytest.mark.usefixtures("new_first_then_older")
+def test_search_still_lists_tasks_while_a_second_account_holds_it(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    assert "tasks.tasklists.list" in search(fake_openai, rpc, "list my task lists")
+
+
+@pytest.mark.usefixtures("new_first_then_older")
+def test_a_call_naming_no_account_runs_on_the_account_that_holds_its_product(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    lists = {"items": [{"id": "l1", "title": "Errands"}]}
+    fake_google.answer("GET", "tasks.googleapis.com", "/tasks/v1/users/@me/lists", lists)
+
+    result, _ = run_tool(fake_openai, rpc, "RunGoogleMethod", {"method": "tasks.tasklists.list"})
+
+    assert result.get("response") == lists, result
+    called = [fake_google.account_of(c.headers) for c in fake_google.calls("tasks.googleapis.com")]
+    assert called == [OLDER]
+
+
+@pytest.mark.usefixtures("new_first_then_older")
+def test_a_call_naming_an_account_without_the_product_names_the_one_that_has_it(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    result, _ = run_tool(
+        fake_openai, rpc, "RunGoogleMethod", {"method": "tasks.tasklists.list", "account": USER}
+    )
+
+    assert result == {"error": f"{USER} doesn't have Tasks in Atlas. Use {OLDER}."}
+    assert fake_google.calls("tasks.googleapis.com") == []
+
+
 def test_labelling_mail_and_marking_it_read_runs_at_once_with_no_card(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
