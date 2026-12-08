@@ -26,12 +26,14 @@ const MARKS: Readonly<Record<string, IconName>> = {
 export function AtlasOwn({
   rows,
   lastOf,
+  nextOf,
   onSet,
   onLatest,
   onConnect,
 }: {
   rows: readonly Routine[];
   lastOf: (r: Routine) => string | null;
+  nextOf: (r: Routine) => string | null;
   onSet: (r: Routine, on: boolean) => void;
   onLatest: (r: Routine) => void;
   onConnect: (r: Routine) => void;
@@ -70,6 +72,7 @@ export function AtlasOwn({
         <ul className="m-0 list-none p-0">
           {rows.map((r) => {
             const morning = r.id === MORNING_BRIEF;
+            const next = morning ? nextOf(r) : null;
             const last = lastOf(r);
             const line = !r.on
               ? "Off"
@@ -88,7 +91,10 @@ export function AtlasOwn({
                   <span className={cn("text-body font-medium", !r.on && "text-ink-3")}>
                     {r.name}
                   </span>
-                  <span className="text-meta text-ink-3">{howOften(r)}</span>
+                  <span className="text-meta text-ink-3">
+                    {howOften(r)}
+                    {next ? ` · next ${next}` : null}
+                  </span>
                   <span className="text-faint text-ink-2">{line}</span>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
                     {morning && <MorningBriefTime />}

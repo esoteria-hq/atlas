@@ -4,15 +4,16 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";
 import {
+  firstUpcomingAt,
   type Routine,
   type RoutineSuggestion,
   type RoutineTemplate,
   ROUTINES_KEY,
   type RoutinesRead,
+  type Upcoming,
   useRoutines,
   useRoutineSuggestions,
   useRoutineTemplates,
-  useRoutinesZone,
   useUpcoming,
 } from "../../api/routines";
 import type { Worth } from "../../api/worth";
@@ -69,10 +70,15 @@ type Open = { what: "new"; composer: Composer } | { what: "runs"; id: string } |
 export function RoutinesPage() {
   useScreenMeta({ crumbs: [["Routines"]] });
   const read = useRoutines();
+  const upcoming = useUpcoming();
   const queries = useQueryClient();
   const fromEngine =
     !!read.data && read.isSuccess && queries.getQueryState(ROUTINES_KEY)?.isInvalidated === false;
-  const page = useRoutinesPage(read.data, fromEngine);
+  const page = useRoutinesPage({
+    data: read.data,
+    readAfterMount: fromEngine,
+    upcoming: upcoming.data,
+  });
   const { mine } = page;
   const nav = useStore(useNavigator().$nav);
   const [openedFor, setOpenedFor] = useState<string | null>(null);
@@ -84,7 +90,6 @@ export function RoutinesPage() {
   const suggestionsRead = useRoutineSuggestions();
   const suggested = suggestionsRead.data ?? [];
   const templates = useRoutineTemplates().data ?? [];
-  const upcoming = useUpcoming();
   const offers = useSuggestionMoves();
   const [menu, setMenu] = useState(false);
   const settled = useOnceTrue(read.isError || !!read.data) && !suggestionsRead.isPending;
@@ -169,6 +174,7 @@ export function RoutinesPage() {
               <AtlasOwn
                 rows={page.builtIns ?? []}
                 lastOf={page.last}
+                nextOf={page.next}
                 onSet={page.switches.set}
                 onLatest={(r) => page.setOpen({ what: "runs", id: r.id })}
                 onConnect={page.connect}
@@ -235,9 +241,20 @@ function Summary({
   );
 }
 
-function useRoutinesPage(data: RoutinesRead | undefined, readAfterMount: boolean) {
+function useRoutinesPage({
+  data,
+  readAfterMount,
+  upcoming,
+}: {
+  data: RoutinesRead | undefined;
+  readAfterMount: boolean;
+  upcoming: Upcoming | null | undefined;
+}) {
   const now = new Date(useNow(CLOCK_MS));
-  const zone = useRoutinesZone();
+  const zone = upcoming?.timezone;
+  const morningAt = upcoming
+    ? firstUpcomingAt({ upcoming, routineId: MORNING_BRIEF, now })
+    : undefined;
   const switches = useRoutineSwitches();
   const rows = data ? switches.shown(data.routines) : null;
   const mine = rows?.filter((r) => !r.builtIn) ?? null;
@@ -275,7 +292,10 @@ function useRoutinesPage(data: RoutinesRead | undefined, readAfterMount: boolean
     connectToRun: runs.connect,
     save: useSaveRoutine(setFresh),
     last: (r: Routine) => lastRunWords(r, now, zone),
-    next: (r: Routine) => (r.next ? nextWhen(r.next, now, zone) : null),
+    next: (r: Routine) => {
+      const at = r.id === MORNING_BRIEF ? (r.on ? morningAt : undefined) : r.next;
+      return at ? nextWhen(at, now, zone) : null;
+    },
     compose: (composer: Composer = {}) => setOpen({ what: "new", composer }),
   };
 }

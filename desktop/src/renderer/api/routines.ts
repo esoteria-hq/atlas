@@ -184,6 +184,42 @@ export interface Upcoming {
   next: { name: string; at: string } | null;
 }
 
+const upcomingRunPrefix = (routineId: string) => `${routineId} `;
+
+export function upcomingRunKey({
+  routineId,
+  at,
+  meetingId,
+}: {
+  routineId: string;
+  at: number;
+  meetingId?: string;
+}): string {
+  return `${upcomingRunPrefix(routineId)}${at} ${meetingId ?? ""}`;
+}
+
+export function upcomingAtOrAfter(now: Date): (run: UpcomingRun) => boolean {
+  return (run) => new Date(run.at) >= now;
+}
+
+export function firstUpcomingAt({
+  upcoming,
+  routineId,
+  now,
+}: {
+  upcoming: Upcoming;
+  routineId: string;
+  now: Date;
+}): string | undefined {
+  const prefix = upcomingRunPrefix(routineId);
+  const isUpcoming = upcomingAtOrAfter(now);
+  for (const day of upcoming.days) {
+    const run = day.runs.find((run) => run.key.startsWith(prefix) && isUpcoming(run));
+    if (run) return run.at;
+  }
+  return undefined;
+}
+
 /** A suggestion as the user changed it first in New routine: what Add saves in its place. */
 export interface SuggestionChanges {
   name: string;

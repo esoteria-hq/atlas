@@ -8,6 +8,7 @@ import {
   type RoutineSuggestion,
   eventSaid,
   triggerSaid,
+  upcomingRunKey,
 } from "./routines";
 import { monthWorths } from "./engine-worth";
 import { isBrief } from "./executions";
@@ -229,7 +230,7 @@ export function engineRoutines(engine: EngineClient): Reads<"routines"> {
         days: answer.days.map((day) => ({
           date: day.date,
           runs: day.runs.map((r) => ({
-            key: `${r.routine_id} ${r.at} ${r.meeting?.id ?? ""}`,
+            key: upcomingRunKey({ routineId: r.routine_id, at: r.at, meetingId: r.meeting?.id }),
             name: r.kind === "pre_meeting" && r.meeting ? `Brief: ${r.meeting.title}` : r.name,
             at: iso(r.at),
           })),
