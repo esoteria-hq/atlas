@@ -12,7 +12,7 @@ from atlas.store.reviewed_calls import COMMAND_TOOLS
 from atlas.tool_names import current_name
 from atlas.tools import action_cards, registry
 from atlas.tools.auto_review_calls import site_of, works_the_computer
-from atlas.tools.tool_context import ReviewFailure
+from atlas.tools.registry import ReviewFailure
 from atlas.tools.toolsets import DRIVES_THE_USERS_COMPUTER
 
 _APPS = {
@@ -58,10 +58,13 @@ _AS_ITS_CARD_SAYS = frozenset({"RunComputerCommand", "CodingAgent"})
 _WHY_FAILED: dict[ReviewFailure, str] = {
     "timed_out": "Its model didn't answer in time.",
     "model_busy": "Its model was busy.",
+    "used_up_today": "Its model's free calls for today are used up.",
+    "allowance_used_up": (
+        "Your free week's AI allowance is used up. Start a plan and Auto Review checks again."
+    ),
     "model_unavailable": "Its model isn't set up to take calls.",
     "model_error": "The call to its model failed.",
     "unreadable": "Its model's answer wasn't a verdict Atlas could read.",
-    "no_reviewer": "This work has no reviewer.",
 }
 
 

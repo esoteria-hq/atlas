@@ -40,7 +40,14 @@ type MemoryWrites = Literal["full", "heard"]
 REVIEW_FAILED = "An error occurred while reviewing this action. Please review it manually."
 
 type ReviewFailure = Literal[
-    "timed_out", "model_busy", "model_unavailable", "model_error", "unreadable", "no_reviewer"
+    "timed_out",
+    "model_busy",
+    "used_up_today",
+    "allowance_used_up",
+    "model_unavailable",
+    "model_error",
+    "unreadable",
+    "no_reviewer",
 ]
 
 

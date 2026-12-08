@@ -22,6 +22,7 @@ from atlas.harness.auto_review_excerpt import ComputerStep as ComputerStep
 from atlas.harness.auto_review_excerpt import Excerpt as Excerpt
 from atlas.harness.auto_review_excerpt import excerpt_of as excerpt_of
 from atlas.harness.auto_review_excerpt import within_budget
+from atlas.harness.model_errors import UsedUpUntil
 from atlas.harness.openai_transport import ModelError, ModelRequest, OpenAITransport
 from atlas.harness.side_calls import Asking, ask
 from atlas.harness.wall_clock import utc_now
@@ -177,12 +178,16 @@ async def check(
 
 
 def _failure(error: ModelError) -> ReviewFailure:
+    if isinstance(error, UsedUpUntil):
+        return "used_up_today"
     match error.failure:
         case "model_busy":
             return "model_busy"
         case "too_slow":
             return "timed_out"
-        case "model_off" | "your_key" | "allowance_used":
+        case "allowance_used":
+            return "allowance_used_up"
+        case "model_off" | "your_key":
             return "model_unavailable"
         case "other":
             return "model_error"

@@ -1353,11 +1353,14 @@ export interface AutoReviewBlock {
    * Ask first rule blocked it, or the review failed), and the card has no Always allow.
    */
   rule: string | null;
-  /** The reviewer gave no verdict (an error or a timeout): the user reviews it themselves. */
+  /**
+   * The reviewer gave no verdict (its model failed or took too long, its answer wasn't a verdict,
+   * or the run had no reviewer): the user reviews it themselves.
+   */
   review_failed: boolean;
   /**
    * Why the reviewer gave no verdict, in the user's words (“Its model was busy.”); null when it
-   * gave one, or for a card kept before Atlas recorded why.
+   * gave one, when the run had no reviewer, or for a card kept before Atlas recorded why.
    */
   why_failed: string | null;
   /**

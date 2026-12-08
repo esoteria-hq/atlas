@@ -48,11 +48,17 @@ What the harness gives the action decision, and Auto Review's side call: its pro
   words in order and adds to them (`_only_adds_to`); applied rules are the
   `matched_allow_instruction` and `matched_block_instruction` the reviewer copied, only when they
   are the user's own sentences; and `action_description` says what a blocked call does. It gets one try of 15 seconds, then `ReviewFailed`, which
-  the caller turns into a card. It runs on models.yaml `llm.reviewer` (`config.reviewer_model()`,
+  the caller turns into a card. `ReviewFailed.failure` says what failed on the last try
+  (`tool_context.ReviewFailure`): its time ran out or the model was too slow (`timed_out`), the
+  model busy (`model_busy`), the user's own provider's free calls used up for the day
+  (`used_up_today`, a `UsedUpUntil`), the free week's allowance used up (`allowance_used_up`), the
+  model not set up or the user's key missing or refused (`model_unavailable`), any other model
+  error (`model_error`), or an answer that isn't a verdict (`unreadable`); it is read from the
+  error's own kind (`ModelError.failure`), never from the provider's words. It runs on models.yaml `llm.reviewer` (`config.reviewer_model()`,
   `auto_review.reviewer(openai, database)` given a client of that model's API), is recorded under
   usage task `auto_review`, and each review is an `auto_review` entry among the run's traced tool
   calls (the action; decision, reason, rules applied and the rest of the verdict, or
-  `REVIEW_FAILED`; seconds taken; start and end), so its Langfuse copy shows it as a tool span
+  `REVIEW_FAILED` with its `failure`; seconds taken; start and end), so its Langfuse copy shows it as a tool span
   beside the review's generation, under `auto_review:<review_id>`. The action decision calls it
   through the run's `ToolContext.auto_review`, `auto_review_runs.RunReviews` (the Agent's, on
   `reviewer_openai`, whose transport picks each review's route as it is made, so a choice in
