@@ -211,7 +211,7 @@ export function AddPageSheet({
         </div>
 
         {error && (
-          <p role="alert" className="m-0 text-meta text-warn">
+          <p role="alert" className="m-0 text-meta text-ink">
             {error}
           </p>
         )}

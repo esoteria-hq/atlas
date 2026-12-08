@@ -111,15 +111,15 @@ def mark_svg() -> bytes:
     ).encode()
 
 
-def lockup_svg() -> bytes:
-    """The tile, then "Atlas" in ink, its capitals a little over half the tile, centred on it."""
+def lockup_svg(fill: str = "#121117") -> bytes:
+    """The tile, then "Atlas" in ink (or paper on dark), centred on it."""
     scale = 46 / 73.5
     x = 80 + 22
     width = int(x + 203 * scale + 3)
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} 100" width="{width}" '
         f'height="100"><image href="{_embedded(128)}" x="0" y="10" width="80" height="80"/>'
-        f'<path transform="translate({x} 73) scale({scale:.4f})" d="{WORDMARK}" fill="#121117"/>'
+        f'<path transform="translate({x} 73) scale({scale:.4f})" d="{WORDMARK}" fill="{fill}"/>'
         "</svg>\n"
     ).encode()
 
@@ -149,6 +149,7 @@ LOGO_FILES: dict[str, Callable[[], bytes]] = {
     "resources/trayIconWin@2x.png": lambda: png(tile(32)),
     "src/renderer/assets/brand/mark-small-light.svg": mark_svg,
     "src/renderer/assets/brand/lockup-small-light.svg": lockup_svg,
+    "src/renderer/assets/brand/lockup-small-dark.svg": lambda: lockup_svg("#f3f2f4"),
 }
 
 

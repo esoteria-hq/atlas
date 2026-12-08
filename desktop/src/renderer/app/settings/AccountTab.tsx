@@ -22,6 +22,7 @@ import { nextFrame } from "../../lib/timers";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
+import { type ThemeChoice, useTheme } from "../../store/theme";
 import { SourceMonitoring } from "../connectors";
 import { initials } from "../rolodex";
 import { AtlasMailboxesSection } from "./AtlasMailboxes";
@@ -41,6 +42,47 @@ import {
 } from "./settings-parts";
 
 const MAX_NAME = 60;
+
+const THEME_OPTIONS: { value: ThemeChoice; label: string; icon?: IconName }[] = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light", icon: "sun" },
+  { value: "dark", label: "Dark", icon: "moon" },
+];
+
+function Appearance() {
+  const { choice, setTheme } = useTheme();
+  return (
+    <Group title="Appearance">
+      <ul className={ROWS}>
+        <Row
+          anchor="appearance"
+          title="Theme"
+          sub="Matches your computer's setting, or stays Light or Dark."
+        >
+          <div role="radiogroup" aria-label="Theme" className="flex flex-wrap gap-1.5">
+            {THEME_OPTIONS.map((option) => {
+              const active = choice === option.value;
+              return (
+                <Button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  size="sm"
+                  variant={active ? "primary" : "quiet"}
+                  onClick={() => setTheme(option.value)}
+                >
+                  {option.icon && <Icon name={option.icon} size="xs" />}
+                  {option.label}
+                </Button>
+              );
+            })}
+          </div>
+        </Row>
+      </ul>
+    </Group>
+  );
+}
 
 export function AccountTab() {
   const name = useRep().data?.name?.trim() ?? "";
@@ -77,6 +119,7 @@ export function AccountTab() {
         </ul>
       </section>
       {browserAlerts && <BrowserAlerts alerts={browserAlerts} />}
+      <Appearance />
       {!selfHosted && <AtlasMailboxesSection />}
       <Devices />
       {onTheWeb() && <MacAppLine />}

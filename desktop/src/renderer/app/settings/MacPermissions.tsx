@@ -181,7 +181,7 @@ function GlanceControls({
             {privacy.state.apps.map((app) => (
               <span
                 key={`app:${app}`}
-                className="inline-flex items-center gap-1 rounded-[8px] bg-paper-3 px-2 py-0.5 text-faint text-ink-2"
+                className="inline-flex items-center gap-1 rounded-[6px] bg-paper-3 px-2 py-0.5 text-faint text-ink-2"
               >
                 {app}
                 <button
@@ -197,7 +197,7 @@ function GlanceControls({
             {privacy.state.hosts.map((host) => (
               <span
                 key={`host:${host}`}
-                className="inline-flex items-center gap-1 rounded-[8px] bg-paper-3 px-2 py-0.5 text-faint text-ink-2"
+                className="inline-flex items-center gap-1 rounded-[6px] bg-paper-3 px-2 py-0.5 text-faint text-ink-2"
               >
                 {host}
                 <button
@@ -218,7 +218,7 @@ function GlanceControls({
             onChange={(event) => setEntry(event.target.value)}
             placeholder="App name or domain (e.g. Signal, docs.internal)"
             aria-label="Block app or site"
-            className="min-w-[200px] flex-1 rounded-[8px] bg-paper-2 px-2.5 py-1 text-faint text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] outline-none placeholder:text-ink-3"
+            className="min-w-[200px] flex-1 rounded-[10px] bg-paper-2 px-2.5 py-1 text-faint text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] outline-none placeholder:text-ink-3"
           />
           <Button
             size="sm"

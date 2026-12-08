@@ -499,6 +499,43 @@
   [data-capsule-holds] :is([data-card-say], p:has(> [data-say-lead])) {
     visibility: hidden;
   }
+
+  /* Dark surface adjustments for buttons and keycaps (brand v5 dark palette). */
+  :root[data-theme="dark"] .btn {
+    --btn-hi: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    --btn-hi-h: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    --btn-contact: 0 1px 2px rgba(0, 0, 0, 0.45);
+    --btn-contact-h: 0 2px 4px rgba(0, 0, 0, 0.5);
+    --btn-contact-a: 0 1px 1px rgba(0, 0, 0, 0.4);
+    --btn-ambient: 0 3px 8px -3px rgba(0, 0, 0, 0.55);
+    --btn-ambient-h: 0 8px 18px -8px rgba(0, 0, 0, 0.7);
+    --btn-edge: rgba(243, 242, 244, 0.16);
+    --btn-edge-h: rgba(243, 242, 244, 0.24);
+    --btn-edge-a: rgba(243, 242, 244, 0.2);
+    --btn-paper:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 -1px 0 rgba(0, 0, 0, 0.25),
+      0 0 0 1px var(--btn-edge), 0 1px 2px rgba(0, 0, 0, 0.35);
+    --btn-paper-h:
+      inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 -1px 0 rgba(0, 0, 0, 0.25),
+      0 0 0 1px var(--btn-edge-h), 0 4px 12px -4px rgba(0, 0, 0, 0.55);
+    --btn-paper-a: inset 0 1px 2px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--btn-edge-a);
+    --btn-tint-h: rgba(243, 242, 244, 0.08);
+    --btn-tint-a: rgba(243, 242, 244, 0.14);
+    --btn-flat-a: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+  :root[data-theme="dark"] .btn-primary,
+  :root[data-theme="dark"] .btn-yes {
+    --f: #f3f2f4;
+    --f-a: #e2e0e6;
+    --edge: #f3f2f4;
+    --btn-fg: #09090d;
+  }
+  :root[data-theme="dark"] .kc {
+    background: var(--color-paper-3);
+    box-shadow:
+      0 0 0 1px var(--color-hair),
+      0 1px 0 rgba(0, 0, 0, 0.45);
+  }
 }
 @keyframes dotlight-near {
   0%,

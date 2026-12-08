@@ -181,6 +181,13 @@
       "what": "The website's window.atlas: this browser's id for task alerts."
     },
     {
+      "key": "atlas.appearance.theme",
+      "in": "localStorage",
+      "owner": "src/renderer/store/theme.ts",
+      "signOut": "keep",
+      "what": "Appearance theme choice: system, light, or dark."
+    },
+    {
       "key": "desktop-state.json",
       "in": "file",
       "owner": "src/main/desktop-state.ts",
