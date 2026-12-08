@@ -31,7 +31,7 @@ import {
   PanelGroup,
   SignInProblemNote,
 } from "./connector-parts";
-import { allowed, ALWAYS_ASKS, HELD_FOR, OPENS, statusOf } from "./connector-words";
+import { allowed, ALWAYS_ASKS, CONNECTED, HELD_FOR, OPENS, statusOf } from "./connector-words";
 import { AgreeKeys, noticeOf, NoticeWords, useRecipient } from "./data-notice";
 import { ConfirmDisconnect, ManagePanel } from "./manage-panel";
 import { OwnAppSaved } from "./OwnAppSetup";
@@ -96,10 +96,11 @@ export function ManageSheet({
     <ManagePanel
       title={c.name}
       mark={<ConnectorMark c={c} large />}
-      status={{
-        lost,
-        words: lost ? "Needs reconnecting" : c.account ? `Reading ${c.account}` : "Reading",
-      }}
+      status={
+        lost
+          ? { words: "Needs reconnecting", health: "lost" }
+          : { words: c.account ? `Connected as ${c.account}` : CONNECTED, health: "ok" }
+      }
       purpose={
         purpose && purpose.trim().toLowerCase() !== (products ?? c.reads ?? "").trim().toLowerCase()
           ? purpose

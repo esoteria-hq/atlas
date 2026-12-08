@@ -57,23 +57,33 @@ export function countsLine(connected: number, need: number): string {
 
 export const needYou = (need: number) => `${need} ${need === 1 ? "needs" : "need"} you`;
 
+/** The line under a connection's name: who it's connected as when it works, else its state. */
+export type ConnectionStatus = { words: string; health: "ok" | "off" | "lost"; title?: string };
+
+export const CONNECTED = "Connected";
+
 export function cardStatus(
   c: Connector,
   { offline, held }: { offline: boolean; held: boolean },
-): { words: string; lost: boolean } {
-  if (held) return { words: "Disconnecting", lost: false };
+): ConnectionStatus {
+  if (held) return { words: "Disconnecting", health: "off" };
   if (c.local?.kind === "mac") return macStatus(c.local.app);
-  if (needsYou(c)) return { words: lostWords(c), lost: true };
-  if (offline && !worksOffline(c)) return { words: "Waits for Atlas", lost: false };
-  if (c.local?.kind === "route") return { words: "On", lost: false };
-  return { words: "Reading", lost: false };
+  if (needsYou(c)) return { words: lostWords(c), health: "lost" };
+  if (offline && !worksOffline(c)) return { words: "Waits for Atlas", health: "off" };
+  // Browsing through this Mac is a switch, not a sign-in: its word pairs with the panel's switch.
+  if (c.local?.kind === "route") return { words: "On", health: "ok" };
+  return { words: c.account || CONNECTED, health: "ok" };
 }
 
-export function customStatus(c: McpConnectionView): { words: string; lost: boolean } {
+export function customStatus(c: McpConnectionView): ConnectionStatus {
   const lost = customLost(c);
+  const on = c.state === "connected";
   const tools = c.tools.filter((t) => t.enabled).length;
-  const words = lost ? "Needs reconnecting" : c.state === "connected" ? "Reading" : NOT_ON;
-  return { words: `${words} · ${tools} ${tools === 1 ? "tool" : "tools"} on`, lost };
+  const words = lost ? "Needs reconnecting" : on ? CONNECTED : NOT_ON;
+  return {
+    words: `${words} · ${tools} ${tools === 1 ? "tool" : "tools"} on`,
+    health: lost ? "lost" : on ? "ok" : "off",
+  };
 }
 
 function heldBack(c: Connector): string | null {
@@ -83,9 +93,9 @@ function heldBack(c: Connector): string | null {
   return null;
 }
 
-export function localStatus(c: Connector, offline: boolean): { words: string; lost: boolean } {
+export function localStatus(c: Connector, offline: boolean): ConnectionStatus {
   const held = heldBack(c);
-  return held ? { words: held, lost: false } : cardStatus(c, { offline, held: false });
+  return held ? { words: held, health: "off" } : cardStatus(c, { offline, held: false });
 }
 
 export const localRowStatus = (c: Connector, offline: boolean, now: Date): string =>
@@ -93,10 +103,10 @@ export const localRowStatus = (c: Connector, offline: boolean, now: Date): strin
 
 export const WAITS_FOR_THE_CLOUD_COMPUTER = "Waits for the cloud computer";
 
-const MAC_STATUS: Record<MacAppState, { words: string; lost: boolean }> = {
-  off: { words: "Off", lost: false },
-  on: { words: "Reading", lost: false },
-  kept: { words: "Needs you", lost: true },
+const MAC_STATUS: Record<MacAppState, ConnectionStatus> = {
+  off: { words: "Off", health: "off" },
+  on: { words: CONNECTED, health: "ok" },
+  kept: { words: "Needs you", health: "lost" },
 };
 
 export const macStatus = (app: MacConnectorState) => MAC_STATUS[macAppState(app)];

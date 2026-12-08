@@ -16,7 +16,13 @@ import { cn } from "../../lib/utils";
 import { useMinute } from "../../lib/use-now";
 import { CATALOG_GRID, ConnectorMark, OFFLINE, StatusWords } from "./connector-parts";
 import { customLost } from "../../api/custom-mcp";
-import { cardStatus, connectedLine, customStatus, readWhen } from "./connector-words";
+import {
+  cardStatus,
+  type ConnectionStatus,
+  connectedLine,
+  customStatus,
+  readWhen,
+} from "./connector-words";
 import { notesCheck } from "./mcp-notes-check";
 import { useDisconnect } from "./use-disconnect";
 
@@ -116,15 +122,16 @@ function ConnectedCard({
   cardKey: string;
   mark: ReactNode;
   label: string;
-  status: { words: string; lost: boolean };
+  status: ConnectionStatus;
   about: string;
   undo: (() => void) | null;
   manage: { onClick: () => void; disabled?: boolean; title?: string };
 }) {
   const described = useId();
+  const lost = status.health === "lost";
   return (
     <article
-      aria-label={status.lost ? `${label}, needs you` : label}
+      aria-label={lost ? `${label}, needs you` : label}
       aria-describedby={described}
       title={about}
       tabIndex={-1}
@@ -133,15 +140,13 @@ function ConnectedCard({
       data-connected={cardKey}
       className={cn(
         "flex min-w-0 items-center gap-3 rounded-paper p-3.5",
-        status.lost ? "border border-warn/40" : "shadow-edge",
+        lost ? "border border-warn/40" : "shadow-edge",
       )}
     >
       {mark}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <b className="truncate text-body font-medium text-ink">{label}</b>
-        <StatusWords lost={status.lost} className="text-faint">
-          {status.words}
-        </StatusWords>
+        <StatusWords status={status} className="text-faint" />
         <span id={described} className="sr-only">
           {about}
         </span>
