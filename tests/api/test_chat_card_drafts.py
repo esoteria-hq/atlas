@@ -65,6 +65,7 @@ def test_save_to_drafts_on_the_card_puts_it_in_the_mailbox_and_settles_the_card(
     session = rpc.call("session.create")["session_id"]
     events = rpc.submit(session, "Draft Priya the Q1 pricing.")
     card = next(e for e in events if e["type"] == "approval.request")["payload"]["card"]
+    assert card["email"]["mailbox"] == "Gmail"
 
     saved = rpc.call(
         "approval.decide", {"approval_id": card["id"], "decision": "save_draft", "edits": edits}
@@ -94,6 +95,7 @@ def test_a_draft_saved_to_outlook_says_outlook(
     session = rpc.call("session.create")["session_id"]
     events = rpc.submit(session, "Draft Priya the Q1 pricing from my Outlook.")
     card = next(e for e in events if e["type"] == "approval.request")["payload"]["card"]
+    assert card["email"]["mailbox"] == "Outlook"
 
     saved = rpc.call("approval.decide", {"approval_id": card["id"], "decision": "save_draft"})
 

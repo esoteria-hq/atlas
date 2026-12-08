@@ -69,13 +69,13 @@ async function proposed(given: Partial<ApprovalCard> = {}) {
 }
 
 describe("a draft card's keys", () => {
-  it("are Discard, Save draft and Send, with Needs approval on the left and no Edit", async () => {
+  it("are Discard, Save to Drafts and Send, with Needs approval on the left and no Edit", async () => {
     await proposed();
 
     const keys = within(card())
       .getAllByRole("button")
       .map((key) => key.textContent);
-    expect(keys.slice(-4)).toEqual(["Needs approval", "Discard", "Save draft", "Send"]);
+    expect(keys.slice(-4)).toEqual(["Needs approval", "Discard", "Save to Drafts", "Send"]);
     expect(within(card()).queryByRole("button", { name: "Edit" })).toBeNull();
   });
 });
