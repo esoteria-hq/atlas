@@ -124,6 +124,7 @@ def test_settings_adds_a_login_changes_its_password_and_removes_it(rpc: Rpc) -> 
         "nickname": "Acme work",
         "hint": "Work login",
         "created_by": "user",
+        "has_totp": False,
     }
     assert rpc.call("vault.list")["entries"] == [saved]
     assert saved_password(saved["id"]) == PASSWORD
@@ -279,3 +280,70 @@ def test_vault_status_reports_health_fingerprint_and_backup_without_exposing_key
     assert missing["source"] == "missing"
     assert missing["key_fingerprint"] is None
     assert missing["backup_command"] is None
+
+
+@pytest.mark.usefixtures("vault_key")
+def test_login_totp_generates_code_without_exposing_secret(rpc: Rpc, clock: MovableClock) -> None:
+    totp_secret = "JBSWY3DPEHPK3PXP"
+    saved = rpc.call("vault.save_login", {"login": {**LOGIN, "totp_secret": totp_secret}})
+    assert saved["login"]["has_totp"] is True
+    assert totp_secret not in str(saved)
+
+    code = rpc.call("vault.totp_code", {"id": saved["id"]})
+    assert len(code["code"]) == 6 and code["code"].isdigit()
+    assert 1 <= code["seconds_remaining"] <= 30
+    assert code["period"] == 30
+    assert totp_secret not in str(rpc.received())
+
+    cleared = rpc.call(
+        "vault.update_login",
+        {"id": saved["id"], "login": {**LOGIN, "password": None, "clear_totp": True}},
+    )
+    assert cleared["login"]["has_totp"] is False
+    with pytest.raises(RpcError) as missing:
+        rpc.call("vault.totp_code", {"id": saved["id"]})
+    assert missing.value.code == RpcErrorCode.INVALID_PARAMS
+
+
+@pytest.mark.usefixtures("vault_key")
+def test_encrypted_vault_backup_export_and_restore_round_trips_and_deduplicates(rpc: Rpc) -> None:
+    totp_secret = "JBSWY3DPEHPK3PXP"
+    rpc.call("vault.save", {"kind": "contact", "details": HOME})
+    login = rpc.call("vault.save_login", {"login": {**LOGIN, "totp_secret": totp_secret}})
+
+    exported = rpc.call("vault.export_backup", {"passphrase": "correct-horse-battery"})
+    assert exported["entry_count"] == 2
+    assert PASSWORD not in exported["bundle"]
+    assert totp_secret not in exported["bundle"]
+
+    # Importing into the same Vault skips duplicates cleanly.
+    dup = rpc.call(
+        "vault.import_backup",
+        {"bundle": exported["bundle"], "passphrase": "correct-horse-battery"},
+    )
+    assert dup == {"imported": 0, "skipped": 2}
+
+    # Wrong passphrase fails cleanly.
+    with pytest.raises(RpcError) as wrong:
+        rpc.call(
+            "vault.import_backup",
+            {"bundle": exported["bundle"], "passphrase": "wrong-passphrase-123"},
+        )
+    assert wrong.value.code == RpcErrorCode.INVALID_PARAMS
+
+    # Delete everything, then restore from backup and verify password + TOTP survived intact.
+    for entry in rpc.call("vault.list")["entries"]:
+        rpc.call("vault.delete", {"id": entry["id"]})
+    assert rpc.call("vault.list")["entries"] == []
+
+    restored = rpc.call(
+        "vault.import_backup",
+        {"bundle": exported["bundle"], "passphrase": "correct-horse-battery"},
+    )
+    assert restored == {"imported": 2, "skipped": 0}
+    listed = rpc.call("vault.list")["entries"]
+    restored_login = next(each for each in listed if each["kind"] == "login")
+    assert restored_login["id"] != login["id"]
+    assert restored_login["login"]["has_totp"] is True
+    assert saved_password(restored_login["id"]) == PASSWORD
+    assert len(rpc.call("vault.totp_code", {"id": restored_login["id"]})["code"]) == 6

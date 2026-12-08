@@ -118,8 +118,9 @@ async def _allowed(
     assert row.vault_entry is not None
     fields = [FillField.model_validate(each) for each in row.fields]
     try:
-        vault.add_login_site(database, row.vault_entry, row.origin, now=clock().timestamp())
-        fills = fills_for(database, fields)
+        now = clock().timestamp()
+        vault.add_login_site(database, row.vault_entry, row.origin, now=now)
+        fills = fills_for(database, fields, now=now)
     except (LookupError, VaultUnavailable, ValueError) as error:
         reason = _not_saved(error)
         settle_showing(database, row, "failed", clock().timestamp(), reason)

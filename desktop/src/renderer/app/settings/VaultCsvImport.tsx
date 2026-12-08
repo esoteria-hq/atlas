@@ -57,6 +57,7 @@ export function ImportCsvDrawer({
           sites: [item.site],
           username: item.username,
           password: item.password,
+          ...(item.totpSecret ? { totp_secret: item.totpSecret } : {}),
           nickname: item.nickname,
           hint: item.hint,
         }),

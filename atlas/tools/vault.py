@@ -82,6 +82,7 @@ def shown(entry: VaultEntry) -> JsonObject:
             "fill_references": [
                 fill_reference(entry.id, "username"),
                 fill_reference(entry.id, "password"),
+                *([fill_reference(entry.id, "totp")] if login.totp_secret is not None else []),
             ],
         }
     contact = entry.details

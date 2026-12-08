@@ -11,12 +11,13 @@ from typing import Annotated, Literal, Self, cast
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
 from atlas.vault_passwords import PasswordRules
+from atlas.vault_totp import normalize_totp_secret, totp_code
 from atlas.web_origins import site_origin
 
 type VaultKind = Literal["contact", "login"]
 # Who made a login: the user (Settings › Vault), the Secure Form, or Atlas at a sign-up.
 type LoginCreator = Literal["user", "secure_form", "generated"]
-type LoginPart = Literal["username", "password"]
+type LoginPart = Literal["username", "password", "totp"]
 
 # The longest a line of a contact may be, and how many of each list one entry keeps.
 _LINE = 300
@@ -148,6 +149,7 @@ class LoginDetails(BaseModel):
     sites: Annotated[list[str], Field(min_length=1, max_length=_MOST, description=_SITES)]
     username: Annotated[str, Field(min_length=1, max_length=320)]
     password: Annotated[SecretStr, Field(min_length=1, max_length=4096)]
+    totp_secret: Annotated[SecretStr, Field(min_length=1, max_length=1024)] | None = None
     nickname: Annotated[str, Field(max_length=80, description=_NICKNAME)] = ""
     hint: Annotated[str, Field(max_length=_LINE, description=_HINT)] = ""
     created_by: LoginCreator = "user"
@@ -157,18 +159,42 @@ class LoginDetails(BaseModel):
     def tidy_sites(cls, value: object) -> object:
         return _sites(value)
 
+    @field_validator("totp_secret", mode="before")
+    @classmethod
+    def tidy_totp(cls, value: object) -> object:
+        if value is None:
+            return None
+        raw = value.get_secret_value() if isinstance(value, SecretStr) else value
+        if not isinstance(raw, str):
+            return value
+        if not raw.strip():
+            return None
+        return normalize_totp_secret(raw)
+
     @field_validator("username", "nickname", "hint", mode="before")
     @classmethod
     def tidy_line(cls, value: object) -> object:
         return _line(value)
 
     def sealed_form(self) -> dict[str, object]:
-        """The login with its password written out: what the store seals, and nothing else."""
-        return {**self.model_dump(), "password": self.password.get_secret_value()}
+        """The login with its secrets written out: what the store seals, and nothing else."""
+        data: dict[str, object] = {
+            **self.model_dump(exclude={"totp_secret"}),
+            "password": self.password.get_secret_value(),
+        }
+        if self.totp_secret is not None:
+            data["totp_secret"] = self.totp_secret.get_secret_value()
+        return data
 
-    def value_of(self, part: LoginPart) -> str:
-        """The username or the password, for a fill."""
-        return self.username if part == "username" else self.password.get_secret_value()
+    def value_of(self, part: LoginPart, *, now: float | None = None) -> str:
+        """The username, password, or current TOTP code, for a fill."""
+        if part == "username":
+            return self.username
+        if part == "totp":
+            if self.totp_secret is None or now is None:
+                raise LookupError("This login has no authenticator key.")
+            return totp_code(self.totp_secret.get_secret_value(), now=now)[0]
+        return self.password.get_secret_value()
 
 
 _RULES = (
@@ -275,8 +301,8 @@ class LoginChange(BaseModel):
         return saved.model_copy(update=given)
 
 
-# A fill reference: "vault.<entry id>.username" or "vault.<entry id>.password".
-_REFERENCE = re.compile(r"vault\.([0-9a-f]{16})\.(username|password)")
+# A fill reference: "vault.<entry id>.username", ".password", or ".totp".
+_REFERENCE = re.compile(r"vault\.([0-9a-f]{16})\.(username|password|totp)")
 
 
 def fill_reference(entry_id: str, part: LoginPart) -> str:
@@ -293,8 +319,8 @@ def read_fill_reference(reference: str) -> tuple[str, LoginPart] | None:
     return found.group(1), cast(LoginPart, found.group(2))
 
 
-# What a login's password, username and sites are changed by: the user alone, in Settings.
-SETTINGS_ONLY = frozenset({"password", "username", "sites"})
+# What a login's password, username, sites and 2FA key are changed by: the user alone, in Settings.
+SETTINGS_ONLY = frozenset({"password", "username", "sites", "totp_secret"})
 
 
 class VaultListArguments(BaseModel):

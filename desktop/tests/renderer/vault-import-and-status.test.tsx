@@ -102,4 +102,59 @@ describe("Settings › Vault key status & CSV import", () => {
     });
     expect(engine.vault.passwords.get(imported?.id ?? "")).toBe("linear-secret-42");
   });
+
+  it("saves an authenticator key on a login and copies its current 2FA code", async () => {
+    const { user, engine, section } = await openVault();
+    await user.click(await section.findByRole("button", { name: "Add a login" }));
+    const drawer = within(await screen.findByRole("dialog", { name: "New login" }));
+    await user.type(drawer.getByRole("textbox", { name: "Sites" }), "github.com");
+    await user.type(drawer.getByRole("textbox", { name: "Username" }), "octo@example.com");
+    await user.type(drawer.getByLabelText("Password"), "correct-horse-9");
+    await user.type(drawer.getByLabelText("Authenticator key (2FA)"), "JBSWY3DPEHPK3PXP");
+    await user.click(drawer.getByRole("button", { name: "Save" }));
+
+    const row = within(await section.findByRole("listitem", { name: "github.com" }));
+    expect(document.body).not.toHaveTextContent("JBSWY3DPEHPK3PXP");
+    await user.click(row.getByRole("button", { name: "2FA code" }));
+    expect(await row.findByText("2FA code: 482 910 (24s)")).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toBe("482910");
+    expect(engine.vault.totpSecrets.size).toBe(1);
+  });
+
+  it("exports and restores an encrypted Vault backup from the Vault key card", async () => {
+    const engine = new FakeEngine();
+    engine.vault.addLogin({
+      sites: ["https://acme.com"],
+      username: "dana@acme.com",
+      password: "backup-secret-1",
+      nickname: "Acme",
+      hint: "",
+    });
+    const { user, section } = await openVault(engine);
+
+    await user.click(await section.findByRole("button", { name: "Export backup" }));
+    const exportDialog = within(
+      await screen.findByRole("dialog", { name: "Export encrypted Vault backup" }),
+    );
+    await user.type(exportDialog.getByLabelText("Backup passphrase"), "super-secret-passphrase");
+    await user.type(exportDialog.getByLabelText("Confirm passphrase"), "super-secret-passphrase");
+    await user.click(exportDialog.getByRole("button", { name: "Download backup" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    const [bundle] = [...engine.vault.backups.keys()];
+    expect(bundle).toBeTruthy();
+    engine.vault.entries = [];
+
+    await user.click(section.getByRole("button", { name: "Restore backup" }));
+    const restoreDialog = within(
+      await screen.findByRole("dialog", { name: "Restore encrypted Vault backup" }),
+    );
+    const file = new File([bundle ?? ""], "atlas-vault-backup.json", { type: "application/json" });
+    await user.upload(restoreDialog.getByLabelText("Backup file"), file);
+    await user.type(restoreDialog.getByLabelText("Backup passphrase"), "super-secret-passphrase");
+    await user.click(restoreDialog.getByRole("button", { name: "Restore backup" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    expect(await section.findByRole("listitem", { name: "Acme" })).toBeInTheDocument();
+  });
 });

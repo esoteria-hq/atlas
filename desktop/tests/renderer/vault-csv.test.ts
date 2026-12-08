@@ -30,7 +30,7 @@ describe("parsePasswordCsv", () => {
   it("parses Chrome / Edge / Safari / 1Password / Bitwarden / Firefox / LastPass column names", () => {
     const bitwarden = [
       "folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp",
-      ",0,login,GitHub,Main repo,,0,https://github.com/login,octo@example.com,gh-secret-1,",
+      ",0,login,GitHub,Main repo,,0,https://github.com/login,octo@example.com,gh-secret-1,JBSWY3DPEHPK3PXP",
     ].join("\n");
     const firefox = [
       "url,username,password,httpRealm,formActionOrigin,guid,timeCreated",
@@ -47,6 +47,7 @@ describe("parsePasswordCsv", () => {
         origin: "https://github.com",
         username: "octo@example.com",
         password: "gh-secret-1",
+        totpSecret: "JBSWY3DPEHPK3PXP",
         nickname: "GitHub",
         hint: "Main repo",
       },
@@ -57,6 +58,7 @@ describe("parsePasswordCsv", () => {
       origin: "https://example.org",
       username: "sam@example.org",
       password: "lp-secret-3",
+      totpSecret: "",
       nickname: "Example",
       hint: "Work notes",
     });
@@ -80,6 +82,7 @@ describe("parsePasswordCsv", () => {
         origin: "https://dashboard.stripe.com",
         username: "dana@acme.com",
         password: "stripe-pw-1",
+        totpSecret: "",
         nickname: "Stripe",
         hint: "Billing",
       },

@@ -62,6 +62,7 @@ export function VaultTab() {
       return (
         <LoginRow
           key={entry.id}
+          entryId={entry.id}
           login={login}
           offline={offline}
           onEdit={() => setEditing({ kind: "edit-login", id: entry.id, login })}

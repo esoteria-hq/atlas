@@ -517,6 +517,8 @@ def mask_saved_passwords(database: sqlite3.Connection) -> None:
 def _mask(details: LoginDetails | ContactDetails) -> None:
     if isinstance(details, LoginDetails):
         remember(details.password.get_secret_value())
+        if details.totp_secret is not None:
+            remember(details.totp_secret.get_secret_value())
 
 
 def _bound_to(entry_id: str, kind: str) -> bytes:

@@ -6,6 +6,7 @@ import { useEngine } from "../../api/engine-context";
 import { vaultStatusQuery } from "../../api/vault-reads";
 import { Button } from "../../components/ui/button";
 import { Group, Row, ROWS, VALUE } from "./settings-parts";
+import { ExportBackupDrawer, RestoreBackupDrawer } from "./VaultBackupDrawers";
 
 const SOURCE_LABELS: Record<VaultKeySource, string> = {
   keychain: "macOS login Keychain",
@@ -20,6 +21,7 @@ export function VaultKeyCard() {
   const engine = useEngine();
   const read = useQuery(vaultStatusQuery(engine));
   const [copied, setCopied] = useState(false);
+  const [backupMode, setBackupMode] = useState<"export" | "restore" | null>(null);
   const status = read.data;
   if (!status) return null;
 
@@ -77,7 +79,34 @@ export function VaultKeyCard() {
             </Button>
           </Row>
         )}
+        {status.available && (
+          <Row
+            title="Encrypted backup"
+            sub="Export a passphrase-protected backup file or restore entries on another computer."
+          >
+            <span className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="quiet"
+                size="sm"
+                onClick={() => setBackupMode("export")}
+              >
+                Export backup
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setBackupMode("restore")}
+              >
+                Restore backup
+              </Button>
+            </span>
+          </Row>
+        )}
       </ul>
+      {backupMode === "export" && <ExportBackupDrawer onClose={() => setBackupMode(null)} />}
+      {backupMode === "restore" && <RestoreBackupDrawer onClose={() => setBackupMode(null)} />}
     </Group>
   );
 }

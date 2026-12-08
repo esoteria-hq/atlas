@@ -9,6 +9,7 @@ export interface ParsedCsvLogin {
   origin: string;
   username: string;
   password: string;
+  totpSecret: string;
   nickname: string;
   hint: string;
 }
@@ -22,6 +23,7 @@ export interface CsvImportPreview {
 const URL_HEADERS = ["url", "urls", "login_uri", "website", "origin", "uri", "hostname"];
 const USER_HEADERS = ["username", "login_username", "user", "email", "login"];
 const PASS_HEADERS = ["password", "login_password", "pass"];
+const TOTP_HEADERS = ["totp", "login_totp", "otp", "otpauth", "2fa"];
 const NAME_HEADERS = ["name", "title", "nickname", "label"];
 const NOTE_HEADERS = ["notes", "note", "extra", "comment", "comments"];
 
@@ -105,6 +107,7 @@ export function parsePasswordCsv(text: string, existing: readonly VaultEntry[]):
   const urlCol = findColumn(headers, URL_HEADERS);
   const userCol = findColumn(headers, USER_HEADERS);
   const passCol = findColumn(headers, PASS_HEADERS);
+  const totpCol = findColumn(headers, TOTP_HEADERS);
   const nameCol = findColumn(headers, NAME_HEADERS);
   const noteCol = findColumn(headers, NOTE_HEADERS);
   if (urlCol === -1 || userCol === -1 || passCol === -1) {
@@ -139,9 +142,10 @@ export function parsePasswordCsv(text: string, existing: readonly VaultEntry[]):
       continue;
     }
     seen.add(key);
+    const totpSecret = (totpCol >= 0 ? (cells[totpCol] ?? "") : "").trim();
     const nickname = (nameCol >= 0 ? (cells[nameCol] ?? "") : "").trim().slice(0, 80);
     const hint = (noteCol >= 0 ? (cells[noteCol] ?? "") : "").trim().slice(0, 300);
-    ready.push({ site: origin, origin, username, password, nickname, hint });
+    ready.push({ site: origin, origin, username, password, totpSecret, nickname, hint });
   }
   return { ready, duplicates, invalid };
 }
