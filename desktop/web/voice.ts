@@ -8,6 +8,7 @@ import { loudness } from "../src/renderer/lib/level";
 import { Pcm16Chunker } from "../src/renderer/lib/pcm16";
 import { clientProtocols } from "../src/shared/client-version";
 import { isRecord, readJson } from "../src/shared/narrow";
+import { DOWNLOAD_FAILURES } from "../src/shared/speech-failures";
 
 type Heard = (hearing: Hearing) => Promise<HeardOutcome>;
 
@@ -51,8 +52,7 @@ async function take<T>(
       if (!isRecord(event)) return;
       const { type, text, code } = event;
       if (type === "transcript.final" && typeof text === "string") resolve(text);
-      else if (type === "error")
-        reject(new Error(code === "stt_unavailable" ? "Atlas can't hear right now." : ""));
+      else if (type === "error") reject(new Error(failure(code)));
     };
     socket.onclose = () => reject(new Error("Atlas stopped listening."));
   });
@@ -133,4 +133,10 @@ class Microphone {
     void this.context.close();
     this.onLevel?.(0);
   }
+}
+
+/** What the user is told for the engine's error `code`; nothing for one this app doesn't know. */
+function failure(code: unknown): string {
+  if (code === "stt_unavailable") return "Atlas can't hear right now.";
+  return Object.entries(DOWNLOAD_FAILURES).find(([known]) => known === code)?.[1] ?? "";
 }

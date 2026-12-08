@@ -176,9 +176,12 @@ heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, whi
   without words once 4 s past its start tone were heard, by `heard_ms` when the engine sends it
   and by the clock when it doesn't, and 12 s after the tone whatever it says, with "Didn't catch
   that."; any word keeps it open. The desktop holds the mic's first 1.2 s after the start tone and
-  sends it with the tone heard back through the speakers taken out (`withoutToneEcho`: what is
-  quieter than -51 dBFS, or shorter than 80 ms and starting in its first 0.4 s, is faded out), so
-  no engine hears the tone as a word. Each local Dictate and Compose take hears a stretch quieter
+  sends it with the tone heard back through the speakers taken out (`withoutToneEcho`: in its
+  first 0.4 s, what is quieter than -51 dBFS, or a sound starting there whose loud part, judged
+  with the tone's notes notched out, lasts under 120 ms, is faded out; with echo cancelling off,
+  as the mic's `live` event says, the notes are notched out of its first 0.6 s too), so no engine
+  hears the tone as a word. A tapped press isn't ended for want of words while a voice is
+  arriving (the last 300 ms 12 dB over its quietest). Each local Dictate and Compose take hears a stretch quieter
   than -60 dBFS for over a second as half a second of pause. A take longer than 20 s is heard in parts while
   the user speaks, each cut at the quietest 50 ms of its last 4 s and sent as a
   `transcript.partial`, so only its last part is heard once they let go. The part in flight, then
@@ -190,8 +193,9 @@ heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, whi
   `stt_preparing` when it is missing, downloading, or failed and the press starts another try (the
   desktop's "Speech is still downloading. Try again soon."), `stt_download_broken` while a copy
   that came out wrong waits its hour after a press's one extra try came out wrong too ("The speech
-  download broke. Atlas retries later."), and `stt_unavailable` within 30 s
-  of the last try or when this computer has no runtime (Windows); a refused
+  download broke. Atlas retries later."), `stt_download_failed` within 30 s of a failed try
+  ("The speech download stopped. Check the connection."), and `stt_unavailable` when this
+  computer has no runtime (Windows); a refused
   press asks for the model, and the engine's `local_models` loop (`LocalModels.keep_ready`, every
   5 s under `atlas serve`) downloads it then, or once a desktop is on the device line, so never
   behind the first launch's setup screen; a failed download is tried again after 30 s, twice

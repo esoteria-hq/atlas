@@ -88,7 +88,7 @@ describe("the start tone's echo", () => {
     const heard = window();
     wholeTone(heard, 60);
 
-    expect(dbfs(pcm(heard))).toBeGreaterThan(-40);
+    expect(dbfs(pcm(heard).slice(0, at(300)))).toBeGreaterThan(-40);
     expect(dbfs(withoutToneEcho(pcm(heard)))).toBeLessThan(-70);
   });
 

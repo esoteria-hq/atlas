@@ -33,6 +33,7 @@ from atlas.voice.stt import (
     SpeechStream,
     SpeechToText,
     SpeechToTextBroken,
+    SpeechToTextDownloadFailed,
     SpeechToTextPreparing,
     SpeechToTextUnavailable,
 )
@@ -133,6 +134,9 @@ async def _heard(
         return None
     except SpeechToTextBroken:
         await _fail(socket, "stt_download_broken")
+        return None
+    except SpeechToTextDownloadFailed:
+        await _fail(socket, "stt_download_failed")
         return None
     except SpeechToTextUnavailable:
         await _fail(socket, "stt_unavailable")

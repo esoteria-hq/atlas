@@ -3,6 +3,7 @@
 import type { CapsuleView, CueKind, MicEvent, NoticeAct } from "../preload/bridge";
 import type { Area } from "../shared/capsule-place";
 import { OUT_OF_REACH } from "../shared/reach";
+import { DOWNLOAD_FAILURES } from "../shared/speech-failures";
 import { TONE_ECHO_MS, withoutToneEcho } from "./tone-echo";
 import { TakeAudio } from "./take-audio";
 import type { GestureAction } from "./hotkeys";
@@ -137,8 +138,9 @@ export const NOTICES = {
   secureInput: "Not while a password field is active.",
   serverDown: OUT_OF_REACH,
   speechDown: "Speech is down. Try again in a moment.",
-  speechDownloading: "Speech is still downloading. Try again soon.",
-  speechDownloadBroken: "The speech download broke. Atlas retries later.",
+  speechDownloading: DOWNLOAD_FAILURES.stt_preparing,
+  speechDownloadBroken: DOWNLOAD_FAILURES.stt_download_broken,
+  speechDownloadFailed: DOWNLOAD_FAILURES.stt_download_failed,
   badTake: "That recording didn't take. Try again.",
   micFailed: "Atlas needs the microphone.",
   micLost: "Your microphone stopped. Reconnect it.",
@@ -152,6 +154,7 @@ const FAILURE_NOTICES: Partial<Record<string, string>> = {
   stt_unavailable: NOTICES.speechDown,
   stt_preparing: NOTICES.speechDownloading,
   stt_download_broken: NOTICES.speechDownloadBroken,
+  stt_download_failed: NOTICES.speechDownloadFailed,
   bad_request: NOTICES.badTake,
 };
 
@@ -197,6 +200,12 @@ export function chunkLoudness(pcm: ArrayBuffer): number {
 /** A tapped press ends after this much of it past its tone was heard with no words: counted on the
  * clock, or, from an engine hearing it on its own computer, by how far that engine has heard. */
 const NO_SPEECH_MS = 4_000;
+/** A voice arriving: a chunk in the last 300 ms at least 12 dB over the press's quietest, and
+ * over -50 dBFS (noise suppression makes a quiet room digital silence). */
+const LATELY_MS = 300;
+const LATELY_CHUNKS = LATELY_MS / 50;
+const VOICE_OVER_QUIET = 4;
+const VOICE_LEVEL = 10 ** (-50 / 20);
 /** However far the engine has heard, a tapped press with no words ends this long after its tone. */
 const NO_SPEECH_CAP_MS = 12_000;
 const STILL_HEARING_MS = 3_000;
@@ -215,7 +224,12 @@ interface Press<Voice> {
   audio?: TakeAudio;
   audioClosed: boolean;
   micLive: boolean;
+  /** Whether the browser turned echo cancelling on for the mic; unknown counts as off. */
+  echoCancelling?: boolean;
   chunks: number;
+  /** The loudness of the quietest chunk so far, and of the last `LATELY_CHUNKS`. */
+  quietest: number;
+  lately: number[];
   silentChunks: number;
   /** How much audio the mic gave, and how much of it came before the tone. */
   audioMs: number;
@@ -238,6 +252,7 @@ interface Press<Voice> {
   micFailed?: boolean;
   noSpeechTimer?: ReturnType<typeof setTimeout>;
   noSpeechCapTimer?: ReturnType<typeof setTimeout>;
+  noSpeechAgainTimer?: ReturnType<typeof setTimeout>;
   stillHearingTimer?: ReturnType<typeof setTimeout>;
   capTimer?: ReturnType<typeof setTimeout>;
 }
@@ -301,12 +316,16 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     if (!press || event.takeId !== press.id) return;
     if (event.kind === "live") {
       press.micLive = true;
+      press.echoCancelling = event.echoCancelling;
       this.soundStart(press);
     } else if (event.kind === "audio") {
       if (press.audioClosed) return;
       press.chunks += 1;
       press.audioMs += event.pcm.byteLength / PCM16_BYTES_PER_MS;
-      if (chunkLoudness(event.pcm) < SILENT_RMS) press.silentChunks += 1;
+      const loudness = chunkLoudness(event.pcm);
+      if (loudness < SILENT_RMS) press.silentChunks += 1;
+      press.quietest = Math.min(press.quietest, loudness);
+      press.lately = [...press.lately.slice(1 - LATELY_CHUNKS), loudness];
       if (!press.toneEcho) this.pass(press, event.pcm);
       else {
         press.toneEcho.push(event.pcm);
@@ -343,7 +362,24 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       heard.set(new Int16Array(pcm), at);
       at += pcm.byteLength / 2;
     }
-    this.pass(press, withoutToneEcho(heard, endsTake).buffer);
+    const echoCancelling = press.echoCancelling === true;
+    const cleaned = withoutToneEcho(heard, {
+      echoCancelling,
+      endsTake,
+      heard: (sounds) =>
+        console.info(
+          `[voice] the start tone's moment, echo cancelling ${echoCancelling ? "on" : "off"}: ${
+            sounds
+              .map(
+                (sound) =>
+                  `from ${sound.fromMs} ms, ${sound.ms} ms long at ${sound.dbfs} dBFS, ` +
+                  `${sound.kept ? "kept" : "faded"} (loud for ${sound.loudMs} ms)`,
+              )
+              .join("; ") || "no early sound"
+          }`,
+        ),
+    });
+    this.pass(press, cleaned.buffer);
   }
 
   private async prepare(keyAt?: number): Promise<void> {
@@ -360,6 +396,8 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       audioClosed: false,
       micLive: false,
       chunks: 0,
+      quietest: Infinity,
+      lately: [],
       silentChunks: 0,
       audioMs: 0,
       toneAtMs: 0,
@@ -418,7 +456,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
         },
         onHeard: (ms) => {
           press.engineHeardMs = ms;
-          if (press.awaitingSpeech && ms - press.toneAtMs >= NO_SPEECH_MS) this.heardNoSpeech();
+          if (press.awaitingSpeech && ms - press.toneAtMs >= NO_SPEECH_MS) this.noSpeechYet(press);
         },
         onFailure: (code) => {
           const engineSaid = FAILURE_NOTICES[code];
@@ -447,13 +485,27 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     if (press.latched) {
       press.awaitingSpeech = true;
       press.noSpeechTimer = setTimeout(() => {
-        if (press.awaitingSpeech && press.engineHeardMs === undefined) this.heardNoSpeech();
+        if (press.awaitingSpeech && press.engineHeardMs === undefined) this.noSpeechYet(press);
       }, NO_SPEECH_MS);
       press.noSpeechCapTimer = setTimeout(() => this.heardNoSpeech(), NO_SPEECH_CAP_MS);
       this.maybeSpoke(press);
     }
     this.ports.capsule.cue("start");
     this.ports.capsule.announce?.("Listening");
+  }
+
+  /** A tapped press with no words yet ends, unless a voice is arriving: someone who paused to
+   * think and has just begun speaking, whose first words the engine hasn't made out yet. It looks
+   * again shortly, until the words come, the voice stops, or the 12 s cap. */
+  private noSpeechYet(press: Press<Voice>): void {
+    clearTimeout(press.noSpeechAgainTimer);
+    if (this.press !== press || !press.awaitingSpeech) return;
+    const voiceLevel = Math.max(VOICE_LEVEL, press.quietest * VOICE_OVER_QUIET);
+    if (press.lately.some((loudness) => loudness >= voiceLevel)) {
+      press.noSpeechAgainTimer = setTimeout(() => this.noSpeechYet(press), LATELY_MS);
+      return;
+    }
+    this.heardNoSpeech();
   }
 
   /** A tapped press's words keep it open: the tone heard back never reaches the engine
@@ -463,6 +515,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     press.awaitingSpeech = false;
     clearTimeout(press.noSpeechTimer);
     clearTimeout(press.noSpeechCapTimer);
+    clearTimeout(press.noSpeechAgainTimer);
   }
 
   private async finish(): Promise<void> {
@@ -565,6 +618,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     press.awaitingSpeech = false;
     clearTimeout(press.noSpeechTimer);
     clearTimeout(press.noSpeechCapTimer);
+    clearTimeout(press.noSpeechAgainTimer);
     clearTimeout(press.stillHearingTimer);
     clearTimeout(press.capTimer);
   }

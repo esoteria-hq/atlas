@@ -20,6 +20,7 @@ from atlas.voice.stt import (
     OnChecked,
     OnPartial,
     SpeechToTextBroken,
+    SpeechToTextDownloadFailed,
     SpeechToTextPreparing,
     SpeechToTextUnavailable,
 )
@@ -59,7 +60,8 @@ class LocalStt:
         raises SpeechToTextPreparing while the model is downloading or this press starts its
         download (the engine's next look, within seconds, fetches it, even after a failure), or
         SpeechToTextUnavailable when its download failed and its retry waits, or this computer
-        can't run it: SpeechToTextBroken when it came out wrong even after a press's extra try."""
+        can't run it: SpeechToTextBroken when it came out wrong even after a press's extra try,
+        SpeechToTextDownloadFailed when its last try failed otherwise (no connection)."""
         installed = on_disk(self._model)
         if installed is not None:
             return LocalStream(
@@ -75,6 +77,10 @@ class LocalStt:
             raise SpeechToTextPreparing(f"{self._model.name} is still downloading")
         if self._models.broken(self._model, now):
             raise SpeechToTextBroken(f"{self._model.name} downloaded wrong; tried again later")
+        if state == "failed":
+            raise SpeechToTextDownloadFailed(
+                f"{self._model.name} didn't download; tried again soon"
+            )
         raise SpeechToTextUnavailable(f"{self._model.name} is {state}")
 
 

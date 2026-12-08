@@ -166,7 +166,12 @@ export class Microphone {
           // Main sounds the start tone here; a stream may connect seconds before its first sample.
           if (!audio.live) {
             audio.live = true;
-            window.atlas.capsule.sendMic({ takeId: audio.takeId, kind: "live" });
+            const settings = audio.stream?.getTracks()[0]?.getSettings();
+            window.atlas.capsule.sendMic({
+              takeId: audio.takeId,
+              kind: "live",
+              echoCancelling: settings?.echoCancellation === true,
+            });
             this.ports.onLive?.();
           }
           audio.state.timer();
