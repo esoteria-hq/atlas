@@ -152,4 +152,86 @@ OWN_APPS: dict[str, OwnAppSteps] = {
             "Copy the client ID and client secret Linear shows into the fields below.",
         ),
     ),
+    "quickbooks": OwnAppSteps(
+        console="https://developer.intuit.com/app/developer/myapps",
+        steps=(
+            "In the Intuit Developer Portal, create a QuickBooks Online app.",
+            "Under Keys & credentials, add the return address below as a Redirect URI.",
+            "Copy the Client ID and Client Secret into the fields below.",
+        ),
+    ),
+    "dropbox": OwnAppSteps(
+        console="https://www.dropbox.com/developers/apps/create",
+        steps=(
+            "In Dropbox App Console, choose Scoped access and Full Dropbox, and create an app.",
+            "Under Settings, add the return address below under OAuth 2 Redirect URIs.",
+            "Under Permissions, tick the scopes listed below and press Submit.",
+            "Copy the App key as Client ID and App secret as Client Secret into the fields below.",
+        ),
+        lists_scopes=True,
+    ),
+    "canva": OwnAppSteps(
+        console="https://www.canva.com/developers/integrations/connect-api",
+        steps=(
+            "In the Canva Developer Portal, create a Connect API integration.",
+            "Under Authentication, add the return address below as an Authorized redirect URL.",
+            "Under Scopes, enable the scopes listed below.",
+            "Copy the Client ID and generated Client Secret into the fields below.",
+        ),
+        lists_scopes=True,
+    ),
+    "asana": OwnAppSteps(
+        console="https://app.asana.com/0/my-apps",
+        steps=(
+            "In Asana's developer console, press Create new app.",
+            "Under OAuth, add the return address below as a Redirect URL.",
+            "Copy the Client ID and Client Secret into the fields below.",
+        ),
+    ),
+    "copper": OwnAppSteps(
+        console="https://developer.copper.com/",
+        steps=(
+            "In Copper's developer portal, create an OAuth application for Atlas.",
+            "Add the return address below as a Redirect URI and enable the scope listed below.",
+            "Copy the Client ID and Client Secret into the fields below.",
+        ),
+        lists_scopes=True,
+    ),
+    "dataverse": OwnAppSteps(
+        console="https://entra.microsoft.com/",
+        steps=(
+            "In Microsoft Entra, open App registrations and press New registration.",
+            "Under Redirect URI, choose Web, paste the return address below, and press Register.",
+            "Under API permissions, add Dynamics CRM (user_impersonation) delegated permission.",
+            "Copy the Application (client) ID and create a new client secret under Certificates"
+            " and secrets, then paste both into the fields below.",
+        ),
+    ),
+    "zoho_books": OwnAppSteps(
+        console="https://api-console.zoho.com/",
+        steps=(
+            "In the Zoho API Console, press Add Client and choose Server-based Applications.",
+            "Paste the return address below as an Authorized Redirect URI and press Create.",
+            "Copy the Client ID and Client Secret from the Client Secret tab into the fields"
+            " below.",
+        ),
+    ),
+    "zoho_crm": OwnAppSteps(
+        console="https://api-console.zoho.com/",
+        steps=(
+            "In the Zoho API Console, press Add Client and choose Server-based Applications.",
+            "Paste the return address below as an Authorized Redirect URI and press Create.",
+            "Copy the Client ID and Client Secret from the Client Secret tab into the fields"
+            " below.",
+        ),
+    ),
+    "zoho_desk": OwnAppSteps(
+        console="https://api-console.zoho.com/",
+        steps=(
+            "In the Zoho API Console, press Add Client and choose Server-based Applications.",
+            "Paste the return address below as an Authorized Redirect URI and press Create.",
+            "Copy the Client ID and Client Secret from the Client Secret tab into the fields"
+            " below.",
+        ),
+    ),
 }

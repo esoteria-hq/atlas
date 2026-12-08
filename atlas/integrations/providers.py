@@ -84,7 +84,7 @@ from atlas.native_connectors import (
     in_page_order,
     native_connector,
 )
-from atlas.own_app_steps import OwnAppSteps
+from atlas.own_app_steps import OWN_APPS, OwnAppSteps
 
 # A provider that hasn't answered within these is reported as not answering.
 _TIMEOUT = httpx.Timeout(30.0, connect=10.0)
@@ -368,7 +368,7 @@ class Providers:
         self._sources: dict[str, ClientSource] = {
             name: "esoterias"
             for name, provider in self._set_up.items()
-            if name in _DEFINITIONS and _DEFINITIONS[name].secrets and provider.app.client_id
+            if (defn := _definition(name)) is not None and defn.secrets and provider.app.client_id
         }
         # What a provider set up with the user's own app or Esoteria's desktop app reaches its
         # vendor with; tests reach their fakes.
@@ -377,9 +377,9 @@ class Providers:
         # The client ID and secret ("" for a public client) of each of Esoteria's desktop apps
         # this Atlas holds, for a connector its hosted app isn't set up for.
         self._built_ins: dict[str, tuple[str, str]] = {}
-        for connector in NATIVE_CONNECTORS:
-            steps = self.own_app_steps(connector.id)
-            kept = own_apps.load(connector.id) if steps and steps.token is None else None
+        for name in OWN_APPS:
+            steps = self.own_app_steps(name)
+            kept = own_apps.load(name) if steps and steps.token is None else None
             if kept is not None:
                 self._use(kept)
         self.take_built_ins()
@@ -425,11 +425,13 @@ class Providers:
 
     def own_app_steps(self, name: str) -> OwnAppSteps | None:
         """How the user registers their own app with `name`, where this server offers one: a
-        native connector with steps that isn't set up with Esoteria's hosted client."""
-        connector = native_connector(name)
-        if connector is None or self._sources.get(name) == "esoterias":
+        connector or app with steps that isn't set up with Esoteria's hosted client."""
+        if self._sources.get(name) == "esoterias":
             return None
-        return connector.own_app
+        connector = native_connector(name)
+        if connector is not None:
+            return connector.own_app
+        return OWN_APPS.get(name)
 
     def client_source(self, name: str) -> ClientSource | None:
         """Where the client `name` signs in through comes from; None for a provider that isn't a
@@ -476,7 +478,7 @@ class Providers:
                     self._use_built_in(name)
 
     def _use(self, own: OwnApp) -> None:
-        app = _DEFINITIONS[own.provider].app(own.client_id, own.client_secret)
+        app = _signing_in(own.provider).app(own.client_id, own.client_secret)
         self._set_up[own.provider] = Provider(app, self._own_app_http())
         self._sources[own.provider] = "own_app"
         self._own_apps[own.provider] = own
