@@ -96,7 +96,8 @@ too, by the id kept with the card's figure (`card_worth.deal_change`, kept when 
 said again), unless the page changed after it in a way Undo refuses, when the page keeps it and only
 the card forgets; a card whose figure the page already said, from another card or earlier, kept no
 change and leaves the page as it is; a card the deal still names as the user's word after the undo
-(an earlier saying of the same figure) keeps its figure, so the page, the cards, their tags and Home say what they said
+(an earlier saying of the same figure) keeps its figure, and a card leaving a benefit only the user's
+figure made, which another card still says, leaves it to that card (`_clear`), so the page, the cards, their tags and Home say what they said
 before (`card_worth.off_the_cards`, through `api.rolodex_undone`): clearing puts a card the figure
 joined to its deal's benefit back on the one its latest research gave it, or on none
 (`_back_to_its_research`), so a card that read Answer reads Answer again. Other cards' kept `card_worth`
