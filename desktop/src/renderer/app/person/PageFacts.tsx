@@ -376,7 +376,15 @@ function TiedTo({ page, onOpen }: { page: RolodexPage; onOpen: (path: string) =>
   return (
     <PageSection label="Tied to">
       <p className="m-0 text-meta">
-        <PageKeys links={tied} onOpen={onOpen} />
+        {tied.map((link, i) => (
+          <Fragment key={link.path}>
+            <span className="whitespace-nowrap [&>button]:whitespace-normal">
+              <PageKey link={link} onOpen={onOpen} />
+              {i < tied.length - 1 && ","}
+            </span>
+            {i < tied.length - 1 && " "}
+          </Fragment>
+        ))}
       </p>
     </PageSection>
   );
