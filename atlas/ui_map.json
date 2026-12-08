@@ -210,6 +210,16 @@
       ]
     },
     {
+      "id": "settings/skills",
+      "title": "Settings › Skills",
+      "about": "Bundled and personal skills installed for Atlas: search, filter by source, enable or disable, inspect SKILL.md instructions, import a personal skill, or remove a personal skill.",
+      "link": "#atlas/settings/skills",
+      "rows": [
+        {"anchor": "installed-skills", "label": "Installed skills", "path": "Settings › Skills › Installed skills", "about": "Lists bundled and personal skills with search, source filter, Inspect, Enable toggle, and Remove for personal skills.", "controls": ["Filter skills", "Inspect", "Remove"], "confirm": "Remove skill?", "link": "#atlas/settings/skills/installed-skills", "source": "settings/SkillsTab.tsx"},
+        {"anchor": "import-skill", "label": "Import skill", "path": "Settings › Skills › Import skill", "about": "Creates or updates a personal skill from a name, description, and instructions.", "controls": ["Import skill", "Import"], "link": "#atlas/settings/skills/import-skill", "source": "settings/SkillsTab.tsx"}
+      ]
+    },
+    {
       "id": "settings/vault",
       "title": "Settings › Vault",
       "about": "The user's website logins, addresses, phones and people, and the secrets their cloud computer's scripts use. Atlas looks here before asking and signs in without seeing a password.",

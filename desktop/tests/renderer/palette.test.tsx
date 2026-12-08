@@ -45,18 +45,16 @@ describe("⌘K", () => {
     expect(screen.queryByRole("dialog", { name: "Search" })).not.toBeInTheDocument();
   });
 
-  it("never offers what Atlas keeps to itself: its skills and the LLM wiki", async () => {
+  it("never offers the LLM wiki, and keeps Skills inside Settings rather than the rail", async () => {
     const { user } = await openSessionPage(new FakeEngine());
     expect(screen.getByRole("button", { name: "Rolodex" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Skills" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "LLM wiki" })).not.toBeInTheDocument();
 
     await user.keyboard("{Meta>}k{/Meta}");
-    for (const words of ["skill", "wiki"]) {
-      await user.clear(within(palette()).getByRole("combobox", { name: "Search" }));
-      await user.type(within(palette()).getByRole("combobox", { name: "Search" }), words);
-      expect(within(results()).queryByRole("option", { name: /^(Skills|LLM wiki)/ })).toBeNull();
-    }
+    await user.clear(within(palette()).getByRole("combobox", { name: "Search" }));
+    await user.type(within(palette()).getByRole("combobox", { name: "Search" }), "wiki");
+    expect(within(results()).queryByRole("option", { name: /^LLM wiki/ })).toBeNull();
   });
 
   it("lists a chat not yet named as New chat, found by its first message", async () => {

@@ -55,6 +55,8 @@ This Mac.
   joined and whether their free week started. Not on a self-hosted Atlas.
 - `settings/model`: Settings › Model: whose AI Atlas runs on: Atlas's or the user's own key, and
   on a self-hosted Atlas the user's Claude or ChatGPT plan.
+- `settings/skills`: Settings › Skills: installed bundled and personal skills, enable/disable,
+  inspect, import, and remove.
 - `settings/vault`: Settings › Vault: saved logins, addresses, phones and people, secrets.
 - `settings/privacy`: Settings › Privacy: what Atlas knows and did, export, forget everything,
   Glances on a Mac.
