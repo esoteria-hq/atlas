@@ -36,6 +36,7 @@ from atlas.store import (
     card_estimates,
     card_outcomes,
     card_redrafts,
+    card_urgency,
     card_worth,
     chat_areas,
     checked_tries,
@@ -278,6 +279,9 @@ def _cards_viewed(
                 "own_work": _own_work(database, card),
                 "ends": card_ends.of(database, execution_id)
                 if execution_id and card.status == "pending"
+                else None,
+                "urgency": card_urgency.of(database, owner, now=now)
+                if owner and (card.status == "pending" or card.id in stuck)
                 else None,
                 "place": "chat" if card.session_id in in_chats else "approvals",
                 "area": card.area or chat_areas.area_of(database, card.session_id),

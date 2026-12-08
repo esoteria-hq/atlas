@@ -1410,6 +1410,8 @@ export interface SpokenConfirm {
 
 export type CardEndBy = "own" | "deadline";
 
+export type CardUrgency = "now" | "today" | "whenever";
+
 /**
  * When a waiting card leaves Needs you if the user does nothing, said only when the time is
  * real: the moment its work set (`own`, with the work's own words) or its Open item's deadline
@@ -1454,6 +1456,11 @@ export interface ApprovalCard {
    * waiting, or when only the end of the working day ends it.
    */
   ends?: CardEnd | null;
+  /**
+   * How soon this card needs the user, from its owning work's deadline or urgent reason: now, today
+   * or whenever; null when it has no owning work or is already decided.
+   */
+  urgency?: CardUrgency | null;
   place: CardPlace;
   kind: ApprovalKind;
   /** The user's account it acts in; the website's host on a browser.send card. */
@@ -5568,8 +5575,6 @@ export interface ExecutionOrigin {
 export type StuckFix = "connect" | "take_over" | "try_again";
 
 export type OpenItemTracking = "active" | "paused" | "stopped";
-
-export type CardUrgency = "now" | "today" | "whenever";
 
 /**
  * The work behind Atlas cards: its result card's heading (`title`)
