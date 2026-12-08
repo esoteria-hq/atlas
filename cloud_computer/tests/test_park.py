@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from cloud_computer.app import create_app
 from cloud_computer.keys import hash_of
-from tests.conftest import ASKER, KEY, apply_page_change, service_on
+from tests.conftest import ASKER, KEY, PRODUCTION_BUDGET, apply_page_change, service_on
 from tests.page_view import ref
 
 type Json = dict[str, object]
@@ -682,7 +682,7 @@ def test_incomplete_or_mixed_proposal_targets_refuse_without_changing_the_form(
 TASK = {**ASKER, "task_id": "inmail-task", "epoch": 1}
 
 
-def parked_by_a_task(service: TestClient, pages: str) -> Json:
+def parked_by_a_task(service: TestClient, pages: str, *, let_go: bool = True) -> Json:
     assert service.post("/tasks/claim", json=TASK).status_code == 200
     page = service.post("/browser/navigate", json={"url": f"{pages}/inmail.html", **TASK}).json()
     snapshot = str(page["snapshot"])
@@ -691,7 +691,8 @@ def parked_by_a_task(service: TestClient, pages: str) -> Json:
     service.post("/browser/type", json={"ref": body, "text": "Hi Priya, a call?", **TASK})
     response = service.post("/browser/park", json={"ref": send, **TASK})
     assert response.status_code == 200, response.json()
-    service.post("/browser/release", json=TASK)
+    if let_go:
+        service.post("/browser/release", json=TASK)
     return response.json()
 
 
@@ -706,6 +707,64 @@ def test_the_reps_yes_sends_the_page_in_the_browser_of_the_task_that_parked_it(
 
     assert response.status_code == 200, response.json()
     assert response.json()["outcome"] == "sent"
+
+
+SHORT_TURN_WAIT = 2.0
+
+
+def test_a_send_its_run_decides_at_once_goes_in_the_turn_that_run_holds(
+    tmp_path: Path, pages: str
+) -> None:
+    with service_on(
+        tmp_path, give_up_after=PRODUCTION_BUDGET, wait_for_turn=SHORT_TURN_WAIT
+    ) as service:
+        parked = parked_by_a_task(service, pages, let_go=False)
+
+        response = service.post(
+            "/parked/send",
+            json={"parked_id": parked["parked_id"], "task_id": TASK["task_id"], "run": "s1"},
+        )
+
+        assert response.status_code == 200, response.json()
+        assert response.json()["outcome"] == "sent"
+        another = service.post("/browser/snapshot", json={**TASK, "session_id": "s2"})
+        assert another.status_code == 423, "the run still holds the browser after its send"
+
+
+def test_a_send_naming_its_run_waits_while_another_session_holds_the_browser(
+    tmp_path: Path, pages: str
+) -> None:
+    with service_on(
+        tmp_path, give_up_after=PRODUCTION_BUDGET, wait_for_turn=SHORT_TURN_WAIT
+    ) as service:
+        parked = parked_by_a_task(service, pages)
+        other = {**TASK, "session_id": "s2", "epoch": 2}
+        assert service.post("/tasks/claim", json=other).status_code == 200
+        assert service.post("/browser/snapshot", json=other).status_code == 200
+        sending = {"parked_id": parked["parked_id"], "task_id": TASK["task_id"], "run": "s1"}
+
+        waiting = service.post("/parked/send", json=sending)
+        service.post("/browser/release", json=other)
+        sent = service.post("/parked/send", json=sending)
+
+        assert (waiting.status_code, waiting.json()["waiting"]) == (423, True)
+        assert sent.json()["outcome"] == "sent"
+
+
+def test_a_send_its_run_decides_at_once_waits_while_the_rep_has_control(
+    service: TestClient, pages: str
+) -> None:
+    parked = parked_by_a_task(service, pages, let_go=False)
+    sending = {"parked_id": parked["parked_id"], "task_id": TASK["task_id"], "run": "s1"}
+    task = {"task_id": TASK["task_id"]}
+    assert service.post("/screen/take-over", json=task).status_code == 200
+    try:
+        waiting = service.post("/parked/send", json=sending)
+    finally:
+        service.post("/screen/hand-back", json=task)
+
+    assert (waiting.status_code, waiting.json()["waiting"]) == (423, True)
+    assert "hand" in waiting.json()["error"]
 
 
 def test_a_stopped_tasks_parked_page_is_never_sent(service: TestClient, pages: str) -> None:

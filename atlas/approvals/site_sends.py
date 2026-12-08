@@ -165,6 +165,7 @@ async def send_on_site(card: Card, using: Using) -> Card:
             str(card.payload["parked_id"]),
             card.reworded_fields(),
             task_id=held_by.id if held_by else None,
+            run=held_by.session_id if held_by and using.in_its_run else None,
         )
     except NoAnswer as error:
         logger.warning("sending a parked page ended unknown: %s", error)
