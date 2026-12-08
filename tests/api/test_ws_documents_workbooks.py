@@ -1,5 +1,6 @@
-"""A workbook made natively: it saves calculated results and publishes none that are wrong, a
-template keeps its style and checks the rows appended, and a prospect workbook downloads with
+"""A workbook made natively: it saves calculated results and publishes none that are wrong, naming
+what the cell calculated, a template keeps its style and checks the rows appended, an edit of one
+input cell publishes against its own expected results, and a prospect workbook downloads with
 readable rows, filters and source links, a malformed link kept as text and a long one still passing
 the text check."""
 
@@ -55,7 +56,7 @@ def test_wrong_calculated_result_is_not_published(fake_openai: FakeOpenAI, rpc: 
             "sheets": [{"name": "Totals", "cells": {"A1": "=1+1"}, "expected": {"A1": 3}}],
         },
     )
-    assert "expected result" in called.result["error"]
+    assert called.result["error"] == "Calculated cell Totals!A1 is 2, not the expected 3."
     assert rpc.call("artifact.list")["files"] == []
 
 
@@ -168,6 +169,88 @@ def test_a_malformed_source_url_remains_text_in_the_downloadable_workbook(
     cell = openpyxl.load_workbook(io.BytesIO(content))["Sources"]["A2"]
     assert cell.value == malformed
     assert cell.hyperlink is None
+
+
+def test_an_edit_that_changes_one_input_cell_publishes_the_recalculated_copy(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    import openpyxl
+
+    made = run_tool(
+        fake_openai,
+        rpc,
+        "WriteDocument",
+        {
+            "name": "plan.xlsx",
+            "sheets": [
+                {
+                    "name": "Inputs",
+                    "header": False,
+                    "rows": [["Scenario", "Low"], ["Rate", '=IF(B1="High",2,1)']],
+                    "expected": {"B2": 1},
+                }
+            ],
+        },
+    )
+    assert "file" in made.result, made.result
+    edited = run_tool(
+        fake_openai,
+        rpc,
+        "WriteDocument",
+        {
+            "name": "plan - high.xlsx",
+            "mode": "edit",
+            "source": {"published_id": made.result["file"]["id"]},
+            "sheets": [{"name": "Inputs", "cells": {"B1": "High"}, "expected": {"B2": 2}}],
+        },
+    )
+    assert "file" in edited.result, edited.result
+    content = base64.b64decode(
+        rpc.call("artifact.read", {"id": edited.result["file"]["id"]})["data"]
+    )
+    inputs = openpyxl.load_workbook(io.BytesIO(content), data_only=True)["Inputs"]
+    assert (inputs["B1"].value, inputs["B2"].value) == ("High", 2)
+
+
+def test_an_edit_is_checked_against_its_own_expected_results_not_the_earlier_versions(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    import openpyxl
+
+    made = run_tool(
+        fake_openai,
+        rpc,
+        "WriteDocument",
+        {
+            "name": "budget.xlsx",
+            "sheets": [
+                {"name": "Inputs", "header": False, "rows": [["Seats", 3]]},
+                {
+                    "name": "Summary",
+                    "header": False,
+                    "rows": [["Cost", "=Inputs!B1*100"]],
+                    "expected": {"B1": 300},
+                },
+            ],
+        },
+    )
+    assert "file" in made.result, made.result
+    edited = run_tool(
+        fake_openai,
+        rpc,
+        "WriteDocument",
+        {
+            "name": "budget - five seats.xlsx",
+            "mode": "edit",
+            "source": {"published_id": made.result["file"]["id"]},
+            "sheets": [{"name": "Inputs", "cells": {"B1": 5}}],
+        },
+    )
+    assert "file" in edited.result, edited.result
+    content = base64.b64decode(
+        rpc.call("artifact.read", {"id": edited.result["file"]["id"]})["data"]
+    )
+    assert openpyxl.load_workbook(io.BytesIO(content), data_only=True)["Summary"]["B1"].value == 500
 
 
 def test_a_long_link_the_page_wraps_still_passes_the_text_check(
