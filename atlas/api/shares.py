@@ -213,14 +213,8 @@ def _canvas(database: sqlite3.Connection, canvas_id: str, link: str, *, drawn: b
     if kit is None:
         return _page(found.title, "This Canvas can't be shown here yet.", 503)
     if drawn:
-        return HTMLResponse(
-            canvas_pages.page(
-                kit,
-                found.current.module,
-                found.title,
-                carried=canvas_pages.kept(database, found),
-            ),
-            headers=canvas_pages.HEADERS,
+        return canvas_pages.drawn(
+            kit, found.current.module, found.title, carried=canvas_pages.kept(database, found)
         )
     title = html.escape(found.title)
     body = (

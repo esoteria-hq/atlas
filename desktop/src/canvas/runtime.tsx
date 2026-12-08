@@ -22,6 +22,8 @@ export interface MountOptions {
   theme: CanvasTheme;
   sources?: unknown;
   pictures?: unknown;
+  /** The nonce the page's policy runs its scripts and styles by, where it names one. */
+  nonce?: string;
 }
 
 function picturesIn(given: unknown): Record<string, string> {
@@ -152,6 +154,7 @@ export function mount(module: CanvasModule, options: MountOptions): void {
   guardKeys(window);
   const theme = options.theme === "dark" ? DARK : LIGHT;
   const style = document.createElement("style");
+  if (options.nonce) style.nonce = options.nonce;
   style.textContent = stylesheet(theme);
   document.head.append(style);
   connectHost(tell);
