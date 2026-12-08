@@ -1,6 +1,6 @@
 """On the user's own computer, Atlas's Chrome gives back what it isn't using: a task's Chrome
-closes once its run lets go of the browser, or after 10 idle minutes when a run never did, and its
-caches go with it."""
+closes once its run lets go of the browser unless the Screen watches it, or after 10 idle minutes,
+and its caches go with it."""
 
 import logging
 import time
@@ -24,15 +24,23 @@ from tests.test_idle_browsers_close import MINUTE, Checks, Machine, closed, task
 
 @contextmanager
 def on_this_computer(
-    data_dir: Path, machine: Machine, checks: Checks, *, holder_quiet_after: float = 120.0
+    data_dir: Path,
+    machine: Machine,
+    checks: Checks,
+    *,
+    holder_quiet_after: float = 120.0,
+    chrome: Path | None = None,
+    browser_limit: int = 4,
 ) -> Generator[TestClient]:
     app = create_app(
         data_dir=data_dir,
         key_hash=hash_of(KEY),
         this_computer=ThisComputer(),
+        chrome=chrome,
         give_up_after=PRODUCTION_BUDGET,
         browser_proxy=local_proxy(),
         holder_quiet_after=holder_quiet_after,
+        browser_limit=browser_limit,
         clock=lambda: machine.now,
         idle_closing=replace(
             ON_THIS_COMPUTER, memory_low=lambda: machine.low, between_checks=checks.between

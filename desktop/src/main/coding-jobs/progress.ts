@@ -22,6 +22,7 @@ export const ARTIFACTS = "atlas-artifacts";
 /** git's own name for a tree with nothing in it, which a repository with no commit yet started at. */
 export const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const MOST_ARTIFACTS = 12;
+const MOST_DIFF = 20_000;
 export const MOST_BYTES = { image: 25_000_000, video: 15_000_000 } as const;
 export const IMAGES = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
 export const VIDEOS = new Set([".mp4", ".mov", ".webm", ".m4v", ".mkv", ".avi"]);
@@ -43,6 +44,20 @@ export async function progressIn(
     changes: diffed.code === 0 ? counted(diffed.output) : null,
     artifacts: savedArtifacts(repository, named, shown),
   };
+}
+
+/** Unified git diff since `start`, bounded to `MOST_DIFF`, or null when empty or unavailable. */
+export async function diffIn(
+  read: GitRead,
+  repository: string,
+  start: string | null,
+): Promise<string | null> {
+  if (!existsSync(join(repository, ".git"))) return null;
+  const diffed = await read(
+    `${READ_ONLY} diff --no-ext-diff --no-textconv ${quoted(start ?? EMPTY_TREE)}`,
+  );
+  if (diffed.code !== 0 || !diffed.output.trim()) return null;
+  return diffed.output.slice(0, MOST_DIFF);
 }
 
 /** `named`, then each file in the repository's `atlas-artifacts/` a turn's `summary` names that

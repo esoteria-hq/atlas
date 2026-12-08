@@ -21,6 +21,9 @@ export class FakeMemory {
   /** The "don't relearn" markers Forget kept. */
   markers: MemoryMarker[] = [];
 
+  /** Status returned by refreshVoice(). */
+  voiceRefreshStatus: "started" | "already_running" | "no_mail" | "disabled" | "held" = "started";
+
   constructor(
     public points: MemoryPoint[],
     public files: MemoryFiles,
@@ -102,6 +105,10 @@ export class FakeMemory {
       dismissHeard: async (key) => {
         change("dismissHeard", `dismiss ${key}`);
         this.decide(key);
+      },
+      refreshVoice: async () => {
+        change("refreshVoice", "refresh voice");
+        return this.voiceRefreshStatus;
       },
     };
   }

@@ -27,6 +27,15 @@ export function TaskCosts({ taskId }: { taskId: string }) {
       <dl>
         <dt>Recorded model usage</dt>
         <dd>${value.model_billed_usd.toFixed(4)}</dd>
+        <dt>Tokens</dt>
+        <dd>
+          {(value.input_tokens ?? 0).toLocaleString("en-US")} in ·{" "}
+          {(value.cached_tokens ?? 0).toLocaleString("en-US")} cached ·{" "}
+          {(value.output_tokens ?? 0).toLocaleString("en-US")} out
+          {(value.reasoning_tokens ?? 0) > 0
+            ? ` · ${(value.reasoning_tokens ?? 0).toLocaleString("en-US")} reasoning`
+            : ""}
+        </dd>
         <dt>Paid tool estimate</dt>
         <dd>${value.paid_tools_estimated_usd.toFixed(4)}</dd>
         <dt>Computer runtime estimate</dt>

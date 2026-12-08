@@ -17,6 +17,8 @@ from atlas.api.contracts.memory_edits import (
     MemoryHeardParams,
     MemoryMarkersParams,
     MemoryMarkersResult,
+    MemoryRefreshVoiceParams,
+    MemoryRefreshVoiceResult,
     MemoryRemoveLineParams,
     MemoryRemoveLineResult,
     MemoryRemoveMarkerParams,
@@ -62,7 +64,7 @@ MEMORY_ADD_LINE = MethodContract(
     "memory.add_line",
     MemoryAddLineParams,
     MemoryAddLineResult,
-    "Keep a new line in About you, Context, Preferences or Facts.",
+    "Keep a new line in About you, Context, Preferences, Facts or Your voice.",
 )
 MEMORY_FIX_LINE = MethodContract(
     "memory.fix_line",
@@ -113,6 +115,12 @@ MEMORY_DISMISS_HEARD = MethodContract(
     MemoryChangedResult,
     "Dismiss a line Atlas heard from someone else: it leaves Heard, not yet kept.",
 )
+MEMORY_REFRESH_VOICE = MethodContract(
+    "memory.refresh_voice",
+    MemoryRefreshVoiceParams,
+    MemoryRefreshVoiceResult,
+    "Refresh Your voice now from sent mail and edited drafts, preserving user rules.",
+)
 
 MEMORY_METHODS = (
     MEMORY_OVERVIEW,
@@ -129,4 +137,5 @@ MEMORY_METHODS = (
     MEMORY_SAVE_SELLING,
     MEMORY_KEEP_HEARD,
     MEMORY_DISMISS_HEARD,
+    MEMORY_REFRESH_VOICE,
 )

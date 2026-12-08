@@ -229,7 +229,7 @@ def _fill(database: sqlite3.Connection, kind: rules.RuleKind) -> list[rules.Auto
         rules.add_rule(
             database, f"Email person{n}@acme.com without asking", kind, "settings", now=float(n)
         )
-        for n in range(20)
+        for n in range(50)
     ]
 
 
@@ -246,7 +246,7 @@ def test_each_list_holds_twenty_rules_at_most(database: sqlite3.Connection) -> N
     )
 
     assert str(refused.value) == (
-        "You already have 20 Allow automatically rules, the most there can be. Remove or reword"
+        "You already have 50 Allow automatically rules, the most there can be. Remove or reword"
         " one first."
     )
     kept = rules.auto_review_rules(database)

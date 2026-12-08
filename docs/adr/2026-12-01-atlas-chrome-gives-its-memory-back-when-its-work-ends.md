@@ -42,8 +42,9 @@ A cloud computer is unchanged.
 
 ## Consequences
 
-- **Each web ask after a run ended starts Chrome again** and opens the task's last page afresh:
-  what was typed into a form there doesn't carry over, as after Take over.
+- **Each web ask after a run ended starts Chrome again** and opens the task's last page afresh.
+  What its form held comes back from the service's memory, never a password, a file or what a
+  private fill typed; what the page's script kept outside its fields doesn't.
 - **A password manager unlocked in Atlas's Chrome locks again** with its Chrome: the unlock lives
   only in Chrome's memory, so the user unlocks it again on most web asks, where before it lasted 30
   idle minutes.

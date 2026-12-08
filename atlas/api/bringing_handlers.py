@@ -15,6 +15,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING
 
 from atlas import bringing, config, paths
+from atlas.api import financial as financial_api
 from atlas.api.contracts.bringing import (
     BringingCheckParams,
     BringingCorrectLessonParams,
@@ -23,6 +24,8 @@ from atlas.api.contracts.bringing import (
     BringingPage,
     BringingReadParams,
     BringingRemoveLessonParams,
+    BringingSetAutomatedAlertsParams,
+    BringingSetCardValuationParams,
     BringingSetDecisionParams,
     BringingSetLevelParams,
     BringingSetWebhooksParams,
@@ -42,6 +45,8 @@ from atlas.api.contracts.registry_bringing import (
     BRINGING_READ,
     BRINGING_REMOVE_CHECK,
     BRINGING_REMOVE_LESSON,
+    BRINGING_SET_AUTOMATED_ALERTS,
+    BRINGING_SET_CARD_VALUATION,
     BRINGING_SET_DECISION,
     BRINGING_SET_LEVEL,
     BRINGING_SET_WEBHOOKS,
@@ -93,6 +98,20 @@ async def read(connection: RpcConnection, _: BringingReadParams) -> BringingPage
 
 async def set_level(connection: RpcConnection, params: BringingSetLevelParams) -> BringingPage:
     bringing.save_level(params.level)
+    return _page(connection)
+
+
+async def set_card_valuation(
+    connection: RpcConnection, params: BringingSetCardValuationParams
+) -> BringingPage:
+    bringing.save_card_valuation(params.enabled)
+    return _page(connection)
+
+
+async def set_automated_alerts(
+    connection: RpcConnection, params: BringingSetAutomatedAlertsParams
+) -> BringingPage:
+    bringing.save_automated_alerts(params.enabled)
     return _page(connection)
 
 
@@ -255,6 +274,8 @@ def _page(connection: RpcConnection) -> BringingPage:
         changes=_changes(now - _WEEK),
         decision=_decision(connection),
         webhooks=_webhooks(connection),
+        card_valuation=financial_api.valuation_enabled(connection.database),
+        automated_alerts=bringing.automated_alerts(),
     )
 
 
@@ -325,6 +346,8 @@ def _changes(since: datetime) -> list[LessonChange]:
 BRINGING_ANSWERS = (
     answered_by(BRINGING_READ, read),
     answered_by(BRINGING_SET_LEVEL, set_level),
+    answered_by(BRINGING_SET_CARD_VALUATION, set_card_valuation),
+    answered_by(BRINGING_SET_AUTOMATED_ALERTS, set_automated_alerts),
     answered_by(BRINGING_SET_WRITING_FIRST, set_writing_first),
     answered_by(BRINGING_ADD_CHECK, add_check),
     answered_by(BRINGING_REMOVE_CHECK, remove_check),

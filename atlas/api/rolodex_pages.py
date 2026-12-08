@@ -15,10 +15,12 @@ from datetime import date
 from typing import TYPE_CHECKING, Any, cast, get_args
 
 from atlas import config, paths
-from atlas.api import rolodex_overviews
+from atlas.api import rolodex_manage, rolodex_overviews
 from atlas.api.contracts.registry_linkedin import ROLODEX_LINKEDIN_FILE, ROLODEX_UPLOAD_LINKEDIN
 from atlas.api.contracts.registry_rolodex_pages import (
+    ROLODEX_CREATE,
     ROLODEX_HISTORY,
+    ROLODEX_MERGE,
     ROLODEX_PAGE,
     ROLODEX_PAGES,
     ROLODEX_SOURCE,
@@ -46,10 +48,14 @@ from atlas.api.contracts.rolodex_pages import (
     PageStanding,
     ReachEntry,
     RolodexChange,
+    RolodexCreateParams,
+    RolodexCreateResult,
     RolodexFillStopped,
     RolodexFirstFill,
     RolodexHistoryParams,
     RolodexHistoryResult,
+    RolodexMergeParams,
+    RolodexMergeResult,
     RolodexPage,
     RolodexPageEntry,
     RolodexPageParams,
@@ -709,6 +715,23 @@ def _text(value: object) -> str | None:
     return None if value is None else str(value)
 
 
+async def _create(connection: RpcConnection, params: RolodexCreateParams) -> RolodexCreateResult:
+    path, commit = rolodex_manage.create_page(params, _users_day(connection))
+    after_the_answer(connection.followers.check)
+    return RolodexCreateResult(path=path, change=_change(commit))
+
+
+async def _merge(connection: RpcConnection, params: RolodexMergeParams) -> RolodexMergeResult:
+    rewritten, commit = rolodex_manage.merge_pages(params, _users_day(connection))
+    after_the_answer(connection.followers.check)
+    return RolodexMergeResult(
+        path=params.keep_path,
+        merged=params.merge_path,
+        rewritten=rewritten,
+        change=_change(commit),
+    )
+
+
 ROLODEX_PAGE_ANSWERS = (
     answered_by(ROLODEX_PAGES, _pages),
     answered_by(ROLODEX_PAGE, _page),
@@ -718,4 +741,6 @@ ROLODEX_PAGE_ANSWERS = (
     answered_by(ROLODEX_UPLOAD_CSV, _upload_csv),
     answered_by(ROLODEX_UPLOAD_LINKEDIN, _upload_linkedin),
     answered_by(ROLODEX_LINKEDIN_FILE, _linkedin_file),
+    answered_by(ROLODEX_CREATE, _create),
+    answered_by(ROLODEX_MERGE, _merge),
 )

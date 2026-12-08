@@ -17,6 +17,7 @@ import { rolodexPageAsk } from "../page-ask/page-asks";
 import { askInBackground, useBackground } from "../session";
 import { useScreenMeta } from "../shell/screen-meta";
 import { PageHistory, SourceNote } from "./PageDrawers";
+import { MergePageSheet } from "./MergePageSheet";
 import { FactsBar } from "./PageFacts";
 import { AtGlance, FoldedPage } from "./PageGlance";
 import { pageLine } from "./page-line";
@@ -68,7 +69,7 @@ function Missing({ named }: { named: boolean }) {
   );
 }
 
-type Beside = { source: string } | "history" | "remind" | null;
+type Beside = { source: string } | "history" | "remind" | "merge" | null;
 
 const shortName = (page: RolodexPage) =>
   page.entry.kind === "person" ? firstNameOf(page.entry.name) : page.entry.name;
@@ -104,6 +105,11 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
             ready={!!page}
             onRemind={reminds ? () => setBeside("remind") : null}
             reminded={remind.reminder ? `A reminder is already set for ${short}` : null}
+            onMerge={
+              page && (page.entry.kind === "person" || page.entry.kind === "company")
+                ? () => setBeside("merge")
+                : null
+            }
             onHistory={() => setBeside("history")}
           />
         </PageHead>
@@ -141,6 +147,9 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
       {beside === "history" && page && (
         <PageHistory path={page.entry.path} offline={offline} onClose={() => setBeside(null)} />
       )}
+      {beside === "merge" && page && (
+        <MergePageSheet page={page} offline={offline} onClose={() => setBeside(null)} />
+      )}
       {beside === "remind" && email && (
         <ReminderSheet
           email={email}
@@ -158,11 +167,13 @@ function HeadKeys({
   ready,
   onRemind,
   reminded,
+  onMerge,
   onHistory,
 }: {
   ready: boolean;
   onRemind: (() => void) | null;
   reminded: string | null;
+  onMerge: (() => void) | null;
   onHistory: () => void;
 }) {
   return (
@@ -177,6 +188,12 @@ function HeadKeys({
         >
           <Icon name="clock" size="xs" />
           Remind me
+        </Button>
+      )}
+      {onMerge && (
+        <Button variant="ghost" size="sm" onClick={onMerge} disabled={!ready}>
+          <Icon name="people" size="xs" />
+          Merge
         </Button>
       )}
       <Button variant="ghost" size="sm" onClick={onHistory} disabled={!ready}>

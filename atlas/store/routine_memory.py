@@ -49,6 +49,32 @@ def new_baseline(database: sqlite3.Connection, routine_id: str) -> None:
     )
 
 
+def carry_scope(
+    database: sqlite3.Connection, routine_id: str, old_scope: str, new_scope: str
+) -> None:
+    """Re-bind existing memory and cards from `old_scope` to `new_scope` without wiping progress."""
+    if not old_scope or old_scope == new_scope:
+        return
+    database.execute(
+        "UPDATE routine_memory SET scope=? WHERE routine_id=? AND scope=?",
+        (new_scope, routine_id, old_scope),
+    )
+    database.execute(
+        "UPDATE execution_cards SET memory_scope=? WHERE routine_id=? AND memory_scope=?",
+        (new_scope, routine_id, old_scope),
+    )
+
+
+def reset(database: sqlite3.Connection, routine_id: str) -> None:
+    """Clear a routine's remembered progress, prior result, and baseline snapshot."""
+    database.execute(
+        "UPDATE routine_memory SET previous_result='',previous_task_id=NULL,"
+        "last_success_at=NULL,progress_json='{}',observed_snapshot=NULL,handled_snapshot=NULL "
+        "WHERE routine_id=?",
+        (routine_id,),
+    )
+
+
 def adopt_history(database: sqlite3.Connection, routine_id: str, memory_scope: str) -> None:
     """Assign only compatible legacy cards and results; caller owns the transaction."""
     for task_id, encoded in database.execute(
@@ -168,7 +194,7 @@ def stage(database: sqlite3.Connection, task_id: str, update: dict[str, Any]) ->
 def complete(database: sqlite3.Connection, task_id: str, result: str, now: float) -> None:
     """Commit only after owned successful task completion, in the same caller transaction."""
     card = execution_cards.find(database, task_id)
-    if card is None or card.routine_id is None:
+    if card is None or card.routine_id is None or not card.memory_scope:
         return
     delivered = execution_cards.has_deliverable(database, task_id)
     if delivered or card.visible:

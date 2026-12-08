@@ -116,8 +116,10 @@ class OwnAgentJobs:
         return self._receipts.output(request)
 
     async def transcript(self, request: CodingJobRequest) -> CodingTranscript:
-        messages = self._messages(self._receipts.owned(request))
-        return self._receipts.transcript(request, messages)
+        record = self._receipts.owned(request)
+        messages = self._messages(record)
+        diff = await self._receipts.diff(record)
+        return self._receipts.transcript(request, messages, diff=diff)
 
     async def dump(self, request: CodingJobRequest) -> CodingDump:
         """Write the job's full transcript as it stands to the home folder."""

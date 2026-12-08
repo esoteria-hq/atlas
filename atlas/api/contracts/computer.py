@@ -19,13 +19,16 @@ type ComputerState = ComputerLifecycle | computer_lifecycle.ComputerActivity
 # How the cloud computer's browser reaches sites: the Cloud route, or the Mac route through a
 # Mac's own connection (docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md).
 type BrowsingRoute = Literal["cloud", "mac"]
-# Where Atlas browses: its cloud computer, or Atlas's Chrome, a Chrome of its own on the user's
-# own computer (a Self-hosted Atlas with no cloud computer), whose Screen has no picture and whose
-# Take over shows that Chrome in a window of its own.
-type BrowserPlace = Literal["cloud_computer", "atlas_chrome"]
+# docs/adr/2026-11-30-a-self-hosted-atlas-browses-in-its-own-chrome-on-the-users-computer.md
+type BrowserPlace = Literal["cloud_computer", "atlas_chrome", "none"]
+
+_BROWSER = (
+    "Where Atlas browses: atlas_chrome, its own Chrome on the user's computer; none, no browser "
+    "at all, so no Screen; left out for its cloud computer."
+)
 
 
-def _on_the_cloud_computer(place: BrowserPlace) -> bool:
+def on_the_cloud_computer(place: BrowserPlace) -> bool:
     return place == "cloud_computer"
 
 
@@ -79,7 +82,9 @@ class ComputerUpdatePayload(BaseModel):
     route: BrowsingRoute
     held_by: HeldBy
     lifecycle: ComputerLifecycle
-    browser: BrowserPlace = Field(default="cloud_computer", exclude_if=_on_the_cloud_computer)
+    browser: BrowserPlace = Field(
+        default="cloud_computer", exclude_if=on_the_cloud_computer, description=_BROWSER
+    )
 
 
 # What the user is doing that says they're about to need the cloud computer: typing in a chat
@@ -233,7 +238,9 @@ class ScreenStateResult(BaseModel):
     )
     card_waiting: bool
     ask: str | None
-    browser: BrowserPlace = Field(default="cloud_computer", exclude_if=_on_the_cloud_computer)
+    browser: BrowserPlace = Field(
+        default="cloud_computer", exclude_if=on_the_cloud_computer, description=_BROWSER
+    )
 
 
 class ScreenControlResult(BaseModel):

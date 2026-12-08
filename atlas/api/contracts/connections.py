@@ -282,6 +282,10 @@ class ConnectionView(BaseModel):
             "(finance@acme.com); null when the user made it."
         )
     )
+    connected_at: float | None = Field(
+        default=None,
+        description="Unix timestamp of the last connect or reconnect.",
+    )
 
 
 class ConnectionListParams(BaseModel):
@@ -325,6 +329,14 @@ class ConnectionRemoveParams(Keyed):
     model_config = ConfigDict(extra="forbid")
 
     connection_id: str
+    forget: bool = Field(
+        default=False,
+        description=(
+            "Also delete what Atlas read from the account and what it built only from that"
+            " (`store.connection_forget`); Google's alone, refused (invalid params) for another"
+            " provider."
+        ),
+    )
 
 
 class ConnectionRemoveResult(BaseModel):

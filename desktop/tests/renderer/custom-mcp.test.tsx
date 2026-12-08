@@ -357,3 +357,46 @@ it("a failed read of more apps waits for Try again rather than a timer", async (
   await user.click(within(failed).getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(screen.queryByText("More apps could not be read.")).toBeNull());
 });
+
+it("offers local command (stdio) setup on self-hosted Atlas", async () => {
+  const engine = new FakeEngine();
+  let startedParams: unknown = null;
+  engine.handlers["mcp.start"] = (params, { answer }) => {
+    startedParams = params;
+    answer({
+      attempt_id: "att-stdio",
+      ready: true,
+      tools: [
+        {
+          name: "read_file",
+          description: "Read a file",
+          input_schema: {},
+          digest: "d1",
+          enabled: true,
+        },
+      ],
+    });
+  };
+  const { user } = await openMainWindow({
+    engine,
+    server: { serverUrl: "http://127.0.0.1:8700", token: "dev", selfHosted: true },
+  });
+  await railTo(user, /^Connectors/);
+  await user.click(await screen.findByRole("button", { name: "Add a custom connector" }));
+  const drawer = screen.getByRole("dialog", { name: "Add custom MCP" });
+  await user.selectOptions(within(drawer).getByLabelText("Server type"), "stdio");
+  await user.type(within(drawer).getByLabelText("Connection name"), "Local Files");
+  await user.type(within(drawer).getByLabelText("Command"), "npx");
+  await user.type(within(drawer).getByLabelText("Arguments"), "-y @mcp/fs /tmp");
+  await user.type(within(drawer).getByLabelText(/Environment variables/), "API_KEY=secret-1");
+  await user.click(within(drawer).getByRole("button", { name: "Inspect tools" }));
+  expect(await within(drawer).findByRole("checkbox", { name: /read_file/ })).toBeChecked();
+  expect(startedParams).toMatchObject({
+    name: "Local Files",
+    transport: "stdio",
+    auth: "anonymous",
+    command: "npx",
+    args: ["-y", "@mcp/fs", "/tmp"],
+    env: { API_KEY: "secret-1" },
+  });
+});

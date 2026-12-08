@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { Connector } from "../../src/renderer/api/connectors";
 import {
+  cardStatus,
   localRowStatus,
   localStatus,
   NOT_SWITCHED_ON,
@@ -56,12 +57,63 @@ describe("a local connector's status in its Manage panel", () => {
     ["off", source("off"), "Off"],
     ["feeds waiting for the cloud computer", feeds, WAITS_FOR_THE_CLOUD_COMPUTER],
   ])("%s: the head and the Status row say the same", (_, c, words) => {
-    expect(localStatus(c, false)).toEqual({ words, lost: false });
+    expect(localStatus(c, false)).toEqual({ words, health: "off" });
     expect(localRowStatus(c, false, NOW)).toBe(words);
   });
 
   it("on: the head says its card's status and the row its last read", () => {
-    expect(localStatus(source("on"), false)).toEqual({ words: "Reading", lost: false });
+    expect(localStatus(source("on"), false)).toEqual({ words: "Connected", health: "ok" });
     expect(localRowStatus(source("on"), false, NOW)).toBe("Working");
+  });
+});
+
+const vaultConnector = (
+  vault: string | null,
+  { connected = true, problem = null }: { connected?: boolean; problem?: string | null } = {},
+): Connector => ({
+  id: "obsidian",
+  name: "Obsidian",
+  monogram: "OB",
+  shelf: "docs",
+  what: "Notes in the vault you choose",
+  reads: "the notes in your vault",
+  status: connected ? (problem ? "need" : "on") : "off",
+  connect: null,
+  account: connected ? vault : null,
+  local: { kind: "vault", state: { connected, vault, problem } },
+});
+
+describe("Obsidian's vault status", () => {
+  it.each([
+    ["/notes/Sales", "Sales"],
+    ["/notes/Sales/", "Sales"],
+    ["/notes/Sales///", "Sales"],
+    ["C:\\Users\\pat\\Notes", "Notes"],
+    ["C:\\Users\\pat\\Notes\\", "Notes"],
+    ["/", "/"],
+    ["C:\\", "C:\\"],
+  ])("shows %s as %s on its card and in Manage, keeping the full path as title", (path, name) => {
+    const c = vaultConnector(path);
+    expect(cardStatus(c, { offline: false, held: false })).toEqual({
+      words: name,
+      health: "ok",
+      title: path,
+    });
+    expect(localStatus(c, false)).toEqual({
+      words: `Connected · ${name}`,
+      health: "ok",
+      title: path,
+    });
+  });
+
+  it("says Needs you when the vault cannot be reached and Off when disconnected", () => {
+    expect(localStatus(vaultConnector("/notes/Sales", { problem: "missing" }), false)).toEqual({
+      words: "Needs you",
+      health: "lost",
+    });
+    expect(localStatus(vaultConnector("/notes/Sales", { connected: false }), false)).toEqual({
+      words: "Off",
+      health: "off",
+    });
   });
 });

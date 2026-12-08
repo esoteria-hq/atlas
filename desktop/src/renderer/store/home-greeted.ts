@@ -1,6 +1,6 @@
 // Whether Home has greeted the user on this computer; the one owner of its stored key.
 import { useState } from "react";
-import { keep, readKept } from "./kept";
+import { holdKept, keep, readKept } from "./kept";
 
 const GREETED = "atlas.home.greeted";
 
@@ -14,6 +14,9 @@ export function useGreetedHere(): boolean {
 export function rememberGreeted(): void {
   keep(GREETED, "1");
 }
+
+/** Holds what this owner keeps across Sign out's emptying of the storage (store/sign-out.ts). */
+export const holdGreeted = () => holdKept([GREETED]);
 
 let drawn: { moment: string; draw: number } | null = null;
 

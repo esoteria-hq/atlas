@@ -69,6 +69,7 @@ EVERY_KIND: dict[str, tuple[Trigger, str, Surface | None, str | None, str]] = {
     "chat": ("chat", "chat", None, None, "## How a turn works"),
     "compose": ("compose", "compose", None, None, "## Compose\n"),
     "routine_run": ("job", "routine", "routine", "routineRun", "## Routine run"),
+    "routine_dry_run": ("job", "routine_dry_run", "routine", None, "# Rules that always hold"),
     "open_item_check": ("job", "proactive", "routine", "openItemCheck", "## Open item check"),
     "brief": ("event", "brief", None, "brief", "## Brief run"),
     "wake_up": ("event", "wake_up", None, None, "use AskUserQuestion to explain"),

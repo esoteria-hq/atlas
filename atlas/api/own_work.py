@@ -79,7 +79,7 @@ from atlas.memory.store import convert_old_files
 from atlas.proactive import guest_asks, next_check_wakes, scheduler, trace_copy
 from atlas.side_model import SideModel
 from atlas.skills import catalog as skill_catalog
-from atlas.speech_models import SPEAKER_LABELS, LocalModel
+from atlas.speech_models import SPEAKER_LABELS, VOICE_DETECTOR, LocalModel
 from atlas.store import (
     background_commands,
     cloud_secrets,
@@ -594,6 +594,8 @@ def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
     ]
     if heard_here:
         heard_here.append(SPEAKER_LABELS)
+    if isinstance(chosen, LocalModel):
+        heard_here.append(VOICE_DETECTOR)
     local_models.drop_unfinished(*heard_here)
     if not isinstance(chosen, LocalModel):
         return []
@@ -603,7 +605,7 @@ def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
     async def look() -> None:
         nonlocal warmed
         desktop_on_line = bool(devices.on_line() - {ENGINE_DEVICE_ID})
-        for model in (chosen, SPEAKER_LABELS):
+        for model in (chosen, VOICE_DETECTOR, SPEAKER_LABELS):
             await models.keep_ready(model, desktop_on_line=desktop_on_line, now=clock().timestamp())
         if not warmed and local_models.on_disk(chosen) is not None:
             warmed = True

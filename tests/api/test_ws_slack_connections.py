@@ -116,6 +116,7 @@ def test_coming_back_from_slack_connects_the_workspace_as_the_rep(
         "settings": {},
         "notice": None,
         "connected_by": None,
+        "connected_at": connection["connected_at"],
     }
     stored = read_private(isolated_home / "credentials" / f"{connection['id']}.json")
     assert (stored["access_token"], stored["refresh_token"]) == (

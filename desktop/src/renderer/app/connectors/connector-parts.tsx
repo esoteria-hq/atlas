@@ -7,6 +7,7 @@ import type { Connector, SignInProblem } from "../../api/connectors";
 import { Icon, type IconName } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { logoOf } from "./connector-logos";
+import type { ConnectionStatus } from "./connector-words";
 import { cn } from "../../lib/utils";
 import { actsOnReturn } from "../../components/fresh-press-guard";
 
@@ -95,14 +96,13 @@ export function AppTile({
 }
 
 export function StatusWords({
-  lost,
+  status,
   className,
-  children,
 }: {
-  lost: boolean;
+  status: ConnectionStatus;
   className?: string;
-  children: ReactNode;
 }) {
+  const lost = status.health === "lost";
   return (
     <span
       className={cn(
@@ -111,11 +111,15 @@ export function StatusWords({
         className,
       )}
     >
-      <span
-        aria-hidden="true"
-        className={cn("size-1.5 flex-none rounded-full", lost ? "bg-warn" : "bg-ink")}
-      />
-      <span className="truncate">{children}</span>
+      {status.health !== "ok" && (
+        <span
+          aria-hidden="true"
+          className={cn("size-1.5 flex-none rounded-full", lost ? "bg-warn" : "bg-ink")}
+        />
+      )}
+      <span title={status.title ?? status.words} className="truncate">
+        {status.words}
+      </span>
     </span>
   );
 }

@@ -23,7 +23,7 @@ const statusLine = () => within(sessionLog()).queryByRole("status", { name: /^At
 
 const entry = () => screen.getByRole("button", { name: "Cloud computer" });
 const noEntry = () => screen.queryByRole("button", { name: "Cloud computer" });
-const screenPane = () => screen.queryByRole("complementary", { name: "Screen" });
+const screenPane = () => screen.queryByRole("complementary", { name: "Cloud computer" });
 const compactCard = () => within(sessionLog()).queryByRole("group", { name: "Cloud computer" });
 
 const HAND_OFF = {
@@ -78,7 +78,7 @@ it("a chat that handed browsing to a helper has the entry, which opens the Scree
   const engine = new FakeEngine();
   const { user, run } = await handedOff(engine);
   await finished(run);
-  const pane = await screen.findByRole("complementary", { name: "Screen" });
+  const pane = await screen.findByRole("complementary", { name: "Cloud computer" });
   await user.click(within(pane).getByRole("button", { name: "Close" }));
   expect(screenPane()).toBeNull();
 
@@ -203,7 +203,7 @@ it("an old chat whose cloud computer sleeps says Sleeping after a reload, before
 
   await waitFor(() => expect(entry()).toHaveTextContent("Sleeping"));
   expect(screenPane()).toBeNull();
-  expect(screen.queryByRole("status", { name: "The cloud computer" })).toBeNull();
+  expect(screen.queryByRole("status", { name: "Cloud computer" })).toBeNull();
   expect(screen.queryByText("The cloud computer")).toBeNull();
 });
 

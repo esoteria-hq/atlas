@@ -33,7 +33,8 @@
 // `MenuChoice` line). The area page's `All N` under the box goes with its line of starts, and its
 // two presses into the gallery with it: 73. An opened file's Ask about this puts focus in Make's
 // box on its press: 75. An area's Tune, beside its title, takes focus back as its card closes, on
-// the layer's own close: 76.
+// the layer's own close: 76. Atlas's Chrome's page on the Screen puts focus in its own field on
+// the user's press, so their keys reach the page: 77.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { expect, it } from "vitest";
@@ -145,6 +146,7 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ],
   ["app/person/PersonPage.tsx", "const fix = () => askField.current?.focus();", PRESS],
   ["app/routines/SuggestedRows.tsx", "else addKey.current?.focus();", PRESS],
+  ["app/screen/page-view.ts", "field.focus({ preventScroll: true });", PRESS],
   ["app/session/Composer.tsx", "focus: () => field.current?.focus(),", PRESS],
   ["app/session/Composer.tsx", "field.current?.focus();", PRESS],
   ["app/session/Composer.tsx", "box.focus({ preventScroll: true });", RULE],
@@ -251,6 +253,7 @@ const AUTO_FOCUS: readonly (readonly [string, string])[] = [
   ["app/approvals/card-revision.tsx", "What should change?, on Change it in words"],
   ["app/calendar/MeetingGuests.tsx", "Find someone, as the invited drawer opens"],
   ["app/cards/ResultCard.tsx", "Ask Atlas about this result, on the user's press"],
+  ["app/rolodex/AddPageSheet.tsx", "Name field, as Add person or company opens"],
   ["app/meeting/MeetingIdentity.tsx", "Meeting name, on the user's press"],
   ["app/meeting/TranscriptTab.tsx", "a speaker's name, on the user's press"],
   ["app/memory/FileSections.tsx", "the fix field, on the user's Fix"],
@@ -270,7 +273,7 @@ const listed = FOCUS_CALLS.map(([file, call]) => `${file}: ${call}`).sort();
 it("every .focus( in the renderer is behind the one rule or named and counted here", () => {
   const found = calls(/\.focus\(/);
   expect(found).toEqual(listed);
-  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(76);
+  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(77);
   expect(found.filter((call) => call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(7);
 });
 
@@ -347,5 +350,5 @@ it("every autoFocus prop in the renderer is named and counted here", () => {
     lines.flatMap((line) => (/\bautoFocus\b/.test(line) ? [name] : [])),
   ).sort();
   expect(found).toEqual(AUTO_FOCUS.map(([file]) => file).sort());
-  expect(found).toHaveLength(12);
+  expect(found).toHaveLength(13);
 });

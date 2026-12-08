@@ -126,6 +126,7 @@ export class FakeTaskEngine {
     | "routine.stop"
     | "routine.delete"
     | "routine.restore"
+    | "routine.reset_memory"
     | "routine.suggestions"
     | "routine.upcoming"
     | "routine.suggestion_add"
@@ -265,6 +266,8 @@ export class FakeTaskEngine {
     "routine.delete": ({ routine_id }, { answer }) =>
       answer({ accepted: this.routines.delete(routine_id) }),
     "routine.restore": (_params, { answer }) => answer({ accepted: false }),
+    "routine.reset_memory": ({ routine_id }, { answer }) =>
+      answer({ accepted: this.routines.has(routine_id) }),
     "routine.suggestions": (_params, { answer }) => answer({ suggestions: this.suggestions }),
     "routine.upcoming": (_params, { answer }) => answer({ timezone: "UTC", days: [] }),
     "routine.suggestion_add": ({ suggestion_id }, { answer, refuse }) => {

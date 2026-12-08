@@ -16,6 +16,7 @@
 // from what it has; otherwise Atlas's suggestions. A model in `missing` is refused at Save, as the
 // engine's try refuses one the provider doesn't have.
 import {
+  type LocalModelServerView,
   type ModelKeyView,
   type ModelListView,
   type ModelPlan,
@@ -34,9 +35,12 @@ type Method =
   | "model_key.models"
   | "model_key.save"
   | "model_key.remove"
+  | "model_key.save_background"
+  | "model_key.remove_background"
   | "model_key.use_subscription"
   | "model_key.leave_subscription"
-  | "model_key.programs";
+  | "model_key.programs"
+  | "model_key.local_servers";
 
 type ClaudeCode = "signed-in" | "signed-out" | "missing";
 type Codex = "signed-in" | "signed-out" | "api-key" | "missing";
@@ -169,6 +173,7 @@ export class FakeModelKey {
       notes: [],
       providers: PROVIDERS,
       subscription: null,
+      recipients: waits ? [] : recipientsOf("deepseek"),
     };
   }
 
@@ -183,6 +188,9 @@ export class FakeModelKey {
     this.keyFile = false;
     this.view = this.saved !== null ? this.view : this.atlasKey();
   }
+
+  /** Local model servers reported by `model_key.local_servers`. */
+  localServers: LocalModelServerView[] = [];
 
   readonly handlers: Pick<Handlers, Method> = {
     "model_key.get": (_params, { answer }) => answer(structuredClone(this.view)),
@@ -216,7 +224,10 @@ export class FakeModelKey {
         : this.saved !== null && this.view.provider === provider;
       answer(structuredClone((usable && this.lists.get(provider)) || suggested));
     },
-    "model_key.save": ({ provider, model, key = "", address }, { answer, refuse }) => {
+    "model_key.save": (
+      { provider, model, key = "", address, keep_subscription = false },
+      { answer, refuse },
+    ) => {
       const shown = PROVIDERS.find((each) => each.name === provider)?.shown ?? provider;
       let sent = key;
       if (sent === null) {
@@ -262,8 +273,13 @@ export class FakeModelKey {
           message: `${shown} has no model named ${model} for your key. Choose one from the list, or check the name.`,
         });
       this.saved = sent;
+      if (!keep_subscription) {
+        this.token = null;
+        this.signIn = "program";
+      }
       this.view = {
-        use: "own-key",
+        ...this.view,
+        use: keep_subscription && this.view.subscription ? this.view.use : "own-key",
         plan: this.plan,
         provider,
         model,
@@ -271,10 +287,62 @@ export class FakeModelKey {
         refused: null,
         ...kept,
         providers: PROVIDERS,
-        subscription: null,
+        subscription: keep_subscription ? this.view.subscription : null,
+        recipients:
+          keep_subscription && this.view.subscription
+            ? this.view.recipients
+            : recipientsOf(provider),
       };
-      this.token = null;
-      this.signIn = "program";
+      answer(structuredClone(this.view));
+    },
+    "model_key.save_background": ({ provider, model, key = "", address }, { answer, refuse }) => {
+      const shown = PROVIDERS.find((each) => each.name === provider)?.shown ?? provider;
+      if (provider === "model-server") {
+        const typed = address ?? "";
+        const has = this.servers.get(typed);
+        if (!has)
+          return refuse({
+            code: RPC_ERROR_CODES.UNAVAILABLE,
+            message: `Atlas couldn't reach a model server at ${typed}.`,
+          });
+        if (!has.includes(model))
+          return refuse({
+            code: RPC_ERROR_CODES.INVALID_PARAMS,
+            message: `Your model server has no model named ${model}.`,
+          });
+        this.view = {
+          ...this.view,
+          background: {
+            provider,
+            model,
+            saved_at: NOW,
+            refused: null,
+            address: `${typed}/v1`,
+            notes: [...this.serverNotes],
+          },
+        };
+        return answer(structuredClone(this.view));
+      }
+      if (!this.takes.has(key ?? ""))
+        return refuse({
+          code: RPC_ERROR_CODES.INVALID_PARAMS,
+          message: `${shown} refused that key.`,
+        });
+      this.view = {
+        ...this.view,
+        background: {
+          provider,
+          model,
+          saved_at: NOW,
+          refused: null,
+          address: null,
+          notes: [],
+        },
+      };
+      answer(structuredClone(this.view));
+    },
+    "model_key.remove_background": (_, { answer }) => {
+      this.view = { ...this.view, background: null };
       answer(structuredClone(this.view));
     },
     "model_key.remove": (_params, { answer }) => {
@@ -323,12 +391,19 @@ export class FakeModelKey {
           sign_in: "codex login --device-auth",
         },
       }),
+    "model_key.local_servers": (_, { answer }) =>
+      answer({ servers: structuredClone(this.localServers) }),
     "model_key.leave_subscription": (_params, { answer }) => {
       this.token = null;
       this.signIn = "program";
       this.view =
         this.saved !== null
-          ? { ...this.view, use: "own-key", subscription: null }
+          ? {
+              ...this.view,
+              use: "own-key",
+              subscription: null,
+              recipients: this.view.provider ? recipientsOf(this.view.provider) : [],
+            }
           : this.atlasKey();
       answer(structuredClone(this.view));
     },
@@ -344,9 +419,12 @@ export class FakeModelKey {
     return this.codex === "signed-in" ? null : CODEX_WORDS[this.codex];
   }
 
-  private onSubscription(name: SubscriptionName): Pick<ModelKeyView, "use" | "subscription"> {
+  private onSubscription(
+    name: SubscriptionName,
+  ): Pick<ModelKeyView, "use" | "subscription" | "recipients"> {
     return {
       use: name === "claude" ? "claude-subscription" : "chatgpt-subscription",
+      recipients: recipientsOf(name === "claude" ? "anthropic" : "openai"),
       subscription: {
         name,
         since: NOW,
@@ -356,4 +434,12 @@ export class FakeModelKey {
       },
     };
   }
+}
+
+/** The AI Atlas runs on alone, as an engine holding no other service's key names it. */
+function recipientsOf(provider: ModelProviderName): ModelKeyView["recipients"] {
+  const shown = PROVIDERS.find((each) => each.name === provider)?.shown;
+  return shown
+    ? [{ name: provider, shown, gets: "Everything Atlas reads, to do the work", runs_atlas: true }]
+    : [];
 }

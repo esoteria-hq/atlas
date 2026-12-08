@@ -37,6 +37,16 @@ def test_a_request_with_the_profiles_token_is_answered() -> None:
     assert response.status_code == 200
 
 
+@pytest.mark.parametrize("path", ["/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"])
+def test_the_engine_serves_no_api_documentation_even_with_the_token(path: str) -> None:
+    auth.save_token("user-token")
+    client = TestClient(create_app())
+
+    response = client.get(path, headers=bearer("user-token"))
+
+    assert response.status_code == 404
+
+
 @pytest.mark.parametrize("headers", [{}, bearer("someone-elses-token"), {"Authorization": "x"}])
 def test_a_request_without_the_profiles_token_is_refused(headers: dict[str, str]) -> None:
     auth.save_token("rep-token")
@@ -270,6 +280,7 @@ def test_the_device_line_takes_the_token_as_a_subprotocol_and_refuses_any_other(
 
 REACHED_WITHOUT_THE_DESKTOP = {
     ("GET", "/oauth/callback"): "a sign-in's return; its state is checked (`sign_ins`)",
+    ("GET", "/oauth/client.json"): "public OAuth client metadata; served only over HTTPS",
     ("GET", "/"): "a sign-in's return through Esoteria's desktop app; its state is checked",
     ("GET", "/connect/{token}"): "an admin link; the link is checked (`admin_links`)",
     ("GET", "/shared/{link}"): "a share's page; its link is checked (`shares`)",

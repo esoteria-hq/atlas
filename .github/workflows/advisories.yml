@@ -1,0 +1,56 @@
+name: advisories
+# Daily on main, blocking nothing: every package Atlas ships looked up in osv.dev
+# (scripts/check_advisories.py --always), so an advisory published against one is seen the day it
+# appears. CI looks them up only for a change to a dependency file, so neither an osv.dev outage
+# nor a new advisory stops an unrelated merge. A failure opens an issue, or comments on the open one.
+on:
+  schedule:
+    - cron: "29 6 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  advisories:
+    runs-on: ubuntu-24.04
+    # Seconds of lookups; four tries at an unreachable osv.dev take about two minutes.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      # uv reads the Python lockfiles (`uv export`); the check itself runs on the runner's Python.
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
+        with:
+          version: "0.13.12"
+      - id: check
+        run: |
+          set -o pipefail
+          python3 scripts/check_advisories.py --always 2>&1 | tee advisories.txt
+      - if: failure() && steps.check.outcome == 'failure'
+        name: say it failed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="The daily advisory check failed"
+          {
+            echo "The daily lookup of every package Atlas ships failed: $RUN"
+            echo
+            echo '```'
+            cat advisories.txt
+            echo '```'
+            echo
+            echo "Upgrade each package to a fixed release, or add an advisory no release fixes yet to ACCEPTED in scripts/check_advisories.py with why. An unreachable osv.dev needs nothing: the next run tries again."
+          } > body.md
+          open="$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')"
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body-file body.md
+          else
+            gh issue create --title "$title" --body-file body.md
+          fi

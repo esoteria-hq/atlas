@@ -6,6 +6,7 @@ import asyncio
 import logging
 import sqlite3
 from collections.abc import Awaitable, Callable, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -91,6 +92,21 @@ async def forget_session(
     comebacks.hand_back(database, held, now=now)
     sessions.forget(session_id)
     sent_pictures.forget(session_id)
+
+
+async def revoke_stopped(
+    computer: CloudComputer, database: sqlite3.Connection, task: tasks.Task
+) -> None:
+    """Tell the cloud computer `task` stopped, and the Chrome it carries on in at the epoch it
+    browsed there (`tasks.borrowed_browser`), within a second each. Never raises: `tasks.stop`
+    queued both for `retry_revocations`."""
+    owner = tasks.borrowed_browser(database, task)
+    for each in [task, *([owner] if owner else [])]:
+        with suppress(CloudComputerError, TimeoutError):
+            async with asyncio.timeout(1):
+                await computer.revoke_task(
+                    Asker(each.session_id, each.trigger, each.id, each.epoch)
+                )
 
 
 async def delete_task(

@@ -222,6 +222,7 @@ class OpenAITransport:
         database: sqlite3.Connection | None = None,
         own: OwnKeyRoute | None = None,
         clock: Callable[[], datetime] = utc_now,
+        background: bool = False,
     ) -> None:
         """Without a client (no key on the server) every call fails with a ModelError saying so.
         Raises ValueError for a model with no list price in `pricing.PRICES` or no API in
@@ -236,13 +237,22 @@ class OpenAITransport:
         self._price: Price = own.price if own else price_of(model)
         self._budget = own.budget if own else None
         self._server = own.server if own else None
+        self._background = background
         self._own = (
             None
             if own or database is None
-            else OwnModel(database, profile, clock, atlas_key=self.atlas_key)
+            else OwnModel(database, profile, clock, atlas_key=self.atlas_key, background=background)
         )
         self._profile = profile
         self._summaries_refused = False
+
+    def uses_background_model(self) -> bool:
+        """Whether this transport routes calls to a dedicated working background model."""
+        return (
+            self._background
+            and self._database is not None
+            and model_keys.has_working_background(self._database)
+        )
 
     @property
     def atlas_key(self) -> bool:
@@ -304,15 +314,16 @@ class OpenAITransport:
         (before the model began answering, after, or while it thought quietly), or the stream ended
         before the reply did; OutputLimitReached when the reply hit its output limit;
         ContextOverflow, before any delta, when the request is too large for the model."""
-        if claude_subscription.serves(request, self._database):
-            body = self.responses_body(request)
-            yield await claude_subscription.once(request, body, self._database)
-            return
-        if codex_subscription.serves(request, self._database):
-            yield await codex_subscription.once(
-                request, self.responses_body(request), self._database
-            )
-            return
+        if not self.uses_background_model():
+            if claude_subscription.serves(request, self._database):
+                body = self.responses_body(request)
+                yield await claude_subscription.once(request, body, self._database)
+                return
+            if codex_subscription.serves(request, self._database):
+                yield await codex_subscription.once(
+                    request, self.responses_body(request), self._database
+                )
+                return
         if self._own is not None and (own := self._own.transport()) is not None:
             async for part in self._own.stream(own, request, heard):
                 yield part

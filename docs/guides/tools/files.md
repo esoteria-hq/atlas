@@ -65,7 +65,8 @@ Files a tool reads or carries: a file the user sent, a file's words, connected d
   is downloaded with the user's token from `https://files.slack.com/` only (any other address Slack
   names is refused unasked) and read as other files are. A file Slack only links to (`is_external`)
   or that can't be read as text is refused before anything is downloaded. `contacts.py`:
-  `FindContacts` over contacts, people emailed and the directory. Google's search of contacts and
+  `FindContacts` over contacts, people emailed and the directory: at Google, only on an account
+  that granted Contacts before Connect Google held it back (`integrations.google.HELD_BACK`). Google's search of contacts and
   people emailed is warmed up (an empty query, as Google asks) before a search when the
   account's last warm-up in the process is five minutes old or more (`connections.google._WARM_FOR`), and a source Google refuses is named under `"problems"`
   (`PeopleFound.problems`), never shown as no one found. An account Google says has no directory

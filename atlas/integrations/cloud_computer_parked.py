@@ -61,15 +61,22 @@ class ParkedPages:
         return parked_from(await self._post("/browser/park", asker, body))
 
     async def send(
-        self, parked_id: str, edits: dict[str, str], *, task_id: str | None = None
+        self,
+        parked_id: str,
+        edits: dict[str, str],
+        *,
+        task_id: str | None = None,
+        run: str | None = None,
     ) -> SendResult:
         """The user approved: put their `edits` (field label -> words) into the parked page,
         check it, and click its button; asked again while a run holds the browser. `task_id` is
-        the task that parked it: the page waits in that task's own browser. Raises
-        CloudComputerError."""
+        the task that parked it: the page waits in that task's own browser. `run` is the session
+        of the run that decided it at once in its own step: it goes in the turn that run holds.
+        Raises CloudComputerError."""
+        body = {**parked_body(parked_id, task_id), "edits": edits, **({"run": run} if run else {})}
         response, answer = await in_turn(
             "/parked/send",
-            {**parked_body(parked_id, task_id), "edits": edits},
+            body,
             send=self._send,
             tell=self._tell,
             wait=self._wait,

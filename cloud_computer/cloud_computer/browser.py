@@ -38,7 +38,6 @@ from cloud_computer.browser_diagnostics import Diagnostics
 from cloud_computer.browser_downloads import Transfers
 from cloud_computer.browser_element_clicks import ElementClicks
 from cloud_computer.browser_errors import (
-    NAVIGATION_FAILED,
     TOOK_OVER,
     tab_target,
 )
@@ -55,7 +54,7 @@ from cloud_computer.browser_forms import Edit, edit_field, select_many, still_he
 from cloud_computer.browser_history import history_move, landing_url
 from cloud_computer.browser_interactions import drag_onto
 from cloud_computer.browser_interactions import scroll as scroll_page
-from cloud_computer.browser_operations import answering_tab, perform
+from cloud_computer.browser_operations import answering_tab, is_web_address, open_url, perform
 from cloud_computer.browser_parking import ParkedPages
 from cloud_computer.browser_password_managers import BrowserManagers
 from cloud_computer.browser_pixels import Frame, Pixels
@@ -66,6 +65,7 @@ from cloud_computer.browser_references import References
 from cloud_computer.browser_regions import Regions
 from cloud_computer.browser_resources import Resources
 from cloud_computer.browser_run_code import WORKER_KILLED_AFTER_SECONDS, Ran, answer, run_on
+from cloud_computer.browser_screen import BrowserScreen, front_tab_in_front
 from cloud_computer.browser_settle import Signals
 from cloud_computer.browser_sign_ins import BrowserSignIns
 from cloud_computer.browser_startup import ReadySession as BrowserSession
@@ -178,6 +178,9 @@ class Browser:
         )
         self._last_url = ""
         self._page_state = page_note(data_dir)
+        self.screen = BrowserScreen(
+            self._chrome, lambda: self._session, lambda: self._parking.targets, self._dispatched
+        )
 
     def _add_actions(
         self, control_epoch: Callable[[], int], give_up_after: float, proxy: BrowserProxy | None
@@ -275,6 +278,7 @@ class Browser:
                 session, NavigateToUrlEvent(url=url, event_timeout=self._give_up_after)
             )
             self._last_url = url
+        await front_tab_in_front(session)
 
     def when_window_closed(self, told: Callable[[], None]) -> None:
         """Tell `told` once the user closes this started Chrome's window: its last tab closes
@@ -351,24 +355,15 @@ class Browser:
         """Open `url` in the tab in front (or a new tab in front, with `new_tab`) and read it;
         PageNotOpened when Chrome can't. Waits for its document to be parsed, not loaded: a heavy
         page's load event may never come."""
-        event = NavigateToUrlEvent(
+        go = partial(
+            open_url,
             url=url,
             new_tab=new_tab,
-            wait_until="domcontentloaded",
-            event_timeout=self._give_up_after,
+            seconds=self._give_up_after,
+            dispatch=self._dispatched,
+            explain=self._proxy.explain if self._proxy else None,
         )
-
-        async def go(session: BrowserSession) -> None:
-            try:
-                await self._dispatched(session, event)
-            except RuntimeError as error:
-                if not str(error).startswith(NAVIGATION_FAILED):
-                    raise
-                reason = str(error).removeprefix(NAVIGATION_FAILED)
-                reason = self._proxy.explain(url, reason) if self._proxy else reason
-                raise PageNotOpened(f"Couldn't open {url}: {reason}") from None
-
-        return await self._act(go)
+        return await self._act(go, opens_a_page=is_web_address(url))
 
     async def snapshot(self) -> Page:
         """Observe the current page with references bound to its captured nodes and target."""
@@ -692,6 +687,7 @@ class Browser:
         edits: Sequence[Edit] = (),
         attempt: Attempt = None,
         seconds: float | None = None,
+        opens_a_page: bool = False,
     ) -> Page:
         before = self._control_epoch()
         if attempt == "pointer":
@@ -708,6 +704,7 @@ class Browser:
                 self._answering_tab,
                 self._read,
                 Signals(self.diagnostics.traffic, lambda: self.transfers.arriving(known)),
+                opens_a_page=opens_a_page,
             )
         except BrowserRefusal as refused:
             if self._control_epoch() != before and not isinstance(refused, RepTookOver):

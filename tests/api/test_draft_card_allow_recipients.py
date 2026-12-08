@@ -144,8 +144,10 @@ def test_a_card_that_offers_no_rule_refuses_the_choice_and_nothing_is_sent(
 def test_a_full_allow_list_refuses_the_choice_before_anything_is_sent(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
+    from atlas.store.auto_review_rules import MOST_RULES
+
     card = _email(fake_openai, rpc)
-    for n in range(20):
+    for n in range(MOST_RULES):
         rpc.call(
             "auto_review.add_rule",
             {"text": f"Email person{n}@acme.com without asking", "kind": "allow_automatically"},

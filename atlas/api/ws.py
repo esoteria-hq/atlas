@@ -4,7 +4,6 @@ import asyncio
 import contextlib
 import json
 import sqlite3
-from contextlib import suppress
 from dataclasses import dataclass, field
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -32,7 +31,12 @@ from atlas.api.card_decisions import decide_all as _approval_decide_all
 from atlas.api.card_decisions import status as _approval_decision_status
 from atlas.api.card_lists import cards_waiting
 from atlas.api.connection_keys import SettingRefused, add_key, update_settings
-from atlas.api.connections import NoSuchConnection, connection_list, remove_connection
+from atlas.api.connections import (
+    NoSuchConnection,
+    OnlyGoogleForgets,
+    connection_list,
+    remove_connection,
+)
 from atlas.api.connectors import connector_list
 from atlas.api.contracts.approval_email import (
     ApprovalOriginalParams,
@@ -137,7 +141,7 @@ from atlas.api.rpc_errors import RpcError, invalid_params_message
 from atlas.api.session_follow import FOLLOW_ANSWERS, observable_session
 from atlas.api.sign_ins import CantStart, NotSetUp, Refused, SignIns, return_address
 from atlas.api.task_admission import take_in_message
-from atlas.api.task_cleanup import forget_session
+from atlas.api.task_cleanup import forget_session, revoke_stopped
 from atlas.api.teaching_processor import TeachingProcessor
 from atlas.approvals.approvals import CardRefused
 from atlas.bearer import named_device
@@ -147,7 +151,7 @@ from atlas.connections.reach import Using
 from atlas.devices.devices import Devices
 from atlas.harness.agent import Agent, Clock
 from atlas.harness.control import CorrectionRefused
-from atlas.integrations.cloud_computer import Asker, CloudComputer, CloudComputerError
+from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.providers import Providers
 from atlas.integrations.relay_broker import RelayBroker
 from atlas.integrations.webhook_config import WebhookSettings
@@ -360,15 +364,7 @@ async def _session_interrupt(
         if computer := connection.accounts.cloud_computer:
             for descendant in tasks.with_subagents(connection.database, task.id):
                 if descendant.stop_requested:
-                    await _revoke_task(
-                        computer,
-                        Asker(
-                            descendant.session_id,
-                            descendant.trigger,
-                            descendant.id,
-                            descendant.epoch,
-                        ),
-                    )
+                    await revoke_stopped(computer, connection.database, descendant)
     await coding_job_stops.send(
         connection.database,
         connection.accounts.cloud_computer,
@@ -525,8 +521,9 @@ async def _connection_remove(
             params.connection_id,
             now=accounts.clock().timestamp(),
             before_sign_out=accounts.instant.remove if accounts.instant else None,
+            forget=params.forget,
         )
-    except NoSuchConnection as error:
+    except (NoSuchConnection, OnlyGoogleForgets) as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
     return ConnectionRemoveResult()
 
@@ -773,9 +770,3 @@ def _failure(
     data: SpokenConfirmationData | None = None,
 ) -> RpcFailure:
     return RpcFailure(id=request_id, error=RpcErrorBody(code=code, message=message, data=data))
-
-
-async def _revoke_task(computer: CloudComputer, asker: Asker) -> None:
-    with suppress(CloudComputerError, TimeoutError):
-        async with asyncio.timeout(1):
-            await computer.revoke_task(asker)

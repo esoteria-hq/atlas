@@ -14,6 +14,7 @@ from atlas.integrations.canvas_compiler import Compiled
 from atlas.store import canvases, published_files
 from atlas.store.db import connect
 from atlas.tools import canvases as canvas_tools
+from tests.api.page_styles import nonce_alone
 from tests.api.rpc import Rpc
 from tests.api.test_automatic_routines import settled
 from tests.api.tool_runs import run_tool
@@ -55,6 +56,23 @@ def test_a_canvas_with_metrics_a_chart_and_a_table_compiles_and_shows_in_the_cha
     assert (shown["title"], shown["version"]) == ("Q4 pipeline", 1)
     assert 'require("atlas/canvas")' in shown["module"]
     assert "canvas_1.Metrics" in shown["module"] and "__at" in shown["module"]
+
+
+def test_a_canvas_on_an_atlas_whose_compiler_has_no_typescript_says_why_it_can_t_be_made(
+    fake_openai: FakeOpenAI, rpc: Rpc, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    script, kit = paths.canvas_compiler()
+    alone = tmp_path / "desktop" / "canvas" / "compile.mjs"
+    alone.parent.mkdir(parents=True)
+    shutil.copy(script, alone)
+    monkeypatch.setattr(paths, "canvas_compiler", lambda: (alone, kit))
+
+    written = run_tool(fake_openai, rpc, "WriteCanvas", {"contents": PIPELINE}).result
+
+    assert written["error"] == (
+        "Canvases can't be made on this Atlas: its Canvas compiler has no TypeScript."
+        " Running Atlas's installer again adds it."
+    )
 
 
 @pytest.mark.parametrize(
@@ -333,5 +351,12 @@ def test_the_website_frames_a_canvas_version_sealed_behind_the_user_s_sign_in(
     assert "sandbox allow-scripts" in policy and "default-src 'none'" in policy
     assert "webrtc 'block'" in policy
     assert "frame-ancestors 'self'" in policy and "allow-same-origin" not in policy
+    assert drawn.headers["cross-origin-opener-policy"] == "same-origin"
+    assert drawn.headers["cross-origin-embedder-policy"] == "require-corp"
+    nonce = nonce_alone(drawn.text, policy)
+    assert nonce is not None, policy
+    assert f'"nonce": "{nonce}"' in drawn.text, "the runtime marks the style it adds"
+    again = client.get(f"/canvases/{file_id}")
+    assert nonce_alone(again.text, again.headers["content-security-policy"]) not in (None, nonce)
     assert browser.get(f"/canvases/{file_id}").status_code == 401
     assert client.get("/canvases/nothing").status_code == 404

@@ -43,6 +43,11 @@ _listed: dict[str, _Listed] = {}
 _going: dict[str, asyncio.Task[_Listed]] = {}
 
 
+def forget(connection_id: str) -> None:
+    """Drop the connection's last listing, as when the user deletes what Atlas read from it."""
+    _listed.pop(connection_id, None)
+
+
 async def ahead(
     connection: RpcConnection, *, fresh_for: float, within: float, as_kept: bool = False
 ) -> CalendarListResult | None:

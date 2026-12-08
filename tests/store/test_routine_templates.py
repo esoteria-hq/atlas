@@ -17,6 +17,8 @@ WHEN = {
     "account-news": ("0 7 * * 1", "Every Monday at 7 am, "),
     "manager-one-on-one-prep": ("0 7 * * 1-5", "Every weekday at 7 am, "),
     "companies-to-contact": ("0 8 * * 1", "Every Monday at 8 am, "),
+    "open-pull-requests": ("0 9 * * 1-5", "Every weekday at 9 am, "),
+    "linear-triage": ("0 9 * * 1-5", "Every weekday at 9 am, "),
 }
 
 

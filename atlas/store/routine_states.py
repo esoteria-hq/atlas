@@ -9,10 +9,12 @@ from atlas.store.lifecycles import ROUTINE_AUTOMATION, ROUTINE_CONTROLS, Routine
 
 def run_fence_sql(task: str) -> str:
     """SQL for the fence holding the run `task` names (a column such as `t.id`, or `?`): 'paused',
-    'stopped', or NULL for none. A Stop never holds the run that ended its own routine."""
+    'stopped', or NULL for none. A Stop never holds the run that ended its own routine, and a
+    Pause never holds an explicit read-only dry run."""
     return (
         "(SELECT c.state FROM routine_runs own JOIN routine_controls c "
         f"ON c.routine_id=own.routine_id WHERE own.task_id={task} "
+        "AND NOT (c.state='paused' AND own.occurrence LIKE 'dry_run:%') "
         "AND NOT (c.state='stopped' AND EXISTS (SELECT 1 FROM routine_stopped_by_its_run k "
         "WHERE k.routine_id=own.routine_id AND k.task_id=own.task_id)) "
         "ORDER BY c.state='stopped' DESC LIMIT 1)"

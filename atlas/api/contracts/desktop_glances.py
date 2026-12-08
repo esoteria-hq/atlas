@@ -73,3 +73,14 @@ class DesktopGlancesResult(BaseModel):
             "of an answered batch is kept, so the desktop may let them all go."
         )
     )
+
+
+class DesktopGlancesClearParams(Keyed):
+    """Delete every stored Glance and its index entries."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class DesktopGlancesClearResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    cleared: int = Field(description="How many Glances were deleted.")

@@ -10,8 +10,8 @@ from fastapi.testclient import TestClient
 
 from cloud_computer.app import create_app
 from cloud_computer.browser import Browser
-from cloud_computer.browsers import OwnedBrowser
 from cloud_computer.keys import hash_of
+from cloud_computer.owned_browser import OwnedBrowser
 from cloud_computer.screen import Control
 from cloud_computer.turns import Turns
 

@@ -174,6 +174,7 @@ def test_coming_back_from_apollo_connects_the_rep_as_their_apollo_team_and_user(
         "settings": {},
         "notice": None,
         "connected_by": None,
+        "connected_at": connection["connected_at"],
     }
     stored = read_private(isolated_home / "credentials" / f"{connection['id']}.json")
     assert (stored["access_token"], stored["refresh_token"]) == (

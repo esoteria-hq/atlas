@@ -7,8 +7,9 @@ something a user can do changes this page in the same PR.
 
 ## In a paragraph
 
-Atlas is a proactive sales agent for one user. A Python engine runs on a server, one profile per
-user, and the user works in a desktop app for Mac and Windows, or in a browser on the website.
+Atlas is a proactive AI agent for one user. A Python engine runs on your computer, a home server,
+or Docker, one profile per user, and the user works in a desktop app for Mac, Linux and Windows (or
+in a browser on Esoteria's hosted service).
 Atlas reads the user's mail, calendar, Slack and the other apps they connect, keeps a page on
 every person and company they deal with, and works for them in two ways: it answers when asked,
 and it picks up work nobody asked for. It leans to action: it does what it is allowed to and
@@ -41,24 +42,24 @@ Each line names the recipe that drives it in the real app
 | Proactive work | Checks a change it noticed, prepares the work privately, and brings a card, a document or a result | `proactivity`, `first-discovery`, `first-look` |
 | Calendar | Shows the day's meetings, finds a time, sends invites, records a meeting | `calendar` |
 | Meetings | Writes a brief before a meeting and a write-up after, with decisions and promises | `meeting` |
-| Rolodex | Keeps a page on each person and each company, written from mail, meetings and files | `rolodex`, `person`, `company` |
+| Rolodex | Keeps a page on each person and each company from mail, meetings and files, with add, merge and search | `rolodex`, `person`, `company` |
 | Files on the Mac | Reads the documents in Desktop, Documents and Downloads into the Rolodex, when switched on | `files` |
 | Glances | Reads the text of the Mac's front window as the user moves between apps, when switched on | `glances` |
 | Compose and Dictate | Two keys that work over every app: one asks Atlas, one types what the user says | `capsule`, `compose-privacy` |
 | Routines | Does work the user describes on a schedule, at a time, or on an app's event | `routines` |
 | Documents | Lists everything Atlas wrote: briefs, write-ups, routines' reports, Canvases | `documents` |
 | Make | Makes a picture, deck, document, sheet or tool on request, and keeps a gallery of them | `make` |
-| Connectors | Shows what Atlas can connect to and connects it, with each action's permission level | `connectors`, `real-accounts` |
-| Cloud computer | Opens a browser or an app on Atlas's own cloud computer when the work needs one | `cloud-computer` |
-| Atlas's own service | Runs a campaign itself for a user with nothing connected, on a Quote card with its price | `stackless` |
+| Connectors | Connects apps, remote HTTP MCP servers and local command (`stdio`) MCP servers, with each action's permission level | `connectors`, `real-accounts` |
+| Cloud computer | Opens a browser or an app on Atlas's own cloud computer (or local Docker) when the work needs one | `cloud-computer` |
+| Atlas's own service | Hosted only: runs a campaign itself for a user with nothing connected, on a Quote card with its price | `stackless` |
 | Suggestions | Offers what to ask next, on pages and in a new chat | `suggestions` |
 | What Atlas did | Lists everything Atlas did, made and learned, newest first | `what-atlas-did` |
-| What Atlas knows | Shows what Atlas remembers about the user, to add to, edit or forget | `what-atlas-knows` |
-| Settings | Account, the Vault, permissions, the model Atlas runs on and the rest, in ten sections | `settings` |
-| Inviting | Passes Atlas on from Settings › Invite: the user's invite link as a QR code to scan in person or a link to send, its ten places, and who joined; Put it on my phone puts the Phone page on the user's phone (a code to scan from the screen, or by email), the invite's QR code full screen and saved to its home screen, to show at a party; each guest gets a free week from when they first open Atlas, then pays | `website` |
-| Your own AI key | Runs Atlas on the user's own OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi or Gemini key, on the cheaper Own-key plan | `settings` |
-| The website | The same Atlas in a browser, signed in with Google or Microsoft | `website` |
-| Tell us and a guest's week | Tell us in the rail sends Esoteria a few words; an invited guest is asked in a chat of its own on day 2 and day 6 of their free week, and once more on the Plan-ended page if they don't pay | `website`, `chat` |
+| What Atlas knows | Shows what Atlas remembers about the user, to search, add to, edit or forget | `what-atlas-knows` |
+| Settings | Appearance (Light, Dark, System), Skills browser, Model, Vault, Permissions, Where Atlas runs, and more | `settings` |
+| Inviting | Hosted only: passes Atlas on from Settings › Invite with a link or QR code | `website` |
+| Your own AI key | Runs Atlas on your Claude or ChatGPT plan, an API key (OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi, Gemini), or a local model server | `settings` |
+| The website | Hosted only: the same Atlas in a browser, signed in with Google or Microsoft | `website` |
+| Tell us and a guest's week | Hosted only: Tell us in the rail sends Esoteria feedback, and invited guests get a free week | `website`, `chat` |
 
 Atlas also runs coding jobs (a pull request opens when the job ends) and pays for purchases the
 user approves with a passkey; both are described in `AGENTS.md`.

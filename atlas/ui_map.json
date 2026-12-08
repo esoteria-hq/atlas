@@ -52,16 +52,17 @@
       "rows": [
         {"anchor": "message-box", "label": "Message Atlas", "path": "A chat › the box at the bottom", "about": "Type or say a message. While Atlas works, the same key is Stop; Escape stops too.", "controls": ["Send", "Stop"], "source": "session/Composer.tsx"},
         {"anchor": "cloud-computer-entry", "label": "Cloud computer", "path": "A chat › Cloud computer, beside its title", "about": "In a chat that used Atlas's cloud computer: whether it is sleeping, waking up or awake, lit while Atlas is on it. Clicking it shows the Screen in the side pane, only to watch.", "source": ["session/CloudComputerEntry.tsx", "screen/screen-words.ts"]},
-        {"anchor": "atlas-browser-entry", "label": "Atlas's browser", "path": "A chat › Atlas's browser, beside its title", "about": "On a self-hosted Atlas browsing in its own Chrome on the user's computer, in a chat that browsed there: no stage, and Atlas's web steps leave the side pane closed. Clicking it opens the side pane, where Show Atlas's browser opens that Chrome in a window of its own for the user to watch while Atlas keeps working, and Take over gives it to the user until Hand back.", "source": ["session/CloudComputerEntry.tsx", "screen/screen-words.ts"]},
-        {"anchor": "cloud-computer-card", "label": "Cloud computer", "path": "A chat › the card under an answer when Atlas asks for a step on its cloud computer", "about": "Atlas needs the user for a sign-in, a code or a step only they can do: Take over hands them its mouse and keyboard; Skip or I'm done give it back. Once answered it settles to one line with Open computer.", "controls": ["Take over", "Skip", "I'm done", "Open computer"], "source": ["session/CloudComputerCard.tsx", "screen/screen-words.ts"]}
+        {"anchor": "atlas-browser-entry", "label": "Atlas's browser", "path": "A chat › Atlas's browser, beside its title", "about": "On a self-hosted Atlas browsing in its own Chrome on the user's computer, in a chat that browsed there: no stage, and Atlas's web steps leave the side pane closed. Clicking it opens the side pane, which draws the page live; Take over gives it to the user there until Hand back, and Open in a window, at the pane's foot (#258's Show, watch-only), opens that Chrome in a window of its own for the user to watch while Atlas keeps working.", "source": ["session/CloudComputerEntry.tsx", "screen/screen-words.ts"]},
+        {"anchor": "cloud-computer-card", "label": "Cloud computer", "path": "A chat › the card under an answer when Atlas asks for a step on its cloud computer", "about": "Atlas needs the user for a sign-in, a code or a step only they can do: Take over hands them its mouse and keyboard; Skip or I'm done give it back. Once answered it settles to one line with Open computer.", "self_hosted_about": "Atlas needs the user for a sign-in, a code or a step only they can do. In Atlas's browser, Take over gives them its page in the side pane until Hand back; on a cloud computer, Take over hands them its mouse and keyboard. Skip or I'm done give it back.", "controls": ["Take over", "Skip", "I'm done", "Open computer"], "source": ["session/CloudComputerCard.tsx", "screen/screen-words.ts"]}
       ]
     },
     {
       "id": "side-pane",
       "title": "The side pane",
       "about": "The pane to the right of a chat: the Screen of the cloud computer, or a file Atlas made or the user opened, one at a time.",
+      "self_hosted_about": "The pane to the right of a chat: where Atlas browses, named Atlas's browser (or Cloud computer when one is set up), or a file Atlas made or the user opened, one at a time.",
       "rows": [
-        {"anchor": "screen", "label": "Screen", "path": "A chat › Cloud computer › the side pane", "about": "The cloud computer live. Take over gives the user its mouse and keyboard; Hand back gives them back.", "controls": ["Take over", "Hand back"], "source": ["side-pane/SidePane.tsx", "screen/screen-words.ts"]},
+        {"anchor": "screen", "label": "Screen", "path": "A chat › Cloud computer › the side pane", "self_hosted_label": "Atlas's browser", "self_hosted_path": "A chat › Atlas's browser › the side pane", "about": "The cloud computer live. Take over gives the user its mouse and keyboard; Hand back gives them back.", "self_hosted_about": "Atlas's browser as a plain browser: back, forward, reload and the address over the page Atlas is on, live, filling the pane. While Atlas holds it the bar only shows where it is. A click on the page or Take over hands it to the user right there, with nothing restarted; while Atlas is browsing, only Take over does. Then the bar's back, forward, reload and a typed address move the page, and Hand back gives Atlas the same page and tab. For dropdowns, autofill or file pickers, Open in a window opens the page in its own window for the user to watch while Atlas keeps working (#258's Show, watch-only), and a Take over then keeps that window until Hand back. Opened while Atlas's browser is closed, it opens on its last page and form. A chat's next message carries on in the same Chrome. With a cloud computer set up instead, it is that computer live, with Take over.", "controls": ["Take over", "Hand back"], "source": ["side-pane/SidePane.tsx", "screen/screen-words.ts"]},
         {"anchor": "file", "label": "Preview", "path": "A chat › a file card › the side pane", "about": "A file's preview, with Download; a file in the user's Drive shows Open in its app instead. Save to Drive is on the file's page in Documents.", "controls": ["Download"], "source": "side-pane/SidePane.tsx"},
         {"anchor": "expand", "label": "Expand", "path": "The side pane › Expand", "about": "The pane takes the page; Show the chat brings the chat back. Close shuts the pane.", "controls": ["Expand", "Show the chat", "Close"], "source": "side-pane/SidePane.tsx"}
       ]
@@ -123,6 +124,7 @@
       "link": "#atlas/settings/account",
       "rows": [
         {"anchor": "name", "label": "Name", "path": "Settings › Account › Name", "about": "The name is plain text beside its label; click it to edit, Enter saves.", "controls": ["Name"], "link": "#atlas/settings/account/name", "source": "settings/AccountTab.tsx"},
+        {"anchor": "appearance", "label": "Appearance", "path": "Settings › Account › Appearance", "about": "Choose System, Light, or Dark theme for Atlas on this computer.", "controls": ["System", "Light", "Dark"], "link": "#atlas/settings/account/appearance", "source": "settings/AccountTab.tsx"},
         {"anchor": "notifications", "label": "Notifications", "path": "Settings › Account › Notifications", "about": "On the website only: Allow notifications lets this browser show one while Atlas's tab is open and Atlas needs the user.", "controls": ["Allow notifications"], "link": "#atlas/settings/account/notifications", "source": "settings/AccountTab.tsx"},
         {"anchor": "atlas-mailboxes", "label": "Atlas mailboxes", "path": "Settings › Account › Atlas mailboxes", "about": "Mailboxes Atlas sends campaign email from, and when each ends.", "link": "#atlas/settings/account/atlas-mailboxes", "source": "settings/AtlasMailboxes.tsx"},
         {"anchor": "signed-in-on", "label": "Devices", "path": "Settings › Account › Devices", "about": "Where the user is signed in to Atlas: this device marked, each other one with its own Sign out, which asks first.", "link": "#atlas/settings/account/signed-in-on", "source": "settings/AccountTab.tsx", "controls": ["Sign out"]},
@@ -207,6 +209,16 @@
       "link": "#atlas/settings/model",
       "rows": [
         {"anchor": "own-key", "label": "Your own key", "path": "Settings › Model › Your own key", "about": "Saves the user's key for a provider and model, checked with the provider first; the key is never shown again. Remove key goes back to Atlas's AI.", "controls": ["Provider", "Model", "Save", "Remove key"], "link": "#atlas/settings/model/own-key", "source": "settings/ModelTab.tsx"}
+      ]
+    },
+    {
+      "id": "settings/skills",
+      "title": "Settings › Skills",
+      "about": "Bundled and personal skills installed for Atlas: search, filter by source, enable or disable, inspect SKILL.md instructions, import a personal skill, or remove a personal skill.",
+      "link": "#atlas/settings/skills",
+      "rows": [
+        {"anchor": "installed-skills", "label": "Installed skills", "path": "Settings › Skills › Installed skills", "about": "Lists bundled and personal skills with search, source filter, Inspect, Enable toggle, and Remove for personal skills.", "controls": ["Filter skills", "Inspect", "Remove"], "confirm": "Remove skill?", "link": "#atlas/settings/skills/installed-skills", "source": "settings/SkillsTab.tsx"},
+        {"anchor": "import-skill", "label": "Import skill", "path": "Settings › Skills › Import skill", "about": "Creates or updates a personal skill from a name, description, and instructions.", "controls": ["Import skill", "Import"], "link": "#atlas/settings/skills/import-skill", "source": "settings/SkillsTab.tsx"}
       ]
     },
     {

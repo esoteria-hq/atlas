@@ -58,6 +58,7 @@ from atlas.connections.clients import (
 )
 from atlas.connections.computer_recovery import bind_recovery
 from atlas.crm_account import CrmAccount
+from atlas.integrations import google as google_sign_in
 from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.errors import (
     AuthorityChanged,
@@ -171,6 +172,8 @@ class Using:
     before_request: Callable[[], None] | None = None
     connection_ids: frozenset[str] | None = None
     user_said: tuple[str, ...] = ()
+    # Carried out at once by the run that proposed the card, in its own step.
+    in_its_run: bool = False
 
     def __post_init__(self) -> None:
         bind_recovery(self.cloud_computer, self.database, self.clock)
@@ -470,7 +473,18 @@ def does(connection: Connection, kind: str) -> bool:
         clients is not None
         and kind in clients.products
         and (connection.provider != "scrapecreators" or connection.settings.get(kind) == "yes")
+        and not held_back(connection, clients.products[kind])
     )
+
+
+def held_back(connection: Connection, product: str) -> bool:
+    """Whether Atlas leaves `product` out on `connection`: its sign-in no longer asks for it and
+    the account didn't grant it earlier, so reconnecting can't give it."""
+    return _held_back(connection.provider, connection.scopes, product)
+
+
+def _held_back(provider: str, scopes: tuple[str, ...], product: str) -> bool:
+    return provider == "google" and google_sign_in.held_back(product, scopes)
 
 
 def reachable(using: Using, kind: str | None = None) -> list[Reach]:
@@ -550,6 +564,16 @@ def providers_doing(kind: str) -> list[str]:
 def products_of(provider: str) -> dict[str, str]:
     clients = _CLIENTS.get(provider)
     return dict(clients.products) if clients else {}
+
+
+def products_on_connecting(provider: str) -> dict[str, str]:
+    """`products_of(provider)` less those a new connection can't get: its sign-in holds them back
+    and a new account granted nothing earlier."""
+    return {
+        kind: product
+        for kind, product in products_of(provider).items()
+        if not _held_back(provider, (), product)
+    }
 
 
 def product_names(kind: str) -> str:

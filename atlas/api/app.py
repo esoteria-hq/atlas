@@ -8,6 +8,7 @@ from pathlib import Path
 
 import httpx
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from openai import AsyncOpenAI
 
 from atlas import config, credential_logging
@@ -45,6 +46,7 @@ from atlas.api.paid_tools import account_web
 from atlas.api.plan_named import RemembersPlan
 from atlas.api.proposed_cards import DeskCards
 from atlas.api.recordings import RecordingProcessor
+from atlas.api.refused_input import refused_input
 from atlas.api.rolodex_changes import RolodexFollowers
 from atlas.api.shares import add_share_routes
 from atlas.api.sign_in_name import RemembersSignInName
@@ -156,12 +158,12 @@ def create_app(
     def wake(cards: list[Card]) -> None:
         chat_wakes.wake(agent, connection, cards, now=clock().timestamp())
 
-    clients, language_model, transport = _model(openai, language_model, profile, connection, clock)
+    clients, lm, transport, bg = _model(openai, language_model, profile, connection, clock)
     desk = _desk(using, sessions, devices, followers, routine_control, wake, one_offs, transport)
     agent = _agent(
         using,
         clients,
-        language_model,
+        lm,
         profile,
         sessions,
         devices,
@@ -172,12 +174,10 @@ def create_app(
         routine_control,
         one_offs,
     )
-    voice, teaching = _background(
-        using, agent, sessions, desk, transport, language_model, learn_your_voice
-    )
+    voice, teaching = _background(using, agent, sessions, desk, bg, lm, learn_your_voice)
     broker = route_broker or route_broker_from_config()
     instant = InstantSources(using, broker, one_offs) if observe_sources else None
-    side, write_ups = _side_work(using, transport, language_model, run_briefs, one_offs)
+    side, write_ups = _side_work(using, bg, lm, run_briefs, one_offs)
     engine = Engine(
         loops,
         using,
@@ -191,8 +191,8 @@ def create_app(
         _engine_jobs(using, desk, sessions, side, look_every=look_every),
         paid[0],
         side,
-        transport,
-        language_model,
+        bg,
+        lm,
         write_ups,
         instant,
         discover_mail,
@@ -209,7 +209,7 @@ def create_app(
     accounts = _mount_routes(
         app,
         engine,
-        (speech_to_text, mac_tunnel, mac_route_timing, profile),
+        (speech_to_text, mac_tunnel, mac_route_timing, profile, transport),
         (observe_sources, broker, one_offs),
     )
     return app
@@ -218,10 +218,16 @@ def create_app(
 def _mount_routes(
     app: FastAPI,
     engine: Engine,
-    surface: tuple[SpeechToText | None, TunnelOpener | None, MacRouteTiming | None, str],
+    surface: tuple[
+        SpeechToText | None,
+        TunnelOpener | None,
+        MacRouteTiming | None,
+        str,
+        openai_transport.OpenAITransport,
+    ],
     hooks: tuple[bool, RouteBroker, OneOffTasks],
 ) -> Accounts:
-    speech_to_text, mac_tunnel, mac_route_timing, profile = surface
+    speech_to_text, mac_tunnel, mac_route_timing, profile, transport = surface
     observe_sources, broker, one_offs = hooks
     using, clock = engine.using, engine.using.clock
     heard = device_bootstrap.listener(using, _not_listening) if observe_sources else _not_listening
@@ -245,7 +251,7 @@ def _mount_routes(
     )
     accounts = _accounts(app, engine.sign_ins, engine.side, engine)
     add_model_relay_routes(
-        app, using.database, engine.transport, engine.language_model.effort.run, profile, clock
+        app, using.database, transport, engine.language_model.effort.run, profile, clock
     )
     composer = Composer(engine.agent, using.database, clock)
     socket = (
@@ -443,7 +449,14 @@ def _accounts(app: FastAPI, sign_ins: SignIns, rolodex: SideModel, engine: Engin
 
 
 def _app(work: EngineWork) -> FastAPI:
-    app = FastAPI(title="Atlas", lifespan=_lifetime(work))
+    app = FastAPI(
+        title="Atlas",
+        lifespan=_lifetime(work),
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        exception_handlers={RequestValidationError: refused_input},
+    )
     app.state.engine_work = work
     return app
 
@@ -516,6 +529,7 @@ def _model(
     tuple[AsyncOpenAI | None, AsyncOpenAI | None],
     config.LanguageModelConfig,
     openai_transport.OpenAITransport,
+    openai_transport.OpenAITransport,
 ]:
     reviewer = openai or openai_transport.client_from_config(config.reviewer_model().model)
     language_model = language_model or config.language_model()
@@ -523,7 +537,15 @@ def _model(
     transport = openai_transport.OpenAITransport(
         openai, model=language_model.model, profile=profile, database=connection, clock=clock
     )
-    return (openai, reviewer), language_model, transport
+    bg_transport = openai_transport.OpenAITransport(
+        openai,
+        model=language_model.model,
+        profile=profile,
+        database=connection,
+        clock=clock,
+        background=True,
+    )
+    return (openai, reviewer), language_model, transport, bg_transport
 
 
 def _web(web: Tavily | None, connection: sqlite3.Connection, clock: Clock) -> Tavily | None:

@@ -25,7 +25,7 @@ const V4_REFUSED: readonly Range[] = [
 ];
 
 // Inside 2000::/3, the only global unicast space; everything outside it is refused, IPv4-mapped
-// and NAT64 addresses included.
+// and local-use NAT64 addresses included.
 const V6_REFUSED: readonly Range[] = [
   v6("2001::", 23), // protocol assignments: Teredo, benchmarking, ORCHID
   v6("2001:db8::", 32), // documentation
@@ -33,14 +33,22 @@ const V6_REFUSED: readonly Range[] = [
   v6("3fff::", 20), // documentation
 ];
 const V6_GLOBAL = v6("2000::", 3);
+// NAT64's well-known prefix, which an IPv6-only network's DNS64 answers for an IPv4-only site:
+// judged by the IPv4 address in its last 32 bits, which its gateway reaches.
+const NAT64 = v6("64:ff9b::", 96);
 
 /** Whether `address`, an IP literal as the resolver answered it, is public; anything else is
  * refused, a zoned IPv6 address (`fe80::1%en0`) included. */
 export function isPublicAddress(address: string): boolean {
-  if (isIPv4(address)) return !V4_REFUSED.some((range) => within(v4Bits(address), range, 32));
+  if (isIPv4(address)) return publicV4(v4Bits(address));
   if (!isIPv6(address) || address.includes("%")) return false;
   const bits = v6Bits(address);
+  if (within(bits, NAT64)) return publicV4(bits & 0xffffffffn);
   return within(bits, V6_GLOBAL) && !V6_REFUSED.some((range) => within(bits, range));
+}
+
+function publicV4(bits: bigint): boolean {
+  return !V4_REFUSED.some((range) => within(bits, range, 32));
 }
 
 function within(bits: bigint, [base, prefix]: Range, width = 128): boolean {

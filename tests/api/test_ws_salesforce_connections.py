@@ -107,6 +107,7 @@ def test_coming_back_from_salesforce_connects_the_reps_own_user_in_the_orgs_inst
         "settings": {},
         "notice": None,
         "connected_by": None,
+        "connected_at": connection["connected_at"],
     }
     with closing(connect()) as database:
         [stored] = list_connections(database)

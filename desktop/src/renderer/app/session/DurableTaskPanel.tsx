@@ -194,7 +194,7 @@ function SignInHintOn({ screen }: { screen: Screen }) {
   return <SignInWords browser={useStore(screen.$screen).browser} />;
 }
 
-function SignInWords({ browser }: { browser: BrowserPlace }) {
+function SignInWords({ browser }: { browser: BrowserPlace | null }) {
   return <p className="m-0 basis-full text-faint text-ink-3">{placeWords(browser).signInHint}</p>;
 }
 

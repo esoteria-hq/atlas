@@ -10,6 +10,7 @@ import { expect, it } from "vitest";
 import type { ConnectCard, McpConnectionView } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { ANY_STEP } from "./fake-run";
+import { agreeToGoogle } from "./google-notice";
 import { engineDoes, openFromRail, openSessionPage } from "./open-session";
 
 const WHY = "I need HubSpot to read Acme's deal history.";
@@ -207,6 +208,35 @@ it("Connect starts HubSpot's sign-in from the chat; once connected Atlas carries
   expect(settled.queryByRole("button", { name: "Connect" })).toBeNull();
   expect(settled.queryByText(/Atlas carries on/)).toBeNull();
   expect(settled.queryByRole("button")).toBeNull();
+});
+
+it("Connect for Google says Google's notice first, and only its Agree starts the sign-in", async () => {
+  const engine = new FakeEngine();
+  const opened = await openSessionPage(engine);
+  await opened.user.type(opened.messageBox(), "What's on my calendar?{Enter}");
+  const run = await engine.nextRun();
+  await engineDoes(() => {
+    run.toolStart("call-1", "ask_to_connect", { connector: "google", why: "For your calendar." });
+    run.toolComplete("call-1", "ask_to_connect", true, "Asked the user to connect Google.");
+    engine.fixes.askToConnect({
+      ...asked(run.sessionId),
+      connector: "google",
+      name: "Google",
+      why: "For your calendar.",
+    });
+    run.complete("I need Google for that.");
+  });
+  const card = within(await screen.findByRole("region", { name: "Connect Google" }));
+  const starts = () => engine.requests.filter((request) => request.method === "connection.start");
+
+  await opened.user.click(card.getByRole("button", { name: "Connect" }));
+  const notice = screen.getByRole("dialog", { name: "Connect Google" });
+  expect(notice).toHaveTextContent("here's what Atlas does with your Google data.");
+  expect(starts()).toEqual([]);
+  await agreeToGoogle(opened.user, notice);
+
+  await waitFor(() => expect(starts()).toHaveLength(1));
+  expect(await screen.findByRole("region", { name: "Waiting for Google" })).toBeVisible();
 });
 
 it("a card the engine settled as not now reads HubSpot not connected, with no keys", async () => {

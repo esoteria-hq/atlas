@@ -41,6 +41,7 @@ from atlas.store import (
     routine_states,
     tasks,
     vault,
+    wake_up_rows,
 )
 from atlas.store.approvals import find_card
 from atlas.store.db import transaction
@@ -88,7 +89,7 @@ async def attention(
             return ExecutionAttentionResult(accepted=True)
         if params.action == "stop_bringing":
             card = _own_work(database, "atlas", params.task_id)
-            return ExecutionAttentionResult(accepted=_stop_bringing(connection, [card.title]))
+            return ExecutionAttentionResult(accepted=_stop_bringing(connection, [card]))
         await _stop_what_holds(connection, params.task_id)
         execution_attention.dismiss(database, params.task_id, now)
     except ValueError as error:
@@ -141,12 +142,27 @@ def _own_work(
     return owner
 
 
-def _stop_bringing(connection: RpcConnection, headings: Iterable[str]) -> bool:
+def _stop_rule(database: sqlite3.Connection, card: execution_cards.Card) -> str:
+    base = STOP_BRINGING.format(card.title)
+    row = wake_up_rows.find(database, card.origin_id) if card.origin_id else None
+    row = row or wake_up_rows.first_of(database, card.task_id)
+    if row is None:
+        return base
+    details: list[str] = []
+    if row.sender and row.source != next_checks.SOURCE:
+        details.append(f"from {row.sender}")
+    if row.source and row.source != next_checks.SOURCE:
+        details.append(f"via {row.source}")
+    return f"{base} ({', '.join(details)})" if details else base
+
+
+def _stop_bringing(connection: RpcConnection, cards: Iterable[execution_cards.Card]) -> bool:
     at = datetime.fromtimestamp(connection.accounts.clock().timestamp(), UTC)
+    lines = sorted({_stop_rule(connection.database, card) for card in cards})
     try:
         rep_word.add_lines(
             "preferences",
-            [STOP_BRINGING.format(heading) for heading in headings],
+            lines,
             at=at,
             kept_out=lambda texts: vault.memory_refusal(connection.database, texts),
         )
@@ -160,14 +176,15 @@ async def dismiss_reason(
 ) -> TrailDismissReasonResult:
     """The user's reason on their Dismiss of cards of Atlas's own work, kept for each or for none,
     the last one kept; Stop bringing these is kept only once its rule is in Preferences, from the
-    heading of each work's card, every work's rule written together: a rule memory refuses keeps
-    out every rule of the press, leaves the reasons as they were and answers not accepted."""
+    heading and origin of each work's card, every work's rule written together: a rule memory
+    refuses keeps out every rule of the press, leaves the reasons as they were and answers not
+    accepted."""
     database = connection.database
     try:
-        owners = {_dismissed_own(database, params.card, card_id).title for card_id in params.ids}
+        owners = [_dismissed_own(database, params.card, card_id) for card_id in params.ids]
     except ValueError as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
-    if params.reason == "stop_bringing" and not _stop_bringing(connection, sorted(owners)):
+    if params.reason == "stop_bringing" and not _stop_bringing(connection, owners):
         return TrailDismissReasonResult(accepted=False)
     with transaction(database):
         for card_id in params.ids:

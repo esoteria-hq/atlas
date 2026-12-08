@@ -29,6 +29,7 @@ import { alive, relaunched, stopGroup } from "./processes.mjs";
 import { filesSetting, standInRefusal } from "./stand-in-home.mjs";
 import { buildDesktop, failedStarts, freePort, runFolders, setUpStep } from "./start-up.mjs";
 import { VERIFY_HELPER_ENV, writeKeyHelper } from "./key-helper.mjs";
+import { selfHostedKey, writeStandInInstall } from "./stand-in-install.mjs";
 import { seed } from "./seed.mjs";
 import { explore } from "./explore-run.mjs";
 import { fixtureCommand } from "./fixture-command.mjs";
@@ -78,6 +79,7 @@ const { values: flags, positionals } = parseArgs({
     files: { type: "string" },
     "as-rep": { type: "boolean", default: false },
     "real-helper": { type: "boolean", default: false },
+    "self-hosted": { type: "boolean", default: false },
     "public-screen": { type: "boolean", default: false },
     forget: { type: "boolean", default: false },
     "time-limit": { type: "string" },
@@ -125,6 +127,8 @@ const readState = (dir = runDir()) => {
     ...JSON.parse(readFileSync(join(dir, "state.json"), "utf8")),
   };
   if (state.installed) key = state.key;
+  // A self-hosted run's key is the one in client.json, which Sign in on this computer replaces.
+  if (state.selfHosted) key = selfHostedKey(state.home) ?? key;
   // A first launch's engine is the one its installer set up, once it has.
   const firstEngine = state.firstLaunch ? firstLaunchEngine(state) : null;
   if (firstEngine) {
@@ -335,6 +339,7 @@ async function up() {
     kept: flags.keep,
     files,
     realHelper: flags["real-helper"],
+    selfHosted: flags["self-hosted"],
   };
   writeState(dir, state);
 
@@ -401,10 +406,17 @@ async function startDesktop(state, dir, env, reused = false) {
   const home = state.home;
   const logs = join(dir, "logs");
   // A first launch finds no client.json: the installer writes it.
-  if (!state.installed && !state.firstLaunch)
+  // A self-hosted run's client.json is the app's once written: Sign out and Sign in on this
+  // computer change it, and a restart keeps what they did.
+  const ownFile = state.selfHosted && existsSync(join(home, "client.json"));
+  if (!state.installed && !state.firstLaunch && !ownFile)
     writeFileSync(
       join(home, "client.json"),
-      JSON.stringify({ server_url: `http://127.0.0.1:${state.enginePort}`, token: TOKEN }),
+      JSON.stringify({
+        server_url: `http://127.0.0.1:${state.enginePort}`,
+        token: TOKEN,
+        ...(state.selfHosted && { self_hosted: true }),
+      }),
     );
   // A reused kept profile keeps its onboarding, its device and what the rep switched on.
   if (!reused || flags.onboarding)
@@ -440,6 +452,7 @@ async function startDesktop(state, dir, env, reused = false) {
   // line (P45) is not on every frame; `--real-helper` runs the built helper, or none.
   const desktopEnv = state.files ? { ...env, HOME: state.files } : { ...env };
   if (!state.realHelper) desktopEnv[VERIFY_HELPER_ENV] = writeKeyHelper(dir);
+  if (state.selfHosted) desktopEnv.ATLAS_INSTALL_DIR = writeStandInInstall(dir, state.enginePort);
   state.desktopPid = background(
     packaged ?? electron,
     [

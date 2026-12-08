@@ -5,7 +5,8 @@ import { useMeetings } from "../../api/meetings";
 import { useRolodexFind } from "../../api/rolodex-pages";
 import { dayWindow, meetingName } from "../calendar/calendar-words";
 import { SECTIONS } from "../memory/memory-words";
-import { TABS } from "../settings/settings-parts";
+import { useSelfHosted } from "../../api/self-hosted";
+import { shownTabs } from "../settings/settings-parts";
 import { nameOf } from "../rolodex/people-words";
 import { sessionName, useChatStores } from "../session";
 import { useConnectors } from "../../api/connectors";
@@ -146,22 +147,25 @@ const MEMORY_ROWS: readonly PaletteRow[] = [
   to: { section: "memory" as const, ...(tab ? { opts: { tab } } : {}) },
 }));
 
-const SETTINGS_ROWS: readonly PaletteRow[] = [
-  ...TABS.map(([tab, label, icon]) => ({
-    key: `settings:${tab}`,
-    group: "Settings" as const,
-    label,
-    icon,
-    to: { section: "settings" as const, opts: { tab } },
-  })),
-  {
-    key: "settings:connectors",
-    group: "Settings",
-    label: "Connectors",
-    icon: "plug",
-    to: { section: "connectors" },
-  },
-];
+function useSettingsRows(): PaletteRow[] {
+  const selfHosted = useSelfHosted();
+  return [
+    ...shownTabs(selfHosted).map(([tab, label, icon]) => ({
+      key: `settings:${tab}`,
+      group: "Settings" as const,
+      label,
+      icon,
+      to: { section: "settings" as const, opts: { tab } },
+    })),
+    {
+      key: "settings:connectors",
+      group: "Settings" as const,
+      label: "Connectors",
+      icon: "plug" as const,
+      to: { section: "connectors" as const },
+    },
+  ];
+}
 
 export function useMadeRows(typed: string): PaletteRow[] {
   const queries = useQueryClient();
@@ -185,7 +189,7 @@ export function usePaletteRows(typed: string): PaletteRow[] {
     ...useStarterRows(),
     ...useSessionRows(),
     ...MEMORY_ROWS,
-    ...SETTINGS_ROWS,
+    ...useSettingsRows(),
     ...usePeopleRows(typed),
     ...useMeetingRows(),
   ];

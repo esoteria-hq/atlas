@@ -176,6 +176,7 @@ describe("P1.19: GlanceOutbox enforces a disk/file-count backpressure cap", () =
       },
       deviceId: () => "dev-1",
       switchedOn: () => true,
+      signedIn: () => "acct-1",
       tally: new GlanceTally(() => undefined),
       maxHeld: 3,
     });

@@ -78,8 +78,14 @@ export function CustomMcpManage({
         onSave={() => void run("save")}
       />,
     ],
-    ["globe", "Address", current.url],
-    ["key", "Sign-in", AUTHENTICATION[current.auth]],
+    current.transport === "stdio"
+      ? ["globe", "Command", [current.command ?? "", ...(current.args ?? [])].join(" ").trim()]
+      : ["globe", "Address", current.url],
+    [
+      "key",
+      "Sign-in",
+      current.transport === "stdio" ? "Local process" : AUTHENTICATION[current.auth],
+    ],
     ...(preset ? [["spark", "From", preset.name] as const] : []),
     ["eye", "On its own", notesCheck(preset) ?? "No background monitoring"],
   ];

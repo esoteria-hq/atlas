@@ -3,6 +3,7 @@
 // the app's key, and the browser shows what Atlas answered, its scripts off; anything else reaches
 // nothing and leaves the sign-in waiting. It takes a free port Linear has registered, 8700 last,
 // so Linear signs in through it too, at both loopback addresses a browser may send `localhost` to.
+import { createHash } from "node:crypto";
 import { createServer, request as httpRequest, Server } from "node:http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { REGISTERED_PORTS, signInRelay, type SignInRelay } from "../../src/main/sign-in-relay";
@@ -34,7 +35,12 @@ function raw(
   path: string,
   { method = "GET", host = `127.0.0.1:${port}`, to = "127.0.0.1" } = {},
 ) {
-  return new Promise<{ status: number; text: string; csp: string }>((resolve, reject) => {
+  return new Promise<{
+    status: number;
+    text: string;
+    csp: string;
+    nosniff: string;
+  }>((resolve, reject) => {
     const sent = httpRequest({ host: to, port, path, method, headers: { host } }, (answer) => {
       let text = "";
       answer.on("data", (chunk: Buffer) => (text += chunk.toString()));
@@ -43,6 +49,7 @@ function raw(
           status: answer.statusCode ?? 0,
           text,
           csp: String(answer.headers["content-security-policy"]),
+          nosniff: String(answer.headers["x-content-type-options"]),
         }),
       );
     });
@@ -84,7 +91,10 @@ function occupy(host: string, port = 0) {
 
 /** A free port standing in for each of Linear's registered ones, in the relay's order, so the
  * tests leave 8700 and its neighbours alone. */
-async function standIns(): Promise<{ tryFirst: number[]; at: (registered: number) => number }> {
+async function standIns(): Promise<{
+  tryFirst: number[];
+  at: (registered: number) => number;
+}> {
   const held = await Promise.all(REGISTERED_PORTS.map(() => occupy("127.0.0.1")));
   const opened = servers.splice(-held.length);
   await Promise.all(opened.map((server) => new Promise((done) => server.close(done))));
@@ -213,7 +223,25 @@ describe("the sign-in relay", () => {
     const page = await raw(port, `/?code=c-1&state=${STATE}`);
 
     expect(page.status).toBe(200);
-    expect(page.csp).toBe("default-src 'none'; style-src 'unsafe-inline'");
+    expect(page.csp).toContain("default-src 'none'");
+    expect(page.csp).not.toContain("'unsafe-inline'");
+    expect(page.nosniff).toBe("nosniff");
+  });
+
+  it("styles its own page by the style's hash, as the engine's page is styled", async () => {
+    const { relay } = world();
+    const port = await listening(relay);
+
+    const page = await raw(port, `/?code=c-1&state=${STATE}`);
+
+    const [, style] = /<style>(.*?)<\/style>/s.exec(page.text) ?? [];
+    expect(style).toBeTruthy();
+    const hash = createHash("sha256")
+      .update(style ?? "")
+      .digest("base64");
+    expect(page.status).toBe(400);
+    expect(page.csp).toContain(`style-src 'sha256-${hash}'`);
+    expect(page.csp).not.toContain("'unsafe-inline'");
   });
 
   it("says so, and logs a line without the code or state, when the other Atlas doesn't answer", async () => {

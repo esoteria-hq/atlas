@@ -149,6 +149,9 @@ const ONLY_ON_A_COMPUTER: Pick<
     switchGlances: async () => null,
     holdGlances: async () => undefined,
     releaseGlances: async () => undefined,
+    glancePrivacy: async () => ({ apps: [], hosts: [], pausedUntil: null }),
+    setGlanceBlocked: async (apps, hosts) => ({ apps, hosts, pausedUntil: null }),
+    pauseGlances: async () => ({ apps: [], hosts: [], pausedUntil: null }),
   },
   capsule: {
     onView: nothing,
@@ -326,6 +329,8 @@ function signIn(atlasReach: AtlasReach): AtlasBridge["signIn"] {
     signOut: async () => {
       await signOutAt("/account/sign-out").catch(() => undefined);
     },
+    // No main here to empty the browser storage: the window's owners forget what they keep.
+    forget: async () => [],
     reopen: async () => signInPage(),
   };
 }

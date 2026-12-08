@@ -134,6 +134,7 @@ class CodingJobStep(BaseModel):
     tool: str
     status: str
     title: str
+    output: str | None = None
 
 
 type CodingJobRole = Literal["user", "assistant"]
@@ -162,3 +163,4 @@ class CodingJobWorkResult(BaseModel):
     summary: str | None = None
     commits: list[str] = Field(default_factory=list[str])
     unavailable: str | None = None
+    diff: str | None = None

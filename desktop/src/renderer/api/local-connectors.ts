@@ -14,12 +14,15 @@ import { folderNames } from "../../shared/mac-folders";
 import { onLinux, onWindows, thisMacOrComputer } from "../lib/platform";
 import { type Connector, needsYou, useConnectors } from "./connectors";
 import { useEngine } from "./engine-context";
+import { followed } from "./followed-pages";
 import { kept } from "./page-copy";
+import { useSelfHosted } from "./self-hosted";
 import type { EngineClient } from "../../shared/engine-client";
 
 export const MAC_APPS_KEY = ["mac-apps"] as const;
 export const VAULT_KEY = ["obsidian-vault"] as const;
 export const MAC_ROUTE_KEY = ["mac-route"] as const;
+export const BROWSER_PLACE_KEY = ["browser-place"] as const;
 export const PUBLIC_SOURCES_KEY = ["public-research"] as const;
 export const PUBLIC_FEEDS_KEY = ["public-feeds"] as const;
 
@@ -165,19 +168,47 @@ export const switchable = (id: string): SwitchableSource | null =>
 
 /** Every tile Atlas reaches without a sign-in or key, in the page's order. */
 export function useLocalConnectors(): Connector[] {
-  return [...useThisComputerConnectors(), ...usePublicResearchConnectors()];
+  return [...useThisComputerConnectors(useOnCloudComputer()), ...usePublicResearchConnectors()];
 }
 
 /** The connectors that need the user, for the rail: the engine's, and this computer's. */
 export function useLostConnectors(): Connector[] {
   const engine = useConnectors().data?.connectors ?? [];
-  return [...engine, ...useThisComputerConnectors()].filter(needsYou);
+  return [...engine, ...useThisComputerConnectors(false)].filter(needsYou);
 }
 
-function useThisComputerConnectors(): Connector[] {
+function useOnCloudComputer(): boolean {
+  const engine = useEngine();
+  const place = useQuery({
+    queryKey: BROWSER_PLACE_KEY,
+    queryFn: () => engine.request("browser.health", {}),
+    select: ({ browser }) => (browser ?? "cloud_computer") === "cloud_computer",
+    ...followed("browser"),
+  });
+  return place.data === true;
+}
+
+/** Whether Atlas's Chrome can't start on this computer, as the health line says. */
+export function useChromeCantStart(): boolean {
+  const engine = useEngine();
+  const said = useQuery({
+    queryKey: BROWSER_PLACE_KEY,
+    queryFn: () => engine.request("browser.health", {}),
+    select: ({ why }) => why !== null,
+    ...followed("browser"),
+  });
+  return said.data === true;
+}
+
+function useThisComputerConnectors(withRoute: boolean): Connector[] {
   const queries = useQueryClient();
+  const selfHosted = useSelfHosted();
   const mac = useQuery({ queryKey: MAC_APPS_KEY, queryFn: () => window.atlas.mac.read() });
-  const route = useQuery({ queryKey: MAC_ROUTE_KEY, queryFn: () => window.atlas.mac.route() });
+  const route = useQuery({
+    queryKey: MAC_ROUTE_KEY,
+    enabled: !selfHosted,
+    queryFn: () => window.atlas.mac.route(),
+  });
   const vault = useQuery({ queryKey: VAULT_KEY, queryFn: () => window.atlas.obsidian.read() });
   useEffect(() => {
     const again = () => {
@@ -189,7 +220,7 @@ function useThisComputerConnectors(): Connector[] {
   }, [queries]);
   return [
     ...(mac.data ?? []).map(macTile),
-    ...(typeof route.data === "boolean" ? [routeTile(route.data)] : []),
+    ...(!selfHosted && withRoute && typeof route.data === "boolean" ? [routeTile(route.data)] : []),
     ...(vault.data ? [vaultTile(vault.data)] : []),
   ];
 }
@@ -213,11 +244,17 @@ export const publicFeedsQuery = (engine: EngineClient) =>
 /** Public research's tiles: its sources, and the feeds the user adds. */
 function usePublicResearchConnectors(): Connector[] {
   const engine = useEngine();
+  const selfHosted = useSelfHosted();
   const sources = useQuery(publicSourcesQuery(engine));
   const feeds = useQuery(publicFeedsQuery(engine));
+  const showFeeds =
+    feeds.data != null && (!selfHosted || feeds.data.available || feeds.data.feeds.length > 0);
+  const visibleSources = (sources.data?.sources ?? []).filter(
+    (source) => !selfHosted || source.available || source.enabled,
+  );
   return [
-    ...(sources.data?.sources ?? []).map(publicTile),
-    ...(feeds.data ? [feedsTile(feeds.data)] : []),
+    ...visibleSources.map(publicTile),
+    ...(showFeeds && feeds.data ? [feedsTile(feeds.data)] : []),
   ];
 }
 

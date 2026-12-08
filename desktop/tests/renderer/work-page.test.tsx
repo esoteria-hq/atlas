@@ -312,8 +312,8 @@ it("asks for email only when the whole profile is in first run, by Home's own te
   expect(
     await within(main()).findByText("Connect your email and Atlas starts looking."),
   ).toBeVisible();
-  expect(labels()).toEqual([]);
-  expect(box()).toBeNull();
+  expect(labels()).toEqual(["Start something"]);
+  expect(box()).not.toBeNull();
 });
 
 it("says only that the read failed when what needs the user can't be read", async () => {

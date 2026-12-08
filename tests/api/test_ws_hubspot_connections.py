@@ -106,6 +106,7 @@ def test_coming_back_from_hubspot_connects_the_reps_own_hubspot_user(
         "settings": {},
         "notice": None,
         "connected_by": None,
+        "connected_at": connection["connected_at"],
     }
     stored = read_private(isolated_home / "credentials" / f"{connection['id']}.json")
     assert (stored["access_token"], stored["refresh_token"]) == (

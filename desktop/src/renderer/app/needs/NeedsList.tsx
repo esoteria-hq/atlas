@@ -551,7 +551,7 @@ function NeedLine({
         .join(" · ");
   return (
     <HomeRow
-      icon={stopped ? "pause" : card ? ICON[card.kind] : KIND_ICON[need.kind]}
+      icon={card ? ICON[card.kind] : KIND_ICON[need.kind]}
       title={question ?? title}
       line={detail ?? (plain ? undefined : second || undefined)}
       end={<NeedTag need={need} fromOf={fromOf} />}

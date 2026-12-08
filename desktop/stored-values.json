@@ -1,5 +1,5 @@
 {
-  "about": "Every value the desktop keeps across restarts, and the one module that alone reads and writes it (desktop/AGENTS.md, One writer per stored value). lint/config.mjs lets only these owners touch localStorage, sessionStorage and indexedDB; tests/stored-values.test.ts fails a key named outside its owner or claimed twice, and an owner that writes a key not listed here or hands out the storage itself. Main's files and folders are listed too; logs and crash dumps, which nothing reads back, are not. A key ending in '.' or ':' with prefix true is a family of keys. Each value kept in the browser's storage says what Sign out does to it: 'forget' for what the user's work left on this computer (their words, drafts and cards), which Sign out removes through its owner (src/renderer/store/sign-out.ts); 'keep' for this computer's own settings and the request keys that stop a retry repeating an action.",
+  "about": "Every value the desktop keeps across restarts, and the one module that alone reads and writes it (desktop/AGENTS.md, One writer per stored value). lint/config.mjs lets only these owners touch localStorage, sessionStorage and indexedDB; tests/stored-values.test.ts fails a key named outside its owner or claimed twice, and an owner that writes a key not listed here or hands out the storage itself. Main's files and folders are listed too; logs and crash dumps, which nothing reads back, are not. A key ending in '.' or ':' with prefix true is a family of keys. Each value kept in the browser's storage says what Sign out does to it (src/renderer/store/sign-out.ts), where main empties the browser's storage whole, since only that clear deletes a removed value's words from localStorage's files (src/main/browser-storage.ts): 'forget' for what the user's work left on this computer (their words, drafts, cards and every id of theirs), whose owner also lets go of what it holds; 'keep' for this computer's own settings, which hold nothing of the user's and which their owner puts back after. The website has no main: there only the owners' own forgetting runs.",
   "values": [
     {
       "key": "atlas.rail.folded",
@@ -33,8 +33,15 @@
       "key": "atlas.views-off",
       "in": "localStorage",
       "owner": "src/renderer/store/views-off.ts",
-      "signOut": "keep",
+      "signOut": "forget",
       "what": "The connections whose views the user switched off in Manage (Show its views in Atlas), by name: a JSON list of names."
+    },
+    {
+      "key": "atlas.sessions.pinned",
+      "in": "localStorage",
+      "owner": "src/renderer/store/pinned-chats.ts",
+      "signOut": "forget",
+      "what": "Chat session ids pinned to the top of the sidebar: a JSON list of session ids."
     },
     {
       "key": "atlas.home.found-today",
@@ -76,14 +83,14 @@
       "prefix": true,
       "in": "localStorage",
       "owner": "src/renderer/lib/variant.ts",
-      "signOut": "keep",
+      "signOut": "forget",
       "what": "A taste set's variant for a design review (\"b\" or \"c\"), read only in a build that isn't packaged; a packaged build reads nothing."
     },
     {
       "key": "atlas.health-line.put-away",
       "in": "localStorage",
       "owner": "src/renderer/store/dismissed-lines.ts",
-      "signOut": "keep",
+      "signOut": "forget",
       "what": "The words of the health line the user dismissed, until that problem is fixed. The key keeps older builds' wording."
     },
     {
@@ -97,14 +104,14 @@
       "key": "atlas.home.mail-offer.not-now",
       "in": "localStorage",
       "owner": "src/renderer/store/dismissed-lines.ts",
-      "signOut": "keep",
+      "signOut": "forget",
       "what": "Home's offer of the account the user signed in with was put off with Not now: \"1\"."
     },
     {
       "key": "atlas.sessions.seen",
       "in": "localStorage",
       "owner": "src/renderer/store/seen.ts",
-      "signOut": "keep",
+      "signOut": "forget",
       "what": "Which sessions' replies the user has seen: { since, at: { sessionId: time } }."
     },
     {
@@ -120,7 +127,7 @@
       "prefix": true,
       "in": "localStorage",
       "owner": "src/renderer/store/card-decision-receipts.ts",
-      "signOut": "keep",
+      "signOut": "forget",
       "what": "A card decision's identity until the engine confirms it: atlas.card-decision.<card>.<decision>.<revision>."
     },
     {
@@ -135,14 +142,14 @@
       "key": "atlas.request-keys",
       "in": "localStorage",
       "owner": "src/renderer/store/request-keys-kept.ts",
-      "signOut": "keep",
+      "signOut": "forget",
       "what": "The request key of each user intent sent and not yet let go, by intent, with its method, until when and whether its answer was lost (shared/request-keys.ts): JSON."
     },
     {
       "key": "atlas.nav.place",
       "in": "sessionStorage",
       "owner": "src/renderer/store/nav.ts",
-      "signOut": "keep",
+      "signOut": "forget",
       "what": "The screen a reload comes back to, for the window's life."
     },
     {
@@ -174,6 +181,13 @@
       "what": "The website's window.atlas: this browser's id for task alerts."
     },
     {
+      "key": "atlas.appearance.theme",
+      "in": "localStorage",
+      "owner": "src/renderer/store/theme.ts",
+      "signOut": "keep",
+      "what": "Appearance theme choice: system, light, or dark."
+    },
+    {
       "key": "desktop-state.json",
       "in": "file",
       "owner": "src/main/desktop-state.ts",
@@ -189,7 +203,7 @@
       "key": "client-here.json",
       "in": "file",
       "owner": "src/main/connection.ts",
-      "what": "~/.atlas: this computer's own client.json, set aside while the app uses Atlas on another computer."
+      "what": "~/.atlas: this computer's own client.json, set aside while the app uses Atlas on another computer; Sign out takes its token out, as it does client.json's."
     },
     {
       "key": "device.json",
@@ -231,7 +245,7 @@
       "key": "glance-outbox",
       "in": "file",
       "owner": "src/main/glances/index.ts",
-      "what": "~/.atlas/glance-outbox/: Glances not yet on the engine, one file each, written and removed only through its GlanceOutbox (glances/outbox.ts)."
+      "what": "~/.atlas/glance-outbox/: Glances not yet on the engine, one file each with whose sign-in it was taken under, written and removed only through its GlanceOutbox (glances/outbox.ts); Sign out empties it."
     },
     {
       "key": "meeting-outbox",

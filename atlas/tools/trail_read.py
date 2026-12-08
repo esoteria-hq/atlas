@@ -2,11 +2,13 @@
 month?" is answered from Atlas's own records, not from what the chat remembers."""
 
 import json
+import sqlite3
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import Any
 
 from atlas.config import rep_timezone
 from atlas.store import trail_kept
+from atlas.store.search import match_expression
 from atlas.store.trail import ByKind, Entry
 from atlas.text_security import redact
 from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
@@ -60,6 +62,13 @@ SCHEMA: JsonObject = {
                 "type": "boolean",
                 "description": "Only what left under the user's name: sends, posts, invites.",
             },
+            "query": {
+                "type": "string",
+                "description": (
+                    "Optional keyword or FTS5 search over what Atlas did: matches action text, "
+                    "recipients, subjects, message bodies, details, and say-so."
+                ),
+            },
             "limit": {
                 "type": "integer",
                 "minimum": 1,
@@ -84,6 +93,10 @@ def read_trail(args: JsonObject, context: ToolContext) -> str:
     if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= MOST:
         return tool_error(f"limit is a whole number from 1 to {MOST}.")
     went_out = args.get("went_out") is True
+    query_raw = args.get("query")
+    if query_raw is not None and not isinstance(query_raw, str):
+        return tool_error("query must be a string.")
+    query = query_raw.strip() if isinstance(query_raw, str) else ""
     records = [
         entry
         for entry in trail_kept.kept(context.database, zone)
@@ -92,6 +105,8 @@ def read_trail(args: JsonObject, context: ToolContext) -> str:
         and (entry.out or not went_out)
     ]
     records.sort(key=lambda entry: (entry.at, entry.id), reverse=True)
+    if query:
+        records = _filter_by_query(records, query)
     result = {
         "from": since.isoformat(),
         "to": until.isoformat(),
@@ -100,6 +115,54 @@ def read_trail(args: JsonObject, context: ToolContext) -> str:
         "records": [_record(entry, zone) for entry in records[:limit]],
     }
     return redact(json.dumps(result, ensure_ascii=False))
+
+
+def _searchable_text(entry: Entry) -> str:
+    parts = [entry.text, entry.detail or "", entry.origin or ""]
+    if entry.by is not None:
+        parts.append(_SAY_SO[entry.by.kind])
+        if entry.by.name:
+            parts.append(entry.by.name)
+    if entry.sent is not None:
+        parts.extend(entry.sent.to)
+        if entry.sent.subject:
+            parts.append(entry.sent.subject)
+        if entry.sent.body:
+            parts.append(entry.sent.body)
+    if entry.changed:
+        parts.extend(entry.changed)
+    return "\n".join(part for part in parts if part)
+
+
+def _filter_by_query(records: list[Entry], query: str) -> list[Entry]:
+    if not records:
+        return []
+    blobs = [_searchable_text(entry) for entry in records]
+    expr = match_expression(query)
+    if expr:
+        conn = sqlite3.connect(":memory:")
+        try:
+            conn.execute(
+                "CREATE VIRTUAL TABLE trail_fts USING fts5("
+                "text, tokenize='porter unicode61 remove_diacritics 2')"
+            )
+            conn.executemany(
+                "INSERT INTO trail_fts(rowid, text) VALUES (?, ?)",
+                list(enumerate(blobs)),
+            )
+            rows = conn.execute(
+                "SELECT rowid FROM trail_fts WHERE trail_fts MATCH ? "
+                "ORDER BY bm25(trail_fts), rowid",
+                (expr,),
+            ).fetchall()
+            if rows:
+                return [records[int(rowid)] for (rowid,) in rows]
+        except sqlite3.OperationalError:
+            pass
+        finally:
+            conn.close()
+    needle = query.casefold()
+    return [entry for entry, blob in zip(records, blobs, strict=True) if needle in blob.casefold()]
 
 
 def _record(entry: Entry, zone: tzinfo) -> dict[str, Any]:

@@ -16,6 +16,10 @@ app: in Applications on a Mac, and on Linux as `~/Applications/Atlas.AppImage`
 with an entry in your apps menu. Open Atlas and it connects with no sign-in.
 Running it again updates Atlas; `--uninstall` removes it.
 
+Atlas compiles the Canvases it writes and runs its browser scripts with Node.js, so install
+Node.js 24 on the computer Atlas runs on to have them; the installer adds the TypeScript they
+compile with and the Playwright the scripts run with.
+
 Where Linux has no systemd user session, such as a Docker container or WSL
 without systemd, the installer starts Atlas itself. After a restart, start it
 again with `~/.local/share/atlas/atlas-service start`. In Docker, Atlas's browser
@@ -35,13 +39,13 @@ irm https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.ps1
 It needs no administrator rights. The code goes to `%LOCALAPPDATA%\atlas` and
 your profile to `~\.atlas`, and the engine and Atlas's Chrome run as two
 Scheduled Tasks of your own, started when you sign in. It uses your Google
-Chrome when it starts, else downloads Chrome for Testing. Running it again
-updates Atlas and keeps your data.
+Chrome when it starts, else downloads Chrome for Testing, and downloads and
+installs the Atlas desktop app for your PC's chip (`-NoApp` skips the app).
+Running it again updates Atlas and keeps your data.
 
-The Windows app isn't published yet: the installer ends with "The Atlas app
-for Windows isn't out yet". Until it is, run the app from a clone
-(`bun run --cwd desktop dev`, `CONTRIBUTING.md`); it connects to this engine
-with no sign-in.
+You can also download the Windows installer directly from
+[GitHub Releases](https://github.com/esoteria-hq/atlas/releases), or run the app from a clone
+(`bun run --cwd desktop dev`, `CONTRIBUTING.md`); it connects to this engine with no sign-in.
 
 To pass flags, such as another port for the engine or removing Atlas:
 
@@ -62,7 +66,7 @@ On that computer, install with `--listen` and the address your laptop reaches it
 at, its address on your network or on Tailscale:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.sh | bash -s -- --listen 192.168.1.20
+curl -fsSL https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.sh | bash -s -- --listen 192.168.1.20 --no-app
 ```
 
 The engine then answers on every address of that computer, and the installer
@@ -128,6 +132,36 @@ does, without the setting.
   Atlas.
 - **Linux:** start it as `NODE_USE_SYSTEM_CA=1 ~/Applications/Atlas.AppImage`.
 
+## Sign out
+
+**Settings → Account → Sign out of Atlas** ends the app's key with your Atlas.
+Every window using that key stops at once: this one, and any on another computer
+you connected with a code. While the app uses Atlas on another computer, it also
+deletes its copy of the key to the Atlas set up on this Mac, which stays signed
+in for every computer that uses it. To use that Atlas from this Mac again, run
+`atlas setup` on this Mac; it makes a new key, so computers you had connected to
+it need a new code from `atlas connect`.
+
+First, a meeting still recording stops, and it and any recording waiting to be
+sent go to your Atlas, for up to two minutes. Then the app deletes what it kept
+for you on this computer: drafts, Glances not yet sent, any recording that
+couldn't be sent, saved copies of pages, and its log and crash reports. If one
+of them can't be deleted, the signed-out screen says which, with **Try deleting again**.
+Your chats, what Atlas knows and your connections stay in your Atlas,
+and Gmail and your other connections stay connected; remove one in
+**Connectors** to disconnect it.
+
+To come back on the Mac where Atlas runs, press **Sign in on this Mac** on the
+signed-out screen. It makes a new key on this Mac, as setting Atlas up did, so
+you need no Terminal. Computers you had connected need a new code from
+`atlas connect`. If your Atlas still has a key another computer uses, the app
+won't replace it and asks you to run `atlas setup` instead. For Atlas on another
+computer, run `atlas connect` there and paste the code on the signed-out screen.
+
+If the key was ended somewhere else (another computer signed out, or someone ran
+`atlas setup`), this computer only forgets the drafts typed here. It keeps its
+log, so a debug report can still show what happened.
+
 ## Run in Docker
 
 Atlas's image runs anywhere Docker does, on x64 or arm64: a home server, a NAS,
@@ -138,6 +172,8 @@ container, and everything of yours stays in a Docker volume, never in the image.
 docker run -d --name atlas --restart unless-stopped --cap-add=SYS_ADMIN --stop-timeout 120 \
   -p 127.0.0.1:8700:8700 -v atlas-data:/data ghcr.io/esoteria-hq/atlas
 ```
+
+Or use the repository's `docker-compose.yml`: `docker compose up -d`.
 
 `--cap-add=SYS_ADMIN` lets Chrome's sandbox start in the container; Atlas never
 browses without it. Nothing in the container runs as root, so no Atlas process
@@ -195,8 +231,16 @@ docker restart atlas
 
 To keep it in a folder of your own instead, give the folder to the container's user, uid 1000
 (`sudo chown -R 1000:1000 <folder>`), and mount it with `-v <folder>:/data`.
-Choose your AI in **Settings → Model**: your own AI key works as it is. Take
-over can't show Atlas's browser from a container, which has no screen.
+Choose your AI in **Settings → Model**: your own AI key works as it is. The
+chat's side pane shows Atlas's browser from a container too, and you take it
+over there. Only Open in a window, which opens it in a window of its own,
+needs a screen, and a container has none.
+
+Each new message in a chat carries on in the same Atlas's Chrome, on the page
+the last one left: fill in a form on the Screen, hand it back, and ask Atlas to
+submit it. With the Screen closed, Atlas's Chrome closes about a minute after
+Atlas finishes; the next message reopens the page with what you typed, except a
+password or a file you chose.
 
 On Linux and on a Windows PC, Atlas reads the documents in your Desktop,
 Documents and Downloads folders for its Rolodex and for chat; on Windows, where
@@ -266,7 +310,7 @@ after that and needs no API key. A Write-up uses the model you choose in Setting
 
 Atlas keeps a trace of each run: what started it, every model call as sent, each tool call and
 its result, and how the run ended. The traces live in your profile, `~/.atlas` by default, and
-never leave your Mac unless you copy them to your own Langfuse. Deleting a chat deletes its
+never leave your computer unless you copy them to your own Langfuse. Deleting a chat deletes its
 traces.
 
 The installer puts the `atlas` command on your PATH. Open a new terminal after installing to use

@@ -5,6 +5,8 @@ import type { BringingPage, RpcMethods } from "../../src/contract/generated";
 type Method =
   | "bringing.read"
   | "bringing.set_level"
+  | "bringing.set_card_valuation"
+  | "bringing.set_automated_alerts"
   | "bringing.set_writing_first"
   | "bringing.add_check"
   | "bringing.remove_check"
@@ -51,6 +53,8 @@ export const emptyBringing = (): BringingPage => ({
     relay_connected: false,
     restart_needed: false,
   },
+  card_valuation: true,
+  automated_alerts: false,
 });
 
 const DEFAULTS = { quiet: 3, balanced: 10, eager: 20 } as const;
@@ -70,6 +74,16 @@ export class FakeBringing {
       this.changes.push({ method: "bringing.set_level", params });
       this.page.level = params.level;
       this.page.default_notifications_a_day = DEFAULTS[params.level];
+      answer(this.now());
+    },
+    "bringing.set_card_valuation": (params, { answer }) => {
+      this.changes.push({ method: "bringing.set_card_valuation", params });
+      this.page.card_valuation = params.enabled;
+      answer(this.now());
+    },
+    "bringing.set_automated_alerts": (params, { answer }) => {
+      this.changes.push({ method: "bringing.set_automated_alerts", params });
+      this.page.automated_alerts = params.enabled;
       answer(this.now());
     },
     "bringing.set_writing_first": (params, { answer }) => {

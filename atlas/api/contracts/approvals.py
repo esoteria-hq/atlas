@@ -206,6 +206,7 @@ class SpokenConfirm(BaseModel):
 
 
 type CardEndBy = Literal["own", "deadline"]
+type CardUrgency = Literal["now", "today", "whenever"]
 
 
 class CardEnd(BaseModel):
@@ -267,6 +268,13 @@ class ApprovalCard(BaseModel):
             "When it leaves Needs you if the user does nothing, from its work's card; "
             "null while it isn't waiting, or when only the end of the working day ends "
             "it."
+        ),
+    )
+    urgency: CardUrgency | None = Field(
+        default=None,
+        description=(
+            "How soon this card needs the user, from its owning work's deadline or urgent reason: "
+            "now, today or whenever; null when it has no owning work or is already decided."
         ),
     )
     place: CardPlace = "approvals"

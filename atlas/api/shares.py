@@ -28,7 +28,7 @@ from atlas.api.contracts.shares import (
 from atlas.api.method_answers import answered_by
 from atlas.api.rpc_errors import RpcError
 from atlas.bearer import VIEWER_HEADER
-from atlas.sign_in_return import SHARE_PREFIX
+from atlas.sign_in_return import SHARE_PREFIX, style_source
 from atlas.store import canvases, file_shares, published_files
 
 
@@ -54,10 +54,13 @@ class Connection(Protocol):
 UNREACHABLE = "Links need Atlas to be reachable from the internet."
 
 
-_POLICY = (
-    "default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none';"
-    " frame-ancestors 'none'"
-)
+_POLICY = "default-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+
+
+def _public_address(connection: Connection) -> str | None:
+    """Where people other than the user open a share; None on a self-hosted Atlas, even one behind
+    a proxy of the user's own, where no gateway proves who opens it (`VIEWER_HEADER`)."""
+    return None if config.self_hosted() else connection.public_address
 
 
 def _now(connection: Connection) -> float:
@@ -82,7 +85,7 @@ def view(share: file_shares.Share, public_address: str) -> ShareView:
 
 
 async def create(connection: Connection, params: ShareCreateParams) -> ShareCreateResult:
-    public_address = connection.public_address
+    public_address = _public_address(connection)
     if public_address is None:
         raise RpcError(RpcErrorCode.NOTHING_CHANGED, UNREACHABLE)
     try:
@@ -102,7 +105,7 @@ async def create(connection: Connection, params: ShareCreateParams) -> ShareCrea
 
 async def listing(connection: Connection, params: ShareTarget) -> ShareListResult:
     target = _target(connection.database, params)
-    public_address = connection.public_address
+    public_address = _public_address(connection)
     if public_address is None:
         return ShareListResult(shares=[], reachable=False)
     now = _now(connection)
@@ -125,9 +128,15 @@ async def revoke(connection: Connection, params: ShareRevokeParams) -> ShareRevo
 def add_share_routes(
     app: FastAPI, database: sqlite3.Connection, clock: Callable[[], datetime]
 ) -> None:
-    @app.get(SHARE_PREFIX + "{link}")
+    @app.get(
+        SHARE_PREFIX + "{link}",
+        response_class=HTMLResponse,
+        responses={200: {"content": {"*/*": {}}, "description": "Its page, or its file"}},
+    )
     async def opened(link: str, request: Request) -> Response:
-        share = file_shares.by_token(database, link)
+        """No share opens on a self-hosted Atlas: no gateway sets `VIEWER_HEADER` there, so the
+        viewer a request names is nobody's word."""
+        share = None if config.self_hosted() else file_shares.by_token(database, link)
         now = clock().timestamp()
         if share is None or not share.opens_at(now):
             return _page("This share has ended", "Ask whoever sent it for a new one.", 404)
@@ -191,7 +200,6 @@ def _download(file: published_files.PublishedFile) -> Response:
             "Content-Length": str(found.st_size),
             "Content-Disposition": f"attachment; filename*=UTF-8''{quote(file.name)}",
             "Content-Security-Policy": _POLICY,
-            "X-Content-Type-Options": "nosniff",
             "Cache-Control": "no-store",
         },
     )
@@ -205,14 +213,8 @@ def _canvas(database: sqlite3.Connection, canvas_id: str, link: str, *, drawn: b
     if kit is None:
         return _page(found.title, "This Canvas can't be shown here yet.", 503)
     if drawn:
-        return HTMLResponse(
-            canvas_pages.page(
-                kit,
-                found.current.module,
-                found.title,
-                carried=canvas_pages.kept(database, found),
-            ),
-            headers=canvas_pages.HEADERS,
+        return canvas_pages.drawn(
+            kit, found.current.module, found.title, carried=canvas_pages.kept(database, found)
         )
     title = html.escape(found.title)
     body = (
@@ -225,10 +227,9 @@ def _canvas(database: sqlite3.Connection, canvas_id: str, link: str, *, drawn: b
     return HTMLResponse(
         body,
         headers={
-            "Content-Security-Policy": f"{_POLICY}; frame-src 'self'",
+            "Content-Security-Policy": _FRAMING_POLICY,
             "Cache-Control": "no-store",
             "Referrer-Policy": "no-referrer",
-            "X-Content-Type-Options": "nosniff",
         },
     )
 
@@ -250,10 +251,9 @@ def _page(title: str, said: str, status: int, *, link: tuple[str, str] | None = 
         body,
         status_code=status,
         headers={
-            "Content-Security-Policy": _POLICY,
+            "Content-Security-Policy": _PAGE_POLICY,
             "Cache-Control": "no-store",
             "Referrer-Policy": "no-referrer",
-            "X-Content-Type-Options": "nosniff",
         },
     )
 
@@ -266,6 +266,8 @@ _STYLE = (
     "overflow-wrap:anywhere}a{display:inline-block;margin-top:8px;padding:8px 14px;border-radius:"
     "8px;background:#121117;color:#fff;text-decoration:none}"
 )
+_PAGE_POLICY = f"{_POLICY}; style-src {style_source(_STYLE)}"
+_FRAMING_POLICY = f"{_POLICY}; style-src {style_source(_FRAMING_STYLE)}; frame-src 'self'"
 
 
 SHARE_ANSWERS = (

@@ -36,6 +36,33 @@ version 14.40 or newer, and be built for x64. The files stay Microsoft's, copyri
 Corporation, under Microsoft's license terms for the Redistributable
 (<https://aka.ms/VCRedistLicense>), not under Atlas's Apache 2.0 license.
 
+## TypeScript and React's types for the Canvas compiler
+
+Atlas's repository doesn't carry them. On a Mac or Linux, the installer
+(`scripts/install-unix/code.sh`) has the computer download three npm packages from npm's registry
+(<https://registry.npmjs.org>) into the installed code's `desktop/node_modules`, at the version
+and SHA-512 integrity `desktop/bun.lock` pins, for the engine's Canvas compiler; a server release
+carries the same packages under `canvas/node_modules`. Each keeps its own license file in its
+folder.
+
+- [TypeScript](https://github.com/microsoft/TypeScript), copyright Microsoft Corporation, Apache
+  License 2.0.
+- [@types/react](https://github.com/DefinitelyTyped/DefinitelyTyped), copyright Microsoft
+  Corporation, MIT License.
+- [csstype](https://github.com/frenic/csstype), copyright Fredrik Nicol, MIT License.
+
+## Playwright for Atlas's browser scripts
+
+Atlas's repository doesn't carry it. On a Mac or Linux, the installer
+(`scripts/install-unix/code.sh`) has the computer download `playwright-core` from npm's registry
+(<https://registry.npmjs.org>) into the installed code's `cloud_computer/run_code/node_modules`,
+at the version and SHA-512 integrity `cloud_computer/run_code/package-lock.json` pins, for the
+scripts Atlas runs on its browser's page; a cloud computer gets the same package when it is
+provisioned. It keeps its license and notices in its folder.
+
+- [Playwright](https://github.com/microsoft/playwright), copyright Microsoft Corporation, Apache
+  License 2.0.
+
 ## T3 Code's render counter
 
 `desktop/tests/renders/render-counter.ts`, which counts React's commits and component renders
@@ -81,8 +108,7 @@ it reads its packaged metadata locally (`atlas/phone_numbers.py`).
 
 The Firecrawl, Mailgun, Zoho CRM and Zoho Desk catalogs under `atlas/integrations/catalogues/`
 derive endpoint descriptions and request schemas from their official public API definitions,
-inspected on 2026-10-26. Source URLs, pinned Zoho revisions, captured content hashes and
-generation scripts are recorded in `.scratch/api-connectors-four/`. These are API interface
+inspected on 2026-10-26. These are API interface
 metadata, not copied vendor SDK implementations. The original Atlas guides adapt workflow
 families from Firecrawl's and Mailgun's own packages; their CLI/MCP code and credential
 helpers are not included or executed. No license grant for vendor services is inferred.
@@ -113,7 +139,7 @@ records the exact contributing paths and revisions; applicable full licenses are
 in its licenses directory. Atlas replaces upstream commands, installation, storage, provider
 assumptions, approval rules and numerical claims with its own workflows. Only authored Atlas
 references and the original Atlas cash helper ship; no upstream CLI/helper implementation was
-imported. The two earlier staged examples remain in `.scratch/sales-execution/draft-skills/`.
+imported.
 
 ## langfuse/langfuse
 
@@ -521,6 +547,36 @@ from ayghri/i-have-adhd (https://github.com/ayghri/i-have-adhd).
 
 MIT License — Copyright (c) 2026 Ayoub Ghriss
 
+## remorses/playwriter
+
+`desktop/src/renderer/app/screen/page-view.ts` (painting only the newest frame of Atlas's
+Chrome's page) and `page-input.ts` (where a press lands on a letterboxed picture, and a wheel's
+turn in CSS pixels) adapt `website/src/components/cdp-screencast.tsx` from
+https://github.com/remorses/playwriter (commit 00ccfe36), with no Chrome protocol in the renderer.
+
+MIT License — Copyright (c) 2026 Tommy D. Rossi
+
+## microsoft/vscode-edge-devtools
+
+`desktop/src/renderer/app/screen/page-input.ts` (the modifier bits, mouse buttons and click
+counts, and which keys go to the page) adapts `src/screencast/input.ts` from
+https://github.com/microsoft/vscode-edge-devtools (commit 3dd9d562).
+
+MIT License — Copyright (c) Microsoft Corporation. All rights reserved.
+
+## snakers4/silero-vad (Dictate and Compose's voice detector)
+
+Atlas downloads Silero VAD v6.2's ONNX model (`src/silero_vad/data/silero_vad.onnx` at commit
+`5cd7945`, tag v6.2.3) into the profile's `models/` folder, checked against the size and SHA-256
+pinned as `VOICE_DETECTOR` in `atlas/speech_models.py`; it is not in this repository or the app.
+`atlas/voice/voice_detector.py` runs it as Silero's own `OnnxWrapper` does (each 512-sample window
+with the 64 samples before it). Source: https://github.com/snakers4/silero-vad.
+
+MIT License — Copyright (c) 2020-present Silero Team
+
+The engine runs it with ONNX Runtime (https://github.com/microsoft/onnxruntime), a dependency in
+`pyproject.toml` used as installed, MIT License, Copyright (c) Microsoft Corporation.
+
 ---
 
 ### MIT License (applies to every entry above)
@@ -576,34 +632,37 @@ SOFTWARE. Except as contained in this notice, the name of a copyright holder sha
 advertising or otherwise to promote the sale, use or other dealings in these Data Files or
 Software without prior written authorization of the copyright holder.
 
-## pillow-heif
+## pillow-heif (optional `heic` extra)
 
-The engine opens HEIC and HEIF pictures (an iPhone's photos) with pillow-heif 1.8
-(https://github.com/bigcat88/pillow_heif), a dependency in `pyproject.toml`, in
-`atlas/pictures.py`, which turns them into JPEG for the model. Its source is BSD 3-Clause
+The engine optionally opens HEIC and HEIF pictures (an iPhone's photos) with pillow-heif
+(https://github.com/bigcat88/pillow_heif), declared under `[project.optional-dependencies].heic`
+in `pyproject.toml` and loaded conditionally in `atlas/pictures.py`. Its source is BSD 3-Clause
 License, Copyright (c) 2021-2023, Pillow-Heif contributors. Its binary wheels bundle these
 libraries, and as a whole are GPLv2 for that reason:
 
-- libheif 1.23 (https://github.com/strukturag/libheif), LGPLv3;
-- libde265 1.1 (https://github.com/strukturag/libde265), LGPLv3;
-- x265 4.3 (https://github.com/Multicorewareinc/x265), GPLv2.
+- libheif (https://github.com/strukturag/libheif), LGPLv3;
+- libde265 (https://github.com/strukturag/libde265), LGPLv3;
+- x265 (https://github.com/Multicorewareinc/x265), GPLv2.
 
-Their licences are in the installed package's `LICENSE.txt` and `LICENSES_bundled.txt`. The
-engine runs only on Esoteria's servers: nothing of pillow-heif or its libraries is in the desktop
-app or otherwise distributed to reps. Removing HEIC support is described in `atlas/pictures.py`.
+Their licences are in the installed package's `LICENSE.txt` and `LICENSES_bundled.txt`. Because
+`pillow-heif` is an optional extra, it is not installed by default, not bundled in the desktop app,
+and not installed in the Apache-2.0 Docker image (`Dockerfile`). Users who want HEIC support can
+install it explicitly with `uv sync --extra heic`.
 
 ## PyAV
 
-The engine reads and writes a meeting's audio while it subtracts the speaker bleed from its
-microphone channel (`atlas/voice/bleed.py`) with a dependency in `pyproject.toml`, used as
-installed, nothing copied:
+The engine reads and writes a meeting's audio while it subtracts speaker bleed from its microphone
+channel (`atlas/voice/bleed.py`) with a dependency in `pyproject.toml`, used as installed with
+nothing copied:
 
 - PyAV 19 (https://github.com/PyAV-Org/PyAV), BSD 3-Clause License, Copyright retained by the
-  PyAV contributors. Its wheels bundle FFmpeg (https://ffmpeg.org), LGPLv2.1 or later, and the
-  codec libraries its wheel lists, each under its own licence, in the installed package's
+  PyAV contributors. Its wheels dynamically link FFmpeg (https://ffmpeg.org), LGPLv2.1 or later,
+  and the codec libraries its wheel lists, each under its own licence, in the installed package's
   `licenses/` folder.
 
-Like pillow-heif, it runs only on Esoteria's servers and is not distributed to users.
+PyAV is not bundled in the desktop app; engine installs and Docker builds retain the installed
+package's `licenses/` files verbatim and users may replace or relink the LGPL FFmpeg libraries
+inside the Python environment.
 
 ## Fonts
 
@@ -612,13 +671,6 @@ Like pillow-heif, it runs only on Esoteria's servers and is not distributed to u
 Project Authors (https://github.com/tokotype/PlusJakartaSans), under the SIL Open Font License,
 Version 1.1. The licence is beside the files, in `PlusJakartaSans-OFL.txt`. (Hosted Atlas uses
 Satoshi, whose licence does not allow sharing its files, so this copy uses Plus Jakarta Sans.)
-
-## esoteria-hq/esoteria-atlas
-
-Native meeting capture, microphone-owner detection and the Mac diarizer downloader are ported
-from Old Atlas commit `1a705031894beb089320321a073416ec309921f3`, as requested by the repo owner.
-The source pointers are in `.scratch/calendar-meetings/spec.md`; the embedded FluidAudio port
-and separately downloaded model are credited above.
 
 ## Vendor skills under open licences
 
@@ -661,8 +713,7 @@ OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWA
 
 The hosted catalog's names, capability summaries and endpoint facts were reconciled from the
 vendors' public connector manifests, with pinned vendor manifest URLs and
-independent public protocol/authentication probes. Per-entry provenance and exclusions are in
-`.scratch/hosted-mcp-catalog/`; runtime metadata retains its source pointer. Vendor product names
+independent public protocol/authentication probes; runtime metadata retains its source pointer. Vendor product names
 and descriptions belong to their respective owners. The internal Atlas usage/workflow guides
 are newly authored for Atlas's supported execution path. This change copies no vendor server
 implementation, vendor's full SKILL.md body, supporting executable or another app's OAuth client.
@@ -739,14 +790,11 @@ SOFTWARE.
 
 ## Official API schemas and documentation for the nine-connector batch
 
-`.scratch/api-connectors-next/sources/` retains public vendor API schemas or selected schema
-excerpts for research. The runtime catalogs in `atlas/integrations/catalogues/` adapt endpoint,
-parameter and response facts into Atlas's bounded operation sets. Original Atlas guides and
+The runtime catalogs in `atlas/integrations/catalogues/` adapt endpoint,
+parameter and response facts from public vendor API schemas into Atlas's bounded operation sets. Original Atlas guides and
 transports accompany those catalogs; no vendor account identity, OAuth client, credential,
 vendor SDK implementation or vendor executable script is included in this batch.
 
-Provenance and SHA-256 values are recorded in `web-and-mail-provenance.json`,
-`glean-provenance.json`, `twilio-selected.json` and the research notes in that folder's parent.
 Product names, schema descriptions and documentation excerpts remain their owners' material:
 
 - Exa: `exa-spec.yaml`, from https://exa.ai/docs/exa-spec.yaml.
@@ -835,3 +883,14 @@ reporting address, which names support@esoteria.ai.
 - Source: [Contributor Covenant](https://www.contributor-covenant.org/version/2/1/code_of_conduct.html),
   copyright Coraline Ada Ehmke and contributors.
 - License: [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
+
+## FIRST's CVSS v4.0 calculator
+
+`scripts/cvss_scores.py`, which scores the CVSS v4.0 vectors of the advisories the dependency
+check reads (`scripts/check_advisories.py`), ports FIRST's reference calculator's scoring
+(`cvss_score.js`) to Python and carries its data: the MacroVector scores (`cvss_lookup.js`), the
+highest vectors of each EQ level (`max_composed.js`) and their depths (`max_severity.js`).
+
+- Source: [FIRSTdotorg/cvss-v4-calculator](https://github.com/FIRSTdotorg/cvss-v4-calculator),
+  copyright 2023 FIRST.ORG, Inc., Red Hat, and contributors.
+- License: BSD 2-Clause License, the full text in `scripts/cvss_scores.py`.

@@ -30,7 +30,7 @@
 $ErrorActionPreference = "Stop"
 
 $atlasInstallFile = {}.File
-$atlasInstallParts = @("common", "system", "code", "profile", "tasks", "chrome", "main")
+$atlasInstallParts = @("common", "system", "code", "profile", "tasks", "chrome", "app", "main")
 $atlasInstallRepository = "https://github.com/esoteria-hq/atlas"
 $atlasInstallFiles = "https://raw.githubusercontent.com/esoteria-hq/atlas"
 $atlasInstallArgs = @($args)

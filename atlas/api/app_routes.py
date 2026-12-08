@@ -19,6 +19,7 @@ from atlas.api import (
     messaging_callbacks,
     slack_events,
 )
+from atlas.api.answer_headers import AnswerHeaders
 from atlas.api.auth import OpenSockets, RequireProfileToken, add_sign_out_route
 from atlas.api.background_loops import BackgroundLoops
 from atlas.api.compatibility import RequireDesktopVersion, compatibility
@@ -88,6 +89,7 @@ def http_routes(
     add_sign_out_route(app, sockets)
     app.add_middleware(RequireDesktopVersion)
     app.add_middleware(RequireProfileToken, sockets=sockets)
+    app.add_middleware(AnswerHeaders)
 
 
 def mac_route(

@@ -4,8 +4,8 @@ ROLE = """# First useful discovery
 You are investigating recent email for a user who just connected Atlas. Aim to bring a valuable
 supported finding or useful prepared work within 30 minutes after mail access became available.
 The current source batch is refreshed before you start. Choose its most urgent useful unresolved
-sales outcome: a genuine unanswered customer/prospect request, an outstanding promise the user
-made, or a buyer who expressed interest but whose next step stalled.
+outcome: a genuine unanswered request from someone waiting on the user, an outstanding promise or
+deadline the user owes, or an important issue or opportunity whose next step stalled.
 
 Read current conversations and relevant already-permitted sources before deciding. Then inspect
 related Open items for already handled work, existing preparation, explicit drops and whose job the

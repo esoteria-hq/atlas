@@ -125,10 +125,16 @@ def set_meetings(
     return json.dumps({"brief_meetings": {"brief": brief, "meetings": was}})
 
 
+def updates_crm_choice(database: sqlite3.Connection) -> bool | None:
+    """The user's explicit CRM write-up setting, or None when unset."""
+    row = database.execute("SELECT updates FROM write_up_crm WHERE id=1").fetchone()
+    return bool(row[0]) if row else None
+
+
 def updates_crm(database: sqlite3.Connection) -> bool:
     """On until switched off (docs/adr/2026-11-09-a-write-up-updates-the-deal-in-the-crm.md)."""
-    row = database.execute("SELECT updates FROM write_up_crm WHERE id=1").fetchone()
-    return bool(row[0]) if row else True
+    chosen = updates_crm_choice(database)
+    return True if chosen is None else chosen
 
 
 def set_updates_crm(database: sqlite3.Connection, on: bool, *, now: float) -> None:

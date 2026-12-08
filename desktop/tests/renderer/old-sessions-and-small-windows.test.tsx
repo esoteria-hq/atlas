@@ -97,7 +97,7 @@ describe("an old session", () => {
     expect(used).toHaveTextContent(/^Cloud computer$/);
     await user.click(used);
 
-    expect(screen.getByRole("complementary", { name: "Screen" })).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "Cloud computer" })).toBeInTheDocument();
     await waitFor(() => expect(drawn).toHaveLength(1));
   });
 });

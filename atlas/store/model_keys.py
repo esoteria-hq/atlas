@@ -139,9 +139,12 @@ def save(
     *,
     now: float,
     server: ServerModel | None = None,
+    keep_subscription: bool = False,
 ) -> OwnKey:
     """Replaces any key before. Raises KeyRefused as `checked` does, for a model server without
-    `server` or a provider with one, and VaultUnavailable."""
+    `server` or a provider with one, and VaultUnavailable. Clears any active subscription unless
+    `keep_subscription` is true (so a subscription user can keep a companion API key for coding
+    jobs, pictures, and reruns)."""
     chosen, model, key = checked(provider_name, model, key)
     if chosen.base_url is None and server is None:
         raise KeyRefused(
@@ -152,34 +155,75 @@ def save(
     plain = key.get_secret_value()
     sealed = _seal(sealing_key(database), chosen.name, plain)
     with transaction(database):
-        database.execute("DELETE FROM model_subscription")
-        database.execute(
-            "INSERT INTO own_model_key"
-            " (id, provider, model, sealed, saved_at, address, window_tokens, acts, sees)"
-            " VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)"
-            " ON CONFLICT (id) DO UPDATE SET provider = excluded.provider,"
-            " model = excluded.model, sealed = excluded.sealed, saved_at = excluded.saved_at,"
-            " refused_at = NULL, refused_said = NULL, address = excluded.address,"
-            " window_tokens = excluded.window_tokens, acts = excluded.acts, sees = excluded.sees",
-            (
-                chosen.name,
-                model,
-                sealed,
-                now,
-                server.address if server else None,
-                server.window if server else None,
-                server.acts if server else None,
-                server.sees if server else None,
-            ),
-        )
+        if not keep_subscription:
+            database.execute("DELETE FROM model_subscription")
+        _upsert_key_row(database, "own_model_key", chosen.name, model, sealed, now, server)
     remember(plain)
     return OwnKey(chosen.name, model, now, server=server)
 
 
-def saved(database: sqlite3.Connection) -> OwnKey | None:
+def save_background(
+    database: sqlite3.Connection,
+    provider_name: str,
+    model: str,
+    key: SecretStr,
+    *,
+    now: float,
+    server: ServerModel | None = None,
+) -> OwnKey:
+    """Save a dedicated model for background runs (routines, wake-ups, rounds, memory upkeep)
+    without affecting the primary chat model or active subscription."""
+    chosen, model, key = checked(provider_name, model, key)
+    if chosen.base_url is None and server is None:
+        raise KeyRefused(
+            "Type the address of your model server, such as http://localhost:11434 for Ollama."
+        )
+    if chosen.base_url is not None and server is not None:
+        raise KeyRefused(f"{chosen.shown} takes no address: Atlas knows where it is.")
+    plain = key.get_secret_value()
+    sealed = _seal(sealing_key(database), chosen.name, plain)
+    with transaction(database):
+        _upsert_key_row(database, "background_model_key", chosen.name, model, sealed, now, server)
+    remember(plain)
+    return OwnKey(chosen.name, model, now, server=server)
+
+
+def _upsert_key_row(
+    database: sqlite3.Connection,
+    table: Literal["own_model_key", "background_model_key"],
+    provider_name: ProviderName,
+    model: str,
+    sealed: bytes,
+    now: float,
+    server: ServerModel | None,
+) -> None:
+    database.execute(
+        f"INSERT INTO {table}"
+        " (id, provider, model, sealed, saved_at, address, window_tokens, acts, sees)"
+        " VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)"
+        " ON CONFLICT (id) DO UPDATE SET provider = excluded.provider,"
+        " model = excluded.model, sealed = excluded.sealed, saved_at = excluded.saved_at,"
+        " refused_at = NULL, refused_said = NULL, address = excluded.address,"
+        " window_tokens = excluded.window_tokens, acts = excluded.acts, sees = excluded.sees",
+        (
+            provider_name,
+            model,
+            sealed,
+            now,
+            server.address if server else None,
+            server.window if server else None,
+            server.acts if server else None,
+            server.sees if server else None,
+        ),
+    )
+
+
+def _saved_from(
+    database: sqlite3.Connection, table: Literal["own_model_key", "background_model_key"]
+) -> OwnKey | None:
     row = database.execute(
-        "SELECT provider, model, saved_at, refused_at, refused_said, address, window_tokens,"
-        " acts, sees FROM own_model_key"
+        f"SELECT provider, model, saved_at, refused_at, refused_said, address, window_tokens,"
+        f" acts, sees FROM {table}"
     ).fetchone()
     if row is None or (chosen := provider(str(row[0]))) is None or not takes(chosen):
         return None
@@ -191,9 +235,27 @@ def saved(database: sqlite3.Connection) -> OwnKey | None:
     )
 
 
-def prompt_size(database: sqlite3.Connection) -> PromptSize:
-    """The saved key's provider's while the key works and no subscription runs the chats, else the
-    full prompt."""
+def saved(database: sqlite3.Connection) -> OwnKey | None:
+    return _saved_from(database, "own_model_key")
+
+
+def saved_background(database: sqlite3.Connection) -> OwnKey | None:
+    return _saved_from(database, "background_model_key")
+
+
+def has_working_background(database: sqlite3.Connection) -> bool:
+    bg = saved_background(database)
+    return bg is not None and bg.refused_at is None
+
+
+def prompt_size(database: sqlite3.Connection, *, background: bool = False) -> PromptSize:
+    """The active key's provider prompt size: for background runs, prefers a working background
+    model if configured, otherwise follows the primary model/subscription."""
+    if background:
+        bg = saved_background(database)
+        if bg is not None and bg.refused_at is None:
+            chosen = provider(bg.provider)
+            return chosen.prompt if chosen else "full"
     own = saved(database)
     if own is None or own.refused_at is not None or subscription(database) is not None:
         return "full"
@@ -201,13 +263,13 @@ def prompt_size(database: sqlite3.Connection) -> PromptSize:
     return chosen.prompt if chosen else "full"
 
 
-def opened(database: sqlite3.Connection) -> OpenedKey | None:
-    """For the model's client alone; None when there is none, or it won't open (sealed under
-    another Vault key). Raises VaultUnavailable."""
-    own = saved(database)
+def _opened_from(
+    database: sqlite3.Connection, table: Literal["own_model_key", "background_model_key"]
+) -> OpenedKey | None:
+    own = _saved_from(database, table)
     if own is None:
         return None
-    row = database.execute("SELECT sealed FROM own_model_key").fetchone()
+    row = database.execute(f"SELECT sealed FROM {table}").fetchone()
     try:
         blob = bytes(row[0])
         plain = (
@@ -221,7 +283,24 @@ def opened(database: sqlite3.Connection) -> OpenedKey | None:
     return OpenedKey(own, SecretStr(plain))
 
 
-def kept(database: sqlite3.Connection, provider_name: str, address: str | None) -> SecretStr:
+def opened(database: sqlite3.Connection) -> OpenedKey | None:
+    """For the model's client alone; None when there is none, or it won't open (sealed under
+    another Vault key). Raises VaultUnavailable."""
+    return _opened_from(database, "own_model_key")
+
+
+def opened_background(database: sqlite3.Connection) -> OpenedKey | None:
+    """Open the sealed background model key, if one is saved and readable."""
+    return _opened_from(database, "background_model_key")
+
+
+def kept(
+    database: sqlite3.Connection,
+    provider_name: str,
+    address: str | None,
+    *,
+    background: bool = False,
+) -> SecretStr:
     """The same provider's key saved before, and for the user's own model server only at the
     address it was saved for. Raises KeyRefused, in the user's words, for a provider this Atlas
     doesn't take or when there is none to keep, and VaultUnavailable."""
@@ -229,7 +308,7 @@ def kept(database: sqlite3.Connection, provider_name: str, address: str | None) 
     if chosen is not None and not takes(chosen):
         raise KeyRefused(RUN_IT_YOURSELF)
     shown = chosen.shown if chosen else provider_name
-    saved_key = opened(database)
+    saved_key = opened_background(database) if background else opened(database)
     if saved_key is None or saved_key.own.provider != provider_name:
         raise KeyRefused(f"Paste your {shown} key.")
     server = saved_key.own.server
@@ -258,10 +337,27 @@ def refused(database: sqlite3.Connection, said: str, *, now: float, saved_at: fl
         )
 
 
+def refused_background(
+    database: sqlite3.Connection, said: str, *, now: float, saved_at: float
+) -> None:
+    """Mark a refused background model key unless a newer one was saved."""
+    with transaction(database):
+        database.execute(
+            "UPDATE background_model_key SET refused_at = ?, refused_said = ? WHERE saved_at = ?",
+            (now, said, saved_at),
+        )
+
+
 def remove(database: sqlite3.Connection) -> bool:
     """Whether there was a key."""
     with transaction(database):
         return database.execute("DELETE FROM own_model_key").rowcount > 0
+
+
+def remove_background(database: sqlite3.Connection) -> bool:
+    """Whether there was a dedicated background model key."""
+    with transaction(database):
+        return database.execute("DELETE FROM background_model_key").rowcount > 0
 
 
 def remember_plan(database: sqlite3.Connection, plan: PlanKey) -> None:

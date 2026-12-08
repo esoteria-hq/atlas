@@ -16,6 +16,8 @@ from atlas.api.contracts.memory_edits import (
     MemoryEditParams,
     MemoryFixLineParams,
     MemoryHeardParams,
+    MemoryRefreshVoiceParams,
+    MemoryRefreshVoiceResult,
     MemoryRemoveLineParams,
     MemoryRemoveLineResult,
     MemoryRemoveParams,
@@ -29,6 +31,7 @@ from atlas.api.contracts.registry_memory import (
     MEMORY_EDIT,
     MEMORY_FIX_LINE,
     MEMORY_KEEP_HEARD,
+    MEMORY_REFRESH_VOICE,
     MEMORY_REMOVE,
     MEMORY_REMOVE_LINE,
     MEMORY_RESTORE,
@@ -131,7 +134,8 @@ async def add_line(connection: RpcConnection, params: MemoryAddLineParams) -> Me
     added = _changing(
         lambda: rep_word.add_line(params.file, params.text, at=at, kept_out=_kept_out(connection))
     )
-    _their_word(connection, params.text)
+    if params.file != "voice":
+        _their_word(connection, params.text)
     return MemoryAddLineResult(added=added)
 
 
@@ -183,6 +187,12 @@ async def dismiss_heard(
     return MemoryChangedResult()
 
 
+async def refresh_voice(
+    connection: RpcConnection, _: MemoryRefreshVoiceParams
+) -> MemoryRefreshVoiceResult:
+    return MemoryRefreshVoiceResult(status=connection.your_voice.refresh_now())
+
+
 MEMORY_EDIT_ANSWERS = (
     answered_by(MEMORY_EDIT, edit),
     answered_by(MEMORY_REMOVE, remove),
@@ -193,4 +203,5 @@ MEMORY_EDIT_ANSWERS = (
     answered_by(MEMORY_SAVE_SELLING, save_selling),
     answered_by(MEMORY_KEEP_HEARD, keep_heard),
     answered_by(MEMORY_DISMISS_HEARD, dismiss_heard),
+    answered_by(MEMORY_REFRESH_VOICE, refresh_voice),
 )

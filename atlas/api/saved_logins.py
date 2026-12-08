@@ -124,7 +124,8 @@ async def _allowed(
         reason = _not_saved(error)
         settle_showing(database, row, "failed", clock().timestamp(), reason)
         return _failed(row, f"{reason} Nothing was typed.")
-    asker = Asker(row.session_id, task.trigger, task.id, task.epoch)
+    browsing = tasks.browser_owner(database, task)
+    asker = Asker(browsing.session_id, task.trigger, browsing.id, browsing.epoch)
     try:
         origin = await page_origin(computer, asker)
         if origin != row.origin:
@@ -138,7 +139,7 @@ async def _allowed(
         settle_showing(database, row, "failed", clock().timestamp(), str(error))
         return _failed(row, str(error))
     finally:
-        await computer.release(row.session_id)
+        await computer.release(asker.session_id)
     told = told_of_fill(receipt, fields, fills)
     told["message"] = (
         f"The user allowed their {row.title} login on {site}, which it is now saved for too. "

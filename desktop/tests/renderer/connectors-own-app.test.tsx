@@ -4,6 +4,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
+import { AGREE_GOOGLE, agreeToGoogle } from "./google-notice";
 
 const RETURN_ADDRESS = "http://localhost:8700/oauth/callback";
 
@@ -28,7 +29,7 @@ describe("Connectors → the user's own app", () => {
     expect(within(drawer).getByLabelText("Return address")).toHaveTextContent(RETURN_ADDRESS);
     expect(within(drawer).getByLabelText("Scopes")).toHaveTextContent("gmail.modify");
     expect(within(drawer).getByRole("button", { name: "Copy the return address" })).toBeEnabled();
-    expect(within(drawer).queryByRole("button", { name: "Connect Google" })).toBeNull();
+    expect(within(drawer).queryByRole("button", { name: AGREE_GOOGLE })).toBeNull();
 
     await user.click(within(drawer).getByRole("button", { name: "Open Google's page" }));
     expect(computer.linksOpened).toEqual(["https://console.cloud.google.com/auth/clients"]);
@@ -50,7 +51,7 @@ describe("Connectors → the user's own app", () => {
     );
     expect(engine.ownAppCalls).toEqual(["save google 1234.apps.googleusercontent.com GOCSPX-own"]);
     expect(drawer).not.toHaveTextContent("GOCSPX-own");
-    await user.click(within(drawer).getByRole("button", { name: "Connect Google" }));
+    await agreeToGoogle(user, drawer);
     await waitFor(() =>
       expect(openSignIn).toHaveBeenCalledWith(
         "https://accounts.google.com/o/oauth2/v2/auth?state=1",
@@ -97,6 +98,8 @@ describe("Connectors → the user's own app", () => {
     const { drawer } = await openGoogle(new FakeEngine());
 
     expect(within(drawer).queryByRole("list", { name: "Making your Google app" })).toBeNull();
-    expect(within(drawer).getByRole("button", { name: "Connect Google" })).toBeEnabled();
+    await waitFor(() =>
+      expect(within(drawer).getByRole("button", { name: AGREE_GOOGLE })).toBeEnabled(),
+    );
   });
 });

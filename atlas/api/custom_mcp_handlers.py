@@ -48,6 +48,28 @@ def _service(connection: Any) -> HostedMcp:
     return service
 
 
+def oauth_error_message(error: OAuthError) -> str:
+    if error.error == "no_client_description":
+        return (
+            "This server requires an HTTPS public URL for Atlas's OAuth client description "
+            "(not available on localhost). Put Atlas behind HTTPS or connect with a Bearer token."
+        )
+    if error.error == "no_registration":
+        return (
+            "This server does not support automatic OAuth client registration. "
+            "Connect with a Bearer token instead."
+        )
+    raw = str(error)
+    prefix = f"{error.error}: "
+    detail = raw[len(prefix) :].strip() if raw.startswith(prefix) else ""
+    if detail:
+        return detail
+    return (
+        "This server requires sign-in setup Atlas cannot complete automatically. "
+        "Use a supported Bearer token or a compatible OAuth server."
+    )
+
+
 async def start(connection: Any, params: McpStartParams) -> McpStartResult:
     try:
         return await _service(connection).start(
@@ -61,11 +83,7 @@ async def start(connection: Any, params: McpStartParams) -> McpStartResult:
             else "The server returned an unsupported tool schema.",
         ) from error
     except OAuthError as error:
-        raise RpcError(
-            RpcErrorCode.INVALID_PARAMS,
-            "This server requires sign-in setup Atlas cannot complete automatically. "
-            "Use a supported Bearer token or a compatible OAuth server.",
-        ) from error
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, oauth_error_message(error)) from error
     except ProviderError as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
     except (httpx.HTTPError, TimeoutError) as error:

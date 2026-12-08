@@ -23,7 +23,7 @@ import type {
 import type { PlanName, PlanProgram, SignInFolder } from "../../../shared/self-hosting";
 import { reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
-import { MODEL_KEY, PROGRAMS, programsQuery } from "../../api/model-key";
+import { localServersQuery, MODEL_KEY, PROGRAMS, programsQuery } from "../../api/model-key";
 import { useEngineComputer, useEngineHere } from "../../api/self-hosted";
 import { planKey, planQuery, selfHosting } from "../../api/self-hosting";
 import { Icon } from "../../components/icon";
@@ -42,6 +42,11 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
   const queries = useQueryClient();
   const here = useEngineHere();
   const programs = useQuery({ ...programsQuery(engine), enabled: here !== undefined });
+  const localServers =
+    useQuery({
+      ...localServersQuery(engine),
+      enabled: model.plan === null,
+    }).data?.servers ?? [];
   // The plan being set up, and the folder its program signs in to: its own, or Atlas's.
   const [setting, setSetting] = useState<{
     name: PlanName;
@@ -181,7 +186,11 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
         <ChoiceRow
           mark={<Icon name="computer" size="s" />}
           title="My own model"
-          says={`A model you run with Ollama, LM Studio, llama.cpp or vLLM, on ${computer} or another on your network. Free, but slow without a graphics card.`}
+          says={
+            localServers.length > 0
+              ? `Found ${localServers.map((s) => (s.models.length > 0 ? `${s.name} (${s.models[0]})` : s.name)).join(" and ")} running on ${computer}. Free, private, no API key needed.`
+              : `A model you run with Ollama, LM Studio, llama.cpp or vLLM, on ${computer} or another on your network. Free, but slow without a graphics card.`
+          }
         >
           <Button variant="quiet" onClick={() => open("model-server")}>
             Set it up

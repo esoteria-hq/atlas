@@ -249,10 +249,18 @@ export const undoHeard = (target: string) => {
   $heard.set(Object.fromEntries(Object.entries($heard.get()).filter(([id]) => id !== target)));
 };
 
-/** How long `heard` waits for Undo: an approval card's decision goes at once
- * (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md). */
-export const undoFor = (heard: Heard) =>
-  heard.reviewedCard ? 0 : heard.pressed ? pressedUndoMs : UNDO_MS;
+const UNDO_SEND_KINDS = new Set(["email.send", "slack.send", "imessage.send", "browser.send"]);
+
+/** How long `heard` waits for Undo: outbound send approvals keep the brief grace window so a
+ * misclick can be pulled back before the message goes out; other approval decisions act at once. */
+export const undoFor = (heard: Heard) => {
+  if (heard.reviewedCard) {
+    const isSend =
+      heard.pressed && heard.verb === "approve" && UNDO_SEND_KINDS.has(heard.reviewedCard.kind);
+    return isSend ? pressedUndoMs : 0;
+  }
+  return heard.pressed ? pressedUndoMs : UNDO_MS;
+};
 
 const finishing = keyedTimers<string>();
 let decideOffScreen: ((heard: Heard) => void) | null = null;

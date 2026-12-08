@@ -1,5 +1,6 @@
 """Docs: a Markdown document the user and Atlas both edit beside the chat."""
 
+import pytest
 from fastapi.testclient import TestClient
 
 from atlas.tools.registry import JsonObject
@@ -73,6 +74,7 @@ def test_atlas_lists_its_docs_and_an_update_needs_the_version_it_read(
     assert "version" in blind["error"], blind
 
 
+@pytest.mark.usefixtures("served")
 def test_a_shared_doc_downloads_with_the_user_s_newest_edit(
     fake_openai: FakeOpenAI, rpc: Rpc, hosted_rpc: Rpc, browser: TestClient
 ) -> None:

@@ -4,7 +4,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from atlas.api.contracts.approvals import ApprovalCard, CardAbout, CardEnd
+from atlas.api.contracts.approvals import ApprovalCard, CardAbout, CardEnd, CardUrgency
 from atlas.api.contracts.artifacts import ArtifactView
 from atlas.api.contracts.compose import AskedQuestion
 from atlas.api.contracts.financial import FinancialView
@@ -46,7 +46,6 @@ class ExecutionOrigin(BaseModel):
 type StuckFix = Literal["connect", "take_over", "try_again"]
 # An open Open item's tracking (its `monitoring`).
 type OpenItemTracking = Literal["active", "paused", "stopped"]
-type CardUrgency = Literal["now", "today", "whenever"]
 
 
 class ExecutionCard(BaseModel):

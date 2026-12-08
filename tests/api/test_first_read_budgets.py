@@ -210,6 +210,6 @@ def test_the_templates_on_a_full_rolodex_stay_within_budget(rpc: Rpc) -> None:
 
     # 13 KB: each template's whole instruction, and the two Atlas suggests on such a Rolodex with
     # theirs.
-    assert sent(answer) < 13 * KB
-    assert len(answer["templates"]) == 10
+    assert sent(answer) < 15 * KB
+    assert len(answer["templates"]) == 12
     assert len([t for t in answer["templates"] if t["suggestion"]]) == 2

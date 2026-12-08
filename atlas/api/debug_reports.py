@@ -25,7 +25,11 @@ _GZIP = b"\x1f\x8b"
 def add_debug_report_routes(
     app: FastAPI, database: sqlite3.Connection, clock: Callable[[], datetime]
 ) -> None:
-    @app.post("/client/debug-report")
+    @app.post(
+        "/client/debug-report",
+        response_class=Response,
+        responses={200: {"content": {"application/zip": {}}, "description": "The report"}},
+    )
     async def make_debug_report(
         request: Request, session: str | None = None, words: bool = False
     ) -> Response:

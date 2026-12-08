@@ -103,7 +103,7 @@ describe("Connectors: what is connected first", () => {
         .map((a) => a.getAttribute("aria-label")),
     ).toEqual(["Slack, needs you", "Google"]);
     const google = within(region).getByRole("article", { name: "Google" });
-    expect(within(google).getByText("Reading")).toBeInTheDocument();
+    expect(within(google).getByText("dana@whitfieldfreight.com")).toBeInTheDocument();
     expect(within(google).getByRole("button", { name: "Manage Google" })).toBeVisible();
     const slack = within(region).getByRole("article", { name: "Slack, needs you" });
     expect(within(slack).getByText("Needs reconnecting")).toBeInTheDocument();
@@ -353,7 +353,7 @@ describe("Connectors: Manage's panel", () => {
     const { user } = await openConnectors(undefined, gmailEngine());
     await user.click(await screen.findByRole("button", { name: "Manage Google" }));
     const drawer = screen.getByRole("dialog", { name: "Google" });
-    expect(within(drawer).getByText("Reading dana@whitfieldfreight.com")).toBeInTheDocument();
+    expect(within(drawer).getByText("Connected as dana@whitfieldfreight.com")).toBeInTheDocument();
     const can = await within(drawer).findByRole("region", { name: "What Atlas can do" });
     expect(within(can).getByText("Only reads")).toBeInTheDocument();
     const account = within(drawer).getByRole("region", { name: "Account" });

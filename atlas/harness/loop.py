@@ -190,9 +190,14 @@ async def run_turns(run: RunContext) -> AsyncGenerator[RunEvent]:
 
 def on_subscription(run: RunContext) -> SubscriptionName | None:
     """The subscription of the user's the run's turn runs on: every kind's does there, but a
-    Rerun's, which replays the record, and a Subagent type's on a model of its own (the video
-    types' on Gemini), which only that model can do; None on a key."""
-    if run.tool_answers is not None or run.transport.model != config.language_model().model:
+    Rerun's, which replays the record, a background run routed to a dedicated background model,
+    and a Subagent type's on a model of its own (the video types' on Gemini), which only that
+    model can do; None on a key."""
+    if (
+        run.tool_answers is not None
+        or run.transport.model != config.language_model().model
+        or run.transport.uses_background_model()
+    ):
         return None
     return subscription_choice.chosen(run.connection)
 

@@ -1410,6 +1410,8 @@ export interface SpokenConfirm {
 
 export type CardEndBy = "own" | "deadline";
 
+export type CardUrgency = "now" | "today" | "whenever";
+
 /**
  * When a waiting card leaves Needs you if the user does nothing, said only when the time is
  * real: the moment its work set (`own`, with the work's own words) or its Open item's deadline
@@ -1454,6 +1456,11 @@ export interface ApprovalCard {
    * waiting, or when only the end of the working day ends it.
    */
   ends?: CardEnd | null;
+  /**
+   * How soon this card needs the user, from its owning work's deadline or urgent reason: now, today
+   * or whenever; null when it has no owning work or is already decided.
+   */
+  urgency?: CardUrgency | null;
   place: CardPlace;
   kind: ApprovalKind;
   /** The user's account it acts in; the website's host on a browser.send card. */
@@ -2518,6 +2525,8 @@ export interface BringingPage {
   changes: LessonChange[];
   decision: BringingDecision;
   webhooks: BringingWebhooks;
+  card_valuation?: boolean;
+  automated_alerts?: boolean;
 }
 
 export type BringingReadParams = Record<string, never>;
@@ -2525,6 +2534,16 @@ export type BringingReadParams = Record<string, never>;
 export interface BringingSetLevelParams {
   request_key?: string | null;
   level: "quiet" | "balanced" | "eager";
+}
+
+export interface BringingSetCardValuationParams {
+  request_key?: string | null;
+  enabled: boolean;
+}
+
+export interface BringingSetAutomatedAlertsParams {
+  request_key?: string | null;
+  enabled: boolean;
 }
 
 /** Both as the user now wants them: null hours is any hour, a null number Atlas's default. */
@@ -2573,9 +2592,9 @@ export interface BringingSetWebhooksParams {
   clear_relay_token?: boolean;
 }
 
-// atlas.api.contracts.browser_health: browser.health: why Atlas can't browse on this computer, for
-// the health line: a Self-hosted Atlas whose own Chrome can't start (atlas/browsing_place.py's
-// `chrome_cant_start`).
+// atlas.api.contracts.browser_health: browser.health: where Atlas browses, and why it can't on this
+// computer, for the health line: a Self-hosted Atlas whose own Chrome can't start
+// (atlas/browsing_place.py's `chrome_cant_start`).
 
 export type BrowserHealthParams = Record<string, never>;
 
@@ -2588,6 +2607,12 @@ export interface BrowserHealthResult {
   why: string | null;
   fix: string | null;
   command: string | null;
+  /**
+   * Where Atlas browses, before any chat asks: atlas_chrome, its own Chrome on the user's computer;
+   * none, no browser at all; left out for its cloud computer, as an engine from before this field
+   * leaves it out too.
+   */
+  browser?: BrowserPlace;
 }
 
 // atlas.api.contracts.calendar_offers: Find a time's "Offer these times" and a meeting's "Send the
@@ -3208,6 +3233,7 @@ export interface CodingJobStep {
   tool: string;
   status: string;
   title: string;
+  output?: string | null;
 }
 
 export type CodingJobRole = "user" | "assistant";
@@ -3235,6 +3261,7 @@ export interface CodingJobWorkResult {
   summary?: string | null;
   commits?: string[];
   unavailable?: string | null;
+  diff?: string | null;
 }
 
 // atlas.api.contracts.coding_tool_setup: The user's Coding tool setup over the device line
@@ -3505,7 +3532,7 @@ export type ComputerState = ComputerLifecycle | "waiting_for_turn" | "rep_has_co
 
 export type BrowsingRoute = "cloud" | "mac";
 
-export type BrowserPlace = "cloud_computer" | "atlas_chrome";
+export type BrowserPlace = "cloud_computer" | "atlas_chrome" | "none";
 
 export type HumanControlPurpose = "sign-in" | "verification" | "manual";
 
@@ -3546,6 +3573,10 @@ export interface ComputerUpdatePayload {
   route: BrowsingRoute;
   held_by: HeldBy;
   lifecycle: ComputerLifecycle;
+  /**
+   * Where Atlas browses: atlas_chrome, its own Chrome on the user's computer; none, no browser at
+   * all, so no Screen; left out for its cloud computer.
+   */
   browser?: BrowserPlace;
 }
 
@@ -3680,6 +3711,10 @@ export interface ScreenStateResult {
   shown?: boolean;
   card_waiting: boolean;
   ask: string | null;
+  /**
+   * Where Atlas browses: atlas_chrome, its own Chrome on the user's computer; none, no browser at
+   * all, so no Screen; left out for its cloud computer.
+   */
   browser?: BrowserPlace;
 }
 
@@ -4029,6 +4064,8 @@ export interface ConnectionView {
    * (finance@acme.com); null when the user made it.
    */
   connected_by: string | null;
+  /** Unix timestamp of the last connect or reconnect. */
+  connected_at?: number | null;
 }
 
 export type ConnectionListParams = Record<string, never>;
@@ -4055,6 +4092,11 @@ export interface ConnectionListResult {
 export interface ConnectionRemoveParams {
   request_key?: string | null;
   connection_id: string;
+  /**
+   * Also delete what Atlas read from the account and what it built only from that
+   * (`store.connection_forget`); Google's alone, refused (invalid params) for another provider.
+   */
+  forget?: boolean;
 }
 
 export type ConnectionRemoveResult = Record<string, never>;
@@ -4453,6 +4495,10 @@ export interface CostReadResult {
   pricing_configured: boolean;
   storage_month_estimated_usd: number | null;
   server_month_estimated_usd: number | null;
+  input_tokens?: number;
+  cached_tokens?: number;
+  output_tokens?: number;
+  reasoning_tokens?: number;
   research_usage?: ResearchUsage[];
 }
 
@@ -4460,6 +4506,8 @@ export interface CostReadResult {
 // carry credentials.
 
 export type McpAuth = "anonymous" | "bearer" | "oauth";
+
+export type McpTransport = "http" | "stdio";
 
 export type BusinessCategory =
   | "communication"
@@ -4498,16 +4546,24 @@ export interface McpConnectionView {
   tools: McpToolView[];
   checked_at: number;
   preset_id?: string | null;
+  transport?: McpTransport | null;
+  command?: string;
+  args?: string[];
+  env_keys?: string[];
 }
 
 export interface McpStartParams {
   request_key?: string | null;
   name: string;
-  url: string;
-  auth: McpAuth;
+  url?: string;
+  auth?: McpAuth;
   token?: string | null;
   connection_id?: string | null;
   preset_id?: string | null;
+  transport?: McpTransport;
+  command?: string | null;
+  args?: string[];
+  env?: { [key: string]: string };
 }
 
 export interface McpStartResult {
@@ -4693,6 +4749,16 @@ export interface DesktopGlancesResult {
    * batch is kept, so the desktop may let them all go.
    */
   kept: number;
+}
+
+/** Delete every stored Glance and its index entries. */
+export interface DesktopGlancesClearParams {
+  request_key?: string | null;
+}
+
+export interface DesktopGlancesClearResult {
+  /** How many Glances were deleted. */
+  cleared: number;
 }
 
 // atlas.api.contracts.device: WS /device: the device line's frames, a Device → the engine and back,
@@ -5604,8 +5670,6 @@ export interface ExecutionOrigin {
 export type StuckFix = "connect" | "take_over" | "try_again";
 
 export type OpenItemTracking = "active" | "paused" | "stopped";
-
-export type CardUrgency = "now" | "today" | "whenever";
 
 /**
  * The work behind Atlas cards: its result card's heading (`title`)
@@ -6963,6 +7027,7 @@ export interface CodingToolStep {
   tool: string;
   status: string;
   title: string;
+  output?: string | null;
 }
 
 /**
@@ -6985,6 +7050,7 @@ export interface CodingTranscriptResult {
   job_id: JobId;
   entries: CodingTranscriptEntry[];
   cut?: boolean;
+  diff?: string | null;
 }
 
 export interface CodingCommit {
@@ -8130,7 +8196,9 @@ export interface MemoryFilesResult {
 
 export type MemoryFile = "about" | "context" | "preferences" | "business" | "voice";
 
-export type AddableFile = "about" | "context" | "preferences" | "business";
+export type AddableFile = "about" | "context" | "preferences" | "business" | "voice";
+
+export type VoiceRefreshStatus = "started" | "already_running" | "no_mail" | "disabled" | "held";
 
 export type ForgetStore =
   | "USER.md"
@@ -8210,6 +8278,16 @@ export interface MemoryHeardParams {
 }
 
 export type MemoryChangedResult = Record<string, never>;
+
+/** Trigger an on-demand refresh of YOUR_VOICE.md from sent mail and edited drafts. */
+export interface MemoryRefreshVoiceParams {
+  request_key?: string | null;
+}
+
+/** Whether the refresh started, was already running, or had no mail to learn from. */
+export interface MemoryRefreshVoiceResult {
+  status: VoiceRefreshStatus;
+}
 
 /**
  * `text`: the line's words as the page shows them (a How you sell answer's whole line).
@@ -8507,6 +8585,47 @@ export interface SubscriptionView {
 }
 
 /**
+ * A dedicated model saved for background work (routines, wake-ups, rounds, memory upkeep),
+ * keeping chat and background runs on separate models/providers. Never the key.
+ */
+export interface BackgroundModelView {
+  provider: ModelProviderName;
+  model: string;
+  saved_at: number;
+  refused: string | null;
+  address: string | null;
+  notes: string[];
+}
+
+export type RecipientName =
+  | "openai"
+  | "anthropic"
+  | "openrouter"
+  | "deepseek"
+  | "kimi"
+  | "gemini"
+  | "model-server"
+  | "typesafe"
+  | "deepgram"
+  | "tavily"
+  | "perplexity"
+  | "blitz"
+  | "langfuse";
+
+/**
+ * A company that can get some of what Atlas reads from a connected app under the settings
+ * and keys Atlas has now, and what it gets, in the user's words. Connect's notice names each
+ * before a sign-in opens.
+ */
+export interface DataRecipient {
+  name: RecipientName;
+  shown: string;
+  gets: string;
+  /** The AI Atlas runs on, which gets everything it reads. */
+  runs_atlas: boolean;
+}
+
+/**
  * Settings › Model: whose key calls go out on, the Plan the gateway named (None with no
  * gateway), the saved key's provider and model, when it was saved, and when the provider
  * refused it, in the user's words; for the user's own model server, the address its check
@@ -8524,6 +8643,12 @@ export interface ModelKeyView {
   notes: string[];
   providers: ModelProviderView[];
   subscription: SubscriptionView | null;
+  background?: BackgroundModelView | null;
+  /**
+   * Every company that can get what Atlas reads, the AI it runs on first; none runs Atlas while it
+   * has no AI.
+   */
+  recipients: DataRecipient[];
 }
 
 export type ModelKeyGetParams = Record<string, never>;
@@ -8557,6 +8682,7 @@ export interface ModelKeySaveParams {
   model: string;
   key?: string | null;
   address?: string | null;
+  keep_subscription?: boolean;
 }
 
 export interface ModelKeyRemoveParams {
@@ -8614,6 +8740,20 @@ export interface SubscriptionProgramView {
 export interface ModelKeyProgramsView {
   claude: SubscriptionProgramView;
   chatgpt: SubscriptionProgramView;
+}
+
+/** A local model server detected on the engine's loopback interface (Ollama or LM Studio). */
+export interface LocalModelServerView {
+  name: string;
+  address: string;
+  models: string[];
+  needs_key: boolean;
+}
+
+export type ModelKeyLocalServersParams = Record<string, never>;
+
+export interface ModelKeyLocalServersView {
+  servers: LocalModelServerView[];
 }
 
 // atlas.api.contracts.notifications: Lease and acknowledge notifications: each says what its card
@@ -9658,6 +9798,8 @@ export interface RolodexLinkedinFileResult {
 
 export type PageKind = "person" | "company" | "deal" | "topic";
 
+export type CreatableKind = "person" | "company";
+
 export type LeftOutBy = "user" | "them";
 
 export type Relationship =
@@ -10037,6 +10179,40 @@ export interface RolodexUndoResult {
   change: RolodexChange;
 }
 
+/** Create a new person or company page directly in the Rolodex. */
+export interface RolodexCreateParams {
+  request_key?: string | null;
+  kind: CreatableKind;
+  name: string;
+  handles?: string[];
+  title?: string | null;
+  company?: string | null;
+  relationship?: Relationship | null;
+  domains?: string[];
+  website?: string | null;
+  industry?: string | null;
+  notes?: string | null;
+}
+
+export interface RolodexCreateResult {
+  path: string;
+  change: RolodexChange;
+}
+
+/** Merge `merge_path` into `keep_path` atomically, rewriting incoming links. */
+export interface RolodexMergeParams {
+  request_key?: string | null;
+  keep_path: string;
+  merge_path: string;
+}
+
+export interface RolodexMergeResult {
+  path: string;
+  merged: string;
+  rewritten: string[];
+  change: RolodexChange;
+}
+
 // atlas.api.contracts.routine_suggestions: The routines Atlas suggests from what it found in the
 // user's work, and the templates the composer and the Routines page start one from, over the engine
 // socket.
@@ -10387,6 +10563,11 @@ export interface RoutineSaveParams {
    */
   enabled?: boolean | null;
   max_delay_seconds?: number;
+  /**
+   * Keep the routine's remembered progress across an instruction edit when its watched trigger
+   * sources did not change.
+   */
+  preserve_memory?: boolean;
 }
 
 export interface SkippedOccurrence {
@@ -10443,6 +10624,11 @@ export interface RoutineScheduleParams {
    */
   enabled?: boolean | null;
   max_delay_seconds?: number;
+  /**
+   * Keep the routine's remembered progress across an instruction edit when its watched trigger
+   * sources did not change.
+   */
+  preserve_memory?: boolean;
   subject: string;
   reason: string;
   explicit_timing?: boolean;
@@ -10594,6 +10780,7 @@ export interface RoutineActionParams {
   request_key?: string | null;
   routine_id: string;
   enabled?: boolean | null;
+  dry_run?: boolean;
 }
 
 export interface RoutineActionResult {
@@ -12645,10 +12832,18 @@ export interface TranscriptPartial {
   text: string;
   /**
    * Set, with `text` empty, while no words have come from an engine that hears the take on its own
-   * computer: how far into the take it has heard, first 0 as the take opens, then after each look.
-   * The desktop counts a tapped press's silence by it.
+   * computer: how far into the take it has heard, first 0 as the take opens. The desktop counts a
+   * tapped press's silence by it.
    */
   heard_ms?: number | null;
+  /**
+   * True with `heard_ms` from an engine that hears only the voice its detector finds: `heard_ms` is
+   * then how far it heard with nothing left to make out, 0.7 s behind the detector, and stops where
+   * a voice it hasn't made out begins, or one that ended under a second ago, so the desktop ends a
+   * tapped press on it alone, with no loudness check of its own. Older engines, and an engine whose
+   * detector is missing or won't load, leave it out.
+   */
+  voice_checked?: boolean | null;
 }
 
 /** The text to type. */
@@ -13166,6 +13361,13 @@ export interface RpcMethods {
    * Take a line out of what Atlas noticed; the weekly review learns it again only from later cards.
    */
   "bringing.remove_lesson": { params: BringingRemoveLessonParams; result: BringingPage };
+  /** Switch waking on automated problem alerts (CI, monitoring, security) on or off. */
+  "bringing.set_automated_alerts": {
+    params: BringingSetAutomatedAlertsParams;
+    result: BringingPage;
+  };
+  /** Switch background dollar valuation on cards on or off. */
+  "bringing.set_card_valuation": { params: BringingSetCardValuationParams; result: BringingPage };
   /** Choose which ambient decision classifier filters app changes: auto, typesafe, llm, or off. */
   "bringing.set_decision": { params: BringingSetDecisionParams; result: BringingPage };
   /** Set how much Atlas brings the user: Quiet, Balanced or Eager. */
@@ -13329,7 +13531,8 @@ export interface RpcMethods {
   "connection.list": { params: ConnectionListParams; result: ConnectionListResult };
   /**
    * Remove a connection: Atlas is signed out at the provider where it can be, and its tokens are
-   * deleted. An unknown id is refused (invalid params).
+   * deleted, with `forget` what Atlas read from the account too, even when the provider can't sign
+   * it out. An unknown id is refused (invalid params).
    */
   "connection.remove": { params: ConnectionRemoveParams; result: ConnectionRemoveResult };
   /**
@@ -13392,6 +13595,8 @@ export interface RpcMethods {
    * day; refused from a Device whose Glances switch is off.
    */
   "desktop.glances": { params: DesktopGlancesParams; result: DesktopGlancesResult };
+  /** Delete every Glance stored on the server and empty the Glances search index. */
+  "desktop.glances_clear": { params: DesktopGlancesClearParams; result: DesktopGlancesClearResult };
   /** Record actual Home visibility of a useful discovery. */
   "discovery.seen": { params: DiscoverySeenParams; result: DiscoverySeenResult };
   /** Read initial-discovery coverage and useful findings. */
@@ -13501,7 +13706,7 @@ export interface RpcMethods {
   "meeting.get": { params: MeetingParams; result: MeetingGetResult };
   /** The questions and answers kept on this meeting's page. */
   "meeting.history": { params: MeetingParams; result: MeetingHistoryResult };
-  /** Keep a new line in About you, Context, Preferences or Facts. */
+  /** Keep a new line in About you, Context, Preferences, Facts or Your voice. */
   "memory.add_line": { params: MemoryAddLineParams; result: MemoryAddLineResult };
   /** Dismiss a line Atlas heard from someone else: it leaves Heard, not yet kept. */
   "memory.dismiss_heard": { params: MemoryHeardParams; result: MemoryChangedResult };
@@ -13525,6 +13730,8 @@ export interface RpcMethods {
   "memory.markers": { params: MemoryMarkersParams; result: MemoryMarkersResult };
   /** What Atlas keeps in mind: About you and what it remembers, each with where it came from. */
   "memory.overview": { params: MemoryOverviewParams; result: MemoryOverviewResult };
+  /** Refresh Your voice now from sent mail and edited drafts, preserving user rules. */
+  "memory.refresh_voice": { params: MemoryRefreshVoiceParams; result: MemoryRefreshVoiceResult };
   /** Remove a line of the overview (by its id); the memory log keeps it for Undo. */
   "memory.remove": { params: MemoryRemoveParams; result: MemoryUndoResult };
   /** Remove a line of a memory file, by its words (Your voice's Not me). */
@@ -13589,6 +13796,14 @@ export interface RpcMethods {
    */
   "model_key.leave_subscription": { params: ModelKeyLeaveSubscriptionParams; result: ModelKeyView };
   /**
+   * Local model servers detected on standard loopback ports (Ollama :11434 and LM Studio :1234) on
+   * self-hosted Atlas, with their tool-capable models. Empty on hosted Atlas.
+   */
+  "model_key.local_servers": {
+    params: ModelKeyLocalServersParams;
+    result: ModelKeyLocalServersView;
+  };
+  /**
    * The models a provider serves to the key that are chat models calling tools, newest first,
    * Atlas's recommended one marked, read from the provider's own model list with the key typed or
    * the one saved; Atlas's suggestions when there is no key or the list can't be read. Refused
@@ -13605,6 +13820,8 @@ export interface RpcMethods {
    * Forget the user's key: calls go out on Atlas's key again, unless the Plan is the own-key one.
    */
   "model_key.remove": { params: ModelKeyRemoveParams; result: ModelKeyView };
+  /** Forget the dedicated background model so background runs use the primary model again. */
+  "model_key.remove_background": { params: ModelKeyRemoveParams; result: ModelKeyView };
   /**
    * Check the user's key with its provider in one free read and try the model with one small call
    * that offers it a tool, then keep the key, sealed, for every later model call; a null key keeps
@@ -13614,6 +13831,11 @@ export interface RpcMethods {
    * the provider can't be asked or the Vault can't be opened. Nothing is kept unless it works.
    */
   "model_key.save": { params: ModelKeySaveParams; result: ModelKeyView };
+  /**
+   * Check and save a dedicated model for background runs (routines, wake-ups, hourly rounds, memory
+   * upkeep) without changing the primary chat model or active subscription.
+   */
+  "model_key.save_background": { params: ModelKeySaveParams; result: ModelKeyView };
   /**
    * Check the subscription named, then run the user's chats on it in place of any other: for
    * Claude, that the user's own Claude Code is installed and signed in to a Claude plan, with one
@@ -13753,6 +13975,8 @@ export interface RpcMethods {
   "research.feed_remove": { params: FeedRemoveParams; result: FeedListResult };
   /** Read public research source availability. */
   "research.sources": { params: ResearchSourcesParams; result: ResearchSourcesResult };
+  /** Create a person or company page directly in the Rolodex with validated frontmatter. */
+  "rolodex.create": { params: RolodexCreateParams; result: RolodexCreateResult };
   /**
    * The Rolodex's changes, newest first, or one file's: who made each (Atlas or the user), why,
    * when and which files; `limit` of them (1 to 200) after the newest `skip`.
@@ -13763,6 +13987,8 @@ export interface RpcMethods {
    * whether it is over three months old.
    */
   "rolodex.linkedin_file": { params: RolodexLinkedinFileParams; result: RolodexLinkedinFileResult };
+  /** Merge a duplicate Rolodex page into the kept page atomically, rewriting incoming links. */
+  "rolodex.merge": { params: RolodexMergeParams; result: RolodexMergeResult };
   /**
    * One page whole, by its path or a handle on it (an email address or phone): what its top block
    * holds, the markdown Atlas wrote below it, and the pages it links to and that link to it. Null
@@ -13814,6 +14040,8 @@ export interface RpcMethods {
   "routine.list": { params: RoutineListParams; result: RoutineListResult };
   /** Read a routine sentence without scheduling it. */
   "routine.read": { params: RoutineReadParams; result: RoutineReadResult };
+  /** Clear a routine's remembered progress and baseline. */
+  "routine.reset_memory": { params: RoutineActionParams; result: RoutineActionResult };
   /** Restore a routine. */
   "routine.restore": { params: RoutineActionParams; result: RoutineActionResult };
   /** Run now without overlapping work. */

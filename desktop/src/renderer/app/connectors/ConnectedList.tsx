@@ -16,7 +16,13 @@ import { cn } from "../../lib/utils";
 import { useMinute } from "../../lib/use-now";
 import { CATALOG_GRID, ConnectorMark, OFFLINE, StatusWords } from "./connector-parts";
 import { customLost } from "../../api/custom-mcp";
-import { cardStatus, connectedLine, customStatus, readWhen } from "./connector-words";
+import {
+  cardStatus,
+  type ConnectionStatus,
+  connectedLine,
+  customStatus,
+  readWhen,
+} from "./connector-words";
 import { notesCheck } from "./mcp-notes-check";
 import { useDisconnect } from "./use-disconnect";
 
@@ -60,6 +66,9 @@ export function ConnectedList({
   const builtIn = (c: Connector) => {
     const label = labelOf(c, rows);
     const holding = held[c.id] !== undefined;
+    const status = cardStatus(c, { offline, held: holding });
+    const heading =
+      status.health === "ok" && c.account && status.words === c.account ? c.name : label;
     const when = c.readAt ? readWhen(c.readAt, now) : (c.account ?? null);
     const line = connectedLine(c, { offline, held: holding });
     return (
@@ -68,7 +77,8 @@ export function ConnectedList({
         cardKey={cardKey(c)}
         mark={<ConnectorMark c={c} />}
         label={label}
-        status={cardStatus(c, { offline, held: holding })}
+        heading={heading}
+        status={status}
         about={[!needsYou(c) && !holding ? when : null, line].filter(Boolean).join(" · ")}
         undo={holding && held[c.id] === "waiting" ? () => undo(c) : null}
         manage={{ onClick: () => onManage(c) }}
@@ -108,6 +118,7 @@ function ConnectedCard({
   cardKey,
   mark,
   label,
+  heading = label,
   status,
   about,
   undo,
@@ -116,15 +127,17 @@ function ConnectedCard({
   cardKey: string;
   mark: ReactNode;
   label: string;
-  status: { words: string; lost: boolean };
+  heading?: string;
+  status: ConnectionStatus;
   about: string;
   undo: (() => void) | null;
   manage: { onClick: () => void; disabled?: boolean; title?: string };
 }) {
   const described = useId();
+  const lost = status.health === "lost";
   return (
     <article
-      aria-label={status.lost ? `${label}, needs you` : label}
+      aria-label={lost ? `${label}, needs you` : label}
       aria-describedby={described}
       title={about}
       tabIndex={-1}
@@ -133,15 +146,13 @@ function ConnectedCard({
       data-connected={cardKey}
       className={cn(
         "flex min-w-0 items-center gap-3 rounded-paper p-3.5",
-        status.lost ? "border border-warn/40" : "shadow-edge",
+        lost ? "border border-warn/40" : "shadow-edge",
       )}
     >
       {mark}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <b className="truncate text-body font-medium text-ink">{label}</b>
-        <StatusWords lost={status.lost} className="text-faint">
-          {status.words}
-        </StatusWords>
+        <b className="truncate text-body font-medium text-ink">{heading}</b>
+        <StatusWords status={status} className="text-faint" />
         <span id={described} className="sr-only">
           {about}
         </span>

@@ -95,3 +95,22 @@ def test_a_hosted_atlas_keeps_its_plan_and_invite() -> None:
     assert ask(surface="settings/account", item="sign-out")["row"]["label"] == "Sign out of Atlas"
     assert "Billing, Invite" in ask(surface="sidebar", item="settings")["row"]["about"]
     assert "included in the plan" in ask(surface="settings/model")["about"]
+
+
+def test_a_self_hosted_atlas_names_the_side_panes_browser_for_where_it_browses() -> None:
+    row = ask(surface="side-pane", item="Atlas's browser")["row"]
+
+    assert row["anchor"] == "screen"
+    assert row["label"] == "Atlas's browser"
+    assert row["path"] == "A chat › Atlas's browser › the side pane"
+    assert "Open in a window" in row["about"]
+    assert not any(key.startswith("self_hosted") for key in row)
+
+
+def test_a_hosted_atlas_names_the_side_panes_screen_for_the_cloud_computer() -> None:
+    _hosted()
+
+    row = ask(surface="side-pane", item="screen")["row"]
+
+    assert row["label"] == "Screen"
+    assert row["path"] == "A chat › Cloud computer › the side pane"

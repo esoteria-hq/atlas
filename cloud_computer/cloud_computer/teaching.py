@@ -16,10 +16,11 @@ from pathlib import Path
 from typing import Any
 
 from cloud_computer.browser import BrowserRefusal, NotAllowed, RepTookOver
-from cloud_computer.browsers import Browsers, OwnedBrowser
+from cloud_computer.browsers import Browsers
 from cloud_computer.capture_video import screen_recording_arguments, video_seconds
 from cloud_computer.contracts import ControlState, TeachingCapture, TeachingRequest
 from cloud_computer.files import Conflict, FileRefusal, NoSuchFile
+from cloud_computer.owned_browser import OwnedBrowser
 from cloud_computer.storage import Storage
 
 VIDEO = "demo.mp4"

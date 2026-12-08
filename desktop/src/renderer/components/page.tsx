@@ -338,30 +338,12 @@ export function SectionLabel({
       data-section-label=""
       className={cn("m-0 flex items-baseline gap-2 text-faint font-medium text-ink-3", className)}
     >
-      {tone === "stopped" && !after ? (
-        <span className="inline-flex items-baseline gap-1 font-medium text-ink">
-          <Icon name="pause" size="xs" className="size-[10px] self-center text-ink" />
-          <span id={id}>{children}</span>
-        </span>
-      ) : (
-        <span id={id}>
-          {children}
-          {said && <span className="sr-only"> {said}</span>}
-        </span>
-      )}
+      <span id={id} className={tone === "stopped" && !after ? "font-medium text-ink" : undefined}>
+        {children}
+        {said && <span className="sr-only"> {said}</span>}
+      </span>
       {after && (
-        <span
-          className={cn(
-            tone === "stopped"
-              ? "inline-flex items-baseline gap-1 font-medium text-ink"
-              : "font-normal",
-          )}
-        >
-          {tone === "stopped" && (
-            <Icon name="pause" size="xs" className="size-[10px] self-center text-ink" />
-          )}
-          <span>{after}</span>
-        </span>
+        <span className={tone === "stopped" ? "font-medium text-ink" : "font-normal"}>{after}</span>
       )}
       {count !== undefined && (
         <span data-label-count="" className="-ml-0.5 inline-flex items-baseline gap-1.5">

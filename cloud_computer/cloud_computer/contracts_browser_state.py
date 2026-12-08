@@ -53,6 +53,9 @@ class SendParkedRequest(_Contract):
     parked_id: str
     edits: dict[str, str] = {}
     task_id: str | None = Field(default=None, min_length=1, max_length=128)
+    # The session of the run that decided this send at once, in its own step: while that run
+    # holds the browser, the send goes in its turn instead of waiting for the run to let go.
+    run: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 class ParkedRequest(_Contract):

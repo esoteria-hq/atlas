@@ -9,6 +9,7 @@ from atlas.api.contracts.request_keys import Keyed
 from atlas.work_areas import AppCategory
 
 type McpAuth = Literal["anonymous", "bearer", "oauth"]
+type McpTransport = Literal["http", "stdio"]
 # An app's business category, as Connectors groups apps (`atlas.work_areas`).
 type BusinessCategory = AppCategory
 
@@ -39,16 +40,24 @@ class McpConnectionView(BaseModel):
     tools: list[McpToolView]
     checked_at: float
     preset_id: str | None = None
+    transport: McpTransport | None = None
+    command: str = ""
+    args: list[str] = Field(default_factory=list)
+    env_keys: list[str] = Field(default_factory=list)
 
 
 class McpStartParams(Keyed):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=100)
-    url: str = Field(min_length=1, max_length=2048)
-    auth: McpAuth
+    url: str = Field(default="", max_length=2048)
+    auth: McpAuth = "anonymous"
     token: str | None = Field(default=None, max_length=16384, repr=False)
     connection_id: str | None = None
     preset_id: str | None = Field(default=None, max_length=200)
+    transport: McpTransport = "http"
+    command: str | None = Field(default=None, max_length=512)
+    args: list[str] = Field(default_factory=list)
+    env: dict[str, str] = Field(default_factory=dict, repr=False)
 
 
 class McpStartResult(BaseModel):

@@ -36,6 +36,7 @@ from atlas.store import (
     card_estimates,
     card_outcomes,
     card_redrafts,
+    card_urgency,
     card_worth,
     chat_areas,
     checked_tries,
@@ -279,6 +280,7 @@ def _cards_viewed(
                 "ends": card_ends.of(database, execution_id)
                 if execution_id and card.status == "pending"
                 else None,
+                "urgency": _card_urgency(database, owner, card, stuck, now),
                 "place": "chat" if card.session_id in in_chats else "approvals",
                 "area": card.area or chat_areas.area_of(database, card.session_id),
                 "always_allowed": held_actions.always_allowed(database, card),
@@ -312,6 +314,18 @@ def _cards_viewed(
         decided = card_outcome(card, withdrawn.get(card.id))
         viewed.append(shown.model_copy(update={"outcome": outcome_view(shown, decided)}))
     return viewed
+
+
+def _card_urgency(
+    database: sqlite3.Connection,
+    owner: execution_cards.Card | None,
+    card: Card,
+    stuck: set[str],
+    now: float,
+) -> card_urgency.Urgency | None:
+    if owner is None or (card.status != "pending" and card.id not in stuck):
+        return None
+    return card_urgency.of(database, owner, now=now)
 
 
 def _changed_in_revision(card: Card, redrafted_from: JsonObject | None) -> list[str]:

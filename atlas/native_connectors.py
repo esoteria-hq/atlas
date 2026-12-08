@@ -468,6 +468,7 @@ _FINANCE: tuple[NativeConnector, ...] = (
         name="QuickBooks",
         connects_by="sign_in",
         secrets=("ATLAS_QUICKBOOKS_CLIENT_ID", "ATLAS_QUICKBOOKS_CLIENT_SECRET"),
+        own_app=OWN_APPS["quickbooks"],
         finance_switch=False,
         # Only a company admin can connect an app to QuickBooks Online.
         admin_invite=True,
@@ -583,8 +584,8 @@ _WORK: tuple[NativeConnector, ...] = (
         own_app=OWN_APPS["google"],
         tile=Tile(
             shelf="mail_and_calendar",
-            line="Gmail, Calendar, Drive, Docs, Sheets, Contacts",
-            reads="Gmail, Calendar, Drive, Contacts, Tasks, Meet and Forms",
+            line="Gmail, Calendar, Drive, Docs, Sheets, Slides",
+            reads="Gmail, Calendar, Drive, Docs, Sheets and Slides",
             may_draft="Emails and invites",
         ),
     ),

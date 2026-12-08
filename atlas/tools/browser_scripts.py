@@ -5,7 +5,7 @@ the cloud computer and returns what it found or did
 import json
 from typing import Any
 
-from atlas.integrations.cloud_computer_config import browser_configured
+from atlas.integrations.cloud_computer_config import browser_configured, where_atlas_browses
 from atlas.integrations.cloud_computer_types import Page
 from atlas.tools.action_cards import ActionCard, Line
 from atlas.tools.browser_results import page_tool
@@ -94,14 +94,30 @@ async def browser_run_code(args: JsonObject, context: ToolContext) -> str:
     shown = json.loads(await page_tool(context, "Ran a script on", run))
     if not ran:
         return json.dumps(shown, ensure_ascii=False)
-    shown["stdio"] = ran.get("stdio", [])
     failure = ran.get("error")
+    if failure and failure["code"] == "runtime_unavailable":
+        return tool_error(_no_runtime(), code=failure["code"])
+    shown["stdio"] = ran.get("stdio", [])
     if failure:
         shown["code"] = failure["code"]
         shown["error"] = f"{failure['code']}: {failure['message']}"
         return json.dumps(shown, ensure_ascii=False)
     shown["result"] = ran.get("result")
     return json.dumps(shown, ensure_ascii=False)
+
+
+def _no_runtime() -> str:
+    """Why no script ran, for the user and, in the sentence naming tools, for Atlas."""
+    fix = (
+        " Install Node.js 24 if this computer has none; running Atlas's installer again adds"
+        " Playwright."
+        if where_atlas_browses() == "atlas_chrome"
+        else ""
+    )
+    return (
+        f"Scripts can't run in Atlas's browser here: they need Node.js and Playwright.{fix}"
+        " Do each step with ClickElement, TypeIntoElement and the other browser tools instead."
+    )
 
 
 register(

@@ -475,6 +475,42 @@ _TOOLSETS["routine"] = (
     "PublishResultCard",
     LEAVE_LOGIN_CARD,
 )
+# Read-only preview toolset for routine dry runs: no sends, drafts, writes, or state mutations.
+_TOOLSETS["routine_dry_run"] = (
+    "RecallMemory",
+    "SearchPastChats",
+    "ReadTranscript",
+    "ReadTrail",
+    "SearchGlances",
+    "ReadGlance",
+    "SearchPublishedFiles",
+    "ReadRetainedSource",
+    *ROLODEX_READS,
+    "SearchEmailThreads",
+    "ReadEmailThread",
+    "ListCalendarEvents",
+    "FindFreeTime",
+    "SearchConnectedFiles",
+    "ReadConnectedFile",
+    "FindContacts",
+    "SearchSlack",
+    "ReadSlackConversation",
+    "FindSlackPeopleAndChannels",
+    "ReadLinearIssue",
+    "SearchLinear",
+    "ReadLinearProject",
+    "ListLinearComments",
+    "SearchNotion",
+    "ReadNotionPage",
+    "ListNotionBlocks",
+    "FindNotionRows",
+    "ListGitHubRepositories",
+    "WebSearch",
+    "WebFetch",
+    "Read",
+    "SearchFiles",
+    "GetConnectorStatus",
+)
 # Atlas's own reaction to a change isn't offered the public LinkedIn reads
 # (docs/adr/2026-10-11-public-linkedin-routines-select-exact-api-targets.md).
 _TOOLSETS["wake_up"] = tuple(

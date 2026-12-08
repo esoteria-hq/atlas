@@ -39,7 +39,7 @@ export const TABS: readonly { key: RolodexTab; label: string }[] = [
   { key: "met", label: "Not sure yet" },
   { key: "oneway", label: "No reply yet" },
   { key: "pitches", label: "Pitches" },
-  { key: "setaside", label: "Personal and not tracked" },
+  { key: "setaside", label: "Personal" },
   { key: "companies", label: "Companies" },
   { key: "deals", label: "Deals" },
   { key: "topics", label: "Topics" },

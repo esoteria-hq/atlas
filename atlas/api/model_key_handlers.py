@@ -11,10 +11,15 @@ from __future__ import annotations
 import asyncio
 from typing import TYPE_CHECKING
 
+from atlas.api import data_recipients
 from atlas.api.contracts.model_key import (
+    BackgroundModelView,
+    LocalModelServerView,
     ModelChoiceView,
     ModelKeyGetParams,
     ModelKeyLeaveSubscriptionParams,
+    ModelKeyLocalServersParams,
+    ModelKeyLocalServersView,
     ModelKeyModelsParams,
     ModelKeyProgramsParams,
     ModelKeyProgramsView,
@@ -32,10 +37,13 @@ from atlas.api.contracts.model_key import (
 from atlas.api.contracts.registry_model_key import (
     MODEL_KEY_GET,
     MODEL_KEY_LEAVE_SUBSCRIPTION,
+    MODEL_KEY_LOCAL_SERVERS,
     MODEL_KEY_MODELS,
     MODEL_KEY_PROGRAMS,
     MODEL_KEY_REMOVE,
+    MODEL_KEY_REMOVE_BACKGROUND,
     MODEL_KEY_SAVE,
+    MODEL_KEY_SAVE_BACKGROUND,
     MODEL_KEY_USE_SUBSCRIPTION,
 )
 from atlas.api.contracts.rpc import RpcErrorCode
@@ -115,18 +123,15 @@ def _list_view(offered: model_lists.ModelList) -> ModelListView:
     )
 
 
-async def save(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKeyView:
-    """Check the key with its provider and try the model with one small call
-    (`model_tries.try_model`), then keep them; with no key, the one saved before
-    (`model_keys.kept`), checked again. The check was a call that worked, so work
-    held for want of a key goes on at once (`_works`): a chat whose title call was refused
-    meanwhile is named as its run carries on (`Titler.chat_goes_on`), and a routine's description
-    comes on its loop's next pass (`routine_descriptions`), as after a used-up Model allowance is
-    lifted."""
+async def _validated_save(
+    connection: RpcConnection, params: ModelKeySaveParams, *, background: bool
+) -> tuple[Provider, str, SecretStr, ServerModel | None]:
     try:
         typed = params.key
         if typed is None:
-            typed = model_keys.kept(connection.database, params.provider, params.address)
+            typed = model_keys.kept(
+                connection.database, params.provider, params.address, background=background
+            )
         chosen, model, key = model_keys.checked(params.provider, params.model, typed)
     except KeyRefused as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
@@ -143,8 +148,42 @@ async def save(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKe
     else:
         await _checked_key(chosen, key)
         await _tried(connection, chosen, model, key)
+    return chosen, model, key, server
+
+
+async def save(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKeyView:
+    """Check the key with its provider and try the model with one small call
+    (`model_tries.try_model`), then keep them; with no key, the one saved before
+    (`model_keys.kept`), checked again. The check was a call that worked, so work
+    held for want of a key goes on at once (`_works`): a chat whose title call was refused
+    meanwhile is named as its run carries on (`Titler.chat_goes_on`), and a routine's description
+    comes on its loop's next pass (`routine_descriptions`), as after a used-up Model allowance is
+    lifted."""
+    chosen, model, key, server = await _validated_save(connection, params, background=False)
     try:
         model_keys.save(
+            connection.database,
+            chosen.name,
+            model,
+            key,
+            now=connection.accounts.clock().timestamp(),
+            server=server,
+            keep_subscription=params.keep_subscription,
+        )
+    except KeyRefused as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    except VaultUnavailable as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+    _works(connection)
+    return view(connection)
+
+
+async def save_background(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKeyView:
+    """Check and save a dedicated model for background runs without changing the primary model
+    or active subscription."""
+    chosen, model, key, server = await _validated_save(connection, params, background=True)
+    try:
+        model_keys.save_background(
             connection.database,
             chosen.name,
             model,
@@ -156,7 +195,11 @@ async def save(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKe
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
     except VaultUnavailable as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
-    _works(connection)
+    return view(connection)
+
+
+async def remove_background(connection: RpcConnection, _: ModelKeyRemoveParams) -> ModelKeyView:
+    model_keys.remove_background(connection.database)
     return view(connection)
 
 
@@ -332,8 +375,9 @@ def view(connection: RpcConnection) -> ModelKeyView:
     own, plan = model_keys.saved(database), model_keys.plan(database)
     chosen = provider(own.provider) if own else None
     on = subscription_choice.chosen(database)
+    use = _ON[on] if on else model_keys.use(plan, own, atlas_key=connection.agent.atlas_key)
     return ModelKeyView(
-        use=_ON[on] if on else model_keys.use(plan, own, atlas_key=connection.agent.atlas_key),
+        use=use,
         plan=plan,
         provider=own.provider if own else None,
         model=own.model if own else None,
@@ -353,6 +397,25 @@ def view(connection: RpcConnection) -> ModelKeyView:
             if model_keys.takes(each)
         ],
         subscription=_subscription(database),
+        background=_background(database),
+        recipients=data_recipients.recipients(
+            database, on=on, atlas_key=connection.agent.atlas_key
+        ),
+    )
+
+
+def _background(database: sqlite3.Connection) -> BackgroundModelView | None:
+    bg = model_keys.saved_background(database)
+    if bg is None:
+        return None
+    chosen = provider(bg.provider)
+    return BackgroundModelView(
+        provider=bg.provider,
+        model=bg.model,
+        saved_at=bg.saved_at,
+        refused=own_model.refused_words(chosen) if chosen and bg.refused_at else None,
+        address=bg.server.address if bg.server else None,
+        notes=model_server.notes(bg.model, bg.server) if bg.server else [],
     )
 
 
@@ -378,12 +441,32 @@ def _subscription(database: sqlite3.Connection) -> SubscriptionView | None:
     )
 
 
+async def local_servers(
+    _: RpcConnection, __: ModelKeyLocalServersParams
+) -> ModelKeyLocalServersView:
+    found = await model_server.detect_local()
+    return ModelKeyLocalServersView(
+        servers=[
+            LocalModelServerView(
+                name=each.name,
+                address=each.address,
+                models=list(each.models),
+                needs_key=each.needs_key,
+            )
+            for each in found
+        ]
+    )
+
+
 MODEL_KEY_ANSWERS = (
     answered_by(MODEL_KEY_GET, get),
     answered_by(MODEL_KEY_MODELS, models),
     answered_by(MODEL_KEY_SAVE, save),
     answered_by(MODEL_KEY_REMOVE, remove),
+    answered_by(MODEL_KEY_SAVE_BACKGROUND, save_background),
+    answered_by(MODEL_KEY_REMOVE_BACKGROUND, remove_background),
     answered_by(MODEL_KEY_USE_SUBSCRIPTION, use_subscription),
     answered_by(MODEL_KEY_LEAVE_SUBSCRIPTION, leave_subscription),
     answered_by(MODEL_KEY_PROGRAMS, programs),
+    answered_by(MODEL_KEY_LOCAL_SERVERS, local_servers),
 )

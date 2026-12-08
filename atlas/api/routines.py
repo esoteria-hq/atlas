@@ -365,9 +365,18 @@ def save_definition(
                 now,
                 by_the_user=by_the_user,
             )
-            routine_memory.ensure(
-                connection.database, routine.id, routines.memory_scope(connection.database, routine)
-            )
+            new_scope = routines.memory_scope(connection.database, routine)
+            if (
+                previous is not None
+                and previous_scope is not None
+                and params.preserve_memory
+                and routine_memory.watched(routines.trigger(previous) or {})
+                == routine_memory.watched(routines.trigger(routine) or {})
+            ):
+                routine_memory.carry_scope(
+                    connection.database, routine.id, previous_scope, new_scope
+                )
+            routine_memory.ensure(connection.database, routine.id, new_scope)
     except (ValueError, ZoneInfoNotFoundError) as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
     current = routines.find(connection.database, routine.id) or routine
@@ -395,10 +404,25 @@ async def run(connection: RunConnection, params: RoutineActionParams) -> Routine
             raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
     return RoutineRunResult.model_validate(
         scheduler.enqueue(
-            connection.agent, connection.database, routine, connection.accounts.clock().timestamp()
+            connection.agent,
+            connection.database,
+            routine,
+            connection.accounts.clock().timestamp(),
+            dry_run=params.dry_run,
         ),
         from_attributes=True,
     )
+
+
+async def reset_memory(
+    connection: RunConnection, params: RoutineActionParams
+) -> RoutineActionResult:
+    routine = routines.find(connection.database, params.routine_id)
+    if routine is None or routine.deleted:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "That routine no longer exists.")
+    with transaction(connection.database):
+        routine_memory.reset(connection.database, routine.id)
+    return RoutineActionResult(accepted=True)
 
 
 def ended(

@@ -49,6 +49,29 @@ def save_decision_provider(provider: config.DecisionProvider) -> config.Decision
     return config.decision_model()
 
 
+def card_valuation_choice() -> bool | None:
+    """config.yaml's `card_valuation:` switch, or None when unset."""
+    given = config.setting("card_valuation")
+    return given if isinstance(given, bool) else None
+
+
+def save_card_valuation(enabled: bool) -> None:
+    """Save whether Atlas runs background dollar valuation on cards."""
+    config.save_line("card_valuation", "true" if enabled else "false")
+
+
+def automated_alerts() -> bool:
+    """Whether automated problem alerts (CI, monitoring, security) wake Atlas without a standing
+    check. False by default to keep noisy automated mail asleep."""
+    given = config.setting("automated_alerts")
+    return given if isinstance(given, bool) else False
+
+
+def save_automated_alerts(enabled: bool) -> None:
+    """Save whether automated problem alerts wake Atlas."""
+    config.save_line("automated_alerts", "true" if enabled else "false")
+
+
 def default_notifications_a_day() -> int:
     """The most notices a day when the user gave no number: their level's (Quiet 3, Eager 20),
     Balanced's `proactivity.daily_notifications`."""
