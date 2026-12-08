@@ -315,7 +315,7 @@ describe("the Glance outbox", () => {
     expect(await readdir(directory).catch(() => [])).toEqual([]);
   });
 
-  it("lets go of a Glance an older app kept, which says no sign-in", async () => {
+  it("lets go of a Glance that names no sign-in", async () => {
     await mkdir(directory, { recursive: true });
     await writeFile(
       join(directory, "000000000000500-older.json"),

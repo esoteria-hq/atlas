@@ -166,8 +166,8 @@ export class GlanceOutbox {
     return true;
   }
 
-  /** The next Glances to send, `signedIn`'s alone: a file of another sign-in's, an older app's
-   * that says none, or one that can't be read is deleted. */
+  /** The next Glances to send, `signedIn`'s alone: a file of another sign-in's, one naming no
+   * sign-in, or one that can't be read is deleted. */
   private async batch(
     names: string[],
     signedIn: string,
