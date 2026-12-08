@@ -2,6 +2,7 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
+import { sayTurn } from "./fake-turn-states";
 import { engineDoes, openSessionPage, said } from "./open-session";
 
 const sessionsGroup = () => screen.getByRole("group", { name: "Chats" });
@@ -289,5 +290,29 @@ describe("the rail's foot never moves, and a folded rail reaches the chats", () 
     await waitFor(() =>
       expect(said()).toEqual(["youHow is Acme doing?", "atlasAcme renews in March."]),
     );
+  });
+
+  it("Escape closes folded Chats without stopping the waiting chat", async () => {
+    const engine = new FakeEngine();
+    engine.seed("picnic", [["rep", "List three things to pack for a picnic."]], "Picnic");
+    const { user } = await openSessionPage(engine);
+    await user.click(await within(sessionsGroup()).findByRole("button", { name: "Picnic" }));
+    await engineDoes(() => sayTurn(engine, "picnic", { state: "held" }));
+    expect(await screen.findByRole("button", { name: "Stop" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    const mark = screen.getByRole("button", { name: "Chats" });
+    mark.focus();
+    await user.keyboard("{Enter}");
+    const menu = await screen.findByRole("menu", { name: "Chats" });
+    const newChat = within(menu).getByRole("menuitem", { name: "New chat" });
+    await waitFor(() => expect(newChat).toHaveFocus());
+
+    await user.keyboard("{Escape}");
+
+    expect(engine.paramsSent("session.interrupt")).toEqual([]);
+    await waitFor(() => expect(mark).toHaveFocus());
+    expect(screen.queryByRole("menu", { name: "Chats" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
+    expect(said()).toEqual(["youList three things to pack for a picnic."]);
   });
 });
