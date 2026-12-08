@@ -6,7 +6,6 @@ import { useId } from "react";
 import { cn } from "../../lib/utils";
 import { RAIL_PARENT, type Section } from "./nav";
 import { needYou } from "../connectors/connector-words";
-import { StoppedMark } from "./RailIcon";
 
 // Important: a 560 px window matches the 760 px rule too, which would otherwise win.
 export const SHORT_FOLDED_ROW = "[@media(max-height:674px)]:h-7!";
@@ -63,7 +62,7 @@ export function RailButton({
   needs?: number;
   badge?: Badge;
   /** A work area, or the Work row while the areas are hidden: Atlas is stopped on something
-   * there, the pause mark at its end. */
+   * there, said to a screen reader. */
   stopped?: boolean;
   end?: ReactNode;
   children: ReactNode;
@@ -118,7 +117,6 @@ export function RailButton({
           ) : null}
         </span>
         {!folded && <span className="min-w-0 flex-1 truncate">{label}</span>}
-        {!folded && stopped && <StoppedMark />}
         {!folded && end}
         {!folded && drawn ? <RailCount tone={badge?.tone ?? "ink"}>{drawn}</RailCount> : null}
       </button>

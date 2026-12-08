@@ -72,9 +72,11 @@ user only walked past.
   (`work/WorkOverview.tsx`); the chevron beside it (`Show or hide the areas`) shows or hides
   Sales, Marketing, Finance, Operations and Make under it, kept as the user left it
   (`store/rail-fold.ts`). Each area's row opens its page and carries the count of what needs the
-  user there, by the area page's own rule (`needsIn` in `work/area-of.ts`), and the pause mark
-  while Atlas is stopped there; with the areas hidden, the Work row reads as current on an area's
-  page and wears the pause mark for them. The Right arrow on the Work row shows the areas and goes
+  user there, by the area page's own rule (`needsIn` in `work/area-of.ts`), and its description
+  says "Atlas is stopped on something here" while Atlas is stopped there; with the areas hidden,
+  the Work row reads as current on an area's page and says it for them. No rail row draws a pause
+  mark (removed 2026-12-07 at the user's request: it read as a pause button); a chat that waits on
+  the user says ", waits on you" in its name. The Right arrow on the Work row shows the areas and goes
   to the first; the Left arrow on an area comes back. The account row (initials, name, its company's domain, an
   up-chevron) opens a menu upward, by a click, Return or the Up arrow: the account line (the
   mailbox), which opens Settings' Account, then What Atlas did, Connectors, carrying the count of
@@ -88,8 +90,8 @@ user only walked past.
   Settings are reached too from the app menu, their keys, ⌘K and other pages' links. Every menu the
   rail opens takes the dropdown's rail look (`look="rail"` on `DropdownMenuContent`: a brighter
   panel, 34 px rows in the body's size, the page the window is on lit), and the rail's icons are
-  its own (`shell/RailIcon.tsx`: the sidebar mockup's glyphs at a 1.7 stroke, and `StoppedMark`,
-  the one pause mark a rail row or menu item wears), so no other page draws them.
+  its own (`shell/RailIcon.tsx`: the sidebar mockup's glyphs at a 1.7 stroke), so no other page draws
+  them.
 - Work sections and Make. Every area's name, mark, other names, apps,
   routine suggestions (Atlas noticed, each tile led by the faces of the people its evidence
   names and ending in its money when the engine sends them) and starters come from one table,

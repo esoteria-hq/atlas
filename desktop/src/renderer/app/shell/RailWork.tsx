@@ -1,8 +1,8 @@
 // The rail's Work row and the work areas under it. The row opens the Work page; the chevron beside
 // it shows or hides the areas in place, kept as the user left them. Each area's row opens its page
-// and carries what needs the user there, by the area page's own count, and the pause mark while
-// Atlas is stopped there. With the areas hidden, the Work row reads as current on an area's page
-// and wears the pause mark for them. The Right arrow on the Work row shows the areas and goes to
+// and carries what needs the user there, by the area page's own count, and tells a screen reader
+// while Atlas is stopped there. With the areas hidden, the Work row reads as current on an area's
+// page and says it for them. The Right arrow on the Work row shows the areas and goes to
 // the first; the Left arrow on an area comes back. Folded to icons, the areas stay as they were
 // left and the chevron is not drawn.
 import { useId, useRef } from "react";

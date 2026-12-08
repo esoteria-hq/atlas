@@ -47,7 +47,7 @@ export function needsIn(area: AreaId, needs: readonly Need[]): Need[] {
   return needs.filter((need) => !need.heldBy && areaOfNeed(need) === area);
 }
 
-/** How many things Atlas is stopped on in `area`: the rail's pause mark. */
+/** How many things Atlas is stopped on in `area`, which the rail's row says to a screen reader. */
 export function stoppedIn(area: AreaId, needs: readonly Need[]): number {
   return needsIn(area, needs).filter((need) => need.when === "now").length;
 }
