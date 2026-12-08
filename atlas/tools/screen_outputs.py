@@ -22,7 +22,6 @@ from atlas.tools.cloud_computer_asks import (
     ask_cloud_computer,
     computer_client,
     or_stop,
-    run_asker,
 )
 from atlas.tools.registry import (
     Effects,
@@ -43,6 +42,7 @@ async def _publish(answer: JsonObject, context: ToolContext) -> str:
     current = tasks.find(context.database, context.task.id)
     if current is None:
         return tool_error("This task was deleted before capture publication.")
+    owner = tasks.browser_owner(context.database, current)
     file = await publish_cloud_file(
         context.database,
         computer,
@@ -50,7 +50,8 @@ async def _publish(answer: JsonObject, context: ToolContext) -> str:
         str(answer["path"]),
         str(answer["digest"]),
         context.clock().timestamp(),
-        source_epoch=cast(int | None, answer.get("epoch", context.task.epoch)),
+        source_task_id=owner.id,
+        source_epoch=cast(int | None, answer.get("epoch", owner.epoch)),
     )
     return json.dumps(
         {
@@ -151,15 +152,16 @@ async def _collect(answer: JsonObject, context: ToolContext, identity: str) -> s
     assert context.task is not None
     computer = computer_client(context)
     assert computer is not None
+    owner = tasks.browser_owner(context.database, context.task)
     while answer["status"] == "running":
         await or_stop(context, asyncio.sleep(0.5))  # noqa: TID251 - polls the cloud computer's running command
         answer = await or_stop(
             context,
             computer.recordings.retained(
-                context.task.id,
-                context.task.epoch,
+                owner.id,
+                owner.epoch,
                 identity,
-                session_id=run_asker(context).session_id,
+                session_id=owner.session_id,
             ),
         )
     if answer["status"] == "paused":
@@ -178,11 +180,12 @@ async def _collect(answer: JsonObject, context: ToolContext, identity: str) -> s
 async def _finalize(computer: CloudComputer, context: ToolContext, identity: str) -> str:
     async def finish() -> str:
         assert context.task is not None
+        owner = tasks.browser_owner(context.database, context.task)
         answer = await computer.recordings.retained(
-            context.task.id,
-            context.task.epoch,
+            owner.id,
+            owner.epoch,
             identity,
-            session_id=run_asker(context).session_id,
+            session_id=owner.session_id,
             stop=True,
         )
         return await _publish(answer, context)
@@ -216,10 +219,11 @@ async def recover(args: JsonObject, context: ToolContext) -> str:
             and context.task.id == source.id
             and tasks.owned(context.database, context.task, now=context.clock().timestamp())
         )
+        owner = tasks.browser_owner(context.database, source)
         answer = await computer.recordings.recover(
-            source.id,
+            owner.id,
             identity,
-            session_id=run_asker(replace(context, task=source)).session_id,
+            session_id=owner.session_id,
             stop=not can_resume,
         )
         if can_resume and answer["status"] == "paused":
