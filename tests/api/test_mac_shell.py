@@ -12,7 +12,7 @@ from tests.api.rpc import Rpc
 from tests.api.tool_results import result_item
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 from tests.fakes.reviewer import blocked, review
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 type Json = dict[str, Any]
 
@@ -395,17 +395,16 @@ def test_stop_cancels_an_approved_run_computer_command_card_on_the_mac(
 
         answer = rpc.call("session.interrupt", {"session_id": session})
         cancelled = mac.next_cancel()
-        deadline = time.monotonic() + HANG_GUARD
-        while True:
-            [listed] = [
-                c
-                for c in rpc.call("approval.list", {"include_recent": True})["cards"]
-                if c["id"] == card["id"]
-            ]
-            if listed["status"] != "sending":
-                break
-            assert time.monotonic() < deadline, "the stopped command card never settled"
-            time.sleep(0.05)
+        listed = until(
+            lambda: next(
+                (
+                    c
+                    for c in rpc.call("approval.list", {"include_recent": True})["cards"]
+                    if c["id"] == card["id"] and c["status"] != "sending"
+                ),
+                None,
+            )
+        )
 
     assert answer == {"status": "interrupted"}
     assert (ask["method"], cancelled) == ("commands.shell", ask["id"])
