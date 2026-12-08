@@ -1,11 +1,12 @@
-"""The user's word on their own coding agents (Claude Code, Codex), told to Atlas in a chat: where
-each runs and which coding agent does a job that names none."""
+"""The user's word on their coding agents (Pi, configured ACP harnesses, or Claude Code / Codex),
+told to Atlas in a chat or Settings: where each runs and which coding agent does a job that names
+none."""
 
 import sqlite3
 from dataclasses import dataclass, field
 from typing import cast
 
-from atlas.coding_agent_kinds import ATLAS, CodingAgentName, Place, UsersAgent
+from atlas.coding_agent_kinds import ATLAS, CodingAgentName, Place
 from atlas.store.db import transaction
 
 
@@ -42,9 +43,7 @@ def make_default(database: sqlite3.Connection, agent: CodingAgentName, *, now: f
             )
 
 
-def remember_place(
-    database: sqlite3.Connection, agent: UsersAgent, place: Place, *, now: float
-) -> None:
+def remember_place(database: sqlite3.Connection, agent: str, place: Place, *, now: float) -> None:
     with transaction(database):
         database.execute(
             "INSERT INTO coding_agent_choices(agent, place, chosen_at) VALUES(?, ?, ?)"
@@ -52,3 +51,9 @@ def remember_place(
             " chosen_at = excluded.chosen_at",
             (agent, place, now),
         )
+
+
+def forget(database: sqlite3.Connection, agent: str) -> None:
+    """Drop stored default and place preferences for a removed custom harness."""
+    with transaction(database):
+        database.execute("DELETE FROM coding_agent_choices WHERE agent = ?", (agent,))
