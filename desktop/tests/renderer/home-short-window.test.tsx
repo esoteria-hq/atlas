@@ -78,7 +78,9 @@ describe("Home's Stopping Atlas on a short window", () => {
     expect(rows).toHaveLength(3);
     expect(held.querySelector("[data-card]")).toBeNull();
     expect(rows[0]).toHaveAccessibleDescription(/^Atlas is stopped on this/);
-    expect(rows[0]?.querySelector('[data-icon="pause"]')).not.toBeNull();
+    expect(rows[0]?.querySelector('[data-icon="pause"]')).toBeNull();
+    expect(rows[0]?.querySelector('[data-icon="mail"]')).not.toBeNull();
+    expect(held.querySelector('[data-section-label] [data-icon="pause"]')).toBeNull();
     expect(rows[0]?.querySelectorAll(".text-meta.leading-\\[18px\\]")).toHaveLength(0);
     expect(held).toHaveTextContent(/and say\s*“Show me”/);
     expect(document.querySelectorAll(".dotlight")).toHaveLength(0);

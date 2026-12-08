@@ -127,7 +127,7 @@ describe("the line", () => {
 });
 
 describe("the group labels", () => {
-  it("a stopped label wears the pause mark and ink; a plain one neither", async () => {
+  it("a stopped label wears ink with no pause mark; a plain one neither", async () => {
     const { SectionLabel } = await import("../../src/renderer/components/page");
     const { unmount } = render(
       <SectionLabel after="Atlas is stopped" tone="stopped" count={1}>
@@ -137,10 +137,17 @@ describe("the group labels", () => {
     const words = screen.getByText("Atlas is stopped");
     const stopped = words.closest("span.text-ink") as HTMLElement;
     expect(stopped).toHaveClass("font-medium");
-    expect(stopped.querySelectorAll("svg")).toHaveLength(1);
-    expect(stopped.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    expect(stopped.querySelector("svg")).toBeNull();
     expect(screen.getByRole("heading")).toHaveTextContent(/^Now\s*Atlas is stopped\s*·\s*1$/);
     unmount();
+
+    const { unmount: unmountOwn } = render(
+      <SectionLabel tone="stopped">Stopping Atlas</SectionLabel>,
+    );
+    const own = screen.getByText("Stopping Atlas").closest("span.text-ink") as HTMLElement;
+    expect(own).toHaveClass("font-medium");
+    expect(screen.getByRole("heading").querySelector("svg")).toBeNull();
+    unmountOwn();
 
     render(
       <SectionLabel after="no rush" count={2}>

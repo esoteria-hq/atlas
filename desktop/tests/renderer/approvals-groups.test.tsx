@@ -6,7 +6,7 @@ import { atlasWork } from "./fake-atlas-work";
 import { openMainWindow, railTo } from "./open-main-window";
 
 describe("the group heads", () => {
-  it("Now in ink with the pause mark; Today's why is read, not drawn; taste c unchanged", async () => {
+  it("Now in ink with no pause mark; Today's why is read, not drawn; taste c unchanged", async () => {
     const engine = new FakeEngine();
     atlasWork(
       engine,
@@ -26,7 +26,7 @@ describe("the group heads", () => {
     const now = await screen.findByRole("heading", { name: /^Now/ });
     const stopped = within(now).getByText("Atlas is stopped").closest(".text-ink") as HTMLElement;
     expect(stopped).toHaveClass("font-medium");
-    expect(stopped.querySelector('svg[data-icon="pause"]')).not.toBeNull();
+    expect(stopped.querySelector('svg[data-icon="pause"]')).toBeNull();
     const today = screen.getByRole("heading", { name: /^Today/ });
     expect(today).toHaveTextContent(/ready for your yes/);
     expect(within(today).getByText("ready for your yes")).toHaveClass("sr-only");
