@@ -267,7 +267,7 @@ async def _lifespan(
         service.browsers.cloud_exit.start()
     freezer = asyncio.create_task(service.browsers.keep_freezing())
     closer = asyncio.create_task(service.browsers.keep_closing_idle())
-    saver = asyncio.create_task(service.browsers.keep_saving_sign_ins())
+    saver = asyncio.create_task(service.browsers.keep_saving_sign_ins_and_forms())
     emptier = asyncio.create_task(_keep_emptying_trash(service.workspaces))
     coding.recover()
     try:

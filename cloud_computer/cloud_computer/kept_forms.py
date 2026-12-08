@@ -10,8 +10,6 @@ _KEPT_FORMS = 16
 
 
 class KeptForms:
-    """Bounded LRU of forms kept for task browsers across idle closes and window closes."""
-
     def __init__(self, limit: int = _KEPT_FORMS) -> None:
         self._limit = limit
         self._forms: dict[str | None, TabForm] = {}

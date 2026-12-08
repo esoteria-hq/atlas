@@ -518,9 +518,7 @@ class Browsers:
             carrying.cancel()
             await asyncio.wait({carrying})
 
-    async def keep_saving_sign_ins(self) -> None:
-        """Write each running, unfrozen browser's sign-in changes every few seconds, and keep a
-        snapshot of each shown window's form so closing it when Chrome quits carries it along."""
+    async def keep_saving_sign_ins_and_forms(self) -> None:
         while True:
             await asyncio.sleep(self._save_every)
             for entry in list(self._owned.values()):
