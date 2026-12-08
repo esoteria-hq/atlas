@@ -104,9 +104,25 @@ def chrome_user_agent(executable: Path | None) -> str:
         raise ChromeCantStart(chrome_cant_start()) from error
 
 
+def _darwin_has_screen() -> bool:
+    """True when this macOS process is inside a GUI WindowServer session (not headless SSH)."""
+    try:
+        cg = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+        cf = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+        cg.CGSessionCopyCurrentDictionary.restype = ctypes.c_void_p
+        cf.CFRelease.argtypes = [ctypes.c_void_p]
+        session = cg.CGSessionCopyCurrentDictionary()
+        if not session:
+            return False
+        cf.CFRelease(session)
+        return True
+    except OSError:
+        return True
+
+
 def _has_screen() -> bool:
     if sys.platform == "darwin":
-        return True
+        return _darwin_has_screen()
     if sys.platform == "win32":
         # Session 0 holds services, SSH and tasks run while nobody is signed in: no desktop.
         session = ctypes.c_ulong()

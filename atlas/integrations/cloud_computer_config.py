@@ -112,3 +112,31 @@ def cloud_computer_from_config() -> CloudComputer | None:
                     paths.cloud_computer_key(),
                 )
             return None
+
+
+_dynamic_chrome: tuple[tuple[str, str], CloudComputer] | None = None
+
+
+def resolve_cloud_computer(current: CloudComputer | None) -> CloudComputer | None:
+    """Return `current` if already set, or lazily resolve a newly-enabled Atlas's Chrome client
+    without requiring an engine restart."""
+    global _dynamic_chrome
+    if current is not None:
+        return current
+    if where_atlas_browses() != "atlas_chrome":
+        return None
+    address = atlas_chrome_address()
+    key_path = paths.atlas_chrome_key()
+    if not address or not key_path.is_file():
+        return None
+    key = key_path.read_text().strip()
+    if not key:
+        return None
+    identity = (address, key)
+    if _dynamic_chrome is not None and _dynamic_chrome[0] == identity:
+        return _dynamic_chrome[1]
+    from atlas.integrations.cloud_computer import CloudComputer
+
+    client = CloudComputer(address, key)
+    _dynamic_chrome = (identity, client)
+    return client

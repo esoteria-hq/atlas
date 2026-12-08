@@ -144,6 +144,7 @@ async def delete_task(
     await coding_job_stops.send(database, computer, None, now)
     with transaction(database):
         owed_mac_coding_stops.keep(database, ids)
+        _preserve_chained_browser_epoch(database, task_id)
         database.execute("DELETE FROM tasks WHERE id=?", (task_id,))
     for task in family:
         if not tasks.list_tasks(database, task.session_id):
@@ -153,6 +154,38 @@ async def delete_task(
             sent_pictures.forget(task.session_id)
     await retry_cleanup(database, computer, now)
     return True
+
+
+def _preserve_chained_browser_epoch(database: sqlite3.Connection, task_id: str) -> None:
+    """When deleting a middle top-level task in a chat, carry its epoch into the next top-level
+    sibling so `tasks.browser_owner`'s epoch sum never drops for later messages."""
+    row = database.execute(
+        "SELECT rowid, session_id, parent_id, epoch FROM tasks WHERE id=?",
+        (task_id,),
+    ).fetchone()
+    if row is None or row[2] is not None:
+        return
+    rowid, session_id, _, epoch = int(row[0]), str(row[1]), row[2], int(row[3])
+    if epoch <= 0:
+        return
+    later = database.execute(
+        "SELECT id, epoch FROM tasks WHERE session_id=? AND parent_id IS NULL "
+        "AND rowid>? ORDER BY rowid LIMIT 1",
+        (session_id, rowid),
+    ).fetchone()
+    if later is None:
+        return
+    earlier = database.execute(
+        "SELECT 1 FROM tasks WHERE session_id=? AND parent_id IS NULL AND rowid<? LIMIT 1",
+        (session_id, rowid),
+    ).fetchone()
+    if earlier is None:
+        return
+    next_id, next_epoch = str(later[0]), int(later[1])
+    database.execute(
+        "UPDATE tasks SET epoch=? WHERE id=?",
+        (min(next_epoch + epoch, tasks.HIGHEST_EPOCH), next_id),
+    )
 
 
 async def retry_cleanup(

@@ -450,7 +450,18 @@ def test_a_download_under_way_keeps_its_browser_after_the_route_changes(
     assert download["state"] == "completed", download
 
 
-def test_a_zone_is_placed_in_its_country_by_tzdatas_own_table() -> None:
+def test_a_zone_is_placed_in_its_country_by_tzdatas_own_table(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import cloud_computer.browsing_place as bp
+
     assert country_of("Asia/Kolkata") == "IN"
     assert country_of("Etc/UTC") is None
     assert Place().languages == ("en-US", "en")
+
+    # Simulate Windows where /usr/share/zoneinfo/zone.tab is absent.
+    country_of.cache_clear()
+    monkeypatch.setattr(bp, "ZONE_TABLE", tmp_path / "missing-zone.tab")
+    assert bp.country_of("America/New_York", bp.ZONE_TABLE) == "US"
+    assert bp.country_of("Europe/London", bp.ZONE_TABLE) == "GB"
+    country_of.cache_clear()

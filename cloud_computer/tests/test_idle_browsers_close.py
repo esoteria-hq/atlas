@@ -231,3 +231,23 @@ def test_memory_reads_low_under_15_percent_available_or_under_pressure(tmp_path:
     assert reads(2_000_000, stalled=2.5) is False
     assert reads(2_000_000, stalled=25.0) is True
     assert memory_is_low(tmp_path / "absent", tmp_path / "absent") is False
+
+
+def test_macos_vm_stat_parsing_detects_low_and_plenty_memory() -> None:
+    from cloud_computer.idle_closing import parse_darwin_memory
+
+    total_16gb = 16 * 1024**3
+    low_vm = (
+        "Mach Virtual Memory Statistics: (page size of 16384 bytes)\n"
+        "Pages free:                               10000.\n"
+        "Pages inactive:                           20000.\n"
+        "Pages speculative:                         5000.\n"
+        "Pages purgeable:                           5000.\n"
+    )
+    plenty_vm = (
+        "Mach Virtual Memory Statistics: (page size of 16384 bytes)\n"
+        "Pages free:                              200000.\n"
+        "Pages inactive:                          100000.\n"
+    )
+    assert parse_darwin_memory(total_16gb, low_vm) < 0.15
+    assert parse_darwin_memory(total_16gb, plenty_vm) > 0.15
