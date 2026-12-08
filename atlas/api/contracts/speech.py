@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from atlas.api.contracts.request_keys import Keyed
 
@@ -15,7 +15,7 @@ class SpeechGetParams(BaseModel):
 
 class SpeechSaveDeepgramKeyParams(Keyed):
     model_config = ConfigDict(extra="forbid")
-    key: str = Field(min_length=1, max_length=512)
+    key: SecretStr = Field(min_length=1, max_length=512)
 
 
 class SpeechRemoveDeepgramKeyParams(Keyed):

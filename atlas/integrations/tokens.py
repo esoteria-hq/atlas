@@ -89,9 +89,17 @@ def prime_credentials() -> None:
         )
     for path in folder.glob("*.key"):
         try:
-            remember(path.read_text().strip())
-        except (OSError, ValueError):
+            raw = path.read_bytes()
+        except OSError:
             logger.warning("An unused private credential key could not be loaded.")
+            continue
+        try:
+            text = raw.decode("utf-8").strip()
+        except UnicodeDecodeError:
+            # Raw 32-byte HMAC/cursor keys (request-keys.key, research-cursors.key) are binary.
+            continue
+        if text:
+            remember(text)
 
 
 def _primed(path: Path, unsealed: list[str]) -> object:
@@ -111,7 +119,7 @@ def _remember_fields(stored: object) -> None:
     if not isinstance(stored, dict):
         return
     data = cast(dict[str, object], stored)
-    for field in ("access_token", "refresh_token", "key", "client_secret"):
+    for field in ("access_token", "refresh_token", "key", "client_secret", "deepgram"):
         value = data.get(field)
         if isinstance(value, str):
             remember(value)

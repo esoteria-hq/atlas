@@ -146,6 +146,7 @@ def environment(database: sqlite3.Connection, *, key: bytes | None = None) -> di
             raw = AESGCM(key).decrypt(blob[:_NONCE], blob[_NONCE:], _bound(str(name)))
             value = raw.decode()
         except (InvalidTag, ValueError, TypeError):
+            logger.warning("Saved secret %s could not be opened and was skipped.", name)
             continue
         size = len(name) + len(raw)
         if (

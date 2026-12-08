@@ -46,11 +46,11 @@ async def _save_deepgram_key(
     connection: RpcConnection, params: SpeechSaveDeepgramKeyParams
 ) -> SpeechView:
     try:
-        speech_keys.save_deepgram_key(params.key)
-    except ValueError as error:
-        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+        speech_keys.save_deepgram_key(params.key.get_secret_value())
     except (OSError, tokens.CredentialsShut) as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from None
+    except ValueError as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
     return _view(connection)
 
 

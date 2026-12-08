@@ -1,5 +1,6 @@
 // Settings › Vault: the user's saved contact details, logins and secrets
 // (docs/specs/2026-10-29-cloud-computer.md, The Vault).
+import { useStore } from "@nanostores/react";
 import { useQuery } from "@tanstack/react-query";
 import { type ChangeEvent, type ReactNode, useState } from "react";
 import type { ContactDetails, VaultEntry, VaultLogin } from "../../../contract/generated";
@@ -10,6 +11,8 @@ import { DrawerField, DrawerFields, DrawerText } from "../../components/drawer";
 import { Empty, Skeleton } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { useOffline } from "../../store/reach";
+import { useScreenStore } from "../../store/screen";
+import { isCloudComputer } from "../screen/screen-words";
 import { SettingsFrame } from "./SettingsPage";
 import { Confirm, Group, NOTE, ROWS } from "./settings-parts";
 import { SecretsSection } from "./SecretsSection";
@@ -33,6 +36,7 @@ const entryName = (entry: VaultEntry) =>
 export function VaultTab() {
   const sources = useSources();
   const selfHosted = useSelfHosted();
+  const screenState = useStore(useScreenStore().$screen);
   const read = useQuery(vaultQuery(sources));
   const offline = useOffline();
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -122,7 +126,7 @@ export function VaultTab() {
           </Group>
         </>
       )}
-      {!selfHosted && <SecretsSection />}
+      {(!selfHosted || isCloudComputer(screenState)) && <SecretsSection />}
       {(editing?.kind === "new" || editing?.kind === "edit") && (
         <EntryDrawer editing={editing} onClose={() => setEditing(null)} />
       )}

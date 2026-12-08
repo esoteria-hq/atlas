@@ -6,9 +6,11 @@ from pathlib import Path
 from typing import Literal, cast
 
 from atlas import config, config_voice, paths
+from atlas.credential_values import remember
 from atlas.integrations import tokens
 from atlas.speech_models import SpeechModel
 from atlas.store import model_keys
+from atlas.store.vault import VaultUnavailable
 
 _FILENAME = "speech-keys.json"
 
@@ -44,13 +46,16 @@ def deepgram_key() -> str | None:
     """Active Deepgram API key from environment or sealed profile credentials."""
     if env_key := config.secret("DEEPGRAM_API_KEY"):
         return env_key
-    return _read_saved().get("deepgram") or None
+    saved = _read_saved().get("deepgram") or None
+    remember(saved)
+    return saved
 
 
 def save_deepgram_key(api_key: str) -> None:
     cleaned = api_key.strip()
     if not cleaned:
         raise ValueError("Deepgram API key cannot be empty.")
+    remember(cleaned)
     data = _read_saved()
     data["deepgram"] = cleaned
     tokens.write_private(_store_path(), data)
@@ -76,7 +81,7 @@ def openai_key(connection: sqlite3.Connection | None = None) -> str | None:
         return None
     try:
         saved = model_keys.opened(connection)
-    except (sqlite3.Error, ValueError, RuntimeError):
+    except (sqlite3.Error, ValueError, RuntimeError, VaultUnavailable):
         return None
     if saved is not None and saved.own.provider == "openai":
         value = saved.key.get_secret_value().strip()

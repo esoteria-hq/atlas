@@ -19,6 +19,7 @@ LEAST_KEY = 8
 MOST_KEY = 4096
 _NAME = re.compile(r"[A-Z][A-Z0-9_]*_API_KEY")
 _ONE_WORD = re.compile(r"\S+")
+_SHELL_META = frozenset("\"'`$;|&()<>\\#")
 
 
 class KeyRefused(ValueError):
@@ -47,6 +48,8 @@ def checked(typed: str) -> str:
         raise KeyRefused("Paste a key first.")
     if not _ONE_WORD.fullmatch(key):
         raise KeyRefused("A key has no spaces or line breaks.")
+    if any(ch in _SHELL_META for ch in key):
+        raise KeyRefused("That key contains characters an API key cannot have.")
     if len(key) < LEAST_KEY:
         raise KeyRefused("That key is too short to be a real key.")
     if len(key) > MOST_KEY:

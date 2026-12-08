@@ -13,7 +13,7 @@ const SPEECH_KEY = ["speech"] as const;
 
 function speechSummary(view: SpeechView): string {
   if (!view.local_supported && view.active_id === "parakeet-tdt-0.6b-v3") {
-    return "Local speech is unavailable on this computer. Add a Deepgram key here or an AI key in Settings › Model for Dictate and meetings.";
+    return "Local speech is unavailable on this computer. Add a Deepgram key here or an AI key in Settings › Language for Dictate and meetings.";
   }
   if (!view.local_supported && view.active_id === "openai-transcribe") {
     return "Using your saved AI key automatically. Add a Deepgram key for live streaming dictation.";
@@ -122,7 +122,7 @@ export function SpeechSettingsGroup() {
       </ul>
       {!view.local_supported && !view.openai_available && view.deepgram_source === null && (
         <p className={NOTE}>
-          You can also add your own AI key in Settings › Model for automatic speech fallback.
+          You can also add your own AI key in Settings › Language for automatic speech fallback.
         </p>
       )}
     </Group>

@@ -59,6 +59,9 @@ def _ensure_vault_key_loaded() -> None:
         return
     if filed := key_file.values(("ATLAS_VAULT_KEY",)).get("ATLAS_VAULT_KEY", "").strip():
         os.environ["ATLAS_VAULT_KEY"] = filed
+        return
+    if keychain := key_file.macos_keychain_vault_key():
+        os.environ["ATLAS_VAULT_KEY"] = keychain
 
 
 def _bare_model() -> None:

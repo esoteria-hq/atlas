@@ -49,6 +49,27 @@ export function LoginRow({
   );
 }
 
+const LOWER = "abcdefghijkmnopqrstuvwxyz";
+const UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+const DIGITS = "23456789";
+const SYMBOLS = "!@#$%^&*-_+=";
+const ALL_CHARS = LOWER + UPPER + DIGITS + SYMBOLS;
+
+function generatePassword(length = 20): string {
+  const bytes = new Uint32Array(length + 4);
+  crypto.getRandomValues(bytes);
+  const pick = (pool: string, at: number) => pool[(bytes[at] ?? 0) % pool.length] ?? pool[0] ?? "a";
+  const chars = [pick(LOWER, 0), pick(UPPER, 1), pick(DIGITS, 2), pick(SYMBOLS, 3)];
+  for (let i = 4; i < length; i++) chars.push(pick(ALL_CHARS, i));
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = (bytes[i + 4] ?? 0) % (i + 1);
+    const temp = chars[i];
+    chars[i] = chars[j] ?? "";
+    chars[j] = temp ?? "";
+  }
+  return chars.join("");
+}
+
 export function LoginDrawer({
   saved,
   onClose,
@@ -60,6 +81,7 @@ export function LoginDrawer({
   const [sites, setSites] = useState((saved?.login.sites ?? []).join("\n"));
   const [username, setUsername] = useState(saved?.login.username ?? "");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [nickname, setNickname] = useState(saved?.login.nickname ?? "");
   const [hint, setHint] = useState(saved?.login.hint ?? "");
   const login = {
@@ -99,12 +121,33 @@ export function LoginDrawer({
         />
         <DrawerField
           label={saved ? "New password" : "Password"}
-          type="password"
+          type={showPassword ? "text" : "password"}
           autoComplete="new-password"
           placeholder={saved ? "Leave empty to keep it" : ""}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
+        <div className="col-span-full flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowPassword((shown) => !shown)}
+          >
+            {showPassword ? "Hide password" : "Show password"}
+          </Button>
+          <Button
+            type="button"
+            variant="quiet"
+            size="sm"
+            onClick={() => {
+              setPassword(generatePassword());
+              setShowPassword(true);
+            }}
+          >
+            Generate password
+          </Button>
+        </div>
         <DrawerField
           label="Nickname"
           value={nickname}
