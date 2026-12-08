@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { entryOf, pageOf } from "./fake-rolodex-pages";
@@ -51,6 +51,25 @@ it("does not send a second Undo for the same note just after it succeeded", asyn
   expect(await history.findByRole("alert")).toHaveTextContent(STALE);
   expect(engine.rolodexPages.undone).toEqual(["note-one"]);
   expect(sent()).toHaveLength(2);
+});
+
+it("ignores the second click when the new Undo row moves under a stationary pointer", async () => {
+  vi.spyOn(performance, "now").mockReturnValue(1000);
+  const { engine, history, first, sent } = await openHistory();
+  const pointer = { clientX: 1231, clientY: 154 };
+  fireEvent.click(first, { ...pointer, detail: 1 });
+  const reversal = await history.findByRole("button", { name: "Undo: Undo, from History" });
+  await waitFor(() => expect(reversal).toBeEnabled());
+
+  await act(async () => {
+    fireEvent.click(reversal, { ...pointer, detail: 2 });
+  });
+  expect(sent()).toEqual([expect.objectContaining({ change: "note-one" })]);
+  expect(history.queryByRole("alert")).not.toBeInTheDocument();
+  expect(history.getAllByRole("button", { name: "Undo: Undo, from History" })).toHaveLength(1);
+
+  fireEvent.click(reversal, { ...pointer, detail: 1 });
+  await waitFor(() => expect(engine.rolodexPages.undone).toEqual(["note-one", "undo-note-one"]));
 });
 
 it("lets another note through immediately and leaves a refused note retryable", async () => {
