@@ -126,6 +126,7 @@ READS = frozenset(
         "skill.read",
         "source.list",
         "speech.get",
+        "speech.test_key",
         "starters.today",
         "task.answered",
         "task.list",

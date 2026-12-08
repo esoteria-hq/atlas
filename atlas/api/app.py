@@ -291,6 +291,7 @@ def _accounts(app: FastAPI, sign_ins: SignIns, rolodex: SideModel, engine: Engin
         engine.teaching,
         instant,
         hosted,
+        engine.speech_downloads,
     )
 
 
