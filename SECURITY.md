@@ -16,7 +16,7 @@ Tell us:
 - what an attacker can do, and what they need first (a stolen token, a page Atlas opens, a
   message in the user's inbox, access to the same computer);
 - the steps to make it happen, or a proof of concept;
-- the Atlas version (About Atlas in the app menu) and where it runs (Mac, Linux, Docker).
+- the Atlas version (About Atlas in the app menu) and where it runs (Mac, Linux, Windows, Docker).
 
 Leave out any real person's mail, keys or data. If you need to show Atlas reading something,
 use an account and a message of your own.
@@ -30,9 +30,9 @@ Please give us a reasonable time to release a fix before you talk about it publi
 
 ## What counts
 
-In scope: the engine, the desktop app, the installer (`scripts/install.sh`), the Docker image,
-Atlas's own Chrome and its cloud computer, and the skills and prompts in this repository. For
-example:
+In scope: the engine, the desktop app, the installers (`scripts/install.sh` and `scripts/install.ps1`),
+the Docker image, Atlas's own Chrome and its cloud computer, and the skills and prompts in this
+repository. For example:
 
 - a way past a card: Atlas sending, paying, deleting or changing access without the user's yes;
 - a page, email or document that makes Atlas act for someone other than its user (prompt
@@ -47,5 +47,5 @@ something wrong when nothing acted on it.
 
 ## Supported versions
 
-We fix the newest release. Update with the installer, or let the Mac app update itself, before
+We fix the newest release. Update with the installer, or let the desktop app update itself, before
 reporting.

@@ -53,7 +53,7 @@ function Show-NextSteps {
   if (-not $script:NoApp -and -not $script:AppOnAnother) {
     $elsewhere = ""
     if (-not $script:Listen) { $elsewhere = " For the app on another computer instead, run this command again with -Listen and this PC's address on your network (-Listen 192.168.1.20)." }
-    Say-Next "The Atlas app for Windows isn't out yet. Once you have it, it connects to this engine with no sign-in.$elsewhere"
+    Say-Next "Get the Atlas app for Windows from https://github.com/esoteria-hq/atlas/releases (or run it from a clone with bun run --cwd desktop dev). Once opened, it connects to this engine with no sign-in.$elsewhere"
   }
   if ($script:AppElsewhere) {
     Say-Next "Your profile was kept as it was, so the app doesn't connect to this engine yet. To connect it, run in PowerShell: `$env:ATLAS_HOME=$(Get-Quoted $script:AtlasHome); & $(Get-Quoted $script:Atlas) setup --address http://127.0.0.1:$port (a token from before stops working)."

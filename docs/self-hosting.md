@@ -38,9 +38,8 @@ Scheduled Tasks of your own, started when you sign in. It uses your Google
 Chrome when it starts, else downloads Chrome for Testing. Running it again
 updates Atlas and keeps your data.
 
-The Windows app isn't published yet: the installer ends with "The Atlas app
-for Windows isn't out yet". Until it is, run the app from a clone
-(`bun run --cwd desktop dev`, `CONTRIBUTING.md`); it connects to this engine
+Download the Windows desktop app from [GitHub Releases](https://github.com/esoteria-hq/atlas/releases),
+or run it from a clone (`bun run --cwd desktop dev`, `CONTRIBUTING.md`); it connects to this engine
 with no sign-in.
 
 To pass flags, such as another port for the engine or removing Atlas:
@@ -62,7 +61,7 @@ On that computer, install with `--listen` and the address your laptop reaches it
 at, its address on your network or on Tailscale:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.sh | bash -s -- --listen 192.168.1.20
+curl -fsSL https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.sh | bash -s -- --listen 192.168.1.20 --no-app
 ```
 
 The engine then answers on every address of that computer, and the installer
@@ -138,6 +137,8 @@ container, and everything of yours stays in a Docker volume, never in the image.
 docker run -d --name atlas --restart unless-stopped --cap-add=SYS_ADMIN --stop-timeout 120 \
   -p 127.0.0.1:8700:8700 -v atlas-data:/data ghcr.io/esoteria-hq/atlas
 ```
+
+Or use the repository's `docker-compose.yml`: `docker compose up -d`.
 
 `--cap-add=SYS_ADMIN` lets Chrome's sandbox start in the container; Atlas never
 browses without it. Nothing in the container runs as root, so no Atlas process
@@ -266,7 +267,7 @@ after that and needs no API key. A Write-up uses the model you choose in Setting
 
 Atlas keeps a trace of each run: what started it, every model call as sent, each tool call and
 its result, and how the run ended. The traces live in your profile, `~/.atlas` by default, and
-never leave your Mac unless you copy them to your own Langfuse. Deleting a chat deletes its
+never leave your computer unless you copy them to your own Langfuse. Deleting a chat deletes its
 traces.
 
 The installer puts the `atlas` command on your PATH. Open a new terminal after installing to use
