@@ -559,6 +559,26 @@ def test_a_counts_grouped_number_is_not_money(source: str, invented: str, figure
 
 
 @pytest.mark.parametrize(
+    ("source", "figure"),
+    [
+        ("Price for 10 users: 12,000", "$12k"),
+        ("Cost for 50 seats: 12,000", "$12k"),
+        ("Revenue this year: 480,000", "$480k"),
+        ("Revenue last 30 days: 48,000 (up 12%)", "$48k"),
+        ("Sales from existing customers: 48,000", "$48k"),
+        ("Total contract value over 3 years: 144,000", "$144k"),
+    ],
+)
+def test_a_money_label_that_names_a_count_after_it_still_vouches(source: str, figure: str) -> None:
+    assert unwritten_dollars(f"Globex is worth {figure}", source) == []
+
+
+@pytest.mark.parametrize("source", ["Total users: 48,000", "Amount of seats: 48,000"])
+def test_a_count_after_a_money_word_is_still_a_count(source: str) -> None:
+    assert unwritten_dollars("Globex is worth $48k", source) == ["$48k"]
+
+
+@pytest.mark.parametrize(
     "source",
     [
         "We can renew at €48,000 per year.",

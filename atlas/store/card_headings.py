@@ -89,6 +89,11 @@ _NOT_MONEY = re.compile(_NOT_MONEY_WORDS, re.IGNORECASE)
 _COUNT_LABEL = re.compile(
     _NOT_MONEY_WORDS + r"[^\S\n]*\\?[\"']?[^\S\n]*[:=][^\S\n]*\\?[\"']?[^\S\n]*\Z", re.IGNORECASE
 )
+_MONEY_FOR_A_COUNT = re.compile(
+    rf"[^\S\n]*\W*(?:{_MONEY}|paid|spent|charged|priced)s?(?:[^\S\n]+(?!{_NOT_MONEY_WORDS})[a-z]+)*?"
+    r"[^\S\n]+(?:for|from|over|this|last|next|in|per|during|across|since|by)(?![a-z])",
+    re.IGNORECASE,
+)
 _PRICED = re.compile(
     r"(?<![a-z])(?:costs?|costing|priced at|worth|paid|pays|owes?|owed|charged|spent|totals"
     r"|totall?ing|comes to|came (?:in at|to)|pay|paying|invoiced?(?: at| for| of)|quoted(?: at)?"
@@ -298,9 +303,7 @@ def _figures_in(source: str, named: list[tuple[float, float]]) -> list[float]:
         reach = max(0, found.start() - _LABEL_REACH)
         if _in_another_currency(found, text, reach):
             continue
-        if not money and (
-            _COUNTED.match(text, found.end()) or _COUNT_LABEL.search(text, reach, found.start())
-        ):
+        if not money and (_COUNTED.match(text, found.end()) or _count_labelled(found, text)):
             continue
         money = money or found.group("scale")
         digits = found.start("digits")
@@ -308,6 +311,15 @@ def _figures_in(source: str, named: list[tuple[float, float]]) -> list[float]:
         if money or grouped or (value >= 1000 and _labelled(found, text)):
             figures.append(value)
     return figures
+
+
+def _count_labelled(found: re.Match[str], text: str) -> bool:
+    start = found.start()
+    count = _COUNT_LABEL.search(text, max(0, start - _LABEL_REACH), start)
+    if not count:
+        return False
+    line = max(text.rfind("\n", 0, count.start()) + 1, start - 2 * _LABEL_REACH, 0)
+    return not _MONEY_FOR_A_COUNT.match(text, line, count.start())
 
 
 def _in_another_currency(found: re.Match[str], text: str, reach: int) -> bool:
