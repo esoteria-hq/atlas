@@ -11,7 +11,7 @@ Installs Atlas's engine on this computer and keeps it running.
 
   install.sh [--from <git address or folder>] [--ref <branch, tag or commit>] [--port <n>]
              [--cloud-computer docker] [--no-browser | --browser] [--listen <address> | --no-listen]
-             [--no-app] [--machine]
+             [--keep-keychain-key] [--no-app] [--machine]
   install.sh --uninstall [--remove-data] [--machine]
 
   --from            where to get Atlas's code (default: https://github.com/esoteria-hq/atlas)
@@ -22,6 +22,8 @@ Installs Atlas's engine on this computer and keeps it running.
   --listen          let the Atlas app on your other computers reach this engine at <address>, this
                     computer's address on your network or Tailscale (such as 192.168.1.20), and
                     print the connect code they take (remembered; --no-listen undoes it)
+  --keep-keychain-key  on a Mac over SSH whose login Keychain is locked during an update, keep
+                       the existing Keychain Vault key without reading it now
   --no-app          don't download the Atlas app (on a Mac or Linux)
   --machine         tab-separated progress lines, for a program to read
   --uninstall       remove the engine's service and code; your data stays
@@ -98,7 +100,7 @@ next_steps() {
     say_next "Choose a model: install Claude Code (curl -fsSL https://claude.ai/install.sh | bash), run claude once to sign in, then in Atlas choose Settings › Language › Claude › Use."
   fi
   say_next "Or your ChatGPT plan: install Codex (curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release $CODEX_VERSION), run codex login, then Settings › Language › ChatGPT › Use."
-  if [ "$supervisor" = systemd ] && [ ! -e "/var/lib/systemd/linger/$(id -un)" ]; then
+  if [ "$supervisor" = systemd ] && [ ! -e "$system_root/var/lib/systemd/linger/$(id -un)" ]; then
     say_next "To keep Atlas running while you're logged out, run: loginctl enable-linger $(id -un)"
   elif [ "$supervisor" = processes ]; then
     if [ -n "${XDG_CURRENT_DESKTOP:-}" ]; then
@@ -135,10 +137,13 @@ show_connect_code() {
   fi
 }
 
+# A headless Linux computer serving other computers (--listen with no display) skips the GUI app.
+headless_linux() {
+  [ "$os" = linux ] && [ -n "$listen" ] && [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]
+}
+
 install() {
   check_programs git curl tar
-  # The Linux app is taken only once openssl has checked its feed's signature.
-  [ "$os" = linux ] && [ -z "$no_app" ] && [ ! -x "$LINUX_APP_PLACE" ] && check_programs openssl
   if [ "$os" = macos ]; then
     check_programs launchctl
   elif systemd_user_session; then
@@ -164,6 +169,10 @@ install() {
   port=${port_flag:-${saved_port:-$DEFAULT_PORT}}
   browser=${browser_flag:-${saved_browser:-yes}}
   case "$listen_given" in yes) listen=$listen_flag ;; no) listen="" ;; *) listen=$saved_listen ;; esac
+  # The Linux app is taken only once openssl has checked its feed's signature.
+  if [ "$os" = linux ] && [ -z "$no_app" ] && ! headless_linux && [ ! -x "$LINUX_APP_PLACE" ]; then
+    check_programs openssl
+  fi
   chrome_port=$saved_chrome_port
   code="$install_dir/code"
   client="$atlas_home/client.json"
@@ -190,7 +199,15 @@ install() {
     say_note "The engine answers on 127.0.0.1:$port."
   fi
   unfile_moved_vault_key
-  if [ "$os" = macos ]; then get_mac_app; else get_linux_app; fi
+  if [ "$supervisor" = systemd ] && [ -n "$listen" ] && [ ! -e "$system_root/var/lib/systemd/linger/$(id -un)" ] &&
+    command -v loginctl >/dev/null 2>&1; then
+    quietly loginctl enable-linger "$(id -un)" || true
+  fi
+  if [ "$os" = macos ]; then
+    get_mac_app
+  elif ! headless_linux; then
+    get_linux_app
+  fi
   next_steps
   show_connect_code
   release_lock
@@ -208,9 +225,11 @@ uninstall() {
   say_step service "Stopping the engine and removing its service"
   if [ "$os" = macos ]; then
     quietly launchctl bootout "gui/$(id -u)/$MAC_LABEL"
+    quietly launchctl bootout "user/$(id -u)/$MAC_LABEL"
     rm -f "$(mac_plist)"
     rm -rf "$(mac_logs)"
   else
+    systemd_user_session >/dev/null 2>&1 || true
     if [ -f "$(linux_unit)" ]; then
       quietly systemctl --user disable --now "$LINUX_UNIT"
       rm -f "$(linux_unit)"
@@ -267,6 +286,7 @@ main() {
   browser_flag=""
   listen_flag=""
   listen_given=""
+  keep_keychain_key=""
   mode=install
   remove_data=""
   while [ $# -gt 0 ]; do
@@ -286,6 +306,7 @@ main() {
       --no-browser) browser_flag=no; shift ;;
       --browser) browser_flag=yes; shift ;;
       --no-listen) listen_given=no; shift ;;
+      --keep-keychain-key) keep_keychain_key=yes; shift ;;
       --machine) machine=yes; shift ;;
       --uninstall) mode=uninstall; shift ;;
       --remove-data) remove_data=yes; shift ;;

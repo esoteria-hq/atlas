@@ -11,10 +11,11 @@ from urllib.parse import urlsplit
 from atlas import config
 from atlas.api.contracts.model_key import DataRecipient, RecipientName, SubscriptionName
 from atlas.harness.model_apis import GEMINI, api_of
-from atlas.integrations import blitz, deepgram, openai_images, perplexity_monitors, tavily, typesafe
+from atlas.integrations import blitz, openai_images, perplexity_monitors, tavily, typesafe
 from atlas.langfuse_config import langfuse_settings
 from atlas.model_providers import PROVIDERS, ProviderName
 from atlas.store import model_keys
+from atlas.voice import speech_keys
 
 EVERYTHING = "Everything Atlas reads, to do the work"
 PICTURES = "Pictures, such as scanned PDF pages"
@@ -38,7 +39,7 @@ _SERVICES: tuple[tuple[RecipientName, str, str, Callable[[], bool]], ...] = (
         "Deepgram",
         "The sound of videos, replies it reads aloud, and names of people from your mail and"
         " calendar, to hear them as you speak",
-        lambda: config.secret(deepgram.KEY_NAME) is not None,
+        lambda: speech_keys.deepgram_key() is not None,
     ),
     (
         "tavily",

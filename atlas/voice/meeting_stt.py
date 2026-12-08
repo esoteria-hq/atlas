@@ -11,8 +11,9 @@ from typing import Any, Protocol
 
 import httpx
 
-from atlas.integrations import speech_keys
-from atlas.integrations.deepgram import SENTENCE_ENDS, TURN_SECONDS, Deepgram
+from atlas import config
+from atlas.integrations.deepgram import KEY_NAME, SENTENCE_ENDS, TURN_SECONDS, Deepgram
+from atlas.voice import speech_keys
 from atlas.voice.bleed import cancel_bleed
 from atlas.voice.deepgram_stt import within_limits
 
@@ -64,7 +65,7 @@ class DeepgramMeetings:
         *,
         keyterms: Sequence[str] = (),
     ) -> MeetingTranscript:
-        key = self._key or speech_keys.deepgram_key()
+        key = self._key or speech_keys.deepgram_key() or config.secret(KEY_NAME)
         if not key:
             raise ValueError("Meeting transcription needs the server's Deepgram key.")
         cleaned = audio.with_name(f"{audio.name}.cleaned.flac")

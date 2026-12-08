@@ -19,15 +19,16 @@ from atlas.connections import apollo_emails
 from atlas.connections.reach import Reach
 from atlas.harness.gemini_transport import GeminiTransport
 from atlas.harness.openai_transport import ModelRequest, NoModel, OpenAITransport, TextDelta
-from atlas.integrations import speech_keys, tokens
+from atlas.integrations import tokens
 from atlas.integrations.deepgram import Deepgram, Transcript, Turn
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.providers import OAuthApp, Provider, Providers
-from atlas.local_models import LocalModels, ModelState
-from atlas.store import approvals, failed_cards, model_keys, prospects, sessions
+from atlas.local_models import LocalModels
+from atlas.store import approvals, db, failed_cards, model_keys, prospects, sessions
 from atlas.store.approvals import Card
 from atlas.store.db import connect
 from atlas.text_security import redact
+from atlas.voice import speech_keys
 from atlas.voice.meeting_stt import DeepgramMeetings, MeetingTranscript
 
 NOW = 1_794_000_000.0
@@ -184,14 +185,12 @@ def test_p0_9_meetings_and_files_hot_swap_deepgram_key_and_support_windows(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
-
-    class _UnsupportedLocal(LocalModels):
-        def state(self, model: speech_models.LocalModel) -> ModelState:
-            return "unsupported"
+    monkeypatch.setattr(speech_models, "runtime_supported", lambda: False)
 
     # Build transcribers BEFORE saving a Deepgram key (simulating running engine).
-    meetings_tx = api_app._meetings(_UnsupportedLocal())  # pyright: ignore[reportPrivateUsage] - tests hot-swap helper
-    files_tx = api_app._files(_UnsupportedLocal())  # pyright: ignore[reportPrivateUsage] - tests hot-swap helper
+    conn = db.connect()
+    meetings_tx = api_app._meetings(LocalModels(), conn)  # pyright: ignore[reportPrivateUsage] - tests hot-swap helper
+    files_tx = api_app._files(LocalModels(), conn)  # pyright: ignore[reportPrivateUsage] - tests hot-swap helper
     assert files_tx is not None
 
     deepgram_meeting_calls: list[str] = []
@@ -247,6 +246,7 @@ def test_p0_9_meetings_and_files_hot_swap_deepgram_key_and_support_windows(
     monkeypatch.setenv("DEEPGRAM_API_KEY", "dg-windows-env-key-67890")
     asyncio.run(meetings_tx.transcribe(sample, [], []))
     assert deepgram_meeting_calls[-1] == "dg-windows-env-key-67890"
+    conn.close()
 
 
 @pytest.mark.parametrize("provider_name", ["linear", "notion", "pipedrive", "github"])

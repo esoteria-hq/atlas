@@ -27,6 +27,9 @@ export class CallDetector {
     private readonly platform: string = process.platform,
   ) {}
   async read(meetings: readonly Meeting[], recording = false): Promise<CallReading> {
+    if (this.platform !== "darwin" && this.platform !== "win32") {
+      return { signal: null, known: false, complete: false };
+    }
     const answer = await this.probe(this.binary, ["mic-holder"]);
     const holders = answer?.split("\n").filter(Boolean) ?? [];
     holders.sort((a, b) => Number(CALL_APPS.test(b)) - Number(CALL_APPS.test(a)));

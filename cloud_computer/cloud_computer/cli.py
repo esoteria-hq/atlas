@@ -20,6 +20,32 @@ _KEPT_FOR_THE_REST = 1024**3
 _EACH_BROWSER = 1.5 * 1024**3
 
 
+def _physical_memory_bytes() -> int:
+    if hasattr(os, "sysconf"):
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        class MemoryStatusEx(ctypes.Structure):
+            _fields_ = [
+                ("dwLength", wintypes.DWORD),
+                ("dwMemoryLoad", wintypes.DWORD),
+                ("ullTotalPhys", ctypes.c_uint64),
+                ("ullAvailPhys", ctypes.c_uint64),
+                ("ullTotalPageFile", ctypes.c_uint64),
+                ("ullAvailPageFile", ctypes.c_uint64),
+                ("ullTotalVirtual", ctypes.c_uint64),
+                ("ullAvailVirtual", ctypes.c_uint64),
+                ("ullAvailExtendedVirtual", ctypes.c_uint64),
+            ]
+
+        status = MemoryStatusEx(dwLength=ctypes.sizeof(MemoryStatusEx))
+        if ctypes.WinDLL("kernel32").GlobalMemoryStatusEx(ctypes.byref(status)):
+            return int(status.ullTotalPhys)
+    return 4 * 1024**3
+
+
 def browser_limit(given: str, *, memory: int | None = None) -> int:
     """`given` as a number from 1 to 8, or for "auto" one browser per 1.5 GiB of `memory` (the
     machine's, by default) once 1 GiB is kept for the rest, from two to eight."""
@@ -27,9 +53,7 @@ def browser_limit(given: str, *, memory: int | None = None) -> int:
         if not given.isdigit() or not 1 <= int(given) <= 8:
             raise argparse.ArgumentTypeError("give a number from 1 to 8, or auto")
         return int(given)
-    total = (
-        memory if memory is not None else os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
-    )
+    total = memory if memory is not None else _physical_memory_bytes()
     return max(2, min(8, int((total - _KEPT_FOR_THE_REST) // _EACH_BROWSER)))
 
 
@@ -106,30 +130,45 @@ def main(argv: list[str] | None = None) -> None:
 
         run_runner(arguments.socket, arguments.work, sandbox=arguments.sandbox)
         return
+    _serve(parser, arguments)
+
+
+def _serve(parser: argparse.ArgumentParser, arguments: argparse.Namespace) -> None:
     here = _this_computer(parser, arguments)
     import uvicorn
 
+    from cloud_computer import log_lines
     from cloud_computer.app import create_app
     from cloud_computer.browsing_place import CloudExit
     from cloud_computer.web_bot_auth import Signer
 
-    app = create_app(
-        data_dir=arguments.data_dir,
-        key_hash=arguments.key_hash_file.read_text().strip(),
-        headless=arguments.headless,
-        chrome=arguments.chrome,
-        terminal_socket=arguments.terminal_socket,
-        screen_socket=arguments.screen_socket,
-        browser_limit=arguments.browser_limit,
-        release=_release(arguments.release_file),
-        desktop=arguments.desktop if arguments.desktop.is_dir() and not here else None,
-        signer=Signer.from_file(arguments.web_bot_auth_file)
-        if arguments.web_bot_auth_file
-        else None,
-        cloud_exit=None if here else CloudExit(),
-        this_computer=here,
-    )
-    uvicorn.run(app, host=arguments.host, port=arguments.port, access_log=False)
+    restore_logging = log_lines.configure()
+    try:
+        app = create_app(
+            data_dir=arguments.data_dir,
+            key_hash=arguments.key_hash_file.read_text().strip(),
+            headless=arguments.headless,
+            chrome=arguments.chrome,
+            terminal_socket=arguments.terminal_socket,
+            screen_socket=arguments.screen_socket,
+            browser_limit=arguments.browser_limit,
+            release=_release(arguments.release_file),
+            desktop=arguments.desktop if arguments.desktop.is_dir() and not here else None,
+            signer=Signer.from_file(arguments.web_bot_auth_file)
+            if arguments.web_bot_auth_file
+            else None,
+            cloud_exit=None if here else CloudExit(),
+            this_computer=here,
+        )
+        uvicorn.run(
+            app,
+            host=arguments.host,
+            port=arguments.port,
+            access_log=False,
+            log_config=None,
+        )
+    finally:
+        restore_logging()
 
 
 def _this_computer(

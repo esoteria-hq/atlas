@@ -106,3 +106,35 @@ def test_a_plan_with_a_problem_raised_says_nothing(
         )
 
     assert _said(capsys) == ""
+
+
+def test_headless_model_set_status_use_and_remove(
+    home: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from atlas import key_file
+
+    vault_secret = base64.urlsafe_b64encode(bytes(range(32))).decode()
+    key_file.replace(("ATLAS_VAULT_KEY",), {"ATLAS_VAULT_KEY": vault_secret})
+    monkeypatch.delenv("ATLAS_VAULT_KEY", raising=False)
+
+    api_key = "sk-headless-test-" + "z" * 30
+    main(["model", "set", "openai", "gpt-5.4", "--key", api_key])
+    out = capsys.readouterr().out
+    assert "OpenAI" in out and "gpt-5.4" in out
+    assert api_key not in out
+
+    main(["model", "status"])
+    status_out = capsys.readouterr().out
+    assert "OpenAI" in status_out and "gpt-5.4" in status_out and api_key not in status_out
+
+    # Bare `atlas model` still outputs the exact installer line.
+    assert _said(capsys) == "Atlas already runs on your own OpenAI key.\n"
+
+    _installed(home, "claude")
+    main(["model", "use", "claude"])
+    assert "claude" in capsys.readouterr().out.lower()
+    assert _said(capsys) == "Atlas already runs on your Claude plan.\n"
+
+    main(["model", "remove"])
+    assert "Removed" in capsys.readouterr().out
+    assert _said(capsys) == ""

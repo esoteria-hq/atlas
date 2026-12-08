@@ -64,16 +64,16 @@ import { FakeStuckFixes } from "./fake-stuck-fixes";
 import { FakeSavedLogins } from "./fake-saved-logins";
 import { FakeCodingJobs } from "./fake-coding-jobs";
 import { FakeModelKey } from "./fake-model-key";
+import { FakeSpeech } from "./fake-speech";
 import { FakeSecrets } from "./fake-secrets";
 import { FakeSecureForms } from "./fake-secure-forms";
 import { FakeStoredSessions, nextLooks, notFound } from "./fake-stored-sessions";
 import { FakeTextSends } from "./fake-text-sends";
 import { FakeBringing } from "./fake-bringing";
-import { FakeSpeech } from "./fake-speech";
 import { NO_STARTERS } from "./fake-home-reads";
 import { FakeMoneyReads } from "./fake-money-reads";
 import { accountHandlers } from "./fake-account";
-import { screenHandlers } from "./fake-screen-handlers";
+import { type ScreenControl, screenHandlers } from "./fake-screen-handlers";
 import { healthHandlers } from "./fake-health";
 import { MCP_HANDLERS } from "./fake-custom-mcp";
 import { pageHandlers } from "./fake-pages";
@@ -177,7 +177,6 @@ export class FakeEngine extends FakeWorkEngine {
   readonly textSends = new FakeTextSends();
   /** Settings › What Atlas brings you, as bringing.read serves it and its changes change it. */
   readonly bringing = new FakeBringing();
-  readonly speech = new FakeSpeech();
   /** What Atlas did, as trail.list serves it and trail.read marks it seen. */
   readonly trail = new FakeTrailEngine(() => this.cloud.publishedFiles.values());
   /** Not now, Dismiss and Bring back on the user's cards (fake-card-attention.ts). */
@@ -190,6 +189,7 @@ export class FakeEngine extends FakeWorkEngine {
   readonly codingJobs = new FakeCodingJobs(this);
   readonly secrets = new FakeSecrets(this);
   readonly modelKey = new FakeModelKey();
+  readonly speech = new FakeSpeech();
   /** The files sent with messages; each message sent under the desktop's own id, as it landed. */
   readonly messageFiles = new FakeMessageFiles();
   readonly sentMessages = new FakeSentMessages();
@@ -212,12 +212,7 @@ export class FakeEngine extends FakeWorkEngine {
   readonly screenHeld = new Map<string, string | null>();
   /** The sessions whose Atlas's browser is open in its window for the user to watch. */
   readonly windowsOpen = new Set<string>();
-  readonly screenControl: {
-    asked: "show" | "take_over" | "hand_back";
-    session: string | null;
-    continued?: boolean;
-    window?: true;
-  }[] = [];
+  readonly screenControl: ScreenControl[] = [];
   readonly publishedFiles = this.cloud.publishedFiles;
   readonly homeProjects = this.cloud.homeProjects;
   readonly publishedBytes = this.cloud.publishedBytes;
@@ -568,7 +563,6 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.macAppGrants.handlers,
     ...this.textSends.handlers,
     ...this.bringing.handlers,
-    ...this.speech.handlers,
     ...this.attention.handlers,
     ...accountHandlers(this, this.stored),
     "session.marks": (_params, { answer }) => answer({ marks: marksOf(this.tasks) }),
@@ -580,6 +574,7 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.codingJobs.handlers,
     ...this.secrets.handlers,
     ...this.modelKey.handlers,
+    ...this.speech.handlers,
     ...this.cardHandlers,
     ping: (_params, { answer }) => answer({}),
     ...screenHandlers(this),

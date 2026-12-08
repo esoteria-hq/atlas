@@ -3,6 +3,7 @@
 import asyncio
 import json
 import shutil
+import sys
 import tempfile
 from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager, suppress
@@ -82,7 +83,9 @@ def _copy(folder: Path, artifact: Artifact) -> str:
     folder.mkdir(mode=0o700)
     copy = folder / artifact.name
     copy.write_bytes(artifact.content)
-    copy.chmod(0o400)
+    # On Windows, 0o400 sets FILE_ATTRIBUTE_READONLY, causing TemporaryDirectory cleanup to fail.
+    if sys.platform != "win32":
+        copy.chmod(0o400)
     return str(copy)
 
 

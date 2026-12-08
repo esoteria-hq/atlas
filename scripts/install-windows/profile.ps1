@@ -53,10 +53,24 @@ function Set-ClientAddress([string]$File, [string]$Address) {
 # app here uses Atlas on another computer, client.json is that one's and stays, and the app keeps
 # this PC's own aside in client-here.json, which follows this engine instead. EngineClient names
 # the file that holds this engine's token. The same rule as install.sh's.
+# Restricts an ATLAS_HOME folder or secret file to the current user's SID and SYSTEM so profiles
+# outside %USERPROFILE% don't inherit world-readable permissions.
+function Seal-PrivatePath([string]$Path, [switch]$Directory) {
+  if (-not (Test-Path -LiteralPath $Path)) { return }
+  try {
+    $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+  } catch { return }
+  if (-not $sid) { return }
+  $grant = if ($Directory) { "*$($sid):(OI)(CI)F" } else { "*$($sid):F" }
+  $system = if ($Directory) { "*S-1-5-18:(OI)(CI)F" } else { "*S-1-5-18:F" }
+  Invoke-Program "icacls.exe" @($Path, "/inheritance:r", "/grant:r", $grant, "/grant:r", $system) | Out-Null
+}
+
 function Set-UpProfile {
   $home_ = $script:AtlasHome
   Say-Step profile "Setting up your Atlas profile in $home_"
   New-Folder $home_
+  Seal-PrivatePath $home_ -Directory
   $address = "http://127.0.0.1:$($script:Port)"
   $client = $script:Client
   $clientHere = "$home_\client-here.json"
@@ -101,6 +115,7 @@ function New-VaultKey {
   if ($before -and -not $before.EndsWith("`n")) { $line = "`n" + $line }
   try { [IO.File]::AppendAllText($keys, $line, $script:Utf8) }
   catch { Fail 1 "couldn't make your Vault's key in $keys." }
+  Seal-PrivatePath $keys
   Say-Note "Made your Vault's key in $keys. Keep a copy: what your Vault holds opens only with it."
 }
 
@@ -146,6 +161,7 @@ function Set-EsoteriaApps {
   try {
     Write-Text "$keys.tmp" $after
     Move-Item -Force "$keys.tmp" $keys
+    Seal-PrivatePath $keys
   } catch { Fail 1 "couldn't keep Esoteria's app IDs in $keys." }
   Add-Content -Path $script:Log -Value ("Kept " + ($given.Keys -join " ") + " in keys.env.")
 }
@@ -160,7 +176,7 @@ function Assert-NothingSealed([string]$Keys) {
     $files = Select-String -Path "$home_\credentials\*.json" -SimpleMatch '"sealed"' -List -ErrorAction SilentlyContinue
   }
   if (-not $files) {
-    $checked = Invoke-Program "$($script:Code)\.venv\Scripts\python.exe" @("-I", "-c", $VaultSealedCheck, "$home_\atlas.db")
+    $checked = Invoke-Program "$($script:Code)\.venv\Scripts\python.exe" @("-I", "-c", $VaultSealedCheck, "$home_\atlas.db") -Environment @{ PYTHONUTF8 = "1" }
     $said = if ($checked.Code -eq 0) { $checked.Out.Trim() } else { "" }
     if ($said -eq "no") { return }
     if ($said -ne "yes") { Fail 1 "couldn't read $home_\atlas.db to check what your Vault holds, so no new Vault key was made." }
@@ -171,6 +187,7 @@ function Assert-NothingSealed([string]$Keys) {
 function Read-Settings {
   $script:SavedSource = ""; $script:SavedRef = ""; $script:SavedPort = ""
   $script:SavedBrowser = ""; $script:SavedChromePort = ""; $script:SavedListen = ""
+  $script:SavedAtBoot = ""
   $file = "$($script:InstallDir)\settings"
   if (-not (Test-Path $file)) { return }
   foreach ($line in Get-Content -Encoding UTF8 $file) {
@@ -182,6 +199,7 @@ function Read-Settings {
       "browser" { $script:SavedBrowser = $value }
       "chrome_port" { $script:SavedChromePort = $value }
       "listen" { $script:SavedListen = $value }
+      "at_boot" { $script:SavedAtBoot = $value }
     }
   }
 }
@@ -190,5 +208,6 @@ function Read-Settings {
 function Write-Settings {
   $text = "source=$($script:Source)`nref=$($script:Ref)`nport=$($script:Port)`nbrowser=$($script:Browser)`nlisten=$($script:Listen)`n"
   if ($script:ChromePort) { $text += "chrome_port=$($script:ChromePort)`n" }
+  if ($script:AtBoot -eq "yes") { $text += "at_boot=yes`n" }
   Write-Text "$($script:InstallDir)\settings" $text
 }

@@ -54,6 +54,7 @@ class McpStartParams(Keyed):
     token: str | None = Field(default=None, max_length=16384, repr=False)
     connection_id: str | None = None
     preset_id: str | None = Field(default=None, max_length=200)
+    relay_port: int | None = Field(default=None, ge=1, le=65535)
     transport: McpTransport = "http"
     command: str | None = Field(default=None, max_length=512)
     args: list[str] = Field(default_factory=list)

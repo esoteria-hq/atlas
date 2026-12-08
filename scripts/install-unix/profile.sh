@@ -114,7 +114,15 @@ keep_vault_key_in_keychain() {
   fi
   filed=$(sed -n 's/^ATLAS_VAULT_KEY=//p' "$keys" 2>/dev/null)
   held=$(keychain_vault_key)
-  case $? in
+  status=$?
+  if [ "$status" -ne 0 ] && [ "$status" -ne 44 ] && [ -t 0 ] && [ -z "${machine:-}" ]; then
+    say_note "Your macOS login Keychain is locked. Unlocking it so Atlas can read its Vault key..."
+    if security unlock-keychain "$HOME/Library/Keychains/login.keychain-db"; then
+      held=$(keychain_vault_key)
+      status=$?
+    fi
+  fi
+  case $status in
     0 | 44) ;;
     *) keychain_unread; return 0 ;;
   esac
@@ -158,7 +166,11 @@ keychain_unread() {
     say_note "Made your Vault's key in $keys: Atlas couldn't read your login Keychain. Running this again moves it there."
     return 0
   fi
-  fail 1 "Atlas couldn't read your login Keychain (it's locked, or access was denied), so it left your Vault's key as it was. Unlock it, or run this in Terminal on the Mac itself rather than over SSH, and run it again."
+  if [ -n "${keep_keychain_key:-}" ]; then
+    say_note "Atlas couldn't read your login Keychain; keeping your existing Keychain Vault key as requested (--keep-keychain-key)."
+    return 0
+  fi
+  fail 1 "Atlas couldn't read your login Keychain (it's locked, or access was denied), so it left your Vault's key as it was. Over SSH, unlock it first with: security unlock-keychain ~/Library/Keychains/login.keychain-db (or pass --keep-keychain-key on updates), or run this in Terminal on the Mac itself."
 }
 
 # A profile whose credentials/ holds sealed sign-ins, or whose database holds what the Vault

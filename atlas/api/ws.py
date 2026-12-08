@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, ValidationError
+from starlette.datastructures import URL
 
 from atlas import sign_in_return
 from atlas.api import (
@@ -673,7 +674,7 @@ def websocket_router(
             devices,
             followers,
             loops,
-            public_address or _socket_address(socket),
+            public_address or socket_address(socket.url),
             Outbox(sessions.buffers),
             website=named_device(socket.headers, "website"),
             public_address=public_address,
@@ -705,9 +706,10 @@ def websocket_router(
     return router
 
 
-def _socket_address(socket: WebSocket) -> str:
-    scheme = "https" if socket.url.scheme == "wss" else "http"
-    return f"{scheme}://{socket.url.netloc}"
+def socket_address(url: URL) -> str:
+    scheme = "https" if url.scheme == "wss" else "http"
+    base = url.path.removesuffix("/ws").rstrip("/")
+    return f"{scheme}://{url.netloc}{base}"
 
 
 _TOO_FAR_BEHIND = 1013

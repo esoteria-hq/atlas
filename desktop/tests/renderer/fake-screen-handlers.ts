@@ -6,6 +6,13 @@ import { asksToTakeOver } from "../../src/renderer/store/screen";
 import { told } from "./fake-cloud-engine";
 import type { FakeEngine } from "./fake-engine";
 
+export interface ScreenControl {
+  asked: "show" | "take_over" | "hand_back";
+  session: string | null;
+  continued?: boolean;
+  window?: true;
+}
+
 type ScreenMethod = Extract<
   RpcMethod,
   | "screen.take_over"

@@ -116,10 +116,13 @@ export function startCompose(shared: {
     beadAtKeyDown: shared.beadAtKeyDown,
     teach: shared.teach,
     accessibilityOn: async () => (await shared.helper.grants())?.accessibility === true,
-    openSettings: (page) =>
-      void shell.openExternal(
-        page === "screen-settings" ? screenSettingsUrl() : typingSettingsUrl(),
-      ),
+    openSettings: (page) => {
+      const url =
+        page === "screen-settings"
+          ? screenSettingsUrl(process.platform)
+          : typingSettingsUrl(process.platform);
+      if (url) void shell.openExternal(url);
+    },
     askMore: answersTaught(),
     newPressId: randomUUID,
     pasteKey: shared.pasteKey,

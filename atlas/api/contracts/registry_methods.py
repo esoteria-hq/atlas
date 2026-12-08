@@ -48,6 +48,7 @@ from atlas.api.contracts.registry_text_sends import TEXT_SEND_METHODS
 from atlas.api.contracts.registry_trail import TRAIL_METHODS
 from atlas.api.contracts.registry_types import by_name
 from atlas.api.contracts.registry_vault import VAULT_METHODS
+from atlas.api.contracts.registry_web_search import WEB_SEARCH_METHODS
 from atlas.api.contracts.registry_webhooks import WEBHOOK_METHODS
 from atlas.api.contracts.registry_worth import WORTH_METHODS
 from atlas.api.contracts.registry_write_ups import WRITE_UP_METHODS
@@ -67,6 +68,7 @@ METHODS = by_name(
     *CLOUD_SECRET_METHODS,
     *CODING_HARNESS_METHODS,
     *MODEL_KEY_METHODS,
+    *WEB_SEARCH_METHODS,
     *COMPOSE_METHODS,
     *CONNECTION_METHODS,
     *MCP_METHODS,

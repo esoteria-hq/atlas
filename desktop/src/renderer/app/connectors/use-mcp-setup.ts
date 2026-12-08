@@ -83,6 +83,8 @@ export function useMcpSetup({ onClose, target }: SetupOptions) {
       transport === "stdio" ? parseEnvLines(envText) : { ok: true as const, value: {} };
     if (!parsedEnv.ok) return failed(new Error(parsedEnv.error));
     controllerRef.current = new AbortController();
+    const relay =
+      transport === "http" && auth === "oauth" ? await window.atlas.signInRelay() : null;
     const started = await attempt(
       engine
         .once("mcp.start", {
@@ -104,6 +106,7 @@ export function useMcpSetup({ onClose, target }: SetupOptions) {
                 ...(auth === "bearer" ? { token } : {}),
               }),
           ...(reconnect && initial ? { connection_id: initial.id } : {}),
+          ...(relay !== null ? { relay_port: relay } : {}),
         })
         .then(answerOf),
     );

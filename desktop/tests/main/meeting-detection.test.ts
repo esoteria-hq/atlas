@@ -80,3 +80,18 @@ it("separates consecutive calls even when the previous room tab stays open", asy
   controller.tick([], read.signal, read);
   expect(controller.offer?.detected).toContain("new-room-now");
 });
+
+it("on Linux never spawns tasklist.exe, osascript or a missing helper", async () => {
+  const probed: string[] = [];
+  const detector = new CallDetector(
+    "helper",
+    async (binary) => {
+      probed.push(binary);
+      return null;
+    },
+    "linux",
+  );
+  const read = await detector.read([]);
+  expect(read).toEqual({ signal: null, known: false, complete: false });
+  expect(probed).toEqual([]);
+});

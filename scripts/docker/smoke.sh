@@ -54,4 +54,24 @@ done
 
 docker exec "$name" atlas connect | grep -q '^atlas1_' ||
   fail "atlas connect didn't print the app's connect code."
-echo "smoke: $image answers with its token, its Chrome runs and atlas connect prints the connect code."
+docker exec "$name" /opt/atlas/.venv/bin/python -c \
+  'import asyncio; from atlas.integrations.canvas_compiler import compile_canvas; r = asyncio.run(compile_canvas("import { Metrics } from \"atlas/canvas\"; export default function C() { return <Metrics metrics={[{ value: \"1\", label: \"Ready\" }]} />; }")); assert r.module and not r.errors, r' ||
+  fail "the Canvas compiler didn't compile a Canvas."
+
+cookies=$(mktemp)
+sign_in_status=$(curl -s -o /dev/null -w '%{http_code}' -c "$cookies" \
+  -X POST --data-urlencode "token=$token" --data-urlencode "next=/app" \
+  "http://127.0.0.1:$port/sign-in")
+[ "$sign_in_status" = 303 ] || { rm -f "$cookies"; fail "web /sign-in returned $sign_in_status."; }
+app_html=$(curl -s -b "$cookies" "http://127.0.0.1:$port/app")
+echo "$app_html" | grep -q 'meta name="atlas-self-hosted" content="1"' || {
+  rm -f "$cookies"
+  fail "web /app did not serve the self-hosted web UI."
+}
+asset_path=$(echo "$app_html" | grep -oE '/web/assets/[^"]+\.js' | head -n 1)
+[ -n "$asset_path" ] || { rm -f "$cookies"; fail "web /app had no built JS asset link."; }
+asset_status=$(curl -s -o /dev/null -w '%{http_code}' -b "$cookies" "http://127.0.0.1:$port$asset_path")
+rm -f "$cookies"
+[ "$asset_status" = 200 ] || fail "web asset $asset_path returned $asset_status."
+
+echo "smoke: $image answers with its token, its Chrome runs, Canvases compile, /app serves the web UI and atlas connect prints the connect code."

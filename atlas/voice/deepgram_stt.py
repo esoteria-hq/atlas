@@ -18,8 +18,8 @@ from websockets.exceptions import ConnectionClosed, WebSocketException
 from websockets.frames import CloseCode
 
 from atlas import config
-from atlas.integrations import speech_keys
 from atlas.listened import Listened, Listening, log_listened
+from atlas.voice import speech_keys
 from atlas.voice.stt import OnChecked, OnPartial, SpeechToTextUnavailable
 from atlas.voice.vocabulary import UserVocabulary
 

@@ -105,7 +105,7 @@ def _only_ours(path: Path) -> bool:
 
 
 def render(source: Path, root: Path, *, limit: int = 100) -> tuple[bytes, list[str]]:
-    executable = shutil.which("pdftoppm")
+    executable = shutil.which("pdftoppm", path=paths.PROGRAMS)
     if not executable:
         raise ValueError("Poppler is unavailable for rendered layout checks.")
     pdf = source if source.suffix == ".pdf" else convert(source, "pdf", root)

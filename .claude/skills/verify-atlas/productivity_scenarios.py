@@ -16,6 +16,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 import card_tour  # beside this file, on the path as the script's own folder
+import free_search  # beside this file, on the script's path
 import held_rewrite  # beside this file, on the script's path
 import pay_tags  # beside this file, on the script's path
 import productivity_briefs  # beside this file, on the script's path
@@ -37,6 +38,7 @@ from atlas.integrations import document_runtime
 from atlas.store import approvals, forget_everything, published_files, sessions
 from atlas.store.db import connect
 from atlas.store.forgetting import Forgetting, Phase, Step
+from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, prompt_sent
 from tests.fakes.google_calendar import Event
@@ -68,6 +70,8 @@ class Scripted(Protocol):
     check_hold: Hold | None
     rewrite_hold: Hold | None
     forget_refused: bool
+
+    def pretend_computer(self) -> FakeCloudComputer: ...
 
 
 type Scenario = Callable[[Scripted, dict[str, Any]], dict[str, object]]
@@ -790,4 +794,5 @@ SCENARIOS: dict[str, Scenario] = {
     "share-file-chat": _alone(_share_file_chat),
     # Two changes alike in one chat, one card group, to press as Forget everything runs.
     "held-contacts": _alone(_held_contacts),
+    "free-search": _alone(free_search.switch_on),
 }

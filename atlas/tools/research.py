@@ -1,17 +1,22 @@
 """WebSearch and WebFetch."""
 
+import asyncio
 import hashlib
 import json
+import logging
 from collections.abc import Sequence
-from dataclasses import asdict
-from typing import Any
+from dataclasses import asdict, dataclass
+from typing import Any, Literal
 from urllib.parse import urlsplit
 
 import httpx
 
+from atlas import web_providers
 from atlas.browsing_place import where_atlas_browses
-from atlas.integrations import web_pictures
+from atlas.config_profile import self_hosted
+from atlas.integrations import plain_pages, search_providers, web_pictures
 from atlas.integrations.cloud_computer import cloud_computer_configured
+from atlas.integrations.tavily import Page as TavilyPage
 from atlas.integrations.tavily import WebError, web_search_configured
 from atlas.source_refs import record_source
 from atlas.store import published_files
@@ -29,11 +34,13 @@ from atlas.tools.registry import (
     tool_error,
 )
 from atlas.tools.saved import kept
-from atlas.tools.services import FoundPicture, WebPage
+from atlas.tools.services import FoundPicture, SearchEvidence, WebPage
 from atlas.tools.untrusted import FROM_THE_WEB, carries_a_secret, secret_refusal
 from atlas.tools.web_addresses import fetch_could_carry_out, search_could_carry_out
 from atlas.tools.wording import counted
+from atlas.web_providers import WebProvider
 
+logger = logging.getLogger(__name__)
 _RESULTS, _MOST_RESULTS = 5, 20
 _MOST_PAGES = 5
 PAGE_CHARS, _LEAST_PAGE_CHARS, _MOST_PAGE_CHARS = 15_000, 4_000, 32_000
@@ -48,14 +55,43 @@ _PICTURES_KEPT = (
     "To show a picture, keep it with WebFetch on its url: it becomes a file that shows in the chat."
 )
 _NOT_SET_UP = "Web search isn't set up on this server."
+_NO_PICTURES = "Pictures need the server's web search key, which isn't set here."
 
 
-def _in_atlas_chrome() -> bool:
-    return not web_search_configured() and where_atlas_browses() == "atlas_chrome"
+type _ReadPage = WebPage | web_in_the_browser.ReadPage | plain_pages.Read | plain_pages.Missing
+
+
+@dataclass(frozen=True)
+class OwnKey:
+    """A search on the user's own key, with the provider they picked in Settings › Search."""
+
+    provider: WebProvider
+    key: str
+
+
+type Route = Literal["server", "free"] | OwnKey
+
+
+def route() -> Route | None:
+    """Where this profile's web search goes: the provider the user picked, on their own key; the
+    free search in Atlas's Chrome; or the server's Tavily key (a hosted Atlas, or one that picked
+    nothing). None when it has none of them."""
+    picked = web_providers.chosen()
+    if picked is not None and self_hosted() and (key := web_providers.key(picked)) is not None:
+        return OwnKey(picked, key)
+    if picked == web_providers.FREE and _has_atlas_chrome():
+        return "free"
+    if web_search_configured():
+        return "server"
+    return "free" if _has_atlas_chrome() else None
+
+
+def _has_atlas_chrome() -> bool:
+    return where_atlas_browses() == "atlas_chrome"
 
 
 def _offered() -> bool:
-    return web_search_configured() or _in_atlas_chrome()
+    return route() is not None
 
 
 async def web_search(args: JsonObject, context: ToolContext) -> str:
@@ -65,15 +101,41 @@ async def web_search(args: JsonObject, context: ToolContext) -> str:
     time_range = text(args, "time_range")
     if time_range is not None and time_range not in _TIME_RANGES:
         return tool_error(f"time_range is one of {', '.join(_TIME_RANGES)}.")
-    if _in_atlas_chrome():
+    via = route()
+    limit = count(args, "max_results", _RESULTS, at_most=_MOST_RESULTS)
+    if via == "free":
         return await _search_in_the_browser(query, time_range, args, context)
+    if isinstance(via, OwnKey):
+        try:
+            evidence = await search_providers.search(
+                via.provider,
+                via.key,
+                query,
+                limit=limit,
+                time_range=time_range,
+                now=context.clock(),
+            )
+        except WebError as error:
+            if not _has_atlas_chrome():
+                return tool_error(str(error))
+            logger.warning(
+                "%s's search failed, so the free search answers: %s", via.provider.name, error
+            )
+            return await _search_in_the_browser(
+                query,
+                time_range,
+                args,
+                context,
+                instead=f"{error} These results are the free search's.",
+            )
+        return _search_answer(query, evidence, args, context, pictures=False)
     web = context.web
-    if web is None:
+    if via is None or web is None:
         return tool_error(_NOT_SET_UP)
     try:
         evidence = await web.search_evidence(
             query,
-            limit=count(args, "max_results", _RESULTS, at_most=_MOST_RESULTS),
+            limit=limit,
             time_range=time_range,
             news=flag(args, "news"),
             fresh=flag(args, "fresh"),
@@ -81,6 +143,12 @@ async def web_search(args: JsonObject, context: ToolContext) -> str:
         )
     except WebError as error:
         return tool_error(str(error))
+    return _search_answer(query, evidence, args, context, pictures=True)
+
+
+def _search_answer(
+    query: str, evidence: SearchEvidence, args: JsonObject, context: ToolContext, *, pictures: bool
+) -> str:
     results: list[dict[str, Any]] = []
     for each in evidence.results:
         if context.task and context.task.toolset == "financial":
@@ -94,14 +162,16 @@ async def web_search(args: JsonObject, context: ToolContext) -> str:
         if results
         else f"Found nothing for {query!r}."
     )
-    if flag(args, "images"):
+    if flag(args, "images") and not pictures:
+        message += " " + _NO_PICTURES
+    elif flag(args, "images"):
         message += " " + _PICTURES_HERE if _has_cloud_computer(context) else " " + _PICTURES_KEPT
     answer = {
         "query": query,
         "results": results,
         **(
             {"images": [_picture(each) for each in evidence.pictures]}
-            if flag(args, "images")
+            if flag(args, "images") and pictures
             else {}
         ),
         **evidence.metadata(),
@@ -112,7 +182,7 @@ async def web_search(args: JsonObject, context: ToolContext) -> str:
 
 
 async def _search_in_the_browser(
-    query: str, time_range: str | None, args: JsonObject, context: ToolContext
+    query: str, time_range: str | None, args: JsonObject, context: ToolContext, instead: str = ""
 ) -> str:
     most = count(args, "max_results", _RESULTS, at_most=_MOST_RESULTS)
     try:
@@ -129,8 +199,10 @@ async def _search_in_the_browser(
         if results
         else f"Found nothing for {query!r}."
     )
+    if instead:
+        message = f"{instead} {message}"
     if flag(args, "images"):
-        message += " Pictures need the server's web search key, which isn't set here."
+        message += " " + _NO_PICTURES
     return json.dumps(
         {"query": query, "results": results, "untrusted": FROM_THE_WEB, "message": message},
         ensure_ascii=False,
@@ -164,10 +236,11 @@ async def web_fetch(args: JsonObject, context: ToolContext) -> str:
     if secret := [url for url in urls if carries_a_secret(url)]:
         return tool_error(secret_refusal(secret[0]))
     chars = max(_LEAST_PAGE_CHARS, count(args, "max_chars", PAGE_CHARS, at_most=_MOST_PAGE_CHARS))
-    if _in_atlas_chrome():
-        return _pages_read(await web_in_the_browser.read(urls, context), chars, context, "")
+    via = route()
+    if via == "free" or isinstance(via, OwnKey):
+        return _pages_read(await _read_own_way(via, urls, context), chars, context, "")
     web = context.web
-    if web is None:
+    if via is None or web is None:
         return tool_error(_NOT_SET_UP)
     try:
         pages = await web.extract(urls, fresh=flag(args, "fresh"))
@@ -181,8 +254,46 @@ async def web_fetch(args: JsonObject, context: ToolContext) -> str:
     return _pages_read(pages, chars, context, browser)
 
 
+async def _read_own_way(
+    via: Literal["free"] | OwnKey, urls: list[str], context: ToolContext
+) -> list[_ReadPage]:
+    """Each page, in the order asked: by the picked provider when it reads pages, else (or when it
+    couldn't) with a plain request, else in Atlas's Chrome."""
+    read: list[_ReadPage | None] = [None] * len(urls)
+    if isinstance(via, OwnKey) and "pages" in via.provider.does:
+        try:
+            pages = await search_providers.read(via.provider, via.key, urls, now=context.clock())
+        except WebError as error:
+            logger.warning("%s couldn't read pages: %s", via.provider.name, error)
+        else:
+            read = [page if page.text is not None else None for page in pages]
+    left = [url for url, page in zip(urls, read, strict=True) if page is None]
+    plainly = iter(await _read_plainly_first(left, context))
+    return [page if page is not None else next(plainly) for page in read]
+
+
+async def _read_plainly_first(urls: list[str], context: ToolContext) -> list[_ReadPage]:
+    """Each page read with a plain request, and in Atlas's Chrome only those that need a
+    browser, in the order asked; without Atlas's Chrome those say why they couldn't be read."""
+    plain = await asyncio.gather(*(plain_pages.read(url) for url in urls))
+    needs = [read for read in plain if isinstance(read, plain_pages.NeedsBrowser)]
+    for each in needs:
+        logger.info("%s needs a browser: %s", each.url, each.why)
+    if not _has_atlas_chrome():
+        return [
+            TavilyPage(
+                read.url, error=f"It needs a browser: {read.why}.", provider=plain_pages.PROVIDER
+            )
+            if isinstance(read, plain_pages.NeedsBrowser)
+            else read
+            for read in plain
+        ]
+    opened = iter(await web_in_the_browser.read([each.url for each in needs], context))
+    return [next(opened) if isinstance(read, plain_pages.NeedsBrowser) else read for read in plain]
+
+
 def _pages_read(
-    pages: Sequence[WebPage] | Sequence[web_in_the_browser.ReadPage],
+    pages: Sequence[_ReadPage],
     chars: int,
     context: ToolContext,
     browser: str,

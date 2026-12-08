@@ -40,13 +40,16 @@ class SignInReturn:
 
 def public_url(headers: Mapping[str, str]) -> str | None:
     """Where the user's browser, and an app's sign-in server, reach this server: the host and
-    scheme Caddy saw (`X-Forwarded-Host`, `X-Forwarded-Proto`, the last hop of each; https when it
-    names no scheme). None where no proxy names a host (development). `headers` are a request's,
-    their names lowercase."""
+    scheme Caddy saw (`X-Forwarded-Host`, `X-Forwarded-Proto`, and optional `X-Forwarded-Prefix`,
+    the last hop of each; https when it names no scheme). None where no proxy names a host
+    (development). `headers` are a request's, their names lowercase."""
     host = _last_hop(headers.get("x-forwarded-host"))
     if not host:
         return None
-    return f"{_last_hop(headers.get('x-forwarded-proto')) or 'https'}://{host}"
+    prefix = _last_hop(headers.get("x-forwarded-prefix")).rstrip("/")
+    if prefix and not prefix.startswith("/"):
+        prefix = "/" + prefix
+    return f"{_last_hop(headers.get('x-forwarded-proto')) or 'https'}://{host}{prefix}"
 
 
 def own_app_return(public_url: str) -> str:

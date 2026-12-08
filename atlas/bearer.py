@@ -11,14 +11,16 @@ import hashlib
 import logging
 from collections.abc import Mapping
 from contextvars import ContextVar
+from http.cookies import CookieError, SimpleCookie
 from typing import Literal, get_args
-from urllib.parse import quote, unquote
+from urllib.parse import quote, unquote, urlsplit
 
 from starlette.responses import Response
 from starlette.types import Receive, Scope, Send
 from starlette.websockets import WebSocket
 
 BEARER_SUBPROTOCOL = "atlas-bearer."
+AUTH_COOKIE = "atlas_token"
 DEVICE_HEADER = "x-atlas-device"
 DEVICE_KIND_HEADER = "x-atlas-device-kind"
 # The email the website's sign-in proved of whoever opens a share (`atlas.api.shares`): only the
@@ -35,8 +37,8 @@ type RunsOn = Literal["atlas-key", "own-key"]
 _RUNS_ON: tuple[RunsOn, ...] = get_args(RunsOn.__value__)
 
 
-def presented_token(scope: Scope) -> str | None:
-    """The Authorization header first, then a WebSocket subprotocol; None when neither has one."""
+def _direct_token(scope: Scope) -> str | None:
+    """Bearer header or WebSocket subprotocol token, ignoring cookies."""
     for name, value in scope.get("headers", []):
         if name == b"authorization":
             scheme, _, token = value.decode("latin-1").partition(" ")
@@ -45,6 +47,93 @@ def presented_token(scope: Scope) -> str | None:
     for offered in scope.get("subprotocols", []):
         if offered.startswith(BEARER_SUBPROTOCOL) and len(offered) > len(BEARER_SUBPROTOCOL):
             return offered[len(BEARER_SUBPROTOCOL) :]
+    return None
+
+
+def cookie_token(scope: Scope) -> str | None:
+    """The `atlas_token` cookie carried on a same-origin browser request; None when absent."""
+    for name, value in scope.get("headers", []):
+        if name == b"cookie":
+            parsed: SimpleCookie = SimpleCookie()
+            try:
+                parsed.load(value.decode("latin-1"))
+            except CookieError:
+                continue
+            morsel = parsed.get(AUTH_COOKIE)
+            if morsel is not None and morsel.value.strip():
+                return morsel.value.strip()
+    return None
+
+
+def _normalized_origin(scheme: str, netloc: str) -> tuple[str, str, int] | None:
+    parts = urlsplit(f"{scheme.lower()}://{netloc.strip()}")
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return None
+    try:
+        port = parts.port
+    except ValueError:
+        return None
+    effective_port = port if port is not None else (443 if parts.scheme == "https" else 80)
+    return parts.scheme, parts.hostname.lower(), effective_port
+
+
+def _scope_headers(scope: Scope) -> dict[bytes, str]:
+    result: dict[bytes, str] = {}
+    for name, value in scope.get("headers", []):
+        if isinstance(name, bytes) and isinstance(value, bytes):
+            result[name.lower()] = value.decode("latin-1")
+    return result
+
+
+def _scope_origin(scope: Scope) -> tuple[str, str, int] | None:
+    headers = _scope_headers(scope)
+    fwd_host = headers.get(b"x-forwarded-host", "").split(",")[-1].strip()
+    host = fwd_host or headers.get(b"host", "").strip()
+    if not host:
+        return None
+    fwd_proto = headers.get(b"x-forwarded-proto", "").split(",")[-1].strip().lower()
+    raw_scheme = fwd_proto or ("https" if scope.get("scheme") in ("https", "wss") else "http")
+    return _normalized_origin(raw_scheme, host)
+
+
+def is_same_origin(scope: Scope) -> bool:
+    """Whether a cookie-authenticated request matches this server's origin.
+
+    WebSockets require an exact matching Origin header; mutating HTTP methods require a matching
+    Origin or Referer header; safe HTTP methods reject any mismatched Origin header."""
+    headers = _scope_headers(scope)
+    expected = _scope_origin(scope)
+    if expected is None:
+        return False
+    origin_header = headers.get(b"origin", "").strip()
+    if origin_header:
+        parts = urlsplit(origin_header)
+        return _normalized_origin(parts.scheme, parts.netloc) == expected
+    if scope["type"] == "websocket":
+        return False
+    method = str(scope.get("method", "GET")).upper()
+    if method in ("GET", "HEAD", "OPTIONS"):
+        return True
+    referer = headers.get(b"referer", "").strip()
+    if not referer:
+        return False
+    parts = urlsplit(referer)
+    return _normalized_origin(parts.scheme, parts.netloc) == expected
+
+
+def authenticated_by_cookie(scope: Scope) -> bool:
+    """True when the request authenticates via the `atlas_token` cookie rather than Bearer."""
+    return (
+        _direct_token(scope) is None and cookie_token(scope) is not None and is_same_origin(scope)
+    )
+
+
+def presented_token(scope: Scope) -> str | None:
+    """Authorization header, WebSocket subprotocol, or same-origin `atlas_token` cookie."""
+    if direct := _direct_token(scope):
+        return direct
+    if (cookie := cookie_token(scope)) is not None and is_same_origin(scope):
+        return cookie
     return None
 
 

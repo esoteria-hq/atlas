@@ -14,7 +14,7 @@ def values(names: Collection[str], path: Path | None = None) -> dict[str, str]:
     """The value of each of `names` the key file (this profile's, or `path`) holds; none when it
     can't be read."""
     try:
-        lines = (path or paths.key_file()).read_text().splitlines()
+        lines = (path or paths.key_file()).read_text(encoding="utf-8").splitlines()
     except OSError:
         return {}
     pairs = (line.partition("=") for line in lines)

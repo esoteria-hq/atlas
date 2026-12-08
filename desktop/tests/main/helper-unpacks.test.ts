@@ -24,6 +24,7 @@ const UNPACKS = "DOTNET_BUNDLE_EXTRACT_BASE_DIR";
 afterEach(() => {
   unpackHelperAt({});
   spawned.length = 0;
+  vi.unstubAllGlobals();
 });
 
 describe("where the helper unpacks itself", () => {
@@ -41,6 +42,7 @@ describe("where the helper unpacks itself", () => {
   });
 
   it("goes to each start of the helper, and into main's own environment never", () => {
+    vi.stubGlobal("process", { ...process, platform: "win32" });
     unpackHelperAt(helperUnpacksTo("win32", true, resources));
 
     startHelper({ onKeyEvent: () => undefined });

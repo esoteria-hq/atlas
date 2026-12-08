@@ -223,8 +223,9 @@ layers = [
     "cli",
     # What the CLI runs or sets up, each on its own: its commands and the engine's log lines.
     """cache_report | challenges_command | cloud_computer_docker | connect_command | cost_report | \
-    graph_event_setup | instantly_workspace | langfuse_check | log_lines | model_balance | \
-    prompt_command | relay_command | rerun_command | slack_event_setup | trace_command""",
+    doctor_command | graph_event_setup | instantly_workspace | langfuse_check | log_lines | \
+    model_balance | model_command | prompt_command | relay_command | rerun_command | \
+    slack_event_setup | trace_command""",
     # What those commands share: Reruns, Trace reads and setting up an app's events.
     """linear_event_setup : rerun : rerun_run : trace_listing : trace_misses : trace_proactive : \
     trace_profiles : trace_sets : trace_timeline : trace_why""",
@@ -253,7 +254,8 @@ layers = [
     # import each other.
     """apps : bringing : browsing_place : business_address : config : connector_lines : \
     hosted_mcp_catalog : langfuse_config : \
-    phone_numbers : provider_keys : rolodex_sources : sales_apps : skills : work_area_pins""",
+    phone_numbers : provider_keys : rolodex_sources : sales_apps : skills : web_providers : \
+    work_area_pins""",
     # The rules and tables those read; these may import each other: the apps table's parts, the
     # native connector entries, the memory store, credential, instruction and text checks, sales
     # rules, source evidence.
@@ -277,7 +279,7 @@ layers = [
     linear_event_route : local_models : \
     local_secrets : model_providers : model_relay_route : model_settings : no_follow : \
     one_off_tasks : \
-    page_ground : paths : process_families : \
+    page_ground : paths : process_families : profile_tokens : \
     pictures : \
     reading_settings : \
     sales_access : sealed_commands : server_disk : speech_models : \

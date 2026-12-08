@@ -17,7 +17,7 @@ import { KeyPicker } from "./KeyPicker";
 import { SettingsFrame } from "./SettingsPage";
 import { OpenAtLoginGroup } from "./OpenAtLoginGroup";
 import { SoundsRow } from "./SoundsRow";
-import { SpeechSettings } from "./SpeechSettings";
+import { SpeechSettingsGroup } from "./SpeechSettingsGroup";
 import { CapsuleRecordingsGroup } from "./CapsuleRecordingsGroup";
 import { BOX, Group } from "./settings-parts";
 
@@ -67,7 +67,7 @@ export function KeysTab() {
         ))}
       </Group>
       <MicrophoneSettings more={<SoundsRow />} />
-      <SpeechSettings />
+      <SpeechSettingsGroup />
       <CapsuleRecordingsGroup />
       <OpenAtLoginGroup />
     </SettingsFrame>

@@ -192,3 +192,39 @@ describe("Welcome's Connect to Atlas on another computer", () => {
     expect(selfHosting.runs).toBe(0);
   });
 });
+
+describe("Settings › Where Atlas runs saved computers", () => {
+  it("lists saved remote computers, switches to one, and removes another", async () => {
+    const savedList = [
+      { serverUrl: "http://100.64.0.9:8700", computer: "Mac mini", active: true },
+      { serverUrl: "http://100.64.0.22:8700", computer: "Linux box", active: false },
+    ];
+    const switchTo = vi.fn(async () => ({ ok: true as const }));
+    const removeSaved = vi.fn(async () => undefined);
+    const where = {
+      ...fakeWhere(MAC_MINI),
+      saved: vi.fn(async () => savedList),
+      switchTo,
+      removeSaved,
+    };
+    const page = await openMainWindow({
+      platform: "darwin",
+      bridge: { whereAtlasRuns: where, selfHosting: new FakeSelfHosting().bridge },
+    });
+    const reopen = vi.fn(async () => undefined);
+    window.atlas.signIn = { ...window.atlas.signIn, reopen };
+    await settingsTo(page.user, "Where Atlas runs");
+
+    const group = await screen.findByRole("region", { name: "Saved computers" });
+    expect(group).toHaveTextContent("Mac mini");
+    expect(group).toHaveTextContent("Linux box");
+    expect(group).toHaveTextContent("Connected");
+
+    await page.user.click(within(group).getByRole("button", { name: "Remove" }));
+    expect(removeSaved).toHaveBeenCalledWith("http://100.64.0.22:8700");
+
+    await page.user.click(within(group).getByRole("button", { name: "Switch" }));
+    expect(switchTo).toHaveBeenCalledWith("http://100.64.0.22:8700");
+    await eventually(() => expect(reopen).toHaveBeenCalledTimes(1));
+  });
+});

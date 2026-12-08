@@ -46,9 +46,12 @@ class WebError(Exception):
     also shows the user, so it calls Tavily and Perplexity's search "Atlas's web search" and the
     monitors "Atlas's web watch"."""
 
-    def __init__(self, message: str, *, retryable: bool = False) -> None:
+    def __init__(self, message: str, *, retryable: bool = False, status: int | None = None) -> None:
         super().__init__(message)
         self.retryable = retryable
+        # The provider's HTTP status when it answered with a refusal, so a search on the user's own
+        # key can say it in its own words.
+        self.status = status
 
 
 @dataclass(frozen=True)
@@ -88,10 +91,11 @@ class Page:
     observed_at: str | None = None
     cached: bool = False
     usage: dict[str, Any] = field(default_factory=dict[str, Any])
+    provider: str = "Tavily"
 
     def metadata(self) -> dict[str, Any]:
         return {
-            "provider": "Tavily",
+            "provider": self.provider,
             "evidence_type": "extracted_text" if self.text is not None else "unreadable",
             "observed_at": self.observed_at,
             "cached": self.cached,
@@ -108,7 +112,7 @@ class SearchEvidence:
     cached: bool = False
     usage: dict[str, Any] = field(default_factory=dict[str, Any])
     pictures: list[FoundPicture] = field(default_factory=list[FoundPicture])
-    provider: Literal["Tavily", "Perplexity"] = "Tavily"
+    provider: str = "Tavily"
 
     def metadata(self) -> dict[str, Any]:
         return {
@@ -323,6 +327,7 @@ class Tavily:
             raise WebError(
                 _refusal(response),
                 retryable=response.status_code in {408, 429} or response.status_code >= 500,
+                status=response.status_code,
             )
         try:
             answer: object = response.json()

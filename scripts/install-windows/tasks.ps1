@@ -57,6 +57,56 @@ function Register-Task([string]$Service, [string]$Words, [string]$Directory, [st
     ((Invoke-Program "schtasks" @("/Run", "/TN", $name)).Code -eq 0)
 }
 
+function Get-BootStartTaskXml([string]$Service, [string]$Words, [string]$Directory, [string[]]$Runner) {
+  $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+  $runnerArguments = Join-Arguments (@("$($script:Code)\scripts\windows_service.py") + $Runner)
+  $esc = { param($text) [Security.SecurityElement]::Escape($text) }
+  return @"
+<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Description>$(& $esc $Words)</Description></RegistrationInfo>
+  <Triggers>
+    <BootTrigger><Enabled>true</Enabled></BootTrigger>
+    <LogonTrigger><Enabled>true</Enabled><UserId>$(& $esc $user)</UserId></LogonTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author"><UserId>$(& $esc $user)</UserId><LogonType>S4U</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Priority>5</Priority>
+    <IdleSettings><StopOnIdleEnd>false</StopOnIdleEnd><RestartOnIdle>false</RestartOnIdle></IdleSettings>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>$(& $esc "$($script:Code)\.venv\Scripts\pythonw.exe")</Command>
+      <Arguments>$(& $esc $runnerArguments)</Arguments>
+      <WorkingDirectory>$(& $esc $Directory)</WorkingDirectory>
+    </Exec>
+  </Actions>
+</Task>
+"@
+}
+
+function Get-BootStartCommand {
+  $file = Get-TaskFile "engine-boot"
+  $runner = @("engine", $script:AtlasHome, $script:Code, (Get-EngineHost), [string]$script:Port, $script:ChromePort)
+  $xml = Get-BootStartTaskXml "engine" "Atlas engine (at boot)" $script:AtlasHome $runner
+  New-Folder (Split-Path $file)
+  [IO.File]::WriteAllText($file, $xml, [Text.Encoding]::Unicode)
+  $name = Get-TaskName "engine"
+  return "schtasks /Create /F /TN $(Get-Quoted $name) /XML $(Get-Quoted $file)"
+}
+
+function Get-BootStartRemoval {
+  $file = Get-TaskFile "engine"
+  $name = Get-TaskName "engine"
+  return "schtasks /Create /F /TN $(Get-Quoted $name) /XML $(Get-Quoted $file)"
+}
+
 function Start-Task([string]$Service) {
   $name = Get-TaskName $Service
   Invoke-Program "schtasks" @("/Change", "/TN", $name, "/ENABLE") | Out-Null

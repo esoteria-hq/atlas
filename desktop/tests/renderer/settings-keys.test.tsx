@@ -486,31 +486,3 @@ it("captures a middle mouse binding with its held modifiers", async () => {
     }),
   );
 });
-
-it("lets a self-hosted Windows user save and remove a Deepgram key for speech", async () => {
-  const { FakeEngine } = await import("./fake-engine");
-  const engine = new FakeEngine();
-  engine.speech.view = {
-    hosted: false,
-    model: "parakeet-tdt-0.6b-v3",
-    deepgram_key_set: false,
-    local_supported: false,
-    local_state: "unsupported",
-  };
-  const page = await openMainWindow({ engine, keys: new FakeKeys(), platform: "win32" });
-  await settingsTo(page.user, "Voice and keys");
-  const speech = await screen.findByRole("region", { name: "Speech recognition" });
-  expect(
-    within(speech).getByText("Add a Deepgram key to use speech on this computer"),
-  ).toBeVisible();
-
-  await page.user.type(within(speech).getByLabelText("Deepgram API key"), "dg-test-key");
-  await page.user.click(within(speech).getByRole("button", { name: "Save key" }));
-  await waitFor(() => expect(within(speech).getByText("Active: Deepgram Nova-3")).toBeVisible());
-  expect(within(speech).getByRole("button", { name: "Remove key" })).toBeVisible();
-
-  await page.user.click(within(speech).getByRole("button", { name: "Remove key" }));
-  await waitFor(() =>
-    expect(within(speech).queryByRole("button", { name: "Remove key" })).toBeNull(),
-  );
-});

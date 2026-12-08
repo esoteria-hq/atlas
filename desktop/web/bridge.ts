@@ -224,7 +224,11 @@ export function webBridge(): AtlasBridge {
       },
     },
     drafts: drafts(),
-    connection: async () => ({ serverUrl: location.origin, token: "" }),
+    connection: async () => ({
+      serverUrl: location.origin,
+      token: "",
+      ...(isSelfHostedWeb() ? { selfHosted: true } : {}),
+    }),
     openSignIn: async (url) => {
       window.open(url, "_blank", "noopener");
     },
@@ -493,4 +497,11 @@ function backFromStripe(): MainWindowPage | null {
   if (location.hash !== "#billing") return null;
   history.replaceState(null, "", location.pathname + location.search);
   return { section: "settings", tab: "billing" };
+}
+
+function isSelfHostedWeb(): boolean {
+  return (
+    typeof document !== "undefined" &&
+    document.querySelector('meta[name="atlas-self-hosted"]')?.getAttribute("content") === "1"
+  );
 }

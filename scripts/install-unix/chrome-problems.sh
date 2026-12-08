@@ -84,10 +84,23 @@ describe_chrome_problem() {
   problem_after="Then run this again, and Atlas uses it."
   case "$chrome_problem" in
     blocked)
-      problem_words=$CHROME_BLOCKED_WORDS
-      problem_command=$GOOGLE_CHROME_COMMAND
+      blocked_distro=""
+      if [ -f "$system_root/etc/os-release" ]; then
+        blocked_distro=$(. "$system_root/etc/os-release" 2>/dev/null && echo " ${ID:-} ${ID_LIKE:-} ")
+      fi
       problem_why="AppArmor blocks its Chrome"
-      problem_fix="This computer's security settings (AppArmor) stop the Chrome Atlas downloads from using its sandbox, and Atlas never browses without one. Install Google Chrome with the command Copy command copies, then run Atlas's install command again."
+      case "$blocked_distro" in
+        "" | *" debian "* | *" ubuntu "*)
+          problem_words=$CHROME_BLOCKED_WORDS
+          problem_command=$GOOGLE_CHROME_COMMAND
+          problem_fix="This computer's security settings (AppArmor) stop the Chrome Atlas downloads from using its sandbox, and Atlas never browses without one. Install Google Chrome with the command Copy command copies, then run Atlas's install command again."
+          ;;
+        *)
+          problem_words="Atlas can't browse the web yet: this computer's security settings (AppArmor) stop the Chrome Atlas downloads from using its sandbox, and Atlas never browses without one. Install Google Chrome with your system's package manager."
+          problem_command=""
+          problem_fix="Install Google Chrome with your system's package manager, then run Atlas's install command again."
+          ;;
+      esac
       ;;
     missing)
       how_to_get_chrome

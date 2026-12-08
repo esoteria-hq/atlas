@@ -1,64 +1,71 @@
-"""Settings › Voice and keys over /ws: read speech model state and seal/remove a Deepgram key."""
+"""Settings › Voice and keys speech-to-text handlers over /ws."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
-from atlas import paths, speech_models
+from atlas import speech_models
 from atlas.api.contracts.registry_speech import (
     SPEECH_GET,
-    SPEECH_REMOVE_KEY,
-    SPEECH_SAVE_KEY,
+    SPEECH_REMOVE_DEEPGRAM_KEY,
+    SPEECH_SAVE_DEEPGRAM_KEY,
 )
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.speech import (
-    LocalSpeechState,
     SpeechGetParams,
-    SpeechRemoveKeyParams,
-    SpeechSaveKeyParams,
-    SpeechSettingsView,
+    SpeechRemoveDeepgramKeyParams,
+    SpeechSaveDeepgramKeyParams,
+    SpeechView,
 )
 from atlas.api.method_answers import answered_by
 from atlas.api.rpc_errors import RpcError
-from atlas.integrations import speech_keys, tokens
-from atlas.local_models import LocalModels
+from atlas.integrations import tokens
+from atlas.voice import speech_keys
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
 
-def _view(connection: RpcConnection) -> SpeechSettingsView:
-    hosted = paths.ROUTE_BROKER_SOCKET.exists()
-    models = connection.accounts.speech_downloads or LocalModels()
-    local_state = cast(LocalSpeechState, models.state(speech_models.PARAKEET_V3))
-    return SpeechSettingsView(
-        hosted=hosted,
-        model=speech_keys.effective_speech_model().id,
-        deepgram_key_set=speech_keys.deepgram_key() is not None,
-        local_supported=local_state != "unsupported",
-        local_state=local_state,
+def _view(connection: RpcConnection) -> SpeechView:
+    db = connection.database
+    active = speech_keys.active_speech_model(db)
+    return SpeechView(
+        active_id=active.id,
+        active_name=active.name,
+        local_supported=speech_models.runtime_supported(),
+        deepgram_source=speech_keys.deepgram_source(),
+        openai_available=speech_keys.openai_key(db) is not None,
     )
 
 
-async def get(connection: RpcConnection, _: SpeechGetParams) -> SpeechSettingsView:
+async def _get(connection: RpcConnection, _params: SpeechGetParams) -> SpeechView:
     return _view(connection)
 
 
-async def save_key(connection: RpcConnection, params: SpeechSaveKeyParams) -> SpeechSettingsView:
+async def _save_deepgram_key(
+    connection: RpcConnection, params: SpeechSaveDeepgramKeyParams
+) -> SpeechView:
     try:
-        speech_keys.save_deepgram_key(params.key.get_secret_value())
-    except (ValueError, tokens.CredentialsShut) as error:
+        speech_keys.save_deepgram_key(params.key)
+    except ValueError as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    except (OSError, tokens.CredentialsShut) as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from None
     return _view(connection)
 
 
-async def remove_key(connection: RpcConnection, _: SpeechRemoveKeyParams) -> SpeechSettingsView:
-    speech_keys.remove_deepgram_key()
+async def _remove_deepgram_key(
+    connection: RpcConnection, _params: SpeechRemoveDeepgramKeyParams
+) -> SpeechView:
+    try:
+        speech_keys.remove_deepgram_key()
+    except (OSError, tokens.CredentialsShut) as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from None
     return _view(connection)
 
 
 SPEECH_ANSWERS = (
-    answered_by(SPEECH_GET, get),
-    answered_by(SPEECH_SAVE_KEY, save_key),
-    answered_by(SPEECH_REMOVE_KEY, remove_key),
+    answered_by(SPEECH_GET, _get),
+    answered_by(SPEECH_SAVE_DEEPGRAM_KEY, _save_deepgram_key),
+    answered_by(SPEECH_REMOVE_DEEPGRAM_KEY, _remove_deepgram_key),
 )

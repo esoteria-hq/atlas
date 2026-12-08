@@ -205,8 +205,8 @@ export function trayStatus(state: TrayState): string {
   if (state.meeting.state === "saving") return "Atlas · Saving recording…";
   if (state.meeting.state === "starting") return "Atlas · Starting recording…";
   if (!state.onboarded) return "Atlas · Finish setup";
-  if (!state.micAllowed) return "Atlas · Mic blocked";
-  if (!state.keysReady) return "Atlas · Keys unavailable";
+  if (process.platform !== "linux" && !state.micAllowed) return "Atlas · Mic blocked";
+  if (process.platform !== "linux" && !state.keysReady) return "Atlas · Keys unavailable";
   if (state.update.tooOld) return "Atlas · Update required";
   return `Atlas · ${REACH_WORDS[state.reach].tray}`;
 }

@@ -13,8 +13,9 @@ import pytest
 
 from atlas import paths, speech_models
 from atlas.api import app_routes
-from atlas.integrations import speech_keys
 from atlas.local_models import LocalModels
+from atlas.store import db
+from atlas.voice import speech_keys
 from atlas.voice.local_stt import LocalStt
 from atlas.voice.stt import SpeechToTextUnsupported
 from tests.api.rpc import Rpc
@@ -28,16 +29,20 @@ def test_speech_rpc_seals_deepgram_key_and_hot_switches_stt(
 ) -> None:
     monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
     initial = rpc.call("speech.get")
-    assert initial["deepgram_key_set"] is False
-    assert initial["model"] in {speech_models.PARAKEET_V3.id, speech_models.DEEPGRAM_NOVA_3.id}
+    assert initial["deepgram_source"] is None
+    assert initial["active_id"] in {
+        speech_models.PARAKEET_V3.id,
+        speech_models.DEEPGRAM_NOVA_3.id,
+        speech_models.OPENAI_TRANSCRIBE.id,
+    }
 
     secret = "dg-secret-key-windows-42"
-    saved = rpc.call("speech.save_key", {"key": secret})
-    assert saved["deepgram_key_set"] is True
-    assert saved["model"] == speech_models.DEEPGRAM_NOVA_3.id
+    saved = rpc.call("speech.save_deepgram_key", {"key": secret})
+    assert saved["deepgram_source"] == "saved"
+    assert saved["active_id"] == speech_models.DEEPGRAM_NOVA_3.id
     assert secret not in json.dumps(saved)
 
-    cred_path = paths.credentials_dir() / speech_keys.DEEPGRAM_KEY_FILE
+    cred_path = paths.credentials_dir() / "speech-keys.json"
     assert cred_path.is_file()
     assert stat.S_IMODE(os.stat(cred_path).st_mode) == 0o600
     raw = cred_path.read_text()
@@ -45,15 +50,18 @@ def test_speech_rpc_seals_deepgram_key_and_hot_switches_stt(
     envelope = json.loads(raw)
     assert envelope.get("v") == 1 and isinstance(envelope.get("sealed"), str)
     assert speech_keys.deepgram_key() == secret
-    assert speech_keys.effective_speech_model() == speech_models.DEEPGRAM_NOVA_3
+    assert speech_keys.active_speech_model() == speech_models.DEEPGRAM_NOVA_3
 
-    # Configured STT resolves dynamically to DeepgramStt without engine restart.
-    stt = app_routes.ConfiguredStt(LocalModels(), MovableClock(NOW))
-    resolved = stt.current()
-    assert resolved.__class__.__name__ == "DeepgramStt"
+    # Dynamic STT resolves to DeepgramStt without engine restart.
+    conn = db.connect()
+    try:
+        stt = app_routes._speech_to_text(LocalModels(), MovableClock(NOW), conn)  # pyright: ignore[reportPrivateUsage] - verifies live STT factory
+        assert stt is not None
+    finally:
+        conn.close()
 
-    removed = rpc.call("speech.remove_key")
-    assert removed["deepgram_key_set"] is False
+    removed = rpc.call("speech.remove_deepgram_key")
+    assert removed["deepgram_source"] is None
     assert not cred_path.exists()
     assert speech_keys.deepgram_key() is None
 

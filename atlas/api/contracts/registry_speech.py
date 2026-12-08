@@ -1,32 +1,38 @@
-"""Settings › Voice and keys: RPC descriptors for speech-to-text status and Deepgram API key."""
+"""Settings › Voice and keys speech-to-text RPC descriptors."""
+
+from typing import Any
 
 from atlas.api.contracts.registry_types import MethodContract
 from atlas.api.contracts.speech import (
     SpeechGetParams,
-    SpeechRemoveKeyParams,
-    SpeechSaveKeyParams,
-    SpeechSettingsView,
+    SpeechRemoveDeepgramKeyParams,
+    SpeechSaveDeepgramKeyParams,
+    SpeechView,
 )
 
 SPEECH_GET = MethodContract(
     "speech.get",
     SpeechGetParams,
-    SpeechSettingsView,
-    "Read the active speech-to-text model, local Parakeet status, and whether a Deepgram key is"
-    " saved.",
+    SpeechView,
+    "The active speech-to-text model, whether local speech is supported on this engine, and"
+    " whether Deepgram or OpenAI transcription keys are available. Never returns a key.",
 )
-SPEECH_SAVE_KEY = MethodContract(
-    "speech.save_key",
-    SpeechSaveKeyParams,
-    SpeechSettingsView,
-    "Seal a Deepgram API key with the Vault key so Dictate, Compose, and meetings can use Deepgram"
-    " immediately.",
+SPEECH_SAVE_DEEPGRAM_KEY = MethodContract(
+    "speech.save_deepgram_key",
+    SpeechSaveDeepgramKeyParams,
+    SpeechView,
+    "Save a Deepgram API key sealed in the profile's credentials folder and return the updated"
+    " speech view.",
 )
-SPEECH_REMOVE_KEY = MethodContract(
-    "speech.remove_key",
-    SpeechRemoveKeyParams,
-    SpeechSettingsView,
-    "Remove the saved Deepgram API key from this profile.",
+SPEECH_REMOVE_DEEPGRAM_KEY = MethodContract(
+    "speech.remove_deepgram_key",
+    SpeechRemoveDeepgramKeyParams,
+    SpeechView,
+    "Remove the profile's saved Deepgram API key and return the updated speech view.",
 )
 
-SPEECH_METHODS = (SPEECH_GET, SPEECH_SAVE_KEY, SPEECH_REMOVE_KEY)
+SPEECH_METHODS: tuple[MethodContract[Any, Any], ...] = (
+    SPEECH_GET,
+    SPEECH_SAVE_DEEPGRAM_KEY,
+    SPEECH_REMOVE_DEEPGRAM_KEY,
+)

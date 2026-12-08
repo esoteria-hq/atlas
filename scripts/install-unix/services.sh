@@ -193,25 +193,41 @@ mac_job_loaded() { launchctl print "$1" >/dev/null 2>&1; }
 # bootout returns while the engine is still stopping, and until launchd has dropped the job it
 # refuses to bootstrap the label again; it kills the engine once ExitTimeOut has passed.
 stop_mac_service() {
-  target="gui/$(id -u)/${1:-$MAC_LABEL}"
-  mac_job_loaded "$target" || return 0
-  quietly launchctl bootout "$target"
-  deadline=$((SECONDS + MAC_EXIT_TIMEOUT + 10))
-  while mac_job_loaded "$target"; do
-    [ "$SECONDS" -lt "$deadline" ] || return 1
-    sleep 0.2
+  label=${1:-$MAC_LABEL}
+  for domain in "gui/$(id -u)" "user/$(id -u)"; do
+    target="$domain/$label"
+    mac_job_loaded "$target" || continue
+    quietly launchctl bootout "$target"
+    deadline=$((SECONDS + MAC_EXIT_TIMEOUT + 10))
+    while mac_job_loaded "$target"; do
+      [ "$SECONDS" -lt "$deadline" ] || return 1
+      sleep 0.2
+    done
   done
+}
+
+# Tries gui/<uid> first; on a headless Mac over SSH with no GUI login session, falls back to
+# user/<uid>.
+bootstrap_mac_service() {
+  label=$1
+  plist=$2
+  domain="gui/$(id -u)"
+  quietly launchctl enable "$domain/$label"
+  if quietly launchctl bootstrap "$domain" "$plist"; then
+    return 0
+  fi
+  domain="user/$(id -u)"
+  quietly launchctl enable "$domain/$label"
+  quietly launchctl bootstrap "$domain" "$plist"
 }
 
 start_service() {
   say_step service "Starting the engine and keeping it running"
   if [ "$os" = macos ]; then
     write_mac_service
-    domain="gui/$(id -u)"
     stop_mac_service ||
       fail 8 "the engine from before didn't stop within $((MAC_EXIT_TIMEOUT + 10)) seconds, so the new one couldn't start."
-    quietly launchctl enable "$domain/$MAC_LABEL"
-    quietly launchctl bootstrap "$domain" "$(mac_plist)" ||
+    bootstrap_mac_service "$MAC_LABEL" "$(mac_plist)" ||
       fail 8 "launchd wouldn't start the engine ($(mac_plist))."
   elif [ "$supervisor" = processes ]; then
     write_engine_process

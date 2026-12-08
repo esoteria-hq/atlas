@@ -4,11 +4,17 @@
 import { FakeSkills } from "./fake-skills";
 import { FakeStacklessEngine } from "./fake-stackless-engine";
 import { FakeStarts } from "./fake-starts";
+import { FakeWebSearch } from "./fake-web-search";
 
 export abstract class FakeWorkEngine extends FakeStacklessEngine {
   readonly skills = new FakeSkills();
   /** Each work area's starts and the pins (can.list, can.pin, can.unpin). */
   readonly starts = new FakeStarts();
+  readonly webSearch = new FakeWebSearch();
 
-  protected readonly workHandlers = { ...this.skills.handlers, ...this.starts.handlers };
+  protected readonly workHandlers = {
+    ...this.skills.handlers,
+    ...this.starts.handlers,
+    ...this.webSearch.handlers,
+  };
 }

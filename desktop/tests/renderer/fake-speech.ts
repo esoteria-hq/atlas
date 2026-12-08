@@ -1,35 +1,41 @@
-// Fake speech.* RPC handlers for renderer tests.
-import type { RpcMethods, SpeechSettingsView } from "../../src/contract/generated";
+// Fake speech-to-text RPC handlers for FakeEngine tests.
+import type { RpcMethods } from "../../src/contract/generated";
+import type { FakeEngine } from "./fake-engine";
 
-type Method = "speech.get" | "speech.save_key" | "speech.remove_key";
-type Handlers = {
-  [M in Method]: (
-    params: RpcMethods[M]["params"],
-    exchange: {
-      answer(result: RpcMethods[M]["result"]): void;
-      refuse(error: { code: number; message: string }): void;
-    },
-  ) => void;
-};
+type Handlers = FakeEngine["handlers"];
+type SpeechMethods = "speech.get" | "speech.save_deepgram_key" | "speech.remove_deepgram_key";
 
 export class FakeSpeech {
-  view: SpeechSettingsView = {
-    hosted: false,
-    model: "parakeet-tdt-0.6b-v3",
-    deepgram_key_set: false,
+  view: RpcMethods["speech.get"]["result"] = {
+    active_id: "parakeet-tdt-0.6b-v3",
+    active_name: "Parakeet v3",
     local_supported: true,
-    local_state: "ready",
+    deepgram_source: null,
+    openai_available: false,
   };
+  readonly savedKeys: string[] = [];
 
-  readonly handlers: Handlers = {
-    "speech.get": (_params, { answer }) => answer({ ...this.view }),
-    "speech.save_key": (_params, { answer }) => {
-      this.view = { ...this.view, model: "deepgram-nova-3", deepgram_key_set: true };
-      answer({ ...this.view });
+  readonly handlers: Pick<Handlers, SpeechMethods> = {
+    "speech.get": (_params, { answer }) => answer(structuredClone(this.view)),
+    "speech.save_deepgram_key": ({ key }, { answer }) => {
+      this.savedKeys.push(key);
+      this.view = {
+        ...this.view,
+        active_id: "deepgram-nova-3",
+        active_name: "Deepgram Nova-3",
+        deepgram_source: "saved",
+      };
+      answer(structuredClone(this.view));
     },
-    "speech.remove_key": (_params, { answer }) => {
-      this.view = { ...this.view, model: "parakeet-tdt-0.6b-v3", deepgram_key_set: false };
-      answer({ ...this.view });
+    "speech.remove_deepgram_key": (_params, { answer }) => {
+      const useFallback = this.view.openai_available && !this.view.local_supported;
+      this.view = {
+        ...this.view,
+        active_id: useFallback ? "openai-transcribe" : "parakeet-tdt-0.6b-v3",
+        active_name: useFallback ? "OpenAI" : "Parakeet v3",
+        deepgram_source: null,
+      };
+      answer(structuredClone(this.view));
     },
   };
 }

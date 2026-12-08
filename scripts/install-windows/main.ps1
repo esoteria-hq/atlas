@@ -10,7 +10,7 @@ function Show-Usage {
 Installs Atlas's engine on this PC and keeps it running.
 
   install.ps1 [-From <GitHub address or folder>] [-Ref <branch, tag or commit>] [-Port <n>]
-              [-NoBrowser | -Browser] [-Listen <address> | -NoListen] [-NoApp] [-Machine]
+              [-NoBrowser | -Browser] [-Listen <address> | -NoListen] [-AtBoot | -NoAtBoot] [-NoApp] [-Machine]
   install.ps1 -Uninstall [-RemoveData] [-Machine]
 
   -From        where to get Atlas's code (default: $DefaultSource)
@@ -20,6 +20,8 @@ Installs Atlas's engine on this PC and keeps it running.
   -Listen      let the Atlas app on your other computers reach this engine at <address>, this PC's
                address on your network or Tailscale (such as 192.168.1.20), and print the
                connect code they take (remembered; -NoListen undoes it)
+  -AtBoot      print an administrator PowerShell command to register a boot-time S4U task so Atlas
+               starts before Windows sign-in (remembered; -NoAtBoot undoes it)
   -NoApp       don't download the Atlas app (the app passes it)
   -Machine     tab-separated progress lines, for a program to read
   -Uninstall   remove the engine's tasks and code; your data stays
@@ -153,6 +155,11 @@ function Install-Atlas {
     "no" { $script:Listen = "" }
     default { $script:Listen = $script:SavedListen }
   }
+  switch ($script:AtBootGiven) {
+    "yes" { $script:AtBoot = "yes" }
+    "no" { $script:AtBoot = "" }
+    default { $script:AtBoot = $script:SavedAtBoot }
+  }
   $script:ChromePort = $script:SavedChromePort
   $script:Code = "$($script:InstallDir)\code"
   $script:Client = "$($script:AtlasHome)\client.json"
@@ -161,6 +168,8 @@ function Install-Atlas {
   Get-Uv
   Get-Code
   Get-Packages
+  Get-CanvasCompiler
+  Install-Command
   Write-Settings
   Set-UpProfile
   New-VaultKey
@@ -176,6 +185,11 @@ function Install-Atlas {
   Get-WindowsApp
   Show-NextSteps
   Show-ConnectCode
+  if ($script:AtBoot -eq "yes") {
+    Say-Next "To start Atlas automatically at Windows boot before sign-in, run this in PowerShell as administrator: $(Get-BootStartCommand)"
+  } elseif ($script:AtBootGiven -eq "no") {
+    Say-Next "To switch Atlas back to starting at user sign-in, run this in PowerShell as administrator: $(Get-BootStartRemoval)"
+  }
   if ($script:ListenGiven -eq "no") { Say-FirewallRemoval }
   Release-Lock
   if ($script:ChromeFailed) { Exit-ChromeFailed }
@@ -198,6 +212,7 @@ function Uninstall-Atlas {
   }
   Wait-Stopped
   Say-Step code "Removing Atlas's code"
+  Uninstall-Command
   if (Test-Path "$dir\.atlas-install") {
     for ($try = 1; (Test-Path -LiteralPath $dir); $try++) {
       try { Remove-Item -LiteralPath $dir -Recurse -Force }
@@ -227,6 +242,7 @@ function Uninstall-Atlas {
 function Read-Flags([object[]]$Arguments) {
   $script:From = ""; $script:RefFlag = ""; $script:PortFlag = ""; $script:BrowserFlag = ""
   $script:ListenFlag = ""; $script:ListenGiven = ""
+  $script:AtBootFlag = ""; $script:AtBootGiven = ""
   $script:NoApp = $false; $script:Machine = $false; $script:Uninstall = $false; $script:RemoveData = $false
   $cloudComputer = ""
   for ($i = 0; $i -lt $Arguments.Count; $i++) {
@@ -250,6 +266,8 @@ function Read-Flags([object[]]$Arguments) {
       "nobrowser" { $script:BrowserFlag = "no" }
       "browser" { $script:BrowserFlag = "yes" }
       "nolisten" { $script:ListenGiven = "no" }
+      "atboot" { $script:AtBootFlag = "yes"; $script:AtBootGiven = "yes" }
+      "noatboot" { $script:AtBootFlag = "no"; $script:AtBootGiven = "no" }
       "machine" { $script:Machine = $true }
       "uninstall" { $script:Uninstall = $true }
       "removedata" { $script:RemoveData = $true }

@@ -7,9 +7,12 @@ import {
   type GrantState,
   type GrantStates,
   lapsed,
+  micSettingsUrl,
   openGrantSettings,
   readGrants,
   rememberedAfter,
+  soundSettingsUrl,
+  typingSettingsUrl,
 } from "../../src/main/grants";
 import type { HelperAccess } from "../../src/main/helper";
 import { grantsFrom } from "../../src/main/helper/commands";
@@ -479,5 +482,16 @@ describe("a permission macOS took away", () => {
       "folders",
       "full_disk_access",
     ]);
+  });
+
+  it("never returns macOS system preferences URLs for Linux or non-Mac typing settings", () => {
+    expect(micSettingsUrl("linux")).toBeNull();
+    expect(soundSettingsUrl("linux")).toBeNull();
+    expect(typingSettingsUrl("linux")).toBeNull();
+    expect(typingSettingsUrl("win32")).toBeNull();
+    expect(micSettingsUrl("darwin")).toContain("x-apple.systempreferences:");
+    expect(micSettingsUrl("win32")).toBe("ms-settings:privacy-microphone");
+    expect(soundSettingsUrl("win32")).toBe("ms-settings:sound");
+    expect(typingSettingsUrl("darwin")).toContain("Privacy_Accessibility");
   });
 });

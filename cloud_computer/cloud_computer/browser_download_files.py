@@ -87,13 +87,21 @@ def completed_files(downloads: Path, started: dict[str, str], completed: set[str
             for count in range(1000):
                 name = suggested if count == 0 else f"{original.stem} ({count}){original.suffix}"
                 try:
-                    os.link(
-                        folder.entry(guid),
-                        folder.entry(name),
-                        src_dir_fd=folder.fd,
-                        dst_dir_fd=folder.fd,
-                        follow_symlinks=False,
-                    )
+                    if os.link in os.supports_follow_symlinks:
+                        os.link(
+                            folder.entry(guid),
+                            folder.entry(name),
+                            src_dir_fd=folder.fd,
+                            dst_dir_fd=folder.fd,
+                            follow_symlinks=False,
+                        )
+                    else:
+                        os.link(
+                            folder.entry(guid),
+                            folder.entry(name),
+                            src_dir_fd=folder.fd,
+                            dst_dir_fd=folder.fd,
+                        )
                 except FileExistsError:
                     continue
                 os.unlink(folder.entry(guid), dir_fd=folder.fd)
