@@ -3,13 +3,14 @@
 It types one long line of mixed scripts into the fields of windows-insert-fixture.py and of a
 Notepad file of its own, and reads each back. The fixture's rich edit is slow to take the change,
 and the line must still go in once with `ok`, since any other answer makes the app paste it again;
-its numbers-only box must take only the digits, as typing gives. Notepad's document is read back
-from its control in focus: Windows 11's rich edit, or on Windows Server (CI's runner) the classic
-edit, which still gets key events. It takes the front from whoever runs it, so it runs only in CI
-(`CI` set), as `paste` does. Notepad already open means windows this must not close, so the
-Notepad check says so and skips. Notepad reopens the tabs it held when it last closed, so the case
-touches only a window titled with its own file, saves and closes that tab before it quits Notepad,
-and never edits another tab.
+its numbers-only box must take only the digits, as typing gives. Its third field hands the front to
+another window while the helper checks it, so the line must go nowhere, with `target_changed`.
+Notepad's document is read back from its control in focus: Windows 11's rich edit, or on Windows
+Server (CI's runner) the classic edit, which still gets key events. It takes the front from whoever
+runs it, so it runs only in CI (`CI` set), as `paste` does. Notepad already open means windows this
+must not close, so the Notepad check says so and skips. Notepad reopens the tabs it held when it
+last closed, so the case touches only a window titled with its own file, saves and closes that tab
+before it quits Notepad, and never edits another tab.
 """
 
 from __future__ import annotations
@@ -78,7 +79,7 @@ def typed_into(session: Any, report: Report, pid: int, title: str, name: str) ->
     if not report.check("the case's file starts empty", before == "", {"value": before}):
         return
     typed = session.ask({"cmd": "insert-text", "text": LINE})
-    value = settled(lambda: page_value(session, pid, title), LINE)
+    value = settled(lambda: page_value(session, pid, title))
     # Escaped, as a Windows console's code page can't print every character of LINE.
     if not report.check(name, typed == {"ok": True} and value == LINE, {"reply": typed}):
         print(f"      read back: {ascii(value)}")
@@ -89,35 +90,45 @@ def into_fixture(session: Any, report: Report) -> None:
     user = ctypes.WinDLL("user32")
     fixture = subprocess.Popen([sys.executable, str(FIXTURE)], stdout=subprocess.PIPE, text=True)
     handles: dict[str, int] = json.loads(cast(IO[str], fixture.stdout).readline() or "{}")
+    ok = {"ok": True}
     cases = [
         (
             0,
             "slow",
             LINE,
+            ok,
             "insert-text into a field slow to take the change answers ok, the line in once",
         ),
         (
             1,
             "numbers",
             "13",
+            ok,
             "insert-text into a numbers-only box gives it only the digits, as typing does",
+        ),
+        (
+            2,
+            "moving",
+            "",
+            {"ok": False, "error": "target_changed"},
+            "insert-text refuses when another window takes the front while it checks the field",
         ),
     ]
     try:
         if not report.check("the insert fixture opens", "window" in handles, handles):
             return
         window = handles["window"]
-        for index, field, wanted, name in cases:
+        for index, field, wanted, answer, name in cases:
             if not report.check(
                 f"the insert fixture comes to the front ({field})", to_front(window)
             ):
                 return
             user.SendMessageW(ctypes.c_void_p(window), WM_APP, index, 0)
             typed = session.ask({"cmd": "insert-text", "text": LINE})
-            value = settled(lambda field=field: text_of(handles[field]), wanted)
+            value = settled(lambda field=field: text_of(handles[field]))
             report.check(
                 name,
-                typed == {"ok": True} and value == wanted,
+                typed == answer and value == wanted,
                 {"reply": typed, "value": ascii(value)},
             )
     finally:
@@ -273,11 +284,12 @@ def close_tab(session: Any, pid: int, title: str) -> None:
         time.sleep(1.0)
 
 
-def settled(read: Any, wanted: str) -> Any:
-    """The value once it is `wanted`, else once it has stopped changing for a second."""
+def settled(read: Any) -> Any:
+    """The value once it has stopped changing for a second. Not sooner, even when it already reads
+    right: typed keys still arriving would land in the next case's field, and a second line in."""
     deadline = time.monotonic() + SETTLE_SECONDS
     last, since = read(), time.monotonic()
-    while time.monotonic() < deadline and last != wanted:
+    while time.monotonic() < deadline:
         time.sleep(0.2)
         now = read()
         if now != last:

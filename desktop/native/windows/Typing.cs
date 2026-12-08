@@ -8,6 +8,12 @@
 // message: Windows 11 Notepad's rich edit turns a fast run of Unicode key events after a space into
 // one character repeated ("The sssss"). Every other field, a classic edit included, gets key events,
 // which keep the app's own rules: a numbers-only box takes only the digits.
+//
+// It writes only into the window and control it checked: another window can take the front while
+// UI Automation answers, and keys sent then land there, where they are commands. So it reads the
+// front window and its focused control before and after the checks, and refuses with
+// `target_changed` when either moved; the app then leaves the text on the clipboard rather than
+// pasting it into whatever is in front now.
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 
@@ -21,6 +27,7 @@ internal static class Typing
 
     public static JsonObject Insert(string text)
     {
+        var target = Target();
         if (Front.OutranksUs()) return Failure("elevated_window");
         if (text.Length > MaxTypedChars || text.Contains('\n') || text.Contains('\r'))
             return Failure("not_insertable");
@@ -29,7 +36,8 @@ internal static class Typing
             case "none": return Failure("no_focused_field");
             case "not_editable": return Failure("not_insertable");
         }
-        var inserted = FocusedRichEdit() is { } control ? ReplaceSelection(control, text) : TypeUnicode(text);
+        if (Target() != target) return Failure("target_changed");
+        var inserted = IsRichEdit(target.Focus) ? ReplaceSelection(target.Focus, text) : TypeUnicode(text);
         return inserted ? new JsonObject { ["ok"] = true } : Failure("not_confirmed");
     }
 
@@ -46,18 +54,24 @@ internal static class Typing
         Win32.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<Win32.INPUT>());
     }
 
-    /// The foreground thread's focused control when it is a rich edit: "RichEdit20W", "RICHEDIT50W",
-    /// Notepad's "RichEditD2DPT" and Windows Forms' "WindowsForms10.RichEdit20W.app.0.1". Not a
-    /// classic edit: EM_REPLACESEL there skips its numbers-only style and the app's own key filter.
-    private static IntPtr? FocusedRichEdit()
+    /// The foreground window and its thread's focused control (zero when none).
+    private static (IntPtr Window, IntPtr Focus) Target()
     {
-        var thread = Win32.GetWindowThreadProcessId(Win32.GetForegroundWindow(), out _);
+        var window = Win32.GetForegroundWindow();
+        var thread = Win32.GetWindowThreadProcessId(window, out _);
         var info = new AppWin32.GUITHREADINFO { cbSize = Marshal.SizeOf<AppWin32.GUITHREADINFO>() };
-        if (thread == 0 || !AppWin32.GetGUIThreadInfo(thread, ref info) || info.hwndFocus == IntPtr.Zero) return null;
-        var kind = AppWin32.ClassOf(info.hwndFocus);
-        var rich = kind.StartsWith("RichEdit", StringComparison.OrdinalIgnoreCase)
+        return (window, thread != 0 && AppWin32.GetGUIThreadInfo(thread, ref info) ? info.hwndFocus : IntPtr.Zero);
+    }
+
+    /// A rich edit: "RichEdit20W", "RICHEDIT50W", Notepad's "RichEditD2DPT" and Windows Forms'
+    /// "WindowsForms10.RichEdit20W.app.0.1". Not a classic edit: EM_REPLACESEL there skips its
+    /// numbers-only style and the app's own key filter.
+    private static bool IsRichEdit(IntPtr control)
+    {
+        if (control == IntPtr.Zero) return false;
+        var kind = AppWin32.ClassOf(control);
+        return kind.StartsWith("RichEdit", StringComparison.OrdinalIgnoreCase)
             || kind.StartsWith("WindowsForms10.RichEdit", StringComparison.OrdinalIgnoreCase);
-        return rich ? info.hwndFocus : null;
     }
 
     /// Replaces the selection in one undoable step. A send that times out drops the message when the
