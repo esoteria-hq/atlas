@@ -1,5 +1,5 @@
 {
-  "about": "Example page messages for the Screen of Atlas's Chrome. Both codecs, the service's page_screen_frames.py and the desktop's app/screen/page-frames.ts, pass this file: each `messages` entry encodes to exactly its bytes and those bytes decode back to it (the desktop encodes only the viewer's kinds and decodes only the service's), each `skipped` entry decodes to nothing on its `way`, each `refused` entry is refused on its `way`, and each `unencodable` entry is refused by the encoder. A frame's `jpeg` is hex. Bytes are hex (spaces ignored); a list joins its parts, and {\"repeat\": hex, \"times\": n} is that hex n times. The format: docs/adr/2026-12-07-the-screen-shows-atlas-chrome-live-and-take-over-happens-in-it.md.",
+  "about": "Example page messages for the Screen of Atlas's Chrome. Both codecs, the service's page_screen_frames.py and the desktop's app/screen/page-frames.ts, pass this file: each `messages` entry encodes to exactly its bytes and those bytes decode back to it (the desktop encodes only the viewer's kinds and decodes only the service's), each `decoded` entry decodes from its older bytes to `message` on its `way`, each `skipped` entry decodes to nothing on its `way`, each `refused` entry is refused on its `way`, and each `unencodable` entry is refused by the encoder. A frame's `jpeg` is hex. Bytes are hex (spaces ignored); a list joins its parts, and {\"repeat\": hex, \"times\": n} is that hex n times. The format: docs/adr/2026-12-07-the-screen-shows-atlas-chrome-live-and-take-over-happens-in-it.md.",
   "messages": [
     {
       "name": "a frame of the page",
@@ -49,18 +49,22 @@
       "message": {
         "type": "page",
         "url": "https://httpbin.org/forms/post",
-        "title": "Pizza order"
+        "title": "Pizza order",
+        "back": true,
+        "forward": false
       },
-      "hex": "04 0000003e 7b2275726c223a2268747470733a2f2f6874747062696e2e6f72672f666f726d732f706f7374222c227469746c65223a2250697a7a61206f72646572227d"
+      "hex": "04 0000005a 7b2275726c223a2268747470733a2f2f6874747062696e2e6f72672f666f726d732f706f7374222c227469746c65223a2250697a7a61206f72646572222c226261636b223a747275652c22666f7277617264223a66616c73657d"
     },
     {
       "name": "a page with no title yet",
       "message": {
         "type": "page",
         "url": "about:blank",
-        "title": ""
+        "title": "",
+        "back": false,
+        "forward": false
       },
-      "hex": "04 00000020 7b2275726c223a2261626f75743a626c616e6b222c227469746c65223a22227d"
+      "hex": "04 0000003d 7b2275726c223a2261626f75743a626c616e6b222c227469746c65223a22222c226261636b223a66616c73652c22666f7277617264223a66616c73657d"
     },
     {
       "name": "an address the bar didn't open",
@@ -210,6 +214,20 @@
         "url": "https://example.com/a b?q=1"
       },
       "hex": "46 00000033 7b22616374696f6e223a22676f222c2275726c223a2268747470733a2f2f6578616d706c652e636f6d2f6120623f713d31227d"
+    }
+  ],
+  "decoded": [
+    {
+      "name": "a page from an older service with no back or forward",
+      "way": "to_viewer",
+      "message": {
+        "type": "page",
+        "url": "https://httpbin.org/forms/post",
+        "title": "Pizza order",
+        "back": false,
+        "forward": false
+      },
+      "hex": "04 0000003e 7b2275726c223a2268747470733a2f2f6874747062696e2e6f72672f666f726d732f706f7374222c227469746c65223a2250697a7a61206f72646572227d"
     }
   ],
   "skipped": [
@@ -381,6 +399,16 @@
       "name": "a page with a body",
       "way": "to_viewer",
       "hex": "04 00000015 7b2275726c223a22222c227469746c65223a22227d 00"
+    },
+    {
+      "name": "a page whose back is not true or false",
+      "way": "to_viewer",
+      "hex": "04 00000029 7b2275726c223a2261626f75743a626c616e6b222c227469746c65223a22222c226261636b223a317d"
+    },
+    {
+      "name": "a page whose forward is not true or false",
+      "way": "to_viewer",
+      "hex": "04 00000030 7b2275726c223a2261626f75743a626c616e6b222c227469746c65223a22222c22666f7277617264223a22796573227d"
     },
     {
       "name": "a refused go missing url",
