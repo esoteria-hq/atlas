@@ -7,7 +7,7 @@ import {
   type TaskView,
 } from "../../../contract/generated";
 import type { Reply, ReplyPart, TranscriptMessage } from "../../store/chat";
-import { asksToTakeOver, type ScreenState, UNSAID } from "../../store/screen";
+import { asksToTakeOver, type ScreenState } from "../../store/screen";
 
 const SHOWS_SCREEN: ReadonlySet<string> = new Set(SCREEN_STEPS.shows);
 
@@ -220,7 +220,26 @@ const PLACES: Record<BrowserPlace, PlaceWords> = {
   },
 };
 
-export const placeWords = (browser: BrowserPlace | null): PlaceWords => PLACES[browser ?? UNSAID];
+const UNHEARD: PlaceWords = {
+  name: "Browser",
+  takeOver: "Take over",
+  atlasHolds: null,
+  watching: null,
+  opening: null,
+  userHolds: "You're in control. Atlas waits until you hand back.",
+  heldInWindow: null,
+  signIn: "Atlas needs you to sign in. Take over, sign in, then hand back so Atlas carries on.",
+  signInHint: "Take over to sign in, then Hand back.",
+  showWindow: null,
+  footWatching: null,
+  open: "Open browser",
+  closed: null,
+  picture: null,
+  pressWhileBusy: null,
+};
+
+export const placeWords = (browser: BrowserPlace | null): PlaceWords =>
+  browser === null ? UNHEARD : PLACES[browser];
 
 export type Picture = "desktop" | "page";
 

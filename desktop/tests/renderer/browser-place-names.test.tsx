@@ -89,6 +89,9 @@ describe("a chat reopened after a reload", () => {
       const readState = engine.handlers["screen.state"];
       engine.handlers["screen.state"] = (params, exchange) =>
         void held.push(() => readState(params, exchange));
+      const readHealth = engine.handlers["browser.health"];
+      engine.handlers["browser.health"] = (params, exchange) =>
+        void held.push(() => readHealth(params, exchange));
 
       cleanup();
       await openMainWindow({ engine });

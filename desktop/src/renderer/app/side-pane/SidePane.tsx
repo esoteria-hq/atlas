@@ -297,7 +297,7 @@ function useNewestReply(): Reply | null {
   return last?.role === "atlas" ? last : null;
 }
 
-const NO_SCREEN = atom<Pick<ScreenState, "browser">>({ browser: "cloud_computer" });
+const NO_SCREEN = atom<Pick<ScreenState, "browser">>({ browser: null });
 
 function useItemName(): (item: PaneItem) => string {
   const screen = use(ScreenContext);
