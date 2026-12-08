@@ -191,10 +191,11 @@ WRITE_ONLY_SCHEMA = _update_schema(forget=False)
 
 RECALL_SCHEMA: JsonObject = {
     "description": (
-        "Search durable memory for facts outside your prompt: earlier days and Archived memory. "
-        "Read-only. Returns each fact with its date, section, source, evidence, and "
-        "`session_id`/`message_id` (for ReadTranscript). Marked-removed facts are history. "
-        "Use UpdateMemory to add or forget; use SearchPastChats for past chats."
+        "Search durable memory for facts outside your prompt (earlier days, Archived memory). "
+        "Read-only. Returns each fact with date, section, source, evidence, and "
+        "`session_id`/`message_id` (for ReadTranscript). Removed facts are history. "
+        "Memory is not files on the cloud computer: search here, not there. "
+        "Not for edits (UpdateMemory) or past chats (SearchPastChats)."
     ),
     "parameters": {
         "type": "object",
@@ -203,24 +204,23 @@ RECALL_SCHEMA: JsonObject = {
                 "type": "string",
                 "minLength": 1,
                 "description": (
-                    "Required. Ranked by FTS5 relevance and word overlap (with stemming), "
-                    "falling back to case-insensitive substring match for short ids."
+                    "Required. Ranked by FTS5 and word overlap, falling back to substring match."
                 ),
             },
             "since": {
                 "type": "string",
-                "description": "Optional earliest date to match, written YYYY-MM-DD.",
+                "description": "Optional earliest date (YYYY-MM-DD).",
             },
             "until": {
                 "type": "string",
-                "description": "Optional latest date to match, written YYYY-MM-DD.",
+                "description": "Optional latest date (YYYY-MM-DD).",
             },
             "limit": {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": _MOST_RECALLED,
                 "description": (
-                    f"Maximum facts to return (default {RECALL_LIMIT}, max {_MOST_RECALLED})."
+                    f"Max facts to return (default {RECALL_LIMIT}, max {_MOST_RECALLED})."
                 ),
             },
         },

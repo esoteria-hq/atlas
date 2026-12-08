@@ -17,7 +17,7 @@ import httpx
 import pytest
 import yaml
 
-from atlas import credential_values, file_locks, files_computer, local_models, paths
+from atlas import config_profile, credential_values, file_locks, files_computer, local_models, paths
 from atlas.api import (
     engine_work,
     first_discovery,
@@ -107,6 +107,7 @@ def isolated_home(
     marked `no_database`."""
     home = tmp_path / "atlas-home"
     monkeypatch.setenv("ATLAS_HOME", str(home))
+    monkeypatch.setattr(config_profile, "_served_as", None)
     if "no_database" not in request.keywords:
         home.mkdir()
         shutil.copyfile(migrated_database, paths.database())
