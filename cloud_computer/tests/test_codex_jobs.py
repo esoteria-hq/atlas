@@ -438,3 +438,16 @@ def test_the_release_pins_codex() -> None:
         assert each["version"].startswith(version)
         assert each["integrity"].startswith("sha512-")
         assert each["license"] == "Apache-2.0"
+
+
+def test_expired_codex_sign_in_clears_auth_so_sign_in_can_run_again(
+    service: TestClient, data_dir: Path
+) -> None:
+    _signed_in(service, data_dir)
+    kept = data_dir / "home" / ".local" / "share" / "atlas-codex" / "home" / "auth.json"
+    kept.write_text(json.dumps({"who": "refused"}))
+
+    assert _start(service, "job-expired", "Fix it").status_code == 200
+    job = _ended(service, "job-expired", within=10)
+    assert (job["state"], job["trouble"]) == ("failed", "not_signed_in")
+    assert not kept.exists()

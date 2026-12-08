@@ -209,3 +209,32 @@ def test_the_terminal_runner_checks_a_commands_folder_and_secrets_again(
 
     assert "error" in answer, answer
     assert answer.get("output") is None, answer
+
+
+def test_runner_terminal_preserves_no_such_file_for_receipts_command(
+    runner: Path, tmp_path: Path
+) -> None:
+    from cloud_computer.coding_receipts import Receipts
+    from cloud_computer.contracts import CommandStatusRequest
+    from cloud_computer.files import NoSuchFile
+    from cloud_computer.workspaces import Workspaces
+
+    terminal = RunnerTerminal(runner)
+
+    async def scenario() -> None:
+        with pytest.raises(NoSuchFile):
+            await terminal.status(
+                CommandStatusRequest(
+                    session_id="chat-1",
+                    trigger="chat",
+                    task_id="task-1",
+                    command_id="missing-cmd",
+                )
+            )
+        receipts = Receipts(
+            terminal, Workspaces(tmp_path / "home"), tmp_path / "jobs", lambda *_: None
+        )
+        record = {"session_id": "chat-1", "trigger": "chat", "task_id": "task-1"}
+        assert await receipts.command(record, "missing-cmd") is None
+
+    asyncio.run(scenario())

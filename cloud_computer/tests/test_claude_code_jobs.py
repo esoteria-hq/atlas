@@ -479,3 +479,48 @@ def test_only_the_repositorys_own_claude_md_loads_none_from_a_folder_above_it() 
     assert "/data/home/CLAUDE.md" in excluded and "/CLAUDE.md" in excluded
     assert "/data/home/chats/Site \\(draft\\)/.claude/rules/**" in excluded
     assert not any(path.startswith("/data/home/chats/Site \\(draft\\)/site/") for path in excluded)
+
+
+def test_error_during_execution_with_error_text_fails_instead_of_reporting_stopped() -> None:
+    from cloud_computer import claude_code
+
+    said = [
+        {
+            "type": "result",
+            "subtype": "error_during_execution",
+            "is_error": True,
+            "result": "Rate limit exceeded",
+            "session_id": "ses-1",
+        }
+    ]
+    out = claude_code.outcome(said, stopped=False)
+    assert out.state == "failed"
+    assert out.error == "Rate limit exceeded"
+    assert any(m["info"].get("error") for m in claude_code.messages(said))
+
+
+def test_own_agent_jobs_reads_output_past_50mb_without_returning_empty(
+    service: TestClient, data_dir: Path
+) -> None:
+    assert _start(service, "job-big", "Fix the login bug").status_code == 200
+    assert _ended(service, "job-big")["state"] == "done"
+    big = data_dir / "home" / "coding-jobs" / "job-big.claude-code.jsonl"
+    padding = "x" * (51 * 1024 * 1024)
+    big.write_text(
+        json.dumps({"type": "user", "isReplay": True, "message": {"content": padding}})
+        + "\n"
+        + json.dumps(
+            {
+                "type": "assistant",
+                "message": {
+                    "id": "m-big",
+                    "content": [{"type": "text", "text": "Finished past 50 MB."}],
+                },
+            }
+        )
+        + "\n"
+    )
+    dumped = service.post("/coding/dump", json={**OWNER, "job_id": "job-big"})
+    assert dumped.status_code == 200, dumped.text
+    transcript = (data_dir / "home" / dumped.json()["path"].removeprefix("~/")).read_text()
+    assert "Finished past 50 MB." in transcript
