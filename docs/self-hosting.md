@@ -35,12 +35,13 @@ irm https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.ps1
 It needs no administrator rights. The code goes to `%LOCALAPPDATA%\atlas` and
 your profile to `~\.atlas`, and the engine and Atlas's Chrome run as two
 Scheduled Tasks of your own, started when you sign in. It uses your Google
-Chrome when it starts, else downloads Chrome for Testing. Running it again
-updates Atlas and keeps your data.
+Chrome when it starts, else downloads Chrome for Testing, and downloads and
+installs the Atlas desktop app for your PC's chip (`-NoApp` skips the app).
+Running it again updates Atlas and keeps your data.
 
-Download the Windows desktop app from [GitHub Releases](https://github.com/esoteria-hq/atlas/releases),
-or run it from a clone (`bun run --cwd desktop dev`, `CONTRIBUTING.md`); it connects to this engine
-with no sign-in.
+You can also download the Windows installer directly from
+[GitHub Releases](https://github.com/esoteria-hq/atlas/releases), or run the app from a clone
+(`bun run --cwd desktop dev`, `CONTRIBUTING.md`); it connects to this engine with no sign-in.
 
 To pass flags, such as another port for the engine or removing Atlas:
 
