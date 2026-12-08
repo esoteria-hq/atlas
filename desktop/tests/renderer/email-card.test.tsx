@@ -434,13 +434,13 @@ describe("an email card", () => {
     );
   });
 
-  it("saves what its fields say to Drafts with Save draft", async () => {
+  it("saves what its fields say to Drafts with Save to Drafts", async () => {
     const engine = new FakeEngine();
     const { user } = await proposed(engine);
 
     await user.click(within(card()).getByRole("textbox", { name: "Body" }));
     await user.type(within(card()).getByRole("textbox", { name: "Body" }), " Thanks!");
-    await pickMore(user, card(), "Save draft");
+    await pickMore(user, card(), "Save to Drafts");
 
     await waitFor(() =>
       expect(engine.decisions).toEqual([

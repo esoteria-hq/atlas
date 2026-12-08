@@ -114,7 +114,7 @@ are how tracking-only work finishes. This is model guidance, not a text-based ca
 
 Investigation and preparation are not external commitments. Work Atlas starts itself (an event, a
 Connection assessment or an Open item's check) reads permitted sources, researches public pages
-with WebSearch and WebFetch, saves private drafts (`SaveEmailDraft`), writes and publishes its own
+with WebSearch and WebFetch, writes and publishes its own
 files and maintains Open items without a card. Browser driving belongs to computerUse; a
 Connection assessment cannot delegate and keeps only the read-only page and Screen tools
 (`docs/adr/2026-10-30-atlas-coordinates-and-delegates-past-two-rounds.md`). It also edits CRM records directly (`edits.waits` lets a `crm.change` through

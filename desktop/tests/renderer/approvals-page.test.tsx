@@ -130,14 +130,14 @@ describe("the Approvals page", () => {
     );
   });
 
-  it("an email card offers Save draft, which saves it and sends nothing", async () => {
+  it("an email card offers Save to Drafts, which saves it and sends nothing", async () => {
     const { user, engine } = await openApprovals([EMAIL]);
 
     const shown = within(await screen.findByRole("region", { name: EMAIL.summary }));
     await pickMore(
       user,
       shown.getByRole("button", { name: "More" }).closest("section") as HTMLElement,
-      "Save draft",
+      "Save to Drafts",
     );
 
     await waitFor(() =>
@@ -148,7 +148,7 @@ describe("the Approvals page", () => {
     );
   });
 
-  it("Save draft keeps the edited body and the files still shown", async () => {
+  it("Save to Drafts keeps the edited body and the files still shown", async () => {
     if (!EMAIL.email) throw new Error("The email fixture needs its draft");
     const { user, engine } = await openApprovals([
       {
@@ -169,7 +169,7 @@ describe("the Approvals page", () => {
     await pickMore(
       user,
       shown.getByRole("button", { name: "More" }).closest("section") as HTMLElement,
-      "Save draft",
+      "Save to Drafts",
     );
 
     await waitFor(() =>
@@ -184,7 +184,7 @@ describe("the Approvals page", () => {
     );
   });
 
-  it("Save draft leaves out attachments removed without opening the editor", async () => {
+  it("Save to Drafts leaves out attachments removed without opening the editor", async () => {
     if (!EMAIL.email) throw new Error("The email fixture needs its draft");
     const { user, engine } = await openApprovals([
       {
@@ -200,7 +200,7 @@ describe("the Approvals page", () => {
     await pickMore(
       user,
       shown.getByRole("button", { name: "More" }).closest("section") as HTMLElement,
-      "Save draft",
+      "Save to Drafts",
     );
     await waitFor(() =>
       expect(engine.decisions).toContainEqual(

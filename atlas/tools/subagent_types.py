@@ -229,6 +229,7 @@ _SENDS = frozenset(
         "ShareFile",
     }
 )
+_MAILBOX_DRAFTS = frozenset({"SaveEmailDraft"})
 _CAMPAIGN_CHANGES = frozenset(
     {"UpdateCampaign", "EditInstantlyCampaignQueue", "SearchInstantlyMethods", "RunInstantlyMethod"}
 )
@@ -345,7 +346,7 @@ _WORK = frozenset(
         *("ReadXPost", "ReadXThread", "ReadXquikPost", "ReadXquikThread", "ReadYouTubeItem"),
         *("ReadYouTubeTranscript", "RecallMemory", "RecordCampaignInCrm", "ReportSignedIn"),
         *("RetryCampaignCrmNote", "RunAppAction", "RunCampaignStep", "RunFinanceRead"),
-        *("RunGoogleMethod", "RunMicrosoftMethod", "SaveEmailDraft", "SearchAppActions"),
+        *("RunGoogleMethod", "RunMicrosoftMethod", "SearchAppActions"),
         *("SearchCampaignOutcomes", "SearchConnectedFiles", "SearchEmailThreads", "SearchFiles"),
         *("SearchGlances", "SearchGoogleMethods", "SearchHackerNews", "SearchLinear"),
         *("SearchComputerFiles", "SearchMicrosoftMethods", "SearchNotion", "SearchPastChats"),
@@ -365,6 +366,10 @@ _RUN_CONTROL = (
 _UNDER_THE_USERS_NAME = (
     "Messages under the user's name need the approval only the main agent can collect; a Subagent "
     "brings back the exact draft."
+)
+_SAVES_DRAFTS = (
+    "Mailbox drafts are saved only when the user asks in chat; a Subagent brings back the draft "
+    "text."
 )
 _CAMPAIGNS = "Campaigns change only in the main agent's run, where their cards reach the user."
 _PAYS = (
@@ -440,6 +445,7 @@ def _common() -> tuple[tuple[str, frozenset[str]], ...]:
         ),
         (_RUN_CONTROL, _RUN_CONTROLS),
         (_UNDER_THE_USERS_NAME, _SENDS),
+        (_SAVES_DRAFTS, _MAILBOX_DRAFTS),
         (_CAMPAIGNS, _CAMPAIGN_CHANGES),
         (_PAYS, _MONEY),
         (_PROSPECTS, _PROSPECT_CHANGES),
@@ -521,7 +527,7 @@ def manifests(catalog: frozenset[str]) -> dict[SubagentType | BackgroundType, Ma
 
 _LEAVES_SOMETHING = frozenset(
     {
-        *("SaveEmailDraft", "PublishFile"),
+        "PublishFile",
         *("WriteFile", "EditFile", "DeleteFile", "CopyToCloudComputer", "DownloadFile"),
         *("DownloadFigmaNode", "GenerateImage"),
     }
