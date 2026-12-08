@@ -11,6 +11,7 @@ from atlas import config
 from atlas.harness import own_model
 from tests.api.keyless_engine import keyless_engine
 from tests.api.rpc import Rpc
+from tests.api.sales_quotes import price_list
 from tests.fakes.fake_langfuse import ADDRESS, PUBLIC_KEY, SECRET_KEY
 from tests.fakes.fake_model_providers import FakeProviders
 
@@ -18,6 +19,12 @@ CLAUDE_KEY = "sk-ant-api03-the-users-own-key"
 EVERYTHING = "Everything Atlas reads, to do the work"
 PICTURES = "Pictures, such as scanned PDF pages"
 VIDEOS = "Videos from your mail and Drive"
+DEEPGRAM = (
+    "The sound of videos, replies it reads aloud, and names of people from your mail and"
+    " calendar, to hear them as you speak"
+)
+TAVILY = "What it searches the web for, and pages it reads"
+WEB_WATCHES = "What its routines watch the web for"
 
 
 @pytest.fixture(autouse=True)
@@ -107,9 +114,9 @@ def test_each_service_with_a_key_on_this_engine_is_named_with_what_it_gets(
             "Each new email and calendar or Drive change, to decide whether it needs you",
             False,
         ),
-        ("Deepgram", "The sound of videos, and replies it reads aloud", False),
-        ("Tavily", "What it searches the web for, and pages it reads", False),
-        ("Perplexity", "What it searches the web for", False),
+        ("Deepgram", DEEPGRAM, False),
+        ("Tavily", TAVILY, False),
+        ("Perplexity", f"{WEB_WATCHES}; what it searches the web for", False),
         ("Langfuse at langfuse.test", "A copy of each AI call, to trace Atlas's work", False),
     ]
 
@@ -129,3 +136,51 @@ def test_with_no_ai_set_up_none_runs_atlas_but_the_services_are_still_named(
 
     with keyless_engine(monkeypatch) as rpc:
         assert [shown for shown, _, _ in _recipients(rpc)] == ["TypeSafe"]
+
+
+@pytest.mark.parametrize(
+    ("keys", "named"),
+    [
+        (
+            ("TYPESAFE_API_KEY",),
+            [
+                (
+                    "TypeSafe",
+                    "Each new email and calendar or Drive change, to decide whether it needs you",
+                )
+            ],
+        ),
+        (("DEEPGRAM_API_KEY",), [("Deepgram", DEEPGRAM)]),
+        (("TAVILY_API_KEY",), [("Tavily", TAVILY)]),
+        (("PERPLEXITY_API_KEY",), [("Perplexity", WEB_WATCHES)]),
+        (
+            ("TAVILY_API_KEY", "PERPLEXITY_API_KEY"),
+            [("Tavily", TAVILY), ("Perplexity", f"{WEB_WATCHES}; what it searches the web for")],
+        ),
+        (("BLITZ_API_KEY",), [("Blitz", "The people and companies it looks up")]),
+    ],
+    ids=["typesafe", "deepgram", "tavily", "perplexity", "tavily-and-perplexity", "blitz"],
+)
+def test_a_service_is_named_whenever_a_call_can_take_some_of_it_there(
+    rpc: Rpc,
+    monkeypatch: pytest.MonkeyPatch,
+    keys: tuple[str, ...],
+    named: list[tuple[str, str]],
+) -> None:
+    price_list()
+    for name in keys:
+        monkeypatch.setenv(name, f"{name.lower()}-value")
+
+    assert _recipients(rpc) == [
+        (ATLAS_S_COMPANY, EVERYTHING, True),
+        *((shown, gets, False) for shown, gets in named),
+    ]
+
+
+def test_blitz_is_not_named_until_this_profile_has_its_share(
+    rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    price_list(share=None)
+    monkeypatch.setenv("BLITZ_API_KEY", "blitz")
+
+    assert _recipients(rpc) == [(ATLAS_S_COMPANY, EVERYTHING, True)]
