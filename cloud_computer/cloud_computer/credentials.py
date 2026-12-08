@@ -270,6 +270,7 @@ class _FrameChecks:
         # frame numbers its own.
         self.own, self.own_session = own, own_session
         self.attached_targets: dict[str, str] = {}
+        self.world_contexts: dict[_DocKey, int] = {}
 
     async def run(self, page: TargetPage, *, stop: float) -> bool:
         top_failures = 0
@@ -393,12 +394,9 @@ class _FrameChecks:
 
         reason = _drift_reason(tree, after_docs, after_shadows, outcome)
         drifts += 1
-        pause = 0.0 if drifts <= 3 else min(0.02 * (drifts - 3), 0.1)
-        if asyncio.get_running_loop().time() + pause >= stop:
+        if asyncio.get_running_loop().time() >= stop:
             raise reason
-        if pause:
-            await asyncio.sleep(pause)
-            return None, 0, drifts
+        await asyncio.sleep(0)
         return next_tree, 0, drifts
 
     def _live_transport_errors(
@@ -434,6 +432,7 @@ class _FrameChecks:
     async def close(self) -> None:
         sessions = list(self.attached_targets.values())
         self.attached_targets.clear()
+        self.world_contexts.clear()
         if not sessions:
             return
         with contextlib.suppress(Exception):
@@ -522,6 +521,9 @@ class _FrameChecks:
         child_session = self.attached_targets.pop(frame_id, None)
         if child_session is None:
             return
+        self.world_contexts = {
+            key: ctx for key, ctx in self.world_contexts.items() if key[0] != child_session
+        }
         with contextlib.suppress(Exception):
             await self.client.send.Target.detachFromTarget(params={"sessionId": child_session})
 
@@ -538,8 +540,8 @@ class _FrameChecks:
         ]
         results = await asyncio.gather(
             *(
-                self._inspect_frame(session_id, frame_id, audit_shadow=audit_shadow)
-                for session_id, frame_id, _, audit_shadow in work
+                self._inspect_frame(session_id, frame_id, loader_id, audit_shadow=audit_shadow)
+                for session_id, frame_id, loader_id, audit_shadow in work
             ),
             return_exceptions=True,
         )
@@ -562,48 +564,63 @@ class _FrameChecks:
         self,
         session_id: str,
         frame_id: str,
+        loader_id: str,
         *,
         audit_shadow: bool,
     ) -> tuple[bool, frozenset[int]]:
-        world = await self.client.send.Page.createIsolatedWorld(
-            params={"frameId": frame_id, "worldName": "atlas-credential-check"},
-            session_id=session_id,
-        )
-        context = world["executionContextId"]
-        group = f"{_OWN_GROUP}-{frame_id}"
-        own = (
-            await self._own_in(session_id, context, group) if session_id == self.own_session else []
-        )
-        try:
-            result = await self.client.send.Runtime.callFunctionOn(
-                params={
-                    "functionDeclaration": FRAME_CHECK,
-                    "executionContextId": context,
-                    "arguments": [{"objectId": each} for each in own],
-                    "returnByValue": True,
-                },
+        doc_key: _DocKey = (session_id, frame_id, loader_id)
+        context = self.world_contexts.get(doc_key)
+        if context is None:
+            world = await self.client.send.Page.createIsolatedWorld(
+                params={"frameId": frame_id, "worldName": "atlas-credential-check"},
                 session_id=session_id,
             )
-        finally:
-            if own:
-                await self.client.send.Runtime.releaseObjectGroup(
-                    params={"objectGroup": group}, session_id=session_id
+            context = world["executionContextId"]
+            self.world_contexts[doc_key] = context
+        try:
+            group = f"{_OWN_GROUP}-{frame_id}"
+            own = (
+                await self._own_in(session_id, context, group)
+                if session_id == self.own_session
+                else []
+            )
+            try:
+                result = await self.client.send.Runtime.callFunctionOn(
+                    params={
+                        "functionDeclaration": FRAME_CHECK,
+                        "executionContextId": context,
+                        "arguments": [{"objectId": each} for each in own],
+                        "returnByValue": True,
+                    },
+                    session_id=session_id,
                 )
-        value = result["result"].get("value")
-        if value == "loading" and "exceptionDetails" not in result:
-            raise _PageChanged("A frame is still loading.")
-        if "exceptionDetails" in result or value not in {"yes", "no", "own"}:
-            raise _UncheckedSurface("a frame's input fields")
-        if value == "yes":
-            raise _ProtectedInput
-        audited_roots: frozenset[int] = frozenset()
-        if audit_shadow:
-            shadow, audited_roots = await credential_shadow.audit(self.client, session_id, context)
-            if shadow == "yes":
+            finally:
+                if own:
+                    await self.client.send.Runtime.releaseObjectGroup(
+                        params={"objectGroup": group}, session_id=session_id
+                    )
+            value = result["result"].get("value")
+            if value == "loading" and "exceptionDetails" not in result:
+                raise _PageChanged("A frame is still loading.")
+            if "exceptionDetails" in result or value not in {"yes", "no", "own"}:
+                raise _UncheckedSurface("a frame's input fields")
+            if value == "yes":
                 raise _ProtectedInput
-            if shadow == "unknown":
-                raise _UncheckedSurface("a filled, unclassified control in a closed shadow surface")
-        return value == "own", audited_roots
+            audited_roots: frozenset[int] = frozenset()
+            if audit_shadow:
+                shadow, audited_roots = await credential_shadow.audit(
+                    self.client, session_id, context
+                )
+                if shadow == "yes":
+                    raise _ProtectedInput
+                if shadow == "unknown":
+                    raise _UncheckedSurface(
+                        "a filled, unclassified control in a closed shadow surface"
+                    )
+            return value == "own", audited_roots
+        except Exception:
+            self.world_contexts.pop(doc_key, None)
+            raise
 
     async def _own_in(self, session_id: str, context: int, group: str) -> list[str]:
         found: list[str] = []
