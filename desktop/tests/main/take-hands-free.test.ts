@@ -278,4 +278,17 @@ describe("the start tone heard back in a Dictate take", () => {
     expect(sentBeforeWords).toBe(heard.length);
     expect(take.helper.inserted).toEqual(["Yes."]);
   });
+
+  it("a press let go while the tone is heard back sends none of it", async () => {
+    const take = await begun(false);
+    const heard = new Float64Array(at(300));
+    toneEcho(heard, 100);
+
+    hear(take, heard);
+    take.controller.handle({ kind: "finish" });
+    await settle();
+
+    expect(sent(take)).toHaveLength(heard.length);
+    expect(Math.max(...sent(take).map(Math.abs))).toBeLessThan(10);
+  });
 });
