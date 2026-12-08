@@ -385,7 +385,13 @@ def stop(
     routines they scheduled too, except, with `keep_open_items`, those serving an Open item. With
     `keeping_hand_overs`, a helper waiting on the user's Hand back, and every task above it, is
     left waiting: only the user's press ends a hand-over."""
-    from atlas.store import background_commands, coding_jobs, held_hand_overs, subagent_reports
+    from atlas.store import (
+        background_commands,
+        coding_jobs,
+        held_hand_overs,
+        mac_shell_jobs,
+        subagent_reports,
+    )
 
     with transaction(database):
         tree = database.execute(
@@ -399,6 +405,7 @@ def stop(
         ids = [row[0] for row in tree if row[0] not in kept]
         background_commands.drop(database, ids)
         coding_jobs.drop(database, ids, now=now)
+        mac_shell_jobs.drop(database, ids)
         for each in ids:
             queue_revocation(database, each)
             if (stopping := find(database, each)) and (
