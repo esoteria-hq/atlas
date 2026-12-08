@@ -334,6 +334,8 @@ def test_the_website_frames_a_canvas_version_sealed_behind_the_user_s_sign_in(
     assert "sandbox allow-scripts" in policy and "default-src 'none'" in policy
     assert "webrtc 'block'" in policy
     assert "frame-ancestors 'self'" in policy and "allow-same-origin" not in policy
+    assert drawn.headers["cross-origin-opener-policy"] == "same-origin"
+    assert drawn.headers["cross-origin-embedder-policy"] == "require-corp"
     nonce = nonce_alone(drawn.text, policy)
     assert nonce is not None, policy
     assert f'"nonce": "{nonce}"' in drawn.text, "the runtime marks the style it adds"
