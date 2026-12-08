@@ -106,6 +106,31 @@ def test_the_viewer_is_told_the_shown_tabs_address_and_title(data_dir: Path, pag
             viewer.until(PageShown, lambda page: page.url == green)
 
 
+def test_the_viewer_is_told_whether_the_shown_tab_can_go_back_and_forward(
+    data_dir: Path, pages: str
+) -> None:
+    red, green = f"{pages}/painted.html?paint=red", f"{pages}/painted.html?paint=green"
+    with on_this_computer(data_dir, proxy=local_proxy()) as service:
+        assert navigate(service, red).status_code == 200
+        with watching(service) as viewer:
+            first = viewer.until(PageShown, lambda page: page.url == red)
+            assert (first.back, first.forward) == (False, False)
+
+            assert navigate(service, green).status_code == 200
+            second = viewer.until(PageShown, lambda page: page.url == green and page.back)
+            assert (second.back, second.forward) == (True, False)
+
+            take_over(service)
+            viewer.send(Nav("back", ""))
+            went_back = viewer.until(PageShown, lambda page: page.url == red and page.forward)
+            assert (went_back.back, went_back.forward) == (False, True)
+
+            viewer.send(Nav("forward", ""))
+            went_forward = viewer.until(PageShown, lambda page: page.url == green and page.back)
+            assert (went_forward.back, went_forward.forward) == (True, False)
+            hand_back(service)
+
+
 def test_the_bar_moves_the_page_only_while_the_user_holds_it(data_dir: Path, pages: str) -> None:
     red, green = f"{pages}/painted.html?paint=red", f"{pages}/painted.html?paint=green"
     blue = f"{pages}/painted.html?paint=blue"
