@@ -21,11 +21,18 @@ def shown_figure_condition(row: str) -> str:
 
 
 def keep(database: sqlite3.Connection, card_id: str, worth: Worth, *, now: float) -> None:
-    """Keep `worth` as the card's, by whoever `worth.by` says, in place of theirs kept before."""
+    """Keep `worth` as the card's, by whoever `worth.by` says, in place of theirs kept before. The
+    same figure said again keeps the deal change that put it on its deal's page."""
     with transaction(database):
         database.execute(
-            f"INSERT OR REPLACE INTO card_worth ({_COLUMNS}, set_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            f"INSERT INTO card_worth ({_COLUMNS}, set_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT (card_id, said_by) DO UPDATE SET"
+            " deal_change = CASE WHEN deal_id IS excluded.deal_id"
+            " AND amount_cents = excluded.amount_cents AND currency = excluded.currency"
+            " THEN deal_change END,"
+            " deal_id = excluded.deal_id, amount_cents = excluded.amount_cents,"
+            " currency = excluded.currency, book = excluded.book, basis = excluded.basis,"
+            " how = excluded.how, source = excluded.source, set_at = excluded.set_at",
             (
                 card_id,
                 worth.by,
@@ -39,6 +46,23 @@ def keep(database: sqlite3.Connection, card_id: str, worth: Worth, *, now: float
                 now,
             ),
         )
+
+
+def keep_deal_change(database: sqlite3.Connection, card_id: str, change: str) -> None:
+    """`change` is the History change that put the user's figure for the card on its deal's page."""
+    with transaction(database):
+        database.execute(
+            "UPDATE card_worth SET deal_change = ? WHERE card_id = ? AND said_by = 'rep'",
+            (change, card_id),
+        )
+
+
+def deal_change(database: sqlite3.Connection, card_id: str) -> str | None:
+    """The History change that put the user's figure for the card on its deal's page, if one did."""
+    row = database.execute(
+        "SELECT deal_change FROM card_worth WHERE card_id = ? AND said_by = 'rep'", (card_id,)
+    ).fetchone()
+    return None if row is None or row[0] is None else str(row[0])
 
 
 def forget_reps(database: sqlite3.Connection, card_id: str) -> None:
@@ -61,7 +85,7 @@ def atlas_figure(database: sqlite3.Connection, card_id: str) -> Worth | None:
     return _figure_by(database, card_id, "atlas")
 
 
-def reps_figure(database: sqlite3.Connection, card_id: str) -> Worth | None:
+def users_figure(database: sqlite3.Connection, card_id: str) -> Worth | None:
     """The user's own figure for the card, if they gave one."""
     return _figure_by(database, card_id, "rep")
 

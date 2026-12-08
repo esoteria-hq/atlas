@@ -2,12 +2,13 @@
 
 import json
 from contextlib import closing
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.approvals import card_worth
 from atlas.store.approvals import create_card
 from atlas.store.db import connect
@@ -16,6 +17,7 @@ from atlas.store.sessions import create_session
 from tests.api.google_accounts import connect_google
 from tests.api.rolodex_page_seeds import page, pilot_how, write_pilot
 from tests.api.rpc import Rpc, RpcError
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.side_calls import is_financial_call
@@ -442,16 +444,72 @@ def test_forgetting_the_users_figure_on_one_card_takes_it_off_every_card_carryin
     assert acme_pilot(rpc)["amount"] == 40_000
 
 
-def test_a_deal_changed_since_keeps_its_amount_and_the_card_still_forgets_the_figure(
-    fake_openai: FakeOpenAI, rpc: Rpc, pilot: str
-) -> None:
+def figure_on(rpc: Rpc, card_id: str) -> tuple[int, str]:
+    card = next(c for c in rpc.call("approval.list")["cards"] if c["id"] == card_id)
+    return card["value"]["amount_cents"], card["value"]["by"]
+
+
+def newest_change(rpc: Rpc) -> str:
+    return rpc.call("rolodex.history", {"path": "companies/acme.md"})["changes"][0]["why"]
+
+
+def said_on_two_days(fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock) -> tuple[str, str]:
+    """$30,000 said on one card, then on another the next day; the cards' ids."""
     first, second = emailed_twice(fake_openai, rpc)
     rpc.call("approval.value", {"approval_id": first, "amount_cents": 3_000_000})
-    rpc.call("approval.value", {"approval_id": second, "amount_cents": 5_000_000})
+    clock.now += timedelta(days=1)
+    rpc.call("approval.value", {"approval_id": second, "amount_cents": 3_000_000})
+    return first, second
+
+
+def test_the_same_figure_said_again_the_next_day_stays_when_the_first_card_forgets_it(
+    fake_openai: FakeOpenAI, rpc: Rpc, pilot: str, clock: MovableClock
+) -> None:
+    first, second = said_on_two_days(fake_openai, rpc, clock)
+    said = newest_change(rpc)
 
     forgot = rpc.call("approval.value", {"approval_id": first, "amount_cents": None})
 
-    assert forgot["card"]["value"] == {"deal_id": pilot, **atlas_said()}
-    assert acme_pilot(rpc)["amount"] == 50_000
-    kept = next(c for c in rpc.call("approval.list")["cards"] if c["id"] == second)
-    assert (kept["value"]["amount_cents"], kept["value"]["by"]) == (5_000_000, "rep")
+    assert forgot["card"]["value"]["by"] == "atlas"
+    assert acme_pilot(rpc)["amount"] == 30_000
+    assert newest_change(rpc) == said
+    assert figure_on(rpc, second) == (3_000_000, "rep")
+
+
+def test_forgetting_the_newer_saying_of_a_figure_keeps_the_older_cards(
+    fake_openai: FakeOpenAI, rpc: Rpc, pilot: str, clock: MovableClock
+) -> None:
+    first, second = said_on_two_days(fake_openai, rpc, clock)
+
+    rpc.call("approval.value", {"approval_id": second, "amount_cents": None})
+
+    assert acme_pilot(rpc)["amount"] == 30_000
+    assert figure_on(rpc, first) == (3_000_000, "rep")
+    assert figure_on(rpc, second) == (4_000_000, "atlas")
+
+
+def test_a_figure_said_twice_on_one_card_is_forgotten_off_its_deal(
+    fake_openai: FakeOpenAI, rpc: Rpc, pilot: str
+) -> None:
+    card = emailed(fake_openai, rpc, "priya@acme.com")
+    for _ in range(2):
+        rpc.call("approval.value", {"approval_id": card["id"], "amount_cents": 3_000_000})
+
+    rpc.call("approval.value", {"approval_id": card["id"], "amount_cents": None})
+
+    assert acme_pilot(rpc)["amount"] == 40_000
+
+
+def test_a_decided_card_keeps_its_figure_and_its_deal(
+    fake_openai: FakeOpenAI, rpc: Rpc, pilot: str
+) -> None:
+    card = emailed(fake_openai, rpc, "priya@acme.com")
+    rpc.call("approval.value", {"approval_id": card["id"], "amount_cents": 3_000_000})
+    rpc.call("approval.decide", {"approval_id": card["id"], "decision": "dismiss"})
+
+    with pytest.raises(RpcError) as refused:
+        rpc.call("approval.value", {"approval_id": card["id"], "amount_cents": None})
+
+    assert refused.value.code == RpcErrorCode.ALREADY_DECIDED
+    assert refused.value.message == "This one was already decided."
+    assert acme_pilot(rpc)["amount"] == 30_000

@@ -349,6 +349,21 @@ describe("the card a Compose press drafted", () => {
     expect(compose.engine.presses).toHaveLength(1);
   });
 
+  it("“forget my figure” on a payment says a payment has no worth, and nothing is sent", async () => {
+    const charge = { shop: "SaaStr", amount: "$399.00", method: "Visa ending 4242" };
+    const compose = await drafted([draftedCard({ kind: "finance.buy", charge })]);
+    compose.engine.reading = { ...NO_FIELDS, verb: "forget_figure" };
+
+    await say(compose, "Forget my figure.");
+    await settle();
+
+    expect(compose.engine.figures).toEqual([]);
+    expect(shownCard(compose)).toMatchObject({
+      outcome: "A payment has no worth to set.",
+      waiting: true,
+    });
+  });
+
   it("a figure the engine refuses says why, and the card still waits", async () => {
     const compose = await drafted([draftedCard({ kind: "credits.spend", click_only: true })]);
     compose.engine.reading = {

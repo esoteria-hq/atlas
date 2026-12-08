@@ -85,15 +85,16 @@ def say(
     return figure
 
 
-def onto_the_deal(figure: Worth, *, now: float) -> None:
-    """Put the user's figure on its deal's Rolodex page, one change Undo there puts back. A figure
-    on no deal, or a page or deal gone since, changes nothing."""
+def onto_the_deal(figure: Worth, *, now: float) -> str | None:
+    """Put the user's figure on its deal's Rolodex page, one change Undo there puts back, and
+    return that change's id. A figure on no deal, one the page already says, or a page or deal
+    gone since, changes nothing (None)."""
     if figure.deal_id is None:
-        return
+        return None
     whole, cents = divmod(figure.amount_cents, 100)
     day = datetime.fromtimestamp(now, config.rep_timezone() or UTC).date()
     try:
-        rolodex_people.update_deal(
+        return rolodex_people.update_deal(
             figure.deal_id,
             why=f"The user said {_worth_words(figure)}",
             today=edit_day(now),
@@ -104,37 +105,30 @@ def onto_the_deal(figure: Worth, *, now: float) -> None:
         )
     except Refused as refused:
         logger.warning("The user's figure stays off %s: %s", figure.deal_id, refused)
+        return None
 
 
-def forget(database: sqlite3.Connection, card: Card, *, now: float) -> list[Card]:
+def forget(database: sqlite3.Connection, card: Card, *, now: float) -> bool:
     """Forget the user's figure for the card everywhere saying it put it: the card, its financial
-    correction, and the deal change `onto_the_deal` made, put back as Undo in History does, which
-    takes it off every other card carrying it. Returns those other cards. A deal page changed since
-    keeps the figure. Raises FigureRefused for a payment."""
-    figure = card_worth.reps_figure(database, card.id)
+    correction, and the deal change `onto_the_deal` made for it, put back as Undo in History does;
+    whether that change was undone. A page changed after it keeps the figure. Raises FigureRefused
+    for a payment."""
+    figure = card_worth.users_figure(database, card.id)
+    change = card_worth.deal_change(database, card.id)
     _off_the_card(database, card, now=now)
-    if figure is None or figure.deal_id is None:
-        return []
-    before = rolodex_people.deals()
-    company = figure.deal_id.partition("#")[0]
-    said = f"The user said {_worth_words(figure)}"
+    if figure is None or change is None:
+        return False
     try:
-        change = next(
-            (c for c in rolodex_history.history(company) if c.by == "user" and c.why == said),
-            None,
-        )
-        if change is None:
-            return []
         rolodex_history.undo(
-            change.id,
+            change,
             by="user",
             why=f"The user took back saying {_worth_words(figure)}",
             users_word=_FORGOT_ON_A_CARD,
         )
     except Refused as refused:
         logger.warning("The user's figure stays on %s: %s", figure.deal_id, refused)
-        return []
-    return off_the_cards(database, before, now=now)
+        return False
+    return True
 
 
 def _worth_words(figure: Worth) -> str:
@@ -145,15 +139,20 @@ def _worth_words(figure: Worth) -> str:
 def off_the_cards(
     database: sqlite3.Connection, before: Sequence[Deal], *, now: float
 ) -> list[Card]:
-    """Undoing `onto_the_deal`'s change takes the figure off every card that carries it; returns
-    those cards. `before`: every deal as it was before the undo."""
+    """Undoing `onto_the_deal`'s change takes the figure off every card that carries it, unless the
+    deal still says it as the user's word (an earlier saying of it); returns those cards. `before`:
+    every deal as it was before the undo."""
     after = {deal.key: deal for deal in rolodex_people.deals()}
     taken: list[Card] = []
     for deal in before:
         if deal.amount is None or not (deal.source or "").startswith(_YOU_SAID_ON):
             continue
         still = after.get(deal.key)
-        if still is not None and (still.amount, still.source) == (deal.amount, deal.source):
+        if (
+            still is not None
+            and still.amount == deal.amount
+            and (still.source or "").startswith(_YOU_SAID_ON)
+        ):
             continue
         for card_id in card_worth.said_on(database, deal.key, round(deal.amount * 100)):
             card = find_card(database, card_id)

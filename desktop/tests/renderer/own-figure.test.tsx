@@ -173,6 +173,27 @@ describe("the rep's own figure", () => {
     expect(engine.cardValues.said).toEqual([]);
   });
 
+  it("“forget my figure” over a payment says a payment has no worth, and nothing is sent", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const purchase: ApprovalCard = {
+      ...LUNCH,
+      kind: "finance.buy",
+      summary: "Buy SaaStr Annual 2027 ticket",
+      email: null,
+      charge: { shop: "SaaStr", amount: "$399.00", method: "Visa ending 4242" },
+    };
+    const { engine, speak } = await approvalsWith([purchase]);
+
+    engine.reader.reads("forget my figure", { verb: "forget_figure" });
+    expect(await speak("forget my figure")).toMatchObject({
+      kind: "refused",
+      notice: "A payment has no worth to set.",
+    });
+    await undoRunsOut();
+
+    expect(engine.cardValues.said).toEqual([]);
+  });
+
   it("a figure the engine refuses says why on the card", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const spend: ApprovalCard = {

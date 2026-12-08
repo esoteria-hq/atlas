@@ -246,6 +246,28 @@ def test_taking_back_the_users_own_figure_is_forgetting_it(
     }
 
 
+@pytest.mark.parametrize(
+    "words", ["use Atlas's estimate instead", "drop the value I said", "forget that amount"]
+)
+def test_words_naming_the_figure_may_forget_it(
+    fake_openai: FakeOpenAI, rpc: Rpc, words: str
+) -> None:
+    fake_openai.reply(_value(None, None) | {"verb": "forget_figure"}, when=_routed)
+
+    assert rpc.call("compose.app_act", {"words": words})["verb"] == "forget_figure"
+
+
+@pytest.mark.parametrize(
+    "words", ["forget it", "never mind", "forget the meeting", "forget about it"]
+)
+def test_words_that_dont_name_the_figure_never_forget_it(
+    fake_openai: FakeOpenAI, rpc: Rpc, words: str
+) -> None:
+    fake_openai.reply(_value(None, None) | {"verb": "forget_figure"}, when=_routed)
+
+    assert rpc.call("compose.app_act", {"words": words})["verb"] == "none"
+
+
 def test_setting_a_card_aside_and_dismissing_it_are_offered_apart(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:

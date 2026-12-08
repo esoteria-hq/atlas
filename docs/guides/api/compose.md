@@ -46,7 +46,8 @@
   capsule's card) mean one lit card and no phrases. With a card lit, its plain words ("send it",
   "not now" and "later" as `not_now`, "dismiss it" and "no" as `dismiss`, "show me the next one";
   "skip" moves on, never dismisses; "forget my figure" and "use Atlas's figure" as
-  `forget_figure`) are read without the model;
+  `forget_figure`, which the model's reading gives only for words naming the figure,
+  `names_the_figure`: "forget it" is `none`) are read without the model;
   with none lit they stay their verb (the window then says there is no card) unless a phrase fits,
   and with neither a card nor phrases no model is asked. Anything else takes one strict-JSON side
   call at low effort: the instructions are one constant, and the words, phrases and flags go in as

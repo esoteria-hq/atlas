@@ -18,7 +18,7 @@ import {
 } from "../../contract/generated";
 import type { CapsuleCard, CapsuleDecision, CueKind } from "../../preload/bridge";
 import { setAside, setAsideWords } from "../../shared/card-outcome";
-import { CARD_CHANGED, NEEDS_A_CLICK, NO_FIGURE_HERE } from "../../shared/heard-words";
+import { CARD_CHANGED, cantForgetFigure, NEEDS_A_CLICK } from "../../shared/heard-words";
 import { NOT_SENT, OUT_OF_REACH, SAY_OUT_OF_REACH_MS } from "../../shared/reach";
 import { EngineError, NotSentError, reason } from "../../shared/engine-client";
 import { preciseMoney, spokenFigure } from "../../shared/money";
@@ -275,8 +275,9 @@ export class DraftedCard {
    * its figure again, and it waits again; a card with no figure of theirs is refused here. */
   forgetFigure(): void {
     if (!this.shown.waiting || this.shown.unreached) return;
-    if (this.card.value?.by !== "rep") {
-      this.update({ outcome: NO_FIGURE_HERE });
+    const cant = cantForgetFigure(this.card);
+    if (cant) {
+      this.update({ outcome: cant });
       this.ports.cue("error");
       return;
     }

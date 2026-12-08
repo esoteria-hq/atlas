@@ -140,7 +140,8 @@ their own figure by saying it ("it's worth 30k") and forgets it the same way (th
 2026-12-08): "forget my figure" or "use Atlas's figure" said over a draft carrying their figure
 takes it off the card, its money and the deal's Rolodex page, and the tag reads Atlas's figure
 again, or Answer when Atlas has none; said over a card with no figure of theirs, the window says
-"No figure of yours on this card." and nothing reaches the engine. Receipts and routines still show `WorthLine` and
+"No figure of yours on this card." (over a payment, "A payment has no worth to set.") and nothing
+reaches the engine. Only words naming the figure forget it: "forget it" or "never mind" never do. Receipts and routines still show `WorthLine` and
 `FinancialLine` with their How?. With no figure the tag is Answer, grey and never a key, a question
 card's and a "Did this go through?" card's on Needs you and Home included (their money research
 starts once the work's card shows, as any Atlas card's). Grow cobalt, Save oxblood, Answer the grey
