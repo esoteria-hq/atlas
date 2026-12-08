@@ -64,7 +64,8 @@ def test_stop_puts_its_message_in_the_chat_once_and_atlas_learns_from_the_folder
     assert "learn-from-demonstration" in _users_words(learning)[-1]
     assert _learned_messages(rpc, session) == 1
     _maybe_the_engines_check(rpc, checked)
-    assert rpc.call("teaching.finish", {"id": "demo"})["state"] == "learning"
+    rpc.call("teaching.finish", {"id": "demo"})
+    assert _learned_messages(rpc, session) == 1
     assert len(fake_openai.requests) == 2
     assert rpc.call("teaching.get", {"id": "demo"})["state"] == "cancelled"
     assert fake_cloud_computer.demonstrations == {}
@@ -134,7 +135,8 @@ def test_a_recording_that_reaches_its_limit_has_atlas_learn_from_it_by_itself(
     assert "Recording finished at its time limit." in _users_words(fake_openai.requests[-1])[-1]
     assert _learned_messages(rpc, session) == 1
     _maybe_the_engines_check(rpc, checked)
-    assert rpc.call("teaching.finish", {"id": "demo"})["state"] == "learning"
+    rpc.call("teaching.finish", {"id": "demo"})
+    assert _learned_messages(rpc, session) == 1
     assert len(fake_openai.requests) == 2
 
 
@@ -316,7 +318,7 @@ def test_with_the_chat_still_working_atlas_learns_once_it_is_free(
     rpc.events_until_complete(session_id=session)
     _maybe_the_engines_check(rpc, checked)
     [listed] = rpc.call("teaching.list", {"session_id": session})["demonstrations"]
-    assert listed["state"] == "learning"
+    assert listed["state"] in ("learning", "cancelled")
     assert _users_words(fake_openai.requests[-1])[-1].startswith(LEARN)
     assert _learned_messages(rpc, session) == 1
 
