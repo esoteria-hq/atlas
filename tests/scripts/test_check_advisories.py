@@ -1,5 +1,6 @@
 """The advisory check reads what Atlas ships and fails on its high and critical advisories only."""
 
+import json
 from pathlib import Path
 
 import check_advisories
@@ -78,3 +79,22 @@ def test_an_accepted_advisory_passes(monkeypatch: pytest.MonkeyPatch) -> None:
     failing = findings([PYPDF], IDS, RECORDS.__getitem__)
 
     assert [advisory.id for _, advisory in failing] == ["GHSA-high"]
+
+
+def test_the_cloud_computers_npm_tools_ship_from_their_lockfiles(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    looked_up: list[Package] = []
+    monkeypatch.setattr(check_advisories, "python_packages", lambda part, project: [])
+    monkeypatch.setattr(
+        check_advisories, "advisory_ids", lambda packages: looked_up.extend(packages) or {}
+    )
+
+    check_advisories.main()
+
+    lock = check_advisories.ROOT / "cloud_computer/coding_agent/package-lock.json"
+    opencode = json.loads(lock.read_text())["packages"]["node_modules/@opencode/cli"]["version"]
+    shipped = {(p.part, p.name, p.version) for p in looked_up}
+    assert ("coding agent", "@opencode/cli", opencode) in shipped
+    assert ("coding agent", "@opencode/cli-darwin-arm64", opencode) in shipped
+    assert {"run code", "claude code", "codex"} <= {p.part for p in looked_up}
