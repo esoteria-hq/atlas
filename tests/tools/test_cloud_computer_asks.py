@@ -5,13 +5,20 @@ import asyncio
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
+from datetime import UTC, datetime
 
 import pytest
 
 from atlas.integrations.cloud_computer import CloudComputer, CloudComputerError
 from atlas.memory.store import MemoryStore
+from atlas.store import sessions, tasks
 from atlas.store.db import connect
-from atlas.tools.cloud_computer_asks import ask_cloud_computer, ask_whole_cloud_computer
+from atlas.tools.cloud_computer_asks import (
+    ask_cloud_computer,
+    ask_whole_cloud_computer,
+    run_asker,
+    task_asker,
+)
 from atlas.tools.no_cloud_computer import NO_WHOLE_CLOUD_COMPUTER
 from atlas.tools.registry import ToolContext
 from tests.api.cloud_computers import name_atlas_chrome, name_cloud_computer
@@ -82,3 +89,71 @@ def test_a_whole_cloud_computer_answers_an_ask_of_its_files(
     )
 
     assert content == b"Acme renews in March."
+
+
+def test_a_chats_next_message_chains_browser_asks_but_not_whole_computer_asks(
+    database: sqlite3.Connection,
+) -> None:
+    name_cloud_computer()
+    fake = FakeCloudComputer()
+    fake.page("https://acme.com", title="Acme", snapshot="Acme")
+    fake.file("work/notes.txt", b"Acme renews in March.")
+    sessions.create_session(database, "chat-1", source="chat", model="gpt", now=1.0)
+    first_msg = sessions.add_message(
+        database, "chat-1", sessions.Message("user", "Open acme.com"), now=1.0
+    )
+    first = tasks.begin(
+        database,
+        session_id="chat-1",
+        message_id=first_msg,
+        instruction="Open acme.com",
+        trigger="chat",
+        toolset="chat",
+        owner="atlas",
+        now=1.0,
+    )
+    tasks.finish(database, first, "completed", now=2.0, result="Opened")
+    second_msg = sessions.add_message(
+        database, "chat-1", sessions.Message("user", "Read notes"), now=3.0
+    )
+    second = tasks.begin(
+        database,
+        session_id="chat-1",
+        message_id=second_msg,
+        instruction="Read notes",
+        trigger="chat",
+        toolset="chat",
+        owner="atlas",
+        now=3.0,
+    )
+    client = CloudComputer(ADDRESS, KEY, transport=fake, wait=fake.wait)
+    context = ToolContext(
+        "chat-1",
+        MemoryStore(),
+        database,
+        cloud_computer=client,
+        trigger="chat",
+        task=second,
+        clock=lambda: datetime.fromtimestamp(3.0, tz=UTC),
+    )
+
+    assert run_asker(context).task_id == first.id
+    assert run_asker(context).epoch == first.epoch + second.epoch
+    assert task_asker(context).task_id == second.id
+    assert task_asker(context).epoch == second.epoch
+
+    asyncio.run(
+        ask_cloud_computer(
+            context, lambda computer, asker: computer.navigate("https://acme.com", asker)
+        )
+    )
+    asyncio.run(
+        ask_whole_cloud_computer(
+            context, lambda computer, asker: computer.read_file("work/notes.txt", asker=asker)
+        )
+    )
+
+    [nav] = [r for r in fake.requests if r.path == "/browser/navigate"]
+    [read] = [r for r in fake.requests if r.path == "/files/read"]
+    assert nav.body["task_id"] == first.id
+    assert read.body["task_id"] == second.id

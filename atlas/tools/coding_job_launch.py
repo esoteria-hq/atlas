@@ -31,7 +31,7 @@ from atlas.tools.arguments import flag, text
 from atlas.tools.cloud_computer_asks import (
     STOPPED,
     Stopped,
-    ask_cloud_computer,
+    ask_whole_cloud_computer,
     computer_client,
     saved_secrets,
 )
@@ -223,7 +223,7 @@ async def _start(
     launched: Launch, agent: CodingAgentName, context: ToolContext
 ) -> CodingJobReceipt:
     async def started() -> CodingJobReceipt:
-        return await ask_cloud_computer(
+        return await ask_whole_cloud_computer(
             context,
             lambda computer, asker: job_driver(computer, agent, context).start(launched, asker),
         )
