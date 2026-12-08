@@ -16,8 +16,9 @@ _KEYS = (
     r"password|passwd|api[_-]?key|private[_-]?key|access[_-]?token|oauth[_-]?token"
     r"|refresh[_-]?token|_?auth[_-]?token|secret|authorization"
 )
-# A key word anywhere in an underscore- or dash-joined name: `DB_PASSWORD`, `client_secret`.
-_NAMED = rf"(?:[A-Za-z0-9]+[_-])*(?:{_KEYS})(?:[_-][A-Za-z0-9]+)*"
+# A key word anywhere in an underscore- or dash-joined name: `DB_PASSWORD`, `client_secret`; or
+# `token` alone, as client.json keeps the engine's (`token_count` and `max_tokens` are no secret).
+_NAMED = rf"(?:(?:[A-Za-z0-9]+[_-])*(?:{_KEYS})(?:[_-][A-Za-z0-9]+)*|token)"
 _PATTERNS = (
     re.compile(
         r"(?i)(\b(?:Proxy-)?Authorization[\"']?\s*[:=]\s*[\"']?Basic\s+)([A-Za-z0-9+/=_-]+)"
@@ -46,6 +47,16 @@ _kept_chars = 0
 def redact(text: str) -> str:
     """Scrub JSON as values, preserving escaped line breaks and neighboring business facts."""
     return _kept(text, as_json=True)
+
+
+# A sign-in's one-time code in an address's query, as an OAuth return carries it. Logs only: a link
+# the model reads may carry a code that is no credential (an invite's, a referral's).
+_QUERY_CODE = re.compile(r"(?i)([?&]code=)([^\s&#\"']+)")
+
+
+def redact_log(text: str) -> str:
+    """What `redact` leaves, without a `code=` in an address's query."""
+    return _QUERY_CODE.sub(r"\1[REDACTED]", redact(text))
 
 
 def _kept(text: str, *, as_json: bool) -> str:

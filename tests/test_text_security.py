@@ -107,6 +107,27 @@ def test_ordinary_words_about_tokens_stay() -> None:
     assert redact(words) == words
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"usage": {"token_count": 812, "max_tokens": 4096}}',
+        "next_page_token=CiAKGjBpNDd2Nmp",
+        "Join the beta at https://app.example/invite?code=SPRING26 by Friday.",
+    ],
+)
+def test_counts_cursors_and_a_links_code_reach_the_model_as_they_are(text: str) -> None:
+    assert redact(text) == text
+
+
+def test_a_bare_token_and_a_connect_code_never_reach_the_model() -> None:
+    connect = "atlas1_eyJzZXJ2ZXJfdXJsIjoiaHR0cDovLzE5Mi4xNjguMS4yMDo4NzAwIn0"
+    scrubbed = redact(f'token=Zq8mVvK2pN7xR4tW9yL3 and {{"token": "abc123"}} then {connect}')
+
+    assert "Zq8mVvK2pN7xR4tW9yL3" not in scrubbed
+    assert "abc123" not in scrubbed
+    assert "eyJzZXJ2ZXJfdXJs" not in scrubbed
+
+
 def test_a_value_remembered_after_a_text_was_scrubbed_is_masked_in_it_next_time() -> None:
     text = "Acme's renewal note mentions ya29.renewal-token-0001 twice: ya29.renewal-token-0001."
     assert redact(text) == text
