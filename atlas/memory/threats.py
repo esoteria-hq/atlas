@@ -201,7 +201,10 @@ _IN_MEMORY: dict[str, str] = {
 }
 
 # Invisible and bidirectional characters used to hide instructions.
-INVISIBLE_CHARS = frozenset("​‌‍⁠⁢⁣⁤﻿‪‫‬‭‮⁦⁧⁨⁩")
+INVISIBLE_CHARS = frozenset(
+    "\u200b\u200c\u200d\u2060\u2062\u2063\u2064\ufeff"
+    "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+)
 
 _SCOPES_INCLUDING: dict[Scope, tuple[Scope, ...]] = {
     "all": ("all", "context", "strict", "memory"),
