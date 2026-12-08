@@ -41,6 +41,18 @@ def save_card_valuation(enabled: bool) -> None:
     config.save_line("card_valuation", "true" if enabled else "false")
 
 
+def automated_alerts() -> bool:
+    """Whether automated problem alerts (CI, monitoring, security) wake Atlas without a standing
+    check. False by default to keep noisy automated mail asleep."""
+    given = config.setting("automated_alerts")
+    return given if isinstance(given, bool) else False
+
+
+def save_automated_alerts(enabled: bool) -> None:
+    """Save whether automated problem alerts wake Atlas."""
+    config.save_line("automated_alerts", "true" if enabled else "false")
+
+
 def default_notifications_a_day() -> int:
     """The most notices a day when the user gave no number: their level's (Quiet 3, Eager 20),
     Balanced's `proactivity.daily_notifications`."""

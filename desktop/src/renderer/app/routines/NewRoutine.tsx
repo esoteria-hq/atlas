@@ -227,7 +227,7 @@ function Describe({
           maxLength={6000}
           disabled={sheet.busy}
           value={sheet.text}
-          placeholder="Like “every Friday at 5, recap my pipeline” or “each morning, chase unpaid invoices”"
+          placeholder="Like “every weekday at 9, summarize my open pull requests” or “each Friday at 5, recap what I still owe people”"
           onChange={(event) => sheet.say(event.target.value)}
           className="flex-1 self-center py-2 text-body"
         />

@@ -6,6 +6,7 @@ type Method =
   | "bringing.read"
   | "bringing.set_level"
   | "bringing.set_card_valuation"
+  | "bringing.set_automated_alerts"
   | "bringing.set_writing_first"
   | "bringing.add_check"
   | "bringing.remove_check"
@@ -36,6 +37,7 @@ export const emptyBringing = (): BringingPage => ({
   week: { brought: 0, seen: 0, acted_on: 0, dismissed: 0 },
   changes: [],
   card_valuation: true,
+  automated_alerts: false,
 });
 
 const DEFAULTS = { quiet: 3, balanced: 10, eager: 20 } as const;
@@ -60,6 +62,11 @@ export class FakeBringing {
     "bringing.set_card_valuation": (params, { answer }) => {
       this.changes.push({ method: "bringing.set_card_valuation", params });
       this.page.card_valuation = params.enabled;
+      answer(this.now());
+    },
+    "bringing.set_automated_alerts": (params, { answer }) => {
+      this.changes.push({ method: "bringing.set_automated_alerts", params });
+      this.page.automated_alerts = params.enabled;
       answer(this.now());
     },
     "bringing.set_writing_first": (params, { answer }) => {

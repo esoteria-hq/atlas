@@ -203,6 +203,7 @@ def hosted_category(app: HostedApp) -> AppCategory:
 # and chat finds its area by the person it is with.
 CATEGORY_AREAS: dict[AppCategory, WorkArea] = {
     "design": "make",
+    "engineering": "operations",
     "sales": "sales",
     "marketing": "marketing",
     "finance": "finance",

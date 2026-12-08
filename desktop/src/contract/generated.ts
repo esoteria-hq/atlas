@@ -2497,6 +2497,7 @@ export interface BringingPage {
   week: WeekNumbers;
   changes: LessonChange[];
   card_valuation?: boolean;
+  automated_alerts?: boolean;
 }
 
 export type BringingReadParams = Record<string, never>;
@@ -2507,6 +2508,11 @@ export interface BringingSetLevelParams {
 }
 
 export interface BringingSetCardValuationParams {
+  request_key?: string | null;
+  enabled: boolean;
+}
+
+export interface BringingSetAutomatedAlertsParams {
   request_key?: string | null;
   enabled: boolean;
 }
@@ -13106,6 +13112,11 @@ export interface RpcMethods {
    * Take a line out of what Atlas noticed; the weekly review learns it again only from later cards.
    */
   "bringing.remove_lesson": { params: BringingRemoveLessonParams; result: BringingPage };
+  /** Switch waking on automated problem alerts (CI, monitoring, security) on or off. */
+  "bringing.set_automated_alerts": {
+    params: BringingSetAutomatedAlertsParams;
+    result: BringingPage;
+  };
   /** Switch background dollar valuation on cards on or off. */
   "bringing.set_card_valuation": { params: BringingSetCardValuationParams; result: BringingPage };
   /** Set how much Atlas brings the user: Quiet, Balanced or Eager. */

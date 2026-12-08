@@ -29,7 +29,7 @@ import sqlite3
 from pathlib import Path
 from typing import Literal, cast
 
-from atlas import config, paths
+from atlas import bringing, config, paths
 from atlas.api import drive_changes, drive_comments
 from atlas.connections.reach import Using
 from atlas.integrations.typesafe import Answers, Choice, Decider, Noul, Question
@@ -236,11 +236,14 @@ def stops(answers: Answers, setting: config.DecisionModel) -> list[str]:
         "sure": setting.sure,
         "from a person": setting.yes_at if written else math.inf,
     }
+    lifted = dict(LIFTED_BY)
+    if bringing.automated_alerts():
+        lifted["automated"] = {**LIFTED_BY["automated"], "problem": "sure"}
     return [
         name
         for name in STOP
         if yes.get(name, 0.0) >= setting.stop_at
-        and not any(yes.get(lift, 0.0) >= bar[how] for lift, how in LIFTED_BY[name].items())
+        and not any(yes.get(lift, 0.0) >= bar[how] for lift, how in lifted[name].items())
     ]
 
 

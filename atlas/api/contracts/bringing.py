@@ -111,6 +111,7 @@ class BringingPage(BaseModel):
     week: WeekNumbers
     changes: list[LessonChange]
     card_valuation: bool = True
+    automated_alerts: bool = False
 
 
 class BringingReadParams(BaseModel):
@@ -124,6 +125,12 @@ class BringingSetLevelParams(Keyed):
 
 
 class BringingSetCardValuationParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool
+
+
+class BringingSetAutomatedAlertsParams(Keyed):
     model_config = ConfigDict(extra="forbid")
 
     enabled: bool

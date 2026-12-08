@@ -57,6 +57,7 @@ describe("Settings › What Atlas brings you", () => {
     ).toEqual([
       "How much Atlas brings",
       "Dollar estimates",
+      "Automated alerts",
       "When Atlas may write to you",
       "What Atlas watches for you",
       "What you told Atlas",
@@ -83,6 +84,21 @@ describe("Settings › What Atlas brings you", () => {
       { method: "bringing.set_card_valuation", params: { enabled: false } },
     ]);
     expect(keysOf(engine, "bringing.set_card_valuation")).toHaveLength(1);
+  });
+
+  it("toggling Automated alerts sends bringing.set_automated_alerts under a request key", async () => {
+    const engine = seeded();
+    const { user, section } = await openBringing(engine);
+    const toggle = within(part(section, "Automated alerts")).getByRole("switch", {
+      name: "Wake on automated problem alerts",
+    });
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+    await user.click(toggle);
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "true"));
+    expect(engine.bringing.changes).toEqual([
+      { method: "bringing.set_automated_alerts", params: { enabled: true } },
+    ]);
+    expect(keysOf(engine, "bringing.set_automated_alerts")).toHaveLength(1);
   });
 
   it("choosing Quiet sends the level under a request key", async () => {

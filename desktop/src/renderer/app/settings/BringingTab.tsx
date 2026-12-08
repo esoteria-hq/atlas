@@ -114,6 +114,27 @@ function BringingGroups({ page }: { page: BringingPage }) {
           </Row>
         </ul>
       </Group>
+      <Group
+        title="Automated alerts"
+        sub="Let automated CI failures, monitoring errors and security alerts wake Atlas without a standing check."
+      >
+        <ul className={ROWS}>
+          <Row title="Wake on automated problem alerts">
+            <Switch
+              on={page.automated_alerts ?? false}
+              label="Wake on automated problem alerts"
+              disabled={locked}
+              onFlip={() =>
+                tried(
+                  run("bringing.set_automated_alerts", {
+                    enabled: !(page.automated_alerts ?? false),
+                  }),
+                )
+              }
+            />
+          </Row>
+        </ul>
+      </Group>
       <Group anchor="bringing-writing-first" title="When Atlas may write to you">
         <WritingFirstRows
           key={JSON.stringify([
