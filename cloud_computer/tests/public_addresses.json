@@ -1,5 +1,5 @@
 {
-  "about": "Example addresses for the Mac route and the Cloud route: both the cloud computer's public_address.py and the desktop's mac-route/public-address.ts must take every `public` address and refuse every `refused` one (docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md). Where an IPv6 form carries an IPv4 address (mapped, NAT64, 6to4), it is refused whatever it carries.",
+  "about": "Example addresses for the Mac route, the Cloud route and the engine's guard: the cloud computer's public_address.py, the desktop's mac-route/public-address.ts and the engine's atlas/integrations/public_address.py must each take every `public` address and refuse every `refused` one (docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md). Where an IPv6 form carries an IPv4 address (mapped, NAT64, 6to4), it is refused whatever it carries.",
   "public": [
     {
       "address": "93.184.216.34",
@@ -180,12 +180,20 @@
       "kind": "NAT64 of a private address"
     },
     {
+      "address": "64:ff9b::7f00:1",
+      "kind": "NAT64 of loopback"
+    },
+    {
       "address": "64:ff9b::5db8:d822",
       "kind": "NAT64 of a public address"
     },
     {
       "address": "64:ff9b:1::5db8:d822",
       "kind": "local-use NAT64"
+    },
+    {
+      "address": "64:ff9b:1::a00:5",
+      "kind": "local-use NAT64 of a private address"
     },
     {
       "address": "2002:c0a8:101::1",
