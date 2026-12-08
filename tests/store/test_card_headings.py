@@ -569,6 +569,12 @@ def test_a_counts_grouped_number_is_not_money(source: str, invented: str, figure
         "Renewal at 48,000 pounds.",
         "Renewal at CA$48,000.",
         "Renewal at A$ 48,000.",
+        "Renewal at NZ$48,000.",
+        "Renewal at HK$48,000.",
+        "Renewal at S$48,000.",
+        "Renewal at NT$48,000.",
+        "Renewal at MX$48,000.",
+        "Renewal at R$48,000.",
         "Price: ¥48,000",
         json.dumps({"deal": {"amount": 48000, "currency": "EUR"}}),
         json.dumps({"deal": {"amount": "48000", "currency": "EUR"}}),
@@ -588,6 +594,9 @@ def test_an_amount_in_another_currency_never_vouches_for_dollars(source: str) ->
         ("Pay $9 now", "amount 9usd"),
         ("Pay $9 now", "amount 9 Dollars"),
         ("Pay $1,299 now", "total $1,299.00"),
+        ("Globex owes $48,000", "INVOICE\nAMOUNT DUE$48,000.00\nDUE DATE Dec 31, 2026"),
+        ("Globex owes $48,000", "NET$48,000.00"),
+        ("Globex owes $48,000", "AMT$48,000.00"),
     ],
 )
 def test_a_figure_named_in_dollars_vouches_in_any_case(heading: str, source: str) -> None:

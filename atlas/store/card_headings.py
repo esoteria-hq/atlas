@@ -41,7 +41,10 @@ _CURRENCY_BEFORE = re.compile(rf"(?:[€£¥₹₩₽₺₪₫฿₦₱₴]|(?<!
 _CURRENCY_AFTER = re.compile(
     rf"[^\S\n]?(?:(?:{_CODES})\b|(?i:euros?|pounds?|sterling|yen|rupees?|francs?|yuan)\b)"
 )
-_DOLLARS_ELSEWHERE = re.compile(r"(?<![A-Za-z])(?!USD?\Z)[A-Z]{1,3}\Z")
+_DOLLARS_ELSEWHERE = re.compile(
+    r"(?<![A-Za-z])(?:C|CA|A|AU|NZ|HK|S|SG|NT|TW|MX|Mex|R|Z|J|TT|BZ|EC|FJ|N|B|BD|Bds|RD|CI|WS|T|SI"
+    r"|G|L|SR|AR|CL|CO|Col|UY)\Z"
+)
 _SCALE = {
     **dict.fromkeys(("k", "thousand"), 1_000),
     **dict.fromkeys(("m", "million", "mn"), 1_000_000),
