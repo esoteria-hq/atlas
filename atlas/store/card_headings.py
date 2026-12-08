@@ -206,7 +206,7 @@ _CENTS_OBJECTS = frozenset(
         "transfer_reversal",
     }
 )
-_RESULTS = ("results", "items", "data", "records")
+_RESULTS = ("results", "data", "records")
 _CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 _PAIR = {"name", "label", "value", "id", "type"}
 _GLUED_MONEY = re.compile(
@@ -547,7 +547,11 @@ def _fields(named: dict[str, Any], key: str, money: _Money) -> list[tuple[str, o
     paired = named.get("value")
     if isinstance(paired, str | int | float) and named.keys() <= _PAIR:
         return [(name if isinstance(name, str) else "", paired)]
-    listed = not money.cents and any(isinstance(named.get(name), list) for name in _RESULTS)
+    listed = (
+        not money.cents
+        and any(isinstance(named.get(name), list) for name in _RESULTS)
+        and not any(name in named for name in _CURRENCY)
+    )
     fields: list[tuple[str, object]] = []
     for name, field in named.items():
         words = "total count" if listed and name == "total" else _key_words(name)

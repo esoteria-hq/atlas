@@ -79,6 +79,11 @@ def _notion(name: str, field: dict[str, object]) -> str:
             json.dumps({"total": 48000.0, "line_items": [{"item": "Seats", "quantity": 120}]}),
             "$48k",
         ),
+        (json.dumps({"total": 2150, "items": [{"sku": "A1", "price": 1000}]}), "$2,150"),
+        (
+            json.dumps({"currency": "USD", "total": 2150, "data": [{"sku": "A1", "price": 1000}]}),
+            "$2,150",
+        ),
     ],
 )
 def test_an_amount_in_a_connectors_own_json_shape_vouches(result: str, figure: str) -> None:
@@ -90,6 +95,7 @@ def test_an_amount_in_a_connectors_own_json_shape_vouches(result: str, figure: s
     [
         (_notion("Employees", {"type": "number", "number": 4800}), "$4,800"),
         (json.dumps({"total": 1250, "results": []}), "$1,250"),
+        (json.dumps({"total": 48000, "data": [{"id": 1}]}), "$48k"),
         (json.dumps({"total_users": 4800, "plan": "Enterprise"}), "$4,800"),
         (json.dumps({"fields": [{"name": "Employees", "value": "4800"}]}), "$4,800"),
         (json.dumps({"name": "Globex", "value": 48000, "id": 1}), "$48k"),
