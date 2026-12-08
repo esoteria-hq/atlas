@@ -58,6 +58,7 @@ from atlas.connections.clients import (
 )
 from atlas.connections.computer_recovery import bind_recovery
 from atlas.crm_account import CrmAccount
+from atlas.integrations import google as google_sign_in
 from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.errors import (
     AuthorityChanged,
@@ -470,7 +471,14 @@ def does(connection: Connection, kind: str) -> bool:
         clients is not None
         and kind in clients.products
         and (connection.provider != "scrapecreators" or connection.settings.get(kind) == "yes")
+        and not held_back(connection, clients.products[kind])
     )
+
+
+def held_back(connection: Connection, product: str) -> bool:
+    """Whether Atlas leaves `product` out on `connection`: its sign-in no longer asks for it and
+    the account didn't grant it earlier, so reconnecting can't give it."""
+    return connection.provider == "google" and google_sign_in.held_back(product, connection.scopes)
 
 
 def reachable(using: Using, kind: str | None = None) -> list[Reach]:

@@ -1,5 +1,6 @@
 """Google files and contacts in chat: finding and reading Drive files and email attachments as
-text, attaching a file to an email card, and finding a contact."""
+text, attaching a file to an email card, and finding a contact on an account that granted
+Contacts before Connect Google held it back."""
 
 import json
 from datetime import timedelta
@@ -13,6 +14,7 @@ from atlas.harness.vision import REP_PICTURE_INSTRUCTIONS
 from atlas.tools.registry import definitions
 from tests.api.config_file import write_config
 from tests.api.google_accounts import connect_google
+from tests.api.prompt_lists import catalog_tools
 from tests.api.rpc import Rpc
 from tests.api.tool_results import result_item
 from tests.fakes.clock import MovableClock
@@ -28,7 +30,7 @@ from tests.fakes.documents import (
     xls_with,
     xlsx_with,
 )
-from tests.fakes.fake_google import FakeGoogle
+from tests.fakes.fake_google import EARLIER_SCOPES, FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, prompt_sent
 from tests.fakes.google_data import GOOGLE_DOC, GOOGLE_SHEET, GOOGLE_SLIDES, DriveFile, Mail, Person
 from tests.fakes.side_calls import is_vision_call
@@ -46,6 +48,22 @@ FIXTURES = Path(__file__).parents[1] / "integrations" / "fixtures"
 @pytest.fixture(autouse=True)
 def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
     return connect_google(rpc, browser, fake_google, REP)
+
+
+@pytest.fixture
+def connected_earlier(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, connected: str
+) -> str:
+    """The account `connected` made, connected again as before Connect Google held Contacts back:
+    Google's contacts reach Atlas only from such an account."""
+    [account] = rpc.call("connection.list")["connections"]
+    return connect_google(rpc, browser, fake_google, account["address"], scopes=EARLIER_SCOPES)
+
+
+def offered_tools(fake_openai: FakeOpenAI, rpc: Rpc) -> set[str]:
+    fake_openai.reply("Hello")
+    rpc.submit(rpc.call("session.create")["session_id"], "Hi")
+    return catalog_tools(prompt_sent(fake_openai.requests[-1]))
 
 
 def run_tool(
@@ -300,6 +318,20 @@ def test_requested_email_attaches_the_drive_file(
     assert attached == {"Contract.pdf": contents}
 
 
+def test_a_new_google_connection_isnt_offered_find_contacts(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    assert "FindContacts" not in offered_tools(fake_openai, rpc)
+
+
+@pytest.mark.usefixtures("connected_earlier")
+def test_an_account_connected_with_contacts_earlier_is_still_offered_find_contacts(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    assert "FindContacts" in offered_tools(fake_openai, rpc)
+
+
+@pytest.mark.usefixtures("connected_earlier")
 def test_contacts_find_looks_in_contacts_people_emailed_and_the_directory(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
@@ -345,6 +377,7 @@ def test_contacts_find_looks_in_contacts_people_emailed_and_the_directory(
     ]
 
 
+@pytest.mark.usefixtures("connected_earlier")
 def test_contacts_find_warms_googles_search_up_once_before_its_first_search(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
@@ -363,6 +396,7 @@ def test_contacts_find_warms_googles_search_up_once_before_its_first_search(
     assert warm_ups == ["/v1/people:searchContacts", "/v1/otherContacts:search"]
 
 
+@pytest.mark.usefixtures("connected_earlier")
 def test_contacts_find_warms_googles_search_up_again_once_the_last_warm_up_is_old(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle, clock: MovableClock
 ) -> None:
@@ -377,6 +411,7 @@ def test_contacts_find_warms_googles_search_up_again_once_the_last_warm_up_is_ol
     assert [c["name"] for c in later["contacts"]] == ["Priya Rao"]
 
 
+@pytest.mark.usefixtures("connected_earlier")
 def test_a_contacts_source_google_refuses_is_named_not_shown_as_no_one(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
@@ -391,6 +426,7 @@ def test_a_contacts_source_google_refuses_is_named_not_shown_as_no_one(
     ]
 
 
+@pytest.mark.usefixtures("connected_earlier")
 def test_an_account_google_says_has_no_directory_is_not_asked_for_one_again(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:

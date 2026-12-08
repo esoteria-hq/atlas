@@ -94,7 +94,7 @@ from urllib.parse import parse_qsl
 
 import httpx
 
-from atlas.integrations.google import GOOGLE_SCOPES, google_app
+from atlas.integrations.google import GOOGLE_SCOPES, HELD_BACK, google_app
 from atlas.integrations.providers import Provider
 from atlas.integrations.tokens import Tokens
 from tests.fakes.clock import MovableClock
@@ -130,6 +130,8 @@ type Json = dict[str, Any]
 
 CLIENT_ID = "google-client-id.apps.googleusercontent.com"
 CLIENT_SECRET = "google-client-secret"
+# What an account connected before Connect Google held back Contacts, Tasks, Meet and Forms granted.
+EARLIER_SCOPES = [*GOOGLE_SCOPES, *sorted(HELD_BACK)]
 
 
 @dataclass(frozen=True)

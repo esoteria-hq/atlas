@@ -9,7 +9,14 @@ import httpx
 from atlas.approvals import approvals
 from atlas.card_kinds import request_kind
 from atlas.connections import files, microsoft
-from atlas.connections.reach import NotConnected, Reach, described, named_by, not_allowed
+from atlas.connections.reach import (
+    NotConnected,
+    Reach,
+    described,
+    held_back,
+    named_by,
+    not_allowed,
+)
 from atlas.integrations import (
     api_call,
     api_catalogue,
@@ -58,8 +65,13 @@ def _search_tool(provider: str) -> Handler:
         query = text(args, "query")
         if query is None:
             return tool_error("query is required: what the user wants done, in a few words.")
+        reaches = _reaches(context, provider)
         found = api_catalogue.search(
-            provider_catalogues.methods(provider).values(),
+            [
+                method
+                for method in provider_catalogues.methods(provider).values()
+                if not reaches or not all(held_back(r.connection, method.product) for r in reaches)
+            ],
             query,
             limit=count(args, "max_results", 8, at_most=15),
         )
@@ -95,6 +107,10 @@ def _call_tool(provider: str) -> Handler:
             reach = _reach(context, provider, text(args, "account"))
             if context.reviewed_card_id and args.get("_connection_id") != reach.connection.id:
                 raise _Refused("The prepared connection changed; nothing was written.")
+            if held_back(reach.connection, method.product):
+                raise _Refused(
+                    f"No method '{method_id}'. Find it with {METHOD_TOOLS[provider][0]}."
+                )
             if not reach.allows(method.product):
                 raise _Refused(not_allowed([reach], method.product))
             if method.made_only and not made_by_atlas(
@@ -252,13 +268,17 @@ def _propose(
     )
 
 
-def _reach(context: ToolContext, provider: str, account: str | None) -> Reach:
-    name = PROVIDER_NAMES[provider]
-    reaches = [
+def _reaches(context: ToolContext, provider: str) -> list[Reach]:
+    return [
         r
         for r in acting(context, reachable_from(context, None))
         if r.connection.provider == provider
     ]
+
+
+def _reach(context: ToolContext, provider: str, account: str | None) -> Reach:
+    name = PROVIDER_NAMES[provider]
+    reaches = _reaches(context, provider)
     if not reaches:
         raise NotConnected(
             f"No {name} account is connected. Ask the user to connect {name} on the Connectors"
