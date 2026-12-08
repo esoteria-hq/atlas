@@ -12,14 +12,14 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas.api import brief_delivery, meeting_notes, routine_filters, source_observers
-from atlas.api.contracts.meetings import Meeting
+from atlas.api import brief_delivery, calendar, meeting_notes, routine_filters, source_observers
+from atlas.api.contracts.meetings import CalendarListResult, Meeting
 from atlas.connections import mail
 from atlas.connections.reach import Using
 from atlas.harness.agent import Agent
 from atlas.hosted_mcp_catalog import NotesListing
 from atlas.integrations.providers import Providers
-from atlas.store import db, event_ownership, observations, routines, source_positions
+from atlas.store import db, observations, routines, source_positions
 from atlas.store.custom_mcp import SavedMcp
 from tests.api.google_accounts import connect_google
 from tests.api.model_calls import wait_calls
@@ -226,14 +226,12 @@ def test_routine_filter_network_drop_logs_warning_while_bug_logs_error(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    import json
+
     clock = MovableClock(datetime(2026, 10, 10, 12, tzinfo=UTC))
     with closing(db.connect()) as database:
         using = Using(database, Providers(), clock)
-        observation = observations.Observation(
-            "mail.changed", "conn-1", "msg-1", "msg-1", clock().timestamp(), {}
-        )
-        receipt = observations.receive(database, observation, clock().timestamp())
-        saved = routines.save(
+        routines.save(
             database,
             routine_id="r-1",
             name="Check mail",
@@ -243,12 +241,19 @@ def test_routine_filter_network_drop_logs_warning_while_bug_logs_error(
             enabled=True,
             next_at=None,
             now=clock().timestamp(),
+            trigger_json=json.dumps(
+                {
+                    "kind": "event",
+                    "source": "mail.changed",
+                    "connection_id": "conn-1",
+                    "about": "pricing",
+                }
+            ),
         )
-        owner = event_ownership.Owner(
-            saved.id,
-            event_ownership.Filters(authenticated=False, sent_by=(), about="pricing"),
+        observation = observations.Observation(
+            "mail.changed", "conn-1", "msg-1", "msg-1", clock().timestamp(), {}
         )
-        event_ownership.own(database, receipt.id, [owner])
+        observations.receive(database, observation, clock().timestamp())
 
         async def net_fail(_using: Using, _obs: observations.Observation) -> None:
             raise httpx.ConnectError("All connection attempts failed")
@@ -265,8 +270,7 @@ def test_routine_filter_network_drop_logs_warning_while_bug_logs_error(
         observation_bug = observations.Observation(
             "mail.changed", "conn-1", "msg-2", "msg-2", clock().timestamp(), {}
         )
-        receipt_bug = observations.receive(database, observation_bug, clock().timestamp())
-        event_ownership.own(database, receipt_bug.id, [owner])
+        observations.receive(database, observation_bug, clock().timestamp())
 
         async def code_bug(_using: Using, _obs: observations.Observation) -> None:
             raise KeyError("bad payload")
@@ -283,7 +287,7 @@ def test_routine_filter_network_drop_logs_warning_while_bug_logs_error(
         )
 
 
-def test_brief_delivery_notes_poll_network_drop_logs_warning_while_bug_propagates(
+def test_brief_delivery_notes_poll_network_drop_logs_warning_while_bug_logs_error(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -333,6 +337,23 @@ def test_brief_delivery_notes_poll_network_drop_logs_warning_while_bug_propagate
             None,
         ),
     )
+
+    def connected_apps(_database: Any) -> list[meeting_notes.NotesApp]:
+        return [app_one, app_two]
+
+    async def fake_listing(*_args: Any, **_kwargs: Any) -> CalendarListResult:
+        return CalendarListResult(
+            calendar="connected",
+            connection_id=None,
+            accounts=[],
+            meetings=[meeting],
+            incomplete=False,
+            calendar_problem=None,
+        )
+
+    async def stop_after_one_pass(_seconds: float) -> None:
+        raise asyncio.CancelledError
+
     with closing(db.connect()) as database:
         routines.save(
             database,
@@ -345,7 +366,6 @@ def test_brief_delivery_notes_poll_network_drop_logs_warning_while_bug_propagate
             next_at=None,
             now=now.timestamp(),
         )
-        using = Using(database, Providers(), clock)
         polled: list[str] = []
 
         async def listed_network_drop(
@@ -356,12 +376,14 @@ def test_brief_delivery_notes_poll_network_drop_logs_warning_while_bug_propagate
                 raise httpx.ConnectError("All connection attempts failed")
             return {"meetings": []}
 
-        monkeypatch.setattr(meeting_notes, "connected", lambda _db: [app_one, app_two])
+        monkeypatch.setattr(calendar, "listing", fake_listing)
+        monkeypatch.setattr(meeting_notes, "connected", connected_apps)
         monkeypatch.setattr(meeting_notes, "listed", listed_network_drop)
+        monkeypatch.setattr(brief_delivery.asyncio, "sleep", stop_after_one_pass)
         caplog.set_level(logging.WARNING, logger="atlas.api.brief_delivery")
 
-        notes_poller = brief_delivery._Notes()
-        asyncio.run(notes_poller.read(cast(Agent, None), database, using, now, [meeting]))
+        with pytest.raises(asyncio.CancelledError):
+            asyncio.run(brief_delivery.recover(cast(Agent, None), database, clock, Providers()))
 
         assert polled == ["Granola", "Other Notes"]
         records = [r for r in caplog.records if r.name == "atlas.api.brief_delivery"]
@@ -374,13 +396,22 @@ def test_brief_delivery_notes_poll_network_drop_logs_warning_while_bug_propagate
         )
         assert not any(r.levelno >= logging.ERROR for r in records)
 
+        caplog.clear()
+
         async def listed_bug(*_args: Any) -> dict[str, Any]:
             raise RuntimeError("unexpected schema error")
 
         monkeypatch.setattr(meeting_notes, "listed", listed_bug)
-        notes_poller_bug = brief_delivery._Notes()
-        with pytest.raises(RuntimeError, match="unexpected schema error"):
-            asyncio.run(notes_poller_bug.read(cast(Agent, None), database, using, now, [meeting]))
+        with pytest.raises(asyncio.CancelledError):
+            asyncio.run(brief_delivery.recover(cast(Agent, None), database, clock, Providers()))
+
+        bug_records = [r for r in caplog.records if r.name == "atlas.api.brief_delivery"]
+        assert any(
+            r.levelno == logging.ERROR
+            and "Traceback" in _traceback_text(r)
+            and "RuntimeError" in _traceback_text(r)
+            for r in bug_records
+        )
 
 
 def test_multiline_and_secret_bearing_network_error_logs_single_redacted_warning(

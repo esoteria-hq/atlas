@@ -49,6 +49,14 @@ _SAID_CHARS = 300
 _SAID_AT = ("errors.message", "error.message", "message", "error_description", "error", "detail")
 # Requests that change nothing at the provider, so one it failed on can be asked again.
 _READS = frozenset({"GET", "HEAD", "OPTIONS"})
+TRANSIENT_NETWORK_ERRORS: tuple[type[Exception], ...] = (httpx.TransportError, ConnectionError)
+
+
+def brief_network_error(error: BaseException) -> str:
+    """One redacted line naming a transient network failure, for a warning log."""
+    detail = " ".join(redact(str(error)).split())
+    name = type(error).__name__
+    return f"{name}: {_cut_short(detail)}" if detail else name
 
 
 class ProviderError(Exception):
