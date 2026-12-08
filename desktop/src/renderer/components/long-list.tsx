@@ -139,6 +139,7 @@ export function LongList<T>({
   groupGap = 0,
   inView = null,
   keep = [],
+  initialFocusKey,
   className,
 }: {
   items: readonly T[];
@@ -161,12 +162,17 @@ export function LongList<T>({
   /** Parts kept drawn however far the list scrolls, so their own state (a field opened, a key
    * pressed) stays as the user left it. */
   keep?: readonly string[];
+  initialFocusKey?: string;
   className?: string;
 }) {
   const { scroller, box, attach } = useScroller<HTMLDivElement>();
   const list = useRef<LegendListRef | null>(null);
   const startAt = use(StartAt);
   const [start] = useState(() => {
+    if (initialFocusKey !== undefined) {
+      const index = items.findIndex((item) => keyOf(item) === initialFocusKey);
+      if (index !== -1) return { index, viewPosition: 0.5 };
+    }
     const at = startAt?.current;
     const index = at ? items.findIndex((item) => keyOf(item) === at.key) : -1;
     return at && index !== -1 ? { index, viewOffset: at.top } : null;

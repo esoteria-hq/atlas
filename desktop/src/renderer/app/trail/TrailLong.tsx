@@ -1,9 +1,10 @@
 // What Atlas did as one long list, drawn only where the user looks.
-import { Children, type ReactNode, useState } from "react";
+import { Children, type ComponentProps, type ReactNode, useState } from "react";
 import type { TrailRecord } from "../../api/trail";
 import { LongList } from "../../components/long-list";
+import type { EarlierStop } from "../../components/use-earlier-focus";
 import { cn } from "../../lib/utils";
-import { BehindLine, type Day, DayHead, type Weight, WroteHead } from "./trail-rows";
+import { behindKey, BehindLine, type Day, DayHead, type Weight, WroteHead } from "./trail-rows";
 
 interface Slice {
   top: boolean;
@@ -66,7 +67,7 @@ function sheetOf(day: Day, shown: boolean): SheetPart[] {
           line: null,
           place: (slice) => ({
             kind: "behind",
-            key: `${day.day}:behind`,
+            key: behindKey(day),
             day: day.day,
             records: day.quiet,
             shown,
@@ -99,15 +100,38 @@ export function TrailLong({
   row,
   forceOpen,
   inView,
+  list,
+  keepStop,
+  keepPager,
+  earlier,
   children,
 }: {
   days: readonly Day[];
   row: (record: TrailRecord, weight: Weight) => ReactNode;
   forceOpen: (quiet: readonly TrailRecord[]) => boolean;
   inView: string | null;
+  list: Pick<ComponentProps<"div">, "ref" | "onKeyDown" | "onFocus">;
+  keepStop: EarlierStop | null;
+  keepPager: boolean;
+  earlier: {
+    known: ReadonlySet<string>;
+    available: boolean;
+    openable: (record: TrailRecord) => boolean;
+  } | null;
   children?: ReactNode;
 }) {
-  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(
+    () =>
+      new Set(
+        days
+          .filter((day) =>
+            keepStop?.kind === "row"
+              ? day.quiet.some((record) => record.id === keepStop.key)
+              : keepStop?.shown && behindKey(day) === keepStop.key,
+          )
+          .map((day) => day.day),
+      ),
+  );
   const shownOf = (day: Day) => unfolded.has(day.day) || forceOpen(day.quiet);
   const fold = (day: string, shown: boolean) => {
     const next = new Set(unfolded);
@@ -146,6 +170,7 @@ export function TrailLong({
         ) : part.kind === "behind" ? (
           <ul role="presentation" className="m-0 list-none p-0">
             <BehindLine
+              focusKey={part.key}
               records={part.records}
               shown={part.shown}
               onToggle={() => fold(part.day, part.shown)}
@@ -166,15 +191,29 @@ export function TrailLong({
       </div>
     );
   };
+  const parts = partsOf(days, shownOf, Children.toArray(children).length > 0);
+  const openable = earlier
+    ? parts.filter((part) => part.kind === "row" && earlier.openable(part.record))
+    : [];
+  const target = earlier
+    ? (openable.find((part) => !earlier.known.has(part.key)) ??
+      (earlier.available ? undefined : openable.at(-1)))
+    : undefined;
+  const keep = target ? [target.key] : keepPager || earlier?.available ? ["end"] : [];
+  if (keepStop !== null) keep.push(keepStop.key);
   return (
-    <LongList
-      items={partsOf(days, shownOf, Children.toArray(children).length > 0)}
-      keyOf={(part) => part.key}
-      typeOf={(part) => (part.kind === "row" ? part.weight : part.kind)}
-      isRow={(part) => part.kind === "row"}
-      estimate={60}
-      draw={draw}
-      inView={inView}
-    />
+    <div {...list} className="min-w-0" data-earlier-target={target?.key}>
+      <LongList
+        items={parts}
+        keyOf={(part) => part.key}
+        typeOf={(part) => (part.kind === "row" ? part.weight : part.kind)}
+        isRow={(part) => part.kind === "row"}
+        estimate={60}
+        draw={draw}
+        inView={inView}
+        keep={keep}
+        initialFocusKey={keepStop?.kind === "fold" ? keepStop.key : keepPager ? "end" : undefined}
+      />
+    </div>
   );
 }

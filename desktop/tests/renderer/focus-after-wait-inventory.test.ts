@@ -234,6 +234,7 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["components/open-layer.tsx", "back.current?.focus();", PRESS],
   ["components/page.tsx", "if (picked instanceof HTMLElement) picked.focus();", FRAME],
   ["components/ui/search-field.tsx", "row.focus();", PRESS],
+  ["components/use-earlier-focus.ts", "destination.focus({ preventScroll: true });", RULE],
   ["components/use-roving-list.ts", "to.focus();", PRESS],
   ["components/use-roving-list.ts", "row.focus({ preventScroll: true });", PRESS],
   ["components/use-roving-list.ts", "field.focus();", PRESS],

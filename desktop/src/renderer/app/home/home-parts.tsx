@@ -129,6 +129,8 @@ export function FoldRow({
   description,
   disabled = false,
   mark,
+  manualFocus,
+  focusKey,
 }: {
   words: ReactNode;
   figure?: string | null;
@@ -140,6 +142,8 @@ export function FoldRow({
   description?: string;
   disabled?: boolean;
   mark?: "arrow" | "chevron" | "down";
+  manualFocus?: { ref?: React.Ref<HTMLButtonElement>; busy: boolean };
+  focusKey?: string;
 }) {
   const described = useId();
   const shownMark = mark ?? (expanded !== undefined ? "chevron" : "arrow");
@@ -153,13 +157,19 @@ export function FoldRow({
         aria-controls={controls}
         aria-label={label}
         aria-describedby={description ? described : undefined}
+        aria-busy={manualFocus?.busy || undefined}
+        data-earlier-fold={focusKey}
         title={description}
         disabled={disabled}
+        ref={manualFocus?.ref}
         onClick={(event) => {
+          if (disabled || manualFocus?.busy) return;
           // A click's `detail` is 0 when pressed by key.
           const scope = event.currentTarget.closest("main") ?? document.body;
           const before =
-            event.detail === 0 ? new Set(scope.querySelectorAll("[data-roving]")) : null;
+            !manualFocus && event.detail === 0
+              ? new Set(scope.querySelectorAll("[data-roving]"))
+              : null;
           onOpen();
           if (before) nextFrame(() => nextFrame(() => revealed(scope, before)?.focus()));
         }}
