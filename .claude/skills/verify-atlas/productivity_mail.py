@@ -5,12 +5,10 @@ engine fixture's scenarios by name; each takes its `Fixture`."""
 
 import asyncio
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from contextlib import closing
 from datetime import UTC, datetime
 from typing import Any, Protocol
-
-import httpx
 
 from atlas.memory import lessons
 from atlas.memory.lessons import Add, Evidence
@@ -434,25 +432,13 @@ QUOTE_NUDGE = {
 }
 
 
-_LIVE_GOOGLE_HANDLE: dict[int, Callable[[httpx.Request], Awaitable[httpx.Response]]] = {}
-
-
 def _google_offline(fixture: Mailboxes) -> dict[str, object]:
-    key = id(fixture.google)
-    if key not in _LIVE_GOOGLE_HANDLE:
-        _LIVE_GOOGLE_HANDLE[key] = fixture.google.handle_async_request
-
-    async def dropped(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("All connection attempts failed", request=request)
-
-    fixture.google.handle_async_request = dropped  # pyright: ignore[reportAttributeAccessIssue] - scenario toggles transport failure on the fake
+    fixture.google.time_out_gmail(ADDRESS)
     return {"google": "offline"}
 
 
 def _google_online(fixture: Mailboxes) -> dict[str, object]:
-    original = _LIVE_GOOGLE_HANDLE.pop(id(fixture.google), None)
-    if original is not None:
-        fixture.google.handle_async_request = original  # pyright: ignore[reportAttributeAccessIssue] - scenario restores the fake's handler
+    fixture.google.heal_gmail(ADDRESS)
     return {"google": "online"}
 
 
