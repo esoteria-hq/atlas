@@ -1,5 +1,5 @@
 // A message whose connection dropped before Atlas answered.
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { RpcMethods } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
@@ -362,6 +362,15 @@ it("Stop gives up a first message with files whose new chat Atlas hasn't opened 
   expect(submittedTo(engine)).toEqual([]);
   expect(engine.messageFiles.sent.size).toBe(0);
   expect(chatKeys(engine)).toHaveLength(1);
+});
+
+it("Stop never sends the box it turns back into Send", async () => {
+  const engine = new FakeEngine();
+  await filesWaitOnANewChat(engine);
+
+  const pressed = fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+
+  expect(pressed).toBe(false);
 });
 
 it("a Stop that gives up files going to a new chat keeps them and the words, with no error", async () => {
