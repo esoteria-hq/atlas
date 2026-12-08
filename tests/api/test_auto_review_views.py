@@ -90,7 +90,11 @@ def test_atlas_s_own_actions_say_what_they_do(tool: str, title: str) -> None:
         ("model_unavailable", "Its model isn't set up to take calls."),
         ("model_error", "The call to its model failed."),
         ("unreadable", "Its model's answer wasn't a verdict Atlas could read."),
-        ("no_reviewer", "This work has no reviewer."),
+        ("used_up_today", "Its model's free calls for today are used up."),
+        (
+            "allowance_used_up",
+            "Your free week's AI allowance is used up. Start a plan and Auto Review checks again.",
+        ),
     ],
 )
 def test_a_failed_review_says_why_in_plain_words(failure: str, said: str) -> None:
@@ -99,6 +103,14 @@ def test_a_failed_review_says_why_in_plain_words(failure: str, said: str) -> Non
     block = auto_review_block(card)
 
     assert block is not None and block.why_failed == said
+
+
+def test_a_run_with_no_reviewer_says_nothing_more() -> None:
+    card = _card("Shell", {"command": "ls"}, review_failed=True, failure="no_reviewer")
+
+    block = auto_review_block(card)
+
+    assert block is not None and block.review_failed and block.why_failed is None
 
 
 def test_a_failed_review_kept_before_atlas_recorded_why_says_nothing_more() -> None:

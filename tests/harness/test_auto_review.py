@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 import pytest
 import yaml
@@ -24,7 +24,15 @@ from atlas.harness.auto_review import (
     Verdict,
     excerpt_of,
 )
-from atlas.harness.openai_transport import OpenAITransport
+from atlas.harness.model_errors import (
+    AllowanceUsedUp,
+    ModelError,
+    ModelNotSetUp,
+    ModelTooSlow,
+    UsedUpUntil,
+    YourKeyNeeded,
+)
+from atlas.harness.openai_transport import ModelReply, ModelRequest, OpenAITransport
 from atlas.proactive.trace_spans import Labels, run_spans
 from atlas.store import runs, traces
 from atlas.store.db import connect
@@ -529,6 +537,42 @@ async def test_a_failed_review_says_what_failed(
     verdict = await auto_review.check(
         reviewer_on(fake_openai, database), SEND_TO_SAM, excerpt, NO_RULES
     )
+
+    assert verdict == ReviewFailed(failure)
+
+
+class _Failing:
+    model = "gpt-6-luna"
+
+    def __init__(self, error: ModelError) -> None:
+        self.error = error
+
+    async def reply(self, _request: ModelRequest) -> ModelReply:
+        raise self.error
+
+
+@pytest.mark.parametrize(
+    ("error", "failure"),
+    [
+        (ModelError("took too long", status=408), "timed_out"),
+        (ModelError("gateway timed out", status=504), "timed_out"),
+        (ModelTooSlow(), "timed_out"),
+        (ModelNotSetUp("not set up", cause="no key in the key file"), "model_unavailable"),
+        (YourKeyNeeded("save your key", cause="the user's key was refused"), "model_unavailable"),
+        (AllowanceUsedUp(), "allowance_used_up"),
+        (
+            UsedUpUntil("used up for today", resets_at=1_791_536_400.0, now=1_791_532_800.0),
+            "used_up_today",
+        ),
+    ],
+)
+async def test_a_failed_model_call_names_what_the_user_can_do_about_it(
+    database: Any, error: ModelError, failure: ReviewFailure
+) -> None:
+    reviewer = Reviewer(cast(OpenAITransport, _Failing(error)), "low", database)
+    excerpt = Excerpt(user_messages=("Email Sam the deck",), question_answers=(), atlas_messages=())
+
+    verdict = await auto_review.check(reviewer, SEND_TO_SAM, excerpt, NO_RULES)
 
     assert verdict == ReviewFailed(failure)
 

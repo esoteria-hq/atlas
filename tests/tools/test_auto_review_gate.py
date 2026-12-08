@@ -22,7 +22,7 @@ from atlas.tools import auto_review_gate
 from atlas.tools.action_decision import edits, sends
 from atlas.tools.action_decision.decision import Refused, WaitsOnCard
 from atlas.tools.registry import JsonObject, ToolContext
-from atlas.tools.tool_context import REVIEW_FAILED, AutoReviewer, DispatchedCall
+from atlas.tools.tool_context import REVIEW_FAILED, AutoReviewer, DispatchedCall, review_failed
 from tests.fakes.scripted_reviewer import ScriptedReviewer, allow, block, fail, on, paused
 
 NOW = 1791532800.0
@@ -186,6 +186,44 @@ def test_no_reviewer_in_a_run_is_a_failed_review_never_an_unchecked_call(
     assert card.payload["review_failed"] is True
     assert card.payload["reason"] == REVIEW_FAILED
     assert card.payload["failure"] == "no_reviewer"
+
+
+def test_a_failed_review_retried_with_request_approval_makes_a_card_saying_what_failed(
+    database: sqlite3.Connection,
+) -> None:
+    reviewer = ScriptedReviewer(otherwise=allow())
+    context = _context(
+        database,
+        reviewer,
+        dispatched=DispatchedCall("UpdateRoutine", ROUTINE, asks_approval=True),
+    )
+    failed = review_failed("model_busy")
+    assert context.task is not None
+    auto_review_blocks.record(
+        database,
+        session_id=context.session_id,
+        task_id=context.task.id,
+        tool="UpdateRoutine",
+        arguments=ROUTINE,
+        account=None,
+        effect=ROUTINE_EFFECT,
+        site=None,
+        reason=failed.reason,
+        proposed_allow_rule=None,
+        verdict=failed.verdict,
+        review_failed=True,
+        review_id=failed.review_id,
+        run_id=None,
+        now=NOW,
+    )
+
+    waits = asyncio.run(auto_review_gate.as_it_runs("UpdateRoutine", ROUTINE, context))
+
+    assert isinstance(waits, WaitsOnCard)
+    assert reviewer.asked == []
+    card = _auto_review_card(waits.output, database)
+    assert card.payload["review_failed"] is True
+    assert card.payload["failure"] == "model_busy"
 
 
 def test_a_send_the_reviewer_allows_goes_now(database: sqlite3.Connection) -> None:
