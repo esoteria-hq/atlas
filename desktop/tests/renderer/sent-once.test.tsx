@@ -386,6 +386,25 @@ it("a Stop that gives up files going to a new chat keeps them and the words, wit
   expect(screen.queryByText(/You stopped it/)).not.toBeInTheDocument();
 });
 
+it("starting another new chat while files wait on the last one ends the wait, with no error", async () => {
+  const engine = new FakeEngine();
+  const { user, held } = await filesWaitOnANewChat(engine);
+
+  await user.click(
+    within(screen.getByRole("navigation", { name: "Atlas" })).getByRole("button", {
+      name: "Start a new chat",
+    }),
+  );
+
+  await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
+  expect(screen.queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();
+  await engineDoes(() => held.splice(0).forEach((answer) => answer()));
+  await engineDoes(() => undefined);
+  expect(screen.queryByText(/Atlas couldn't take those files/)).not.toBeInTheDocument();
+  expect(submittedTo(engine)).toEqual([]);
+  expect(engine.messageFiles.sent.size).toBe(0);
+});
+
 it("a stopped new chat never takes another chat's running work as its own", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();
