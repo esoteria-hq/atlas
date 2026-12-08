@@ -200,11 +200,13 @@ export function chunkLoudness(pcm: ArrayBuffer): number {
 /** A tapped press ends after this much of it past its tone was heard with no words: counted on the
  * clock, or, from an engine hearing it on its own computer, by how far that engine has heard. */
 const NO_SPEECH_MS = 4_000;
-/** A voice arriving: a chunk in the last 300 ms at least 12 dB over the press's quietest, and
- * over -50 dBFS (noise suppression makes a quiet room digital silence). */
+/** A voice arriving: at least `VOICE_MS` of the last 300 ms 12 dB over the press's quiet (the
+ * loudness 10% of its time since the tone is under, so one silent chunk can't make any room a
+ * voice) and over -50 dBFS (noise suppression makes a quiet room digital silence). */
 const LATELY_MS = 300;
-const LATELY_CHUNKS = LATELY_MS / 50;
+const VOICE_MS = 100;
 const VOICE_OVER_QUIET = 4;
+const QUIET_PERCENTILE = 0.1;
 const VOICE_LEVEL = 10 ** (-50 / 20);
 /** However far the engine has heard, a tapped press with no words ends this long after its tone. */
 const NO_SPEECH_CAP_MS = 12_000;
@@ -227,9 +229,8 @@ interface Press<Voice> {
   /** Whether the browser turned echo cancelling on for the mic; unknown counts as off. */
   echoCancelling?: boolean;
   chunks: number;
-  /** The loudness of the quietest chunk so far, and of the last `LATELY_CHUNKS`. */
-  quietest: number;
-  lately: number[];
+  /** Each chunk since the tone while the press waits for its words: its loudness and length. */
+  sinceTone: { loudness: number; ms: number }[];
   silentChunks: number;
   /** How much audio the mic gave, and how much of it came before the tone. */
   audioMs: number;
@@ -324,8 +325,8 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       press.audioMs += event.pcm.byteLength / PCM16_BYTES_PER_MS;
       const loudness = chunkLoudness(event.pcm);
       if (loudness < SILENT_RMS) press.silentChunks += 1;
-      press.quietest = Math.min(press.quietest, loudness);
-      press.lately = [...press.lately.slice(1 - LATELY_CHUNKS), loudness];
+      if (press.awaitingSpeech)
+        press.sinceTone.push({ loudness, ms: event.pcm.byteLength / PCM16_BYTES_PER_MS });
       if (!press.toneEcho) this.pass(press, event.pcm);
       else {
         press.toneEcho.push(event.pcm);
@@ -396,8 +397,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       audioClosed: false,
       micLive: false,
       chunks: 0,
-      quietest: Infinity,
-      lately: [],
+      sinceTone: [],
       silentChunks: 0,
       audioMs: 0,
       toneAtMs: 0,
@@ -500,8 +500,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
   private noSpeechYet(press: Press<Voice>): void {
     clearTimeout(press.noSpeechAgainTimer);
     if (this.press !== press || !press.awaitingSpeech) return;
-    const voiceLevel = Math.max(VOICE_LEVEL, press.quietest * VOICE_OVER_QUIET);
-    if (press.lately.some((loudness) => loudness >= voiceLevel)) {
+    if (voiceArriving(press.sinceTone)) {
       press.noSpeechAgainTimer = setTimeout(() => this.noSpeechYet(press), LATELY_MS);
       return;
     }
@@ -628,4 +627,24 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     this.press = undefined;
     this.ports.onTakeEnded(end);
   }
+}
+
+/** Whether `chunks` end in a voice arriving (`VOICE_MS` of the last `LATELY_MS` loud enough). */
+function voiceArriving(chunks: readonly { loudness: number; ms: number }[]): boolean {
+  const sorted = [...chunks].sort((a, b) => a.loudness - b.loudness);
+  const total = chunks.reduce((sum, chunk) => sum + chunk.ms, 0);
+  let below = 0;
+  const quiet =
+    sorted.find((chunk) => (below += chunk.ms) > total * QUIET_PERCENTILE)?.loudness ?? 0;
+  const voiceLevel = Math.max(VOICE_LEVEL, quiet * VOICE_OVER_QUIET);
+  let heard = 0;
+  let voiced = 0;
+  for (let n = chunks.length - 1; n >= 0 && heard < LATELY_MS; n--) {
+    const chunk = chunks[n];
+    if (!chunk) break;
+    const ms = Math.min(chunk.ms, LATELY_MS - heard);
+    heard += ms;
+    if (chunk.loudness >= voiceLevel) voiced += ms;
+  }
+  return voiced >= VOICE_MS;
 }

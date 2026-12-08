@@ -16,22 +16,33 @@ const FLOOR = 32_768 * 10 ** (-51 / 20);
 /** A sound starting this soon after the tone whose loud part is shorter than `SHORTEST_FRAMES` is
  * the tone: a user answering it hasn't begun speaking yet. Later, every sound is kept as it is. */
 const EARLY_FRAMES = 40;
-const SHORTEST_FRAMES = 12;
-/** A sound's loud part: where, with the tone's notes notched out, it is still within 20 dB of its
- * loudest moment. Notched, the tone and its echo in the room fall far below that; a word loses at
- * most 12 dB (an "oh" whose overtones fall on both notes). */
-const LOUD_PART = 10 ** (-20 / 20);
+const SHORTEST_FRAMES = 8;
+/** A sound's loud part: where, with the tone's notes and their 2nd and 3rd harmonics notched out,
+ * it is still within 30 dB of its loudest moment. Notched, the clean or distorted tone measures 0
+ * to 20 ms and the container's bursts at most 60 ms; a word loses at most 12 dB (an "oh" whose
+ * overtones fall on both notes), so a 80 ms first syllable measures 80 ms. */
+const LOUD_PART = 10 ** (-30 / 20);
 const GAP_FRAMES = 3;
+/** A sound taken for the tone is faded to 30 ms past where it was within 20 dB of its loudest, as
+ * heard (its echo in the room with it), and what follows is judged on its own: soft speech right
+ * after a short loud sound is kept. */
+const HEARD_LOUD = 10 ** (-20 / 20);
+const PAST_LOUD_FRAMES = 3;
 /** The quiet just before a kept sound is kept too: a soft speaker's /s/ or /f/. */
 const LEAD_FRAMES = 10;
 const FADE = RATE / 200;
 /** At both ends the moment goes back to the mic's own audio over 20 ms, so it meets the audio
  * around it with no jump. */
 const EDGE = RATE / 50;
-/** With no echo cancelling the tone's notes are notched out this long after it plays: the tone
- * (0.23 s), the speakers' delay and the room. */
-const NOTCHED_FOR = (RATE * 6) / 10;
+/** With no echo cancelling the tone is notched out this long after it plays: the tone (0.23 s), up
+ * to half a second late as `TONE_ECHO_MS` allows, and the room. */
+const NOTCHED_FOR = (RATE * 8) / 10;
+/** The tone's notes and their 2nd and 3rd harmonics, which a speaker that distorts it adds. */
+const TONE_HZ = [...new Set(START_TONE_HZ.flatMap((hz) => [hz, hz * 2, hz * 3]))];
+/** How wide each notch is: wide where it only measures, narrower where the engine hears the
+ * result, which still takes out a pure note whole and leaves more of a vowel near it. */
 const NOTCH_Q = 3;
+const HEARD_NOTCH_Q = 6;
 
 /** A sound starting in the moment's first 0.4 s, for the log: where, how long in all and in its
  * loud part, how loud at most, and whether it was kept. */
@@ -55,7 +66,7 @@ export interface ToneEchoOptions {
 }
 
 /** `pcm`, the mic's first `TONE_ECHO_MS` after the tone (16 kHz PCM16), with what in its first
- * 0.4 s is quieter than `FLOOR`, or a sound starting there whose loud part lasts under 120 ms (gaps
+ * 0.4 s is quieter than `FLOOR`, or a sound starting there whose loud part lasts under 80 ms (gaps
  * of 30 ms bridged), faded out, unless that sound is still going at the end of a press that goes
  * on. Everything after is kept as the mic gave it. */
 export function withoutToneEcho(
@@ -63,8 +74,10 @@ export function withoutToneEcho(
   { echoCancelling = true, endsTake = false, heard }: ToneEchoOptions = {},
 ): Int16Array<ArrayBuffer> {
   const raw = Float64Array.from(pcm);
-  const notched = withoutNotes(raw);
-  const source = echoCancelling ? raw : notchedEarly(raw, notched);
+  const notched = withoutNotes(raw, TONE_HZ);
+  const source = echoCancelling
+    ? raw
+    : notchedEarly(raw, withoutNotes(raw, START_TONE_HZ, HEARD_NOTCH_Q));
   const { keep, early } = kept(levels(source), levels(notched), raw.length, endsTake);
   heard?.(early);
   const gain = fade(keep);
@@ -106,24 +119,32 @@ function kept(
     let end = start;
     for (let f = start + 1; f < frames && f - end <= GAP_FRAMES; f++) if (loud[f]) end = f;
     const peak = Math.max(...level.slice(start, end + 1));
-    const strong = toneless
-      .slice(start, end + 1)
-      .flatMap((rms, f) => (rms >= peak * LOUD_PART ? [f] : []));
-    const loudFrames = strong.length ? (strong.at(-1) ?? 0) - (strong[0] ?? 0) + 1 : 0;
+    const strong = (of: number[], within: number) =>
+      of.slice(start, end + 1).flatMap((rms, f) => (rms >= peak * within ? [start + f] : []));
+    const loudPart = strong(toneless, LOUD_PART);
+    const loudFrames = loudPart.length ? (loudPart.at(-1) ?? 0) - (loudPart[0] ?? 0) + 1 : 0;
     const lasting = loudFrames >= SHORTEST_FRAMES || (!endsTake && end === frames - 1);
+    let next = end + 1;
     if (lasting) {
       let lead = start;
       while (lead > 0 && start - lead < LEAD_FRAMES && !loud[lead - 1]) lead -= 1;
       keep.fill(1, at(lead), at(end + 1));
-    } else keep.fill(0, at(start), at(end + 1));
+    } else {
+      const heardLoud = Math.max(
+        strong(level, HEARD_LOUD).at(-1) ?? start,
+        loudPart.at(-1) ?? start,
+      );
+      next = Math.min(end + 1, heardLoud + 1 + PAST_LOUD_FRAMES);
+      keep.fill(0, at(start), at(next));
+    }
     early.push({
       fromMs: start * 10,
-      ms: (end - start + 1) * 10,
+      ms: (next - start) * 10,
       loudMs: loudFrames * 10,
       dbfs: Math.round(20 * Math.log10(peak / 32_768)),
       kept: lasting,
     });
-    start = end + 1;
+    start = next;
   }
   return { keep, early };
 }
@@ -143,10 +164,10 @@ function fade(keep: Float64Array): Float64Array {
   });
 }
 
-/** `samples` with the tone's notes notched out, twice each. */
-function withoutNotes(samples: Float64Array): Float64Array {
+/** `samples` with `notes` notched out, twice each. */
+function withoutNotes(samples: Float64Array, notes: readonly number[], q = NOTCH_Q): Float64Array {
   let notched = samples;
-  for (const hz of START_TONE_HZ) notched = notch(notch(notched, hz), hz);
+  for (const hz of notes) notched = notch(notch(notched, hz, q), hz, q);
   return notched;
 }
 
@@ -158,9 +179,9 @@ function notchedEarly(samples: Float64Array, notched: Float64Array): Float64Arra
   });
 }
 
-function notch(x: Float64Array, hz: number): Float64Array {
+function notch(x: Float64Array, hz: number, q: number): Float64Array {
   const w = (2 * Math.PI * hz) / RATE;
-  const alpha = Math.sin(w) / (2 * NOTCH_Q);
+  const alpha = Math.sin(w) / (2 * q);
   const b0 = 1 / (1 + alpha);
   const b1 = (-2 * Math.cos(w)) / (1 + alpha);
   const a2 = (1 - alpha) / (1 + alpha);
