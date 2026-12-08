@@ -157,6 +157,8 @@ function Install-Atlas {
   Get-Uv
   Get-Code
   Get-Packages
+  Get-CanvasCompiler
+  Install-Command
   Write-Settings
   Set-UpProfile
   New-VaultKey
@@ -192,6 +194,7 @@ function Uninstall-Atlas {
   }
   Wait-Stopped
   Say-Step code "Removing Atlas's code"
+  Uninstall-Command
   if (Test-Path "$dir\.atlas-install") {
     for ($try = 1; (Test-Path -LiteralPath $dir); $try++) {
       try { Remove-Item -LiteralPath $dir -Recurse -Force }

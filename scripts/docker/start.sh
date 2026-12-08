@@ -6,7 +6,7 @@ here=$(dirname "$(readlink -f "$0")")
 # shellcheck source=scripts/install.sh
 . "$here/../install.sh"
 
-ENGINE_PORT=8700
+ENGINE_PORT=${ENGINE_PORT:-8700}
 # The README's command to start the container again with the setting Chrome's sandbox needs.
 CONTAINER_AGAIN="docker rm -f atlas && docker run -d --name atlas --restart unless-stopped --cap-add=SYS_ADMIN --stop-timeout 120 -p 127.0.0.1:8700:8700 -v atlas-data:/data ghcr.io/esoteria-hq/atlas"
 

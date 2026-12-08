@@ -291,3 +291,13 @@ def test_a_user_the_container_doesnt_know_stops_with_what_to_do(container: Conta
     assert "uid 1000" in started.stderr and "without --user" in started.stderr
     assert not (container.atlas_home / "client.json").exists()
     assert not container.served()
+
+
+def test_engine_port_environment_variable_overrides_default_port(container: Container) -> None:
+    container.env["ENGINE_PORT"] = "8712"
+
+    container.start()
+
+    client = json.loads((container.atlas_home / "client.json").read_text())
+    assert client["server_url"] == "http://127.0.0.1:8712"
+    assert container.engine().split(" ")[3:] == ["serve", "--host", "0.0.0.0", "--port", "8712"]

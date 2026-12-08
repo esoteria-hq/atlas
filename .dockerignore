@@ -11,6 +11,10 @@
 !scripts/install.sh
 !scripts/install-unix/
 !scripts/docker/
+!scripts/install_canvas_compiler.py
+!desktop/bun.lock
+!desktop/canvas/
+!desktop/src/canvas/kit/
 !LICENSE
 !NOTICE
 !THIRD_PARTY_NOTICES.md

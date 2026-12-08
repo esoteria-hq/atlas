@@ -191,3 +191,11 @@ def test_the_guide_mounts_documents_where_the_image_reads_them_outside_its_volum
     assert mounts == [documents]
     assert documents != volume and not documents.startswith(volume.rstrip("/") + "/")
     assert f"{atlas_home}/config.yaml" in guide
+
+
+def test_the_dockerfile_includes_nodejs_and_canvas_compiler_packages() -> None:
+    dockerfile = (ROOT / "Dockerfile").read_text()
+
+    assert "nodejs" in dockerfile
+    for package in ("typescript", "@types/react", "csstype"):
+        assert package in dockerfile, package
