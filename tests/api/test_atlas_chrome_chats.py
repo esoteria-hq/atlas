@@ -297,3 +297,51 @@ def test_stopping_a_message_that_carries_on_stops_the_chrome_at_its_epoch_and_th
     assert (first.task, stopped_at) in stops
     assert third.browsed_as == {first.task}
     assert min(third.at) > stopped_at > max(first.at)
+
+
+def test_borrowing_and_stopping_a_cloud_chats_chrome_uses_browser_only_fences(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    name_cloud_computer()
+    session = rpc.call("session.create")["session_id"]
+    first = _browse(fake_openai, rpc, fake_cloud_computer, session, OPEN_PRICING)
+
+    reading = Hold()
+    _helped(fake_openai, READ, report=reading)
+    asked = len(fake_cloud_computer.requests)
+    rpc.call("prompt.submit", {"session_id": session, "text": "What does Team cost?"})
+    reading.wait_reached()
+
+    claims = [
+        r.body
+        for r in fake_cloud_computer.requests[asked:]
+        if r.path == "/tasks/claim" and r.body["task_id"] == first.task
+    ]
+    assert claims and all(c.get("browser_only") is True for c in claims), claims
+    assert (
+        fake_cloud_computer.fences.refused("/coding/status", {"task_id": first.task, "epoch": 1})
+        is None
+    )
+    assert (
+        fake_cloud_computer.fences.refused("/terminal/status", {"task_id": first.task, "epoch": 1})
+        is None
+    )
+
+    rpc.call("session.interrupt", {"session_id": session})
+    reading.release()
+    rpc.events_until_complete(session_id=session)
+
+    stops = [
+        r.body
+        for r in fake_cloud_computer.requests[asked:]
+        if r.path == "/tasks/stop" and r.body["task_id"] == first.task
+    ]
+    assert stops and all(s.get("browser_only") is True for s in stops), stops
+    assert (
+        fake_cloud_computer.fences.refused("/coding/status", {"task_id": first.task, "epoch": 1})
+        is None
+    )
+
+    third = _browse(fake_openai, rpc, fake_cloud_computer, session, READ)
+    assert third.browsed_as == {first.task}
+    assert min(third.at) > stops[0]["epoch"] > max(first.at)
