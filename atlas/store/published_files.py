@@ -205,46 +205,58 @@ def made_by_routines(
     *,
     placed_only: bool = False,
     delivered_only: bool = False,
-    run_task_ids: list[str] | None = None,
 ) -> list[Made]:
     """The files the user's routines' runs made, newest first: only the newest of a name from one
     routine, never a PDF copy or a brief's run, or just `file_id` when given. With `placed_only`,
     the newest version placed in Drive; with `delivered_only`, only the files that reached the
-    user. With `run_task_ids`, keep each requested run's own files rather than grouping by name."""
-    if run_task_ids == []:
-        return []
-    by_run = (
-        f"AND rr.task_id IN ({','.join('?' for _ in run_task_ids)}) "
-        if run_task_ids is not None
-        else ""
-    )
+    user."""
     rows = database.execute(
         _ROOT_WORK + f"SELECT {_COLUMNS}, r.name, r.id, rr.task_id, f.rowid, w.session_id "
         "FROM work w JOIN published_files f ON f.id=w.file_id "
         "JOIN tasks t ON t.session_id=w.session_id JOIN routine_runs rr ON rr.task_id=t.id "
         "JOIN routines r ON r.id=rr.routine_id WHERE r.id NOT LIKE 'brief:%' "
         "AND (?=0 OR EXISTS (SELECT 1 FROM drive_files d WHERE d.published_file_id=f.id)) "
-        f"{by_run}ORDER BY f.created_at DESC,f.rowid DESC LIMIT ?",
-        (file_id, file_id, placed_only, *(run_task_ids or []), _MOST_MADE if not by_run else -1),
+        "ORDER BY f.created_at DESC,f.rowid DESC LIMIT ?",
+        (file_id, file_id, placed_only, _MOST_MADE),
     ).fetchall()
     rows = _reached(database, rows) if delivered_only else rows
-    placed = [
-        (
-            row[_FIELDS + 1],
-            Made(
-                PublishedFile(*row[:_FIELDS]),
-                str(row[_FIELDS]),
-                int(row[_FIELDS + 3]),
-                routine_id=str(row[_FIELDS + 1]),
-                run_task_id=str(row[_FIELDS + 2]),
-                session_id=str(row[_FIELDS + 4]),
-            ),
-        )
-        for row in rows
-    ]
-    if run_task_ids is not None:
-        return [made for _, made in placed]
-    return _newest_of_a_name(placed)
+    return _newest_of_a_name(
+        [
+            (
+                row[_FIELDS + 1],
+                Made(
+                    PublishedFile(*row[:_FIELDS]),
+                    str(row[_FIELDS]),
+                    int(row[_FIELDS + 3]),
+                    routine_id=str(row[_FIELDS + 1]),
+                    run_task_id=str(row[_FIELDS + 2]),
+                    session_id=str(row[_FIELDS + 4]),
+                ),
+            )
+            for row in rows
+        ]
+    )
+
+
+def files_from_runs(
+    database: sqlite3.Connection, task_ids: list[str]
+) -> list[tuple[str, PublishedFile]]:
+    """Original publications by the runs and their subagents, paired with the run's task id."""
+    if not task_ids:
+        return []
+    marks = ",".join("?" * len(task_ids))
+    rows = database.execute(
+        "WITH RECURSIVE run_work(run_id,task_id,session_id) AS ("
+        "SELECT t.id,t.id,t.session_id FROM tasks t JOIN routine_runs rr ON rr.task_id=t.id "
+        f"WHERE t.id IN ({marks}) AND rr.routine_id NOT LIKE 'brief:%' "
+        "UNION ALL SELECT w.run_id,t.id,t.session_id FROM run_work w JOIN tasks t "
+        "ON t.parent_id=w.task_id) "
+        f"SELECT w.run_id,{_COLUMNS} FROM run_work w JOIN published_files f "
+        "ON f.session_id=w.session_id AND f.task_id=w.task_id WHERE f.copy_of IS NULL "
+        "ORDER BY f.created_at DESC,f.rowid DESC",
+        task_ids,
+    )
+    return [(str(row[0]), PublishedFile(*row[1:])) for row in rows]
 
 
 def made_by_atlas(

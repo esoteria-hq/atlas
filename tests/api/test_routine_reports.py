@@ -4,11 +4,13 @@ from contextlib import closing
 from datetime import UTC, datetime, timedelta
 
 from atlas import config
-from atlas.store import execution_cards, tasks
+from atlas.store import execution_cards, published_files, tasks
 from atlas.store.db import connect
 from tests.api.document_records import (
     atlas_s_own_work,
     card_of_run,
+    discussion_of,
+    helper_of,
     published,
     routine,
     run_of,
@@ -131,6 +133,39 @@ def test_only_the_files_a_routine_run_gave_the_user_are_reports(
     shown = listed(rpc)
     assert report in shown
     assert draft not in shown
+
+
+def test_recent_runs_keep_their_own_reports_not_files_from_a_later_discussion(
+    rpc: Rpc, clock: MovableClock
+) -> None:
+    clock.now = RAN
+    pipeline = routine("Pipeline check", RAN)
+    first = run_of(pipeline, RAN)
+    card_of_run(first, pipeline, RAN)
+    original = published(first, "Pipeline check.md", RAN, "Original")
+    next_day = RAN + timedelta(days=1)
+    second = run_of(pipeline, next_day)
+    helper = helper_of(second, next_day)
+    delegated = published(helper, "Pipeline check.md", next_day, "Written by a helper")
+    later = RAN + timedelta(days=2)
+    discussion = discussion_of(first, later)
+    revision = published(discussion, "Revised pipeline check.md", later, "From the discussion")
+    with closing(connect()) as database:
+        for task, at in ((first, RAN), (helper, next_day), (second, next_day), (discussion, later)):
+            assert tasks.finish(database, task, "completed", now=at.timestamp())
+    clock.now = later
+
+    def links() -> dict[str, str]:
+        return next(r for r in rpc.call("routine.list")["routines"] if r["id"] == pipeline)[
+            "documents"
+        ]
+
+    assert links() == {first.id: original, second.id: delegated}
+    assert listed(rpc)[revision]["task_id"] == first.id
+    with closing(connect()) as database:
+        assert published_files.delete(database, original)
+    assert links() == {second.id: delegated}
+    assert rpc.call("document.get", {"id": revision})["document"]["id"] == revision
 
 
 def test_a_file_a_briefs_run_made_is_no_routine_report(rpc: Rpc, clock: MovableClock) -> None:

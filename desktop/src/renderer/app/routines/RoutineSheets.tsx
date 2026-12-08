@@ -245,15 +245,20 @@ function RunLine({
           </div>
         )}
       </div>
-      {review && onReview ? (
-        <Button size="sm" variant="primary" title="Opens it on Needs you" onClick={onReview}>
-          Review
-        </Button>
-      ) : document ? (
-        <Button size="sm" onClick={document.open}>
-          {document.label}
-        </Button>
-      ) : null}
+      {((review && onReview) || document) && (
+        <div className="flex flex-col items-end gap-1.5">
+          {review && onReview && (
+            <Button size="sm" variant="primary" title="Opens it on Needs you" onClick={onReview}>
+              Review
+            </Button>
+          )}
+          {document && (
+            <Button size="sm" onClick={document.open}>
+              {document.label}
+            </Button>
+          )}
+        </div>
+      )}
     </li>
   );
 }

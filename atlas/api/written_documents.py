@@ -75,13 +75,19 @@ def find(database: sqlite3.Connection, identity: str, zone: tzinfo | None) -> Do
 
 
 def reports_of_runs(database: sqlite3.Connection, task_ids: list[str]) -> dict[str, str]:
-    """The first readable report for each exact run, in the usual report order."""
+    """A readable report from each run's own work, not from a discussion after it."""
+    candidates = [
+        (task_id, file.id)
+        for task_id, file in published_files.files_from_runs(database, task_ids)
+        if _is_document(file)
+    ]
+    if not candidates:
+        return {}
+    delivered = published_files.delivered(database)
     reports: dict[str, str] = {}
-    for made in published_files.made_by_routines(
-        database, delivered_only=True, run_task_ids=task_ids
-    ):
-        if made.run_task_id is not None and _is_document(made.file):
-            reports.setdefault(made.run_task_id, made.file.id)
+    for task_id, file_id in candidates:
+        if file_id in delivered:
+            reports.setdefault(task_id, file_id)
     return reports
 
 
