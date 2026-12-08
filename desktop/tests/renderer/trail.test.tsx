@@ -151,6 +151,33 @@ describe("What Atlas did", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Documents" })).toBeVisible();
   });
 
+  it("names a Written for you activity as new independently of whether its document was read", async () => {
+    const documents = new FakeDocuments(
+      [
+        {
+          id: "brief-fri",
+          kind: "morning",
+          title: "Two renewals need you before noon",
+          readAt: NOW.toISOString(),
+        },
+        { id: "review-41", kind: "routine", title: "Week 41 review" },
+      ],
+      NOW,
+    );
+    const trail = new FakeTrail(
+      RECORDS.map((record) => ({ ...record, unseen: record.id === "d:brief-fri" })),
+      NOW,
+    );
+    await openTrail(trail, documents.sources);
+
+    expect(
+      await within(list()).findByRole("button", { name: /^Two renewals need you before noon/ }),
+    ).toHaveAccessibleName("Two renewals need you before noon, new");
+    expect(within(list()).getByRole("button", { name: /^Week 41 review/ })).toHaveAccessibleName(
+      "Week 41 review",
+    );
+  });
+
   it("a priced row's figure is a label at its right end, with no key inside the row", async () => {
     const financial = {
       status: "assessed",
