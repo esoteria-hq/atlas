@@ -214,7 +214,7 @@ class HostedMcp:
         challenge = oauth.pkce()
         state = sign_in_return.mint_state(self.profile)
         attempt.verifier = challenge.verifier
-        attempt.redirect_uri = public_url.rstrip("/") + sign_in_return.PATH
+        attempt.redirect_uri = sign_in_return.own_app_return(public_url.rstrip("/"))
         # A resource challenge may name metadata outside the conventional well-known paths.
         async with self.providers.custom_http.stream("GET", attempt.url) as response:
             found = re.search(
