@@ -607,9 +607,9 @@ describe("a Dictate take", () => {
     expect(take.capsule.views.at(-1)).toEqual({ kind: "notice", text: "Didn't catch that." });
   });
 
-  it("a take that heard only a filler word (Hmm.) types nothing and says so", async () => {
+  it.each(["Hmm.", "Oh."])("a take that heard only %s types nothing and says so", async (heard) => {
     const take = harness();
-    take.voice.final = async () => "Hmm.";
+    take.voice.final = async () => heard;
 
     await holdAndRelease(take);
 
