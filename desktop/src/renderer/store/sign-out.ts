@@ -3,7 +3,8 @@
 // (`forgetTyped`). A Sign out the user pressed on this computer forgets that, then main empties the
 // browser's storage and the rest it keeps (window.atlas.signIn.forget), and the owners of this
 // computer's own settings, each value stored-values.json marks "signOut": "keep", put theirs back
-// (`forgetOnSignOut`; docs/adr/2026-12-07-ending-the-engines-token-closes-the-sockets-it-opened.md).
+// (`forgetOnSignOut`;
+// docs/adr/2026-12-07-ending-the-engines-token-closes-the-sockets-it-opened.md).
 import { forgetPageCopy } from "../api/page-copy";
 import { forgetCardDrafts } from "./card-drafts";
 import { forgetFoundToday } from "./found-today";

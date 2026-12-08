@@ -61,7 +61,8 @@ function stillOutOf(shown: Shown): string {
 /** Which screen shows: Welcome, never signed in, with Get started where Atlas can run here or
  * with Google and Microsoft's keys; or signed out: of the Atlas this computer's installer set up
  * (Sign in on this computer), of the user's Atlas on another computer (its connect code), of
- * another Atlas of the user's (atlas setup, then Check again), or of Esoteria's server (Sign in). */
+ * another Atlas of the user's (atlas setup, then Check again), or of Esoteria's server (Sign
+ * in). */
 type Shown =
   | "welcome-get-started"
   | "welcome-sign-in"

@@ -1,9 +1,9 @@
 // Sign in on this computer: the way back after a Sign out from this computer's own Atlas, with no
-// Terminal. Main runs that Atlas's own `atlas setup`, as the installer did at the first launch, which
-// makes a new key, keeps only its hash in the profile and writes client.json. Only for the Atlas
-// this computer's installer set up and the app connects to, only while that Atlas refuses the app's
-// key, and only when Atlas's own window asks (answer.ts answers no other page): no engine route
-// makes a key, so no web page and no other computer can
+// Terminal. Main runs that Atlas's own `atlas setup`, as the installer did at the first launch,
+// which makes a new key, keeps only its hash in the profile and writes client.json. Only for the
+// Atlas this computer's installer set up and the app connects to, only while that Atlas refuses
+// the app's key, and only when Atlas's own window asks (answer.ts answers no other page): no
+// engine route makes a key, so no web page and no other computer can
 // (docs/adr/2026-12-07-ending-the-engines-token-closes-the-sockets-it-opened.md).
 import { posix, win32 } from "node:path";
 import { runsHere, type SignInHere } from "../../shared/self-hosting";
