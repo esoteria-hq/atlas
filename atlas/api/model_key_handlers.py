@@ -373,7 +373,7 @@ def _recipient(use: ModelUse, own: ProviderName | None) -> ModelRecipient | None
             name = config.model_api(config.language_model().model)
         case "needs-key":
             name = None
-    found = PROVIDERS.get(name) if name else None
+    found = next((each for each in PROVIDERS.values() if each.name == name), None)
     return ModelRecipient(provider=found.name, shown=found.shown) if found else None
 
 

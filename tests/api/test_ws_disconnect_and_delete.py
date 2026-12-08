@@ -40,155 +40,73 @@ READ_FROM_IT = (
 PRIYAS_ROUTE, SAMS_ROUTE = "a" * 32, "b" * 32
 
 
+# Places that need nothing but the connection's id to hold what Atlas read from it.
+KEYED_BY_CONNECTION = (
+    "discovery_accounts",
+    "discovery_account_identities",
+    "discovery_threads",
+    "knowledge_sources",
+    "task_source_origins",
+    "review_source_guards",
+    "open_item_coverage",
+    "thread_touches",
+    "rolodex_threads_read",
+)
+
+
 def _seed(connection_id: str, account_key: str, route: str) -> None:
     """One row of everything Atlas keeps from reading the connection's account."""
-    observation, meeting = f"obs-{connection_id}", f"meeting-{connection_id}"
-    rows: list[tuple[str, dict[str, object]]] = [
-        (
-            "proactive_observations",
-            {
-                "id": observation,
-                "source": "mail.changed",
-                "connection_id": connection_id,
-                "resource": "inbox",
-                "version": "1",
-                "occurred_at": 1.0,
-                "received_at": 1.0,
-                "context_json": '{"subject": "Renewal terms"}',
-            },
-        ),
-        (
-            "app_items",
-            {
-                "observation_id": observation,
-                "app": "gmail",
-                "title": "Renewal terms",
-                "state": "open",
-                "people_json": "[]",
-                "link": "https://mail.google.com/x",
-            },
-        ),
-        (
-            "discovery_accounts",
-            {"connection_id": connection_id, "provider": "google", "account_key": account_key},
-        ),
-        (
-            "discovery_account_identities",
-            {"connection_id": connection_id, "provider": "google", "account_key": account_key},
-        ),
-        (
-            "discovery_threads",
-            {"connection_id": connection_id, "thread_id": "t1", "received": 1.0},
-        ),
-        (
-            "discovery_batches",
-            {"observation_id": observation, "connection_id": connection_id, "threads_json": "[]"},
-        ),
-        (
-            "discovery_findings",
-            {
-                "identity": f"finding-{connection_id}",
-                "connection_id": connection_id,
-                "thread_id": "t1",
-                "message_id": "m1",
-                "kind": "request",
-                "quote": "Can you send the renewal terms?",
-                "published_at": 1.0,
-                "message_key": "m1",
-            },
-        ),
-        (
-            "knowledge_sources",
-            {
-                "id": f"source-{connection_id}",
-                "session_id": "s1",
-                "root_id": "r1",
-                "provider": "google",
-                "account": account_key,
-                "connection_id": connection_id,
-                "resource": "m1",
-                "kind": "email",
-                "author": "dana@acme.com",
-                "observed_at": 1.0,
-                "revision": "1",
-                "content": "The renewal terms are attached.",
-            },
-        ),
-        (
-            "task_source_origins",
-            {
-                "task_id": "task1",
-                "source": "mail.changed",
-                "connection_id": connection_id,
-                "resource": "inbox",
-                "sequence": 1,
-            },
-        ),
-        (
-            "review_source_guards",
-            {
-                "card_id": "card1",
-                "source": "mail.changed",
-                "connection_id": connection_id,
-                "resource": "inbox",
-            },
-        ),
-        (
-            "open_item_coverage",
-            {
-                "item_id": "item1",
-                "source": "mail.changed",
-                "connection_id": connection_id,
-                "resource": "inbox",
-                "problem": "",
-                "since": 1.0,
-                "checked_at": 1.0,
-            },
-        ),
-        ("thread_touches", {"task_id": "task1", "connection_id": connection_id, "thread": "t1"}),
-        (
-            "rolodex_threads_read",
-            {"task_id": "task1", "connection_id": connection_id, "thread_id": "t1"},
-        ),
-        (
-            "last_looked",
-            {
-                "connection_id": connection_id,
-                "product": "mail",
-                "looked_by": "round",
-                "looked_at": 1.0,
-            },
-        ),
-        (
-            "meetings",
-            {
-                "id": meeting,
-                "connection_id": connection_id,
-                "calendar_id": "primary",
-                "event_id": "e1",
-                "snapshot": '{"title": "Renewal call"}',
-                "account": f"google:{account_key}",
-            },
-        ),
-        (
-            "briefs",
-            {
-                "id": f"brief-{connection_id}",
-                "kind": "pre",
-                "occurrence": meeting,
-                "meeting_id": meeting,
-            },
-        ),
-        (
-            "source_account_reviews",
-            {"provider": "google", "account_key": account_key, "grants": "[]", "covered_at": 1.0},
-        ),
-        ("google_callback_receipts", {"route": route, "delivery_id": "d1", "received_at": 1.0}),
-    ]
     with closing(connect()) as database:
         database.execute("PRAGMA foreign_keys=OFF")
-        for table, values in rows:
-            _insert(database, table, values)
+        _noticed(database, connection_id)
+        for table in KEYED_BY_CONNECTION:
+            _insert(database, table, {"connection_id": connection_id})
+        _insert(
+            database,
+            "last_looked",
+            {"connection_id": connection_id, "product": "mail", "looked_by": "round"},
+        )
+        _met(database, connection_id, account_key)
+        _insert(database, "google_callback_receipts", {"route": route})
+
+
+def _noticed(database: sqlite3.Connection, connection_id: str) -> None:
+    """A change Atlas noticed in the mail, its app item, and first discovery's quote from it."""
+    observation = f"obs-{connection_id}"
+    _insert(
+        database,
+        "proactive_observations",
+        {
+            "id": observation,
+            "source": "mail.changed",
+            "connection_id": connection_id,
+            "resource": "inbox",
+            "context_json": '{"subject": "Renewal terms"}',
+        },
+    )
+    _insert(database, "app_items", {"observation_id": observation, "title": "Renewal terms"})
+    _insert(
+        database,
+        "discovery_batches",
+        {"observation_id": observation, "connection_id": connection_id},
+    )
+    _insert(
+        database,
+        "discovery_findings",
+        {"connection_id": connection_id, "kind": "request", "quote": "Can you send the terms?"},
+    )
+
+
+def _met(database: sqlite3.Connection, connection_id: str, account_key: str) -> None:
+    """A meeting from the account's calendar with its brief, and the account's first look."""
+    meeting = f"meeting-{connection_id}"
+    _insert(
+        database,
+        "meetings",
+        {"id": meeting, "connection_id": connection_id, "account": f"google:{account_key}"},
+    )
+    _insert(database, "briefs", {"kind": "pre", "occurrence": meeting, "meeting_id": meeting})
+    _insert(database, "source_account_reviews", {"provider": "google", "account_key": account_key})
 
 
 def _insert(database: sqlite3.Connection, table: str, values: dict[str, object]) -> None:
@@ -197,7 +115,10 @@ def _insert(database: sqlite3.Connection, table: str, values: dict[str, object])
     for _, name, kind, not_null, default, _ in database.execute(f'PRAGMA table_info("{table}")'):
         if name in filled or not not_null or default is not None:
             continue
-        filled[name] = 0 if kind.upper() in {"INTEGER", "REAL"} else f"{table}-{name}"
+        unique = (
+            values.get("connection_id") or values.get("meeting_id") or values.get("account_key")
+        )
+        filled[name] = 0 if kind.upper() in {"INTEGER", "REAL"} else f"{table}-{name}-{unique}"
     names = ", ".join(filled)
     marks = ", ".join("?" for _ in filled)
     database.execute(f"INSERT INTO {table} ({names}) VALUES ({marks})", tuple(filled.values()))

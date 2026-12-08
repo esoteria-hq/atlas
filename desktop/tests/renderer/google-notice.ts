@@ -1,5 +1,5 @@
-// Connect Google's notice in the tests that sign in: its Agree, the one key that starts the sign-in,
-// pressed once the notice names the AI.
+// Connect Google's notice in the tests that sign in: its Agree, the one key that starts the
+// sign-in, pressed once the notice names the AI.
 import { waitFor, within } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
 import { expect } from "vitest";

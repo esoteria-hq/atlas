@@ -1,5 +1,5 @@
-// Settings' Privacy: Your data, Export everything and Forget everything, Esoteria's privacy policy and
-// website, then the Glances switch.
+// Settings' Privacy: Your data, Export everything and Forget everything, Esoteria's privacy policy
+// and website, then the Glances switch.
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/SettingsTabs.tsx `PrivacyTab`.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";

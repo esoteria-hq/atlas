@@ -217,7 +217,7 @@ it("Connect for Google says Google's notice first, and only its Agree starts the
   const run = await engine.nextRun();
   await engineDoes(() => {
     run.toolStart("call-1", "ask_to_connect", { connector: "google", why: "For your calendar." });
-    run.toolComplete("call-1", "ask_to_connect", true, "Asked the rep to connect Google.");
+    run.toolComplete("call-1", "ask_to_connect", true, "Asked the user to connect Google.");
     engine.fixes.askToConnect({
       ...asked(run.sessionId),
       connector: "google",
