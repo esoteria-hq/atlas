@@ -283,6 +283,48 @@ async def _read_resources(
     return True
 
 
+_SNAPSHOT_KEYS = (
+    "message",
+    "current_thread",
+    "current_event",
+    "current_file",
+    "current_text",
+    "current_message",
+    "current_transcript",
+    "source_deleted",
+    "known_atlas_send",
+)
+
+
+def _observation_context(
+    reach: Reach,
+    route: str,
+    bound: Binding,
+    context: dict[str, Any],
+    extra: dict[str, Any],
+) -> dict[str, Any]:
+    kept: dict[str, Any] = {
+        "route": route,
+        "binding_revision": bound.revision,
+        "account_grants": observations.grants_of(reach.connection),
+        "complete_history": False,
+        **{k: context[k] for k in _SNAPSHOT_KEYS if k in context},
+        **extra,
+    }
+    if bound.product == "mail":
+        msg = cast(dict[str, Any], context.get("message") or {})
+        sender = cast(dict[str, Any], msg.get("sender") or {})
+        addr = str(sender.get("address") or "").strip().lower()
+        kept["from_user"] = bool(
+            context.get("known_atlas_send") or (addr and addr == reach.account.lower())
+        )
+    elif bound.product == "teams" and bound.user_id:
+        cm = cast(dict[str, Any], context.get("current_message") or {})
+        author = cast(dict[str, Any], cast(dict[str, Any], cm.get("from") or {}).get("user") or {})
+        kept["from_user"] = str(author.get("id") or "") == bound.user_id
+    return kept
+
+
 async def _observe(
     reach: Reach, route: str, bound: Binding, key: str, resource: str, authorize: Any
 ) -> None:
@@ -329,13 +371,9 @@ async def _observe(
                     change.resource if change else resource,
                     "state:" + digest,
                     now,
-                    {
-                        "route": route,
-                        "binding_revision": bound.revision,
-                        "account_grants": observations.grants_of(reach.connection),
-                        "complete_history": False,
-                        **(change.context if change else {}),
-                    },
+                    _observation_context(
+                        reach, route, bound, context, change.context if change else {}
+                    ),
                 ),
                 now,
             )

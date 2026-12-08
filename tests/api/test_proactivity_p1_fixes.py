@@ -185,14 +185,14 @@ def test_slack_startup_observations_include_preview_and_from_user_for_decider(
         secret="s" * 24,
         revision=1,
     )
-    scan_fn = slack_startup._scan_items  # pyright: ignore[reportPrivateUsage] - test startup scan
-    scan_fn(
+    retain_fn = slack_startup._retain  # pyright: ignore[reportPrivateUsage] - test startup scan
+    retain_fn(
         reach_slack,
         "3" * 32,
         slack_binding,
-        "startup:slack:test",
         "C12345678",
-        "",
+        "startup:slack:test",
+        {"scan": "s1", "notified": [], "threads": []},
         [
             {
                 "ts": "1733659200.000100",
@@ -200,8 +200,8 @@ def test_slack_startup_observations_include_preview_and_from_user_for_decider(
                 "text": "Can you send the revised quote?",
             }
         ],
-        {"scan": "s1", "notified": [], "threads": []},
         False,
+        None,
     )
     slack_obs = _latest_observation(database, "slack.thread")
     assert "Can you send the revised quote?" in ambient_decision.words(slack_obs)

@@ -84,6 +84,8 @@ ASKED_OF: dict[str, frozenset[str]] = {
 _NOTICE_CHARS = 6000
 _NEWEST_CHARS = 2000
 _EARLIER_CHARS = 500
+# Maximum open items included in a single Decision model call so mature profiles stay fast.
+MAX_DECISION_ITEMS = 40
 # How long a decision is kept for an Admin, never the change's words.
 KEPT_FOR = 90 * 86400.0
 # The model a kept decision names when code woke Atlas without asking the Decision model
@@ -257,7 +259,7 @@ async def check(
 
 
 def _decided_here(using: Using, observation: observations.Observation) -> bool:
-    if observation.source not in DECIDED or observation.version.startswith("approaching:"):
+    if observation.source not in DECIDED:
         return False
     receipt = observations.receipt_id(using.database, observation)
     if receipt is None or event_ownership.owners(using.database, receipt):
@@ -268,6 +270,27 @@ def _decided_here(using: Using, observation: observations.Observation) -> bool:
         ).fetchone()
         is None
     )
+
+
+def _select_items(
+    database: sqlite3.Connection,
+    observation: observations.Observation,
+    items: list[open_items.Item],
+    limit: int = MAX_DECISION_ITEMS,
+) -> list[open_items.Item]:
+    if len(items) <= limit:
+        return items
+    cited_ids = {item.id for item in open_items.all_citing_change(database, observation)}
+    watched_items = [item for item in items if watched(database, item)]
+    watched_ids = {item.id for item in watched_items}
+    cited_items = [item for item in items if item.id in cited_ids and item.id not in watched_ids]
+    taken = watched_ids | cited_ids
+    rest = sorted(
+        (item for item in items if item.id not in taken),
+        key=lambda item: (item.updated_at, item.created_at),
+        reverse=True,
+    )
+    return [*watched_items, *cited_items, *rest][:limit]
 
 
 async def _decide(using: Using, decider: Decider, observation: observations.Observation) -> None:
@@ -284,7 +307,7 @@ async def _decide(using: Using, decider: Decider, observation: observations.Obse
     if cited is not None:
         _record(using, observation, True, None, cited.id, WATCHED_ITEM)
         return
-    items = open_items.open_now(database)
+    items = _select_items(database, observation, open_items.open_now(database))
     asked = questions(observation.source, items)
     try:
         answers = await decider.decide(
@@ -426,6 +449,12 @@ def words(observation: observations.Observation) -> str:
     if edited := drive_changes.described(context, config.rep_timezone()):
         return edited
     preview = event_messages.preview(observations.context_of(observation), config.rep_timezone())
+    if observation.version.startswith("approaching:"):
+        preview = (
+            "This meeting starts soon; decide whether the user needs preparation, context, or "
+            "follow-up before it starts (a routine internal standup or personal block with "
+            "nothing to prepare does not need waking).\n" + preview
+        )
     if commented := drive_comments.headed(context):
         return commented + "\n" + preview
     return preview

@@ -25,6 +25,8 @@ PRODUCTS = {
     "Calendar": "calendar",
     "Drive": "drive",
 }
+# Grace period (15 minutes) before surfacing a hosted Gmail mail-read error as interrupted.
+_MAIL_PROBLEM_GRACE = 900.0
 
 
 def describe(
@@ -85,6 +87,16 @@ def describe(
         mail = source_positions.find(database, account.id, "mail") if product == "Gmail" else None
         why = mail.problem if mail and mail.problem else "; ".join(problems)
         return Health("interrupted", unread(product, why)[:1000], observed, 0)
+    if product == "Gmail":
+        mail = source_positions.find(database, account.id, "mail")
+        if (
+            mail
+            and mail.problem
+            and (
+                mail.last_observed_at is None or now - mail.last_observed_at >= _MAIL_PROBLEM_GRACE
+            )
+        ):
+            problems.append(mail.problem)
     if problems:
         return Health(
             "interrupted", couldnt_reach(product, "; ".join(problems))[:1000], observed, 0
