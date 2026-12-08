@@ -381,6 +381,16 @@ def _gmail_up(fixture: Scripted) -> dict[str, object]:
     return {"gmail": "answers again"}
 
 
+def _google_offline(fixture: Scripted) -> dict[str, object]:
+    fixture.google.offline = True
+    return {"google": "offline"}
+
+
+def _google_online(fixture: Scripted) -> dict[str, object]:
+    fixture.google.offline = False
+    return {"google": "online"}
+
+
 def _gmail_lists_late(fixture: Scripted) -> dict[str, object]:
     """The next send goes but its answer is lost, and Gmail's search lists nothing sent from now
     on until `gmail-lists-now`: a send Gmail took whose search lags it."""
@@ -749,6 +759,8 @@ SCENARIOS: dict[str, Scenario] = {
     "release-sends": _alone(_release_sends),
     "gmail-down": _alone(_gmail_down),
     "gmail-up": _alone(_gmail_up),
+    "google-offline": _alone(_google_offline),
+    "google-online": _alone(_google_online),
     # A send Gmail refused outright: its Try again waits no lag.
     "gmail-refuses": _alone(_gmail_refuses),
     "refuse-send-to": _refuse_send_to,
