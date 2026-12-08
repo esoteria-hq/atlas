@@ -5,16 +5,24 @@
 // the rest stay as on a run without a helper), but for the front app: once the run's folder holds
 // `front-app` (one line, an app's name), it names that app, so `say --over-app "<name>"` makes a
 // press over another app, as the Compose key does, where no native helper runs (the Linux
-// container). It never sends a key event. `up --real-helper`
-// leaves it out: the app then runs desktop/native/mac/.build/debug/atlas-helper, or shows the
-// key-trouble line when none is built.
+// container). It is the meetings' recorder too: once the run's folder holds `recording.m4a`, a
+// meeting's Record "records" that file until Atlas stops it; without one, Record fails as a missing
+// recorder does. It never sends a key event. `up --real-helper` leaves it out: the app then runs
+// desktop/native/mac/.build/debug/atlas-helper, or shows the key-trouble line when none is built.
 import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const VERIFY_HELPER_ENV = "ATLAS_VERIFY_HELPER";
 
 const STUB = `#!/bin/sh
-# verify-atlas's stand-in key helper (key-helper.mjs): a one-shot use (any argument) fails.
+# verify-atlas's stand-in key helper (key-helper.mjs): a one-shot use (any argument) fails, but for
+# record with the run's recording.m4a.
+if [ "$1" = record ] && [ -s "$(dirname "$0")/recording.m4a" ]; then
+  cp "$(dirname "$0")/recording.m4a" "$2" || exit 1
+  echo ready
+  while IFS= read -r line; do [ "$line" = stop ] && break; done
+  exit 0
+fi
 [ $# -gt 0 ] && exit 1
 front="$(dirname "$0")/front-app"
 while IFS= read -r line; do

@@ -65,7 +65,7 @@ import { answerThisDevice, readThisDevice } from "./device/this-device";
 import { type Dictate, startDictate } from "./dictate";
 import { pasteKeyFor } from "./dictate/deliver";
 import type { MeetingController } from "./meetings/controller";
-import { startMeetings } from "./meetings";
+import { forgetMeetings, sendMeetingsBeforeSignOut, startMeetings } from "./meetings";
 import { answerFiles } from "./downloads";
 import { GlobalKey } from "./global-key";
 import { borrowKeys } from "./menu-quiet";
@@ -260,11 +260,13 @@ function startAtlas(): void {
     answerSignOut({
       deviceLine,
       updates,
-      forget: async () => {
-        await forgetGlanceOutbox();
-        await emptyBrowserStorage(session.defaultSession);
-        clearLogFile();
-        await forgetCrashReports(app.getPath("crashDumps"));
+      sendMeetings: sendMeetingsBeforeSignOut,
+      forget: {
+        glances: forgetGlanceOutbox,
+        meetings: forgetMeetings,
+        "browser storage": () => emptyBrowserStorage(session.defaultSession),
+        log: async () => clearLogFile(),
+        "crash reports": () => forgetCrashReports(app.getPath("crashDumps")),
       },
     });
     keysBusy = keys.busy;

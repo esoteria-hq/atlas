@@ -31,6 +31,16 @@ export type {
 export type BrowserSignIn = "signed-in" | "cancelled" | "failed";
 /** A provider the app's Welcome offers, which the browser then goes straight to. */
 export type SignInProvider = "google" | "microsoft";
+/** The parts of what a Sign out pressed here deletes from this computer, in the order main deletes
+ * them; window.atlas.signIn.forget names those it couldn't. */
+export const NOT_FORGOTTEN = [
+  "glances",
+  "meetings",
+  "browser storage",
+  "log",
+  "crash reports",
+] as const;
+export type NotForgotten = (typeof NOT_FORGOTTEN)[number];
 
 /** One take of the website's own microphone (web/voice.ts): `stop` ends it and gives what it
  * came to, `cancel` drops it. */

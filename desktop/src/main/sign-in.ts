@@ -12,7 +12,12 @@ import { AtlasReach, type Reach } from "../shared/reach";
 import { checkAnswerOf, type CheckAnswer } from "../shared/sign-in-verdict";
 import { shell } from "electron";
 import type { Provider } from "../contract/generated";
-import type { OwnSignIn, SignInVerdict } from "../preload/bridge";
+import {
+  NOT_FORGOTTEN,
+  type NotForgotten,
+  type OwnSignIn,
+  type SignInVerdict,
+} from "../preload/bridge";
 import type { Connection } from "./connection";
 import { isPublicAddress } from "./mac-route/public-address";
 import { app } from "electron";
@@ -308,22 +313,38 @@ export function answerSignIn(signIn: SignInState): void {
 export function answerSignOut({
   deviceLine,
   updates,
+  sendMeetings,
   forget,
 }: {
   deviceLine: Promise<Pick<StartedDeviceLine, "stop">>;
   updates: { state(): { phase: string }; installOnItsOwn(): Promise<string | null> };
-  /** Deletes what this computer kept of the user signing out: the Glances waiting to be sent,
-   * the windows' browser storage, the desktop's log and crash reports not yet sent. */
-  forget: () => Promise<void>;
+  /** Stops a meeting still recording and sends it and the recordings waiting, while the key still
+   * works. */
+  sendMeetings: () => Promise<void>;
+  /** Deletes each part of what this computer kept of the user signing out. */
+  forget: Readonly<Record<NotForgotten, () => Promise<void>>>;
 }): void {
   answer(signInEdge, {
     signOut: async () => {
+      await sendMeetings().catch((error: unknown) =>
+        console.warn(`[sign-out] the meetings didn't all reach Atlas first: ${String(error)}`),
+      );
       await signOutHere(readConnection());
       (await deviceLine).stop();
       forgetToken();
+      // This computer's own key belongs to its own Atlas and every computer `atlas connect` set up
+      // with it, so only this app's copy goes, and those computers stay signed in.
       forgetToken(CLIENT_HERE_FILE);
     },
-    forget: () => forget(),
+    forget: async () => {
+      const failed: [NotForgotten, unknown][] = [];
+      for (const part of NOT_FORGOTTEN)
+        await forget[part]().catch((error: unknown) => failed.push([part, error]));
+      // Written once the log is emptied, so the log keeps why.
+      for (const [part, error] of failed)
+        console.warn(`[sign-out] couldn't delete this computer's ${part}: ${String(error)}`);
+      return failed.map(([part]) => part);
+    },
     reopen: async () => {
       if (updates.state().phase === "ready" && (await updates.installOnItsOwn()) === null) return;
       if (!reopenAppImage(process.env, process.execPath, process.argv.slice(1), process.pid))

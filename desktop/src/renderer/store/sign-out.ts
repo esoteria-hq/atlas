@@ -1,8 +1,12 @@
-// What Sign out forgets on this computer, wherever it happens (Settings › Account, or signed out
-// elsewhere), in one place: each owner lets go of what it holds of the user's work, then main
-// empties the browser's storage and the rest it keeps (window.atlas.signIn.forget), and the owners
-// of this computer's own settings, each value stored-values.json marks "signOut": "keep", put
-// theirs back. What the user typed, and every id and key of theirs, leaves this computer with them.
+// What signing out forgets on this computer. A key refused from elsewhere (another computer's Sign
+// out, or `atlas setup` replacing the key) forgets only what the user typed here
+// (`forgetTyped`). A Sign out the user pressed on this computer forgets that, then main empties the
+// browser's storage and the rest it keeps (window.atlas.signIn.forget), and the owners of this
+// computer's own settings, each value stored-values.json marks "signOut": "keep", put theirs back
+// (`forgetOnSignOut`;
+// docs/adr/2026-12-07-ending-the-engines-token-closes-the-sockets-it-opened.md).
+import { atom } from "nanostores";
+import { NOT_FORGOTTEN, type NotForgotten } from "../../preload/bridge";
 import { forgetPageCopy } from "../api/page-copy";
 import { forgetCardDrafts } from "./card-drafts";
 import { forgetFoundToday } from "./found-today";
@@ -15,6 +19,10 @@ import { holdTaught } from "./taught";
 import { forgetUnsent } from "./unsent";
 import { holdUpdateCard } from "./update-card";
 
+/** From a Sign out pressed here until Atlas reopens: Signed out holds Sign in on this computer
+ * meanwhile, so a restart can't cut the forgetting short. */
+export const $signingOut = atom(false);
+
 const SETTINGS = [
   holdRailFold,
   holdSidePaneWidth,
@@ -24,25 +32,32 @@ const SETTINGS = [
   holdMacAppLine,
 ];
 
-let forgetting: Promise<void> | null = null;
-
-/** Asked again while it runs (both ways of signing out can ask at once), the same run answers. */
-export function forgetOnSignOut(): Promise<void> {
-  forgetting ??= forgetHere().finally(() => {
-    forgetting = null;
-  });
-  return forgetting;
-}
-
-async function forgetHere(): Promise<void> {
+/** What the user typed here: card and routine drafts, Found today, the page copy, unsent chats. */
+export async function forgetTyped(): Promise<void> {
   forgetCardDrafts();
   forgetSetupDrafts();
   forgetFoundToday();
   await forgetPageCopy();
   await forgetUnsent();
+}
+
+/** What a Sign out pressed here couldn't delete from this computer, until a try deletes it all:
+ * Signed out says it, with Try deleting again. */
+export const $notForgotten = atom<readonly NotForgotten[]>([]);
+
+/** Sign out pressed on this computer; resolves with what this computer still keeps of the user,
+ * every part when main couldn't say. Main's part runs, and the settings come back, even when
+ * forgetting what was typed fails: the browser storage main empties holds it. */
+export async function forgetOnSignOut(): Promise<readonly NotForgotten[]> {
   const putBack = SETTINGS.map((hold) => hold());
   try {
-    await window.atlas.signIn.forget();
+    await forgetTyped().catch((error: unknown) =>
+      console.warn(`[sign-out] forgetting what was typed here failed: ${String(error)}`),
+    );
+    return await window.atlas.signIn.forget().catch((error: unknown) => {
+      console.warn(`[sign-out] forgetting what this computer kept failed: ${String(error)}`);
+      return NOT_FORGOTTEN;
+    });
   } finally {
     for (const back of putBack) back();
   }

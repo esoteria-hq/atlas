@@ -58,6 +58,10 @@ export type PlanProgram = "missing" | "signed-out" | "signed-in";
 
 export type PlanStep = "done" | "failed" | "cancelled";
 
+/** How Sign in on this computer ended: the app's Atlas here takes a key again; that Atlas didn't
+ * answer, so nothing changed; or it couldn't be done here. */
+export type SignInHere = "signed-in" | "unreachable" | "failed";
+
 /** Where a plan's program signs in: its own folder, the login the user's terminal uses too, or
  * Atlas's own, for an account for Atlas alone (`model_key.use_subscription`'s `sign_in`). */
 export type { SignInFolder } from "../contract/generated";
