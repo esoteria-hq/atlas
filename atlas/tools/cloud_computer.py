@@ -309,9 +309,9 @@ async def browser_wait(args: JsonObject, context: ToolContext) -> str:
     ):
         return tool_error("Wait for `text` or one `ref` in a supported `state`.")
     if wanted and (len(wanted) > 500 or state != "visible"):
-        return tool_error("Text waits use visible text of at most500 characters.")
+        return tool_error("Text waits use visible text of at most 500 characters.")
     if type(timeout) not in (float, int) or not 0 < timeout <= 20:
-        return tool_error("Wait `timeout` is more than0 and at most20 seconds.")
+        return tool_error("Wait `timeout` is more than 0 and at most 20 seconds.")
     body = {"timeout": timeout, "state": state, **({"text": wanted} if wanted else {"ref": ref})}
     return await page_tool(
         context,

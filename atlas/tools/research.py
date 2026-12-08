@@ -106,6 +106,7 @@ async def web_search(args: JsonObject, context: ToolContext) -> str:
     if via == "free":
         return await _search_in_the_browser(query, time_range, args, context)
     if isinstance(via, OwnKey):
+        wants_pictures = flag(args, "images") and via.provider.id == "tavily"
         try:
             evidence = await search_providers.search(
                 via.provider,
@@ -114,6 +115,9 @@ async def web_search(args: JsonObject, context: ToolContext) -> str:
                 limit=limit,
                 time_range=time_range,
                 now=context.clock(),
+                news=flag(args, "news"),
+                pictures=wants_pictures,
+                fresh=flag(args, "fresh"),
             )
         except WebError as error:
             if not _has_atlas_chrome():
@@ -128,7 +132,7 @@ async def web_search(args: JsonObject, context: ToolContext) -> str:
                 context,
                 instead=f"{error} These results are the free search's.",
             )
-        return _search_answer(query, evidence, args, context, pictures=False)
+        return _search_answer(query, evidence, args, context, pictures=via.provider.id == "tavily")
     web = context.web
     if via is None or web is None:
         return tool_error(_NOT_SET_UP)
@@ -238,7 +242,9 @@ async def web_fetch(args: JsonObject, context: ToolContext) -> str:
     chars = max(_LEAST_PAGE_CHARS, count(args, "max_chars", PAGE_CHARS, at_most=_MOST_PAGE_CHARS))
     via = route()
     if via == "free" or isinstance(via, OwnKey):
-        return _pages_read(await _read_own_way(via, urls, context), chars, context, "")
+        return _pages_read(
+            await _read_own_way(via, urls, context, fresh=flag(args, "fresh")), chars, context, ""
+        )
     web = context.web
     if via is None or web is None:
         return tool_error(_NOT_SET_UP)
@@ -255,14 +261,16 @@ async def web_fetch(args: JsonObject, context: ToolContext) -> str:
 
 
 async def _read_own_way(
-    via: Literal["free"] | OwnKey, urls: list[str], context: ToolContext
+    via: Literal["free"] | OwnKey, urls: list[str], context: ToolContext, *, fresh: bool = False
 ) -> list[_ReadPage]:
     """Each page, in the order asked: by the picked provider when it reads pages, else (or when it
     couldn't) with a plain request, else in Atlas's Chrome."""
     read: list[_ReadPage | None] = [None] * len(urls)
     if isinstance(via, OwnKey) and "pages" in via.provider.does:
         try:
-            pages = await search_providers.read(via.provider, via.key, urls, now=context.clock())
+            pages = await search_providers.read(
+                via.provider, via.key, urls, now=context.clock(), fresh=fresh
+            )
         except WebError as error:
             logger.warning("%s couldn't read pages: %s", via.provider.name, error)
         else:

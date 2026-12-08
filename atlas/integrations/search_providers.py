@@ -7,6 +7,7 @@ the user's words, naming the provider and Settings › Search, never "Atlas's se
 theirs."""
 
 import asyncio
+import hashlib
 import html
 import re
 import time
@@ -28,6 +29,10 @@ from atlas.web_providers import WebProvider
 
 _TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 _SECONDS = 30
+_CACHE_TTL = 20 * 60
+_CACHE_MAX = 256
+_SEARCH_CACHE: dict[tuple[object, ...], tuple[float, SearchEvidence]] = {}
+_PAGE_CACHE: dict[tuple[str, str, str], tuple[float, Page]] = {}
 _DAYS: dict[TimeRange, int] = {"day": 1, "week": 7, "month": 31, "year": 365}
 _BRAVE_FRESHNESS: dict[TimeRange, str] = {"day": "pd", "week": "pw", "month": "pm", "year": "py"}
 _TAG = re.compile(r"<[^>]+>")
@@ -81,6 +86,14 @@ def refusal(provider: WebProvider, status: int) -> str:
             return f"{name} had a problem (HTTP {status}). Try again in a moment."
 
 
+def _key_tag(key: str) -> str:
+    return hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
+
+
+def _norm_url(url: str) -> str:
+    return url.rstrip("/")
+
+
 async def search(
     provider: WebProvider,
     key: str,
@@ -89,14 +102,34 @@ async def search(
     limit: int,
     time_range: TimeRange | None,
     now: datetime,
+    news: bool = False,
+    pictures: bool = False,
+    fresh: bool = False,
 ) -> SearchEvidence:
-    """The results of one search on the user's key, best first."""
+    """The results of one search on the user's key, best first (cached 20 minutes unless fresh)."""
+    cache_key = (provider.id, _key_tag(key), query, limit, time_range, news, pictures)
+    stamp = now.timestamp()
+    if not fresh and (cached := _SEARCH_CACHE.get(cache_key)) is not None:
+        saved_at, evidence = cached
+        if 0 <= stamp - saved_at < _CACHE_TTL:
+            return evidence
+    pics: list[Any] = []
     match provider.id:
         case "tavily":
             async with _tavily(key) as tavily:
-                found = await _reworded(
-                    provider, tavily.search(query, limit=limit, time_range=time_range)
+                ev = await _reworded(
+                    provider,
+                    tavily.search_evidence(
+                        query,
+                        limit=limit,
+                        time_range=time_range,
+                        news=news,
+                        fresh=fresh,
+                        pictures=pictures,
+                    ),
                 )
+                found = list(ev.results)
+                pics = list(ev.pictures)
         case "perplexity":
             searcher = PerplexitySearch(key, transport=transport())
             try:
@@ -115,28 +148,55 @@ async def search(
             found = await _firecrawl_search(provider, key, query, limit, time_range)
         case "free":
             raise ValueError("The free search runs in Atlas's Chrome, not on a key.")
-    return SearchEvidence(found, now.isoformat(), usage=dict(_THEIRS), provider=provider.name)
+    result = SearchEvidence(
+        found, now.isoformat(), usage=dict(_THEIRS), pictures=pics, provider=provider.name
+    )
+    _SEARCH_CACHE[cache_key] = (stamp, result)
+    while len(_SEARCH_CACHE) > _CACHE_MAX:
+        del _SEARCH_CACHE[next(iter(_SEARCH_CACHE))]
+    return result
 
 
-async def read(provider: WebProvider, key: str, urls: list[str], *, now: datetime) -> list[Page]:
+async def read(
+    provider: WebProvider, key: str, urls: list[str], *, now: datetime, fresh: bool = False
+) -> list[Page]:
     """Each page's text as Markdown on the user's key, in the order asked, or why the provider
     couldn't read it. Raises WebError when it refuses the whole request."""
-    match provider.id:
-        case "tavily":
-            async with _tavily(key) as tavily:
-                pages = await _reworded(provider, tavily.extract(urls))
-        case "exa":
-            pages = await _exa_read(provider, key, urls, now)
-        case "firecrawl":
-            pages = list(
-                await asyncio.gather(*(_firecrawl_read(provider, key, url, now) for url in urls))
-            )
-        case "perplexity" | "brave" | "free":
-            raise ValueError(f"{provider.name} doesn't read pages on a key.")
-    return [
-        Page(page.url, page.text, page.error, page.observed_at, provider=provider.name)
-        for page in pages
-    ]
+    stamp = now.timestamp()
+    tag = _key_tag(key)
+    cached_pages: dict[str, Page] = {}
+    missing: list[str] = []
+    for url in urls:
+        ck = (provider.id, tag, _norm_url(url))
+        hit = None if fresh else _PAGE_CACHE.get(ck)
+        if hit is not None and 0 <= stamp - hit[0] < _CACHE_TTL:
+            cached_pages[url] = hit[1]
+        else:
+            missing.append(url)
+    fetched: dict[str, Page] = {}
+    if missing:
+        match provider.id:
+            case "tavily":
+                async with _tavily(key) as tavily:
+                    pages = await _reworded(provider, tavily.extract(missing, fresh=fresh))
+            case "exa":
+                pages = await _exa_read(provider, key, missing, now)
+            case "firecrawl":
+                pages = list(
+                    await asyncio.gather(
+                        *(_firecrawl_read(provider, key, url, now) for url in missing)
+                    )
+                )
+            case "perplexity" | "brave" | "free":
+                raise ValueError(f"{provider.name} doesn't read pages on a key.")
+        for req_url, page in zip(missing, pages, strict=True):
+            named = Page(page.url, page.text, page.error, page.observed_at, provider=provider.name)
+            fetched[req_url] = named
+            if named.text is not None:
+                _PAGE_CACHE[(provider.id, tag, _norm_url(req_url))] = (stamp, named)
+                while len(_PAGE_CACHE) > _CACHE_MAX:
+                    del _PAGE_CACHE[next(iter(_PAGE_CACHE))]
+    return [cached_pages[url] if url in cached_pages else fetched[url] for url in urls]
 
 
 async def check(provider: WebProvider, key: str, *, now: datetime) -> Checked:
@@ -152,7 +212,7 @@ async def check(provider: WebProvider, key: str, *, now: datetime) -> Checked:
             case "firecrawl":
                 await _ask(provider, key, "GET", "https://api.firecrawl.dev/v2/team/credit-usage")
             case "perplexity" | "exa" | "brave":
-                await search(provider, key, "Atlas", limit=1, time_range=None, now=now)
+                await search(provider, key, "Atlas", limit=1, time_range=None, now=now, fresh=True)
     except WebError as error:
         took = time.perf_counter() - start  # real clock: a measured duration
         if error.status in (401, 403):
@@ -182,7 +242,8 @@ async def _reworded[T](provider: WebProvider, asked: Awaitable[T]) -> T:
         return await asked
     except WebError as error:
         if error.status is None:
-            raise
+            words = str(error).replace("Atlas's web search", provider.name)
+            raise WebError(words, retryable=error.retryable, status=None) from None
         raise WebError(
             refusal(provider, error.status), retryable=error.retryable, status=error.status
         ) from None
@@ -225,19 +286,23 @@ async def _exa_read(provider: WebProvider, key: str, urls: list[str], now: datet
         provider, key, "POST", "https://api.exa.ai/contents", json={"urls": urls, "text": True}
     )
     texts = {
-        str(each.get("url") or each.get("id") or ""): str(each.get("text") or "")
+        _norm_url(str(each.get("url") or each.get("id") or "")): str(each.get("text") or "")
         for each in json_objects(answer.get("results"))
     }
     failed = {
-        str(each.get("id") or ""): str(json_object(each.get("error")).get("tag") or "failed")
+        _norm_url(str(each.get("id") or "")): str(
+            json_object(each.get("error")).get("tag") or "failed"
+        )
         for each in json_objects(answer.get("statuses"))
         if each.get("status") == "error"
     }
     observed = now.isoformat()
     return [
         Page(url, text=text, observed_at=observed)
-        if (text := texts.get(url) or texts.get(url.rstrip("/")))
-        else Page(url, error=f"{provider.name} couldn't read it: {failed.get(url, 'no text')}")
+        if (text := texts.get(_norm_url(url)))
+        else Page(
+            url, error=f"{provider.name} couldn't read it: {failed.get(_norm_url(url), 'no text')}"
+        )
         for url in urls
     ]
 

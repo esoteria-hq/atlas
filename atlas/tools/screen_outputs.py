@@ -1,11 +1,13 @@
 """Requested Screen deliverables become retained files; observations stay transient."""
 
 import asyncio
+import base64
 import hashlib
 import json
 from dataclasses import asdict, replace
 from typing import cast
 
+from atlas.browsing_place import where_atlas_browses
 from atlas.config import cloud_capabilities
 from atlas.integrations.cloud_computer import (
     CloudComputer,
@@ -14,7 +16,7 @@ from atlas.integrations.cloud_computer import (
     cloud_computer_configured,
 )
 from atlas.published_results import publish_cloud_file
-from atlas.store import tasks
+from atlas.store import published_files, tasks
 from atlas.tools.arguments import count, text
 from atlas.tools.cloud_computer_asks import (
     NO_CLOUD_COMPUTER,
@@ -69,8 +71,42 @@ NO_SCREEN = (
 )
 
 
+async def _atlas_chrome_screenshot(context: ToolContext) -> str:
+    if context.task is None:
+        return tool_error("This task was deleted before capture publication.")
+    try:
+        picture = await ask_cloud_computer(
+            context, lambda computer, asker: computer.browser.picture(asker)
+        )
+        raw = base64.b64decode(picture.jpeg)
+        file = published_files.publish(
+            context.database,
+            task_id=context.task.id,
+            session_id=context.session_id,
+            name="page-screenshot.jpg",
+            content=raw,
+            digest=hashlib.sha256(raw).hexdigest(),
+            now=context.clock().timestamp(),
+        )
+    except (CloudComputerError, Stopped, ValueError, OSError) as error:
+        return tool_error(str(error))
+    return json.dumps(
+        {
+            "file": asdict(file),
+            "retained": {"published_id": file.id, "expected_digest": file.digest},
+            "capture_type": "viewport_screenshot",
+            "partial": False,
+            "message": f"Published {file.name} from Atlas's browser.",
+        }
+    )
+
+
 async def screenshot(args: JsonObject, context: ToolContext) -> str:
-    if computer_client(context) is None or not cloud_computer_configured():
+    if computer_client(context) is None:
+        return tool_error(NO_SCREEN)
+    if not cloud_computer_configured():
+        if where_atlas_browses() == "atlas_chrome":
+            return await _atlas_chrome_screenshot(context)
         return tool_error(NO_SCREEN)
     whole_page = args.get("whole_page") is True
     try:
