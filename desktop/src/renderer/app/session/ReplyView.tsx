@@ -20,7 +20,7 @@ import { cn } from "../../lib/utils";
 import type { CardPart, Correction, Reply, SentMessage } from "../../store/chat";
 import { useSomethingLit } from "../../store/lit-card";
 import { underReply } from "../../store/reply";
-import { fileItem, usePaneShowing, useSidePane } from "../../store/side-pane";
+import { fileItem, useSidePane } from "../../store/side-pane";
 import { ApprovalCardView, CardGroupView, ReceiptCard } from "../approvals";
 import { cardGroups, groupOf } from "../../api/card-groups";
 import { AskedCardsFor } from "../cards/AskedCards";
@@ -83,7 +83,6 @@ export function ReplyView({
   const endsOnMessage =
     lastMessage >= 0 && !shown.slice(lastMessage + 1).some((part) => part.kind === "text");
   const keysShow = !streaming && (!working || reply.status !== "complete");
-  const paneShowing = usePaneShowing(sessionId);
   const messageRating = ratable(reply) ? rating : null;
   const place = usePlace();
   return (
@@ -101,7 +100,7 @@ export function ReplyView({
           shown={shown}
           streaming={streaming}
           keys={keysShow}
-          keysRoom={!paneShowing}
+          keysRoom
           lastMessage={lastMessage}
           rating={messageRating}
           askAgain={askAgain}

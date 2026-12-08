@@ -17,6 +17,7 @@ import { toast } from "../../components/toast";
 import { ROVING_ROW, useRovingList } from "../../components/use-roving-list";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
+import { togglePinnedChat, usePinnedChats } from "../../store/pinned-chats";
 import { isFresh, loadSeen, saveSeen, seenNow } from "../../store/seen";
 import { useChatStores } from "./chat-context";
 import { RenameField } from "./RenameField";
@@ -44,9 +45,12 @@ export function RailSessions({ folded }: { folded: boolean }) {
   const chat = useStore(stores.chat.$chat);
   const here = nav.section === "session" ? chat.sessionId : null;
   const [seen, setSeen] = useState(loadSeen);
+  const [showAll, setShowAll] = useState(false);
+  const pinned = usePinnedChats();
   const next = seenNow(seen, list.sessions, here);
   if (next !== seen) setSeen(next);
   useEffect(() => saveSeen(seen), [seen]);
+  const togglePin = togglePinnedChat;
   useEffect(() => {
     if (list.problem) toast(list.problem);
   }, [list.problem]);
@@ -66,7 +70,9 @@ export function RailSessions({ folded }: { folded: boolean }) {
     if (!working) return;
     return every(MARKS_EVERY_MS, refreshList);
   }, [working, refreshList]);
-  const rows = railRows(list.sessions, here);
+  const ordered = orderWithPins(list.sessions, pinned);
+  const rows = showAll ? ordered : railRows(ordered, here);
+  const hasMore = ordered.length > RAIL_SESSIONS;
   const startNew = () => {
     stores.chat.startNew();
     navigator.go("session");
@@ -129,9 +135,21 @@ export function RailSessions({ folded }: { folded: boolean }) {
                 current={session.id === here}
                 fresh={freshOf(session)}
                 waits={waitsOf(session)}
+                pinned={pinned.includes(session.id)}
+                onTogglePin={() => togglePin(session.id)}
               />
             ))}
           </div>
+          {hasMore && (
+            <button
+              data-raw="row"
+              type="button"
+              onClick={() => setShowAll((open) => !open)}
+              className="mt-1 flex h-[28px] w-full items-center justify-between rounded-lg px-2.5 text-left text-faint font-medium text-ink-3 hover:bg-paper-3 hover:text-ink"
+            >
+              <span>{showAll ? "Show fewer" : `All chats (${ordered.length})`}</span>
+            </button>
+          )}
         </FadeScroll>
       )}
     </div>
@@ -258,6 +276,21 @@ function toComposer(press: PressNote, frames = COMPOSER_FRAMES): void {
   });
 }
 
+function orderWithPins(
+  listed: readonly SessionListEntry[],
+  pinned: readonly string[],
+): SessionListEntry[] {
+  if (pinned.length === 0) return [...listed];
+  const pinSet = new Set(pinned);
+  const top: SessionListEntry[] = [];
+  const rest: SessionListEntry[] = [];
+  for (const session of listed) {
+    if (pinSet.has(session.id)) top.push(session);
+    else rest.push(session);
+  }
+  return [...top, ...rest];
+}
+
 function railRows(listed: readonly SessionListEntry[], here: string | null): SessionListEntry[] {
   const rows = listed.slice(0, RAIL_SESSIONS);
   const open = here && !rows.some((s) => s.id === here) && listed.find((s) => s.id === here);
@@ -269,11 +302,15 @@ function SessionRow({
   current,
   fresh,
   waits,
+  pinned,
+  onTogglePin,
 }: {
   session: SessionListEntry;
   current: boolean;
   fresh: boolean;
   waits: boolean;
+  pinned: boolean;
+  onTogglePin: () => void;
 }) {
   const { sessions } = useChatStores();
   const navigator = useNavigator();
@@ -332,9 +369,34 @@ function SessionRow({
             )}
             title={name}
           >
+            {pinned && (
+              <span aria-hidden="true" className="mr-1 text-grow">
+                •
+              </span>
+            )}
             {name}
           </span>
           {waits && <StoppedMark />}
+        </button>
+      )}
+      {!renaming && (
+        <button
+          data-raw="row"
+          type="button"
+          aria-label={pinned ? `Unpin ${name}` : `Pin ${name}`}
+          title={pinned ? "Unpin chat" : "Pin chat"}
+          onClick={(event) => {
+            event.stopPropagation();
+            onTogglePin();
+          }}
+          className={cn(
+            "mr-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-md text-faint text-ink-3 transition-opacity hover:bg-paper-3 hover:text-ink",
+            pinned
+              ? "opacity-100 text-grow"
+              : "opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100",
+          )}
+        >
+          {pinned ? "★" : "☆"}
         </button>
       )}
       {fresh && (

@@ -321,7 +321,7 @@ describe("Copy on an answer", () => {
 });
 
 describe("the side pane", () => {
-  it("while a preview shows, the keys beside each message step aside, and come back once it closes", async () => {
+  it("while a preview shows, message actions stay accessible instead of vanishing", async () => {
     const { user } = await openAcme("Both:\n\nMEDIA:work/Acme proposal.pdf\nMEDIA:work/notes.md", [
       PROPOSAL,
       NOTES,
@@ -332,7 +332,7 @@ describe("the side pane", () => {
 
     await openPreview(user, "notes.md");
     expect(paneShows()).toHaveAccessibleName("Showing notes.md");
-    expect(editKeys()).toHaveLength(0);
+    expect(editKeys()).not.toHaveLength(0);
 
     await user.click(within(card("notes.md")).getByRole("button", { name: "Hide" }));
     expect(editKeys()).not.toHaveLength(0);
