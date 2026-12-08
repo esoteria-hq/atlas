@@ -225,167 +225,175 @@ describe("open-source coding harness sandboxes and drivers", () => {
     expect(acpLinuxArgs).not.toContain(`${linuxHome}/.ssh`);
   });
 
-  it("runs Pi coding jobs end-to-end and answers coding.check", async () => {
-    const tempRoot = mkdtempSync(join(tmpdir(), "atlas-pi-test-"));
-    try {
-      const home = join(tempRoot, "home");
-      const bin = join(tempRoot, "bin");
-      mkdirSync(home, { recursive: true });
-      mkdirSync(bin, { recursive: true });
-      const piPath = join(bin, "pi");
-      writeFileSync(piPath, FAKE_PI);
-      chmodSync(piPath, 0o755);
+  it.runIf(process.platform !== "win32")(
+    "runs Pi coding jobs end-to-end and answers coding.check",
+    async () => {
+      const tempRoot = mkdtempSync(join(tmpdir(), "atlas-pi-test-"));
+      try {
+        const home = join(tempRoot, "home");
+        const bin = join(tempRoot, "bin");
+        mkdirSync(home, { recursive: true });
+        mkdirSync(bin, { recursive: true });
+        const piPath = join(bin, "pi");
+        writeFileSync(piPath, FAKE_PI);
+        chmodSync(piPath, 0o755);
 
-      let resolveEnded!: () => void;
-      const piDone = new Promise<void>((resolve) => {
-        resolveEnded = resolve;
-      });
-      const opened: string[] = [];
-      const skillsSource = join(tempRoot, "skills");
-      mkdirSync(join(skillsSource, "tdd"), { recursive: true });
-      writeFileSync(join(skillsSource, "tdd", "SKILL.md"), "# TDD skill\n");
-      const jobs = localCodingJobs({
-        home,
-        shell: (command) => ({ program: "/bin/sh", args: ["-c", command] }),
-        env: { ...process.env, HOME: home, PATH: `${bin}:${process.env["PATH"] ?? ""}` },
-        openCode: async () => "/nonexistent/opencode",
-        offLimits: () => false,
-        skills: skillsSource,
-        temps: tempRoot,
-        openFolder: async (folder) => {
-          opened.push(folder);
-          return true;
-        },
-        ended: () => resolveEnded(),
-      });
+        let resolveEnded!: () => void;
+        const piDone = new Promise<void>((resolve) => {
+          resolveEnded = resolve;
+        });
+        const opened: string[] = [];
+        const skillsSource = join(tempRoot, "skills");
+        mkdirSync(join(skillsSource, "tdd"), { recursive: true });
+        writeFileSync(join(skillsSource, "tdd", "SKILL.md"), "# TDD skill\n");
+        const jobs = localCodingJobs({
+          home,
+          shell: (command) => ({ program: "/bin/sh", args: ["-c", command] }),
+          env: { ...process.env, HOME: home, PATH: `${bin}:${process.env["PATH"] ?? ""}` },
+          openCode: async () => "/nonexistent/opencode",
+          offLimits: () => false,
+          skills: skillsSource,
+          temps: tempRoot,
+          openFolder: async (folder) => {
+            opened.push(folder);
+            return true;
+          },
+          ended: () => resolveEnded(),
+        });
 
-      const checked = await jobs.handlers["coding.check"]({
-        commands: ["pi", piPath, "definitely-not-installed-xyz", "bad;cmd"],
-      });
-      expect(checked.installed).toEqual({
-        pi: true,
-        [piPath]: true,
-        "definitely-not-installed-xyz": false,
-        "bad;cmd": false,
-      });
+        const checked = await jobs.handlers["coding.check"]({
+          commands: ["pi", piPath, "definitely-not-installed-xyz", "bad;cmd"],
+        });
+        expect(checked.installed).toEqual({
+          pi: true,
+          [piPath]: true,
+          "definitely-not-installed-xyz": false,
+          "bad;cmd": false,
+        });
 
-      const piJobId = "job-1111111111111111";
-      await jobs.handlers["coding.start"]({
-        job_id: piJobId,
-        agent: "pi",
-        repo: null,
-        work_branch: `atlas/${piJobId}`,
-        title: "Pi test",
-        prompt: "Create pi.txt",
-        brief: "Write cleanly.",
-      });
-      await piDone;
-      const piStatus = await jobs.handlers["coding.status"]({ job_id: piJobId });
-      expect(piStatus.state).toBe("done");
-      expect(piStatus.summary).toContain("Pi desktop done: Create pi.txt");
-      expect(readFileSync(join(home, "Atlas/coding-jobs", piJobId, "repo/pi.txt"), "utf8")).toBe(
-        "first:Create pi.txt\n",
-      );
-      expect(
-        piProgram.refused([
-          { type: "response", command: "prompt", success: false, error: "401 Invalid API key" },
-        ]),
-      ).toBe("bad_key");
-    } finally {
-      rmSync(tempRoot, { recursive: true, force: true });
-    }
-  }, 15_000);
+        const piJobId = "job-1111111111111111";
+        await jobs.handlers["coding.start"]({
+          job_id: piJobId,
+          agent: "pi",
+          repo: null,
+          work_branch: `atlas/${piJobId}`,
+          title: "Pi test",
+          prompt: "Create pi.txt",
+          brief: "Write cleanly.",
+        });
+        await piDone;
+        const piStatus = await jobs.handlers["coding.status"]({ job_id: piJobId });
+        expect(piStatus.state).toBe("done");
+        expect(piStatus.summary).toContain("Pi desktop done: Create pi.txt");
+        expect(readFileSync(join(home, "Atlas/coding-jobs", piJobId, "repo/pi.txt"), "utf8")).toBe(
+          "first:Create pi.txt\n",
+        );
+        expect(
+          piProgram.refused([
+            { type: "response", command: "prompt", success: false, error: "401 Invalid API key" },
+          ]),
+        ).toBe("bad_key");
+      } finally {
+        rmSync(tempRoot, { recursive: true, force: true });
+      }
+    },
+    15_000,
+  );
 
-  it("runs custom ACP coding jobs end-to-end with permission auto-approval", async () => {
-    const tempRoot = mkdtempSync(join(tmpdir(), "atlas-acp-test-"));
-    try {
-      const home = join(tempRoot, "home");
-      const bin = join(tempRoot, "bin");
-      mkdirSync(home, { recursive: true });
-      mkdirSync(bin, { recursive: true });
-      const acpPath = join(bin, "fake-goose");
-      writeFileSync(acpPath, FAKE_ACP);
-      chmodSync(acpPath, 0o755);
+  it.runIf(process.platform !== "win32")(
+    "runs custom ACP coding jobs end-to-end with permission auto-approval",
+    async () => {
+      const tempRoot = mkdtempSync(join(tmpdir(), "atlas-acp-test-"));
+      try {
+        const home = join(tempRoot, "home");
+        const bin = join(tempRoot, "bin");
+        mkdirSync(home, { recursive: true });
+        mkdirSync(bin, { recursive: true });
+        const acpPath = join(bin, "fake-goose");
+        writeFileSync(acpPath, FAKE_ACP);
+        chmodSync(acpPath, 0o755);
 
-      let resolveEnded!: () => void;
-      const acpDone = new Promise<void>((resolve) => {
-        resolveEnded = resolve;
-      });
-      const opened: string[] = [];
-      const skillsSource = join(tempRoot, "skills");
-      mkdirSync(join(skillsSource, "tdd"), { recursive: true });
-      writeFileSync(join(skillsSource, "tdd", "SKILL.md"), "# TDD skill\n");
-      const jobs = localCodingJobs({
-        home,
-        shell: (command) => ({ program: "/bin/sh", args: ["-c", command] }),
-        env: { ...process.env, HOME: home, PATH: `${bin}:${process.env["PATH"] ?? ""}` },
-        openCode: async () => "/nonexistent/opencode",
-        offLimits: () => false,
-        skills: skillsSource,
-        temps: tempRoot,
-        openFolder: async (folder) => {
-          opened.push(folder);
-          return true;
-        },
-        ended: () => resolveEnded(),
-      });
+        let resolveEnded!: () => void;
+        const acpDone = new Promise<void>((resolve) => {
+          resolveEnded = resolve;
+        });
+        const opened: string[] = [];
+        const skillsSource = join(tempRoot, "skills");
+        mkdirSync(join(skillsSource, "tdd"), { recursive: true });
+        writeFileSync(join(skillsSource, "tdd", "SKILL.md"), "# TDD skill\n");
+        const jobs = localCodingJobs({
+          home,
+          shell: (command) => ({ program: "/bin/sh", args: ["-c", command] }),
+          env: { ...process.env, HOME: home, PATH: `${bin}:${process.env["PATH"] ?? ""}` },
+          openCode: async () => "/nonexistent/opencode",
+          offLimits: () => false,
+          skills: skillsSource,
+          temps: tempRoot,
+          openFolder: async (folder) => {
+            opened.push(folder);
+            return true;
+          },
+          ended: () => resolveEnded(),
+        });
 
-      const acpJobId = "job-2222222222222222";
-      await jobs.handlers["coding.start"]({
-        job_id: acpJobId,
-        agent: "acp",
-        repo: null,
-        work_branch: `atlas/${acpJobId}`,
-        title: "ACP test",
-        prompt: "Create acp.txt",
-        brief: "Follow ACP brief.",
-        harness: {
-          id: "goose",
-          name: "Goose",
-          command: acpPath,
-          args: ["acp"],
-          state_dirs: [".config/goose"],
-        },
-      });
-      await acpDone;
-      const acpStatus = await jobs.handlers["coding.status"]({ job_id: acpJobId });
-      expect(acpStatus.state).toBe("done");
-      expect(acpStatus.summary).toContain("ACP desktop done.");
-      const repoDir = join(home, "Atlas/coding-jobs", acpJobId, "repo");
-      expect(readFileSync(join(repoDir, "acp.txt"), "utf8")).toContain("Follow ACP brief.");
-      expect(existsSync(join(repoDir, ".agents/skills/tdd/SKILL.md"))).toBe(true);
+        const acpJobId = "job-2222222222222222";
+        await jobs.handlers["coding.start"]({
+          job_id: acpJobId,
+          agent: "acp",
+          repo: null,
+          work_branch: `atlas/${acpJobId}`,
+          title: "ACP test",
+          prompt: "Create acp.txt",
+          brief: "Follow ACP brief.",
+          harness: {
+            id: "goose",
+            name: "Goose",
+            command: acpPath,
+            args: ["acp"],
+            state_dirs: [".config/goose"],
+          },
+        });
+        await acpDone;
+        const acpStatus = await jobs.handlers["coding.status"]({ job_id: acpJobId });
+        expect(acpStatus.state).toBe("done");
+        expect(acpStatus.summary).toContain("ACP desktop done.");
+        const repoDir = join(home, "Atlas/coding-jobs", acpJobId, "repo");
+        expect(readFileSync(join(repoDir, "acp.txt"), "utf8")).toContain("Follow ACP brief.");
+        expect(existsSync(join(repoDir, ".agents/skills/tdd/SKILL.md"))).toBe(true);
 
-      execFileSync("git", ["add", "acp.txt"], { cwd: repoDir });
-      execFileSync(
-        "git",
-        ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "Add acp"],
-        { cwd: repoDir },
-      );
-      const diff = await jobs.handlers["coding.diff"]({ job_id: acpJobId });
-      expect((diff.files ?? []).some((each) => each.path === "acp.txt")).toBe(true);
-      expect(diff.patch).toContain("Follow ACP brief.");
-      expect(diff.truncated).toBe(false);
+        execFileSync("git", ["add", "acp.txt"], { cwd: repoDir });
+        execFileSync(
+          "git",
+          ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "Add acp"],
+          { cwd: repoDir },
+        );
+        const diff = await jobs.handlers["coding.diff"]({ job_id: acpJobId });
+        expect((diff.files ?? []).some((each) => each.path === "acp.txt")).toBe(true);
+        expect(diff.patch).toContain("Follow ACP brief.");
+        expect(diff.truncated).toBe(false);
 
-      const folderOpened = await jobs.handlers["coding.open_folder"]({ job_id: acpJobId });
-      expect(folderOpened.opened).toBe(true);
-      expect(opened).toEqual([repoDir]);
+        const folderOpened = await jobs.handlers["coding.open_folder"]({ job_id: acpJobId });
+        expect(folderOpened.opened).toBe(true);
+        expect(opened).toEqual([repoDir]);
 
-      const acpTranscript = await jobs.handlers["coding.transcript"]({ job_id: acpJobId });
-      expect(
-        acpTranscript.entries.some((entry) =>
-          (entry.tools ?? []).some((tool) => tool.tool === "Write acp.txt"),
-        ),
-      ).toBe(true);
+        const acpTranscript = await jobs.handlers["coding.transcript"]({ job_id: acpJobId });
+        expect(
+          acpTranscript.entries.some((entry) =>
+            (entry.tools ?? []).some((tool) => tool.tool === "Write acp.txt"),
+          ),
+        ).toBe(true);
 
-      expect(
-        acpProgram.refused([
-          { jsonrpc: "2.0", id: "sess-1", error: { code: -32000, message: "Auth required" } },
-        ]),
-      ).toBe("not_signed_in");
-    } finally {
-      rmSync(tempRoot, { recursive: true, force: true });
-    }
-  }, 15_000);
+        expect(
+          acpProgram.refused([
+            { jsonrpc: "2.0", id: "sess-1", error: { code: -32000, message: "Auth required" } },
+          ]),
+        ).toBe("not_signed_in");
+      } finally {
+        rmSync(tempRoot, { recursive: true, force: true });
+      }
+    },
+    15_000,
+  );
 
   it("passes GOOGLE_API_KEY env and copies .agents/skills for Pi", () => {
     const tempRoot = mkdtempSync(join(tmpdir(), "atlas-pi-env-"));
