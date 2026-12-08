@@ -273,7 +273,7 @@ const GOOGLE = connector({
   id: "google",
   name: "Google",
   shelf: "mail_and_calendar",
-  reads: "Gmail, Calendar, Drive, Docs, Sheets",
+  reads: "Gmail, Calendar, Drive, Docs, Sheets, Slides",
 });
 const GONG = connector({ id: "gong", name: "Gong", shelf: "meetings", status: "on" });
 

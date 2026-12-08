@@ -244,7 +244,7 @@ SAY_WHAT_ATLAS_READS: list[Json] = [
     {
         "id": "google",
         "name": "Google",
-        "what": "Gmail, Calendar, Drive, Docs, Sheets",
+        "what": "Gmail, Calendar, Drive, Docs, Sheets, Slides",
         "shelf": "mail_and_calendar",
         "connects_by": "sign_in",
         "key_help": None,
