@@ -1,7 +1,7 @@
 // Whether this Atlas runs from its own AppImage, and starting it again once this Atlas has ended
 // (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md).
-import { execFileSync, spawn } from "node:child_process";
-import { chmodSync, renameSync, rmSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { chmodSync, copyFileSync, renameSync, rmSync } from "node:fs";
 import { sep } from "node:path/posix";
 
 /**
@@ -65,16 +65,21 @@ export function installAppImage(
 ): boolean {
   const image = ownAppImage(env, execPath);
   if (image === null) return false;
-  // Renamed over the old file in one step, so a failed move leaves it, and the running copy keeps
-  // its file.
+  // Copied next to the old file and renamed in one step, so a failed copy, chmod or rename leaves
+  // both the running copy and the cached download intact for retries.
   const next = `${image}.next`;
-  execFileSync("mv", ["-f", update, next]);
   try {
+    copyFileSync(update, next);
     chmodSync(next, 0o755);
     renameSync(next, image);
   } catch (error) {
     rmSync(next, { force: true });
     throw error;
+  }
+  try {
+    rmSync(update, { force: true });
+  } catch {
+    /* Best-effort cleanup of the cached download once the new AppImage is in place. */
   }
   if (relaunch) startOnceEnded(image, [], pid);
   return true;

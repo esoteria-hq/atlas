@@ -177,7 +177,9 @@ function TooOld({ state }: { state: NonNullable<ReturnType<typeof useUpdateState
           <output className="mt-3 text-meta">{reinstall(selfHosted)} to update this build.</output>
         )}
         {state.error && <output className="mt-3 text-meta">{state.error}</output>}
-        {failure && <output className="mt-3 text-meta">{failure}</output>}
+        {failure && failure !== state.error && (
+          <output className="mt-3 text-meta">{failure}</output>
+        )}
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           {ready || !state.canUpdate ? (
             <Button variant="primary" disabled={busy || !ready} onClick={() => void install()}>

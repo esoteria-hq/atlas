@@ -206,6 +206,29 @@ describe.skipIf(process.platform === "win32")(
       expect(statSync(image).mode & 0o111).toBe(0o111);
     });
 
+    it("keeps Atlas's own AppImage and the cached download when the target folder is not writable", () => {
+      const { folder, image } = standIn();
+      const cache = mkdtempSync(join(tmpdir(), "atlas-cache-"));
+      const update = join(cache, "Atlas-0.1.11.AppImage");
+      writeFileSync(update, "the new copy");
+      chmodSync(folder, 0o555);
+      try {
+        expect(() =>
+          installAppImage(update, { APPIMAGE: image, APPDIR: "/" }, process.execPath, 0, false),
+        ).toThrow();
+        expect(existsSync(update)).toBe(true);
+        expect(readFileSync(image, "utf8")).toContain("echo");
+      } finally {
+        chmodSync(folder, 0o755);
+      }
+
+      expect(
+        installAppImage(update, { APPIMAGE: image, APPDIR: "/" }, process.execPath, 0, false),
+      ).toBe(true);
+      expect(readFileSync(image, "utf8")).toBe("the new copy");
+      expect(existsSync(update)).toBe(false);
+    });
+
     it("keeps Atlas's own AppImage when the new one can't be put in place", () => {
       const { folder, image } = standIn();
       const missing = join(folder, "gone", "Atlas-0.1.11.AppImage");

@@ -162,19 +162,23 @@ class DesktopUpdater {
         return;
       }
       const same = staged?.version === found.version && staged.commit === found.commit;
-      if (!same) {
-        rechecked();
-        this.update({ phase: "downloading" });
+      if (same) {
+        this.update({ phase: "ready", progress: 100, error: this.recoveryError });
+        return;
       }
+      rechecked();
+      this.update({ phase: "downloading" });
       await this.ports.driver
         .download(this.target, (progress) => this.update({ progress }))
         .catch(cantGetUpdate);
       this.update({ phase: "ready", progress: 100 });
     } catch (error) {
-      this.fail(error);
       const target = this.target;
-      if (staged && target?.version === staged.version && target.commit === staged.commit)
-        this.update({ phase: "ready" });
+      if (staged && target?.version === staged.version && target.commit === staged.commit) {
+        this.update({ phase: "ready", progress: 100, error: this.recoveryError });
+        return;
+      }
+      this.fail(error);
     }
   }
 

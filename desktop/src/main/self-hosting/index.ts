@@ -137,7 +137,10 @@ export function answerSelfHosting(): SelfHosting {
     updatedFor: updatedForFile(atlasHome()),
     busy: () => othersBusy() || plans.busy(),
     pause: () => new Promise((resolve) => setTimeout(resolve, PAUSE_MS)),
-    overdue: () => new Promise((resolve) => setTimeout(resolve, MOST_UPDATE_MS)),
+    overdue: () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, MOST_UPDATE_MS).unref();
+      }),
     installer: setUp,
     log,
   });

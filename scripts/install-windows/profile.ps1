@@ -205,8 +205,10 @@ function Read-Settings {
 }
 
 # Lines end in LF alone, as install.sh writes them and the app reads them.
+# App-driven runs (-Machine) pin the app's commit with -Ref; keep SavedRef so manual runs follow main.
 function Write-Settings {
-  $text = "source=$($script:Source)`nref=$($script:Ref)`nport=$($script:Port)`nbrowser=$($script:Browser)`nlisten=$($script:Listen)`n"
+  $keptRef = if ($script:Machine) { $script:SavedRef } else { $script:Ref }
+  $text = "source=$($script:Source)`nref=$keptRef`nport=$($script:Port)`nbrowser=$($script:Browser)`nlisten=$($script:Listen)`n"
   if ($script:ChromePort) { $text += "chrome_port=$($script:ChromePort)`n" }
   if ($script:AtBoot -eq "yes") { $text += "at_boot=yes`n" }
   Write-Text "$($script:InstallDir)\settings" $text

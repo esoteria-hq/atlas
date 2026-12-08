@@ -48,6 +48,8 @@ export function createUpdateStore(updates: AtlasBridge["updates"]): UpdateStore 
         $state.set(keepLanded($state.get(), state));
         if (state.phase === "failed")
           $install.set({ busy: false, failure: state.error ?? "The update could not finish." });
+        else if (state.phase === "ready" && !state.error && $install.get().failure !== null)
+          $install.set({ busy: false, failure: null });
       });
       updates
         .state()

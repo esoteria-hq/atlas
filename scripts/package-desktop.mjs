@@ -48,7 +48,7 @@ const version = JSON.parse(readFileSync(join(desktop, "package.json"), "utf8")).
 if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) throw new Error("Use a stable three-part desktop version.");
 const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
 const commit = git("rev-parse", "HEAD");
-if (!smoke && git("status", "--porcelain", "--", "desktop", "scripts/package-desktop.mjs", "scripts/desktop-identity.mjs", "scripts/esoteria-apps.mjs", "scripts/release-artifacts.mjs")) throw new Error("Commit desktop changes before building a release.");
+if (!smoke && git("status", "--porcelain", "--", "desktop", "scripts/package-desktop.mjs", "scripts/desktop-identity.mjs", "scripts/desktop-fuses.mjs", "scripts/esoteria-apps.mjs", "scripts/release-artifacts.mjs", "scripts/windows-release.mjs", "scripts/install.sh", "scripts/install.ps1", "scripts/install-unix", "scripts/install-windows")) throw new Error("Commit desktop changes before building a release.");
 const feed = updateFeed({ base: process.env.ATLAS_DESKTOP_UPDATE_URL, release: !smoke, platform, arch });
 const signing = smoke ? { signed: false } : made.sign(process.env);
 made.helper?.make(chip);
