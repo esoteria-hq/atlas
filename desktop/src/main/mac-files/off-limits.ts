@@ -4,7 +4,7 @@
 // unreadable to Commands' box
 // (docs/adr/2026-10-23-atlas-runs-read-only-commands-on-the-mac-inside-a-box.md). Checked where a
 // path really is and by /System/Volumes/Data's spelling of it; macOS compares names without case.
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { basename, join } from "node:path/posix";
 import shared from "../../../../atlas/devices/off_limits.json";
 
@@ -110,8 +110,9 @@ export function isSecret(path: string): boolean {
 // Only the shared names in the home folder itself: following ~/Library's could bring up macOS's
 // prompt for another app's data.
 function linkedFrom(homes: readonly string[]): string[] {
-  return homes.flatMap((home) =>
-    [...shared.secrets, ...shared.at_roots].flatMap((place) => {
+  return homes.flatMap((home) => {
+    if (!existsSync(home)) return [];
+    return [...shared.secrets, ...shared.at_roots].flatMap((place) => {
       const named = join(home, place);
       try {
         const real = realpathSync(named);
@@ -119,6 +120,6 @@ function linkedFrom(homes: readonly string[]): string[] {
       } catch {
         return [];
       }
-    }),
-  );
+    });
+  });
 }
