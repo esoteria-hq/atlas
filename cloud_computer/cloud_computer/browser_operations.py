@@ -6,10 +6,17 @@ import contextlib
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
+from urllib.parse import urlsplit
 
 from browser_use.browser.events import CloseTabEvent, NavigateToUrlEvent
 
-from cloud_computer.browser_errors import BrowserRefusal, NotAllowed, PageStuck
+from cloud_computer.browser_errors import (
+    NAVIGATION_FAILED,
+    BrowserRefusal,
+    NotAllowed,
+    PageNotOpened,
+    PageStuck,
+)
 from cloud_computer.browser_forms import Edit
 from cloud_computer.browser_session_state import ANSWER_SECONDS as _ANSWER_SECONDS
 from cloud_computer.browser_session_state import fresh_tab
@@ -87,6 +94,35 @@ async def perform(
     except Exception as error:
         raise BrowserRefusal(f"The browser couldn't do that: {error}") from error
     return page.model_copy(update={"notice": notice}) if notice else page
+
+
+async def open_url(
+    session: ReadySession,
+    url: str,
+    *,
+    new_tab: bool,
+    seconds: float,
+    dispatch: Callable[[ReadySession, object], Awaitable[object]],
+    explain: Callable[[str, str], str] | None = None,
+) -> None:
+    event = NavigateToUrlEvent(
+        url=url,
+        new_tab=new_tab,
+        wait_until="domcontentloaded",
+        event_timeout=seconds,
+    )
+    try:
+        await dispatch(session, event)
+    except RuntimeError as error:
+        if not str(error).startswith(NAVIGATION_FAILED):
+            raise
+        reason = str(error).removeprefix(NAVIGATION_FAILED)
+        reason = explain(url, reason) if explain else reason
+        raise PageNotOpened(f"Couldn't open {url}: {reason}") from None
+
+
+def is_web_address(url: str) -> bool:
+    return urlsplit(url).scheme in {"http", "https"}
 
 
 async def _act_and_settle(

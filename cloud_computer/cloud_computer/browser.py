@@ -18,7 +18,6 @@ from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
 from pathlib import Path
 from typing import Literal
-from urllib.parse import urlsplit
 
 from browser_use.browser.events import (
     CloseTabEvent,
@@ -39,7 +38,6 @@ from cloud_computer.browser_diagnostics import Diagnostics
 from cloud_computer.browser_downloads import Transfers
 from cloud_computer.browser_element_clicks import ElementClicks
 from cloud_computer.browser_errors import (
-    NAVIGATION_FAILED,
     TOOK_OVER,
     tab_target,
 )
@@ -56,7 +54,7 @@ from cloud_computer.browser_forms import Edit, edit_field, select_many, still_he
 from cloud_computer.browser_history import history_move, landing_url
 from cloud_computer.browser_interactions import drag_onto
 from cloud_computer.browser_interactions import scroll as scroll_page
-from cloud_computer.browser_operations import answering_tab, perform
+from cloud_computer.browser_operations import answering_tab, is_web_address, open_url, perform
 from cloud_computer.browser_parking import ParkedPages
 from cloud_computer.browser_password_managers import BrowserManagers
 from cloud_computer.browser_pixels import Frame, Pixels
@@ -357,24 +355,15 @@ class Browser:
         """Open `url` in the tab in front (or a new tab in front, with `new_tab`) and read it;
         PageNotOpened when Chrome can't. Waits for its document to be parsed, not loaded: a heavy
         page's load event may never come."""
-        event = NavigateToUrlEvent(
+        go = partial(
+            open_url,
             url=url,
             new_tab=new_tab,
-            wait_until="domcontentloaded",
-            event_timeout=self._give_up_after,
+            seconds=self._give_up_after,
+            dispatch=self._dispatched,
+            explain=self._proxy.explain if self._proxy else None,
         )
-
-        async def go(session: BrowserSession) -> None:
-            try:
-                await self._dispatched(session, event)
-            except RuntimeError as error:
-                if not str(error).startswith(NAVIGATION_FAILED):
-                    raise
-                reason = str(error).removeprefix(NAVIGATION_FAILED)
-                reason = self._proxy.explain(url, reason) if self._proxy else reason
-                raise PageNotOpened(f"Couldn't open {url}: {reason}") from None
-
-        return await self._act(go, opens_a_page=urlsplit(url).scheme in {"http", "https"})
+        return await self._act(go, opens_a_page=is_web_address(url))
 
     async def snapshot(self) -> Page:
         """Observe the current page with references bound to its captured nodes and target."""

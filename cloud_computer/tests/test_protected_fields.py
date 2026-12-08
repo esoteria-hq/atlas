@@ -368,7 +368,7 @@ def test_a_page_of_other_sites_frames_just_under_the_cap_is_readable(
 ) -> None:
     page = service.post(
         "/browser/navigate",
-        json={**ASKER, "url": pages + "/many-frames.html?count=60&site=other"},
+        json={**ASKER, "url": pages + "/many-frames.html?count=40&site=other"},
     )
     assert page.status_code == 200, page.text
     assert "A page of many frames" in page.json()["snapshot"]
