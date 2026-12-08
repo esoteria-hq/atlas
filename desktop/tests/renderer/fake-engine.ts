@@ -786,16 +786,15 @@ export class FakeEngine extends FakeWorkEngine {
     else this.runs.push(run);
   }
 
-  private knows(sessionId: string): boolean {
-    return this.sessions.has(sessionId) || this.stored.has(sessionId);
-  }
+  private knows = (sessionId: string) => this.sessions.has(sessionId) || this.stored.has(sessionId);
 
   private liveSession(sessionId: string): LiveSession {
     let session = this.sessions.get(sessionId);
-    if (!session) {
-      session = { seq: 0, run: null, sockets: new Set(), recent: [], droppedThrough: 0 };
-      this.sessions.set(sessionId, session);
-    }
+    if (!session)
+      this.sessions.set(
+        sessionId,
+        (session = { seq: 0, run: null, sockets: new Set(), recent: [], droppedThrough: 0 }),
+      );
     return session;
   }
 }

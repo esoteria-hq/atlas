@@ -1,4 +1,4 @@
-// P2-C3: Glances privacy controls in Settings › Privacy (Pause 1h, custom blocklist, Clear history).
+// P2-C3: Glances privacy controls in Settings › Privacy (Pause 1h, blocklist, Clear history).
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FakeComputer } from "./fake-grants";

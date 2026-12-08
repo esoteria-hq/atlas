@@ -75,7 +75,7 @@ export class GlanceWatcher {
 
   constructor(private readonly options: GlanceWatcherOptions) {}
 
-  /** Temporarily pause Glances until `epochMs` (or pass null to resume immediately). */
+  /** Pause Glances until `epochMs` (or pass null to resume immediately). */
   pauseUntil(epochMs: number | null): void {
     clearTimeout(this.resumeTimer);
     this.resumeTimer = undefined;

@@ -64,7 +64,7 @@ declare module "../bridge" {
       glancePrivacy(): Promise<GlancePrivacy>;
       /** Replace the custom Glances blocklist for this computer; returns the saved state. */
       setGlanceBlocked(apps: string[], hosts: string[]): Promise<GlancePrivacy>;
-      /** Temporarily pause Glances for `minutes` (or pass null / 0 to resume now). */
+      /** Pause Glances for `minutes` (or pass null / 0 to resume now). */
       pauseGlances(minutes: number | null): Promise<GlancePrivacy>;
     };
   }
