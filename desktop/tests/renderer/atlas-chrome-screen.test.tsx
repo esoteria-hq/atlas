@@ -1,5 +1,6 @@
 // A self-hosted Atlas browsing in its own Chrome: a web step opens no pane, the pane the user
-// opens draws its page live, Take over takes it there, and Show Atlas's browser opens its window.
+// opens draws its page live, Take over takes it there, and Show Atlas's browser opens its window
+// to watch (#258).
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { BrowserPlace } from "../../src/contract/generated";
@@ -15,6 +16,8 @@ const WATCHING =
   "Atlas's browser is open in its own window for you to watch, and Atlas keeps working in it. To click or type there yourself, press Take over first. The window closes once Atlas is done with it.";
 const OPENING = "Opening Atlas's browser…";
 const HELD = "You have Atlas's browser. Atlas waits until you press Hand back.";
+const HELD_IN_WINDOW =
+  "You have Atlas's browser, in its own window. Atlas waits until you press Hand back.";
 const SHOW = "Show Atlas's browser";
 const TAKE_OVER = "Take over";
 const CLOSED = "Atlas's browser is closed. It opens again when Atlas browses.";
@@ -115,22 +118,118 @@ describe("the Screen beside the chat, with Atlas's Chrome", () => {
     expect(drawn.at(-1)?.viewOnly).toBe(false);
   });
 
-  it("Show Atlas's browser takes over with its window; Hand back gives it back", async () => {
+  it("Show Atlas's browser opens it to watch (#258): Atlas keeps holding it, the pane says clicks need Take over, and nothing is handed over", async () => {
     const engine = new FakeEngine();
     const { user, run } = await paneOpened(engine);
 
     await user.click(within(sidePane()).getByRole("button", { name: SHOW }));
 
-    expect(engine.screenControl).toEqual([
-      { asked: "take_over", session: run.sessionId, window: true },
-    ]);
+    expect(engine.screenControl).toEqual([{ asked: "show", session: run.sessionId }]);
+    await waitFor(() => expect(within(sidePane()).getByText(WATCHING)).toBeVisible());
+    expect(within(sidePane()).queryByRole("button", { name: "Hand back" })).toBeNull();
+    expect(within(sidePane()).getByRole("button", { name: TAKE_OVER })).toBeVisible();
+    expect(drawn.at(-1)?.viewOnly).toBe(true);
+  });
+
+  it("a watched window the user closed: within a few seconds the watching line goes", async () => {
+    const engine = new FakeEngine();
+    const { user, run } = await paneOpened(engine);
+    await user.click(within(sidePane()).getByRole("button", { name: SHOW }));
+    await waitFor(() => expect(within(sidePane()).getByText(WATCHING)).toBeVisible());
+
+    engine.windowsOpen.delete(run.sessionId);
+
+    await waitFor(() => expect(within(sidePane()).queryByText(WATCHING)).toBeNull(), {
+      timeout: 4000,
+    });
+    expect(within(sidePane()).getByRole("button", { name: SHOW })).toBeEnabled();
+  });
+
+  it("while Show waits for the window, the pane says it's opening and its keys wait; Take over in the pane opens nothing", async () => {
+    const engine = new FakeEngine();
+    const { user } = await paneOpened(engine);
+    const answers = engine.handlers["screen.show"] as (...args: unknown[]) => void;
+    let answerNow: () => void = () => undefined;
+    (engine.handlers as Record<string, unknown>)["screen.show"] = (...args: unknown[]) => {
+      answerNow = () => answers(...args);
+    };
+
+    await user.click(within(sidePane()).getByRole("button", { name: SHOW }));
+
+    await waitFor(() => expect(within(sidePane()).getByText(OPENING)).toBeVisible());
+    expect(within(sidePane()).getByRole("button", { name: SHOW })).toBeDisabled();
+    expect(within(sidePane()).getByRole("button", { name: TAKE_OVER })).toBeDisabled();
+    await engineDoes(() => answerNow());
+    await waitFor(() => expect(within(sidePane()).getByText(WATCHING)).toBeVisible());
+    expect(within(sidePane()).queryByText(OPENING)).toBeNull();
+  });
+
+  it("Take over in the pane says no Opening and no window", async () => {
+    const engine = new FakeEngine();
+    const { user } = await paneOpened(engine);
+    const answers = engine.handlers["screen.take_over"] as (...args: unknown[]) => void;
+    let answerNow: () => void = () => undefined;
+    (engine.handlers as Record<string, unknown>)["screen.take_over"] = (...args: unknown[]) => {
+      answerNow = () => answers(...args);
+    };
+
+    await user.click(within(sidePane()).getByRole("button", { name: TAKE_OVER }));
+
+    await engineDoes(() => undefined);
+    expect(within(sidePane()).queryByText(OPENING)).toBeNull();
+    await engineDoes(() => answerNow());
     await waitFor(() => expect(within(sidePane()).getByText(HELD)).toBeVisible());
+    expect(within(sidePane()).queryByText(HELD_IN_WINDOW)).toBeNull();
+  });
+
+  it("a page update for another task while the window opens still lets the keys go once Show answers", async () => {
+    const engine = new FakeEngine();
+    const { user, run } = await paneOpened(engine);
+    const answers = engine.handlers["screen.show"] as (...args: unknown[]) => void;
+    let answerNow: () => void = () => undefined;
+    (engine.handlers as Record<string, unknown>)["screen.show"] = (...args: unknown[]) => {
+      answerNow = () => answers(...args);
+    };
+    await user.click(within(sidePane()).getByRole("button", { name: SHOW }));
+    await waitFor(() => expect(within(sidePane()).getByText(OPENING)).toBeVisible());
+
+    await engineDoes(() =>
+      engine.publish(run.sessionId, "computer.update", {
+        state: "ready",
+        text: "Using the browser",
+        page_title: "Acme pricing",
+        page_url: PRICING,
+        task_id: "another-task",
+        held_by: "atlas",
+        route: "cloud",
+        lifecycle: "ready",
+      }),
+    );
+    await engineDoes(() => answerNow());
+
+    await waitFor(() =>
+      expect(within(sidePane()).getByRole("button", { name: SHOW })).toBeEnabled(),
+    );
+    expect(within(sidePane()).getByRole("button", { name: TAKE_OVER })).toBeEnabled();
+    expect(within(sidePane()).queryByText(OPENING)).toBeNull();
+  });
+
+  it("Take over of a watched window keeps it: held, the pane names the window, and Hand back gives it back", async () => {
+    const engine = new FakeEngine();
+    const { user, run } = await paneOpened(engine);
+    await user.click(within(sidePane()).getByRole("button", { name: SHOW }));
+    await waitFor(() => expect(within(sidePane()).getByText(WATCHING)).toBeVisible());
+
+    await user.click(within(sidePane()).getByRole("button", { name: TAKE_OVER }));
+
+    expect(engine.screenControl.at(-1)).toEqual({ asked: "take_over", session: run.sessionId });
+    await waitFor(() => expect(within(sidePane()).getByText(HELD_IN_WINDOW)).toBeVisible());
     await user.click(within(sidePane()).getByRole("button", { name: "Hand back" }));
     expect(engine.screenControl.at(-1)).toMatchObject({
       asked: "hand_back",
       session: run.sessionId,
     });
-    await waitFor(() => expect(within(sidePane()).queryByText(HELD)).toBeNull());
+    await waitFor(() => expect(within(sidePane()).queryByText(HELD_IN_WINDOW)).toBeNull());
   });
 
   it("offers Show Atlas's browser under the picture with its reason, never in the header", async () => {
@@ -181,7 +280,9 @@ describe("a Hand back that failed as the user closed Atlas's browser's window", 
     const engine = new FakeEngine();
     const { user, run } = await paneOpened(engine);
     await user.click(screen.getByRole("button", { name: SHOW }));
-    await waitFor(() => expect(within(sidePane()).getByText(HELD)).toBeVisible());
+    await waitFor(() => expect(within(sidePane()).getByText(WATCHING)).toBeVisible());
+    await user.click(screen.getByRole("button", { name: TAKE_OVER }));
+    await waitFor(() => expect(within(sidePane()).getByText(HELD_IN_WINDOW)).toBeVisible());
     engine.handlers["screen.hand_back"] = (_params, { refuse }) =>
       refuse({ code: 4503, message: failed });
     await user.click(screen.getByRole("button", { name: "Hand back" }));
@@ -285,7 +386,7 @@ describe("Atlas's ask for a step in its browser", () => {
     await user.click(within(card).getByRole("button", { name: "Take over" }));
 
     expect(engine.screenControl).toEqual([{ asked: "take_over", session: run.sessionId }]);
-    await waitFor(() => expect(card).toHaveTextContent(HELD));
+    await waitFor(() => expect(card).toHaveTextContent("You're in control"));
     await user.click(within(card).getByRole("button", { name: "I'm done" }));
     await waitFor(() =>
       expect(engine.requests.find((r) => r.method === "screen.hand_back")?.params).toMatchObject({
@@ -304,7 +405,7 @@ describe("Atlas's ask for a step in its browser", () => {
   it("the user closing its window: once the engine says Atlas holds it again, the card settles as Closed with no Hand back from the app", async () => {
     const { engine, user, run, card } = await asked();
     await user.click(within(card).getByRole("button", { name: "Take over" }));
-    await waitFor(() => expect(card).toHaveTextContent(HELD));
+    await waitFor(() => expect(card).toHaveTextContent("You're in control"));
 
     engine.screenHeld.delete(run.sessionId);
     engine.cloud.keepEnding(run.sessionId, "ask", "closed");
@@ -347,7 +448,9 @@ describe("a sign-in's stuck card, with Atlas's Chrome", () => {
     const { engine, user, card } = await signingIn();
 
     const take = await card.findByRole("button", { name: "Take over" });
-    expect(card.getByText(/Take over, sign in, then hand it back/)).toBeVisible();
+    expect(
+      card.getByText(/Press Take over, sign in beside the chat, then press Hand back/),
+    ).toBeVisible();
     expect(card.queryByText(/cloud computer/)).toBeNull();
     await user.click(take);
 
