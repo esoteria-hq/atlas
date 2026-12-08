@@ -46,20 +46,22 @@ def _earlier(
     connection_id: str,
     email: Outgoing,
 ) -> DraftInMail | None:
-    if card_prior is not None:
-        return card_prior
-    kept = (
-        saved_drafts.on_thread(database, connection_id, email.thread_id)
-        if email.thread_id
-        else saved_drafts.matching(
-            database,
-            session_id=card.session_id,
-            connection_id=connection_id,
-            recipients=[*email.to, *email.cc, *email.bcc],
-            subject=email.subject,
-        )
+    if email.thread_id:
+        kept = saved_drafts.on_thread(database, connection_id, email.thread_id)
+        return DraftInMail(*kept) if kept is not None else card_prior
+    kept = saved_drafts.matching(
+        database,
+        session_id=card.session_id,
+        connection_id=connection_id,
+        recipients=[*email.to, *email.cc, *email.bcc],
+        subject=email.subject,
     )
-    return DraftInMail(*kept) if kept is not None else None
+    if kept is not None:
+        return DraftInMail(*kept)
+    if card_prior is not None:
+        by_id = saved_drafts.by_draft_id(database, connection_id, card_prior.draft_id)
+        return DraftInMail(*by_id) if by_id is not None else card_prior
+    return None
 
 
 async def _write_draft(

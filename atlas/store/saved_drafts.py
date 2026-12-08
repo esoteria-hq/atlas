@@ -109,6 +109,18 @@ def on_thread(
     return None if row is None else (str(row[0]), None if row[1] is None else str(row[1]))
 
 
+def by_draft_id(
+    database: sqlite3.Connection, connection_id: str, draft_id: str
+) -> tuple[str, str | None] | None:
+    """The latest version Atlas saved for `draft_id` on `connection_id`; None when not recorded."""
+    row = database.execute(
+        "SELECT draft_id, draft_version FROM saved_drafts WHERE connection_id = ?"
+        " AND draft_id = ? ORDER BY at DESC, rowid DESC LIMIT 1",
+        (connection_id, draft_id),
+    ).fetchone()
+    return None if row is None else (str(row[0]), None if row[1] is None else str(row[1]))
+
+
 def matching(
     database: sqlite3.Connection,
     *,
