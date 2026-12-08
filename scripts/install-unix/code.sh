@@ -204,5 +204,9 @@ put_command_on_path() {
     fi
     say_note "Added ~/.local/bin to your PATH in ~/$login."
   fi
+  if [ "$os" = linux ] && [ "${SHELL:-}" != "${SHELL%/bash}" ] && [ -f "$HOME/.bashrc" ] &&
+    ! grep -Eq "$PATH_SET_UP" "$HOME/.bashrc" 2>/dev/null; then
+    printf "\n# The atlas command, from Atlas's installer\n%s\n" "$PATH_LINE" >>"$HOME/.bashrc" 2>/dev/null || true
+  fi
   case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) new_terminal=yes ;; esac
 }

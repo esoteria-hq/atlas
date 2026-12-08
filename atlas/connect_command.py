@@ -6,6 +6,8 @@ code is `atlas1_` then the unpadded base64url of client.json's `{"server_url", "
 
 import argparse
 import base64
+import hashlib
+import hmac
 import ipaddress
 import json
 import sys
@@ -51,10 +53,20 @@ def on_this_computer(server_url: str) -> bool:
         return False
 
 
+def _matches_this_profile(token: str) -> bool:
+    try:
+        stored = paths.token_hash().read_text(encoding="utf-8").strip().lower()
+    except OSError:
+        return False
+    return bool(stored) and hmac.compare_digest(
+        stored, hashlib.sha256(token.encode("utf-8")).hexdigest()
+    )
+
+
 def _client_here() -> dict[str, str] | None:
     for path in (paths.client_here_file(), paths.client_file()):
         try:
-            fields = json.loads(path.read_text())
+            fields = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         server_url, token = fields.get("server_url"), fields.get("token")
@@ -63,7 +75,7 @@ def _client_here() -> dict[str, str] | None:
             and isinstance(server_url, str)
             and isinstance(token, str)
             and token
-            and on_this_computer(server_url)
+            and (on_this_computer(server_url) or _matches_this_profile(token))
         ):
             return {"server_url": server_url, "token": token}
     return None

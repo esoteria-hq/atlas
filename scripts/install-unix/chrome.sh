@@ -236,7 +236,7 @@ Before=$LINUX_UNIT
 [Service]
 Environment="PATH=$(service_path)"
 EOF
-    for name in DISPLAY XAUTHORITY WAYLAND_DISPLAY; do
+    for name in DISPLAY WAYLAND_DISPLAY; do
       [ -z "${!name:-}" ] || printf 'Environment="%s=%s"\n' "$name" "${!name}"
     done
     cat <<EOF
@@ -256,8 +256,7 @@ start_chrome_service() {
   if [ "$os" = macos ]; then
     write_chrome_mac_service
     stop_mac_service "$CHROME_LABEL" || return 1
-    quietly launchctl enable "gui/$(id -u)/$CHROME_LABEL"
-    quietly launchctl bootstrap "gui/$(id -u)" "$(chrome_plist)"
+    bootstrap_mac_service "$CHROME_LABEL" "$(chrome_plist)"
   elif [ "$supervisor" = processes ]; then
     write_chrome_process
     write_atlas_service

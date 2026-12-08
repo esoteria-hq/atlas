@@ -533,3 +533,41 @@ def test_uninstall_removes_atlass_own_command(tmp_path: Path) -> None:
     assert mac.install("--uninstall").returncode == 0
 
     assert not mac.command.is_symlink()
+
+
+def test_linux_bash_also_updates_existing_bashrc_for_non_login_terminals(tmp_path: Path) -> None:
+    linux = computer(tmp_path)
+    (linux.home / ".bashrc").write_text("# user bashrc\n")
+
+    installed = linux.install("--from", str(linux.source), "--no-app")
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    assert PATH_LINE in (linux.home / ".bashrc").read_text().splitlines()
+
+
+def test_uninstall_stops_systemd_units_when_xdg_runtime_dir_is_unset(tmp_path: Path) -> None:
+    linux = computer(tmp_path)
+    assert linux.install("--from", str(linux.source), "--no-app", "--no-browser").returncode == 0
+
+    fakes = Path(linux.env["FAKES"])
+    systemctl = fakes / "systemctl"
+    body = systemctl.read_text()
+    systemctl.write_text(
+        "#!/bin/sh\n"
+        'echo "systemctl xdg=${XDG_RUNTIME_DIR:-UNSET} $*" >> "$LOG"\n'
+        + body.removeprefix("#!/bin/sh\n")
+    )
+    systemctl.chmod(0o755)
+    linux.env.pop("XDG_RUNTIME_DIR", None)
+    runtime_dir = linux.system_root / "run" / "user" / str(os.getuid())
+    runtime_dir.mkdir(parents=True, exist_ok=True)
+
+    removed = linux.install("--uninstall")
+
+    assert removed.returncode == 0, removed.stdout + removed.stderr
+    assert any(
+        "systemctl xdg=" in line
+        and "xdg=UNSET" not in line
+        and "disable --now atlas.service" in line
+        for line in linux.log()
+    ), linux.log()

@@ -127,3 +127,14 @@ def test_connect_refuses_when_the_app_here_uses_another_computer_and_none_is_set
     said = capsys.readouterr()
     assert "isn't set up on this computer" in said.err
     assert "theirs" not in said.out + said.err
+
+
+def test_connect_works_after_setup_with_a_lan_address(capsys: pytest.CaptureFixture[str]) -> None:
+    main(["setup", "--address", "http://192.168.1.20:8700"])
+    token = json.loads(paths.client_file().read_text())["token"]
+    capsys.readouterr()
+
+    main(["connect"])
+
+    said = capsys.readouterr().out
+    assert _decoded(_code(said)) == {"server_url": "http://192.168.1.20:8700", "token": token}
