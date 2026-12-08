@@ -1,0 +1,100 @@
+"""P2-5: Cross-session wake-up batch approvals and domain pattern auto-review rules."""
+
+from __future__ import annotations
+
+import time
+from contextlib import closing
+
+from atlas.api import card_groups
+from atlas.store import approvals, auto_review_rules, db, sessions
+from atlas.tools.action_decision import send_rules
+from tests.api.rpc import Rpc
+from tests.api.test_card_groups import a_card, follow_up, groups
+from tests.api.test_card_groups import place as place
+
+
+def test_non_chat_wake_up_email_cards_batch_across_sessions_on_same_account(
+    rpc: Rpc, place: tuple[str, str]
+) -> None:
+    _chat_session, account = place
+    now = time.time()
+    with closing(db.connect()) as database:
+        sessions.create_session(database, "wake-1", source="event", model="gpt-5", now=now)
+        sessions.create_session(database, "wake-2", source="event", model="gpt-5", now=now)
+
+    first = a_card(("wake-1", account), "email.send", follow_up("priya@acme.com"))
+    second = a_card(("wake-2", account), "email.send", follow_up("sam@acme.com"))
+
+    found = groups(rpc)
+    assert found[first] is not None
+    assert found[first] == found[second]
+    assert found[first].startswith("own_work|email.send|")
+
+
+def test_domain_pattern_rule_covers_matching_recipients_and_respects_ask_first_and_floor() -> None:
+    with closing(db.connect()) as database:
+        sessions.create_session(database, "chat-1", source="chat", model="gpt-5", now=1.0)
+        auto_review_rules.add_rule(
+            database,
+            "Send emails to @acme.com without a draft card",
+            "allow_automatically",
+            "settings",
+            now=1.0,
+        )
+        one = approvals.create_card(
+            database,
+            session_id="chat-1",
+            tool_call_id="tc-1",
+            kind="email.send",
+            account="rep@atlas.test",
+            connection_id="gmail-1",
+            payload={"to": ["dana@acme.com"], "subject": "Hi", "body": "Checking in"},
+            summary="Email Dana",
+            now=2.0,
+        )
+        mixed = approvals.create_card(
+            database,
+            session_id="chat-1",
+            tool_call_id="tc-2",
+            kind="email.send",
+            account="rep@atlas.test",
+            connection_id="gmail-1",
+            payload={
+                "to": ["dana@acme.com", "ceo@other.io"],
+                "subject": "Hi",
+                "body": "Checking in",
+            },
+            summary="Email Dana and CEO",
+            now=3.0,
+        )
+        many = approvals.create_card(
+            database,
+            session_id="chat-1",
+            tool_call_id="tc-3",
+            kind="email.send",
+            account="rep@atlas.test",
+            connection_id="gmail-1",
+            payload={
+                "to": [f"u{i}@acme.com" for i in range(11)],
+                "subject": "Blast",
+                "body": "Hi all",
+            },
+            summary="Email 11 people",
+            now=4.0,
+        )
+        database.commit()
+
+        assert send_rules.covered(database, one) is True
+        assert send_rules.covered(database, mixed) is False
+        assert send_rules.covered(database, many) is False
+
+        auto_review_rules.add_rule(
+            database,
+            "Always ask first before emailing dana@acme.com",
+            "ask_first",
+            "settings",
+            now=5.0,
+        )
+        database.commit()
+        assert send_rules.covered(database, one) is False
+        assert card_groups.group_of(database, one) is not None

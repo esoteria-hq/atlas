@@ -181,7 +181,7 @@ describe("Settings → Auto-review", () => {
 
   it("a rule for a full list shows the engine's reason and keeps the words typed", async () => {
     const engine = new FakeEngine();
-    for (let n = 0; n < 20; n += 1)
+    for (let n = 0; n < 50; n += 1)
       engine.autoReview.seed(`Email person${n}@acme.com without asking`, "ask_first");
     const { user, section } = await openAutoReview(engine);
 
@@ -191,10 +191,10 @@ describe("Settings → Auto-review", () => {
 
     await waitFor(() =>
       expect(statuses()).toContain(
-        "You already have 20 Ask first rules, the most there can be. Remove or reword one first.",
+        "You already have 50 Ask first rules, the most there can be. Remove or reword one first.",
       ),
     );
-    expect(engine.autoReview.rules).toHaveLength(20);
+    expect(engine.autoReview.rules).toHaveLength(50);
     expect(within(section).getByRole("textbox", { name: "New rule" })).toHaveValue(
       "Ask before Sam",
     );
