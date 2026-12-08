@@ -93,15 +93,36 @@ class SubscriptionView(BaseModel):
     note: str | None
 
 
-class ModelRecipient(BaseModel):
-    """The company Atlas sends what it reads to right now, to do the work: the provider of the
-    user's own key or subscription, else of the model this Atlas runs on. Connect's notice names
-    it before a sign-in opens."""
+# Each company that can get some of what Atlas reads: a model provider, or a service the engine
+# holds a key for.
+type RecipientName = Literal[
+    "openai",
+    "anthropic",
+    "openrouter",
+    "deepseek",
+    "kimi",
+    "gemini",
+    "model-server",
+    "typesafe",
+    "deepgram",
+    "tavily",
+    "perplexity",
+    "blitz",
+    "langfuse",
+]
+
+
+class DataRecipient(BaseModel):
+    """A company that can get some of what Atlas reads from a connected app under the settings
+    and keys Atlas has now, and what it gets, in the user's words. Connect's notice names each
+    before a sign-in opens."""
 
     model_config = ConfigDict(extra="forbid")
 
-    provider: ModelProviderName
+    name: RecipientName
     shown: str
+    gets: str
+    runs_atlas: bool = Field(description="The AI Atlas runs on, which gets everything it reads.")
 
 
 class ModelKeyView(BaseModel):
@@ -123,8 +144,9 @@ class ModelKeyView(BaseModel):
     notes: list[str]
     providers: list[ModelProviderView]
     subscription: SubscriptionView | None
-    recipient: ModelRecipient | None = Field(
-        description="Who gets what Atlas reads; None while Atlas has no AI to run on."
+    recipients: list[DataRecipient] = Field(
+        description="Every company that can get what Atlas reads, the AI it runs on first; none"
+        " runs Atlas while it has no AI."
     )
 
 

@@ -49,7 +49,8 @@ export class FakeConnectors {
         return { shelves: this.shelves, connectors: this.connectors };
       },
       signInTo: (id, signal) => this.signIn(`sign in ${id}`, id, signal),
-      switchAccount: (id, signal) => this.signIn(`switch ${id}`, id, signal),
+      switchAccount: (id, signal, read) =>
+        this.signIn(read === "delete" ? `switch ${id} and delete` : `switch ${id}`, id, signal),
       connectWithKey: async (id, values) => {
         this.calls.push(`key ${id} ${Object.values(values).join(" ")}`);
         if (Object.values(values).join("") !== this.keys.get(id))

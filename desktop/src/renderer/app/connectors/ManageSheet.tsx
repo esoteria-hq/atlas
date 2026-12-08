@@ -95,7 +95,7 @@ export function ManageSheet({
           {c.spine && !switching && (
             <SwitchAccount
               waiting={switchAccount.waiting}
-              onSwitch={notice ? () => setSwitching(true) : switchAccount.run}
+              onSwitch={notice ? () => setSwitching(true) : () => switchAccount.run("keep")}
             />
           )}
           {c.connect && !changing && (
@@ -151,9 +151,9 @@ export function ManageSheet({
           <SwitchNotice
             c={c}
             waiting={switchAccount.waiting}
-            onAgree={() => {
+            onAgree={(read) => {
               setSwitching(false);
-              switchAccount.run();
+              switchAccount.run(read);
             }}
             onBack={() => setSwitching(false)}
           />
@@ -202,10 +202,10 @@ function useSwitchAccount(c: Connector) {
   const sources = useSources();
   const landed = useLanded(() => undefined);
   const { waiting, wait } = useSignInWait();
-  const run = () => {
+  const run = (read: WhatItRead) => {
     toast(`Pick the ${c.name} account you want Atlas to read. Nothing changes until you do.`);
     wait(
-      (signal) => sources.switchAccount(c.id, signal),
+      (signal) => sources.switchAccount(c.id, signal, read),
       (account) => landed(account ? `Connected as ${account}.` : "Connected."),
       (gaveUp) => {
         if (!gaveUp) toast(`Atlas could not start that sign-in. ${c.name} is unchanged.`);
@@ -229,7 +229,8 @@ function SwitchAccount({ waiting, onSwitch }: { waiting: boolean; onSwitch: () =
   );
 }
 
-/** Switch account's sign-in, said first for a connector with a notice, as Connect says it. */
+/** Switch account's sign-in, said first for a connector with a notice, as Connect says it, with
+ * what to do with what Atlas read from the account it lets go. */
 function SwitchNotice({
   c,
   waiting,
@@ -238,11 +239,12 @@ function SwitchNotice({
 }: {
   c: Connector;
   waiting: boolean;
-  onAgree: () => void;
+  onAgree: (read: WhatItRead) => void;
   onBack: () => void;
 }) {
   const notice = noticeOf(c);
   const recipient = useRecipient();
+  const [read, setRead] = useState<WhatItRead>("keep");
   if (!notice) return null;
   return (
     <div className="flex flex-col gap-3">
@@ -251,11 +253,18 @@ function SwitchNotice({
         {c.account ?? "this one"}.
       </p>
       <NoticeWords notice={notice} recipient={recipient} />
+      {forgetsWhatItRead(c) && (
+        <WhatItReadChoice
+          label={`What Atlas already read from ${c.account ?? "this account"}`}
+          read={read}
+          onChoose={setRead}
+        />
+      )}
       <AgreeKeys
         notice={notice}
         recipient={recipient}
         disabled={waiting}
-        onAgree={onAgree}
+        onAgree={() => onAgree(read)}
         onBack={onBack}
       />
     </div>
@@ -292,7 +301,9 @@ export function DisconnectSheet({
           ? `Atlas stops reading ${c.name}, and you can connect it again any time.`
           : `Atlas stops reading ${c.name}. Nothing it already read is deleted, and you can connect it again any time.`}
       </p>
-      {forgets && <WhatItReadChoice read={read} onChoose={setRead} />}
+      {forgets && (
+        <WhatItReadChoice label="What Atlas already read" read={read} onChoose={setRead} />
+      )}
       {c.spine && (
         <p className="m-0 text-body">
           It's your only email: until you connect one again, Atlas can't look for work in your inbox
@@ -312,19 +323,21 @@ const WHAT_IT_READ: readonly (readonly [value: WhatItRead, name: string, line: s
   [
     "delete",
     "Delete it",
-    "Atlas also deletes what it kept from this account: the changes it noticed in your mail, calendar and files, the passages it quoted, and the meetings it didn't record, with their briefs. Your chats, Rolodex and memory stay; Forget everything in Settings › Privacy deletes those.",
+    "Atlas also deletes what it kept from this account: the changes it noticed in your mail, calendar and files, the passages it quoted, and the meetings it didn't record, with their briefs. Your chats, Rolodex and memory stay; Forget everything in Settings › Privacy deletes those. What the AI and other companies already got stays with them, under their own terms.",
   ],
 ];
 
 function WhatItReadChoice({
+  label,
   read,
   onChoose,
 }: {
+  label: string;
   read: WhatItRead;
   onChoose: (read: WhatItRead) => void;
 }) {
   return (
-    <ul role="radiogroup" aria-label="What Atlas already read" className={PANEL_BOX}>
+    <ul role="radiogroup" aria-label={label} className={PANEL_BOX}>
       {WHAT_IT_READ.map(([value, name, line]) => (
         <li key={value}>
           <button

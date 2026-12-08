@@ -169,7 +169,7 @@ export class FakeModelKey {
       notes: [],
       providers: PROVIDERS,
       subscription: null,
-      recipient: waits ? null : { provider: "deepseek", shown: "DeepSeek" },
+      recipients: waits ? [] : recipientsOf("deepseek"),
     };
   }
 
@@ -273,7 +273,7 @@ export class FakeModelKey {
         ...kept,
         providers: PROVIDERS,
         subscription: null,
-        recipient: recipientOf(provider),
+        recipients: recipientsOf(provider),
       };
       this.token = null;
       this.signIn = "program";
@@ -334,7 +334,7 @@ export class FakeModelKey {
               ...this.view,
               use: "own-key",
               subscription: null,
-              recipient: this.view.provider && recipientOf(this.view.provider),
+              recipients: this.view.provider ? recipientsOf(this.view.provider) : [],
             }
           : this.atlasKey();
       answer(structuredClone(this.view));
@@ -353,10 +353,10 @@ export class FakeModelKey {
 
   private onSubscription(
     name: SubscriptionName,
-  ): Pick<ModelKeyView, "use" | "subscription" | "recipient"> {
+  ): Pick<ModelKeyView, "use" | "subscription" | "recipients"> {
     return {
       use: name === "claude" ? "claude-subscription" : "chatgpt-subscription",
-      recipient: recipientOf(name === "claude" ? "anthropic" : "openai"),
+      recipients: recipientsOf(name === "claude" ? "anthropic" : "openai"),
       subscription: {
         name,
         since: NOW,
@@ -368,7 +368,10 @@ export class FakeModelKey {
   }
 }
 
-function recipientOf(provider: ModelProviderName): ModelKeyView["recipient"] {
+/** The AI Atlas runs on alone, as an engine holding no other service's key names it. */
+function recipientsOf(provider: ModelProviderName): ModelKeyView["recipients"] {
   const shown = PROVIDERS.find((each) => each.name === provider)?.shown;
-  return shown ? { provider, shown } : null;
+  return shown
+    ? [{ name: provider, shown, gets: "Everything Atlas reads, to do the work", runs_atlas: true }]
+    : [];
 }

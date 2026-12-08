@@ -28,6 +28,13 @@ and remove Atlas there.
 Choosing **Keep it** instead disconnects Google and leaves what Atlas read, so it still knows it if
 you connect again.
 
+**Switch account** asks the same question about the account you leave: choose **Delete it** there,
+and once you've signed in to the new account Atlas deletes what it read from the old one, as above.
+
+Atlas can delete only what it keeps. What it already sent to its AI, and to the other companies
+Connect Google names before you sign in, stays with each of them under its own terms; their privacy
+policies say how to ask them to delete it.
+
 ## Forget everything
 
 Open **Settings › Privacy** and press **Forget everything** under **Export or forget everything**.

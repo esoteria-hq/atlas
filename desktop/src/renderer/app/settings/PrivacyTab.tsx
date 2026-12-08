@@ -1,5 +1,5 @@
-// Settings' Privacy: Your data, Export everything and Forget everything, Esoteria's privacy policy
-// and website, then the Glances switch.
+// Settings' Privacy: Your data, Export everything and Forget everything, Esoteria's privacy policy,
+// how to delete your data and its website, then the Glances switch.
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/SettingsTabs.tsx `PrivacyTab`.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -10,7 +10,7 @@ import { useSources } from "../../api/sources";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
-import { ESOTERIA_HOME, PRIVACY_POLICY } from "../../lib/esoteria-links";
+import { DELETE_YOUR_DATA, ESOTERIA_HOME, PRIVACY_POLICY } from "../../lib/esoteria-links";
 import { dayKeyOf } from "../../lib/time";
 import { useOffline } from "../../store/reach";
 import { useChatStores } from "../session";
@@ -51,6 +51,20 @@ export function PrivacyTab() {
               size="sm"
               variant="quiet"
               onClick={() => window.atlas.links.open(PRIVACY_POLICY)}
+            >
+              Open
+            </Button>
+          </Row>
+          <Row
+            anchor="delete-your-data"
+            label="Delete your data"
+            title="Delete your data"
+            sub="Disconnect an app and delete what Atlas read, forget everything, or remove Atlas."
+          >
+            <Button
+              size="sm"
+              variant="quiet"
+              onClick={() => window.atlas.links.open(DELETE_YOUR_DATA)}
             >
               Open
             </Button>

@@ -146,7 +146,7 @@ describe("Connect Google's notice", () => {
         "No AI yet. The one you choose in Settings › Model gets it all, to do the work.",
       ),
     ).toBeVisible();
-    expect(await whoGetsIt(drawer)).toEqual([]);
+    expect(within(drawer).queryByRole("list", { name: "Who gets it" })).toBeNull();
     expect(
       within(drawer).getByRole("button", { name: "Agree and continue to Google" }),
     ).toBeEnabled();
@@ -195,7 +195,7 @@ describe("Disconnect Google", () => {
     expect(keep).toBeChecked();
     expect(remove).not.toBeChecked();
     expect(confirm).toHaveTextContent(
-      "Atlas also deletes what it kept from this account: the changes it noticed in your mail, calendar and files, the passages it quoted, and the meetings it didn't record, with their briefs. Your chats, Rolodex and memory stay; Forget everything in Settings › Privacy deletes those.",
+      "Atlas also deletes what it kept from this account: the changes it noticed in your mail, calendar and files, the passages it quoted, and the meetings it didn't record, with their briefs. Your chats, Rolodex and memory stay; Forget everything in Settings › Privacy deletes those. What the AI and other companies already got stays with them, under their own terms.",
     );
     expect(confirm).not.toHaveTextContent("Nothing it already read is deleted");
 

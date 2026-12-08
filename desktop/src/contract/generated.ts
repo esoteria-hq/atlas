@@ -8468,14 +8468,32 @@ export interface SubscriptionView {
   note: string | null;
 }
 
+export type RecipientName =
+  | "openai"
+  | "anthropic"
+  | "openrouter"
+  | "deepseek"
+  | "kimi"
+  | "gemini"
+  | "model-server"
+  | "typesafe"
+  | "deepgram"
+  | "tavily"
+  | "perplexity"
+  | "blitz"
+  | "langfuse";
+
 /**
- * The company Atlas sends what it reads to right now, to do the work: the provider of the
- * user's own key or subscription, else of the model this Atlas runs on. Connect's notice names
- * it before a sign-in opens.
+ * A company that can get some of what Atlas reads from a connected app under the settings
+ * and keys Atlas has now, and what it gets, in the user's words. Connect's notice names each
+ * before a sign-in opens.
  */
-export interface ModelRecipient {
-  provider: ModelProviderName;
+export interface DataRecipient {
+  name: RecipientName;
   shown: string;
+  gets: string;
+  /** The AI Atlas runs on, which gets everything it reads. */
+  runs_atlas: boolean;
 }
 
 /**
@@ -8496,8 +8514,11 @@ export interface ModelKeyView {
   notes: string[];
   providers: ModelProviderView[];
   subscription: SubscriptionView | null;
-  /** Who gets what Atlas reads; None while Atlas has no AI to run on. */
-  recipient: ModelRecipient | null;
+  /**
+   * Every company that can get what Atlas reads, the AI it runs on first; none runs Atlas while it
+   * has no AI.
+   */
+  recipients: DataRecipient[];
 }
 
 export type ModelKeyGetParams = Record<string, never>;

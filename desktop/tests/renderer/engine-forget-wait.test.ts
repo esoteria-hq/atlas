@@ -87,7 +87,14 @@ it("waits past 30 seconds for the check of the user's own model server", async (
     notes: [],
     providers: [],
     subscription: null,
-    recipient: { provider: "model-server", shown: "Your model server" },
+    recipients: [
+      {
+        name: "model-server",
+        shown: "Your model server",
+        gets: "Everything Atlas reads, to do the work",
+        runs_atlas: true,
+      },
+    ],
   } satisfies ModelKeyView;
   socket.deliver({ jsonrpc: "2.0", id: checking.id, result: answer });
   await vi.advanceTimersByTimeAsync(0);
