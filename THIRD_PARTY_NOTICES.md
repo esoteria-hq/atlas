@@ -200,6 +200,14 @@ published both GGUF conversions. The pins are in `atlas/speech_models.py`.
 Model sources: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3 and
 https://huggingface.co/nvidia/Nemotron-3-Diarization.
 
+## President Kennedy's "ask not" (the speech key check's sample)
+
+`atlas/voice/ask-not.wav`, which Atlas sends to a speech provider to check the user's key, is
+about five seconds ("ask not what your country can do for you") cut from the `jfk.wav` test file
+of NVIDIA NeMo-Speech.cpp v0.3.1 (Apache License 2.0). The recording is of John F. Kennedy's 1961
+inaugural address, a work of the US government in the public domain.
+Source: https://github.com/NVIDIA/NeMo-Speech.cpp/blob/v0.3.1/test_files/asr/wav/test/jfk.wav.
+
 ## NAudio
 
 The Windows recorder depends on NAudio 2.2.1, MIT License, Copyright (c) Mark Heath.
