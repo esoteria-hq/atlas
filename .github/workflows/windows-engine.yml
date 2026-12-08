@@ -128,7 +128,7 @@ jobs:
       - name: engine tests that hold on Windows
         if: ${{ !inputs.install_only }}
         run: >
-          uv run pytest -p no:cacheprovider -rs "--basetemp=$env:RUNNER_TEMP\pytest"
+          uv run pytest -n logical --dist worksteal -p no:cacheprovider -rs "--basetemp=$env:RUNNER_TEMP\pytest"
           tests/test_file_locks.py
           tests/test_no_follow.py
           tests/test_key_file.py

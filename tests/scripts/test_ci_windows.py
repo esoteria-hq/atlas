@@ -111,3 +111,5 @@ def test_the_windows_engine_job_runs_every_windows_installer_test_file() -> None
     unlisted = {f"tests/scripts/{test.name}" for test in installer} - set(tests["run"].split())
 
     assert unlisted == set()
+    tokens = tests["run"].split()
+    assert "-n" in tokens and tokens[tokens.index("-n") + 1] == "logical"

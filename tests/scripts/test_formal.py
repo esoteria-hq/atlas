@@ -156,6 +156,37 @@ def test_parallel_check_reports_a_failure_after_running_every_model(
     assert sorted(seen) == ["broken", "healthy"]
 
 
+def test_default_jobs_uses_all_available_cores_and_gives_models_all_processors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sys
+
+    import formal
+
+    seen_processors: list[int | None] = []
+    for name in ("first", "second"):
+        folder = tmp_path / name
+        folder.mkdir()
+        (folder / "Model.tla").touch()
+        (folder / "breaks.json").write_text("[]")
+
+    def check(folder: Path, *, processors: int | None = None) -> bool:
+        seen_processors.append(processors)
+        return True
+
+    def eight_cores(_pid: int) -> set[int]:
+        return set(range(8))
+
+    monkeypatch.setattr(formal, "MODELS", tmp_path)
+    monkeypatch.setattr(formal, "check_model", check)
+    monkeypatch.setattr(formal, "install", lambda: None)
+    monkeypatch.setattr(formal.os, "sched_getaffinity", eight_cores, raising=False)
+    monkeypatch.setattr(sys, "argv", ["formal.py", "check"])
+
+    assert formal.main() == 0
+    assert seen_processors == [8, 8]
+
+
 def test_a_stale_model_names_its_own_skill(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
