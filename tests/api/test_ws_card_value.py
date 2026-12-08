@@ -12,7 +12,8 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.approvals import card_worth
 from atlas.store.approvals import create_card
 from atlas.store.db import connect
-from atlas.store.rolodex_pages import INDEX, Change, read, write
+from atlas.store.rolodex_pages import INDEX, Change, edit_day, read, write
+from atlas.store.rolodex_people import update_deal
 from atlas.store.sessions import create_session
 from tests.api.google_accounts import connect_google
 from tests.api.rolodex_page_seeds import page, pilot_how, write_pilot
@@ -28,6 +29,7 @@ type Json = dict[str, Any]
 
 ACCOUNT = "rowan@example.com"
 READ_ON = datetime(2026, 10, 3, 9, tzinfo=UTC).timestamp()
+TODAY = edit_day(datetime.now(UTC).timestamp())
 
 
 def atlas_said() -> Json:
@@ -63,21 +65,35 @@ def emailed(fake_openai: FakeOpenAI, rpc: Rpc, to: str) -> Json:
 
 def emailed_twice(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, str]:
     """Two cards to Priya on the Acme pilot, each worth the pilot to Atlas; their ids."""
+    first, second = emailed_cards(fake_openai, rpc, 2)
+    return first, second
+
+
+def emailed_cards(fake_openai: FakeOpenAI, rpc: Rpc, count: int) -> list[str]:
+    """`count` cards to Priya on the Acme pilot, the first drafted in a chat, each worth the pilot
+    to Atlas; their ids."""
     first = emailed(fake_openai, rpc, "priya@acme.com")
+    made = [first["id"]]
     with closing(connect()) as database:
-        second = create_card(
-            database,
-            session_id=first["session_id"],
-            tool_call_id="call-2",
-            connection_id=None,
-            account=ACCOUNT,
-            kind="email.send",
-            payload={"to": ["priya@acme.com"], "subject": "Pilot", "body": "Friday works too."},
-            summary="Email Priya Shah",
-            now=READ_ON,
-        )
-        card_worth.value(database, second)
-    return first["id"], second.id
+        for n in range(2, count + 1):
+            card = create_card(
+                database,
+                session_id=first["session_id"],
+                tool_call_id=f"call-{n}",
+                connection_id=None,
+                account=ACCOUNT,
+                kind="email.send",
+                payload={
+                    "to": ["priya@acme.com"],
+                    "subject": "Pilot",
+                    "body": f"Day {n} works too.",
+                },
+                summary="Email Priya Shah",
+                now=READ_ON,
+            )
+            card_worth.value(database, card)
+            made.append(card.id)
+    return made
 
 
 def updated(rpc: Rpc, card_id: str) -> Json:
@@ -570,6 +586,67 @@ def test_a_change_undone_in_history_leaves_the_rest_for_forgetting(
     rpc.call("approval.value", {"approval_id": card["id"], "amount_cents": None})
 
     assert acme_pilot(rpc)["amount"] == 40_000
+
+
+def say(rpc: Rpc, card: str, cents: int | None) -> None:
+    rpc.call("approval.value", {"approval_id": card, "amount_cents": cents})
+
+
+def test_the_newest_waiting_cards_figure_is_the_deals_after_each_forget(
+    fake_openai: FakeOpenAI, rpc: Rpc, pilot: str
+) -> None:
+    oldest, middle, newest = emailed_cards(fake_openai, rpc, 3)
+    for card, cents in ((oldest, 3_000_000), (middle, 3_200_000), (newest, 3_500_000)):
+        say(rpc, card, cents)
+
+    say(rpc, newest, None)
+    assert acme_pilot(rpc)["amount"] == 32_000
+    say(rpc, middle, None)
+    assert acme_pilot(rpc)["amount"] == 30_000
+
+
+def test_a_decided_cards_figure_never_becomes_the_deals_while_a_waiting_card_says_one(
+    fake_openai: FakeOpenAI, rpc: Rpc, pilot: str
+) -> None:
+    waiting, decided, forgotten = emailed_cards(fake_openai, rpc, 3)
+    for card, cents in ((waiting, 3_000_000), (decided, 3_200_000), (forgotten, 3_500_000)):
+        say(rpc, card, cents)
+    rpc.call("approval.decide", {"approval_id": decided, "decision": "dismiss"})
+
+    say(rpc, forgotten, None)
+
+    assert acme_pilot(rpc)["amount"] == 30_000
+
+
+def test_a_forget_never_writes_over_the_users_own_edit_of_the_page(
+    fake_openai: FakeOpenAI, rpc: Rpc, pilot: str
+) -> None:
+    first, second = emailed_twice(fake_openai, rpc)
+    say(rpc, second, 3_200_000)
+    say(rpc, first, 3_000_000)
+    update_deal(pilot, why="The user set the pilot", today=TODAY, by="user", amount=50_000)
+
+    say(rpc, first, None)
+
+    assert acme_pilot(rpc)["amount"] == 50_000
+    assert in_play(rpc) == [3_200_000]
+
+
+def test_a_forgotten_figure_leaves_the_money_a_decided_card_on_it_still_says(
+    fake_openai: FakeOpenAI, rpc: Rpc, pilot: str
+) -> None:
+    approved, forgotten = emailed_twice(fake_openai, rpc)
+    say(rpc, approved, 3_200_000)
+    say(rpc, forgotten, 3_000_000)
+    fake_openai.reply("Sent.")
+    rpc.call("approval.decide", {"approval_id": approved, "decision": "approve"})
+    while updated(rpc, approved)["status"] in ("pending", "sending"):
+        pass
+
+    say(rpc, forgotten, None)
+
+    month = rpc.call("financial.summary")
+    assert [each["amount_cents"] for each in month["in_play"] + month["realized"]] == [3_200_000]
 
 
 def test_a_decided_card_keeps_its_figure_and_its_deal(

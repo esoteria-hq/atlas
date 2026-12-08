@@ -82,14 +82,17 @@ def users_figure(database: sqlite3.Connection, card_id: str) -> Worth | None:
     return None if row is None else _worth(row)[1]
 
 
-def waiting_figures(database: sqlite3.Connection, deal_id: str) -> list[tuple[str, Worth]]:
-    """The figures the user gave waiting cards on the deal, by card, the newest first."""
+def users_figures(
+    database: sqlite3.Connection, deal_id: str, *, waiting: bool
+) -> list[tuple[str, Worth]]:
+    """The figures the user gave the deal's waiting cards (`waiting`), or its decided ones, by
+    card, the newest first."""
     rows = database.execute(
         f"SELECT {', '.join(f'w.{column}' for column in _COLUMNS.split(', '))} FROM card_worth w"
         " JOIN approvals a ON a.id = w.card_id"
-        " WHERE w.said_by = 'rep' AND w.deal_id = ? AND a.status = 'pending'"
+        " WHERE w.said_by = 'rep' AND w.deal_id = ? AND (a.status = 'pending') = ?"
         " ORDER BY w.set_at DESC, w.rowid DESC",
-        (deal_id,),
+        (deal_id, waiting),
     ).fetchall()
     return [_worth(row) for row in rows]
 

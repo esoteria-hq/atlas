@@ -122,9 +122,9 @@ def forget(database: sqlite3.Connection, card: Card, *, now: float) -> list[Card
     _off_the_card(database, card, now=now)
     if figure is None or figure.deal_id is None:
         return []
-    remaining = card_worth.waiting_figures(database, figure.deal_id)
+    remaining = card_worth.users_figures(database, figure.deal_id, waiting=True)
     if remaining:
-        return _the_deal_says(database, *remaining[0], now=now)
+        return _the_deal_says(database, figure, *remaining[0], now=now)
     for change, said in card_worth.deal_changes(database, figure.deal_id):
         try:
             rolodex_history.undo(
@@ -136,19 +136,35 @@ def forget(database: sqlite3.Connection, card: Card, *, now: float) -> list[Card
         except Refused as refused:
             logger.warning("The user's figure stays on its deal at %s: %s", change[:7], refused)
     card_worth.drop_deals_changes(database, figure.deal_id)
-    return []
+    decided = card_worth.users_figures(database, figure.deal_id, waiting=False)
+    return _money_says(database, *decided[0], now=now) if decided else []
 
 
 def _the_deal_says(
-    database: sqlite3.Connection, card_id: str, figure: Worth, *, now: float
+    database: sqlite3.Connection, forgotten: Worth, card_id: str, figure: Worth, *, now: float
 ) -> list[Card]:
-    card = find_card(database, card_id)
-    if card is None or figure.deal_id is None:
+    """The deal's page takes `figure` in place of the `forgotten` one it still says; a page saying
+    anything else (the user's own edit) is left as it is."""
+    if figure.deal_id is None:
         return []
     deal = rolodex_people.deal_by_key(figure.deal_id)
     said = (round(deal.amount * 100), deal.currency) if deal and deal.amount is not None else None
-    if said != (figure.amount_cents, figure.currency):
+    if (
+        said
+        == (forgotten.amount_cents, forgotten.currency)
+        != (figure.amount_cents, figure.currency)
+    ):
         onto_the_deal(database, figure, now=now)
+    return _money_says(database, card_id, figure, now=now)
+
+
+def _money_says(
+    database: sqlite3.Connection, card_id: str, figure: Worth, *, now: float
+) -> list[Card]:
+    """The money the card shares with other cards says its figure again."""
+    card = find_card(database, card_id)
+    if card is None:
+        return []
     financial_corrections.say(
         database, "approval:" + card.id, figure.amount_cents, figure.currency, figure.book, now
     )

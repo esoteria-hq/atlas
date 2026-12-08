@@ -95,11 +95,12 @@ drops the change from those `forget` undoes, `card_worth.undone_in_history`). Cl
 (`approval.value` with no amount, the user's "forget my figure", `card_worth.forget`, refused on a
 card no longer waiting) clears that one card (the developer, 2026-12-08): the deal's page and money
 then say the figure of the newest waiting card that still carries one the user gave for that deal
-(`card_worth.waiting_figures`; written to the page when it says another, and that card's correction
-applied again to the money they share), and once none does, every change those figures made on the
-page (`card_deal_changes`, kept by deal, a corrected figure and one said again on another day each
-adding one) is undone newest first, but one Undo refuses because the page changed after it some
-other way; a card leaving a benefit only the user's figure made, which another card still says,
+(`card_worth.users_figures`, decided cards never counting; written to the page only while the page
+still says the forgotten figure, so the user's own edit stays, and that card's correction applied
+again to the money they share), and once none does, every change those figures made on the page
+(`card_deal_changes`, kept by deal, a corrected figure and one said again on another day each adding
+one) is undone newest first, but one Undo refuses because the page changed after it some other way,
+and the money takes the newest figure a decided card on the deal still says, or clears; a card leaving a benefit only the user's figure made, which another card still says,
 leaves it to that card (`_clear`). Clearing puts a card the figure
 joined to its deal's benefit back on the one its latest research gave it, or on none
 (`_back_to_its_research`), so a card that read Answer reads Answer again. Other cards' kept `card_worth`
