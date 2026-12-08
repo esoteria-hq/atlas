@@ -110,6 +110,9 @@ def install_packages(
         scratch = Path(tempfile.mkdtemp(prefix="atlas-npm-", dir=destination.parent))
         try:
             _extract_stripped(raw, scratch)
+            if os.name != "nt":
+                # mkdtemp creates 0o700; Docker runs as non-root uid 1000 and must read the package.
+                os.chmod(scratch, 0o755)
             if destination.exists():
                 shutil.rmtree(destination)
             os.replace(scratch, destination)

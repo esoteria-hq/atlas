@@ -54,4 +54,7 @@ done
 
 docker exec "$name" atlas connect | grep -q '^atlas1_' ||
   fail "atlas connect didn't print the app's connect code."
-echo "smoke: $image answers with its token, its Chrome runs and atlas connect prints the connect code."
+docker exec "$name" /opt/atlas/.venv/bin/python -c \
+  'import asyncio; from atlas.integrations.canvas_compiler import compile_canvas; r = asyncio.run(compile_canvas("import { Metrics } from \"atlas/canvas\"; export default function C() { return <Metrics metrics={[{ value: \"1\", label: \"Ready\" }]} />; }")); assert r.module and not r.errors, r' ||
+  fail "the Canvas compiler didn't compile a Canvas."
+echo "smoke: $image answers with its token, its Chrome runs, Canvases compile and atlas connect prints the connect code."

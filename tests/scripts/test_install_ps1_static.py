@@ -2,6 +2,7 @@
 platform: ASCII-only for PowerShell 5.1, Canvas compiler installation, atlas.cmd shim with
 PYTHONUTF8=1, and NTFS ACL sealing on ATLAS_HOME and keys.env."""
 
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -58,7 +59,10 @@ def test_install_canvas_compiler_verifies_sha512_and_extracts_packages(tmp_path:
             code, registry=registry, packages=("typescript",)
         )
         assert installed == ["typescript"]
-        assert (code / "desktop" / "node_modules" / "typescript" / "package.json").is_file()
+        pkg_dir = code / "desktop" / "node_modules" / "typescript"
+        assert (pkg_dir / "package.json").is_file()
+        if hasattr(os, "geteuid"):
+            assert pkg_dir.stat().st_mode & 0o555 == 0o555
         assert (
             install_canvas_compiler.install_packages(
                 code, registry=registry, packages=("typescript",)
