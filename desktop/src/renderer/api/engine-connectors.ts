@@ -340,11 +340,12 @@ export function engineConnectors({
   };
   return {
     connectors: async () => {
-      const [listed, { sign_in_problem }] = await Promise.all([
+      const [listed, { sign_in_problem }, relay] = await Promise.all([
         engine.request("connector.list", {}),
         engine.request("connection.list", {}),
+        signInRelay(),
       ]);
-      return connectorsRead(listed, sign_in_problem);
+      return connectorsRead(listed, sign_in_problem, relay);
     },
     async signInTo(id, signal, answers, as, shown) {
       const connector = owning(await list(), id);
@@ -504,6 +505,7 @@ export function healthOf(connectors: ConnectorView[]): HealthAlert | null {
 export function connectorsRead(
   { connectors }: ConnectorListResult,
   problem: EngineSignInProblem | null = null,
+  relayPort: number | null = null,
 ): ConnectorsRead {
   const shelves = Object.keys(SHELVES)
     .filter(isShelf)
@@ -524,7 +526,7 @@ export function connectorsRead(
         why: c.why ?? null,
         reads: c.reads,
         mayDraft: c.may_draft,
-        connect: howItConnects(c),
+        connect: howItConnects(c, relayPort),
       };
       const offered = c.offered || (c.connects_by !== "key" && !!c.own_app);
       if (!c.connections.length) return offered ? [{ ...tile, id: c.id, status: "off" }] : [];
@@ -550,9 +552,9 @@ export function connectorsRead(
   };
 }
 
-function howItConnects(c: ConnectorView): HowItConnects {
+function howItConnects(c: ConnectorView, relayPort: number | null): HowItConnects {
   if (c.connects_by === "key") return { kind: "key", ...pastedKeys(c) };
-  const ownApp = c.own_app ? ownAppOf(c.own_app) : null;
+  const ownApp = c.own_app ? ownAppOf(c.own_app, relayPort) : null;
   if (c.connects_by === "sign_in_or_key" && !signsInNow(ownApp))
     return { kind: "key", ...pastedKeys(c), ownApp };
   const throughOwnApp = ownApp && !signsInBuiltIn(ownApp);
@@ -574,7 +576,7 @@ const OWN_APP_SIGN_INS: Partial<Record<Provider, { hint: string }>> = {
   },
 };
 
-function ownAppOf(view: OwnAppView | OwnAppTokenView): OwnApp {
+function ownAppOf(view: OwnAppView | OwnAppTokenView, relayPort: number | null): OwnApp {
   if (view.kind === "token")
     return {
       kind: "token",
@@ -589,12 +591,25 @@ function ownAppOf(view: OwnAppView | OwnAppTokenView): OwnApp {
     kind: "client",
     console: view.console,
     steps: view.steps,
-    returnAddress: view.return_address,
+    returnAddress: relayedOwnAppReturn(view.return_address, relayPort),
     scopes: view.scopes,
     optionalScopes: view.optional_scopes,
     clientId: view.client_id,
     builtIn: view.built_in,
   };
+}
+
+function relayedOwnAppReturn(address: string, relayPort: number | null): string {
+  if (relayPort === null || !URL.canParse(address)) return address;
+  const parsed = new URL(address);
+  if (parsed.protocol !== "http:" || parsed.pathname !== "/oauth/callback") return address;
+  if (
+    parsed.hostname === "localhost" ||
+    parsed.hostname === "127.0.0.1" ||
+    parsed.hostname === "[::1]"
+  )
+    return address;
+  return `http://localhost:${relayPort}/oauth/callback`;
 }
 
 function settingField(setting: ConnectorSetting): KeyField {

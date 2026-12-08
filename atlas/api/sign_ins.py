@@ -604,9 +604,10 @@ def return_address(
     Raises Refused, relayed, at a port the desktop app isn't registered at."""
     built_in = providers.built_in(provider)
     back = f"http://127.0.0.1:{relay_port}" if relay_port else public_url
+    own_back = back if urlsplit(public_url).scheme == "http" else public_url
     match providers.client_source(provider), built_in.returns if built_in else None:
         case "own_app", _:
-            return SignInReturn(sign_in_return.own_app_return(public_url))
+            return SignInReturn(sign_in_return.own_app_return(own_back))
         case "built_in", Loopback(ports=range() as ports) if relay_port and relay_port not in ports:
             name = PROVIDER_NAMES.get(provider, provider)
             raise Refused(

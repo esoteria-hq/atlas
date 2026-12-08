@@ -4484,6 +4484,7 @@ export interface McpStartParams {
   token?: string | null;
   connection_id?: string | null;
   preset_id?: string | null;
+  relay_port?: number | null;
 }
 
 export interface McpStartResult {

@@ -156,7 +156,7 @@ class HostedMcp:
         try:
             async with asyncio.timeout(25):
                 if params.auth == "oauth":
-                    await self._authorize(attempt_id, public_url)
+                    await self._authorize(attempt_id, public_url, params.relay_port)
                 else:
                     await self._inspect(attempt_id)
         except Exception:
@@ -164,12 +164,17 @@ class HostedMcp:
             raise
         return self.status(attempt_id, self._clock().timestamp())
 
-    async def _authorize(self, attempt_id: str, public_url: str) -> None:
+    async def _authorize(
+        self, attempt_id: str, public_url: str, relay_port: int | None = None
+    ) -> None:
         attempt = self.attempts[attempt_id]
         challenge = oauth.pkce()
         state = sign_in_return.mint_state(self.profile)
         attempt.verifier = challenge.verifier
-        attempt.redirect_uri = public_url.rstrip("/") + sign_in_return.PATH
+        if relay_port and urlsplit(public_url).scheme == "http":
+            attempt.redirect_uri = sign_in_return.own_app_return(f"http://127.0.0.1:{relay_port}")
+        else:
+            attempt.redirect_uri = public_url.rstrip("/") + sign_in_return.PATH
         # A resource challenge may name metadata outside the conventional well-known paths.
         async with self.providers.custom_http.stream("GET", attempt.url) as response:
             found = re.search(
