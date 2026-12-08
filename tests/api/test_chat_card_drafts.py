@@ -264,3 +264,98 @@ def test_gmail_drafts_reuse_existing_atlas_label_cache_it_and_recover_if_deleted
     save_via_tool("Third note", "call-3")
     assert "Atlas" in fake_google.draft_label_names(ACCOUNT)[2]
     assert any(name == "Atlas" for name in mailbox.labels.values())
+
+
+def test_bringing_back_a_saved_card_and_saving_again_updates_the_same_draft(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    fake_openai.reply(ToolCall("email_send", TO_PRIYA, call_id="call-1"))
+    fake_openai.reply("Here's the email.")
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Draft Priya the Q1 pricing.")
+    card = next(e for e in events if e["type"] == "approval.request")["payload"]["card"]
+
+    rpc.call("approval.decide", {"approval_id": card["id"], "decision": "save_draft"})
+    [first_id] = fake_google.mailbox(ACCOUNT).draft_ids
+
+    rpc.call("trail.bring_back", {"card": "approval", "id": card["id"]})
+    saved_again = rpc.call(
+        "approval.decide",
+        {
+            "approval_id": card["id"],
+            "decision": "save_draft",
+            "edits": {"subject": "Updated pricing", "body": "Friday?"},
+        },
+    )
+
+    assert saved_again["card"]["status"] == "dismissed"
+    assert fake_google.mailbox(ACCOUNT).draft_ids == [first_id]
+    [draft] = fake_google.drafts(ACCOUNT)
+    assert draft.message["Subject"] == "Updated pricing"
+    assert "Friday?" in draft.body()
+    assert fake_google.draft_label_names(ACCOUNT) == [{"DRAFT", "Atlas"}]
+
+
+def test_saving_a_brought_back_card_after_the_user_edited_gmail_draft_leaves_the_users_draft(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    fake_openai.reply(ToolCall("email_send", TO_PRIYA, call_id="call-1"))
+    fake_openai.reply("Here's the email.")
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Draft Priya the Q1 pricing.")
+    card = next(e for e in events if e["type"] == "approval.request")["payload"]["card"]
+
+    rpc.call("approval.decide", {"approval_id": card["id"], "decision": "save_draft"})
+    [draft_id] = fake_google.mailbox(ACCOUNT).draft_ids
+    fake_google.reword_draft(ACCOUNT, draft_id, "My own wording.")
+
+    rpc.call("trail.bring_back", {"card": "approval", "id": card["id"]})
+    resaved = rpc.call(
+        "approval.decide",
+        {"approval_id": card["id"], "decision": "save_draft", "edits": {"body": "Friday?"}},
+    )
+
+    assert resaved["card"]["status"] == "pending"
+    assert "changed" in resaved["card"]["problem"]
+    [draft] = fake_google.drafts(ACCOUNT)
+    assert draft.body() == "My own wording.\n"
+
+
+def test_card_save_and_save_email_draft_update_the_same_thread_draft_in_place(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    from tests.fakes.google_data import Mail
+
+    fake_google.mailbox(ACCOUNT).add(
+        Mail("t9", "Priya <priya@northwind.io>", "Q1 pricing", text="Can we meet?")
+    )
+    fake_openai.reply(
+        ToolCall("SaveEmailDraft", {"thread_id": "t9", "body": "Tuesday?"}, call_id="call-1")
+    )
+    fake_openai.reply("Saved.")
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Save a reply to Priya.")
+    [draft_id] = fake_google.mailbox(ACCOUNT).draft_ids
+
+    fake_openai.reply(
+        ToolCall("email_send", {"thread_id": "t9", "body": "Wednesday?"}, call_id="call-2")
+    )
+    fake_openai.reply("Drafted.")
+    events = rpc.submit(session, "Draft a new reply to Priya.")
+    card = next(e for e in events if e["type"] == "approval.request")["payload"]["card"]
+    rpc.call("approval.decide", {"approval_id": card["id"], "decision": "save_draft"})
+
+    assert fake_google.mailbox(ACCOUNT).draft_ids == [draft_id]
+    [draft] = fake_google.drafts(ACCOUNT)
+    assert "Wednesday?" in draft.body()
+
+    fake_openai.reply(
+        ToolCall("SaveEmailDraft", {"thread_id": "t9", "body": "Thursday?"}, call_id="call-3")
+    )
+    fake_openai.reply("Updated.")
+    rpc.submit(session, "Update the draft to Thursday.")
+
+    assert fake_google.mailbox(ACCOUNT).draft_ids == [draft_id]
+    [draft] = fake_google.drafts(ACCOUNT)
+    assert "Thursday?" in draft.body()
+    assert fake_google.draft_label_names(ACCOUNT) == [{"DRAFT", "Atlas"}]
