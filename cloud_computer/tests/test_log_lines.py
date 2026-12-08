@@ -14,9 +14,12 @@ from typing import cast
 
 import httpx
 import pytest
+import uvicorn
 from pydantic import SecretStr
 
+import cloud_computer.app as app_module
 from cloud_computer import log_lines
+from cloud_computer.cli import main
 from cloud_computer.held_fills import HeldFills
 from cloud_computer.keys import hash_of
 from tests.conftest import KEY
@@ -178,3 +181,102 @@ def test_held_fills_still_suppresses_protocol_logs_when_configured(written: io.S
 
     assert "secret-typing-729" not in written.getvalue()
     assert "secret-filled-729" not in written.getvalue()
+
+
+def test_only_cloud_computer_and_uvicorn_error_emit_info_while_third_party_stays_at_warning(
+    written: io.StringIO,
+) -> None:
+    allowed = ("cloud_computer.browsers", "uvicorn.error")
+    third_party = (
+        "browser_use.BrowserSession",
+        "cdp_use.client",
+        "bubus.service",
+        "websockets.client",
+        "httpx",
+        "httpcore",
+    )
+
+    for name in allowed:
+        logging.getLogger(name).info("%s info", name)
+        logging.getLogger(name).warning("%s warning", name)
+    for name in third_party:
+        logging.getLogger(name).info('%s private info "PRIVATE-VALUE-XYZ"', name)
+        logging.getLogger(name).warning("%s warning", name)
+
+    records = _parse_lines(written.getvalue())
+    for record in records:
+        at = datetime.fromisoformat(str(record["at"]))
+        assert at.tzinfo == UTC, record
+
+    assert [(r["level"], r["message"]) for r in records] == [
+        ("INFO", "cloud_computer.browsers info"),
+        ("WARNING", "cloud_computer.browsers warning"),
+        ("INFO", "uvicorn.error info"),
+        ("WARNING", "uvicorn.error warning"),
+        ("WARNING", "browser_use.BrowserSession warning"),
+        ("WARNING", "cdp_use.client warning"),
+        ("WARNING", "bubus.service warning"),
+        ("WARNING", "websockets.client warning"),
+        ("WARNING", "httpx warning"),
+        ("WARNING", "httpcore warning"),
+    ]
+    assert {r["logger"] for r in records if r["level"] == "INFO"} == set(allowed)
+
+
+def test_serve_restores_logger_levels_and_removes_handler_on_exit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = logging.getLogger()
+    cloud_computer_logger = logging.getLogger("cloud_computer")
+    uvicorn_error = logging.getLogger("uvicorn.error")
+    original_levels = {
+        root: root.level,
+        cloud_computer_logger: cloud_computer_logger.level,
+        uvicorn_error: uvicorn_error.level,
+    }
+    observed: dict[str, object] = {}
+
+    def create_app(**_: object) -> object:
+        return object()
+
+    def run(*_: object, **__: object) -> None:
+        observed["root_level"] = root.level
+        observed["cloud_computer_level"] = cloud_computer_logger.level
+        observed["uvicorn_error_level"] = uvicorn_error.level
+        observed["handler_count"] = len(root.handlers)
+
+    monkeypatch.setattr(app_module, "create_app", create_app)
+    monkeypatch.setattr(uvicorn, "run", run)
+    key = tmp_path / "key.sha256"
+    key.write_text(hash_of(KEY))
+
+    try:
+        root.setLevel(logging.ERROR)
+        cloud_computer_logger.setLevel(logging.DEBUG)
+        uvicorn_error.setLevel(logging.CRITICAL)
+        handlers_before = list(root.handlers)
+
+        main(
+            [
+                "serve",
+                "--this-computer",
+                "--data-dir",
+                str(tmp_path / "data"),
+                "--key-hash-file",
+                str(key),
+            ]
+        )
+
+        assert observed == {
+            "root_level": logging.WARNING,
+            "cloud_computer_level": logging.INFO,
+            "uvicorn_error_level": logging.INFO,
+            "handler_count": len(handlers_before) + 1,
+        }
+        assert root.handlers == handlers_before
+        assert root.level == logging.ERROR
+        assert cloud_computer_logger.level == logging.DEBUG
+        assert uvicorn_error.level == logging.CRITICAL
+    finally:
+        for logger, level in original_levels.items():
+            logger.setLevel(level)
