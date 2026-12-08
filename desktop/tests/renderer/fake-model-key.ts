@@ -35,6 +35,8 @@ type Method =
   | "model_key.models"
   | "model_key.save"
   | "model_key.remove"
+  | "model_key.save_background"
+  | "model_key.remove_background"
   | "model_key.use_subscription"
   | "model_key.leave_subscription"
   | "model_key.programs"
@@ -221,7 +223,10 @@ export class FakeModelKey {
         : this.saved !== null && this.view.provider === provider;
       answer(structuredClone((usable && this.lists.get(provider)) || suggested));
     },
-    "model_key.save": ({ provider, model, key = "", address }, { answer, refuse }) => {
+    "model_key.save": (
+      { provider, model, key = "", address, keep_subscription = false },
+      { answer, refuse },
+    ) => {
       const shown = PROVIDERS.find((each) => each.name === provider)?.shown ?? provider;
       let sent = key;
       if (sent === null) {
@@ -267,8 +272,13 @@ export class FakeModelKey {
           message: `${shown} has no model named ${model} for your key. Choose one from the list, or check the name.`,
         });
       this.saved = sent;
+      if (!keep_subscription) {
+        this.token = null;
+        this.signIn = "program";
+      }
       this.view = {
-        use: "own-key",
+        ...this.view,
+        use: keep_subscription && this.view.subscription ? this.view.use : "own-key",
         plan: this.plan,
         provider,
         model,
@@ -276,10 +286,58 @@ export class FakeModelKey {
         refused: null,
         ...kept,
         providers: PROVIDERS,
-        subscription: null,
+        subscription: keep_subscription ? this.view.subscription : null,
       };
-      this.token = null;
-      this.signIn = "program";
+      answer(structuredClone(this.view));
+    },
+    "model_key.save_background": ({ provider, model, key = "", address }, { answer, refuse }) => {
+      const shown = PROVIDERS.find((each) => each.name === provider)?.shown ?? provider;
+      if (provider === "model-server") {
+        const typed = address ?? "";
+        const has = this.servers.get(typed);
+        if (!has)
+          return refuse({
+            code: RPC_ERROR_CODES.UNAVAILABLE,
+            message: `Atlas couldn't reach a model server at ${typed}.`,
+          });
+        if (!has.includes(model))
+          return refuse({
+            code: RPC_ERROR_CODES.INVALID_PARAMS,
+            message: `Your model server has no model named ${model}.`,
+          });
+        this.view = {
+          ...this.view,
+          background: {
+            provider,
+            model,
+            saved_at: NOW,
+            refused: null,
+            address: `${typed}/v1`,
+            notes: [...this.serverNotes],
+          },
+        };
+        return answer(structuredClone(this.view));
+      }
+      if (!this.takes.has(key ?? ""))
+        return refuse({
+          code: RPC_ERROR_CODES.INVALID_PARAMS,
+          message: `${shown} refused that key.`,
+        });
+      this.view = {
+        ...this.view,
+        background: {
+          provider,
+          model,
+          saved_at: NOW,
+          refused: null,
+          address: null,
+          notes: [],
+        },
+      };
+      answer(structuredClone(this.view));
+    },
+    "model_key.remove_background": (_, { answer }) => {
+      this.view = { ...this.view, background: null };
       answer(structuredClone(this.view));
     },
     "model_key.remove": (_params, { answer }) => {

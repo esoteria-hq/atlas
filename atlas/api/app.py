@@ -164,12 +164,20 @@ def create_app(
         routine_control,
         one_offs,
     )
+    bg_transport = openai_transport.OpenAITransport(
+        clients[0],
+        model=language_model.model,
+        profile=profile,
+        database=connection,
+        clock=clock,
+        background=True,
+    )
     voice, teaching = _background(
-        using, agent, sessions, desk, transport, language_model, learn_your_voice
+        using, agent, sessions, desk, bg_transport, language_model, learn_your_voice
     )
     broker = route_broker or RouteBroker()
     instant = InstantSources(using, broker, one_offs) if observe_sources else None
-    side, write_ups = _side_work(using, transport, language_model, run_briefs, one_offs)
+    side, write_ups = _side_work(using, bg_transport, language_model, run_briefs, one_offs)
     engine = Engine(
         loops,
         using,
@@ -183,7 +191,7 @@ def create_app(
         _engine_jobs(using, desk, sessions, side, look_every=look_every),
         paid[0],
         side,
-        transport,
+        bg_transport,
         language_model,
         write_ups,
         instant,

@@ -8492,6 +8492,19 @@ export interface SubscriptionView {
 }
 
 /**
+ * A dedicated model saved for background work (routines, wake-ups, rounds, memory upkeep),
+ * keeping chat and background runs on separate models/providers. Never the key.
+ */
+export interface BackgroundModelView {
+  provider: ModelProviderName;
+  model: string;
+  saved_at: number;
+  refused: string | null;
+  address: string | null;
+  notes: string[];
+}
+
+/**
  * Settings › Model: whose key calls go out on, the Plan the gateway named (None with no
  * gateway), the saved key's provider and model, when it was saved, and when the provider
  * refused it, in the user's words; for the user's own model server, the address its check
@@ -8509,6 +8522,7 @@ export interface ModelKeyView {
   notes: string[];
   providers: ModelProviderView[];
   subscription: SubscriptionView | null;
+  background?: BackgroundModelView | null;
 }
 
 export type ModelKeyGetParams = Record<string, never>;
@@ -8542,6 +8556,7 @@ export interface ModelKeySaveParams {
   model: string;
   key?: string | null;
   address?: string | null;
+  keep_subscription?: boolean;
 }
 
 export interface ModelKeyRemoveParams {
@@ -13584,6 +13599,8 @@ export interface RpcMethods {
    * Forget the user's key: calls go out on Atlas's key again, unless the Plan is the own-key one.
    */
   "model_key.remove": { params: ModelKeyRemoveParams; result: ModelKeyView };
+  /** Forget the dedicated background model so background runs use the primary model again. */
+  "model_key.remove_background": { params: ModelKeyRemoveParams; result: ModelKeyView };
   /**
    * Check the user's key with its provider in one free read and try the model with one small call
    * that offers it a tool, then keep the key, sealed, for every later model call; a null key keeps
@@ -13593,6 +13610,11 @@ export interface RpcMethods {
    * the provider can't be asked or the Vault can't be opened. Nothing is kept unless it works.
    */
   "model_key.save": { params: ModelKeySaveParams; result: ModelKeyView };
+  /**
+   * Check and save a dedicated model for background runs (routines, wake-ups, hourly rounds, memory
+   * upkeep) without changing the primary chat model or active subscription.
+   */
+  "model_key.save_background": { params: ModelKeySaveParams; result: ModelKeyView };
   /**
    * Check the subscription named, then run the user's chats on it in place of any other: for
    * Claude, that the user's own Claude Code is installed and signed in to a Claude plan, with one

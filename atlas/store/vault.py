@@ -475,6 +475,7 @@ _SEALED_IN = (
     ("vault_entries", "1"),
     ("cloud_secrets", "1"),
     ("own_model_key", "1"),
+    ("background_model_key", "1"),
     ("model_subscription", "token IS NOT NULL"),
 )
 

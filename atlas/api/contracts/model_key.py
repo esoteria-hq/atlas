@@ -93,6 +93,20 @@ class SubscriptionView(BaseModel):
     note: str | None
 
 
+class BackgroundModelView(BaseModel):
+    """A dedicated model saved for background work (routines, wake-ups, rounds, memory upkeep),
+    keeping chat and background runs on separate models/providers. Never the key."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: ModelProviderName
+    model: str
+    saved_at: float
+    refused: str | None
+    address: str | None
+    notes: list[str]
+
+
 class ModelKeyView(BaseModel):
     """Settings › Model: whose key calls go out on, the Plan the gateway named (None with no
     gateway), the saved key's provider and model, when it was saved, and when the provider
@@ -112,6 +126,7 @@ class ModelKeyView(BaseModel):
     notes: list[str]
     providers: list[ModelProviderView]
     subscription: SubscriptionView | None
+    background: BackgroundModelView | None = None
 
 
 class ModelKeyGetParams(BaseModel):
@@ -148,6 +163,7 @@ class ModelKeySaveParams(Keyed):
     model: Annotated[str, Field(min_length=1, max_length=4096)]
     key: Annotated[SecretStr, Field(max_length=8192)] | None = SecretStr("")
     address: Annotated[str, Field(max_length=2048)] | None = None
+    keep_subscription: bool = False
 
 
 class ModelKeyRemoveParams(Keyed):

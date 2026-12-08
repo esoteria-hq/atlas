@@ -164,6 +164,14 @@ class Agent:
         self._transport = OpenAITransport(
             openai, model=language_model.model, profile=profile, database=connection, clock=clock
         )
+        self._bg_transport = OpenAITransport(
+            openai,
+            model=language_model.model,
+            profile=profile,
+            database=connection,
+            clock=clock,
+            background=True,
+        )
         self.atlas_key = self._transport.atlas_key
         self._openai, self._profile = openai, profile
         self._first_pictures: dict[str, tuple[int, Sequence[Picture]]] = {}
@@ -470,15 +478,21 @@ class Agent:
         tools, run = frozen_prompt.on_the_line(tools, catalog, self._tool_context(task, control))
         message_id, sent = pictures
         sent_pictures.remember(task.session_id, message_id, sent)
+        is_background = task.trigger not in {"chat", "compose"}
         effort = (
             self._language_model.effort.run
-            if task.trigger in {"chat", "compose"}
+            if not is_background
             else self._language_model.effort.background_run
+        )
+        transport = (
+            self._bg_transport
+            if is_background and model == self._language_model.model
+            else self._transport_for(model)
         )
         return run_turns(
             RunContext(
                 self._connection,
-                self._transport_for(model),
+                transport,
                 task.session_id,
                 instructions=prompt,
                 tools=tools,
