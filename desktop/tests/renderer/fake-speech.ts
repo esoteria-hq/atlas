@@ -88,7 +88,9 @@ export class FakeSpeech {
       this.at(model, { state: "missing", received: null, total: null });
       answer(this.view());
     },
-    "speech.save_key": ({ provider, key }, { answer }) => {
+    "speech.save_key": ({ provider, key }, { answer, refuse }) => {
+      if (/\s/.test(key.trim()))
+        return refuse({ code: INVALID_PARAMS, message: "A key has no spaces or line breaks." });
       const works = key === GOOD_KEY;
       if (works) this.keyed(provider, "key_file");
       answer(this.checked(provider, works));

@@ -72,6 +72,13 @@ describe("Settings › Speech", () => {
       sheet.getByText("Atlas sends what you say to Groq, which bills your account."),
     ).toBeVisible();
 
+    await user.type(sheet.getByLabelText("Groq key"), "two words refused");
+    await user.click(sheet.getByRole("button", { name: "Save" }));
+    expect(await sheet.findByRole("alert")).toHaveTextContent(
+      "A key has no spaces or line breaks.",
+    );
+
+    await user.clear(sheet.getByLabelText("Groq key"));
     await user.type(sheet.getByLabelText("Groq key"), "a-key-groq-refuses");
     await user.click(sheet.getByRole("button", { name: "Save" }));
     expect(await sheet.findByRole("alert")).toHaveTextContent("Groq refused this key.");
