@@ -104,7 +104,10 @@ export function browserPlaceOf(engine: EngineClient): EngineBrowserPlace {
   if (engine.state === "open") readHealth();
   const shared: EngineBrowserPlace = {
     $place,
-    set: (place) => $place.set(place),
+    set: (place) => {
+      reads++;
+      $place.set(place);
+    },
   };
   BROWSER_PLACES.set(engine, shared);
   return shared;
