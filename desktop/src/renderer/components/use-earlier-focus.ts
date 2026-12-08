@@ -28,7 +28,6 @@ export function useEarlierFocus({
   find,
   arrival,
   keepStop,
-  view,
   long,
   available,
   done,
@@ -38,7 +37,6 @@ export function useEarlierFocus({
   find: RefObject<HTMLInputElement | null>;
   arrival: Arrival | null;
   keepStop: EarlierStop | null;
-  view: string;
   long: boolean;
   available: boolean;
   done: () => void;
@@ -46,28 +44,8 @@ export function useEarlierFocus({
 }) {
   const button = useRef<HTMLButtonElement>(null);
   const removed = useRef<RemovedFocus | null>(null);
-  const readyList = useRef<HTMLElement | null>(null);
-  const pendingReveal = useRef<{ root: HTMLElement; target: HTMLElement } | null>(null);
-  const revealRestored = () => {
-    const note = pendingReveal.current;
-    if (!note || note.root !== readyList.current) return;
-    pendingReveal.current = null;
-    if (
-      note.root === list.current &&
-      note.target.isConnected &&
-      document.activeElement === note.target
-    )
-      reveal(note.target);
-  };
-  const ready = (element: HTMLElement) => {
-    const root = list.current;
-    if (!root?.contains(element)) return;
-    readyList.current = root;
-    queueMicrotask(revealRestored);
-  };
   const reset = () => {
     removed.current = null;
-    pendingReveal.current = null;
   };
   const attachFlat = (root: HTMLElement) => {
     if (removed.current?.kind === "stop" && root.contains(removed.current.node)) reset();
@@ -92,17 +70,10 @@ export function useEarlierFocus({
   useEffect(() => {
     const moved = () => {
       removed.current = null;
-      pendingReveal.current = null;
     };
     document.addEventListener("focusin", moved, true);
     return () => document.removeEventListener("focusin", moved, true);
   }, []);
-  useLayoutEffect(
-    () => () => {
-      pendingReveal.current = null;
-    },
-    [view],
-  );
   useLayoutEffect(() => {
     const root = list.current;
     if (!arrival || !root) return;
@@ -156,10 +127,7 @@ export function useEarlierFocus({
       }
       if (destination !== active && focusFree(button.current)) {
         destination.focus({ preventScroll: true });
-        if (restore?.kind === "fold" || keepsPager) {
-          pendingReveal.current = { root, target: destination };
-          revealRestored();
-        } else reveal(destination);
+        if (restore?.kind !== "fold" && !keepsPager) reveal(destination);
       }
       finish();
     };
@@ -170,6 +138,7 @@ export function useEarlierFocus({
       stopped = true;
       observer.disconnect();
     };
-  }, [arrival, available, done, find, focusFree, keepStop, list, long, revealRestored]);
-  return { attachButton, attachFlat, reset, retireFlat, ready };
+  }, [arrival, available, done, find, focusFree, keepStop, list, long]);
+  const isPager = (node: EventTarget | null) => node !== null && node === button.current;
+  return { attachButton, attachFlat, isPager, reset, retireFlat };
 }

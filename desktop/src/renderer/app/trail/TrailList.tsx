@@ -103,10 +103,11 @@ export function TrailList({
     arrived && paging.showingQuery && arrived.edit === paging.edit ? arrived.known : null;
   const keepPager = !!(arrived?.flat && paging.showingQuery && !known && long && available);
   if (request && (!read || (arrived && !known && !keepPager))) setRequest(null);
-  const [flatFocus, setFlatFocus] = useState<EarlierStop | null>(null);
+  const [flatFocus, setFlatFocus] = useState<EarlierStop | { kind: "pager" } | null>(null);
   const keepStop =
     known &&
     flatFocus &&
+    flatFocus.kind !== "pager" &&
     (flatFocus.kind === "row"
       ? known.has(flatFocus.key)
       : days.some((day) => day.quiet.length > 0 && behindKey(day) === flatFocus.key))
@@ -118,12 +119,14 @@ export function TrailList({
     find: findRef,
     arrival: known ? { kind: "handoff", known } : keepPager ? { kind: "pager" } : null,
     keepStop,
-    view: `${paging.view}:${paging.edit}`,
     long,
     available,
     done,
     focusFree: (held) => focusFree(list.current?.closest("main") ?? null, { held }),
   });
+  const trackFlatFocus = (node: EventTarget | null) => {
+    setFlatFocus(earlier.isPager(node) ? { kind: "pager" } : earlierStop(node));
+  };
   const attachFlat = (element: HTMLElement | null) => {
     const release = attach(element);
     if (!element) return;
@@ -136,7 +139,7 @@ export function TrailList({
   const showEarlier = () => {
     if (paging.next === null || read || offline || paging.state === "reading") return;
     earlier.reset();
-    setFlatFocus(earlierStop(document.activeElement));
+    trackFlatFocus(document.activeElement);
     const requested = {
       cursor: paging.next,
       view: paging.view,
@@ -172,8 +175,7 @@ export function TrailList({
           inView={inView}
           list={{ ref: attach, onKeyDown, onFocus }}
           keepStop={keepStop}
-          keepPager={keepPager}
-          onReady={earlier.ready}
+          keepPager={keepPager && flatFocus?.kind === "pager" && !offline}
           earlier={
             known && {
               known,
@@ -190,11 +192,12 @@ export function TrailList({
           onKeyDown={onKeyDown}
           onFocus={(event) => {
             onFocus(event);
-            if (read) setFlatFocus(earlierStop(event.target));
+            if (read) trackFlatFocus(event.target);
           }}
           onBlur={(event) => {
             const to = event.relatedTarget;
-            if (read && to instanceof Node && !event.currentTarget.contains(to)) setFlatFocus(null);
+            if (read && !(to instanceof Node && event.currentTarget.contains(to)))
+              setFlatFocus(null);
           }}
           className="m-0 flex min-w-0 list-none flex-col gap-8 p-0"
         >

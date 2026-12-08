@@ -165,6 +165,40 @@ it("keeps focus on the replacement pager after a Find round trip, without revivi
   await waitFor(() => expect(replacement).toHaveFocus());
 });
 
+it.each(["fold", "pager"])("starts the long list at the focused replacement %s", async (stop) => {
+  fakeLayout({ fitted: true });
+  const { button, find, older, user } = await history({ size: 40, total: 100, secondDay: true });
+  await user.keyboard("{Enter}");
+  await screen.findByRole("button", { name: "Reading further back." });
+  let old: HTMLElement = button;
+  let name = "Show earlier";
+  if (stop === "fold") {
+    await user.keyboard("{ArrowUp}");
+    name = "Behind the scenes · 1";
+    old = screen.getByRole("button", { name, description: "Checked 1 open item" });
+  } else {
+    await user.tab({ shift: true });
+    act(() => {
+      fireEvent.change(find, { target: { value: "Activity" } });
+      fireEvent.change(find, { target: { value: "" } });
+    });
+    await user.tab();
+  }
+  expect(old).toHaveFocus();
+  older[0]?.();
+  await waitFor(() => expect(old).not.toBeInTheDocument());
+  const replacement = await screen.findByRole("button", {
+    name,
+    ...(stop === "fold" ? { description: "Checked 1 open item" } : {}),
+  });
+  await waitFor(() => {
+    expect(replacement).toHaveFocus();
+    const box = replacement.getBoundingClientRect();
+    expect(box.top).toBeGreaterThanOrEqual(0);
+    expect(box.bottom).toBeLessThanOrEqual(600);
+  });
+});
+
 it("leaves focus in Find on ArrowDown if the offline pager is the only stop below it", async () => {
   const { button, engine, find } = await history({ closed: true });
   vi.useFakeTimers({ shouldAdvanceTime: true });

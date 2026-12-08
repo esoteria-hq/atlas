@@ -103,7 +103,6 @@ export function TrailLong({
   list,
   keepStop,
   keepPager,
-  onReady,
   earlier,
   children,
 }: {
@@ -114,7 +113,6 @@ export function TrailLong({
   list: Pick<ComponentProps<"div">, "ref" | "onKeyDown" | "onFocus">;
   keepStop: EarlierStop | null;
   keepPager: boolean;
-  onReady: (element: HTMLElement) => void;
   earlier: {
     known: ReadonlySet<string>;
     available: boolean;
@@ -214,7 +212,7 @@ export function TrailLong({
         draw={draw}
         inView={inView}
         keep={keep}
-        onReady={onReady}
+        initialFocusKey={keepStop?.kind === "fold" ? keepStop.key : keepPager ? "end" : undefined}
       />
     </div>
   );
