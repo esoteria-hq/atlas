@@ -245,6 +245,29 @@ def test_a_watched_chrome_outlasts_its_runs_end_until_10_idle_minutes(
             assert viewer.until(Status).chrome == "closed"
 
 
+def test_a_window_shown_from_the_pane_closes_once_its_run_lets_go_of_the_browser(
+    data_dir: Path,
+    pages: str,
+    recording_chrome: Path,
+    a_screen: None,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger="cloud_computer.browsers")
+    machine, checks = Machine(), Checks()
+    with with_runs_ending(data_dir, machine, checks, chrome=recording_chrome) as service:
+        assert navigate(service, f"{pages}/painted.html?paint=red").status_code == 200
+        with watching(service) as viewer:
+            viewer.painted("red")
+            assert service.post("/screen/show", json={"task_id": "here"}).status_code == 200
+            viewer.until(Status, lambda status: status.window)
+            assert service.post("/browser/release", json=TASK).status_code == 200
+
+            checks.run()
+
+            assert closed(caplog) == ["here"], "A window the pane watched outlived its run."
+            viewer.until(Status, lambda status: status.chrome == "closed")
+
+
 def test_hand_back_with_the_pane_open_keeps_what_the_user_typed_for_the_next_run(
     data_dir: Path, pages: str, caplog: pytest.LogCaptureFixture
 ) -> None:
