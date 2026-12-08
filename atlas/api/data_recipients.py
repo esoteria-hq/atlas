@@ -24,7 +24,8 @@ VIDEOS = "Videos from your mail and Drive"
 
 _SUBSCRIPTIONS: dict[SubscriptionName, ProviderName] = {"claude": "anthropic", "chatgpt": "openai"}
 
-# Each service a call takes some of what Atlas read to, while the engine holds what it needs.
+# Each service a call takes some of what Atlas read to, while the engine holds what it needs. A
+# service with two entries gets each one's share while it is live.
 _SERVICES: tuple[tuple[RecipientName, str, str, Callable[[], bool]], ...] = (
     (
         "typesafe",
@@ -35,7 +36,8 @@ _SERVICES: tuple[tuple[RecipientName, str, str, Callable[[], bool]], ...] = (
     (
         "deepgram",
         "Deepgram",
-        "The sound of videos, and replies it reads aloud",
+        "The sound of videos, replies it reads aloud, and names of people from your mail and"
+        " calendar, to hear them as you speak",
         lambda: config.secret(deepgram.KEY_NAME) is not None,
     ),
     (
@@ -43,6 +45,12 @@ _SERVICES: tuple[tuple[RecipientName, str, str, Callable[[], bool]], ...] = (
         "Tavily",
         "What it searches the web for, and pages it reads",
         tavily.web_search_configured,
+    ),
+    (
+        "perplexity",
+        "Perplexity",
+        "What its routines watch the web for",
+        lambda: config.secret(perplexity_monitors.KEY_NAME) is not None,
     ),
     (
         "perplexity",

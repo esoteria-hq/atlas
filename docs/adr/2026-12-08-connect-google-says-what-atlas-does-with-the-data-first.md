@@ -70,12 +70,15 @@ subscription" means the user's own key's company while that key works
    (`GeminiTransport` keeps `OwnModel`), else Gemini (`subagents.py`, `delegation._media`).
 6. **TypeSafe: each new email, calendar or Drive change** with the two emails before it, to decide
    whether it wakes Atlas, whenever `TYPESAFE_API_KEY` is set (`api/ambient_decision.py`).
-7. **Deepgram: the sound of a video** handed to a helper, and voice memos read aloud, while
-   `DEEPGRAM_API_KEY` is set (`integrations/deepgram.py`, `deepgram_speak.py`, `api/voice_memos.py`).
+7. **Deepgram: the sound of a video** handed to a helper, voice memos read aloud, and the names of
+   people and companies from the Rolodex and the connected accounts, which dictation and a
+   meeting's transcription listen for, while `DEEPGRAM_API_KEY` is set
+   (`integrations/deepgram.py`, `deepgram_speak.py`, `api/voice_memos.py`, `voice/vocabulary.py`).
 8. **Web search: what the model searches for and pages it reads.** Tavily (`TAVILY_API_KEY`), and
    Perplexity behind it when `PERPLEXITY_API_KEY` is set too (`integrations/tavily.py`,
-   `perplexity_search.py`); Blitz for people and company lookups once this profile has its share
-   (`blitz.lookups_configured`).
+   `perplexity_search.py`). Perplexity also gets what a routine's web watch looks for whenever its
+   key is set, Tavily or not (`api/web_watch.py`). Blitz for people and company lookups once this
+   profile has its share (`blitz.lookups_configured`).
 9. **OpenAI's images: the description of a picture the user asks for**, while OpenAI's key is set
    and the image model is priced (`openai_images.images_configured`).
 10. **Langfuse: a copy of each model call**, while config.yaml names its address and the key file
