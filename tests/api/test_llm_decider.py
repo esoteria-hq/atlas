@@ -41,7 +41,7 @@ def database(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[sqlite
 
 
 def _side(fake: FakeOpenAI) -> SideModel:
-    return SideModel(OpenAITransport(fake.client(), "deepseek-flash"), "low")
+    return SideModel(OpenAITransport(fake.client(), model="deepseek-flash", profile="test"), "low")
 
 
 def _write_config(text: str) -> None:
@@ -151,7 +151,6 @@ def test_llm_decider_rejects_out_of_range_scores_and_honors_timeout(
         asyncio.run(
             slow_decider.decide("jev-latest", "state", {"buyer": Noul("buyer?")}, within=0.05)
         )
-    hold.release()
 
 
 def test_ambient_decision_with_llm_decider_leaves_noise_asleep_and_wakes_buyer(
@@ -174,7 +173,6 @@ def test_ambient_decision_with_llm_decider_leaves_noise_asleep_and_wakes_buyer(
                 **all_stop_zero,
                 "automated": {"noul": 0.95},
                 "nothing_to_act_on": {"noul": 0.95},
-                "which_item": {"choice": "none"},
             }
         },
         when=answer_noise,
@@ -186,7 +184,6 @@ def test_ambient_decision_with_llm_decider_leaves_noise_asleep_and_wakes_buyer(
                 **all_stop_zero,
                 "buyer": {"noul": 0.9},
                 "money": {"noul": 0.85},
-                "which_item": {"choice": "none"},
             }
         },
         when=answer_buyer,

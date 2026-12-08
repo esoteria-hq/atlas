@@ -6,6 +6,7 @@ from typing import Any
 from atlas.api.calendar_offers import INSTRUCTIONS as OFFER_EMAIL_INSTRUCTIONS
 from atlas.api.day_starters import INSTRUCTIONS as DAY_STARTERS_INSTRUCTIONS
 from atlas.api.lessons_review import INSTRUCTIONS as LESSONS_REVIEW_INSTRUCTIONS
+from atlas.api.llm_decider import INSTRUCTIONS as AMBIENT_DECISION_INSTRUCTIONS
 from atlas.api.offer_replies import INSTRUCTIONS as OFFER_PICK_INSTRUCTIONS
 from atlas.api.page_suggestions import INSTRUCTIONS as PAGE_SUGGESTIONS_INSTRUCTIONS
 from atlas.api.rolodex_overviews import INSTRUCTIONS as PAGE_OVERVIEW_INSTRUCTIONS
@@ -136,6 +137,11 @@ def is_about_check_call(body: dict[str, Any]) -> bool:
     return body.get("instructions") == ROUTINE_ABOUT_INSTRUCTIONS
 
 
+def is_ambient_decision_call(body: dict[str, Any]) -> bool:
+    """Scoring an ambient change against the decision rubric on the profile's language model."""
+    return body.get("instructions") == AMBIENT_DECISION_INSTRUCTIONS
+
+
 def is_routine_rewrite_call(body: dict[str, Any]) -> bool:
     """Rewriting a routine saved before the routine rework by the writing-routines skill: the only
     call whose instructions open with its own."""
@@ -189,6 +195,7 @@ def is_side_call(body: dict[str, Any]) -> bool:
         or is_app_act_call(body)
         or is_revise_call(body)
         or is_about_check_call(body)
+        or is_ambient_decision_call(body)
         or is_routine_rewrite_call(body)
         or is_routine_description_call(body)
         or is_auto_review_call(body)

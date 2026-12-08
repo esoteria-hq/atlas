@@ -23,6 +23,7 @@ from atlas.api import (
     github_routines,
     lessons_review_offers,
     linear_events,
+    llm_decider,
     retired_routine_sources,
     rolodex_envelopes,
     rolodex_overviews,
@@ -71,7 +72,7 @@ from atlas.harness.openai_transport import OpenAITransport
 from atlas.integrations.blitz import Blitz
 from atlas.integrations.outbound_watchdog import Systemd, outbound_check, watchdog_for
 from atlas.integrations.tavily import Tavily
-from atlas.integrations.typesafe import Decider, typesafe_from_config
+from atlas.integrations.typesafe import Decider
 from atlas.local_models import LocalModels
 from atlas.memory.store import convert_old_files
 from atlas.proactive import guest_asks, next_check_wakes, scheduler, trace_copy
@@ -351,7 +352,11 @@ def _loops(engine: Engine) -> list[Concern]:
             "linear_events",
             cadence=Loop(
                 lambda: linear_events.recover(
-                    agent, database, providers, clock, engine.decider or typesafe_from_config()
+                    agent,
+                    database,
+                    providers,
+                    clock,
+                    engine.decider or llm_decider.decider_from_config(database, clock, side),
                 )
             ),
         ),
@@ -380,7 +385,8 @@ def _loops(engine: Engine) -> list[Concern]:
                             engine.discover_mail,
                             loops=engine.loops,
                             side=side,
-                            decider=engine.decider or typesafe_from_config(),
+                            decider=engine.decider
+                            or llm_decider.decider_from_config(database, clock, side),
                         ),
                         passes=False,
                     ),
