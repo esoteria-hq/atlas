@@ -35,10 +35,12 @@ pytestmark = pytest.mark.skipif(
 
 SPEECH = b"\x00\x10" * 16_000
 SILENCE = b"\x00\x00" * 16_000
+CLICK = b"\x00\x01" * 1_600 + b"\x00\x00" * 14_400
 
-# Hears "Hi Sarah." in any sound; writes each run's seconds of audio to `runs` beside it, waits
-# 20 s on a take longer than 3 s while a `slow` file is beside it (a computer too busy to keep up),
-# and takes the seconds a `pace` file beside it says for each second it hears (a slow computer).
+# Hears "Hi Sarah." in any loud sound and "Um." in a soft one alone (a click); writes each run's
+# seconds of audio to `runs` beside it, waits 20 s on a take longer than 3 s while a `slow` file
+# is beside it (a computer too busy to keep up), and takes the seconds a `pace` file beside it
+# says for each second it hears (a slow computer).
 _RUNTIME = f"""#!{sys.executable}
 import asyncio
 import sys
@@ -57,7 +59,10 @@ if (here / "slow").exists() and len(frames) > 3 * 32000:
     time.sleep(20)
 if (here / "pace").exists():
     time.sleep(float((here / "pace").read_text()) * len(frames) / 32000)
-Path(options[options.index("-o") + 1]).write_text("Hi Sarah." if any(frames) else "")
+samples = memoryview(frames).cast("h")
+loudest = max((abs(sample) for sample in samples), default=0)
+words = "Hi Sarah." if loudest >= 4096 else "Um." if loudest else ""
+Path(options[options.index("-o") + 1]).write_text(words)
 """
 
 
@@ -133,6 +138,40 @@ def test_while_no_words_come_each_look_hears_only_the_newest_audio_and_says_how_
         {"type": "transcript.partial", "text": "", "heard_ms": second * 1000} for second in range(7)
     ]
     assert max(_runs(runtime)[:-1]) <= 2
+
+
+@pytest.mark.parametrize("speech_from", [2.5, 3.9])
+def test_a_sentence_after_a_click_heard_as_filler_is_looked_for_and_heard(
+    runtime: Path, speech_from: float
+) -> None:
+    """A look that hears only filler ("Um." from a click at 1 s) has no words in it: the engine
+    goes on looking and saying how far it has heard, and the sentence after it, with 400 ms
+    pauses, is its first words."""
+    sentence = bytearray(SILENCE + CLICK + SILENCE * 4)
+    for start in range(round(speech_from * 32_000), len(sentence) - 19_200, 32_000):
+        sentence[start : start + 19_200] = SPEECH[:19_200]
+    client = rep_client(create_app())
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        events = [socket.receive_json()]
+        for second in range(5):
+            socket.send_bytes(bytes(sentence[second * 32_000 : (second + 1) * 32_000]))
+            events.append(socket.receive_json())
+            if events[-1]["text"]:
+                break
+        socket.send_json({"type": "stop"})
+        final = _next(socket, "transcript.final")
+
+    words_at = int(speech_from) + 1
+    assert events == [
+        *(
+            {"type": "transcript.partial", "text": "", "heard_ms": s * 1000}
+            for s in range(words_at)
+        ),
+        {"type": "transcript.partial", "text": "Hi Sarah."},
+    ]
+    assert final["text"] == "Hi Sarah."
 
 
 def test_a_long_quiet_after_the_words_reaches_the_model_as_a_short_pause(runtime: Path) -> None:

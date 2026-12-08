@@ -226,6 +226,21 @@ describe("the start tone's echo", () => {
     },
   );
 
+  it.each([200, 203, 250, 306, 350, 357])(
+    '"okay" at -42 dBFS in a -60 dBFS room from %i ms keeps its first syllable',
+    (fromMs) => {
+      const heard = hiss(at(TONE_ECHO_MS), db(-60));
+      toneEcho(heard, 100);
+      const said = okay(-42);
+      over(heard, said, fromMs);
+
+      const kept = withoutToneEcho(pcm(heard));
+
+      const first = at(fromMs) + at(90);
+      expect(energy(kept, at(fromMs), first) / energy(said, 0, at(90))).toBeGreaterThan(0.9);
+    },
+  );
+
   it("the whole tone from a speaker that distorts it comes out silent", () => {
     const heard = window();
     wholeTone(heard, 60, 12);
