@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { eventually } from "./eventually";
 import { act, cleanup, screen, within } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
 import { atlasWork, routineRun } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { memoryShelf } from "./memory-shelf";
@@ -438,7 +439,7 @@ describe("Home's Today's output", () => {
     await eventually(() => expect(engine.trail.shown).toEqual(["card:globex"]));
   });
 
-  it("lists only today's: older Results, Findings and documents stay on What Atlas did and Documents", async () => {
+  it("keeps earlier Results out of Today and older Findings and documents off Home", async () => {
     const yesterday = 24 * 60;
     const engine = new FakeEngine();
     report(engine, "Pipeline check.md", "Pipeline check", yesterday);
@@ -472,7 +473,14 @@ describe("Home's Today's output", () => {
     expect(rowsOf(region).map(titled)).toEqual(["Moved Globex renewal to Negotiation in HubSpot"]);
     expect(within(region).getByText("1")).toBeVisible();
     expect(within(region).queryByRole("button", { name: / more today/ })).toBeNull();
-    expect(engine.trail.shown).not.toContain("card:old-0");
+    expect(screen.queryByRole("button", { name: /^Contoso is ready/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Pipeline check/ })).toBeNull();
+    await eventually(() =>
+      expect(engine.trail.shown).toEqual([
+        "card:globex",
+        ...Array.from({ length: 5 }, (_, n) => `card:old-${n}`),
+      ]),
+    );
   });
 
   it("lists every document Atlas made today, read or unread, the unread ones marked", async () => {
@@ -699,7 +707,56 @@ describe("Home for a returning user", () => {
     const region = await output();
     await within(region).findByRole("button", { name: /^Moved Globex/ });
     expect(rowsOf(region)).toHaveLength(1);
-    expect(screen.queryByRole("region", { name: "Since you were last here" })).toBeNull();
+    expect(within(region).queryByRole("button", { name: actOf("Updated company 1") })).toBeNull();
+  });
+
+  it("keeps earlier unseen Results below today's brief and Results, with five and All", async () => {
+    const engine = new FakeEngine();
+    report(engine, "Your Wednesday brief.md", "brief", 30, { kind: "morning" });
+    engine.trail.records = [
+      ...Array.from({ length: 6 }, (_, n) => twoDaysAgo(n)),
+      {
+        ...twoDaysAgo(6),
+        at: minutesAgo(24 * 60),
+        seen: true,
+      },
+      {
+        ...twoDaysAgo(7),
+        at: minutesAgo(24 * 60 + 1),
+        link: { to: "session", id: "chat-1", tab: null },
+      },
+      did({ id: "card:future", text: "Future Result", at: minutesAgo(-24 * 60), by: null }),
+      did({ id: "card:new", text: "New today", at: minutesAgo(2), by: null }),
+      did({ id: "card:seen", text: "Seen today", at: minutesAgo(4), by: null, seen: true }),
+    ];
+    const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
+
+    const today = await output();
+    await within(today).findByRole("button", { name: actOf("New today") });
+    expect(rowsOf(today).map(titled)).toEqual([
+      "Your Wednesday brief, unread",
+      "New today",
+      "Seen today",
+    ]);
+    const since = await screen.findByRole("region", { name: "Since you were last here" });
+    expect(today.compareDocumentPosition(since) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(rowsOf(since).map(titled)).toEqual(
+      Array.from({ length: 5 }, (_, n) => `Updated company ${n}`),
+    );
+    await user.click(within(since).getByRole("button", { name: /Updated company 0/ }));
+    await eventually(() => expect(engine.trail.read).toContain("card:old-0"));
+    await user.click(within(since).getByRole("button", { name: /Updated company 0/ }));
+    vi.setSystemTime(new Date(2026, 10, 4, 12, 1));
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await within(since).findByRole("button", { name: actOf("Updated company 5") });
+    expect(rowsOf(since).map(titled)).toEqual(
+      Array.from({ length: 5 }, (_, n) => `Updated company ${n + 1}`),
+    );
+    await user.click(within(since).getByRole("button", { name: "All" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "What Atlas did" })).toBeVisible();
   });
 
   it("with nothing today and nothing unseen, draws neither", async () => {

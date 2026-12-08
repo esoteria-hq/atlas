@@ -1,4 +1,3 @@
-// Home's Today: everything Atlas finished for the user today that needs nothing from them.
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
 import { useEffect, useState } from "react";
@@ -54,7 +53,8 @@ export function HomeOutput() {
   const now = useNow(60_000);
   const timeZone = useTimeZone();
   const zone = timeZone.data?.name;
-  const today = (at: number) => daysFrom(at, now, zone) === 0;
+  const dayDelta = (at: number) => daysFrom(at, now, zone);
+  const today = (at: number) => dayDelta(at) === 0;
   const cards = useExecutionCards();
   const unseen = useHomeResults();
   const todays = useTodayRecords();
@@ -112,34 +112,32 @@ export function HomeOutput() {
       record,
     })),
   ].sort((a, b) => b.at - a.at);
-  const earlier: OutputLine[] =
-    lines.length === 0 && !brief
-      ? keepReading(noCard.filter((record) => !isToday(record)))
-          .map((record) => ({
-            kind: "did" as const,
-            at: record.at ? Date.parse(record.at) : 0,
-            record,
-          }))
-          .sort((a, b) => b.at - a.at)
-      : [];
-  const returning = earlier.length > 0;
+  const earlier = keepReading(noCard)
+    .filter((record) => !!record.at && dayDelta(Date.parse(record.at)) < 0)
+    .sort((a, b) => Date.parse(b.at ?? "") - Date.parse(a.at ?? ""));
+  const earlierRows = earlier.slice(0, SINCE_LAST);
   const shown = holding ? (lowest ? (brief ? 0 : 1) : brief ? 1 : low ? 2 : 3) : 6;
   const backTo = useStore($comingBackTo);
-  if (!all && !returning && backTo && lines.slice(shown).some((line) => keyOf(line) === backTo))
-    setAll(true);
-  const rows = returning ? earlier.slice(0, SINCE_LAST) : all ? lines : lines.slice(0, shown);
+  if (!all && backTo && lines.slice(shown).some((line) => keyOf(line) === backTo)) setAll(true);
+  const rows = all ? lines : lines.slice(0, shown);
   const settled =
     needs.bothListsRead &&
     [documents, cards, unseen, todays].every((read) => !read.isPending && !read.isFetching);
   useResultsShown(
-    settled ? rows.flatMap((line) => (line.kind === "did" ? [line.record.id] : [])) : NONE,
+    settled
+      ? [
+          ...rows.flatMap((line) => (line.kind === "did" ? [line.record.id] : [])),
+          ...earlierRows.map((record) => record.id),
+        ]
+      : NONE,
   );
-  const count = returning ? earlier.length : lines.length + (brief ? 1 : 0);
+  const todayCount = lines.length + (brief ? 1 : 0);
+  const hasOutput = todayCount > 0 || earlier.length > 0;
   const reads = [documents, cards, unseen, todays];
   const outOfDate = useOutOfDate(reads);
-  const loading = count === 0 && reads.some((read) => read.isPending);
-  const failed = count === 0 && !loading && reads.some((read) => read.isError);
-  const stands = count > 0 ? "some" : loading ? "reading" : failed ? "failed" : "empty";
+  const loading = !hasOutput && reads.some((read) => read.isPending);
+  const failed = !hasOutput && !loading && reads.some((read) => read.isError);
+  const stands = hasOutput ? "some" : loading ? "reading" : failed ? "failed" : "empty";
   useEffect(() => {
     $homeOutput.set(stands);
   }, [stands]);
@@ -159,7 +157,7 @@ export function HomeOutput() {
         }}
       />
     );
-  if (count === 0) return null;
+  if (!hasOutput) return null;
   const open = (doc: DocSummary) => navigator.go("documents", { id: doc.id });
   const toggle = (key: string) => () => {
     if (opened !== key) {
@@ -171,64 +169,80 @@ export function HomeOutput() {
     }
     setOpened(opened === key ? null : key);
   };
+  const resultRow = (record: TrailRecord) => {
+    const key = `did:${record.id}`;
+    return (
+      <Did
+        key={key}
+        rowKey={key}
+        record={record}
+        open={opened === key}
+        onToggle={() => {
+          setReading(record);
+          toggle(key)();
+        }}
+      />
+    );
+  };
+  const trail = { label: "All", go: () => navigator.go("trail") };
+  const links = [
+    ...((documents.data?.documents.length ?? 0) > 0
+      ? [{ label: "Documents", go: () => navigator.go("documents") }]
+      : []),
+    trail,
+  ];
   return (
-    <HomeSection
-      label={returning ? "Since you were last here" : "Today"}
-      count={count - asking || undefined}
-      links={[
-        ...((documents.data?.documents.length ?? 0) > 0
-          ? [{ label: "Documents", go: () => navigator.go("documents") }]
-          : []),
-        { label: "All", go: () => navigator.go("trail") },
-      ]}
-    >
-      {(brief || rows.length > 0) && (
-        <HomeRows>
-          {brief && <BriefRow brief={brief} onRead={() => open(brief)} />}
-          {rows.map((line) => {
-            const key = keyOf(line);
-            switch (line.kind) {
-              case "found":
-                return (
-                  <Finding
-                    key={key}
-                    rowKey={key}
-                    work={line.work}
-                    open={opened === key}
-                    onToggle={toggle(key)}
-                  />
-                );
-              case "wrote":
-                return <Wrote key={key} doc={line.doc} onOpen={() => open(line.doc)} />;
-              case "did":
-                return (
-                  <Did
-                    key={key}
-                    rowKey={key}
-                    record={line.record}
-                    open={opened === key}
-                    onToggle={() => {
-                      setReading(line.record);
-                      toggle(key)();
-                    }}
-                  />
-                );
-              default: {
-                const _exhaustive: never = line;
-                return _exhaustive;
-              }
-            }
-          })}
-          {rows.length < lines.length && (
-            <HomeMore
-              words={`${lines.length - rows.length} more today`}
-              onOpen={() => setAll(true)}
-            />
+    <>
+      {todayCount > 0 && (
+        <HomeSection label="Today" count={todayCount - asking || undefined} links={links}>
+          {(brief || rows.length > 0) && (
+            <HomeRows>
+              {brief && <BriefRow brief={brief} onRead={() => open(brief)} />}
+              {rows.map((line) => {
+                const key = keyOf(line);
+                switch (line.kind) {
+                  case "found":
+                    return (
+                      <Finding
+                        key={key}
+                        rowKey={key}
+                        work={line.work}
+                        open={opened === key}
+                        onToggle={toggle(key)}
+                      />
+                    );
+                  case "wrote":
+                    return <Wrote key={key} doc={line.doc} onOpen={() => open(line.doc)} />;
+                  case "did":
+                    return resultRow(line.record);
+                  default: {
+                    const _exhaustive: never = line;
+                    return _exhaustive;
+                  }
+                }
+              })}
+              {rows.length < lines.length && (
+                <HomeMore
+                  words={`${lines.length - rows.length} more today`}
+                  onOpen={() => setAll(true)}
+                />
+              )}
+            </HomeRows>
           )}
-        </HomeRows>
+          {outOfDate && <OutOfDateNote />}
+        </HomeSection>
       )}
-      {outOfDate && <OutOfDateNote />}
-    </HomeSection>
+      {earlierRows.length > 0 && (
+        <HomeSection
+          label="Since you were last here"
+          count={earlier.length}
+          links={todayCount > 0 ? [trail] : links}
+        >
+          <HomeRows>{earlierRows.map(resultRow)}</HomeRows>
+          {todayCount === 0 && outOfDate && <OutOfDateNote />}
+        </HomeSection>
+      )}
+    </>
   );
 }
 
