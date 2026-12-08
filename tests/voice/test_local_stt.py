@@ -35,10 +35,8 @@ SILENCE = b"\x00\x00" * 16_000
 # Hears "Hi Sarah." in any sound; writes each run's seconds of audio to `runs` beside it, waits
 # 20 s on a take longer than 3 s while a `slow` file is beside it (a computer too busy to keep up),
 # and takes the seconds a `pace` file beside it says for each second it hears (a slow computer).
-# Asked for word times (a folder of takes), it times "Hi" and "Sarah." from the first sound.
 _RUNTIME = f"""#!{sys.executable}
 import asyncio
-import json
 import sys
 import time
 import wave
@@ -47,29 +45,15 @@ from pathlib import Path
 operation, take, *options = sys.argv[1:]
 assert operation == "transcribe" and Path(options[options.index("--model") + 1]).is_file()
 here = Path(__file__).parent
-timed = "--output-dir" in options
-for wav in sorted(Path(take).glob("*.wav")) if timed else [Path(take)]:
-    with wave.open(str(wav)) as audio:
-        frames = audio.readframes(audio.getnframes())
-    with (here / "runs").open("a") as runs:
-        runs.write(f"{{len(frames) / 32000:g}}\\n")
-    if (here / "slow").exists() and len(frames) > 3 * 32000:
-        time.sleep(20)
-    if (here / "pace").exists():
-        time.sleep(float((here / "pace").read_text()) * len(frames) / 32000)
-    if not timed:
-        Path(options[options.index("-o") + 1]).write_text("Hi Sarah." if any(frames) else "")
-        continue
-    words = []
-    if any(frames):
-        first = next(at for at in range(0, len(frames), 2) if frames[at : at + 2] != bytes(2))
-        start, end = first / 32000, len(frames) / 32000
-        words = [
-            {{"word": "Hi", "start": start, "end": min(start + 0.3, end)}},
-            {{"word": "Sarah.", "start": min(start + 0.3, end), "end": min(start + 0.6, end)}},
-        ]
-    out = Path(options[options.index("--output-dir") + 1])
-    (out / f"{{wav.stem}}.json").write_text(json.dumps({{"words": words}}))
+with wave.open(take) as audio:
+    frames = audio.readframes(audio.getnframes())
+with (here / "runs").open("a") as runs:
+    runs.write(f"{{len(frames) / 32000:g}}\\n")
+if (here / "slow").exists() and len(frames) > 3 * 32000:
+    time.sleep(20)
+if (here / "pace").exists():
+    time.sleep(float((here / "pace").read_text()) * len(frames) / 32000)
+Path(options[options.index("-o") + 1]).write_text("Hi Sarah." if any(frames) else "")
 """
 
 
@@ -123,7 +107,7 @@ def test_a_tapped_press_hears_its_first_words_before_its_release(runtime: Path) 
         socket.send_json({"type": "stop"})
         final = _next(socket, "transcript.final")
 
-    assert partial == {"type": "transcript.partial", "text": "Hi Sarah.", "spoken_to_ms": 1600}
+    assert partial == {"type": "transcript.partial", "text": "Hi Sarah."}
     assert final["text"] == "Hi Sarah."
 
 

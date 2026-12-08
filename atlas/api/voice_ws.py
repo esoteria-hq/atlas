@@ -10,7 +10,7 @@ from datetime import datetime
 
 from fastapi import FastAPI, WebSocket
 from pydantic import TypeAdapter, ValidationError
-from starlette.websockets import WebSocketState
+from starlette.websockets import WebSocketDisconnect, WebSocketState
 
 from atlas.api.auth import accept_with_bearer
 from atlas.api.contracts.voice import (
@@ -114,9 +114,8 @@ async def _heard(
         raise _BadFrame
     started_at = clock()
 
-    async def relay_partial(text: str, spoken_to_ms: int | None) -> None:
-        partial = TranscriptPartial(text=text, spoken_to_ms=spoken_to_ms)
-        await socket.send_text(partial.model_dump_json(exclude_none=True))
+    async def relay_partial(text: str) -> None:
+        await socket.send_text(TranscriptPartial(text=text).model_dump_json(exclude_none=True))
 
     async def relay_checked(heard_ms: int) -> None:
         partial = TranscriptPartial(text="", heard_ms=heard_ms)
@@ -238,5 +237,7 @@ async def _fail(socket: WebSocket, code: VoiceErrorCode) -> None:
 
 
 async def _close(socket: WebSocket) -> None:
+    """Closes `socket`; a desktop that already left, which the socket may not know yet, is fine."""
     if WebSocketState.DISCONNECTED not in (socket.client_state, socket.application_state):
-        await socket.close()
+        with suppress(WebSocketDisconnect):
+            await socket.close()

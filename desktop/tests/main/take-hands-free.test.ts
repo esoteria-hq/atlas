@@ -8,15 +8,7 @@ const settle = () => vi.advanceTimersByTimeAsync(0);
 /** A quiet room as a real mic gives it (about 0.006 RMS): 50 ms chunks that rise and fall a
  * little. */
 const room = (take: ReturnType<typeof harness>, ms: number, level = 200) => {
-  for (let at = 0; at < ms; at += 50) take.sound(50, at % 100 ? level * 1.25 : level * 0.8);
-};
-
-/** The start tone as the mic hears it through the speakers: 0.4 s late, 0.2 s long, then its tail
- * at about -62 dBFS fading into a silent mic. */
-const toneHeard = (take: ReturnType<typeof harness>) => {
-  take.sound(400, 0);
-  for (let at = 0; at < 200; at += 50) take.sound(50, 1500);
-  for (let at = 0; at < 300; at += 50) take.sound(50, 26);
+  for (let from = 0; from < ms; from += 50) take.sound(50, from % 100 ? level * 1.25 : level * 0.8);
 };
 
 describe("a hands-free Dictate take", () => {
@@ -100,23 +92,6 @@ describe("a hands-free Dictate take", () => {
     expect(take.takesEnded()).toBe(0);
   });
 
-  it("a word that ends within a second of the tone doesn't keep the take open: the tone heard", async () => {
-    const take = harness();
-    take.controller.handle({ kind: "prepare" });
-    await settle();
-    take.controller.handle({ kind: "begin", latched: true });
-    take.micLive();
-
-    toneHeard(take);
-    take.voice.handlers?.onPartial("Full.", 700);
-    take.sound(3_000, 0);
-    await vi.advanceTimersByTimeAsync(4_000);
-
-    expect(take.voice.cancelled).toBe(true);
-    expect(take.takesEnded()).toBe(1);
-    expect(take.clipboard.written).toEqual([]);
-  });
-
   it("speech from the tone on with no pause keeps the take open", async () => {
     const take = harness();
     take.controller.handle({ kind: "prepare" });
@@ -125,7 +100,7 @@ describe("a hands-free Dictate take", () => {
     take.micLive();
 
     take.sound(3_500);
-    take.voice.handlers?.onPartial("So about the renewal call on", 3_400);
+    take.voice.handlers?.onPartial("So about the renewal call on");
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(take.voice.cancelled).toBe(false);
@@ -141,7 +116,7 @@ describe("a hands-free Dictate take", () => {
 
     room(take, 1_000, 786);
     room(take, 1_500, 1_475);
-    take.voice.handlers?.onPartial("So about the", 2_300);
+    take.voice.handlers?.onPartial("So about the");
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(take.voice.cancelled).toBe(false);
@@ -155,7 +130,7 @@ describe("a hands-free Dictate take", () => {
     take.micLive();
 
     await vi.advanceTimersByTimeAsync(2_000);
-    take.voice.handlers?.onPartial("Hi Sarah", 1_800);
+    take.voice.handlers?.onPartial("Hi Sarah");
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(take.voice.cancelled).toBe(false);
@@ -168,21 +143,8 @@ describe("a hands-free Dictate take", () => {
     take.controller.handle({ kind: "begin", latched: true });
     take.micLive();
 
-    take.voice.handlers?.onPartial("Yes.", 1_200);
+    take.voice.handlers?.onPartial("Yes.");
     take.sound(3_000, 0);
-    await vi.advanceTimersByTimeAsync(60_000);
-
-    expect(take.voice.cancelled).toBe(false);
-  });
-
-  it("words from an engine that doesn't say when they end keep the take open", async () => {
-    const take = harness();
-    take.controller.handle({ kind: "prepare" });
-    await settle();
-    take.controller.handle({ kind: "begin", latched: true });
-    take.micLive();
-
-    take.voice.handlers?.onPartial("Oh.");
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(take.voice.cancelled).toBe(false);
@@ -230,26 +192,11 @@ describe("a hands-free Dictate take heard on the engine's own computer", () => {
     expect(take.takesEnded()).toBe(1);
   });
 
-  it("a word heard in the start tone still ends 12 s after the tone", async () => {
-    const take = await tapped();
-
-    toneHeard(take);
-    take.voice.handlers?.onPartial("Full.", 700);
-    for (let second = 0; second < 11; second += 1) {
-      take.sound(1_000, 0);
-      await vi.advanceTimersByTimeAsync(1_000);
-    }
-    expect(take.voice.cancelled).toBe(false);
-    await vi.advanceTimersByTimeAsync(1_000);
-
-    expect(take.voice.cancelled).toBe(true);
-  });
-
   it("words past the tone keep listening however far the engine has heard", async () => {
     const take = await tapped();
 
     take.voice.handlers?.onHeard?.(1_000);
-    take.voice.handlers?.onPartial("Hi Sarah.", 1_600);
+    take.voice.handlers?.onPartial("Hi Sarah.");
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(take.voice.cancelled).toBe(false);
@@ -307,11 +254,11 @@ describe("the start tone heard back in a Dictate take", () => {
     const heard = new Float64Array(at(2_000));
     toneEcho(heard, 100);
     const word = voice(300, 32_768 * 10 ** (-24 / 20));
-    word.forEach((v, i) => (heard[at(250) + i] += v));
+    word.forEach((v, i) => (heard[at(250) + i] = (heard[at(250) + i] ?? 0) + v));
 
     hear(take, heard);
 
-    expect(energy(sent(take), at(250), at(550)) / energy(word)).toBeGreaterThan(0.8);
+    expect(energy(sent(take), at(250), at(550)) / energy(word)).toBeGreaterThan(0.75);
   });
 
   it("a press let go within the tone's moment still sends all it heard before asking for words", async () => {

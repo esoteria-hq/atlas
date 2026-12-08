@@ -3,6 +3,7 @@
 import type { CapsuleView, CueKind, MicEvent, NoticeAct } from "../preload/bridge";
 import type { Area } from "../shared/capsule-place";
 import { OUT_OF_REACH } from "../shared/reach";
+import { TONE_ECHO_MS, withoutToneEcho } from "./tone-echo";
 import { TakeAudio } from "./take-audio";
 import type { GestureAction } from "./hotkeys";
 
@@ -37,8 +38,8 @@ export interface CapsulePort {
 }
 
 export interface VoiceHandlers {
-  /** The take's running text, and how far into it its last word ends, when the engine says. */
-  onPartial(text: string, spokenToMs?: number): void;
+  /** The take's running text. */
+  onPartial(text: string): void;
   /** No words yet: the engine, hearing the take on its own computer, has heard `ms` of it. */
   onHeard?(ms: number): void;
   onFailure(code: string): void;
@@ -196,10 +197,6 @@ export function chunkLoudness(pcm: ArrayBuffer): number {
 const NO_SPEECH_MS = 4_000;
 /** However far the engine has heard, a tapped press with no words ends this long after its tone. */
 const NO_SPEECH_CAP_MS = 12_000;
-/** The start tone (about 0.2 s), which the mic may hear through the speakers up to about half a
- * second late, and a margin: a word that ends within it may be the tone heard as a word ("Full."),
- * so it doesn't keep a tapped press open. */
-const TONE_MS = 1_000;
 const STILL_HEARING_MS = 3_000;
 const LONGEST_PRESS_MS = 10 * 60_000;
 /** How long a released press waits for the renderer to flush the mic's last samples. */
@@ -225,8 +222,11 @@ interface Press<Voice> {
   engineHeardMs?: number;
   /** A tapped press waiting for its words. */
   awaitingSpeech: boolean;
-  /** A word heard that ends past the tone, or from an engine that doesn't say when it ends. */
+  /** A word heard. */
   spoke: boolean;
+  /** The mic's audio since the tone, held until `TONE_ECHO_MS` of it can go out without the tone
+   * heard back. */
+  toneEcho?: ArrayBuffer[];
   started: boolean;
   latched: boolean;
   teach?: boolean;
@@ -281,19 +281,17 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     this.drop({ kind: "hidden" });
   }
 
+  /** A tapped press that heard no words ends saying so: how to speak while it is still being
+   * taught, else that it didn't catch anything. */
   private heardNoSpeech(): void {
-    if (this.ports.somethingStandsUnder?.()) {
-      this.cancel();
-      return;
-    }
     const key = this.ports.teach?.key();
     const now = Date.now();
-    if (!key || now - this.toldHowAt < TAUGHT_AGAIN_MS) {
-      this.cancel();
+    if (key && !this.ports.somethingStandsUnder?.() && now - this.toldHowAt >= TAUGHT_AGAIN_MS) {
+      this.toldHowAt = now;
+      this.drop({ kind: "notice", text: "and speak", how: key.how, caps: key.caps }, "cancel");
       return;
     }
-    this.toldHowAt = now;
-    this.drop({ kind: "notice", text: "and speak", how: key.how, caps: key.caps }, "cancel");
+    this.drop(noticeOf(NOTICES.empty), "cancel");
   }
 
   micEvent(event: MicEvent): void {
@@ -304,13 +302,14 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       this.soundStart(press);
     } else if (event.kind === "audio") {
       if (press.audioClosed) return;
-      press.audio?.append(event.pcm);
       press.chunks += 1;
       press.audioMs += event.pcm.byteLength / PCM16_BYTES_PER_MS;
       if (chunkLoudness(event.pcm) < SILENT_RMS) press.silentChunks += 1;
-      if (press.phase === "recovering") return;
-      if (press.voice) press.voice.sendAudio(event.pcm);
-      else press.buffered.push(event.pcm);
+      if (!press.toneEcho) this.pass(press, event.pcm);
+      else {
+        press.toneEcho.push(event.pcm);
+        if (press.audioMs - press.toneAtMs >= TONE_ECHO_MS) this.passToneEcho(press);
+      }
     } else if (event.kind === "closed") {
       press.micClosed?.(event.drained);
     } else {
@@ -321,6 +320,28 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
           : NOTICES.micFailed,
       );
     }
+  }
+
+  /** The mic's audio on to the take, and kept for a retry. */
+  private pass(press: Press<Voice>, pcm: ArrayBuffer): void {
+    press.audio?.append(pcm);
+    if (press.phase === "recovering") return;
+    if (press.voice) press.voice.sendAudio(pcm);
+    else press.buffered.push(pcm);
+  }
+
+  /** The audio held since the tone, on without the tone heard back. */
+  private passToneEcho(press: Press<Voice>): void {
+    const held = press.toneEcho;
+    press.toneEcho = undefined;
+    if (!held?.length) return;
+    const heard = new Int16Array(held.reduce((bytes, pcm) => bytes + pcm.byteLength, 0) / 2);
+    let at = 0;
+    for (const pcm of held) {
+      heard.set(new Int16Array(pcm), at);
+      at += pcm.byteLength / 2;
+    }
+    this.pass(press, withoutToneEcho(heard).buffer);
   }
 
   private async prepare(keyAt?: number): Promise<void> {
@@ -387,10 +408,9 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     press.voice = this.ports.openVoice(
       { takeId: press.id, app: press.app },
       {
-        onPartial: (text, spokenToMs) => {
+        onPartial: (text) => {
           press.heard = text;
           if (!text.trim()) return;
-          if (spokenToMs !== undefined && spokenToMs - press.toneAtMs < TONE_MS) return;
           press.spoke = true;
           this.maybeSpoke(press);
         },
@@ -421,6 +441,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     if (press.started || !press.micLive || !press.voice) return;
     press.started = true;
     press.toneAtMs = press.audioMs;
+    press.toneEcho = [];
     if (press.latched) {
       press.awaitingSpeech = true;
       press.noSpeechTimer = setTimeout(() => {
@@ -433,8 +454,8 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     this.ports.capsule.announce?.("Listening");
   }
 
-  /** A tapped press's words keep it open once one ends past the tone, by the engine's word times:
-   * the tone heard as a word doesn't, and no level of the room or the voice decides. */
+  /** A tapped press's words keep it open: the tone heard back never reaches the engine
+   * (`withoutToneEcho`), and no level of the room or the voice decides. */
   private maybeSpoke(press: Press<Voice>): void {
     if (!press.awaitingSpeech || !press.spoke) return;
     press.awaitingSpeech = false;
@@ -453,6 +474,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     press.stillHearingTimer = setTimeout(() => this.ports.stillHearing?.(), STILL_HEARING_MS);
     await this.closeMic(press);
     if (this.press !== press || press.phase !== "transcribing") return;
+    this.passToneEcho(press);
     const text = await voice.stop().catch(() => press.heard);
     if (this.press !== press || press.phase !== "transcribing") return;
     this.stopTimers(press);
@@ -504,6 +526,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     press.voice?.cancel();
     const drained = await this.closeMic(press);
     if (this.press !== press) return;
+    this.passToneEcho(press);
     const audio = drained && !press.micFailed ? press.audio?.release() : undefined;
     this.ports.capsule.cue("error");
     this.settle(noticeOf(notice));

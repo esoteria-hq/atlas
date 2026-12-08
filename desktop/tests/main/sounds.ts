@@ -1,5 +1,5 @@
 // Sounds for press tests: a hiss, a voice, and the start tone as the mic hears it back.
-import { CUE_TONES, renderCue } from "../../src/renderer/app/capsule/cue-spec";
+import { START_TONE_HZ } from "../../src/shared/start-tone";
 
 export const RATE = 16_000;
 export const at = (ms: number) => Math.round((ms * RATE) / 1000);
@@ -28,20 +28,37 @@ export function voice(ms: number, rms: number): Float64Array {
   return out.map((v) => (v * rms) / now);
 }
 
-/** The start tone as the mic hears it: a quiet residue after the echo cancelling, about -62 dBFS,
- * fading out over a quarter second. */
-export function toneEcho(into: Float64Array, fromMs: number): void {
-  const tone = renderCue(CUE_TONES.start, RATE);
-  tone.forEach((v, i) => (into[at(fromMs) + i] += v * 32_768));
-  const tail = hiss(at(250), 32_768 * 10 ** (-62 / 20));
-  tail.forEach((v, i) => (into[at(fromMs + 50) + i] += v * (1 - i / tail.length)));
+/** The start tone as the capsule plays it: its two notes, the second 55 ms later, each fading
+ * out over about 0.15 s. */
+function startTone(): Float64Array {
+  const out = new Float64Array(at(220));
+  START_TONE_HZ.forEach((hz, note) => {
+    const from = at(55 * note);
+    for (let i = 0; i < at(155); i++) {
+      const t = i / RATE;
+      const swell = Math.min(1, t / 0.006) * Math.exp((-6.9 * Math.max(0, t - 0.006)) / 0.15);
+      out[from + i] = (out[from + i] ?? 0) + 0.06 * swell * Math.sin(2 * Math.PI * hz * t);
+    }
+  });
+  return out;
 }
 
-export const pcm = (samples: Float64Array) =>
+/** The start tone as the mic hears it: the tone, then a quiet residue after the echo cancelling,
+ * about -62 dBFS, fading out over a quarter second. */
+export function toneEcho(into: Float64Array, fromMs: number): void {
+  startTone().forEach((v, i) => (into[at(fromMs) + i] = (into[at(fromMs) + i] ?? 0) + v * 32_768));
+  const tail = hiss(at(250), 32_768 * 10 ** (-62 / 20));
+  tail.forEach((v, i) => {
+    const to = at(fromMs + 50) + i;
+    into[to] = (into[to] ?? 0) + v * (1 - i / tail.length);
+  });
+}
+
+export const pcm = (samples: ArrayLike<number>) =>
   Int16Array.from(samples, (v) => Math.max(-32_768, Math.min(32_767, Math.round(v))));
 export const energy = (samples: ArrayLike<number>, from = 0, to = samples.length) => {
   let sum = 0;
-  for (let i = from; i < to; i++) sum += samples[i] * samples[i];
+  for (let i = from; i < to; i++) sum += (samples[i] ?? 0) ** 2;
   return sum;
 };
 export const dbfs = (samples: ArrayLike<number>) =>

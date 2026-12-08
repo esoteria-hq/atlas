@@ -26,6 +26,7 @@
     "src/main/hotkeys.ts",
     "src/main/listening.ts",
     "src/main/take-audio.ts",
+    "src/main/tone-echo.ts",
     "tests/vitest.d.ts"
   ],
   "exclude": ["tests/lab/vite.lab.config.ts"],

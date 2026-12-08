@@ -5,9 +5,7 @@ from typing import Protocol
 
 from atlas.listened import Listening
 
-# The take's running text, and how far into the take, in ms, its last word ends (None when the
-# engine doesn't say).
-OnPartial = Callable[[str, int | None], Awaitable[None]]
+OnPartial = Callable[[str], Awaitable[None]]
 # How far into the take, in ms, the engine has heard with no words in it yet.
 OnChecked = Callable[[int], Awaitable[None]]
 

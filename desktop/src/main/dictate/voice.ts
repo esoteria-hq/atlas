@@ -97,7 +97,7 @@ class SocketVoiceTake implements VoiceTake {
     if (event.type === "transcript.partial") {
       if (typeof event.heard_ms === "number" && !event.text)
         this.handlers.onHeard?.(event.heard_ms);
-      else this.handlers.onPartial(event.text, event.spoken_to_ms ?? undefined);
+      else this.handlers.onPartial(event.text);
     } else if (event.type === "transcript.final") {
       clearTimeout(this.finalDue);
       this.finalText = event.text;
@@ -136,11 +136,9 @@ function voiceEventOf(text: string): VoiceEvent | null {
   const words = fields["text"];
   if (type === "transcript.partial") {
     const heard = fields["heard_ms"];
-    const spoken = fields["spoken_to_ms"];
     if (typeof words !== "string") return null;
-    if (typeof heard === "number") return { type, text: words, heard_ms: heard };
-    return typeof spoken === "number"
-      ? { type, text: words, spoken_to_ms: spoken }
+    return typeof heard === "number"
+      ? { type, text: words, heard_ms: heard }
       : { type, text: words };
   }
   if (type === "transcript.final" && typeof words === "string") return { type, text: words };

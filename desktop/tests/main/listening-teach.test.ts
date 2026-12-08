@@ -67,7 +67,7 @@ describe("teaching the gesture", () => {
     expect(await key("hold").press("reply yes", true)).toEqual({ kind: "listening", teach: "tap" });
   });
 
-  it("a latched press that heard nothing says how to speak in the key's caps, once a minute", async () => {
+  it("a latched press that heard nothing says how to speak once a minute, else that it caught nothing", async () => {
     const compose = key();
     await compose.press("", true);
     const first = compose.capsule.views.at(-1);
@@ -82,7 +82,7 @@ describe("teaching the gesture", () => {
       caps: ["⌥", "Space"],
     });
     expect(firstCues).toEqual(["start", "cancel"]);
-    expect(second).toEqual({ kind: "hidden" });
+    expect(second).toEqual({ kind: "notice", text: "Didn't catch that." });
     expect(compose.taught()).toBe(0);
   });
 });

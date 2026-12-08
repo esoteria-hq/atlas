@@ -12547,12 +12547,6 @@ export interface TranscriptPartial {
    * The desktop counts a tapped press's silence by it.
    */
   heard_ms?: number | null;
-  /**
-   * How far into the take, in ms, the last word in `text` ends, when the engine says. The desktop
-   * counts a tapped press's words as speech once one ends past its start tone, which the microphone
-   * can hear and the engine can take for a word.
-   */
-  spoken_to_ms?: number | null;
 }
 
 /** The text to type. */

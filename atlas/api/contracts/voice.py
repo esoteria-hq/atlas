@@ -68,12 +68,6 @@ class TranscriptPartial(BaseModel):
         "the take on its own computer: how far into the take it has heard, first 0 as the take "
         "opens, then after each look. The desktop counts a tapped press's silence by it.",
     )
-    spoken_to_ms: int | None = Field(
-        default=None,
-        description="How far into the take, in ms, the last word in `text` ends, when the engine "
-        "says. The desktop counts a tapped press's words as speech once one ends past its start "
-        "tone, which the microphone can hear and the engine can take for a word.",
-    )
 
 
 class TranscriptFinal(BaseModel):

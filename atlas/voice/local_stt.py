@@ -3,14 +3,12 @@ user's speech never leaves it. Each take, opened or not, leaves one line
 (`listened.log_listened`)."""
 
 import asyncio
-import json
 import tempfile
 import time
 import wave
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from typing import Any, cast
 
 import numpy as np
 
@@ -172,15 +170,13 @@ class LocalStream:
         start, self._looked_at = max(0, self._looked_at - LOOK_BACK), len(self._audio)
         self._looking = True
         try:
-            self._runs += 1
-            pcm = bytes(self._audio[start : self._looked_at])
-            words, ends = await _transcribe_timed(self._installed, self._model, pcm)
+            words = await self._hear(bytes(self._audio[start : self._looked_at]))
         finally:
             self._looking = False
         if words:
             self._first_words = words
             if self._on_partial:
-                await self._on_partial(words, (start + round(ends * A_SECOND)) * 1000 // A_SECOND)
+                await self._on_partial(words)
         elif self._on_checked:
             await self._on_checked(self._looked_at * 1000 // A_SECOND)
 
@@ -191,7 +187,7 @@ class LocalStream:
         self._parts += [part] if part else []
         self._heard_to = cut
         if self._on_partial and self._parts:
-            await self._on_partial(self._text(), cut * 1000 // A_SECOND)
+            await self._on_partial(self._text())
         elif self._on_checked:
             await self._on_checked(cut * 1000 // A_SECOND)
 
@@ -253,36 +249,6 @@ async def _transcribe(installed: Installed, model: LocalModel, pcm: bytes) -> st
             str(text),
         )
         return text.read_text().strip()
-
-
-async def _transcribe_timed(
-    installed: Installed, model: LocalModel, pcm: bytes
-) -> tuple[str, float]:
-    """`pcm`'s words, and how far into it, in seconds, the last one ends."""
-    with tempfile.TemporaryDirectory(prefix="atlas-look-") as folder:
-        heard, said = Path(folder) / "heard", Path(folder) / "said"
-        heard.mkdir()
-        said.mkdir()
-        with wave.open(str(heard / "look.wav"), "wb") as audio:
-            audio.setparams((1, 2, 16_000, 0, "NONE", "not compressed"))
-            audio.writeframes(pcm)
-        await installed.run(
-            "transcribe",
-            str(heard),
-            "--model",
-            str(installed.weights(model)),
-            "--device",
-            "cpu",
-            "--word-times",
-            "--format",
-            "json",
-            "--output-dir",
-            str(said),
-        )
-        heard_words: Any = json.loads((said / "look.json").read_text()).get("words")
-        words = cast(list[dict[str, Any]], heard_words or [])
-    text = " ".join(str(word["word"]).strip() for word in words).strip()
-    return text, max((float(word["end"]) for word in words), default=0.0)
 
 
 def _pause(audio: bytearray, start: int, end: int) -> int:
