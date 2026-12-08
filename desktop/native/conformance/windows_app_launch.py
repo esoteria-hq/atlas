@@ -69,7 +69,7 @@ def launch_calculator(session: Asks, report: Report) -> None:
     if found.get("ok") is True:
         report.skip("app-resolve launches Calculator", "Calculator is already open")
         return
-    before = running_pids(session)
+    before = process_ids()
     began = time.monotonic()
     opened = session.ask({"cmd": "app-resolve", "bundle_id": CALCULATOR, "launch": True})
     took = {"answer": opened, "seconds": round(time.monotonic() - began, 1)}
@@ -134,7 +134,7 @@ def launch_calculator(session: Asks, report: Report) -> None:
 def focus_on_restore(session: Asks, window: int) -> list[tuple[str, Any]] | None:
     """The focus events, as (event, app), from Character Map in front to the minimized window
     restored and in front; None when either didn't come to the front. Closes Character Map."""
-    before = running_pids(session)
+    before = process_ids()
     open_character_map()
     listed = eventually(
         lambda: session.ask({"cmd": "app-list"}).get("apps", []),
@@ -237,7 +237,7 @@ def launch_beside(
     """The launcher's app-resolve, with the other app opened that many seconds after the request
     (before it when negative), and the apps that came up once those `showing` have; then closes
     them."""
-    before = running_pids(session)
+    before = process_ids()
     if other_after < 0:
         open_other()
         time.sleep(-other_after)
@@ -350,6 +350,19 @@ def notepad_pid(session: Asks, deadline: float) -> int | None:
                 return cast(int, app["pid"])
         time.sleep(0.5)
     return None
+
+
+def process_ids() -> set[int]:
+    """Every process running now. The apps a check opened are those that weren't, as app-list
+    can't tell: it lists an app only while it shows a window, and launching Settings gives the
+    shell's own Explorer one, which killed takes the taskbar away and brings it back, taking the
+    front from the checks after."""
+    if sys.platform != "win32":
+        return set()
+    ids = (ctypes.c_ulong * 16384)()
+    size = ctypes.c_ulong()
+    ctypes.WinDLL("kernel32").K32EnumProcesses(ids, ctypes.sizeof(ids), ctypes.byref(size))
+    return set(ids[: size.value // ctypes.sizeof(ctypes.c_ulong)])
 
 
 def running_pids(session: Asks) -> set[int]:
