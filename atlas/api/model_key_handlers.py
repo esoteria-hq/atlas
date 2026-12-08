@@ -12,9 +12,12 @@ import asyncio
 from typing import TYPE_CHECKING
 
 from atlas.api.contracts.model_key import (
+    LocalModelServerView,
     ModelChoiceView,
     ModelKeyGetParams,
     ModelKeyLeaveSubscriptionParams,
+    ModelKeyLocalServersParams,
+    ModelKeyLocalServersView,
     ModelKeyModelsParams,
     ModelKeyProgramsParams,
     ModelKeyProgramsView,
@@ -32,6 +35,7 @@ from atlas.api.contracts.model_key import (
 from atlas.api.contracts.registry_model_key import (
     MODEL_KEY_GET,
     MODEL_KEY_LEAVE_SUBSCRIPTION,
+    MODEL_KEY_LOCAL_SERVERS,
     MODEL_KEY_MODELS,
     MODEL_KEY_PROGRAMS,
     MODEL_KEY_REMOVE,
@@ -378,6 +382,23 @@ def _subscription(database: sqlite3.Connection) -> SubscriptionView | None:
     )
 
 
+async def local_servers(
+    _: RpcConnection, __: ModelKeyLocalServersParams
+) -> ModelKeyLocalServersView:
+    found = await model_server.detect_local()
+    return ModelKeyLocalServersView(
+        servers=[
+            LocalModelServerView(
+                name=each.name,
+                address=each.address,
+                models=list(each.models),
+                needs_key=each.needs_key,
+            )
+            for each in found
+        ]
+    )
+
+
 MODEL_KEY_ANSWERS = (
     answered_by(MODEL_KEY_GET, get),
     answered_by(MODEL_KEY_MODELS, models),
@@ -386,4 +407,5 @@ MODEL_KEY_ANSWERS = (
     answered_by(MODEL_KEY_USE_SUBSCRIPTION, use_subscription),
     answered_by(MODEL_KEY_LEAVE_SUBSCRIPTION, leave_subscription),
     answered_by(MODEL_KEY_PROGRAMS, programs),
+    answered_by(MODEL_KEY_LOCAL_SERVERS, local_servers),
 )

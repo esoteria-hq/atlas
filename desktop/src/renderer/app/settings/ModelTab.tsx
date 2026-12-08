@@ -33,6 +33,7 @@ import type {
 import { reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
 import {
+  localServersQuery,
   MODEL_KEY,
   type ModelsAsked,
   modelKeyQuery,
@@ -459,6 +460,11 @@ export function KeyForm({
     }));
   const askSoon = (next: { key: string; address: string }) => settle.start(600, () => ask(next));
   const server = chosen !== undefined && isModelServer(chosen);
+  const detected = useQuery({
+    ...localServersQuery(engine),
+    enabled: server && shown.plan === null,
+  });
+  const localServers = detected.data?.servers ?? [];
   const list = useQuery({
     ...modelListQuery({ engine, provider: chosen?.name ?? "openai", asked, server }),
     enabled: chosen !== undefined && (!server || asked.address !== ""),
@@ -533,7 +539,37 @@ export function KeyForm({
           {server && (
             <Row
               title="Address"
-              sub={`Where your model server answers: Ollama, LM Studio, llama.cpp or vLLM, on ${computer} or another on your network.`}
+              sub={
+                <>
+                  {`Where your model server answers: Ollama, LM Studio, llama.cpp or vLLM, on ${computer} or another on your network.`}
+                  {localServers.length > 0 && (
+                    <span className="mt-2 flex flex-wrap gap-1.5">
+                      {localServers.map((found) => (
+                        <Button
+                          key={found.address}
+                          type="button"
+                          size="sm"
+                          variant="quiet"
+                          disabled={busy}
+                          onClick={() => {
+                            setAddress(found.address);
+                            if (found.models[0]) {
+                              setModel({ from: "choice", name: found.models[0] });
+                            }
+                            settle.cancel();
+                            ask({ key, address: found.address });
+                            setProblem(null);
+                          }}
+                        >
+                          {found.models.length > 0
+                            ? `Use ${found.name} (${found.models.length})`
+                            : `Use ${found.name}`}
+                        </Button>
+                      ))}
+                    </span>
+                  )}
+                </>
+              }
             >
               <input
                 aria-label="Address"

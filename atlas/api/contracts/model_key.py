@@ -212,3 +212,24 @@ class ModelKeyProgramsView(BaseModel):
 
     claude: SubscriptionProgramView
     chatgpt: SubscriptionProgramView
+
+
+class LocalModelServerView(BaseModel):
+    """A local model server detected on the engine's loopback interface (Ollama or LM Studio)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    address: str
+    models: list[str]
+    needs_key: bool
+
+
+class ModelKeyLocalServersParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ModelKeyLocalServersView(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    servers: list[LocalModelServerView]

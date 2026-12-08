@@ -8601,6 +8601,20 @@ export interface ModelKeyProgramsView {
   chatgpt: SubscriptionProgramView;
 }
 
+/** A local model server detected on the engine's loopback interface (Ollama or LM Studio). */
+export interface LocalModelServerView {
+  name: string;
+  address: string;
+  models: string[];
+  needs_key: boolean;
+}
+
+export type ModelKeyLocalServersParams = Record<string, never>;
+
+export interface ModelKeyLocalServersView {
+  servers: LocalModelServerView[];
+}
+
 // atlas.api.contracts.notifications: Lease and acknowledge notifications: each says what its card
 // needs and the card's heading.
 
@@ -13545,6 +13559,14 @@ export interface RpcMethods {
    * key again, or Atlas's.
    */
   "model_key.leave_subscription": { params: ModelKeyLeaveSubscriptionParams; result: ModelKeyView };
+  /**
+   * Local model servers detected on standard loopback ports (Ollama :11434 and LM Studio :1234) on
+   * self-hosted Atlas, with their tool-capable models. Empty on hosted Atlas.
+   */
+  "model_key.local_servers": {
+    params: ModelKeyLocalServersParams;
+    result: ModelKeyLocalServersView;
+  };
   /**
    * The models a provider serves to the key that are chat models calling tools, newest first,
    * Atlas's recommended one marked, read from the provider's own model list with the key typed or

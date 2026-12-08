@@ -5,6 +5,8 @@ their chats."""
 from atlas.api.contracts.model_key import (
     ModelKeyGetParams,
     ModelKeyLeaveSubscriptionParams,
+    ModelKeyLocalServersParams,
+    ModelKeyLocalServersView,
     ModelKeyModelsParams,
     ModelKeyProgramsParams,
     ModelKeyProgramsView,
@@ -82,6 +84,14 @@ MODEL_KEY_PROGRAMS = MethodContract(
     " never runs.",
 )
 
+MODEL_KEY_LOCAL_SERVERS = MethodContract(
+    "model_key.local_servers",
+    ModelKeyLocalServersParams,
+    ModelKeyLocalServersView,
+    "Local model servers detected on standard loopback ports (Ollama :11434 and LM Studio :1234)"
+    " on self-hosted Atlas, with their tool-capable models. Empty on hosted Atlas.",
+)
+
 MODEL_KEY_METHODS = (
     MODEL_KEY_GET,
     MODEL_KEY_MODELS,
@@ -90,4 +100,5 @@ MODEL_KEY_METHODS = (
     MODEL_KEY_USE_SUBSCRIPTION,
     MODEL_KEY_LEAVE_SUBSCRIPTION,
     MODEL_KEY_PROGRAMS,
+    MODEL_KEY_LOCAL_SERVERS,
 )

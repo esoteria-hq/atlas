@@ -759,4 +759,25 @@ describe("Settings › Model", () => {
     ).toBeVisible();
     expect(section.getByText("$0.1234")).toBeVisible();
   });
+
+  it("offers one-click fill for detected local Ollama servers", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.localServers = [
+      {
+        name: "Ollama",
+        address: "http://127.0.0.1:11434",
+        models: ["qwen3:8b"],
+        needs_key: false,
+      },
+    ];
+    engine.modelKey.servers.set("http://127.0.0.1:11434", ["qwen3:8b"]);
+    const { user, section } = await openModel(engine);
+    const form = within(await section.findByRole("form", { name: "Your own key" }));
+    await user.selectOptions(form.getByRole("combobox", { name: "Provider" }), "My own model");
+
+    await user.click(await form.findByRole("button", { name: "Use Ollama (1)" }));
+    expect(form.getByRole("textbox", { name: "Address" })).toHaveValue("http://127.0.0.1:11434");
+    await user.click(form.getByRole("button", { name: "Save" }));
+    expect(await section.findByText(/qwen3:8b at http:\/\/127\.0\.0\.1:11434/)).toBeInTheDocument();
+  });
 });

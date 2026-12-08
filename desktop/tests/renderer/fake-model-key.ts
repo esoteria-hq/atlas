@@ -16,6 +16,7 @@
 // from what it has; otherwise Atlas's suggestions. A model in `missing` is refused at Save, as the
 // engine's try refuses one the provider doesn't have.
 import {
+  type LocalModelServerView,
   type ModelKeyView,
   type ModelListView,
   type ModelPlan,
@@ -36,7 +37,8 @@ type Method =
   | "model_key.remove"
   | "model_key.use_subscription"
   | "model_key.leave_subscription"
-  | "model_key.programs";
+  | "model_key.programs"
+  | "model_key.local_servers";
 
 type ClaudeCode = "signed-in" | "signed-out" | "missing";
 type Codex = "signed-in" | "signed-out" | "api-key" | "missing";
@@ -184,6 +186,9 @@ export class FakeModelKey {
     this.view = this.saved !== null ? this.view : this.atlasKey();
   }
 
+  /** Local model servers reported by `model_key.local_servers`. */
+  localServers: LocalModelServerView[] = [];
+
   readonly handlers: Pick<Handlers, Method> = {
     "model_key.get": (_params, { answer }) => answer(structuredClone(this.view)),
     "model_key.models": ({ provider, key, address }, { answer }) => {
@@ -323,6 +328,8 @@ export class FakeModelKey {
           sign_in: "codex login --device-auth",
         },
       }),
+    "model_key.local_servers": (_, { answer }) =>
+      answer({ servers: structuredClone(this.localServers) }),
     "model_key.leave_subscription": (_params, { answer }) => {
       this.token = null;
       this.signIn = "program";
