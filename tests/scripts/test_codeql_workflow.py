@@ -69,7 +69,9 @@ def test_codeql_workflow_uses_manual_swift_build_and_config_file() -> None:
     )
     assert any(
         step.get("if") == "matrix.language == 'swift'"
-        and "swift build -c release --package-path desktop/native/mac" in step.get("run", "")
+        and "swiftc " in step.get("run", "")
+        and "Sources/Nemotron3" in step.get("run", "")
+        and "Sources/atlas-helper" in step.get("run", "")
         for step in steps
     )
     assert any(
@@ -80,3 +82,11 @@ def test_codeql_workflow_uses_manual_swift_build_and_config_file() -> None:
     assert all(
         job.build_mode == ("manual" if job.language == "swift" else "none") for job in ALL_LANGUAGES
     )
+
+
+def test_mac_helper_package_matches_direct_swiftc_codeql_build() -> None:
+    package = (ROOT / "desktop" / "native" / "mac" / "Package.swift").read_text()
+
+    assert ".package(" not in package
+    assert 'name: "Nemotron3"' in package
+    assert 'name: "atlas-helper"' in package

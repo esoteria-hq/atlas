@@ -63,7 +63,47 @@ jobs:
           config-file: ./.github/codeql/codeql-config.yml
       - name: Build Swift helper
         if: matrix.language == 'swift'
-        run: swift build -c release --package-path desktop/native/mac
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/swift-codeql"
+          mkdir -p "$out/nemotron3" "$out/atlas-helper"
+          repo="$PWD"
+          sdk="$(xcrun --show-sdk-path)"
+          target="$(uname -m)-apple-macosx13.0"
+          jobs="$(sysctl -n hw.ncpu)"
+
+          nemotron_files=()
+          while IFS= read -r -d '' file; do
+            nemotron_files+=("$file")
+          done < <(find "$repo/desktop/native/mac/Sources/Nemotron3" -name '*.swift' -print0)
+
+          helper_files=()
+          while IFS= read -r -d '' file; do
+            helper_files+=("$file")
+          done < <(find "$repo/desktop/native/mac/Sources/atlas-helper" -name '*.swift' -print0)
+
+          echo "::notice::Compiling Nemotron3 (${#nemotron_files[@]} files) at $(date -u +%H:%M:%SZ)"
+          (
+            cd "$out/nemotron3"
+            swiftc -j "$jobs" -Onone -swift-version 5 -parse-as-library \
+              -module-name Nemotron3 \
+              -target "$target" \
+              -sdk "$sdk" \
+              -emit-module -emit-module-path "$out/Nemotron3.swiftmodule" \
+              -c "${nemotron_files[@]}"
+          )
+
+          echo "::notice::Compiling atlas-helper (${#helper_files[@]} files) at $(date -u +%H:%M:%SZ)"
+          (
+            cd "$out/atlas-helper"
+            swiftc -j "$jobs" -Onone -swift-version 5 \
+              -module-name atlas_helper \
+              -target "$target" \
+              -sdk "$sdk" \
+              -I "$out" \
+              -c "${helper_files[@]}"
+          )
+          echo "::notice::Swift compilation finished at $(date -u +%H:%M:%SZ)"
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
