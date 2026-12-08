@@ -1,12 +1,14 @@
 """A card's heading as Atlas wrote it, checked before it is kept
 (docs/adr/2026-10-14-card-headings-are-written-by-atlas-and-checked.md)."""
 
+import bisect
 import csv
 import functools
 import io
 import itertools
 import json
 import logging
+import math
 import re
 from typing import Any, NamedTuple, cast
 
@@ -294,7 +296,8 @@ def unwritten_dollars(text: str, source: Source) -> list[str]:
     except Exception:
         logger.exception("A card's sources couldn't be read for money, so its figures are refused")
         return [said for said, _ in named]
-    return [said for said, amount in named if not any(_same(amount, figure) for figure in written)]
+    written.sort()
+    return [said for said, amount in named if not _written(amount, written)]
 
 
 def _amount(found: re.Match[str]) -> tuple[float, float]:
@@ -308,15 +311,32 @@ def _amount(found: re.Match[str]) -> tuple[float, float]:
 
 def _figures(source: Source, named: list[tuple[float, float]]) -> list[float]:
     parts = (source,) if isinstance(source, str) else source
-    return [figure for part in parts for figure in _figures_in(part, named)]
+    spans = _Spans(named)
+    return [figure for part in parts for figure in _figures_in(part, spans)]
 
 
-def _figures_in(source: str, named: list[tuple[float, float]]) -> list[float]:
+class _Spans:
+    """The values a card's figures cover, each its amount give or take its rounding, sorted so a
+    source's number is looked up once instead of against every figure."""
+
+    def __init__(self, named: list[tuple[float, float]]) -> None:
+        spans = sorted(
+            (value - slack, value + slack) for value, slack in named if math.isfinite(value)
+        )
+        self._lows = [low for low, _ in spans]
+        self._highs = list(itertools.accumulate((high for _, high in spans), max))
+
+    def __contains__(self, figure: float) -> bool:
+        below = bisect.bisect_right(self._lows, figure)
+        return below > 0 and self._highs[below - 1] >= figure
+
+
+def _figures_in(source: str, spans: _Spans) -> list[float]:
     text, cells = _read(source)
-    figures = [cell for cell in cells if any(_same(amount, cell) for amount in named)]
+    figures = [cell for cell in cells if cell in spans]
     for found in _FIGURE.finditer(text):
         value = _amount(found)[0]
-        if value in cells or not any(_same(amount, value) for amount in named):
+        if value in cells or value not in spans:
             continue
         money = found.group("sign") or found.group("word")
         reach = max(0, found.start() - _LABEL_REACH)
@@ -614,9 +634,10 @@ def _names_money(cell: str) -> bool:
     )
 
 
-def _same(written: tuple[float, float], figure: float) -> bool:
-    value, slack = written
-    return abs(value - figure) <= slack
+def _written(named: tuple[float, float], figures: list[float]) -> bool:
+    value, slack = named
+    at = bisect.bisect_left(figures, value - slack)
+    return math.isfinite(value) and at < len(figures) and figures[at] <= value + slack
 
 
 def action_words(action: str) -> str:

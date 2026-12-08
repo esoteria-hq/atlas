@@ -703,3 +703,16 @@ def test_a_dollar_figure_on_money_in_another_currency_is_refused() -> None:
     assert other_money(payload)
     assert checked("Buy the $1,299 pass", source, other_currency=True) is None
     assert checked("Buy the SaaStr pass", source, other_currency=True) == "Buy the SaaStr pass"
+
+
+def test_a_card_full_of_dollar_figures_reads_a_large_source_in_a_straight_line() -> None:
+    amounts = range(1_001, 1_000_000, 769)
+    text = " ".join(f"${amount:,}" for amount in amounts)
+    source = " ".join(f"{amount:,}" for amount in range(1_000, 126_000))
+
+    start = time.perf_counter()
+    unwritten = unwritten_dollars(text, source)
+    # Each of the card's 1,300 figures against each of the source's 125,000 took 10 s; sorted
+    # once, they take well under one. The bound leaves room for a busy machine.
+    assert time.perf_counter() - start < 5
+    assert unwritten == [f"${amount:,}" for amount in amounts if amount >= 126_000]
