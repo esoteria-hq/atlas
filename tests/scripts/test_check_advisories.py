@@ -1,6 +1,10 @@
 """The advisory check reads what Atlas ships and fails on its high and critical advisories only."""
 
+import io
 import json
+import subprocess
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 import check_advisories
@@ -146,7 +150,7 @@ def test_the_cloud_computers_npm_tools_ship_from_their_lockfiles(
     monkeypatch.setattr(check_advisories, "python_packages", no_python)
     monkeypatch.setattr(check_advisories, "advisory_ids", look_up)
 
-    check_advisories.main()
+    check_advisories.main(["--always"])
 
     lock = check_advisories.ROOT / "cloud_computer/coding_agent/package-lock.json"
     opencode = json.loads(lock.read_text())["packages"]["node_modules/@opencode/cli"]["version"]
@@ -154,3 +158,131 @@ def test_the_cloud_computers_npm_tools_ship_from_their_lockfiles(
     assert ("coding agent", "@opencode/cli", opencode) in shipped
     assert ("coding agent", "@opencode/cli-darwin-arm64", opencode) in shipped
     assert {"run code", "claude code", "codex"} <= {p.part for p in looked_up}
+
+
+class Osv:
+    """osv.dev as the check reaches it: each request fails while failures last, then answers."""
+
+    def __init__(self, failures: int, answer: object) -> None:
+        self.failures = failures
+        self.answer = answer
+        self.requests = 0
+        self.waits: list[float] = []
+
+    def urlopen(self, request: object, timeout: float) -> io.BytesIO:
+        self.requests += 1
+        if self.requests <= self.failures:
+            raise urllib.error.URLError(ConnectionRefusedError(111, "Connection refused"))
+        return io.BytesIO(json.dumps(self.answer).encode())
+
+
+def reach(monkeypatch: pytest.MonkeyPatch, osv: Osv) -> None:
+    monkeypatch.setattr(urllib.request, "urlopen", osv.urlopen)
+    monkeypatch.setattr(check_advisories, "sleep", osv.waits.append)
+
+
+def one_package(monkeypatch: pytest.MonkeyPatch, changed: list[str] | None) -> None:
+    def engine_only(part: str, project: Path) -> list[Package]:
+        return [PYPDF] if part == "engine" else []
+
+    def nothing(part: str, project: Path) -> list[Package]:
+        return []
+
+    def changed_files(root: Path) -> list[str] | None:
+        return changed
+
+    monkeypatch.setattr(check_advisories, "python_packages", engine_only)
+    monkeypatch.setattr(check_advisories, "npm_packages", nothing)
+    monkeypatch.setattr(check_advisories, "desktop_packages", lambda desktop: list[Package]())
+    monkeypatch.setattr(check_advisories, "changed_dependency_files", changed_files)
+
+
+def test_a_dropped_connection_to_osv_is_tried_again(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    osv = Osv(failures=2, answer={"results": [{}]})
+    reach(monkeypatch, osv)
+    one_package(monkeypatch, ["uv.lock"])
+
+    assert check_advisories.main([]) == 0
+
+    assert osv.requests == 3
+    assert osv.waits == [2.0, 5.0]
+    assert "no high or critical advisory in 1 shipped packages" in capsys.readouterr().out
+
+
+def test_osv_unreachable_fails_a_dependency_change_saying_so(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    osv = Osv(failures=99, answer={})
+    reach(monkeypatch, osv)
+    one_package(monkeypatch, ["uv.lock"])
+
+    assert check_advisories.main([]) == 1
+
+    said = capsys.readouterr().err
+    assert osv.requests == 4
+    assert said.startswith("check_advisories: osv.dev unreachable after 4 tries: ")
+    assert "Connection refused" in said
+    assert "Traceback" not in said
+
+
+def test_a_change_to_no_dependency_file_looks_nothing_up(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    osv = Osv(failures=99, answer={})
+    reach(monkeypatch, osv)
+    one_package(monkeypatch, [])
+
+    assert check_advisories.main([]) == 0
+
+    assert osv.requests == 0
+    assert "no dependency file changed" in capsys.readouterr().out
+
+
+def test_always_looks_up_without_a_dependency_change(monkeypatch: pytest.MonkeyPatch) -> None:
+    osv = Osv(failures=99, answer={})
+    reach(monkeypatch, osv)
+    one_package(monkeypatch, [])
+
+    assert check_advisories.main(["--always"]) == 1
+
+    assert osv.requests == 4
+
+
+def git(root: Path, *args: str) -> None:
+    subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+
+
+@pytest.mark.parametrize(
+    ("path", "changed"),
+    [
+        ("cloud_computer/coding_agent/package-lock.json", True),
+        ("desktop/bun.lock", True),
+        ("pyproject.toml", True),
+        ("scripts/check_advisories.py", True),
+        ("README.md", False),
+        ("desktop/src/app.ts", False),
+    ],
+)
+def test_a_change_counts_when_it_touches_a_dependency_file(
+    tmp_path: Path, path: str, changed: bool
+) -> None:
+    git(tmp_path, "init", "-q", "-b", "main")
+    git(
+        tmp_path,
+        "-c",
+        "user.name=T",
+        "-c",
+        "user.email=t@x",
+        "commit",
+        "-q",
+        "--allow-empty",
+        "-m",
+        "base",
+    )
+    git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / path).write_text("changed\n")
+
+    assert check_advisories.changed_dependency_files(tmp_path) == ([path] if changed else [])
