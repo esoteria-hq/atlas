@@ -631,7 +631,8 @@ def test_repository_work_goes_to_a_coding_job_and_a_narrow_lookup_reads_github()
         'investigation) to a coding agent with CodingAgent action "launch": this is the default, '
         "not a fallback." in changes
     )
-    assert "when the user names their own Claude Code or Codex, launch with that agent" in changes
+    assert "Open-source Pi (agent pi) is available when the user asks for it." in changes
+    assert "When the user names their own Claude Code or Codex, launch with that agent" in changes
     assert "never look for it, install it, or run it yourself with Shell" in changes
     assert "never write the change yourself instead" in changes
     assert "the card is the ask, so send no message about it" in changes
