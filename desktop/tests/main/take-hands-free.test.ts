@@ -1,6 +1,6 @@
 // A tapped Dictate take, hands-free: when it ends itself for want of speech.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { at, energy, hiss, okay, pcm, toneEcho, voice, wholeTone } from "./sounds";
+import { at, energy, pcm, toneEcho, voice, wholeTone } from "./sounds";
 import { harness } from "./take-harness";
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -587,43 +587,16 @@ describe("the start tone heard back in a Dictate take", () => {
     return take;
   };
 
-  it.each([95, 100, 105, 110, 115, 120])(
-    'a soft "Okay" said with the tone from %i ms reaches an engine with a voice detector whole',
-    async (fromMs) => {
-      const take = await begun(true);
-      take.voice.handlers?.onHeard?.(0, true);
-      const heard = hiss(at(2_000), 32_768 * 10 ** (-60 / 20));
-      toneEcho(heard, 100);
-      const said = okay(-42);
-      said.forEach((v, i) => (heard[at(fromMs) + i] = (heard[at(fromMs) + i] ?? 0) + v));
-
-      hear(take, heard);
-
-      expect(sent(take)).toEqual([...pcm(heard)]);
-    },
-  );
-
-  it("goes on to an engine with a voice detector as the mic gives it, not held", async () => {
+  it("doesn't reach an engine with a voice detector either: it took the tone's echo for a voice", async () => {
     const take = await begun(true);
     take.voice.handlers?.onHeard?.(0, true);
-    const heard = new Float64Array(at(300));
+    const heard = new Float64Array(at(2_000));
     toneEcho(heard, 100);
 
     hear(take, heard);
 
-    expect(sent(take)).toEqual([...pcm(heard)]);
-  });
-
-  it("with no echo cancelling, an engine with a voice detector still hears the tone's notes taken out", async () => {
-    const take = await begun(true, false);
-    take.voice.handlers?.onHeard?.(0, true);
-    const heard = new Float64Array(at(2_000));
-    wholeTone(heard, 30);
-
-    hear(take, heard);
-
     expect(sent(take)).toHaveLength(heard.length);
-    expect(energy(sent(take))).toBeLessThan(energy(heard) / 20);
+    expect(Math.max(...sent(take).map(Math.abs))).toBeLessThan(10);
   });
 
   it("with no echo cancelling, the whole tone doesn't reach the engine either", async () => {

@@ -118,20 +118,6 @@ export function vowel(
   return out.map((v) => (v * rms) / now);
 }
 
-/** "Okay" at `level` dBFS: a short first syllable, the stop of its /k/, then "kay". */
-export function okay(level: number): Float64Array {
-  const { o, e, i } = VOWELS;
-  const parts = [vowel(o, 90, 1), new Float64Array(at(40)), vowel(e, 120, 1), vowel(i, 100, 1)];
-  const out = new Float64Array(parts.reduce((length, part) => length + part.length, 0));
-  let from = 0;
-  for (const part of parts) {
-    out.set(part, from);
-    from += part.length;
-  }
-  const now = Math.sqrt(energy(out) / out.length);
-  return out.map((v) => (v * 32_768 * 10 ** (level / 20)) / now);
-}
-
 /** A word as its vowels, one after another, at `rms` in all. */
 export function word(sounds: readonly [readonly number[], number][], rms: number): Float64Array {
   const parts = sounds.map(([formants, ms]) => vowel(formants, ms, 1));

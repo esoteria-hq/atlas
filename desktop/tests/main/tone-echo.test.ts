@@ -7,7 +7,6 @@ import {
   dbfs,
   energy,
   hiss,
-  okay,
   pcm,
   toneEcho,
   voice,
@@ -58,6 +57,18 @@ const WORDS = {
     ],
     32_768 * 10 ** (-24 / 20),
   ),
+};
+/** "Okay": a short first syllable, the stop of its /k/, then "kay". */
+const okay = (level: number) => {
+  const parts = [vowel(o, 90, 1), new Float64Array(at(40)), vowel(e, 120, 1), vowel(i, 100, 1)];
+  const out = new Float64Array(parts.reduce((length, part) => length + part.length, 0));
+  let from = 0;
+  for (const part of parts) {
+    out.set(part, from);
+    from += part.length;
+  }
+  const now = Math.sqrt(energy(out) / out.length);
+  return out.map((v) => (v * db(level)) / now);
 };
 const over = (heard: Float64Array, said: Float64Array, fromMs: number) =>
   said.forEach((v, n) => (heard[at(fromMs) + n] = (heard[at(fromMs) + n] ?? 0) + v));
