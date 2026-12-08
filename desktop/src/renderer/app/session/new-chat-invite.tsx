@@ -55,7 +55,8 @@ export const OR_TRY: readonly CanDo[] = [
 ];
 
 const ASK_OPENING =
-  /^(?:i|we|you|can|could|would|will|should|help|please|tell|show|what|which|when|where|who|why|how|find|research|draft|build|compare|summarize|review|send|write|make|give|list|check|plan|book|schedule)\b/iu;
+  /^(?:i|we|you|can|could|would|will|should|help|please|tell|show|what|which|when|where|who|why|how|find|research|draft|build|compare|summarize|review|send|write|make|give|list|check|plan|book|schedule|explain|open|search|add|update|delete)\b/iu;
+const REPLY_WORD = /^(?:yes|no|ok|okay|sure|maybe|thanks|hi|hello|hey)$/iu;
 const NAME_WORD = /^\p{Lu}[\p{L}\p{M}\p{N}'’-]*$/u;
 const LIST_SUBJECT = /^(?:[1-9]\d*|local|nearby|top) (?:[\p{Ll}\p{M}-]+ ){0,3}[\p{Ll}\p{M}-]+s$/u;
 
@@ -81,7 +82,7 @@ function withStarter(draft: string, starter: CanDo, offered: readonly CanDo[]): 
   });
   if (another) return null;
   if (already) return draft;
-  if (ASK_OPENING.test(fragment)) return null;
+  if (ASK_OPENING.test(fragment) || REPLY_WORD.test(fragment)) return null;
 
   const words = fragment.split(/[ \t]+/u);
   const name = words.length <= 4 && words.every((word) => NAME_WORD.test(word));

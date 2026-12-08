@@ -175,7 +175,9 @@ describe("an empty new chat", () => {
     "Research Northstar",
     "Research Northstar and send me the findings.",
     "Please compare the designs",
+    "Open Settings",
     "not sure yet",
+    "Maybe",
   ])("leaves %j alone and explains why the chip cannot use it", async (draft) => {
     const { user, invite } = await openNewChat();
     const box = screen.getByRole("textbox", { name: "Message Atlas" });
