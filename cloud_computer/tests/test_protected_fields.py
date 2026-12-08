@@ -566,8 +566,29 @@ def test_a_rotating_ad_frame_holding_a_filled_credential_is_still_refused(
     assert "935824" not in snapshot.text
 
 
-def test_a_credential_frame_inserted_mid_privacy_check_is_refused(
-    service: TestClient, pages: str, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    "injection",
+    [
+        (
+            "(() => {"
+            "  const f = document.createElement('iframe');"
+            '  f.srcdoc = \'<input type="password" value="935824">\';'
+            "  document.body.appendChild(f);"
+            "})()"
+        ),
+        (
+            "(() => {"
+            "  const host = document.createElement('div');"
+            "  const root = host.attachShadow({mode: 'closed'});"
+            '  root.innerHTML = \'<input type="password" value="935824">\';'
+            "  document.body.appendChild(host);"
+            "})()"
+        ),
+    ],
+    ids=["iframe", "closed-shadow"],
+)
+def test_a_credential_surface_inserted_mid_privacy_check_is_refused(
+    service: TestClient, pages: str, monkeypatch: pytest.MonkeyPatch, injection: str
 ) -> None:
     opened = service.post(
         "/browser/navigate", json={**ASKER, "url": pages + "/public-embedded-frame.html"}
@@ -596,22 +617,14 @@ def test_a_credential_frame_inserted_mid_privacy_check_is_refused(
             await send(
                 client,
                 "Runtime.evaluate",
-                {
-                    "expression": (
-                        "(() => {"
-                        "  const f = document.createElement('iframe');"
-                        '  f.srcdoc = \'<input type="password" value="935824">\';'
-                        "  document.body.appendChild(f);"
-                        "})()"
-                    )
-                },
+                {"expression": injection},
                 session_id,
             )
         return result
 
     monkeypatch.setattr(CDPClient, "send_raw", chrome)
     snapshot = service.post("/browser/snapshot", json=ASKER)
-    assert injected, "The mid-check iframe injection must have occurred."
+    assert injected, "The mid-check surface injection must have occurred."
     assert snapshot.status_code == 409, snapshot.text
     assert snapshot.json()["fields"] == "filled", snapshot.text
     assert "935824" not in snapshot.text
