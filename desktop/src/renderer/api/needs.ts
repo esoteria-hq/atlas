@@ -97,7 +97,8 @@ function workKind(
 const startOfToday = (now: Date) =>
   new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000;
 
-/** A waiting card's group: engine urgency when urgent or due today, else drafted today or earlier. */
+/** A waiting card's group: engine urgency when urgent or due today, else drafted today or
+ * earlier. */
 export function yesWhen(card: Pick<ApprovalCard, "proposed_at" | "urgency">, now: Date): NeedWhen {
   const byAge: NeedWhen = card.proposed_at >= startOfToday(now) ? "today" : "whenever";
   return card.urgency ? moreUrgent(card.urgency, byAge) : byAge;

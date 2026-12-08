@@ -271,7 +271,7 @@ function AreaPage({ area }: { area: Area }) {
       {firstRun && (
         <div
           data-first-run=""
-          className="flex flex-wrap items-center justify-between gap-3 rounded-paper bg-paper-2 px-4 py-3 shadow-[0_0_0_1px_var(--color-hair)]"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-paper bg-paper-2 px-4 py-3 shadow-(--shadow-line)"
         >
           <p className="m-0 text-body text-ink-2">{FIRST_RUN}</p>
           <ConnectMail />

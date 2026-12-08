@@ -310,7 +310,7 @@ def test_a_round_goes_over_untold_apps_when_push_is_not_set_up(
 
     heartbeat_file.forget()
     config.save_rep_timezone("UTC")
-    google_id = connect_google(rpc, browser, fake_google, "rep@acme.com")
+    google_id = connect_google(rpc, browser, fake_google, "user@acme.com")
     with closing(connect()) as database:
         slack_id = connections.save_connection(
             database,
