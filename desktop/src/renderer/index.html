@@ -2,6 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- Its sockets: main narrows ws: and wss: to the engine Atlas connects to and this computer's
+         as the page loads (main/window-guards.ts), since the user chooses the engine's address. -->
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-src atlas-page:; connect-src 'self' ws: wss:"

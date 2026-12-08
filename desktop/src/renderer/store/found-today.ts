@@ -90,6 +90,9 @@ export function readFinding(id: string, zone: string | undefined, now: Date = ne
 export const findingRead = (id: string, zone: string | undefined, now: Date = new Date()) =>
   load(zone, now).read.includes(id);
 
+/** Forget today's Findings, this window's copy and this computer's: at Sign out, and between
+ * tests. */
 export function forgetFoundToday(): void {
   inWindow = null;
+  keep(KEY, null);
 }

@@ -28,7 +28,7 @@ Atlas went public for everyone on any computer.
 - **A Windows release closes Electron's ways in.** Its fuses turn off running Atlas as Node,
   `NODE_OPTIONS` and the inspector flags, and load only `app.asar`, checked against the digest in
   `Atlas.exe`. A smoke build keeps them open for verify-atlas, which drives a packaged app
-  through the inspector. Nothing in the app may run Electron as Node: the clock's zone is read in
+  through Chromium's debugging port. Nothing in the app may run Electron as Node: the clock's zone is read in
   a utility process instead.
 
 ## Considered options
@@ -44,4 +44,7 @@ Atlas went public for everyone on any computer.
   2026-12-04). Edge flags the download too.
 - An unsigned Atlas accepts a signed update, since it checks no publisher. Once releases are
   signed they must stay signed by the same publisher: a signed Atlas refuses an unsigned update.
-- Mac and Linux releases keep Electron's default fuses until each is proven with them.
+- Mac and Linux releases kept Electron's default fuses until each was proven with them; since
+  2026-12-06 every release sets the fuses a Windows release does (`scripts/desktop-fuses.mjs`).
+  Linux's Electron ignores the integrity fuse, so a Linux release loads only `app.asar` but
+  checks no digest; a Mac or Windows release checks it.

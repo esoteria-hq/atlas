@@ -14,6 +14,7 @@ interface Stored {
   prefix: boolean;
   in: KeptIn;
   owner: string;
+  signOut: unknown;
 }
 
 const isKeptIn = (value: unknown): value is KeptIn => KEPT_IN.some((each) => each === value);
@@ -24,7 +25,13 @@ function readStored(raw: unknown): Stored[] {
   return raw.values.map((value: unknown) => {
     if (!isRecord(value) || !isString(value.key) || !isString(value.owner) || !isKeptIn(value.in))
       throw new Error(`stored-values.json: not a stored value: ${JSON.stringify(value)}`);
-    return { key: value.key, prefix: value.prefix === true, in: value.in, owner: value.owner };
+    return {
+      key: value.key,
+      prefix: value.prefix === true,
+      in: value.in,
+      owner: value.owner,
+      signOut: value.signOut,
+    };
   });
 }
 
@@ -153,7 +160,7 @@ function readOwners(owners: string[]): Map<string, OwnerReading> {
           );
         return (
           ts.isIdentifier(callee) &&
-          callee.text === "keep" &&
+          (callee.text === "keep" || callee.text === "forgetFamily") &&
           (checker.getSymbolAtLocation(callee)?.declarations ?? []).some(
             (declaration) =>
               ts.isImportSpecifier(declaration) &&
@@ -165,7 +172,11 @@ function readOwners(owners: string[]): Map<string, OwnerReading> {
       const keys = new Set<string>();
       for (const node of all) {
         const [first] = ts.isCallExpression(node) && writes(node) ? node.arguments : [];
-        if (first) for (const key of keysOf(first, false)) keys.add(key);
+        const family =
+          ts.isCallExpression(node) &&
+          ts.isIdentifier(node.expression) &&
+          node.expression.text === "forgetFamily";
+        if (first) for (const key of keysOf(first, family)) keys.add(key);
         if (ts.isIdentifier(node) && STORAGES.has(node.text)) {
           const parent = node.parent;
           const used =
@@ -211,6 +222,16 @@ describe("stored values", () => {
       unfollowed: [],
       handedOut: [],
     });
+  });
+
+  it("each value in the browser's storage says what Sign out does to it", () => {
+    const unsaid = STORED.filter(
+      (value) => value.in !== "file" && value.signOut !== "forget" && value.signOut !== "keep",
+    ).map(named);
+    expect(
+      unsaid,
+      'Give it "signOut": "forget" (the user\'s work: Sign out removes it) or "keep" in stored-values.json',
+    ).toEqual([]);
   });
 
   it("the owners' helper hands out no storage; its keys are its callers'", () => {

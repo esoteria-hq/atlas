@@ -5,6 +5,7 @@ import { atom } from "nanostores";
 import { useStore } from "@nanostores/react";
 import { createContext, type SetStateAction, use, useEffect, useRef, useState } from "react";
 import { isRecord, readJson } from "../../shared/narrow";
+import { forgetFamily } from "./kept";
 
 const PREFIX = "atlas.card-draft.";
 const editor = crypto.randomUUID();
@@ -161,6 +162,12 @@ function save(id: string, draft: Draft): void {
     unsaved.set(key, draft);
     failed(id, true);
   }
+}
+/** Sign out forgets every card's unsent edits, saved or waiting to save (store/sign-out.ts). */
+export function forgetCardDrafts(): void {
+  unsaved.clear();
+  $failedSaves.set(new Set());
+  forgetFamily(PREFIX);
 }
 /** A decision removes the exact editor snapshot submitted, never another editor's work, and the
  * earlier build's drafts the card set aside. */

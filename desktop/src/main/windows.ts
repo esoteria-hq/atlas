@@ -8,6 +8,8 @@ import { watchViewKeys } from "./view-keys";
 import { serveContextMenu } from "./context-menu";
 import { recoverRenderer, recoveryOnThisComputer } from "./renderer-recovery";
 import { keepWindowBounds, savedPlace } from "./window-bounds";
+import { loadAtlasPage } from "./app-page";
+import { mayOpenDevTools } from "./developer";
 import { PAPER } from "./paper";
 import type { Event } from "../preload/edge";
 import { alertsEdge } from "../preload/edges/alerts";
@@ -70,6 +72,8 @@ export function createMainWindow({ shown = true }: { shown?: boolean } = {}): Br
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // The developer tools would read the engine's token from the page.
+      devTools: mayOpenDevTools(),
       // The page claims notifications on a timer, and closed means hidden: throttled, it would hold
       // them.
       backgroundThrottling: false,
@@ -105,10 +109,7 @@ export function createMainWindow({ shown = true }: { shown?: boolean } = {}): Br
     held: () => standIn?.showing() ?? false,
   });
 
-  // electron-vite sets this in dev so the renderer hot-reloads.
-  const devUrl = process.env["ELECTRON_RENDERER_URL"];
-  if (devUrl) void win.loadURL(devUrl);
-  else void win.loadFile(join(__dirname, "../renderer/index.html"));
+  void loadAtlasPage(win);
   mainWindow = win;
   openChatSession = null;
   return win;

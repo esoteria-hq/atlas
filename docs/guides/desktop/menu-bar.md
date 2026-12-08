@@ -31,7 +31,11 @@ developer tools only in developer mode; Voice with the tray's `voiceItems` and C
 Window; Help with Save a debug report…, `main/debug-report.ts`, which the tray's menu offers
 off a Mac) and the Dock's menu (the same voice and meeting items). On Linux it takes away the
 File, Edit, View and Window menus Electron gives every window, so a Linux window has no menu bar;
-a text field's own keys (copy, paste, undo) work without them. Windows keeps them. What the window does about
+a text field's own keys (copy, paste, undo) work without them. Outside developer mode, Windows
+gets a short menu in place of Electron's: File, Edit, a View with only zoom and full screen, and a
+Window with Minimize and Close, so Ctrl +, Ctrl −, Ctrl 0, Ctrl W and F11 still work while nothing
+reloads the page or opens the developer tools, which no user's window opens either (`devTools`
+off on the main window and capsule). What the window does about
 a command (`back`, `forward`, `search`, `fold`, `undo`, `redo`) comes through
 `window.atlas.menu.onCommand`; pages go through the tray's page request. The Dock's icon carries
 the Now count from Needs you (PR #94). A right click in the main window offers

@@ -3,16 +3,24 @@ import { useEffect, useState } from "react";
 import { isRecord, isString, isStringOrNull, readJson } from "../../shared/narrow";
 import type { Routine } from "../api/routines";
 import { sentenceOf } from "../app/routines/routine-words";
+import { forgetFamily } from "./kept";
 
 type SetupDraft = {
   text: string;
   name: string | null;
 };
 
+const PREFIX = "routine-setup:";
+
 /** Where the setup of `routineId` (null: a new routine, or the seed of `slot`) is kept for
  * `profile`. */
 const setupDraftKey = (profile: string, routineId: string | null, slot?: string) =>
-  `routine-setup:${profile}:${routineId ?? slot ?? "new"}`;
+  `${PREFIX}${profile}:${routineId ?? slot ?? "new"}`;
+
+/** Sign out forgets every routine's unfinished setup, for every Profile. */
+export function forgetSetupDrafts() {
+  forgetFamily(PREFIX);
+}
 
 /** Words a new routine's setup opens with, in place of the user's own new routine: a template's,
  * or a suggestion's to change first, each kept in its own `slot` ("template:week-ahead") once the

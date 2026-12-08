@@ -119,7 +119,7 @@ Chat never displays internal model, tool or computer costs, including developer 
 completed reply has no diagnostics box. This telemetry is separate from a customer Sales quote
 for Stackless work, which is accepted before paid fulfillment begins. `TaskCosts` shows internal
 model, paid-tool and computer estimates separately in meeting/routine task diagnostics,
-in developer mode only (`main/developer.ts`: a development build, ATLAS_DEVELOPER=1,
+in developer mode only (`main/developer.ts`: a development build
 or the `developer` file `scripts/desktop-developer-mode on` writes into the app's user data). System notifications and the Dock badge follow Needs you's Now group. The window publishes
 its list to main (`app/needs/NeedsOutside.tsx`, `main/needs.ts`). Questions and unblocks ring;
 approval cards ring only while their work waits on them. Placement waits up to eight seconds

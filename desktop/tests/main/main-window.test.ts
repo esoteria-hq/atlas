@@ -1,7 +1,8 @@
 // The main window (main/windows.ts) over a fake Electron.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fromAtlas } from "./from-atlas";
 
-type Options = { webPreferences?: { backgroundThrottling?: boolean } };
+type Options = { webPreferences?: { backgroundThrottling?: boolean; devTools?: boolean } };
 
 const made: FakeWindow[] = [];
 const updater = vi.hoisted(() => new Map<string, () => void>());
@@ -61,17 +62,26 @@ class FakeWindow {
   focus() {
     this.focused = true;
   }
-  loadURL() {
-    return Promise.resolve();
-  }
-  loadFile() {
+  /** The address of the page it loaded. */
+  loaded: string | null = null;
+  loadURL(url: string) {
+    this.loaded = url;
     return Promise.resolve();
   }
 }
 
+const packaged = vi.hoisted(() => ({ is: false }));
+
 vi.mock("electron", () => ({
   BrowserWindow: FakeWindow,
-  app: { on() {} },
+  app: {
+    on() {},
+    get isPackaged() {
+      return packaged.is;
+    },
+    // A user's install: its app data holds no developer file.
+    getPath: () => "/nonexistent/atlas-desktop",
+  },
   ipcMain: {
     on: (channel: string, listener: (event: { sender: unknown }, ...args: unknown[]) => unknown) =>
       heard.set(channel, listener),
@@ -88,7 +98,33 @@ vi.mock("electron", () => ({
 describe("the main window", () => {
   beforeEach(() => {
     made.length = 0;
+    packaged.is = false;
+    vi.unstubAllEnvs();
     vi.resetModules();
+  });
+
+  it("loads the dev server's page only in development, never as a packaged Atlas", async () => {
+    vi.stubEnv("ELECTRON_RENDERER_URL", "http://127.0.0.1:18977/");
+    const { createMainWindow } = await import("../../src/main/windows");
+    createMainWindow({ shown: false });
+    packaged.is = true;
+    createMainWindow({ shown: false });
+    const [development, release] = made;
+
+    expect(development?.loaded).toBe("http://127.0.0.1:18977/");
+    expect(release?.loaded).toMatch(/^file:.*\/renderer\/index\.html$/);
+  });
+
+  it("opens the developer tools in development, never on a user's install", async () => {
+    vi.stubEnv("ATLAS_DEVELOPER", "1");
+    const { createMainWindow } = await import("../../src/main/windows");
+    createMainWindow({ shown: false });
+    packaged.is = true;
+    createMainWindow({ shown: false });
+    const [development, release] = made;
+
+    expect(development?.options.webPreferences?.devTools).toBe(true);
+    expect(release?.options.webPreferences?.devTools).toBe(false);
   });
 
   it("hides on close and keeps its timers running while hidden", async () => {
@@ -152,7 +188,7 @@ describe("the chat open in the main window", () => {
     if (!window) throw new Error("no window was made");
     const capsule = { send() {} };
     const openChat = (sender: unknown, session: unknown) =>
-      heard.get("main-window:open-chat")?.({ sender }, session);
+      heard.get("main-window:open-chat")?.(fromAtlas(sender), session);
 
     openChat(window.webContents, "s-acme");
     openChat(capsule, "s-other");

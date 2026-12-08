@@ -22,7 +22,23 @@ const foot = WORK_AREA.y + WORK_AREA.height;
 
 describe("the capsule window", () => {
   beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it("loads the packaged page as a packaged Atlas, whatever ELECTRON_RENDERER_URL says", async () => {
+    vi.stubEnv("ELECTRON_RENDERER_URL", "http://127.0.0.1:18977/");
+    const { window } = await openWindow();
+
+    expect(window.loaded).toMatch(/^file:.*\/renderer\/index\.html#capsule$/);
+  });
+
+  it("opens no developer tools on a user's install", async () => {
+    const { window } = await openWindow();
+
+    expect(window.options.webPreferences?.devTools).toBe(false);
+  });
 
   it("sits centred on the work area's foot, as tall as what its renderer shows", async () => {
     const { capsule, window } = await openWindow();

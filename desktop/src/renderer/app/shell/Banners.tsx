@@ -5,7 +5,6 @@ import { useStore } from "@nanostores/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useEngine } from "../../api/engine-context";
-import { forgetPageCopy } from "../../api/page-copy";
 import { useAccountView, usePlan } from "../../api/plan";
 import { MAC_APP_GIVES, macAppToOffer } from "../../components/needs-the-app";
 import { onTheWeb } from "../../lib/platform";
@@ -14,7 +13,7 @@ import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";
 import { useOutOfReach, useOutOfReachSince, useReach } from "../../store/reach";
-import { forgetUnsent } from "../../store/unsent";
+import { forgetOnSignOut } from "../../store/sign-out";
 import { useMacAppLineDismissed } from "../../store/dismissed-lines";
 import { landingPlace } from "../onboarding/landing";
 import { isPlanVerdict } from "../../../shared/sign-in-verdict";
@@ -157,8 +156,7 @@ export function useReachChanges() {
   useEffect(() => {
     if (reach === "signed-out" || reach === "not-set-up") {
       wasOut.current = reach === "signed-out";
-      void forgetPageCopy();
-      void forgetUnsent();
+      void forgetOnSignOut();
       navigator.go("signedOut");
     } else if (reach === "setting-up" && !onTheWeb()) {
       let live = true;

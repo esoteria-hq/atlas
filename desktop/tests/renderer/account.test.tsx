@@ -1,4 +1,6 @@
 // The user as the engine knows them: their name, computers, balance, mailboxes, brief and Settings.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AtlasMailboxState, BalanceEntryKind } from "../../src/contract/generated";
@@ -38,6 +40,14 @@ function priya() {
 }
 
 const tabs = () => screen.getByRole("navigation", { name: "Settings" });
+
+/** The values the desktop's window keeps in localStorage (stored-values.json), with what Sign out
+ * does to each. */
+const WINDOW_STORAGE = (
+  JSON.parse(readFileSync(join(__dirname, "../../stored-values.json"), "utf8")) as {
+    values: { key: string; prefix?: boolean; in: string; owner: string; signOut?: string }[];
+  }
+).values.filter((value) => value.in === "localStorage" && value.owner.startsWith("src/renderer/"));
 
 describe("the rep's name and Account", () => {
   it("names the rep on Home and in the rail", async () => {
@@ -102,6 +112,42 @@ describe("the rep's name and Account", () => {
     await waitFor(() => expect(reopen).toHaveBeenCalled());
     expect(steps).toEqual(["signed out, 2 listed", "reopened, 1 listed"]);
     expect(engine.rep.devices.map((d) => d.id)).toEqual(["win-1"]);
+  });
+
+  it("Sign out forgets what the user's work left on this computer, and keeps its settings", async () => {
+    const inWindow = WINDOW_STORAGE.map((value) => ({
+      ...value,
+      sample: value.prefix ? `${value.key}card-1.editor-1` : value.key,
+    }));
+    for (const { sample } of inWindow) localStorage.setItem(sample, "Hi Dana, Thursday works.");
+    const reopen = vi.fn(async () => undefined);
+    const { user } = await openMainWindow({
+      engine: priya(),
+      bridge: {
+        signIn: {
+          check: async () => "signed-in",
+          start: async () => "cancelled",
+          cancel: async () => undefined,
+          signOut: async () => undefined,
+          reopen,
+        },
+      },
+    });
+    await railTo(user, "Settings");
+    await user.click(within(tabs()).getByRole("button", { name: "Account" }));
+    await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
+    const sure = await screen.findByRole("dialog", { name: "Sign out of Atlas?" });
+    await user.click(within(sure).getByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(reopen).toHaveBeenCalled());
+
+    const forgotten = inWindow.filter((value) => value.signOut === "forget");
+    expect(forgotten.map(({ key }) => key)).toEqual(
+      expect.arrayContaining(["atlas.card-draft.", "routine-setup:"]),
+    );
+    expect(
+      forgotten.filter(({ sample }) => localStorage.getItem(sample) !== null).map(({ key }) => key),
+    ).toEqual([]);
+    expect(localStorage.getItem("atlas.rail.folded")).not.toBeNull();
   });
 
   it("a rename pressed while Atlas connects and held when the user signs out never reaches Atlas", async () => {

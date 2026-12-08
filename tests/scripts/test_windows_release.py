@@ -174,38 +174,3 @@ def test_the_uninstaller_runs_the_steps_the_app_carries_whatever_the_user_set() 
     assert lines[uninstall - 1] == (
         "System::Call 'kernel32::SetEnvironmentVariable(t \"ATLAS_INSTALL_PARTS\", p 0)'"
     )
-
-
-def _fuses(platform: str, release: bool) -> dict[str, bool] | None:
-    done = _run(f"release.releaseFuses({json.dumps(platform)}, {json.dumps(release)})")
-    assert done.returncode == 0, done.stderr
-    return json.loads(done.stdout)
-
-
-def test_a_windows_release_closes_electrons_ways_in_and_loads_only_its_checked_bundle() -> None:
-    assert _fuses("win32", True) == {
-        "runAsNode": False,
-        "enableNodeOptionsEnvironmentVariable": False,
-        "enableNodeCliInspectArguments": False,
-        "onlyLoadAppFromAsar": True,
-        "enableEmbeddedAsarIntegrityValidation": True,
-    }
-
-
-@pytest.mark.parametrize(("platform", "release"), [("win32", False), ("darwin", True)])
-def test_a_smoke_build_stays_open_and_other_computers_keep_electrons_defaults(
-    platform: str, release: bool
-) -> None:
-    assert _fuses(platform, release) is None
-
-
-def test_no_part_of_the_app_runs_electron_as_node() -> None:
-    """A release's Electron fuses turn RunAsNode and Node's options and inspector off."""
-    sources = (ROOT / "desktop" / "src").rglob("*.ts")
-    leaning = [
-        str(path.relative_to(ROOT))
-        for path in sources
-        if re.search(r"ELECTRON_RUN_AS_NODE|NODE_OPTIONS", path.read_text())
-    ]
-
-    assert leaning == []

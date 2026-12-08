@@ -337,6 +337,21 @@ def test_windows_signatures_are_checked_only_when_its_stamp_says_signed() -> Non
     assert any("verify-desktop-package.py" in line for line in lines)
 
 
+def test_every_package_is_checked_for_the_fuses_a_release_sets() -> None:
+    # A package built with Electron's default fuses runs as Node under Atlas's name.
+    release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
+    steps = cast(list[dict[str, Any]], release["jobs"]["build"]["steps"])
+    checks = {
+        step["if"].split("'")[1]: step["run"]
+        for step in steps
+        if "verify-desktop-package.py" in str(step.get("run", ""))
+    }
+
+    assert set(checks) == {"darwin", "win32", "linux"}
+    for platform, run in checks.items():
+        assert re.search(r"check-desktop-fuses\.mjs ", run), platform
+
+
 def test_a_dry_run_builds_its_own_commit_with_no_secret_and_publishes_nothing() -> None:
     release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
     jobs = cast(dict[str, dict[str, Any]], release["jobs"])

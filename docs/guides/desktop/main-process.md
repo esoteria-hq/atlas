@@ -105,7 +105,21 @@ Every window's page (main window, capsule, ring and any to come) is guarded as E
 `window.atlas` and the engine's token: it opens no window and never navigates, web and mail
 links going to the user's browser; a frame holds only a sealed page; and Electron's permissions
 are refused except the microphone (audio only) and Copy link's clipboard write, both only for
-Atlas's own page (the packaged `index.html`, or the dev server in development).
+Atlas's own page (`main/app-page.ts`: the packaged `index.html`, or the dev server in development;
+a packaged Atlas ignores `ELECTRON_RENDERER_URL`, so it never loads another page as its own). It is
+the file a frame's address names, however the address encodes it, so a `%` or a space in the
+folder Atlas is installed in changes nothing.
+Main answers a `window.atlas` call only from that page in a window's top frame (`main/answer.ts`,
+`register`): a frame inside it (a sealed page, an MCP App) or any other page is refused.
+That page opens sockets only to the engine `client.json` names and this computer's: main adds a
+policy to the page as it loads, and refuses any other socket the page opens, which holds an engine
+at an IPv6 address, which a policy can't name, as tightly.
+A release started with `--remote-debugging-port` or `--remote-debugging-pipe` quits before it is
+ready (`main/release-debugging.ts`): Chromium opens either whatever the fuses say, and whoever
+holds it runs code in Atlas's page. A smoke build and development keep them for verify-atlas. Only
+`out/build.json` inside `app.asar`, which `scripts/package-desktop.mjs` writes and the asar's digest
+covers, makes a build a smoke build; the stamp in `resources/` beside it is a file a Windows user can
+edit.
 
 ## The native helper's commands
 

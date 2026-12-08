@@ -1,10 +1,12 @@
 // Only web and mail links leave Atlas for the user's browser or mail app.
 import { describe, expect, it, vi } from "vitest";
 import { isDriveFileLink } from "../../src/shared/drive-file-links";
+import { fromAtlas } from "./from-atlas";
 
 const heard = new Map<string, (...args: unknown[]) => unknown>();
 
 vi.mock("electron", () => ({
+  app: { isPackaged: true },
   ipcMain: {
     handle: () => undefined,
     on: (channel: string, listener: (...args: unknown[]) => unknown) =>
@@ -30,7 +32,7 @@ describe("links that leave Atlas", () => {
   it("are all a window can have main open, however it asks", () => {
     const opened: string[] = [];
     answerLinks(async (url) => void opened.push(url));
-    const ask = (channel: string, url: string) => heard.get(channel)?.({}, url);
+    const ask = (channel: string, url: string) => heard.get(channel)?.(fromAtlas(), url);
 
     for (const url of [
       "https://meet.example/globex",
