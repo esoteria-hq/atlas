@@ -58,8 +58,11 @@ SEQUENCES = settings(stateful_step_count=50, max_examples=2 * settings().max_exa
 type Moves = frozenset[tuple[str, str]]
 
 
-def _to(froms: Iterable[str], *tos: str) -> Moves:
+def moves_to(froms: Iterable[str], *tos: str) -> Moves:
     return frozenset((was, to) for was in froms for to in tos if was != to)
+
+
+_to = moves_to
 
 
 def writer(**drawn: st.SearchStrategy[Any]) -> Callable[[Callable[..., None]], Any]:
@@ -630,7 +633,7 @@ class CardWriters(Writers):
             self.seen[card.id] = card
 
 
-def _in_random_order(machine: type[Writers]) -> None:
+def in_random_order(machine: type[Writers]) -> None:
     machine.checked = Counter()
     with closing(connect()) as database:
         _watch_every_lifecycle(database)
@@ -641,6 +644,9 @@ def _in_random_order(machine: type[Writers]) -> None:
         f"the seeded run never put {never} to the test: let the machine reach them, or the "
         "promise is kept by nothing"
     )
+
+
+_in_random_order = in_random_order
 
 
 def test_the_task_writers_in_random_order_keep_their_promises() -> None:
