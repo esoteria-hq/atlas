@@ -2,6 +2,7 @@
 unexpected bugs still log errors with tracebacks."""
 
 import asyncio
+import json
 import logging
 import traceback
 from contextlib import closing
@@ -18,8 +19,10 @@ from atlas.connections import mail
 from atlas.connections.reach import Using
 from atlas.harness.agent import Agent
 from atlas.hosted_mcp_catalog import NotesListing
+from atlas.integrations.errors import brief_network_error
 from atlas.integrations.providers import Providers
-from atlas.store import db, observations, routines, source_positions
+from atlas.integrations.public_address import NotPublic
+from atlas.store import db, event_ownership, observations, routines, source_positions
 from atlas.store.custom_mcp import SavedMcp
 from tests.api.google_accounts import connect_google
 from tests.api.model_calls import wait_calls
@@ -161,8 +164,18 @@ def test_isolated_logs_warning_without_traceback_for_transport_and_connection_er
         RuntimeError("unexpected parser bug"),
         KeyError("missing_field"),
         FileNotFoundError("local credential missing"),
+        NotPublic("169.254.169.254 is on a private or local network"),
+        httpx.LocalProtocolError("Invalid header value"),
+        httpx.UnsupportedProtocol("Request URL is missing an 'http://' or 'https://' protocol."),
     ],
-    ids=["runtime-error", "key-error", "local-file-error"],
+    ids=[
+        "runtime-error",
+        "key-error",
+        "local-file-error",
+        "not-public",
+        "local-protocol-error",
+        "unsupported-protocol",
+    ],
 )
 def test_unexpected_observer_bug_still_logs_error_with_traceback(
     rpc: Rpc,
@@ -195,7 +208,10 @@ def test_unexpected_observer_bug_still_logs_error_with_traceback(
     gmail_tells_atlas(account, clock)
 
     until(lambda: _mail_problem(account) is not None)
-    errors = [r for r in _observer_records(caplog) if r.levelno == logging.ERROR]
+    records = _observer_records(caplog)
+    warnings = [r for r in records if r.levelno == logging.WARNING]
+    errors = [r for r in records if r.levelno == logging.ERROR]
+    assert warnings == [], f"unexpected WARNING for {type(bug).__name__}: {warnings}"
     assert errors, f"expected ERROR for unexpected {type(bug).__name__}"
     assert any(
         "Traceback" in _traceback_text(r) and type(bug).__name__ in _traceback_text(r)
@@ -235,15 +251,13 @@ def test_routine_filter_network_drop_logs_warning_while_bug_logs_error(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    import json
-
     clock = MovableClock(datetime(2026, 10, 10, 12, tzinfo=UTC))
     with closing(db.connect()) as database:
         using = Using(database, Providers(), clock)
         routines.save(
             database,
             routine_id="r-1",
-            name="Check mail",
+            name="Check thread",
             instruction="Check it.",
             schedule=None,
             timezone="UTC",
@@ -253,16 +267,21 @@ def test_routine_filter_network_drop_logs_warning_while_bug_logs_error(
             trigger_json=json.dumps(
                 {
                     "kind": "event",
-                    "source": "mail.changed",
+                    "source": "slack.thread",
                     "connection_id": "conn-1",
                     "about": "pricing",
                 }
             ),
         )
         observation = observations.Observation(
-            "mail.changed", "conn-1", "msg-1", "msg-1", clock().timestamp(), {}
+            "slack.thread", "conn-1", "C1:1.0", "1.0", clock().timestamp(), {}
         )
         observations.receive(database, observation, clock().timestamp())
+        receipt = observations.receipt_id(database, observation)
+        assert receipt is not None
+        assert [
+            owner.routine_id for owner in event_ownership.awaiting_filters(database, receipt)
+        ] == ["r-1"]
 
         async def net_fail(_using: Using, _obs: observations.Observation) -> None:
             raise httpx.ConnectError("All connection attempts failed")
@@ -272,14 +291,23 @@ def test_routine_filter_network_drop_logs_warning_while_bug_logs_error(
         asyncio.run(routine_filters.check(using, None, [observation]))
 
         filter_records = [r for r in caplog.records if r.name == "atlas.api.routine_filters"]
-        assert any(r.levelno == logging.WARNING and not _traceback_text(r) for r in filter_records)
+        assert any(
+            r.levelno == logging.WARNING
+            and not _traceback_text(r)
+            and "couldn't reach the network" in r.getMessage()
+            for r in filter_records
+        )
         assert not any(r.levelno >= logging.ERROR for r in filter_records)
+        assert event_ownership.awaiting_filters(database, receipt) == []
+        assert [owner.routine_id for owner in event_ownership.owners(database, receipt)] == ["r-1"]
 
         caplog.clear()
         observation_bug = observations.Observation(
-            "mail.changed", "conn-1", "msg-2", "msg-2", clock().timestamp(), {}
+            "slack.thread", "conn-1", "C1:2.0", "2.0", clock().timestamp(), {}
         )
         observations.receive(database, observation_bug, clock().timestamp())
+        bug_receipt = observations.receipt_id(database, observation_bug)
+        assert bug_receipt is not None
 
         async def code_bug(_using: Using, _obs: observations.Observation) -> None:
             raise KeyError("bad payload")
@@ -294,6 +322,63 @@ def test_routine_filter_network_drop_logs_warning_while_bug_logs_error(
             and "KeyError" in _traceback_text(r)
             for r in bug_records
         )
+        assert event_ownership.awaiting_filters(database, bug_receipt) == []
+        assert [owner.routine_id for owner in event_ownership.owners(database, bug_receipt)] == [
+            "r-1"
+        ]
+
+
+def test_routine_filter_timeout_logs_timeout_warning_and_fails_open(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    clock = MovableClock(datetime(2026, 10, 10, 12, tzinfo=UTC))
+    with closing(db.connect()) as database:
+        using = Using(database, Providers(), clock)
+        routines.save(
+            database,
+            routine_id="r-1",
+            name="Check thread",
+            instruction="Check it.",
+            schedule=None,
+            timezone="UTC",
+            enabled=True,
+            next_at=None,
+            now=clock().timestamp(),
+            trigger_json=json.dumps(
+                {
+                    "kind": "event",
+                    "source": "slack.thread",
+                    "connection_id": "conn-1",
+                    "about": "pricing",
+                }
+            ),
+        )
+        observation = observations.Observation(
+            "slack.thread", "conn-1", "C1:3.0", "3.0", clock().timestamp(), {}
+        )
+        observations.receive(database, observation, clock().timestamp())
+        receipt = observations.receipt_id(database, observation)
+        assert receipt is not None
+
+        async def slow_read(_using: Using, _obs: observations.Observation) -> None:
+            raise TimeoutError
+
+        monkeypatch.setattr(routine_filters, "_read", slow_read)
+        caplog.set_level(logging.WARNING, logger="atlas.api.routine_filters")
+        asyncio.run(routine_filters.check(using, None, [observation]))
+
+        records = [r for r in caplog.records if r.name == "atlas.api.routine_filters"]
+        assert any(
+            r.levelno == logging.WARNING
+            and not _traceback_text(r)
+            and "timed out" in r.getMessage()
+            and "couldn't reach the network" not in r.getMessage()
+            for r in records
+        ), [r.getMessage() for r in records]
+        assert not any(r.levelno >= logging.ERROR for r in records)
+        assert event_ownership.awaiting_filters(database, receipt) == []
+        assert [owner.routine_id for owner in event_ownership.owners(database, receipt)] == ["r-1"]
 
 
 def _notes_app(app_id: str, name: str, url: str, checked_at: float) -> meeting_notes.NotesApp:
@@ -435,3 +520,14 @@ def test_multiline_and_secret_bearing_network_error_logs_single_redacted_warning
     assert all("\n" not in r.getMessage() for r in warnings)
     assert all("sk-secret12345678901234567890" not in r.getMessage() for r in warnings)
     assert all(not _traceback_text(r) for r in warnings)
+
+
+def test_brief_network_error_redacts_query_token_and_code() -> None:
+    error = httpx.ConnectError(
+        "GET https://example.com/callback?token=mysecrettoken12345&code=4/0AfJohXkqXYZ123abc failed"
+    )
+    summary = brief_network_error(error)
+    assert "mysecrettoken12345" not in summary
+    assert "4/0AfJohXkqXYZ123abc" not in summary
+    assert "token=[REDACTED]" in summary
+    assert "code=[REDACTED]" in summary
