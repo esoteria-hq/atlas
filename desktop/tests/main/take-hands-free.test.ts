@@ -367,6 +367,67 @@ describe("a hands-free Dictate take heard on the engine's own computer", () => {
   });
 });
 
+describe("a sentence begun about 4 s after the tone with a pause in its first second", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const STARTS = [3_800, 3_900, 4_000, 4_100];
+  const PAUSES = [400, 500];
+
+  /** 500 ms of speech from `fromMs`, a `pauseMs` pause, then 1.5 s more, in a quiet room, sent in
+   * the mic's 50 ms chunks as the clock goes. A local engine (`lookMs` after each second) says how
+   * far it heard until a look hears 500 ms of the speech; Deepgram's words come 1.5 s in. */
+  const speak = async (fromMs: number, pauseMs: number, lookMs?: number) => {
+    const take = harness();
+    take.controller.handle({ kind: "prepare" });
+    await settle();
+    take.controller.handle({ kind: "begin", latched: true });
+    take.micLive();
+    if (lookMs !== undefined) take.voice.handlers?.onHeard?.(0);
+    const pauseFrom = fromMs + 500;
+    const speaking = (t: number) =>
+      t >= fromMs && (t < pauseFrom || t >= pauseFrom + pauseMs) && t < pauseFrom + pauseMs + 1_500;
+    const wordsAt = Math.ceil((fromMs + 500) / 1_000) * 1_000;
+    for (let t = 0; t < 9_000; t += 50) {
+      take.sound(50, speaking(t) ? 3_000 : t % 100 ? 250 : 160);
+      const now = t + 50;
+      if (lookMs === undefined) {
+        if (now === fromMs + 1_500) take.voice.handlers?.onPartial("Book a table for two.");
+      } else if (now > lookMs && (now - lookMs) % 1_000 === 0) {
+        const heard = now - lookMs;
+        if (heard >= wordsAt) take.voice.handlers?.onPartial("Book a table for two.");
+        else take.voice.handlers?.onHeard?.(heard);
+      }
+      await vi.advanceTimersByTimeAsync(50);
+    }
+    return take;
+  };
+
+  it.each(
+    STARTS.flatMap((fromMs) =>
+      PAUSES.flatMap((pauseMs) => [250, 500, 900].map((lookMs) => [fromMs, pauseMs, lookMs])),
+    ),
+  )(
+    "from %i ms with a %i ms pause is kept by an engine on this computer looking %i ms late",
+    async (fromMs, pauseMs, lookMs) => {
+      const take = await speak(fromMs, pauseMs, lookMs);
+
+      expect(take.voice.cancelled).toBe(false);
+      expect(take.takesEnded()).toBe(0);
+    },
+  );
+
+  it.each(STARTS.flatMap((fromMs) => PAUSES.map((pauseMs) => [fromMs, pauseMs])))(
+    "from %i ms with a %i ms pause is kept on the clock",
+    async (fromMs, pauseMs) => {
+      const take = await speak(fromMs, pauseMs);
+
+      expect(take.voice.cancelled).toBe(false);
+      expect(take.takesEnded()).toBe(0);
+    },
+  );
+});
+
 describe("the start tone heard back in a Dictate take", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
