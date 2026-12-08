@@ -48,9 +48,8 @@ def test_a_tool_placed_in_no_group_reaches_no_subagent() -> None:
 def test_an_executor_works_but_never_talks_sends_browses_or_keeps_atlas() -> None:
     executor = subagent_manifest("executor")
 
-    assert {"WebSearch", "Shell", "EditCrmRecord", "SearchEmailThreads", "SaveEmailDraft"} <= (
-        executor.gives
-    )
+    assert {"WebSearch", "Shell", "EditCrmRecord", "SearchEmailThreads"} <= executor.gives
+    assert "SaveEmailDraft" not in executor.gives
     assert "talks to the user" in (executor.reason("AskUserQuestion") or "")
     assert "under the user's name" in (executor.reason("DraftExternalMessage") or "")
     assert "computerUse" in (executor.reason("ClickElement") or "")
@@ -221,3 +220,24 @@ def test_no_helper_and_no_routine_run_reads_the_vault() -> None:
         assert "ListVaultEntries" not in manifest.gives
         assert manifest.reason("ListVaultEntries")
     assert "ListVaultEntries" not in subagent_manifest("executor", readonly=True).gives
+
+
+def test_only_foreground_conversations_offer_save_email_draft() -> None:
+    for foreground in ("chat", "discussion", "brief_discussion"):
+        assert "SaveEmailDraft" in set(tools_in(foreground)), foreground
+    for disallowed in (
+        "routine",
+        "brief",
+        "proactive",
+        "wake_up",
+        "round",
+        "connection_assessment",
+        "first_discovery",
+        "child",
+        "compose",
+    ):
+        assert "SaveEmailDraft" not in set(tools_in(disallowed)), disallowed
+    for kind in (*SUBAGENT_TYPES, *BACKGROUND_TYPES):
+        manifest = subagent_manifest(kind)
+        assert "SaveEmailDraft" not in manifest.gives, kind
+        assert manifest.reason("SaveEmailDraft"), kind

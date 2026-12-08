@@ -296,7 +296,7 @@ def start_sending(
         card_id,
         "UPDATE approvals SET status = 'sending', decided_at = ?, decided_by = ?, payload = ?,"
         " decided_lit = CASE WHEN ? = 'spoken' THEN decided_lit ELSE NULL END,"
-        f" proposed_payload = {_PROPOSED_UNLESS_BACK}, revised_from = NULL,"
+        f" proposed_payload = {_PROPOSED_UNLESS_BACK}, revised_from = NULL, outcome = NULL,"
         " summary = COALESCE(?, summary)"
         " WHERE id = ? AND status = 'pending'"
         " AND (? IS NULL OR content_revision = ?)",
@@ -396,6 +396,7 @@ def dismiss(
             "decided_at": now,
             "decided_by": by,
             "problem": problem,
+            "outcome": None,
             **({"decided_lit": None} if by != "spoken" else {}),
         },
     )
@@ -407,10 +408,26 @@ def forget_unseen(database: sqlite3.Connection, card_id: str) -> None:
         database.execute("DELETE FROM approvals WHERE id = ?", (card_id,))
 
 
+def _kept_draft_outcome(outcome: JsonObject | None) -> str | None:
+    if not outcome or not outcome.get("saving_to_drafts"):
+        return None if outcome is None else json.dumps(outcome)
+    draft_id = outcome.get("saved_to_drafts")
+    if not isinstance(draft_id, str) or not draft_id:
+        return None
+    kept: JsonObject = {"saved_to_drafts": draft_id}
+    version = outcome.get("draft_version")
+    if isinstance(version, str) and version:
+        kept["draft_version"] = version
+    return json.dumps(kept)
+
+
 def undismiss(database: sqlite3.Connection, card_id: str) -> Card | None:
     """Neither expired nor cancelled any more; its next outcome is told to the model afresh.
     None, changing nothing, when it isn't dismissed."""
     with transaction(database):
+        existing = find_card(database, card_id)
+        if existing is None:
+            return None
         back = _move(
             database,
             card_id,
@@ -421,6 +438,7 @@ def undismiss(database: sqlite3.Connection, card_id: str) -> Card | None:
                 "decided_by": None,
                 "decided_lit": None,
                 "problem": None,
+                "outcome": _kept_draft_outcome(existing.outcome),
                 "reported_at": None,
                 "reported_in": None,
             },

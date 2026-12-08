@@ -95,7 +95,15 @@ def test_a_helper_without_a_mailbox_draft_tool_or_a_screen_hands_the_draft_back(
 
     assert "the mail app's own UI" not in readonly
     assert "the parent saves it" in readonly
-    assert "save it in their mailbox, with SaveEmailDraft" in executor
+    assert "the parent saves it" in executor
+    assert "SaveEmailDraft" not in executor
+
+
+def test_background_runs_are_never_told_to_call_save_email_draft() -> None:
+    from atlas.harness.background_run_text import brief_run, routine_run
+
+    assert "SaveEmailDraft" not in routine_run(tools_in("routine"))
+    assert "SaveEmailDraft" not in brief_run(tools_in("brief"))
 
 
 def test_the_coordinator_is_never_told_of_a_cloud_computers_clock_it_lacks() -> None:

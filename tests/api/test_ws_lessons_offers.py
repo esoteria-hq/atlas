@@ -371,10 +371,12 @@ def test_an_offer_nobody_answers_ends_with_the_day_and_changes_nothing(
     rpc = reviewed(request)
     [card] = offer_cards_now(rpc)
 
-    clock.now += timedelta(days=2)
+    two_days_later = clock.now + timedelta(days=2)
     with closing(connect()) as database:
-        [(card_id, _waited)] = lesson_offer_cards.past_end(database, clock.now.timestamp())
+        [(card_id, _waited)] = lesson_offer_cards.past_end(database, two_days_later.timestamp())
     assert card_id == card["id"]
+
+    clock.now = two_days_later
     wait_until(lambda: not offer_cards_now(rpc) or _ended(rpc, card["id"]), "the offer's end")
     assert STOP_LINE not in preferences_now()
     assert lessons_now() == [QUIETLY]

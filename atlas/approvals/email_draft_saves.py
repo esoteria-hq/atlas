@@ -1,5 +1,6 @@
 """Save an email card's reviewed snapshot once; uncertain mailbox saves never become sends."""
 
+import sqlite3
 from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any
@@ -15,13 +16,138 @@ from atlas.approvals.approval_authority import (
 )
 from atlas.approvals.carrying import edited, outgoing
 from atlas.connections import mail
-from atlas.connections.reach import Using, reach_bound
+from atlas.connections.reach import Reach, Using, reach_bound
 from atlas.integrations.errors import AuthorityChanged, ProviderError, may_have_done
-from atlas.store import action_reviews, email_draft_saves
+from atlas.integrations.mail_types import DraftChanged, DraftInMail, Outgoing
+from atlas.store import action_reviews, email_draft_saves, saved_drafts
 from atlas.store.approvals import Card
 from atlas.store.connections import PROVIDER_NAMES
 
 _MAILBOXES = {"google": "Gmail", "microsoft": "Outlook"}
+
+
+def mailbox_name(provider: str) -> str | None:
+    return _MAILBOXES.get(provider)
+
+
+def _card_draft(card: Card) -> DraftInMail | None:
+    outcome = card.outcome or {}
+    draft_id = outcome.get("saved_to_drafts")
+    if not isinstance(draft_id, str) or not draft_id:
+        return None
+    version = outcome.get("draft_version")
+    return DraftInMail(draft_id, version if isinstance(version, str) and version else None)
+
+
+def _earlier(
+    database: sqlite3.Connection,
+    card: Card,
+    card_prior: DraftInMail | None,
+    connection_id: str,
+    email: Outgoing,
+) -> DraftInMail | None:
+    if email.thread_id:
+        kept = saved_drafts.on_thread(database, connection_id, email.thread_id)
+        return DraftInMail(*kept) if kept is not None else card_prior
+    kept = saved_drafts.matching(
+        database,
+        session_id=card.session_id,
+        connection_id=connection_id,
+        recipients=[*email.to, *email.cc, *email.bcc],
+        subject=email.subject,
+    )
+    if kept is not None:
+        return DraftInMail(*kept)
+    if card_prior is not None:
+        by_id = saved_drafts.by_draft_id(database, connection_id, card_prior.draft_id)
+        return DraftInMail(*by_id) if by_id is not None else card_prior
+    return None
+
+
+async def _write_draft(
+    claimed: Card,
+    reach: Reach,
+    using: Using,
+    card_prior: DraftInMail | None,
+    *,
+    now: float,
+) -> Card:
+    prior_pair = (card_prior.draft_id, card_prior.version) if card_prior is not None else None
+    dispatched = False
+    try:
+        email = await outgoing(claimed, reach)
+        earlier = _earlier(using.database, claimed, card_prior, reach.connection.id, email)
+        dispatched = True
+        draft = await mail.save_draft(reach, email, replacing=earlier)
+    except DraftChanged:
+        return email_draft_saves.finish(
+            using.database,
+            claimed.id,
+            "pending",
+            problem=(
+                "Nothing was saved: you changed the draft Atlas saved earlier, so it stays as"
+                " you left it."
+            ),
+            prior_draft=prior_pair,
+        )
+    except ProviderError as error:
+        unknown = dispatched and may_have_done(error)
+        return email_draft_saves.finish(
+            using.database,
+            claimed.id,
+            "unknown" if unknown else "pending",
+            problem=email_draft_saves.UNKNOWN if unknown else f"It couldn't be saved: {error}",
+            prior_draft=None if unknown else prior_pair,
+        )
+    except AuthorityChanged as error:
+        return email_draft_saves.finish(
+            using.database,
+            claimed.id,
+            "pending",
+            problem=f"It couldn't be saved: {error}",
+            prior_draft=prior_pair,
+        )
+    except httpx.HTTPError:
+        return email_draft_saves.finish(
+            using.database,
+            claimed.id,
+            "unknown" if dispatched else "pending",
+            problem=email_draft_saves.UNKNOWN if dispatched else "The mailbox couldn't be reached.",
+            prior_draft=None if dispatched else prior_pair,
+        )
+    except BaseException:
+        email_draft_saves.finish(
+            using.database,
+            claimed.id,
+            "unknown" if dispatched else "pending",
+            problem=email_draft_saves.UNKNOWN
+            if dispatched
+            else "The save stopped before reaching the mailbox.",
+            prior_draft=None if dispatched else prior_pair,
+        )
+        raise
+    saved_drafts.keep(
+        using.database,
+        session_id=claimed.session_id,
+        account=reach.account,
+        recipients=[*email.to, *email.cc, *email.bcc],
+        subject=email.subject,
+        now=now,
+        connection_id=reach.connection.id,
+        thread_id=email.thread_id,
+        draft_id=draft.draft_id,
+        draft_version=draft.version,
+    )
+    provider = reach.connection.provider
+    mailbox = mailbox_name(provider) or PROVIDER_NAMES.get(provider, provider)
+    return email_draft_saves.saved(
+        using.database,
+        claimed.id,
+        problem=f"Saved to your {mailbox} Drafts.",
+        draft_id=draft.draft_id,
+        mailbox=mailbox,
+        draft_version=draft.version,
+    )
 
 
 async def save(
@@ -51,52 +177,11 @@ async def save(
     reach = reach_bound(using, card.connection_id) if card.connection_id else None
     if reach is None:
         raise CardRefused("This mailbox is no longer connected.")
+    card_prior = _card_draft(card)
     payload = edited(card, edits)
     claimed = email_draft_saves.claim(
         using.database, card, payload, now=now, summary=card_summaries.following(card, payload)
     )
     if claimed is None:
         raise already_decided(using.database, card.id)
-    dispatched = False
-    try:
-        email = await outgoing(claimed, reach)
-        dispatched = True
-        draft = await mail.save_draft(reach, email)
-    except ProviderError as error:
-        unknown = dispatched and may_have_done(error)
-        return email_draft_saves.finish(
-            using.database,
-            card.id,
-            "unknown" if unknown else "pending",
-            problem=email_draft_saves.UNKNOWN if unknown else f"It couldn't be saved: {error}",
-        )
-    except AuthorityChanged as error:
-        return email_draft_saves.finish(
-            using.database, card.id, "pending", problem=f"It couldn't be saved: {error}"
-        )
-    except httpx.HTTPError:
-        return email_draft_saves.finish(
-            using.database,
-            card.id,
-            "unknown" if dispatched else "pending",
-            problem=email_draft_saves.UNKNOWN if dispatched else "The mailbox couldn't be reached.",
-        )
-    except BaseException:
-        email_draft_saves.finish(
-            using.database,
-            card.id,
-            "unknown" if dispatched else "pending",
-            problem=email_draft_saves.UNKNOWN
-            if dispatched
-            else "The save stopped before reaching the mailbox.",
-        )
-        raise
-    provider = reach.connection.provider
-    mailbox = _MAILBOXES.get(provider) or PROVIDER_NAMES.get(provider, provider)
-    return email_draft_saves.saved(
-        using.database,
-        card.id,
-        problem=f"Saved to your {mailbox} Drafts.",
-        draft_id=draft.draft_id,
-        mailbox=mailbox,
-    )
+    return await _write_draft(claimed, reach, using, card_prior, now=now)

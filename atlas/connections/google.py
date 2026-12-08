@@ -3,6 +3,7 @@ Rolodex), Drive (with Docs, Sheets and Slides) and People."""
 
 import asyncio
 import json
+import logging
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import PurePosixPath
@@ -57,10 +58,17 @@ from atlas.integrations.mime import STAMP_HEADER, email_bytes, message_id
 from atlas.integrations.office_outline import Outline
 from atlas.store.drive_files import DriveFileKind
 
+logger = logging.getLogger(__name__)
+
 
 class _Gmail:
     # Gmail's search, which `find_sent` reads, may list a fresh send a minute or two late.
     sent_lags_by = timedelta(minutes=2)
+
+    def __init__(self) -> None:
+        self._atlas_labels: WeakKeyDictionary[httpx.AsyncClient, dict[str, str]] = (
+            WeakKeyDictionary()
+        )
 
     async def search(self, line: Line, fields: SearchFields, *, limit: int) -> list[ThreadSummary]:
         """Newest first; each thread's summary is its own request, so each keeps within Gmail's
@@ -126,13 +134,47 @@ class _Gmail:
         self, line: Line, email: Outgoing, *, replacing: DraftInMail | None = None
     ) -> DraftInMail:
         http, message, thread = line.http, _mime(email), email.thread_id
-        return await _paced(
+        saved = await _paced(
             line,
             gmail.DRAFT_UNITS,
             lambda token: gmail.save_draft(
                 http, token, message, thread_id=thread, replacing=replacing
             ),
         )
+        if saved.version:
+            await self._label_draft(line, saved.version)
+        return saved
+
+    async def _label_draft(self, line: Line, message_id: str) -> None:
+        http = line.http
+        labels = self._atlas_labels.setdefault(http, {})
+        cached = labels.get(line.account)
+        try:
+            if cached is not None:
+                try:
+                    await _paced(
+                        line,
+                        gmail.MODIFY_UNITS,
+                        lambda token: gmail.add_label(http, token, message_id, cached),
+                    )
+                    return
+                except ProviderError as error:
+                    if error.kind != "not_found" and error.status not in (400, 404):
+                        raise
+                    labels.pop(line.account, None)
+            label_id = await _paced(
+                line,
+                gmail.LABEL_CREATE_UNITS,
+                lambda token: gmail.ensure_label(http, token),
+            )
+            labels[line.account] = label_id
+            await _paced(
+                line,
+                gmail.MODIFY_UNITS,
+                lambda token: gmail.add_label(http, token, message_id, label_id),
+            )
+        except (ProviderError, httpx.HTTPError) as error:
+            logger.warning("Could not apply Atlas label to Gmail draft %s: %s", message_id, error)
 
     async def attachment_info(self, line: Line, message_id: str, attachment_id: str) -> Attachment:
         http = line.http

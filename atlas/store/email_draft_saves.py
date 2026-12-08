@@ -50,19 +50,38 @@ def finish(
     status: Literal["pending", "unknown"],
     *,
     problem: str,
+    prior_draft: tuple[str, str | None] | None = None,
 ) -> Card:
     """Settle only this save as not saved: a known refusal can wait again; uncertainty never
     replays it."""
+    if status == "pending":
+        if prior_draft is not None:
+            kept: dict[str, object] = {"saved_to_drafts": prior_draft[0]}
+            if prior_draft[1] is not None:
+                kept["draft_version"] = prior_draft[1]
+            return _settle(database, card_id, status, problem, json.dumps(kept), prior_draft[0])
+        return _settle(database, card_id, status, problem, None, None)
     unsaved = {"saving_to_drafts": True, "saved_to_drafts": None}
-    outcome = None if status == "pending" else json.dumps(unsaved)
-    return _settle(database, card_id, status, problem, outcome, None)
+    return _settle(database, card_id, status, problem, json.dumps(unsaved), None)
 
 
 def saved(
-    database: sqlite3.Connection, card_id: str, *, problem: str, draft_id: str, mailbox: str
+    database: sqlite3.Connection,
+    card_id: str,
+    *,
+    problem: str,
+    draft_id: str,
+    mailbox: str,
+    draft_version: str | None = None,
 ) -> Card:
     """Settle only this save as saved, in `mailbox` ("Gmail", "Outlook")."""
-    outcome = {"saving_to_drafts": True, "saved_to_drafts": draft_id, "mailbox": mailbox}
+    outcome: dict[str, object] = {
+        "saving_to_drafts": True,
+        "saved_to_drafts": draft_id,
+        "mailbox": mailbox,
+    }
+    if draft_version is not None:
+        outcome["draft_version"] = draft_version
     return _settle(database, card_id, "dismissed", problem, json.dumps(outcome), draft_id)
 
 

@@ -185,14 +185,14 @@ const DRAFT: ApprovalCard = {
 };
 
 describe("three keys, then More", () => {
-  it("an email draft: Not now, Discard, Send; More holds Save draft, which still saves it", async () => {
+  it("an email draft: Not now, Discard, Send; More holds Save to Drafts, which still saves it", async () => {
     const { card, user, engine } = await onApprovals(DRAFT);
 
     expect(keysOf(card).slice(-4)).toEqual(["More", "Not now", "Discard", "Send"]);
     expect(within(card).getByRole("button", { name: "Discard" })).toHaveClass("btn-decline");
     expect(within(card).getByRole("button", { name: "Not now" })).not.toHaveClass("btn-decline");
-    expect(await moreItems(user, card)).toEqual(["Save draft"]);
-    await pickMore(user, card, "Save draft");
+    expect(await moreItems(user, card)).toEqual(["Save to Drafts"]);
+    await pickMore(user, card, "Save to Drafts");
     await waitFor(() => expect(engine.decisions.at(-1)?.decision).toBe("save_draft"));
   });
 
@@ -206,7 +206,20 @@ describe("three keys, then More", () => {
     const { card } = await inChat({ ...DRAFT, place: "chat" });
 
     expect(keysOf(card)).not.toContain("More");
-    expect(keysOf(card)).toContain("Save draft");
+    expect(keysOf(card)).toContain("Save to Drafts");
+  });
+
+  it.each([
+    ["Gmail", "Save to Gmail Drafts"],
+    ["Outlook", "Save to Outlook Drafts"],
+  ] as const)("names %s in the save button", async (mailbox, label) => {
+    if (!DRAFT.email) throw new Error("The draft fixture needs its email");
+    const { card } = await inChat({
+      ...DRAFT,
+      place: "chat",
+      email: { ...DRAFT.email, mailbox },
+    });
+    expect(keysOf(card)).toContain(label);
   });
 
   it("the main key is the one [data-main-key], last of the foot's keys", async () => {
