@@ -8,7 +8,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from atlas import files_computer
+from atlas import config, files_computer
 from atlas.api.engine_files import EngineFiles
 from atlas.devices import local_folders
 from atlas.devices.devices import ENGINE_DEVICE_ID, Devices, OnTheLine
@@ -47,7 +47,9 @@ class EngineDevice:
             files_computer.engine_reads_on(
                 None,
                 beside_a_mac=a_mac,
-                mac_commands=a_mac,
+                mac_commands=a_mac
+                if config.has_cloud_computer()
+                else _a_mac_with(self._devices.database, "mac_commands"),
                 beside_a_windows_app=_a_windows_app(self._devices.database),
                 linux_commands=_a_linux_app_with_commands(self._devices.database),
             )

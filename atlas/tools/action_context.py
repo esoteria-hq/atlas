@@ -3,6 +3,7 @@
 
 from dataclasses import replace
 
+from atlas.config import has_cloud_computer
 from atlas.tools.no_cloud_computer import NO_CLOUD_COMPUTER, no_computer_for_commands
 from atlas.tools.registry import JsonObject, ToolContext
 
@@ -37,8 +38,10 @@ async def with_live_evidence(
         "Shell",
     }:
         return context
+    if name == "Shell" and not has_cloud_computer():
+        return no_computer_for_commands(context.database)
     if context.cloud_computer is None:
-        return no_computer_for_commands(context.database) if name == "Shell" else NO_CLOUD_COMPUTER
+        return NO_CLOUD_COMPUTER
     if context.inspect_action is None:
         return context if name == "Shell" else "No live target inspector is connected."
     try:
