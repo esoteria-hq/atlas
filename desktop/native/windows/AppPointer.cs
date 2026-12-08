@@ -40,12 +40,13 @@ internal static class AppPointer
             if (button != AppMouseButton.Left || !field.Current.BoundingRectangle.Contains(end))
                 throw new Refusal("input_failed");
             AppEdit.Select(pid, field, start, end, 1, deadline);
-            AppInput.UsedField(pid, field);
+            AppMemory.RememberUsed(pid, field, deadline);
             return AppCommands.Via("ax");
         }
         if (field?.Current.ControlType == ControlType.Button) throw new Refusal("input_failed");
         var messages = For(button);
         var down = Locate(window, start, null);
+        deadline.BeforeActing();
         Post(AppWin32.WM_MOUSEMOVE, 0, down);
         Post(messages.Down, messages.Held, down);
         for (var step = 1; step <= DragSteps; step++)
@@ -59,11 +60,12 @@ internal static class AppPointer
     }
 
     /// Hover: the app is told the pointer is there; the real cursor stays where the user left it.
-    public static JsonObject Move(int pid, long? id, Aim aim)
+    public static JsonObject Move(int pid, long? id, Aim aim, Deadline deadline)
     {
         AppTarget.App(pid);
         var window = AppWindow.Resolve(pid, id);
         var point = Place(aim, AppInput.Element(pid, aim), window);
+        deadline.BeforeActing();
         Post(AppWin32.WM_MOUSEMOVE, 0, Locate(window, point, null));
         return AppCommands.Via("events");
     }
@@ -84,7 +86,7 @@ internal static class AppPointer
                 AppEditScroll.Scroll(pid, area.Element, direction, amount, deadline);
                 return AppCommands.Via("ax");
             }
-            if (Scrolled(area.Element, direction, amount)) return AppCommands.Via("ax");
+            if (Scrolled(area.Element, direction, amount, deadline)) return AppCommands.Via("ax");
         }
         if (under is not null && AppEdit.Handle(pid, under) is not null)
             throw new Refusal("input_failed");
@@ -92,6 +94,7 @@ internal static class AppPointer
         var notches = amount * AppWin32.WHEEL_DELTA;
         var delta = direction is AppScrollDirection.Up or AppScrollDirection.Right ? notches : -notches;
         var wheel = Vertical(direction) ? AppWin32.WM_MOUSEWHEEL : AppWin32.WM_MOUSEHWHEEL;
+        deadline.BeforeActing();
         // A wheel message carries the point in screen pixels, not the window's client pixels.
         return AppWin32.PostMessage(at.Window, wheel, AppWin32.Pack(0, delta), AppWin32.Pack(at.ScreenX, at.ScreenY))
             ? AppCommands.Via("events")
@@ -99,10 +102,11 @@ internal static class AppPointer
     }
 
     /// `clicks` clicks of `button`, the second a double click, as Windows itself would send them.
-    public static void Click(AppWindow window, ScreenPoint point, AppMouseButton button, int clicks)
+    public static void Click(AppWindow window, ScreenPoint point, AppMouseButton button, int clicks, Deadline deadline)
     {
         var target = Locate(window, point, null);
         var messages = For(button);
+        deadline.BeforeActing();
         Post(AppWin32.WM_MOUSEMOVE, 0, target);
         for (var click = 1; click <= clicks; click++)
         {
@@ -176,7 +180,7 @@ internal static class AppPointer
     }
 
     /// Scroll percents run 0 to 100 over the hidden extent; each step is a tenth of the visible size.
-    private static bool Scrolled(AutomationElement area, AppScrollDirection direction, int amount)
+    private static bool Scrolled(AutomationElement area, AppScrollDirection direction, int amount, Deadline deadline)
     {
         try
         {
@@ -188,6 +192,7 @@ internal static class AppPointer
             var step = shown * StepOfVisible * amount / (100 - shown) * 100;
             var forward = direction is AppScrollDirection.Down or AppScrollDirection.Right;
             var next = Math.Clamp(at + (forward ? step : -step), 0, 100);
+            deadline.BeforeActing();
             if (vertical) scroll.SetScrollPercent(ScrollPattern.NoScroll, next);
             else scroll.SetScrollPercent(next, ScrollPattern.NoScroll);
             return true;

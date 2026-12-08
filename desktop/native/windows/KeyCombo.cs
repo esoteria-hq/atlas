@@ -57,7 +57,7 @@ internal sealed record KeyCombo(int VirtualKey, bool Extended, char? Character, 
     /// Posts the key to the control the app's last click, press or app-type used, else the one its
     /// thread keeps focus in: the character itself (WM_CHAR), or the key down and up (WM_SYS* with
     /// Alt), which the app's own message loop turns into characters as a typed key would be.
-    public static JsonObject Press(int pid, KeyCombo combo)
+    public static JsonObject Press(int pid, KeyCombo combo, Deadline deadline)
     {
         AppTarget.App(pid);
         var target = AppInput.KeyWindow(pid);
@@ -65,6 +65,7 @@ internal sealed record KeyCombo(int VirtualKey, bool Extended, char? Character, 
         var layout = AppWin32.GetKeyboardLayout(thread);
         var scan = AppWin32.MapVirtualKey((uint)combo.VirtualKey, AppWin32.MAPVK_VK_TO_VSC);
         var flags = 1u | (scan << 16) | (combo.Extended ? 1u << 24 : 0) | (combo.Alt ? 1u << 29 : 0);
+        deadline.BeforeActing();
         bool posted;
         if (combo.Character is { } character && !combo.Alt)
         {

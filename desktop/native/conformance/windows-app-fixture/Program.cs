@@ -1,6 +1,8 @@
 // A throwaway app for the Windows app-* conformance checks: a field, a password, a button, a slow button, a slow field, a long text, behind every other window.
 // It never activates, so the checks drive an app in the background as Atlas does; it prints "ready"
-// once its window is up and quits when stdin closes.
+// once its window is up and quits when stdin closes. Each stdin line is a request's label, which it
+// echoes as "watch <line>", or `stuck` (open a second window on a thread of its own) or
+// `stall <ms>` (that thread stops answering for <ms> from the next request).
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -26,6 +28,8 @@ internal sealed class Fixture : Form
     private int slowPresses;
     private bool pressDelayed;
     private string request = "startup";
+    private Stuck? stuck;
+    private int stallMs;
 
     public Fixture()
     {
@@ -93,7 +97,14 @@ internal sealed class Fixture : Form
             {
                 BeginInvoke(new Action(() =>
                 {
-                    Volatile.Write(ref request, line);
+                    if (line == "stuck") stuck = Stuck.Open();
+                    else if (line.StartsWith("stall ")) stallMs = int.Parse(line["stall ".Length..]);
+                    else
+                    {
+                        if (stallMs > 0) stuck?.Stall(stallMs);
+                        stallMs = 0;
+                        Volatile.Write(ref request, line);
+                    }
                     Console.WriteLine($"watch {line}");
                     Console.Out.Flush();
                 }));
@@ -174,4 +185,65 @@ internal sealed class PatientEdit(Func<string> request) : TextBox
 
     [DllImport("user32.dll")]
     private static extern bool InSendMessage();
+}
+
+internal sealed class Stuck : Form
+{
+    private static readonly IntPtr Bottom = new(1);
+    private const uint NoMoveSizeOrActivate = 0x0002 | 0x0001 | 0x0010;
+    private int clicks;
+
+    private Stuck()
+    {
+        Text = "Atlas stuck fixture";
+        StartPosition = FormStartPosition.Manual;
+        Location = new Point(160, 160);
+        ClientSize = new Size(320, 100);
+        var label = new Label { Text = "Stuck clicks 0", Bounds = new Rectangle(20, 20, 200, 40) };
+        label.MouseDown += (_, _) => label.Text = $"Stuck clicks {++clicks}";
+        Controls.Add(label);
+    }
+
+    public static Stuck Open()
+    {
+        Stuck? opened = null;
+        var shown = new ManualResetEventSlim();
+        var thread = new Thread(() =>
+        {
+            opened = new Stuck();
+            opened.Shown += (_, _) =>
+            {
+                SetWindowPos(opened.Handle, Bottom, 0, 0, 0, 0, NoMoveSizeOrActivate);
+                shown.Set();
+            };
+            Application.Run(opened);
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        shown.Wait();
+        return opened!;
+    }
+
+    public void Stall(int milliseconds)
+    {
+        var asleep = new ManualResetEventSlim();
+        BeginInvoke(new Action(() =>
+        {
+            asleep.Set();
+            Thread.Sleep(milliseconds);
+        }));
+        asleep.Wait();
+    }
+
+    protected override bool ShowWithoutActivation => true;
+
+    protected override void OnActivated(EventArgs e)
+    {
+        Console.WriteLine("activated stuck window");
+        Console.Out.Flush();
+        base.OnActivated(e);
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int width, int height, uint flags);
 }
