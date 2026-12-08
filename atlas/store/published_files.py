@@ -205,37 +205,46 @@ def made_by_routines(
     *,
     placed_only: bool = False,
     delivered_only: bool = False,
+    run_task_ids: list[str] | None = None,
 ) -> list[Made]:
     """The files the user's routines' runs made, newest first: only the newest of a name from one
     routine, never a PDF copy or a brief's run, or just `file_id` when given. With `placed_only`,
     the newest version placed in Drive; with `delivered_only`, only the files that reached the
-    user."""
+    user. With `run_task_ids`, keep each requested run's own files rather than grouping by name."""
+    if run_task_ids == []:
+        return []
+    by_run = (
+        f"AND rr.task_id IN ({','.join('?' for _ in run_task_ids)}) "
+        if run_task_ids is not None
+        else ""
+    )
     rows = database.execute(
         _ROOT_WORK + f"SELECT {_COLUMNS}, r.name, r.id, rr.task_id, f.rowid, w.session_id "
         "FROM work w JOIN published_files f ON f.id=w.file_id "
         "JOIN tasks t ON t.session_id=w.session_id JOIN routine_runs rr ON rr.task_id=t.id "
         "JOIN routines r ON r.id=rr.routine_id WHERE r.id NOT LIKE 'brief:%' "
         "AND (?=0 OR EXISTS (SELECT 1 FROM drive_files d WHERE d.published_file_id=f.id)) "
-        "ORDER BY f.created_at DESC,f.rowid DESC LIMIT ?",
-        (file_id, file_id, placed_only, _MOST_MADE),
+        f"{by_run}ORDER BY f.created_at DESC,f.rowid DESC LIMIT ?",
+        (file_id, file_id, placed_only, *(run_task_ids or []), _MOST_MADE if not by_run else -1),
     ).fetchall()
     rows = _reached(database, rows) if delivered_only else rows
-    return _newest_of_a_name(
-        [
-            (
-                row[_FIELDS + 1],
-                Made(
-                    PublishedFile(*row[:_FIELDS]),
-                    str(row[_FIELDS]),
-                    int(row[_FIELDS + 3]),
-                    routine_id=str(row[_FIELDS + 1]),
-                    run_task_id=str(row[_FIELDS + 2]),
-                    session_id=str(row[_FIELDS + 4]),
-                ),
-            )
-            for row in rows
-        ]
-    )
+    placed = [
+        (
+            row[_FIELDS + 1],
+            Made(
+                PublishedFile(*row[:_FIELDS]),
+                str(row[_FIELDS]),
+                int(row[_FIELDS + 3]),
+                routine_id=str(row[_FIELDS + 1]),
+                run_task_id=str(row[_FIELDS + 2]),
+                session_id=str(row[_FIELDS + 4]),
+            ),
+        )
+        for row in rows
+    ]
+    if run_task_ids is not None:
+        return [made for _, made in placed]
+    return _newest_of_a_name(placed)
 
 
 def made_by_atlas(

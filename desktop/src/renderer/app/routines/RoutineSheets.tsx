@@ -157,8 +157,13 @@ export function RoutineRuns({
               run={run}
               review={review}
               onReview={review && (() => navigator.go("approvals", review))}
-              onDocument={
-                run.documentId ? () => navigator.go("documents", { id: run.documentId }) : undefined
+              document={
+                run.documentId
+                  ? {
+                      label: r.builtIn ? "Open the brief" : "Open the report",
+                      open: () => navigator.go("documents", { id: run.documentId }),
+                    }
+                  : undefined
               }
             />
           );
@@ -175,13 +180,13 @@ function RunLine({
   run,
   review,
   onReview,
-  onDocument,
+  document,
 }: {
   routineId: string;
   run: RunRow;
   review?: RunReview;
   onReview?: () => void;
-  onDocument?: () => void;
+  document?: { label: string; open: () => void };
 }) {
   const [open, setOpen] = useState(false);
   const whole = useRunWords(routineId, run, open);
@@ -244,9 +249,9 @@ function RunLine({
         <Button size="sm" variant="primary" title="Opens it on Needs you" onClick={onReview}>
           Review
         </Button>
-      ) : onDocument ? (
-        <Button size="sm" onClick={onDocument}>
-          Open the brief
+      ) : document ? (
+        <Button size="sm" onClick={document.open}>
+          {document.label}
         </Button>
       ) : null}
     </li>

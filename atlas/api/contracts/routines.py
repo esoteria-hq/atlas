@@ -478,9 +478,8 @@ class RoutineView(BaseModel):
     documents: dict[str, str] = Field(
         default_factory=dict[str, str],
         description=(
-            "The document each of its runs wrote, by the run's task id: a brief's, which "
-            "its Open the result opens (a brief is a document, never a card on "
-            "Approvals)."
+            "The brief or published report that opens in Documents, keyed by the task id "
+            "of the run that wrote it."
         ),
     )
     run_words: dict[str, RoutineRunWords] = Field(

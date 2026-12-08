@@ -74,6 +74,17 @@ def find(database: sqlite3.Connection, identity: str, zone: tzinfo | None) -> Do
     return Document.model_validate({**found[0].model_dump(), "body": ""}) if found else None
 
 
+def reports_of_runs(database: sqlite3.Connection, task_ids: list[str]) -> dict[str, str]:
+    """The first readable report for each exact run, in the usual report order."""
+    reports: dict[str, str] = {}
+    for made in published_files.made_by_routines(
+        database, delivered_only=True, run_task_ids=task_ids
+    ):
+        if made.run_task_id is not None and _is_document(made.file):
+            reports.setdefault(made.run_task_id, made.file.id)
+    return reports
+
+
 def read(database: sqlite3.Connection, identity: str, now: float, zone: tzinfo | None) -> float:
     """Stamp a document read, the first stamp kept; a chat document is read from when it was
     made. ValueError when there is no such document."""

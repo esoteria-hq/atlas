@@ -1,10 +1,10 @@
 """A file a routine's run made is a Routine report in Documents."""
 
 from contextlib import closing
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from atlas import config
-from atlas.store import execution_cards
+from atlas.store import execution_cards, tasks
 from atlas.store.db import connect
 from tests.api.document_records import (
     atlas_s_own_work,
@@ -63,6 +63,49 @@ def test_a_routine_run_with_no_file_adds_nothing(rpc: Rpc, clock: MovableClock) 
     clock.now = RAN
     run_of(routine("Pipeline check", RAN), RAN)
     assert [doc for doc in listed(rpc).values() if doc["kind"] == "routine"] == []
+
+
+def test_recent_runs_link_each_private_report_even_when_the_files_have_the_same_name(
+    rpc: Rpc, clock: MovableClock
+) -> None:
+    clock.now = RAN
+    pipeline = routine("Pipeline check", RAN)
+    expected = {}
+    for day, edition in enumerate(("A", "B")):
+        at = RAN + timedelta(days=day)
+        run = run_of(pipeline, at)
+        card_of_run(run, pipeline, at)
+        report = published(run, "Pipeline check.md", at, edition, sent=False)
+        published(run, "Unattached draft.md", at + timedelta(minutes=1), sent=False)
+        with closing(connect()) as database:
+            execution_cards.communicate(
+                database,
+                run.id,
+                title=f"Report {edition}",
+                text=f"Edition {edition} is ready.",
+                category="answer",
+                reason="",
+                quiet=False,
+                prepared_files=[report],
+            )
+            assert tasks.finish(database, run, "completed", now=at.timestamp())
+        expected[run.id] = report
+    quiet_at = RAN + timedelta(days=2)
+    quiet = run_of(pipeline, quiet_at)
+    published(quiet, "Unattached draft.md", quiet_at, sent=False)
+    with closing(connect()) as database:
+        assert tasks.finish(database, quiet, "completed", now=quiet_at.timestamp())
+
+    clock.now = quiet_at
+    detail = next(r for r in rpc.call("routine.list")["routines"] if r["id"] == pipeline)
+    assert detail["documents"] == expected
+    for task_id, report in expected.items():
+        document = rpc.call("document.get", {"id": report})["document"]
+        assert (document["file_id"], document["task_id"], document["routine_id"]) == (
+            report,
+            task_id,
+            pipeline,
+        )
 
 
 def test_only_the_files_a_routine_run_gave_the_user_are_reports(

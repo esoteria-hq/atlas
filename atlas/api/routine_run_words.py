@@ -6,6 +6,7 @@ from __future__ import annotations
 import sqlite3
 from typing import TYPE_CHECKING
 
+from atlas.api import written_documents
 from atlas.api.contracts.routines import (
     RoutineRunWords,
     RoutineRunWordsParams,
@@ -21,16 +22,22 @@ if TYPE_CHECKING:
 
 
 def documents_of(connection: sqlite3.Connection, task_ids: list[str]) -> dict[str, str]:
-    """The document each of these runs wrote, by task id: a brief's, the one still standing."""
+    """The brief or published report each of these runs wrote, by task id."""
     if not task_ids:
         return {}
     marks = ",".join("?" * len(task_ids))
-    return {
+    briefs = {
         task_id: identity
         for task_id, identity in connection.execute(
             f"SELECT task_id, id FROM briefs WHERE task_id IN ({marks}) AND stale=0", task_ids
         )
     }
+    return (
+        written_documents.reports_of_runs(
+            connection, [task_id for task_id in task_ids if task_id not in briefs]
+        )
+        | briefs
+    )
 
 
 _START = 280
