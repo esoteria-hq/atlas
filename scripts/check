@@ -76,6 +76,8 @@ python_static() {
     uv run python scripts/check_background_tasks.py
   static_check "engine: every real-clock read says why it paces no work" \
     uv run python scripts/check_clock_reads.py
+  static_check "engine: every module under atlas/ is imported" \
+    uv run python scripts/check_dead_code.py
   static_check "change: lengths, new words, suppressions, workaround comments" \
     uv run python scripts/check_changes.py
   static_check "formal models: the code each describes is what it last described" \

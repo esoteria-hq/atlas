@@ -35,6 +35,8 @@ const CHECKS = {
   "release notes": ["bun", "scripts/check-release-notes.ts"],
   // The page copy's shapes are what the kept reads return now (scripts/copy-shapes.ts).
   "copy shapes": ["bun", "scripts/copy-shapes.ts", "--check"],
+  // Every file under src/ is imported (scripts/check-unused.ts).
+  unused: ["bun", "scripts/check-unused.ts"],
 };
 // Each build is mostly one core compiling every renderer file through React's compiler, so the two
 // side by side take about as long as one.
