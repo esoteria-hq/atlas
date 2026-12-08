@@ -1,5 +1,6 @@
-"""A workbook made natively: it saves calculated results and publishes none that are wrong, a
-template keeps its style and checks the rows appended, and a prospect workbook downloads with
+"""A workbook made natively: it saves calculated results and publishes none that are wrong, naming
+what the cell calculated, a template keeps its style and checks the rows appended, an edit of one
+input cell publishes against its own expected results, and a prospect workbook downloads with
 readable rows, filters and source links, a malformed link kept as text and a long one still passing
 the text check."""
 
