@@ -189,6 +189,24 @@ def test_shell_tells_of_a_command_on_a_mac_while_a_mac_app_runs_commands(
     assert ran.did == "Ran a command on your Mac"
 
 
+@pytest.mark.parametrize("toolset", ["chat", "wake_up"])
+@pytest.mark.parametrize(
+    ("connectors", "offered"),
+    [([], False), (["mac_files"], False), (["mac_commands"], True)],
+    ids=["Files and Commands off", "Files on, Commands off", "Commands on"],
+)
+def test_on_a_mac_with_no_cloud_computer_shell_is_offered_only_while_its_app_runs_commands(
+    devices: Devices, home: Path, toolset: str, connectors: list[str], offered: bool
+) -> None:
+    devices.attach("mac-1", name="MacBook", platform="macos", connectors=connectors, line=_MacApp())
+
+    EngineDevice(devices, platform="darwin", home=home).tick(0)
+
+    shell = [t for t in definitions(toolset) if t["name"] == "Shell"]
+    assert bool(shell) == offered
+    assert all("machineId" in t["parameters"]["properties"] for t in shell)
+
+
 def test_on_a_pc_shell_tells_of_no_mac_and_a_command_runs_on_the_pc(
     devices: Devices, home: Path
 ) -> None:

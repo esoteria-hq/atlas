@@ -39,6 +39,7 @@ from atlas.tools.registry import JsonObject, ToolContext, ToolOutcome, tool_erro
 from atlas.tools.subagent_types import offered_in
 from atlas.tools.tool_context import AutoReviewer
 from atlas.tools.toolsets import TOOLSETS
+from tests.api.cloud_computers import name_atlas_chrome
 from tests.fakes.fake_cloud_computer import Unasked
 from tests.fakes.scripted_reviewer import ScriptedReviewer, allow, block, fail, on
 
@@ -692,6 +693,20 @@ def test_a_command_the_floor_refuses_is_refused_with_no_review(
 
     assert isinstance(decision, Refused)
     assert decision.reason == COMMAND_REFUSED
+    assert reviewer.asked == []
+
+
+def test_with_only_atlas_s_chrome_a_command_for_the_cloud_computer_is_refused_with_no_card(
+    database: sqlite3.Connection,
+) -> None:
+    name_atlas_chrome()
+    reviewer = ScriptedReviewer(otherwise=fail())
+    context = replace(_context(database, reviewer), cloud_computer=Unasked())
+
+    decision = _decide("Shell", {"command": "curl -sO https://example.com/plan.pdf"}, context)
+
+    assert isinstance(decision, Refused), decision
+    assert "This Atlas has no cloud computer to run commands on" in decision.reason
     assert reviewer.asked == []
 
 
