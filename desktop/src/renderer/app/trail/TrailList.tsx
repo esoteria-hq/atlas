@@ -10,6 +10,7 @@ import { useMinute } from "../../lib/use-now";
 import { BehindLine, DayHead, daysOf, FLAT_ROWS, Row, type Weight, WroteHead } from "./trail-rows";
 import { TrailLong } from "./TrailLong";
 import { FoldRow } from "../home";
+import { focusFree } from "../shell/keep-place";
 
 export { rowId } from "./trail-rows";
 
@@ -84,7 +85,14 @@ export function TrailList({
   const known = read && read.cursor === paging.last ? read.known : null;
   const available = paging.next !== null;
   const done = () => setRequest(null);
-  const earlier = useEarlierFocus({ list, known, long, available, done });
+  const earlier = useEarlierFocus({
+    list,
+    known,
+    long,
+    available,
+    done,
+    focusFree: (held) => focusFree(list.current?.closest("main") ?? null, { held }),
+  });
   const showEarlier = () => {
     if (paging.next === null || read || offline || paging.state === "reading") return;
     const requested = {

@@ -6,12 +6,14 @@ export function useEarlierFocus({
   long,
   available,
   done,
+  focusFree,
 }: {
   list: RefObject<HTMLElement | null>;
   known: ReadonlySet<string> | null;
   long: boolean;
   available: boolean;
   done: () => void;
+  focusFree: (held: HTMLButtonElement | null) => boolean;
 }) {
   const button = useRef<HTMLButtonElement>(null);
   const removedWhileFocused = useRef(false);
@@ -61,7 +63,7 @@ export function useEarlierFocus({
         if (!target && !available) finish();
         return;
       }
-      if (destination !== active) {
+      if (destination !== active && focusFree(button.current)) {
         destination.focus({ preventScroll: true });
         destination.scrollIntoView({ block: "nearest" });
       }
@@ -74,6 +76,6 @@ export function useEarlierFocus({
       stopped = true;
       observer.disconnect();
     };
-  }, [available, done, known, list, long]);
+  }, [available, done, focusFree, known, list, long]);
   return attach;
 }
