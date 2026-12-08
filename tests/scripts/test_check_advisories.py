@@ -135,10 +135,16 @@ def test_the_cloud_computers_npm_tools_ship_from_their_lockfiles(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     looked_up: list[Package] = []
-    monkeypatch.setattr(check_advisories, "python_packages", lambda part, project: [])
-    monkeypatch.setattr(
-        check_advisories, "advisory_ids", lambda packages: looked_up.extend(packages) or {}
-    )
+
+    def no_python(part: str, project: Path) -> list[Package]:
+        return []
+
+    def look_up(packages: list[Package]) -> dict[Package, list[str]]:
+        looked_up.extend(packages)
+        return {}
+
+    monkeypatch.setattr(check_advisories, "python_packages", no_python)
+    monkeypatch.setattr(check_advisories, "advisory_ids", look_up)
 
     check_advisories.main()
 

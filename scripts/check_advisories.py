@@ -11,7 +11,9 @@ package-lock.json files, and the desktop app's: the tree of its `dependencies` i
 Electron itself. The build tools
 (`devDependencies` but Electron) never reach a user and are left out. Each package's version is
 looked up in OSV (osv.dev), and an advisory fails the check when GitHub's advisory database rates
-it high or critical, unless ACCEPTED names it.
+it high or critical, when any of its CVSS v3 or v4 vectors has a base score of 7.0 or more
+(scripts/cvss_scores.py), or when it reports a malicious package (OSV's MAL- records), unless
+ACCEPTED names it.
 """
 
 from __future__ import annotations
@@ -27,9 +29,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NotRequired, TypedDict
 
+from cvss_scores import base_score
+
 ROOT = Path(__file__).resolve().parent.parent
 OSV = "https://api.osv.dev/v1"
-FAILING = ("HIGH", "CRITICAL")
+RANKS = ("UNRATED", "LOW", "MODERATE", "HIGH", "CRITICAL", "MALICIOUS")
+FAILING = ("HIGH", "CRITICAL", "MALICIOUS")
 # An advisory no release fixes yet, by its GHSA id, with why it can wait until one does.
 ACCEPTED: dict[str, str] = {}
 # The cloud computer's npm tools, each pinned by its folder's package-lock.json. The Mac downloads
@@ -70,6 +75,8 @@ class Record(TypedDict):
     aliases: NotRequired[list[str]]
     summary: NotRequired[str]
     database_specific: NotRequired[dict[str, Any]]
+    # Its CVSS vectors: {"type": "CVSS_V3", "score": "CVSS:3.1/AV:N/..."}.
+    severity: NotRequired[list[dict[str, str]]]
     affected: NotRequired[list[Affected]]
 
 
@@ -84,6 +91,8 @@ class Locked(TypedDict, total=False):
 class Advisory:
     id: str
     severity: str
+    # The highest base score of its CVSS vectors, when it has one this can score.
+    score: float | None
     summary: str
     fixed: tuple[str, ...]
 
@@ -196,8 +205,23 @@ def advisory(record: Record, package: Package) -> Advisory:
         for event in range_.get("events", [])
         if "fixed" in event
     )
-    severity = str(record.get("database_specific", {}).get("severity", "UNRATED")).upper()
-    return Advisory(record["id"], severity, record.get("summary", ""), fixed)
+    scores = (base_score(entry.get("score", "")) for entry in record.get("severity", []))
+    score = max((found for found in scores if found is not None), default=None)
+    rated = str(record.get("database_specific", {}).get("severity", "UNRATED")).upper()
+    if any(name.startswith("MAL-") for name in [record["id"], *record.get("aliases", [])]):
+        severity = "MALICIOUS"
+    else:
+        severity = max(rated if rated in RANKS else "UNRATED", _rating(score), key=RANKS.index)
+    return Advisory(record["id"], severity, score, record.get("summary", ""), fixed)
+
+
+def _rating(score: float | None) -> str:
+    """CVSS's own rating of a base score."""
+    if score is None or score == 0:
+        return "UNRATED"
+    return (
+        "CRITICAL" if score >= 9 else "HIGH" if score >= 7 else "MODERATE" if score >= 4 else "LOW"
+    )
 
 
 def findings(
@@ -205,15 +229,20 @@ def findings(
     ids: dict[Package, list[str]],
     fetch: Callable[[str], Record],
 ) -> list[tuple[Package, Advisory]]:
-    """The high and critical advisories ACCEPTED doesn't name. OSV gives an advisory under each
-    database's id; GitHub's (GHSA) carries the severity, so each counts once, by its GHSA id."""
+    """The failing advisories ACCEPTED doesn't name. OSV gives an advisory under each database's
+    id; GitHub's (GHSA) carries its rating, so each counts once, by its GHSA id. A malicious
+    package's record (MAL-) counts by its own id."""
     wanted = sorted({id_ for package in packages for id_ in ids.get(package, [])})
     with ThreadPoolExecutor(max_workers=16) as pool:
         records = dict(zip(wanted, pool.map(fetch, wanted), strict=True))
     found: list[tuple[Package, Advisory]] = []
     for package in sorted(packages):
         ghsa = {
-            next((a for a in [id_, *records[id_].get("aliases", [])] if a.startswith("GHSA-")), id_)
+            id_
+            if id_.startswith("MAL-")
+            else next(
+                (a for a in [id_, *records[id_].get("aliases", [])] if a.startswith("GHSA-")), id_
+            )
             for id_ in ids.get(package, [])
         }
         for id_ in sorted(ghsa):
@@ -227,11 +256,15 @@ def findings(
 
 
 def report(failing: Iterable[tuple[Package, Advisory]]) -> list[str]:
-    return [
-        f"{package.part}: {package.name} {package.version}: {adv.severity.lower()} {adv.id}, "
-        f"fixed in {', '.join(adv.fixed) or 'no release yet'}: {adv.summary}"
-        for package, adv in failing
-    ]
+    lines: list[str] = []
+    for package, adv in failing:
+        score = "" if adv.score is None else f" (CVSS {adv.score})"
+        fixed = ", ".join(adv.fixed) or "no release yet"
+        lines.append(
+            f"{package.part}: {package.name} {package.version}: {adv.severity.lower()} {adv.id}"
+            f"{score}, fixed in {fixed}: {adv.summary}"
+        )
+    return lines
 
 
 def main() -> int:
