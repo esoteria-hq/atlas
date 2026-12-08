@@ -34,7 +34,9 @@ only had a single blank tab.
   its browser work in flight there is fenced. The owner's task stays completed, so the chain
   carries on past the stopped message, and the next one claims above it.
 - **Everything that works in a task's browser asks the owner.** Browser tool requests, the run's
-  release, Screen open, Take over and Hand back, website-send cards, a Secure Form's fill and its
+  release, Screen open, Show Atlas's browser (the watch-only window of
+  `docs/adr/2026-12-08-showing-atlass-browser-lets-the-user-watch.md`), Take over and Hand back,
+  website-send cards, a Secure Form's fill and its
   Do it on the Screen, a saved login's fill after Allow, and a checkout's card fill.
 - **Cloud upkeep renews the owner of each running task**, at the epoch the message last claimed
   it. A claim lasts 90 seconds, so a message working in an owner's Chrome would otherwise lose it

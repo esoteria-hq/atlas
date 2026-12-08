@@ -20,10 +20,14 @@ the entry, which then draws the page live. Take over takes it there, with no win
 offers Show Atlas's browser (`screen.show`, `showBrowser`,
 `docs/adr/2026-12-08-showing-atlass-browser-lets-the-user-watch.md`), which opens the window for
 the user to watch while Atlas keeps it, and says clicks there need Take over
-(`PlaceWords.watching`); a Take over then keeps that window. While Show waits for the window, the
+(`PlaceWords.watching`); a Take over then keeps that window. Held in the pane, its line says
+"You have Atlas's browser. Atlas waits until you press Hand back."; held in the window Show
+opened, #258's "You have Atlas's browser, in its own window. …" (`ScreenState.inWindow`,
+`PlaceWords.heldInWindow`). While Show waits for the window, the
 pane says "Opening Atlas's browser…" and its keys wait (`ScreenState.opening`,
 `PlaceWords.opening`), and say so again when the user comes back to that chat before the window
-is up; Show's answer then applies to the chat it was for. The watching line follows
+is up; Show's answer then applies to the chat it was for. A Take over in the pane opens no
+window and says no Opening. The watching line follows
 `screen.state`'s `shown`, read every two seconds while the window is shown (`readWhileWatching`)
 for the pane's own task, so it goes once the user closes the window; a read begun before Show
 answered is dropped. A refused Show says why in the pane.

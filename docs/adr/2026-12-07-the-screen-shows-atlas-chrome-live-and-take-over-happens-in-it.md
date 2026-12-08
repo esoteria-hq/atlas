@@ -7,14 +7,23 @@ A self-hosted user saw no picture of Atlas's Chrome in the chat's Screen
 Take over restarted the task's Chrome in a window of its own, which lost what Atlas had typed into
 a form, and failed where there is no screen (a server, Docker). Now the Screen shows the page in
 front of the task's Atlas's Chrome live, through the same ticket and `/screen` socket a cloud
-computer's Screen uses, and the user takes it over there. Show Atlas's browser still opens the real
-window, for what a picture can't show.
+computer's Screen uses, and the user takes it over there. Show Atlas's browser opens the real
+window to watch, for what a picture can't show.
 
 This builds on that ADR's 2026-12-07 amendment, and where the two differ, the amendment wins. The
 user calls it Atlas's browser. A web step opens no side pane: the user opens it from the chat's
 entry, and from then on it shows the page live. Closing the shown window hands the task back with
 no Chrome started again, with its closed ending, the engine's own look and the `Atlas` tab group.
 That ADR's "the Screen shows no picture" is superseded by this one, as its second amendment says.
+
+It also builds on `docs/adr/2026-12-08-showing-atlass-browser-lets-the-user-watch.md` (#258), and
+where the two differ, that one wins. Show Atlas's browser is its watch-only window (`screen.show`,
+`/screen/show`): Atlas keeps the browser and keeps working, nothing is handed over, Show is refused
+while the page holds what Atlas filled in for the user, a shown Chrome keeps drawing when covered,
+and closing a watched window only hides it. Take over is separate: it stays in the pane with no
+window, and a Take over of a window Show opened keeps that window. #258's words stand: the working
+line, "Waiting for Atlas's browser…", "Atlas's browser is still busy" and the refusal naming Hand
+back in Atlas's browser pane.
 
 ## Decision
 
@@ -56,14 +65,16 @@ That ADR's "the Screen shows no picture" is superseded by this one, as its secon
   the tab is laid out at the pane's size (at least 768 wide, scaled below that, pixel ratio at most
   2), so text reads as in a browser that size; that comes off before Hand back answers.
 - **Take over is the pane taking input.** Nothing restarts, so a form keeps what Atlas typed, and
-  no screen is needed. Show Atlas's browser is the same take over with `window: true`: it starts the
-  task's Chrome again in a window (409 with no screen, taking nothing), with the streamed tab in
-  front. Hand back pressed while that window is open starts it headless again at once, so the pane
-  stays live. The user closing the window instead hands back with no Chrome left, and the pane says
-  it is closed until Atlas browses again. Both restarts
-  carry the tab's form and scroll across in memory, read before Chrome closes and put back through
-  each field's own setter with `input` and `change`; a password, file or hidden field, and a value
-  a private fill typed, stay behind. A click on a view-only picture is never passed to the page: it takes
+  no screen is needed; it takes no window flag. Show Atlas's browser (#258) starts the task's
+  Chrome again in a window to watch (409 with no screen, taking nothing), with the streamed tab in
+  front, and Atlas keeps it. A Take over of that window keeps it, and Hand back pressed while it is
+  open starts the Chrome headless again at once, so the pane stays live. The user closing a window
+  they took over instead hands back with no Chrome left, and the pane says it is closed until Atlas
+  browses again; closing a watched window only hides it (#258). Both restarts, Show's and that Hand
+  back's, carry the tab's form and scroll across in memory, read before Chrome closes and put back
+  through each field's own setter with `input` and `change`; a password, file or hidden field, and
+  a value a private fill typed, stay behind. Show is still refused while the page holds a private
+  fill's value, a send held on its card or a form waiting for its fill, as #258 decided. A click on a view-only picture is never passed to the page: it takes
   over unless Atlas is browsing right now, when the pane says to press Take over.
 - **Copy, paste and keys.** The app's own copy and cut (its shortcut and its Edit menu) become
   `copy` while the user holds; the service reads the selection (never a password field's, held
@@ -90,7 +101,8 @@ That ADR's "the Screen shows no picture" is superseded by this one, as its secon
 - **Text is small while watching** a 1920-wide page in a side pane; it reads at the pane's size
   once the user takes over.
 - **What a screencast can't show needs the window**: native select lists, autofill, permission
-  prompts, file pickers. Show Atlas's browser is for those, and needs a screen.
+  prompts, file pickers. Show Atlas's browser is for those, and needs a screen; to use a dropdown
+  there the user presses Take over, which keeps that window.
 - **A pane left open keeps the task's Chrome** for 10 idle minutes after its run ends, and so
   that Chrome's memory; then the picture stays at its last frame, and the pane says that Chrome
   is closed until Atlas browses again.

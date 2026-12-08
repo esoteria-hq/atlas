@@ -76,9 +76,11 @@ DuckDuckGo's and Brave's bot walls and their results. Where a cloud computer is 
   plain web search. (Amended again 2026-12-07, superseding "shows no picture" and "no picture to
   show" above: the Screen, once the user opens it from the chat's entry, shows the task's page
   live, and Take over happens in it, restarting nothing; only Show Atlas's browser opens the
-  window. A web step still opens no pane, and closing the window still hands back with no Chrome
-  left; a Hand back pressed while the window is open starts the hidden Chrome again on the same
-  page and form, so the Screen stays live:
+  window, the watch-only window of the 2026-12-08 amendment above, which wins where the two
+  differ. A Take over of that window keeps it. A web step still opens no pane; closing a window the
+  user took over still hands back with no Chrome left, and closing a watched one only hides it; a
+  Hand back pressed while the window is open starts the hidden Chrome again on the same page and
+  form, so the Screen stays live:
   `docs/adr/2026-12-07-the-screen-shows-atlas-chrome-live-and-take-over-happens-in-it.md`.)
 - **Web search without a key goes through the browser.** With a Tavily key, WebSearch and WebFetch
   use Tavily as before. Without one, on Atlas's Chrome, WebSearch reads DuckDuckGo's HTML results
