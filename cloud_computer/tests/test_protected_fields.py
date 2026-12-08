@@ -535,3 +535,83 @@ def test_switching_tabs_away_from_a_refused_page_checks_only_the_tab_it_switches
     to_crowded = service.post("/browser/tabs", json={**ASKER, "action": "switch", "tab": 2})
     assert to_crowded.status_code == 409, to_crowded.text
     assert "unusually large frame set" in to_crowded.json()["error"]
+
+
+@pytest.mark.parametrize("mode", ["replace", "navigate"])
+def test_a_public_page_with_rotating_ad_frames_is_still_readable(
+    service: TestClient, pages: str, mode: str
+) -> None:
+    url = f"{pages}/changing-ad-frames.html?static=30&slots=2&every=150&mode={mode}"
+    opened = service.post("/browser/navigate", json={**ASKER, "url": url})
+    assert opened.status_code == 200, opened.json()
+    assert "Public article text" in opened.json()["snapshot"]
+    snapshot = service.post("/browser/snapshot", json=ASKER)
+    assert snapshot.status_code == 200, snapshot.json()
+    assert "Public article text" in snapshot.json()["snapshot"]
+
+
+def test_a_rotating_ad_frame_holding_a_filled_credential_is_still_refused(
+    service: TestClient, pages: str
+) -> None:
+    url = (
+        f"{pages}/changing-ad-frames.html?static=10&slots=2&every=160&extra=filled-credential.html"
+    )
+    opened = service.post("/browser/navigate", json={**ASKER, "url": url})
+    assert opened.status_code == 409, opened.text
+    assert opened.json()["fields"] == "filled", opened.text
+    assert "935824" not in opened.text
+    snapshot = service.post("/browser/snapshot", json=ASKER)
+    assert snapshot.status_code == 409, snapshot.text
+    assert snapshot.json()["fields"] == "filled", snapshot.text
+    assert "935824" not in snapshot.text
+
+
+def test_a_credential_frame_inserted_mid_privacy_check_is_refused(
+    service: TestClient, pages: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened = service.post(
+        "/browser/navigate", json={**ASKER, "url": pages + "/public-embedded-frame.html"}
+    )
+    assert opened.status_code == 200, opened.text
+
+    send = CDPClient.send_raw
+    injected = False
+
+    async def chrome(
+        client: CDPClient,
+        method: str,
+        params: dict[str, Any] | None = None,
+        session_id: str | None = None,
+    ) -> dict[str, Any]:
+        nonlocal injected
+        result = await send(client, method, params, session_id)
+        if (
+            not injected
+            and method == "Runtime.callFunctionOn"
+            and params
+            and "frameCheck" in str(params.get("functionDeclaration", ""))
+            and session_id
+        ):
+            injected = True
+            await send(
+                client,
+                "Runtime.evaluate",
+                {
+                    "expression": (
+                        "(() => {"
+                        "  const f = document.createElement('iframe');"
+                        '  f.srcdoc = \'<input type="password" value="935824">\';'
+                        "  document.body.appendChild(f);"
+                        "})()"
+                    )
+                },
+                session_id,
+            )
+        return result
+
+    monkeypatch.setattr(CDPClient, "send_raw", chrome)
+    snapshot = service.post("/browser/snapshot", json=ASKER)
+    assert injected, "The mid-check iframe injection must have occurred."
+    assert snapshot.status_code == 409, snapshot.text
+    assert snapshot.json()["fields"] == "filled", snapshot.text
+    assert "935824" not in snapshot.text

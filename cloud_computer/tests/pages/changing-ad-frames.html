@@ -1,0 +1,50 @@
+<!doctype html><title>Article with changing ads</title>
+<h1>Headline story</h1>
+<p>Public article text behind rotating ad slots.</p>
+<div id="static-frames"></div>
+<div id="ad-slots"></div>
+<script>
+const params = new URLSearchParams(location.search);
+const base = `http://localhost:${location.port}`;
+const staticCount = Number(params.get('static') ?? 25);
+const slotCount = Number(params.get('slots') ?? 2);
+const interval = Number(params.get('every') ?? 160);
+const mode = params.get('mode') ?? 'replace';
+const allowed = ['public-help.html', 'filled-credential.html', 'filled-card.html', 'closed-credential.html'];
+const extraFile = params.get('extra');
+const staticBox = document.getElementById('static-frames');
+for (let i = 0; i < staticCount; i++) {
+  const frame = document.createElement('iframe');
+  frame.src = `${base}/public-help.html?static=${i}`;
+  staticBox.appendChild(frame);
+}
+if (extraFile && allowed.includes(extraFile)) {
+  const secret = document.createElement('iframe');
+  secret.title = 'Protected slot';
+  secret.src = `${base}/${extraFile}`;
+  staticBox.appendChild(secret);
+}
+const slotsBox = document.getElementById('ad-slots');
+for (let s = 0; s < slotCount; s++) {
+  const slot = document.createElement('div');
+  slotsBox.appendChild(slot);
+  let n = 0;
+  function swap() {
+    n += 1;
+    const src = `${base}/public-help.html?slot=${s}&ad=${n}`;
+    if (mode === 'navigate' && slot.firstElementChild) {
+      slot.firstElementChild.src = src;
+      return;
+    }
+    const frame = document.createElement('iframe');
+    frame.title = `Ad ${s}-${n}`;
+    frame.src = src;
+    slot.replaceChildren(frame);
+  }
+  swap();
+  setTimeout(() => {
+    swap();
+    setInterval(swap, interval);
+  }, Math.floor((interval * s) / slotCount));
+}
+</script>
