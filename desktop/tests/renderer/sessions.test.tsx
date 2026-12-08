@@ -378,6 +378,41 @@ describe("session titles", () => {
     expect(listed()).toEqual(["How is Acme doing?"]);
     expect(engine.renames).toEqual([]);
   });
+
+  it("Escape from Rename keeps the original chat in the Tab order", async () => {
+    const engine = new FakeEngine();
+    engine.seed("older", [["rep", "An earlier request"]], "Earlier chat");
+    engine.seed("renewal", [["rep", "Check the renewal"]], "Renewal chat");
+    const { user } = await openSessionPage(engine);
+    await screen.findByRole("button", { name: "Renewal chat" });
+    const start = screen.getByRole("button", { name: "Start a new chat" });
+    const tabFromStart = async () => {
+      for (let press = 0; press < 30 && document.activeElement !== start; press++) {
+        await user.tab();
+      }
+      expect(start).toHaveFocus();
+      await user.tab();
+      expect(session("Renewal chat")).toHaveFocus();
+    };
+
+    await tabFromStart();
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    expect(await screen.findByRole("menuitem", { name: "Rename" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    const field = screen.getByRole("textbox", { name: "Rename Renewal chat" });
+    expect(field).toHaveFocus();
+    await user.clear(field);
+    await user.keyboard("Discard this title{Escape}");
+
+    expect(listed()).toEqual(["Renewal chat", "Earlier chat"]);
+    expect(engine.renames).toEqual([]);
+    await tabFromStart();
+    await user.tab();
+    await user.tab({ shift: true });
+    expect(session("Renewal chat")).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByText("Check the renewal")).toBeInTheDocument();
+  });
 });
 
 const searchBox = () => screen.getByRole("combobox", { name: "Search" });
