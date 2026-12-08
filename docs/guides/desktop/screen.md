@@ -66,8 +66,10 @@ a normal browser (`PageBody` in `ScreenPane.tsx`): under the header a bar (`Brow
 back, forward, reload and the address of the shown tab (from the page view's `onPage`), dimmed and
 inert while Atlas holds it; the page fills the pane to its foot on the pane's own colour; the foot
 says "Click the page to take over", #258's watching line while a window is shown, or who holds the
-browser and where once the user does, with Open in a window at its end, its reason as its title and
-its description, so the header keeps room for the switcher's whole name beside Take over.
+browser and where once the user does (wrapped, never cut short; nothing while the window opens),
+with Open in a window at its end, its reason as its title and its description, so the header keeps
+room for the switcher's whole name beside Take over. No second window is offered while one is
+shown (`showOffered`).
 "Opening Atlas's browser…" (`placeWords(...).opening`) is said in one place, over the page
 (`OpeningCover`, also in the cards' Screen): while Show's window opens, and while Atlas is browsing
 right now (`cloudComputerUse`'s `now`, what lights the chat's entry), the service says no Chrome is

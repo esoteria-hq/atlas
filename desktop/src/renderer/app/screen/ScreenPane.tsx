@@ -42,8 +42,8 @@ export function ScreenTeaching({ engine, screen }: { engine: EngineClient; scree
 
 function ShowWindowKey({ screen }: { screen: Screen }) {
   const state = useStore(screen.$screen);
-  const words = placeWords(state.browser);
-  return words.showWindow ? (
+  const show = showOffered(state, placeWords(state.browser));
+  return show ? (
     <Button
       type="button"
       variant="ghost"
@@ -51,7 +51,7 @@ function ShowWindowKey({ screen }: { screen: Screen }) {
       disabled={state.opening}
       onClick={() => void screen.showBrowser()}
     >
-      {words.showWindow.key}
+      {show.key}
     </Button>
   ) : null;
 }
@@ -162,8 +162,9 @@ function PageBody({
   );
   const words = placeWords(state.browser);
   const held = state.holder === "user";
-  const foot = trouble ?? note ?? watchLine(state, words) ?? (closed ? null : words.footWatching);
-  const show = words.showWindow;
+  const foot =
+    trouble ?? note ?? watchLine(state, words) ?? (closed || opening ? null : words.footWatching);
+  const show = showOffered(state, words);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <BrowserBar url={page?.url ?? state.pageUrl} held={held} refusal={refusal} onNav={nav} />
@@ -179,7 +180,7 @@ function PageBody({
       </div>
       <div className="flex flex-none items-baseline gap-3 border-t border-hair-2 px-3.5 py-2 text-faint text-ink-3">
         {foot && (
-          <p role="status" className="m-0 min-w-0 flex-1 truncate">
+          <p role="status" className="m-0 min-w-0 flex-1">
             {foot}
           </p>
         )}
@@ -259,7 +260,7 @@ function DesktopBody({
     );
   const foot = trouble ?? note ?? watchLine(state, words);
   const route = routeWords(state);
-  const show = words.showWindow;
+  const show = showOffered(state, words);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className={cn("bg-ink p-2", expanded ? "relative min-h-0 flex-1" : "flex-none")}>
@@ -402,6 +403,11 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
 }
 
 type Watched = Pick<ScreenState, "holder" | "watching" | "inWindow">;
+
+/** No second window while one is shown. */
+function showOffered({ watching, inWindow }: Watched, words: PlaceWords) {
+  return watching || inWindow ? null : words.showWindow;
+}
 
 function watchLine({ holder, watching, inWindow }: Watched, words: PlaceWords) {
   if (holder === "user") return (inWindow && words.heldInWindow) || words.userHolds;

@@ -213,10 +213,10 @@ describe("the Screen beside the chat, with Atlas's Chrome", () => {
     await engineDoes(() => answerNow());
 
     await waitFor(() =>
-      expect(within(sidePane()).getByRole("button", { name: SHOW })).toBeEnabled(),
+      expect(within(sidePane()).getByRole("button", { name: TAKE_OVER })).toBeEnabled(),
     );
-    expect(within(sidePane()).getByRole("button", { name: TAKE_OVER })).toBeEnabled();
     expect(within(sidePane()).queryByText(OPENING)).toBeNull();
+    expect(within(sidePane()).getByText(WATCHING)).toBeVisible();
   });
 
   it("Take over of a watched window keeps it: held, the pane names the window, and Hand back gives it back", async () => {

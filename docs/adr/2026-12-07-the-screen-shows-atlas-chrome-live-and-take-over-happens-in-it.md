@@ -128,8 +128,10 @@ where the two differ, #258 wins.
   pane's own colour; the foot says "Click the page to take over", #258's watching line while a
   window is shown, or that the user has the browser (and in its own window, when Show opened one),
   with "Open in a window" at its end. Open in a window is #258's Show Atlas's browser under a
-  plainer name: offered while Atlas holds the browser and while the user does, a window to watch
-  while Atlas keeps working, refused as Show is while the page holds what Atlas filled in.
+  plainer name: offered while Atlas holds the browser and while the user does, but not while a
+  window is already shown; a window to watch while Atlas keeps working, refused as Show is while
+  the page holds what Atlas filled in. The foot's lines wrap rather than cut short, so #258's
+  watching line reads whole, and while the window opens the foot offers no click.
   "Opening Atlas's browser…" has one wording and one place, over the page area: while Show's
   window opens (#258's Opening, which said it in the pane's status line before) and while Atlas is
   browsing right now (the chat's entry lit) and its Chrome isn't up yet, never once Chrome can't
