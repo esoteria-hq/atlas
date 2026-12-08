@@ -81,6 +81,7 @@ def test_the_recording_stays_for_the_turn_learning_from_it_and_goes_once_it_ends
     rpc.call("teaching.finish", {"id": "demo"})
     hold.wait_reached()
 
+    assert rpc.call("teaching.finish", {"id": "demo"})["state"] == "learning"
     with pytest.raises(RpcError, match="already learning"):
         rpc.call("teaching.cancel", {"id": "demo"})
     assert rpc.call("teaching.get", {"id": "demo"})["state"] == "learning"
