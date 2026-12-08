@@ -280,8 +280,11 @@ def check(
                 continue
             for index, row in enumerate(sheet.rows, offset + 1):
                 for column, value in enumerate(row, 1):
-                    if (actual := formulas[sheet.name].cell(index, column).value) != value and not (
-                        actual is None and value == ""
+                    cell = formulas[sheet.name].cell(index, column)
+                    if (
+                        cell.coordinate not in sheet.cells
+                        and cell.value != value
+                        and not (cell.value is None and value == "")
                     ):
                         raise ValueError("Workbook readback differs from requested rows.")
         for address, expected in sheet.expected.items():
