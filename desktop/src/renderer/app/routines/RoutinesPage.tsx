@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";
 import {
+  firstUpcomingAt,
   type Routine,
   type RoutineSuggestion,
   type RoutineTemplate,
@@ -242,6 +243,7 @@ function useRoutinesPage(
 ) {
   const now = new Date(useNow(CLOCK_MS));
   const zone = upcoming?.timezone;
+  const morningAt = upcoming ? firstUpcomingAt(upcoming, MORNING_BRIEF) : undefined;
   const switches = useRoutineSwitches();
   const rows = data ? switches.shown(data.routines) : null;
   const mine = rows?.filter((r) => !r.builtIn) ?? null;
@@ -278,7 +280,7 @@ function useRoutinesPage(
     save: useSaveRoutine(setFresh),
     last: (r: Routine) => lastRunWords(r, now, zone),
     next: (r: Routine) => {
-      const at = r.id === MORNING_BRIEF ? (r.on ? upcoming?.morningAt : undefined) : r.next;
+      const at = r.id === MORNING_BRIEF ? (r.on ? morningAt : undefined) : r.next;
       return at ? nextWhen(at, now, zone) : null;
     },
     compose: (composer: Composer = {}) => setOpen({ what: "new", composer }),

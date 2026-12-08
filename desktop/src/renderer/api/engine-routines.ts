@@ -8,6 +8,7 @@ import {
   type RoutineSuggestion,
   eventSaid,
   triggerSaid,
+  upcomingRunKey,
 } from "./routines";
 import { monthWorths } from "./engine-worth";
 import { isBrief } from "./executions";
@@ -210,15 +211,13 @@ export function engineRoutines(engine: EngineClient): Reads<"routines"> {
     upcomingRuns: async (days) => {
       const answer = await engine.request("routine.upcoming", { days });
       const iso = (at: number) => new Date(at * 1000).toISOString();
-      const runs = answer.days.flatMap((day) => day.runs);
-      const first = runs.find((r) => r.kind === "routine");
-      const morning = runs.find((r) => r.kind === "morning");
+      const first = answer.days.flatMap((day) => day.runs).find((r) => r.kind === "routine");
       return {
         timezone: answer.timezone,
         days: answer.days.map((day) => ({
           date: day.date,
           runs: day.runs.map((r) => ({
-            key: `${r.routine_id} ${r.at} ${r.meeting?.id ?? ""}`,
+            key: upcomingRunKey({ routineId: r.routine_id, at: r.at, meetingId: r.meeting?.id }),
             name: r.kind === "pre_meeting" && r.meeting ? `Brief: ${r.meeting.title}` : r.name,
             at: iso(r.at),
           })),
@@ -228,7 +227,6 @@ export function engineRoutines(engine: EngineClient): Reads<"routines"> {
         })),
         calendarUnread: answer.calendar_unread ?? false,
         next: first ? { name: first.name, at: iso(first.at) } : null,
-        morningAt: morning ? iso(morning.at) : undefined,
       };
     },
     routineTemplates: async () =>

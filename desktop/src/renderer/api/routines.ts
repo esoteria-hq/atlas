@@ -181,7 +181,29 @@ export interface Upcoming {
   calendarUnread: boolean;
   /** The first run of the user's own routines. */
   next: { name: string; at: string } | null;
-  morningAt?: string;
+}
+
+const upcomingRunPrefix = (routineId: string) => `${routineId} `;
+
+export function upcomingRunKey({
+  routineId,
+  at,
+  meetingId,
+}: {
+  routineId: string;
+  at: number;
+  meetingId?: string;
+}): string {
+  return `${upcomingRunPrefix(routineId)}${at} ${meetingId ?? ""}`;
+}
+
+export function firstUpcomingAt(upcoming: Upcoming, routineId: string): string | undefined {
+  const prefix = upcomingRunPrefix(routineId);
+  for (const day of upcoming.days) {
+    const run = day.runs.find(({ key }) => key.startsWith(prefix));
+    if (run) return run.at;
+  }
+  return undefined;
 }
 
 /** A suggestion as the user changed it first in New routine: what Add saves in its place. */
