@@ -24,6 +24,11 @@ from atlas.store.connections import PROVIDER_NAMES
 _MAILBOXES = {"google": "Gmail", "microsoft": "Outlook"}
 
 
+def mailbox_name(provider: str) -> str | None:
+    """The mailbox name shown to the user for `provider` ("Gmail", "Outlook"), or None."""
+    return _MAILBOXES.get(provider)
+
+
 async def save(
     card_id: str,
     using: Using,
@@ -92,7 +97,7 @@ async def save(
         )
         raise
     provider = reach.connection.provider
-    mailbox = _MAILBOXES.get(provider) or PROVIDER_NAMES.get(provider, provider)
+    mailbox = mailbox_name(provider) or PROVIDER_NAMES.get(provider, provider)
     return email_draft_saves.saved(
         using.database,
         card.id,

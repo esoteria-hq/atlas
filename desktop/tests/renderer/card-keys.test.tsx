@@ -209,23 +209,17 @@ describe("three keys, then More", () => {
     expect(keysOf(card)).toContain("Save to Drafts");
   });
 
-  it("names the mailbox in the save button for Gmail and Outlook", async () => {
+  it.each([
+    ["Gmail", "Save to Gmail Drafts"],
+    ["Outlook", "Save to Outlook Drafts"],
+  ] as const)("names %s in the save button", async (mailbox, label) => {
     if (!DRAFT.email) throw new Error("The draft fixture needs its email");
-    const gmail = await inChat({
+    const { card } = await inChat({
       ...DRAFT,
-      id: "card-gmail",
       place: "chat",
-      email: { ...DRAFT.email, mailbox: "Gmail" } as ApprovalCard["email"],
+      email: { ...DRAFT.email, mailbox },
     });
-    expect(keysOf(gmail.card)).toContain("Save to Gmail Drafts");
-
-    const outlook = await inChat({
-      ...DRAFT,
-      id: "card-outlook",
-      place: "chat",
-      email: { ...DRAFT.email, mailbox: "Outlook" } as ApprovalCard["email"],
-    });
-    expect(keysOf(outlook.card)).toContain("Save to Outlook Drafts");
+    expect(keysOf(card)).toContain(label);
   });
 
   it("the main key is the one [data-main-key], last of the foot's keys", async () => {

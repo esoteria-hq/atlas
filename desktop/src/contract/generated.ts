@@ -609,6 +609,8 @@ export interface EmailDraft {
    * business address, then the reply-stop line), which no edit changes; "" for any other email.
    */
   footer?: string;
+  /** The mailbox the card sends from ("Gmail", "Outlook"); null when unknown. */
+  mailbox?: string | null;
 }
 
 /** The user's changes to an email card; a field left out stays as Atlas wrote it. */

@@ -114,7 +114,7 @@ export function CardKeys({
   const extras: (MoreItem & { key: ExtraKey })[] = [
     ...(myself ? [{ key: "myself" as const, label: "Send it myself", run: onSendMyself }] : []),
     ...(card.kind === "email.send"
-      ? [{ key: "save" as const, label: "Save draft", run: onSaveDraft }]
+      ? [{ key: "save" as const, label: saveDraftLabel(card), run: onSaveDraft }]
       : []),
     ...(card.never_allow ? [{ key: "never" as const, label: "Never", run: onNever }] : []),
     ...(card.always_allow
@@ -220,6 +220,13 @@ function useSendsMyself(card: ApprovalCard): boolean {
   const pane = useStore(screen?.$screen ?? NO_SCREEN).paneSessionId;
   return card.kind === "browser.send" && !!screen && pane === card.session_id;
 }
+
+const saveDraftLabel = (card: ApprovalCard): string =>
+  card.email?.mailbox === "Gmail"
+    ? "Save to Gmail Drafts"
+    : card.email?.mailbox === "Outlook"
+      ? "Save to Outlook Drafts"
+      : "Save to Drafts";
 
 const alwaysAllowWords = (card: ApprovalCard): string =>
   card.text_message ? `Always allow ${card.text_message.to}` : "Always allow";

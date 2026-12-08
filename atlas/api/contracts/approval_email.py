@@ -114,6 +114,10 @@ class EmailDraft(BaseModel):
             'edit changes; "" for any other email.'
         ),
     )
+    mailbox: str | None = Field(
+        default=None,
+        description='The mailbox the card sends from ("Gmail", "Outlook"); null when unknown.',
+    )
 
 
 class EmailEdits(BaseModel):
