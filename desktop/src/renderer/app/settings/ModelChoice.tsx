@@ -1,4 +1,4 @@
-// The Model row of Settings › Model's key form: the models the provider serves to the user's key
+// The Model row of Settings › Language's key form: the models the provider serves to the user's key
 // that Atlas can run, newest first, Atlas's recommended one marked, read by the engine
 // (`model_key.models`); Atlas's suggestions until there is a key or when the list can't be read;
 // and Another model…, which opens a box to type any name. A model chosen before that the list

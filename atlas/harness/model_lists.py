@@ -1,4 +1,4 @@
-"""The models Settings › Model offers for a provider: the ones its own model list serves to the
+"""The models Settings › Language offers for a provider: the ones its own model list serves to the
 user's key that are chat models calling tools, newest first, with Atlas's recommended one marked;
 Atlas's suggestions (`Provider.models`) when there is no key yet or the list can't be read. How
 each provider's list reads is its row's `list_shape` (`model_providers`); the user's own model

@@ -201,10 +201,10 @@ user only walked past.
   allowance is used up" with Start a plan, which opens the Plan's page offering each Plan in the
   week's place (`account.startPlan`: from the app with `?from=app`, ending on Payment received,
   back to the app; at the website `/plan`); with `fix` `yours`, Atlas held on the user's own AI,
-  the words for what Settings › Model offers there (`shared/no-ai.ts`): "Atlas has no AI to run on
+  the words for what Settings › Language offers there (`shared/no-ai.ts`): "Atlas has no AI to run on
   yet" with the subscriptions and the key on a self-hosted Atlas with nothing chosen, "Atlas can't
   use your Claude subscription" with the engine's reason on a subscription that can't run, else
-  "Atlas needs your AI key" with the engine's reason, each with Open Settings › Model; else the
+  "Atlas needs your AI key" with the engine's reason, each with Open Settings › Language; else the
   engine's first connection that needs reconnecting, `engine-connectors.ts`'s `healthOf` over
   `connector.list`, its Reconnect opening that connection's drawer; else, on a Self-hosted Atlas
   whose own Chrome can't start, `browser.health`'s "Atlas can't browse here" and why,

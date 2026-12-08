@@ -110,7 +110,7 @@ def _refuses_summaries(body: dict[str, Any], error: openai.APIError) -> bool:
 NOT_SET_UP = "Atlas's model isn't set up on its server yet. " + ON_OUR_SIDE
 NO_KEY_YET = (
     "Atlas has no AI to run on yet. Add your own AI key, or choose your Claude or ChatGPT"
-    " subscription, in Settings › Model."
+    " subscription, in Settings › Language."
 )
 
 
@@ -127,7 +127,7 @@ def not_set_up(database: sqlite3.Connection | None) -> str:
 def no_key(database: sqlite3.Connection | None, api: ModelApi) -> ModelNotSetUp:
     """What a call raises when the key file has no key for `api`: YourKeyNeeded where Atlas's key
     can't stand in (`model_keys.atlas_stands_in`), so the user's chat and health line say it is
-    theirs to fix in Settings › Model; else ModelNotSetUp, Esoteria's."""
+    theirs to fix in Settings › Language; else ModelNotSetUp, Esoteria's."""
     words, cause = not_set_up(database), missing_key(api)
     if database is not None and model_keys.held_on_users_key(database, atlas_key=False):
         return YourKeyNeeded(words, cause=cause)

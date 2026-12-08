@@ -16,7 +16,7 @@ import { BillingTab } from "./BillingTab";
 import { BringingTab } from "./BringingTab";
 import { CodingTab } from "./CodingTab";
 import { InviteTab } from "./InviteTab";
-import { ModelTab } from "./ModelTab";
+import { LanguageTab } from "./LanguageTab";
 import { PrivacyTab } from "./PrivacyTab";
 import { KeysTab } from "./KeysTab";
 import { PermissionsTab } from "./PermissionsTab";
@@ -34,7 +34,7 @@ const PAGES: Readonly<Record<SettingsTab, () => ReactNode>> = {
   keys: () => <KeysTab />,
   billing: () => <BillingTab />,
   invite: () => <InviteTab />,
-  model: () => <ModelTab />,
+  model: () => <LanguageTab />,
   coding: () => <CodingTab />,
   skills: () => <SkillsTab />,
   vault: () => <VaultTab />,

@@ -157,7 +157,7 @@ def test_a_call_on_claude_signed_out_is_the_users_to_fix_and_names_the_subscript
 
     assert failed.value.failure == "your_key"
     assert str(failed.value).startswith("Atlas can't use your Claude subscription: ")
-    assert str(failed.value).endswith("or choose another in Settings › Model.")
+    assert str(failed.value).endswith("or choose another in Settings › Language.")
 
 
 def test_a_look_at_a_picture_still_needs_an_api_key(fake_claude: FakeClaude) -> None:
@@ -175,7 +175,7 @@ def test_a_look_at_a_picture_still_needs_an_api_key(fake_claude: FakeClaude) -> 
         _reply(request)
 
     assert fake_claude.calls == []
-    assert NEEDS_A_KEY.endswith("Settings › Model.")
+    assert NEEDS_A_KEY.endswith("Settings › Language.")
 
 
 def test_choosing_the_plan_in_settings_sends_the_next_review_to_claude_with_no_restart(

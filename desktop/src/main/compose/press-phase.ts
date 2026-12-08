@@ -43,7 +43,7 @@ export const FAILED: Record<RunFailure, { text: string; act?: NoticeAct }> = {
     act: OPEN_ATLAS,
   },
   your_key: {
-    text: "Atlas needs your AI key. Add it in Settings › Model.",
+    text: "Atlas needs your AI key. Add it in Settings › Language.",
     act: OPEN_MODEL,
   },
   model_busy: { text: "Atlas's model is busy. Try again in a moment." },
@@ -51,16 +51,17 @@ export const FAILED: Record<RunFailure, { text: string; act?: NoticeAct }> = {
   other: { text: NOTICES.failed },
 };
 
-/** A press held on the user's own AI, in the words for what Settings › Model offers on this Atlas
- * (`heldOn`): with nothing chosen, its choices; on a subscription that can't run, the engine's
- * first sentence, which names it and what is wrong; else the key. Its key opens Settings › Model. */
+/** A press held on the user's own AI, in the words for what Settings › Language offers on this
+ * Atlas (`heldOn`): with nothing chosen, its choices; on a subscription that can't run, the
+ * engine's first sentence, which names it and what is wrong; else the key. Its key opens
+ * Settings › Language. */
 export function heldOnYourAi(
   on: HeldOn,
   said: string | null | undefined,
 ): { text: string; act?: NoticeAct } {
   if (on === "no-ai")
     return {
-      text: `${NO_AI.title}. Choose a subscription or add a key in Settings › Model.`,
+      text: `${NO_AI.title}. Choose a subscription or add a key in Settings › Language.`,
       act: OPEN_MODEL,
     };
   const first = said?.match(/^.*?\.(?=\s|$)/)?.[0];
@@ -68,7 +69,7 @@ export function heldOnYourAi(
 }
 
 /** Says through `fail` why a press's run failed: at once, or, held on the user's own AI, once
- * Settings › Model's read says what that page offers (`heldOnYourAi`). */
+ * Settings › Language's read says what that page offers (`heldOnYourAi`). */
 export function sayFailed(
   done: MessageCompletePayload,
   engine: { modelKey(): Promise<Pick<ModelKeyView, "use" | "plan">> },

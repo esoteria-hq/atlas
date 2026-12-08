@@ -1,4 +1,4 @@
-"""Settings › Model through the engine."""
+"""Settings › Language through the engine."""
 
 import base64
 import json
@@ -587,9 +587,9 @@ def test_on_the_own_key_plan_the_gateway_names_atlas_waits_for_the_users_key(
         events = rpc.submit(rpc.call("session.create")["session_id"], "Who renews first?")
         health = rpc.call("model.health", {})
 
-    assert health["fix"] == "yours" and "Add one in Settings › Model" in health["problem"]
+    assert health["fix"] == "yours" and "Add one in Settings › Language" in health["problem"]
     assert shown["use"] == "needs-key" and shown["plan"] == "own-key"
-    assert "Add one in Settings › Model" in json.dumps(events, ensure_ascii=False)
+    assert "Add one in Settings › Language" in json.dumps(events, ensure_ascii=False)
     assert fake_openai.requests == []
 
 
@@ -623,7 +623,7 @@ def test_on_the_own_key_plan_a_saved_key_that_wont_open_is_the_users_to_fix(
         rpc.submit(rpc.call("session.create")["session_id"], "Who renews first?")
         health = rpc.call("model.health", {})
 
-    assert health["fix"] == "yours" and "Save it again in Settings › Model" in health["problem"]
+    assert health["fix"] == "yours" and "Save it again in Settings › Language" in health["problem"]
 
 
 def test_a_plan_named_without_the_token_is_not_the_gateways_word(
@@ -651,7 +651,7 @@ def test_with_no_gateway_and_no_key_the_user_is_told_to_add_a_key_or_choose_a_su
 
     words = (
         "Atlas has no AI to run on yet. Add your own AI key, or choose your Claude or ChatGPT"
-        " subscription, in Settings › Model."
+        " subscription, in Settings › Language."
     )
     assert said["shown"]["use"] == "needs-key" and said["shown"]["plan"] is None
     assert (said["done"]["held"], said["done"]["reason"]) == (True, "your_key")

@@ -1,4 +1,4 @@
-"""Whether the profile runs on the user's own Claude subscription (chosen in Settings › Model,
+"""Whether the profile runs on the user's own Claude subscription (chosen in Settings › Language,
 `model_keys.subscription`, or by config.yaml's `model: claude-subscription`), where the user's own
 Claude Code is, whether it is signed in to a Claude plan (`check`, as Settings chooses it), a
 run's turn and a call beside it there when the Agent SDK (the engine's `claude` extra) and Claude
@@ -39,12 +39,12 @@ if TYPE_CHECKING:
 NEEDS_A_KEY = subscription_choice.NEEDS_A_KEY["claude"]
 NOT_INSTALLED = (
     "Atlas can't use your Claude subscription: Claude Code isn't on this computer. Install it and"
-    " run `claude` once to sign in, or choose another in Settings › Model."
+    " run `claude` once to sign in, or choose another in Settings › Language."
 )
 # Signing in with `claude` would sign in the user's terminal, not Atlas's own folder.
 ATLAS_NOT_INSTALLED = (
     "Atlas can't use the Claude account you signed in to for Atlas alone: Claude Code isn't on"
-    " this computer. Install it again, then in Settings › Model choose Use a different account"
+    " this computer. Install it again, then in Settings › Language choose Use a different account"
     " and sign in."
 )
 # Starting Claude Code to read its sign-in takes about a second; a slow machine gets far longer.
@@ -53,7 +53,7 @@ _STATUS_SECONDS = 20.0
 NO_AGENT_SDK = (
     "Atlas can't use your Claude subscription: this Atlas was installed without what it needs for"
     " it. In Atlas's folder run `uv sync --extra claude` and restart Atlas, or choose another in"
-    " Settings › Model."
+    " Settings › Language."
 )
 
 type ClaudeSignIn = SignInFolder | SecretStr
@@ -153,7 +153,7 @@ def chosen(database: sqlite3.Connection | None) -> bool:
 
 
 def signed_in_with(database: sqlite3.Connection) -> ClaudeSignIn:
-    """How Claude Code signs in for the Claude subscription chosen in Settings › Model: the token
+    """How Claude Code signs in for the Claude subscription chosen in Settings › Language: the token
     the user pasted (Claude Code's own sign-in when the Vault can't open it), Atlas's own folder,
     or Claude Code's own sign-in, as with config.yaml's line and no choice made."""
     chosen = model_keys.subscription(database)

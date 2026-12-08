@@ -141,7 +141,7 @@ export interface Reply {
   status: "streaming" | RunStatus;
   /** What went wrong, in words for the user; set only when status is error. */
   error: string | null;
-  /** It failed or waits on the user's own AI (`your_key`): what Settings › Model offers carries
+  /** It failed or waits on the user's own AI (`your_key`): what Settings › Language offers carries
    * it on, so its ending line names that and opens the page. Live only. */
   heldOnYourKey?: boolean;
   /** A passing line on what Atlas is doing besides writing (compacting the conversation). */
@@ -216,7 +216,7 @@ export const ERRORS = {
   heldOnModel: "Atlas will answer this once its model is back.",
   heldOnAllowance:
     "Your free week's AI allowance is used up. Atlas will answer this once you start a plan.",
-  heldOnYourKey: "Atlas needs your AI key to answer this. Add it in Settings › Model.",
+  heldOnYourKey: "Atlas needs your AI key to answer this. Add it in Settings › Language.",
   heldOnNoAi: `${NO_AI.title}. ${NO_AI.choices}`,
   refused: (why: string) => `Atlas couldn't take this message. ${why}`,
   uncertain: (why: string) => `Waiting to confirm whether Atlas received this message. ${why}`,

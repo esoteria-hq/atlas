@@ -11,6 +11,7 @@ from typing import Any, cast
 from atlas.document_models import Generated, Verification
 from atlas.pictures import Picture
 from atlas.tools.registry import JsonObject, LookFailed, ToolContext
+from atlas.tools.tool_context import LookUnavailable
 
 
 @dataclass(frozen=True)
@@ -72,7 +73,8 @@ async def inspect_images(
     storyboard: bool = False,
 ) -> None:
     """Look at the rendered pages of the file `name` as the kind of page it is (`_LOOKS`, else a
-    document's printed page; a deck's `storyboard` as one), asking `question` or that kind's own."""
+    document's printed page; a deck's `storyboard` as one), asking `question` or that kind's own.
+    With no model here to look at all, the file is as one with no look, saying why."""
     if not storyboard:
         _placeholder_text(result)
     if not result.images:
@@ -111,6 +113,10 @@ async def inspect_images(
                 )
                 if not look.every_page:
                     break
+        except LookUnavailable as error:
+            result.verification.layout = "not_applicable"
+            result.verification.warnings.append(f"Visual inspection is unavailable: {error}")
+            return
         except (LookFailed, ValueError, TypeError) as error:
             result.verification.layout = "failed" if failed else "unavailable"
             result.verification.warnings.append("Visual inspection unavailable: " + str(error))

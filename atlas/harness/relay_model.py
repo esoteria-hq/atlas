@@ -10,7 +10,7 @@ from atlas.harness.pricing import Price
 
 NO_MESSAGES_KEY = (
     "This coding job started on your own Anthropic or OpenRouter key, which Atlas no longer uses."
-    " Start the job again to work with the AI chosen in Settings › Model now."
+    " Start the job again to work with the AI chosen in Settings › Language now."
 )
 
 

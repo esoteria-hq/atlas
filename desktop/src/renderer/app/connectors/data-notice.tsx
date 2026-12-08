@@ -39,7 +39,7 @@ const NOTICES: Partial<Record<string, DataNotice>> = {
 export const noticeOf = (c: Pick<Connector, "id" | "connector">): DataNotice | null =>
   NOTICES[c.connector ?? c.id] ?? null;
 
-/** Every company that can get some of what Atlas reads, as the engine's Settings › Model read
+/** Every company that can get some of what Atlas reads, as the engine's Settings › Language read
  * names them with what each gets: the one slot a rule about a provider would change. */
 export type Recipient =
   | { known: true; recipients: DataRecipient[] }
@@ -69,7 +69,9 @@ function recipientWords(said: Recipient) {
   return (
     <span className="flex flex-col gap-1">
       {!ai && (
-        <span>No AI yet. The one you choose in Settings › Model gets it all, to do the work.</span>
+        <span>
+          No AI yet. The one you choose in Settings › Language gets it all, to do the work.
+        </span>
       )}
       {said.recipients.length > 0 && (
         <ul aria-label="Who gets it" className="m-0 flex list-none flex-col gap-1 p-0">
@@ -81,7 +83,7 @@ function recipientWords(said: Recipient) {
           ))}
         </ul>
       )}
-      {ai && <span className="text-ink-3">Change the AI in Settings › Model.</span>}
+      {ai && <span className="text-ink-3">Change the AI in Settings › Language.</span>}
     </span>
   );
 }

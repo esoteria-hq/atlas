@@ -1,4 +1,4 @@
-"""Disposable Settings › Model run: Atlas's own model scripted, and the providers a user brings a
+"""Disposable Settings › Language run: Atlas's own model scripted, and the providers a user brings a
 key to scripted too (`tests/fakes/fake_model_providers.py`), so saving a key, a refused key and a
 chat on the user's key run through the real engine and UI with no real provider. On Gemini, a
 message asking Atlas to remember something is answered with an UpdateMemory call, two more keys

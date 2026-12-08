@@ -9,11 +9,11 @@
   key isn't set runs on `llm.model`; `atlas model-ready` checks each but the video types');
   `model_api(model)`: the API `llm.apis` names for a model, `openai`, `kimi` or `deepseek`, whose address,
   key name and differences `harness/model_apis.py` holds; models.yaml names Atlas's own models
-  only: a user's Own model key (Settings › Model, `store/model_keys.py`) replaces the model and
+  only: a user's Own model key (Settings › Language, `store/model_keys.py`) replaces the model and
   key per call while it works, with no restart, through `harness/own_model.py` and the provider
   table `atlas/model_providers.py`
   (docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md);
-  Settings › Model's Claude or ChatGPT subscription (`store/model_keys.py`'s `model_subscription`
+  Settings › Language's Claude or ChatGPT subscription (`store/model_keys.py`'s `model_subscription`
   row, named `claude` or `chatgpt`), or the profile's `config.yaml` saying
   `model: claude-subscription` or `model: chatgpt-subscription` (the way in without the app,
   which Settings can't undo; `harness/subscription_choice.py` reads both, config.yaml first),

@@ -1,5 +1,5 @@
-"""The user's own model key on the wire: Settings › Model's methods (model_key.get, .models,
-.save, .remove), and the user's choice to run their chats on their own Claude or ChatGPT
+"""The user's own model key on the wire: Settings › Language's methods (model_key.get, .models,
+.save, .test, .remove), and the user's choice to run their chats on their own Claude or ChatGPT
 subscription instead (.use_subscription, .leave_subscription), and whether the program each
 subscription runs through is on the engine's computer and which account it is signed in to
 (.programs). The key, and a sign-in token from `claude setup-token`, cross the wire only into the
@@ -140,7 +140,7 @@ class DataRecipient(BaseModel):
 
 
 class ModelKeyView(BaseModel):
-    """Settings › Model: whose key calls go out on, the Plan the gateway named (None with no
+    """Settings › Language: whose key calls go out on, the Plan the gateway named (None with no
     gateway), the saved key's provider and model, when it was saved, and when the provider
     refused it, in the user's words; for the user's own model server, the address its check
     kept and what Atlas can't do on the model or should warn of, in the user's words. Never the
@@ -200,6 +200,27 @@ class ModelKeySaveParams(Keyed):
     key: Annotated[SecretStr, Field(max_length=8192)] | None = SecretStr("")
     address: Annotated[str, Field(max_length=2048)] | None = None
     keep_subscription: bool = False
+
+
+class ModelKeyTestParams(BaseModel):
+    """The provider whose key to ask about: the key the user typed, used for this one read and
+    never kept, else the one saved for it. For the user's own model server, the saved one at its
+    address, with its model."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: ModelProviderName
+    key: Annotated[SecretStr, Field(max_length=8192)] | None = None
+
+
+class ModelKeyTestView(BaseModel):
+    """What the provider, or the user's own model server, said of the key: whether it works, in a
+    sentence for the user. Never the key."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    works: bool
+    said: str
 
 
 class ModelKeyRemoveParams(Keyed):

@@ -12,7 +12,7 @@ from atlas.pictures import Picture
 from atlas.store.db import transaction
 from atlas.store.sessions import Message
 from atlas.store.usage import record_usage
-from atlas.tools.registry import Look, LookFailed
+from atlas.tools.registry import Look, LookFailed, LookUnavailable
 
 VISION_INSTRUCTIONS = (
     "You are looking at a screenshot of a web page in Atlas's own browser. Answer the question"
@@ -59,6 +59,8 @@ class Looker:
         return look
 
     async def _look(self, session_id: str, picture: Picture, question: str, words: str) -> str:
+        if (unseen := self._transport.unseen()) is not None:
+            raise LookUnavailable(unseen)
         try:
             shown = await pictures.prepared(picture.data)
         except pictures.Unreadable as error:
