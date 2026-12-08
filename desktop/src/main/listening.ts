@@ -240,6 +240,8 @@ interface Press<Voice> {
   toneAtMs: number;
   /** How far the engine has heard with no words, when it says. */
   engineHeardMs?: number;
+  /** The clock has passed `NO_SPEECH_MS` since the tone. */
+  clockPast?: boolean;
   /** A tapped press waiting for its words. */
   awaitingSpeech: boolean;
   /** A word heard. */
@@ -453,7 +455,15 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       {
         onPartial: (text) => {
           press.heard = text;
-          if (!spoken(text)) return;
+          if (!spoken(text)) {
+            // A local engine that made out filler stops saying how far it has heard: the clock
+            // counts the silence from here.
+            if (text.trim() && press.engineHeardMs !== undefined) {
+              press.engineHeardMs = undefined;
+              if (press.clockPast) this.noSpeechYet(press);
+            }
+            return;
+          }
           press.spoke = true;
           this.maybeSpoke(press);
         },
@@ -488,6 +498,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     if (press.latched) {
       press.awaitingSpeech = true;
       press.noSpeechTimer = setTimeout(() => {
+        press.clockPast = true;
         if (press.awaitingSpeech && press.engineHeardMs === undefined) this.noSpeechYet(press);
       }, NO_SPEECH_MS);
       press.noSpeechCapTimer = setTimeout(() => this.heardNoSpeech(), NO_SPEECH_CAP_MS);
@@ -635,8 +646,8 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
 }
 
 /** Filler on its own, which the local model makes of a loud click: "Uh", "Um", "Hmm", "Mm", "Ah",
- * "Er". */
-const FILLER = /^(?:u+h+|u+m+|h+m+|m+|a+h+|e+r+m?)$/i;
+ * "Er", and "Oh" (heard in the container from clicks alone). */
+const FILLER = /^(?:u+h+|u+m+|h+m+|m+|a+h+|e+r+m?|o+h+)$/i;
 
 /** Whether `text` has a word in it, not only filler: only words keep a tapped press open, and a
  * take of filler alone types nothing. Words with filler among them are typed as heard. */
