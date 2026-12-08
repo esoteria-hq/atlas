@@ -699,7 +699,42 @@ describe("Home for a returning user", () => {
     const region = await output();
     await within(region).findByRole("button", { name: /^Moved Globex/ });
     expect(rowsOf(region)).toHaveLength(1);
-    expect(screen.queryByRole("region", { name: "Since you were last here" })).toBeNull();
+    expect(within(region).queryByRole("button", { name: actOf("Updated company 1") })).toBeNull();
+  });
+
+  it("keeps earlier unseen Results below today's brief and Results, with five and All", async () => {
+    const engine = new FakeEngine();
+    report(engine, "Your Wednesday brief.md", "brief", 30, { kind: "morning" });
+    engine.trail.records = [
+      ...Array.from({ length: 6 }, (_, n) => twoDaysAgo(n)),
+      { ...twoDaysAgo(6), seen: true },
+      { ...twoDaysAgo(7), link: { to: "session", id: "chat-1", tab: null } },
+      did({ id: "card:new", text: "New today", at: minutesAgo(2), by: null }),
+      did({ id: "card:seen", text: "Seen today", at: minutesAgo(4), by: null, seen: true }),
+    ];
+    const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
+
+    const today = await output();
+    await within(today).findByRole("button", { name: actOf("New today") });
+    expect(rowsOf(today).map(titled)).toEqual([
+      "Your Wednesday brief, unread",
+      "New today",
+      "Seen today",
+    ]);
+    const since = await screen.findByRole("region", { name: "Since you were last here" });
+    expect(today.compareDocumentPosition(since) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(rowsOf(since).map(titled)).toEqual(
+      Array.from({ length: 5 }, (_, n) => `Updated company ${n}`),
+    );
+    await user.click(within(since).getByRole("button", { name: /Updated company 0/ }));
+    await eventually(() => expect(engine.trail.read).toContain("card:old-0"));
+    await user.click(within(since).getByRole("button", { name: /Updated company 0/ }));
+    await within(since).findByRole("button", { name: actOf("Updated company 5") });
+    expect(rowsOf(since).map(titled)).toEqual(
+      Array.from({ length: 5 }, (_, n) => `Updated company ${n + 1}`),
+    );
+    await user.click(within(since).getByRole("button", { name: "All" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "What Atlas did" })).toBeVisible();
   });
 
   it("with nothing today and nothing unseen, draws neither", async () => {
