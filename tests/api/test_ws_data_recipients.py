@@ -105,7 +105,8 @@ def test_each_service_with_a_key_on_this_engine_is_named_with_what_it_gets(
         ("Anthropic", EVERYTHING, True),
         (
             ATLAS_S_COMPANY,
-            "Pictures, such as scanned PDF pages; descriptions of pictures you ask it to make",
+            "Pictures, such as scanned PDF pages; descriptions of pictures you ask it to make,"
+            " and any pictures you give it to work from",
             False,
         ),
         ("Gemini", VIDEOS, False),

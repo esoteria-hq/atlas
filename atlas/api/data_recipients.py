@@ -65,7 +65,7 @@ _SERVICES: tuple[tuple[RecipientName, str, str, Callable[[], bool]], ...] = (
     (
         "openai",
         "OpenAI",
-        "Descriptions of pictures you ask it to make",
+        "Descriptions of pictures you ask it to make, and any pictures you give it to work from",
         openai_images.images_configured,
     ),
 )
