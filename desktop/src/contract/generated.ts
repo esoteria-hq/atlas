@@ -4012,6 +4012,11 @@ export interface ConnectionListResult {
 export interface ConnectionRemoveParams {
   request_key?: string | null;
   connection_id: string;
+  /**
+   * Also delete what Atlas read from the account and what it built only from that
+   * (`store.connection_forget`); Google's alone, refused (invalid params) for another provider.
+   */
+  forget?: boolean;
 }
 
 export type ConnectionRemoveResult = Record<string, never>;
@@ -13263,7 +13268,8 @@ export interface RpcMethods {
   "connection.list": { params: ConnectionListParams; result: ConnectionListResult };
   /**
    * Remove a connection: Atlas is signed out at the provider where it can be, and its tokens are
-   * deleted. An unknown id is refused (invalid params).
+   * deleted, with `forget` what Atlas read from the account too, even when the provider can't sign
+   * it out. An unknown id is refused (invalid params).
    */
   "connection.remove": { params: ConnectionRemoveParams; result: ConnectionRemoveResult };
   /**

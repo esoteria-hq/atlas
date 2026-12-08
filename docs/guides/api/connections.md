@@ -213,7 +213,14 @@ meeting Atlas didn't record (`api.meeting_notes`, `brief_delivery._Notes`).
   with the access token, refreshed first when its 12 hours are up: the provider entry's
   `revoke_takes_access_token`) first
   (`Providers.sign_out`), where a refusal, a refresh refused or a provider that can't be reached
-  is logged and the connection goes anyway; Microsoft has no revoke a user's token can call, so only the local copy goes. A Microsoft sign-in its company's IT must
+  is logged and the connection goes anyway; Microsoft has no revoke a user's token can call, so only the local copy goes.
+  A Google connection removed with `forget` (Disconnect's "Delete it") also deletes what Atlas
+  read from the account (`store.connection_forget`: the changes it noticed, first discovery's
+  threads and quotes, the passages it read, the account's meetings Atlas didn't record, the
+  notices Google sent on its routes), before the connection so a removal stopped partway finishes
+  when run again, and once more after it for what a read under way kept meanwhile; the Rolodex,
+  memory, chats and cards stay, as Forget everything's to delete. Another provider's `forget` is
+  refused. A Microsoft sign-in its company's IT must
   approve comes back refused: the page and `connection.list`'s `sign_in_problem` say so with
   the admin-consent link, and the admin's own return is thanked (`_ADMIN_GATES` in
   `sign_ins.py`: each provider's admin refusal, one entry each; Slack never sends a user back
