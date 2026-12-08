@@ -625,8 +625,8 @@ def add_sign_in_routes(app: FastAPI, sign_ins: SignIns) -> None:
     """The sign-in's return at `CALLBACK_PATH`, and at the root, where a sign-in through
     Esoteria's desktop app comes back (`sign_in_return.LOOPBACK_PATH`)."""
 
-    @app.get(CALLBACK_PATH)
-    @app.get(sign_in_return.LOOPBACK_PATH)
+    @app.get(CALLBACK_PATH, response_class=HTMLResponse)
+    @app.get(sign_in_return.LOOPBACK_PATH, response_class=HTMLResponse)
     async def callback(
         code: str = "",
         state: str = "",

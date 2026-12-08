@@ -69,7 +69,7 @@ def test_a_refused_input_is_named_by_where_it_was_never_repeated(client: TestCli
         ("get", "/", {"text/html"}),
         ("get", "/oauth/callback", {"text/html"}),
         ("get", "/connect/{token}", {"text/html"}),
-        ("get", "/shared/{link}", {"text/html"}),
+        ("get", "/shared/{link}", {"text/html", "*/*"}),
         ("get", "/canvases/{file_id}", {"text/html"}),
         ("post", "/client/debug-report", {"application/zip"}),
         ("post", "/events/twilio/{route}", {"application/xml"}),

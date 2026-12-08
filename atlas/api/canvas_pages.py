@@ -103,7 +103,7 @@ def page(
 
 
 def add_canvas_page_routes(app: FastAPI, database: sqlite3.Connection) -> None:
-    @app.get("/canvases/{file_id}")
+    @app.get("/canvases/{file_id}", response_class=HTMLResponse)
     async def drawn(file_id: str, theme: str = "light") -> Response:
         version = canvases.of_file(database, file_id)
         found = canvases.find(database, version.canvas_id) if version else None

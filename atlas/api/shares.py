@@ -128,7 +128,11 @@ async def revoke(connection: Connection, params: ShareRevokeParams) -> ShareRevo
 def add_share_routes(
     app: FastAPI, database: sqlite3.Connection, clock: Callable[[], datetime]
 ) -> None:
-    @app.get(SHARE_PREFIX + "{link}")
+    @app.get(
+        SHARE_PREFIX + "{link}",
+        response_class=HTMLResponse,
+        responses={200: {"content": {"*/*": {}}, "description": "Its page, or its file"}},
+    )
     async def opened(link: str, request: Request) -> Response:
         """No share opens on a self-hosted Atlas: no gateway sets `VIEWER_HEADER` there, so the
         viewer a request names is nobody's word."""

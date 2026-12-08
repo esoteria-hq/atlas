@@ -80,6 +80,8 @@ _MESSAGES_PASSED = (
 # What a plain tool may say on the Messages API: the coding agent's own, nothing the provider runs
 # (its web search, code execution or MCP servers).
 _PLAIN_TOOL = frozenset({"type", "name", "description", "input_schema", "cache_control"})
+# A call asking to stream is answered in server-sent events.
+_STREAMED_OR_NOT: dict[int | str, dict[str, object]] = {200: {"content": {"text/event-stream": {}}}}
 
 
 def add_model_relay_routes(
@@ -97,11 +99,11 @@ def add_model_relay_routes(
     engine's."""
     relay = _Relay(database, transport, effort, profile, clock)
 
-    @app.post(PREFIX + "{named}" + SUFFIX)
+    @app.post(PREFIX + "{named}" + SUFFIX, responses=_STREAMED_OR_NOT)
     async def responses(named: str, request: Request) -> Response:
         return await relay.answer(named, request)
 
-    @app.post(PREFIX + "{named}" + MESSAGES_SUFFIX)
+    @app.post(PREFIX + "{named}" + MESSAGES_SUFFIX, responses=_STREAMED_OR_NOT)
     async def messages(named: str, request: Request) -> Response:
         return await relay.messages(named, request)
 
