@@ -29,9 +29,10 @@ ReadUiMap and the app map. Its paragraph also holds how a busy provider is waite
   `cloud_computer` is the user's cloud computer (None when the profile has none), `devices` the
   user's computers on the device line (which tools ask through `on_the_mac.ask_mac`), `web` web
   search (Tavily, None without its key), `blitz` Atlas's own lookups (None without its key), and
-  `transcriber` hears a recording the user sent (by the speech model `voice.speech_model` chose as
-  the engine started: `voice.local_meeting_stt.ParakeetFiles` on this computer by default,
-  `Deepgram` with the server's `DEEPGRAM_API_KEY` when chosen, None when chosen without the key;
+  `transcriber` hears a recording the user sent (`voice.chosen_speech.ChosenFiles`, by the speech
+  model `voice.speech_model` names when the file is heard: `voice.local_meeting_stt.ParakeetFiles`
+  on this computer by default, or the cloud company chosen with the user's key; a chosen one
+  without its key fails with a sentence telling the user to add it in Settings › Speech;
   `create_app(transcriber=)` takes a test's fake). Like
   `providers`, each is typed as a port in `atlas/tools/services.py` (`CloudComputerAccess`,
   `DeviceLine`, `WebSearch`, `Lookups`, `Transcriber`) that the API's real client satisfies; a

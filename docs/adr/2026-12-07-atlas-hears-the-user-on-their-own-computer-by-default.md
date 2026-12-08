@@ -2,8 +2,10 @@
 
 Status: accepted (2026-12-07). Amends
 `2026-10-09-deepgram-speech-to-text-through-the-server.md`. Amended by
-`2026-12-08-only-a-voice-the-detector-finds-reaches-the-local-model.md`: on this computer, a voice
-detector decides what the model hears and when a tapped press ends.
+`2026-12-08-only-a-voice-the-detector-finds-reaches-the-local-model.md` (on this computer, a voice
+detector decides what the model hears and when a tapped press ends) and
+`2026-12-07-settings-speech-chooses-how-atlas-hears-the-user.md` (Settings › Speech chooses the
+model live without a restart).
 
 A self-hosted Atlas should cost the user nothing beyond their own model plan. Dictate and Compose
 only knew Deepgram, so on a fresh install with no `DEEPGRAM_API_KEY` every Fn or Option+Space
