@@ -23,7 +23,7 @@ import { LineAsk } from "../page-ask/LineAsk";
 import { trailAsk } from "../page-ask/page-asks";
 import { fileOnTrail, trailIdOfFile, useLinks } from "../shell/links";
 import { useScreenMeta } from "../shell/screen-meta";
-import { ShowEarlier, TrailEmpty, TrailList } from "./TrailList";
+import { TrailEmpty, TrailList } from "./TrailList";
 import { rowId } from "./trail-rows";
 import { DismissedCards } from "./DismissedCards";
 import { TrailReceipt } from "./TrailReceipt";
@@ -137,6 +137,20 @@ export function TrailPage() {
               onOpen={open}
               onCloseRun={closeRun}
               inView={asked}
+              paging={{
+                next: trail.hasNextPage ? (trail.data.pages.at(-1)?.next ?? null) : null,
+                last: trail.data.pageParams.at(-1) ?? null,
+                view: `${tab}:${find}`,
+                state: trail.isFetchingNextPage
+                  ? "reading"
+                  : trail.isFetchNextPageError
+                    ? "failed"
+                    : "idle",
+                load: async (cursor) => {
+                  const result = await trail.fetchNextPage();
+                  return result.data?.pageParams.at(-1) === cursor;
+                },
+              }}
             >
               {shown.length === 0 && (
                 <Nothing
@@ -148,7 +162,6 @@ export function TrailPage() {
                   }}
                 />
               )}
-              {trail.hasNextPage && <Earlier trail={trail} offline={offline} />}
             </TrailList>
           ) : (
             <NotRead
@@ -435,16 +448,6 @@ function Nothing({
         </Button>
       )}
     </TrailEmpty>
-  );
-}
-
-function Earlier({ trail, offline }: { trail: ReturnType<typeof useTrail>; offline: boolean }) {
-  return (
-    <ShowEarlier
-      state={trail.isFetchingNextPage ? "reading" : trail.isFetchNextPageError ? "failed" : "idle"}
-      offline={offline}
-      onShow={() => void trail.fetchNextPage()}
-    />
   );
 }
 

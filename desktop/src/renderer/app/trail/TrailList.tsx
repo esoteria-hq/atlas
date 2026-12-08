@@ -1,8 +1,9 @@
 // The Trail's list, as a statement: each day's rows flat on the page, in three weights.
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { useRepZone } from "../../api/settings";
 import type { TrailRecord } from "../../api/trail";
 import { isLong, KeepsPlace } from "../../components/long-list";
+import { useEarlierFocus } from "../../components/use-earlier-focus";
 import { useRovingList } from "../../components/use-roving-list";
 import { cn } from "../../lib/utils";
 import { useMinute } from "../../lib/use-now";
@@ -11,6 +12,14 @@ import { TrailLong } from "./TrailLong";
 import { FoldRow } from "../home";
 
 export { rowId } from "./trail-rows";
+
+interface Paging {
+  next: string | null;
+  last: string | null;
+  view: string;
+  state: "idle" | "reading" | "failed";
+  load: (cursor: string) => Promise<boolean>;
+}
 
 export function TrailList({
   records,
@@ -23,6 +32,7 @@ export function TrailList({
   onOpen,
   onCloseRun,
   inView = null,
+  paging,
   children,
 }: {
   records: readonly TrailRecord[];
@@ -35,6 +45,7 @@ export function TrailList({
   onOpen: (record: TrailRecord) => void;
   onCloseRun: () => void;
   inView?: string | null;
+  paging: Paging;
   children?: ReactNode;
 }) {
   const now = useMinute();
@@ -55,21 +66,72 @@ export function TrailList({
   const rows = (list: readonly TrailRecord[], weight: Weight) =>
     list.map((record) => row(record, weight));
   const { ref: rowsRef, onKeyDown, onFocus } = useRovingList<HTMLElement>({ fromRest: true });
-  const forceOpen = (quiet: readonly TrailRecord[]) =>
-    finding || quiet.some((r) => isOpen(r) || r.id === openRun);
+  const list = useRef<HTMLElement>(null);
+  const attach = (element: HTMLElement | null) => {
+    list.current = element;
+    return rowsRef(element);
+  };
   const long = isLong(records.length);
   const days = daysOf(records, now, useRepZone());
+  const forceOpen = (quiet: readonly TrailRecord[]) =>
+    finding || quiet.some((r) => isOpen(r) || r.id === openRun);
+  const [request, setRequest] = useState<{
+    cursor: string;
+    view: string;
+    known: ReadonlySet<string>;
+  } | null>(null);
+  const read = request?.view === paging.view ? request : null;
+  const known = read && read.cursor === paging.last ? read.known : null;
+  const available = paging.next !== null;
+  const done = () => setRequest(null);
+  const earlier = useEarlierFocus({ list, known, long, available, done });
+  const showEarlier = () => {
+    if (paging.next === null || read || offline || paging.state === "reading") return;
+    const requested = {
+      cursor: paging.next,
+      view: paging.view,
+      known: new Set(records.map((record) => record.id)),
+    };
+    setRequest(requested);
+    void paging.load(requested.cursor).then((loaded) => {
+      if (!loaded) setRequest((current) => (current === requested ? null : current));
+    });
+  };
+  const end = (
+    <>
+      {children}
+      {available && (
+        <ShowEarlier
+          state={paging.state}
+          offline={offline}
+          onShow={showEarlier}
+          buttonRef={earlier}
+        />
+      )}
+    </>
+  );
   return (
     <KeepsPlace long={long}>
       {long ? (
-        <div ref={rowsRef} onKeyDown={onKeyDown} onFocus={onFocus} className="min-w-0">
-          <TrailLong days={days} row={row} forceOpen={forceOpen} inView={inView}>
-            {children}
-          </TrailLong>
-        </div>
+        <TrailLong
+          days={days}
+          row={row}
+          forceOpen={forceOpen}
+          inView={inView}
+          list={{ ref: attach, onKeyDown, onFocus }}
+          earlier={
+            known && {
+              known,
+              available,
+              openable: (record) => record.inboxRun !== undefined || canOpen(record),
+            }
+          }
+        >
+          {children || available ? end : null}
+        </TrailLong>
       ) : (
         <ol
-          ref={rowsRef}
+          ref={attach}
           onKeyDown={onKeyDown}
           onFocus={onFocus}
           className="m-0 flex min-w-0 list-none flex-col gap-8 p-0"
@@ -98,7 +160,7 @@ export function TrailList({
               )}
             </li>
           ))}
-          {children}
+          {end}
         </ol>
       )}
     </KeepsPlace>
@@ -143,14 +205,16 @@ export function TrailEmpty({ title, children }: { title: string; children?: Reac
   );
 }
 
-export function ShowEarlier({
+function ShowEarlier({
   state,
   offline,
   onShow,
+  buttonRef,
 }: {
   state: "idle" | "reading" | "failed";
   offline: boolean;
   onShow: () => void;
+  buttonRef: React.Ref<HTMLButtonElement>;
 }) {
   return (
     <FoldRow
@@ -163,7 +227,8 @@ export function ShowEarlier({
       }
       mark="down"
       indent={false}
-      disabled={state === "reading" || offline}
+      disabled={offline}
+      manualFocus={{ ref: buttonRef, busy: state === "reading" }}
       onOpen={onShow}
     />
   );

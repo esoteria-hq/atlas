@@ -1,5 +1,5 @@
 // What Atlas did as one long list, drawn only where the user looks.
-import { Children, type ReactNode, useState } from "react";
+import { Children, type ComponentProps, type ReactNode, useState } from "react";
 import type { TrailRecord } from "../../api/trail";
 import { LongList } from "../../components/long-list";
 import { cn } from "../../lib/utils";
@@ -99,12 +99,20 @@ export function TrailLong({
   row,
   forceOpen,
   inView,
+  list,
+  earlier,
   children,
 }: {
   days: readonly Day[];
   row: (record: TrailRecord, weight: Weight) => ReactNode;
   forceOpen: (quiet: readonly TrailRecord[]) => boolean;
   inView: string | null;
+  list: Pick<ComponentProps<"div">, "ref" | "onKeyDown" | "onFocus">;
+  earlier: {
+    known: ReadonlySet<string>;
+    available: boolean;
+    openable: (record: TrailRecord) => boolean;
+  } | null;
   children?: ReactNode;
 }) {
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
@@ -166,15 +174,27 @@ export function TrailLong({
       </div>
     );
   };
+  const parts = partsOf(days, shownOf, Children.toArray(children).length > 0);
+  const openable = earlier
+    ? parts.filter((part) => part.kind === "row" && earlier.openable(part.record))
+    : [];
+  const target = earlier
+    ? (openable.find((part) => !earlier.known.has(part.key)) ??
+      (earlier.available ? undefined : openable.at(-1)))
+    : undefined;
+  const keep = target ? [target.key] : earlier?.available ? ["end"] : [];
   return (
-    <LongList
-      items={partsOf(days, shownOf, Children.toArray(children).length > 0)}
-      keyOf={(part) => part.key}
-      typeOf={(part) => (part.kind === "row" ? part.weight : part.kind)}
-      isRow={(part) => part.kind === "row"}
-      estimate={60}
-      draw={draw}
-      inView={inView}
-    />
+    <div {...list} className="min-w-0" data-earlier-target={target?.key}>
+      <LongList
+        items={parts}
+        keyOf={(part) => part.key}
+        typeOf={(part) => (part.kind === "row" ? part.weight : part.kind)}
+        isRow={(part) => part.kind === "row"}
+        estimate={60}
+        draw={draw}
+        inView={inView}
+        keep={keep}
+      />
+    </div>
   );
 }
