@@ -1,26 +1,11 @@
 """scripts/install.sh gives the Canvas compiler the TypeScript and React types bun.lock pins."""
 
-import base64
-import hashlib
-import io
 import json
-import tarfile
 from pathlib import Path
 
-from tests.scripts.install_harness import Computer, commit, computer
+from tests.scripts.install_harness import Computer, commit, computer, integrity, packed
 
 PINNED = {"typescript": "9.1.0", "@types/react": "29.2.0", "csstype": "8.3.0"}
-
-
-def packed(name: str, version: str) -> bytes:
-    """A made-up npm package: its package.json under `package/`, as npm packs one."""
-    said = json.dumps({"name": name, "version": version}, indent=2).encode()
-    held = io.BytesIO()
-    with tarfile.open(fileobj=held, mode="w:gz") as tar:
-        info = tarfile.TarInfo("package/package.json")
-        info.size = len(said)
-        tar.addfile(info, io.BytesIO(said))
-    return held.getvalue()
 
 
 def pinned_on(linux: Computer, registry: Path, served_instead: dict[str, bytes]) -> None:
@@ -28,8 +13,7 @@ def pinned_on(linux: Computer, registry: Path, served_instead: dict[str, bytes])
     lines: list[str] = []
     for name, version in PINNED.items():
         tarball = packed(name, version)
-        integrity = "sha512-" + base64.b64encode(hashlib.sha512(tarball).digest()).decode()
-        lines.append(f'    "{name}": ["{name}@{version}", "", {{}}, "{integrity}"],')
+        lines.append(f'    "{name}": ["{name}@{version}", "", {{}}, "{integrity(tarball)}"],')
         (registry / f"{name.split('/')[-1]}-{version}.tgz").write_bytes(
             served_instead.get(name, tarball)
         )

@@ -2,7 +2,7 @@
 (docs/adr/2026-11-02-browser-scripts-run-through-an-allow-list.md)."""
 
 from atlas.tools.registry import AsItRuns, effects
-from tests.api.cloud_computers import name_cloud_computer
+from tests.api.cloud_computers import name_atlas_chrome, name_cloud_computer
 from tests.api.rpc import Rpc
 from tests.api.tool_runs import permitted_capabilities, run_tool
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
@@ -56,3 +56,41 @@ def test_only_the_computer_use_subagent_runs_scripts(fake_openai: FakeOpenAI, rp
     name_cloud_computer()
 
     assert "RunBrowserCode" not in permitted_capabilities(fake_openai, rpc)
+
+
+NO_RUNTIME = {
+    "error": {
+        "code": "runtime_unavailable",
+        "message": "browser_run_code isn't installed on this cloud computer: do each step with "
+        "the other browser tools.",
+    }
+}
+
+
+def test_a_script_on_an_atlas_whose_chrome_has_no_playwright_says_the_installer_adds_it(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    name_atlas_chrome()
+    fake_cloud_computer.action_results["/browser/run-code"] = NO_RUNTIME
+
+    called = run_tool(fake_openai, rpc, "RunBrowserCode", {"code": CODE})
+
+    assert called.step["summary"] == (
+        "Scripts can't run in Atlas's browser here: they need Node.js and Playwright. Install"
+        " Node.js 24 if this computer has none; running Atlas's installer again adds Playwright."
+    )
+    assert called.result["code"] == "runtime_unavailable"
+    assert "ClickElement" in called.result["error"]
+
+
+def test_a_script_on_a_cloud_computer_with_no_playwright_says_it_didn_t_run(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    name_cloud_computer()
+    fake_cloud_computer.action_results["/browser/run-code"] = NO_RUNTIME
+
+    called = run_tool(fake_openai, rpc, "RunBrowserCode", {"code": CODE})
+
+    assert called.step["summary"] == (
+        "Scripts can't run in Atlas's browser here: they need Node.js and Playwright."
+    )
