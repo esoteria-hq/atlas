@@ -29,15 +29,22 @@ export function voice(ms: number, rms: number): Float64Array {
 }
 
 /** The start tone as the capsule plays it: its two notes, the second 55 ms later, each fading
- * out over about 0.15 s. */
-function startTone(): Float64Array {
+ * out over about 0.15 s. `overtones`: a speaker that distorts adds each note's 2nd and 3rd
+ * harmonics, this many dB under it. */
+function startTone(overtones?: number): Float64Array {
   const out = new Float64Array(at(220));
+  const harmonics = overtones === undefined ? [1] : [1, 2, 3];
   START_TONE_HZ.forEach((hz, note) => {
     const from = at(55 * note);
     for (let i = 0; i < at(155); i++) {
       const t = i / RATE;
       const swell = Math.min(1, t / 0.006) * Math.exp((-6.9 * Math.max(0, t - 0.006)) / 0.15);
-      out[from + i] = (out[from + i] ?? 0) + 0.06 * swell * Math.sin(2 * Math.PI * hz * t);
+      const sound = harmonics.reduce(
+        (sum, k) =>
+          sum + (k === 1 ? 1 : 10 ** (-(overtones ?? 0) / 20)) * Math.sin(2 * Math.PI * hz * k * t),
+        0,
+      );
+      out[from + i] = (out[from + i] ?? 0) + 0.06 * swell * sound;
     }
   });
   return out;
@@ -72,8 +79,10 @@ export function toneEcho(
 }
 
 /** The whole start tone as the mic hears it with no echo cancelling: as loud as it plays. */
-export function wholeTone(into: Float64Array, fromMs: number): void {
-  startTone().forEach((v, i) => (into[at(fromMs) + i] = (into[at(fromMs) + i] ?? 0) + v * 32_768));
+export function wholeTone(into: Float64Array, fromMs: number, overtones?: number): void {
+  startTone(overtones).forEach(
+    (v, i) => (into[at(fromMs) + i] = (into[at(fromMs) + i] ?? 0) + v * 32_768),
+  );
 }
 
 /** Vowels by their first three formants, in Hz. */

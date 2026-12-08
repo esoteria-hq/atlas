@@ -236,6 +236,16 @@ describe("a hands-free Dictate take heard on the engine's own computer", () => {
     expect(take.voice.cancelled).toBe(false);
   });
 
+  it("a steady loud room after one silent chunk still ends the press at 4 s", async () => {
+    const take = await tapped();
+    take.sound(50, 0);
+    take.sound(4_500, 2_900);
+
+    take.voice.handlers?.onHeard?.(4_000);
+
+    expect(take.voice.cancelled).toBe(true);
+  });
+
   it("a steady noisy room still ends the press at 4 s", async () => {
     const take = await tapped();
     room(take, 4_500, 3_000);

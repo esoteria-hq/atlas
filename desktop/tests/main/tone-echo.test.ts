@@ -58,6 +58,18 @@ const WORDS = {
     32_768 * 10 ** (-24 / 20),
   ),
 };
+/** "Okay": a short first syllable, the stop of its /k/, then "kay". */
+const okay = (level: number) => {
+  const parts = [vowel(o, 90, 1), new Float64Array(at(40)), vowel(e, 120, 1), vowel(i, 100, 1)];
+  const out = new Float64Array(parts.reduce((length, part) => length + part.length, 0));
+  let from = 0;
+  for (const part of parts) {
+    out.set(part, from);
+    from += part.length;
+  }
+  const now = Math.sqrt(energy(out) / out.length);
+  return out.map((v) => (v * db(level)) / now);
+};
 const over = (heard: Float64Array, said: Float64Array, fromMs: number) =>
   said.forEach((v, n) => (heard[at(fromMs) + n] = (heard[at(fromMs) + n] ?? 0) + v));
 
@@ -155,6 +167,51 @@ describe("the start tone's echo", () => {
     const kept = withoutToneEcho(pcm(heard));
 
     expect(energy(kept, at(290), at(380)) / energy(s, at(10))).toBeGreaterThan(0.85);
+  });
+
+  it.each([200, 300, 400].flatMap((fromMs) => [-30, -42].map((level) => [fromMs, level])))(
+    '"okay" from %i ms at %i dBFS keeps its short first syllable',
+    (fromMs, level) => {
+      const heard = window();
+      toneEcho(heard, 100);
+      const said = okay(level);
+      over(heard, said, fromMs);
+
+      const kept = withoutToneEcho(pcm(heard));
+
+      const first = at(fromMs) + at(90);
+      expect(energy(kept, at(fromMs), first) / energy(said, 0, at(90))).toBeGreaterThan(0.9);
+      expect(energy(kept, at(fromMs), at(fromMs) + said.length) / energy(said)).toBeGreaterThan(
+        0.9,
+      );
+    },
+  );
+
+  it("the whole tone from a speaker that distorts it comes out silent", () => {
+    const heard = window();
+    wholeTone(heard, 60, 12);
+
+    expect(dbfs(withoutToneEcho(pcm(heard)))).toBeLessThan(-70);
+  });
+
+  it("a short loud sound taken for the tone leaves the soft speech after it", () => {
+    const heard = window();
+    heard.set(vowel(a, 60, db(-20)), at(350));
+    const soft = vowel(o, 420, db(-48));
+    heard.set(soft, at(410));
+
+    const kept = withoutToneEcho(pcm(heard));
+
+    expect(energy(kept, at(450), at(830)) / energy(soft, at(40))).toBeGreaterThan(0.9);
+  });
+
+  it("with no echo cancelling, the whole tone arriving half a second late comes out silent", () => {
+    const heard = window();
+    wholeTone(heard, 500);
+
+    const kept = withoutToneEcho(pcm(heard), { echoCancelling: false });
+
+    expect(dbfs(kept.slice(at(600), at(800)))).toBeLessThan(-70);
   });
 
   it("a lone click where the tone comes back comes out silent", () => {
