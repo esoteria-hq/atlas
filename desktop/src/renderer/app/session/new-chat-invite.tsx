@@ -1,5 +1,5 @@
 // An empty new chat's invitation; a press puts its words in the chat's box, unsent.
-import { useId, useState } from "react";
+import { useId } from "react";
 import type { StartersTodayResult } from "../../../contract/generated";
 import { useNeeds, needWords } from "../../api/needs";
 import { useModelOff } from "../../api/health";
@@ -20,7 +20,7 @@ import { clockOf } from "../../lib/time";
 import { useNow } from "../../lib/use-now";
 import { useShortWindow } from "../../lib/use-window-height";
 import { useToday } from "../home";
-import { useBoxHandles } from "./box-handle";
+import { useBoxHandles, useStarterHint } from "./box-handle";
 
 export interface Invite {
   icon: IconName;
@@ -55,10 +55,21 @@ export const OR_TRY: readonly CanDo[] = [
 ];
 
 const ASK_OPENING =
-  /^(?:i|we|you|can|could|would|will|should|help|please|tell|show|what|which|when|where|who|why|how|find|research|draft|build|compare|summarize|review|send|write|make|give|list|check|plan|book|schedule|explain|open|search|add|update|delete)\b/iu;
+  /^(?:i|we|you|can|could|would|will|should|help|please|tell|show|what|which|when|where|who|why|how|find|research|draft|build|compare|summarize|review|send|write|make|give|list|check|plan|book|schedule|explain|open|search|add|update|delete|call|cancel|text|email|contact|invite|meet|stop|start)\b/iu;
 const REPLY_WORD = /^(?:yes|no|ok|okay|sure|maybe|thanks|hi|hello|hey)$/iu;
-const NAME_WORD = /^\p{Lu}[\p{L}\p{M}\p{N}'’-]*$/u;
+const NAME_WORD = /^\p{Lu}[\p{L}\p{M}\p{N}'’-]+$/u;
+const ORGANIZATION_END = /^(?:Labs|Studio|Group|Systems|Inc|Ltd|LLC|Corp)$/u;
 const LIST_SUBJECT = /^(?:[1-9]\d*|local|nearby|top) (?:[\p{Ll}\p{M}-]+ ){0,3}[\p{Ll}\p{M}-]+s$/u;
+
+function fitsStarter(subject: string, opening: string): boolean {
+  const words = subject.split(/[ \t]+/u);
+  if (ASK_OPENING.test(subject) || REPLY_WORD.test(words[0] ?? "")) return false;
+  if (opening === "build a list of" && LIST_SUBJECT.test(subject)) return true;
+  if (!words.every((word) => NAME_WORD.test(word))) return false;
+  if (words.length === 1) return true;
+  if (words.length <= 4 && ORGANIZATION_END.test(words.at(-1) ?? "")) return true;
+  return words.length === 2 && (opening === "find a time with" || opening === "draft an email to");
+}
 
 function usesOpening(draft: string, opening: string): boolean {
   return (
@@ -81,13 +92,11 @@ function withStarter(draft: string, starter: CanDo, offered: readonly CanDo[]): 
     );
   });
   if (another) return null;
-  if (already) return draft;
-  if (ASK_OPENING.test(fragment) || REPLY_WORD.test(fragment)) return null;
-
-  const words = fragment.split(/[ \t]+/u);
-  const name = words.length <= 4 && words.every((word) => NAME_WORD.test(word));
-  const listSubject = opening === "build a list of" && LIST_SUBJECT.test(fragment);
-  return name || listSubject ? `${starter.starts}${draft}` : null;
+  if (already) {
+    const subject = fragment.slice(starter.starts.trim().length).trimStart();
+    return !subject || fitsStarter(subject, opening) ? draft : null;
+  }
+  return fitsStarter(fragment, opening) ? `${starter.starts}${draft}` : null;
 }
 
 interface DayFacts {
@@ -150,7 +159,7 @@ export function NewChatInvite() {
   const headingId = useId();
   const dayId = useId();
   const tryId = useId();
-  const [blocked, setBlocked] = useState<string | null>(null);
+  const blocked = useStarterHint(box);
   const stops = items
     .filter((need) => need.when === "now" && !need.heldBy)
     .map((need) => ({ title: needWords(need).title }));
@@ -230,11 +239,7 @@ export function NewChatInvite() {
                 type="button"
                 data-raw="chip"
                 onClick={() =>
-                  box?.put((draft) => {
-                    const next = withStarter(draft, one, toTry);
-                    setBlocked(next === null ? one.words : null);
-                    return next;
-                  })
+                  box?.tryStarter(one.words, (draft) => withStarter(draft, one, toTry))
                 }
                 className="flex items-center gap-1.5 rounded-full border border-hair-2 bg-paper-2 px-3 py-1.5 text-meta text-ink-2 transition-colors hover:bg-paper"
               >
@@ -245,7 +250,9 @@ export function NewChatInvite() {
           ))}
         </ul>
         <p role="status" className={blocked ? "m-0 text-meta text-ink-3" : "sr-only"}>
-          {blocked && `${blocked} needs an empty box.`}
+          {blocked?.because === "files"
+            ? `Remove the attached files to use ${blocked.chip}.`
+            : blocked && `${blocked.chip} needs an empty box.`}
         </p>
       </div>
       {outOfDate && <OutOfDateNote />}
