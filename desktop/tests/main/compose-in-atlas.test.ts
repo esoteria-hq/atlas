@@ -1,6 +1,7 @@
 // A Compose press with Atlas's own window in front
 // (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HEARD_MS, STILL_MS } from "../../src/main/compose/press-phase";
 import { composeHarness } from "./compose-harness";
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -320,6 +321,37 @@ describe("words said through verify-atlas's say: a finished press with Atlas's w
     expect(compose.engine.presses.map((each) => each.instruction)).toEqual([
       "draft a reply to Marcus",
     ]);
+  });
+
+  it("shows why a second press over another app was refused, then returns to the first ask", async () => {
+    const compose = composeHarness();
+    await compose.controller.said("What is the sample total?", "Google Chrome");
+    compose.engine.send("status_line.set", { text: "Counting sample items" });
+    await vi.advanceTimersByTimeAsync(HEARD_MS);
+    const working = compose.capsule.view;
+
+    const said = await compose.controller.said("Also count the blue samples.", "Google Chrome");
+
+    expect(said).toEqual({ went: "nothing", notice: "Still on your last ask." });
+    expect(compose.capsule.view).toEqual({
+      kind: "working",
+      going: true,
+      line: "Still on your last ask.",
+      escNow: true,
+    });
+    await vi.advanceTimersByTimeAsync(STILL_MS);
+    expect(compose.capsule.view).toEqual(working);
+
+    compose.engine.answer("There are seventeen sample items.");
+    await settle();
+    expect(compose.capsule.view).toMatchObject({
+      kind: "answer",
+      text: "There are seventeen sample items.",
+    });
+    expect(compose.engine.presses.map((each) => each.instruction)).toEqual([
+      "What is the sample total?",
+    ]);
+    expect(compose.engine.interrupted).toEqual([]);
   });
 });
 
