@@ -22,7 +22,7 @@
         {"anchor": "rename-or-delete-chat", "label": "Rename", "path": "Sidebar › double-click or right-click a chat › Rename or Delete", "about": "Renames a chat or deletes it; the chat's row has no key of its own for this.", "controls": ["Rename", "Delete"], "confirm": "Delete this chat?", "source": "session/SessionMenu.tsx"},
         {"anchor": "what-atlas-did", "label": "What Atlas did", "path": "Sidebar › What Atlas did, or ⌥⌘I", "about": "Opens What Atlas did: everything Atlas read, wrote and did, newest first.", "link": "#atlas/trail", "source": "shell/nav.ts"},
         {"anchor": "connectors", "label": "Connectors", "path": "Sidebar › Connectors", "about": "The apps Atlas reaches, and what it may do in each.", "link": "#atlas/connectors", "source": "shell/nav.ts"},
-        {"anchor": "settings", "label": "Settings", "path": "Sidebar › Settings", "about": "A page per section, in this order: Account, Auto-review (what Atlas can do without asking), What Atlas brings you, Voice and keys, Billing, Invite, Language (the model Atlas thinks with), Vault, Privacy, This Mac (on a Mac), then Updates.", "self_hosted_about": "A page per section, in this order: Account, Auto-review (what Atlas can do without asking), What Atlas brings you, Voice and keys, Language (the model Atlas thinks with), Vault, Privacy, This Mac (on a Mac), then Updates.", "link": "#atlas/settings", "source": "shell/nav.ts"},
+        {"anchor": "settings", "label": "Settings", "path": "Sidebar › Settings", "about": "A page per section, in this order: Account, Auto-review (what Atlas can do without asking), What Atlas brings you, Voice and keys, Billing, Invite, Language (the model Atlas thinks with), Vault, Privacy, This Mac (on a Mac), then Updates.", "self_hosted_about": "A page per section, in this order: Account, Auto-review (what Atlas can do without asking), What Atlas brings you, Voice and keys, Language (the model Atlas thinks with), Search (where Atlas searches the web and reads pages), Vault, Privacy, This Mac (on a Mac), then Updates.", "link": "#atlas/settings", "source": "shell/nav.ts"},
         {"anchor": "fold", "label": "Collapse sidebar", "path": "Sidebar › Collapse sidebar (top)", "about": "Folds the sidebar to icons; Expand sidebar brings it back.", "controls": ["Collapse sidebar", "Expand sidebar"], "source": "shell/Rail.tsx"}
       ]
     },
@@ -211,6 +211,16 @@
         {"anchor": "plan", "label": "Your plan", "path": "Settings › Language › Your plan", "about": "On the user's own engine, a card each for their Claude Pro or Max plan through their own Claude Code and their ChatGPT plan through their own Codex. Use checks the program is installed and signed in and runs Atlas on it; Test asks the program without a turn; Change opens the plan's account (including An account for Atlas alone on this computer, and Claude's token from claude setup-token on a server). Stop using, under Runs on, goes back to the key.", "controls": ["Stop using"], "link": "#atlas/settings/model/plan", "source": "settings/LanguageTab.tsx"},
         {"anchor": "own-key", "label": "Your key", "path": "Settings › Language › Your key", "about": "A card for each provider the user can bring a key to: OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi and Gemini. Set up or Change opens a sheet for the key and the model, checked with the provider before it is kept and never shown again; Test asks the provider about the key typed or saved; Use goes back to a saved key from a plan. Remove key, under Runs on, goes back to Atlas's AI.", "controls": ["Remove key"], "link": "#atlas/settings/model/own-key", "source": "settings/LanguageTab.tsx"},
         {"anchor": "own-model", "label": "My own model", "path": "Settings › Language › My own model", "about": "The user's own model server (Ollama, LM Studio, llama.cpp or vLLM) by its address, with the model to run there. Set up tries the model before keeping it; Test tries it again; what Atlas sends stays on that computer when the server is on it.", "link": "#atlas/settings/model/own-model", "source": "settings/LanguageTab.tsx"}
+      ]
+    },
+    {
+      "id": "settings/search",
+      "title": "Settings › Search",
+      "about": "Where a self-hosted Atlas searches the web and reads pages: DuckDuckGo in Atlas's own browser for free (with plain page requests first), or the user's own key for Tavily, Perplexity, Exa, Brave Search or Firecrawl. Each key is tested with the provider before it is saved in the profile's key file.",
+      "self_hosted_only": true,
+      "link": "#atlas/settings/search",
+      "rows": [
+        {"anchor": "web-search", "label": "Web search", "path": "Settings › Search › Web search", "about": "Lists the free DuckDuckGo search and the five keyed cloud providers: Set up opens the provider's key sheet to save and test a key, Use switches to it, Test checks the saved key again, and Remove key forgets it.", "controls": ["Set up", "Use", "Test", "Remove key", "Save"], "link": "#atlas/settings/search", "source": ["settings/SearchTab.tsx", "settings/provider-card.tsx", "settings/key-sheet.tsx"], "is_the_page": true}
       ]
     },
     {
