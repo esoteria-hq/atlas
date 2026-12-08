@@ -1,7 +1,9 @@
 // Settings › What Atlas brings you, as the engine serves it; each change answers the whole page.
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { AlreadyDone, type EngineClient } from "../../shared/engine-client";
 import type { BringingPage, RpcMethods } from "../../contract/generated";
+import { useReach } from "../store/reach";
 import { useEngine } from "./engine-context";
 import { kept } from "./page-copy";
 
@@ -21,6 +23,22 @@ const bringingQuery = (engine: EngineClient) =>
 
 export function useBringing() {
   return useQuery(bringingQuery(useEngine()));
+}
+
+export function useBringingSettings() {
+  const read = useBringing();
+  const { $reach } = useReach();
+  const restartNeeded = read.data?.webhooks.restart_needed;
+  const { refetch } = read;
+
+  useEffect(() => {
+    if (!restartNeeded) return;
+    return $reach.listen((reach) => {
+      if (reach === "open") void refetch();
+    });
+  }, [$reach, restartNeeded, refetch]);
+
+  return read;
 }
 
 type Change =

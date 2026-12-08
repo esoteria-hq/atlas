@@ -407,11 +407,21 @@ describe("Settings › What Atlas brings you", () => {
     const deliveryMode = webhooks.getByRole("combobox", { name: "Webhook delivery mode" });
     const notice = () =>
       webhooks.queryByText("Restart Atlas for webhook routing changes to take effect.");
+    const reads = () => engine.requests.filter(({ method }) => method === "bringing.read").length;
 
     await user.selectOptions(deliveryMode, "off");
     await user.click(webhooks.getByRole("button", { name: "Save webhooks" }));
     await waitFor(() => expect(notice()).toBeVisible());
     expect(deliveryMode).toHaveDisplayValue("Polling only");
+
+    const beforeDrop = reads();
+    const reconnect = engine.holdOpening();
+    await act(async () => engine.drop());
+    expect(notice()).toBeVisible();
+    expect(reads()).toBe(beforeDrop);
+    await act(async () => reconnect());
+    await waitFor(() => expect(reads()).toBe(beforeDrop + 1));
+    expect(notice()).toBeVisible();
 
     await user.selectOptions(deliveryMode, "auto");
     const letOpen = engine.holdOpening();

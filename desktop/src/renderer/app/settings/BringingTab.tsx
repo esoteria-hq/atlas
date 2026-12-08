@@ -8,8 +8,8 @@ import type {
 } from "../../../contract/generated";
 import {
   type BringingLevel,
-  useBringing,
   useBringingChange,
+  useBringingSettings,
   type WritingHours,
 } from "../../api/bringing";
 import { Icon } from "../../components/icon";
@@ -69,7 +69,7 @@ function useOneBringingChange() {
 }
 
 export function BringingTab() {
-  const read = useBringing();
+  const read = useBringingSettings();
   const offline = useOffline();
   const page = read.data;
   return (
