@@ -304,7 +304,7 @@ async function openOnScreen(real: string, how: FilesOpenParams["how"]): Promise<
     return;
   }
   const problem = await shell.openPath(real);
-  if (problem) throw new DeviceRefused("failed", `The Mac couldn't open it: ${problem}`);
+  if (problem) throw new DeviceRefused("failed", `Atlas couldn't open it: ${problem}`);
 }
 
 function realOrAsIs(path: string): string {
@@ -317,7 +317,7 @@ function realOrAsIs(path: string): string {
 
 function untar(archive: string, into: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    execFile("/usr/bin/tar", ["-xzf", archive, "-C", into], { windowsHide: true }, (error) =>
+    execFile("tar", ["-xzf", archive, "-C", into], { windowsHide: true }, (error) =>
       error ? reject(error) : resolve(),
     );
   });

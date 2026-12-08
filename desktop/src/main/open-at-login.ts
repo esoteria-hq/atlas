@@ -1,11 +1,16 @@
 // Open at login: an installed Atlas switches it on once, at its first start, and never again, so a
 // user who turned it off stays off; a start at login opens no window.
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { readOpenAtLoginSet, writeOpenAtLoginSet } from "./desktop-state";
 import { openAtLoginEdge } from "../preload/edges/open-at-login";
 import { answer } from "./answer";
 
-/** What Windows starts Atlas with at login, the only way a start there can be told apart. */
+/** What Windows and Linux start Atlas with at login, so a login start opens without a window. */
 export const OPENED_AT_LOGIN = "--opened-at-login";
+
+const LINUX_AUTOSTART_NAME = "ai.esoteria.atlas.desktop";
 
 export interface LoginItems {
   getLoginItemSettings(options?: { args?: string[] }): {
@@ -25,6 +30,23 @@ export interface OpenAtLogin {
   openedAtLogin(): boolean;
 }
 
+function defaultAutostartDir(): string {
+  const config = process.env["XDG_CONFIG_HOME"] || join(homedir(), ".config");
+  return join(config, "autostart");
+}
+
+function linuxDesktopEntry(execPath: string): string {
+  const escaped = execPath.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
+  return [
+    "[Desktop Entry]",
+    "Type=Application",
+    "Name=Atlas",
+    `Exec="${escaped}" ${OPENED_AT_LOGIN}`,
+    "X-GNOME-Autostart-enabled=true",
+    "",
+  ].join("\n");
+}
+
 export function openAtLogin(ports: {
   items: LoginItems;
   platform: NodeJS.Platform;
@@ -32,13 +54,32 @@ export function openAtLogin(ports: {
   installed: boolean;
   argv: readonly string[];
   statePath?: string;
+  autostartDir?: string;
+  execPath?: string;
 }): OpenAtLogin {
   const { items, platform, installed, argv, statePath } = ports;
   // Windows compares the registered arguments when it reads, so both sides pass the mark.
   const args = platform === "win32" ? { args: [OPENED_AT_LOGIN] } : {};
-  const read = () => (installed ? items.getLoginItemSettings(args).openAtLogin : null);
+  const autostartFile = () =>
+    join(ports.autostartDir ?? defaultAutostartDir(), LINUX_AUTOSTART_NAME);
+  const read = () => {
+    if (!installed) return null;
+    if (platform === "linux") return existsSync(autostartFile());
+    return items.getLoginItemSettings(args).openAtLogin;
+  };
   const set = (on: boolean) => {
     if (!installed) return null;
+    if (platform === "linux") {
+      const entry = autostartFile();
+      if (on) {
+        mkdirSync(ports.autostartDir ?? defaultAutostartDir(), { recursive: true });
+        const execPath = ports.execPath ?? process.env["APPIMAGE"] ?? process.execPath;
+        writeFileSync(entry, linuxDesktopEntry(execPath), "utf8");
+      } else {
+        rmSync(entry, { force: true });
+      }
+      return read();
+    }
     items.setLoginItemSettings({ openAtLogin: on, ...args });
     return read();
   };
@@ -52,7 +93,7 @@ export function openAtLogin(ports: {
     set,
     openedAtLogin: () => {
       if (!installed) return false;
-      if (platform === "win32") return argv.includes(OPENED_AT_LOGIN);
+      if (platform === "win32" || platform === "linux") return argv.includes(OPENED_AT_LOGIN);
       return platform === "darwin" && items.getLoginItemSettings().wasOpenedAtLogin;
     },
   };

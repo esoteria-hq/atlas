@@ -1,7 +1,7 @@
 // Open at login (main/open-at-login.ts) over a fake of the system's login items: on by default
 // once, so a user who turned it off stays off; the Settings switch; and whether this start came
 // from the user signing in to the computer, when Atlas opens without its window.
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -95,6 +95,43 @@ describe("open at login", () => {
   it("on a Mac asks the system whether this start came from signing in", () => {
     expect(made(fakeSystem(true)).openedAtLogin()).toBe(true);
     expect(made(fakeSystem(false)).openedAtLogin()).toBe(false);
+  });
+
+  it("on Linux writes and removes an XDG autostart desktop file", async () => {
+    const autostartDir = mkdtempSync(join(tmpdir(), "atlas-autostart-"));
+    const system = fakeSystem();
+    const login = openAtLogin({
+      items: system.items,
+      platform: "linux",
+      installed: true,
+      argv: ["/home/ada/Applications/Atlas.AppImage"],
+      statePath: statePath(),
+      autostartDir,
+      execPath: "/home/ada/Applications/Atlas.AppImage",
+    });
+
+    expect(login.read()).toBe(false);
+    await login.setDefaultOnce();
+    const entry = join(autostartDir, "ai.esoteria.atlas.desktop");
+    expect(login.read()).toBe(true);
+    expect(existsSync(entry)).toBe(true);
+    expect(readFileSync(entry, "utf8")).toContain(
+      `Exec="/home/ada/Applications/Atlas.AppImage" ${OPENED_AT_LOGIN}`,
+    );
+
+    expect(login.set(false)).toBe(false);
+    expect(existsSync(entry)).toBe(false);
+    expect(
+      openAtLogin({
+        items: system.items,
+        platform: "linux",
+        installed: true,
+        argv: ["/home/ada/Applications/Atlas.AppImage", OPENED_AT_LOGIN],
+        statePath: statePath(),
+        autostartDir,
+        execPath: "/home/ada/Applications/Atlas.AppImage",
+      }).openedAtLogin(),
+    ).toBe(true);
   });
 
   it("a start in development never counts as one at login", () => {

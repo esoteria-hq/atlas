@@ -20,6 +20,8 @@ export interface HelperClientOptions {
   onFocusEvent?: (event: FocusEvent) => void;
   /** A helper that had spoken went: a key it held down will never come up. */
   onInterrupted?(): void;
+  /** True on platforms without a native helper (Linux outside verify runs): never spawns or retries. */
+  unavailable?: boolean;
 }
 
 export type HelperRequest = { cmd: string } & Record<string, unknown>;
@@ -66,9 +68,15 @@ export class HelperClient {
   private missing = false;
   private heard = false;
 
-  constructor(private readonly options: HelperClientOptions) {}
+  constructor(private readonly options: HelperClientOptions) {
+    if (options.unavailable) this.missing = true;
+  }
 
   start(): void {
+    if (this.options.unavailable) {
+      this.missing = true;
+      return;
+    }
     this.stopped = false;
     const child = this.options.spawn();
     this.child = child;
