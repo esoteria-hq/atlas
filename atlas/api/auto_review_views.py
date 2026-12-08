@@ -74,7 +74,9 @@ def auto_review_block(card: Card) -> AutoReviewBlock | None:
         reason=str(payload["reason"]),
         rule=rule if isinstance(rule, str) and rule.strip() else None,
         review_failed=payload.get("review_failed") is True,
-        why_failed=_WHY_FAILED.get(payload.get("failure")),
+        why_failed=_WHY_FAILED[payload["failure"]]
+        if payload.get("failure") in _WHY_FAILED
+        else None,
         app=_app(card),
         lines=_lines(card),
     )

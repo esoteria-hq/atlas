@@ -30,6 +30,7 @@ from atlas.store import runs, traces
 from atlas.store.db import connect
 from atlas.store.sessions import DisplayMetadata, Message, create_session
 from atlas.store.sessions import ToolCall as ToolCallMade
+from atlas.tools.tool_context import ReviewFailure
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 from tests.fakes.side_calls import is_auto_review_call
 from tests.outside_words import words
@@ -512,7 +513,7 @@ async def test_a_failed_review_shows_in_the_trace_as_failed(
     ],
 )
 async def test_a_failed_review_says_what_failed(
-    fake_openai: FakeOpenAI, database: Any, failing: str, failure: str
+    fake_openai: FakeOpenAI, database: Any, failing: str, failure: ReviewFailure
 ) -> None:
     match failing:
         case "busy":
