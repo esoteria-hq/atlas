@@ -55,24 +55,6 @@ jobs:
         include: ${{ fromJSON(needs.changes.outputs.matrix) }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
-      - name: Emit Nemotron3 Swift module
-        if: matrix.language == 'swift'
-        run: |
-          set -euo pipefail
-          out="$RUNNER_TEMP/swift-codeql"
-          mkdir -p "$out"
-          sdk="$(xcrun --show-sdk-path)"
-          target="$(uname -m)-apple-macosx13.0"
-          nemotron_files=()
-          while IFS= read -r -d '' file; do
-            nemotron_files+=("$file")
-          done < <(find "$PWD/desktop/native/mac/Sources/Nemotron3" -name '*.swift' -print0)
-          swiftc -Onone -whole-module-optimization -swift-version 5 -parse-as-library \
-            -module-name Nemotron3 \
-            -target "$target" \
-            -sdk "$sdk" \
-            -emit-module -emit-module-path "$out/Nemotron3.swiftmodule" \
-            "${nemotron_files[@]}"
       - name: Initialize CodeQL
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
@@ -84,6 +66,7 @@ jobs:
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/swift-codeql"
+          mkdir -p "$out"
           sdk="$(xcrun --show-sdk-path)"
           target="$(uname -m)-apple-macosx13.0"
 
@@ -97,15 +80,15 @@ jobs:
             helper_files+=("$file")
           done < <(find "$PWD/desktop/native/mac/Sources/atlas-helper" -name '*.swift' -print0)
 
-          # Extract both Swift targets concurrently; Nemotron3.swiftmodule was emitted before tracing
-          # so atlas-helper does not block on Nemotron3's CodeQL extraction.
+          # Compile each zero-dependency Swift target once with -Onone -whole-module-optimization,
+          # skipping SwiftPM manifest compilation and linking while still extracting every file.
           swiftc -Onone -whole-module-optimization -swift-version 5 -parse-as-library \
             -module-name Nemotron3 \
             -target "$target" \
             -sdk "$sdk" \
+            -emit-module -emit-module-path "$out/Nemotron3.swiftmodule" \
             -c "${nemotron_files[@]}" \
-            -o "$out/Nemotron3.o" &
-          pid_nemotron=$!
+            -o "$out/Nemotron3.o"
 
           swiftc -Onone -whole-module-optimization -swift-version 5 \
             -module-name atlas_helper \
@@ -113,11 +96,7 @@ jobs:
             -sdk "$sdk" \
             -I "$out" \
             -c "${helper_files[@]}" \
-            -o "$out/atlas-helper.o" &
-          pid_helper=$!
-
-          wait "$pid_nemotron"
-          wait "$pid_helper"
+            -o "$out/atlas-helper.o"
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
