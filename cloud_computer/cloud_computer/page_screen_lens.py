@@ -490,7 +490,7 @@ class PageLens:
                 "Runtime.evaluate", {"expression": MEDIA_STATE_JS, "returnByValue": True}
             )
             return parse_media(answer.get("result", {}).get("value"))
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 - page may detach mid-evaluate
             return MediaShown(False, False, False)
 
     async def media_action(self, action: MediaOp) -> MediaShown:
@@ -503,7 +503,7 @@ class PageLens:
                 {"expression": media_action_js(action), "returnByValue": True},
             )
             return parse_media(answer.get("result", {}).get("value"))
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 - page may detach mid-evaluate
             return MediaShown(False, False, False)
 
     async def insert(self, text: str) -> None:

@@ -267,7 +267,7 @@ layers = [
     connector_action_words : credential_logging : credential_privacy : github_sheet : \
     instruction_security : listened : memory : native_connectors : own_app_steps : release : \
     sales_arguments : sales_policy : secure_form_fields : source_evidence : text_security : \
-    vault_entries""",
+    vault_backup : vault_entries""",
     # The base: small modules that import nothing of Atlas outside this layer.
     """apollo_scopes : app_sites : apps_entry : authority : bearer : browser_state : card_kinds : \
     coding_agent_kinds : coding_job_results : computer_lifecycle : config_file : \
@@ -284,7 +284,7 @@ layers = [
     reading_settings : \
     sales_access : sealed_commands : server_disk : speech_models : \
     sign_in_return : slack_event_signing : source_event_route : source_refs : supplier_words : \
-    time_zones : tool_names : units : user_feedback : vault_passwords : versions : web_bot_auth : \
+    time_zones : tool_names : units : user_feedback : vault_passwords : vault_totp : versions : web_bot_auth : \
     web_origins : work_areas : workspace""",
 ]
 broken_contract_guidance = """\
