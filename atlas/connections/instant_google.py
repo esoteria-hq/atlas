@@ -14,6 +14,7 @@ from atlas.integrations import google_channel_bindings as channels
 from atlas.integrations import google_event_bindings as bindings
 from atlas.integrations import google_observation as google
 from atlas.integrations.route_broker import RouteBroker
+from atlas.source_event_route import ROUTE
 
 _MOST_CALENDARS = 64
 
@@ -45,11 +46,17 @@ async def install_drive(reach: Reach, broker: RouteBroker) -> None:
     await (_drive_now if "drive" in present else _drive)(reach, broker)
 
 
+def _callback_route(callback_url: str, fallback: str) -> str:
+    tail = callback_url.rstrip("/").rsplit("/", 1)[-1]
+    return tail if ROUTE.fullmatch(tail) else fallback
+
+
 async def _gmail(reach: Reach, broker: RouteBroker) -> None:
     connection, route = reach.connection.id, secrets.token_hex(16)
     door = await reach.call(lambda token: broker.gmail(route, connection, token))
+    stored_route = _callback_route(door.callback_url, route)
     bindings.save(
-        route,
+        stored_route,
         bindings.Binding(
             connection,
             "gmail",

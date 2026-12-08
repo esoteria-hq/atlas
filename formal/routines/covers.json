@@ -1,9 +1,9 @@
 {
-  "sync": "1587e47a8d04795e9358ed8947e7b02a29f55dbc",
+  "sync": "2726ff46fc06d4c2a120c4ebb6859f3c4ec432cc",
   "skill": "formal-routines",
   "covers": {
     "atlas/store/routine_states.py": {
-      "*": "a2903d5ba73b9986"
+      "*": "9df08748f2ad13e4"
     },
     "atlas/store/routines.py": {
       "blocked": "70f5756a7467825a",
@@ -13,10 +13,10 @@
     },
     "atlas/proactive/scheduler.py": {
       "enqueue": "5022a20ab0a303dc",
-      "tick": "4f33ba2ea871f32e"
+      "tick": "f9c6d5f500a58cd7"
     },
     "atlas/api/routines.py": {
-      "change": "93891bee0474dc27",
+      "change": "17d003f413d11479",
       "_start_again": "d315ac2075692aad",
       "stop": "fdf8e77da293b51c",
       "ended": "6e15684459772886",
@@ -29,7 +29,7 @@
       "stop_routine": "1299b3676ed967bd",
       "stop_occurrences": "e65d2e36d61e79b0",
       "pause_tree": "c7def4fe043d8657",
-      "resume_tree": "43170d89d513880a"
+      "resume_tree": "3313d2ccb2c310eb"
     },
     "atlas/api/task_recovery.py": {
       "_take_up": "f81c99651b96fe97",

@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import sqlite3
 from collections.abc import Generator
 from contextlib import closing
@@ -32,7 +31,15 @@ from atlas.integrations.microsoft import MICROSOFT_SCOPES
 from atlas.integrations.providers import Providers
 from atlas.integrations.tokens import save_tokens
 from atlas.proactive import scheduler, schedules
-from atlas.store import connections, db, routine_automation, routine_stuck, routines
+from atlas.store import (
+    connections,
+    db,
+    routine_automation,
+    routine_stuck,
+    routines,
+    sessions,
+    tasks,
+)
 from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
@@ -125,25 +132,26 @@ def test_r2_self_hosted_polling_only_allows_polled_event_routines(
         assert saved["routine"]["enabled"] is True
 
 
-def test_r3_dst_spring_forward_previous_run_and_starts_at_have_non_negative_gap() -> None:
+def test_r3_dst_spring_forward_previous_run_and_starts_at_have_non_negative_gap(
+    isolated_db: sqlite3.Connection,
+) -> None:
     tz = "America/New_York"
     slot = datetime(2026, 3, 8, 3, 0, tzinfo=ZoneInfo(tz)).timestamp()
     prev = schedules._previous_run("*/5 * * * *", tz, slot)  # pyright: ignore[reportPrivateUsage] - tests DST gap
     assert prev < slot
     assert datetime.fromtimestamp(prev, ZoneInfo(tz)).hour == 1
 
-    routine = routines.Routine(
-        id="r-dst",
+    routine = routines.save(
+        isolated_db,
+        routine_id="r-dst",
         name="Every 5 min",
         instruction="Check",
         schedule="*/5 * * * *",
         timezone=tz,
         enabled=True,
         next_at=slot,
-        last_run_at=None,
-        created_at=slot - 3600,
-        updated_at=slot - 3600,
-        timing_json=json.dumps({"kind": "flexible", "early_minutes": 1, "late_minutes": 0}),
+        now=slot - 3600,
+        timing=routines.Timing("flexible", 1, 0),
     )
     start = schedules.starts_at(routine)
     assert start is not None
@@ -187,7 +195,7 @@ def test_r4_pause_and_resume_automated_event_routine_keeps_it_active(
     with closing(db.connect()) as conn:
         row = routines.find(conn, rid)
         auto = routine_automation.find(conn, rid)
-    assert row is not None and row.enabled is True
+    assert row is not None and bool(row.enabled) is True
     assert auto is not None and auto.state == "active"
 
 
@@ -204,10 +212,24 @@ def test_r5_stuck_one_off_stays_enabled_past_due_time(isolated_db: sqlite3.Conne
         next_at=due,
         now=NOW_TS,
     )
+    sessions.create_session(isolated_db, "sess-oneoff", source="job", model="gpt-5.4", now=NOW_TS)
+    msg_id = sessions.add_message(
+        isolated_db, "sess-oneoff", sessions.Message("user", "Send invoice"), now=NOW_TS
+    )
+    blocker_task = tasks.begin(
+        isolated_db,
+        session_id="sess-oneoff",
+        message_id=msg_id,
+        instruction="Send invoice",
+        trigger="job",
+        toolset="routine",
+        owner="worker",
+        now=NOW_TS,
+    )
     routine_stuck.stick(
         isolated_db,
         saved.id,
-        "task-1",
+        blocker_task.id,
         routine_stuck.Stuck("Needs customer email", "answer", None, "What is the customer email?"),
         NOW_TS + 10.0,
     )
@@ -217,7 +239,7 @@ def test_r5_stuck_one_off_stays_enabled_past_due_time(isolated_db: sqlite3.Conne
 
     after = routines.find(isolated_db, saved.id)
     assert after is not None
-    assert after.enabled is True
+    assert bool(after.enabled) is True
     assert after.next_at == due
 
 

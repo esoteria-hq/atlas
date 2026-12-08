@@ -3,6 +3,7 @@
 from contextlib import suppress
 from uuid import UUID
 
+from atlas import paths
 from atlas.api import routine_event_coverage
 from atlas.api.contracts.routines import (
     EventTrigger,
@@ -110,9 +111,19 @@ def _check_event(connection: Connection, trigger: EventTrigger, *, enabled: bool
             else source.product == EVENT_PRODUCTS[trigger.source]
         )
     ]
+    self_hosted_polled = not paths.ROUTE_BROKER_SOCKET.exists() and trigger.source in {
+        "mail.changed",
+        "google.calendar",
+        "google.drive",
+        "graph.mail",
+        "graph.calendar",
+        "graph.drive",
+        "linear.issue",
+    }
     allowed_states = (
         {"monitoring", "none"}
-        if trigger.source == "mail.changed" and account.provider in {"google", "microsoft"}
+        if self_hosted_polled
+        or (trigger.source == "mail.changed" and account.provider in {"google", "microsoft"})
         else {"monitoring"}
     )
     if enabled and (
