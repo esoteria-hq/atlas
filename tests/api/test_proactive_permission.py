@@ -217,7 +217,7 @@ def test_email_save_draft_refuses_background_and_subagent_runs_at_runtime(
         "subject": "Pricing",
         "body": "Here is the pricing we discussed.",
     }
-    for task in (routine_task, wake_task, child_task, atlas_chat_task):
+    for task in (routine_task, wake_task, atlas_chat_task):
         context = ToolContext(
             session_id=task.session_id,
             memory=MemoryStore(),
@@ -228,7 +228,22 @@ def test_email_save_draft_refuses_background_and_subagent_runs_at_runtime(
         )
         result = json.loads(asyncio.run(email_save_draft(args, context)))
         assert "error" in result, (task, result)
-        assert "SendEmail" in result["error"], (task, result)
+        assert "DraftExternalMessage" in result["error"], (task, result)
+        assert "SendEmail" not in result["error"], (task, result)
+    child_context = ToolContext(
+        session_id=child_task.session_id,
+        memory=MemoryStore(),
+        database=database,
+        trigger=child_task.trigger,
+        tool_call_id="call-test",
+        task=child_task,
+    )
+    child_result = json.loads(asyncio.run(email_save_draft(args, child_context)))
+    assert "error" in child_result, child_result
+    assert "subagents cannot save mailbox drafts" in child_result["error"], child_result
+    assert "parent run" in child_result["error"], child_result
+    assert "SendEmail" not in child_result["error"], child_result
+    assert "DraftExternalMessage" not in child_result["error"], child_result
     assert fake_google.drafts(mailbox) == []
 
 
