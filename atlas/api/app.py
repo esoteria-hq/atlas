@@ -6,6 +6,7 @@ from collections.abc import AsyncGenerator, Callable, Collection
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from openai import AsyncOpenAI
 
 from atlas import config, credential_logging
@@ -43,6 +44,7 @@ from atlas.api.paid_tools import account_web
 from atlas.api.plan_named import RemembersPlan
 from atlas.api.proposed_cards import DeskCards
 from atlas.api.recordings import RecordingProcessor
+from atlas.api.refused_input import refused_input
 from atlas.api.rolodex_changes import RolodexFollowers
 from atlas.api.shares import add_share_routes
 from atlas.api.sign_in_name import RemembersSignInName
@@ -314,6 +316,7 @@ def _app(work: EngineWork) -> FastAPI:
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
+        exception_handlers={RequestValidationError: refused_input},
     )
     app.state.engine_work = work
     return app
