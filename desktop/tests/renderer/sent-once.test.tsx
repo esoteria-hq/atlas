@@ -330,6 +330,53 @@ it("Stop gives up a first message whose new chat Atlas hasn't opened yet", async
   expect(submittedTo(engine)).toEqual([]);
 });
 
+async function filesWaitOnANewChat(engine: FakeEngine) {
+  const opened = await openSessionPage(engine);
+  await opened.user.click(
+    within(screen.getByRole("navigation", { name: "Atlas" })).getByRole("button", {
+      name: "Start a new chat",
+    }),
+  );
+  const held = holdsNewChats(engine);
+  await opened.user.upload(
+    await screen.findByLabelText("Files to attach"),
+    new File(["x".repeat(1024)], "report.pdf", { type: "application/pdf" }),
+  );
+  await opened.user.type(
+    screen.getByRole("textbox", { name: "Message Atlas" }),
+    "Summarise this{Enter}",
+  );
+  await waitFor(() => expect(held).toHaveLength(1));
+  return { ...opened, held };
+}
+
+it("Stop gives up a first message with files whose new chat Atlas hasn't opened yet", async () => {
+  const engine = new FakeEngine();
+  const { user, held } = await filesWaitOnANewChat(engine);
+
+  await user.click(screen.getByRole("button", { name: "Stop" }));
+
+  await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
+  await engineDoes(() => held.splice(0).forEach((answer) => answer()));
+  await engineDoes(() => undefined);
+  expect(submittedTo(engine)).toEqual([]);
+  expect(engine.messageFiles.sent.size).toBe(0);
+  expect(chatKeys(engine)).toHaveLength(1);
+});
+
+it("a Stop that gives up files going to a new chat keeps them and the words, with no error", async () => {
+  const engine = new FakeEngine();
+  const { user } = await filesWaitOnANewChat(engine);
+
+  await user.click(screen.getByRole("button", { name: "Stop" }));
+
+  await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
+  expect(screen.getByRole("textbox", { name: "Message Atlas" })).toHaveValue("Summarise this");
+  expect(screen.getByText("report.pdf")).toBeVisible();
+  expect(screen.queryByText(/Atlas couldn't take those files/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/You stopped it/)).not.toBeInTheDocument();
+});
+
 it("a stopped new chat never takes another chat's running work as its own", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();
