@@ -458,6 +458,7 @@ class ApprovalDesk:
 
     def withdraw_task(self, task_id: str) -> None:
         """Explicit Stop or replacement withdraws uncommitted cards and releases parked pages."""
+        action_reviews.drop_kept(self._using.database, [task_id])
         rows = self._using.database.execute(
             "SELECT a.id FROM approvals a JOIN action_reviews r ON r.card_id=a.id "
             "WHERE r.task_id=? AND a.status='pending'",

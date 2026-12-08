@@ -155,6 +155,7 @@ from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.providers import Providers
 from atlas.side_model import SideModel
 from atlas.store import (
+    action_reviews,
     chat_areas,
     chat_list,
     comebacks,
@@ -348,6 +349,7 @@ async def _session_interrupt(
     task = tasks.current(connection.database, params.session_id)
     stopping = task is not None and task.status in TASKS.group("unfinished")
     if task and stopping:
+        action_reviews.keep_own_cards(connection.database, task.id)
         tasks.stop(
             connection.database,
             task.id,

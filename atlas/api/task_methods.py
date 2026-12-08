@@ -269,6 +269,7 @@ async def stop(
         keeping_hand_overs=True,
     )
     if ids:
+        action_reviews.drop_kept(connection.database, ids)
         if keep_open_items:
             next_checks.dismissed(connection.database, ids, now)
         else:

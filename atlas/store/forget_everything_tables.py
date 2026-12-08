@@ -113,6 +113,7 @@ TABLES: dict[str, Fate] = {
         "execution_input_files",
         "failed_card_dismissals",
         "info_card_ids",
+        "kept_on_stop_cards",
         "login_cards",
         "mcp_app_cards",
         "message_notes",
