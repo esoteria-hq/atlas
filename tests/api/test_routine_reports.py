@@ -70,7 +70,7 @@ def test_recent_runs_link_each_private_report_even_when_the_files_have_the_same_
 ) -> None:
     clock.now = RAN
     pipeline = routine("Pipeline check", RAN)
-    expected = {}
+    expected: dict[str, str] = {}
     for day, edition in enumerate(("A", "B")):
         at = RAN + timedelta(days=day)
         run = run_of(pipeline, at)
