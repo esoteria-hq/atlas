@@ -214,6 +214,7 @@ const VOICE_LEVEL = 10 ** (-50 / 20);
 const VOICE_UNBROKEN_MS = 3_000;
 const ROOM_HEARD_MS = 1_000;
 const QUIET_AFTER_VOICE_MS = 1_000;
+const SPOKEN_MS = 200;
 /** However far the engine has heard, a tapped press with no words ends this long after its tone. */
 const NO_SPEECH_CAP_MS = 12_000;
 const STILL_HEARING_MS = 3_000;
@@ -697,8 +698,8 @@ function isRoom(
   return heard === undefined || heard >= startMs + ROOM_HEARD_MS;
 }
 
-/** Where, in ms since the tone, the last voice in `chunks` ended: a loud chunk with `VOICE_MS` of
- * the `LATELY_MS` up to it loud, not in the room. */
+/** Where, in ms since the tone, the last voice in `chunks` ended: a loud chunk with `SPOKEN_MS` of
+ * the `LATELY_MS` up to it loud, not in the room. A click is too short to hold a press. */
 function lastVoice(
   chunks: readonly { loudness: number; ms: number }[],
   heardMs: number | undefined,
@@ -716,7 +717,7 @@ function lastVoice(
       heard += ms;
       if ((chunks[k]?.loudness ?? 0) >= voiceLevel) voiced += ms;
     }
-    if (voiced >= VOICE_MS && !isRoom(chunks, n, voiceLevel, heardMs)) return ends[n];
+    if (voiced >= SPOKEN_MS && !isRoom(chunks, n, voiceLevel, heardMs)) return ends[n];
   }
   return undefined;
 }
