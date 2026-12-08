@@ -120,8 +120,8 @@ word that Atlas holds it (`computer.update`'s `held_by`, for the update's task i
 a hand back on another device clears it too; `ScreenState.holder` is that `HeldBy`, set from the
 field and, for this window's own Take over or Hand back, from its answer, since a helper job's
 session sends this window no updates; an update from an engine before `held_by` moves nothing).
-The update's task is the one whose browser the chat uses (`tasks.browser_owner`): on Atlas's
-Chrome, the earliest of the chat's messages carrying on in one Chrome. Hand back naming it resumes
+The update's task is the one whose browser the chat uses (`tasks.browser_owner`): the earliest of
+the chat's messages carrying on in one Chrome. Hand back naming it resumes
 the newest message waiting there. Skip and I'm done send `screen.hand_back` with `skipped` or `done`,
 taken over or not; closing the Screen sends `closed`. Each hand back names its ask (`ask`: the
 ask's call id, or a helper's task id; `ScreenState.ask` is the one being answered, so the Screen's

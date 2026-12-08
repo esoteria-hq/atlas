@@ -34,7 +34,7 @@ from atlas.store.published_files import normal_path
 from atlas.store.saved_results import SAVED, BadPattern, Hit, NotSaved, saved_name, saved_path
 from atlas.tools import folders, notepad_files, step_words
 from atlas.tools.arguments import count, exact_text, flag, text, whole_number
-from atlas.tools.cloud_computer_asks import STOPPED, Stopped, ask_cloud_computer
+from atlas.tools.cloud_computer_asks import STOPPED, Stopped, ask_whole_cloud_computer
 from atlas.tools.file_words import MOST_SCANNED, PAGES, is_picture, picture_words
 from atlas.tools.folders import NOTEPAD
 from atlas.tools.line_pages import (
@@ -285,7 +285,7 @@ async def _on_computer[T](
     if not cloud_computer_configured():
         return _NO_COMPUTER
     try:
-        return await ask_cloud_computer(context, asked)
+        return await ask_whole_cloud_computer(context, asked)
     except CloudComputerError as error:
         return str(error)
     except Stopped:

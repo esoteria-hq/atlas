@@ -16,7 +16,12 @@ from atlas.integrations.cloud_computer import (
 from atlas.integrations.cloud_computer_answers import Unreachable
 from atlas.store import background_commands
 from atlas.tools.arguments import text
-from atlas.tools.cloud_computer_asks import STOPPED, Stopped, ask_cloud_computer, computer_client
+from atlas.tools.cloud_computer_asks import (
+    STOPPED,
+    Stopped,
+    ask_whole_cloud_computer,
+    computer_client,
+)
 from atlas.tools.coding_agent_choice import switched_off
 from atlas.tools.no_cloud_computer import NO_CLOUD_COMPUTER
 from atlas.tools.on_the_mac import wait_a_while
@@ -55,7 +60,7 @@ async def sign_in(args: JsonObject, context: ToolContext) -> str:
     identity = f"codex-sign-in-{digest[:24]}"
     now = context.clock().timestamp()
     try:
-        status = await ask_cloud_computer(
+        status = await ask_whole_cloud_computer(
             context,
             lambda computer, asker: computer.coding_jobs.sign_in(agent, identity, asker),
         )
@@ -102,7 +107,7 @@ async def _until_shown(
         if await wait_a_while(context, LOOK_AGAIN_S):
             raise Stopped
         try:
-            status = await ask_cloud_computer(
+            status = await ask_whole_cloud_computer(
                 context, lambda computer, asker: computer.command_status(identity, asker)
             )
         except (NoAnswer, Unreachable, CloudComputerError):

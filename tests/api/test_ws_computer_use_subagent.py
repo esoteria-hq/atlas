@@ -198,3 +198,39 @@ def test_a_computeruse_subagent_lets_go_of_its_parents_browser_when_it_ends(
     assert release.body["session_id"] == session
     told.release()
     _settled(rpc)
+
+
+def test_a_computeruse_subagent_keeps_its_parents_browser_while_the_parent_runs(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    name_cloud_computer()
+    fake_cloud_computer.page("https://acme.com", title="Acme", snapshot="[1]<h1 />Acme")
+    answering = Hold()
+    fake_openai.reply(
+        ToolCall(
+            "Task",
+            {
+                "subagent_type": "computerUse",
+                "description": "Acme's site",
+                "prompt": "Open acme.com and report its heading.",
+                "run_in_background": False,
+            },
+            call_id="start",
+        ),
+        when=_parent,
+    )
+    fake_openai.reply(ToolCall("OpenUrl", {"url": "https://acme.com"}), when=_child)
+    fake_openai.reply("Status: done\nThe heading is Acme.", when=_child)
+    fake_openai.reply(answering, "The heading is Acme.", when=_parent)
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.call("prompt.submit", {"session_id": session, "text": "What's the heading on acme.com?"})
+    answering.wait_reached()
+    try:
+        assert [r for r in fake_cloud_computer.requests if r.path == "/browser/release"] == []
+    finally:
+        answering.release()
+    rpc.events_until_complete(session_id=session)
+    _settled(rpc)
+    [release] = [r for r in fake_cloud_computer.requests if r.path == "/browser/release"]
+    assert release.body["session_id"] == session

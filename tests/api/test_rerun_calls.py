@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from atlas import rerun
-from atlas.integrations import openai_images
+from atlas.integrations import image_providers
 from atlas.store import paid_calls, runs, traces
 from atlas.store.db import connect
 from atlas.store.usage import Usage
@@ -162,7 +162,7 @@ def test_a_picture_call_is_not_rerun_and_says_why(
 ) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", "sk-images")
     images = FakeImages()
-    monkeypatch.setattr(openai_images, "http_client", images.client)
+    monkeypatch.setattr(image_providers, "http_client", images.client)
     images.made()
     fake_openai.reply(ToolCall("GenerateImage", {"description": "A blue notebook."}))
     fake_openai.reply("Here it is.")
@@ -175,7 +175,7 @@ def test_a_picture_call_is_not_rerun_and_says_why(
             rerun.call(database, run.id, _paid_call_number(run, "image"), fake_openai.client())
         )
 
-    assert "a picture OpenAI made" in str(refused.value)
+    assert "a picture an image provider made" in str(refused.value)
     assert len(fake_openai.requests) == asked and len(images.requests) == 1
 
 

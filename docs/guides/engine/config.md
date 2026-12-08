@@ -73,7 +73,7 @@
   one Blitz key, `requests_a_second` (a fraction for less than one) and `records_a_month`, None
   when missing or invalid, and then Atlas's own lookups aren't offered); secrets come from
   `secret(name)`, e.g.
-  the configured model's key (`DEEPSEEK_API_KEY` for the default `deepseek-flash`, `OPENAI_API_KEY` for gpt-6-luna, `MOONSHOT_API_KEY` for Kimi; `OPENAI_API_KEY` also makes pictures, on `image_model()`, models.yaml's `images.model`: `integrations.openai_images`, whose `http_client` a test replaces with `tests/fakes/fake_openai_images.py`), and `TAVILY_API_KEY` for web search and page reads (`create_app(web=)` takes the test's
+  the configured model's key (`DEEPSEEK_API_KEY` for the default `deepseek-flash`, `OPENAI_API_KEY` for gpt-6-luna, `MOONSHOT_API_KEY` for Kimi; pictures are made on the key of the provider config.yaml's `image_model:` names, OpenAI's `OPENAI_API_KEY` when it names none: `integrations.image_providers`, whose `http_client` a test replaces, with `tests/fakes/fake_openai_images.py` for OpenAI's), and `TAVILY_API_KEY` for web search and page reads (`create_app(web=)` takes the test's
   fake Tavily, `tests/fakes/fake_tavily.py`, as it takes `providers=`), `PERPLEXITY_API_KEY`
   for web search's results (`integrations.perplexity_search`, which the fake Tavily takes as
   `searcher=`, `tests/fakes/fake_perplexity.py`'s `searcher()`) and a routine's web watch, and

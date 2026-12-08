@@ -535,3 +535,201 @@ def test_switching_tabs_away_from_a_refused_page_checks_only_the_tab_it_switches
     to_crowded = service.post("/browser/tabs", json={**ASKER, "action": "switch", "tab": 2})
     assert to_crowded.status_code == 409, to_crowded.text
     assert "unusually large frame set" in to_crowded.json()["error"]
+
+
+@pytest.mark.parametrize("mode", ["replace", "navigate"])
+def test_a_public_page_with_rotating_ad_frames_is_still_readable(
+    data_dir: Path, pages: str, mode: str
+) -> None:
+    url = f"{pages}/changing-ad-frames.html?static=30&slots=2&every=150&mode={mode}"
+    with service_on(data_dir, give_up_after=PRODUCTION_BUDGET) as client:
+        opened = client.post("/browser/navigate", json={**ASKER, "url": url})
+        assert opened.status_code == 200, opened.json()
+        assert "Public article text" in opened.json()["snapshot"]
+        snapshot = client.post("/browser/snapshot", json=ASKER)
+        assert snapshot.status_code == 200, snapshot.json()
+        assert "Public article text" in snapshot.json()["snapshot"]
+
+
+def test_a_rotating_ad_frame_holding_a_filled_credential_is_still_refused(
+    service: TestClient, pages: str
+) -> None:
+    url = (
+        f"{pages}/changing-ad-frames.html"
+        "?static=10&slots=2&every=160&mode=navigate&extra=filled-credential.html"
+    )
+    opened = service.post("/browser/navigate", json={**ASKER, "url": url})
+    assert opened.status_code == 409, opened.text
+    assert opened.json()["fields"] == "filled", opened.text
+    assert "935824" not in opened.text
+    snapshot = service.post("/browser/snapshot", json=ASKER)
+    assert snapshot.status_code == 409, snapshot.text
+    assert snapshot.json()["fields"] == "filled", snapshot.text
+    assert "935824" not in snapshot.text
+
+
+@pytest.mark.parametrize(
+    "injection",
+    [
+        (
+            "(() => {"
+            "  const f = document.createElement('iframe');"
+            '  f.srcdoc = \'<input type="password" value="935824">\';'
+            "  document.body.appendChild(f);"
+            "})()"
+        ),
+        (
+            "(() => {"
+            "  const host = document.createElement('div');"
+            "  const root = host.attachShadow({mode: 'closed'});"
+            '  root.innerHTML = \'<input type="password" value="935824">\';'
+            "  document.body.appendChild(host);"
+            "})()"
+        ),
+    ],
+    ids=["iframe", "closed-shadow"],
+)
+def test_a_credential_surface_inserted_mid_privacy_check_is_refused(
+    service: TestClient, pages: str, monkeypatch: pytest.MonkeyPatch, injection: str
+) -> None:
+    opened = service.post(
+        "/browser/navigate", json={**ASKER, "url": pages + "/public-embedded-frame.html"}
+    )
+    assert opened.status_code == 200, opened.text
+
+    send = CDPClient.send_raw
+    injected = False
+    captured_snapshot = False
+
+    async def chrome(
+        client: CDPClient,
+        method: str,
+        params: dict[str, Any] | None = None,
+        session_id: str | None = None,
+    ) -> dict[str, Any]:
+        nonlocal injected, captured_snapshot
+        if method == "DOMSnapshot.captureSnapshot":
+            captured_snapshot = True
+        result = await send(client, method, params, session_id)
+        if (
+            not injected
+            and method == "Runtime.callFunctionOn"
+            and params
+            and "frameCheck" in str(params.get("functionDeclaration", ""))
+            and session_id
+        ):
+            injected = True
+            await send(
+                client,
+                "Runtime.evaluate",
+                {"expression": injection},
+                session_id,
+            )
+        return result
+
+    monkeypatch.setattr(CDPClient, "send_raw", chrome)
+    snapshot = service.post("/browser/snapshot", json=ASKER)
+    assert injected, "The mid-check surface injection must have occurred."
+    assert not captured_snapshot, "The first privacy check must refuse before DOM snapshot capture."
+    assert snapshot.status_code == 409, snapshot.text
+    assert snapshot.json()["fields"] == "filled", snapshot.text
+    assert "935824" not in snapshot.text
+
+
+@pytest.mark.parametrize(
+    ("page_path", "trigger_marker", "trigger_after", "mutation"),
+    [
+        (
+            "/empty-credential.html",
+            "return frameCheck(",
+            1,
+            (
+                "(() => {"
+                "  document.querySelector('input[type=\"password\"]').value = '935824';"
+                "  const f = document.createElement('iframe');"
+                "  f.src = `http://localhost:${location.port}/public-help.html?ad=1`;"
+                "  document.body.appendChild(f);"
+                "})()"
+            ),
+        ),
+        (
+            "/public-closed-shadow.html",
+            "return closedRootCheck.apply",
+            1,
+            (
+                "(() => {"
+                '  root.innerHTML += \'<input id="pw" type="password">\';'
+                "  root.getElementById('pw').value = '935824';"
+                "  const f = document.createElement('iframe');"
+                "  f.src = `http://localhost:${location.port}/public-help.html?ad=1`;"
+                "  document.body.appendChild(f);"
+                "})()"
+            ),
+        ),
+        (
+            "/public-blank-frame.html",
+            "return frameCheck(",
+            2,
+            (
+                "(() => {"
+                "  const d = document.getElementById('blank').contentDocument;"
+                "  d.open();"
+                '  d.write(\'<input type="password" value="935824">\');'
+                "  d.close();"
+                "  const f = document.createElement('iframe');"
+                "  f.src = `http://localhost:${location.port}/public-help.html?ad=1`;"
+                "  document.body.appendChild(f);"
+                "})()"
+            ),
+        ),
+    ],
+    ids=["top-frame", "closed-shadow", "same-origin-iframe-doc-write"],
+)
+def test_a_credential_filled_mid_privacy_check_during_ad_churn_is_refused_on_hand_back(
+    service: TestClient,
+    pages: str,
+    monkeypatch: pytest.MonkeyPatch,
+    page_path: str,
+    trigger_marker: str,
+    trigger_after: int,
+    mutation: str,
+) -> None:
+    opened = service.post("/browser/navigate", json={**ASKER, "url": pages + page_path})
+    assert opened.status_code == 200, opened.text
+
+    send = CDPClient.send_raw
+    seen = 0
+    mutated = False
+
+    async def chrome(
+        client: CDPClient,
+        method: str,
+        params: dict[str, Any] | None = None,
+        session_id: str | None = None,
+    ) -> dict[str, Any]:
+        nonlocal seen, mutated
+        result = await send(client, method, params, session_id)
+        if (
+            not mutated
+            and method == "Runtime.callFunctionOn"
+            and params
+            and trigger_marker in str(params.get("functionDeclaration", ""))
+            and session_id
+        ):
+            seen += 1
+            if seen == trigger_after:
+                mutated = True
+                await send(
+                    client,
+                    "Runtime.evaluate",
+                    {"expression": mutation},
+                    session_id,
+                )
+        return result
+
+    monkeypatch.setattr(CDPClient, "send_raw", chrome)
+    handed_back = service.post("/screen/hand-back", json={})
+    assert mutated, "The mid-check credential mutation must have occurred."
+    assert handed_back.status_code == 409, handed_back.text
+    assert handed_back.json()["fields"] == "filled", handed_back.text
+    assert "935824" not in handed_back.text

@@ -1,23 +1,26 @@
 """Pictures Atlas makes with OpenAI's image model when the user asks for one: published as the
 task's file, shown in the chat, costed as a model call."""
 
+import base64
 import io
 import json
 import logging
 from collections.abc import Iterator
 from contextlib import closing
 
+import httpx2
 import pytest
 from PIL import Image
 
-from atlas import cost_report, log_lines, trace_view
-from atlas.integrations import openai_images
+from atlas import config, cost_report, log_lines, trace_view
+from atlas.image_models import GPT_IMAGE_2
+from atlas.integrations import image_providers
 from atlas.proactive import run_metrics
 from atlas.store import allowances, model_spend, runs
 from atlas.store.db import connect
 from tests.api.rpc import Json, Rpc
 from tests.api.test_ws_message_files import send, upload
-from tests.api.tool_runs import permitted_capabilities, run_tool, tool_output
+from tests.api.tool_runs import run_tool, tool_output
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 from tests.fakes.fake_openai import Usage as ModelUsage
@@ -41,7 +44,7 @@ GIF = _picture("GIF")
 def images(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeImages]:
     monkeypatch.setenv("OPENAI_API_KEY", "sk-images")
     fake = FakeImages()
-    monkeypatch.setattr(openai_images, "http_client", fake.client)
+    monkeypatch.setattr(image_providers, "http_client", fake.client)
     yield fake
 
 
@@ -188,6 +191,44 @@ def _costs_of_one_picture(fake_openai: FakeOpenAI, rpc: Rpc) -> Json:
     return rpc.call("cost.read", {"task_id": task["id"]})
 
 
+def test_the_model_picked_in_settings_makes_the_picture_on_the_users_key_at_its_cost(
+    fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("XAI_API_KEY", "xai-the-users-own-key")
+    config.save_value("image_model", "xai-grok-imagine-image-2.0")
+    jpeg = _picture("JPEG")
+    sent: list[httpx2.Request] = []
+
+    def xai(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request)
+        picture = {"b64_json": base64.b64encode(jpeg).decode(), "mime_type": "image/jpeg"}
+        return httpx2.Response(
+            200, json={"data": [picture], "usage": {"cost_in_usd_ticks": 400_000_000}}
+        )
+
+    def client(_timeout: float = 0) -> httpx2.AsyncClient:
+        return httpx2.AsyncClient(transport=httpx2.MockTransport(xai))
+
+    monkeypatch.setattr(image_providers, "http_client", client)
+    fake_openai.reply(
+        ToolCall("GenerateImage", {"description": ICON, "filename": "fox"}, call_id="call-1"),
+        usage=_NO_TOKENS,
+    )
+    fake_openai.reply("Here it is.", usage=_NO_TOKENS)
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Make me an icon for my notes app")
+
+    [asked] = sent
+    assert str(asked.url) == "https://api.x.ai/v1/images/generations"
+    assert asked.headers["authorization"] == "Bearer xai-the-users-own-key"
+    [shown] = rpc.call("artifact.list", {"session_id": session})["files"]
+    assert (shown["name"], shown["kind"], shown["size"]) == ("fox.jpg", "image", len(jpeg))
+    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+    # 400 million ticks, at xAI's 10 billion to the dollar.
+    assert rpc.call("cost.read", {"task_id": task["id"]})["model_billed_usd"] == pytest.approx(0.04)
+
+
 def test_a_picture_openai_never_answered_stays_uncertain_at_its_most(
     fake_openai: FakeOpenAI, rpc: Rpc, images: FakeImages
 ) -> None:
@@ -196,7 +237,9 @@ def test_a_picture_openai_never_answered_stays_uncertain_at_its_most(
     costs = _costs_of_one_picture(fake_openai, rpc)
 
     assert costs["model_billed_usd"] == 0
-    assert costs["reserved_or_uncertain_usd"] == pytest.approx(openai_images.most_cost(ICON, 0))
+    assert costs["reserved_or_uncertain_usd"] == pytest.approx(
+        image_providers.most_cost(GPT_IMAGE_2, ICON, 0)
+    )
 
 
 def test_a_picture_whose_answer_says_no_usage_stays_uncertain_at_its_most(
@@ -207,7 +250,9 @@ def test_a_picture_whose_answer_says_no_usage_stays_uncertain_at_its_most(
     costs = _costs_of_one_picture(fake_openai, rpc)
 
     assert costs["model_billed_usd"] == 0
-    assert costs["reserved_or_uncertain_usd"] == pytest.approx(openai_images.most_cost(ICON, 0))
+    assert costs["reserved_or_uncertain_usd"] == pytest.approx(
+        image_providers.most_cost(GPT_IMAGE_2, ICON, 0)
+    )
 
 
 # ICON's 78 characters as text tokens at $5 and 10,000 picture tokens at $30, per million.
@@ -307,12 +352,17 @@ def test_a_reference_that_isnt_a_users_or_atlass_picture_is_refused_by_name(
     assert images.requests == []
 
 
-def test_without_openais_key_atlas_offers_no_pictures(
+def test_with_no_one_set_up_to_make_pictures_atlas_says_to_pick_one_in_settings_image(
     fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
-    assert "GenerateImage" not in permitted_capabilities(fake_openai, rpc)
+    refused = run_tool(fake_openai, rpc, "GenerateImage", {"description": ICON})
+
+    assert refused.result["error"] == (
+        "Atlas can't make pictures yet: nobody is set up to make them. "
+        "Pick who makes them in Settings › Image."
+    )
 
 
 def _output(body: Json, call_id: str) -> Json:

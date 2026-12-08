@@ -461,7 +461,7 @@ class Agent:
         )
         browsing = tasks.browser_owner(self._connection, task).session_id
         quiet = speaks or trigger == "compose"
-        return Run(message_id, self._then_after_run(browsing, visible), control, quiet)
+        return Run(message_id, self._then_after_run(task, browsing, visible), control, quiet)
 
     def _turns(
         self,
@@ -691,14 +691,25 @@ class Agent:
             yield event
 
     async def _then_after_run(
-        self, session_id: str, events: AsyncIterator[RunEvent]
+        self, task: tasks.Task, browsing: str, events: AsyncIterator[RunEvent]
     ) -> AsyncIterator[RunEvent]:
         try:
             async for event in events:
                 yield event
         finally:
-            if self._after_run is not None:
-                await self._after_run(session_id)
+            if self._after_run is not None and not self._parent_still_running(task):
+                await self._after_run(browsing)
+
+    def _parent_still_running(self, task: tasks.Task) -> bool:
+        current = task
+        while current.subagent_type == "computerUse" and current.parent_id:
+            parent = tasks.find(self._connection, current.parent_id)
+            if parent is None:
+                return False
+            if parent.status == "running":
+                return True
+            current = parent
+        return False
 
     def _frozen(
         self,

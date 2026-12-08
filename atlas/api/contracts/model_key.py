@@ -116,6 +116,8 @@ type RecipientName = Literal[
     "deepseek",
     "kimi",
     "gemini",
+    "xai",
+    "bfl",
     "model-server",
     "typesafe",
     "deepgram",

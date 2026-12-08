@@ -253,7 +253,7 @@ layers = [
     # The configuration, the apps table, and the settings and tables built on them; these may
     # import each other.
     """apps : bringing : browsing_place : business_address : config : connector_lines : \
-    hosted_mcp_catalog : langfuse_config : \
+    hosted_mcp_catalog : image_models : langfuse_config : \
     phone_numbers : provider_keys : rolodex_sources : sales_apps : skills : web_providers : \
     work_area_pins""",
     # The rules and tables those read; these may import each other: the apps table's parts, the

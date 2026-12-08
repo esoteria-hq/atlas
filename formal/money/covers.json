@@ -1,5 +1,5 @@
 {
-  "sync": "a3482096d1fea16116f647a68da8758f5b103904",
+  "sync": "26813409352833a8308f58f339f976d23c96b7cc",
   "skill": "formal-money",
   "covers": {
     "atlas/api/approval_cards.py": {
@@ -55,7 +55,7 @@
       "*": "413ea5eefb2afeb2"
     },
     "atlas/approvals/checkouts.py": {
-      "pay": "400d33b7a1b3cf6e",
+      "pay": "a2430d332bd370b8",
       "_settled": "73001da2395eb076"
     },
     "atlas/integrations/cloud_computer.py": {

@@ -42,6 +42,7 @@ from contract_text import PRINT_WIDTH, doc, literal, module_doc, ts_list
 from pydantic import AwareDatetime, BaseModel, SecretStr
 from pydantic_core import PydanticUndefined
 
+from atlas import image_models
 from atlas.api import contracts
 from atlas.api.card_decisions import ANOTHER_DECISION
 from atlas.api.contracts.account import AccountSignOutResult, AccountView
@@ -76,7 +77,7 @@ from atlas.compose.blocklist import BLOCKED_APPS, BLOCKED_HOSTS
 from atlas.computer_lifecycle import ComputerActivity
 from atlas.harness import app_act_reading
 from atlas.home_paths import OLD_TASK_FOLDER, ON_THE_MACHINE, OWN_FOLDERS
-from atlas.integrations import openai_images
+from atlas.integrations import image_providers
 from atlas.memory.layout import SELLING_LABELS
 from atlas.store import message_files, published_files, rolodex_uploads
 from atlas.store.waits import WAIT_MEANINGS, WaitMeaning
@@ -328,13 +329,14 @@ def _engine_values() -> list[str]:
             " as const;\n",
         ),
         *doc(
-            "The pictures one image request takes as references (atlas.integrations.openai_images):"
-            " their types, how many, and the most bytes each."
+            "The pictures one image request takes as references"
+            " (atlas.integrations.image_providers, atlas.image_models): their types, how many,"
+            " and the most bytes each."
         ),
         "export const REFERENCE_PICTURES = {",
-        ts_list("types", list(openai_images.REFERENCE_TYPES), "  "),
-        f"  most: {openai_images.MOST_REFERENCES},",
-        f"  mostBytes: {openai_images.MOST_REFERENCE_BYTES},",
+        ts_list("types", list(image_providers.REFERENCE_TYPES), "  "),
+        f"  most: {image_models.MOST_REFERENCES},",
+        f"  mostBytes: {image_providers.MOST_REFERENCE_BYTES},",
         "} as const;\n",
         *doc(
             "The most bytes of one CSV or LinkedIn file the Rolodex keeps"

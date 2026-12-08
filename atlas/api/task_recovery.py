@@ -291,6 +291,15 @@ def _reviews(
         del said_problem[gone]
 
 
+def _own_task(database: sqlite3.Connection, task: tasks.Task) -> tasks.Task:
+    while task.subagent_type == "computerUse" and task.parent_id:
+        parent = tasks.find(database, task.parent_id)
+        if parent is None:
+            break
+        task = parent
+    return task
+
+
 async def _upkeep(
     agent: Agent,
     database: sqlite3.Connection,
@@ -319,12 +328,15 @@ async def _upkeep(
     await mac_shell_stops.send(database, devices)
     if computer:
         running = [*agent.running_task_ids, *preparing]
-        browsing = [
-            tasks.browser_owner(database, task).id
-            for each in running
-            if (task := tasks.find(database, each))
-        ]
-        await computer.renew_tasks(frozenset([*running, *browsing]))
+        active = set(running)
+        borrowed: set[str] = set()
+        for each in running:
+            if task := tasks.find(database, each):
+                own = _own_task(database, task)
+                active.add(own.id)
+                if owner := tasks.borrowed_browser(database, own):
+                    borrowed.add(owner.id)
+        await computer.renew_tasks(active, borrowed_browser_ids=borrowed)
         usage = await computer.runtime_usage()
         if usage:
             now = clock().timestamp()

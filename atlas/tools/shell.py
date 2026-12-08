@@ -26,10 +26,10 @@ from atlas.tools.arguments import flag, text
 from atlas.tools.cloud_computer_asks import (
     STOPPED,
     Stopped,
-    ask_cloud_computer,
+    ask_whole_cloud_computer,
     computer_client,
-    run_asker,
     saved_secrets,
+    task_asker,
 )
 from atlas.tools.computer_cards import APP
 from atlas.tools.mac_commands import ON_THE_MAC, run_on_mac
@@ -111,7 +111,7 @@ async def _on_the_cloud_computer(command: str, args: JsonObject, context: ToolCo
                 )
             await asyncio.sleep(min(ASK_AGAIN_AFTER, left))  # noqa: TID251 - polls a running command until its time limit
             try:
-                answer = await ask_cloud_computer(
+                answer = await ask_whole_cloud_computer(
                     context, lambda computer, asker: computer.command_status(identity, asker)
                 )
             except (NoAnswer, Unreachable):
@@ -136,7 +136,7 @@ async def _on_the_cloud_computer(command: str, args: JsonObject, context: ToolCo
 async def _start(
     command: str, time_limit: int, identity: str, watch: str | None, context: ToolContext
 ) -> JsonObject:
-    return await ask_cloud_computer(
+    return await ask_whole_cloud_computer(
         context,
         lambda computer, asker: computer.start_command(
             command,
@@ -152,7 +152,7 @@ async def _start(
 
 async def _foreground(command: str, time_limit: int, context: ToolContext) -> str:
     try:
-        ran = await ask_cloud_computer(
+        ran = await ask_whole_cloud_computer(
             context,
             lambda computer, asker: computer.run(
                 command, time_limit, asker, cli_logins=True, secrets=saved_secrets(context)
@@ -168,7 +168,7 @@ async def _foreground(command: str, time_limit: int, context: ToolContext) -> st
 async def _stopped(context: ToolContext) -> str:
     computer = computer_client(context)
     if computer is not None:
-        await computer.stop_commands(run_asker(context))
+        await computer.stop_commands(task_asker(context))
     return tool_error(STOPPED)
 
 
@@ -198,7 +198,7 @@ async def _moved_to_background(
 ) -> str:
     _follow(command, time_limit, identity, watch, context)
     try:
-        status = await ask_cloud_computer(
+        status = await ask_whole_cloud_computer(
             context, lambda computer, asker: computer.command_status(identity, asker)
         )
     except (CloudComputerError, Stopped):
@@ -222,7 +222,7 @@ async def _start_background(
     command: str, time_limit: int, identity: str, watch: str | None, context: ToolContext
 ) -> str:
     try:
-        await ask_cloud_computer(
+        await ask_whole_cloud_computer(
             context,
             lambda computer, asker: computer.start_command(
                 command,
@@ -236,7 +236,7 @@ async def _start_background(
         )
         _follow(command, time_limit, identity, watch, context)
         await asyncio.sleep(_FIRST_WORDS)  # noqa: TID251 - gives a started command time to print
-        status = await ask_cloud_computer(
+        status = await ask_whole_cloud_computer(
             context, lambda computer, asker: computer.command_status(identity, asker)
         )
         background_commands.heard(context.database, identity, status)
@@ -288,12 +288,12 @@ async def await_shell(args: JsonObject, context: ToolContext) -> str:
     matched = False
     try:
         if flag(args, "stop"):
-            await ask_cloud_computer(
+            await ask_whole_cloud_computer(
                 context, lambda computer, asker: computer.stop_command(shell_id, asker)
             )
         looks = max(1, math.ceil(block_ms / 1000 / _LOOK_AGAIN_S))
         for look in range(looks):
-            status = await ask_cloud_computer(
+            status = await ask_whole_cloud_computer(
                 context, lambda computer, asker: computer.command_status(shell_id, asker)
             )
             output = str(status.get("output") or "")

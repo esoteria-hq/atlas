@@ -14,7 +14,7 @@ from atlas.tools.action_cards import ActionCard, Call, Line
 from atlas.tools.action_review import propose
 from atlas.tools.arguments import count, exact_text, text
 from atlas.tools.call_targets import Found, Target
-from atlas.tools.cloud_computer_asks import Stopped, ask_whole_cloud_computer, run_asker
+from atlas.tools.cloud_computer_asks import Stopped, ask_whole_cloud_computer, task_asker
 from atlas.tools.connected import using
 from atlas.tools.registry import Account, Effects, JsonObject, ToolContext, register, tool_error
 
@@ -35,7 +35,7 @@ def owns(receipt: dict[str, object], context: ToolContext) -> bool:
     assert context.task is not None
     folder = receipt.get("folder")
     return receipt.get("task_id") == context.task.id or (
-        folder is not None and folder == run_asker(context).folder
+        folder is not None and folder == task_asker(context).folder
     )
 
 
@@ -84,7 +84,7 @@ async def checkout(args: JsonObject, context: ToolContext) -> str:
         if receipt is None:
             snapshot = await github_work.snapshot(line, repo_id)
             entries = snapshot.pop("entries")
-            folder = run_asker(context).folder
+            folder = task_asker(context).folder
             path = ("repositories/" if folder else "work/repositories/") + identity
             receipt = cast(
                 dict[str, object],

@@ -22,6 +22,7 @@ export type SettingsTab =
   | "invite"
   | "model"
   | "search"
+  | "image"
   | "coding"
   | "skills"
   | "vault"
@@ -57,6 +58,7 @@ export const TABS: readonly (readonly [tab: SettingsTab, label: string, icon: Ic
   ["invite", "Invite", "link"],
   ["model", "Language", "bolt"],
   ["search", "Search", "search"],
+  ["image", "Image", "camera"],
   ["coding", "Coding", "term"],
   ["skills", "Skills", "layers"],
   ["vault", "Vault", "lock"],

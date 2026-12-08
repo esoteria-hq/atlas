@@ -1,10 +1,10 @@
 {
-  "sync": "a3482096d1fea16116f647a68da8758f5b103904",
+  "sync": "26813409352833a8308f58f339f976d23c96b7cc",
   "skill": "formal-sign-ins",
   "covers": {
     "atlas/api/secure_forms.py": {
       "submit": "ae5c1d47af328ab7",
-      "_submitted": "a7d032e0c54ce162",
+      "_submitted": "20599ddbebeebe8a",
       "dismiss": "24c41b5502ab2eaa",
       "end_waiting": "c7c4c5c8f7018a48",
       "on_screen": "ed8d91722ff43e66",
