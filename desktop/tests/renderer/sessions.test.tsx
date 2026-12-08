@@ -397,7 +397,9 @@ describe("session titles", () => {
 
     await tabFromStart();
     await user.keyboard("{Shift>}{F10}{/Shift}");
-    expect(await screen.findByRole("menuitem", { name: "Rename" })).toHaveFocus();
+    expect(await screen.findByRole("menuitem", { name: "Pin" })).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: "Rename" })).toHaveFocus();
     await user.keyboard("{Enter}");
     const field = screen.getByRole("textbox", { name: "Rename Renewal chat" });
     expect(field).toHaveFocus();
