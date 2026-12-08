@@ -78,18 +78,20 @@ NeMo-Speech.cpp runtime, downloaded on the first recording.
   on Deepgram the clock's 4 s ends it first. Neither ends it while a voice is arriving (100 ms of
   the last 300 ms 12 dB over the press's quiet, the loudness 10% of its time since the tone is
   under, and over -50 dBFS; one silent chunk once let a steady loud room run to 12 s), unless it
-  has been loud for over 3 s without a dip, which is the room (after a microphone that gave
-  digital silence at first, a loud room would otherwise look like a voice; judging the room
-  without that silence made a voice in a noise-suppressed room the room): someone who paused 4 s to
-  think and has just begun speaking lost the sentence in 2 of 6 container presses, as the engine
-  hadn't made out its first words yet. The press looks again every 300 ms until the words come or
-  the voice is over, and in 100 ms when only the last chunk was loud (a voice begun just before
-  the check); the 12 s cap still ends it. A voice is over not at its first pause but once an engine
-  on this computer has heard past it with no words, or, on the clock, after a second of quiet: a
-  sentence begun about 4 s after the tone with a 400 ms pause in its first second ended at that
-  pause, a quarter second before the engine's look that heard its words. The tone sounds with the
-  microphone's first samples and the counts start there, not at the key: in the Linux container the
-  first press after launch got its first samples 1.3 to 2.0 s after the key.
+  has been loud for over 3 s without a dip with no room heard before it, and an engine on this
+  computer has heard a second past its start with no words, which is the room (after a microphone
+  that gave digital silence at first, a loud room would otherwise look like a voice; judging the
+  room without that silence made a voice in a noise-suppressed room the room; and a sentence after
+  a 4.3 s pause went 3.55 s without a dip, ending 1 of 6 container presses under load): someone who
+  paused 4 s to think and has just begun speaking lost the sentence in 2 of 6 container presses, as
+  the engine hadn't made out its first words yet. The press looks again every 300 ms until the words
+  come or the voice is over, and in 100 ms when only the last chunk was loud (a voice begun just
+  before the check); the 12 s cap still ends it. A voice is over not at its first pause but once an
+  engine on this computer has heard past it with no words, or, on the clock, after a second of
+  quiet: a sentence begun about 4 s after the tone with a 400 ms pause in its first second ended at
+  that pause, a quarter second before the engine's look that heard its words. The tone sounds with
+  the microphone's first samples and the counts start there, not at the key: in the Linux container
+  the first press after launch got its first samples 1.3 to 2.0 s after the key.
 - **The start tone heard back is taken out before any engine hears it, and any word counts.**
   The microphone can hear the tone through the speakers, and in the container the model heard
   it as a word ("Full.", "Sure.", "Four.") in about half of all presses: a tapped press that heard

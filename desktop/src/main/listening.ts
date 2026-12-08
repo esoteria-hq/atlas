@@ -203,16 +203,16 @@ export function chunkLoudness(pcm: ArrayBuffer): number {
 const NO_SPEECH_MS = 4_000;
 /** A voice arriving: at least `VOICE_MS` of the last 300 ms 12 dB over the press's quiet (the
  * loudness 10% of its time since the tone is under, so one silent chunk can't make any room a
- * voice) and over -50 dBFS (noise suppression makes a quiet room digital silence), loud for no
- * longer than `VOICE_UNBROKEN_MS` (a sound that long without a dip is the room, as after a mic
- * that gave digital silence at first). A voice just begun, its last chunk loud, is looked at
- * again in `VOICE_MS`. */
+ * voice) and over -50 dBFS (noise suppression makes a quiet room digital silence), unless it is
+ * the room (`isRoom`). A voice just begun, its last chunk loud, is looked at again in
+ * `VOICE_MS`. */
 const LATELY_MS = 300;
 const VOICE_MS = 100;
 const VOICE_OVER_QUIET = 4;
 const QUIET_PERCENTILE = 0.1;
 const VOICE_LEVEL = 10 ** (-50 / 20);
 const VOICE_UNBROKEN_MS = 3_000;
+const ROOM_HEARD_MS = 1_000;
 const QUIET_AFTER_VOICE_MS = 1_000;
 /** However far the engine has heard, a tapped press with no words ends this long after its tone. */
 const NO_SPEECH_CAP_MS = 12_000;
@@ -506,7 +506,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
   private noSpeechYet(press: Press<Voice>): void {
     clearTimeout(press.noSpeechAgainTimer);
     if (this.press !== press || !press.awaitingSpeech) return;
-    const voice = voiceLately(press.sinceTone);
+    const voice = voiceLately(press.sinceTone, heardSinceTone(press));
     if (voice !== "none" || voiceNotOver(press)) {
       const again = voice === "begun" ? VOICE_MS : LATELY_MS;
       press.noSpeechAgainTimer = setTimeout(() => this.noSpeechYet(press), again);
@@ -656,15 +656,53 @@ function voiceNotOver(press: {
   engineHeardMs?: number;
   audioMs: number;
 }): boolean {
-  const voiceTo = lastVoice(press.sinceTone);
+  const voiceTo = lastVoice(press.sinceTone, heardSinceTone(press));
   if (voiceTo === undefined) return false;
   if (press.engineHeardMs !== undefined) return press.engineHeardMs < press.toneAtMs + voiceTo;
   return press.audioMs - press.toneAtMs - voiceTo < QUIET_AFTER_VOICE_MS;
 }
 
+/** How far past the tone an engine on this computer has heard, when it says. */
+function heardSinceTone(press: { engineHeardMs?: number; toneAtMs: number }): number | undefined {
+  return press.engineHeardMs === undefined ? undefined : press.engineHeardMs - press.toneAtMs;
+}
+
+/** Whether the loud stretch around chunk `at` is the room, not a voice: loud for over
+ * `VOICE_UNBROKEN_MS` without a dip, with under `ROOM_HEARD_MS` of the room heard before it (the
+ * mic gave digital silence until it), and, from an engine on this computer, heard a second past
+ * its start with no words. A sentence after a pause can go 3.5 s without a dip: with the room
+ * heard before it, or before the engine has heard it, it is a voice. */
+function isRoom(
+  chunks: readonly { loudness: number; ms: number }[],
+  at: number,
+  voiceLevel: number,
+  heard: number | undefined,
+): boolean {
+  const loud = (k: number) => (chunks[k]?.loudness ?? 0) >= voiceLevel;
+  let first = at;
+  while (first > 0 && loud(first - 1)) first -= 1;
+  let last = at;
+  while (last < chunks.length - 1 && loud(last + 1)) last += 1;
+  let unbroken = 0;
+  for (let k = first; k <= last; k++) unbroken += chunks[k]?.ms ?? 0;
+  if (unbroken <= VOICE_UNBROKEN_MS) return false;
+  let startMs = 0;
+  let roomMs = 0;
+  for (let k = 0; k < first; k++) {
+    const chunk = chunks[k];
+    startMs += chunk?.ms ?? 0;
+    if (chunk && chunk.loudness >= SILENT_RMS && chunk.loudness < voiceLevel) roomMs += chunk.ms;
+  }
+  if (roomMs >= ROOM_HEARD_MS) return false;
+  return heard === undefined || heard >= startMs + ROOM_HEARD_MS;
+}
+
 /** Where, in ms since the tone, the last voice in `chunks` ended: a loud chunk with `VOICE_MS` of
- * the `LATELY_MS` up to it loud, in no stretch loud for over `VOICE_UNBROKEN_MS` (the room). */
-function lastVoice(chunks: readonly { loudness: number; ms: number }[]): number | undefined {
+ * the `LATELY_MS` up to it loud, not in the room. */
+function lastVoice(
+  chunks: readonly { loudness: number; ms: number }[],
+  heardMs: number | undefined,
+): number | undefined {
   const voiceLevel = voiceLevelOf(chunks);
   const ends: number[] = [];
   let at = 0;
@@ -678,12 +716,7 @@ function lastVoice(chunks: readonly { loudness: number; ms: number }[]): number 
       heard += ms;
       if ((chunks[k]?.loudness ?? 0) >= voiceLevel) voiced += ms;
     }
-    let unbroken = 0;
-    for (let k = n; k >= 0 && (chunks[k]?.loudness ?? 0) >= voiceLevel; k--)
-      unbroken += chunks[k]?.ms ?? 0;
-    for (let k = n + 1; k < chunks.length && (chunks[k]?.loudness ?? 0) >= voiceLevel; k++)
-      unbroken += chunks[k]?.ms ?? 0;
-    if (voiced >= VOICE_MS && unbroken <= VOICE_UNBROKEN_MS) return ends[n];
+    if (voiced >= VOICE_MS && !isRoom(chunks, n, voiceLevel, heardMs)) return ends[n];
   }
   return undefined;
 }
@@ -702,6 +735,7 @@ function voiceLevelOf(chunks: readonly { loudness: number; ms: number }[]): numb
  * just begun (only the last chunk loud), or none. */
 function voiceLately(
   chunks: readonly { loudness: number; ms: number }[],
+  heardMs: number | undefined,
 ): "arriving" | "begun" | "none" {
   const voiceLevel = voiceLevelOf(chunks);
   let heard = 0;
@@ -713,10 +747,9 @@ function voiceLately(
     heard += ms;
     if (chunk.loudness >= voiceLevel) voiced += ms;
   }
-  let unbroken = 0;
-  for (let n = chunks.length - 1; n >= 0 && (chunks[n]?.loudness ?? 0) >= voiceLevel; n--)
-    unbroken += chunks[n]?.ms ?? 0;
-  if (unbroken > VOICE_UNBROKEN_MS) return "none";
+  const last = chunks.length - 1;
+  if ((chunks[last]?.loudness ?? 0) >= voiceLevel && isRoom(chunks, last, voiceLevel, heardMs))
+    return "none";
   if (voiced >= VOICE_MS) return "arriving";
   return (chunks.at(-1)?.loudness ?? 0) >= voiceLevel ? "begun" : "none";
 }
