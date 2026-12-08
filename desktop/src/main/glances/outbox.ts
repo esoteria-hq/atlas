@@ -1,6 +1,7 @@
 // The Glances kept on this Mac and not yet on the engine: one file each in a folder only the user
-// can read, sent in batches and removed only once the engine confirms them; Forget everything
-// empties it.
+// can read, sent in batches and removed only once the engine confirms them; Forget everything and
+// Sign out empty it. Each carries whose sign-in it was taken under, and only that sign-in sends it:
+// one taken while signed out is never kept, and one left from another sign-in is deleted unsent.
 import { chmod, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type DesktopGlancesParams, type Glance, MOST_IN_A_BATCH } from "../../contract/generated";
@@ -26,6 +27,8 @@ export interface GlanceOutboxOptions {
   deviceId: () => string;
   /** Whether this Device's Glances switch is on: the engine refuses Glances while it is off. */
   switchedOn: () => boolean;
+  /** Whose sign-in this computer is under now (whose-sign-in.ts); null while signed out. */
+  signedIn: () => string | null;
   tally: GlanceTally;
 }
 
@@ -60,14 +63,17 @@ export class GlanceOutbox {
     this.stopListening = undefined;
   }
 
-  /** Keeps one Glance on disk until the engine confirms it; while held, keeps none. */
+  /** Keeps one Glance on disk, with whose sign-in it was taken under, until the engine confirms
+   * it; while held or signed out, keeps none. */
   async put(glance: Glance): Promise<void> {
-    if (this.held) return;
+    const signedIn = this.options.signedIn();
+    if (this.held || signedIn === null) return;
     const name = `${String(Math.round(glance.taken_at * 1000)).padStart(15, "0")}-${glance.id}.json`;
     if (!FILE.test(name)) throw new Error("A Glance's id or time can't name its file.");
     await this.folder();
     const path = join(this.options.directory, name);
-    await writeFile(`${path}.partial`, JSON.stringify(glance), { mode: 0o600 });
+    const kept: KeptGlance = { ...glance, signed_in: signedIn };
+    await writeFile(`${path}.partial`, JSON.stringify(kept), { mode: 0o600 });
     await rename(`${path}.partial`, path);
     if (this.held) await rm(path, { force: true });
   }
@@ -119,7 +125,9 @@ export class GlanceOutbox {
         tally.heldOffline = names.length;
         return;
       }
-      const batch = await this.batch(names);
+      const signedIn = this.options.signedIn();
+      if (signedIn === null) return;
+      const batch = await this.batch(names, signedIn);
       if (batch.length === 0) continue;
       const answer = await this.deliver(batch.map(({ glance }) => glance));
       if (answer === "kept") {
@@ -158,13 +166,20 @@ export class GlanceOutbox {
     return true;
   }
 
-  private async batch(names: string[]): Promise<{ name: string; glance: Glance }[]> {
+  /** The next Glances to send, `signedIn`'s alone: a file of another sign-in's, an older app's
+   * that says none, or one that can't be read is deleted. */
+  private async batch(
+    names: string[],
+    signedIn: string,
+  ): Promise<{ name: string; glance: Glance }[]> {
     const batch: { name: string; glance: Glance }[] = [];
     for (const name of names.slice(0, MOST_IN_A_BATCH)) {
       const path = join(this.options.directory, name);
-      const glance = readJson(await readFile(path, "utf8").catch(() => ""));
-      if (isGlance(glance)) batch.push({ name, glance });
-      else await rm(path, { force: true });
+      const kept = readJson(await readFile(path, "utf8").catch(() => ""));
+      if (isKeptGlance(kept) && kept.signed_in === signedIn) {
+        const { signed_in: _whose, ...glance } = kept;
+        batch.push({ name, glance });
+      } else await rm(path, { force: true });
     }
     return batch;
   }
@@ -182,10 +197,14 @@ export class GlanceOutbox {
   }
 }
 
+/** A Glance as this outbox keeps it: with whose sign-in it was taken under. */
+type KeptGlance = Glance & { signed_in: string };
+
 /** A Glance as this outbox wrote it; a file from an older app is checked before it is sent. */
-function isGlance(value: unknown): value is Glance {
+function isKeptGlance(value: unknown): value is KeptGlance {
   return (
     isRecord(value) &&
+    isString(value.signed_in) &&
     isString(value.id) &&
     isFiniteNumber(value.taken_at) &&
     isString(value.app) &&

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { atlasHome } from "../atlas-home";
+import { readConnection } from "../connection";
 import { readThisDevice } from "../device/this-device";
 import type { Helper } from "../helper";
 import { type AccountsLine, followConnectedAccounts } from "./app-accounts";
@@ -12,6 +13,7 @@ import { GlanceTally } from "./tally";
 import { GlanceWatcher, type MoveEvent } from "./watcher";
 import { macEdge } from "../../preload/edges/mac";
 import { answer } from "../answer";
+import { signInOf } from "../whose-sign-in";
 
 export type { MoveEvent };
 
@@ -41,6 +43,10 @@ export function startGlances({
     line,
     deviceId: () => device.deviceId,
     switchedOn: () => on,
+    signedIn: () => {
+      const connection = readConnection();
+      return connection?.token ? signInOf(connection) : null;
+    },
     tally,
   });
   running = outbox;
@@ -84,6 +90,13 @@ export async function holdGlanceOutbox(): Promise<void> {
 /** Once the engine has forgotten, or failed to: Glances are kept and sent again. */
 export function releaseGlanceOutbox(): void {
   running?.release();
+}
+
+/** Sign out: deletes every Glance waiting on this computer, so whoever signs in next sends none of
+ * them; a send under way finishes first. */
+export async function forgetGlanceOutbox(): Promise<void> {
+  await holdGlanceOutbox();
+  releaseGlanceOutbox();
 }
 
 /** window.atlas.mac's Forget everything: held and emptied before the engine forgets, let go once it

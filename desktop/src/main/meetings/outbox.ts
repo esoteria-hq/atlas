@@ -15,6 +15,7 @@ import {
 import { EngineError } from "../../shared/engine-client";
 import { isOptional, isRecord, isString, readJson } from "../../shared/narrow";
 import type { Connection } from "../connection";
+import { signInOf } from "../whose-sign-in";
 
 /** A take being recorded: the meeting it is of (null for one off the calendar) and whose it is. */
 export type LiveMeeting = Pick<RecordingRegisterParams, "recording_id" | "title" | "started_at"> & {
@@ -117,12 +118,6 @@ function uploaded(status: number): Sent {
   return "unreachable";
 }
 const isKept = (sent: Sent): sent is Kept => sent in KEPT_WORDS;
-const profile = (connection: Connection) =>
-  createHash("sha256")
-    .update(connection.serverUrl)
-    .update("\0")
-    .update(connection.token)
-    .digest("hex");
 /** A recorder that stopped without Atlas (a quit, a crash) may still be finishing its audio file;
  * one changed this recently isn't recovered yet. */
 const STILL_WRITTEN_MS = 30_000;
@@ -153,7 +148,7 @@ export class MeetingOutbox {
   async begin(live: LiveMeeting): Promise<void> {
     const server = this.connection();
     if (!server) throw new Error("Connect Atlas to your server before recording.");
-    live.owner = profile(server);
+    live.owner = signInOf(server);
     await mkdir(this.directory, { recursive: true, mode: 0o700 });
     await this.atomic(`${live.recording_id}.live.json`, live);
     this.active.add(live.recording_id);
@@ -247,7 +242,7 @@ export class MeetingOutbox {
     if (this.refused.has(meta.recording_id)) return "refused";
     const server = this.connection();
     if (!server) return "unreachable";
-    if (meta.owner !== profile(server)) return "another sign-in";
+    if (meta.owner !== signInOf(server)) return "another sign-in";
     const audio = this.audio(meta.recording_id);
     const isAudio = await stat(audio).then(
       (info) => info.isFile(),
