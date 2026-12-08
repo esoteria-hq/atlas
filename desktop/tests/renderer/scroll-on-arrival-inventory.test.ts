@@ -151,6 +151,7 @@ const NAMED: readonly (readonly [string, string, string])[] = [
   ["components/long-list.tsx", "initialScrollIndex={start ?? undefined}", ARRIVAL],
   ["components/long-list.tsx", "list.current?.scrollToIndex({", WITHIN],
   ["components/long-list.tsx", 'row?.scrollIntoView({ block: "nearest" });', WITHIN],
+  ["components/use-earlier-focus.ts", 'destination.scrollIntoView({ block: "nearest" });', WITHIN],
   ["components/use-roving-list.ts", "arrowIntoView(row, aheads);", WITHIN],
   ["lib/starting-scroll.ts", "if (given?.isConnected) bringIntoView(given);", START],
   ["lib/starting-scroll.ts", "pane.scrollTop = top;", START],
