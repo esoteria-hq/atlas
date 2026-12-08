@@ -222,7 +222,12 @@ function SendKey({
       aria-label={stopping ? "Stopping" : "Stop"}
       title={stopping ? "Stopping" : "Stop"}
       disabled={stopping}
-      onClick={onStop}
+      onClick={(event) => {
+        // A Stop that ends at once turns this key into Send before the click is done, which
+        // would send the box.
+        event.preventDefault();
+        onStop();
+      }}
     >
       <Icon name="stop" size="s" />
     </Button>
