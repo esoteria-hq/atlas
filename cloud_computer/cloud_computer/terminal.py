@@ -602,6 +602,8 @@ class RunnerTerminal:
             await writer.drain()
             answer = json.loads(await reader.readline())
             if "error" in answer:
+                if answer.get("not_found") is True:
+                    raise NoSuchFile(str(answer["error"]))
                 raise FileRefusal(str(answer["error"]))
             return answer
         finally:
@@ -696,7 +698,10 @@ async def _serve_runner(socket: Path, terminal: LocalTerminal) -> None:
             writer.write(json.dumps(reply).encode() + b"\n")
             await writer.drain()
         except (FileRefusal, OSError, ValueError) as error:
-            writer.write(json.dumps({"error": str(error)}).encode() + b"\n")
+            failed: dict[str, object] = {"error": str(error)}
+            if isinstance(error, NoSuchFile):
+                failed["not_found"] = True
+            writer.write(json.dumps(failed).encode() + b"\n")
             await writer.drain()
         finally:
             writer.close()

@@ -6,6 +6,9 @@ of the job's task, that stays up while the job works and takes every message it 
 """
 
 import asyncio
+import contextlib
+import os
+import stat
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, NotRequired, TypedDict
@@ -415,6 +418,16 @@ class OwnAgentJobs:
         await self._receipts.end(record, state, self._messages(record), error=error)
         if record["command"] is not None:
             await self._terminal.stop(record["session_id"], record["command"])
+        if self.program.agent == "codex" and record.get("trouble") == "not_signed_in":
+            with contextlib.suppress(FileRefusal, OSError):
+                await self._terminal.run(
+                    record["session_id"],
+                    'rm -f "$HOME/.local/share/atlas-codex/home/auth.json"',
+                    15,
+                    record["task_id"],
+                    folder=record["folder"],
+                    coding_job="codex",
+                )
 
     def _own(self, secrets: dict[str, str]) -> dict[str, str]:
         return {name: value for name, value in secrets.items() if name in self.program.secrets}
@@ -431,11 +444,23 @@ class OwnAgentJobs:
         return self.program.messages(self._said(record))
 
     def _said(self, record: dict[str, Any]) -> list[Line]:
-        files = self._workspaces.files(record["task_id"], record["folder"])
+        name = f"{record['job_id']}.{_records(self.program)}.jsonl"
+        folder = self._workspaces.home() / FOLDER
+        flags = os.O_RDONLY | os.O_NOFOLLOW
         try:
-            data = files.artifact(self._output(record["job_id"])).content
-        except FileRefusal:
+            dir_fd = os.open(folder, flags | os.O_DIRECTORY)
+        except OSError:
             return []
+        try:
+            fd = os.open(name, flags | os.O_NONBLOCK, dir_fd=dir_fd)
+        except OSError:
+            return []
+        finally:
+            os.close(dir_fd)
+        with os.fdopen(fd, "rb") as file:
+            if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
+                return []
+            data = file.read()
         return events(data)
 
     def _process_said(self, record: dict[str, Any]) -> list[Line]:

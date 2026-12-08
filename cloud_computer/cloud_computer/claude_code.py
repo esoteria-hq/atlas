@@ -216,14 +216,21 @@ def outcome(said: list[Line], *, stopped: bool, version: str = "") -> Outcome:
         return Outcome("failed", "Claude Code stopped without saying how it ended.", None, session)
     if not result.get("is_error"):
         return Outcome("done", session=session)
-    if result.get("subtype") == _INTERRUPTED:
-        return Outcome("stopped", session=session)
-    text = str(result.get("result") or result.get("subtype") or "Claude Code failed.")
+    text = str(result.get("result") or "")
+    errors = result.get("errors")
+    if not text and isinstance(errors, list):
+        text = "; ".join(str(each) for each in cast(list[object], errors) if each)
     if "/login" in text or "Not logged in" in text:
         return Outcome("failed", text, "not_signed_in", session)
     if key_refused(said) or result.get("api_error_status") == _REFUSED or "API key" in text:
-        return Outcome("failed", text, "bad_key", session)
-    return Outcome("failed", text, None, session)
+        return Outcome(
+            "failed", text or "Anthropic refused the Claude API key.", "bad_key", session
+        )
+    if result.get("subtype") == _INTERRUPTED and (stopped or not text):
+        return Outcome("stopped", session=session)
+    return Outcome(
+        "failed", text or str(result.get("subtype") or "Claude Code failed."), None, session
+    )
 
 
 def _echo(event: Line) -> bool:
@@ -244,7 +251,11 @@ class _Messages:
             self._assistant(cast(dict[str, Any], event.get("message") or {}))
         elif kind == "user":
             self._results(cast(dict[str, Any], event.get("message") or {}))
-        elif kind == "result" and event.get("subtype") != _INTERRUPTED:
+        elif kind == "result" and not (
+            event.get("subtype") == _INTERRUPTED
+            and not event.get("result")
+            and not event.get("errors")
+        ):
             self._result(event)
 
     def _user(self, message: dict[str, Any]) -> None:

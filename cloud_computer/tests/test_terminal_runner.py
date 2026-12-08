@@ -231,9 +231,11 @@ def test_runner_terminal_preserves_no_such_file_for_receipts_command(
                     command_id="missing-cmd",
                 )
             )
-        receipts = Receipts(
-            terminal, Workspaces(tmp_path / "home"), tmp_path / "jobs", lambda *_: None
-        )
+
+        async def _failed(_held: object) -> None:
+            return None
+
+        receipts = Receipts(terminal, Workspaces(tmp_path / "home"), tmp_path / "jobs", _failed)
         record = {"session_id": "chat-1", "trigger": "chat", "task_id": "task-1"}
         assert await receipts.command(record, "missing-cmd") is None
 
