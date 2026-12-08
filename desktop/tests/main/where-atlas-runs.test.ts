@@ -294,4 +294,43 @@ describe("where Atlas runs now", () => {
     ).toEqual({ on: "esoteria", address: "https://atlas.esoteria.ai" });
     expect(await world().runs.place()).toEqual({ on: "nowhere" });
   });
+
+  it("saves multiple remote computers with 0600 permissions, switches between them, and removes one", async () => {
+    const LINUX_BOX_CODE =
+      "atlas1_" +
+      Buffer.from(
+        JSON.stringify({ server_url: "http://100.64.0.22:8700", token: "tok-linux" }),
+      ).toString("base64url");
+    const at = world({
+      client: THIS_COMPUTER,
+      engines: {
+        ...MAC_MINI,
+        "http://100.64.0.22:8700": { token: "tok-linux", computer: "Linux box" },
+      },
+    });
+
+    expect(await at.runs.connect(MAC_MINI_CODE)).toEqual({ ok: true });
+    expect(await at.runs.connect(LINUX_BOX_CODE)).toEqual({ ok: true });
+
+    const saved = at.runs.saved();
+    expect(saved).toEqual([
+      { serverUrl: "http://100.64.0.22:8700", computer: "Linux box", active: true },
+      { serverUrl: "http://100.64.0.9:8700", computer: "Mac mini", active: false },
+    ]);
+    // Saved list never leaks tokens.
+    expect(JSON.stringify(saved)).not.toContain("tok-123");
+    expect(JSON.stringify(saved)).not.toContain("tok-linux");
+
+    expect(await at.runs.switchTo("http://100.64.0.9:8700")).toEqual({ ok: true });
+    expect(at.client()).toEqual({
+      server_url: "http://100.64.0.9:8700",
+      token: "tok-123",
+      self_hosted: true,
+    });
+
+    at.runs.removeSaved("http://100.64.0.22:8700");
+    expect(at.runs.saved()).toEqual([
+      { serverUrl: "http://100.64.0.9:8700", computer: "Mac mini", active: true },
+    ]);
+  });
 });

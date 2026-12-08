@@ -243,6 +243,11 @@ def _network() -> httpx.AsyncClient:
     return httpx.AsyncClient(timeout=60)
 
 
+def runtime_supported(system: str | None = None, machine: str | None = None) -> bool:
+    """Whether Atlas ships a pinned local speech runtime for this OS and CPU architecture."""
+    return speech_models.runtime_supported(system, machine)
+
+
 def _runtime() -> Pinned:
     system = platform.system().lower().replace("darwin", "macos")
     machine = platform.machine().lower().replace("arm64", "aarch64").replace("amd64", "x86_64")

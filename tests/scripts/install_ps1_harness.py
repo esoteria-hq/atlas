@@ -632,6 +632,7 @@ def computer(tmp_path: Path, standin: Path) -> Iterator[Computer]:
             "ProgramFiles(x86)": str(tmp_path / "Program Files (x86)"),
             "PATH": f"{fakes};{os.environ['PATH']}",
             "ATLAS_INSTALL_UV": str(fakes / "uv.exe"),
+            "ATLAS_INSTALL_NO_PATH": "1",
             "ATLAS_WINDOWS_APP_FEED": "none",
             "FAKES": str(fakes),
             "FAKE_PYTHON": sys.executable,

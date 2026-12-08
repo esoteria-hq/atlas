@@ -69,11 +69,16 @@ export function bindCapsule(
 }
 
 function carryOutNoticeAct(act: NoticeAct): void {
-  if (act.does === "mic-settings") void shell.openExternal(micSettingsUrl(process.platform));
-  else if (act.does === "sound-settings")
-    void shell.openExternal(soundSettingsUrl(process.platform));
-  else if (act.does === "typing-settings") void shell.openExternal(typingSettingsUrl());
-  else if (act.does === "open-card" && act.card)
+  if (act.does === "mic-settings") {
+    const url = micSettingsUrl(process.platform);
+    if (url) void shell.openExternal(url);
+  } else if (act.does === "sound-settings") {
+    const url = soundSettingsUrl(process.platform);
+    if (url) void shell.openExternal(url);
+  } else if (act.does === "typing-settings") {
+    const url = typingSettingsUrl(process.platform);
+    if (url) void shell.openExternal(url);
+  } else if (act.does === "open-card" && act.card)
     showMainPage({ section: "approvals", card: act.card });
   else if (act.does === "model-settings") showMainPage({ section: "settings", tab: "model" });
   else showMainWindow();

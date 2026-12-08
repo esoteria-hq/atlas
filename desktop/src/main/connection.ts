@@ -58,6 +58,81 @@ export function saveConnection(serverUrl: string, token: string, path = CLIENT_F
  * another computer (`atlas.paths.client_here_file`). */
 export const CLIENT_HERE_FILE = join(atlasHome(), "client-here.json");
 
+/** clients-saved.json: saved remote self-hosted Atlas connections (mode 0600, tokens never sent
+ * to the renderer). */
+export const SAVED_CLIENTS_FILE = join(atlasHome(), "clients-saved.json");
+
+export interface SavedClientRecord {
+  readonly serverUrl: string;
+  readonly token: string;
+  readonly computer: string | null;
+  readonly selfHosted: true;
+}
+
+export function readSavedClients(path = SAVED_CLIENTS_FILE): SavedClientRecord[] {
+  let raw: unknown;
+  try {
+    raw = readJson(readFileSync(path, "utf8"));
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(raw)) return [];
+  const out: SavedClientRecord[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const serverUrl = typeof item["server_url"] === "string" ? item["server_url"].trim() : "";
+    const token = typeof item["token"] === "string" ? item["token"] : "";
+    const computer =
+      typeof item["computer"] === "string" && item["computer"] ? item["computer"] : null;
+    if (!/^https?:\/\//.test(serverUrl) || !token) continue;
+    out.push({
+      serverUrl: serverUrl.replace(/\/+$/, ""),
+      token,
+      computer,
+      selfHosted: true,
+    });
+  }
+  return out;
+}
+
+function writeSavedClients(records: readonly SavedClientRecord[], path = SAVED_CLIENTS_FILE): void {
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  const payload = records.map((entry) => ({
+    server_url: entry.serverUrl,
+    token: entry.token,
+    computer: entry.computer,
+    self_hosted: true,
+  }));
+  writeFileSync(path + ".next", JSON.stringify(payload, null, 2), { mode: 0o600 });
+  chmodSync(path + ".next", 0o600);
+  renameSync(path + ".next", path);
+}
+
+export function upsertSavedClient(
+  entry: { serverUrl: string; token: string; computer?: string | null },
+  path = SAVED_CLIENTS_FILE,
+): void {
+  const normalized = entry.serverUrl.replace(/\/+$/, "");
+  const existing = readSavedClients(path);
+  const previous = existing.find((item) => item.serverUrl === normalized);
+  const updated: SavedClientRecord = {
+    serverUrl: normalized,
+    token: entry.token,
+    computer: entry.computer ?? previous?.computer ?? null,
+    selfHosted: true,
+  };
+  const next = [updated, ...existing.filter((item) => item.serverUrl !== normalized)];
+  writeSavedClients(next, path);
+}
+
+export function removeSavedClient(serverUrl: string, path = SAVED_CLIENTS_FILE): void {
+  const normalized = serverUrl.replace(/\/+$/, "");
+  const existing = readSavedClients(path);
+  const kept = existing.filter((item) => item.serverUrl !== normalized);
+  if (kept.length === existing.length) return;
+  writeSavedClients(kept, path);
+}
+
 /** Points the app at the Self-hosted Atlas at `next`, first setting aside the client.json it
  * replaces when that is this computer's own (`setAside`), readable by this user alone whatever its
  * mode was. The new file is written before anything moves, so a write that fails leaves the app

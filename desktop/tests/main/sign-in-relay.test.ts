@@ -438,6 +438,37 @@ describe("the sign-in relay", () => {
     expect(handedOn).toHaveLength(1);
   });
 
+  it("relays /oauth/callback for own-app and custom MCP sign-ins and rejects mismatched paths", async () => {
+    const { relay, handedOn } = world();
+    const port = await listening(relay);
+    const ownConsent =
+      `https://api.notion.com/v1/oauth/authorize?client_id=x&state=${STATE}` +
+      `&redirect_uri=${encodeURIComponent(`http://localhost:${port}/oauth/callback`)}`;
+    relay.expect(ownConsent);
+
+    // Mismatched root path is rejected and does not consume the pending sign-in.
+    const wrong = await raw(port, `/?code=c-1&state=${STATE}`);
+    expect(wrong.status).toBe(400);
+    expect(handedOn).toHaveLength(0);
+
+    const ok = await raw(port, `/oauth/callback?code=c-1&state=${STATE}`, {
+      host: `localhost:${port}`,
+    });
+    expect(ok.status).toBe(200);
+    expect(handedOn).toEqual([
+      {
+        url: `${MAC_MINI.serverUrl}/oauth/callback?code=c-1&state=${STATE}`,
+        authorization: `Bearer ${MAC_MINI.token}`,
+      },
+    ]);
+
+    // A built-in consent expecting root rejects /oauth/callback.
+    relay.expect(CONSENT);
+    const wrongCallback = await raw(port, `/oauth/callback?code=c-2&state=${STATE}`);
+    expect(wrongCallback.status).toBe(400);
+    expect(handedOn).toHaveLength(1);
+  });
+
   it("doesn't listen where Atlas runs on this computer or Esoteria's server", async () => {
     const here = world({
       serverUrl: "http://127.0.0.1:8700",

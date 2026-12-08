@@ -1,6 +1,6 @@
 // Settings › Where Atlas runs: the computer Atlas runs on, and connecting to another by its code
 // (docs/adr/2026-12-05-the-app-connects-to-atlas-on-another-computer-by-a-connect-code.md).
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { atlasPlaceQuery } from "../../api/self-hosted";
 import { selfHosting } from "../../api/self-hosting";
@@ -8,10 +8,10 @@ import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { computerWord } from "../../lib/platform";
 import { useNavigator } from "../../store/nav";
-import type { AtlasPlace } from "../../../shared/where-atlas-runs";
+import type { AtlasPlace, SavedComputer } from "../../../shared/where-atlas-runs";
 import { ConnectByCode } from "../where-atlas-runs";
 import { SettingsFrame } from "./SettingsPage";
-import { CARD, Group, NOTE, NotReady, Row, ROWS } from "./settings-parts";
+import { CARD, Group, NOTE, NotReady, Row, ROWS, VALUE } from "./settings-parts";
 
 /** The computer Atlas runs on, as its row names it. */
 function runsOn(place: Exclude<AtlasPlace, { on: "nowhere" }>): string {
@@ -65,6 +65,7 @@ export function WhereAtlasRunsTab() {
               <p className={NOTE}>Switching never moves or deletes anything on either computer.</p>
             </Group>
           )}
+          {place.on !== "esoteria" && <SavedComputersGroup />}
           {place.on === "another-computer" && (
             <UseThisComputer computer={computer} setUpHere={place.thisComputerToo} />
           )}
@@ -125,6 +126,95 @@ function UseThisComputer({ computer, setUpHere }: { computer: string; setUpHere:
           {stuck === "reopen"
             ? "Atlas couldn't open again by itself. Quit Atlas and open it again."
             : "Atlas couldn't switch. Nothing changed."}
+        </p>
+      )}
+    </Group>
+  );
+}
+
+const SAVED_COMPUTERS_KEY = ["saved-computers"] as const;
+
+function SavedComputersGroup() {
+  const queries = useQueryClient();
+  const bridge = window.atlas.whereAtlasRuns;
+  const [busyUrl, setBusyUrl] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const read = useQuery({
+    queryKey: SAVED_COMPUTERS_KEY,
+    queryFn: async (): Promise<SavedComputer[]> => (await bridge?.saved?.()) ?? [],
+    enabled: Boolean(bridge?.saved),
+  });
+  const saved = read.data ?? [];
+  if (saved.length === 0) return null;
+
+  const switchTo = async (serverUrl: string) => {
+    if (!bridge?.switchTo) return;
+    setBusyUrl(serverUrl);
+    setError(null);
+    const done = await attempt(bridge.switchTo(serverUrl));
+    if (!done.ok || !done.value.ok) {
+      setError("Atlas couldn't connect to that computer. Nothing changed.");
+      setBusyUrl(null);
+      return;
+    }
+    if (!(await attempt(window.atlas.signIn.reopen())).ok) {
+      setError("Atlas couldn't open again by itself. Quit Atlas and open it again.");
+      setBusyUrl(null);
+    }
+  };
+
+  const remove = async (serverUrl: string) => {
+    if (!bridge?.removeSaved) return;
+    setBusyUrl(serverUrl);
+    setError(null);
+    const done = await attempt(bridge.removeSaved(serverUrl));
+    setBusyUrl(null);
+    if (!done.ok) {
+      setError("Atlas couldn't remove that computer.");
+      return;
+    }
+    await queries.invalidateQueries({ queryKey: SAVED_COMPUTERS_KEY });
+  };
+
+  return (
+    <Group title="Saved computers">
+      <ul className={ROWS}>
+        {saved.map((item) => (
+          <Row
+            key={item.serverUrl}
+            title={item.computer ?? item.serverUrl}
+            sub={item.computer ? item.serverUrl : undefined}
+          >
+            <div className="flex items-center gap-2">
+              {item.active ? (
+                <span className={VALUE}>Connected</span>
+              ) : (
+                <Button
+                  size="sm"
+                  disabled={busyUrl !== null}
+                  onClick={() => void switchTo(item.serverUrl)}
+                >
+                  Switch
+                </Button>
+              )}
+              {!item.active && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busyUrl !== null}
+                  onClick={() => void remove(item.serverUrl)}
+                >
+                  Remove
+                </Button>
+              )}
+            </div>
+          </Row>
+        ))}
+      </ul>
+      {error && (
+        <p role="alert" className={NOTE}>
+          {error}
         </p>
       )}
     </Group>

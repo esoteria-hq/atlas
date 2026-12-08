@@ -11,7 +11,7 @@ from atlas.api.contracts.compatibility import (
     CLIENT_VERSION_SUBPROTOCOL,
     Compatibility,
 )
-from atlas.bearer import named_device, refuse
+from atlas.bearer import authenticated_by_cookie, named_device, refuse
 from atlas.release import release_build
 from atlas.versions import older_than
 
@@ -51,7 +51,9 @@ class RequireDesktopVersion:
 
 
 def _from_the_website(scope: Scope) -> bool:
-    return named_device(Headers(scope=scope), "website") is not None
+    return named_device(Headers(scope=scope), "website") is not None or authenticated_by_cookie(
+        scope
+    )
 
 
 def _presented_version(scope: Scope) -> str | None:

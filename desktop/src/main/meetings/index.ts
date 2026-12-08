@@ -141,7 +141,10 @@ class MeetingRuntime {
       cue: (kind) => this.capsule.cue(kind),
       // A verify run's stand-in helper records a file of the run's, with no microphone.
       microphone: () => (verifyHelper() ? Promise.resolve(true) : microphoneAllowed()),
-      micSettings: () => void shell.openExternal(micSettingsUrl(process.platform)),
+      micSettings: () => {
+        const url = micSettingsUrl(process.platform);
+        if (url) void shell.openExternal(url);
+      },
       changed: () => this.publish(),
       open: async (url) => {
         if (!isOutsideLink(url) || !/^https:\/\//i.test(url))

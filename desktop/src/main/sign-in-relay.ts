@@ -87,6 +87,7 @@ interface Expected {
   readonly to: Connection;
   readonly until: number;
   readonly microsoft: boolean;
+  readonly path: "/" | "/oauth/callback";
 }
 
 export function signInRelay(
@@ -105,14 +106,18 @@ export function signInRelay(
     const host = request.headers.host;
     if (
       request.method !== "GET" ||
-      url.pathname !== "/" ||
+      (url.pathname !== "/" && url.pathname !== "/oauth/callback") ||
       (host !== `127.0.0.1:${port}` && host !== `localhost:${port}` && host !== `[::1]:${port}`)
     ) {
       send(response, 400, EXPIRED);
       return;
     }
     const said = url.searchParams;
-    if (said.get("admin_consent")?.toLowerCase() === "true" && adminUntil >= ports.now()) {
+    if (
+      url.pathname === "/" &&
+      said.get("admin_consent")?.toLowerCase() === "true" &&
+      adminUntil >= ports.now()
+    ) {
       // An IT admin back from Microsoft's admin link, whose state the app never opened. It carries
       // no code, so the relay says what Microsoft said and hands nothing on: an approval names
       // the company, a refusal its error. Anything else is turned away as an unknown return.
@@ -124,16 +129,17 @@ export function signInRelay(
     }
     const state = url.searchParams.get("state") ?? "";
     const sign = expected.get(state);
-    expected.delete(state);
-    if (!sign || sign.until < ports.now()) {
+    if (!sign || sign.until < ports.now() || sign.path !== url.pathname) {
+      if (sign && sign.until < ports.now()) expected.delete(state);
       ports.log("[sign-in relay] a return no open sign-in expects was turned away");
       send(response, 400, EXPIRED);
       return;
     }
+    expected.delete(state);
     if (sign.microsoft) adminUntil = ports.now() + LINK_MS;
     // A redirect would take the code to an address the user never chose.
     const answer = await ports
-      .fetch(`${sign.to.serverUrl}/${url.search}`, {
+      .fetch(`${sign.to.serverUrl}${sign.path}${url.search}`, {
         headers: clientHeaders(sign.to.token),
         redirect: "error",
         signal: AbortSignal.timeout(HAND_ON_TIMEOUT_MS),
@@ -198,12 +204,18 @@ export function signInRelay(
     },
     expect: (url) => {
       const to = ports.connection();
-      const state = URL.canParse(url) ? new URL(url).searchParams.get("state") : null;
-      if (!listening || !to || !state) return;
+      const parsed = URL.canParse(url) ? new URL(url) : null;
+      const state = parsed?.searchParams.get("state") ?? null;
+      if (!listening || !to || !parsed || !state) return;
       const now = ports.now();
       for (const [old, { until }] of expected) if (until < now) expected.delete(old);
-      const microsoft = new URL(url).hostname === "login.microsoftonline.com";
-      expected.set(state, { to, until: now + LINK_MS, microsoft });
+      const microsoft = parsed.hostname === "login.microsoftonline.com";
+      const redirectUri = parsed.searchParams.get("redirect_uri") ?? "";
+      const path =
+        URL.canParse(redirectUri) && new URL(redirectUri).pathname === "/oauth/callback"
+          ? "/oauth/callback"
+          : "/";
+      expected.set(state, { to, until: now + LINK_MS, microsoft, path });
     },
     stop: () => {
       void listening

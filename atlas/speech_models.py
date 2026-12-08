@@ -2,6 +2,7 @@
 this computer (through the pinned NeMo-Speech.cpp runtime, and the voice detector through ONNX
 Runtime), and the cloud ones it reaches with the user's own key."""
 
+import platform
 from dataclasses import dataclass
 
 
@@ -95,9 +96,22 @@ VOICE_DETECTOR = LocalModel(
 # Every model a local feature downloads: a stopped download of any of them is gone on from.
 LOCAL_MODELS: tuple[LocalModel, ...] = (PARAKEET_V3, VOICE_DETECTOR, SPEAKER_LABELS)
 DEEPGRAM_NOVA_3 = CloudModel("deepgram-nova-3", "Deepgram Nova-3", "DEEPGRAM_API_KEY")
+OPENAI_TRANSCRIBE = CloudModel("openai-transcribe", "OpenAI", "OPENAI_API_KEY")
 
-CHOICES: tuple[SpeechModel, ...] = (PARAKEET_V3, DEEPGRAM_NOVA_3)
+CHOICES: tuple[SpeechModel, ...] = (PARAKEET_V3, DEEPGRAM_NOVA_3, OPENAI_TRANSCRIBE)
 DEFAULT: SpeechModel = CHOICES[0]
+
+
+def runtime_supported(system: str | None = None, machine: str | None = None) -> bool:
+    """Whether Atlas ships a pinned local speech runtime for this OS and CPU architecture."""
+    os_name = (system or platform.system()).lower().replace("darwin", "macos")
+    arch = (
+        (machine or platform.machine())
+        .lower()
+        .replace("arm64", "aarch64")
+        .replace("amd64", "x86_64")
+    )
+    return (os_name, arch) in RUNTIMES
 
 
 def choice(model_id: str) -> SpeechModel | None:

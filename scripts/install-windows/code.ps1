@@ -384,3 +384,53 @@ function Get-Git {
 }
 
 function Get-GitFolder { return "$($script:InstallDir)\git\$GitVersion\cmd" }
+
+# The TypeScript and React types the Canvas compiler checks a Canvas with (typescript,
+# @types/react, csstype), pinned by desktop\bun.lock. Atlas runs without them; it makes no Canvas.
+function Get-CanvasCompiler {
+  $helper = "$($script:Code)\scripts\install_canvas_compiler.py"
+  $lock = "$($script:Code)\desktop\bun.lock"
+  if (-not (Test-Path -LiteralPath $helper) -or -not (Test-Path -LiteralPath $lock)) { return }
+  $python = "$($script:Code)\.venv\Scripts\python.exe"
+  if (-not (Test-Path -LiteralPath $python)) { return }
+  $ran = Invoke-Program $python @("-I", $helper, "--code", $script:Code) -Environment @{ PYTHONUTF8 = "1" }
+  if ($ran.Code -ne 0) {
+    Say-Note "Atlas couldn't download its Canvas compiler packages, so it can't make a Canvas yet. Run this again to try once more."
+  }
+}
+
+# The `atlas` command a terminal runs: a wrapper in <installDir>\bin that sets PYTHONUTF8=1 and
+# calls the install's atlas.exe, added once to this user's PATH.
+function Install-Command {
+  $bin = "$($script:InstallDir)\bin"
+  New-Folder $bin
+  $shim = "@echo off`r`nsetlocal`r`nset PYTHONUTF8=1`r`n`"$($script:Atlas)`" %*`r`n"
+  Write-Text "$bin\atlas.cmd" $shim
+  if ($env:ATLAS_INSTALL_NO_PATH) { return }
+  $current = [Environment]::GetEnvironmentVariable("Path", "User")
+  $parts = @()
+  if ($current) { $parts = @($current -split ";" | Where-Object { $_ }) }
+  $present = @($parts | Where-Object { $_.TrimEnd("\") -ieq $bin.TrimEnd("\") }).Count -gt 0
+  if (-not $present) {
+    $updated = (@($parts) + $bin) -join ";"
+    try {
+      [Environment]::SetEnvironmentVariable("Path", $updated, "User")
+      Say-Note "Added $bin to your PATH. Open a new terminal to use the atlas command."
+    } catch {
+      Add-Log "couldn't add $bin to User PATH: $($_.Exception.Message)`n"
+    }
+  }
+}
+
+function Uninstall-Command {
+  if ($env:ATLAS_INSTALL_NO_PATH) { return }
+  $bin = "$($script:InstallDir)\bin".TrimEnd("\")
+  $current = [Environment]::GetEnvironmentVariable("Path", "User")
+  if (-not $current) { return }
+  $parts = @($current -split ";" | Where-Object { $_ -and ($_.TrimEnd("\") -ine $bin) })
+  $updated = $parts -join ";"
+  if ($updated -ne $current) {
+    try { [Environment]::SetEnvironmentVariable("Path", $updated, "User") }
+    catch { Add-Log "couldn't remove $bin from User PATH: $($_.Exception.Message)`n" }
+  }
+}

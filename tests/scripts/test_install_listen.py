@@ -154,3 +154,95 @@ def test_an_address_that_isnt_a_host_is_refused(tmp_path: Path, address: str) ->
     assert refused.returncode == 2
     assert "--listen" in refused.stderr
     assert linux.log() == []
+
+
+def test_headless_linux_listen_skips_appimage_and_enables_linger(tmp_path: Path) -> None:
+    linux = computer(tmp_path)
+    linux.env.pop("DISPLAY", None)
+    linux.env.pop("WAYLAND_DISPLAY", None)
+    fakes = Path(linux.env["FAKES"])
+    loginctl = fakes / "loginctl"
+    loginctl.write_text('#!/bin/sh\necho "loginctl $*" >> "$LOG"\n')
+    loginctl.chmod(0o755)
+    # Remove openssl from PATH to verify headless --listen does not require it.
+    no_openssl = tmp_path / "no-openssl-path"
+    no_openssl.mkdir()
+    for name in (
+        "git",
+        "curl",
+        "tar",
+        "bash",
+        "sh",
+        "sed",
+        "tr",
+        "head",
+        "tail",
+        "grep",
+        "id",
+        "mkdir",
+        "rm",
+        "mv",
+        "cp",
+        "cat",
+        "chmod",
+        "ln",
+        "dirname",
+        "basename",
+        "mktemp",
+        "touch",
+        "sleep",
+        "date",
+        "sha256sum",
+        "env",
+        "readlink",
+        "uname",
+        "awk",
+        "sort",
+        "wc",
+        "cut",
+        "kill",
+        "ps",
+    ):
+        for parent in (Path("/usr/bin"), Path("/bin")):
+            target = parent / name
+            if target.exists():
+                (no_openssl / name).symlink_to(target)
+                break
+
+    installed = linux.install(
+        "--from",
+        str(linux.source),
+        "--listen",
+        "192.168.1.20",
+        "--no-browser",
+        path=f"{fakes}:{no_openssl}",
+    )
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    assert not any("latest-linux.yml" in line for line in linux.log())
+    assert any(line.startswith("loginctl enable-linger ") for line in linux.log())
+
+
+def test_mac_headless_ssh_falls_back_to_user_launchd_domain(tmp_path: Path) -> None:
+    mac = computer(tmp_path, "Darwin")
+    fakes = Path(mac.env["FAKES"])
+    launchctl = fakes / "launchctl"
+    launchctl.write_text(
+        "#!/bin/sh\n"
+        'echo "launchctl $*" >> "$LOG"\n'
+        'if [ "$1" = print ]; then exit 113; fi\n'
+        'if [ "$1" = bootstrap ] && [ "${2#gui/}" != "$2" ]; then\n'
+        '  echo "Bootstrap failed: 5: Input/output error" >&2\n'
+        "  exit 5\n"
+        "fi\n"
+        "exit 0\n"
+    )
+    launchctl.chmod(0o755)
+
+    installed = mac.install("--from", str(mac.source), "--no-app", "--no-browser")
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    assert any(
+        line.startswith("launchctl bootstrap user/") and f"{MAC_LABEL}.plist" in line
+        for line in mac.log()
+    ), mac.log()

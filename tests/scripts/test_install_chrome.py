@@ -654,3 +654,30 @@ def test_a_chrome_its_sandbox_stops_gets_the_words_for_google_chrome_though_unre
     assert "Aborted" not in installed.stdout + installed.stderr
     assert "--no-sandbox" not in installed.stdout + installed.stderr
     assert not chrome_unit(linux).exists()
+
+
+def test_linux_chrome_unit_does_not_pin_ephemeral_xauthority(tmp_path: Path) -> None:
+    linux = computer(tmp_path)
+    linux.env["DISPLAY"] = ":1"
+    linux.env["XAUTHORITY"] = "/run/user/1000/.mutter-Xwaylandauth.ABC123"
+
+    installed = linux.install("--from", str(linux.source), "--no-app")
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    unit_text = chrome_unit(linux).read_text()
+    assert 'Environment="DISPLAY=:1"' in unit_text
+    assert "XAUTHORITY" not in unit_text
+
+
+def test_non_debian_apparmor_refusal_does_not_suggest_apt(tmp_path: Path) -> None:
+    linux = computer(tmp_path)
+    linux.env["USERNS_RESTRICTED"] = "1"
+    linux.os_release.parent.mkdir(parents=True, exist_ok=True)
+    linux.os_release.write_text('ID=fedora\nNAME="Fedora Linux"\n')
+
+    installed = linux.install(
+        "--from", str(linux.source), "--machine", path=path_with_no_chrome(linux, tmp_path)
+    )
+
+    assert installed.returncode == 10, installed.stdout + installed.stderr
+    assert "apt " not in installed.stdout

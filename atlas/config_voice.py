@@ -37,24 +37,57 @@ def voice_keyterms() -> tuple[str, ...]:
     return tuple(str(term) for term in cast(list[Any], terms)) if isinstance(terms, list) else ()
 
 
-def speech_model() -> SpeechModel:
+def speech_model(
+    *, has_deepgram: bool | None = None, has_openai: bool | None = None
+) -> SpeechModel:
     """The model Atlas hears the user with in Dictate, Compose and chat recordings: `voice:`'s
-    `speech_model` by its id (`speech_models.CHOICES`). With none, an engine with a Deepgram key
-    keeps Deepgram, which these used before Atlas could hear on this computer, so no setting
-    switches where their audio goes nor starts a large download. Every other profile hears the
-    user on this computer."""
-    keyed = bool(os.environ.get(speech_models.DEEPGRAM_NOVA_3.key))
-    return _chosen() or (speech_models.DEEPGRAM_NOVA_3 if keyed else speech_models.DEFAULT)
+    `speech_model` by its id (`speech_models.CHOICES`). With none, a Deepgram key keeps Deepgram;
+    on platforms without a local runtime (Windows), falls back to OpenAI transcription when an
+    OpenAI key is available. Every other profile hears the user on this computer."""
+    if (chosen := _chosen()) is not None:
+        return chosen
+    keyed_deepgram = (
+        has_deepgram
+        if has_deepgram is not None
+        else bool(os.environ.get(speech_models.DEEPGRAM_NOVA_3.key))
+    )
+    if keyed_deepgram:
+        return speech_models.DEEPGRAM_NOVA_3
+    keyed_openai = (
+        has_openai
+        if has_openai is not None
+        else bool(os.environ.get(speech_models.OPENAI_TRANSCRIBE.key))
+    )
+    if not speech_models.runtime_supported() and keyed_openai:
+        return speech_models.OPENAI_TRANSCRIBE
+    return speech_models.DEFAULT
 
 
-def meeting_speech_model() -> SpeechModel:
-    """The model Atlas hears meetings with: `speech_model` when chosen; otherwise Deepgram only
-    when the profile chose it for meetings (`meeting_transcription: deepgram`), never for a key
-    alone, so meeting audio stays on this computer unless the profile says otherwise."""
+def meeting_speech_model(
+    *, has_deepgram: bool | None = None, has_openai: bool | None = None
+) -> SpeechModel:
+    """The model Atlas hears meetings with: `speech_model` when chosen; otherwise Deepgram when
+    chosen for meetings (`meeting_transcription: deepgram`), and on platforms without a local
+    runtime (Windows), automatic fallback to Deepgram or OpenAI when keyed."""
     if (chosen := _chosen()) is not None:
         return chosen
     if _voice().get("meeting_transcription") == "deepgram":
         return speech_models.DEEPGRAM_NOVA_3
+    if not speech_models.runtime_supported():
+        keyed_deepgram = (
+            has_deepgram
+            if has_deepgram is not None
+            else bool(os.environ.get(speech_models.DEEPGRAM_NOVA_3.key))
+        )
+        if keyed_deepgram:
+            return speech_models.DEEPGRAM_NOVA_3
+        keyed_openai = (
+            has_openai
+            if has_openai is not None
+            else bool(os.environ.get(speech_models.OPENAI_TRANSCRIBE.key))
+        )
+        if keyed_openai:
+            return speech_models.OPENAI_TRANSCRIBE
     return speech_models.DEFAULT
 
 

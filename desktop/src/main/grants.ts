@@ -251,22 +251,26 @@ export async function askGrant(ports: GrantPorts, key: GrantKey): Promise<GrantS
 }
 
 /** Where this computer's microphone access is turned on: System Settings' Microphone page on a
- * Mac, Windows' microphone privacy page. */
-export const micSettingsUrl = (platform: string): string =>
-  platform === "win32" ? WINDOWS_MIC_SETTINGS : SETTINGS.mic;
+ * Mac, Windows' microphone privacy page, or null on Linux where there is no OS mic gate. */
+export const micSettingsUrl = (platform: string): string | null =>
+  platform === "darwin" ? SETTINGS.mic : platform === "win32" ? WINDOWS_MIC_SETTINGS : null;
 
 /** Where Atlas is let see the screen: Screen Recording on a Mac. */
-export const screenSettingsUrl = (): string => SETTINGS.screen_recording;
+export const screenSettingsUrl = (platform: string = process.platform): string | null =>
+  platform === "darwin" ? SETTINGS.screen_recording : null;
 
 /** Where Atlas is let type into other apps: Accessibility on a Mac. */
-export const typingSettingsUrl = (): string => SETTINGS.accessibility;
+export const typingSettingsUrl = (platform: string = process.platform): string | null =>
+  platform === "darwin" ? SETTINGS.accessibility : null;
 
 /** Where the input device and its level are chosen: Sound's Input page on a Mac, Windows' sound
- * page. */
-export const soundSettingsUrl = (platform: string): string =>
-  platform === "win32"
-    ? "ms-settings:sound"
-    : "x-apple.systempreferences:com.apple.preference.sound?input";
+ * page, or null on Linux. */
+export const soundSettingsUrl = (platform: string): string | null =>
+  platform === "darwin"
+    ? "x-apple.systempreferences:com.apple.preference.sound?input"
+    : platform === "win32"
+      ? "ms-settings:sound"
+      : null;
 
 /** Opens the System Settings page the permission is turned on in (a Mac's only). */
 export async function openGrantSettings(ports: GrantPorts, key: GrantKey): Promise<void> {

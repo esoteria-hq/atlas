@@ -6,12 +6,18 @@ code is `atlas1_` then the unpadded base64url of client.json's `{"server_url", "
 
 import argparse
 import base64
+import getpass
+import hashlib
+import hmac
 import ipaddress
 import json
+import shutil
+import socket
+import subprocess
 import sys
 from urllib.parse import urlsplit
 
-from atlas import paths
+from atlas import paths, profile_tokens
 
 PREFIX = "atlas1_"
 
@@ -51,10 +57,20 @@ def on_this_computer(server_url: str) -> bool:
         return False
 
 
+def _matches_this_profile(token: str) -> bool:
+    try:
+        stored = paths.token_hash().read_text(encoding="utf-8").strip().lower()
+    except OSError:
+        return False
+    return bool(stored) and hmac.compare_digest(
+        stored, hashlib.sha256(token.encode("utf-8")).hexdigest()
+    )
+
+
 def _client_here() -> dict[str, str] | None:
     for path in (paths.client_here_file(), paths.client_file()):
         try:
-            fields = json.loads(path.read_text())
+            fields = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         server_url, token = fields.get("server_url"), fields.get("token")
@@ -63,34 +79,116 @@ def _client_here() -> dict[str, str] | None:
             and isinstance(server_url, str)
             and isinstance(token, str)
             and token
-            and on_this_computer(server_url)
+            and (on_this_computer(server_url) or _matches_this_profile(token))
         ):
             return {"server_url": server_url, "token": token}
     return None
 
 
-def run_command(address: str | None, parser: argparse.ArgumentParser) -> None:
-    """Prints the code with how the app reaches this engine: `address`, else the address the app
-    on this computer uses. Exit 2 for an address that isn't one, 1 when Atlas isn't set up here."""
+def _tailscale_ipv4() -> str | None:
+    binary = shutil.which("tailscale")
+    if not binary:
+        return None
+    try:
+        result = subprocess.run(
+            [binary, "ip", "-4"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            env=paths.program_environment(),
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    for line in result.stdout.splitlines():
+        candidate = line.strip()
+        try:
+            ipaddress.IPv4Address(candidate)
+        except ValueError:
+            continue
+        return candidate
+    return None
+
+
+def _port_of(server_url: str) -> int:
+    try:
+        port = urlsplit(server_url).port
+    except ValueError:
+        return 8700
+    return port or 8700
+
+
+def run_command(
+    address: str | None,
+    parser: argparse.ArgumentParser,
+    *,
+    new_token: bool = False,
+    device_name: str | None = None,
+    tailscale: bool = False,
+    ssh: bool = False,
+) -> None:
+    """Prints the code with how the app reaches this engine: `address`, `--tailscale`, `--ssh`,
+    else the address the app on this computer uses. With `--new`, mints a per-device token stored
+    only as a hash in `tokens.json`."""
     reached = web_address(address) if address is not None else None
     if address is not None and reached is None:
         parser.exit(
             2, f"atlas connect: {address!r} isn't a web address, such as http://192.168.1.20:8700\n"
         )
     here = _client_here()
-    if here is None:
+    if here is None and not (new_token and profile_tokens.all_token_hashes()):
         parser.exit(
             1,
             "atlas connect: Atlas isn't set up on this computer yet: install it here, or start "
             "its container, then run this again.\n",
         )
-    server_url = reached or here["server_url"]
+    base_url = here["server_url"] if here else "http://127.0.0.1:8700"
+    port = _port_of(base_url)
+
+    if tailscale:
+        ts_ip = _tailscale_ipv4()
+        if ts_ip is None:
+            parser.exit(
+                1,
+                "atlas connect --tailscale: Tailscale isn't running or has no IPv4 address here. "
+                "Start Tailscale or pass --address http://<host>:<port>.\n",
+            )
+        server_url = f"http://{ts_ip}:{port}"
+    elif ssh:
+        server_url = f"http://127.0.0.1:{port}"
+    else:
+        server_url = reached or base_url
+
+    token_id: str | None = None
+    if new_token:
+        record, token = profile_tokens.create_device_token(device_name or "device")
+        token_id = record.id
+    else:
+        assert here is not None
+        token = here["token"]
+
     out = sys.stdout
     out.write(
         "The connect code of Atlas on this computer. It is the key to your Atlas: share it with "
         "no one, and paste it only in your own Atlas app.\n\n"
     )
-    out.write(code(server_url, here["token"]) + "\n\n")
+    out.write(code(server_url, token) + "\n\n")
+    if token_id is not None:
+        out.write(
+            f"Created device token {token_id} ({device_name or 'device'}). "
+            f"Revoke it anytime with: atlas token revoke {token_id}\n"
+        )
+    if ssh:
+        user = getpass.getuser()
+        host = socket.gethostname()
+        out.write(
+            "On your other computer, open an SSH tunnel first:\n"
+            f"  ssh -N -L {port}:127.0.0.1:{port} {user}@{host}\n"
+            "Then paste the connect code above in Settings › Where Atlas runs.\n"
+        )
+        return
     out.write(
         "In the Atlas app on your other computer, open Settings, then Where Atlas runs, and paste "
         "it under Connect to another computer.\n"

@@ -35,6 +35,8 @@ export function startHelper(
   ports: Pick<HelperClientOptions, "onKeyEvent" | "onFocusEvent" | "onInterrupted">,
 ): HelperClient {
   const client = new HelperClient({
+    // Linux ships no native atlas-helper; skip spawning unless a verify stand-in is configured.
+    unavailable: process.platform === "linux" && !verifyHelper(),
     // The Windows helper is a console program: unhidden, it opens a console window Narrator
     // focuses.
     spawn: () =>

@@ -64,8 +64,8 @@ check_programs() {
 # the user's manager may run, as Hermes Agent found.
 systemd_user_session() {
   command -v systemctl >/dev/null 2>&1 || return 1
-  if [ -z "${XDG_RUNTIME_DIR:-}" ] && [ -O "/run/user/$(id -u)" ]; then
-    export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+  if [ -z "${XDG_RUNTIME_DIR:-}" ] && [ -O "$system_root/run/user/$(id -u)" ]; then
+    export XDG_RUNTIME_DIR="$system_root/run/user/$(id -u)"
   fi
   case "$(systemctl --user is-system-running </dev/null 2>/dev/null)" in
     running | degraded | starting | initializing) return 0 ;;

@@ -150,7 +150,7 @@ export function answerSelfHosting(): SelfHosting {
     profileHasKey: () => existsSync(join(atlasHome(), "token.sha256")),
     check: (connection) => checkSignIn(connection),
     run: async (program, args) => {
-      const env = await environment();
+      const env = { ...(await environment()), PYTHONUTF8: "1" };
       return new Promise((resolve) => {
         const child = spawn(program, [...args], {
           env,

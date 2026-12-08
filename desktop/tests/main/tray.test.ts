@@ -496,3 +496,11 @@ it("a Dictate chord sits in the menu's key column; fn rides the words in bracket
   expect(dictation?.accelerator).toBe("Alt+Shift+D");
   expect(dictation?.registerAccelerator).toBe(false);
 });
+
+it("on Linux never shows Mic blocked or Keys unavailable when connected", () => {
+  vi.stubGlobal("process", { ...process, platform: "linux" });
+  const { state } = menu();
+  Object.assign(state, { micAllowed: false, keysReady: false });
+  native.changed();
+  expect(native.contextMenu?.[0]?.label).toBe("Atlas · Connected");
+});

@@ -417,4 +417,20 @@ describe("the helper's focus events", () => {
     expect(children).toHaveLength(3);
     expect(current().requests).toEqual([]);
   });
+
+  it("never spawns or retries when marked unavailable on a platform without a helper", async () => {
+    const spawn = vi.fn(() => new FakeHelperChild());
+    const client = new HelperClient({
+      spawn,
+      onKeyEvent: () => undefined,
+      unavailable: true,
+    });
+    client.start();
+    vi.advanceTimersByTime(60_000);
+    expect(spawn).not.toHaveBeenCalled();
+    await expect(client.request({ cmd: "frontmost" })).resolves.toEqual({
+      ok: false,
+      error: "helper_missing",
+    });
+  });
 });

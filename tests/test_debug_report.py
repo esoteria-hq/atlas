@@ -46,10 +46,13 @@ def test_on_a_mac_it_holds_the_tail_of_the_engines_log_chromes_log_and_the_insta
     assert at.service_logs is not None
     line = "a whole line " + "x" * 80 + "\n"
     (at.service_logs / "engine.log").write_text(
-        "the first line\n" + line * (debug_report.ENGINE_LOG_TAIL // len(line) + 10) + "last line\n"
+        "the first line\n"
+        + line * (debug_report.ENGINE_LOG_TAIL // len(line) + 10)
+        + "last line\n",
+        newline="\n",
     )
-    (at.service_logs / "chrome.log").write_text("chrome started\n")
-    (tmp_path / "install.log").write_text("Atlas install: done\n")
+    (at.service_logs / "chrome.log").write_text("chrome started\n", newline="\n")
+    (tmp_path / "install.log").write_text("Atlas install: done\n", newline="\n")
 
     files = opened(debug_report.built(made=MADE, chat=None, desktop_log=None, places=at))
 
@@ -62,7 +65,10 @@ def test_on_a_mac_it_holds_the_tail_of_the_engines_log_chromes_log_and_the_insta
     assert files["install.log"] == b"Atlas install: done\n"
 
 
-def test_off_a_mac_the_readme_says_where_the_engines_log_is_instead(tmp_path: Path) -> None:
+def test_off_a_mac_the_readme_says_where_the_engines_log_is_instead(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(debug_report.sys, "platform", "linux")
     said = readme(
         debug_report.built(
             made=MADE, chat=None, desktop_log=None, places=places(tmp_path, mac=False)
@@ -71,6 +77,37 @@ def test_off_a_mac_the_readme_says_where_the_engines_log_is_instead(tmp_path: Pa
 
     assert "engine.log" in said and "journalctl --user -u atlas" in said
     assert "chrome.log" in said and "journalctl --user -u atlas-chrome" in said
+
+
+def test_service_logs_dir_finds_windows_and_non_systemd_linux_logs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from atlas import paths
+
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    assert paths.service_logs_dir(platform="win32") == tmp_path / "local" / "atlas" / "logs"
+
+    install_root = tmp_path / "atlas-install"
+    code = install_root / "code"
+    code.mkdir(parents=True)
+    (install_root / ".atlas-install").write_text("", encoding="utf-8")
+    (install_root / "logs").mkdir()
+    assert paths.service_logs_dir(platform="linux", code=code) == install_root / "logs"
+    assert paths.service_logs_dir(platform="linux", code=tmp_path / "uninstalled" / "code") is None
+
+
+def test_on_windows_missing_service_logs_do_not_mention_journalctl(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(debug_report.sys, "platform", "win32")
+    said = readme(
+        debug_report.built(
+            made=MADE, chat=None, desktop_log=None, places=places(tmp_path, mac=False)
+        )
+    )
+
+    assert "journalctl" not in said
+    assert "engine.log" in said
 
 
 def test_the_readme_says_what_it_is_when_it_was_made_and_that_issues_are_public(
@@ -258,9 +295,10 @@ def test_the_users_home_folder_reads_as_a_tilde_in_every_text_part(
 ) -> None:
     home = tmp_path / "Users" / "dana-whitfield"
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
     at = places(home)
     assert at.service_logs is not None
-    (at.service_logs / "engine.log").write_text(f"opened {home}/Documents/plan.pdf\n")
+    (at.service_logs / "engine.log").write_text(f"opened {home}/Documents/plan.pdf\n", newline="\n")
 
     desktop_log = f"saved {home}/Downloads/a.zip\nkept in {home}. Not in {home}-old or {home}.bak\n"
 
@@ -272,7 +310,7 @@ def test_the_users_home_folder_reads_as_a_tilde_in_every_text_part(
         f"saved ~/Downloads/a.zip\nkept in ~. Not in {home}-old or {home}.bak\n".encode()
     )
     said = files["README.txt"].decode()
-    assert "~/Library/Logs/Atlas/chrome.log" in said
+    assert str(Path("~", "Library", "Logs", "Atlas", "chrome.log")) in said
     for name, data in files.items():
         if name != "desktop.log":
             assert b"dana-whitfield" not in data, name
