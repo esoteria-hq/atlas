@@ -23,6 +23,7 @@ from atlas.voice.stt import (
     SpeechToTextDownloadFailed,
     SpeechToTextPreparing,
     SpeechToTextUnavailable,
+    spoken,
 )
 
 A_SECOND = 32_000
@@ -187,7 +188,7 @@ class LocalStream:
             words = await self._hear(bytes(self._audio[start : self._looked_at]))
         finally:
             self._looking = False
-        if words:
+        if spoken(words):
             self._first_words = words
             if self._on_partial:
                 await self._on_partial(words)

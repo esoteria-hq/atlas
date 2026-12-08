@@ -12510,6 +12510,12 @@ export interface VaultUpdateLoginParams {
  */
 export const FINAL_TEXT_WITHIN_MS = 40000;
 
+/**
+ * A word that is only filler ("Uh", "Um", "Hmm"), as a pattern, any case: alone it is no words, for
+ * the engine's first look and the desktop's tapped press and take alike.
+ */
+export const FILLER = "u+h+|u+m+|h+m+|m+|a+h+|e+r+m?|o+h+";
+
 /** First frame of a take; binary PCM16 mono 16 kHz audio frames follow. */
 export interface DictateStart {
   type: "start";

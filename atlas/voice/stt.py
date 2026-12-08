@@ -1,5 +1,6 @@
 """SpeechToText interface: stream audio in, partial and final text out."""
 
+import re
 from collections.abc import Awaitable, Callable
 from typing import Protocol
 
@@ -11,6 +12,18 @@ OnChecked = Callable[[int], Awaitable[None]]
 
 FINISH_WITHIN = 30.0
 """The seconds a take's `finish` may take: past them it gives up on the take's text."""
+
+FILLER = "u+h+|u+m+|h+m+|m+|a+h+|e+r+m?|o+h+"
+"""A word that is only filler, any case: "Uh", "Um", "Hmm", "Mm", "Ah", "Er", "Oh". The local
+model hears a loud click as one of them; alone they are no words."""
+
+
+def spoken(text: str) -> bool:
+    """Whether `text` has a word in it, not only filler."""
+    return any(
+        word and not re.fullmatch(FILLER, word, re.IGNORECASE)
+        for word in re.split(r"[^\w']+", text)
+    )
 
 
 class SpeechToTextUnavailable(Exception):

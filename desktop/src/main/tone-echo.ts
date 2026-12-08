@@ -18,14 +18,19 @@ const FLOOR = 32_768 * 10 ** (-51 / 20);
 const EARLY_FRAMES = 40;
 const SHORTEST_FRAMES = 8;
 /** A sound's loud part: its frames that, with the tone's notes and their 2nd and 3rd harmonics
- * notched out, are still within 30 dB of its loudest moment, and over the room (its quietest tenth,
- * notched, 6 dB up) and -70 dBFS. Counted that way the clean or distorted tone is 0 to 20 ms loud,
- * a 70 ms burst wherever it starts at most 60 ms, and a word loses at most 12 dB (an "oh" whose
- * overtones fall on both notes), so an 80 ms first syllable at a normal level measures 80 ms. */
+ * notched out, are still within 30 dB of its loudest moment and keep their sound over the room,
+ * and as heard are over the room (its quietest tenth, 6 dB up) and -70 dBFS. Judged against the
+ * room notched, a soft vowel near the notes fell under it. Counted that way the clean or
+ * distorted tone is 0 to 20 ms loud in any room under the floor, a 70 ms burst wherever it starts
+ * at most 60 ms, and a word loses at most 12 dB (an "oh" whose overtones fall on both notes), so
+ * an 80 ms first syllable at a normal level measures 80 ms. */
 const LOUD_PART = 10 ** (-30 / 20);
 const ROOM_PERCENTILE = 0.1;
 const OVER_ROOM = 2;
 const QUIETEST = 32_768 * 10 ** (-70 / 20);
+/** A frame whose sound over the room loses more than 20 dB to the notches is the tone: a word
+ * loses at most 12 dB. */
+const MOSTLY_TONE = 10 ** (-20 / 20);
 const GAP_FRAMES = 3;
 /** A sound taken for the tone is faded to 30 ms past where it was within 20 dB of its loudest, as
  * heard (its echo in the room with it), and what follows is judged on its own: soft speech right
@@ -111,7 +116,10 @@ function kept(
 ): { keep: Float64Array; early: EarlySound[] } {
   const frames = level.length;
   const loud = level.map((rms) => rms >= FLOOR);
-  const room = [...toneless].sort((a, b) => a - b)[Math.floor(frames * ROOM_PERCENTILE)] ?? 0;
+  const quietest = (of: number[]) =>
+    [...of].sort((a, b) => a - b)[Math.floor(frames * ROOM_PERCENTILE)] ?? 0;
+  const room = quietest(level);
+  const tonelessRoom = quietest(toneless);
   const loudest = Math.max(room * OVER_ROOM, QUIETEST);
   const keep = new Float64Array(length);
   const at = (frame: number) => Math.min(length, frame * FRAME);
@@ -127,7 +135,12 @@ function kept(
     const peak = Math.max(...level.slice(start, end + 1));
     const strong = (of: number[], within: number) =>
       of.slice(start, end + 1).flatMap((rms, f) => (rms >= within ? [start + f] : []));
-    const loudPart = strong(toneless, Math.max(peak * LOUD_PART, loudest));
+    const loudPart = strong(toneless, peak * LOUD_PART).filter(
+      (f) =>
+        (level[f] ?? 0) >= loudest &&
+        (toneless[f] ?? 0) ** 2 - tonelessRoom ** 2 >=
+          ((level[f] ?? 0) ** 2 - room ** 2) * MOSTLY_TONE ** 2,
+    );
     const loudFrames = loudPart.length;
     const lasting = loudFrames >= SHORTEST_FRAMES || (!endsTake && end === frames - 1);
     let next = end + 1;

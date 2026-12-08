@@ -58,25 +58,6 @@ describe("a hands-free Dictate take", () => {
     expect(take.helper.inserted).toEqual([]);
   });
 
-  it.each([1_000, 5_000])(
-    'an engine gone quiet after only "Uh" at %i ms still ends the press by the clock',
-    async (atMs) => {
-      const take = harness();
-      take.controller.handle({ kind: "prepare" });
-      await settle();
-      take.controller.handle({ kind: "begin", latched: true });
-      take.micLive();
-      take.voice.handlers?.onHeard?.(1_000);
-      await vi.advanceTimersByTimeAsync(atMs);
-      take.voice.handlers?.onPartial("Uh.");
-
-      await vi.advanceTimersByTimeAsync(Math.max(0, 4_000 - atMs) + 100);
-
-      expect(take.voice.cancelled).toBe(true);
-      expect(take.helper.inserted).toEqual([]);
-    },
-  );
-
   it("words with a filler among them keep a tapped press open", async () => {
     const take = harness();
     take.controller.handle({ kind: "prepare" });

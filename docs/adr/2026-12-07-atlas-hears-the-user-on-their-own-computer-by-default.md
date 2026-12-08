@@ -77,14 +77,16 @@ NeMo-Speech.cpp runtime, downloaded on the first recording.
   local take also ends 12 s after its tone without words, however little the engine has heard;
   on Deepgram the clock's 4 s ends it first. Neither ends it while a voice is arriving (100 ms of
   the last 300 ms 12 dB over the press's quiet, the loudness 10% of its time since the tone is
-  under, digital silence left out once a second of sound shows the room, and over -50 dBFS; one
-  silent chunk once let a steady loud room run to 12 s): someone who paused 4 s to think and has
-  just begun speaking lost the sentence in 2 of 6 container presses, as the engine hadn't made
-  out its first words yet. The press looks again every 300 ms until the words come or the voice
-  stops, and in 100 ms when only the last chunk was loud (a voice begun just before the check);
-  the 12 s cap still ends it. The tone sounds with the microphone's first samples
-  and the counts start there, not at the key: in the Linux container the first press after
-  launch got its first samples 1.3 to 2.0 s after the key.
+  under, and over -50 dBFS; one silent chunk once let a steady loud room run to 12 s), unless it
+  has been loud for over 3 s without a dip, which is the room (after a microphone that gave
+  digital silence at first, a loud room would otherwise look like a voice; judging the room
+  without that silence made a voice in a noise-suppressed room the room): someone who paused 4 s to
+  think and has just begun speaking lost the sentence in 2 of 6 container presses, as the engine
+  hadn't made out its first words yet. The press looks again every 300 ms until the words come or
+  the voice stops, and in 100 ms when only the last chunk was loud (a voice begun just before the
+  check); the 12 s cap still ends it. The tone sounds with the microphone's first samples and the
+  counts start there, not at the key: in the Linux container the first press after launch got its
+  first samples 1.3 to 2.0 s after the key.
 - **The start tone heard back is taken out before any engine hears it, and any word counts.**
   The microphone can hear the tone through the speakers, and in the container the model heard
   it as a word ("Full.", "Sure.", "Four.") in about half of all presses: a tapped press that heard
@@ -96,42 +98,44 @@ NeMo-Speech.cpp runtime, downloaded on the first recording.
   own, so soft speech after a short loud sound stays. After 0.4 s everything is kept as the
   microphone gave it, and the 100 ms of quiet before a kept sound is kept too (a soft /s/). A
   sound's loud part is how many of its 10 ms frames, with the tone's notes and their 2nd and 3rd
-  harmonics notched out, are still within 30 dB of its loudest moment and 6 dB over the room (the
-  quietest tenth of the moment, notched) and -70 dBFS: counted so, the clean or distorted tone is
-  0 to 20 ms loud in any room, a burst of up to 70 ms wherever it starts at most 60 ms (with the
-  room's echo too), and the container's bursts at most 60 ms. A word loses at most 12 dB (an "oh"
-  whose overtones fall on both notes), so an 80 ms first syllable at a normal level ("o" of
-  "okay", cut off by the stop of its /k/) is kept; a soft one (-48 dBFS) is lost but the rest of
-  the word kept, some at -42 dBFS are lost, and a reduced 60 to 70 ms first syllable ("a-" of
-  "again") said within 0.4 s of the tone is lost. A 120 ms limit measured within 20 dB dropped
-  even the "o" of "okay"; measuring from a sound's first loud frame to its last let a burst's
-  broadband edges count and kept most 65 and 70 ms bursts that didn't start on a frame.
-  The echo cancelling lets a burst of the tone through, 40 to 70 ms long from 90 to 120 ms after
-  it plays, then a residue about -62 dBFS; a soft voice is about -42 dBFS, and a user answering the
-  tone hasn't begun speaking by 0.4 s. Nothing is notched in what the engine hears while the browser
-  says echo cancelling is on: notching cut 7 to 11 dB from 450 to 1000 Hz, where open vowels ("OK",
-  "Not now") carry most of their sound. When it says it is off (`getSettings`, sent with the mic's
-  first samples), the whole tone comes back, so the tone's notes are notched out of the first 0.8 s
-  too (the tone up to half a second late, as the 1.2 s allows), at some cost to vowels near them, as
-  a pasted "Full." is worse; that notch is narrower than the measuring one, which still takes a pure
-  note out whole. Without the notes' check, the whole tone while echo cancelling is still settling
-  on a fresh stream is faded by the loud part, as are a 100 ms burst with the room's echo of it. The
-  moment goes back to the microphone's own audio over its first and last 20 ms, so it meets the
-  audio around it with no jump; a press let go inside it sends what it held, cleaned, before asking
-  for its words, and a sound reaching that end is judged like any other. Each press logs its early
-  sounds by start, length, level and whether they were kept, never the audio, so real speakers'
-  numbers can tune this. A check for the tone's two pure notes was tried and left out: a voice at
-  264 Hz saying "OK", "So" or "Call mom" looked as pure as the tone for 110 to 200 ms, and the tone
-  in a noisy room didn't look pure at all. Re-heard by the real model with an earlier version of
-  this cleaning (a notch, -45 dBFS, 80 ms anywhere), none of the verifier's 7 tone words survived in
-  its 90 saved looks, no word appeared, and every "Please." was kept; in the container afterwards, 6
-  tone-only presses ended with nothing pasted and 8 presses of "Please." in the first second pasted
-  it. The rule now fades every tone burst in those looks and keeps every word whole. With the tone
-  gone, any word keeps a tapped press open, whatever the room or the voice's level: losing what the
-  user said is worse than a press held open. Two loudness checks and then a rule on word times came
-  first and lost words (2026-12-08): sound since the tone counted any room as speech; 2.5 times the
-  room's quietest moment dropped speech with no pause, or a voice under 2.5 times a noisy room; and
-  a word ending within 1 s of the tone was taken for the tone, which dropped "Please." said at once.
+  harmonics notched out, are still within 30 dB of its loudest moment and keep at least a tenth
+  of their sound over the room (a word loses at most 12 dB, the tone more than 20), and as heard
+  are 6 dB over the room (the moment's quietest tenth) and over -70 dBFS: counted so, the clean
+  or distorted tone is 0 to 20 ms loud in any room under the floor, at any speaker volume, a burst
+  of up to 70 ms wherever it starts at most 60 ms (with the room's echo too), and the container's
+  bursts at most 60 ms. A word loses at most 12 dB (an "oh" whose overtones fall on both notes), so
+  an 80 ms first syllable at a normal level ("o" of "okay", cut off by the stop of its /k/) is kept;
+  a soft one (-48 dBFS) is lost but the rest of the word kept, some at -42 dBFS are lost, and a
+  reduced 60 to 70 ms first syllable ("a-" of "again") said within 0.4 s of the tone is lost. A 120
+  ms limit measured within 20 dB dropped even the "o" of "okay"; measuring from a sound's first loud
+  frame to its last let a burst's broadband edges count and kept most 65 and 70 ms bursts that
+  didn't start on a frame. The echo cancelling lets a burst of the tone through, 40 to 70 ms long
+  from 90 to 120 ms after it plays, then a residue about -62 dBFS; a soft voice is about -42 dBFS,
+  and a user answering the tone hasn't begun speaking by 0.4 s. Nothing is notched in what the
+  engine hears while the browser says echo cancelling is on: notching cut 7 to 11 dB from 450 to
+  1000 Hz, where open vowels ("OK", "Not now") carry most of their sound. When it says it is off
+  (`getSettings`, sent with the mic's first samples), the whole tone comes back, so the tone's notes
+  are notched out of the first 0.8 s too (the tone up to half a second late, as the 1.2 s allows),
+  at some cost to vowels near them, as a pasted "Full." is worse; that notch is narrower than the
+  measuring one, which still takes a pure note out whole. Without the notes' check, the whole tone
+  while echo cancelling is still settling on a fresh stream is faded by the loud part, as are a 100
+  ms burst with the room's echo of it. The moment goes back to the microphone's own audio over its
+  first and last 20 ms, so it meets the audio around it with no jump; a press let go inside it sends
+  what it held, cleaned, before asking for its words, and a sound reaching that end is judged like
+  any other. Each press logs its early sounds by start, length, level and whether they were kept,
+  never the audio, so real speakers' numbers can tune this. A check for the tone's two pure notes
+  was tried and left out: a voice at 264 Hz saying "OK", "So" or "Call mom" looked as pure as the
+  tone for 110 to 200 ms, and the tone in a noisy room didn't look pure at all. Re-heard by the real
+  model with an earlier version of this cleaning (a notch, -45 dBFS, 80 ms anywhere), none of the
+  verifier's 7 tone words survived in its 90 saved looks, no word appeared, and every "Please." was
+  kept; in the container afterwards, 6 tone-only presses ended with nothing pasted and 8 presses of
+  "Please." in the first second pasted it. The rule now fades every tone burst in those looks and
+  keeps every word whole. With the tone gone, any word keeps a tapped press open, whatever the room
+  or the voice's level: losing what the user said is worse than a press held open. Two loudness
+  checks and then a rule on word times came first and lost words (2026-12-08): sound since the tone
+  counted any room as speech; 2.5 times the room's quietest moment dropped speech with no pause, or
+  a voice under 2.5 times a noisy room; and a word ending within 1 s of the tone was taken for the
+  tone, which dropped "Please." said at once.
 - **A tapped press that heard no words says so.** It ends with "Didn't catch that." (or, while
   the key is still being taught, how to speak) instead of vanishing.
 - **Filler alone is no words.** In the container, loud clicks with nobody speaking (typing close
@@ -139,9 +143,11 @@ NeMo-Speech.cpp runtime, downloaded on the first recording.
   open until a tap and pasted "Uh" (or "Oh"). So "uh", "um", "hmm", "mm", "ah", "er" and "oh"
   alone keep no tapped press open, and a Dictate or Compose take whose whole text is filler types
   nothing and says "Didn't catch that."; words with filler among them are typed as heard. The
-  check is on the desktop, where both engines' words arrive; Deepgram already leaves filler out.
-  The local engine stops saying how far it has heard once it has words, so after filler the
-  desktop counts the 4 s by the clock.
+  desktop checks every partial and final text, from either engine (Deepgram already leaves
+  filler out), and the local engine's first look counts filler alone as no words, so it goes on
+  looking each second and saying how far it has heard: a click heard as "Um." no longer stops it
+  making out the sentence after. Both read one list (`voice.stt.FILLER`, in the desktop's
+  contract as `FILLER`).
 - **The local model hears a long quiet as a pause.** Handed "Please." and 11 s of quiet in one
   run, the model pasted "Please, you can see that we'll see."; so every local Dictate and Compose
   take has each stretch quieter than -60 dBFS for over a second cut to half a second. No word is

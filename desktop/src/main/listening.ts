@@ -1,5 +1,6 @@
 // One press of a key that listens (Dictate's, Compose's): gesture actions in; the mic from
 // key-down, the voice socket, the caps and Esc out; the words heard go to the key's own `heard`.
+import { FILLER } from "../contract/generated";
 import type { CapsuleView, CueKind, MicEvent, NoticeAct } from "../preload/bridge";
 import type { Area } from "../shared/capsule-place";
 import { OUT_OF_REACH } from "../shared/reach";
@@ -202,15 +203,16 @@ export function chunkLoudness(pcm: ArrayBuffer): number {
 const NO_SPEECH_MS = 4_000;
 /** A voice arriving: at least `VOICE_MS` of the last 300 ms 12 dB over the press's quiet (the
  * loudness 10% of its time since the tone is under, so one silent chunk can't make any room a
- * voice; digital silence left out once a second of sound shows the room) and over -50 dBFS (noise
- * suppression makes a quiet room digital silence). A voice just begun, its last chunk loud, is
- * looked at again in `VOICE_MS`. */
+ * voice) and over -50 dBFS (noise suppression makes a quiet room digital silence), loud for no
+ * longer than `VOICE_UNBROKEN_MS` (a sound that long without a dip is the room, as after a mic
+ * that gave digital silence at first). A voice just begun, its last chunk loud, is looked at
+ * again in `VOICE_MS`. */
 const LATELY_MS = 300;
 const VOICE_MS = 100;
 const VOICE_OVER_QUIET = 4;
 const QUIET_PERCENTILE = 0.1;
 const VOICE_LEVEL = 10 ** (-50 / 20);
-const ROOM_HEARD_MS = 1_000;
+const VOICE_UNBROKEN_MS = 3_000;
 /** However far the engine has heard, a tapped press with no words ends this long after its tone. */
 const NO_SPEECH_CAP_MS = 12_000;
 const STILL_HEARING_MS = 3_000;
@@ -240,8 +242,6 @@ interface Press<Voice> {
   toneAtMs: number;
   /** How far the engine has heard with no words, when it says. */
   engineHeardMs?: number;
-  /** The clock has passed `NO_SPEECH_MS` since the tone. */
-  clockPast?: boolean;
   /** A tapped press waiting for its words. */
   awaitingSpeech: boolean;
   /** A word heard. */
@@ -455,15 +455,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       {
         onPartial: (text) => {
           press.heard = text;
-          if (!spoken(text)) {
-            // A local engine that made out filler stops saying how far it has heard: the clock
-            // counts the silence from here.
-            if (text.trim() && press.engineHeardMs !== undefined) {
-              press.engineHeardMs = undefined;
-              if (press.clockPast) this.noSpeechYet(press);
-            }
-            return;
-          }
+          if (!spoken(text)) return;
           press.spoke = true;
           this.maybeSpoke(press);
         },
@@ -498,7 +490,6 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     if (press.latched) {
       press.awaitingSpeech = true;
       press.noSpeechTimer = setTimeout(() => {
-        press.clockPast = true;
         if (press.awaitingSpeech && press.engineHeardMs === undefined) this.noSpeechYet(press);
       }, NO_SPEECH_MS);
       press.noSpeechCapTimer = setTimeout(() => this.heardNoSpeech(), NO_SPEECH_CAP_MS);
@@ -645,14 +636,13 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
   }
 }
 
-/** Filler on its own, which the local model makes of a loud click: "Uh", "Um", "Hmm", "Mm", "Ah",
- * "Er", and "Oh" (heard in the container from clicks alone). */
-const FILLER = /^(?:u+h+|u+m+|h+m+|m+|a+h+|e+r+m?|o+h+)$/i;
+const FILLER_WORD = new RegExp(`^(?:${FILLER})$`, "i");
 
 /** Whether `text` has a word in it, not only filler: only words keep a tapped press open, and a
- * take of filler alone types nothing. Words with filler among them are typed as heard. */
+ * take of filler alone types nothing (Deepgram leaves filler out; the local model hears a loud
+ * click as "Uh"). Words with filler among them are typed as heard. */
 function spoken(text: string): boolean {
-  return text.split(/[^\p{L}\p{N}']+/u).some((word) => word && !FILLER.test(word));
+  return text.split(/[^\p{L}\p{N}']+/u).some((word) => word && !FILLER_WORD.test(word));
 }
 
 /** Whether `chunks` end in a voice arriving (`VOICE_MS` of the last `LATELY_MS` loud enough), one
@@ -660,11 +650,8 @@ function spoken(text: string): boolean {
 function voiceLately(
   chunks: readonly { loudness: number; ms: number }[],
 ): "arriving" | "begun" | "none" {
-  const sounding = chunks.filter((chunk) => chunk.loudness >= SILENT_RMS);
-  const room =
-    sounding.reduce((sum, chunk) => sum + chunk.ms, 0) >= ROOM_HEARD_MS ? sounding : chunks;
-  const sorted = [...room].sort((a, b) => a.loudness - b.loudness);
-  const total = room.reduce((sum, chunk) => sum + chunk.ms, 0);
+  const sorted = [...chunks].sort((a, b) => a.loudness - b.loudness);
+  const total = chunks.reduce((sum, chunk) => sum + chunk.ms, 0);
   let below = 0;
   const quiet =
     sorted.find((chunk) => (below += chunk.ms) > total * QUIET_PERCENTILE)?.loudness ?? 0;
@@ -678,6 +665,10 @@ function voiceLately(
     heard += ms;
     if (chunk.loudness >= voiceLevel) voiced += ms;
   }
+  let unbroken = 0;
+  for (let n = chunks.length - 1; n >= 0 && (chunks[n]?.loudness ?? 0) >= voiceLevel; n--)
+    unbroken += chunks[n]?.ms ?? 0;
+  if (unbroken > VOICE_UNBROKEN_MS) return "none";
   if (voiced >= VOICE_MS) return "arriving";
   return (chunks.at(-1)?.loudness ?? 0) >= voiceLevel ? "begun" : "none";
 }

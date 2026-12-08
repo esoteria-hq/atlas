@@ -5,11 +5,16 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from atlas.voice import stt
 from atlas.voice.stt import FINISH_WITHIN
 
 # How long the desktop waits for TranscriptFinal after `stop`: the engine's own deadline for the
 # take's text, then 10 s for its answer to arrive.
 FINAL_TEXT_WITHIN_MS = round(FINISH_WITHIN * 1000) + 10_000
+
+# A word that is only filler ("Uh", "Um", "Hmm"), as a pattern, any case: alone it is no words,
+# for the engine's first look and the desktop's tapped press and take alike.
+FILLER = stt.FILLER
 
 
 class DictateStart(BaseModel):
