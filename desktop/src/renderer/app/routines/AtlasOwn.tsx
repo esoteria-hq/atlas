@@ -3,6 +3,7 @@ import { useId } from "react";
 import type { Routine } from "../../api/routines";
 import { Icon, type IconName } from "../../components/icon";
 import { SayingBars, useSaid } from "../../components/say";
+import { clearHeardNoticeFor } from "../shell/use-heard";
 import { Button } from "../../components/ui/button";
 import { Switch } from "../../components/ui/switch";
 import { ROVING_ROW } from "../../components/use-roving-list";
@@ -64,7 +65,7 @@ export function AtlasOwn({
       </div>
       {waiting.length > 0 ? (
         <div className="border-t border-hair-2 py-3">
-          <SayingBars waiting={waiting} />
+          <SayingBars waiting={waiting} onUndo={clearHeardNoticeFor} />
         </div>
       ) : (
         <ul className="m-0 list-none p-0">

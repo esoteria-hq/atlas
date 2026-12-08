@@ -27,6 +27,7 @@ import { useNavigator } from "../../store/nav";
 import type { SetupSeed } from "../../store/routine-setup-drafts";
 import { REVEALED } from "../shell/reveal-row";
 import { useScreenMeta } from "../shell/screen-meta";
+import { clearHeardNoticeFor } from "../shell/use-heard";
 import { useWatchedApps } from "../trail";
 import { AtlasOwn } from "./AtlasOwn";
 import { ComingUp } from "./ComingUp";
@@ -438,5 +439,5 @@ function Layers({ page, runsUnread }: { page: RoutinesPageMoves; runsUnread: boo
 
 function Phrases({ say }: { say: readonly Sayable[] }) {
   const waiting = useSaid(say);
-  return waiting.length > 0 ? <SayingBars waiting={waiting} /> : null;
+  return waiting.length > 0 ? <SayingBars waiting={waiting} onUndo={clearHeardNoticeFor} /> : null;
 }

@@ -7,6 +7,7 @@ import { after } from "../../lib/timers";
 import { useEngine } from "../../api/engine-context";
 import { useApprovals, waitingIds } from "../../store/approvals";
 import { useNavigator } from "../../store/nav";
+import type { Saying } from "../../store/say";
 import { useScreenStore } from "../../store/screen";
 import { useChatStores } from "../session/chat-context";
 import { startSession } from "../session/start-session";
@@ -14,7 +15,9 @@ import { heardInAtlas, litForVerbs } from "./heard";
 import { sectionLabel } from "./nav";
 import { pageName, useShellMeta } from "./screen-meta";
 
-export const $heardNotice = atom<{ notice: string; at: number } | null>(null);
+export const $heardNotice = atom<{ notice: string; at: number; saying: Saying | undefined } | null>(
+  null,
+);
 
 export const $pressing = atom(false);
 
@@ -35,13 +38,17 @@ export function followCapsuleHolds(
   };
 }
 
-export function noteHeard(outcome: { kind: string; notice?: string }) {
+export function noteHeard(outcome: { kind: string; notice?: string }, saying?: Saying) {
   if ((outcome.kind !== "acted" && outcome.kind !== "refused") || !outcome.notice) return;
-  const noted = { notice: outcome.notice, at: Date.now() };
+  const noted = { notice: outcome.notice, at: Date.now(), saying };
   $heardNotice.set(noted);
   after(HEARD_NOTICE_MS, () => {
     if ($heardNotice.get() === noted) $heardNotice.set(null);
   });
+}
+
+export function clearHeardNoticeFor(saying: Saying) {
+  if ($heardNotice.get()?.saying === saying) $heardNotice.set(null);
 }
 
 export function useHeard(takeover: boolean) {
@@ -74,8 +81,8 @@ export function useHeard(takeover: boolean) {
               newChat: (words, onScreen) =>
                 chat.$chat.get().connection === "open" &&
                 startSession(chat, navigator, words, { onScreen }),
-            }).then((outcome) => {
-              noteHeard(outcome);
+            }).then(({ saying, ...outcome }) => {
+              noteHeard(outcome, saying);
               return outcome;
             }),
       ),

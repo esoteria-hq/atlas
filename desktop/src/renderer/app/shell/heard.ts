@@ -19,6 +19,7 @@ import { mainKeyInView } from "./lit-in-view";
 import {
   phrasesSaid,
   phrasesToRead,
+  type Saying,
   type ShownPhrase,
   sendsPlainly,
   shownNow,
@@ -57,6 +58,8 @@ const UNHANDLED: HeardOutcome = { kind: "unhandled" };
 const WITH_UNDO = `in ${UNDO_MS / 1000} seconds. Undo is on the card.`;
 const ON_THE_PAGE = `in ${UNDO_MS / 1000} seconds. Undo is on the page.`;
 
+type WindowOutcome = HeardOutcome & { saying?: Saying };
+
 export interface HeardIn {
   read(asked: ComposeAppActParams): Promise<ComposeAppActResult>;
   drafts(): readonly string[];
@@ -80,7 +83,7 @@ export function litForVerbs(onPage: Pick<HeardIn, "drafts">): string | null {
  * Works out what the words do here and does it. Never rejects: what nothing here can take is left
  * to main.
  */
-export async function heardInAtlas(hearing: Hearing, onPage: HeardIn): Promise<HeardOutcome> {
+export async function heardInAtlas(hearing: Hearing, onPage: HeardIn): Promise<WindowOutcome> {
   const { words } = hearing;
   if (hearing.confirmed) {
     dropAsking();
@@ -167,7 +170,10 @@ const forReader = (id: string, phrase: ShownPhrase): SayPhraseShown => ({
   sends: phrase.effect === "sends",
 });
 
-function onLoose(chosen: readonly (ShownPhrase | undefined)[], words: string): HeardOutcome | null {
+function onLoose(
+  chosen: readonly (ShownPhrase | undefined)[],
+  words: string,
+): WindowOutcome | null {
   const now = chosen.map((phrase) => phrase && shownNow(phrase));
   if (!now.every((phrase) => phrase !== undefined)) return null;
   const [only, ...more] = now;
@@ -177,14 +183,14 @@ function onLoose(chosen: readonly (ShownPhrase | undefined)[], words: string): H
   return sendsPlainly(words, only) ? onPhrase(only, words) : null;
 }
 
-function onPhrase(phrase: ShownPhrase, words: string): HeardOutcome {
+function onPhrase(phrase: ShownPhrase, words: string): WindowOutcome {
   if (phrase.clickOnly) return refused(NEEDS_A_CLICK);
   if (phrase.effect === "goes") {
     phrase.spoken();
     return acted(`${phrase.doing}.`, capsuleShort(phrase.doing));
   }
-  waitOut(phrase, words);
-  return acted(`${phrase.doing} ${ON_THE_PAGE}`, capsuleShort(phrase.doing));
+  const saying = waitOut(phrase, words);
+  return { ...acted(`${phrase.doing} ${ON_THE_PAGE}`, capsuleShort(phrase.doing)), saying };
 }
 
 function onLitCard(
