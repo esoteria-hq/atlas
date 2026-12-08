@@ -79,7 +79,7 @@ class TranscriptPartial(BaseModel):
         "finds: `heard_ms` is then how far it heard with nothing left to make out, 0.7 s behind "
         "the detector, and stops where a voice it hasn't made out begins, or one that ended under "
         "a second ago, so the desktop ends a tapped press on it alone, with no loudness check of "
-        "its own and without holding back the start tone's moment. Older engines leave it out.",
+        "its own. Older engines leave it out.",
     )
 
 

@@ -247,7 +247,7 @@ interface Press<Voice> {
   /** How far the engine has heard with no words, when it says. */
   engineHeardMs?: number;
   /** The engine's voice detector says when a voice is left to make out: no loudness rule here
-   * holds the press, and the tone's moment goes on as the mic gave it. */
+   * holds the press. */
   voiceChecked?: boolean;
   /** A tapped press waiting for its words. */
   awaitingSpeech: boolean;
@@ -376,14 +376,8 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       at += pcm.byteLength / 2;
     }
     const echoCancelling = press.echoCancelling === true;
-    if (press.voiceChecked)
-      console.info(
-        `[voice] the start tone's moment, echo cancelling ${echoCancelling ? "on" : "off"}: ` +
-          "sent as heard to the engine's voice detector",
-      );
     const cleaned = withoutToneEcho(heard, {
       echoCancelling,
-      fade: !press.voiceChecked,
       endsTake,
       heard: (sounds) =>
         console.info(
@@ -474,10 +468,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
         },
         onHeard: (ms, voiceChecked) => {
           press.engineHeardMs = ms;
-          if (voiceChecked && !press.voiceChecked) {
-            press.voiceChecked = true;
-            if (press.toneEcho && press.echoCancelling) this.passToneEcho(press, false);
-          }
+          if (voiceChecked) press.voiceChecked = true;
           if (press.awaitingSpeech && ms - press.toneAtMs >= NO_SPEECH_MS) this.noSpeechYet(press);
         },
         onFailure: (code) => {
@@ -503,7 +494,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     if (press.started || !press.micLive || !press.voice) return;
     press.started = true;
     press.toneAtMs = press.audioMs;
-    if (!press.voiceChecked || !press.echoCancelling) press.toneEcho = [];
+    press.toneEcho = [];
     if (press.latched) {
       press.awaitingSpeech = true;
       press.noSpeechTimer = setTimeout(() => {
