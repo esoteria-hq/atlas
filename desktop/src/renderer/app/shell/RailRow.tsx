@@ -61,8 +61,6 @@ export function RailButton({
   onAhead?: () => void;
   needs?: number;
   badge?: Badge;
-  /** A work area, or the Work row while the areas are hidden: Atlas is stopped on something
-   * there, said to a screen reader. */
   stopped?: boolean;
   end?: ReactNode;
   children: ReactNode;

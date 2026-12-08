@@ -57,12 +57,10 @@ export function countsLine(connected: number, need: number): string {
 
 export const needYou = (need: number) => `${need} ${need === 1 ? "needs" : "need"} you`;
 
-/** The line under a connection's name: who it's connected as when it works, else its state. */
 export type ConnectionStatus = { words: string; health: "ok" | "off" | "lost"; title?: string };
 
 export const CONNECTED = "Connected";
 
-/** The vault folder's own name from its path, keeping the full path when it's a root. */
 export function vaultName(vault: string): string {
   const trimmed = vault.replace(/[\\/]+$/, "");
   if (!trimmed || /^[A-Za-z]:$/.test(trimmed)) return vault;
@@ -78,7 +76,6 @@ export function cardStatus(
   if (c.local?.kind === "mac") return macStatus(c.local.app);
   if (needsYou(c)) return { words: lostWords(c), health: "lost" };
   if (offline && !worksOffline(c)) return { words: "Waits for Atlas", health: "off" };
-  // Browsing through this Mac is a switch, not a sign-in: its word pairs with the panel's switch.
   if (c.local?.kind === "route") return { words: "On", health: "ok" };
   if (c.local?.kind === "vault") {
     const vault = c.local.state.vault;
