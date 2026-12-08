@@ -20,9 +20,14 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, win32 } from "node:path";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import type { PlanName } from "../../src/shared/self-hosting";
-import { findProgram, planPrograms, signInPage } from "../../src/main/self-hosting/plan-programs";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { PlanName, PlanStep } from "../../src/shared/self-hosting";
+import {
+  findProgram,
+  planPrograms,
+  type PlanPrograms,
+  signInPage,
+} from "../../src/main/self-hosting/plan-programs";
 import { installPlanProgram, PINS } from "../../src/main/self-hosting/plan-installs";
 import { standIn, standInsReady } from "./windows-stand-in";
 
@@ -42,7 +47,7 @@ case "$1 $2" in
     printf '%s' "$CLAUDE_CONFIG_DIR" > "$here/signed-in-folder"
     printf '%s' "$CLAUDE_SECURESTORAGE_CONFIG_DIR" > "$here/signed-in-keychain"
     printf 'Opening browser to sign in…\\nIf the browser didn'"'"'t open, visit:\\nhttps://claude.ai/oauth/authorize?code=true&state=s1\\nPaste code here if prompted > '
-    while [ ! -f "$here/browser-done" ]; do sleep 0.05; done
+    while [ -d "$here" ] && [ ! -f "$here/browser-done" ]; do sleep 0.05; done
     printf 'claude.ai' > "$here/claude-signed-in"
     exit 0 ;;
 esac
@@ -63,7 +68,7 @@ case "$1 $2" in
     echo "If your browser did not open, navigate to this URL to authenticate:"
     echo ""
     echo "https://auth.openai.com/oauth/authorize?response_type=code&state=s2"
-    while [ ! -f "$here/browser-done" ]; do sleep 0.05; done
+    while [ -d "$here" ] && [ ! -f "$here/browser-done" ]; do sleep 0.05; done
     echo "Logged in using ChatGPT" > "$here/codex-signed-in"
     exit 0 ;;
 esac
@@ -92,6 +97,10 @@ if (\`\${verb} \${noun}\` === "auth status") {
   writeFileSync(join(here, "signed-in-keychain"), process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR ?? "");
   process.stdout.write("Opening browser to sign in…\\nIf the browser didn't open, visit:\\nhttps://claude.ai/oauth/authorize?code=true&state=s1\\nPaste code here if prompted > ");
   const waiting = setInterval(() => {
+    if (!existsSync(here)) {
+      clearInterval(waiting);
+      return;
+    }
     if (!existsSync(join(here, "browser-done"))) return;
     clearInterval(waiting);
     writeFileSync(join(here, "claude-signed-in"), "claude.ai");
@@ -116,6 +125,10 @@ if (verb === "login" && noun === "status") {
   console.log("");
   console.log("https://auth.openai.com/oauth/authorize?response_type=code&state=s2");
   const waiting = setInterval(() => {
+    if (!existsSync(here)) {
+      clearInterval(waiting);
+      return;
+    }
     if (!existsSync(join(here, "browser-done"))) return;
     clearInterval(waiting);
     writeFileSync(join(here, "codex-signed-in"), "Logged in using ChatGPT\\n");
@@ -125,8 +138,28 @@ if (verb === "login" && noun === "status") {
 
 const STAND_INS: Record<string, string> = { claude: CLAUDE_JS, codex: CODEX_JS };
 
+const folders: string[] = [];
+const activePlans: PlanPrograms[] = [];
+const activeSignIns: Promise<PlanStep>[] = [];
+
+afterEach(async () => {
+  const plans = activePlans.splice(0);
+  const signIns = activeSignIns.splice(0);
+  if (signIns.length > 0) {
+    for (const plan of plans) plan.stopAll();
+    await new Promise((resolve) => setImmediate(resolve));
+    for (const plan of plans) plan.stopAll();
+    await Promise.allSettled(signIns);
+  } else {
+    for (const plan of plans) plan.stopAll();
+  }
+  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+});
+
 function tempFolder(prefix: string): string {
-  return mkdtempSync(join(tmpdir(), prefix));
+  const folder = mkdtempSync(join(tmpdir(), prefix));
+  folders.push(folder);
+  return folder;
 }
 
 function home(): { home: string; bin: string } {
@@ -147,8 +180,8 @@ function placeProgram(bin: string, command: "claude" | "codex"): void {
   else place(bin, command, command === "claude" ? CLAUDE : CODEX);
 }
 
-function programs(at: string, opened: string[] = []) {
-  return planPrograms({
+function programs(at: string, opened: string[] = []): PlanPrograms {
+  const created = planPrograms({
     home: at,
     root: at,
     atlasHome: join(at, ".atlas"),
@@ -162,6 +195,16 @@ function programs(at: string, opened: string[] = []) {
     open: async (url) => void opened.push(url),
     log: () => undefined,
   });
+  const tracked: PlanPrograms = {
+    ...created,
+    signIn: (...args) => {
+      const pending = created.signIn(...args);
+      activeSignIns.push(pending);
+      return pending;
+    },
+  };
+  activePlans.push(tracked);
+  return tracked;
 }
 
 describe("checking the user's own programs", () => {

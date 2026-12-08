@@ -2,7 +2,7 @@
 // (esoteria-apps.json, main/self-hosting/esoteria-apps.ts), each only when the build has it, so it
 // keeps them in the profile's key file. A stand-in installer (a shell script on a Mac or Linux, a
 // PowerShell script on a PC) writes down what it was given.
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -22,36 +22,45 @@ const ON_A_PC = process.platform === "win32";
 
 async function installerGiven(resource: string | null) {
   const folder = mkdtempSync(join(tmpdir(), "atlas-esoteria-apps-"));
-  const file = join(folder, "esoteria-apps.json");
-  if (resource !== null) writeFileSync(file, resource);
-  const said = join(folder, "said");
-  const script = join(folder, ON_A_PC ? "install.ps1" : "install.sh");
-  writeFileSync(
-    script,
-    NAMES.map((name) =>
-      ON_A_PC
-        ? `[IO.File]::AppendAllText('${said}', $(if ($null -eq $env:${name}) { '${NOT_GIVEN}' } else { $env:${name} }) + "\`n"); [Console]::Out.WriteLine("note\t${name}")`
-        : `printf '%s\\n' "\${${name}-${NOT_GIVEN}}" >> '${said}'; echo "note\t${name}"`,
-    ).join("\n"),
-  );
-  // A PC's own whole environment, which Windows PowerShell needs to start, but none of the names.
-  const own = Object.entries(process.env).filter(([name]) => !NAMES.includes(name));
-  const logged: string[] = [];
-  const setUp = installer({
-    script: () => script,
-    environment: async () =>
-      ON_A_PC
-        ? { ...Object.fromEntries(own), ATLAS_HOME: folder }
-        : { PATH: "/usr/bin:/bin", HOME: folder, ATLAS_HOME: folder },
-    apps: readEsoteriaApps(file),
-    log: (line) => logged.push(line),
-  });
-  expect(await setUp.run()).toEqual({ phase: "done" });
-  const lines = readFileSync(said, "utf8").trimEnd().split("\n");
-  return {
-    given: Object.fromEntries(NAMES.map((name, at) => [name, lines[at]])),
-    logged,
-  };
+  let setUp: ReturnType<typeof installer> | null = null;
+  let running: Promise<unknown> | null = null;
+  try {
+    const file = join(folder, "esoteria-apps.json");
+    if (resource !== null) writeFileSync(file, resource);
+    const said = join(folder, "said");
+    const script = join(folder, ON_A_PC ? "install.ps1" : "install.sh");
+    writeFileSync(
+      script,
+      NAMES.map((name) =>
+        ON_A_PC
+          ? `[IO.File]::AppendAllText('${said}', $(if ($null -eq $env:${name}) { '${NOT_GIVEN}' } else { $env:${name} }) + "\`n"); [Console]::Out.WriteLine("note\t${name}")`
+          : `printf '%s\\n' "\${${name}-${NOT_GIVEN}}" >> '${said}'; echo "note\t${name}"`,
+      ).join("\n"),
+    );
+    // A PC's own whole environment, which Windows PowerShell needs to start, but none of the names.
+    const own = Object.entries(process.env).filter(([name]) => !NAMES.includes(name));
+    const logged: string[] = [];
+    setUp = installer({
+      script: () => script,
+      environment: async () =>
+        ON_A_PC
+          ? { ...Object.fromEntries(own), ATLAS_HOME: folder }
+          : { PATH: "/usr/bin:/bin", HOME: folder, ATLAS_HOME: folder },
+      apps: readEsoteriaApps(file),
+      log: (line) => logged.push(line),
+    });
+    running = setUp.run();
+    expect(await running).toEqual({ phase: "done" });
+    const lines = readFileSync(said, "utf8").trimEnd().split("\n");
+    return {
+      given: Object.fromEntries(NAMES.map((name, at) => [name, lines[at]])),
+      logged,
+    };
+  } finally {
+    setUp?.stopAll();
+    if (running) await running.catch(() => undefined);
+    rmSync(folder, { recursive: true, force: true });
+  }
 }
 
 describe("Esoteria's desktop apps a build carries", () => {

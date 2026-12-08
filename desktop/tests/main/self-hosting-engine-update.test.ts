@@ -1,9 +1,9 @@
 // After the app updated itself, a Self-hosted Atlas the installer set up is brought to the app's
 // version.
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { EngineUpdate, SetUp } from "../../src/shared/self-hosting";
 import {
   engineUpdater,
@@ -257,8 +257,15 @@ describe("updating a Self-hosted Atlas after the app updated", () => {
 });
 
 describe("whether this computer's Atlas is one the installer set up", () => {
+  const folders: string[] = [];
+
+  afterEach(() => {
+    for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+  });
+
   function place({ client, settings }: { client?: object; settings?: string }) {
     const root = mkdtempSync(join(tmpdir(), "atlas-engine-update-"));
+    folders.push(root);
     const profile = join(root, ".atlas");
     const installDir = join(root, ".local", "share", "atlas");
     mkdirSync(profile, { recursive: true });

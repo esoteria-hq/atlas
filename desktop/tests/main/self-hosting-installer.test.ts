@@ -5,14 +5,53 @@
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import type { SetUp } from "../../src/shared/self-hosting";
-import { installer, installerCommand, installerPath } from "../../src/main/self-hosting/installer";
+import {
+  installer as createInstaller,
+  type Installer,
+  installerCommand,
+  installerPath,
+  type InstallerPorts,
+} from "../../src/main/self-hosting/installer";
 
 const ON_A_PC = process.platform === "win32";
+const folders: string[] = [];
+const activeInstallers: Installer[] = [];
+const activeRuns: Promise<SetUp>[] = [];
+
+afterEach(async () => {
+  const installers = activeInstallers.splice(0);
+  const runs = activeRuns.splice(0);
+  if (runs.length > 0) {
+    for (const each of installers) each.stopAll();
+    await new Promise((resolve) => setImmediate(resolve));
+    for (const each of installers) each.stopAll();
+    await Promise.allSettled(runs);
+  } else {
+    for (const each of installers) each.stopAll();
+  }
+  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+});
+
+function installer(ports: InstallerPorts): Installer {
+  const created = createInstaller(ports);
+  const tracked: Installer = {
+    ...created,
+    run: () => {
+      const running = created.run();
+      activeRuns.push(running);
+      return running;
+    },
+  };
+  activeInstallers.push(tracked);
+  return tracked;
+}
 
 function tempFolder(prefix: string): string {
-  return mkdtempSync(join(tmpdir(), prefix));
+  const folder = mkdtempSync(join(tmpdir(), prefix));
+  folders.push(folder);
+  return folder;
 }
 
 /** A stand-in for this computer's installer (install.sh, or install.ps1 on a PC): it notes its
