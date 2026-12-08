@@ -154,7 +154,6 @@ export interface PlaceWords {
   showWindow: { why: string; key: string } | null;
   /** The pane's foot while the user watches the page and no window is open. */
   footWatching: string | null;
-  showPane: string;
   open: string;
   closed: string | null;
   picture: string | null;
@@ -177,7 +176,6 @@ const PLACES: Record<BrowserPlace, PlaceWords> = {
     signInHint: "Take over to sign in, then explicitly Hand back.",
     showWindow: null,
     footWatching: null,
-    showPane: "Show the cloud computer",
     open: "Open computer",
     closed: null,
     picture: null,
@@ -198,7 +196,6 @@ const PLACES: Record<BrowserPlace, PlaceWords> = {
     signInHint: "Press Take over to sign in beside the chat, then press Hand back.",
     showWindow: { why: "For dropdowns, autofill or file pickers", key: "Open in a window" },
     footWatching: "Click the page to take over",
-    showPane: "Show Atlas's browser",
     open: "Open Atlas's browser",
     closed: "Atlas's browser is closed. It opens again when Atlas browses.",
     picture: "Atlas's browser's page",
@@ -216,7 +213,6 @@ const PLACES: Record<BrowserPlace, PlaceWords> = {
     signInHint: NO_BROWSER,
     showWindow: null,
     footWatching: null,
-    showPane: "Show where Atlas browses",
     open: "Open computer",
     closed: null,
     picture: null,

@@ -344,7 +344,7 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
           </p>
         )}
         <Button type="button" variant="soft" size="sm" onClick={screen.show}>
-          {words.showPane}
+          Show the Screen
         </Button>
       </div>
     ) : null;
