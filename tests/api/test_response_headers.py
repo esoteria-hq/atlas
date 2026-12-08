@@ -2,7 +2,10 @@
 as the type it says it is, to let no other site load it, and to give it no camera, microphone or
 other device: no page the engine serves uses one."""
 
+from typing import Any
+
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 _ANY = "0123456789abcdef0123456789abcdef"
@@ -40,7 +43,7 @@ def test_every_answer_is_read_as_its_type_and_kept_to_the_engine(
         assert f"{feature}=()" in denied, denied
 
 
-def test_a_bad_input_echoed_in_json_is_never_read_as_html(client: TestClient) -> None:
+def test_a_refused_input_is_named_by_where_it_was_never_repeated(client: TestClient) -> None:
     script = "<script>alert(1)</script>"
 
     refused = client.post("/client/debug-report", params={"words": script})
@@ -48,4 +51,40 @@ def test_a_bad_input_echoed_in_json_is_never_read_as_html(client: TestClient) ->
     assert refused.status_code == 422
     assert refused.headers["content-type"] == "application/json"
     assert refused.headers["x-content-type-options"] == "nosniff"
-    assert refused.json()["detail"][0]["input"] == script
+    assert "alert(1)" not in refused.text
+    assert refused.json() == {
+        "detail": [
+            {
+                "type": "bool_parsing",
+                "loc": ["query", "words"],
+                "msg": "Input should be a valid boolean, unable to interpret input",
+            }
+        ]
+    }
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "media_types"),
+    [
+        ("get", "/", {"text/html"}),
+        ("get", "/oauth/callback", {"text/html"}),
+        ("get", "/connect/{token}", {"text/html"}),
+        ("get", "/shared/{link}", {"text/html"}),
+        ("get", "/canvases/{file_id}", {"text/html"}),
+        ("post", "/client/debug-report", {"application/zip"}),
+        ("post", "/events/twilio/{route}", {"application/xml"}),
+        ("get", "/events/whatsapp_business/{route}", {"text/plain"}),
+        ("post", "/events/graph/{route}", {"application/json", "text/plain"}),
+        ("post", "/model-relay/{named}/v1/responses", {"application/json", "text/event-stream"}),
+        ("post", "/model-relay/{named}/v1/messages", {"application/json", "text/event-stream"}),
+    ],
+)
+def test_a_page_a_download_or_a_callback_is_described_as_what_it_answers(
+    client: TestClient, method: str, path: str, media_types: set[str]
+) -> None:
+    app = client.app
+    assert isinstance(app, FastAPI)
+
+    described: dict[str, Any] = app.openapi()["paths"][path][method]["responses"]["200"]
+
+    assert set(described.get("content", {})) == media_types, described

@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from atlas import paths
 from tests.api.conftest import CADDY
-from tests.api.page_styles import styled_only_by_its_own_style
+from tests.api.page_styles import nonce_alone, styled_only_by_its_own_style
 from tests.api.rpc import Rpc, RpcError
 from tests.api.test_ws_approvals import decide, updates_until_settled
 from tests.api.test_ws_canvases import PIPELINE
@@ -238,6 +238,7 @@ def test_a_shared_canvas_shows_its_newest_version_sealed_until_revoked(
     assert "sandbox allow-scripts" in policy and "default-src 'none'" in policy
     assert "connect-src" not in policy and "allow-same-origin" not in policy
     assert "frame-ancestors 'self'" in policy
+    assert nonce_alone(drawn.text, policy) is not None, policy
     assert direct.text == on_top.text == opened.text
     assert browser.get(page + "?drawn=1", headers={"sec-fetch-dest": "iframe"}).status_code == 401
 

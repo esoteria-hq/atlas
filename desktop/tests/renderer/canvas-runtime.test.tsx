@@ -48,6 +48,16 @@ it.each([
   expect(document.head.textContent).toContain(`color-scheme: ${theme};`);
 });
 
+it("marks the style it adds with the page's nonce, so a policy of that nonce alone applies it", async () => {
+  document.body.innerHTML = '<div id="canvas"></div>';
+
+  await act(async () => mount(pipeline, { theme: "light", nonce: "Q2FudmFzTm9uY2UxMjM0" }));
+
+  const [style] = document.head.querySelectorAll("style");
+  expect(style?.nonce).toBe("Q2FudmFzTm9uY2UxMjM0");
+  expect(style?.textContent).toContain(`--ac-bg: ${LIGHT.bg.base};`);
+});
+
 it("refuses a module that reaches for anything but the kit", () => {
   document.body.innerHTML = '<div id="canvas"></div>';
   const reaching: CanvasModule = (require) => {
