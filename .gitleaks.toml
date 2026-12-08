@@ -1,0 +1,29 @@
+# What a secret scan of this repository and its history may skip: made-up keys that tests and
+# conformance runs need in the shapes real ones have, content hashes, and placeholders or public
+# values in third-party documentation. Every other match is a finding.
+title = "Atlas"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Made-up keys in tests, content hashes, documentation placeholders"
+paths = [
+  # tests/, desktop/tests/, cloud_computer/tests/ and the conformance runs beside the code.
+  '''(^|/)tests/''',
+  '''(^|/)conformance/''',
+  # The verification harness: a throwaway profile's made-up Vault passwords and keys.
+  '''^\.claude/skills/verify-atlas/''',
+  # Each bundled skill's record of its source files' SHA-256 hashes.
+  '''^skills/[^/]+/SOURCE\.json$''',
+]
+regexes = [
+  # A Jira tool's name, which the Atlassian token rule reads as a token.
+  '''^searchJiraIssuesUsingJql$''',
+  # Slack's documented placeholder.
+  '''^xoxb-YOUR-TOKEN$''',
+  # A Forge security rule's example of a key never to hard-code.
+  '''^sk_(?:live|test)_(?:fake)?[a-p]+$''',
+  # The static key Target's own web pages send to its public search API (skills/site-target).
+  '''^ff457966e64d5e877fdbad070f276d18ecec4a01$''',
+]
