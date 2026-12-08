@@ -35,7 +35,8 @@ _FIGURE = re.compile(
     rf"[^\S\n]?(?P<scale>[kKmMbB](?![a-zA-Z])|{_SCALE_WORD})?"
     r"(?P<word>[^\S\n]?(?i:dollars|usd)\b)?(?![\w:])"
 )
-# ISO 4217's codes but the US dollar's, and RMB.
+# ISO 4217 list one's currency codes as of 2025 but the US dollar's, keeping a few withdrawn
+# ones older records still carry (HRK, ZWL), and RMB, the renminbi's common abbreviation.
 _CODE_LIST = (
     r"AED|AFN|ALL|AMD|ANG|AOA|ARS|AUD|AWG|AZN|BAM|BBD|BDT|BGN|BHD|BIF|BMD|BND|BOB|BOV|BRL|BSD"
     r"|BTN|BWP|BYN|BZD|CAD|CDF|CHE|CHF|CHW|CLF|CLP|CNY|COP|COU|CRC|CUC|CUP|CVE|CZK|DJF|DKK|DOP"
