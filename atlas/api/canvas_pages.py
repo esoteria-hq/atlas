@@ -8,7 +8,7 @@ import sqlite3
 from typing import Literal
 
 from fastapi import FastAPI
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 
 from atlas import paths
 from atlas.api import canvas_live
@@ -36,7 +36,6 @@ HEADERS = {
     "Content-Security-Policy": POLICY,
     "Cache-Control": "no-store",
     "Referrer-Policy": "no-referrer",
-    "X-Content-Type-Options": "nosniff",
 }
 
 _CLOSING = re.compile(r"</(script)", re.IGNORECASE)
@@ -109,10 +108,10 @@ def add_canvas_page_routes(app: FastAPI, database: sqlite3.Connection) -> None:
         version = canvases.of_file(database, file_id)
         found = canvases.find(database, version.canvas_id) if version else None
         if version is None or found is None:
-            return Response("This Canvas isn't kept any more.", status_code=404)
+            return PlainTextResponse("This Canvas isn't kept any more.", status_code=404)
         kit = runtime()
         if kit is None:
-            return Response("This Canvas can't be shown here yet.", status_code=503)
+            return PlainTextResponse("This Canvas can't be shown here yet.", status_code=503)
         shown: Theme = "dark" if theme == "dark" else "light"
         drawn_page = page(kit, version.module, found.title, shown, kept(database, found))
         return HTMLResponse(drawn_page, headers=HEADERS)

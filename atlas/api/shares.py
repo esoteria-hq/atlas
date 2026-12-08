@@ -28,7 +28,7 @@ from atlas.api.contracts.shares import (
 from atlas.api.method_answers import answered_by
 from atlas.api.rpc_errors import RpcError
 from atlas.bearer import VIEWER_HEADER
-from atlas.sign_in_return import SHARE_PREFIX
+from atlas.sign_in_return import SHARE_PREFIX, style_source
 from atlas.store import canvases, file_shares, published_files
 
 
@@ -54,10 +54,7 @@ class Connection(Protocol):
 UNREACHABLE = "Links need Atlas to be reachable from the internet."
 
 
-_POLICY = (
-    "default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none';"
-    " frame-ancestors 'none'"
-)
+_POLICY = "default-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
 
 
 def _public_address(connection: Connection) -> str | None:
@@ -199,7 +196,6 @@ def _download(file: published_files.PublishedFile) -> Response:
             "Content-Length": str(found.st_size),
             "Content-Disposition": f"attachment; filename*=UTF-8''{quote(file.name)}",
             "Content-Security-Policy": _POLICY,
-            "X-Content-Type-Options": "nosniff",
             "Cache-Control": "no-store",
         },
     )
@@ -233,10 +229,9 @@ def _canvas(database: sqlite3.Connection, canvas_id: str, link: str, *, drawn: b
     return HTMLResponse(
         body,
         headers={
-            "Content-Security-Policy": f"{_POLICY}; frame-src 'self'",
+            "Content-Security-Policy": _FRAMING_POLICY,
             "Cache-Control": "no-store",
             "Referrer-Policy": "no-referrer",
-            "X-Content-Type-Options": "nosniff",
         },
     )
 
@@ -258,10 +253,9 @@ def _page(title: str, said: str, status: int, *, link: tuple[str, str] | None = 
         body,
         status_code=status,
         headers={
-            "Content-Security-Policy": _POLICY,
+            "Content-Security-Policy": _PAGE_POLICY,
             "Cache-Control": "no-store",
             "Referrer-Policy": "no-referrer",
-            "X-Content-Type-Options": "nosniff",
         },
     )
 
@@ -274,6 +268,8 @@ _STYLE = (
     "overflow-wrap:anywhere}a{display:inline-block;margin-top:8px;padding:8px 14px;border-radius:"
     "8px;background:#121117;color:#fff;text-decoration:none}"
 )
+_PAGE_POLICY = f"{_POLICY}; style-src {style_source(_STYLE)}"
+_FRAMING_POLICY = f"{_POLICY}; style-src {style_source(_FRAMING_STYLE)}; frame-src 'self'"
 
 
 SHARE_ANSWERS = (

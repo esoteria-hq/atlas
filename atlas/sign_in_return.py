@@ -9,6 +9,8 @@ that profile accepts it only if it handed out this exact state, once, in the las
 `/connect/<profile>.<64 hex random>`, forwarded the same way.
 """
 
+import base64
+import hashlib
 import html
 import re
 import secrets
@@ -152,23 +154,31 @@ class Page:
         return (
             "<!doctype html><html><head><meta charset='utf-8'><title>Atlas</title>"
             "<meta name='viewport' content='width=device-width, initial-scale=1'>"
-            "<style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;"
-            "padding:0 1rem;color:#1a1a1a;overflow-wrap:anywhere}</style></head>"
+            f"<style>{_STYLE}</style></head>"
             f"<body><h1>{heading}</h1><p>{text}</p>{link}</body></html>"
         )
 
+
+def style_source(style: str) -> str:
+    """The policy source that lets a browser apply exactly `style`, a page's `<style>`."""
+    return f"'sha256-{base64.b64encode(hashlib.sha256(style.encode()).digest()).decode()}'"
+
+
+_STYLE = (
+    "body{font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;"
+    "padding:0 1rem;color:#1a1a1a;overflow-wrap:anywhere}"
+)
 
 LOCKED_DOWN_PAGE_HEADERS = {
     "Content-Security-Policy": "; ".join(
         (
             "default-src 'none'",
-            "style-src 'unsafe-inline'",
+            f"style-src {style_source(_STYLE)}",
             "form-action 'none'",
             "base-uri 'none'",
             "frame-ancestors 'none'",
         )
     ),
-    "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
     "Cache-Control": "no-store",
 }
