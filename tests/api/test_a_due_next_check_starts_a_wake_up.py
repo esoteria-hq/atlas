@@ -5,13 +5,14 @@ import time
 from collections.abc import Callable
 from contextlib import closing
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
 
-from atlas import config, paths, trace_proactive
+from atlas import config, paths
 from atlas.harness import task_authority
-from atlas.store import card_dismissals, execution_cards, open_items, tasks, wake_up_ends
+from atlas.store import card_dismissals, execution_cards, open_items, runs, tasks, wake_up_ends
 from atlas.store.db import connect
 from tests.api.atlas_card_results import RESULT
 from tests.api.open_item_steps import into_an_ask_box, perform
@@ -20,7 +21,8 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 from tests.fakes.holds import Hold
 from tests.fakes.side_calls import is_coordinator_call
-from tests.waits import HANG_GUARD, quiet_for
+from tests.trace_command_cases import atlas
+from tests.waits import HANG_GUARD, quiet_for, until
 
 CHECK = "This run follows up Open item"
 
@@ -302,7 +304,7 @@ def test_stop_on_a_checks_card_pauses_its_item_and_resume_looks_again_now(
 
 
 def test_proactive_trace_distinguishes_stopped_withdrawn_and_waiting_checks(
-    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
+    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock, isolated_home: Path
 ) -> None:
     config.save_rep_timezone("UTC")
     stopped_item = tracked(fake_openai, rpc, "acme", at(9).timestamp())
@@ -312,22 +314,28 @@ def test_proactive_trace_distinguishes_stopped_withdrawn_and_waiting_checks(
         fake_openai.reply(ToolCall("AskUserQuestion", question), when=is_check)
     clock.now = at(9, 5)
 
-    def check_waits(item: str) -> bool:
+    def asked(item: str) -> tuple[execution_cards.Card, runs.Run] | None:
         cards = check_cards(item)
-        return bool(cards) and _status(cards[0]) == "waiting"
-
-    wait_until(lambda: check_waits(stopped_item) and check_waits(expiring_item))
-    [stopped] = check_cards(stopped_item)
-    [expiring] = check_cards(expiring_item)
-    assert rpc.call("task.stop", {"task_id": stopped.task_id})["accepted"]
-
-    def trace() -> str:
+        if not cards or _status(cards[0]) != "waiting":
+            return None
+        [card] = cards
         with closing(connect()) as database:
-            return trace_proactive.proactive(
-                database, since=0, until=clock().timestamp() + 1, source="check"
-            )
+            [run] = runs.of_task(database, card.task_id)
+        return (card, run) if run.ended_at is not None and run.outcome is not None else None
 
-    still_waiting = trace()
+    stopped, stopped_run = until(lambda: asked(stopped_item))
+    expiring, expiring_run = until(lambda: asked(expiring_item))
+    assert rpc.call("task.stop", {"task_id": stopped.task_id})["accepted"]
+    args = ("trace", "proactive", "--source", "check", "--since", at(0).isoformat())
+
+    def historical_answer_wait(run: runs.Run) -> str:
+        header = atlas(isolated_home, "trace", "show", run.id).splitlines()[0]
+        assert f"  {run.id}  " in header
+        assert "  still waiting: answer, since " in header
+        return header
+
+    still_waiting = atlas(isolated_home, *args)
+    live_history = historical_answer_wait(expiring_run)
     clock.now = datetime(2026, 10, 10, 8, tzinfo=UTC)
 
     def withdrawn() -> bool:
@@ -335,11 +343,21 @@ def test_proactive_trace_distinguishes_stopped_withdrawn_and_waiting_checks(
             dismissal = card_dismissals.find(database, expiring.task_id)
             return dismissal is not None and dismissal.withdrawn_reason is not None
 
-    wait_until(withdrawn)
-    after_expiry = trace()
-    assert f"open-item:{stopped_item}  dropped: stopped (run " in after_expiry
-    assert f"open-item:{expiring_item}  dropped: withdrawn (run " in after_expiry
-    assert f"open-item:{expiring_item}  waiting: answer (run " in still_waiting
+    until(withdrawn)
+    after_expiry = atlas(isolated_home, *args)
+    assert (
+        f"kept: open-item:{stopped_item}  dropped: stopped (run {stopped_run.id})\n" in after_expiry
+    )
+    assert (
+        f"kept: open-item:{expiring_item}  dropped: withdrawn (run {expiring_run.id})\n"
+        in after_expiry
+    )
+    assert (
+        f"kept: open-item:{expiring_item}  waiting: answer (run {expiring_run.id})\n"
+        in still_waiting
+    )
+    historical_answer_wait(stopped_run)
+    assert historical_answer_wait(expiring_run) == live_history
 
 
 def _item(identifier: str) -> open_items.Item:
