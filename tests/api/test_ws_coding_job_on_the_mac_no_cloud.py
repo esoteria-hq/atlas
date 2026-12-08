@@ -104,3 +104,40 @@ def test_codex_not_signed_in_on_the_mac_is_told_with_how_to_sign_in_and_no_cloud
     told = note[note.index("Codex isn't signed in") :].split("\n", 1)[0]
     assert "`codex login`" in told and "Atlas's coding agent" in told
     assert not _offers_the_cloud_computer(told), told
+
+
+def test_a_launch_with_no_where_on_a_self_hosted_mac_waits_for_the_ask_card(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    launch = {k: v for k, v in ON_THE_MAC.items() if k != "where"}
+    with mac_on_the_line(client, "mac_commands") as mac:
+        session = ask(fake_openai, rpc, launch, "Fix the login loop", "On it.")
+        cards = [
+            e for e in rpc.events_until_complete(session_id=session) if e["type"] == "card.created"
+        ]
+        assert mac.asks_nothing_for(0.3), mac.strays
+    assert len(cards) == 1
+    assert cards[0]["payload"]["kind"] == "tool.action"
+
+
+def test_a_mac_coding_artifact_reads_over_commands_when_files_is_off(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        _, job_id, _ = launched_always(client, rpc, fake_openai, mac, ON_THE_MAC)
+        path = f"~/Atlas/coding-jobs/{job_id}/repo/atlas-artifacts/shot.png"
+        reading = rpc.send("mac_file.read", {"path": path})
+        asked = mac.next_ask()
+        assert asked["method"] == "coding.artifact"
+        mac.answer(
+            asked,
+            {
+                "path": path,
+                "size": 4,
+                "data": "c2hvdA==",
+                "end": True,
+                "fingerprint": "1:4",
+            },
+        )
+        found = rpc.answer(reading)
+    assert found["name"] == "shot.png" and found["data"] == "c2hvdA=="
