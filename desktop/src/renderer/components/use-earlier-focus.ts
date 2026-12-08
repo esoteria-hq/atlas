@@ -1,7 +1,15 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 
+export const activityKey = (node: EventTarget | null) =>
+  node instanceof HTMLButtonElement ? (node.parentElement?.dataset.listKey ?? null) : null;
+
+type RemovedFocus =
+  | { kind: "pager"; node: HTMLButtonElement }
+  | { kind: "row"; node: HTMLButtonElement; key: string };
+
 export function useEarlierFocus({
   list,
+  find,
   known,
   long,
   available,
@@ -9,6 +17,7 @@ export function useEarlierFocus({
   focusFree,
 }: {
   list: RefObject<HTMLElement | null>;
+  find: RefObject<HTMLInputElement | null>;
   known: ReadonlySet<string> | null;
   long: boolean;
   available: boolean;
@@ -16,18 +25,28 @@ export function useEarlierFocus({
   focusFree: (held: HTMLButtonElement | null) => boolean;
 }) {
   const button = useRef<HTMLButtonElement>(null);
-  const removedWhileFocused = useRef(false);
-  const attach = (element: HTMLButtonElement | null) => {
+  const removed = useRef<RemovedFocus | null>(null);
+  const reset = () => {
+    removed.current = null;
+  };
+  const retireFlat = (root: HTMLElement) => {
+    const node = document.activeElement;
+    const key = activityKey(node);
+    if (key !== null && node instanceof HTMLButtonElement && root.contains(node)) {
+      removed.current = { kind: "row", node, key };
+    }
+  };
+  const attachButton = (element: HTMLButtonElement | null) => {
     button.current = element;
     if (!element) return;
     return () => {
-      removedWhileFocused.current = document.activeElement === element;
+      if (document.activeElement === element) removed.current = { kind: "pager", node: element };
       button.current = null;
     };
   };
   useEffect(() => {
     const moved = () => {
-      removedWhileFocused.current = false;
+      removed.current = null;
     };
     document.addEventListener("focusin", moved, true);
     return () => document.removeEventListener("focusin", moved, true);
@@ -39,26 +58,27 @@ export function useEarlierFocus({
     const finish = () => {
       stopped = true;
       observer.disconnect();
-      removedWhileFocused.current = false;
+      removed.current = null;
       done();
     };
     const handOff = () => {
       if (stopped) return;
       const active = document.activeElement;
-      const ownsFocus =
-        (active !== null && active === button.current) ||
-        (active === document.body && removedWhileFocused.current);
-      if (!ownsFocus) return finish();
+      const prior = removed.current;
+      const lost = active === document.body && prior && !prior.node.isConnected ? prior : null;
+      const restore = long && lost?.kind === "row" && known.has(lost.key) ? lost.key : null;
+      const pagerOwnsFocus =
+        (active !== null && active === button.current) || lost?.kind === "pager";
+      if (!restore && !pagerOwnsFocus) return finish();
       const rows = [
         ...root.querySelectorAll<HTMLButtonElement>("[data-list-key] > button:enabled"),
       ];
-      const key = (row: HTMLButtonElement) => row.parentElement?.dataset.listKey ?? "";
-      const target = root.dataset.earlierTarget;
-      const destination = long
-        ? target === undefined
-          ? button.current
-          : rows.find((row) => key(row) === target)
-        : (rows.find((row) => !known.has(key(row))) ?? (available ? button.current : rows.at(-1)));
+      const target = restore ?? root.dataset.earlierTarget;
+      const firstNew = long ? undefined : rows.find((row) => !known.has(activityKey(row) ?? ""));
+      const fallback = available ? button.current : ((long ? null : rows.at(-1)) ?? find.current);
+      const destination = target
+        ? rows.find((row) => activityKey(row) === target)
+        : (firstNew ?? fallback);
       if (!destination) {
         if (!target && !available) finish();
         return;
@@ -76,6 +96,6 @@ export function useEarlierFocus({
       stopped = true;
       observer.disconnect();
     };
-  }, [available, done, focusFree, known, list, long]);
-  return attach;
+  }, [available, done, find, focusFree, known, list, long]);
+  return { attachButton, reset, retireFlat };
 }

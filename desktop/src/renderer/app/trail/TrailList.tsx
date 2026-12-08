@@ -3,7 +3,7 @@ import { type ReactNode, useId, useRef, useState } from "react";
 import { useRepZone } from "../../api/settings";
 import type { TrailRecord } from "../../api/trail";
 import { isLong, KeepsPlace } from "../../components/long-list";
-import { useEarlierFocus } from "../../components/use-earlier-focus";
+import { activityKey, useEarlierFocus } from "../../components/use-earlier-focus";
 import { useRovingList } from "../../components/use-roving-list";
 import { cn } from "../../lib/utils";
 import { useMinute } from "../../lib/use-now";
@@ -33,6 +33,7 @@ export function TrailList({
   onOpen,
   onCloseRun,
   inView = null,
+  findRef,
   paging,
   children,
 }: {
@@ -46,6 +47,7 @@ export function TrailList({
   onOpen: (record: TrailRecord) => void;
   onCloseRun: () => void;
   inView?: string | null;
+  findRef: React.RefObject<HTMLInputElement | null>;
   paging: Paging;
   children?: ReactNode;
 }) {
@@ -82,19 +84,33 @@ export function TrailList({
     known: ReadonlySet<string>;
   } | null>(null);
   const read = request?.view === paging.view ? request : null;
+  if (request && !read) setRequest(null);
   const known = read && read.cursor === paging.last ? read.known : null;
   const available = paging.next !== null;
+  const [flatFocus, setFlatFocus] = useState<string | null>(null);
+  const keepRow = known && flatFocus && known.has(flatFocus) ? flatFocus : null;
   const done = () => setRequest(null);
   const earlier = useEarlierFocus({
     list,
+    find: findRef,
     known,
     long,
     available,
     done,
     focusFree: (held) => focusFree(list.current?.closest("main") ?? null, { held }),
   });
+  const attachFlat = (element: HTMLElement | null) => {
+    const release = attach(element);
+    if (!element) return;
+    return () => {
+      earlier.retireFlat(element);
+      release?.();
+    };
+  };
   const showEarlier = () => {
     if (paging.next === null || read || offline || paging.state === "reading") return;
+    earlier.reset();
+    setFlatFocus(activityKey(document.activeElement));
     const requested = {
       cursor: paging.next,
       view: paging.view,
@@ -113,7 +129,7 @@ export function TrailList({
           state={paging.state}
           offline={offline}
           onShow={showEarlier}
-          buttonRef={earlier}
+          buttonRef={earlier.attachButton}
         />
       )}
     </>
@@ -127,6 +143,7 @@ export function TrailList({
           forceOpen={forceOpen}
           inView={inView}
           list={{ ref: attach, onKeyDown, onFocus }}
+          keepRow={keepRow}
           earlier={
             known && {
               known,
@@ -139,9 +156,16 @@ export function TrailList({
         </TrailLong>
       ) : (
         <ol
-          ref={attach}
+          ref={attachFlat}
           onKeyDown={onKeyDown}
-          onFocus={onFocus}
+          onFocus={(event) => {
+            onFocus(event);
+            if (read) setFlatFocus(activityKey(event.target));
+          }}
+          onBlur={(event) => {
+            const to = event.relatedTarget;
+            if (read && to instanceof Node && !event.currentTarget.contains(to)) setFlatFocus(null);
+          }}
           className="m-0 flex min-w-0 list-none flex-col gap-8 p-0"
         >
           {days.map(({ day, acted, wrote, quiet }) => (

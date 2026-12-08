@@ -156,9 +156,8 @@ export function FoldRow({
         aria-label={label}
         aria-describedby={description ? described : undefined}
         aria-busy={manualFocus?.busy || undefined}
-        aria-disabled={manualFocus && disabled ? true : undefined}
         title={description}
-        disabled={!manualFocus && disabled}
+        disabled={disabled}
         ref={manualFocus?.ref}
         onClick={(event) => {
           if (disabled || manualFocus?.busy) return;

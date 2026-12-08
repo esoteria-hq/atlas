@@ -100,6 +100,7 @@ export function TrailLong({
   forceOpen,
   inView,
   list,
+  keepRow,
   earlier,
   children,
 }: {
@@ -108,6 +109,7 @@ export function TrailLong({
   forceOpen: (quiet: readonly TrailRecord[]) => boolean;
   inView: string | null;
   list: Pick<ComponentProps<"div">, "ref" | "onKeyDown" | "onFocus">;
+  keepRow: string | null;
   earlier: {
     known: ReadonlySet<string>;
     available: boolean;
@@ -115,7 +117,14 @@ export function TrailLong({
   } | null;
   children?: ReactNode;
 }) {
-  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(
+    () =>
+      new Set(
+        days
+          .filter((day) => day.quiet.some((record) => record.id === keepRow))
+          .map((day) => day.day),
+      ),
+  );
   const shownOf = (day: Day) => unfolded.has(day.day) || forceOpen(day.quiet);
   const fold = (day: string, shown: boolean) => {
     const next = new Set(unfolded);
@@ -183,6 +192,7 @@ export function TrailLong({
       (earlier.available ? undefined : openable.at(-1)))
     : undefined;
   const keep = target ? [target.key] : earlier?.available ? ["end"] : [];
+  if (keepRow !== null) keep.push(keepRow);
   return (
     <div {...list} className="min-w-0" data-earlier-target={target?.key}>
       <LongList

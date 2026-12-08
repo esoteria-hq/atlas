@@ -58,7 +58,10 @@ export function TrailPage() {
   const picture = opened.data?.kind === "image" ? opened.data : null;
   const fileBeside = openFile !== null && !opened.isPending && !picture ? openFile : null;
   const offline = useStore(useReach().$reach) === "offline";
-  const [find, setFind] = useState("");
+  const [{ words: find, edit }, setSearch] = useState({ words: "", edit: 0 });
+  const setFind = (words: string) =>
+    setSearch((current) => (words === current.words ? current : { words, edit: current.edit + 1 }));
+  const findRef = useRef<HTMLInputElement>(null);
   const { trail, records, said } = useTrailRead(find, offline);
   const lastPage = trail.data?.pageParams.at(-1);
   const previous = useTally();
@@ -103,7 +106,15 @@ export function TrailPage() {
         )
       }
     >
-      <TrailBar tab={tab} tally={tally} find={find} onFind={setFind} shown={shown} onOpen={open} />
+      <TrailBar
+        tab={tab}
+        tally={tally}
+        find={find}
+        findRef={findRef}
+        onFind={setFind}
+        shown={shown}
+        onOpen={open}
+      />
       {behind && (tab === "grow" || tab === "save") && <Behind book={tab} benefits={behind} />}
       {said.partly && (
         <PartlyRead said={said.partly} offline={offline} onTryAgain={() => void trail.refetch()} />
@@ -138,10 +149,11 @@ export function TrailPage() {
               onOpen={open}
               onCloseRun={closeRun}
               inView={asked}
+              findRef={findRef}
               paging={{
                 next: trail.hasNextPage ? (trail.data.pages.at(-1)?.next ?? null) : null,
                 last: typeof lastPage === "string" ? lastPage : null,
-                view: `${tab}:${find}`,
+                view: `${nav.visit}:${tab}:${edit}`,
                 state: trail.isFetchingNextPage
                   ? "reading"
                   : trail.isFetchNextPageError
@@ -331,6 +343,7 @@ function TrailBar({
   tab,
   tally,
   find,
+  findRef,
   onFind,
   shown,
   onOpen,
@@ -338,6 +351,7 @@ function TrailBar({
   tab: TrailTab;
   tally: Tally | null;
   find: string;
+  findRef: React.RefObject<HTMLInputElement | null>;
   onFind: (find: string) => void;
   shown: readonly TrailRecord[];
   onOpen: (record: TrailRecord) => void;
@@ -358,6 +372,7 @@ function TrailBar({
       onSubmit={openTheOne}
       placeholder="Find"
       label="Find in What Atlas did"
+      inputRef={findRef}
       anchor="find"
       className={tally ? "w-[240px] max-[640px]:w-full" : "w-[420px] max-w-full"}
     />
