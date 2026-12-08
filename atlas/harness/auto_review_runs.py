@@ -62,7 +62,7 @@ class RunReviews:
         )
         run_id = running.id if running else None
         if isinstance(outcome, ReviewFailed):
-            return review_failed(outcome.why, review_id=review_id)
+            return review_failed(outcome.failure, review_id=review_id)
         return ReviewAnswer(
             blocked=outcome.decision == "BLOCK",
             failed=False,

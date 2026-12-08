@@ -22,13 +22,14 @@ from atlas.harness.auto_review_excerpt import ComputerStep as ComputerStep
 from atlas.harness.auto_review_excerpt import Excerpt as Excerpt
 from atlas.harness.auto_review_excerpt import excerpt_of as excerpt_of
 from atlas.harness.auto_review_excerpt import within_budget
+from atlas.harness.model_errors import UsedUpUntil
 from atlas.harness.openai_transport import ModelError, ModelRequest, OpenAITransport
 from atlas.harness.side_calls import Asking, ask
 from atlas.harness.wall_clock import utc_now
 from atlas.store import traces
 from atlas.store.sessions import Message
 from atlas.tool_names import old_names
-from atlas.tools.registry import REVIEW_FAILED
+from atlas.tools.registry import REVIEW_FAILED, ReviewFailure
 
 __all__ = [
     "RuleSentences",
@@ -94,9 +95,9 @@ class FiringRoutine:
 @dataclass(frozen=True)
 class ReviewFailed:
     """No verdict after every try (an error, a timeout, an answer that isn't one): the caller brings
-    the action to the user's card. `why` is the user's words."""
+    the action to the user's card. `failure` is what failed on the last try."""
 
-    why: str = REVIEW_FAILED
+    failure: ReviewFailure
 
 
 @dataclass(frozen=True)
@@ -154,20 +155,42 @@ async def check(
         cache_scope="auto_review",
         runs_own=False,
     )
-    outcome: Verdict | ReviewFailed = ReviewFailed()
+    outcome: Verdict | ReviewFailed | None = None
     for _ in range(reviewer.tries):
         asking = Asking(reviewer.transport, reviewer.effort, reviewer.database, reviewer.clock())
         try:
             async with asyncio.timeout(reviewer.timeout_seconds):
                 reply = await ask(asking, request, "auto_review")
-        except (ModelError, TimeoutError):
+        except TimeoutError:
+            outcome = ReviewFailed("timed_out")
             continue
-        verdict = verdict_of(reply, rules.allow_automatically, rules.ask_first)
-        if verdict is not None:
-            outcome = verdict
+        except ModelError as error:
+            outcome = ReviewFailed(_failure(error))
+            continue
+        outcome = verdict_of(reply, rules.allow_automatically, rules.ask_first) or ReviewFailed(
+            "unreadable"
+        )
+        if isinstance(outcome, Verdict):
             break
+    assert outcome is not None, "a reviewer makes at least one try"
     _record(reviewer, action, outcome, started, review_id or uuid.uuid4().hex)
     return outcome
+
+
+def _failure(error: ModelError) -> ReviewFailure:
+    if isinstance(error, UsedUpUntil):
+        return "used_up_today"
+    match error.failure:
+        case "model_busy":
+            return "model_busy"
+        case "too_slow":
+            return "timed_out"
+        case "allowance_used":
+            return "allowance_used_up"
+        case "model_off" | "your_key":
+            return "model_unavailable"
+        case "other":
+            return "model_error"
 
 
 STARTED_BY_ATLAS = (
@@ -290,8 +313,8 @@ def _record(
         said: dict[str, Any] = asdict(outcome)
         summary = f"{outcome.decision}: {outcome.reason}"
     else:
-        said = {"decision": "REVIEW_FAILED", "reason": outcome.why}
-        summary = f"Review failed: {outcome.why}"
+        said = {"decision": "REVIEW_FAILED", "reason": REVIEW_FAILED, "failure": outcome.failure}
+        summary = f"Review failed: {outcome.failure}"
     ended = reviewer.clock()
     traces.tool_called(
         reviewer.database,

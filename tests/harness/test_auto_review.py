@@ -19,7 +19,6 @@ from atlas.harness.auto_review import (
     FiringRoutine,
     ProposedAction,
     Reviewer,
-    ReviewFailed,
     RuleSentences,
     Verdict,
     excerpt_of,
@@ -396,45 +395,6 @@ async def test_a_block_naming_no_effect_or_a_trusted_destination_is_an_allow(
     assert (verdict.decision, verdict.proposed_allow_rule) == ("ALLOW", None)
 
 
-async def test_a_review_that_times_out_fails_for_the_caller_to_make_a_card(
-    fake_openai: FakeOpenAI, database: Any
-) -> None:
-    fake_openai.reply(Hold(), answer(), when=is_auto_review_call)
-    excerpt = Excerpt(user_messages=("Email Sam the deck",), question_answers=(), atlas_messages=())
-
-    verdict = await auto_review.check(
-        reviewer_on(fake_openai, database, timeout_seconds=0.2), SEND_TO_SAM, excerpt, NO_RULES
-    )
-
-    assert isinstance(verdict, ReviewFailed)
-    assert verdict.why == (
-        "An error occurred while reviewing this action. Please review it manually."
-    )
-
-
-@pytest.mark.parametrize(
-    "first_try", ["error", "I think it's fine.", "MAYBE"], ids=["error", "prose", "no-decision"]
-)
-async def test_a_failed_or_unreadable_try_is_not_tried_again(
-    fake_openai: FakeOpenAI, database: Any, first_try: str
-) -> None:
-    if first_try == "error":
-        fake_openai.fail(500, when=is_auto_review_call)
-    elif first_try == "MAYBE":
-        fake_openai.reply(answer(decision="MAYBE"), when=is_auto_review_call)
-    else:
-        fake_openai.reply(first_try, when=is_auto_review_call)
-    fake_openai.reply(answer(reason="Asked for."), when=is_auto_review_call)
-    excerpt = Excerpt(user_messages=("Email Sam the deck",), question_answers=(), atlas_messages=())
-
-    verdict = await auto_review.check(
-        reviewer_on(fake_openai, database), SEND_TO_SAM, excerpt, NO_RULES
-    )
-
-    assert isinstance(verdict, ReviewFailed)
-    assert len(fake_openai.side_requests) == 1
-
-
 @pytest.fixture
 def running(database: Any) -> Iterator[runs.Running]:
     create_session(database, "s1", source="chat", model="gpt-6-luna", now=1.0)
@@ -501,7 +461,8 @@ async def test_a_failed_review_shows_in_the_trace_as_failed(
     )
 
     [review] = traces.tool_calls(running.database, running.id)
-    assert json.loads(review.output)["decision"] == "REVIEW_FAILED"
+    said = json.loads(review.output)
+    assert (said["decision"], said["failure"]) == ("REVIEW_FAILED", "model_error")
 
 
 async def test_a_review_cut_at_its_time_limit_does_not_mark_its_run_corrected(

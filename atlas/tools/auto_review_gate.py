@@ -553,6 +553,7 @@ def _card(
             "rule": block.proposed_allow_rule,
             "replaces": block.verdict.get("proposed_allow_rule_replaces"),
             "review_failed": block.review_failed,
+            "failure": block.verdict.get("failure"),
             "holds": holds.id if holds else None,
             "evidence": context.expected_evidence,
             "context": context.action_evidence,

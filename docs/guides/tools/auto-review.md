@@ -85,7 +85,13 @@ Each account's permission level and how a call finds its account, Auto Review (w
   reason plus a reminder (a card made for it is deleted unseen); the exact same call retried
   with `request_approval` makes the `auto_review.action` card without reviewing again (it holds
   that card, `payload.holds`, when there was one); a changed argument is reviewed again; a failed
-  review makes the card at once, and so does a block by the user's own Ask first rule
+  review makes the card at once, saying what failed (`tool_context.ReviewFailure`, kept as
+  `failure` in the block's verdict, the card's payload and the review's Trace entry: the reviewer's
+  15 s ran out or the model was too slow, the model busy, its free calls for the day used up, the
+  free week's allowance used up, the model not set up, or failing otherwise, an answer that isn't
+  a verdict, or no reviewer in the run), which the card words after "Auto Review couldn't check
+  this one." (`auto_review_views._WHY_FAILED`; no reviewer, which the user can't act on, and a
+  card kept before say that line alone), and so does a block by the user's own Ask first rule
   (`paused_by_rule`: there is no safer path to look for,
   `docs/adr/2026-11-29-an-ask-first-rules-block-makes-its-card-at-once.md`) and a blocked
   `browser_*`/`computer_*` input (computer
