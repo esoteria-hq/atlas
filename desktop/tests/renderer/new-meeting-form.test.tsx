@@ -5,7 +5,7 @@ import { openMainWindow, railTo } from "./open-main-window";
 
 it("explains an empty Create at the required title and clears the explanation when typed", async () => {
   const engine = new FakeEngine();
-  engine.calendar.accounts = [{ id: "rep", address: "rep@example.test", provider: "google" }];
+  engine.calendar.accounts = [{ id: "user", address: "user@example.test", provider: "google" }];
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
 
   await railTo(user, "Calendar");
