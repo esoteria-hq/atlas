@@ -477,11 +477,12 @@ async def change(
             )
 
         check_custom_webhooks(connection, routine.id, routines.trigger(routine), enabled=True)
+    routine_trigger = routines.trigger(routine) if routine else None
     enabled = params.enabled and not (
         automated
         and automated.state == "paused"
         and routine
-        and routines.trigger(routine).get("kind") != "event"
+        and (routine_trigger is None or routine_trigger.get("kind") != "event")
         and routine.schedule is None
         and routine.next_at is None
     )

@@ -1,5 +1,5 @@
 {
-  "sync": "2726ff46fc06d4c2a120c4ebb6859f3c4ec432cc",
+  "sync": "d057e9d1b1ef031ab91e9c675fb5dd544f945c1a",
   "skill": "formal-routines",
   "covers": {
     "atlas/store/routine_states.py": {
@@ -16,7 +16,7 @@
       "tick": "f9c6d5f500a58cd7"
     },
     "atlas/api/routines.py": {
-      "change": "17d003f413d11479",
+      "change": "7a95ae3ce22a80d0",
       "_start_again": "d315ac2075692aad",
       "stop": "fdf8e77da293b51c",
       "ended": "6e15684459772886",

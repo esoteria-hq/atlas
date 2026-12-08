@@ -4,7 +4,7 @@
 import json
 import logging
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -296,7 +296,7 @@ class MemoryUpkeep:
         read: list[NewMessage],
         handed: list[Learned],
         seen: glances.NewSince,
-        read_to: int,
+        read_to: Mapping[str, int],
         kept: list[tuple[dict[str, Any], Learning]],
         outcomes: list[upkeep.Outcome],
     ) -> tuple[dict[str, int], bool]:

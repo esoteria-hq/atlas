@@ -104,15 +104,24 @@ def test_self_hosted_mail_changed_routine_can_be_enabled_for_polled_gmail_and_ou
             ),
         )
 
+    routine_readiness.check(
+        conn,
+        RoutineSaveParams(
+            name="Calendar watcher",
+            instruction="Watch calendar changes.",
+            trigger=EventTrigger(kind="event", source="google.calendar", connection_id=gmail.id),
+            enabled=True,
+        ),
+    )
+
+    slack = _account(database, "slack", ("channels:history",))
     with pytest.raises(ValueError, match="event coverage"):
         routine_readiness.check(
             conn,
             RoutineSaveParams(
-                name="Calendar watcher",
-                instruction="Watch calendar changes.",
-                trigger=EventTrigger(
-                    kind="event", source="google.calendar", connection_id=gmail.id
-                ),
+                name="Slack watcher",
+                instruction="Watch Slack messages.",
+                trigger=EventTrigger(kind="event", source="slack.thread", connection_id=slack.id),
                 enabled=True,
             ),
         )
