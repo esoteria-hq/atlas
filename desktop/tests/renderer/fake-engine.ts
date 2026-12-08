@@ -74,6 +74,7 @@ import { FakeBringing } from "./fake-bringing";
 import { NO_STARTERS } from "./fake-home-reads";
 import { FakeMoneyReads } from "./fake-money-reads";
 import { accountHandlers } from "./fake-account";
+import { briefHandlers } from "./fake-brief";
 import { type ScreenControl, screenHandlers } from "./fake-screen-handlers";
 import { healthHandlers } from "./fake-health";
 import { MCP_HANDLERS } from "./fake-custom-mcp";
@@ -475,32 +476,7 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.draftModes.handlers,
     ...this.reader.handlers,
     ...salesListHandlers,
-    "brief.settings": (_, { answer }) =>
-      answer({
-        morning: this.morningBrief,
-        pre: true,
-        post: true,
-        morning_time: this.morningTime,
-        timezone: "Asia/Kolkata",
-        pre_lead: "day_before",
-        pre_meetings: "all",
-        post_meetings: "all",
-      }),
-    "brief.configure": ({ morning, morning_time }, { answer }) => {
-      if (morning_time != null) this.morningTime = morning_time;
-      if (morning != null) this.morningBrief = morning;
-      answer({
-        morning: this.morningBrief,
-        pre: true,
-        post: true,
-        morning_time: this.morningTime,
-        timezone: "Asia/Kolkata",
-        pre_lead: "day_before",
-        pre_meetings: "all",
-        post_meetings: "all",
-      });
-    },
-    "brief.generate": (params, reply) => this.calendar.tryBriefAgain(params, reply),
+    ...briefHandlers(this),
     ...documentHandlers(this),
     ...this.cloud.handlers,
     ...this.workHandlers,
