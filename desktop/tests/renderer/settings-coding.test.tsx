@@ -53,4 +53,15 @@ describe("Settings > Coding", () => {
       expect(defaultSelect).toHaveValue("atlas");
     });
   });
+
+  it("shows Open Connectors shortcut when Commands is not connected", async () => {
+    const engine = new FakeEngine();
+    engine.codingHarnesses.computerConnected = false;
+    const { user } = await openMainWindow({ engine, sources: new FakeSettings().sources });
+    const section = await settingsTo(user, "Coding");
+
+    expect(
+      await within(section).findByRole("button", { name: "Open Connectors" }),
+    ).toBeInTheDocument();
+  });
 });

@@ -15,6 +15,7 @@ import { Drawer } from "../../components/drawer";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { Chip } from "../../components/ui/chip";
+import { useNavigator } from "../../store/nav";
 import { SettingsFrame } from "./SettingsPage";
 import {
   Confirm,
@@ -69,6 +70,7 @@ function slugify(name: string): string {
 
 export function CodingTab() {
   const engine = useEngine();
+  const navigator = useNavigator();
   const queries = useQueryClient();
   const read = useQuery(codingHarnessesQuery(engine));
   const { one, locked } = useOneChange();
@@ -235,11 +237,18 @@ export function CodingTab() {
             </Row>
           )}
         </ul>
-        <p className={NOTE}>
-          {data.computer_connected
-            ? `Connected to ${data.computer_name ?? "this computer"} for local sandboxed coding jobs.`
-            : "Turn on Commands in Connectors to probe and run local coding harnesses on this computer."}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className={NOTE}>
+            {data.computer_connected
+              ? `Connected to ${data.computer_name ?? "this computer"} for local sandboxed coding jobs.`
+              : "Turn on Commands in Connectors to probe and run local coding harnesses on this computer."}
+          </p>
+          {!data.computer_connected && (
+            <Button size="sm" variant="quiet" onClick={() => navigator.go("connectors")}>
+              Open Connectors
+            </Button>
+          )}
+        </div>
       </Group>
 
       <Group

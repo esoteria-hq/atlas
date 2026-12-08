@@ -362,7 +362,7 @@ describe("open-source coding harness sandboxes and drivers", () => {
         { cwd: repoDir },
       );
       const diff = await jobs.handlers["coding.diff"]({ job_id: acpJobId });
-      expect(diff.files.some((each) => each.path === "acp.txt")).toBe(true);
+      expect((diff.files ?? []).some((each) => each.path === "acp.txt")).toBe(true);
       expect(diff.patch).toContain("Follow ACP brief.");
       expect(diff.truncated).toBe(false);
 
