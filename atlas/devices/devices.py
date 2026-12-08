@@ -437,22 +437,38 @@ class _Stopped(Exception):
     pass
 
 
+async def _cancel_and_wait(task: asyncio.Task[Any]) -> None:
+    if task.done():
+        with suppress(asyncio.CancelledError, Exception):
+            task.result()
+        return
+    current = asyncio.current_task()
+    cancels = current.cancelling() if current is not None else 0
+    task.cancel()
+    with suppress(Exception):
+        try:
+            await task
+        except asyncio.CancelledError:
+            if current is not None and current.cancelling() > cancels:
+                raise
+
+
 async def _within(asking: Any, seconds: float, stopped: asyncio.Event | None) -> JsonObject:
     task: asyncio.Task[JsonObject] = asyncio.ensure_future(asking)
     waits: set[asyncio.Future[Any]] = {task}
     stop = asyncio.ensure_future(stopped.wait()) if stopped is not None else None
     if stop is not None:
         waits.add(stop)
+    done: set[asyncio.Future[Any]] = set()
     try:
         done, _ = await asyncio.wait(waits, timeout=seconds, return_when=asyncio.FIRST_COMPLETED)
     finally:
         if stop is not None:
             stop.cancel()
+        if task not in done:
+            await _cancel_and_wait(task)
     if task in done:
         return task.result()
-    task.cancel()
-    with suppress(asyncio.CancelledError, Exception):
-        await task
     if stop is not None and stop in done:
         raise _Stopped
     raise TimeoutError
