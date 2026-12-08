@@ -6,7 +6,6 @@ import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, field
 from pathlib import Path
 
 from cloud_computer.async_cleanup import finish_cleanup
@@ -29,6 +28,7 @@ from cloud_computer.display import Display
 from cloud_computer.dock import DockApp
 from cloud_computer.idle_closing import IdleClosing
 from cloud_computer.leases import Leases
+from cloud_computer.owned_browser import OwnedBrowser
 from cloud_computer.password_managers import ManagerStates
 from cloud_computer.rep_clock import RepClock
 from cloud_computer.screen import Control
@@ -49,40 +49,6 @@ class DisplayBusy(BrowserRefusal):
 
 class DisplayAsleep(BrowserRefusal):
     status = 503
-
-
-@dataclass
-class OwnedBrowser:
-    task_id: str | None
-    browser: Browser
-    control: Control
-    turns: Turns
-    mutex: asyncio.Lock
-    used: float
-    display: Display | None = None
-    screen_socket: Path | None = None
-    requests: int = 0
-    session_id: str | None = None
-    frozen: bool = False
-    freeze_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
-    shown: bool = False
-    shown_with_no_run: bool = False
-    closed_by_the_user: bool = False
-    form_waits_until: float = 0.0
-
-    async def wait_unfrozen(self) -> None:
-        """Through the freeze lock even when not frozen: a freeze already under way finishes
-        first, so what follows never runs on pages frozen beneath it."""
-        async with self.freeze_lock:
-            if self.frozen and self.browser.running:
-                await self.browser.set_pages_state("active")
-                self.frozen = False
-
-    async def thawed_for_closing(self) -> None:
-        """Thawed, so its pages' sign-ins are read from running pages as it closes; one that won't
-        thaw still closes."""
-        with contextlib.suppress(Exception):
-            await self.wait_unfrozen()
 
 
 class Browsers:

@@ -12,7 +12,7 @@ from cloud_computer.activity import Activity
 from cloud_computer.answer_hiding import redact
 from cloud_computer.browser import Browser, BrowserRefusal
 from cloud_computer.browser_errors import FilledFields, RepTookOver
-from cloud_computer.browsers import Browsers, OwnedBrowser
+from cloud_computer.browsers import Browsers
 from cloud_computer.computer import Computer
 from cloud_computer.contracts import (
     ControlState,
@@ -23,6 +23,7 @@ from cloud_computer.contracts import (
     ScreenTicketRequest,
     TaskSelection,
 )
+from cloud_computer.owned_browser import OwnedBrowser
 from cloud_computer.page_screen import PageScreens
 from cloud_computer.screen import Control, Tickets, bridge
 from cloud_computer.site_holds import SiteHolds
