@@ -74,15 +74,6 @@ export function WorkOverview() {
         />
       </Page>
     );
-  if (firstRun)
-    return (
-      <Page title={WORK.title} measure="wide">
-        <div data-first-run="" className="flex flex-col items-start gap-3">
-          <p className="m-0 text-body text-ink">{FIRST_RUN}</p>
-          <ConnectMail main />
-        </div>
-      </Page>
-    );
   // Each area's needs, in Needs you's own order.
   const at = new Map(needsRead.items.map((need, i) => [need.key, i]));
   const waiting = BUSINESS.flatMap((area, i) =>
@@ -97,6 +88,15 @@ export function WorkOverview() {
         {status && <p className="m-0 text-body text-ink-3">{status}</p>}
       </div>
       <WorkBox disabled={disabled} />
+      {firstRun && (
+        <div
+          data-first-run=""
+          className="flex flex-wrap items-center justify-between gap-3 rounded-paper bg-paper-2 px-4 py-3 shadow-[0_0_0_1px_var(--color-hair)]"
+        >
+          <p className="m-0 text-body text-ink-2">{FIRST_RUN}</p>
+          <ConnectMail />
+        </div>
+      )}
       {!needsRead.bothListsRead ? (
         <Skeleton rows={3} height={54} />
       ) : (

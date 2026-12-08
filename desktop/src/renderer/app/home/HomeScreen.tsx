@@ -103,7 +103,7 @@ export function HomeScreen() {
         className={cn(
           "flex flex-col items-center gap-3 text-center",
           tight && "gap-1.5",
-          firstRun && "mt-[14vh]",
+          firstRun && "mt-[8vh]",
         )}
       >
         {firstRun && <Orb size={72} state={orbState} />}
@@ -154,7 +154,7 @@ export function HomeScreen() {
           {!firstRun && <FinancialLines />}
         </div>
       </section>
-      {!firstRun && <AskBox rest={false} />}
+      <AskBox rest={false} />
       {invitation === "door" && <HomeSay />}
       <DiscoveryProgress state={discovery} />
       <div
