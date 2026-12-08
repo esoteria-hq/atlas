@@ -1,6 +1,6 @@
 """Dictate and Compose on an engine with no Deepgram key: Atlas hears the press on this computer
-with its local Parakeet, says how far it has heard while no words come, and never answers a take
-it couldn't hear whole as if it had."""
+with its local Parakeet, hands it only the voice its detector finds, says how far it has heard
+while no words come, and never answers a take it couldn't hear whole as if it had."""
 
 import asyncio
 import sys
@@ -10,11 +10,12 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import numpy as np
 import pytest
 from starlette.testclient import WebSocketTestSession
 from starlette.websockets import WebSocketDisconnect
 
-from atlas import local_models
+from atlas import local_models, speech_models
 from atlas.api.app import create_app
 from atlas.speech_models import PARAKEET_V3, LocalModel
 from atlas.store import db, takes
@@ -36,11 +37,16 @@ pytestmark = pytest.mark.skipif(
 SPEECH = b"\x00\x10" * 16_000
 SILENCE = b"\x00\x00" * 16_000
 CLICK = b"\x00\x01" * 1_600 + b"\x00\x00" * 14_400
+# A loud click 3 ms long, then a second's quiet: no voice, though the model makes a word of it.
+LOUD_CLICK = b"\x70\x17" * 48 + b"\x00\x00" * 15_952
+# "Um" or a cough: 80 ms of voice.
+UH = SPEECH[: 32_000 * 8 // 100]
 
-# Hears "Hi Sarah." in any loud sound and "Um." in a soft one alone (a click); writes each run's
-# seconds of audio to `runs` beside it, waits 20 s on a take longer than 3 s while a `slow` file
-# is beside it (a computer too busy to keep up), and takes the seconds a `pace` file beside it
-# says for each second it hears (a slow computer).
+# Hears "Hi Sarah." in 0.1 s or more of loud sound, "Um." in a shorter loud sound or a soft one
+# (a click), and makes up "Yeah." from a loud click under 10 ms, as the real model did; writes
+# each run's seconds of audio to `runs` beside it and its loud samples to `loud`, waits 20 s on a
+# take longer than 3 s while a `slow` file is beside it (a computer too busy to keep up), and takes
+# the seconds a `pace` file beside it says for each second it hears (a slow computer).
 _RUNTIME = f"""#!{sys.executable}
 import asyncio
 import sys
@@ -60,10 +66,25 @@ if (here / "slow").exists() and len(frames) > 3 * 32000:
 if (here / "pace").exists():
     time.sleep(float((here / "pace").read_text()) * len(frames) / 32000)
 samples = memoryview(frames).cast("h")
-loudest = max((abs(sample) for sample in samples), default=0)
-words = "Hi Sarah." if loudest >= 4096 else "Um." if loudest else ""
+loud = sum(abs(sample) >= 4096 for sample in samples)
+with (here / "loud").open("a") as heard:
+    heard.write(f"{{loud}}\\n")
+words = (
+    "Hi Sarah." if loud >= 1600 else "Um." if loud >= 160 else "Yeah." if loud
+    else "Um." if any(samples) else ""
+)
 Path(options[options.index("-o") + 1]).write_text(words)
 """
+
+
+class _Voices:
+    """The voice detector's model as a stand-in: a 32 ms window is a voice when it is loud through
+    (RMS over 2048), as `SPEECH` is and a 3 ms click isn't."""
+
+    def run(self, _: None, feed: dict[str, np.ndarray]) -> list[np.ndarray]:
+        window = feed["input"][0, -512:]
+        loud = float(np.sqrt(np.mean(window**2))) * 32_768 >= 2048
+        return [np.array([[1.0 if loud else 0.0]], dtype=np.float32), feed["state"]]
 
 
 @pytest.fixture
@@ -76,6 +97,11 @@ def runtime(monkeypatch: pytest.MonkeyPatch) -> Path:
     place.executable.chmod(0o700)
     with place.weights(PARAKEET_V3).open("wb") as file:
         file.truncate(PARAKEET_V3.weights.size)
+    detector = getattr(speech_models, "VOICE_DETECTOR", None)
+    if detector is not None:
+        with place.weights(detector).open("wb") as file:
+            file.truncate(detector.weights.size)
+        monkeypatch.setattr("atlas.voice.voice_detector.session_at", lambda _: _Voices())
     return place.executable.parent
 
 
@@ -174,6 +200,119 @@ def test_a_sentence_after_a_click_heard_as_filler_is_looked_for_and_heard(
     assert final["text"] == "Hi Sarah."
 
 
+def _loud(runtime: Path) -> list[int]:
+    return [int(line) for line in (runtime / "loud").read_text().split()]
+
+
+def _heard_until_words(socket: WebSocketTestSession) -> tuple[list[int], str]:
+    """How far the engine said it had heard, in order, until its first words, and those words."""
+    heard: list[int] = []
+    while not (event := socket.receive_json())["text"]:
+        assert event == {
+            "type": "transcript.partial",
+            "text": "",
+            "heard_ms": event["heard_ms"],
+            "voice_checked": True,
+        }
+        heard.append(event["heard_ms"])
+    return heard, event["text"]
+
+
+def test_a_press_where_nobody_speaks_hands_the_model_nothing_to_make_a_word_of(
+    runtime: Path,
+) -> None:
+    """In the container the model made a word ("Yeah.", "The") of a silent press's tone or of
+    loud clicks, which kept a tapped press open until the next tap pasted it. The voice detector
+    finds no voice in them, so the model never hears them, and the engine says it has heard on."""
+    client = rep_client(create_app())
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        for _ in range(7):
+            socket.send_bytes(LOUD_CLICK)
+        heard = 0
+        while heard < 5_000:
+            event = socket.receive_json()
+            assert event == {
+                "type": "transcript.partial",
+                "text": "",
+                "heard_ms": event["heard_ms"],
+                "voice_checked": True,
+            }
+            heard = event["heard_ms"]
+        socket.send_json({"type": "stop"})
+        final = _next(socket, "transcript.final")
+
+    assert final["text"] == ""
+    assert not (runtime / "runs").exists()
+
+
+def test_the_model_hears_only_the_voice_not_a_click_before_it(runtime: Path) -> None:
+    take = bytearray(SILENCE + LOUD_CLICK + SILENCE)
+    take[round(2.2 * 32_000) : round(2.8 * 32_000)] = SPEECH[: round(0.6 * 32_000)]
+    take[round(1.5 * 32_000) : round(1.5 * 32_000) + 96] = LOUD_CLICK[:96]
+    client = rep_client(create_app())
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        for second in range(3):
+            socket.send_bytes(bytes(take[second * 32_000 : (second + 1) * 32_000]))
+        _, words = _heard_until_words(socket)
+        socket.send_json({"type": "stop"})
+        final = _next(socket, "transcript.final")
+
+    assert (words, final["text"]) == ("Hi Sarah.", "Hi Sarah.")
+    assert set(_loud(runtime)) == {round(0.6 * 16_000)}
+
+
+@pytest.mark.parametrize("pause_ms", [300, 400, 500])
+def test_filler_just_before_4_s_then_a_pause_holds_how_far_was_heard_until_the_sentence(
+    runtime: Path, pause_ms: int
+) -> None:
+    """ "Um" or a cough just before 4 s, a short pause, then a sentence: the engine heard only
+    filler there, but the voice isn't over until a second of quiet follows it, so it never says it
+    has heard 4 s before the sentence's words (before, it did at its next look, and the desktop
+    ended the press as the sentence began)."""
+    take = bytearray(SILENCE * 7)
+    take[round(3.8 * 32_000) : round(3.8 * 32_000) + len(UH)] = UH
+    begun = round(3.88 * 32_000) + pause_ms * 32
+    take[begun : begun + 2 * 32_000] = SPEECH * 2
+    client = rep_client(create_app())
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        for second in range(4):
+            socket.send_bytes(bytes(take[second * 32_000 : (second + 1) * 32_000]))
+        heard = [0]
+        while heard[-1] < 3_000:
+            heard.append(socket.receive_json()["heard_ms"])
+        for second in range(4, 7):
+            socket.send_bytes(bytes(take[second * 32_000 : (second + 1) * 32_000]))
+        more, words = _heard_until_words(socket)
+        socket.send_json({"type": "stop"})
+        _next(socket, "transcript.final")
+
+    assert words == "Hi Sarah."
+    assert max(heard + more) < 4_000
+
+
+def test_a_voice_first_heard_past_8_s_is_still_looked_for(runtime: Path) -> None:
+    """A tapped press waits up to 12 s for words: the engine looks for them that long too."""
+    client = rep_client(create_app())
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        for _ in range(9):
+            socket.send_bytes(SILENCE)
+        socket.send_bytes(SPEECH)
+        socket.send_bytes(SILENCE)
+        _, words = _heard_until_words(socket)
+        socket.send_json({"type": "stop"})
+        _next(socket, "transcript.final")
+
+    assert words == "Hi Sarah."
+
+
 def test_a_long_quiet_after_the_words_reaches_the_model_as_a_short_pause(runtime: Path) -> None:
     """The verifier's tapped "Please." followed by 11 s of quiet came back "Please, you can see
     that we'll see." from the model; with the quiet cut to a pause it came back "Please"."""
@@ -260,6 +399,27 @@ def test_a_press_while_the_model_downloads_says_so(monkeypatch: pytest.MonkeyPat
         error = socket.receive_json()
 
     assert error == {"type": "error", "code": "stt_preparing"}
+
+
+def test_a_press_while_the_voice_detector_downloads_says_so_and_asks_for_it(
+    runtime: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    detector = speech_models.VOICE_DETECTOR
+    local_models.location().weights(detector).unlink()
+    models = local_models.LocalModels()
+    clock = MovableClock(datetime(2026, 12, 8, 9, 0, tzinfo=UTC))
+    fetched: list[str] = []
+
+    async def fetch(*asked: LocalModel) -> None:
+        fetched.extend(model.id for model in asked)
+
+    monkeypatch.setattr(models, "fetch", fetch)
+
+    with pytest.raises(SpeechToTextPreparing):
+        asyncio.run(LocalStt(PARAKEET_V3, models, clock).open())
+    asyncio.run(models.keep_ready(detector, desktop_on_line=False, now=clock().timestamp()))
+
+    assert fetched == [detector.id]
 
 
 def test_a_press_after_a_failed_download_asks_again_and_says_it_is_still_downloading(

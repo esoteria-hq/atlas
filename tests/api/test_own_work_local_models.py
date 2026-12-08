@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas import local_models, paths
+from atlas import local_models, paths, speech_models
 from atlas.api import own_work
 from atlas.api.app import create_app
 from atlas.devices.devices import ENGINE_DEVICE_ID
@@ -65,7 +65,8 @@ def test_the_engines_own_device_alone_starts_no_download_and_an_app_does(
         until(lambda: len(looked) >= attached + 3)
         assert fetched == []
         with mac_on_the_line(client, device_id="mac-1"):
-            until(lambda: set(fetched) == {PARAKEET_V3.id, SPEAKER_LABELS.id})
+            detector = speech_models.VOICE_DETECTOR
+            until(lambda: set(fetched) == {PARAKEET_V3.id, detector.id, SPEAKER_LABELS.id})
 
 
 def test_a_press_on_another_engine_starts_no_download_here(
