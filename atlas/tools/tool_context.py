@@ -39,9 +39,6 @@ type MemoryWrites = Literal["full", "heard"]
 
 REVIEW_FAILED = "An error occurred while reviewing this action. Please review it manually."
 
-# What kept a review from a verdict: its time ran out or the model was too slow, the model was
-# busy, can't be called until its key or account is fixed, or failed otherwise, its answer wasn't
-# a verdict, or the run has no reviewer.
 type ReviewFailure = Literal[
     "timed_out", "model_busy", "model_unavailable", "model_error", "unreadable", "no_reviewer"
 ]

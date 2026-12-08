@@ -53,7 +53,6 @@ def paused(rule: str) -> ReviewAnswer:
 
 
 def fail(failure: ReviewFailure = "model_error") -> ReviewAnswer:
-    """A review that gave no verdict for `failure`, as the model's would after every try."""
     return review_failed(failure)
 
 

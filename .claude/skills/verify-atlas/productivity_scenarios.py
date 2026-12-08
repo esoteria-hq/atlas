@@ -122,8 +122,6 @@ def _routine_read(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]
 
 
 def _reviews_fail(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
-    """The next `times` Auto Review checks fail `how`: the model `busy` (503, the default), an
-    `error` (500), a `timeout` (no answer within the reviewer's 15 s) or an `unreadable` answer."""
     times, how = int(given.get("times", 1)), str(given.get("how", "busy"))
     for _ in range(times):
         match how:
