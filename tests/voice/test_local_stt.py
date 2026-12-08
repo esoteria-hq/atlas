@@ -181,7 +181,7 @@ def test_while_no_words_come_each_look_hears_only_the_newest_audio_and_says_how_
         socket.send_json({"type": "start", "take_id": "take-1"})
         for second in range(6):
             socket.send_bytes(bytes(take[second * 32_000 : (second + 1) * 32_000]))
-            until(lambda: (runtime / "runs").exists() and len(_runs(runtime)) > second)  # noqa: B023
+            until(lambda: (runtime / "runs").exists() and len(_runs(runtime)) > second)  # noqa: B023 - until() calls it now
         heard = [socket.receive_json()["heard_ms"]]
         while heard[-1] < 5_200:
             heard.append(socket.receive_json()["heard_ms"])
