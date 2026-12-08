@@ -123,7 +123,7 @@ export function Row({
   const sub = held ? "Held until Atlas is back online" : drawn;
   const described = useId();
   const unsaid = !held && said !== drawn ? said : "";
-  const state = record.unseen ? (weight === "wrote" ? ", unread" : ", new") : "";
+  const state = record.unseen ? ", new" : "";
   const money = moneyWords(record);
   const run = record.inboxRun !== undefined;
   const button = useRef<HTMLButtonElement>(null);
