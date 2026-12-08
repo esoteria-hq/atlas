@@ -261,6 +261,40 @@ describe("the Screen beside the chat, with Atlas's Chrome", () => {
     underPicture();
   });
 
+  it("Open in a window is refused as Show is while the page holds what Atlas filled: the pane says why, the page stays, and Atlas keeps it", async () => {
+    const engine = new FakeEngine();
+    const { user } = await paneOpened(engine);
+    await waitFor(() => expect(drawn).toHaveLength(1));
+    const refused =
+      "Atlas's browser can't be shown yet: its page holds something Atlas filled in that's waiting for you, and opening the window reloads the page. Answer Atlas's card first.";
+    (engine.handlers as Record<string, unknown>)["screen.show"] = (
+      _params: unknown,
+      { refuse }: { refuse: (error: { code: number; message: string }) => void },
+    ) => refuse({ code: 4409, message: refused });
+
+    await user.click(within(sidePane()).getByRole("button", { name: SHOW }));
+
+    await waitFor(() => expect(within(sidePane()).getByText(refused)).toBeVisible());
+    expect(within(sidePane()).queryByText(OPENING)).toBeNull();
+    expect(within(sidePane()).queryByText(WATCHING)).toBeNull();
+    expect(within(sidePane()).getByRole("button", { name: SHOW })).toBeEnabled();
+    expect(within(sidePane()).getByRole("button", { name: TAKE_OVER })).toBeVisible();
+    expect(drawn).toHaveLength(1);
+  });
+
+  it("says Opening once, over the page, while Show's window opens", async () => {
+    const engine = new FakeEngine();
+    const { user } = await paneOpened(engine);
+    await waitFor(() => expect(drawn).toHaveLength(1));
+    (engine.handlers as Record<string, unknown>)["screen.show"] = () => undefined;
+
+    await user.click(within(sidePane()).getByRole("button", { name: SHOW }));
+
+    await waitFor(() => expect(within(sidePane()).getAllByText(OPENING)).toHaveLength(1));
+    const footer = within(sidePane()).getByText(OPENING).parentElement;
+    expect(footer?.contains(within(sidePane()).getByLabelText(PAGE))).toBe(true);
+  });
+
   it("keeps the last picture while Atlas's browser is closed and says it opens again", async () => {
     const engine = new FakeEngine();
     await paneOpened(engine);
