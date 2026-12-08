@@ -273,7 +273,7 @@ describe("reaching Atlas", () => {
   it("a key refused from elsewhere forgets what was typed here but leaves the rest to a Sign out pressed here", async () => {
     vi.useFakeTimers();
     const engine = new FakeEngine();
-    const forget = vi.fn(async () => undefined);
+    const forget = vi.fn(async () => []);
     await openMainWindow({ engine });
     window.atlas.signIn = { ...window.atlas.signIn, forget };
     localStorage.setItem("atlas.card-draft.card-1.editor-1", "Hi Dana, Thursday works.");

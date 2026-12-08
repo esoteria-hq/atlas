@@ -327,7 +327,7 @@ function signIn(atlasReach: AtlasReach): AtlasBridge["signIn"] {
       await signOutAt("/account/sign-out").catch(() => undefined);
     },
     // No main here to empty the browser storage: the window's owners forget what they keep.
-    forget: async () => undefined,
+    forget: async () => [],
     reopen: async () => signInPage(),
   };
 }

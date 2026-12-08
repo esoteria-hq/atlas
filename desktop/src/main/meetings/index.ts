@@ -14,6 +14,7 @@ import { readAudioPreferences, readDesktopState } from "../desktop-state";
 import type { KeyPort } from "../global-key";
 import { micSettingsUrl } from "../grants";
 import { helperPath } from "../helper";
+import { verifyHelper } from "../verify-run";
 import { isOutsideLink } from "../links";
 import { askMicrophone, microphoneStatus } from "../mic-ask";
 import { showMainPage } from "../windows";
@@ -32,6 +33,16 @@ let running: MeetingRuntime | null = null;
 export function startMeetings(capsule: CapsuleWindow, escape: KeyPort): MeetingController {
   running = new MeetingRuntime(capsule, escape);
   return running.controller;
+}
+
+/** How long Sign out waits for the recordings to reach the user's Atlas before it ends the key. */
+const SEND_BEFORE_SIGN_OUT_MS = 2 * 60_000;
+
+/** Sign out, while the key still works: stops a meeting still recording, as a quit does, and sends
+ * it and every recording waiting to the user's Atlas, for up to two minutes. What isn't sent by
+ * then goes with `forgetMeetings`. */
+export async function sendMeetingsBeforeSignOut(): Promise<void> {
+  await running?.sendBeforeSignOut();
 }
 
 /** Sign out: stops a meeting still recording, so quitting can't save it after, then deletes every
@@ -106,8 +117,13 @@ class MeetingRuntime {
     this.installLifecycle();
   }
 
+  // Stopped as a quit is, saying nothing: the window is about to open again, signed out.
+  async sendBeforeSignOut(): Promise<void> {
+    if (this.controller.state.state !== "idle") await this.controller.stop("quit");
+    await this.outbox.sendNow(SEND_BEFORE_SIGN_OUT_MS);
+  }
+
   async forget(): Promise<void> {
-    // Stopped as a quit is, saying nothing: no transcript is coming, the recording goes next.
     if (this.controller.state.state !== "idle") await this.controller.stop("quit");
     await this.outbox.forget();
   }
@@ -123,7 +139,8 @@ class MeetingRuntime {
       },
       rest: (view) => this.capsule.rest(view),
       cue: (kind) => this.capsule.cue(kind),
-      microphone: () => microphoneAllowed(),
+      // A verify run's stand-in helper records a file of the run's, with no microphone.
+      microphone: () => (verifyHelper() ? Promise.resolve(true) : microphoneAllowed()),
       micSettings: () => void shell.openExternal(micSettingsUrl(process.platform)),
       changed: () => this.publish(),
       open: async (url) => {
@@ -162,7 +179,7 @@ class MeetingRuntime {
     };
     await this.outbox.begin(live);
     const take = await captureMeeting({
-      binary: helperPath(),
+      binary: verifyHelper() ?? helperPath(),
       path: this.outbox.audio(live.recording_id),
       microphones: nativeMicrophones(
         recordingMicrophones({ preferences: await readAudioPreferences(), meeting: true }),

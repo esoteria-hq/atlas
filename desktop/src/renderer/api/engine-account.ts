@@ -3,7 +3,7 @@ import { answerOf, reason } from "../../shared/engine-client";
 import type { AccountView, DevicePlatform, RepDevice } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
 import { attempt } from "../lib/attempt";
-import { $signingOut, forgetOnSignOut } from "../store/sign-out";
+import { $notForgotten, $signingOut, forgetOnSignOut } from "../store/sign-out";
 import { emptyPageCopy } from "./page-copy";
 import { type Device, ForgetNotAsked } from "./settings";
 import type { Reads } from "./source-map";
@@ -75,10 +75,14 @@ export function accountSources(engine: EngineClient): Reads<"account"> {
         const here = await window.atlas.thisDevice();
         await window.atlas.signIn.signOut();
         await engine.once("rep.forget_device", { device_id: here }).catch(() => undefined);
-        // The key has ended, so a forgetting that failed doesn't make the sign-out fail.
-        await forgetOnSignOut().catch((error: unknown) =>
-          console.warn(`[sign-out] forgetting what this computer kept failed: ${String(error)}`),
-        );
+        // The key has ended, so what couldn't be deleted doesn't make the sign-out fail: Signed
+        // out says it, and opens Atlas again once a try deletes it.
+        const left = await forgetOnSignOut();
+        if (left.length) {
+          $notForgotten.set(left);
+          $signingOut.set(false);
+          return;
+        }
         await window.atlas.signIn.reopen();
       } catch (error) {
         $signingOut.set(false);

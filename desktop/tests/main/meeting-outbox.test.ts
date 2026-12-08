@@ -375,6 +375,48 @@ it("stops and says so when Atlas's sign-in or plan is what the server refuses", 
   }
 });
 
+it("before the key ends, sends a take finished while another send was under way, and every recording waiting", async () => {
+  const line = await saved(["first"]);
+  try {
+    let letGo: () => void = () => undefined;
+    line.register.mockImplementationOnce(
+      () => new Promise((resolve) => (letGo = () => resolve({ recording: {} }))),
+    );
+    const underWay = line.box.replay();
+    await vi.waitFor(() => expect(line.sent()).toEqual(["first"]));
+    await line.record("stopped at sign-out");
+    letGo();
+
+    await line.box.sendNow(60_000);
+
+    expect(line.sent()).toEqual(["first", "stopped at sign-out"]);
+    expect(await readdir(line.directory)).toEqual([]);
+    await underWay;
+  } finally {
+    await line.done();
+  }
+});
+
+it("before the key ends, gives up on a send that runs past the wait, so Sign out goes on", async () => {
+  const line = await saved(["slow"]);
+  try {
+    line.upload.mockImplementation(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) =>
+          init?.signal?.addEventListener("abort", () => reject(new Error("aborted"))),
+        ),
+    );
+
+    await line.box.sendNow(50);
+    await line.box.forget();
+
+    expect(line.sent()).toEqual(["slow"]);
+    expect(await readdir(line.directory).catch(() => [])).toEqual([]);
+  } finally {
+    await line.done();
+  }
+});
+
 it("Sign out deletes every recording waiting to be sent, and says none wait", async () => {
   const directory = await mkdtemp(join(tmpdir(), "atlas-meeting-sign-out-"));
   const changed = vi.fn();

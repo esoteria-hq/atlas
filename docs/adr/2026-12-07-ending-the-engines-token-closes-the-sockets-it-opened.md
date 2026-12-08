@@ -44,15 +44,31 @@ shows it. The hiding also caused a bug: a computer that came back with `atlas se
 `self_hosted`) lost the button after Check again.
 
 **The confirm says who is cut off, what goes, and the way back.** Every window on the key stops at
-once, this one and any on another computer connected with a code. While the app uses another
-computer's Atlas, Sign out also ends this computer's own key with its own Atlas (the one set aside
-in `client-here.json`) before deleting it; one that doesn't answer still loses the key here, since
-the key lived only in that file.
+once, this one and any on another computer connected with a code.
 
-**Only a Sign out pressed here empties this computer.** That Sign out deletes the Glances and the
-meeting recordings waiting to be sent (a meeting still recording stops first, quietly, so quitting can't
-save it after; the confirm says so), empties the browser's storage whole, and deletes the desktop's log and crash
-reports. A key refused from elsewhere (another computer's Sign out, or `atlas setup` replacing the
+**Signing out of another computer's Atlas leaves this Mac's own Atlas signed in.** While the app
+uses another computer's Atlas, this computer's own key waits in `client-here.json`. `atlas connect`
+never makes a key, so that key is the one every computer it set up for this Mac's Atlas uses, and
+ending it would sign all of them out, with `atlas setup` in Terminal the only way back. The session
+the user signs out of is the one with the other computer, so Sign out deletes the key from that
+file and nothing more: the key never leaves this Mac, and this Mac's Atlas keeps taking it from
+the computers that share it. The confirm doesn't mention it. For the review: "The key for the
+engine on this Mac belongs to that engine and the devices it set up; signing out of another
+computer's Atlas removes this app's copy of it from disk." Coming back to this Mac's own Atlas
+(Use this Mac) then finds it signed out, and Sign in on this Mac won't replace a key others use,
+so the way back is `atlas setup`, which signs those computers out.
+
+**A meeting being recorded is saved first.** Before the key ends, a meeting still recording stops,
+quietly as a quit does, and it and every recording waiting go to the user's Atlas, for up to two
+minutes (`sendMeetingsBeforeSignOut`); a send still going then is cut off. The confirm says so: "A
+meeting still recording stops and is saved to your Atlas first, with any recording waiting to be
+sent; one that can't be sent is deleted." Ending the key first left the take's upload refused and
+its folder deleted.
+
+**Only a Sign out pressed here empties this computer.** That Sign out deletes the Glances and
+whatever recordings couldn't be sent, empties the browser's storage whole, and deletes the
+desktop's log and crash reports. Each part goes whatever became of the others; Signed out names
+any that couldn't, with Try deleting again, and opens Atlas again once a try deletes them all. A key refused from elsewhere (another computer's Sign out, or `atlas setup` replacing the
 key) forgets only what was typed here, as before: the user here didn't choose to wipe this
 computer, and its log is what explains why it was signed out. Its waiting Glances and recordings
 name the sign-in they were taken under, so no other sign-in sends them.

@@ -142,7 +142,9 @@ user only walked past.
   app's key with a 401 and the profile keeps no key, then Atlas reopens; held while a Sign out
   here is still forgetting, `$signingOut`; where it can't, it says to run `atlas setup`); for an Atlas on another computer, the connect code's
   box, for a code from `atlas connect` there; otherwise it says to run `atlas setup` where Atlas
-  runs. Each offers Check again. Out of reach, the banner says
+  runs. Each offers Check again. After a Sign out pressed here that couldn't delete part of what
+  this computer kept (`$notForgotten`), Signed out names those parts with Try deleting again, which asks
+  main again and reopens Atlas once all are gone. Out of reach, the banner says
   "Checking connection…" before any socket has opened, "Reconnecting to Atlas…" once the last
   open one dropped, and "Atlas is offline." only once Atlas hasn't answered for 20 seconds (no
   socket open, no check answered) and the last check failed (a quick engine restart never says

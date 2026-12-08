@@ -1,6 +1,7 @@
 // What a Sign out pressed on this computer forgets: asked twice, it ends as asked once; when
-// forgetting what was typed fails, main still empties the storage and the settings come back.
-import { afterEach, describe, expect, it, vi } from "vitest";
+// forgetting what was typed fails, main still empties the storage (which holds it) and the settings
+// come back.
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AtlasBridge } from "../../src/preload/bridge";
 import { forgetOnSignOut } from "../../src/renderer/store/sign-out";
 import { createUnsent } from "../../src/renderer/store/unsent";
@@ -16,7 +17,10 @@ afterEach(() => {
 describe("forgetting on sign out", () => {
   it("asked again once done, ends the same", async () => {
     localStorage.setItem("atlas.rail.folded", "1");
-    const forget = vi.fn(async () => localStorage.clear());
+    const forget = vi.fn(async () => {
+      localStorage.clear();
+      return [];
+    });
     window.atlas = { ...atlas, signIn: { ...atlas?.signIn, forget } } as AtlasBridge;
 
     await forgetOnSignOut();
@@ -32,11 +36,17 @@ describe("forgetting on sign out", () => {
     createUnsent().clear = async () => {
       throw new Error("IndexedDB is gone");
     };
-    const forget = vi.fn(async () => localStorage.clear());
+    const forget = vi.fn(async () => {
+      localStorage.clear();
+      return [];
+    });
     window.atlas = { ...atlas, signIn: { ...atlas?.signIn, forget } } as AtlasBridge;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    onTestFinished(() => warn.mockRestore());
 
-    await expect(forgetOnSignOut()).rejects.toThrow("IndexedDB is gone");
+    await expect(forgetOnSignOut()).resolves.toEqual([]);
 
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("IndexedDB is gone"));
     expect(forget).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem("atlas.sessions.seen")).toBeNull();
     expect(localStorage.getItem("atlas.rail.folded")).toBe("1");

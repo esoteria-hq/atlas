@@ -322,15 +322,12 @@ function SignOutDevice({ device }: { device: Device }) {
 /** A Sign out from the user's own Atlas, in three lines: every window on its key stops at once;
  * what this computer deletes; the way back: Sign in on this computer for the Atlas its installer
  * set up (`signsInHere`), atlas setup for another one here, else a connect code from the computer
- * it runs on (`elsewhere`, its name), whose own Atlas here is signed out too when one is set aside
- * (`alsoHere`). */
+ * it runs on (`elsewhere`, its name). */
 function selfHostedSignOutWords({
   elsewhere,
-  alsoHere,
   signsInHere,
 }: {
   elsewhere: string | null;
-  alsoHere: boolean;
   signsInHere: boolean;
 }): readonly [string, string, string] {
   const here = `this ${deviceWord()}`;
@@ -338,8 +335,8 @@ function selfHostedSignOutWords({
   return [
     elsewhere === null
       ? `${cut} and any on other computers connected to this Atlas.`
-      : `${cut} ${elsewhere}'s own, and any on other computers connected to the Atlas on ${elsewhere}.${alsoHere ? ` The Atlas set up on ${here} is signed out too, with any computer connected to it.` : ""}`,
-    `On ${here}, Atlas also deletes what it kept for you here: drafts, Glances and meeting recordings not yet sent (a meeting still recording stops), saved copies of pages, and its log. Your chats, what Atlas knows and your connections stay in your Atlas.`,
+      : `${cut} ${elsewhere}'s own, and any on other computers connected to the Atlas on ${elsewhere}.`,
+    `On ${here}, Atlas also deletes what it kept for you here: drafts, Glances not yet sent, saved copies of pages, and its log. A meeting still recording stops and is saved to your Atlas first, with any recording waiting to be sent; one that can't be sent is deleted. Your chats, what Atlas knows and your connections stay in your Atlas.`,
     elsewhere !== null
       ? `To come back, run atlas connect on ${elsewhere} and paste its code here.`
       : signsInHere
@@ -391,7 +388,6 @@ function SignOut() {
           {selfHosted && !onTheWeb() ? (
             selfHostedSignOutWords({
               elsewhere: here === false ? (elsewhere?.computer ?? "the other computer") : null,
-              alsoHere: elsewhere?.thisComputerToo ?? false,
               signsInHere: signsInHere === true,
             }).map((line) => (
               <p key={line} className="m-0 text-body">

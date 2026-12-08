@@ -6,6 +6,7 @@
 // (`forgetOnSignOut`;
 // docs/adr/2026-12-07-ending-the-engines-token-closes-the-sockets-it-opened.md).
 import { atom } from "nanostores";
+import { NOT_FORGOTTEN, type NotForgotten } from "../../preload/bridge";
 import { forgetPageCopy } from "../api/page-copy";
 import { forgetCardDrafts } from "./card-drafts";
 import { forgetFoundToday } from "./found-today";
@@ -40,17 +41,24 @@ export async function forgetTyped(): Promise<void> {
   await forgetUnsent();
 }
 
-/** Sign out pressed on this computer. Main's part runs, and the settings come back, even when
- * forgetting what was typed fails. */
-export async function forgetOnSignOut(): Promise<void> {
+/** What a Sign out pressed here couldn't delete from this computer, until a try deletes it all:
+ * Signed out says it, with Try deleting again. */
+export const $notForgotten = atom<readonly NotForgotten[]>([]);
+
+/** Sign out pressed on this computer; resolves with what this computer still keeps of the user,
+ * every part when main couldn't say. Main's part runs, and the settings come back, even when
+ * forgetting what was typed fails: the browser storage main empties holds it. */
+export async function forgetOnSignOut(): Promise<readonly NotForgotten[]> {
   const putBack = SETTINGS.map((hold) => hold());
   try {
-    await forgetTyped();
+    await forgetTyped().catch((error: unknown) =>
+      console.warn(`[sign-out] forgetting what was typed here failed: ${String(error)}`),
+    );
+    return await window.atlas.signIn.forget().catch((error: unknown) => {
+      console.warn(`[sign-out] forgetting what this computer kept failed: ${String(error)}`);
+      return NOT_FORGOTTEN;
+    });
   } finally {
-    try {
-      await window.atlas.signIn.forget();
-    } finally {
-      for (const back of putBack) back();
-    }
+    for (const back of putBack) back();
   }
 }

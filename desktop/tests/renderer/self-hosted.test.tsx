@@ -91,7 +91,7 @@ describe("a self-hosted Atlas", () => {
     ).toBeVisible();
     expect(
       within(sure).getByText(
-        "On this Mac, Atlas also deletes what it kept for you here: drafts, Glances and meeting recordings not yet sent (a meeting still recording stops), saved copies of pages, and its log. Your chats, what Atlas knows and your connections stay in your Atlas.",
+        "On this Mac, Atlas also deletes what it kept for you here: drafts, Glances not yet sent, saved copies of pages, and its log. A meeting still recording stops and is saved to your Atlas first, with any recording waiting to be sent; one that can't be sent is deleted. Your chats, what Atlas knows and your connections stay in your Atlas.",
       ),
     ).toBeVisible();
     expect(within(sure).getByText("To come back, press Sign in on this Mac.")).toBeVisible();
@@ -107,14 +107,14 @@ describe("a self-hosted Atlas", () => {
     ).toBeVisible();
   });
 
-  it("for an Atlas on another computer, Sign out names it and this Mac's own Atlas, and the way back is a connect code", async () => {
+  it("for an Atlas on another computer, Sign out names it, leaves this Mac's own Atlas out, and the way back is a connect code", async () => {
     const { user } = await openSettings(STUDIO, { whereAtlasRuns: whereAtlasRuns(ON_STUDIO) });
     await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
     const sure = await screen.findByRole("dialog", { name: "Sign out of Atlas?" });
 
     expect(
       await within(sure).findByText(
-        "Every window signed in with this key stops working at once: this one, Studio's own, and any on other computers connected to the Atlas on Studio. The Atlas set up on this Mac is signed out too, with any computer connected to it.",
+        "Every window signed in with this key stops working at once: this one, Studio's own, and any on other computers connected to the Atlas on Studio.",
       ),
     ).toBeVisible();
     expect(

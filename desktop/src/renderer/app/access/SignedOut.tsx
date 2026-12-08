@@ -10,7 +10,7 @@ import { Orb } from "../../components/orb/Orb";
 import { ProviderMark } from "../../components/provider-mark";
 import { TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
-import type { SignInProvider } from "../../../preload/bridge";
+import type { NotForgotten, SignInProvider } from "../../../preload/bridge";
 import type { SignInVerdict } from "../../api/sign-in";
 import {
   atlasPlaceQuery,
@@ -21,7 +21,7 @@ import {
 import { attempt } from "../../lib/attempt";
 import { computerWord, deviceWord, onLinux } from "../../lib/platform";
 import { ConnectByCode } from "../where-atlas-runs";
-import { $signingOut } from "../../store/sign-out";
+import { $notForgotten, $signingOut, forgetOnSignOut } from "../../store/sign-out";
 import { useNavigator } from "../../store/nav";
 import { useReach } from "../../store/reach";
 import { useScreenMeta } from "../shell/screen-meta";
@@ -45,6 +45,40 @@ const PROVIDERS: readonly (readonly [SignInProvider, string])[] = [
 
 const STAYS =
   "Nothing leaves meanwhile, and everything stays: your chats, what Atlas knows and your connections.";
+
+const PART_WORDS: Readonly<Record<NotForgotten, string>> = {
+  glances: "Glances not yet sent",
+  meetings: "meeting recordings not yet sent",
+  "browser storage": "drafts and saved copies of pages",
+  log: "its log",
+  "crash reports": "crash reports",
+};
+
+/** What a Sign out pressed here couldn't delete from this computer, with Try deleting again, which
+ * opens Atlas again once a try deletes it all. */
+function NotForgottenNote({ left }: { left: readonly NotForgotten[] }) {
+  const [trying, setTrying] = useState(false);
+  const tryAgain = async () => {
+    setTrying(true);
+    const still = await forgetOnSignOut();
+    $notForgotten.set(still);
+    if (!still.length) await attempt(window.atlas.signIn.reopen());
+    setTrying(false);
+  };
+  const parts = new Intl.ListFormat("en", { style: "long", type: "conjunction" }).format(
+    left.map((part) => PART_WORDS[part]),
+  );
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <p role="alert" className="m-0 max-w-[52ch] text-body text-ink">
+        You&apos;re signed out, but Atlas couldn&apos;t delete {parts} on this {deviceWord()}.
+      </p>
+      <Button variant="quiet" disabled={trying} onClick={() => void tryAgain()}>
+        Try deleting again
+      </Button>
+    </div>
+  );
+}
 
 /** What Check again says when the key is still refused. */
 function stillOutOf(shown: Shown): string {
@@ -140,6 +174,7 @@ export function SignedOut() {
   const elsewhere =
     (place.data?.on === "another-computer" && place.data.computer) || "the other computer";
   const signingOut = useStore($signingOut);
+  const notForgotten = useStore($notForgotten);
   const [step, setStep] = useState<Step>(null);
   const [firstKey] = useState(focusOnShow);
 
@@ -199,6 +234,7 @@ export function SignedOut() {
         {never ? "Welcome to Atlas" : "This computer is signed out."}
       </h1>
       <p className="m-0 max-w-[52ch] text-body text-ink-2">{leadOf(shown, elsewhere)}</p>
+      {notForgotten.length > 0 && <NotForgottenNote left={notForgotten} />}
       {step === "checking" || step === "signing-in-here" ? (
         <span className="chip chip-work">
           <Orb size={18} />

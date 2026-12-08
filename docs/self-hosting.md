@@ -132,12 +132,18 @@ does, without the setting.
 
 **Settings → Account → Sign out of Atlas** ends the app's key with your Atlas.
 Every window using that key stops at once: this one, and any on another computer
-you connected with a code. While the app uses Atlas on another computer, the
-Atlas set up on this Mac is signed out too.
+you connected with a code. While the app uses Atlas on another computer, it also
+deletes its copy of the key to the Atlas set up on this Mac, which stays signed
+in for every computer that uses it. To use that Atlas from this Mac again, run
+`atlas setup` on this Mac; it makes a new key, so computers you had connected to
+it need a new code from `atlas connect`.
 
-On this computer the app also deletes what it kept for you: drafts, Glances and
-meeting recordings not yet sent (a meeting still recording stops), saved copies
-of pages, and its log and crash reports. Your chats, what Atlas knows and your connections stay in your Atlas,
+First, a meeting still recording stops, and it and any recording waiting to be
+sent go to your Atlas, for up to two minutes. Then the app deletes what it kept
+for you on this computer: drafts, Glances not yet sent, any recording that
+couldn't be sent, saved copies of pages, and its log and crash reports. If one
+of them can't be deleted, the signed-out screen says which, with **Try deleting again**.
+Your chats, what Atlas knows and your connections stay in your Atlas,
 and Gmail and your other connections stay connected; remove one in
 **Connectors** to disconnect it.
 

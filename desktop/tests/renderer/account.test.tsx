@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AtlasMailboxState, BalanceEntryKind } from "../../src/contract/generated";
+import type { NotForgotten } from "../../src/preload/bridge";
 import type { EngineClient } from "../../src/renderer/api";
 import { SAMPLES } from "../../src/renderer/api/sample";
 import { homeGreetings } from "../../src/renderer/app/home/greeting";
@@ -100,7 +101,7 @@ describe("the rep's name and Account", () => {
           start: async () => "cancelled",
           cancel: async () => undefined,
           signOut,
-          forget: async () => undefined,
+          forget: async () => [],
           reopen,
         },
       },
@@ -126,6 +127,7 @@ describe("the rep's name and Account", () => {
     const forget = vi.fn(async () => {
       before = new Map(inWindow.map(({ sample }) => [sample, localStorage.getItem(sample)]));
       localStorage.clear();
+      return [];
     });
     const { user } = await openMainWindow({
       engine: priya(),
@@ -173,7 +175,42 @@ describe("the rep's name and Account", () => {
     ).toEqual([]);
   });
 
-  it("Sign out opens Atlas again even when main couldn't empty this computer's storage", async () => {
+  it("Sign out that couldn't delete part of what this computer kept says which, and Try deleting again finishes it", async () => {
+    const reopen = vi.fn(async () => undefined);
+    const forget = vi
+      .fn<() => Promise<readonly NotForgotten[]>>()
+      .mockResolvedValueOnce(["log", "crash reports"])
+      .mockResolvedValueOnce([]);
+    const { user } = await openMainWindow({
+      engine: priya(),
+      bridge: {
+        signIn: {
+          check: async () => "signed-in",
+          start: async () => "cancelled",
+          cancel: async () => undefined,
+          signOut: async () => undefined,
+          forget,
+          reopen,
+        },
+      },
+    });
+    await railTo(user, "Settings");
+    await user.click(within(tabs()).getByRole("button", { name: "Account" }));
+    await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
+    const sure = await screen.findByRole("dialog", { name: "Sign out of Atlas?" });
+    await user.click(within(sure).getByRole("button", { name: "Sign out" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /^You're signed out, but Atlas couldn't delete its log and crash reports on this \w+\.$/,
+    );
+    expect(reopen).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Try deleting again" }));
+
+    await waitFor(() => expect(reopen).toHaveBeenCalledTimes(1));
+    expect(forget).toHaveBeenCalledTimes(2);
+  });
+
+  it("Sign out whose clean-up main couldn't answer counts none of it as gone", async () => {
     const reopen = vi.fn(async () => undefined);
     const { user } = await openMainWindow({
       engine: priya(),
@@ -196,7 +233,10 @@ describe("the rep's name and Account", () => {
     const sure = await screen.findByRole("dialog", { name: "Sign out of Atlas?" });
     await user.click(within(sure).getByRole("button", { name: "Sign out" }));
 
-    await waitFor(() => expect(reopen).toHaveBeenCalledTimes(1));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "You're signed out, but Atlas couldn't delete Glances not yet sent, meeting recordings not yet sent, drafts and saved copies of pages, its log, and crash reports on this",
+    );
+    expect(reopen).not.toHaveBeenCalled();
   });
 
   it("a rename pressed while Atlas connects and held when the user signs out never reaches Atlas", async () => {
@@ -222,7 +262,7 @@ describe("the rep's name and Account", () => {
           start: async () => "cancelled",
           cancel: async () => undefined,
           signOut,
-          forget: async () => undefined,
+          forget: async () => [],
           reopen: async () => undefined,
         },
       },
@@ -274,7 +314,7 @@ describe("the rep's name and Account", () => {
           start: async () => "cancelled",
           cancel: async () => undefined,
           signOut,
-          forget: async () => undefined,
+          forget: async () => [],
           reopen: async () => undefined,
         },
       },
