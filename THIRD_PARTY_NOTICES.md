@@ -81,8 +81,7 @@ it reads its packaged metadata locally (`atlas/phone_numbers.py`).
 
 The Firecrawl, Mailgun, Zoho CRM and Zoho Desk catalogs under `atlas/integrations/catalogues/`
 derive endpoint descriptions and request schemas from their official public API definitions,
-inspected on 2026-10-26. Source URLs, pinned Zoho revisions, captured content hashes and
-generation scripts are recorded in `.scratch/api-connectors-four/`. These are API interface
+inspected on 2026-10-26. These are API interface
 metadata, not copied vendor SDK implementations. The original Atlas guides adapt workflow
 families from Firecrawl's and Mailgun's own packages; their CLI/MCP code and credential
 helpers are not included or executed. No license grant for vendor services is inferred.
@@ -113,7 +112,7 @@ records the exact contributing paths and revisions; applicable full licenses are
 in its licenses directory. Atlas replaces upstream commands, installation, storage, provider
 assumptions, approval rules and numerical claims with its own workflows. Only authored Atlas
 references and the original Atlas cash helper ship; no upstream CLI/helper implementation was
-imported. The two earlier staged examples remain in `.scratch/sales-execution/draft-skills/`.
+imported.
 
 ## langfuse/langfuse
 
@@ -576,34 +575,37 @@ SOFTWARE. Except as contained in this notice, the name of a copyright holder sha
 advertising or otherwise to promote the sale, use or other dealings in these Data Files or
 Software without prior written authorization of the copyright holder.
 
-## pillow-heif
+## pillow-heif (optional `heic` extra)
 
-The engine opens HEIC and HEIF pictures (an iPhone's photos) with pillow-heif 1.8
-(https://github.com/bigcat88/pillow_heif), a dependency in `pyproject.toml`, in
-`atlas/pictures.py`, which turns them into JPEG for the model. Its source is BSD 3-Clause
+The engine optionally opens HEIC and HEIF pictures (an iPhone's photos) with pillow-heif
+(https://github.com/bigcat88/pillow_heif), declared under `[project.optional-dependencies].heic`
+in `pyproject.toml` and loaded conditionally in `atlas/pictures.py`. Its source is BSD 3-Clause
 License, Copyright (c) 2021-2023, Pillow-Heif contributors. Its binary wheels bundle these
 libraries, and as a whole are GPLv2 for that reason:
 
-- libheif 1.23 (https://github.com/strukturag/libheif), LGPLv3;
-- libde265 1.1 (https://github.com/strukturag/libde265), LGPLv3;
-- x265 4.3 (https://github.com/Multicorewareinc/x265), GPLv2.
+- libheif (https://github.com/strukturag/libheif), LGPLv3;
+- libde265 (https://github.com/strukturag/libde265), LGPLv3;
+- x265 (https://github.com/Multicorewareinc/x265), GPLv2.
 
-Their licences are in the installed package's `LICENSE.txt` and `LICENSES_bundled.txt`. The
-engine runs only on Esoteria's servers: nothing of pillow-heif or its libraries is in the desktop
-app or otherwise distributed to reps. Removing HEIC support is described in `atlas/pictures.py`.
+Their licences are in the installed package's `LICENSE.txt` and `LICENSES_bundled.txt`. Because
+`pillow-heif` is an optional extra, it is not installed by default, not bundled in the desktop app,
+and not installed in the Apache-2.0 Docker image (`Dockerfile`). Users who want HEIC support can
+install it explicitly with `uv sync --extra heic`.
 
 ## PyAV
 
-The engine reads and writes a meeting's audio while it subtracts the speaker bleed from its
-microphone channel (`atlas/voice/bleed.py`) with a dependency in `pyproject.toml`, used as
-installed, nothing copied:
+The engine reads and writes a meeting's audio while it subtracts speaker bleed from its microphone
+channel (`atlas/voice/bleed.py`) with a dependency in `pyproject.toml`, used as installed with
+nothing copied:
 
 - PyAV 19 (https://github.com/PyAV-Org/PyAV), BSD 3-Clause License, Copyright retained by the
-  PyAV contributors. Its wheels bundle FFmpeg (https://ffmpeg.org), LGPLv2.1 or later, and the
-  codec libraries its wheel lists, each under its own licence, in the installed package's
+  PyAV contributors. Its wheels dynamically link FFmpeg (https://ffmpeg.org), LGPLv2.1 or later,
+  and the codec libraries its wheel lists, each under its own licence, in the installed package's
   `licenses/` folder.
 
-Like pillow-heif, it runs only on Esoteria's servers and is not distributed to users.
+PyAV is not bundled in the desktop app; engine installs and Docker builds retain the installed
+package's `licenses/` files verbatim and users may replace or relink the LGPL FFmpeg libraries
+inside the Python environment.
 
 ## Fonts
 
@@ -612,13 +614,6 @@ Like pillow-heif, it runs only on Esoteria's servers and is not distributed to u
 Project Authors (https://github.com/tokotype/PlusJakartaSans), under the SIL Open Font License,
 Version 1.1. The licence is beside the files, in `PlusJakartaSans-OFL.txt`. (Hosted Atlas uses
 Satoshi, whose licence does not allow sharing its files, so this copy uses Plus Jakarta Sans.)
-
-## esoteria-hq/esoteria-atlas
-
-Native meeting capture, microphone-owner detection and the Mac diarizer downloader are ported
-from Old Atlas commit `1a705031894beb089320321a073416ec309921f3`, as requested by the repo owner.
-The source pointers are in `.scratch/calendar-meetings/spec.md`; the embedded FluidAudio port
-and separately downloaded model are credited above.
 
 ## Vendor skills under open licences
 
@@ -661,8 +656,7 @@ OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWA
 
 The hosted catalog's names, capability summaries and endpoint facts were reconciled from the
 vendors' public connector manifests, with pinned vendor manifest URLs and
-independent public protocol/authentication probes. Per-entry provenance and exclusions are in
-`.scratch/hosted-mcp-catalog/`; runtime metadata retains its source pointer. Vendor product names
+independent public protocol/authentication probes; runtime metadata retains its source pointer. Vendor product names
 and descriptions belong to their respective owners. The internal Atlas usage/workflow guides
 are newly authored for Atlas's supported execution path. This change copies no vendor server
 implementation, vendor's full SKILL.md body, supporting executable or another app's OAuth client.
@@ -739,14 +733,11 @@ SOFTWARE.
 
 ## Official API schemas and documentation for the nine-connector batch
 
-`.scratch/api-connectors-next/sources/` retains public vendor API schemas or selected schema
-excerpts for research. The runtime catalogs in `atlas/integrations/catalogues/` adapt endpoint,
-parameter and response facts into Atlas's bounded operation sets. Original Atlas guides and
+The runtime catalogs in `atlas/integrations/catalogues/` adapt endpoint,
+parameter and response facts from public vendor API schemas into Atlas's bounded operation sets. Original Atlas guides and
 transports accompany those catalogs; no vendor account identity, OAuth client, credential,
 vendor SDK implementation or vendor executable script is included in this batch.
 
-Provenance and SHA-256 values are recorded in `web-and-mail-provenance.json`,
-`glean-provenance.json`, `twilio-selected.json` and the research notes in that folder's parent.
 Product names, schema descriptions and documentation excerpts remain their owners' material:
 
 - Exa: `exa-spec.yaml`, from https://exa.ai/docs/exa-spec.yaml.
