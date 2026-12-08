@@ -457,7 +457,7 @@ def _rebuilt(args: JsonObject, kept: dict[str, Any]) -> JsonObject | str:
         **kept,
         "sheets": [
             {k: v for k, v in sheet.items() if k != "expected"}
-            for sheet in kept.get("sheets") or []
+            for sheet in cast(list[dict[str, Any]], kept.get("sheets") or [])
         ],
     }
     given = {k: args[k] for k in _BUILT_FROM if k in args}
