@@ -72,6 +72,7 @@ def test_save_to_drafts_on_the_card_puts_it_in_the_mailbox_and_settles_the_card(
     )
 
     [draft] = fake_google.drafts(ACCOUNT)
+    assert "Atlas" in fake_google.draft_label_names(ACCOUNT)[0]
     assert draft.message["To"] == "priya@northwind.io"
     assert draft.message["Subject"] == edits.get("subject", "Q1 pricing")
     bodies: list[str] = []
@@ -231,3 +232,35 @@ def test_saving_to_drafts_claims_the_card_before_the_mailbox_answers(
     assert saved["card"]["status"] == "dismissed"
     assert len(fake_google.drafts(ACCOUNT)) == 1
     assert fake_google.sent(ACCOUNT) == []
+
+
+def test_gmail_drafts_reuse_existing_atlas_label_cache_it_and_recover_if_deleted(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    mailbox = fake_google.mailbox(ACCOUNT)
+    mailbox.labels["Label_existing"] = "atlas"
+
+    def save_via_tool(subject: str, call_id: str) -> None:
+        fake_openai.reply(
+            ToolCall("SaveEmailDraft", {**TO_PRIYA, "subject": subject}, call_id=call_id)
+        )
+        fake_openai.reply("Saved.")
+        session = rpc.call("session.create")["session_id"]
+        rpc.submit(session, f"Save a draft about {subject}")
+
+    save_via_tool("First note", "call-1")
+    assert fake_google.draft_label_names(ACCOUNT) == [{"DRAFT", "atlas"}]
+    assert list(mailbox.labels.items()) == [("Label_existing", "atlas")]
+    label_calls_after_first = [r for r in fake_google.requests if r.url.path.endswith("/labels")]
+    assert [r.method for r in label_calls_after_first] == ["GET"]
+
+    save_via_tool("Second note", "call-2")
+    assert fake_google.draft_label_names(ACCOUNT) == [{"DRAFT", "atlas"}, {"DRAFT", "atlas"}]
+    assert [r for r in fake_google.requests if r.url.path.endswith("/labels")] == (
+        label_calls_after_first
+    )
+
+    del mailbox.labels["Label_existing"]
+    save_via_tool("Third note", "call-3")
+    assert "Atlas" in fake_google.draft_label_names(ACCOUNT)[2]
+    assert any(name == "Atlas" for name in mailbox.labels.values())

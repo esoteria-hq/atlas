@@ -350,12 +350,18 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         """What the engine saved to `address`'s drafts, in order."""
         return self.mailbox(address).drafts
 
+    def draft_label_names(self, address: str) -> list[set[str]]:
+        """Each saved draft's label names on `address`, in order."""
+        mailbox = self.mailbox(address)
+        return [{mailbox.labels.get(lid, lid) for lid in labels} for labels in mailbox.draft_labels]
+
     def clear_drafts(self, address: str) -> None:
         """The user sent or deleted every draft in `address`'s mailbox."""
         mailbox = self.mailbox(address)
         mailbox.drafts.clear()
         mailbox.draft_ids.clear()
         mailbox.draft_messages.clear()
+        mailbox.draft_labels.clear()
 
     def reword_draft(self, address: str, draft_id: str, text: str) -> None:
         """The user rewrote the words of a draft in `address`'s mailbox in Gmail."""

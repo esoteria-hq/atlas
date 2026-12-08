@@ -96,9 +96,12 @@ class Mailbox:
         self.mail: list[Mail] = []
         self.sent: list[Sent] = []
         self.drafts: list[Sent] = []
-        # Each draft's id, and the id of the message it holds now, in the order of `drafts`.
+        # Each draft's id, the id of the message it holds now, and its label ids, in `drafts` order.
         self.draft_ids: list[str] = []
         self.draft_messages: list[str] = []
+        self.draft_labels: list[list[str]] = []
+        # User-created labels on this mailbox: label_id -> label_name.
+        self.labels: dict[str, str] = {}
         self.send_as: list[str] = []
         # The signature Gmail adds to mail from each address (HTML), when it has one.
         self.signatures: dict[str, str] = {}
