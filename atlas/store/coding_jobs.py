@@ -217,6 +217,16 @@ def in_the_chat(database: sqlite3.Connection, session_id: str) -> list[Job]:
     )
 
 
+def all_recent(database: sqlite3.Connection, *, limit: int = 60) -> list[Job]:
+    """Recent non-deleted, non-archived coding jobs across every chat, newest first."""
+    return _jobs(
+        database,
+        "WHERE deleted_at IS NULL AND archived_at IS NULL"
+        " ORDER BY started_at DESC, rowid DESC LIMIT :limit",
+        {"limit": limit},
+    )
+
+
 def watchers(database: sqlite3.Connection, job_id: str) -> list[str]:
     """The chats watching the job, oldest watch first."""
     rows = database.execute(
