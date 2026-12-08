@@ -131,6 +131,7 @@ function Assert-NothingSealed([string]$Keys) {
 function Read-Settings {
   $script:SavedSource = ""; $script:SavedRef = ""; $script:SavedPort = ""
   $script:SavedBrowser = ""; $script:SavedChromePort = ""; $script:SavedListen = ""
+  $script:SavedAtBoot = ""
   $file = "$($script:InstallDir)\settings"
   if (-not (Test-Path $file)) { return }
   foreach ($line in Get-Content -Encoding UTF8 $file) {
@@ -142,6 +143,7 @@ function Read-Settings {
       "browser" { $script:SavedBrowser = $value }
       "chrome_port" { $script:SavedChromePort = $value }
       "listen" { $script:SavedListen = $value }
+      "at_boot" { $script:SavedAtBoot = $value }
     }
   }
 }
@@ -150,5 +152,6 @@ function Read-Settings {
 function Write-Settings {
   $text = "source=$($script:Source)`nref=$($script:Ref)`nport=$($script:Port)`nbrowser=$($script:Browser)`nlisten=$($script:Listen)`n"
   if ($script:ChromePort) { $text += "chrome_port=$($script:ChromePort)`n" }
+  if ($script:AtBoot -eq "yes") { $text += "at_boot=yes`n" }
   Write-Text "$($script:InstallDir)\settings" $text
 }

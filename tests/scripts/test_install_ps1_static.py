@@ -112,3 +112,17 @@ def test_windows_installer_passes_pythonutf8_and_seals_profile_with_icacls() -> 
     assert "PYTHONUTF8" in profile
     assert "icacls.exe" in profile
     assert "Seal-PrivatePath" in profile
+
+
+def test_windows_installer_supports_at_boot_s4u_admin_helper() -> None:
+    tasks = (PARTS_DIR / "tasks.ps1").read_text(encoding="ascii")
+    main = (PARTS_DIR / "main.ps1").read_text(encoding="ascii")
+    profile = (PARTS_DIR / "profile.ps1").read_text(encoding="ascii")
+
+    assert "function Get-BootStartCommand" in tasks
+    assert "function Get-BootStartRemoval" in tasks
+    assert "<BootTrigger>" in tasks
+    assert "<LogonType>S4U</LogonType>" in tasks
+    assert '"atboot"' in main
+    assert '"noatboot"' in main
+    assert "at_boot" in profile

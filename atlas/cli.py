@@ -28,6 +28,8 @@ COMMAND_MODULES: dict[str, tuple[str, str]] = {
     "prompt": ("atlas.prompt_command", "add_command"),
     "model-balance": ("atlas.model_balance", "add_command"),
     "model-ready": ("atlas.model_balance", "add_ready_command"),
+    "doctor": ("atlas.doctor_command", "add_command"),
+    "model": ("atlas.model_command", "add_command"),
 }
 
 
@@ -107,6 +109,17 @@ def _own_command(args: argparse.Namespace, parser: argparse.ArgumentParser) -> N
         from atlas import model_balance
 
         model_balance.run_ready(parser)
+    elif args.command == "doctor":
+        from atlas import doctor_command
+
+        doctor_command.run_command(args, parser)
+    elif args.command == "model":
+        from datetime import UTC, datetime
+
+        from atlas import model_command
+
+        now = datetime.now(UTC).timestamp()  # noqa: TID251 - a CLI command, stamped with real time
+        model_command.run_command(args, parser, now=now)
 
 
 def _builtin(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
@@ -220,8 +233,6 @@ def _profile_command(args: argparse.Namespace, parser: argparse.ArgumentParser) 
             tailscale=args.tailscale,
             ssh=args.ssh,
         )
-    elif args.command == "model":
-        _model()
 
 
 def _token(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
@@ -250,28 +261,6 @@ def _token(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
         if removed is None:
             parser.exit(1, f"atlas token revoke: no token matching {args.token_id!r}\n")
         print(f"Revoked token {removed.id} ({removed.name}).")
-
-
-def _model() -> None:
-    from contextlib import closing
-
-    from atlas.harness import claude_subscription, codex_subscription, subscription_choice
-    from atlas.model_providers import provider
-    from atlas.store import db, model_holds, model_keys
-
-    with closing(db.connect()) as database:
-        if model_holds.raised(database) is not None:
-            return
-        on = subscription_choice.chosen(database)
-        own = model_keys.saved(database)
-    if on == "chatgpt":
-        if codex_subscription.users_codex() is not None:
-            print("Atlas already runs on your ChatGPT plan.")
-    elif on == "claude":
-        if claude_subscription.users_claude() is not None:
-            print("Atlas already runs on your Claude plan.")
-    elif own is not None and own.refused_at is None and (chosen := provider(own.provider)):
-        print(f"Atlas already runs on your own {chosen.shown} key.")
 
 
 def _setup(address: str, parser: argparse.ArgumentParser) -> None:
@@ -477,11 +466,7 @@ def _parser(argv: Sequence[str] = ()) -> argparse.ArgumentParser:
         "retire", help="stop archived task work after the profile service is stopped"
     )
     _add_token_and_connect_commands(commands)
-    commands.add_parser(
-        "model",
-        help="say which model this profile's chats already run on, when it works (the installer's "
-        "line in place of choosing one); nothing when none does",
-    )
+    own("doctor", "model")
     _add_guest_commands(commands)
     langfuse = commands.add_parser("langfuse", help="copy this profile's Traces to your Langfuse")
     langfuse_actions = langfuse.add_subparsers(dest="action", required=True)

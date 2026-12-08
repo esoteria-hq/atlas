@@ -11,7 +11,7 @@ Installs Atlas's engine on this computer and keeps it running.
 
   install.sh [--from <git address or folder>] [--ref <branch, tag or commit>] [--port <n>]
              [--cloud-computer docker] [--no-browser | --browser] [--listen <address> | --no-listen]
-             [--no-app] [--machine]
+             [--keep-keychain-key] [--no-app] [--machine]
   install.sh --uninstall [--remove-data] [--machine]
 
   --from            where to get Atlas's code (default: https://github.com/esoteria-hq/atlas)
@@ -22,6 +22,8 @@ Installs Atlas's engine on this computer and keeps it running.
   --listen          let the Atlas app on your other computers reach this engine at <address>, this
                     computer's address on your network or Tailscale (such as 192.168.1.20), and
                     print the connect code they take (remembered; --no-listen undoes it)
+  --keep-keychain-key  on a Mac over SSH whose login Keychain is locked during an update, keep
+                       the existing Keychain Vault key without reading it now
   --no-app          don't download the Atlas app
   --machine         tab-separated progress lines, for a program to read
   --uninstall       remove the engine's service and code; your data stays
@@ -283,6 +285,7 @@ main() {
   browser_flag=""
   listen_flag=""
   listen_given=""
+  keep_keychain_key=""
   mode=install
   remove_data=""
   while [ $# -gt 0 ]; do
@@ -302,6 +305,7 @@ main() {
       --no-browser) browser_flag=no; shift ;;
       --browser) browser_flag=yes; shift ;;
       --no-listen) listen_given=no; shift ;;
+      --keep-keychain-key) keep_keychain_key=yes; shift ;;
       --machine) machine=yes; shift ;;
       --uninstall) mode=uninstall; shift ;;
       --remove-data) remove_data=yes; shift ;;

@@ -466,3 +466,23 @@ def test_the_vault_key_it_makes_seals_and_opens_the_users_model_key(
 
     assert opened is not None
     assert opened.key.get_secret_value() == made_up.get_secret_value()
+
+
+def test_locked_keychain_error_names_unlock_command_and_keep_flag_allows_ssh_update(
+    tmp_path: Path,
+) -> None:
+    mac = computer(tmp_path, "Darwin")
+    assert mac.install("--from", str(mac.source), "--no-app").returncode == 0
+    key = mac.keychain_key()
+    commit(mac.source, "second")
+    mac.env["LOCKED_KEYCHAIN"] = "1"
+
+    blocked = mac.install("--no-app")
+    assert blocked.returncode == 1
+    assert "couldn't read your login Keychain" in blocked.stderr
+    assert "security unlock-keychain" in blocked.stderr
+    assert "--keep-keychain-key" in blocked.stderr
+
+    kept = mac.install("--no-app", "--keep-keychain-key")
+    assert kept.returncode == 0
+    assert (mac.keychain_key(), mac.vault_keys()) == (key, [])
