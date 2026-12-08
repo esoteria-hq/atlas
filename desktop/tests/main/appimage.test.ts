@@ -22,10 +22,8 @@ const startedWith = async (started: string) => {
   return readFileSync(started, "utf8");
 };
 
-// Runs until the test ends it, so "not yet" and "once it has ended" follow the test's steps, not a
-// clock.
 function runningAtlas(): { pid: number; end: () => Promise<unknown> } {
-  const atlas = spawn("sleep", ["30"]);
+  const atlas = spawn("sleep", ["infinity"]);
   const ended = new Promise((resolve) => atlas.once("exit", resolve));
   const end = () => {
     atlas.kill();
