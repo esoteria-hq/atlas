@@ -399,7 +399,10 @@ function computerUpdated(
     watching: changedTask || held_by === "user" ? false : now.watching,
     inWindow: !changedTask && held_by === "user" && (now.inWindow || now.watching),
   });
-  if (place === "cloud_computer" && (browsing || (state === "ready" && task_id != null)))
+  if (
+    (place === "cloud_computer" || place === "atlas_chrome") &&
+    (browsing || (state === "ready" && task_id != null))
+  )
     core.pane.offer(now.paneSessionId, SCREEN_ITEM);
 }
 

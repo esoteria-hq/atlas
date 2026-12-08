@@ -474,3 +474,65 @@ def test_a_chrome_started_again_hidden_after_a_watched_window_is_laid_out_at_the
 
             viewer.until(Status, lambda status: status.chrome == "live" and not status.window)
             layout_becomes(data_dir, "here", "900x600@1")
+
+
+def test_form_carry_preserves_contenteditable_shadow_dom_and_query_redirects(
+    data_dir: Path, pages: str
+) -> None:
+    from cloud_computer.browser_screen import FILL_FORM_JS, READ_FORM_JS, TabForm
+
+    with on_this_computer(data_dir, proxy=local_proxy()) as service:
+        assert navigate(service, f"{pages}/painted.html?step=1").status_code == 200
+        in_the_page(
+            data_dir,
+            "here",
+            """
+            const ed = document.createElement('div');
+            ed.id = 'notes';
+            ed.setAttribute('contenteditable', 'true');
+            ed.textContent = 'Draft note';
+            document.body.appendChild(ed);
+            const host = document.createElement('div');
+            host.id = 'shadow-host';
+            const root = host.attachShadow({ mode: 'open' });
+            const inp = document.createElement('input');
+            inp.id = 'inner-name';
+            inp.value = 'Shadow Alice';
+            root.appendChild(inp);
+            document.body.appendChild(host);
+            """,
+        )
+        raw_form = in_the_page(data_dir, "here", READ_FORM_JS)
+        form = TabForm.model_validate(raw_form)
+        assert any(f.tag == "contenteditable" and f.value == "Draft note" for f in form.fields)
+        assert any(f.id == "inner-name" and f.value == "Shadow Alice" for f in form.fields)
+
+        assert navigate(service, f"{pages}/painted.html?step=2").status_code == 200
+        in_the_page(
+            data_dir,
+            "here",
+            """
+            const ed = document.createElement('div');
+            ed.id = 'notes';
+            ed.setAttribute('contenteditable', 'true');
+            document.body.appendChild(ed);
+            const host = document.createElement('div');
+            host.id = 'shadow-host';
+            const root = host.attachShadow({ mode: 'open' });
+            const inp = document.createElement('input');
+            inp.id = 'inner-name';
+            root.appendChild(inp);
+            document.body.appendChild(host);
+            """,
+        )
+        import json
+
+        left = in_the_page(data_dir, "here", f"({FILL_FORM_JS})({json.dumps(form.model_dump())})")
+        assert left == []
+        restored = in_the_page(
+            data_dir,
+            "here",
+            "[document.getElementById('notes').textContent, "
+            "document.getElementById('shadow-host').shadowRoot.getElementById('inner-name').value]",
+        )
+        assert restored == ["Draft note", "Shadow Alice"]

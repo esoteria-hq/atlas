@@ -53,27 +53,48 @@ async function browsing(engine: FakeEngine, browser?: BrowserPlace, { running = 
 
 async function paneOpened(engine: FakeEngine, { running = false } = {}) {
   const browsed = await browsing(engine, "atlas_chrome", { running });
-  await browsed.user.click(screen.getByRole("button", { name: "Atlas's browser" }));
+  if (!screen.queryByRole("complementary", { name: "Atlas's browser" })) {
+    await browsed.user.click(screen.getByRole("button", { name: "Atlas's browser" }));
+  }
   return browsed;
 }
 
 describe("the chat's entry, with Atlas's Chrome", () => {
-  it("names Atlas's browser with no stage, and a web step leaves the pane closed until the user opens it", async () => {
+  it("names Atlas's browser with no stage, opens automatically when browsing, and respects closing", async () => {
     const engine = new FakeEngine();
     const { user } = await browsing(engine, "atlas_chrome");
 
-    expect(screen.queryByRole("complementary", { name: "Atlas's browser" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Cloud computer" })).toBeNull();
-    expect(drawn).toHaveLength(0);
     const entry = screen.getByRole("button", { name: "Atlas's browser" });
     expect(entry).not.toHaveTextContent("Awake");
     expect(entry).not.toHaveTextContent("Cloud computer");
-
-    await user.click(entry);
-
     await waitFor(() => expect(drawn.map((view) => view.picture)).toEqual(["page"]));
     expect(within(sidePane()).queryByText("Cloud computer")).toBeNull();
     expect(screen.getByRole("button", { name: SHOW })).toBeVisible();
+
+    await user.click(entry);
+    expect(screen.queryByRole("complementary", { name: "Atlas's browser" })).toBeNull();
+    await user.click(entry);
+    expect(screen.getByRole("complementary", { name: "Atlas's browser" })).toBeVisible();
+  });
+
+  it("hands back voluntarily held browser automatically when the user sends a message", async () => {
+    const engine = new FakeEngine();
+    const { user, run } = await paneOpened(engine);
+    await waitFor(() => expect(drawn).toHaveLength(1));
+    await user.click(within(sidePane()).getByRole("button", { name: "Take over" }));
+    await waitFor(() => expect(within(sidePane()).getByText(HELD)).toBeVisible());
+    await engineDoes(() => run.complete());
+
+    const box = screen.getByRole("textbox", { name: /Message/i });
+    await user.type(box, "Continue on this page{Enter}");
+
+    await waitFor(() =>
+      expect(engine.screenControl.at(-1)).toMatchObject({
+        asked: "hand_back",
+        session: run.sessionId,
+      }),
+    );
   });
 });
 
