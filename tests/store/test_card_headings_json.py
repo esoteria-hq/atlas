@@ -196,6 +196,18 @@ def test_lines_that_each_open_json_past_any_depth_read_in_a_straight_line() -> N
     assert found == ["$94k"]
 
 
+@pytest.mark.parametrize("line", ["{\n", '{\n"a"\n', "    {\n        return 1;\n"])
+def test_lines_that_open_json_and_never_finish_it_read_in_a_straight_line(line: str) -> None:
+    source = "Budget: 48000\n" + line * (400_000 // len(line))
+
+    start = time.perf_counter()
+    found = unwritten_dollars("Pilot at $48k, not $94k", source)
+    # Each failed read counted the lines from the source's start for its error: 400 KB of "{"
+    # lines took 21 s. The bound leaves room for a busy machine.
+    assert time.perf_counter() - start < 5
+    assert found == ["$94k"]
+
+
 def test_an_amount_too_large_for_a_float_reads_as_no_figure() -> None:
     invoice = '{\n"object": "invoice", "currency": "usd", "amount": 1' + "0" * 400 + "\n}"
 

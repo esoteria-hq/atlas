@@ -151,6 +151,8 @@ _CELL_NUMBER = re.compile(r"\(?-?\$?\s?\d[\d,]*(?:\.\d+)?\s?[kKmMbB]?\)?(?:\s?us
 _JSON = json.JSONDecoder()
 _JSON_LINE = re.compile(r"\s*(?=[\[{])")
 _CLOSER = {"{": "}", "[": "]"}
+_OPENS = {"{": re.compile(r'\s*["}]'), "[": re.compile(r'\s*[\[\]{"\d\-tfn]')}
+_MOST_FAILED_READS = 32
 _JSON_STARTS = ("{", "[", '"')
 _MEMBER = re.compile(r'\s*"((?:[^"\\]|\\.)*)"\s*:\s*(?=["\d-])')
 _CUT_JSON = re.compile(r"\{[^\S\n]*\"|\[[^\S\n]*[\[{\"]")
@@ -420,7 +422,7 @@ def _labelled(found: re.Match[str], text: str) -> bool:
 
 def _json_laid_out(text: str) -> str:
     lines: list[str] = []
-    at, tried_to, decoded_to = 0, 0, 0
+    at, tried_to, decoded_to, failed = 0, 0, 0, 0
     for line in text.split("\n"):
         begin, at = at, at + len(line) + 1
         if begin < decoded_to:
@@ -430,13 +432,18 @@ def _json_laid_out(text: str) -> str:
             lines.append(_json_line_laid_out(line) if opener[:1] in _JSON_STARTS else line)
             continue
         begin += line.index(opener)
-        if begin >= tried_to:
+        if (
+            begin >= tried_to
+            and failed < _MOST_FAILED_READS
+            and _OPENS[opener].match(text, begin + 1)
+        ):
             try:
                 value, end = _JSON.raw_decode(text, begin)
             except RecursionError:
                 tried_to = len(text)
             except ValueError as error:
                 tried_to = getattr(error, "pos", begin + 1)
+                failed += 1
             else:
                 decoded_to = (text.find("\n", end) + 1) or len(text) + 1
                 lines += [*_laid_out(value), text[end : decoded_to - 1]]
