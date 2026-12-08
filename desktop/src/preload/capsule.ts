@@ -343,8 +343,9 @@ export type MicCommand =
   | { kind: "drop"; takeId: string };
 
 /** Capsule renderer → main: the mic's audio (50 ms PCM16 chunks) and its state. `live`: the
- * stream is open and its audio flowing; `echoCancelling`, whether the browser turned it on (without
- * it the start tone comes back whole). A closed event confirms draining only when drained is true. */
+ * stream is open and its audio flowing; `echoCancelling`, whether the browser turned it on
+ * (without it the start tone comes back whole). A closed event confirms draining only when drained
+ * is true. */
 export type MicEvent =
   | { takeId: string; kind: "live"; echoCancelling?: boolean }
   | { takeId: string; kind: "audio"; pcm: ArrayBuffer }
