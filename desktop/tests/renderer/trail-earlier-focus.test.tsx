@@ -6,7 +6,11 @@ import { fakeLayout, scrollPageTo } from "./fake-layout";
 import { wireRecord } from "./fake-trail-engine";
 import { openMainWindow, searchTo, signIn } from "./open-main-window";
 
-async function history({ size = 3, total = size * 2, closed = false } = {}) {
+async function history({
+  size = 3,
+  total = size * 2,
+  closed = false,
+}: { size?: number; total?: number; closed?: boolean } = {}) {
   const engine = new FakeEngine();
   const now = Date.now() / 1000;
   engine.trail.pageSize = size;
