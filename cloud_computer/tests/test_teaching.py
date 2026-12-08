@@ -384,7 +384,7 @@ def test_a_demonstration_gives_the_user_the_fields_atlas_privately_filled(
     def room_to_record(_storage: Storage, size: int = 0) -> None:
         return None
 
-    def lease_held(_task_id: str, _epoch: int) -> None:
+    def lease_held(_task_id: str, _epoch: int, *, browser: bool = False) -> None:
         return None
 
     def the_control(_task_id: str | None) -> Control:
