@@ -280,6 +280,45 @@ def test_the_chrome_a_message_carries_on_in_is_renewed_while_it_runs(
     assert {"task_id": first.task, "epoch": browsed_at, "browser_only": True} in renewal.body[
         "tasks"
     ]
+    assert not any(
+        t["task_id"] == first.task and not t.get("browser_only") for t in renewal.body["tasks"]
+    ), renewal.body["tasks"]
+
+
+def test_a_stale_task_claim_from_an_earlier_message_is_not_renewed_with_its_borrowed_browser(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    name_cloud_computer()
+    upkeep = cloud_upkeep_passes(monkeypatch)
+    session = rpc.call("session.create")["session_id"]
+    fake_openai.reply(ToolCall("Shell", {"command": "echo hi"}), when=_chat)
+    fake_openai.reply("Ran.", when=_chat)
+    first = _sending(rpc, fake_cloud_computer, session, lambda: rpc.submit(session, "Run echo hi."))
+
+    reading = Hold()
+    _helped(fake_openai, READ, report=reading)
+    fake_openai.reply("Read.", when=_chat)
+    asked = len(fake_cloud_computer.requests)
+    rpc.call("prompt.submit", {"session_id": session, "text": "What does Team cost?"})
+    reading.wait_reached()
+
+    upkeep.wait()
+    [renewal, *_] = until(
+        lambda: [r for r in fake_cloud_computer.requests[asked:] if r.path == "/tasks/heartbeat"]
+    )
+    reading.release()
+    rpc.events_until_complete(session_id=session)
+
+    [browsed_at] = {each["epoch"] for each in _browsed(fake_cloud_computer, asked)}
+    assert {"task_id": first.task, "epoch": browsed_at, "browser_only": True} in renewal.body[
+        "tasks"
+    ]
+    assert not any(
+        t["task_id"] == first.task and not t.get("browser_only") for t in renewal.body["tasks"]
+    ), renewal.body["tasks"]
 
 
 def test_a_lease_that_ran_out_unreleased_leaves_the_chat_browsing_in_its_chrome(
