@@ -459,6 +459,47 @@ describe("a sentence with no dip for its first 3.5 s, begun 4.3 s after the tone
   );
 });
 
+describe("loud clicks every second or so with nobody speaking", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it.each([250, 500, 900])(
+    "end the press by 6 s with an engine on this computer looking %i ms late",
+    async (lookMs) => {
+      const take = harness();
+      take.controller.handle({ kind: "prepare" });
+      await settle();
+      take.controller.handle({ kind: "begin", latched: true });
+      take.micLive();
+      take.voice.handlers?.onHeard?.(0);
+      for (let t = 0; t < 6_000; t += 50) {
+        take.sound(50, t % 1_300 < 150 ? 6_000 : t % 100 ? 250 : 160);
+        const now = t + 50;
+        if (now > lookMs && (now - lookMs) % 1_000 === 0)
+          take.voice.handlers?.onHeard?.(now - lookMs);
+        await vi.advanceTimersByTimeAsync(50);
+      }
+
+      expect(take.voice.cancelled).toBe(true);
+      expect(take.helper.inserted).toEqual([]);
+    },
+  );
+
+  it("end the press by 6 s on the clock", async () => {
+    const take = harness();
+    take.controller.handle({ kind: "prepare" });
+    await settle();
+    take.controller.handle({ kind: "begin", latched: true });
+    take.micLive();
+    for (let t = 0; t < 6_000; t += 50) {
+      take.sound(50, t % 1_300 < 150 ? 6_000 : t % 100 ? 250 : 160);
+      await vi.advanceTimersByTimeAsync(50);
+    }
+
+    expect(take.voice.cancelled).toBe(true);
+  });
+});
+
 describe("the start tone heard back in a Dictate take", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
