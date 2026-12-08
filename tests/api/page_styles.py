@@ -10,7 +10,7 @@ def styles_on(page: str) -> set[str]:
     """Each `<style>` element of `page` as the hash source that allows it."""
     return {
         f"'sha256-{base64.b64encode(hashlib.sha256(style.encode()).digest()).decode()}'"
-        for style in re.findall(r"<style>(.*?)</style>", page, re.DOTALL)
+        for style in re.findall(r"<style>(.*?)</style>", page, re.DOTALL | re.IGNORECASE)
     }
 
 
@@ -41,7 +41,7 @@ def nonce_alone(page: str, policy: str) -> str | None:
     if scripts is None or len(scripts) != 1 or scripts != styles:
         return None
     nonce = re.fullmatch(r"'nonce-([A-Za-z0-9_-]{16,})'", scripts[0])
-    tags = re.findall(r"<script\b([^>]*)>", page)
+    tags = re.findall(r"<script\b([^>]*)>", page, re.IGNORECASE)
     if nonce is None or not tags or any(f' nonce="{nonce[1]}"' != tag for tag in tags):
         return None
     return nonce[1]
