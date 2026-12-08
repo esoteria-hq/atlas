@@ -7,7 +7,9 @@ The Routines page, routine cards, routine memory and monitoring, reusing a chat'
   routines as one line under the month's total, their switches behind Manage (`RoutineSheets.tsx`,
   with a routine's runs). The Morning brief's row carries the brief's own switch and its time,
   saved with Save (`MorningBrief.tsx`: `sources.setMorningBrief`,
-  `setMorningTime`, the brief's settings the built-in routine reads); with no such row, they stand
+  `setMorningTime`, the brief's settings the built-in routine reads). When on, its row and Latest
+  show the first Morning brief occurrence from Coming up in the same saved time zone. When off
+  or when Coming up lists no occurrence, there is no Next. With no such row, the controls stand
   as a small Morning brief group at the page's top. Under its name the row says what holds it
   (`useMorningBriefLine`): its settings couldn't be read (Try again stands in for its keys), Atlas
   needs the user's time zone before it can run, or changing it waits until Atlas answers. The

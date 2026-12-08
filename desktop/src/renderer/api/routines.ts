@@ -181,6 +181,7 @@ export interface Upcoming {
   calendarUnread: boolean;
   /** The first run of the user's own routines. */
   next: { name: string; at: string } | null;
+  morningAt?: string;
 }
 
 /** A suggestion as the user changed it first in New routine: what Add saves in its place. */

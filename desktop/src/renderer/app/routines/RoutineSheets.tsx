@@ -69,10 +69,10 @@ export function RoutineRuns({
     : {
         at: "Hasn't run yet",
         outcome: "",
-        text: next
-          ? `Its first run is ${next}.`
-          : r.builtIn
-            ? "Each brief lands on Home, under Today."
+        text: r.builtIn
+          ? "Each brief lands on Home, under Today."
+          : next
+            ? `Its first run is ${next}.`
             : "What each run finds comes to Home, and anything waiting for you to Needs you.",
         found: false,
       };

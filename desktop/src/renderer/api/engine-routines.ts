@@ -210,7 +210,9 @@ export function engineRoutines(engine: EngineClient): Reads<"routines"> {
     upcomingRuns: async (days) => {
       const answer = await engine.request("routine.upcoming", { days });
       const iso = (at: number) => new Date(at * 1000).toISOString();
-      const first = answer.days.flatMap((day) => day.runs).find((r) => r.kind === "routine");
+      const runs = answer.days.flatMap((day) => day.runs);
+      const first = runs.find((r) => r.kind === "routine");
+      const morning = runs.find((r) => r.kind === "morning");
       return {
         timezone: answer.timezone,
         days: answer.days.map((day) => ({
@@ -226,6 +228,7 @@ export function engineRoutines(engine: EngineClient): Reads<"routines"> {
         })),
         calendarUnread: answer.calendar_unread ?? false,
         next: first ? { name: first.name, at: iso(first.at) } : null,
+        morningAt: morning ? iso(morning.at) : undefined,
       };
     },
     routineTemplates: async () =>
