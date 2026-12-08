@@ -62,6 +62,14 @@ export type ConnectionStatus = { words: string; health: "ok" | "off" | "lost"; t
 
 export const CONNECTED = "Connected";
 
+/** The vault folder's own name from its path, keeping the full path when it's a root. */
+export function vaultName(vault: string): string {
+  const trimmed = vault.replace(/[\\/]+$/, "");
+  if (!trimmed || /^[A-Za-z]:$/.test(trimmed)) return vault;
+  const parts = trimmed.split(/[\\/]/);
+  return parts[parts.length - 1] || vault;
+}
+
 export function cardStatus(
   c: Connector,
   { offline, held }: { offline: boolean; held: boolean },
@@ -72,6 +80,12 @@ export function cardStatus(
   if (offline && !worksOffline(c)) return { words: "Waits for Atlas", health: "off" };
   // Browsing through this Mac is a switch, not a sign-in: its word pairs with the panel's switch.
   if (c.local?.kind === "route") return { words: "On", health: "ok" };
+  if (c.local?.kind === "vault") {
+    const vault = c.local.state.vault;
+    return vault
+      ? { words: vaultName(vault), health: "ok", title: vault }
+      : { words: CONNECTED, health: "ok" };
+  }
   return { words: c.account || CONNECTED, health: "ok" };
 }
 
@@ -95,7 +109,12 @@ function heldBack(c: Connector): string | null {
 
 export function localStatus(c: Connector, offline: boolean): ConnectionStatus {
   const held = heldBack(c);
-  return held ? { words: held, health: "off" } : cardStatus(c, { offline, held: false });
+  if (held) return { words: held, health: "off" };
+  const status = cardStatus(c, { offline, held: false });
+  if (c.local?.kind === "vault" && status.health === "ok" && c.local.state.vault) {
+    return { words: `${CONNECTED} · ${status.words}`, health: "ok", title: c.local.state.vault };
+  }
+  return status;
 }
 
 export const localRowStatus = (c: Connector, offline: boolean, now: Date): string =>
