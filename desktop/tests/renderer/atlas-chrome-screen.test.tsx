@@ -329,7 +329,12 @@ describe("Atlas's browser as a plain browser", () => {
     expect(bar().getByRole("textbox", { name: "Address" })).toHaveValue(PRICING);
 
     await engineDoes(() =>
-      drawn[0]?.page({ url: "https://httpbin.org/forms/post", title: "Pizza order" }),
+      drawn[0]?.page({
+        url: "https://httpbin.org/forms/post",
+        title: "Pizza order",
+        back: true,
+        forward: false,
+      } as never),
     );
 
     const address = bar().getByRole("textbox", { name: "Address" });
@@ -346,6 +351,9 @@ describe("Atlas's browser as a plain browser", () => {
     const engine = new FakeEngine();
     const { user } = await paneOpened(engine);
     await waitFor(() => expect(drawn).toHaveLength(1));
+    await engineDoes(() =>
+      drawn[0]?.page({ url: PRICING, title: "Pricing", back: true, forward: true } as never),
+    );
     await user.click(within(sidePane()).getByRole("button", { name: "Take over" }));
     await waitFor(() => expect(within(sidePane()).getByText(HELD)).toBeVisible());
 
@@ -367,6 +375,55 @@ describe("Atlas's browser as a plain browser", () => {
       { action: "go", url: "https://example.com/a" },
     ]);
     expect(address).toHaveValue(PRICING);
+  });
+
+  it("keeps Back and Forward disabled with no history and enables them as history changes", async () => {
+    const engine = new FakeEngine();
+    const { user } = await paneOpened(engine);
+    await waitFor(() => expect(drawn).toHaveLength(1));
+    await user.click(within(sidePane()).getByRole("button", { name: "Take over" }));
+    await waitFor(() => expect(within(sidePane()).getByText(HELD)).toBeVisible());
+
+    expect(bar().getByRole("button", { name: "Back" })).toBeDisabled();
+    expect(bar().getByRole("button", { name: "Forward" })).toBeDisabled();
+    expect(bar().getByRole("button", { name: "Reload" })).toBeEnabled();
+
+    await engineDoes(() =>
+      drawn[0]?.page({ url: PRICING, title: "Pricing", back: false, forward: false } as never),
+    );
+    expect(bar().getByRole("button", { name: "Back" })).toBeDisabled();
+    expect(bar().getByRole("button", { name: "Forward" })).toBeDisabled();
+    expect(bar().getByRole("button", { name: "Reload" })).toBeEnabled();
+
+    await engineDoes(() =>
+      drawn[0]?.page({
+        url: "https://acme.com/next",
+        title: "Next",
+        back: true,
+        forward: false,
+      } as never),
+    );
+    expect(bar().getByRole("button", { name: "Back" })).toBeEnabled();
+    expect(bar().getByRole("button", { name: "Forward" })).toBeDisabled();
+    expect(bar().getByRole("button", { name: "Reload" })).toBeEnabled();
+
+    await engineDoes(() =>
+      drawn[0]?.page({ url: PRICING, title: "Pricing", back: false, forward: true } as never),
+    );
+    expect(bar().getByRole("button", { name: "Back" })).toBeDisabled();
+    expect(bar().getByRole("button", { name: "Forward" })).toBeEnabled();
+    expect(bar().getByRole("button", { name: "Reload" })).toBeEnabled();
+
+    await engineDoes(() =>
+      drawn[0]?.page({ url: PRICING, title: "Pricing", back: true, forward: true } as never),
+    );
+    expect(bar().getByRole("button", { name: "Back" })).toBeEnabled();
+    expect(bar().getByRole("button", { name: "Forward" })).toBeEnabled();
+
+    await user.click(within(sidePane()).getByRole("button", { name: "Hand back" }));
+    await waitFor(() => expect(bar().getByRole("button", { name: "Reload" })).toBeDisabled());
+    expect(bar().getByRole("button", { name: "Back" })).toBeDisabled();
+    expect(bar().getByRole("button", { name: "Forward" })).toBeDisabled();
   });
 
   it("says it can't open an address it won't send, keeps what was typed, and sends nothing", async () => {
