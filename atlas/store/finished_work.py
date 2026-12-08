@@ -189,6 +189,8 @@ GOES_WITH_IT = frozenset(
         "github_event_receipts.tell_task_id",
         "info_card_ids.session_id",
         "knowledge_sources.session_id",
+        "mac_shell_jobs.session_id",
+        "mac_shell_jobs.task_id",
         "memory_upkeep_read.session_id",
         "message_files.session_id",
         "messages.session_id",
