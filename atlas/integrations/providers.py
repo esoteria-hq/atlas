@@ -482,6 +482,8 @@ class Providers:
                 self._built_ins[name] = client
                 if self._sources.get(name) in (None, "built_in"):
                     self._use_built_in(name)
+                else:
+                    self._revision += 1
 
     def _use(self, own: OwnApp) -> None:
         app = _signing_in(own.provider).app(own.client_id, own.client_secret)

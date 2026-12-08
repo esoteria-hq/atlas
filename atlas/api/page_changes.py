@@ -57,7 +57,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-type _Stamp = tuple[int, str | None, tuple[bool, bool] | None]
+type _DbVersion = tuple[int, int]
+type _Stamp = tuple[_DbVersion, str | None, tuple[bool, bool] | None]
 
 
 @dataclass(frozen=True)
@@ -118,7 +119,7 @@ class _Stored:
 class _Served:
     ask: Callable[[_Looking], object]
     ready: Callable[[_Looking], object] | None = None
-    stamp: Callable[[PageAccounts, int | None], object] | None = None
+    stamp: Callable[[PageAccounts, _DbVersion | None], object] | None = None
 
 
 @dataclass(frozen=True)
@@ -173,14 +174,14 @@ def _whys(looking: _Looking) -> object:
     return app_days(looking.database, now=looking.accounts.clock().timestamp())
 
 
-def _config_text() -> str | None:
+def _config_bytes() -> bytes | None:
     try:
-        return paths.config_file().read_text()
+        return paths.config_file().read_bytes()
     except OSError:
         return None
 
 
-def _connections_stamp(accounts: PageAccounts, data_version: int | None) -> object:
+def _connections_stamp(accounts: PageAccounts, data_version: _DbVersion | None) -> object:
     if data_version is None:
         return None
     return (
@@ -188,7 +189,7 @@ def _connections_stamp(accounts: PageAccounts, data_version: int | None) -> obje
         accounts.providers.revision,
         accounts.sign_ins.problem,
         glances.deletes(),
-        _config_text(),
+        _config_bytes(),
     )
 
 
@@ -310,7 +311,8 @@ class PageChanges:
         self._looked: set[ChangedPage] = set()
         self._reader = ThreadPoolExecutor(max_workers=1, thread_name_prefix="page-changes")
         self._reader_db: sqlite3.Connection | None = None
-        self._last_data_version: int | None = None
+        self._reader_epoch = 0
+        self._last_data_version: _DbVersion | None = None
         self._read_at: dict[ChangedPage, _LastRead] = {}
         self._served_at: dict[ChangedPage, _LastRead] = {}
         sessions.first_tell(self._first_word)
@@ -464,6 +466,10 @@ class PageChanges:
             with suppress(sqlite3.Error):
                 self._reader_db.close()
             self._reader_db = None
+        self._reader_epoch += 1
+        self._read_at.clear()
+        self._served_at.clear()
+        self._last_data_version = None
 
     def _tried_read[T](self, doing: str, attempt: Callable[[], T]) -> T | _Unread:
         try:
@@ -479,12 +485,11 @@ class PageChanges:
     def _stamp(self) -> _Stamp | None:
         try:
             (version,) = self._reader_database().execute("PRAGMA data_version").fetchone()
-            data_version = int(version)
+            data_version = (self._reader_epoch, int(version))
             self._last_data_version = data_version
         except Exception:
             logger.exception("Couldn't tell whether the database changed; every page is read")
             self._drop_reader_database()
-            self._last_data_version = None
             return None
         try:
             head = rolodex_page_store.head()
@@ -500,11 +505,11 @@ class PageChanges:
         return data_version, head, mac_sources
 
     def _ready(self, readies: list[Callable[[_Looking], object]]) -> None:
-        database = _tried("open the database to ready the pages", self._reader_database)
-        if isinstance(database, _Unread):
-            return
-        own = _Looking(database, self._looking.agent, self._looking.accounts)
         for ready in readies:
+            database = _tried("open the database to ready the pages", self._reader_database)
+            if isinstance(database, _Unread):
+                continue
+            own = _Looking(database, self._looking.agent, self._looking.accounts)
             self._tried_read("ready what a page shows", partial(ready, own))
 
     async def _asked(self, page: ChangedPage, shows: _Served | _Provided) -> object:
