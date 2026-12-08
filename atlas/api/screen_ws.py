@@ -14,6 +14,7 @@ from atlas.integrations.cloud_computer import (
     ScreenClosed,
     ScreenLink,
 )
+from atlas.integrations.cloud_computer_config import resolve_cloud_computer
 
 # Closed with this when the cloud computer won't open the Screen (no cloud computer, a bad or
 # used ticket, not answering): the desktop asks for a new ticket and tries again.
@@ -26,9 +27,10 @@ def add_screen_routes(app: FastAPI, cloud_computer: CloudComputer | None) -> Non
         await accept_with_bearer(viewer)
         ticket = viewer.query_params.get("ticket", "")
         try:
-            if cloud_computer is None:
+            active = resolve_cloud_computer(cloud_computer)
+            if active is None:
                 raise CloudComputerError("This profile has no browser to show.")
-            link = await cloud_computer.open_screen(ticket)
+            link = await active.open_screen(ticket)
         except CloudComputerError:
             await viewer.close(code=SCREEN_UNAVAILABLE)
             return
@@ -54,7 +56,9 @@ async def _pump(viewer: WebSocket, link: ScreenLink) -> None:
         for pump in pumps:
             pump.cancel()
         for pump in pumps:
-            with contextlib.suppress(asyncio.CancelledError, ScreenClosed, WebSocketDisconnect):
+            with contextlib.suppress(
+                asyncio.CancelledError, ScreenClosed, WebSocketDisconnect, RuntimeError
+            ):
                 await pump
         await link.close()
         with contextlib.suppress(RuntimeError, WebSocketDisconnect):

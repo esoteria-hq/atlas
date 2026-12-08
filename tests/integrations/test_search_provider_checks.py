@@ -99,3 +99,51 @@ def test_a_provider_that_cant_be_reached_says_so(monkeypatch: pytest.MonkeyPatch
         "Brave Search couldn't be checked: Atlas couldn't reach Brave Search. Try again in a"
         " moment."
     )
+
+
+def test_byok_search_caches_repeated_queries_and_bypasses_when_fresh(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = 0
+
+    def serve(_request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(
+            200,
+            json={"results": [{"title": "A", "url": "https://a.test", "text": "body"}]},
+        )
+
+    monkeypatch.setattr(search_providers, "transport", lambda: httpx.MockTransport(serve))
+    search_providers.clear_caches()
+    first = asyncio.run(
+        search_providers.search(PROVIDERS["exa"], KEY, "atlas", limit=3, time_range=None, now=NOW)
+    )
+    second = asyncio.run(
+        search_providers.search(PROVIDERS["exa"], KEY, "atlas", limit=3, time_range=None, now=NOW)
+    )
+    refreshed = asyncio.run(
+        search_providers.search(
+            PROVIDERS["exa"], KEY, "atlas", limit=3, time_range=None, now=NOW, fresh=True
+        )
+    )
+
+    assert calls == 2
+    assert first.results == second.results == refreshed.results
+
+
+def test_exa_read_matches_trailing_slash_differences(monkeypatch: pytest.MonkeyPatch) -> None:
+    def serve(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={"results": [{"url": "https://example.com/", "text": "Matched content"}]},
+        )
+
+    monkeypatch.setattr(search_providers, "transport", lambda: httpx.MockTransport(serve))
+    search_providers.clear_caches()
+    [page] = asyncio.run(
+        search_providers.read(PROVIDERS["exa"], KEY, ["https://example.com"], now=NOW)
+    )
+
+    assert page.text == "Matched content"
+    assert page.error is None

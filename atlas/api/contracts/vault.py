@@ -71,12 +71,14 @@ class LoginEdit(BaseModel):
     sites: Annotated[list[str], Field(min_length=1, max_length=10)]
     username: Annotated[str, Field(min_length=1, max_length=320)]
     password: Annotated[SecretStr, Field(min_length=1, max_length=4096)] | None = None
+    totp_secret: Annotated[SecretStr, Field(min_length=1, max_length=1024)] | None = None
+    clear_totp: bool = False
     nickname: Annotated[str, Field(max_length=80)] = ""
     hint: Annotated[str, Field(max_length=300)] = ""
 
 
 class VaultLogin(BaseModel):
-    """A saved login as Settings › Vault lists it: everything but its password, which no answer
+    """A saved login as Settings › Vault lists it: everything but its secrets, which no answer
     holds."""
 
     model_config = ConfigDict(extra="forbid")
@@ -86,6 +88,7 @@ class VaultLogin(BaseModel):
     nickname: str
     hint: str
     created_by: vault_entries.LoginCreator
+    has_totp: bool = False
 
 
 class VaultEntry(BaseModel):
@@ -160,3 +163,73 @@ class VaultUpdateLoginParams(Keyed):
 
     id: Annotated[str, Field(min_length=1)]
     login: LoginEdit
+
+
+type VaultKeySource = Literal[
+    "environment", "key_file", "keychain", "secret_service", "credential_manager", "missing"
+]
+
+
+class VaultStatusParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class VaultStatusResult(BaseModel):
+    """Health, source, and non-secret fingerprint of this profile's Vault key."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    available: bool
+    source: VaultKeySource
+    key_fingerprint: str | None = None
+    sealed_entries: int = 0
+    unreadable_entries: int = 0
+    sealed_files: int = 0
+    backup_command: str | None = None
+
+
+class VaultTotpCodeParams(BaseModel):
+    """Request the current one-time 2FA code for a saved login (never returns the TOTP seed)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: Annotated[str, Field(min_length=1)]
+
+
+class VaultTotpCodeResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    code: str
+    seconds_remaining: int
+    period: int
+
+
+class VaultExportBackupParams(BaseModel):
+    """Create a passphrase-encrypted portable backup of all readable Vault entries."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    passphrase: Annotated[SecretStr, Field(min_length=12, max_length=512)]
+
+
+class VaultExportBackupResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    bundle: str
+    entry_count: int
+
+
+class VaultImportBackupParams(Keyed):
+    """Restore entries from a passphrase-encrypted portable Vault backup."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    bundle: Annotated[str, Field(min_length=1, max_length=10_485_760)]
+    passphrase: Annotated[SecretStr, Field(min_length=1, max_length=512)]
+
+
+class VaultImportBackupResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    imported: int
+    skipped: int

@@ -7,9 +7,11 @@ import os
 import sys
 from dataclasses import dataclass
 from ipaddress import IPv4Network, IPv6Network, ip_address
+from pathlib import Path
 
 from cloud_computer.browser_errors import BrowserRefusal
 from cloud_computer.browser_proxy import BrowserProxy, CloudRoute
+from cloud_computer.chrome import ChromeError, find_chrome, reduced_user_agent
 from cloud_computer.public_address import IPAddress, is_public
 
 ONLY_BROWSES = "Atlas's Chrome on this computer only browses: it has no terminal, files or desktop."
@@ -94,9 +96,33 @@ class ThisComputer:
             raise NoScreen(NO_SCREEN)
 
 
+def chrome_user_agent(executable: Path | None) -> str:
+    """Resolve Chrome's reduced user agent lazily, raising ChromeCantStart if missing."""
+    try:
+        return reduced_user_agent(find_chrome(executable))
+    except ChromeError as error:
+        raise ChromeCantStart(chrome_cant_start()) from error
+
+
+def _darwin_has_screen() -> bool:
+    """True when this macOS process is inside a GUI WindowServer session (not headless SSH)."""
+    try:
+        cg = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+        cf = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+        cg.CGSessionCopyCurrentDictionary.restype = ctypes.c_void_p
+        cf.CFRelease.argtypes = [ctypes.c_void_p]
+        session = cg.CGSessionCopyCurrentDictionary()
+        if not session:
+            return False
+        cf.CFRelease(session)
+        return True
+    except OSError:
+        return True
+
+
 def _has_screen() -> bool:
     if sys.platform == "darwin":
-        return True
+        return _darwin_has_screen()
     if sys.platform == "win32":
         # Session 0 holds services, SSH and tasks run while nobody is signed in: no desktop.
         session = ctypes.c_ulong()

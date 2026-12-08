@@ -22,28 +22,53 @@ _LOG = logging.getLogger(__name__)
 
 _CONTROLS = """
 const skipped = new Set(["password", "file", "hidden", "submit", "button", "reset", "image"]);
+const isEditable = (el) => {
+  if (!el || el.nodeType !== 1) return false;
+  if (el.matches("input, textarea, select")) return false;
+  const attr = el.getAttribute("contenteditable");
+  if (attr === null || attr === "false") return false;
+  const parent = el.parentElement;
+  return !(parent && parent.isContentEditable);
+};
+const walkControls = (root, out) => {
+  for (const el of root.querySelectorAll("*")) {
+    if (el.matches("input, textarea, select")) {
+      if (!skipped.has(el.type)) out.push(el);
+    } else if (isEditable(el)) {
+      out.push(el);
+    }
+    if (el.shadowRoot) walkControls(el.shadowRoot, out);
+  }
+};
 const controls = () => {
-  const named = new Map(), kinds = new Map(), found = [];
-  for (const control of document.querySelectorAll("input, textarea, select")) {
-    if (skipped.has(control.type)) continue;
-    const name = `${control.type} ${control.name}`, kind = `${control.localName} ${control.type}`;
+  const named = new Map(), kinds = new Map(), found = [], all = [];
+  walkControls(document, all);
+  for (const control of all) {
+    const editable = isEditable(control);
+    const tag = editable ? "contenteditable" : control.localName;
+    const type = editable ? "contenteditable" : (control.type || "");
+    const fieldName = editable ? (control.getAttribute("aria-label") || "") : (control.name || "");
+    const name = `${type} ${fieldName}`, kind = `${tag} ${type}`;
     named.set(name, [...(named.get(name) ?? []), control]);
     kinds.set(kind, [...(kinds.get(kind) ?? []), control]);
     const nth_named = named.get(name).length - 1, nth_kind = kinds.get(kind).length - 1;
-    found.push({control, nth_named, nth_kind});
+    found.push({control, tag, type, fieldName, nth_named, nth_kind, editable});
   }
   return {named, kinds, found};
 };
 """
 
-_READ = f"""(() => {{
+READ_FORM_JS = f"""(() => {{
 {_CONTROLS}
-  const fields = controls().found.map(({{control, nth_named, nth_kind}}) => {{
+  const fields = controls().found.map((item) => {{
+    const {{control, tag, type, fieldName, nth_named, nth_kind, editable}} = item;
     const field = {{
-      tag: control.localName, type: control.type, id: control.id, name: control.name,
+      tag, type, id: control.id || "", name: fieldName,
       nth_named, nth_kind,
     }};
-    if (control.type === "checkbox" || control.type === "radio") field.checked = control.checked;
+    if (editable) field.value = control.innerText ?? control.textContent ?? "";
+    else if (control.type === "checkbox" || control.type === "radio")
+      field.checked = control.checked;
     else if (control.localName === "select")
       field.selected = [...control.options].flatMap((option, at) => option.selected ? [at] : []);
     else field.value = control.value;
@@ -52,15 +77,29 @@ _READ = f"""(() => {{
   return {{url: location.href, fields, scroll_x: scrollX, scroll_y: scrollY}};
 }})()"""
 
-_FILL = f"""((form) => {{
-  if (location.href !== form.url) return null;
+FILL_FORM_JS = f"""((form) => {{
+  const samePage = (a, b) => {{
+    if (a === b) return true;
+    try {{
+      const u1 = new URL(a), u2 = new URL(b);
+      return u1.origin === u2.origin && u1.pathname === u2.pathname;
+    }} catch {{
+      return false;
+    }}
+  }};
+  if (!samePage(location.href, form.url)) return null;
 {_CONTROLS}
-  const {{named, kinds}} = controls();
+  const {{named, kinds, found}} = controls();
+  const byIdMap = new Map();
+  for (const item of found) {{
+    if (item.control.id && !byIdMap.has(item.control.id)) byIdMap.set(item.control.id, item);
+  }}
   const taken = new Set();
   const free = (control) => control && !taken.has(control) ? control : null;
   const find = (field) => {{
-    const byId = field.id && document.getElementById(field.id);
-    if (byId && byId.localName === field.tag && byId.type === field.type && free(byId)) return byId;
+    const byId = field.id && byIdMap.get(field.id);
+    if (byId && byId.tag === field.tag && byId.type === field.type && free(byId.control))
+      return byId.control;
     const byName = field.name && named.get(`${{field.type}} ${{field.name}}`)?.[field.nth_named];
     if (free(byName)) return byName;
     return free(kinds.get(`${{field.tag}} ${{field.type}}`)?.[field.nth_kind]);
@@ -73,7 +112,11 @@ _FILL = f"""((form) => {{
     const control = find(field);
     if (!control) return left.push(at);
     taken.add(control);
-    if (field.checked != null) {{
+    if (field.tag === "contenteditable") {{
+      const current = control.innerText ?? control.textContent ?? "";
+      if (current === (field.value ?? "")) return;
+      control.textContent = field.value ?? "";
+    }} else if (field.checked != null) {{
       if (control.checked === field.checked) return;
       set(control, "checked", field.checked);
     }} else if (field.selected != null) {{
@@ -190,7 +233,7 @@ class BrowserScreen:
         """What the forms of the tab in front hold, None when it can't be read."""
         try:
             async with asyncio.timeout(2):
-                return TabForm.model_validate(await self._evaluate(_READ))
+                return TabForm.model_validate(await self._evaluate(READ_FORM_JS))
         except Exception:  # noqa: BLE001 - a Chrome that is gone or a page that won't answer carries nothing
             _LOG.debug("The tab's form couldn't be read", exc_info=True)
             return None
@@ -203,7 +246,7 @@ class BrowserScreen:
         until = loop.time() + for_at_most
         try:
             while True:
-                left = await self._evaluate(f"({_FILL})({json.dumps(form.model_dump())})")
+                left = await self._evaluate(f"({FILL_FORM_JS})({json.dumps(form.model_dump())})")
                 if left is not None:
                     at = cast(list[int], left)
                     form = form.model_copy(update={"fields": [form.fields[i] for i in at]})

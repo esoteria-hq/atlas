@@ -324,4 +324,26 @@ describe("Settings › Vault logins", () => {
     await waitFor(() => expect(engine.vault.entries).toEqual([]));
     expect(engine.vault.passwords.size).toBe(0);
   });
+
+  it("lets the user reveal a newly typed password and generate a strong password", async () => {
+    const { user, engine, section } = await openVault();
+    await user.click(await section.findByRole("button", { name: "Add a login" }));
+    const drawer = within(await screen.findByRole("dialog", { name: "New login" }));
+
+    await user.type(drawer.getByRole("textbox", { name: "Sites" }), "example.com");
+    await user.type(drawer.getByRole("textbox", { name: "Username" }), "dana@example.com");
+    const pw = drawer.getByLabelText("Password");
+    expect(pw).toHaveAttribute("type", "password");
+
+    await user.click(drawer.getByRole("button", { name: "Show password" }));
+    expect(pw).toHaveAttribute("type", "text");
+
+    await user.click(drawer.getByRole("button", { name: "Generate password" }));
+    const generated = (pw as HTMLInputElement).value;
+    expect(generated.length).toBeGreaterThanOrEqual(20);
+
+    await user.click(drawer.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(engine.vault.entries).toHaveLength(1));
+    expect(engine.vault.passwords.get(engine.vault.entries[0]?.id ?? "")).toBe(generated);
+  });
 });

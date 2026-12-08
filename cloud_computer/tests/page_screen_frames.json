@@ -40,7 +40,7 @@
       "name": "copied text with quotes, a newline, a tab, a control character and a tick",
       "message": {
         "type": "copied",
-        "text": "Say \"hi\"\n\ton\u0001 ✓"
+        "text": "Say \"hi\"\n\ton\u0001 \u2713"
       },
       "hex": "03 00000025 7b2274657874223a22536179205c2268695c225c6e5c746f6e5c753030303120e29c93227d"
     },
@@ -160,7 +160,7 @@
       "name": "text an input method composed",
       "message": {
         "type": "text",
-        "text": "日本語"
+        "text": "\u65e5\u672c\u8a9e"
       },
       "hex": "44 00000014 7b2274657874223a22e697a5e69cace8aa9e227d"
     },
@@ -214,6 +214,155 @@
         "url": "https://example.com/a b?q=1"
       },
       "hex": "46 00000033 7b22616374696f6e223a22676f222c2275726c223a2268747470733a2f2f6578616d706c652e636f6d2f6120623f713d31227d"
+    },
+    {
+      "name": "tabs list",
+      "message": {
+        "type": "tabs",
+        "tabs": [
+          {
+            "id": "t1",
+            "url": "https://acme.com/",
+            "title": "Acme",
+            "active": true
+          }
+        ]
+      },
+      "hex": "060000004d7b2274616273223a5b7b226964223a227431222c2275726c223a2268747470733a2f2f61636d652e636f6d2f222c227469746c65223a2241636d65222c22616374697665223a747275657d5d7d"
+    },
+    {
+      "name": "dialog open",
+      "message": {
+        "type": "dialog",
+        "kind": "confirm",
+        "message": "Submit?",
+        "defaultText": "",
+        "open": true
+      },
+      "hex": "07000000437b226b696e64223a22636f6e6669726d222c226d657373616765223a225375626d69743f222c2264656661756c7454657874223a22222c226f70656e223a747275657d"
+    },
+    {
+      "name": "tab switch",
+      "message": {
+        "type": "tab",
+        "action": "switch",
+        "tabId": "t1",
+        "url": ""
+      },
+      "hex": "47000000297b22616374696f6e223a22737769746368222c227461624964223a227431222c2275726c223a22227d"
+    },
+    {
+      "name": "dialog answer",
+      "message": {
+        "type": "dialog_answer",
+        "accept": true,
+        "text": ""
+      },
+      "hex": "48000000197b22616363657074223a747275652c2274657874223a22227d"
+    },
+    {
+      "name": "find in page",
+      "message": {
+        "type": "find",
+        "query": "pricing",
+        "forward": true
+      },
+      "hex": "49000000227b227175657279223a2270726963696e67222c22666f7277617264223a747275657d"
+    },
+    {
+      "name": "zoom page",
+      "message": {
+        "type": "zoom",
+        "level": 1.25
+      },
+      "hex": "4a0000000e7b226c6576656c223a312e32357d"
+    },
+    {
+      "name": "crisp png frame",
+      "message": {
+        "type": "crisp_frame",
+        "seq": 7,
+        "png": "89504e470d0a1a0a0000000d49484452"
+      },
+      "hex": "08000000097b22736571223a377d89504e470d0a1a0a0000000d49484452"
+    },
+    {
+      "name": "cursor pointer",
+      "message": {
+        "type": "cursor",
+        "cursor": "pointer"
+      },
+      "hex": "09000000147b22637572736f72223a22706f696e746572227d"
+    },
+    {
+      "name": "file chooser opened",
+      "message": {
+        "type": "file_chooser",
+        "multiple": false,
+        "open": true
+      },
+      "hex": "0a0000001e7b226d756c7469706c65223a66616c73652c226f70656e223a747275657d"
+    },
+    {
+      "name": "downloads list",
+      "message": {
+        "type": "downloads",
+        "downloads": [
+          {
+            "id": "d1",
+            "name": "report.pdf",
+            "state": "completed",
+            "received": 12,
+            "total": 12
+          }
+        ]
+      },
+      "hex": "0b0000005c7b22646f776e6c6f616473223a5b7b226964223a226431222c226e616d65223a227265706f72742e706466222c227374617465223a22636f6d706c65746564222c227265636569766564223a31322c22746f74616c223a31327d5d7d"
+    },
+    {
+      "name": "download bytes",
+      "message": {
+        "type": "download_data",
+        "id": "d1",
+        "name": "report.txt",
+        "data": "68656c6c6f2c61746c61730a"
+      },
+      "hex": "0c0000001f7b226964223a226431222c226e616d65223a227265706f72742e747874227d68656c6c6f2c61746c61730a"
+    },
+    {
+      "name": "file upload",
+      "message": {
+        "type": "file_upload",
+        "name": "notes.txt",
+        "data": "68656c6c6f2c61746c61730a"
+      },
+      "hex": "4b000000147b226e616d65223a226e6f7465732e747874227d68656c6c6f2c61746c61730a"
+    },
+    {
+      "name": "download request",
+      "message": {
+        "type": "download_get",
+        "id": "d1"
+      },
+      "hex": "4c0000000b7b226964223a226431227d"
+    },
+    {
+      "name": "media state",
+      "message": {
+        "type": "media",
+        "hasMedia": true,
+        "playing": true,
+        "muted": false
+      },
+      "hex": "0d0000002e7b226861734d65646961223a747275652c22706c6179696e67223a747275652c226d75746564223a66616c73657d"
+    },
+    {
+      "name": "media toggle mute",
+      "message": {
+        "type": "media_action",
+        "action": "toggle_mute"
+      },
+      "hex": "4d000000187b22616374696f6e223a22746f67676c655f6d757465227d"
     }
   ],
   "decoded": [

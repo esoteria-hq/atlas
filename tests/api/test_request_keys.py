@@ -282,3 +282,16 @@ async def test_forget_everything_a_restart_cut_off_runs_again_under_its_key(
     assert isinstance(again, RpcSuccess) and again.result == {"sessions": 0}
     stored = answered_requests.find(database, "forget-1")
     assert stored is not None and stored.outcome == "done"
+
+
+def test_fingerprint_distinguishes_different_secret_str_values() -> None:
+    from atlas.api.contracts.speech import SpeechSaveKeyParams
+
+    first = SpeechSaveKeyParams(
+        request_key="k1", provider="deepgram", key=SecretStr("dg-secret-one-11111")
+    )
+    second = SpeechSaveKeyParams(
+        request_key="k1", provider="deepgram", key=SecretStr("dg-secret-two-22222")
+    )
+
+    assert fingerprint("speech.save_key", first) != fingerprint("speech.save_key", second)

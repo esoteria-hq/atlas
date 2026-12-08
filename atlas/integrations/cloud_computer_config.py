@@ -7,6 +7,7 @@ import hashlib
 import logging
 import os
 import secrets
+import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -78,11 +79,16 @@ def set_up_atlas_chrome(port: int) -> str:
 
 def _write_private(path: Path, text: str) -> None:
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    staged = path.with_name(path.name + ".tmp")
-    fd = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as file:
-        file.write(text)
-    os.replace(staged, path)
+    fd, staged = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    try:
+        if hasattr(os, "fchmod"):
+            os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w") as file:
+            file.write(text)
+        os.replace(staged, path)
+    except BaseException:
+        Path(staged).unlink(missing_ok=True)
+        raise
 
 
 def cloud_computer_from_config() -> CloudComputer | None:
@@ -112,3 +118,31 @@ def cloud_computer_from_config() -> CloudComputer | None:
                     paths.cloud_computer_key(),
                 )
             return None
+
+
+_dynamic_chrome: tuple[tuple[str, str], CloudComputer] | None = None
+
+
+def resolve_cloud_computer(current: CloudComputer | None) -> CloudComputer | None:
+    """Return `current` if already set, or lazily resolve a newly-enabled Atlas's Chrome client
+    without requiring an engine restart."""
+    global _dynamic_chrome
+    if current is not None:
+        return current
+    if where_atlas_browses() != "atlas_chrome":
+        return None
+    address = atlas_chrome_address()
+    key_path = paths.atlas_chrome_key()
+    if not address or not key_path.is_file():
+        return None
+    key = key_path.read_text().strip()
+    if not key:
+        return None
+    identity = (address, key)
+    if _dynamic_chrome is not None and _dynamic_chrome[0] == identity:
+        return _dynamic_chrome[1]
+    from atlas.integrations.cloud_computer import CloudComputer
+
+    client = CloudComputer(address, key)
+    _dynamic_chrome = (identity, client)
+    return client

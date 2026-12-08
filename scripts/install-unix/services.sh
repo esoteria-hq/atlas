@@ -111,7 +111,7 @@ write_mac_service() {
   # same, atlas/vault_key_needed.py), and launchd starts it again at most every 10 s. The log
   # writer becomes it too; launchd's own output path is the same log, for a shell or writer that
   # can't start to say why there.
-  launcher='set -a && . "$0" && set +a && if [ -z "${ATLAS_VAULT_KEY:-}" ]; then'
+  launcher='if [ -f "$0" ]; then set -a && . "$0" && set +a; fi; if [ -z "${ATLAS_VAULT_KEY:-}" ]; then'
   launcher="$launcher ATLAS_VAULT_KEY=\$(security find-generic-password -s $KEYCHAIN_SERVICE"
   launcher="$launcher -a $(keychain_account) -w) || { said=\"The Vault key is missing. There's"
   launcher="$launcher none in \$0 or the login Keychain ($KEYCHAIN_SERVICE). Unlock the login"

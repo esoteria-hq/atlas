@@ -362,6 +362,7 @@ class SignIns:
                 sign_in.state = "connected"
                 return self._connected(connection.id, sign_in.provider, signed_in)
             except CredentialsShut as shut:
+                logger.warning("%s sign-in could not seal credentials: %s", sign_in.provider, shut)
                 sign_in.state = "refused"
                 self.problem = SignInProblem(sign_in.provider, str(shut))
                 return

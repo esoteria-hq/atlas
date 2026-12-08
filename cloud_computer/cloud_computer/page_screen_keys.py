@@ -55,6 +55,11 @@ _SWAPPED_KEYS = {
 }
 
 
+def pointer_modifiers(modifiers: int, *, viewer: Keys, chrome: Keys) -> int:
+    """Swap Command and Control on pointer events when viewer and Chrome run on different OSes."""
+    return _swapped(modifiers) if viewer != chrome else modifiers
+
+
 def chrome_key(key: Key, *, viewer: Keys, chrome: Keys) -> ChromeKey:
     name, code, key_code, modifiers = key.key, key.code, key.key_code, key.modifiers
     if viewer == "pc" and _altgr(key):
@@ -66,7 +71,8 @@ def chrome_key(key: Key, *, viewer: Keys, chrome: Keys) -> ChromeKey:
         kind: Literal["keyDown", "rawKeyDown", "keyUp"] = "keyUp"
         text = None
     else:
-        text = _text(name) if not modifiers & (CTRL | META) else None
+        non_text = CTRL | META | (ALT if chrome == "pc" else 0)
+        text = _text(name) if not modifiers & non_text else None
         kind = "keyDown" if text is not None else "rawKeyDown"
     return ChromeKey(
         type=kind,
@@ -75,7 +81,9 @@ def chrome_key(key: Key, *, viewer: Keys, chrome: Keys) -> ChromeKey:
         windows_virtual_key_code=key_code,
         modifiers=modifiers,
         text=text,
-        commands=_mac_commands(name, modifiers) if chrome == "mac" and kind != "keyUp" else (),
+        commands=(
+            _mac_commands(name, code, modifiers) if chrome == "mac" and kind != "keyUp" else ()
+        ),
         auto_repeat=key.repeat,
         location=key.location,
     )
@@ -105,10 +113,17 @@ def _text(name: str) -> str | None:
     return None
 
 
-def _mac_commands(name: str, modifiers: int) -> tuple[str, ...]:
+def _mac_commands(name: str, code: str, modifiers: int) -> tuple[str, ...]:
     held = modifiers & (ALT | CTRL | META)
     letter = name.lower() if len(name) == 1 else name
-    if command := _MAC_COMMANDS.get((modifiers & (ALT | CTRL | META | SHIFT), letter)):
+    masked = modifiers & (ALT | CTRL | META | SHIFT)
+    if command := _MAC_COMMANDS.get((masked, letter)):
+        return (command,)
+    if (
+        code.startswith("Key")
+        and len(code) == 4
+        and (command := _MAC_COMMANDS.get((masked, code[3].lower())))
+    ):
         return (command,)
     if move := _MAC_MOVES.get((held, name)):
         return (move + ("AndModifySelection" if modifiers & SHIFT else ""),)

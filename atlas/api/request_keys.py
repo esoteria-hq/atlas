@@ -14,9 +14,9 @@ from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
-from pydantic import BaseModel
+from pydantic import BaseModel, SecretStr
 
 from atlas import paths
 from atlas.api.contracts.registry_sessions import REQUEST_STATUS
@@ -149,13 +149,31 @@ def chat_named_by(request_key: str) -> str:
     return hashlib.sha256(b"chat:" + request_key.encode()).hexdigest()[:32]
 
 
+def _plain_for_hash(value: object) -> object:
+    """Unwrap SecretStr recursively strictly for HMAC fingerprinting (never logged or returned)."""
+    if isinstance(value, SecretStr):
+        return value.get_secret_value()
+    if isinstance(value, BaseModel):
+        return {name: _plain_for_hash(getattr(value, name)) for name in type(value).model_fields}
+    if isinstance(value, dict):
+        items = cast(dict[object, object], value)
+        return {str(k): _plain_for_hash(v) for k, v in items.items()}
+    if isinstance(value, list | tuple):
+        seq = cast(list[object] | tuple[object, ...], value)
+        return [_plain_for_hash(item) for item in seq]
+    return value
+
+
 def fingerprint(method: str, params: BaseModel) -> str:
     """An HMAC-SHA256 of the method and its params, the key left out, under the profile's own
     secret (`paths.request_key_secret`, beside its other local secrets, never in the database):
     the same request always gives the same one, none of its words can be read back from it, and
     a guessed one (an API key) can't be checked against it without that secret."""
-    request = {"method": method, "params": params.model_dump(mode="json", exclude={"request_key"})}
-    canonical = json.dumps(request, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    dumped = params.model_dump(mode="python", exclude={"request_key"})
+    request = {"method": method, "params": _plain_for_hash(dumped)}
+    canonical = json.dumps(
+        request, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str
+    )
     return hmac.new(secret(paths.request_key_secret()), canonical.encode(), "sha256").hexdigest()
 
 

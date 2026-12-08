@@ -28,7 +28,21 @@ const EXAMPLES = JSON.parse(
   unencodable: Omit<Example, "hex">[];
 };
 
-const TO_VIEWER = new Set(["frame", "status", "copied", "page", "go_refused"]);
+const TO_VIEWER = new Set([
+  "frame",
+  "status",
+  "copied",
+  "page",
+  "go_refused",
+  "tabs",
+  "dialog",
+  "crisp_frame",
+  "cursor",
+  "file_chooser",
+  "downloads",
+  "download_data",
+  "media",
+]);
 const theViewers = (example: { message: Fields }) => !TO_VIEWER.has(example.message.type);
 const theServices = (example: { message: Fields }) => TO_VIEWER.has(example.message.type);
 const toViewer = (example: { way: Way }) => example.way === "to_viewer";
@@ -44,9 +58,23 @@ function bytesOf(value: Bytes): Uint8Array {
 }
 
 function written(message: ToViewer): Fields {
-  return message.type === "frame"
-    ? { ...message, jpeg: Buffer.from(message.jpeg).toString("hex") }
-    : message;
+  if (message.type === "frame") {
+    return { ...message, jpeg: Buffer.from(message.jpeg).toString("hex") };
+  }
+  if (message.type === "crisp_frame") {
+    return { ...message, png: Buffer.from(message.png).toString("hex") };
+  }
+  if (message.type === "download_data") {
+    return { ...message, data: Buffer.from(message.data).toString("hex") };
+  }
+  return message;
+}
+
+function fromViewerMessage(message: Fields): FromViewer {
+  if (message.type === "file_upload" && typeof message.data === "string") {
+    return { type: "file_upload", name: String(message.name), data: bytesOf(message.data) };
+  }
+  return message as FromViewer;
 }
 
 test("the examples cover every kind", () => {
@@ -63,13 +91,28 @@ test("the examples cover every kind", () => {
       "text",
       "copy",
       "nav",
+      "tabs",
+      "dialog",
+      "crisp_frame",
+      "cursor",
+      "file_chooser",
+      "downloads",
+      "download_data",
+      "tab",
+      "dialog_answer",
+      "find",
+      "zoom",
+      "file_upload",
+      "download_get",
+      "media",
+      "media_action",
     ]),
   );
 });
 
 describe.each(EXAMPLES.messages.filter(theViewers))("$name", ({ message, hex }) => {
   test("encodes to its example bytes", () => {
-    expect(Buffer.from(encode(message as FromViewer)).toString("hex")).toBe(hexOf(hex));
+    expect(Buffer.from(encode(fromViewerMessage(message))).toString("hex")).toBe(hexOf(hex));
   });
 });
 

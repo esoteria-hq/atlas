@@ -1,6 +1,27 @@
 // The Screen's picture: noVNC's RFB client on the engine's /screen socket, scaled to fit.
 import RFB from "@novnc/novnc";
+import type { DialogKind, DownloadItem, MediaOp, TabItem, TabOp } from "./page-frames";
 import { macKeysToCloud } from "./mac-keys";
+
+export type { DialogKind, DownloadItem, MediaOp, TabItem, TabOp };
+
+export interface ShownMedia {
+  hasMedia: boolean;
+  playing: boolean;
+  muted: boolean;
+}
+
+export interface ShownFileChooser {
+  multiple: boolean;
+  open: boolean;
+}
+
+export interface ShownDialog {
+  kind: DialogKind;
+  message: string;
+  defaultText: string;
+  open: boolean;
+}
 
 export interface ViewStatus {
   chrome: "live" | "closed";
@@ -30,6 +51,18 @@ export interface ScreenView {
   onGoRefused(listener: (url: string) => void): void;
   /** The browser bar: back, forward, reload, or go to `url`; only while the user holds it. */
   nav(action: NavAction, url?: string): void;
+  onTabs(listener: (tabs: TabItem[]) => void): void;
+  onDialog(listener: (dialog: ShownDialog) => void): void;
+  tabAction(action: TabOp, tabId?: string, url?: string): void;
+  answerDialog(accept: boolean, text?: string): void;
+  find(query: string, forward?: boolean): void;
+  zoom(level: number): void;
+  onFileChooser(listener: (chooser: ShownFileChooser) => void): void;
+  onDownloads(listener: (downloads: DownloadItem[]) => void): void;
+  onMedia(listener: (media: ShownMedia) => void): void;
+  uploadFile(name: string, data: Uint8Array): void;
+  saveDownload(id: string): void;
+  mediaAction(action: MediaOp): void;
 }
 
 export function openScreenView(target: HTMLElement, url: string, protocols: string[]): ScreenView {
@@ -67,5 +100,17 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
     onPage: () => undefined,
     onGoRefused: () => undefined,
     nav: () => undefined,
+    onTabs: () => undefined,
+    onDialog: () => undefined,
+    tabAction: () => undefined,
+    answerDialog: () => undefined,
+    find: () => undefined,
+    zoom: () => undefined,
+    onFileChooser: () => undefined,
+    onDownloads: () => undefined,
+    onMedia: () => undefined,
+    uploadFile: () => undefined,
+    saveDownload: () => undefined,
+    mediaAction: () => undefined,
   };
 }

@@ -72,9 +72,16 @@ DETECT = """() => {
     all(selector).some((element) => visible(element) && !invisible(element))
     || frames.some((frame) => (frame.src || "").includes(source)
       && !/[?&]size=invisible/.test(frame.src) && shown(frame)));
-  const captcha = widget ? widget[0] : "";
   const navigation = performance.getEntriesByType("navigation")[0];
   const status = (navigation && navigation.responseStatus) || 0;
+  const host = (location && location.hostname || "").toLowerCase();
+  const bodyText = (document.body && document.body.innerText) || "";
+  const ddgAnomaly = (host === "duckduckgo.com" || host.endsWith(".duckduckgo.com")) && (
+    status === 202
+    || all(".anomaly-modal, #anomaly-modal, .anomaly-modal__puzzle").length > 0
+    || /bots use duckduckgo|select all squares containing a duck/i.test(bodyText)
+  );
+  const captcha = widget ? widget[0] : (ddgAnomaly ? "DuckDuckGo" : "");
   return JSON.stringify({ title, cloudflare, captcha, status });
 }"""
 

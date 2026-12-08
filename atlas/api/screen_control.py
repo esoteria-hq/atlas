@@ -39,7 +39,10 @@ from atlas.api.task_views import TAKE_OVER_NAMES
 from atlas.harness import card_wakes
 from atlas.integrations.cloud_computer import CloudComputer, CloudComputerError
 from atlas.integrations.cloud_computer_answers import FilledFields, NoAnswer
-from atlas.integrations.cloud_computer_config import where_atlas_browses
+from atlas.integrations.cloud_computer_config import (
+    resolve_cloud_computer,
+    where_atlas_browses,
+)
 from atlas.store import (
     approvals,
     screen_endings,
@@ -80,7 +83,7 @@ _ON_THE_SCREEN = "The cloud computer is shown on the Screen, here in the app."
 
 
 def _computer(connection: RpcConnection) -> CloudComputer:
-    computer = connection.accounts.cloud_computer
+    computer = resolve_cloud_computer(connection.accounts.cloud_computer)
     if computer is None:
         raise RpcError(RpcErrorCode.UNAVAILABLE, "This profile has no cloud computer.")
     return computer
@@ -101,7 +104,9 @@ async def open_screen(connection: RpcConnection, params: ScreenOpenParams) -> Sc
     try:
         return ScreenOpenResult(
             ticket=await _computer(connection).screen_ticket(
-                wake=params.wake, task_id=_screen_of(connection, task), session_id=params.session_id
+                wake=params.wake,
+                task_id=_screen_of(connection, task),
+                session_id=_heard_in(connection, params.session_id, task),
             )
         )
     except CloudComputerError as error:
@@ -295,7 +300,8 @@ async def hand_back_closed_windows(
         now_held = screen_hand_overs.of_session(database, session_id)
         if held is None or now_held is None or not now_held.holding:
             continue
-        ask = _open_ask(database, task)
+        ask_task = _handed_back_to(database, task) if task else None
+        ask = _open_ask(database, ask_task)
         _handed_back(
             using,
             ScreenHandBackParams(
@@ -341,7 +347,7 @@ def _sent_yourself(database: sqlite3.Connection, ask: str) -> bool:
 
 async def endings(connection: RpcConnection, params: ScreenEndingsParams) -> ScreenEndingsResult:
     """How the chat's asks ended, and the stage the engine holds for it (no broker call)."""
-    computer = connection.accounts.cloud_computer
+    computer = resolve_cloud_computer(connection.accounts.cloud_computer)
     told = computer.updates.told(params.session_id) if computer else None
     return ScreenEndingsResult(
         endings=[
@@ -371,7 +377,7 @@ async def presence(
 
 async def state(connection: RpcConnection, params: ScreenStateParams) -> ScreenStateResult:
     session_id = params.session_id
-    computer = connection.accounts.cloud_computer
+    computer = resolve_cloud_computer(connection.accounts.cloud_computer)
     told = computer.updates.told(session_id) if computer else None
     handed = (
         screen_hand_overs.of_session(connection.database, session_id)

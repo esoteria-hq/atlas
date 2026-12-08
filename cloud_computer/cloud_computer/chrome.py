@@ -15,7 +15,7 @@ import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import websockets
 
@@ -279,7 +279,7 @@ class Chrome:
         os.chmod(self._profile_dir, 0o700)
         preferences = self._profile_dir / "Default" / "Preferences"
         preferences.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        saved: dict[str, Any] = json.loads(preferences.read_text()) if preferences.exists() else {}
+        saved = _read_preferences(preferences)
         saved["credentials_enable_service"] = False
         saved.setdefault("profile", {})["password_manager_enabled"] = False
         # Chrome reopens its last tabs beside the command line's unless told otherwise.
@@ -288,8 +288,7 @@ class Chrome:
         saved.setdefault("webrtc", {})["ip_handling_policy"] = "disable_non_proxied_udp"
         if self._languages:
             saved.setdefault("intl", {})["accept_languages"] = self._languages
-        preferences.write_text(json.dumps(saved))
-        os.chmod(preferences, 0o600)
+        _write_preferences(preferences, saved)
         await asyncio.to_thread(drop_caches, self._profile_dir)
         port_file = self._profile_dir / "DevToolsActivePort"
         port_file.unlink(missing_ok=True)
@@ -305,28 +304,32 @@ class Chrome:
         await self._ready_before_browsing()
         return f"http://127.0.0.1:{port}"
 
+    def _startup_extensions(self) -> list[Path]:
+        left_out = self._leave_out()
+        return [
+            each for each in extension_folders(EXTENSIONS) if extension_id(each) not in left_out
+        ] + ([ATLAS_TABS] if self._shown else [])
+
     async def _ready_before_browsing(self) -> None:
         if self._signer is not None:
             self._signing = await RequestSigning.started(self._signer, self._browser_socket)
-        left_out = self._leave_out()
-        self.extensions = await self._load_extensions(
-            [each for each in extension_folders(EXTENSIONS) if extension_id(each) not in left_out]
-            + ([ATLAS_TABS] if self._shown else [])
-        )
+        self.extensions = await self._load_extensions(self._startup_extensions())
 
     def command(self, platform: str = sys.platform) -> tuple[list[str], dict[str, str]]:
         """The command line and environment this Chrome starts with on `platform`: only the
         runtime's settings cross into it, never the service's credentials."""
         on = _on(platform)
+        startup = self._startup_extensions()
         arguments = [
             str(find_chrome(self._executable, platform=platform)),
             f"--user-data-dir={self._profile_dir}",
             *_FLAGS,
             *on.flags,
             *self._proxy_flags,
+            *([f"--load-extension={','.join(str(each) for each in startup)}"] if startup else []),
             *([f"--accept-lang={self._languages}"] if self._languages else []),
             *([f"--user-agent={self._user_agent}"] if self._user_agent else []),
-            *(["--headless=new"] if self._headless else []),
+            *(["--headless=new", "--mute-audio"] if self._headless else []),
             *(_KEEPS_RENDERING if self._shown else ()),
             "about:blank",
         ]
@@ -350,9 +353,12 @@ class Chrome:
         loaded: set[str] = set()
         if not folders or not self._browser_socket:
             return loaded
+        fallback: list[Path] = []
         with contextlib.suppress(OSError, websockets.WebSocketException, TimeoutError):
             async with websockets.connect(self._browser_socket, max_size=None) as socket:
-                for number, folder in enumerate(folders, start=1):
+                number = 0
+                for folder in folders:
+                    number += 1
                     async with asyncio.timeout(_LOAD_SECONDS):
                         await socket.send(
                             json.dumps(
@@ -367,7 +373,37 @@ class Chrome:
                             pass
                     if isinstance(found := answer.get("result", {}).get("id"), str):
                         loaded.add(found)
+                    elif answer.get("error"):
+                        fallback.append(folder)
+                if fallback:
+                    loaded |= await self._cli_loaded_extensions(socket, number, fallback)
         return loaded
+
+    async def _cli_loaded_extensions(
+        self, socket: websockets.ClientConnection, number: int, folders: list[Path]
+    ) -> set[str]:
+        """Confirm unpacked extensions loaded via --load-extension on Chromium builds whose CDP
+        disables Extensions.loadUnpacked."""
+        known = {ext_id for each in folders if (ext_id := extension_id(each))}
+        found: set[str] = set()
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + 5.0
+        while loop.time() < deadline:
+            number += 1
+            await socket.send(json.dumps({"id": number, "method": "Target.getTargets"}))
+            while (answer := json.loads(await socket.recv())).get("id") != number:
+                pass
+            for target in answer.get("result", {}).get("targetInfos", ()):
+                url = str(target.get("url", ""))
+                if url.startswith("chrome-extension://"):
+                    ext_id = url.split("/", 3)[2]
+                    if ext_id and (ext_id in known or not known):
+                        found.add(ext_id)
+            found |= await asyncio.to_thread(_extensions_in_preferences, self._profile_dir, folders)
+            if len(found) >= len(folders):
+                break
+            await asyncio.sleep(0.1)
+        return found
 
     async def close(self) -> None:
         """Ask Chrome to close, so it writes its profile out; stop it if it doesn't in time."""
@@ -404,6 +440,8 @@ class Chrome:
                 return int(lines[0]), lines[1]
             await asyncio.sleep(0.05)
         process.kill()
+        with contextlib.suppress(ProcessLookupError):
+            await process.wait()
         raise ChromeError(f"Chrome didn't start listening within {_START_SECONDS:.0f} seconds.")
 
 
@@ -434,3 +472,44 @@ async def close_left_over(profile: Path) -> None:
 
 def _lines_of(path: Path) -> list[str]:
     return path.read_text().splitlines() if path.is_file() else []
+
+
+def _extensions_in_preferences(profile_dir: Path, folders: Sequence[Path]) -> set[str]:
+    wanted = {each.resolve() for each in folders}
+    prefs = _read_preferences(profile_dir / "Default" / "Preferences")
+    raw_ext = prefs.get("extensions")
+    raw_settings = (
+        cast(dict[str, Any], raw_ext).get("settings") if isinstance(raw_ext, dict) else None
+    )
+    if not isinstance(raw_settings, dict):
+        return set()
+    settings = cast(dict[str, Any], raw_settings)
+    found: set[str] = set()
+    for ext_id, meta in settings.items():
+        if not isinstance(meta, dict):
+            continue
+        path = cast(dict[str, Any], meta).get("path")
+        if isinstance(path, str) and Path(path).resolve() in wanted:
+            found.add(str(ext_id))
+    return found
+
+
+def _read_preferences(path: Path) -> dict[str, Any]:
+    if not path.is_file():
+        return {}
+    try:
+        loaded = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+    return cast(dict[str, Any], loaded) if isinstance(loaded, dict) else {}
+
+
+def _write_preferences(path: Path, data: dict[str, Any]) -> None:
+    staged = path.with_name(path.name + ".tmp")
+    fd = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    if hasattr(os, "fchmod"):
+        os.fchmod(fd, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as file:
+        file.write(json.dumps(data))
+        file.flush()
+    os.replace(staged, path)

@@ -143,8 +143,9 @@ async def browser_fill(args: JsonObject, context: ToolContext) -> str:
     if not user_is_there(context):
         return tool_error(_NOT_HERE)
     try:
+        now = context.clock().timestamp()
         found = [
-            _fill_of(context.database, field, asked.fields[:number])
+            _fill_of(context.database, field, asked.fields[:number], now=now)
             for number, field in enumerate(asked.fields)
         ]
     except LookupError:
@@ -225,10 +226,15 @@ def login_title(login: LoginDetails) -> str:
     return login.nickname or site_words(login.sites[0])
 
 
-def fills_for(database: sqlite3.Connection, fields: Sequence[FillField]) -> list[PrivateFieldFill]:
+def fills_for(
+    database: sqlite3.Connection, fields: Sequence[FillField], *, now: float | None = None
+) -> list[PrivateFieldFill]:
     """The fills for `fields`, their values read from the Vault again. Raises LookupError for a
     reference the Vault no longer holds, and VaultUnavailable."""
-    return [_fill_of(database, field, fields[:number])[2] for number, field in enumerate(fields)]
+    return [
+        _fill_of(database, field, fields[:number], now=now)[2]
+        for number, field in enumerate(fields)
+    ]
 
 
 def told_of_fill(
@@ -242,7 +248,11 @@ def told_of_fill(
 
 
 def _fill_of(
-    database: sqlite3.Connection, field: FillField, before: Sequence[FillField]
+    database: sqlite3.Connection,
+    field: FillField,
+    before: Sequence[FillField],
+    *,
+    now: float | None = None,
 ) -> tuple[str, LoginDetails, PrivateFieldFill]:
     named = read_fill_reference(field.reference)
     if named is None:
@@ -254,7 +264,7 @@ def _fill_of(
         raise LookupError(field.reference) from None
     fill = PrivateFieldFill(
         id=_fill_id(field, before),
-        value=PrivateValue(login.value_of(part)),
+        value=PrivateValue(login.value_of(part, now=now)),
         kind="username" if part == "username" else "password",
         ref=field.ref,
         selector=field.selector,

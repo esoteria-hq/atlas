@@ -39,6 +39,30 @@ def test_removing_a_key_leaves_the_other_lines() -> None:
     assert paths.key_file().read_text() == "DEEPSEEK_API_KEY=model-key\n"
 
 
+def test_removing_a_key_loaded_from_the_key_file_at_boot_clears_it_immediately(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    paths.key_file().write_text("EXA_API_KEY=exa-boot-key-12345\n")
+    monkeypatch.setenv("EXA_API_KEY", "exa-boot-key-12345")
+
+    provider_keys.remove("EXA_API_KEY")
+
+    assert provider_keys.value("EXA_API_KEY") is None
+    assert provider_keys.where("EXA_API_KEY") is None
+
+
+def test_replacing_a_key_loaded_at_boot_updates_the_process_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    paths.key_file().write_text("EXA_API_KEY=exa-old-key-12345\n")
+    monkeypatch.setenv("EXA_API_KEY", "exa-old-key-12345")
+
+    provider_keys.save("EXA_API_KEY", "exa-new-key-67890")
+
+    assert provider_keys.value("EXA_API_KEY") == "exa-new-key-67890"
+    assert provider_keys.where("EXA_API_KEY") == "key_file"
+
+
 def test_a_key_the_engine_started_with_is_read_when_the_file_has_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -74,3 +98,33 @@ def test_a_key_that_cant_be_one_is_refused_before_anything_is_written(
 def test_only_a_providers_key_name_can_be_written() -> None:
     with pytest.raises(ValueError):
         provider_keys.save("PATH", "/usr/bin-and-more")
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "sk-live$(id)",
+        "sk-live;touch/tmp/x",
+        "sk-live`whoami`",
+        'sk-live"quoted"',
+        "sk-live'single'",
+    ],
+)
+def test_shell_metacharacters_are_refused_in_provider_keys(bad: str) -> None:
+    with pytest.raises(provider_keys.KeyRefused, match="cannot have"):
+        provider_keys.save("EXA_API_KEY", bad)
+    assert not paths.key_file().exists()
+
+
+def test_key_file_reads_quoted_and_exported_lines() -> None:
+    from atlas import key_file
+
+    paths.key_file().write_text(
+        "# comment\nexport EXA_API_KEY=\"exa-quoted-12345\"\nTAVILY_API_KEY='tvly-single-67890'\n",
+        encoding="utf-8",
+    )
+    loaded = key_file.values({"EXA_API_KEY", "TAVILY_API_KEY"})
+    assert loaded == {
+        "EXA_API_KEY": "exa-quoted-12345",
+        "TAVILY_API_KEY": "tvly-single-67890",
+    }

@@ -52,6 +52,10 @@ const FROM_VIEWER: Record<number, string> = {
   0x44: "text",
   0x45: "copy",
   0x46: "nav",
+  0x47: "tab",
+  0x48: "dialog_answer",
+  0x49: "find",
+  0x4a: "zoom",
 };
 
 function read(data: Uint8Array): Fields {
@@ -512,5 +516,58 @@ describe("the page view", () => {
     expect(closed).toBe(2);
     expect(third.socket.readyState).toBe(3);
     expect(third.target.querySelector("canvas")).toBeNull();
+  });
+
+  it("forwards tabs, dialogs, tab actions, dialog answers, find, zoom, and mouse back/forward", async () => {
+    const { view, socket, canvas, input, show } = await opened();
+    const seenTabs: unknown[] = [];
+    const seenDialogs: unknown[] = [];
+    view.onTabs((tabs) => seenTabs.push(tabs));
+    view.onDialog((dialog) => seenDialogs.push(dialog));
+
+    socket.receive(bytesOf("tabs list"));
+    socket.receive(bytesOf("dialog open"));
+    expect(seenTabs).toHaveLength(1);
+    expect(seenDialogs).toEqual([
+      { kind: "confirm", message: "Submit?", defaultText: "", open: true },
+    ]);
+
+    view.tabAction("switch", "t1");
+    view.answerDialog(true, "yes");
+    view.find("invoice", true);
+    view.zoom(1.25);
+    await show(2);
+    press(canvas, "mousedown", { clientX: 400, clientY: 300, button: 3 });
+    press(canvas, "mousedown", { clientX: 400, clientY: 300, button: 4 });
+
+    expect(input()).toEqual([
+      { type: "tab", action: "switch", tabId: "t1", url: "" },
+      { type: "dialog_answer", accept: true, text: "yes" },
+      { type: "find", query: "invoice", forward: true },
+      { type: "zoom", level: 1.25 },
+      { type: "nav", action: "back", url: "" },
+      { type: "nav", action: "forward", url: "" },
+    ]);
+  });
+
+  it("does not wipe the clipboard when an empty copy arrives from the page", async () => {
+    const { socket } = await opened();
+    socket.receive(copied(""));
+    expect(written).toEqual([]);
+    socket.receive(copied("kept"));
+    expect(written).toEqual(["kept"]);
+  });
+
+  it("paints crisp PNG frames on settle and updates/resets the CSS cursor", async () => {
+    const { view, socket, canvas } = await opened();
+    socket.receive(bytesOf("crisp png frame"));
+    await settle();
+    expect(canvas.width).toBe(1600);
+
+    socket.receive(bytesOf("cursor pointer"));
+    expect(canvas.style.cursor).toBe("pointer");
+
+    view.setViewOnly(true);
+    expect(canvas.style.cursor).toBe("");
   });
 });

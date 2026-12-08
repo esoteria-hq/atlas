@@ -174,6 +174,31 @@ def test_with_a_key_tavily_answers_first_and_the_browser_hears_nothing(
     assert fake_cloud_computer.requests == []
 
 
+def test_websearch_in_browser_uses_an_isolated_task_so_the_chats_tab_is_untouched(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    _search_page(fake_cloud_computer, "isolated check")
+
+    called = run_tool(fake_openai, rpc, "WebSearch", {"search_term": "isolated check"})
+
+    assert [each["url"] for each in called.result["results"]] == [NEWS, CAREERS]
+    navigate, _find = fake_cloud_computer.asked()
+    assert str(navigate.body["task_id"]).endswith(":web-search")
+    assert str(navigate.body["session_id"]).endswith(":web-search")
+
+
+def test_screenshot_works_on_atlas_chrome_by_publishing_the_browser_picture(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    fake_cloud_computer.page("https://acme.test/", title="Acme", snapshot="Acme")
+
+    called = run_tool(fake_openai, rpc, "Screenshot", {})
+
+    assert "error" not in called.result
+    assert called.result["capture_type"] == "viewport_screenshot"
+    assert called.result["file"]["name"] == "page-screenshot.jpg"
+
+
 def test_duckduckgo_redirect_unwrapping_rejects_lookalike_hosts() -> None:
     lookalike = f"https://evilduckduckgo.com/l/?uddg={quote(NEWS, safe='')}"
     subdomain = f"https://html.duckduckgo.com/l/?uddg={quote(NEWS, safe='')}"

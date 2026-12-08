@@ -4,15 +4,22 @@ answered, only replaced."""
 
 from __future__ import annotations
 
+import hashlib
+import sys
 from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
+from atlas import config, key_file
 from atlas.api.contracts.registry_vault import (
     VAULT_DELETE,
+    VAULT_EXPORT_BACKUP,
+    VAULT_IMPORT_BACKUP,
     VAULT_LIST,
     VAULT_SAVE,
     VAULT_SAVE_LOGIN,
+    VAULT_STATUS,
+    VAULT_TOTP_CODE,
     VAULT_UPDATE,
     VAULT_UPDATE_LOGIN,
 )
@@ -22,19 +29,32 @@ from atlas.api.contracts.vault import (
     VaultDeleteParams,
     VaultDeleteResult,
     VaultEntry,
+    VaultExportBackupParams,
+    VaultExportBackupResult,
+    VaultImportBackupParams,
+    VaultImportBackupResult,
+    VaultKeySource,
     VaultListParams,
     VaultListResult,
     VaultLogin,
     VaultSaveLoginParams,
     VaultSaveParams,
+    VaultStatusParams,
+    VaultStatusResult,
+    VaultTotpCodeParams,
+    VaultTotpCodeResult,
     VaultUpdateLoginParams,
     VaultUpdateParams,
 )
 from atlas.api.method_answers import answered_by
 from atlas.api.rpc_errors import RpcError
+from atlas.integrations import tokens
 from atlas.store import vault
 from atlas.store.vault import EntryUnreadable, NoSuchEntry, VaultUnavailable
+from atlas.vault_backup import BackupError, open_backup, seal_backup
+from atlas.vault_entries import ContactDetails as VaultContactDetails
 from atlas.vault_entries import LoginDetails
+from atlas.vault_totp import totp_code
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
@@ -98,10 +118,16 @@ async def save_login(connection: RpcConnection, params: VaultSaveLoginParams) ->
 async def update_login(connection: RpcConnection, params: VaultUpdateLoginParams) -> VaultEntry:
     edit = params.login
     try:
-        password = edit.password or vault.login(connection.database, params.id).password
-        login = LoginDetails.model_validate(
-            {**edit.model_dump(), "password": password.get_secret_value()}
-        )
+        saved = vault.login(connection.database, params.id)
+        password = edit.password or saved.password
+        totp = None if edit.clear_totp else (edit.totp_secret or saved.totp_secret)
+        payload: dict[str, object] = {
+            **edit.model_dump(exclude={"clear_totp", "totp_secret"}),
+            "password": password.get_secret_value(),
+        }
+        if totp is not None:
+            payload["totp_secret"] = totp.get_secret_value()
+        login = LoginDetails.model_validate(payload)
         return _view(
             vault.change_login(connection.database, params.id, login, now=connection.now())
         )
@@ -133,12 +159,166 @@ def _view(entry: vault.VaultEntry) -> VaultEntry:
         id=entry.id,
         kind=entry.kind,
         contact=None if login else ContactDetails.model_validate(details.model_dump()),
-        login=VaultLogin.model_validate(details.model_dump(exclude={"password"}))
+        login=VaultLogin.model_validate(
+            {
+                **details.model_dump(exclude={"password", "totp_secret"}),
+                "has_totp": details.totp_secret is not None,
+            }
+        )
         if login
         else None,
         created_at=entry.created_at,
         updated_at=entry.updated_at,
     )
+
+
+def _key_source(
+    env_key: str | None,
+    filed_key: str | None,
+    *,
+    os_key: tuple[str, str] | None = None,
+    platform: str | None = None,
+) -> VaultKeySource:
+    current = sys.platform if platform is None else platform
+    if filed_key:
+        return "key_file"
+    if env_key and current == "darwin" and config.self_hosted():
+        return "keychain"
+    if os_key and config.self_hosted() and (not env_key or os_key[0] == env_key):
+        source = os_key[1]
+        if source in ("keychain", "secret_service", "credential_manager"):
+            return source
+    if env_key:
+        return "environment"
+    return "missing"
+
+
+async def status(connection: RpcConnection, _: VaultStatusParams) -> VaultStatusResult:
+    """Health, source, and non-secret SHA-256 prefix fingerprint of this profile's Vault key."""
+    env_key = config.secret(vault.KEY_NAME)
+    filed_key = key_file.values((vault.KEY_NAME,)).get(vault.KEY_NAME, "").strip() or None
+    os_key = (
+        key_file.os_keychain_vault_key()
+        if (config.self_hosted() and not filed_key and sys.platform != "darwin")
+        else None
+    )
+    raw = env_key or filed_key or (os_key[0] if os_key else None)
+    source = _key_source(env_key, filed_key, os_key=os_key)
+    key_bytes = tokens.vault_key_bytes(raw) if raw else None
+    fingerprint = hashlib.sha256(key_bytes).hexdigest()[:12] if key_bytes else None
+    sealed_entries = 0
+    unreadable_entries = 0
+    available = False
+    try:
+        sealed_entries = len(vault.entries(connection.database))
+        unreadable_entries = len(vault.unreadable(connection.database))
+        available = True
+    except VaultUnavailable:
+        available = False
+    backup_command = (
+        key_file.vault_backup_command(source) if config.self_hosted() and available else None
+    )
+    return VaultStatusResult(
+        available=available,
+        source=source,
+        key_fingerprint=fingerprint,
+        sealed_entries=sealed_entries,
+        unreadable_entries=unreadable_entries,
+        sealed_files=len(tokens.sealed_files()),
+        backup_command=backup_command,
+    )
+
+
+async def current_totp(
+    connection: RpcConnection, params: VaultTotpCodeParams
+) -> VaultTotpCodeResult:
+    """Compute the current TOTP code for a saved login without returning its TOTP secret."""
+    try:
+        saved = vault.login(connection.database, params.id)
+    except EntryUnreadable as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, _UNREADABLE) from error
+    except NoSuchEntry as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, _NO_ENTRY) from error
+    except VaultUnavailable as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+    if saved.totp_secret is None:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "That login has no authenticator key.")
+    code, remaining, period = totp_code(saved.totp_secret.get_secret_value(), now=connection.now())
+    return VaultTotpCodeResult(code=code, seconds_remaining=remaining, period=period)
+
+
+async def export_backup(
+    connection: RpcConnection, params: VaultExportBackupParams
+) -> VaultExportBackupResult:
+    """Create a passphrase-encrypted portable backup of readable Vault entries."""
+    try:
+        items = [(entry.kind, entry.details) for entry in vault.entries(connection.database)]
+    except VaultUnavailable as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+    try:
+        bundle = seal_backup(items, params.passphrase.get_secret_value())
+    except BackupError as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
+    return VaultExportBackupResult(bundle=bundle, entry_count=len(items))
+
+
+def _contact_signature(details: VaultContactDetails) -> tuple[object, ...]:
+    return (
+        details.label.casefold(),
+        details.name.casefold(),
+        tuple(each.casefold() for each in details.addresses),
+        tuple(each.casefold() for each in details.phones),
+        tuple(each.casefold() for each in details.emails),
+    )
+
+
+def _login_keys(details: LoginDetails) -> set[tuple[str, str]]:
+    user = details.username.strip().casefold()
+    return {(site, user) for site in details.sites}
+
+
+async def import_backup(
+    connection: RpcConnection, params: VaultImportBackupParams
+) -> VaultImportBackupResult:
+    """Restore Vault entries from a passphrase-encrypted portable backup, skipping duplicates."""
+    try:
+        incoming = open_backup(params.bundle, params.passphrase.get_secret_value())
+    except BackupError as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
+    try:
+        existing = vault.entries(connection.database)
+    except VaultUnavailable as error:
+        raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+
+    seen_contacts: set[tuple[object, ...]] = set()
+    seen_logins: set[tuple[str, str]] = set()
+    for entry in existing:
+        if isinstance(entry.details, LoginDetails):
+            seen_logins |= _login_keys(entry.details)
+        else:
+            seen_contacts.add(_contact_signature(entry.details))
+
+    imported = 0
+    skipped = 0
+    now = connection.now()
+    for kind, details in incoming:
+        if kind == "login" and isinstance(details, LoginDetails):
+            keys = _login_keys(details)
+            if keys & seen_logins:
+                skipped += 1
+                continue
+            vault.save_login(connection.database, details, now=now)
+            seen_logins |= keys
+            imported += 1
+        elif kind == "contact" and not isinstance(details, LoginDetails):
+            sig = _contact_signature(details)
+            if sig in seen_contacts:
+                skipped += 1
+                continue
+            vault.save_contact(connection.database, details, now=now)
+            seen_contacts.add(sig)
+            imported += 1
+    return VaultImportBackupResult(imported=imported, skipped=skipped)
 
 
 VAULT_ANSWERS = (
@@ -148,4 +328,8 @@ VAULT_ANSWERS = (
     answered_by(VAULT_SAVE_LOGIN, save_login),
     answered_by(VAULT_UPDATE_LOGIN, update_login),
     answered_by(VAULT_DELETE, delete),
+    answered_by(VAULT_STATUS, status),
+    answered_by(VAULT_TOTP_CODE, current_totp),
+    answered_by(VAULT_EXPORT_BACKUP, export_backup),
+    answered_by(VAULT_IMPORT_BACKUP, import_backup),
 )

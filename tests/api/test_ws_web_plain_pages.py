@@ -218,3 +218,23 @@ def test_a_robots_txt_that_couldnt_be_read_keeps_atlas_out_of_that_read_alone(
 
     assert first == plain_pages.NeedsBrowser(PRICING, "robots.txt keeps Atlas out")
     assert isinstance(second, plain_pages.Read)
+
+
+def test_a_public_article_with_a_hidden_login_modal_is_read_plainly(
+    plain_web: PlainWeb,
+) -> None:
+    page_with_modal = (
+        "<html><body><header><form hidden><input type='password' name='pw'></form></header>"
+        "<h1>Public Pricing Guide</h1>"
+        + "".join(
+            f"<p>Paragraph {n}: Detailed public product pricing and documentation text.</p>"
+            for n in range(30)
+        )
+        + "</body></html>"
+    )
+    plain_web.page(PRICING, page_with_modal)
+
+    read = asyncio.run(plain_pages.read(PRICING))
+
+    assert isinstance(read, plain_pages.Read)
+    assert "Public Pricing Guide" in read.text

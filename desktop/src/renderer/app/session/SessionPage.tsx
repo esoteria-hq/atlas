@@ -156,6 +156,9 @@ export function SessionPage() {
       canSend={canSend}
       turn={turn}
       onSend={(text, sentWith) => {
+        const holding = screen.$screen.get();
+        if (holding.holder === "user" && !holding.asked && holding.sessionId === state.sessionId)
+          void screen.handBack("done");
         const sent = chat.send(text, sentWith);
         if (sent) views.clearFoot();
         return sent;

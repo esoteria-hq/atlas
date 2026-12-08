@@ -70,17 +70,21 @@ export class FakeWebSearch {
   /** Each provider's key, as the key file keeps it. */
   readonly saved = new Map<WebProviderId, string>();
   picked: WebProviderId | null = null;
+  browser = true;
 
   get view(): WebSearchView {
-    const usable = this.picked && (this.picked === "free" || this.saved.has(this.picked));
+    const usable =
+      this.picked &&
+      ((this.picked === "free" && this.browser) ||
+        (this.picked !== "free" && this.saved.has(this.picked)));
     return {
       providers: WEB_PROVIDERS.map((each) => ({
         ...each,
         key_from: this.saved.has(each.id) ? "key_file" : null,
       })),
       picked: this.picked,
-      in_use: usable ? this.picked : "free",
-      browser: true,
+      in_use: usable ? this.picked : this.browser ? "free" : null,
+      browser: this.browser,
     };
   }
 

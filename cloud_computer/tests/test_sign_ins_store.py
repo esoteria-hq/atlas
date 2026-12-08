@@ -77,3 +77,56 @@ def test_a_session_cookie_no_running_browser_has_held_for_a_week_is_dropped(
     monkeypatch.setattr(time, "time", lambda: now + 2 * DAY)
 
     assert _values(SignIns(tmp_path)) == {"held": "v", "new": "v"}
+
+
+def test_sign_ins_are_sealed_with_vault_key_and_never_clobbered_by_wrong_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import base64
+    import secrets
+
+    key_a = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii")
+    key_b = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii")
+    monkeypatch.setenv("ATLAS_VAULT_KEY", key_a)
+
+    store = SignIns(tmp_path)
+    cookie = _cookie("auth_token", "super-secret-session-value")
+    asyncio.run(store.write_back(Changes(cookies={cookie_key(cookie): CookieAt(cookie, 0)})))
+
+    raw_on_disk = (tmp_path / "sign-ins" / "sign-ins.json").read_text(encoding="utf-8")
+    assert "super-secret-session-value" not in raw_on_disk
+    envelope = json.loads(raw_on_disk)
+    assert envelope["v"] == 1 and isinstance(envelope["sealed"], str)
+
+    assert _values(SignIns(tmp_path)) == {"auth_token": "super-secret-session-value"}
+
+    # Wrong key must not clobber the sealed file on disk.
+    monkeypatch.setenv("ATLAS_VAULT_KEY", key_b)
+    locked = SignIns(tmp_path)
+    assert _values(locked) == {}
+    other = _cookie("other", "should-not-overwrite")
+    asyncio.run(locked.write_back(Changes(cookies={cookie_key(other): CookieAt(other, 0)})))
+    assert (tmp_path / "sign-ins" / "sign-ins.json").read_text(encoding="utf-8") == raw_on_disk
+
+    # Restoring the original key recovers the original sealed cookies.
+    monkeypatch.setenv("ATLAS_VAULT_KEY", key_a)
+    assert _values(SignIns(tmp_path)) == {"auth_token": "super-secret-session-value"}
+
+
+def test_plain_sign_ins_auto_migrate_to_sealed_when_vault_key_arrives(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import base64
+    import secrets
+
+    monkeypatch.delenv("ATLAS_VAULT_KEY", raising=False)
+    plain_store = SignIns(tmp_path)
+    cookie = _cookie("legacy_sid", "legacy-cookie-secret")
+    asyncio.run(plain_store.write_back(Changes(cookies={cookie_key(cookie): CookieAt(cookie, 0)})))
+    assert "legacy-cookie-secret" in (tmp_path / "sign-ins" / "sign-ins.json").read_text()
+
+    key = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii")
+    monkeypatch.setenv("ATLAS_VAULT_KEY", key)
+    migrated = SignIns(tmp_path)
+    assert _values(migrated) == {"legacy_sid": "legacy-cookie-secret"}
+    assert "legacy-cookie-secret" not in (tmp_path / "sign-ins" / "sign-ins.json").read_text()

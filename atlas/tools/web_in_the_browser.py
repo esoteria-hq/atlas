@@ -5,7 +5,7 @@ with the browser's find; a page is opened and read as Markdown."""
 import asyncio
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from urllib.parse import parse_qs, urlencode, urlsplit
 from weakref import WeakValueDictionary
 
@@ -54,6 +54,18 @@ class Unread(Exception):
     """The search couldn't be read, in words for the model."""
 
 
+def _search_asker(asker: Asker) -> Asker:
+    """An isolated background browser task for web search/fetch so DuckDuckGo never overwrites
+    the chat's visible right-side browser tab or collides with computerUse."""
+    if not asker.task_id:
+        return asker
+    return replace(
+        asker,
+        session_id=f"{asker.session_id}:web-search",
+        task_id=f"{asker.task_id}:web-search",
+    )
+
+
 async def search(
     query: str, most: int, time_range: str | None, context: ToolContext
 ) -> list[Result]:
@@ -64,16 +76,21 @@ async def search(
     )
 
     async def found(computer: CloudComputer, asker: Asker) -> tuple[Page, str]:
-        async with _front_tab(asker):
-            page = await computer.navigate(address, asker)
-            if page.challenge is not None:
-                return page, ""
-            body = {
-                "selector": _RESULTS,
-                "attributes": ["class", "href"],
-                "most": min(200, 4 * most + 10),
-            }
-            return page, await computer.browser.found("find", body, asker)
+        isolated = _search_asker(asker)
+        async with _front_tab(isolated):
+            try:
+                page = await computer.navigate(address, isolated)
+                if page.challenge is not None:
+                    return page, ""
+                body = {
+                    "selector": _RESULTS,
+                    "attributes": ["class", "href"],
+                    "most": min(200, 4 * most + 10),
+                }
+                return page, await computer.browser.found("find", body, isolated)
+            finally:
+                if isolated is not asker:
+                    await computer.release(isolated.session_id)
 
     try:
         page, text = await ask_cloud_computer(context, found)
@@ -150,11 +167,16 @@ async def read(urls: list[str], context: ToolContext) -> list[ReadPage]:
 
 async def _read(url: str, context: ToolContext) -> ReadPage:
     async def opened(computer: CloudComputer, asker: Asker) -> tuple[Page, dict[str, object]]:
-        async with _front_tab(asker):
-            page = await computer.navigate(url, asker)
-            if page.challenge is not None:
-                return page, {}
-            return page, await computer.browser.read_page(asker)
+        isolated = _search_asker(asker)
+        async with _front_tab(isolated):
+            try:
+                page = await computer.navigate(url, isolated)
+                if page.challenge is not None:
+                    return page, {}
+                return page, await computer.browser.read_page(isolated)
+            finally:
+                if isolated is not asker:
+                    await computer.release(isolated.session_id)
 
     page, answer = await ask_cloud_computer(context, opened)
     if page.challenge is not None:

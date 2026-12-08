@@ -16,6 +16,7 @@ from urllib.request import Request, urlopen
 
 from atlas import config, key_file, paths, profile_tokens, speech_models
 from atlas.harness import claude_subscription, codex_subscription, subscription_choice
+from atlas.integrations import tokens
 from atlas.model_providers import provider
 from atlas.store import db, model_holds, model_keys, vault
 from atlas.voice import speech_keys
@@ -47,16 +48,6 @@ def add_command(commands: "CommandParsers") -> None:
     )
 
 
-def _load_vault_env_into_process() -> str | None:
-    if env := os.environ.get("ATLAS_VAULT_KEY", "").strip():
-        return env
-    filed = key_file.values(("ATLAS_VAULT_KEY",)).get("ATLAS_VAULT_KEY", "").strip()
-    if filed:
-        os.environ["ATLAS_VAULT_KEY"] = filed
-        return filed
-    return None
-
-
 def _check_profile() -> Check:
     home = paths.atlas_home()
     hashes = profile_tokens.all_token_hashes()
@@ -74,31 +65,89 @@ def _check_profile() -> Check:
     return Check(name="profile", status="ok", detail=", ".join(parts))
 
 
+_OS_KEYCHAIN_LABELS = {
+    "keychain": "macOS login Keychain",
+    "secret_service": "Linux Secret Service",
+    "credential_manager": "Windows Credential Manager",
+}
+
+
+def _find_vault_key() -> tuple[str | None, str | None]:
+    """Return `(key_value, source_label)` from env, keys.env, or this OS's keychain."""
+    if env := os.environ.get("ATLAS_VAULT_KEY", "").strip():
+        return env, "environment"
+    if filed := key_file.values(("ATLAS_VAULT_KEY",)).get("ATLAS_VAULT_KEY", "").strip():
+        return filed, str(paths.key_file())
+    if hit := key_file.os_keychain_vault_key():
+        value, source = hit
+        return value, _OS_KEYCHAIN_LABELS.get(source, source)
+    return None, None
+
+
 def _check_vault_key() -> Check:
-    if os.environ.get("ATLAS_VAULT_KEY", "").strip():
-        return Check(name="vault_key", status="ok", detail="ATLAS_VAULT_KEY loaded.")
-    if key_file.values(("ATLAS_VAULT_KEY",)).get("ATLAS_VAULT_KEY", "").strip():
-        return Check(name="vault_key", status="ok", detail=f"Found in {paths.key_file()}.")
-    if sys.platform == "darwin":
+    raw, source = _find_vault_key()
+    if not raw or source is None:
+        if sys.platform == "darwin":
+            return Check(
+                name="vault_key",
+                status="warn",
+                detail="Not in environment, keys.env, or unlocked macOS login Keychain.",
+                fix=(
+                    "Run `security unlock-keychain ~/Library/Keychains/login.keychain-db` over SSH."
+                ),
+            )
+        sealed = False
+        if paths.database().is_file():
+            try:
+                with closing(db.open_database()) as conn:
+                    sealed = vault.holds_sealed(conn)
+            except (OSError, sqlite3.Error):
+                sealed = False
+        sealed = sealed or bool(tokens.sealed_files())
         return Check(
             name="vault_key",
-            status="warn",
-            detail="Not in environment or keys.env (may be in macOS login Keychain).",
-            fix="Run `security unlock-keychain ~/Library/Keychains/login.keychain-db` over SSH.",
+            status="fail" if sealed else "warn",
+            detail="ATLAS_VAULT_KEY is not set in environment or keys.env.",
+            fix=f"Set ATLAS_VAULT_KEY in {paths.key_file()} or rerun the installer.",
         )
-    sealed = False
+
+    os.environ["ATLAS_VAULT_KEY"] = raw
+    key_bytes = tokens.vault_key_bytes(raw)
+    if key_bytes is None:
+        return Check(
+            name="vault_key",
+            status="fail",
+            detail=f"ATLAS_VAULT_KEY from {source} is not a valid 32-byte URL-safe base64 key.",
+            fix=f"Restore the original 32-byte ATLAS_VAULT_KEY in {paths.key_file()}.",
+        )
     if paths.database().is_file():
         try:
-            with closing(db.connect()) as conn:
-                sealed = vault.holds_sealed(conn)
-        except OSError:
-            sealed = False
-    return Check(
-        name="vault_key",
-        status="fail" if sealed else "warn",
-        detail="ATLAS_VAULT_KEY is not set in environment or keys.env.",
-        fix=f"Set ATLAS_VAULT_KEY in {paths.key_file()} or rerun the installer.",
-    )
+            with closing(db.open_database()) as conn:
+                if vault.holds_sealed(conn) and not vault.available():
+                    return Check(
+                        name="vault_key",
+                        status="fail",
+                        detail=f"ATLAS_VAULT_KEY from {source} does not match this Vault.",
+                        fix="Restore the original ATLAS_VAULT_KEY used to seal this profile.",
+                    )
+        except (OSError, sqlite3.Error, vault.VaultUnavailable) as error:
+            return Check(
+                name="vault_key",
+                status="fail",
+                detail=f"Could not verify Vault key against profile DB: {error}",
+            )
+    unreadable = [p.name for p in tokens.sealed_files() if not tokens.opens_with(p, key_bytes)]
+    if unreadable:
+        return Check(
+            name="vault_key",
+            status="fail",
+            detail=(
+                f"ATLAS_VAULT_KEY from {source} could not open sealed credentials: "
+                f"{', '.join(unreadable[:3])}."
+            ),
+            fix="Restore the original ATLAS_VAULT_KEY used to seal these credentials.",
+        )
+    return Check(name="vault_key", status="ok", detail=f"ATLAS_VAULT_KEY verified ({source}).")
 
 
 def _check_model() -> Check:
@@ -272,10 +321,10 @@ def _check_engine() -> Check:
 
 
 def collect_checks() -> list[Check]:
-    _load_vault_env_into_process()
+    vault_check = _check_vault_key()
     return [
         _check_profile(),
-        _check_vault_key(),
+        vault_check,
         _check_model(),
         _check_speech(),
         _check_browser(),

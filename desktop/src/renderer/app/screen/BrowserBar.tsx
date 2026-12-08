@@ -1,10 +1,10 @@
-// The browser bar over Atlas's browser's page in the pane: back, forward, reload and the address.
-import { type FormEvent, useId, useState } from "react";
+// The browser bar over Atlas's browser's page in the pane: tabs, nav, address, find and zoom.
+import { type FormEvent, useId, useRef, useState } from "react";
 import { Icon, type IconName } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { MAX_URL } from "./page-frames";
-import type { NavAction } from "./screen-view";
+import type { MediaOp, NavAction, ShownMedia, TabItem, TabOp } from "./screen-view";
 
 const MOVES: [Exclude<NavAction, "go">, string, IconName][] = [
   ["back", "Back", "left"],
@@ -13,10 +13,87 @@ const MOVES: [Exclude<NavAction, "go">, string, IconName][] = [
 ];
 
 const CANT_OPEN = "Atlas's browser can't open that address";
+const ZOOM_STEPS = [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2] as const;
+const DEFAULT_ZOOM = 3;
 
 /** An address Atlas's browser refused to open, as it said so; each refusal is a new object. */
 export interface GoRefusal {
   url: string;
+}
+
+/** Open browser tabs above the address toolbar. */
+export function TabStrip({
+  tabs,
+  held,
+  onTabAction,
+}: {
+  tabs: TabItem[];
+  held: boolean;
+  onTabAction: (action: TabOp, tabId?: string, url?: string) => void;
+}) {
+  if (tabs.length === 0) return null;
+  const canClose = held && tabs.length > 1;
+  return (
+    <div
+      role="tablist"
+      aria-label="Tabs"
+      className="flex flex-none items-center gap-1 overflow-x-auto border-b border-hair-2 bg-paper-2 px-2 py-1"
+    >
+      {tabs.map((tab) => {
+        const label = tabLabel(tab);
+        return (
+          <div
+            key={tab.id}
+            className={cn(
+              "group flex max-w-44 min-w-0 items-center gap-1 rounded-md px-2 py-1 text-faint",
+              tab.active
+                ? "bg-paper text-ink shadow-xs"
+                : "text-ink-3 hover:bg-paper/60 hover:text-ink",
+            )}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab.active}
+              title={tab.title || tab.url}
+              disabled={!held}
+              onClick={() => onTabAction("switch", tab.id)}
+              className={cn(
+                "min-w-0 flex-1 truncate text-left outline-none",
+                held ? "cursor-pointer" : "cursor-default",
+              )}
+            >
+              {label}
+            </button>
+            {canClose && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Close ${label}`}
+                title="Close tab"
+                onClick={() => onTabAction("close", tab.id)}
+              >
+                <Icon name="x" size="xs" />
+              </Button>
+            )}
+          </div>
+        );
+      })}
+      {held && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="New tab"
+          title="New tab"
+          onClick={() => onTabAction("new")}
+        >
+          <Icon name="plus" size="xs" />
+        </Button>
+      )}
+    </div>
+  );
 }
 
 export function BrowserBar({
@@ -26,6 +103,11 @@ export function BrowserBar({
   canGoForward,
   refusal,
   onNav,
+  onFind,
+  onZoom,
+  media,
+  onMediaAction,
+  onOpenWindow,
 }: {
   url: string | null;
   held: boolean;
@@ -33,17 +115,28 @@ export function BrowserBar({
   canGoForward: boolean;
   refusal: GoRefusal | null;
   onNav: (action: NavAction, url?: string) => void;
+  onFind?: (query: string, forward?: boolean) => void;
+  onZoom?: (level: number) => void;
+  media?: ShownMedia | null;
+  onMediaAction?: (action: MediaOp) => void;
+  onOpenWindow?: () => void;
 }) {
   const noteId = useId();
+  const justFocused = useRef(false);
   const [typed, setTyped] = useState<string | null>(null);
   const [sent, setSent] = useState<{ address: string; typed: string } | null>(null);
   const [cant, setCant] = useState(false);
   const [shownUrl, setShownUrl] = useState(url);
   const [heardRefusal, setHeardRefusal] = useState(refusal);
+  const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
+  const [finding, setFinding] = useState(false);
+  const [findQuery, setFindQuery] = useState("");
+  const [zoomIndex, setZoomIndex] = useState(DEFAULT_ZOOM);
   if (shownUrl !== url) {
     setShownUrl(url);
     setSent(null);
     setCant(false);
+    setCopiedUrl(null);
   }
   if (heardRefusal !== refusal) {
     setHeardRefusal(refusal);
@@ -53,12 +146,15 @@ export function BrowserBar({
       setSent(null);
     }
   }
-  if (!held && (typed !== null || cant)) {
+  if (!held && (typed !== null || cant || finding)) {
     setTyped(null);
     setCant(false);
+    setFinding(false);
+    setFindQuery("");
   }
   const editing = held && typed !== null;
   const { host, path, secure } = addressParts(url ?? "");
+  const copied = copiedUrl !== null && copiedUrl === url;
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const text = typed ?? "";
@@ -77,11 +173,38 @@ export function BrowserBar({
     setTyped(null);
     setCant(false);
   };
+  const copyAddress = () => {
+    if (!url) return;
+    const clip = window.atlas?.clipboard;
+    if (clip) {
+      clip.writeText(url);
+    } else if (navigator.clipboard) {
+      void navigator.clipboard.writeText(url).catch(() => undefined);
+    }
+    setCopiedUrl(url);
+  };
+  const stepZoom = (delta: number) => {
+    if (!onZoom) return;
+    const next = Math.max(0, Math.min(ZOOM_STEPS.length - 1, zoomIndex + delta));
+    setZoomIndex(next);
+    onZoom(ZOOM_STEPS[next] ?? 1);
+  };
+  const resetZoom = () => {
+    if (!onZoom) return;
+    setZoomIndex(DEFAULT_ZOOM);
+    onZoom(1);
+  };
+  const closeFind = () => {
+    setFinding(false);
+    setFindQuery("");
+    onFind?.("", true);
+  };
   const moveDisabled: Record<Exclude<NavAction, "go">, boolean> = {
     back: !held || !canGoBack,
     forward: !held || !canGoForward,
     reload: !held,
   };
+  const zoomPercent = Math.round((ZOOM_STEPS[zoomIndex] ?? 1) * 100);
   return (
     <div className="flex-none border-b border-hair-2">
       <div
@@ -119,10 +242,17 @@ export function BrowserBar({
             }}
             onFocus={(event) => {
               if (!held) return;
+              justFocused.current = true;
               setTyped((now) => now ?? url ?? "");
               event.target.select();
             }}
+            onMouseUp={(event) => {
+              if (!justFocused.current) return;
+              justFocused.current = false;
+              event.preventDefault();
+            }}
             onBlur={() => {
+              justFocused.current = false;
               if (!cant) setTyped(null);
             }}
             onKeyDown={(event) => {
@@ -154,7 +284,173 @@ export function BrowserBar({
             </span>
           )}
         </form>
+        {url && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Copy address"
+            title={copied ? "Copied" : "Copy address"}
+            onMouseLeave={() => setCopiedUrl(null)}
+            onClick={copyAddress}
+          >
+            <Icon name={copied ? "check" : "copy"} size="xs" />
+          </Button>
+        )}
+        {media?.hasMedia && (
+          <div className="flex flex-none items-center gap-0.5">
+            {held && onMediaAction && (
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={media.playing ? "Pause media" : "Play media"}
+                  title={media.playing ? "Pause media" : "Play media"}
+                  onClick={() => onMediaAction("toggle_play")}
+                >
+                  <Icon name={media.playing ? "pause" : "play"} size="xs" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={media.muted ? "Unmute media" : "Mute media"}
+                  title={media.muted ? "Unmute page media" : "Mute page media"}
+                  onClick={() => onMediaAction("toggle_mute")}
+                >
+                  {media.muted ? "Unmute" : "Mute"}
+                </Button>
+              </>
+            )}
+            {media.playing && !media.muted && onOpenWindow && (
+              <Button
+                type="button"
+                variant="quiet"
+                size="sm"
+                title="Open Chrome window to hear audio"
+                onClick={onOpenWindow}
+              >
+                Sound in window
+              </Button>
+            )}
+          </div>
+        )}
+        {held && onFind && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Find in page"
+            aria-pressed={finding}
+            title="Find in page"
+            onClick={() => (finding ? closeFind() : setFinding(true))}
+          >
+            <Icon name="search" size="xs" />
+          </Button>
+        )}
+        {held && onZoom && (
+          <div className="flex flex-none items-center">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Zoom out"
+              title="Zoom out"
+              disabled={zoomIndex <= 0}
+              onClick={() => stepZoom(-1)}
+            >
+              <Icon name="minus" size="xs" />
+            </Button>
+            {zoomIndex !== DEFAULT_ZOOM && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label="Reset zoom"
+                title="Reset zoom"
+                onClick={resetZoom}
+              >
+                {zoomPercent}%
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Zoom in"
+              title="Zoom in"
+              disabled={zoomIndex >= ZOOM_STEPS.length - 1}
+              onClick={() => stepZoom(1)}
+            >
+              <Icon name="plus" size="xs" />
+            </Button>
+          </div>
+        )}
       </div>
+      {held && finding && onFind && (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            onFind(findQuery, true);
+          }}
+          className="flex items-center gap-1 border-t border-hair-2 bg-paper-2 px-3 py-1.5"
+        >
+          <input
+            aria-label="Find in page"
+            placeholder="Find in page"
+            value={findQuery}
+            autoFocus
+            onChange={(event) => {
+              const next = event.target.value;
+              setFindQuery(next);
+              onFind(next, true);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                closeFind();
+              } else if (event.key === "Enter" && event.shiftKey) {
+                event.preventDefault();
+                onFind(findQuery, false);
+              }
+            }}
+            className="min-w-0 flex-1 rounded bg-paper px-2 py-1 text-meta text-ink outline-none focus-visible:ring-2 focus-visible:ring-grow-line"
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Previous match"
+            title="Previous match"
+            disabled={!findQuery}
+            onClick={() => onFind(findQuery, false)}
+          >
+            <Icon name="up" size="xs" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Next match"
+            title="Next match"
+            disabled={!findQuery}
+            onClick={() => onFind(findQuery, true)}
+          >
+            <Icon name="down" size="xs" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Close find"
+            title="Close find"
+            onClick={closeFind}
+          >
+            <Icon name="x" size="xs" />
+          </Button>
+        </form>
+      )}
       {cant && (
         <p id={noteId} role="alert" className="m-0 px-4 pb-1.5 text-faint text-ink-3">
           {CANT_OPEN}
@@ -162,6 +458,13 @@ export function BrowserBar({
       )}
     </div>
   );
+}
+
+function tabLabel(tab: TabItem): string {
+  const title = tab.title.trim();
+  if (title) return title;
+  const { host } = addressParts(tab.url);
+  return host || "New tab";
 }
 
 function addressParts(url: string): { host: string; path: string; secure: boolean } {
@@ -186,11 +489,14 @@ function addressParts(url: string): { host: string; path: string; secure: boolea
 function addressOf(typed: string): string | null {
   const text = typed.trim();
   if (!text || /\s/.test(text)) return null;
+  const local = /^localhost(:\d+)?(\/|$)/i.test(text);
   const meant = text.includes("://")
     ? text
-    : text.includes(".") || /^localhost(:\d+)?(\/|$)/i.test(text)
-      ? `https://${text}`
-      : null;
+    : local
+      ? `http://${text}`
+      : text.includes(".")
+        ? `https://${text}`
+        : null;
   if (!meant) return null;
   try {
     const parsed = new URL(meant);

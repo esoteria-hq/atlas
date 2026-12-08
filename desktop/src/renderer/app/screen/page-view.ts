@@ -7,15 +7,26 @@
 // Copyright (c) 2026 Tommy D. Rossi), whose licence is in THIRD_PARTY_NOTICES.md.
 import { CLIPBOARD_TEXT_LIMIT } from "../../../shared/clipboard";
 import { decode, encode, type FromViewer, MAX_TEXT, type ToViewer } from "./page-frames";
-import { keyOf, onPicture, pointerOf, wheelOf } from "./page-input";
-import type { Clipped, ScreenView, ShownPage, ViewStatus } from "./screen-view";
+import { keyOf, mouseNavAction, onPicture, pointerOf, wheelOf } from "./page-input";
+import type {
+  Clipped,
+  DownloadItem,
+  ScreenView,
+  ShownDialog,
+  ShownFileChooser,
+  ShownMedia,
+  ShownPage,
+  TabItem,
+  ViewStatus,
+} from "./screen-view";
 
 const MAX_SIDE = 16_384;
 
 export function openScreenView(target: HTMLElement, url: string, protocols: string[]): ScreenView {
   const platform = window.atlas.platform;
   const canvas = document.createElement("canvas");
-  canvas.style.cssText = "display:block;width:100%;height:100%;object-fit:contain";
+  canvas.tabIndex = 0;
+  canvas.style.cssText = "display:block;width:100%;height:100%;object-fit:contain;outline:none";
   const field = document.createElement("textarea");
   field.tabIndex = -1;
   field.setAttribute("aria-label", "Atlas's browser's page");
@@ -32,27 +43,38 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
   const clipped: Clipped[] = [];
   const shownPages: ((page: ShownPage) => void)[] = [];
   const goRefused: ((url: string) => void)[] = [];
+  const tabsListeners: ((tabs: TabItem[]) => void)[] = [];
+  const dialogListeners: ((dialog: ShownDialog) => void)[] = [];
+  const chooserListeners: ((chooser: ShownFileChooser) => void)[] = [];
+  const downloadsListeners: ((downloads: DownloadItem[]) => void)[] = [];
+  const mediaListeners: ((media: ShownMedia) => void)[] = [];
   let viewOnly = true;
   let leaving = false;
   const listening = new AbortController();
   const { signal } = listening;
   let shown: number | null = null;
-  let pressed = false;
+  const pressedButtons = new Set<number>();
   let lastView = "";
 
   const send = (message: FromViewer) => {
-    if (socket.readyState === WebSocket.OPEN) socket.send(encode(message));
+    if (socket.readyState !== WebSocket.OPEN) return;
+    try {
+      socket.send(encode(message));
+    } catch {
+      // Ignore unencodable transient input (e.g. non-finite coordinates).
+    }
   };
 
   const sendView = () => {
     if (socket.readyState !== WebSocket.OPEN) return;
     const box = target.getBoundingClientRect();
+    if (box.width <= 0 || box.height <= 0) return;
     const side = (length: number) => Math.min(MAX_SIDE, Math.max(1, Math.round(length)));
     const view: FromViewer = {
       type: "view",
       width: side(box.width),
       height: side(box.height),
-      scale: window.devicePixelRatio || 1,
+      scale: Math.min(16, Math.max(0.5, window.devicePixelRatio || 1)),
       keys: platform === "darwin" ? "mac" : "pc",
     };
     const said = JSON.stringify(view);
@@ -62,8 +84,9 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
   };
   const sizes = new ResizeObserver(sendView);
   sizes.observe(target);
+  window.addEventListener("resize", sendView, { signal });
 
-  let newest: { seq: number; jpeg: Uint8Array } | null = null;
+  let newest: { seq: number; bytes: Uint8Array; mime: "image/jpeg" | "image/png" } | null = null;
   let painting = false;
   const paintNewest = () => {
     const next = newest;
@@ -73,7 +96,7 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
       return;
     }
     painting = true;
-    createImageBitmap(new Blob([next.jpeg.slice()], { type: "image/jpeg" })).then(
+    createImageBitmap(new Blob([next.bytes.slice()], { type: next.mime })).then(
       (bitmap) => {
         if (!leaving) {
           if (canvas.width !== bitmap.width) canvas.width = bitmap.width;
@@ -89,6 +112,7 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
   };
 
   const copiedOut = (text: string) => {
+    if (!text) return;
     const kept = text.slice(0, CLIPBOARD_TEXT_LIMIT);
     const clipboard = window.atlas.clipboard;
     void (clipboard ? clipboard.writeText(kept) : navigator.clipboard?.writeText(kept));
@@ -98,8 +122,13 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
 
   const heard = (message: ToViewer) => {
     if (message.type === "frame") {
-      newest = message;
+      newest = { seq: message.seq, bytes: message.jpeg, mime: "image/jpeg" };
       if (!painting) paintNewest();
+    } else if (message.type === "crisp_frame") {
+      newest = { seq: message.seq, bytes: message.png, mime: "image/png" };
+      if (!painting) paintNewest();
+    } else if (message.type === "cursor") {
+      if (!viewOnly) canvas.style.cursor = message.cursor;
     } else if (message.type === "status") {
       statuses.forEach((listener) => listener({ chrome: message.chrome, window: message.window }));
     } else if (message.type === "page") {
@@ -113,6 +142,33 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
       );
     } else if (message.type === "go_refused") {
       goRefused.forEach((listener) => listener(message.url));
+    } else if (message.type === "tabs") {
+      tabsListeners.forEach((listener) => listener(message.tabs));
+    } else if (message.type === "dialog") {
+      dialogListeners.forEach((listener) =>
+        listener({
+          kind: message.kind,
+          message: message.message,
+          defaultText: message.defaultText,
+          open: message.open,
+        }),
+      );
+    } else if (message.type === "file_chooser") {
+      chooserListeners.forEach((listener) =>
+        listener({ multiple: message.multiple, open: message.open }),
+      );
+    } else if (message.type === "downloads") {
+      downloadsListeners.forEach((listener) => listener(message.downloads));
+    } else if (message.type === "download_data") {
+      saveBytes(message.name, message.data);
+    } else if (message.type === "media") {
+      mediaListeners.forEach((listener) =>
+        listener({
+          hasMedia: message.hasMedia,
+          playing: message.playing,
+          muted: message.muted,
+        }),
+      );
     } else copiedOut(message.text);
   };
 
@@ -171,9 +227,14 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
     (event) => {
       if (!holding(event)) return;
       field.focus({ preventScroll: true });
+      const mouseNav = mouseNavAction(event.button);
+      if (mouseNav) {
+        send({ type: "nav", action: mouseNav, url: "" });
+        return;
+      }
       const point = aim(event);
       if (!point) return;
-      pressed = true;
+      pressedButtons.add(event.button);
       send({ ...pointerOf(event, "down"), ...point });
     },
     { signal },
@@ -181,18 +242,19 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
   window.addEventListener(
     "mouseup",
     (event) => {
-      if (!pressed || viewOnly) return;
-      pressed = false;
+      if (!pressedButtons.delete(event.button) || viewOnly) return;
       const point = aim(event, true);
       if (point) send({ ...pointerOf(event, "up"), ...point });
     },
     { signal },
   );
-  canvas.addEventListener(
+  window.addEventListener(
     "mousemove",
     (event) => {
       if (viewOnly) return;
-      const point = aim(event);
+      const dragging = pressedButtons.size > 0;
+      if (!dragging && event.target !== canvas) return;
+      const point = aim(event, dragging);
       if (point) send({ ...pointerOf(event, "move"), ...point });
     },
     { signal },
@@ -202,11 +264,19 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
     (event) => {
       if (!holding(event)) return;
       const point = aim(event);
-      if (point) send({ ...wheelOf(event, canvas.getBoundingClientRect().height), ...point });
+      const box = canvas.getBoundingClientRect();
+      if (point) send({ ...wheelOf(event, box.height, box.width), ...point });
     },
     { signal, passive: false },
   );
   canvas.addEventListener("contextmenu", (event) => void holding(event), { signal });
+  canvas.addEventListener(
+    "focus",
+    () => {
+      if (!viewOnly) field.focus({ preventScroll: true });
+    },
+    { signal },
+  );
   for (const type of ["keydown", "keyup"] as const)
     field.addEventListener(
       type,
@@ -215,6 +285,7 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
         const key = keyOf(event, type === "keydown" ? "down" : "up", platform);
         if (!key) return;
         event.preventDefault();
+        event.stopPropagation();
         send(key);
       },
       { signal },
@@ -258,10 +329,17 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
     setViewOnly: (only) => {
       viewOnly = only;
       if (only) {
-        pressed = false;
+        pressedButtons.clear();
+        canvas.style.cursor = "";
         field.blur();
         delete target.dataset.keysPass;
-      } else target.dataset.keysPass = "";
+      } else {
+        target.dataset.keysPass = "";
+        const active = document.activeElement;
+        if (!active || (active.tagName !== "INPUT" && active.tagName !== "TEXTAREA")) {
+          field.focus({ preventScroll: true });
+        }
+      }
     },
     disconnect: leave,
     onClosed: (listener) => closed.push(listener),
@@ -272,5 +350,44 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
     nav: (action, url = "") => {
       if (!viewOnly) send({ type: "nav", action, url });
     },
+    onTabs: (listener) => tabsListeners.push(listener),
+    onDialog: (listener) => dialogListeners.push(listener),
+    tabAction: (action, tabId = "", url = "") => {
+      if (!viewOnly) send({ type: "tab", action, tabId, url });
+    },
+    answerDialog: (accept, text = "") => {
+      if (!viewOnly) send({ type: "dialog_answer", accept, text });
+    },
+    find: (query, forward = true) => {
+      if (!viewOnly) send({ type: "find", query, forward });
+    },
+    zoom: (level) => {
+      if (!viewOnly) send({ type: "zoom", level });
+    },
+    onFileChooser: (listener) => chooserListeners.push(listener),
+    onDownloads: (listener) => downloadsListeners.push(listener),
+    onMedia: (listener) => mediaListeners.push(listener),
+    uploadFile: (name, data) => {
+      if (!viewOnly) send({ type: "file_upload", name, data });
+    },
+    saveDownload: (id) => {
+      send({ type: "download_get", id });
+    },
+    mediaAction: (action) => {
+      if (!viewOnly) send({ type: "media_action", action });
+    },
   };
+}
+
+function saveBytes(name: string, data: Uint8Array) {
+  if (typeof URL.createObjectURL !== "function") return;
+  const href = URL.createObjectURL(new Blob([data.slice()]));
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = name || "download";
+  link.style.display = "none";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(href);
 }

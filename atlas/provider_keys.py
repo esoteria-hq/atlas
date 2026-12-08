@@ -4,6 +4,7 @@ engine's environment as it starts. A key is read from the file first, so one pas
 engine started is used at once, then from the environment, where the installer or the service may
 have put it. Every value read or saved is remembered as a secret, so the logs redact it."""
 
+import os
 import re
 from typing import Literal
 
@@ -18,6 +19,7 @@ LEAST_KEY = 8
 MOST_KEY = 4096
 _NAME = re.compile(r"[A-Z][A-Z0-9_]*_API_KEY")
 _ONE_WORD = re.compile(r"\S+")
+_SHELL_META = frozenset("\"'`$;|&()<>\\#")
 
 
 class KeyRefused(ValueError):
@@ -46,6 +48,8 @@ def checked(typed: str) -> str:
         raise KeyRefused("Paste a key first.")
     if not _ONE_WORD.fullmatch(key):
         raise KeyRefused("A key has no spaces or line breaks.")
+    if any(ch in _SHELL_META for ch in key):
+        raise KeyRefused("That key contains characters an API key cannot have.")
     if len(key) < LEAST_KEY:
         raise KeyRefused("That key is too short to be a real key.")
     if len(key) > MOST_KEY:
@@ -60,14 +64,21 @@ def save(name: str, typed: str) -> None:
     _provider_key(name)
     key = checked(typed)
     remember(key)
+    previous = key_file.values({name}).get(name)
     key_file.replace({name}, {name: key})
+    if previous is not None and os.environ.get(name) == previous:
+        os.environ[name] = key
 
 
 def remove(name: str) -> None:
-    """The key file without the key `name` names; running it again changes nothing. A key the
-    engine's environment holds stays until the service stops giving it."""
+    """The key file without the key `name` names; running it again changes nothing. If the engine
+    started with that same value loaded from the key file, clear it from the process environment
+    too so removal takes effect without a restart."""
     _provider_key(name)
+    previous = key_file.values({name}).get(name)
     key_file.replace({name}, {})
+    if previous is not None and os.environ.get(name) == previous:
+        os.environ.pop(name, None)
 
 
 def _provider_key(name: str) -> None:

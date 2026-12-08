@@ -107,7 +107,22 @@ class CloudRoute:
             return False
 
 
+def _interleaved(addresses: list[str]) -> list[str]:
+    """Alternate IPv6 and IPv4 (RFC 8305) so unreachable IPv6 addresses don't stall connects."""
+    v6 = [addr for addr in addresses if ":" in addr]
+    v4 = [addr for addr in addresses if ":" not in addr]
+    ordered: list[str] = []
+    for index in range(max(len(v6), len(v4))):
+        if index < len(v6):
+            ordered.append(v6[index])
+        if index < len(v4):
+            ordered.append(v4[index])
+    return ordered
+
+
 async def _connect_addresses(addresses: list[str], port: int) -> Upstream:
+    ordered = _interleaved(addresses)
+
     async def connect(
         address: str, delay: float
     ) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
@@ -115,8 +130,7 @@ async def _connect_addresses(addresses: list[str], port: int) -> Upstream:
         return await asyncio.open_connection(address, port, limit=_CHUNK)
 
     attempts = [
-        asyncio.create_task(connect(address, index * 0.25))
-        for index, address in enumerate(addresses)
+        asyncio.create_task(connect(address, index * 0.25)) for index, address in enumerate(ordered)
     ]
     selected: tuple[asyncio.StreamReader, asyncio.StreamWriter] | None = None
     failed: OSError = OSError("The site's addresses could not be reached.")

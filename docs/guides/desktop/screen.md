@@ -134,7 +134,7 @@ computer · Done | Skipped | Closed · {instruction}" with Open computer. A help
 the job whatever turn came later, and staying there as its settled line once handed back; only a
 helper still waiting shows Take over, and one waiting whose reply isn't read in sits under the
 newest reply (`HandOverCards.tsx`). The preview never opens a second stream for a computer the Screen is drawing: the Screen's
-view says so on `screen.$drawing` and the preview plays its canvas (`captureStream`); otherwise it
+view says so on `screen.$drawing` and the preview mirrors its canvas; otherwise it
 draws a passive view of its own (`screen-stream.ts`, shared by both). Opening watches the current Screen without waking
 or restoring the machine;
 Atlas wakes it when requested work needs it. What stage of its lifecycle the cloud computer is at

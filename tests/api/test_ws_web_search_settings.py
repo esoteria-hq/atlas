@@ -118,3 +118,14 @@ def test_a_provider_with_no_key_cant_be_picked_but_the_free_one_can(rpc: Rpc) ->
     search = rpc.call("web_search.choose", {"provider": "free"})
 
     assert (search["picked"], search["in_use"]) == ("free", "free")
+
+
+def test_hosted_atlas_refuses_web_search_changes(rpc: Rpc, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("atlas.api.web_search_handlers.self_hosted", lambda: False)
+
+    with pytest.raises(RpcError, match="self-hosted Atlas"):
+        rpc.call("web_search.choose", {"provider": "free"})
+    with pytest.raises(RpcError, match="self-hosted Atlas"):
+        rpc.call("web_search.save_key", {"provider": "exa", "key": KEY})
+    with pytest.raises(RpcError, match="self-hosted Atlas"):
+        rpc.call("web_search.remove_key", {"provider": "exa"})

@@ -216,11 +216,18 @@ function toPage(from: HTMLElement | null): void {
   else from?.blur();
 }
 
+function inBrowserPage(event: KeyboardEvent): boolean {
+  if (event.defaultPrevented) return true;
+  const el = event.target instanceof Element ? event.target : null;
+  return el?.closest("[data-holder='user']") !== null;
+}
+
 function useTrailKey(enabled: boolean) {
   const navigator = useNavigator();
   useEffect(() => {
     if (!enabled) return;
     const onKey = (event: KeyboardEvent) => {
+      if (inBrowserPage(event)) return;
       if (event.isComposing || !(event.metaKey || event.ctrlKey) || !event.altKey) return;
       if (event.code !== "KeyI") return;
       event.preventDefault();
@@ -235,6 +242,7 @@ function useSearchKey(enabled: boolean, setOpen: (open: (was: boolean) => boolea
   useEffect(() => {
     if (!enabled) return;
     const onKey = (event: KeyboardEvent) => {
+      if (inBrowserPage(event)) return;
       if (event.isComposing || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k")
         return;
       event.preventDefault();

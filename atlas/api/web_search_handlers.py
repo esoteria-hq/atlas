@@ -29,6 +29,7 @@ from atlas.api.contracts.web_search import (
 from atlas.api.method_answers import answered_by
 from atlas.api.rpc_errors import RpcError
 from atlas.browsing_place import where_atlas_browses
+from atlas.config_profile import self_hosted
 from atlas.integrations import search_providers
 from atlas.tools import research
 
@@ -41,7 +42,16 @@ async def get(_connection: RpcConnection, _: WebSearchGetParams) -> WebSearchVie
     return view()
 
 
+def _require_self_hosted() -> None:
+    if not self_hosted():
+        raise RpcError(
+            RpcErrorCode.INVALID_PARAMS,
+            "Web search settings are only available on a self-hosted Atlas.",
+        )
+
+
 async def choose(_connection: RpcConnection, params: WebSearchChooseParams) -> WebSearchView:
+    _require_self_hosted()
     provider = web_providers.PROVIDERS[params.provider]
     if provider.key_name is not None and web_providers.key(provider) is None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, f"Add your {provider.name} key first.")
@@ -51,6 +61,7 @@ async def choose(_connection: RpcConnection, params: WebSearchChooseParams) -> W
 
 async def save_key(connection: RpcConnection, params: WebSearchSaveKeyParams) -> WebKeyCheckView:
     """Test the pasted key, then keep it and pick its provider; a refused one keeps nothing."""
+    _require_self_hosted()
     provider = _keyed(params.provider)
     try:
         key = provider_keys.checked(params.key.get_secret_value())
@@ -68,6 +79,7 @@ async def save_key(connection: RpcConnection, params: WebSearchSaveKeyParams) ->
 
 
 async def test_key(connection: RpcConnection, params: WebSearchTestKeyParams) -> WebKeyCheckView:
+    _require_self_hosted()
     provider = _keyed(params.provider)
     key = web_providers.key(provider)
     if key is None:
@@ -77,6 +89,7 @@ async def test_key(connection: RpcConnection, params: WebSearchTestKeyParams) ->
 
 
 async def remove_key(_connection: RpcConnection, params: WebSearchRemoveKeyParams) -> WebSearchView:
+    _require_self_hosted()
     provider = _keyed(params.provider)
     assert provider.key_name is not None
     provider_keys.remove(provider.key_name)

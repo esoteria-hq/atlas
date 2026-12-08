@@ -128,6 +128,7 @@ def _add_control_routes(app: FastAPI, service: ScreenService, pages: PageScreens
             if service.browsers.keeps_what_atlas_typed(task_id):
                 refusal = Refusal(error=KEEPS_WHAT_ATLAS_TYPED)
                 return JSONResponse(refusal.model_dump(), status_code=409)
+            await pages.sync_active_tab(task_id)
             await service.browsers.show(task_id)
             control = service.browsers.control(task_id)
             return JSONResponse(
@@ -154,6 +155,7 @@ def _add_control_routes(app: FastAPI, service: ScreenService, pages: PageScreens
                 raise
             await service.browsers.suspend_dialogs(task_id)
             service.browsers.handed_over(task_id)
+            await pages.taken_over(task_id)
             if session_id := service.browsers.session_id(task_id):
                 await service.terminal.stop_apps(session_id)
             return ControlState(holder=control.holder, epoch=control.epoch)
@@ -191,6 +193,7 @@ async def _handed_back(
     control = service.browsers.control(task_id)
     if session_id := service.browsers.session_id(task_id):
         await service.terminal.stop_apps(session_id)
+    await pages.sync_active_tab(task_id)
     await _kept_from_the_user(service, task_id, checked=checked)
     await service.browsers.hide(task_id)
     await control.hand_back_safely()

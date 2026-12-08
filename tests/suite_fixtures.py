@@ -28,7 +28,7 @@ from atlas.api import (
     task_recovery,
 )
 from atlas.harness import sent_pictures
-from atlas.integrations import instantly
+from atlas.integrations import instantly, search_providers
 from atlas.store import db
 from atlas.store.db import MIGRATIONS, connect
 from atlas.tools import moving_in
@@ -108,6 +108,7 @@ def isolated_home(
     home = tmp_path / "atlas-home"
     monkeypatch.setenv("ATLAS_HOME", str(home))
     monkeypatch.setattr(config_profile, "_served_as", None)
+    search_providers.clear_caches()
     if "no_database" not in request.keywords:
         home.mkdir()
         shutil.copyfile(migrated_database, paths.database())

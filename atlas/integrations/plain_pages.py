@@ -26,8 +26,10 @@ _SECONDS = 10.0
 _MOST_BYTES = 4_000_000
 # Less text than this is a page its scripts build, a check or a sign-in, not the page itself.
 _LEAST_CHARS = 600
-# A check's or sign-in's words count only on a short page: an article may mention a captcha.
+# A check's words count only on a short page; a password form only on a thin sign-in page, not an
+# article whose header or footer embeds a hidden login modal.
 _SHORT_CHARS = 5_000
+_SIGN_IN_CHARS = 1_500
 _ROBOTS_FOR = 60 * 60
 _MOST_ROBOTS = 256
 _CHECK = re.compile(
@@ -147,11 +149,10 @@ async def _read(url: str, fetched: _Fetched) -> PlainRead:
         if fetched.kind in _HTML
         else fetched.body.decode(fetched.charset or "utf-8", errors="replace")
     ).strip()
-    if len(text) < _SHORT_CHARS:
-        if _CHECK.search(text):
-            return NeedsBrowser(url, "the site asked for a check")
-        if _PASSWORD.search(fetched.body):
-            return NeedsBrowser(url, "the page asks to sign in")
+    if len(text) < _SHORT_CHARS and _CHECK.search(text):
+        return NeedsBrowser(url, "the site asked for a check")
+    if len(text) < _SIGN_IN_CHARS and _PASSWORD.search(fetched.body):
+        return NeedsBrowser(url, "the page asks to sign in")
     if len(text) < _LEAST_CHARS:
         return NeedsBrowser(url, f"only {len(text)} characters came back")
     return Read(fetched.ended, text)

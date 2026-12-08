@@ -13,6 +13,13 @@ type Key = Extract<FromViewer, { type: "key" }>;
 
 const BUTTONS: Pointer["button"][] = ["left", "middle", "right"];
 const WHEEL_LINE = 16;
+const NARROWEST = 768;
+
+export function mouseNavAction(button: number): "back" | "forward" | null {
+  if (button === 3) return "back";
+  if (button === 4) return "forward";
+  return null;
+}
 
 export const modifiersOf = (event: MouseEvent | KeyboardEvent): number =>
   (event.altKey ? ALT : 0) |
@@ -63,23 +70,31 @@ export function pointerOf(
   };
 }
 
-export function wheelOf(event: WheelEvent, pageHeight: number): Omit<Pointer, "seq" | "x" | "y"> {
+export function wheelOf(
+  event: WheelEvent,
+  pageHeight: number,
+  paneWidth = NARROWEST,
+): Omit<Pointer, "seq" | "x" | "y"> {
   const factor = event.deltaMode === 1 ? WHEEL_LINE : event.deltaMode === 2 ? pageHeight : 1;
+  const scale = paneWidth > 0 && paneWidth < NARROWEST ? NARROWEST / paneWidth : 1;
   return {
     type: "pointer",
     action: "wheel",
     button: "none",
     clicks: 0,
     modifiers: modifiersOf(event),
-    dx: event.deltaX * factor,
-    dy: event.deltaY * factor,
+    dx: event.deltaX * factor * scale,
+    dy: event.deltaY * factor * scale,
   };
 }
+
+const CLIPBOARD_CODES = new Set(["KeyC", "KeyX", "KeyV"]);
 
 const clipboardShortcut = (event: KeyboardEvent, platform: string) => {
   const command =
     platform === "darwin" ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
-  return command && !event.altKey && ["c", "x", "v"].includes(event.key.toLowerCase());
+  if (!command || event.altKey) return false;
+  return ["c", "x", "v"].includes(event.key.toLowerCase()) || CLIPBOARD_CODES.has(event.code);
 };
 
 /** What a key becomes: a key the page gets, or null when the hidden field takes it (an input

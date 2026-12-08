@@ -474,3 +474,172 @@ def test_a_chrome_started_again_hidden_after_a_watched_window_is_laid_out_at_the
 
             viewer.until(Status, lambda status: status.chrome == "live" and not status.window)
             layout_becomes(data_dir, "here", "900x600@1")
+
+
+def test_form_carry_preserves_contenteditable_shadow_dom_and_query_redirects(
+    data_dir: Path, pages: str
+) -> None:
+    from cloud_computer.browser_screen import FILL_FORM_JS, READ_FORM_JS, TabForm
+
+    with on_this_computer(data_dir, proxy=local_proxy()) as service:
+        assert navigate(service, f"{pages}/painted.html?step=1").status_code == 200
+        in_the_page(
+            data_dir,
+            "here",
+            """
+            const ed = document.createElement('div');
+            ed.id = 'notes';
+            ed.setAttribute('contenteditable', 'true');
+            ed.textContent = 'Draft note';
+            document.body.appendChild(ed);
+            const host = document.createElement('div');
+            host.id = 'shadow-host';
+            const root = host.attachShadow({ mode: 'open' });
+            const inp = document.createElement('input');
+            inp.id = 'inner-name';
+            inp.value = 'Shadow Alice';
+            root.appendChild(inp);
+            document.body.appendChild(host);
+            """,
+        )
+        raw_form = in_the_page(data_dir, "here", READ_FORM_JS)
+        form = TabForm.model_validate(raw_form)
+        assert any(f.tag == "contenteditable" and f.value == "Draft note" for f in form.fields)
+        assert any(f.id == "inner-name" and f.value == "Shadow Alice" for f in form.fields)
+
+        assert navigate(service, f"{pages}/painted.html?step=2").status_code == 200
+        in_the_page(
+            data_dir,
+            "here",
+            """
+            const ed = document.createElement('div');
+            ed.id = 'notes';
+            ed.setAttribute('contenteditable', 'true');
+            document.body.appendChild(ed);
+            const host = document.createElement('div');
+            host.id = 'shadow-host';
+            const root = host.attachShadow({ mode: 'open' });
+            const inp = document.createElement('input');
+            inp.id = 'inner-name';
+            root.appendChild(inp);
+            document.body.appendChild(host);
+            """,
+        )
+        import json
+
+        left = in_the_page(data_dir, "here", f"({FILL_FORM_JS})({json.dumps(form.model_dump())})")
+        assert left == []
+        restored = in_the_page(
+            data_dir,
+            "here",
+            "[document.getElementById('notes').textContent, "
+            "document.getElementById('shadow-host').shadowRoot.getElementById('inner-name').value]",
+        )
+        assert restored == ["Draft note", "Shadow Alice"]
+
+
+def test_page_screen_sends_crisp_png_on_settle_and_updates_cursor_on_hover(
+    data_dir: Path, pages: str
+) -> None:
+    from cloud_computer.page_screen_frames import CrispFrame, CursorShown, Pointer
+
+    with on_this_computer(data_dir, proxy=local_proxy()) as service:
+        assert navigate(service, f"{pages}/painted.html").status_code == 200
+        in_the_page(
+            data_dir,
+            "here",
+            """
+            document.body.innerHTML =
+              '<a href="#go" id="lnk" style="display:block;position:fixed;' +
+              'left:0;top:0;width:300px;height:200px">Go</a>' +
+              '<input id="inp" style="position:fixed;left:0;top:250px;width:300px;height:100px" />';
+            """,
+        )
+        with watching(service) as viewer:
+            crisp = viewer.until(CrispFrame)
+            assert crisp.png.startswith(b"\x89PNG\r\n\x1a\n")
+            take_over(service)
+            viewer.send(Pointer(crisp.seq, 0.1, 0.1, "move", "none", 0, 0, 0, 0))
+            assert viewer.until(CursorShown, lambda c: c.cursor == "pointer")
+            time.sleep(0.1)
+            viewer.send(Pointer(crisp.seq, 0.1, 0.5, "move", "none", 0, 0, 0, 0))
+            assert viewer.until(CursorShown, lambda c: c.cursor == "text")
+            hand_back(service)
+
+
+def test_pane_file_upload_attaches_to_input_and_downloads_stream_back(
+    data_dir: Path, pages: str
+) -> None:
+    from cloud_computer.page_screen_frames import (
+        DownloadData,
+        DownloadRequest,
+        DownloadsShown,
+        FileUpload,
+    )
+
+    with on_this_computer(data_dir, proxy=local_proxy()) as service:
+        assert navigate(service, f"{pages}/painted.html").status_code == 200
+        in_the_page(
+            data_dir,
+            "here",
+            """
+            document.body.innerHTML =
+              '<input id="up" type="file" />' +
+              '<a id="dl" download="hello.txt" ' +
+              'href="data:text/plain;base64,aGVsbG8td29ybGQ=">DL</a>';
+            """,
+        )
+        with watching(service) as viewer:
+            viewer.until(Status, lambda status: status.chrome == "live")
+            take_over(service)
+
+            viewer.send(FileUpload("notes.txt", b"uploaded-from-pane"))
+            deadline = time.monotonic() + 5.0
+            attached: object = []
+            while time.monotonic() < deadline:
+                found = in_the_page(
+                    data_dir,
+                    "here",
+                    "(() => { const f = document.getElementById('up').files[0]; "
+                    "return f ? [f.name, f.size] : []; })()",
+                )
+                if found == ["notes.txt", 18]:
+                    attached = found
+                    break
+                time.sleep(0.05)
+            assert attached == ["notes.txt", 18]
+
+            in_the_page(data_dir, "here", "document.getElementById('dl').click()")
+            shown = viewer.until(
+                DownloadsShown,
+                lambda d: any(row.state == "completed" for row in d.downloads),
+            )
+            completed = next(row for row in shown.downloads if row.state == "completed")
+            viewer.send(DownloadRequest(completed.id))
+            payload = viewer.until(DownloadData, lambda d: d.id == completed.id)
+            assert payload.name.startswith("hello")
+            assert payload.data == b"hello-world"
+            hand_back(service)
+
+
+def test_page_screen_reports_media_state_and_toggles_mute(data_dir: Path, pages: str) -> None:
+    from cloud_computer.page_screen_frames import MediaAction, MediaShown
+
+    with on_this_computer(data_dir, proxy=local_proxy()) as service:
+        assert navigate(service, f"{pages}/painted.html").status_code == 200
+        in_the_page(
+            data_dir,
+            "here",
+            "document.body.innerHTML = '<audio id=\"a\" controls></audio>';",
+        )
+        with watching(service) as viewer:
+            first = viewer.until(MediaShown, lambda m: m.has_media)
+            assert first.muted is False
+            take_over(service)
+            viewer.send(MediaAction("toggle_mute"))
+            muted = viewer.until(MediaShown, lambda m: m.has_media and m.muted)
+            assert muted.muted is True
+            viewer.send(MediaAction("toggle_mute"))
+            unmuted = viewer.until(MediaShown, lambda m: m.has_media and not m.muted)
+            assert unmuted.muted is False
+            hand_back(service)

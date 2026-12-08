@@ -6,10 +6,18 @@ from atlas.api.contracts.vault import (
     VaultDeleteParams,
     VaultDeleteResult,
     VaultEntry,
+    VaultExportBackupParams,
+    VaultExportBackupResult,
+    VaultImportBackupParams,
+    VaultImportBackupResult,
     VaultListParams,
     VaultListResult,
     VaultSaveLoginParams,
     VaultSaveParams,
+    VaultStatusParams,
+    VaultStatusResult,
+    VaultTotpCodeParams,
+    VaultTotpCodeResult,
     VaultUpdateLoginParams,
     VaultUpdateParams,
 )
@@ -50,6 +58,30 @@ VAULT_DELETE = MethodContract(
     VaultDeleteResult,
     "Remove an entry from the Vault.",
 )
+VAULT_STATUS = MethodContract(
+    "vault.status",
+    VaultStatusParams,
+    VaultStatusResult,
+    "Health, source, and non-secret fingerprint of this profile's Vault key.",
+)
+VAULT_TOTP_CODE = MethodContract(
+    "vault.totp_code",
+    VaultTotpCodeParams,
+    VaultTotpCodeResult,
+    "Current one-time 2FA code for a saved login; never reveals the TOTP secret.",
+)
+VAULT_EXPORT_BACKUP = MethodContract(
+    "vault.export_backup",
+    VaultExportBackupParams,
+    VaultExportBackupResult,
+    "Create a passphrase-encrypted portable backup of readable Vault entries.",
+)
+VAULT_IMPORT_BACKUP = MethodContract(
+    "vault.import_backup",
+    VaultImportBackupParams,
+    VaultImportBackupResult,
+    "Restore Vault entries from a passphrase-encrypted portable backup.",
+)
 
 VAULT_METHODS = (
     VAULT_LIST,
@@ -58,4 +90,8 @@ VAULT_METHODS = (
     VAULT_SAVE_LOGIN,
     VAULT_UPDATE_LOGIN,
     VAULT_DELETE,
+    VAULT_STATUS,
+    VAULT_TOTP_CODE,
+    VAULT_EXPORT_BACKUP,
+    VAULT_IMPORT_BACKUP,
 )

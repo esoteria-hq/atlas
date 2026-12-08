@@ -60,7 +60,12 @@ export function useScreenStream(
     };
     const draw = async () => {
       const show = ({ socket, openScreenView }: Opened) => {
-        if (stopped || !socket || !target.current) return;
+        if (stopped || !target.current) return;
+        if (!socket) {
+          again();
+          return;
+        }
+        drawn?.disconnect();
         drawn = openScreenView(target.current, socket.url, socket.protocols);
         drawn.onClosed(again);
         view.current = drawn;

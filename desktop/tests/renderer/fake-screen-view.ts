@@ -1,9 +1,16 @@
 // The Screen's drawing stood in for in every renderer test, since jsdom can't draw a remote screen.
 import type {
   Clipped,
+  DownloadItem,
+  MediaOp,
   NavAction,
   ScreenView,
+  ShownDialog,
+  ShownFileChooser,
+  ShownMedia,
   ShownPage,
+  TabItem,
+  TabOp,
   ViewStatus,
 } from "../../src/renderer/app/screen/screen-view";
 
@@ -17,7 +24,19 @@ export interface Drawn {
   clipped: Clipped;
   page: (page: ShownPage) => void;
   goRefused: (url: string) => void;
+  tabs: (tabs: TabItem[]) => void;
+  dialog: (dialog: ShownDialog) => void;
+  fileChooser: (chooser: ShownFileChooser) => void;
+  downloads: (downloads: DownloadItem[]) => void;
+  media: (media: ShownMedia) => void;
   navs: { action: NavAction; url: string }[];
+  tabActions: { action: TabOp; tabId: string; url: string }[];
+  dialogAnswers: { accept: boolean; text: string }[];
+  finds: { query: string; forward: boolean }[];
+  zooms: number[];
+  uploads: { name: string; data: Uint8Array }[];
+  savedDownloads: string[];
+  mediaActions: MediaOp[];
   disconnected: boolean;
   viewOnly: boolean;
 }
@@ -36,7 +55,19 @@ function drawing(picture: Drawn["picture"]) {
       clipped: () => undefined,
       page: () => undefined,
       goRefused: () => undefined,
+      tabs: () => undefined,
+      dialog: () => undefined,
+      fileChooser: () => undefined,
+      downloads: () => undefined,
+      media: () => undefined,
       navs: [],
+      tabActions: [],
+      dialogAnswers: [],
+      finds: [],
+      zooms: [],
+      uploads: [],
+      savedDownloads: [],
+      mediaActions: [],
       disconnected: false,
       viewOnly: true,
     };
@@ -66,6 +97,42 @@ function drawing(picture: Drawn["picture"]) {
       },
       nav: (action, url = "") => {
         if (!view.viewOnly) view.navs.push({ action, url });
+      },
+      onTabs: (listener) => {
+        view.tabs = listener;
+      },
+      onDialog: (listener) => {
+        view.dialog = listener;
+      },
+      tabAction: (action, tabId = "", url = "") => {
+        if (!view.viewOnly) view.tabActions.push({ action, tabId, url });
+      },
+      answerDialog: (accept, text = "") => {
+        if (!view.viewOnly) view.dialogAnswers.push({ accept, text });
+      },
+      find: (query, forward = true) => {
+        if (!view.viewOnly) view.finds.push({ query, forward });
+      },
+      zoom: (level) => {
+        if (!view.viewOnly) view.zooms.push(level);
+      },
+      onFileChooser: (listener) => {
+        view.fileChooser = listener;
+      },
+      onDownloads: (listener) => {
+        view.downloads = listener;
+      },
+      onMedia: (listener) => {
+        view.media = listener;
+      },
+      uploadFile: (name, data) => {
+        if (!view.viewOnly) view.uploads.push({ name, data });
+      },
+      saveDownload: (id) => {
+        view.savedDownloads.push(id);
+      },
+      mediaAction: (action) => {
+        if (!view.viewOnly) view.mediaActions.push(action);
       },
     };
   };

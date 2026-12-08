@@ -77,8 +77,11 @@ run_atlas_chrome() {
 set_up_profile
 # A profile holding what a Vault key sealed, with no key in keys.env, gets no new one: the engine
 # then stops and says why in Docker's words (docker logs atlas), where the installer's would say to
-# run it again.
-if grep -q '^ATLAS_VAULT_KEY=.' "$atlas_home/keys.env" 2>/dev/null || ! holds_sealed; then
+# run it again. If ATLAS_VAULT_KEY was passed via `docker run -e`, preserve it in keys.env.
+if [ -n "${ATLAS_VAULT_KEY:-}" ] && ! grep -q '^ATLAS_VAULT_KEY=.' "$atlas_home/keys.env" 2>/dev/null; then
+  (umask 077 && printf 'ATLAS_VAULT_KEY=%s\n' "$ATLAS_VAULT_KEY" >>"$atlas_home/keys.env") ||
+    fail 1 "couldn't write $atlas_home/keys.env."
+elif grep -q '^ATLAS_VAULT_KEY=.' "$atlas_home/keys.env" 2>/dev/null || ! holds_sealed; then
   make_vault_key
 else
   (umask 077 && : >>"$atlas_home/keys.env") || fail 1 "couldn't make $atlas_home/keys.env."

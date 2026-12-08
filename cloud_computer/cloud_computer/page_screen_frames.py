@@ -29,6 +29,9 @@ MAX_HEADER = 1024 * 1024
 MAX_TEXT = 256 * 1024
 """The most UTF-16 code units (a JavaScript string's length) a `text` or `copied` carries."""
 MAX_JPEG = 8 * 1024 * 1024
+MAX_PNG = 16 * 1024 * 1024
+MAX_FILE_BYTES = 16 * 1024 * 1024
+MAX_DOWNLOADS = 32
 MAX_SIDE = 16_384
 MAX_SCALE = 16
 MAX_URL = 8192
@@ -45,6 +48,39 @@ PointerAction = Literal["down", "up", "move", "wheel"]
 Button = Literal["left", "middle", "right", "none"]
 KeyAction = Literal["down", "up"]
 NavAction = Literal["back", "forward", "reload", "go"]
+TabOp = Literal["switch", "new", "close"]
+DialogKind = Literal["alert", "confirm", "prompt", "beforeunload"]
+DownloadState = Literal["progressing", "completed", "failed", "unknown"]
+MediaOp = Literal["toggle_mute", "toggle_play"]
+CursorName = Literal[
+    "default",
+    "pointer",
+    "text",
+    "move",
+    "grab",
+    "grabbing",
+    "not-allowed",
+    "wait",
+    "progress",
+    "crosshair",
+    "help",
+    "zoom-in",
+    "zoom-out",
+    "col-resize",
+    "row-resize",
+    "ew-resize",
+    "ns-resize",
+    "nesw-resize",
+    "nwse-resize",
+    "all-scroll",
+    "copy",
+    "alias",
+    "cell",
+    "context-menu",
+    "vertical-text",
+    "none",
+]
+MAX_TABS = 64
 
 
 class FrameRefused(ValueError):
@@ -92,6 +128,88 @@ class GoRefused:
     such as one on this computer or its network. The page stays where it was."""
 
     url: str
+
+
+@dataclass(frozen=True, slots=True)
+class TabItem:
+    id: str
+    url: str
+    title: str
+    active: bool
+
+
+@dataclass(frozen=True, slots=True)
+class TabsShown:
+    """The open tabs of this task's Chrome, in order, with which one is shown."""
+
+    tabs: list[TabItem]
+
+
+@dataclass(frozen=True, slots=True)
+class DialogShown:
+    """A JavaScript alert/confirm/prompt/beforeunload open on the page, or closed (`open=False`)."""
+
+    kind: DialogKind
+    message: str
+    default_text: str
+    open: bool
+
+
+@dataclass(frozen=True, slots=True)
+class CrispFrame:
+    """A lossless PNG picture of the settled page for `seq`, keeping text crisp at rest."""
+
+    seq: int
+    png: bytes
+
+
+@dataclass(frozen=True, slots=True)
+class CursorShown:
+    """The CSS cursor under the user's pointer on the page."""
+
+    cursor: CursorName
+
+
+@dataclass(frozen=True, slots=True)
+class FileChooserShown:
+    """A page triggered a native file picker while the user held the browser in the pane."""
+
+    multiple: bool
+    open: bool
+
+
+@dataclass(frozen=True, slots=True)
+class DownloadItem:
+    id: str
+    name: str
+    state: DownloadState
+    received: int
+    total: int
+
+
+@dataclass(frozen=True, slots=True)
+class DownloadsShown:
+    """Current downloads for this task's Chrome."""
+
+    downloads: list[DownloadItem]
+
+
+@dataclass(frozen=True, slots=True)
+class DownloadData:
+    """Bytes of one completed download sent to the user's desktop on request."""
+
+    id: str
+    name: str
+    data: bytes
+
+
+@dataclass(frozen=True, slots=True)
+class MediaShown:
+    """Active audio/video playback state on the current page."""
+
+    has_media: bool
+    playing: bool
+    muted: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -155,23 +273,134 @@ class Nav:
     url: str
 
 
-type ToViewer = PageFrame | Status | Copied | PageShown | GoRefused
-type FromViewer = View | Pointer | Key | Text | Copy | Nav
+@dataclass(frozen=True, slots=True)
+class TabAction:
+    """Switch to, open, or close a tab in the right-side browser pane."""
+
+    action: TabOp
+    tab_id: str
+    url: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class DialogAnswer:
+    """Accept or dismiss the active JavaScript dialog on the page."""
+
+    accept: bool
+    text: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class FindInPage:
+    """Find text in the active tab; empty query clears the highlight."""
+
+    query: str
+    forward: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class ZoomPage:
+    """Set page zoom factor (0.5 to 2.0, 1.0 resets)."""
+
+    level: float
+
+
+@dataclass(frozen=True, slots=True)
+class FileUpload:
+    """A file chosen or dropped by the user to attach to the active file input."""
+
+    name: str
+    data: bytes
+
+
+@dataclass(frozen=True, slots=True)
+class DownloadRequest:
+    """Ask the service to stream back the bytes of completed download `id`."""
+
+    id: str
+
+
+@dataclass(frozen=True, slots=True)
+class MediaAction:
+    """Toggle playback or mute on media elements in the active page."""
+
+    action: MediaOp
+
+
+type ToViewer = (
+    PageFrame
+    | Status
+    | Copied
+    | PageShown
+    | GoRefused
+    | TabsShown
+    | DialogShown
+    | CrispFrame
+    | CursorShown
+    | FileChooserShown
+    | DownloadsShown
+    | DownloadData
+    | MediaShown
+)
+type FromViewer = (
+    View
+    | Pointer
+    | Key
+    | Text
+    | Copy
+    | Nav
+    | TabAction
+    | DialogAnswer
+    | FindInPage
+    | ZoomPage
+    | FileUpload
+    | DownloadRequest
+    | MediaAction
+)
 
 _HEAD = struct.Struct(">BI")
 _JPEG_START = b"\xff\xd8"
+_PNG_START = b"\x89PNG\r\n\x1a\n"
 _SURROGATE = re.compile("[\ud800-\udfff]")
-_WIRE_NAMES = {"key_code": "keyCode"}
+_WIRE_NAMES = {
+    "key_code": "keyCode",
+    "default_text": "defaultText",
+    "tab_id": "tabId",
+    "has_media": "hasMedia",
+}
+
+
+def _wire_value(value: Any) -> Any:
+    if isinstance(value, list):
+        return [_wire_value(each) for each in cast(list[Any], value)]
+    if isinstance(value, TabItem):
+        return {"id": value.id, "url": value.url, "title": value.title, "active": value.active}
+    if isinstance(value, DownloadItem):
+        return {
+            "id": value.id,
+            "name": value.name,
+            "state": value.state,
+            "received": value.received,
+            "total": value.total,
+        }
+    return value
 
 
 def encode(message: ToViewer | FromViewer) -> bytes:
     """The message's bytes. FrameRefused for one the other side would refuse."""
     kind = _KIND_OF[type(message)]
-    body = message.jpeg if isinstance(message, PageFrame) else b""
+    if isinstance(message, PageFrame):
+        body = message.jpeg
+    elif isinstance(message, CrispFrame):
+        body = message.png
+    elif isinstance(message, (DownloadData, FileUpload)):
+        body = message.data
+    else:
+        body = b""
     header = {
-        _WIRE_NAMES.get(field.name, field.name): getattr(message, field.name)
+        _WIRE_NAMES.get(field.name, field.name): _wire_value(getattr(message, field.name))
         for field in fields(message)
-        if field.name != "jpeg"
+        if field.name not in ("jpeg", "png", "data")
     }
     _PARSERS[kind](header, body)
     raw = _json(header).encode("utf-8")
@@ -319,6 +548,81 @@ def _go_refused(header: dict[str, Any], body: bytes) -> GoRefused:
     return GoRefused(_string(header, "url", MAX_URL))
 
 
+def _tabs(header: dict[str, Any], body: bytes) -> TabsShown:
+    _no_body(body)
+    raw = _field(header, "tabs")
+    if not isinstance(raw, list) or len(cast(list[Any], raw)) > MAX_TABS:
+        raise FrameRefused(f"tabs is a list of at most {MAX_TABS} items")
+    items: list[TabItem] = []
+    for each in cast(list[Any], raw):
+        if not isinstance(each, dict):
+            raise FrameRefused("each tab is a JSON object")
+        entry = cast(dict[str, Any], each)
+        items.append(
+            TabItem(
+                _string(entry, "id", 256),
+                _string(entry, "url", MAX_URL),
+                _string(entry, "title", MAX_URL),
+                _bool(entry, "active"),
+            )
+        )
+    return TabsShown(items)
+
+
+def _dialog(header: dict[str, Any], body: bytes) -> DialogShown:
+    _no_body(body)
+    return DialogShown(
+        _one_of(header, "kind", get_args(DialogKind)),
+        _string(header, "message", MAX_URL),
+        _string(header, "defaultText", MAX_URL),
+        _bool(header, "open"),
+    )
+
+
+def _crisp_frame(header: dict[str, Any], body: bytes) -> CrispFrame:
+    if not body.startswith(_PNG_START) or len(body) > MAX_PNG:
+        raise FrameRefused(f"a crisp frame carries a PNG of at most {MAX_PNG} bytes")
+    return CrispFrame(_int(header, "seq", 0, MAX_SEQ), bytes(body))
+
+
+def _cursor(header: dict[str, Any], body: bytes) -> CursorShown:
+    _no_body(body)
+    return CursorShown(_one_of(header, "cursor", get_args(CursorName)))
+
+
+def _file_chooser(header: dict[str, Any], body: bytes) -> FileChooserShown:
+    _no_body(body)
+    return FileChooserShown(_bool(header, "multiple"), _bool(header, "open"))
+
+
+def _downloads(header: dict[str, Any], body: bytes) -> DownloadsShown:
+    _no_body(body)
+    raw = _field(header, "downloads")
+    if not isinstance(raw, list) or len(cast(list[Any], raw)) > MAX_DOWNLOADS:
+        raise FrameRefused(f"downloads is a list of at most {MAX_DOWNLOADS} items")
+    items: list[DownloadItem] = []
+    for each in cast(list[Any], raw):
+        if not isinstance(each, dict):
+            raise FrameRefused("each download is a JSON object")
+        entry = cast(dict[str, Any], each)
+        items.append(
+            DownloadItem(
+                _string(entry, "id", 128),
+                _string(entry, "name", 255),
+                _one_of(entry, "state", get_args(DownloadState)),
+                _int(entry, "received", 0, MAX_SEQ),
+                _int(entry, "total", 0, MAX_SEQ),
+            )
+        )
+    return DownloadsShown(items)
+
+
+def _download_data(header: dict[str, Any], body: bytes) -> DownloadData:
+    if len(body) > MAX_FILE_BYTES:
+        raise FrameRefused(f"a download carries at most {MAX_FILE_BYTES} bytes")
+    return DownloadData(_string(header, "id", 128), _string(header, "name", 255), bytes(body))
+
+
 def _view(header: dict[str, Any], body: bytes) -> View:
     _no_body(body)
     scale = _number(header, "scale", 0, MAX_SCALE)
@@ -375,12 +679,71 @@ def _nav(header: dict[str, Any], body: bytes) -> Nav:
     return Nav(_one_of(header, "action", get_args(NavAction)), _string(header, "url", MAX_URL))
 
 
+def _tab_action(header: dict[str, Any], body: bytes) -> TabAction:
+    _no_body(body)
+    return TabAction(
+        _one_of(header, "action", get_args(TabOp)),
+        _string(header, "tabId", 256),
+        _string(header, "url", MAX_URL),
+    )
+
+
+def _dialog_answer(header: dict[str, Any], body: bytes) -> DialogAnswer:
+    _no_body(body)
+    return DialogAnswer(_bool(header, "accept"), _string(header, "text", MAX_URL))
+
+
+def _find(header: dict[str, Any], body: bytes) -> FindInPage:
+    _no_body(body)
+    return FindInPage(_string(header, "query", 1024), _bool(header, "forward"))
+
+
+def _zoom(header: dict[str, Any], body: bytes) -> ZoomPage:
+    _no_body(body)
+    return ZoomPage(_number(header, "level", 0.5, 2.0))
+
+
+def _file_upload(header: dict[str, Any], body: bytes) -> FileUpload:
+    if len(body) > MAX_FILE_BYTES:
+        raise FrameRefused(f"an upload carries at most {MAX_FILE_BYTES} bytes")
+    name = _string(header, "name", 255)
+    if not name:
+        raise FrameRefused("upload name is not empty")
+    return FileUpload(name, bytes(body))
+
+
+def _download_get(header: dict[str, Any], body: bytes) -> DownloadRequest:
+    _no_body(body)
+    download_id = _string(header, "id", 128)
+    if not download_id:
+        raise FrameRefused("download id is not empty")
+    return DownloadRequest(download_id)
+
+
+def _media_shown(header: dict[str, Any], body: bytes) -> MediaShown:
+    _no_body(body)
+    return MediaShown(_bool(header, "hasMedia"), _bool(header, "playing"), _bool(header, "muted"))
+
+
+def _media_action(header: dict[str, Any], body: bytes) -> MediaAction:
+    _no_body(body)
+    return MediaAction(_one_of(header, "action", get_args(MediaOp)))
+
+
 _TO_VIEWER: dict[int, Callable[[dict[str, Any], bytes], ToViewer]] = {
     0x01: _frame,
     0x02: _status,
     0x03: _copied,
     0x04: _page,
     0x05: _go_refused,
+    0x06: _tabs,
+    0x07: _dialog,
+    0x08: _crisp_frame,
+    0x09: _cursor,
+    0x0A: _file_chooser,
+    0x0B: _downloads,
+    0x0C: _download_data,
+    0x0D: _media_shown,
 }
 _FROM_VIEWER: dict[int, Callable[[dict[str, Any], bytes], FromViewer]] = {
     0x41: _view,
@@ -389,6 +752,13 @@ _FROM_VIEWER: dict[int, Callable[[dict[str, Any], bytes], FromViewer]] = {
     0x44: _text,
     0x45: _copy,
     0x46: _nav,
+    0x47: _tab_action,
+    0x48: _dialog_answer,
+    0x49: _find,
+    0x4A: _zoom,
+    0x4B: _file_upload,
+    0x4C: _download_get,
+    0x4D: _media_action,
 }
 _PARSERS: dict[int, Callable[[dict[str, Any], bytes], ToViewer | FromViewer]] = {
     **_TO_VIEWER,
@@ -400,10 +770,25 @@ _KIND_OF: dict[type, int] = {
     Copied: 0x03,
     PageShown: 0x04,
     GoRefused: 0x05,
+    TabsShown: 0x06,
+    DialogShown: 0x07,
+    CrispFrame: 0x08,
+    CursorShown: 0x09,
+    FileChooserShown: 0x0A,
+    DownloadsShown: 0x0B,
+    DownloadData: 0x0C,
+    MediaShown: 0x0D,
     View: 0x41,
     Pointer: 0x42,
     Key: 0x43,
     Text: 0x44,
     Copy: 0x45,
     Nav: 0x46,
+    TabAction: 0x47,
+    DialogAnswer: 0x48,
+    FindInPage: 0x49,
+    ZoomPage: 0x4A,
+    FileUpload: 0x4B,
+    DownloadRequest: 0x4C,
+    MediaAction: 0x4D,
 }

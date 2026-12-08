@@ -4,6 +4,7 @@ screencast frames, reads its navigation history, and delivers user input and cli
 import asyncio
 import base64
 import contextlib
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, cast
@@ -13,10 +14,11 @@ from websockets.exceptions import WebSocketException
 
 from cloud_computer.async_cleanup import finish_cleanup
 from cloud_computer.browser import Browser
-from cloud_computer.page_screen_frames import PageShown, Pointer
+from cloud_computer.page_screen_frames import MediaOp, MediaShown, PageShown, Pointer
 from cloud_computer.page_screen_keys import ChromeKey
+from cloud_computer.page_screen_media import MEDIA_STATE_JS, media_action_js, parse_media
 
-JPEG_QUALITY = 75
+JPEG_QUALITY = 88
 _ANSWER_SECONDS = 10.0
 _BUTTONS = {"left": 1, "right": 2, "middle": 4, "none": 0}
 _MOUSE = {
@@ -50,19 +52,34 @@ class PageLens:
         on_frame: Callable[[bytes, tuple[float, float]], None],
         on_opened: Callable[[str, str | None], None],
         on_closed: Callable[[str, str | None], None],
+        on_detached: Callable[[], None] | None = None,
+        on_dialog: Callable[[str, str, str, bool], None] | None = None,
+        on_file_chooser: Callable[[bool, bool], None] | None = None,
+        on_download_begin: Callable[[str, str], None] | None = None,
+        on_download_progress: Callable[[str, str, int, int], None] | None = None,
+        pane_download_dir: Callable[[], str] | None = None,
     ) -> None:
         self.chrome = chrome
         self.pages: dict[str, str | None] = {}
         self.addresses: dict[str, PageShown] = {}
         self.tab: str | None = None
+        self.dialog_open = False
+        self.chooser_node_id: int | None = None
         self._client = client
         self._on_frame, self._on_opened, self._on_closed = on_frame, on_opened, on_closed
+        self._on_detached = on_detached
+        self._on_dialog = on_dialog
+        self._on_file_chooser = on_file_chooser
+        self._on_download_begin = on_download_begin
+        self._on_download_progress = on_download_progress
+        self._pane_download_dir = pane_download_dir
         self._session: str | None = None
         self._sight: Sight | None = None
         self._applied_fit: Fit | None = None
         self._needs_layout_restore = False
         self._layout: tuple[int, int, float] | None = None
         self._acks: set[asyncio.Task[Any]] = set()
+        self._ack_failed = False
 
     @classmethod
     async def open(
@@ -71,12 +88,44 @@ class PageLens:
         on_frame: Callable[[bytes, tuple[float, float]], None],
         on_opened: Callable[[str, str | None], None],
         on_closed: Callable[[str, str | None], None],
+        *,
+        on_detached: Callable[[], None] | None = None,
+        on_dialog: Callable[[str, str, str, bool], None] | None = None,
+        on_file_chooser: Callable[[bool, bool], None] | None = None,
+        on_download_begin: Callable[[str, str], None] | None = None,
+        on_download_progress: Callable[[str, str, int, int], None] | None = None,
+        pane_download_dir: Callable[[], str] | None = None,
     ) -> "PageLens":
         client = CDPClient(chrome.screen.devtools_socket)
         await client.start()
-        lens = cls(chrome, client, on_frame, on_opened, on_closed)
+        lens = cls(
+            chrome,
+            client,
+            on_frame,
+            on_opened,
+            on_closed,
+            on_detached=on_detached,
+            on_dialog=on_dialog,
+            on_file_chooser=on_file_chooser,
+            on_download_begin=on_download_begin,
+            on_download_progress=on_download_progress,
+            pane_download_dir=pane_download_dir,
+        )
         try:
             client.register.Page.screencastFrame(lens._framed)
+            client.register.Page.javascriptDialogOpening(lens._dialog_opening)
+            client.register.Page.javascriptDialogClosed(lens._dialog_closed)
+            client.register.Page.fileChooserOpened(lens._file_chooser_opened)
+            client.register.Browser.downloadWillBegin(lens._download_begin)
+            client.register.Browser.downloadProgress(lens._download_progress)
+            with contextlib.suppress(Exception):
+                await client.send.Browser.setDownloadBehavior(
+                    params={
+                        "behavior": "allowAndName",
+                        "downloadPath": str(chrome.transfers.downloads),
+                        "eventsEnabled": True,
+                    }
+                )
             client.register.Target.targetCreated(lens._created)
             client.register.Target.targetInfoChanged(lens._changed)
             client.register.Target.targetDestroyed(lens._destroyed)
@@ -134,6 +183,9 @@ class PageLens:
                 "Target.attachToTarget", {"targetId": sight.tab, "flatten": True}
             )
             self.tab, self._session, self._sight = sight.tab, attached["sessionId"], None
+            self.dialog_open = False
+            with contextlib.suppress(Exception):
+                await self._send("Page.enable", {}, self._session)
         before = self._sight
         try:
             if sight.fit != self._applied_fit:
@@ -142,8 +194,33 @@ class PageLens:
                 await self._on_page(
                     "Emulation.setFocusEmulationEnabled", {"enabled": sight.focused}
                 )
+                with contextlib.suppress(Exception):
+                    await self._on_page(
+                        "Page.setInterceptFileChooserDialog", {"enabled": sight.focused}
+                    )
+                with contextlib.suppress(Exception):
+                    if sight.focused and self._pane_download_dir is not None:
+                        await self._client.send.Browser.setDownloadBehavior(
+                            params={
+                                "behavior": "allowAndName",
+                                "downloadPath": self._pane_download_dir(),
+                                "eventsEnabled": True,
+                            }
+                        )
+                    else:
+                        await self.chrome.transfers.reassert()
+                if not sight.focused and self.chooser_node_id is not None:
+                    self.chooser_node_id = None
+                    if self._on_file_chooser is not None:
+                        self._on_file_chooser(False, False)
             # A running screencast may send nothing for an unchanging page's new layout.
-            if before is None or sight.picture != before.picture or sight.fit != before.fit:
+            if (
+                before is None
+                or sight.picture != before.picture
+                or sight.fit != before.fit
+                or self._ack_failed
+            ):
+                self._ack_failed = False
                 if before is not None:
                     await self._on_page("Page.stopScreencast", {})
                 width, height = sight.picture
@@ -196,13 +273,165 @@ class PageLens:
                     await self._send(
                         "Emulation.setFocusEmulationEnabled", {"enabled": False}, session
                     )
+                    await self._send(
+                        "Page.setInterceptFileChooserDialog", {"enabled": False}, session
+                    )
+                    await self.chrome.transfers.reassert()
             await self._send("Target.detachFromTarget", {"sessionId": session})
+        self.chooser_node_id = None
         self._sight, self._applied_fit, self._needs_layout_restore = None, None, False
         if needs_restore and tab is not None:
             with contextlib.suppress(Exception):
                 await self.chrome.screen.lay_out_again(tab)
 
-    async def point(self, pointer: Pointer, x: float, y: float) -> None:
+    async def attach_files(self, paths: list[str]) -> bool:
+        """Attach staged local file paths to the active file chooser or nearest file input."""
+        if self._session is None or not paths:
+            return False
+        node_id = self.chooser_node_id
+        self.chooser_node_id = None
+        if self._on_file_chooser is not None:
+            self._on_file_chooser(False, False)
+        if node_id is None:
+            node_id = await self._find_file_input()
+        if node_id is None:
+            return False
+        with contextlib.suppress(Exception):
+            await self._on_page("DOM.enable", {})
+        await self._on_page("DOM.setFileInputFiles", {"files": paths, "backendNodeId": node_id})
+        return True
+
+    async def _find_file_input(self) -> int | None:
+        expr = """(() => {
+            const active = document.activeElement;
+            if (active && active.tagName === "INPUT" && active.type === "file") return active;
+            const walk = (root) => {
+                const direct = root.querySelector('input[type="file"]');
+                if (direct) return direct;
+                for (const el of root.querySelectorAll("*")) {
+                    if (el.shadowRoot) {
+                        const found = walk(el.shadowRoot);
+                        if (found) return found;
+                    }
+                }
+                return null;
+            };
+            return walk(document);
+        })()"""
+        try:
+            answer = await self._on_page("Runtime.evaluate", {"expression": expr})
+            object_id = answer.get("result", {}).get("objectId")
+            if not isinstance(object_id, str):
+                return None
+            described = await self._on_page("DOM.describeNode", {"objectId": object_id})
+            node = described.get("node")
+            if isinstance(node, dict):
+                backend_id = cast(dict[str, Any], node).get("backendNodeId")
+                return backend_id if isinstance(backend_id, int) else None
+        except Exception:  # noqa: BLE001 - best-effort drop target lookup
+            return None
+        return None
+
+    async def answer_dialog(self, *, accept: bool, text: str = "") -> None:
+        if not self.dialog_open or self._session is None:
+            return
+        params: dict[str, Any] = {"accept": accept}
+        if text:
+            params["promptText"] = text
+        with contextlib.suppress(Exception):
+            await self._on_page("Page.handleJavaScriptDialog", params)
+        self.dialog_open = False
+
+    async def dismiss_dialog(self) -> None:
+        await self.answer_dialog(accept=False)
+
+    async def new_tab(self, url: str = "about:blank") -> str | None:
+        answer = await self._send("Target.createTarget", {"url": url or "about:blank"})
+        target_id = answer.get("targetId")
+        return str(target_id) if isinstance(target_id, str) else None
+
+    async def close_tab(self, target_id: str) -> None:
+        if target_id in self.pages and len(self.pages) > 1:
+            await self._send("Target.closeTarget", {"targetId": target_id})
+
+    async def find(self, query: str, *, forward: bool = True) -> None:
+        if not query:
+            with contextlib.suppress(Exception):
+                await self._on_page(
+                    "Runtime.evaluate",
+                    {
+                        "expression": "window.getSelection()?.removeAllRanges()",
+                        "returnByValue": True,
+                    },
+                )
+            return
+        backwards = "false" if forward else "true"
+        expr = f"window.find({json.dumps(query)}, false, {backwards}, true, false, false, false)"
+        with contextlib.suppress(Exception):
+            await self._on_page("Runtime.evaluate", {"expression": expr, "returnByValue": True})
+
+    async def set_zoom(self, level: float) -> None:
+        clamped = max(0.5, min(2.0, level))
+        expr = f"document.documentElement.style.zoom = {'' if clamped == 1.0 else str(clamped)!r}"
+        with contextlib.suppress(Exception):
+            await self._on_page("Runtime.evaluate", {"expression": expr, "returnByValue": True})
+
+    async def capture_crisp(self) -> bytes | None:
+        """Capture one lossless PNG of the settled active tab, or None if unavailable."""
+        if self._session is None or self.dialog_open:
+            return None
+        try:
+            answer = await self._on_page(
+                "Page.captureScreenshot", {"format": "png", "fromSurface": True}
+            )
+            encoded = answer.get("data")
+            if not isinstance(encoded, str) or not encoded:
+                return None
+            return base64.b64decode(encoded)
+        except Exception:  # noqa: BLE001 - crisp refresh is best-effort; JPEG stream continues
+            return None
+
+    async def cursor_at(self, x: float, y: float) -> str:
+        """Resolve the effective CSS cursor keyword at CSS viewport point `(x, y)`."""
+        if self._session is None or self.dialog_open:
+            return "default"
+        expr = f"""(() => {{
+            let el = document.elementFromPoint({x!r}, {y!r});
+            while (el && el.shadowRoot) {{
+                const inner = el.shadowRoot.elementFromPoint({x!r}, {y!r});
+                if (!inner || inner === el) break;
+                el = inner;
+            }}
+            if (!el) return "default";
+            const raw = getComputedStyle(el).cursor || "auto";
+            const token = raw.split(",").pop().trim().toLowerCase();
+            if (token && token !== "auto") return token;
+            if (el.isContentEditable) return "text";
+            const tag = el.tagName;
+            if (tag === "TEXTAREA") return "text";
+            if (tag === "INPUT") {{
+                const t = (el.type || "text").toLowerCase();
+                const nonText = [
+                    "button", "submit", "reset", "checkbox", "radio", "range", "color", "file",
+                ];
+                return nonText.includes(t) ? "pointer" : "text";
+            }}
+            if (el.closest("a[href], button, [role='button'], summary, label, select"))
+                return "pointer";
+            return "default";
+        }})()"""
+        try:
+            answer = await self._on_page(
+                "Runtime.evaluate", {"expression": expr, "returnByValue": True}
+            )
+            value = answer.get("result", {}).get("value")
+            return value if isinstance(value, str) else "default"
+        except Exception:  # noqa: BLE001 - cursor hint is best-effort
+            return "default"
+
+    async def point(
+        self, pointer: Pointer, x: float, y: float, *, modifiers: int | None = None
+    ) -> None:
         pressed = _BUTTONS[pointer.button] if pointer.action in ("down", "move") else 0
         await self._on_page(
             "Input.dispatchMouseEvent",
@@ -210,7 +439,7 @@ class PageLens:
                 "type": _MOUSE[pointer.action],
                 "x": x,
                 "y": y,
-                "modifiers": pointer.modifiers,
+                "modifiers": pointer.modifiers if modifiers is None else modifiers,
                 "button": pointer.button,
                 "buttons": pressed,
                 "clickCount": pointer.clicks,
@@ -252,7 +481,44 @@ class PageLens:
             entry = history["entries"][at]["id"]
             await self._on_page("Page.navigateToHistoryEntry", {"entryId": entry})
 
+    async def media_state(self) -> MediaShown:
+        """Inspect `<video>`/`<audio>` playback and mute state in the active tab."""
+        if self._session is None or self.dialog_open:
+            return MediaShown(False, False, False)
+        try:
+            answer = await self._on_page(
+                "Runtime.evaluate", {"expression": MEDIA_STATE_JS, "returnByValue": True}
+            )
+            return parse_media(answer.get("result", {}).get("value"))
+        except Exception:  # noqa: BLE001 - page may detach mid-evaluate
+            return MediaShown(False, False, False)
+
+    async def media_action(self, action: MediaOp) -> MediaShown:
+        """Toggle mute or playback on media elements in the active tab."""
+        if self._session is None or self.dialog_open:
+            return MediaShown(False, False, False)
+        try:
+            answer = await self._on_page(
+                "Runtime.evaluate",
+                {"expression": media_action_js(action), "returnByValue": True},
+            )
+            return parse_media(answer.get("result", {}).get("value"))
+        except Exception:  # noqa: BLE001 - page may detach mid-evaluate
+            return MediaShown(False, False, False)
+
     async def insert(self, text: str) -> None:
+        # Fire a DOM paste event so rich editors (Notion, ProseMirror, OTP fields) hear it,
+        # falling back to Input.insertText when the page did not handle the paste event itself.
+        answer = await self._on_page(
+            "Runtime.evaluate",
+            {
+                "expression": _PASTE.replace("TEXT_JSON", json.dumps(text)),
+                "returnByValue": True,
+                "userGesture": True,
+            },
+        )
+        if answer.get("result", {}).get("value") is True:
+            return
         await self._on_page("Input.insertText", {"text": text})
 
     async def selection(self, *, cut: bool) -> str:
@@ -302,8 +568,56 @@ class PageLens:
 
     def _acked(self, ack: asyncio.Task[Any]) -> None:
         self._acks.discard(ack)
-        if not ack.cancelled():
-            ack.exception()
+        if not ack.cancelled() and ack.exception() is not None:
+            self._ack_failed = True
+            if self._on_detached is not None:
+                self._on_detached()
+
+    def _dialog_opening(self, event: Any, session_id: str | None) -> None:
+        if session_id is None or session_id != self._session:
+            return
+        self.dialog_open = True
+        if self._on_dialog is not None:
+            self._on_dialog(
+                str(event.get("type", "alert")),
+                str(event.get("message", "")),
+                str(event.get("defaultPrompt", "")),
+                True,
+            )
+
+    def _dialog_closed(self, _event: Any, session_id: str | None) -> None:
+        if session_id is None or session_id != self._session:
+            return
+        self.dialog_open = False
+        if self._on_dialog is not None:
+            self._on_dialog("alert", "", "", False)
+
+    def _file_chooser_opened(self, event: Any, session_id: str | None) -> None:
+        if session_id is None or session_id != self._session:
+            return
+        backend_id = event.get("backendNodeId")
+        if not isinstance(backend_id, int):
+            return
+        self.chooser_node_id = backend_id
+        multiple = event.get("mode") == "selectMultiple"
+        if self._on_file_chooser is not None:
+            self._on_file_chooser(multiple, True)
+
+    def _download_begin(self, event: Any, _: str | None) -> None:
+        if self._on_download_begin is not None:
+            self._on_download_begin(
+                str(event.get("guid", "")),
+                str(event.get("suggestedFilename", "")),
+            )
+
+    def _download_progress(self, event: Any, _: str | None) -> None:
+        if self._on_download_progress is not None:
+            self._on_download_progress(
+                str(event.get("guid", "")),
+                str(event.get("state", "inProgress")),
+                int(event.get("receivedBytes", 0)),
+                int(event.get("totalBytes", 0)),
+            )
 
     def _created(self, event: Any, _: str | None) -> None:
         info = event["targetInfo"]
@@ -349,14 +663,45 @@ class PageLens:
                 self._sight,
                 self._applied_fit,
                 self._needs_layout_restore,
+                self.dialog_open,
             ) = (
                 None,
                 None,
                 None,
                 None,
                 False,
+                False,
             )
+            if self._on_detached is not None:
+                self._on_detached()
 
+
+_PASTE = """(() => {
+  const text = TEXT_JSON;
+  let page = document;
+  let el = page.activeElement;
+  while (el && (el.tagName === "IFRAME" || el.tagName === "FRAME")) {
+    try {
+      if (!el.contentDocument) break;
+      page = el.contentDocument;
+      el = page.activeElement;
+    } catch (_) { break; }
+  }
+  while (el && el.shadowRoot && el.shadowRoot.activeElement) {
+    el = el.shadowRoot.activeElement;
+  }
+  if (!el) return false;
+  try {
+    const dt = new DataTransfer();
+    dt.setData("text/plain", text);
+    const ev = new ClipboardEvent("paste", {
+      clipboardData: dt, bubbles: true, cancelable: true,
+    });
+    return !el.dispatchEvent(ev);
+  } catch (_) {
+    return false;
+  }
+})()"""
 
 _SELECTION = """(() => {
   const cut = CUT;

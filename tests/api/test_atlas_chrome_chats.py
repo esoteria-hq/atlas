@@ -4,6 +4,7 @@ Chrome the previous one used, and chats never share one."""
 import base64
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 import pytest
 
@@ -360,6 +361,37 @@ def test_stopping_a_message_that_carries_on_stops_the_chrome_at_its_epoch_and_th
     assert (first.task, stopped_at) in stops
     assert third.browsed_as == {first.task}
     assert min(third.at) > stopped_at > max(first.at)
+
+
+def test_deleting_a_middle_chat_task_preserves_monotonic_browser_owner_epoch(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    session = rpc.call("session.create")["session_id"]
+    first = _browse(fake_openai, rpc, fake_cloud_computer, session, OPEN_PRICING)
+    second = _browse(fake_openai, rpc, fake_cloud_computer, session, READ)
+    third = _browse(fake_openai, rpc, fake_cloud_computer, session, READ)
+    assert max(first.at) < min(second.at) <= max(second.at) < min(third.at)
+
+    rpc.call("task.delete", {"task_id": second.task})
+    fourth = _browse(fake_openai, rpc, fake_cloud_computer, session, READ)
+
+    assert fourth.browsed_as == {first.task}
+    assert min(fourth.at) > max(third.at)
+
+
+def test_resolve_cloud_computer_picks_up_newly_enabled_atlas_chrome_without_restart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from atlas.integrations import cloud_computer_config
+
+    monkeypatch.setenv("ATLAS_HOME", str(tmp_path))
+    monkeypatch.setattr(cloud_computer_config, "_dynamic_chrome", None)
+    assert cloud_computer_config.resolve_cloud_computer(None) is None
+
+    cloud_computer_config.set_up_atlas_chrome(8792)
+    resolved = cloud_computer_config.resolve_cloud_computer(None)
+    assert resolved is not None
+    assert cloud_computer_config.resolve_cloud_computer(None) is resolved
 
 
 def test_borrowing_and_stopping_a_cloud_chats_chrome_uses_browser_only_fences(

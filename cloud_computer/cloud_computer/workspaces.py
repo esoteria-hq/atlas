@@ -207,6 +207,10 @@ class Workspaces:
         return self._moved
 
     def _made_without_links(self, parts: tuple[str, ...]) -> None:
+        if not OPENS_FOLDERS:
+            target = self.home().joinpath(*parts)
+            target.mkdir(parents=True, exist_ok=True)
+            return
         named = "/".join(parts)
         refused = FileRefusal(f"~/{named} is a link, not a folder, so Atlas doesn't work there.")
         with opened_folder(self.home(), parts, refused, make=True):

@@ -93,6 +93,7 @@ export function ProviderCard(props: ProviderCardProps) {
   const nameId = useId();
   const [testing, setTesting] = useState(false);
   const [tested, setTested] = useState<string | null>(null);
+  if (state.kind === "setup" && tested !== null) setTested(null);
   const test = async () => {
     if (!props.onTest) return;
     setTesting(true);

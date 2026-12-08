@@ -48,3 +48,28 @@ def test_doctor_json_and_healthy_profile_never_leaks_secrets(
     assert by_name["vault_key"]["status"] == "ok"
     assert by_name["model"]["status"] == "ok"
     assert by_name["speech"]["status"] in ("ok", "warn")
+
+
+def test_doctor_fails_when_vault_key_is_malformed_or_cannot_open_sealed_credentials(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import base64
+    import secrets
+
+    from atlas import doctor_command, paths
+    from atlas.integrations import tokens
+
+    monkeypatch.setenv("ATLAS_VAULT_KEY", "not-a-valid-key")
+    by_name = {item.name: item for item in doctor_command.collect_checks()}
+    assert by_name["vault_key"].status == "fail"
+    assert "32-byte" in by_name["vault_key"].detail
+
+    good_key = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii")
+    other_key = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii")
+    monkeypatch.setenv("ATLAS_VAULT_KEY", good_key)
+    tokens.write_private(paths.credentials_dir() / "speech-keys.json", {"deepgram": "dg-secret"})
+
+    monkeypatch.setenv("ATLAS_VAULT_KEY", other_key)
+    by_name_wrong = {item.name: item for item in doctor_command.collect_checks()}
+    assert by_name_wrong["vault_key"].status == "fail"
+    assert "speech-keys.json" in by_name_wrong["vault_key"].detail

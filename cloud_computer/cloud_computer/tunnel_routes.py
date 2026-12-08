@@ -26,14 +26,16 @@ class _Attached:
         self.route: MacRoute | None = None
 
 
-def add_tunnel_routes(app: FastAPI, proxy: BrowserProxy, key_hash: str) -> None:
+def add_tunnel_routes(
+    app: FastAPI, proxy: BrowserProxy, key_hash: str, *, allow_tunnel: bool = True
+) -> None:
     attached = _Attached()
 
     @app.websocket("/tunnel")
     async def tunnel(line: WebSocket) -> None:
         """A Mac's tunnel, for a caller with the cloud computer's key (WebSockets pass by the
         HTTP guard, so it is checked here, as the Screen checks it)."""
-        if not keys.matches(line.headers.get("authorization"), key_hash):
+        if not allow_tunnel or not keys.matches(line.headers.get("authorization"), key_hash):
             await line.close(code=REFUSED)
             return
         await line.accept()

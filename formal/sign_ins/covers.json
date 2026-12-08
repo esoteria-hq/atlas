@@ -1,5 +1,5 @@
 {
-  "sync": "e75532381b192bc2834e211893cfbde65621c8a5",
+  "sync": "7d992d19c4e9855011f32ae92561d8f026251152",
   "skill": "formal-sign-ins",
   "covers": {
     "atlas/api/secure_forms.py": {
@@ -41,7 +41,7 @@
       "take_over": "22e04cea4688e849",
       "hand_back": "27979497a082af19",
       "_handed_back": "3face7a2172f1ba8",
-      "hand_back_closed_windows": "7e50873868eec6c6"
+      "hand_back_closed_windows": "fbb5c610bafca1f7"
     },
     "atlas/store/screen_hand_overs.py": {
       "taken": "ac54bdf81cf4519c",

@@ -91,6 +91,18 @@ def _knowledge_work(cloud_computer: bool) -> str:
     )
 
 
+_COMPUTER_USE_SCOPE = (
+    "It cannot ask follow-ups, so give it a tightly scoped, self-contained task, the smallest "
+    "concrete step rather than a sprawling goal, with the specifics it needs (site, account, "
+    "exact values), the outcome and constraints rather than the clicks, a stop point and what to "
+    "report; break a big goal into several narrow dispatches, and if one runs long or loops, "
+    "steer it with MessageSubagent or stop it with StopSubagent."
+)
+_COMPUTER_USE_HOLD = (
+    "A press-and-hold I'm-human button is a mouse hold, not a human step: it holds it with "
+    "ClickElement mode hold and hold_ms until the widget completes."
+)
+
 # Each type's purpose as `Task` describes it (docs/specs/2026-11-01-subagents.md).
 OFFERED_TYPES: dict[SubagentType, str] = {
     "executor": _executor(cloud_computer=True, browser=True),
@@ -99,16 +111,11 @@ OFFERED_TYPES: dict[SubagentType, str] = {
         "Delegate a self-contained browser or desktop task to a background Subagent that "
         "operates this task's browser and screen on the cloud computer: websites, web apps, "
         "file dialogs and drags. It shares the browser's sign-ins, and when a site needs the "
-        "user to sign in it hands them the screen and waits. Only one runs at a time. It cannot "
-        "ask follow-ups, so give it a tightly scoped, self-contained task, the smallest concrete "
-        "step rather than a sprawling goal, with the specifics it needs (site, account, exact "
-        "values), the outcome and constraints rather than the clicks, a stop point and what to "
-        "report; break a big goal into several narrow dispatches, and if one runs long or loops, "
-        "steer it with MessageSubagent or stop it with StopSubagent. A captcha is not a human "
-        "step: it attempts every one itself, whether a checkbox, a puzzle or an image challenge, "
-        "and hands the screen over only after it tried and could not get past it. A "
-        "press-and-hold I'm-human button is a mouse hold, not a human step: it holds it with "
-        "ClickElement mode hold and hold_ms until the widget completes."
+        "user to sign in it hands them the screen and waits. Only one runs at a time. "
+        + _COMPUTER_USE_SCOPE
+        + " A captcha is not a human step: it attempts every one itself, whether a checkbox, a "
+        "puzzle or an image challenge, and hands the screen over only after it tried and could "
+        "not get past it. " + _COMPUTER_USE_HOLD
     ),
     "watchVideo": (
         "Describe or analyze videos with an expert video description and analysis model: use "
@@ -154,6 +161,21 @@ MEDIA = "_media"
 ONLY_IN_CHAT: frozenset[SubagentType] = frozenset({"userComputerUse"})
 
 
+def _computer_use(cloud_computer: bool) -> str:
+    if cloud_computer:
+        return OFFERED_TYPES["computerUse"]
+    return (
+        "Delegate a self-contained browser task to a background Subagent that operates Atlas's "
+        "browser on the user's computer: websites and web apps. It shares the browser's sign-ins, "
+        "and when a site needs the user to sign in it reports Status: blocked so you can hand "
+        "over Atlas's browser. Only one runs at a time. "
+        + _COMPUTER_USE_SCOPE
+        + " A captcha is not a human step: it attempts every one itself, whether a checkbox, a "
+        "puzzle or an image challenge, and reports blocked only after it tried and could not "
+        "get past it. " + _COMPUTER_USE_HOLD
+    )
+
+
 def offered_in(toolset: str) -> dict[SubagentType, str]:
     """The types a run of `toolset` may start, with what each is for: those `ONLY_IN_CHAT` in the
     user's chat alone, the video types only once their model has its key, and computerUse only while
@@ -163,6 +185,7 @@ def offered_in(toolset: str) -> dict[SubagentType, str]:
         **OFFERED_TYPES,
         "executor": _executor(computer, browser),
         "knowledgeWork": _knowledge_work(computer),
+        "computerUse": _computer_use(computer),
     }
     return {
         name: text

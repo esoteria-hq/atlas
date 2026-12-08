@@ -6,6 +6,7 @@ belong somewhere else reads as a machine
 import asyncio
 import contextlib
 import functools
+import importlib.resources
 import json
 import logging
 import time
@@ -39,20 +40,72 @@ class Place:
         return {"TZ": self.time_zone} if self.time_zone else {}
 
 
+_COMMON_ZONE_COUNTRIES: dict[str, str] = {
+    "America/New_York": "US",
+    "America/Chicago": "US",
+    "America/Denver": "US",
+    "America/Los_Angeles": "US",
+    "America/Phoenix": "US",
+    "America/Anchorage": "US",
+    "Pacific/Honolulu": "US",
+    "America/Toronto": "CA",
+    "America/Vancouver": "CA",
+    "America/Mexico_City": "MX",
+    "America/Sao_Paulo": "BR",
+    "Europe/London": "GB",
+    "Europe/Dublin": "IE",
+    "Europe/Paris": "FR",
+    "Europe/Berlin": "DE",
+    "Europe/Amsterdam": "NL",
+    "Europe/Madrid": "ES",
+    "Europe/Rome": "IT",
+    "Europe/Zurich": "CH",
+    "Europe/Stockholm": "SE",
+    "Europe/Warsaw": "PL",
+    "Asia/Kolkata": "IN",
+    "Asia/Calcutta": "IN",
+    "Asia/Singapore": "SG",
+    "Asia/Tokyo": "JP",
+    "Asia/Seoul": "KR",
+    "Asia/Shanghai": "CN",
+    "Asia/Hong_Kong": "HK",
+    "Asia/Dubai": "AE",
+    "Australia/Sydney": "AU",
+    "Australia/Melbourne": "AU",
+    "Pacific/Auckland": "NZ",
+}
+
+
+def _zone_table_lines(table: Path) -> list[str] | None:
+    try:
+        return table.read_text().splitlines()
+    except OSError:
+        if table != ZONE_TABLE:
+            return None
+    with contextlib.suppress(Exception):
+        return (
+            importlib.resources.files("tzdata")
+            .joinpath("zoneinfo", "zone.tab")
+            .read_text(encoding="utf-8")
+            .splitlines()
+        )
+    return None
+
+
 @functools.cache
 def country_of(zone: str | None, table: Path = ZONE_TABLE) -> str | None:
-    """The country `zone` lies in, by tzdata's own table; None when it isn't listed there."""
+    """The country `zone` lies in, by tzdata's own table (falling back to tzdata package or common
+    IANA zones when `/usr/share/zoneinfo/zone.tab` is absent, e.g. Windows); None if unknown."""
     if not zone:
         return None
-    try:
-        lines = table.read_text().splitlines()
-    except OSError:
+    lines = _zone_table_lines(table)
+    if lines is not None:
+        for line in lines:
+            fields = line.split("\t")
+            if not line.startswith("#") and len(fields) >= 3 and fields[2] == zone:
+                return fields[0]
         return None
-    for line in lines:
-        fields = line.split("\t")
-        if not line.startswith("#") and len(fields) >= 3 and fields[2] == zone:
-            return fields[0]
-    return None
+    return _COMMON_ZONE_COUNTRIES.get(zone) if table == ZONE_TABLE else None
 
 
 def at(zone: str | None) -> Place:

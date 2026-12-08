@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable
 
 from atlas.config import cloud_capabilities, has_cloud_computer
 from atlas.integrations.cloud_computer import Asker, CloudComputer, CloudComputerError
+from atlas.integrations.cloud_computer_config import resolve_cloud_computer
 from atlas.store import action_reviews, cloud_secrets, task_folders, tasks
 from atlas.store.vault import VaultUnavailable
 from atlas.tools.moving_in import move_in_once
@@ -33,7 +34,11 @@ def saved_secrets(context: ToolContext) -> dict[str, str]:
 def computer_client(context: ToolContext) -> CloudComputer | None:
     """The run's cloud computer as the client its asks go through; None when the run has none."""
     computer = context.cloud_computer
-    return computer if isinstance(computer, CloudComputer) else None
+    if isinstance(computer, CloudComputer):
+        return computer
+    if computer is None:
+        return resolve_cloud_computer(None)
+    return None
 
 
 async def _ask[T](

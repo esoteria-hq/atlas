@@ -5,9 +5,12 @@ docs/adr/2026-10-31-one-home-folder-on-the-cloud-computer.md).
 """
 
 import asyncio
+import base64
+import binascii
 import json
 import logging
 import os
+import secrets
 import stat
 import tempfile
 import time
@@ -15,8 +18,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NamedTuple, cast
 
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
 from cloud_computer.async_cleanup import finish_cleanup
 from cloud_computer.file_flags import sync_folder
+
+_VAULT_KEY_ENV = "ATLAS_VAULT_KEY"
+_SEALED_VERSION = 1
+_NONCE_BYTES = 12
+_AAD = b"atlas-sign-ins:sign-ins.json"
 
 Cookie = dict[str, Any]
 Items = dict[str, str]
@@ -95,11 +108,15 @@ class SignIns:
         self._file = self._folder / "sign-ins.json"
         self._carried_over = self._folder / "carried-over"
         _remove_unfinished_writes(self._folder)
-        stored = _read_or_set_aside(self._file)
+        self._seal_key = _sealing_key()
+        stored, locked, was_plain = _read_or_set_aside(self._file, self._seal_key)
+        self._locked = locked
         self._cookies: dict[str, dict[str, Any]] = stored.get("cookies", {})
         self._origins: dict[str, dict[str, Any]] = stored.get("origins", {})
         self._revision = int(stored.get("revision", 0))
         self._writing = asyncio.Lock()
+        if was_plain and self._seal_key is not None and (self._cookies or self._origins):
+            _save(self._file, _encode_store(stored, self._seal_key))
         # Carrying older task profiles' sign-ins in, while it runs; browsers start after it.
         self.carrying_over: asyncio.Task[None] | None = None
         self._landing: set[asyncio.Task[None]] = set()
@@ -217,25 +234,102 @@ class SignIns:
             await finish_cleanup(asyncio.to_thread(_save, self._carried_over, ""))
 
     async def _keep(self) -> None:
-        snapshot = json.dumps(
-            {"revision": self._revision, "cookies": self._cookies, "origins": self._origins}
-        )
+        if self._locked:
+            log.warning(
+                "Skipping write to sealed %s because the active %s could not open it.",
+                self._file.name,
+                _VAULT_KEY_ENV,
+            )
+            return
+        payload: dict[str, Any] = {
+            "revision": self._revision,
+            "cookies": self._cookies,
+            "origins": self._origins,
+        }
+        snapshot = _encode_store(payload, self._seal_key)
         await finish_cleanup(asyncio.to_thread(_save, self._file, snapshot))
 
 
-def _read_or_set_aside(file: Path) -> dict[str, Any]:
+def _sealing_key() -> bytes | None:
+    """Derive a dedicated AES-256 key from ATLAS_VAULT_KEY when set; None otherwise."""
+    raw = os.environ.get(_VAULT_KEY_ENV, "").strip()
+    if not raw:
+        return None
+    try:
+        master = base64.urlsafe_b64decode(raw)
+    except (binascii.Error, ValueError):
+        return None
+    if len(master) != 32:
+        return None
+    return HKDF(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=None,
+        info=b"atlas browser sign-ins",
+    ).derive(master)
+
+
+def _encode_store(payload: dict[str, Any], key: bytes | None) -> str:
+    plain = json.dumps(payload).encode("utf-8")
+    if key is None:
+        return plain.decode("utf-8")
+    nonce = secrets.token_bytes(_NONCE_BYTES)
+    sealed = nonce + AESGCM(key).encrypt(nonce, plain, _AAD)
+    return json.dumps(
+        {"v": _SEALED_VERSION, "sealed": base64.urlsafe_b64encode(sealed).decode("ascii")}
+    )
+
+
+def _is_sealed_envelope(stored: object) -> bool:
+    if not isinstance(stored, dict):
+        return False
+    envelope = cast(dict[str, object], stored)
+    return (
+        set(envelope.keys()) == {"v", "sealed"}
+        and isinstance(envelope.get("v"), int)
+        and isinstance(envelope.get("sealed"), str)
+    )
+
+
+def _unseal_store(envelope: dict[str, object], key: bytes | None) -> dict[str, Any] | None:
+    if key is None or envelope.get("v") != _SEALED_VERSION:
+        return None
+    try:
+        blob = base64.urlsafe_b64decode(str(envelope["sealed"]))
+        if len(blob) <= _NONCE_BYTES:
+            return None
+        plain = AESGCM(key).decrypt(blob[:_NONCE_BYTES], blob[_NONCE_BYTES:], _AAD)
+        decoded: object = json.loads(plain)
+        return cast(dict[str, Any], decoded) if _readable(decoded) else None
+    except (binascii.Error, InvalidTag, ValueError):
+        return None
+
+
+def _read_or_set_aside(file: Path, key: bytes | None) -> tuple[dict[str, Any], bool, bool]:
+    """Return `(stored, locked, was_plain)`. A sealed file that cannot be decrypted stays untouched
+    on disk (`locked=True`) so restoring the right key recovers it."""
     try:
         stored: object = json.loads(file.read_bytes())
-        if _readable(stored):
-            return cast(dict[str, Any], stored)
     except FileNotFoundError:
-        return {}
+        return {}, False, False
     except ValueError:
-        pass
+        stored = None
+    if _is_sealed_envelope(stored):
+        opened = _unseal_store(cast(dict[str, object], stored), key)
+        if opened is not None:
+            return opened, False, False
+        log.error(
+            "Sealed %s could not be opened with %s; keeping it untouched on disk.",
+            file.name,
+            _VAULT_KEY_ENV,
+        )
+        return {}, True, False
+    if _readable(stored):
+        return cast(dict[str, Any], stored), False, True
     aside = file.with_name(f"sign-ins.unreadable-{time.strftime('%Y%m%dT%H%M%S')}.json")
     os.replace(file, aside)
     log.error("The saved sign-ins couldn't be read; set aside as %s, starting empty.", aside.name)
-    return {}
+    return {}, False, False
 
 
 def _readable(stored: object) -> bool:

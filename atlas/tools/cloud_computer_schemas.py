@@ -555,7 +555,7 @@ GO_BACK = _schema(
 
 ATTACH_FILE_TO_ELEMENT = _schema(
     "Put a file from your cloud computer (in the task folder, or ~/…) into the upload "
-    "field numbered [N]. Provide `path` or a complete desired `paths` list (max20); [] clears. "
+    "field numbered [N]. Provide `path` or a complete desired `paths` list (max 20); [] clears. "
     "It only attaches files; nothing is sent. Not for a file on the user's Mac: bring it "
     "over with CopyToCloudComputer first." + _AFTER,
     {

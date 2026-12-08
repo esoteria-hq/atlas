@@ -147,6 +147,8 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/person/PersonPage.tsx", "const fix = () => askField.current?.focus();", PRESS],
   ["app/routines/SuggestedRows.tsx", "else addKey.current?.focus();", PRESS],
   ["app/screen/page-view.ts", "field.focus({ preventScroll: true });", PRESS],
+  ["app/screen/page-view.ts", "field.focus({ preventScroll: true });", PRESS],
+  ["app/screen/page-view.ts", "if (!viewOnly) field.focus({ preventScroll: true });", PRESS],
   ["app/session/Composer.tsx", "focus: () => field.current?.focus(),", PRESS],
   ["app/session/Composer.tsx", "field.current?.focus();", PRESS],
   ["app/session/Composer.tsx", "box.focus({ preventScroll: true });", RULE],
@@ -254,6 +256,8 @@ const AUTO_FOCUS: readonly (readonly [string, string])[] = [
   ["app/calendar/MeetingGuests.tsx", "Find someone, as the invited drawer opens"],
   ["app/cards/ResultCard.tsx", "Ask Atlas about this result, on the user's press"],
   ["app/rolodex/AddPageSheet.tsx", "Name field, as Add person or company opens"],
+  ["app/screen/BrowserBar.tsx", "Find in page field, on the user's Find press"],
+  ["app/screen/ScreenPane.tsx", "Page prompt input, when a JS prompt modal opens"],
   ["app/meeting/MeetingIdentity.tsx", "Meeting name, on the user's press"],
   ["app/meeting/TranscriptTab.tsx", "a speaker's name, on the user's press"],
   ["app/memory/FileSections.tsx", "the fix field, on the user's Fix"],
@@ -273,7 +277,7 @@ const listed = FOCUS_CALLS.map(([file, call]) => `${file}: ${call}`).sort();
 it("every .focus( in the renderer is behind the one rule or named and counted here", () => {
   const found = calls(/\.focus\(/);
   expect(found).toEqual(listed);
-  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(77);
+  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(79);
   expect(found.filter((call) => call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(7);
 });
 
@@ -350,5 +354,5 @@ it("every autoFocus prop in the renderer is named and counted here", () => {
     lines.flatMap((line) => (/\bautoFocus\b/.test(line) ? [name] : [])),
   ).sort();
   expect(found).toEqual(AUTO_FOCUS.map(([file]) => file).sort());
-  expect(found).toHaveLength(13);
+  expect(found).toHaveLength(15);
 });

@@ -13063,6 +13063,7 @@ export interface LoginDetails {
   sites: string[];
   username: string;
   password: string;
+  totp_secret?: string | null;
   /** A short name the user gives the entry. */
   nickname?: string;
   /**
@@ -13081,12 +13082,14 @@ export interface LoginEdit {
   sites: string[];
   username: string;
   password?: string | null;
+  totp_secret?: string | null;
+  clear_totp?: boolean;
   nickname?: string;
   hint?: string;
 }
 
 /**
- * A saved login as Settings › Vault lists it: everything but its password, which no answer
+ * A saved login as Settings › Vault lists it: everything but its secrets, which no answer
  * holds.
  */
 export interface VaultLogin {
@@ -13095,6 +13098,7 @@ export interface VaultLogin {
   nickname: string;
   hint: string;
   created_by: "user" | "secure_form" | "generated";
+  has_totp?: boolean;
 }
 
 /**
@@ -13155,6 +13159,55 @@ export interface VaultUpdateLoginParams {
   request_key?: string | null;
   id: string;
   login: LoginEdit;
+}
+
+export type VaultKeySource =
+  "environment" | "key_file" | "keychain" | "secret_service" | "credential_manager" | "missing";
+
+export type VaultStatusParams = Record<string, never>;
+
+/** Health, source, and non-secret fingerprint of this profile's Vault key. */
+export interface VaultStatusResult {
+  available: boolean;
+  source: VaultKeySource;
+  key_fingerprint?: string | null;
+  sealed_entries?: number;
+  unreadable_entries?: number;
+  sealed_files?: number;
+  backup_command?: string | null;
+}
+
+/** Request the current one-time 2FA code for a saved login (never returns the TOTP seed). */
+export interface VaultTotpCodeParams {
+  id: string;
+}
+
+export interface VaultTotpCodeResult {
+  code: string;
+  seconds_remaining: number;
+  period: number;
+}
+
+/** Create a passphrase-encrypted portable backup of all readable Vault entries. */
+export interface VaultExportBackupParams {
+  passphrase: string;
+}
+
+export interface VaultExportBackupResult {
+  bundle: string;
+  entry_count: number;
+}
+
+/** Restore entries from a passphrase-encrypted portable Vault backup. */
+export interface VaultImportBackupParams {
+  request_key?: string | null;
+  bundle: string;
+  passphrase: string;
+}
+
+export interface VaultImportBackupResult {
+  imported: number;
+  skipped: number;
 }
 
 // atlas.api.contracts.voice: WS /voice/dictate and /voice/compose: one take's frames, desktop →
@@ -14894,12 +14947,20 @@ export interface RpcMethods {
   "transcript.rename-speaker": { params: SpeakerRenameParams; result: RecordingRegisterResult };
   /** Remove an entry from the Vault. */
   "vault.delete": { params: VaultDeleteParams; result: VaultDeleteResult };
+  /** Create a passphrase-encrypted portable backup of readable Vault entries. */
+  "vault.export_backup": { params: VaultExportBackupParams; result: VaultExportBackupResult };
+  /** Restore Vault entries from a passphrase-encrypted portable backup. */
+  "vault.import_backup": { params: VaultImportBackupParams; result: VaultImportBackupResult };
   /** Every entry in the user's Vault, oldest first. */
   "vault.list": { params: VaultListParams; result: VaultListResult };
   /** Add a contact entry to the Vault. */
   "vault.save": { params: VaultSaveParams; result: VaultEntry };
   /** Add a login the user typed to the Vault. */
   "vault.save_login": { params: VaultSaveLoginParams; result: VaultEntry };
+  /** Health, source, and non-secret fingerprint of this profile's Vault key. */
+  "vault.status": { params: VaultStatusParams; result: VaultStatusResult };
+  /** Current one-time 2FA code for a saved login; never reveals the TOTP secret. */
+  "vault.totp_code": { params: VaultTotpCodeParams; result: VaultTotpCodeResult };
   /** Replace a contact entry with the user's edit of it. */
   "vault.update": { params: VaultUpdateParams; result: VaultEntry };
   /** Replace a login with the user's edit of it; no password keeps the saved one. */

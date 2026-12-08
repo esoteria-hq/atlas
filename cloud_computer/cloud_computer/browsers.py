@@ -8,19 +8,14 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from contextvars import ContextVar
 from pathlib import Path
 
+from cloud_computer import this_computer as local_chrome
 from cloud_computer.async_cleanup import finish_cleanup
 from cloud_computer.browser import Browser, BrowserRefusal, NotAllowed
 from cloud_computer.browser_checkpoint import checkpoint, page_note
 from cloud_computer.browser_proxy import BrowserProxy
 from cloud_computer.browsing_place import CloudExit, Place, where
 from cloud_computer.challenges import ChallengeLog, add_counts
-from cloud_computer.chrome import (
-    ChromeError,
-    close_left_over,
-    drop_caches,
-    find_chrome,
-    reduced_user_agent,
-)
+from cloud_computer.chrome import ChromeError, close_left_over, drop_caches
 from cloud_computer.contracts import BrowsingRoute, ChallengeCounts
 from cloud_computer.contracts_base import task_digest
 from cloud_computer.display import Display
@@ -34,7 +29,6 @@ from cloud_computer.rep_clock import RepClock
 from cloud_computer.screen import Control
 from cloud_computer.sign_ins import SignIns
 from cloud_computer.sign_ins_migration import start_carrying_over
-from cloud_computer.this_computer import ChromeCantStart, ThisComputer, chrome_cant_start
 from cloud_computer.turns import Turns
 from cloud_computer.web_bot_auth import Signer
 
@@ -74,14 +68,14 @@ class Browsers:
         clock: Callable[[], float] | None = None,
         signer: Signer | None = None,
         cloud_exit: CloudExit | None = None,
-        this_computer: ThisComputer | None = None,
+        this_computer: local_chrome.ThisComputer | None = None,
     ) -> None:
         """On the user's own computer (`this_computer`), every Chrome calls itself plain Chrome
         and runs headless, except in a window the user asked to see (`show`, `hide`)."""
         self._data, self._chrome = data, chrome
         self._headless = headless or this_computer is not None
         self._this_computer = this_computer
-        self._user_agent = reduced_user_agent(find_chrome(chrome)) if this_computer else None
+        self._user_agent: str | None = None
         self._signer = signer
         self.sign_ins = SignIns(data)
         self.manager_states = ManagerStates(data)
@@ -534,6 +528,7 @@ class Browsers:
             and not entry.turns.held()
             and entry.control.holder != "rep"
             and not entry.shown
+            and not self.watched(entry.task_id)
             and now - entry.used >= self._freeze_after
         )
 
@@ -700,7 +695,12 @@ class Browsers:
             if self._this_computer is None:
                 raise
             _LOG.warning("Atlas's Chrome can't start: %s", error)
-            raise ChromeCantStart(chrome_cant_start()) from error
+            raise local_chrome.ChromeCantStart(local_chrome.chrome_cant_start()) from error
+
+    def _ua(self) -> str | None:
+        if self._this_computer is not None and self._user_agent is None:
+            self._user_agent = local_chrome.chrome_user_agent(self._chrome)
+        return self._user_agent
 
     def _browser(
         self, task_id: str | None, display: Display | None, place: Place, *, shown: bool = False
@@ -710,7 +710,7 @@ class Browsers:
             self.root(task_id),
             headless=self._headless and not shown,
             shown=shown,
-            user_agent=self._user_agent,
+            user_agent=self._ua(),
             chrome=self._chrome,
             task_id=task_id,
             proxy=self.proxy,

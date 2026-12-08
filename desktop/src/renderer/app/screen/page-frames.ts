@@ -9,6 +9,9 @@ export const MAX_TEXT = 256 * 1024;
 /** The longest address, in UTF-16 code units, a `nav` carries. */
 export const MAX_URL = 8192;
 const MAX_JPEG = 8 * 1024 * 1024;
+const MAX_PNG = 16 * 1024 * 1024;
+export const MAX_FILE_BYTES = 16 * 1024 * 1024;
+const MAX_DOWNLOADS = 32;
 const MAX_SIDE = 16_384;
 const MAX_SCALE = 16;
 const MAX_COUNT = 2 ** 31 - 1;
@@ -20,6 +23,53 @@ export const SHIFT = 8;
 const MODIFIERS = ALT | CTRL | META | SHIFT;
 
 export type Keys = "mac" | "pc";
+export type TabOp = "switch" | "new" | "close";
+export type DialogKind = "alert" | "confirm" | "prompt" | "beforeunload";
+export type MediaOp = "toggle_mute" | "toggle_play";
+export type DownloadState = "progressing" | "completed" | "failed" | "unknown";
+export interface DownloadItem {
+  id: string;
+  name: string;
+  state: DownloadState;
+  received: number;
+  total: number;
+}
+export const CURSORS = [
+  "default",
+  "pointer",
+  "text",
+  "move",
+  "grab",
+  "grabbing",
+  "not-allowed",
+  "wait",
+  "progress",
+  "crosshair",
+  "help",
+  "zoom-in",
+  "zoom-out",
+  "col-resize",
+  "row-resize",
+  "ew-resize",
+  "ns-resize",
+  "nesw-resize",
+  "nwse-resize",
+  "all-scroll",
+  "copy",
+  "alias",
+  "cell",
+  "context-menu",
+  "vertical-text",
+  "none",
+] as const;
+export type CursorName = (typeof CURSORS)[number];
+export interface TabItem {
+  id: string;
+  url: string;
+  title: string;
+  active: boolean;
+}
+const MAX_TABS = 64;
 
 /**
  * `frame`: a picture of the page in front, a JPEG in the page's own shape; `seq` rises with each
@@ -35,7 +85,15 @@ export type ToViewer =
   | { type: "status"; chrome: "live" | "closed"; window: boolean }
   | { type: "copied"; text: string }
   | { type: "page"; url: string; title: string; back: boolean; forward: boolean }
-  | { type: "go_refused"; url: string };
+  | { type: "go_refused"; url: string }
+  | { type: "tabs"; tabs: TabItem[] }
+  | { type: "dialog"; kind: DialogKind; message: string; defaultText: string; open: boolean }
+  | { type: "crisp_frame"; seq: number; png: Uint8Array }
+  | { type: "cursor"; cursor: CursorName }
+  | { type: "file_chooser"; multiple: boolean; open: boolean }
+  | { type: "downloads"; downloads: DownloadItem[] }
+  | { type: "download_data"; id: string; name: string; data: Uint8Array }
+  | { type: "media"; hasMedia: boolean; playing: boolean; muted: boolean };
 
 /**
  * `view`: the drawing area in CSS pixels, the pixel ratio and the user's keys, first and on every
@@ -71,7 +129,14 @@ export type FromViewer =
     }
   | { type: "text"; text: string }
   | { type: "copy"; cut: boolean }
-  | { type: "nav"; action: NavAction; url: string };
+  | { type: "nav"; action: NavAction; url: string }
+  | { type: "tab"; action: TabOp; tabId: string; url: string }
+  | { type: "dialog_answer"; accept: boolean; text: string }
+  | { type: "find"; query: string; forward: boolean }
+  | { type: "zoom"; level: number }
+  | { type: "file_upload"; name: string; data: Uint8Array }
+  | { type: "download_get"; id: string }
+  | { type: "media_action"; action: MediaOp };
 
 export type NavAction = "back" | "forward" | "reload" | "go";
 
@@ -87,15 +152,18 @@ const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 /** The bytes of a message the desktop sends; throws FrameRefused for one the service refuses. */
 export function encode(message: FromViewer): Uint8Array<ArrayBuffer> {
   const [kind, parse] = FROM_VIEWER[message.type];
-  const checked: Header = { ...parse(message, NO_BODY) };
+  const body = message.type === "file_upload" ? message.data : NO_BODY;
+  const checked: Header = { ...parse(message, body) };
   delete checked.type;
+  if (message.type === "file_upload") delete checked.data;
   const raw = new TextEncoder().encode(JSON.stringify(checked));
   if (raw.length > MAX_HEADER)
     throw new FrameRefused(`a header carries at most ${MAX_HEADER} bytes`);
-  const out = new Uint8Array(HEAD + raw.length);
+  const out = new Uint8Array(HEAD + raw.length + body.length);
   out[0] = kind;
   new DataView(out.buffer).setUint32(1, raw.length);
   out.set(raw, HEAD);
+  if (body.length > 0) out.set(body, HEAD + raw.length);
   return out;
 }
 
@@ -229,6 +297,127 @@ const TO_VIEWER = new Map<number, Parse<ToViewer>>([
       return { type: "go_refused", url: string(header, "url", MAX_URL) };
     },
   ],
+  [
+    0x06,
+    (header, body) => {
+      noBody(body);
+      const raw = field(header, "tabs");
+      if (!Array.isArray(raw) || raw.length > MAX_TABS) {
+        throw new FrameRefused(`tabs is a list of at most ${MAX_TABS} items`);
+      }
+      const tabs: TabItem[] = raw.map((each) => {
+        if (!isObject(each)) throw new FrameRefused("each tab is a JSON object");
+        return {
+          id: string(each, "id", 256),
+          url: string(each, "url", MAX_URL),
+          title: string(each, "title", MAX_URL),
+          active: bool(each, "active"),
+        };
+      });
+      return { type: "tabs", tabs };
+    },
+  ],
+  [
+    0x07,
+    (header, body) => {
+      noBody(body);
+      return {
+        type: "dialog",
+        kind: oneOf(header, "kind", ["alert", "confirm", "prompt", "beforeunload"] as const),
+        message: string(header, "message", MAX_URL),
+        defaultText: string(header, "defaultText", MAX_URL),
+        open: bool(header, "open"),
+      };
+    },
+  ],
+  [
+    0x08,
+    (header, body) => {
+      const pngMagic =
+        body.length >= 8 &&
+        body[0] === 0x89 &&
+        body[1] === 0x50 &&
+        body[2] === 0x4e &&
+        body[3] === 0x47 &&
+        body[4] === 0x0d &&
+        body[5] === 0x0a &&
+        body[6] === 0x1a &&
+        body[7] === 0x0a;
+      if (!pngMagic || body.length > MAX_PNG) {
+        throw new FrameRefused(`a crisp frame carries a PNG of at most ${MAX_PNG} bytes`);
+      }
+      return {
+        type: "crisp_frame",
+        seq: int(header, "seq", 0, Number.MAX_SAFE_INTEGER),
+        png: body,
+      };
+    },
+  ],
+  [
+    0x09,
+    (header, body) => {
+      noBody(body);
+      return { type: "cursor", cursor: oneOf(header, "cursor", CURSORS) };
+    },
+  ],
+  [
+    0x0a,
+    (header, body) => {
+      noBody(body);
+      return {
+        type: "file_chooser",
+        multiple: bool(header, "multiple"),
+        open: bool(header, "open"),
+      };
+    },
+  ],
+  [
+    0x0b,
+    (header, body) => {
+      noBody(body);
+      const raw = field(header, "downloads");
+      if (!Array.isArray(raw) || raw.length > MAX_DOWNLOADS) {
+        throw new FrameRefused(`downloads is a list of at most ${MAX_DOWNLOADS} items`);
+      }
+      const downloads: DownloadItem[] = raw.map((each) => {
+        if (!isObject(each)) throw new FrameRefused("each download is a JSON object");
+        return {
+          id: string(each, "id", 128),
+          name: string(each, "name", 255),
+          state: oneOf(each, "state", ["progressing", "completed", "failed", "unknown"] as const),
+          received: int(each, "received", 0, Number.MAX_SAFE_INTEGER),
+          total: int(each, "total", 0, Number.MAX_SAFE_INTEGER),
+        };
+      });
+      return { type: "downloads", downloads };
+    },
+  ],
+  [
+    0x0c,
+    (header, body) => {
+      if (body.length > MAX_FILE_BYTES) {
+        throw new FrameRefused(`a download carries at most ${MAX_FILE_BYTES} bytes`);
+      }
+      return {
+        type: "download_data",
+        id: string(header, "id", 128),
+        name: string(header, "name", 255),
+        data: body,
+      };
+    },
+  ],
+  [
+    0x0d,
+    (header, body) => {
+      noBody(body);
+      return {
+        type: "media",
+        hasMedia: bool(header, "hasMedia"),
+        playing: bool(header, "playing"),
+        muted: bool(header, "muted"),
+      };
+    },
+  ],
 ]);
 
 const FROM_VIEWER: {
@@ -305,6 +494,80 @@ const FROM_VIEWER: {
         type: "nav",
         action: oneOf(header, "action", ["back", "forward", "reload", "go"] as const),
         url: string(header, "url", MAX_URL),
+      };
+    },
+  ],
+  tab: [
+    0x47,
+    (header, body) => {
+      noBody(body);
+      return {
+        type: "tab",
+        action: oneOf(header, "action", ["switch", "new", "close"] as const),
+        tabId: string(header, "tabId", 256),
+        url: string(header, "url", MAX_URL),
+      };
+    },
+  ],
+  dialog_answer: [
+    0x48,
+    (header, body) => {
+      noBody(body);
+      return {
+        type: "dialog_answer",
+        accept: bool(header, "accept"),
+        text: string(header, "text", MAX_URL),
+      };
+    },
+  ],
+  find: [
+    0x49,
+    (header, body) => {
+      noBody(body);
+      return {
+        type: "find",
+        query: string(header, "query", 1024),
+        forward: bool(header, "forward"),
+      };
+    },
+  ],
+  zoom: [
+    0x4a,
+    (header, body) => {
+      noBody(body);
+      return {
+        type: "zoom",
+        level: number(header, "level", 0.5, 2),
+      };
+    },
+  ],
+  file_upload: [
+    0x4b,
+    (header, body) => {
+      if (body.length > MAX_FILE_BYTES) {
+        throw new FrameRefused(`an upload carries at most ${MAX_FILE_BYTES} bytes`);
+      }
+      const name = string(header, "name", 255);
+      if (!name) throw new FrameRefused("upload name is not empty");
+      return { type: "file_upload", name, data: body };
+    },
+  ],
+  download_get: [
+    0x4c,
+    (header, body) => {
+      noBody(body);
+      const id = string(header, "id", 128);
+      if (!id) throw new FrameRefused("download id is not empty");
+      return { type: "download_get", id };
+    },
+  ],
+  media_action: [
+    0x4d,
+    (header, body) => {
+      noBody(body);
+      return {
+        type: "media_action",
+        action: oneOf(header, "action", ["toggle_mute", "toggle_play"] as const),
       };
     },
   ],

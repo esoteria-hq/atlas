@@ -16,7 +16,21 @@ _TWINS = (
     "change page_screen_frames.py and desktop/src/renderer/app/screen/page-frames.ts together,"
     " and tests/page_screen_frames.json with them: both sides pass that file"
 )
-_TO_VIEWER = {"frame", "status", "copied", "page", "go_refused"}
+_TO_VIEWER = {
+    "frame",
+    "status",
+    "copied",
+    "page",
+    "go_refused",
+    "tabs",
+    "dialog",
+    "crisp_frame",
+    "cursor",
+    "file_chooser",
+    "downloads",
+    "download_data",
+    "media",
+}
 
 
 def _bytes(value: Any) -> bytes:
@@ -72,6 +86,50 @@ def _message(fields: dict[str, Any]) -> frames.ToViewer | frames.FromViewer:
             return frames.Copy(fields["cut"])
         case "nav":
             return frames.Nav(fields["action"], fields["url"])
+        case "tabs":
+            return frames.TabsShown(
+                [
+                    frames.TabItem(each["id"], each["url"], each["title"], each["active"])
+                    for each in fields["tabs"]
+                ]
+            )
+        case "dialog":
+            return frames.DialogShown(
+                fields["kind"], fields["message"], fields["defaultText"], fields["open"]
+            )
+        case "crisp_frame":
+            return frames.CrispFrame(fields["seq"], _bytes(fields["png"]))
+        case "cursor":
+            return frames.CursorShown(fields["cursor"])
+        case "file_chooser":
+            return frames.FileChooserShown(fields["multiple"], fields["open"])
+        case "downloads":
+            return frames.DownloadsShown(
+                [
+                    frames.DownloadItem(
+                        each["id"], each["name"], each["state"], each["received"], each["total"]
+                    )
+                    for each in fields["downloads"]
+                ]
+            )
+        case "download_data":
+            return frames.DownloadData(fields["id"], fields["name"], _bytes(fields["data"]))
+        case "file_upload":
+            return frames.FileUpload(fields["name"], _bytes(fields["data"]))
+        case "download_get":
+            return frames.DownloadRequest(fields["id"])
+        case "media":
+            return frames.MediaShown(fields["hasMedia"], fields["playing"], fields["muted"])
+        case "media_action":
+            return frames.MediaAction(fields["action"])
+        case "tab":
+            return frames.TabAction(fields["action"], fields["tabId"], fields["url"])
+        case "dialog_answer":
+            return frames.DialogAnswer(fields["accept"], fields["text"])
+        case "find":
+            return frames.FindInPage(fields["query"], fields["forward"])
+        case "zoom":
+            return frames.ZoomPage(fields["level"])
         case other:
             raise AssertionError(f"no such message type in the examples: {other}")
 
@@ -98,6 +156,21 @@ def test_the_examples_cover_every_kind() -> None:
         "text",
         "copy",
         "nav",
+        "tabs",
+        "dialog",
+        "crisp_frame",
+        "cursor",
+        "file_chooser",
+        "downloads",
+        "download_data",
+        "tab",
+        "dialog_answer",
+        "find",
+        "zoom",
+        "file_upload",
+        "download_get",
+        "media",
+        "media_action",
     }, _TWINS
 
 
