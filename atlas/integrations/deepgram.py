@@ -156,6 +156,7 @@ class Deepgram:
                     closed,
                     body is None,
                     _words(body or {}),
+                    sent=True,
                 )
             )
 

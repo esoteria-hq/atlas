@@ -140,7 +140,7 @@ def _unopened(
     kind: Listening, take_id: str | None, began: float, why: str, *, failed: bool = True
 ) -> None:
     lasted = time.monotonic() - began  # real clock: measures how long a take lasted
-    log_listened(Listened("Deepgram", kind, take_id, 0.0, 0, lasted, why, failed, 0))
+    log_listened(Listened("Deepgram", kind, take_id, 0.0, 0, lasted, why, failed, 0, sent=True))
 
 
 def within_limits(terms: Iterable[str], most: int = MOST_KEYTERMS) -> list[str]:
@@ -246,6 +246,7 @@ class DeepgramStream:
                 closed,
                 self._problem is not None or code != CloseCode.NORMAL_CLOSURE,
                 len(self._text().split()),
+                sent=True,
             )
         )
 
