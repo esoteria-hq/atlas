@@ -61,19 +61,13 @@ const canSend = ({ opening, connection, messages }: ChatState) =>
 const canCorrect = ({ opening, connection, sessionId, messages }: ChatState) =>
   aReplyStreams(messages) && !opening && connection === "open" && sessionId !== null;
 
-/** A new chat Atlas is opening for the fresh chat on screen. Everything sent to that fresh chat
- * before Atlas says the id waits on this one, so it opens once. */
-interface Opening {
-  /** The fresh chat it opens for is still on screen. */
-  here: () => boolean;
-  /** A message waits on it, so it is asked for even after the user leaves. */
-  holds: { message: boolean };
+interface FreshChatOpening {
+  stillOnScreen: () => boolean;
+  askedAfterTheUserLeaves: boolean;
   gaveUp: AbortController;
-  /** Its id, and whether the user stayed, in which case the window now shows it. */
-  opened: Promise<{ sessionId: string; stayed: boolean }>;
+  openedAndShownIfStillOnScreen: Promise<{ sessionId: string; shown: boolean }>;
 }
 
-/** What waits on a new chat whose opening the user stopped is given up with this. */
 class StoppedOpening extends Error {
   constructor() {
     super("You stopped it before Atlas opened the chat.");
@@ -81,42 +75,45 @@ class StoppedOpening extends Error {
   }
 }
 
-function newChats({ engine, transcript, session }: SendContext) {
-  let opening: Opening | null = null;
-  const begin = (): Opening => {
-    const here = session.watch();
-    const holds = { message: false };
+function freshChatOpenings({ engine, transcript, session }: SendContext) {
+  let opening: FreshChatOpening | null = null;
+  const begin = (): FreshChatOpening => {
+    const stillOnScreen = session.watch();
     const gaveUp = new AbortController();
     const stillAsking = () => {
-      if (!holds.message && !here()) throw new Error("Another session was opened.");
+      if (!started.askedAfterTheUserLeaves && !stillOnScreen())
+        throw new Error("Another session was opened.");
     };
-    const opened = openedChat(
+    const openedAndShownIfStillOnScreen = openedChat(
       engine,
       createdWith(transcript.$chat.get()),
       stillAsking,
       gaveUp.signal,
     ).then((sessionId) => {
-      const stayed = here();
-      if (stayed) session.switchTo(sessionId);
-      return { sessionId, stayed };
+      const shown = stillOnScreen();
+      if (shown) session.switchTo(sessionId);
+      return { sessionId, shown };
     });
-    const started = { here, holds, gaveUp, opened };
+    const started: FreshChatOpening = {
+      stillOnScreen,
+      askedAfterTheUserLeaves: false,
+      gaveUp,
+      openedAndShownIfStillOnScreen,
+    };
     const settled = () => {
       if (opening === started) opening = null;
     };
-    opened.then(settled, settled);
+    openedAndShownIfStillOnScreen.then(settled, settled);
     return started;
   };
   return {
-    /** The fresh chat on screen's id once Atlas opens it; `message` when a message waits on it. */
-    open(message: boolean): Opening["opened"] {
-      if (!opening?.here()) opening = begin();
-      opening.holds.message ||= message;
-      return opening.opened;
+    open(waiting: "a message" | "files"): FreshChatOpening["openedAndShownIfStillOnScreen"] {
+      if (!opening?.stillOnScreen()) opening = begin();
+      if (waiting === "a message") opening.askedAfterTheUserLeaves = true;
+      return opening.openedAndShownIfStillOnScreen;
     },
-    /** Give up the new chat opening for the fresh chat on screen; false when none is. */
     stop(): boolean {
-      if (!opening?.here()) return false;
+      if (!opening?.stillOnScreen()) return false;
       opening.gaveUp.abort(new StoppedOpening());
       opening = null;
       return true;
@@ -124,10 +121,10 @@ function newChats({ engine, transcript, session }: SendContext) {
   };
 }
 
-type Sending = SendContext & { newChat: ReturnType<typeof newChats> };
+type Sending = SendContext & { newChat: ReturnType<typeof freshChatOpenings> };
 
 export function createSending(given: SendContext) {
-  const context: Sending = { ...given, newChat: newChats(given) };
+  const context: Sending = { ...given, newChat: freshChatOpenings(given) };
   const { engine, transcript, turns } = context;
   const { $chat } = transcript;
   return {
@@ -196,11 +193,11 @@ async function submit(
   try {
     let sessionId = transcript.$chat.get().sessionId;
     if (!sessionId) {
-      const opened = await newChat.open(true);
+      const opened = await newChat.open("a message");
       sessionId = opened.sessionId;
       // The user opened another chat meanwhile: the message still goes to the one made for it,
       // and the window stays where they went.
-      if (opened.stayed) {
+      if (opened.shown) {
         current = session.watch();
         asking = current;
       } else asking = () => true;
@@ -258,8 +255,8 @@ async function submit(
 async function openedSession({ transcript, newChat }: Sending): Promise<string> {
   const open = transcript.$chat.get().sessionId;
   if (open) return open;
-  const { sessionId, stayed } = await newChat.open(false);
-  if (!stayed) throw new Error("Another session was opened.");
+  const { sessionId, shown } = await newChat.open("files");
+  if (!shown) throw new Error("Another session was opened.");
   return sessionId;
 }
 
