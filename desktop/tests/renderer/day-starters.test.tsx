@@ -298,7 +298,7 @@ function reported() {
 const STARTERS = { kind: "starters", id: "" };
 
 describe("the starters report what they showed and which was picked", () => {
-  it("a new chat reports Atlas's starters once a visit, and a press as a pick by click", async () => {
+  it("reports the starters it shows and the From your day pick, but keeps Or try presses local", async () => {
     const engine = new FakeEngine();
     engine.starters = WRITTEN;
     const reports = reported();
@@ -309,7 +309,17 @@ describe("the starters report what they showed and which was picked", () => {
     await user.click(screen.getByRole("button", { name: "Start a new chat" }));
     const invite = await screen.findByRole("region", { name: "What should we work on?" });
     await user.click(await within(invite).findByRole("button", { name: /^Prep me for the 14:00/ }));
-    await user.click(within(invite).getByRole("button", { name: "Draft an investor update" }));
+    const box = screen.getByRole("textbox", { name: "Message Atlas" });
+    const update = within(invite).getByRole("button", { name: UPDATE.label });
+    await user.click(update);
+    expect(box).toHaveValue(PREP.words);
+    expect(within(invite).getByRole("status")).toHaveTextContent(
+      "Draft an investor update needs an empty box.",
+    );
+    await user.clear(box);
+    await user.type(box, "Northstar");
+    await user.click(update);
+    expect(box).toHaveValue("Draft an investor update about Northstar");
 
     const shown = reports.shown.filter((one) => one.labels.includes(REPLY.words));
     expect(shown).toEqual([
@@ -319,11 +329,6 @@ describe("the starters report what they showed and which was picked", () => {
       {
         place: STARTERS,
         chip: { icon: "target", label: PREP.words, ask: PREP.words },
-        how: "click",
-      },
-      {
-        place: STARTERS,
-        chip: { icon: UPDATE.icon, label: UPDATE.label, ask: UPDATE.starts },
         how: "click",
       },
     ]);

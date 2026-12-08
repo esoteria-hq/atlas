@@ -1,16 +1,18 @@
 // The chat's box as other parts of the chat page reach it; nothing here ever sends.
 import { createContext, use } from "react";
 
+type BoxOffer = string | ((draft: string) => string | null);
+
 export interface BoxHandle {
   focus(): void;
-  /** Puts `text` in an empty, open box; true when it did. `from` is the line over it until sent. */
-  put(text: string, from?: string): boolean;
+  /** A line goes in an empty box; a starter can continue a draft, or return null to leave it. */
+  put(offer: BoxOffer, from?: string): boolean;
 }
 
 export interface BoxHandles {
   attach(handle: BoxHandle): () => void;
   focus(): void;
-  put(text: string, from?: string): boolean;
+  put(offer: BoxOffer, from?: string): boolean;
 }
 
 export function createBoxHandles(): BoxHandles {

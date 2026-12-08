@@ -69,11 +69,17 @@ export function Composer({
     () =>
       handles?.attach({
         focus: () => field.current?.focus(),
-        put: (words, said) => {
-          if (text.trim() || files.files.length > 0 || !canSend) return false;
-          setText(words);
-          setFrom(said ?? null);
+        put: (offer, said) => {
+          if (files.files.length > 0 || !canSend) return false;
+          const isStarter = typeof offer === "function";
+          const words = isStarter ? offer(text) : !text.trim() ? offer : null;
+          if (words === null) return false;
+          if (!isStarter || words !== text) {
+            setText(words);
+            setFrom(said ?? null);
+          }
           field.current?.focus();
+          if (isStarter) field.current?.setSelectionRange(words.length, words.length);
           return true;
         },
       }),

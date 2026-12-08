@@ -1,5 +1,5 @@
 // An empty new chat's invitation; a press puts its words in the chat's box, unsent.
-import { useId } from "react";
+import { useId, useState } from "react";
 import type { StartersTodayResult } from "../../../contract/generated";
 import { useNeeds, needWords } from "../../api/needs";
 import { useModelOff } from "../../api/health";
@@ -53,6 +53,41 @@ export const OR_TRY: readonly CanDo[] = [
   { icon: "cal", words: "Find a time", starts: "Find a time with " },
   { icon: "people", words: "Build a list", starts: "Build a list of " },
 ];
+
+const ASK_OPENING =
+  /^(?:i|we|you|can|could|would|will|should|help|please|tell|show|what|which|when|where|who|why|how|find|research|draft|build|compare|summarize|review|send|write|make|give|list|check|plan|book|schedule)\b/iu;
+const NAME_WORD = /^\p{Lu}[\p{L}\p{M}\p{N}'’-]*$/u;
+const LIST_SUBJECT = /^(?:[1-9]\d*|local|nearby|top) (?:[\p{Ll}\p{M}-]+ ){0,3}[\p{Ll}\p{M}-]+s$/u;
+
+function usesOpening(draft: string, opening: string): boolean {
+  return (
+    draft === opening || (draft.startsWith(opening) && /^\s/u.test(draft.slice(opening.length)))
+  );
+}
+
+function withStarter(draft: string, starter: CanDo, offered: readonly CanDo[]): string | null {
+  const fragment = draft.trim();
+  if (!fragment) return starter.starts;
+  if (/[\r\n\u2028\u2029]|[.!?…。！？]$/u.test(fragment)) return null;
+
+  const opening = starter.starts.trim().toLowerCase();
+  const lower = fragment.toLowerCase();
+  const already = usesOpening(lower, opening);
+  const another = [...offered, ...OR_TRY].some(({ starts }) => {
+    const other = starts.trim().toLowerCase();
+    return (
+      other !== opening && (!already || other.length > opening.length) && usesOpening(lower, other)
+    );
+  });
+  if (another) return null;
+  if (already) return draft;
+  if (ASK_OPENING.test(fragment)) return null;
+
+  const words = fragment.split(/[ \t]+/u);
+  const name = words.length <= 4 && words.every((word) => NAME_WORD.test(word));
+  const listSubject = opening === "build a list of" && LIST_SUBJECT.test(fragment);
+  return name || listSubject ? `${starter.starts}${draft}` : null;
+}
 
 interface DayFacts {
   next: { title: string; time: string } | null;
@@ -114,6 +149,7 @@ export function NewChatInvite() {
   const headingId = useId();
   const dayId = useId();
   const tryId = useId();
+  const [blocked, setBlocked] = useState<string | null>(null);
   const stops = items
     .filter((need) => need.when === "now" && !need.heldBy)
     .map((need) => ({ title: needWords(need).title }));
@@ -192,11 +228,13 @@ export function NewChatInvite() {
               <button
                 type="button"
                 data-raw="chip"
-                onClick={() => {
-                  const chip = written.get(one.starts);
-                  if (chip) pick(chip, "click", put);
-                  else put(one.starts);
-                }}
+                onClick={() =>
+                  box?.put((draft) => {
+                    const next = withStarter(draft, one, toTry);
+                    setBlocked(next === null ? one.words : null);
+                    return next;
+                  })
+                }
                 className="flex items-center gap-1.5 rounded-full border border-hair-2 bg-paper-2 px-3 py-1.5 text-meta text-ink-2 transition-colors hover:bg-paper"
               >
                 <Icon name={one.icon} size="xs" />
@@ -205,6 +243,9 @@ export function NewChatInvite() {
             </li>
           ))}
         </ul>
+        <p role="status" className={blocked ? "m-0 text-meta text-ink-3" : "sr-only"}>
+          {blocked && `${blocked} needs an empty box.`}
+        </p>
       </div>
       {outOfDate && <OutOfDateNote />}
     </section>
