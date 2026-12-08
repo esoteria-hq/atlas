@@ -16,8 +16,10 @@ from tests.api.rpc import Rpc
 def _fake_dist(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     dist = tmp_path / "web_dist"
     assets = dist / "assets"
+    web_dir = dist / "web"
     assets.mkdir(parents=True)
-    (dist / "index.html").write_text(
+    web_dir.mkdir(parents=True)
+    (web_dir / "index.html").write_text(
         "<!doctype html><html><head><title>Atlas</title></head>"
         "<body><div id='root'></div></body></html>",
         encoding="utf-8",

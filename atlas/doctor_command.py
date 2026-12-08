@@ -200,7 +200,7 @@ def _check_web_ui() -> Check:
     candidates.append(paths.checkout() / "desktop" / "web" / "dist")
     candidates.append(Path(__file__).resolve().parent / "web_dist")
     for candidate in candidates:
-        if (candidate / "index.html").is_file():
+        if (candidate / "web" / "index.html").is_file() or (candidate / "index.html").is_file():
             return Check(
                 name="web_ui", status="ok", detail=f"Self-hosted web bundle at {candidate}."
             )

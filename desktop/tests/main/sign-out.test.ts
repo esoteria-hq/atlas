@@ -31,6 +31,7 @@ vi.mock("../../src/main/connection", () => ({
       path === "/nonexistent/client-here.json" ? "this computer's own key" : "key",
     ),
   saveConnection: () => undefined,
+  removeSavedClient: () => undefined,
   signInServer: () => null,
   CLIENT_FILE: "/nonexistent/client.json",
   CLIENT_HERE_FILE: "/nonexistent/client-here.json",

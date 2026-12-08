@@ -35,8 +35,18 @@ _APP_PERMISSIONS_POLICY = ", ".join(
 )
 
 
+def web_index_file(dist: Path) -> Path | None:
+    """Entry HTML inside a built web bundle: Vite writes `dist/web/index.html` (root=desktop),
+    while flat bundles may keep `dist/index.html`."""
+    for candidate in (dist / "web" / "index.html", dist / "index.html"):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
 def web_dist_dir() -> Path | None:
-    """Location of the built web UI bundle (`index.html` and hashed assets), or None if absent."""
+    """Location of the built web UI bundle (`web/index.html` or `index.html` plus hashed assets),
+    or None if absent."""
     candidates: list[Path] = []
     if configured := os.environ.get("ATLAS_WEB_DIST", "").strip():
         candidates.append(Path(configured))
@@ -44,7 +54,7 @@ def web_dist_dir() -> Path | None:
     candidates.append(repo_root / "desktop" / "web" / "dist")
     candidates.append(Path(__file__).resolve().parents[1] / "web_dist")
     for candidate in candidates:
-        if (candidate / "index.html").is_file():
+        if web_index_file(candidate) is not None:
             return candidate
     return None
 
@@ -190,14 +200,15 @@ def add_self_hosted_web_routes(app: FastAPI) -> None:
                 url=f"{SIGN_IN_PATH}?next={quote(target, safe='')}", status_code=302
             )
         dist = web_dist_dir()
-        if dist is None:
+        index_html = web_index_file(dist) if dist is not None else None
+        if index_html is None:
             return HTMLResponse(
                 "<!doctype html><html><body><h1>Web UI not built</h1>"
                 "<p>Build the web UI with <code>bun run --cwd desktop web:build</code> "
                 "or open Atlas from the desktop app.</p></body></html>",
                 status_code=503,
             )
-        raw_html = (dist / "index.html").read_text(encoding="utf-8")
+        raw_html = index_html.read_text(encoding="utf-8")
         marker = '<meta name="atlas-self-hosted" content="1">'
         if marker not in raw_html:
             if "</head>" in raw_html:
