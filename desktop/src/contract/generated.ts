@@ -12953,7 +12953,8 @@ export interface VaultUpdateLoginParams {
   login: LoginEdit;
 }
 
-export type VaultKeySource = "environment" | "key_file" | "keychain" | "missing";
+export type VaultKeySource =
+  "environment" | "key_file" | "keychain" | "secret_service" | "credential_manager" | "missing";
 
 export type VaultStatusParams = Record<string, never>;
 

@@ -150,13 +150,21 @@ def _view(entry: vault.VaultEntry) -> VaultEntry:
 
 
 def _key_source(
-    env_key: str | None, filed_key: str | None, *, platform: str | None = None
+    env_key: str | None,
+    filed_key: str | None,
+    *,
+    os_key: tuple[str, str] | None = None,
+    platform: str | None = None,
 ) -> VaultKeySource:
     current = sys.platform if platform is None else platform
     if filed_key:
         return "key_file"
     if env_key and current == "darwin" and config.self_hosted():
         return "keychain"
+    if os_key and config.self_hosted() and (not env_key or os_key[0] == env_key):
+        source = os_key[1]
+        if source in ("keychain", "secret_service", "credential_manager"):
+            return source
     if env_key:
         return "environment"
     return "missing"
@@ -166,8 +174,13 @@ async def status(connection: RpcConnection, _: VaultStatusParams) -> VaultStatus
     """Health, source, and non-secret SHA-256 prefix fingerprint of this profile's Vault key."""
     env_key = config.secret(vault.KEY_NAME)
     filed_key = key_file.values((vault.KEY_NAME,)).get(vault.KEY_NAME, "").strip() or None
-    raw = env_key or filed_key
-    source = _key_source(env_key, filed_key)
+    os_key = (
+        key_file.os_keychain_vault_key()
+        if (config.self_hosted() and not filed_key and sys.platform != "darwin")
+        else None
+    )
+    raw = env_key or filed_key or (os_key[0] if os_key else None)
+    source = _key_source(env_key, filed_key, os_key=os_key)
     key_bytes = tokens.vault_key_bytes(raw) if raw else None
     fingerprint = hashlib.sha256(key_bytes).hexdigest()[:12] if key_bytes else None
     sealed_entries = 0

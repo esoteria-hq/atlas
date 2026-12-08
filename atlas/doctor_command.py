@@ -65,14 +65,22 @@ def _check_profile() -> Check:
     return Check(name="profile", status="ok", detail=", ".join(parts))
 
 
+_OS_KEYCHAIN_LABELS = {
+    "keychain": "macOS login Keychain",
+    "secret_service": "Linux Secret Service",
+    "credential_manager": "Windows Credential Manager",
+}
+
+
 def _find_vault_key() -> tuple[str | None, str | None]:
-    """Return `(key_value, source_label)` from env, keys.env, or macOS login Keychain."""
+    """Return `(key_value, source_label)` from env, keys.env, or this OS's keychain."""
     if env := os.environ.get("ATLAS_VAULT_KEY", "").strip():
         return env, "environment"
     if filed := key_file.values(("ATLAS_VAULT_KEY",)).get("ATLAS_VAULT_KEY", "").strip():
         return filed, str(paths.key_file())
-    if keychain := key_file.macos_keychain_vault_key():
-        return keychain, "macOS login Keychain"
+    if hit := key_file.os_keychain_vault_key():
+        value, source = hit
+        return value, _OS_KEYCHAIN_LABELS.get(source, source)
     return None, None
 
 

@@ -162,7 +162,9 @@ class VaultUpdateLoginParams(Keyed):
     login: LoginEdit
 
 
-type VaultKeySource = Literal["environment", "key_file", "keychain", "missing"]
+type VaultKeySource = Literal[
+    "environment", "key_file", "keychain", "secret_service", "credential_manager", "missing"
+]
 
 
 class VaultStatusParams(BaseModel):

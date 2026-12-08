@@ -9,6 +9,8 @@ import { Group, Row, ROWS, VALUE } from "./settings-parts";
 
 const SOURCE_LABELS: Record<VaultKeySource, string> = {
   keychain: "macOS login Keychain",
+  secret_service: "Linux Secret Service",
+  credential_manager: "Windows Credential Manager",
   key_file: "keys.env",
   environment: "Engine environment",
   missing: "Not configured",
