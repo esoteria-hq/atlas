@@ -24,7 +24,6 @@ import type {
   GrantState,
   GrantStates,
   MainWindowPage,
-  SignInVerdict,
   UpdateState,
 } from "../src/preload/bridge";
 import { AtlasReach } from "../src/shared/reach";
@@ -34,7 +33,7 @@ import { isDriveFileLink } from "../src/shared/drive-file-links";
 import { openCardBox } from "./card-box";
 import { DEFAULT_KEYS } from "../src/shared/keys";
 import { isRecord, readJson } from "../src/shared/narrow";
-import { verdictOf } from "../src/shared/sign-in-verdict";
+import { checkAnswerOf, type CheckAnswer } from "../src/shared/sign-in-verdict";
 import {
   COULDNT_CHANGE_PLAN,
   COULDNT_OPEN_STRIPE,
@@ -310,15 +309,15 @@ function reach(atlasReach: AtlasReach): AtlasBridge["reach"] {
 /** Signing in and out are the website's own pages at the gateway; each check is heard into the
  * page's one connection state. */
 function signIn(atlasReach: AtlasReach): AtlasBridge["signIn"] {
-  const verdict = async (): Promise<SignInVerdict> => {
+  const answer = async (): Promise<CheckAnswer> => {
     try {
-      return await verdictOf(await fetch("/health", { credentials: "same-origin" }));
+      return await checkAnswerOf(await fetch("/health", { credentials: "same-origin" }));
     } catch {
-      return "unreachable";
+      return { verdict: "unreachable", keyRefused: false };
     }
   };
   return {
-    check: () => atlasReach.check(verdict),
+    check: () => atlasReach.check(answer),
     start: async () => {
       signInPage();
       return new Promise(() => undefined);
@@ -332,8 +331,10 @@ function signIn(atlasReach: AtlasReach): AtlasBridge["signIn"] {
 }
 
 async function readAccount(): Promise<AccountView | null> {
-  const answer = await fetch("/account", { credentials: "same-origin" }).catch(() => null);
-  return answer?.ok ? await contractAnswer(answer, isAccountView) : null;
+  const answer = await fetch("/account", { credentials: "same-origin" });
+  if (answer.status === 404) return null;
+  if (!answer.ok) throw new Error(`The Account read failed with ${answer.status}.`);
+  return contractAnswer(answer, isAccountView);
 }
 
 /** This browser's Device at the gateway, asked once a bridge. */

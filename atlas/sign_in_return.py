@@ -158,6 +158,21 @@ class Page:
         )
 
 
+LOCKED_DOWN_PAGE_HEADERS = {
+    "Content-Security-Policy": "; ".join(
+        (
+            "default-src 'none'",
+            "style-src 'unsafe-inline'",
+            "form-action 'none'",
+            "base-uri 'none'",
+            "frame-ancestors 'none'",
+        )
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store",
+}
+
 EXPIRED = Page(
     400, "Not connected", "This link expired or was already used. Start again from Atlas."
 )

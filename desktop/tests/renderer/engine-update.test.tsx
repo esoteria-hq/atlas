@@ -93,6 +93,14 @@ describe("updating Atlas on this Mac after the app updated", () => {
     );
   });
 
+  it("an app that doesn't say its build says the update can't run and how to get one that can", async () => {
+    const { fake } = await openOnThisMac();
+    await tell(fake, { phase: "failed", to: "0.1.10", code: null, unstamped: true });
+    expect(within(held()).getByRole("alert")).toHaveTextContent(
+      "This copy of the Atlas app doesn't say which version of Atlas it was built with, so Atlas on this Mac stays on the version from before. Download the Atlas app again to update it.",
+    );
+  });
+
   it("Not now goes on with the Atlas from before", async () => {
     const { fake, user } = await openOnThisMac();
     await tell(fake, { phase: "failed", to: "0.1.10", code: null });

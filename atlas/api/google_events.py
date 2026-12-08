@@ -20,7 +20,7 @@ from atlas.api.contracts.google_events import (
     GoogleEventUnchecked,
     PubSubEnvelope,
 )
-from atlas.api.notice_refusals import refuser
+from atlas.api.notice_refusals import in_logs, refuser
 from atlas.integrations import google_channel_bindings, google_event_bindings, google_push_auth
 from atlas.integrations.providers import products
 from atlas.source_event_route import MOST_BYTES
@@ -148,7 +148,9 @@ async def _identity(
 
 def _deliver_again(route: str, cause: str) -> JSONResponse:
     """A Gmail notice Atlas couldn't check: any answer but a 2xx has Pub/Sub deliver it again."""
-    logger.warning("google notice on route %s left for Pub/Sub to deliver again: %s", route, cause)
+    logger.warning(
+        "google notice on %s left for Pub/Sub to deliver again: %s", in_logs(route), cause
+    )
     return JSONResponse(
         GoogleEventUnchecked(
             error="Couldn't check the Pub/Sub identity; deliver it again."

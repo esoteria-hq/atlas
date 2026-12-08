@@ -1,4 +1,4 @@
-// `menu <item id> [chat=include|logs|cancel] [save=<evidence name>|cancel] [then=done|show|issue]`:
+// `menu <item id> [chat=include|words|logs|cancel] [save=<evidence name>|cancel] [then=done|show|issue]`:
 // choose an item of the app menu, which is the Mac's alone and out of CDP's reach, through the
 // app's verify call (`up --atlas-verify`): the app chooses the item itself. Save a debug report…
 // asks through native dialogs a run can't press, so the answers go with the choice: `save` names
@@ -6,7 +6,7 @@
 import { resolve } from "node:path";
 
 const ANSWERS = {
-  chat: ["include", "logs", "cancel"],
+  chat: ["include", "words", "logs", "cancel"],
   then: ["done", "show", "issue"],
 };
 
@@ -34,7 +34,7 @@ function dialogAnswers(given, state, evidencePath, fail) {
     } else if (ANSWERS[name]?.includes(value)) {
       answers[name] = value;
     } else {
-      fail(`menu doesn't know ${each}: chat=include|logs|cancel, save=<evidence name>|cancel, then=done|show|issue`);
+      fail(`menu doesn't know ${each}: chat=include|words|logs|cancel, save=<evidence name>|cancel, then=done|show|issue`);
     }
   }
   return answers;

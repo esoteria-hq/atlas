@@ -48,7 +48,9 @@ def test_setup_connects_the_desktop_on_this_computer_to_this_engine(
     said = capsys.readouterr().out
     assert "connects to http://127.0.0.1:8700" in said
     assert "--address" in said and "--host" in said, "another computer needs a reachable address"
-    assert "earlier key" in said, "running it again signs out apps on the old key"
+    assert "earlier key is signed out when it next connects" in said, (
+        "running it again signs out apps on the old key, but a socket already open keeps working"
+    )
 
     client_file = paths.atlas_home() / "client.json"
     written = json.loads(client_file.read_text())

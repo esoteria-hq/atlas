@@ -49,6 +49,8 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
     ("atlas/api/financial.py", "recover"): (1, "the loop's own, cancelled when its run ends"),
     # One connection's pumps.
     ("atlas/api/ws.py", "websocket_router.<locals>.websocket"): (1, _SOCKET),
+    # docs/adr/2026-12-07-ending-the-engines-token-closes-the-sockets-it-opened.md
+    ("atlas/api/auth.py", "OpenSockets.carry"): (1, "the close a socket gets when its token ends"),
     ("atlas/api/screen_ws.py", "_pump"): (2, _SOCKET),
     ("atlas/api/mac_route_ws.py", "MacRouteRelay.carry"): (4, _SOCKET),
     ("atlas/voice/deepgram_stt.py", "DeepgramStream.__init__"): (

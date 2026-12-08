@@ -260,7 +260,10 @@ def _setup(address: str, parser: argparse.ArgumentParser) -> None:
         paths.client_file(), {"server_url": server_url, "token": token, "self_hosted": True}
     )
     print(f"The desktop app on this computer now connects to {server_url}.")
-    print("An app still on an earlier key is signed out until it has this file.")
+    print(
+        "An app still on an earlier key is signed out when it next connects, and stays so until "
+        "it has this file."
+    )
     print(
         "For an app on another computer: start atlas serve with --host set to an address it can "
         "reach, then run atlas connect with --address to match and paste its code in that app."

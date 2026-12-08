@@ -160,6 +160,15 @@ describe("updating a Self-hosted Atlas after the app updated", () => {
     expect(kept.updatedFor).toBe("0.1.10");
   });
 
+  it("an app that doesn't say its build fails the update so, never moving the engine quietly", async () => {
+    const { update, installer, kept } = world();
+    const ended = update.start();
+    await settle();
+    installer.ends({ phase: "failed", code: null, unstamped: true });
+    expect(await ended).toEqual({ phase: "failed", to: "0.1.10", code: null, unstamped: true });
+    expect(kept.updatedFor).toBeNull();
+  });
+
   it("Not now after a failure goes on with the Atlas from before", async () => {
     const { update, installer } = world();
     const ended = update.start();

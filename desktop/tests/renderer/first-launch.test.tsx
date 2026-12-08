@@ -270,6 +270,17 @@ describe("Setting up Atlas on this Mac", () => {
     },
   );
 
+  it("an app that doesn't say its build says Atlas can't be set up from it", async () => {
+    const { user, fake } = await welcome();
+    await user.click(screen.getByRole("button", { name: "Get started" }));
+
+    await tell(fake, { phase: "failed", code: null, unstamped: true });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This copy of the Atlas app doesn't say which version of Atlas it was built with, so nothing was installed. Download the Atlas app again, then open it.",
+    );
+  });
+
   it("reaching the engine it just set up says nothing of Atlas being back, and stays put", async () => {
     vi.useFakeTimers();
     const fake = new FakeSelfHosting();

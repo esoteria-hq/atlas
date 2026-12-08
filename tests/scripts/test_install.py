@@ -19,6 +19,7 @@ from atlas.harness import codex_program
 from tests.scripts.install_harness import (
     MAC_LABEL,
     Computer,
+    a_program,
     commit,
     computer,
     git,
@@ -191,6 +192,19 @@ def test_running_it_again_updates_the_code_and_keeps_the_data(tmp_path: Path) ->
     assert shlex.split(unit_lines(linux)["ExecStart"][0])[-1] == "8722"
 
 
+def test_a_ref_that_is_a_commit_installs_that_commit_whatever_the_branch_moved_to(
+    tmp_path: Path,
+) -> None:
+    linux = computer(tmp_path)
+    pinned = git(linux.source, "rev-parse", "HEAD")
+    commit(linux.source, "second")
+
+    installed = linux.install("--from", str(linux.source), "--ref", pinned)
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    assert git(linux.install_dir / "code", "rev-parse", "HEAD") == pinned
+
+
 def test_running_it_again_on_a_mac_while_the_engine_runs_starts_it_again(tmp_path: Path) -> None:
     mac = computer(tmp_path, "Darwin")
     assert mac.install("--from", str(mac.source), "--no-app").returncode == 0
@@ -224,6 +238,49 @@ def test_a_profile_that_already_exists_is_left_alone(tmp_path: Path) -> None:
     assert installed.returncode == 0, installed.stdout + installed.stderr
     assert {name: (linux.atlas_home / name).read_text() for name in kept} == kept
     assert not any(line.startswith("atlas setup") for line in linux.log())
+
+
+def test_an_update_after_sign_out_finishes_and_says_how_to_sign_back_in(tmp_path: Path) -> None:
+    linux = computer(tmp_path)
+    linux.atlas_home.mkdir()
+    signed_out = json.dumps(
+        {"server_url": "http://127.0.0.1:8700", "token": "signed-out-token", "self_hosted": True}
+    )
+    (linux.atlas_home / "client.json").write_text(signed_out)
+    (linux.atlas_home / "keys.env").write_text(
+        "ATLAS_VAULT_KEY=" + base64.urlsafe_b64encode(bytes(32)).decode() + "\n"
+    )
+
+    updated = linux.install("--from", str(linux.source))
+
+    assert updated.returncode == 0, updated.stdout + updated.stderr
+    assert "signed out" in updated.stdout and "atlas setup" in updated.stdout, updated.stdout
+    assert (linux.atlas_home / "client.json").read_text() == signed_out
+    assert not (linux.atlas_home / "token.sha256").exists()
+
+
+def test_an_engine_refusing_the_apps_token_while_the_profile_has_one_is_not_up(
+    tmp_path: Path,
+) -> None:
+    linux = computer(tmp_path)
+    a_program(linux, "sleep", '[ "$1" = 1 ] || exec "$(dirname "$FAKES")/host-tools/sleep" "$@"\n')
+    linux.atlas_home.mkdir()
+    (linux.atlas_home / "client.json").write_text(
+        json.dumps(
+            {"server_url": "http://127.0.0.1:8700", "token": "a-wrong-token", "self_hosted": True}
+        )
+    )
+    (linux.atlas_home / "token.sha256").write_text("the profile's own token's hash\n")
+    (linux.atlas_home / "keys.env").write_text(
+        "ATLAS_VAULT_KEY=" + base64.urlsafe_b64encode(bytes(32)).decode() + "\n"
+    )
+
+    updated = linux.install("--from", str(linux.source))
+
+    assert updated.returncode == 8, updated.stdout + updated.stderr
+    said = updated.stdout + updated.stderr
+    assert "didn't answer on 127.0.0.1:8700 within two minutes" in said, said
+    assert "signed out" not in said
 
 
 def test_a_profile_with_a_token_and_no_client_file_keeps_its_token(tmp_path: Path) -> None:

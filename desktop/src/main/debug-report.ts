@@ -27,7 +27,9 @@ export const REPORT_SAID = {
 } as const;
 export type ReportFailure = (typeof REPORT_SAID)[keyof typeof REPORT_SAID];
 
-export type ChatChoice = "include" | "logs";
+/** The open chat in the report: what Atlas did in it, without its words ("include"), with its
+ * words too ("words"), or left out ("logs"). */
+export type ChatChoice = "include" | "words" | "logs";
 export type AfterSaving = "show" | "issue" | "done";
 
 /** What the flow asks and tells the user: native dialogs, or a verify run's answers. */
@@ -43,7 +45,7 @@ export interface ReportDialogs {
 
 export type ReportOutcome =
   | { kind: "cancelled" }
-  | { kind: "saved"; path: string; withChat: boolean }
+  | { kind: "saved"; path: string; withChat: boolean; withWords: boolean }
   | { kind: "failed"; said: ReportFailure };
 
 type Post = (url: string, init: RequestInit) => Promise<Response>;
@@ -70,7 +72,7 @@ export async function saveDebugReport(ports: ReportPorts): Promise<ReportOutcome
   console.info(`[main] Save a debug report: ${outcome.kind}`);
   if (outcome.kind === "failed") await ports.dialogs.failed(outcome.said);
   if (outcome.kind !== "saved") return outcome;
-  const next = await ports.dialogs.saved(outcome.path, holds(outcome.withChat));
+  const next = await ports.dialogs.saved(outcome.path, holds(outcome));
   if (next === "show") ports.showInFolder(outcome.path);
   if (next === "issue") ports.openExternal(ISSUE_URL);
   return outcome;
@@ -93,8 +95,11 @@ async function made({
   if (path === null) return { kind: "cancelled" };
   const logs = await gzippedLogs(logsDir);
   if (logs.byteLength > MAX_LOGS_BYTES) return failed(REPORT_SAID.tooBig);
-  const withChat = choice === "include" && chat !== null;
-  const query = withChat ? `?session=${encodeURIComponent(chat)}` : "";
+  const withChat = choice !== "logs" && chat !== null;
+  const withWords = withChat && choice === "words";
+  const query = withChat
+    ? `?session=${encodeURIComponent(chat)}${withWords ? "&words=1" : ""}`
+    : "";
   let response: Response;
   try {
     response = await post(`${server.serverUrl}/client/debug-report${query}`, {
@@ -117,7 +122,7 @@ async function made({
     console.warn("[main] debug report not written:", error);
     return failed(REPORT_SAID.notSaved);
   }
-  return { kind: "saved", path, withChat };
+  return { kind: "saved", path, withChat, withWords };
 }
 
 function refusal(status: number): ReportFailure {
@@ -126,10 +131,12 @@ function refusal(status: number): ReportFailure {
   return status === 413 ? REPORT_SAID.tooBig : REPORT_SAID.refused;
 }
 
-function holds(withChat: boolean): string {
-  const what = withChat
+function holds({ withChat, withWords }: { withChat: boolean; withWords: boolean }): string {
+  const what = withWords
     ? "Atlas's logs, and this chat's messages and what Atlas read for it"
-    : "Atlas's logs";
+    : withChat
+      ? "Atlas's logs, and what Atlas did in this chat, without its words"
+      : "Atlas's logs";
   return `It holds ${what}. GitHub issues are public, so read it first and remove anything private.`;
 }
 
@@ -162,12 +169,12 @@ export function nativeDialogs(platform: NodeJS.Platform = process.platform): Rep
         type: "question",
         message: "Include this chat in the debug report?",
         detail:
-          "It would hold this chat's messages and what Atlas read for it, such as emails and pages. Logs only leaves the chat out.",
-        buttons: ["Include this chat", "Logs only", "Cancel"],
+          "Include this chat adds what Atlas did in it: each step, when, and what failed, without its words. Include its words too also adds its messages and what Atlas read for it, such as emails and pages. Logs only leaves the chat out.",
+        buttons: ["Include this chat", "Include its words too", "Logs only", "Cancel"],
         defaultId: 0,
-        cancelId: 2,
+        cancelId: 3,
       });
-      return response === 0 ? "include" : response === 1 ? "logs" : null;
+      return (["include", "words", "logs"] as const)[response] ?? null;
     },
     saveTo: async (suggested) => {
       const { canceled, filePath } = await dialog.showSaveDialog({
@@ -202,7 +209,7 @@ export function outcomeWords(outcome: ReportOutcome): string {
     case "cancelled":
       return "cancelled";
     case "saved":
-      return `saved ${outcome.path} (${outcome.withChat ? "with the chat" : "logs only"})`;
+      return `saved ${outcome.path} (${outcome.withWords ? "with the chat and its words" : outcome.withChat ? "with the chat" : "logs only"})`;
     case "failed":
       return `failed: ${outcome.said}`;
     default: {
@@ -224,7 +231,7 @@ export function scriptedAnswers(given: unknown): ScriptedAnswers | null {
   const chat = given["chat"] ?? "logs";
   const saveTo = given["saveTo"] ?? null;
   const then = given["then"] ?? "done";
-  if (chat !== "include" && chat !== "logs" && chat !== "cancel") return null;
+  if (chat !== "include" && chat !== "words" && chat !== "logs" && chat !== "cancel") return null;
   if (saveTo !== null && (typeof saveTo !== "string" || !saveTo.startsWith("/"))) return null;
   if (then !== "show" && then !== "issue" && then !== "done") return null;
   return { chat, saveTo, then };

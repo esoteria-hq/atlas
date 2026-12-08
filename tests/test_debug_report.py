@@ -4,6 +4,7 @@ secrets, and a cap that leaves a part out by name."""
 import base64
 import io
 import os
+import sqlite3
 import zipfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -12,6 +13,7 @@ import pytest
 
 from atlas import __version__, debug_report
 from atlas.debug_report import Places
+from atlas.store.sessions import Session
 
 MADE = datetime(2026, 12, 3, 14, 2, tzinfo=UTC)
 PLANTED = "acme-planted-9f8e7d6c5b4a"
@@ -94,7 +96,14 @@ def test_every_text_has_the_key_files_values_and_credential_shapes_masked(
     assert at.service_logs is not None
     at.key_file.write_text(f"ACME_SERVICE_TOKEN={PLANTED}\nexport SHORT=abc\n")
     (at.service_logs / "engine.log").write_text(f'{{"msg": "called acme with {PLANTED}"}}\n')
-    desktop = f"sent {PLANTED}\nAuthorization: Bearer eyJhbGciOiJIUzI1NiJ9.payload.signature\n"
+    google = (
+        "ya29.a0AfB_byC7xQ9kLmN2pR4sT6uV8wX0yZ1aB3cD5eF7gH9",
+        "1//0gRefreshTOKEN-L9Irabcdefghij",
+    )
+    desktop = (
+        f"sent {PLANTED}\nAuthorization: Bearer eyJhbGciOiJIUzI1NiJ9.payload.signature\n"
+        f"Google said access_token {google[0]}, refresh {google[1]}\n"
+    )
 
     files = opened(debug_report.built(made=MADE, chat=None, desktop_log=desktop, places=at))
 
@@ -103,6 +112,65 @@ def test_every_text_has_the_key_files_values_and_credential_shapes_masked(
         assert PLANTED not in text, name
         assert "[REDACTED]" in text, name
     assert "eyJhbGciOiJIUzI1NiJ9" not in files["desktop.log"].decode()
+    for token in google:
+        assert token not in files["desktop.log"].decode(), token
+
+
+def test_every_text_has_the_secret_in_an_admin_link_share_or_event_route_masked(
+    tmp_path: Path,
+) -> None:
+    at = places(tmp_path)
+    assert at.service_logs is not None
+    admin, share, route = "acme." + "ab" * 32, "acme." + "cd" * 32, "ef" * 16
+    (at.service_logs / "engine.log").write_text(
+        f"Refused HEAD /connect/{admin} from 1.2.3.4: no token\n"
+        "Refused HEAD /connect/… from 1.2.3.4: no token\n"
+        f"Refused GET /events/google/{route}?x=1 from 1.2.3.4: no token\n"
+        "Read /calendars/primary/events/abc123 for a wake\n"
+        f"slack notice refused on route {route}: unknown binding\n"
+        f"slack notice refused on route {route[:4]}…: unknown binding\n"
+    )
+    desktop = f"opened https://atlas.example/shared/{share}\n"
+
+    files = opened(debug_report.built(made=MADE, chat=None, desktop_log=desktop, places=at))
+
+    engine, desktop_log = files["engine.log"].decode(), files["desktop.log"].decode()
+    for secret in (admin, share, route):
+        assert secret not in engine + desktop_log, secret
+    assert "HEAD /connect/[REDACTED] from" in engine
+    assert "HEAD /connect/… from" in engine
+    assert "GET /events/google/[REDACTED]?x=1" in engine
+    assert "/calendars/primary/events/abc123" in engine
+    assert "slack notice refused on route [REDACTED]: unknown" in engine
+    assert f"slack notice refused on route {route[:4]}…: unknown" in engine
+    assert "https://atlas.example/shared/[REDACTED]\n" in desktop_log
+
+
+def test_a_route_or_link_secret_an_older_log_line_named_is_masked_by_its_shape(
+    tmp_path: Path,
+) -> None:
+    at = places(tmp_path)
+    assert at.service_logs is not None
+    admin, route = "acme." + "ab" * 32, "ef" * 16
+    (at.service_logs / "engine.log").write_text(
+        f"google notice on route {route} left for Pub/Sub to deliver again: timeout\n"
+        f"github notice refused on route={route}: bad signature\n"
+        f"made the link {admin} for slack\n"
+        f"google notice on route {route[:4]}… left for Pub/Sub to deliver again: timeout\n"
+        f"read message {'0' * 32} for a wake\n"
+    )
+
+    engine = opened(debug_report.built(made=MADE, chat=None, desktop_log=None, places=at))[
+        "engine.log"
+    ].decode()
+
+    for secret in (admin, route):
+        assert secret not in engine, secret
+    assert "google notice on route [REDACTED] left for Pub/Sub" in engine
+    assert "github notice refused on route=[REDACTED]: bad" in engine
+    assert "made the link acme.[REDACTED] for slack" in engine
+    assert f"google notice on route {route[:4]}… left" in engine
+    assert f"read message {'0' * 32} for a wake" in engine, "a hex id that names no route stays"
 
 
 def test_crash_reports_stay_on_the_mac_and_readme_says_how_many_and_when(tmp_path: Path) -> None:
@@ -192,3 +260,18 @@ def test_the_users_home_folder_reads_as_a_tilde_in_every_text_part(
     for name, data in files.items():
         if name != "desktop.log":
             assert b"dana-whitfield" not in data, name
+
+
+@pytest.mark.parametrize("words", [False, True])
+def test_a_chat_with_no_runs_is_named_as_the_user_asked_for_it(
+    tmp_path: Path, database_in_memory: sqlite3.Connection, words: bool
+) -> None:
+    at = places(tmp_path)
+    session = Session("s1", "chat", "gpt", 0.0, 0.0, 0, title="Acme pilot")
+
+    chat = debug_report.chat_trace(database_in_memory, session, at.key_file, words=words)
+    said = readme(debug_report.built(made=MADE, chat=chat, desktop_log=None, places=at))
+
+    assert "this chat has no runs yet" in said, said
+    assert ("sent and answered" in said) == words, said
+    assert ("without its words" in said) == (not words), said

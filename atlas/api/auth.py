@@ -1,17 +1,38 @@
 """The profile token check, with separately verified OAuth returns and Linear event deliveries."""
 
+import asyncio
+import contextlib
 import hmac
+import logging
+import math
 import os
+import re
+import time
+from collections.abc import Callable
 
-from starlette.types import ASGIApp, Receive, Scope, Send
+from fastapi import FastAPI
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from starlette.websockets import WebSocket
 
-from atlas import paths
+from atlas import config, paths
+from atlas.api.contracts.account import AccountSignOutResult
 from atlas.api.sign_ins import CALLBACK_PATH
-from atlas.bearer import BEARER_SUBPROTOCOL, presented_token, refuse, token_digest
+from atlas.bearer import (
+    BEARER_SUBPROTOCOL,
+    presented_token,
+    refuse,
+    token_digest,
+)
 from atlas.model_relay_route import profile_of as model_relay_profile
 from atlas.sign_in_return import ADMIN_LINK_PREFIX, LOOPBACK_PATH, is_share
 from atlas.source_event_route import route_of
+
+logger = logging.getLogger(__name__)
+
+REFUSALS_LOGGED_A_MINUTE = 10
+# A WebSocket's "policy violation": the token it opened with has ended.
+TOKEN_ENDED = 1008
+_PLAIN_PART = re.compile(r"[A-Za-z0-9_.-]{0,40}")
 
 
 def save_token(token: str) -> None:
@@ -25,14 +46,120 @@ def save_token(token: str) -> None:
     os.replace(staged, path)
 
 
+def forget_token() -> None:
+    """No token works until `save_token` sets a new one, as `atlas setup` does."""
+    paths.token_hash().unlink(missing_ok=True)
+
+
+class OpenSockets:
+    """The WebSockets the profile's token let in, so ending the token closes them: each is
+    closed with `TOKEN_ENDED`, sends nothing more, and its next message (or the client's answer to
+    the close) ends it unread; dialling again is refused. Receiving stays a plain await, so a
+    socket's messages are handled as promptly and in the same order as without it."""
+
+    def __init__(self) -> None:
+        self._open: set[asyncio.Event] = set()
+
+    def close_all(self) -> None:
+        for ended in self._open:
+            ended.set()
+
+    async def carry(self, app: ASGIApp, scope: Scope, receive: Receive, send: Send) -> None:
+        ended = asyncio.Event()
+
+        async def close_once_ended() -> None:
+            await ended.wait()
+            with contextlib.suppress(OSError, RuntimeError):
+                await send({"type": "websocket.close", "code": TOKEN_ENDED})
+
+        async def receiving() -> Message:
+            message = await receive()
+            if ended.is_set():
+                return {"type": "websocket.disconnect", "code": TOKEN_ENDED}
+            return message
+
+        async def sending(message: Message) -> None:
+            if not ended.is_set():
+                await send(message)
+
+        closer = asyncio.create_task(close_once_ended())
+        self._open.add(ended)
+        try:
+            await app(scope, receiving, sending)
+        finally:
+            self._open.discard(ended)
+            closer.cancel()
+
+
+def add_sign_out_route(app: FastAPI, sockets: OpenSockets) -> None:
+    """`POST /account/sign-out`, the desktop's Sign out on a self-hosted engine: it ends the
+    profile's token, which every computer `atlas connect` set up shares, and closes every socket
+    it opened, so each of them stops working. A profile the gateway serves has nothing of its
+    own to end (`signed_out: 0`); the gateway answers this path for its own Devices."""
+
+    @app.post("/account/sign-out")
+    async def sign_out() -> AccountSignOutResult:
+        if not config.self_hosted():
+            return AccountSignOutResult(signed_out=0)
+        forget_token()
+        sockets.close_all()
+        return AccountSignOutResult(signed_out=1)
+
+
 def is_profile_token(presented: str | None) -> bool:
+    return _why_refused(presented) is None
+
+
+def _why_refused(presented: str | None) -> str | None:
     if not presented:
-        return False
+        return "no token"
     try:
         stored = paths.token_hash().read_text().strip()
     except FileNotFoundError:
-        return False
-    return bool(stored) and hmac.compare_digest(token_digest(presented), stored)
+        stored = ""
+    if not stored:
+        return "the profile has no token: signed out, or never set up"
+    if not hmac.compare_digest(token_digest(presented), stored):
+        return "a token that isn't the profile's"
+    return None
+
+
+class _Refusals:
+    def __init__(self, clock: Callable[[], float]) -> None:
+        self._clock = clock
+        self._minute_from = -math.inf
+        self._logged = 0
+        self._counted = 0
+
+    def refused(self, scope: Scope, why: str) -> None:
+        now = self._clock()
+        if now - self._minute_from >= 60:
+            if self._counted:
+                logger.warning(
+                    "%d more requests were refused for their token, past the %d a minute logged",
+                    self._counted,
+                    REFUSALS_LOGGED_A_MINUTE,
+                )
+            self._minute_from, self._logged, self._counted = now, 0, 0
+        if self._logged == REFUSALS_LOGGED_A_MINUTE:
+            self._counted += 1
+            return
+        self._logged += 1
+        client = scope.get("client")
+        logger.warning(
+            "Refused %s %s from %s: %s",
+            scope.get("method", "WS"),
+            _loggable_first_part(scope["path"]),
+            client[0] if client else "an unknown address",
+            why,
+        )
+
+
+def _loggable_first_part(path: str) -> str:
+    first, _, rest = path.removeprefix("/").partition("/")
+    if not _PLAIN_PART.fullmatch(first):
+        return "an unusual path"
+    return f"/{first}/…" if rest else f"/{first}"
 
 
 class RequireProfileToken:
@@ -43,17 +170,30 @@ class RequireProfileToken:
     (`atlas.api.sign_ins`, `atlas.api.admin_links`). Linear event POSTs are separately verified
     by `atlas.api.linear_events` before any receipt or execution."""
 
-    def __init__(self, app: ASGIApp) -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        *,
+        sockets: OpenSockets,
+        # real clock: paces only how often the log names a refusal
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         self.app = app
+        self._sockets = sockets
+        self._refusals = _Refusals(clock)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if (
-            scope["type"] not in ("http", "websocket")
-            or reached_without_the_desktop(scope)
-            or is_profile_token(presented_token(scope))
-        ):
+        if scope["type"] not in ("http", "websocket") or reached_without_the_desktop(scope):
             await self.app(scope, receive, send)
             return
+        why = _why_refused(presented_token(scope))
+        if why is None and scope["type"] == "websocket":
+            await self._sockets.carry(self.app, scope, receive, send)
+            return
+        if why is None:
+            await self.app(scope, receive, send)
+            return
+        self._refusals.refused(scope, why)
         await refuse(scope, receive, send, 401, {"WWW-Authenticate": "Bearer"})
 
 

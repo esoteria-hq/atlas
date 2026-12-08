@@ -1,6 +1,7 @@
 """Every document card reads the same way."""
 
 import io
+import zipfile
 from datetime import UTC, datetime
 
 import docx
@@ -48,6 +49,27 @@ def test_a_files_heading_is_the_title_inside_it_else_its_name_without_the_ending
     assert shown[office]["title"] == "Q4 territory plan"
     opened = rpc.call("document.get", {"id": page})["document"]
     assert (opened["title"], opened["file_name"]) == ("IPL & dashboard", "ipl.html")
+
+
+def test_an_office_files_title_declared_through_an_xml_entity_is_never_read(
+    rpc: Rpc, clock: MovableClock
+) -> None:
+    clock.now = MADE
+    written = io.BytesIO()
+    docx.Document().save(written)
+    core = (
+        b'<?xml version="1.0"?><!DOCTYPE cp [<!ENTITY said "Said by an entity">]>'
+        b'<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/'
+        b'metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        b"<dc:title>&said;</dc:title></cp:coreProperties>"
+    )
+    forged = io.BytesIO()
+    with zipfile.ZipFile(written) as made, zipfile.ZipFile(forged, "w") as rewritten:
+        for name in made.namelist():
+            rewritten.writestr(name, core if name == "docProps/core.xml" else made.read(name))
+    office = published(work("chat", "Plans", MADE), "Quarterly plan.docx", MADE, forged.getvalue())
+
+    assert listed(rpc)[office]["title"] == "Quarterly plan"
 
 
 def test_a_files_line_is_its_first_sentence_headings_and_greetings_skipped_else_nothing(
