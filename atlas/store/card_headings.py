@@ -504,8 +504,11 @@ def _laid_out(value: object) -> list[str]:
 
 def _money_of(named: dict[str, Any], key: str, around: _Money) -> _Money:
     kind = named.get("object")
-    codes = (named.get(name) for name in _CURRENCY)
-    written = (code.get("value") if isinstance(code, dict) else code for code in codes)
+    codes: list[object] = [named.get(name) for name in _CURRENCY]
+    written = [
+        cast(dict[str, Any], code).get("value") if isinstance(code, dict) else code
+        for code in codes
+    ]
     currency = next((code for code in written if isinstance(code, str)), around.currency)
     cents = (
         around.cents
