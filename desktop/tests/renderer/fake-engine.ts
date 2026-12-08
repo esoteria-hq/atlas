@@ -158,7 +158,7 @@ export class FakeEngine extends FakeWorkEngine {
   readonly todoItems = this.work.todoItems;
   /** The user as `rep.get` answers: name, mailbox, computers, time zone. allow-word: rep */
   rep: RepView = { name: null, mailbox: null, addresses: [], devices: [], timezone: null };
-  /** Atlas's memory of the user, as `rep.export` holds it and `rep.forget` empties it. allow-word: rep */
+  /** Memory of the user (`rep.export` / `rep.forget`). allow-word: rep */
   memory: ExportedMemory = { about_you: [], notes: [], your_voice: null };
   discovery = structuredClone(NO_DISCOVERY);
   readonly discoveriesSeen: string[] = [];
