@@ -41,7 +41,7 @@ import {
 } from "./trail-words";
 import { after } from "../../lib/timers";
 import { useMinute } from "../../lib/use-now";
-import { FinancialLine } from "../approvals";
+import { FinancialLine, type FoldFinancialHow } from "../approvals";
 
 const SAY_MATCHES_MS = 400;
 const FIND_MS = 300;
@@ -81,6 +81,7 @@ export function TrailPage() {
     ? records.find((record) => record.id === receipt && hasReceipt(record))
     : undefined;
   const receiptRef = useRef<HTMLDivElement>(null);
+  const foldReceiptHow = useRef<FoldFinancialHow>(null);
   useAskedInView(receiptOf ? null : asked, records);
   useEffect(() => {
     if (receiptRef.current) bringIntoView(receiptRef.current, { smooth: true });
@@ -168,8 +169,13 @@ export function TrailPage() {
             ref={receiptRef}
             className="order-first @min-[700px]:sticky @min-[700px]:top-3 @min-[700px]:order-none @min-[700px]:max-h-[calc(100dvh-80px)] @min-[700px]:overflow-auto"
           >
-            <Panel key={receiptOf.id} onClose={closeReceipt}>
-              <TrailReceipt record={receiptOf} onClose={closeReceipt} />
+            <Panel
+              key={receiptOf.id}
+              onClose={() => {
+                if (!foldReceiptHow.current?.()) closeReceipt();
+              }}
+            >
+              <TrailReceipt record={receiptOf} onClose={closeReceipt} foldHow={foldReceiptHow} />
             </Panel>
           </div>
         )}

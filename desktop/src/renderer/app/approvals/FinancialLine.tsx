@@ -5,12 +5,12 @@
 // it assumes, when it counts, how sure Atlas is and its history.
 // With no figure Atlas can stand behind, the line is Answer, grey and alone
 // (docs/adr/2026-10-18-grow-and-save-show-only-beside-a-figure.md).
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, type Ref, useImperativeHandle, useRef, useState } from "react";
 import type { FinancialView } from "../../../contract/generated";
 import { preciseMoney } from "../../../shared/money";
 import { BOOK, BookMark } from "../../components/book-mark";
 import { FinancialHistory } from "./FinancialHistory";
-import { FoldLayer } from "../../components/open-layer";
+import { closeFold, FoldLayer } from "../../components/open-layer";
 
 export const hasFigure = (value: FinancialView): boolean =>
   value.eligible &&
@@ -23,9 +23,26 @@ export const financialAmount = (value: FinancialView): string =>
     value.cadence && value.cadence !== "once" ? `/${value.cadence}` : ""
   }`;
 
-export function FinancialLine({ value }: { value: FinancialView }) {
+export type FoldFinancialHow = () => boolean;
+
+export function FinancialLine({
+  value,
+  foldHow,
+}: {
+  value: FinancialView;
+  foldHow?: Ref<FoldFinancialHow>;
+}) {
   const [open, setOpen] = useState(false);
   const how = useRef<HTMLButtonElement>(null);
+  useImperativeHandle(
+    foldHow,
+    () => () => {
+      if (!open || !how.current) return false;
+      closeFold(() => setOpen(false), how);
+      return true;
+    },
+    [open],
+  );
   const book = value.category === "grow" || value.category === "save" ? value.category : null;
   if (!hasFigure(value) || !book) return <AnswerLine />;
   const why = value.assessment;

@@ -30,6 +30,11 @@ export function OpenLayer({ onClose, children }: { onClose: () => void; children
   );
 }
 
+export function closeFold(onClose: () => void, back: { current: HTMLElement | null }): void {
+  onClose();
+  back.current?.focus();
+}
+
 /** An open fold inside an open thing is a layer of its own: one Escape folds it and leaves focus on
  * its key; the next closes the thing it sits in. */
 export function FoldLayer({
@@ -40,12 +45,7 @@ export function FoldLayer({
   back: { current: HTMLElement | null };
 }) {
   return (
-    <OpenLayer
-      onClose={() => {
-        onClose();
-        back.current?.focus();
-      }}
-    >
+    <OpenLayer onClose={() => closeFold(onClose, back)}>
       <span hidden />
     </OpenLayer>
   );
