@@ -22,9 +22,12 @@ import { Group, NOTE, NotReady } from "./settings-parts";
 export const doesWords = (provider: WebProviderView): string =>
   provider.does.includes("pages") ? "Search and page reading" : "Search only";
 
-/** The card's state: in use, ready to use, or waiting for a key. */
+/** The card's state: in use, ready to use, unsupported, or waiting for a key. */
 export function stateOf(provider: WebProviderView, shown: WebSearchView): ProviderState {
   const keyFrom = provider.key_from ?? undefined;
+  if (provider.id === "free" && !shown.browser) {
+    return { kind: "unsupported", said: "Atlas's browser isn't set up here." };
+  }
   if (shown.in_use === provider.id) return { kind: "chosen", keyFrom };
   if (provider.id === "free" || provider.key_from) return { kind: "ready", keyFrom };
   return { kind: "setup" };
@@ -35,14 +38,16 @@ export function SearchTab() {
   const read = useQuery(webSearchQuery(engine));
   const queries = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<WebProviderView | null>(null);
+  const [sheetId, setSheetId] = useState<string | null>(null);
   const shown = read.data;
+  const sheet = shown?.providers.find((each) => each.id === sheetId) ?? null;
   const settle = (search: WebSearchView) => queries.setQueryData(WEB_SEARCH, search);
   const checked = (answer: WebKeyCheckView): KeyCheck => {
     settle(answer.search);
     return { works: answer.works, said: answer.said };
   };
   const use = async (provider: WebProviderView) => {
+    if (busy !== null) return;
     setBusy(provider.id);
     const chosen = await attempt(engine.once("web_search.choose", { provider: provider.id }));
     if (chosen.ok) settle(answerOf(chosen.value));
@@ -50,8 +55,12 @@ export function SearchTab() {
     setBusy(null);
   };
   const remove = async (provider: WebProviderView) => {
-    const removed = await engine.once("web_search.remove_key", { provider: provider.id });
-    settle(answerOf(removed));
+    if (busy !== null) return;
+    setBusy(provider.id);
+    const removed = await attempt(engine.once("web_search.remove_key", { provider: provider.id }));
+    setBusy(null);
+    if (!removed.ok) throw removed.error;
+    settle(answerOf(removed.value));
   };
   const test = async (provider: WebProviderView) =>
     checked(answerOf(await engine.once("web_search.test_key", { provider: provider.id })));
@@ -74,9 +83,10 @@ export function SearchTab() {
                     to: provider.id === "free" ? "DuckDuckGo" : provider.name,
                   }}
                   state={stateOf(provider, shown)}
-                  busy={busy === provider.id}
+                  busy={busy !== null}
                   onUse={() => void use(provider)}
-                  onSetup={() => setSheet(provider)}
+                  onSetup={() => setSheetId(provider.id)}
+                  onChange={provider.id === "free" ? undefined : () => setSheetId(provider.id)}
                   onTest={provider.id === "free" ? undefined : () => test(provider)}
                   onRemove={
                     provider.id === "free"
@@ -108,7 +118,7 @@ export function SearchTab() {
           }
           onTest={() => test(sheet)}
           onRemove={() => remove(sheet)}
-          onClose={() => setSheet(null)}
+          onClose={() => setSheetId(null)}
         />
       )}
     </SettingsFrame>

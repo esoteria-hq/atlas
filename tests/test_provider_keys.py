@@ -39,6 +39,30 @@ def test_removing_a_key_leaves_the_other_lines() -> None:
     assert paths.key_file().read_text() == "DEEPSEEK_API_KEY=model-key\n"
 
 
+def test_removing_a_key_loaded_from_the_key_file_at_boot_clears_it_immediately(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    paths.key_file().write_text("EXA_API_KEY=exa-boot-key-12345\n")
+    monkeypatch.setenv("EXA_API_KEY", "exa-boot-key-12345")
+
+    provider_keys.remove("EXA_API_KEY")
+
+    assert provider_keys.value("EXA_API_KEY") is None
+    assert provider_keys.where("EXA_API_KEY") is None
+
+
+def test_replacing_a_key_loaded_at_boot_updates_the_process_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    paths.key_file().write_text("EXA_API_KEY=exa-old-key-12345\n")
+    monkeypatch.setenv("EXA_API_KEY", "exa-old-key-12345")
+
+    provider_keys.save("EXA_API_KEY", "exa-new-key-67890")
+
+    assert provider_keys.value("EXA_API_KEY") == "exa-new-key-67890"
+    assert provider_keys.where("EXA_API_KEY") == "key_file"
+
+
 def test_a_key_the_engine_started_with_is_read_when_the_file_has_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

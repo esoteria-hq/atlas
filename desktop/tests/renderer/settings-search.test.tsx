@@ -102,4 +102,32 @@ describe("Settings › Search", () => {
     expect(sections.getByRole("button", { name: "Language" })).toBeVisible();
     expect(sections.queryByRole("button", { name: "Search" })).toBeNull();
   });
+
+  it("lets the user replace or remove the active provider's key from Change", async () => {
+    const engine = new FakeEngine();
+    engine.webSearch.takes.add(EXA_KEY);
+    engine.webSearch.saved.set("exa", EXA_KEY);
+    engine.webSearch.picked = "exa";
+    const { user, section } = await openSearch(engine);
+
+    const exa = card(section, "Exa");
+    expect(await exa.findByText("In use")).toBeVisible();
+    await user.click(exa.getByRole("button", { name: "Change Exa" }));
+    const sheet = within(screen.getByRole("dialog", { name: "Exa key" }));
+    await user.click(sheet.getByRole("button", { name: "Remove key" }));
+
+    expect(screen.queryByRole("dialog", { name: "Exa key" })).toBeNull();
+    expect(await card(section, "Exa").findByRole("button", { name: "Set up Exa" })).toBeVisible();
+    expect(await card(section, "DuckDuckGo").findByText("In use")).toBeVisible();
+  });
+
+  it("marks the free search as unsupported when Atlas's browser isn't set up", async () => {
+    const engine = new FakeEngine();
+    engine.webSearch.browser = false;
+    const { section } = await openSearch(engine);
+
+    const free = card(section, "DuckDuckGo");
+    expect(await free.findByText("Atlas's browser isn't set up here.")).toBeVisible();
+    expect(free.queryByRole("button", { name: "Use DuckDuckGo" })).toBeNull();
+  });
 });
