@@ -1,7 +1,4 @@
-"""scripts/install.sh gives the Canvas compiler of the code it installs the TypeScript and React
-types it checks a Canvas with: npm's packages at the versions and integrity desktop/bun.lock pins,
-in the code's desktop/node_modules, where `node desktop/canvas/compile.mjs` finds them; on a test
-computer of stand-ins (install_harness.py)."""
+"""scripts/install.sh gives the Canvas compiler the TypeScript and React types bun.lock pins."""
 
 import base64
 import hashlib
@@ -26,16 +23,16 @@ def packed(name: str, version: str) -> bytes:
     return held.getvalue()
 
 
-def pinned_on(linux: Computer, registry: Path, served: dict[str, bytes]) -> None:
-    """The source's desktop/bun.lock pins PINNED, as bun writes a package's line, and npm's registry
-    serves each package's tarball, or what `served` gives in its place."""
+def pinned_on(linux: Computer, registry: Path, served_instead: dict[str, bytes]) -> None:
     registry.mkdir()
     lines: list[str] = []
     for name, version in PINNED.items():
         tarball = packed(name, version)
         integrity = "sha512-" + base64.b64encode(hashlib.sha512(tarball).digest()).decode()
         lines.append(f'    "{name}": ["{name}@{version}", "", {{}}, "{integrity}"],')
-        (registry / f"{name.split('/')[-1]}-{version}.tgz").write_bytes(served.get(name, tarball))
+        (registry / f"{name.split('/')[-1]}-{version}.tgz").write_bytes(
+            served_instead.get(name, tarball)
+        )
     (linux.source / "desktop").mkdir()
     (linux.source / "desktop" / "bun.lock").write_text(
         '{\n  "lockfileVersion": 1,\n  "packages": {\n' + "\n".join(lines) + "\n  },\n}\n"

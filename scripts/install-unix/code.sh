@@ -145,7 +145,6 @@ get_npm_package() {
 
 version_of() { "$python" -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "$1/package.json" 2>/dev/null; }
 
-# A file's integrity as npm and bun.lock write it: sha512- and its SHA-512 in base64.
 integrity_of() {
   "$python" -I -c 'import base64, hashlib, sys
 print("sha512-" + base64.b64encode(hashlib.sha512(open(sys.argv[1], "rb").read()).digest()).decode())' "$1"

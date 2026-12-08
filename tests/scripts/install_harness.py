@@ -188,9 +188,6 @@ case "${url:-}" in
     [ -n "${authorized:-}" ] && printf 200 || printf 401
     exit 0 ;;
 esac
-# The Linux app's feed, its signature and AppImage are LINUX_FEED, LINUX_FEED_SIG and LINUX_APP,
-# uv's release UV_RELEASE and npm's packages the folder NPM_PACKAGES holds by file name, when a
-# test gives them; else nothing is there (curl -f's 22).
 if [ "${out:-/dev/null}" != /dev/null ]; then
   echo "download $url" >> "$LOG"
   case "$url" in
