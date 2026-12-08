@@ -251,7 +251,7 @@ def files_from_runs(
         f"WHERE t.id IN ({marks}) AND rr.routine_id NOT LIKE 'brief:%' "
         "UNION ALL SELECT w.run_id,t.id,t.session_id FROM run_work w JOIN tasks t "
         "ON t.parent_id=w.task_id) "
-        f"SELECT w.run_id,{_COLUMNS} FROM run_work w JOIN published_files f "
+        f"SELECT w.run_id,{_COLUMNS} FROM run_work w CROSS JOIN published_files f "
         "ON f.session_id=w.session_id AND f.task_id=w.task_id WHERE f.copy_of IS NULL "
         "ORDER BY f.created_at DESC,f.rowid DESC",
         task_ids,
