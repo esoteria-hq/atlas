@@ -344,8 +344,10 @@ def _agent(
 
 def _profile_database(now: float) -> sqlite3.Connection:
     from atlas.integrations.tokens import prime_credentials
+    from atlas.vault_key_needed import refuse_without_vault_key
 
     credential_logging.install()
+    refuse_without_vault_key()
     prime_credentials()
     connection = db.connect()
     vault.mask_saved_passwords(connection)

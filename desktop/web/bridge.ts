@@ -302,6 +302,8 @@ function reach(atlasReach: AtlasReach): AtlasBridge["reach"] {
     now: async () => atlasReach.reach,
     onChange: (listener) => atlasReach.onChange(listener),
     report: (state) => atlasReach.socket("window", state),
+    // The website's Atlas is never on the computer it's read on.
+    cantStart: async () => null,
   };
 }
 

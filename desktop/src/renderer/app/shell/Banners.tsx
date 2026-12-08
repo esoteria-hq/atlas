@@ -1,7 +1,8 @@
-// The banners every page shows while Atlas is out of reach, back, or its renewal's payment failed.
+// The banners every page shows while Atlas is out of reach (with why, when Atlas on this computer
+// didn't start), back, or its renewal's payment failed.
 // Ported from old Atlas apps/desktop/src/renderer/paper/shell/Shell.tsx and health-line.tsx.
 import { useStore } from "@nanostores/react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useEngine } from "../../api/engine-context";
 import { forgetPageCopy } from "../../api/page-copy";
@@ -12,7 +13,7 @@ import { Icon, type IconName } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";
-import { useReach } from "../../store/reach";
+import { useOutOfReach, useOutOfReachSince, useReach } from "../../store/reach";
 import { forgetUnsent } from "../../store/unsent";
 import { useMacAppLineDismissed } from "../../store/dismissed-lines";
 import { landingPlace } from "../onboarding/landing";
@@ -21,9 +22,39 @@ import { isPlanVerdict } from "../../../shared/sign-in-verdict";
 export function Banners() {
   return (
     <>
+      <CantStartLine />
       <PaymentLine />
       {onTheWeb() && <MacAppLine />}
     </>
+  );
+}
+
+/** How often the window reads the words again while Atlas can't be reached: a file on this
+ * computer, so a read costs nothing that matters. */
+const CANT_START_EVERY = 5_000;
+
+/** Atlas on this computer stopped as it started and left why (an engine without its profile's
+ * Vault key, main/engine-cant-start.ts): its words, over every page, while Atlas can't be reached,
+ * since they say what fixes it and Reconnecting doesn't. Asked again as the reach moves and every
+ * few seconds while out, since an engine started again while the window stays Offline may leave
+ * new words or take them away, and never kept for a later drop. Words left before the window last
+ * reached Atlas aren't this drop's: a hand-run engine's, beside the one the window reaches. */
+function CantStartLine() {
+  const reach = useStore(useReach().$reach);
+  const lastReached = useOutOfReachSince();
+  const out = useOutOfReach();
+  const note = useQuery({
+    queryKey: ["engine-cant-start", reach],
+    queryFn: () => window.atlas.reach.cantStart().catch(() => null),
+    enabled: out,
+    refetchInterval: CANT_START_EVERY,
+    gcTime: 0,
+  }).data;
+  if (!out || !note || (lastReached !== null && note.at < lastReached)) return null;
+  return (
+    <Banner name="Atlas didn't start" icon="alert">
+      {note.said}
+    </Banner>
   );
 }
 

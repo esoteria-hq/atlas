@@ -166,17 +166,22 @@ keychain_unread() {
 # they were sealed with: restored on a new computer without it, or moved to another folder, whose
 # login Keychain item is another. A new key would open none of them. install.ps1 refuses the same.
 refuse_a_key_sealed_files_wont_open_with() {
-  if ! grep -qs '"sealed"' "$atlas_home"/credentials/*.json; then
-    case $("$python" -I -c "$VAULT_SEALED_CHECK" "$atlas_home/atlas.db" </dev/null 2>>"$log") in
-      no) return 0 ;;
-      yes) ;;
-      *) fail 1 "couldn't read $atlas_home/atlas.db to check what your Vault holds, so no new Vault key was made." ;;
-    esac
-  fi
+  holds_sealed || return 0
   words="$atlas_home holds sign-ins or Vault items sealed with a Vault key this computer doesn't have, so no new key was made. Put your old key back: add the line ATLAS_VAULT_KEY=<your old key> to $keys and run this again."
   [ "${os:-}" = macos ] &&
     words="$words On a Mac, your old key is in the login Keychain where this profile last ran, under $KEYCHAIN_SERVICE (Keychain Access shows it)."
   fail 1 "$words"
+}
+
+# Whether the profile holds sealed sign-ins in credentials/ or what the Vault seals in its
+# database; stops where the database can't be read.
+holds_sealed() {
+  grep -qs '"sealed"' "$atlas_home"/credentials/*.json && return 0
+  case $("$python" -I -c "$VAULT_SEALED_CHECK" "$atlas_home/atlas.db" </dev/null 2>>"$log") in
+    no) return 1 ;;
+    yes) return 0 ;;
+    *) fail 1 "couldn't read $atlas_home/atlas.db to check what your Vault holds, so no new Vault key was made." ;;
+  esac
 }
 
 # Takes the moved key out of keys.env once the engine runs from the launch agent that reads the

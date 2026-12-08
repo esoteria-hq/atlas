@@ -183,6 +183,13 @@ def credentials_dir() -> Path:
     return atlas_home() / "credentials"
 
 
+def engine_cant_start() -> Path:
+    """engine-cant-start.txt: why the engine last stopped as it started, for the app on this
+    computer to show while it can't reach it; gone once an engine starts (`vault_key_needed`).
+    The Mac launch agent's shell writes it too (scripts/install-unix/services.sh)."""
+    return atlas_home() / "engine-cant-start.txt"
+
+
 def sign_in_registration(provider: str, at: str | None = None) -> Path:
     """credentials/<provider>-registration.json: the OAuth clients this profile registered for
     itself with a provider that takes no client of Esoteria's (Apollo), one per return address;
@@ -568,3 +575,9 @@ def mounted_documents() -> Path:
     of its own outside the volume), otherwise `documents` in the profile's home."""
     named = os.environ.get("ATLAS_DOCUMENTS")
     return Path(named) if named else atlas_home() / "documents"
+
+
+def in_docker() -> bool:
+    """Whether this engine runs in Atlas's Docker image, which sets $ATLAS_IN_DOCKER: there its
+    profile lives in the container's volume, which the user changes from another container."""
+    return bool(os.environ.get("ATLAS_IN_DOCKER"))
