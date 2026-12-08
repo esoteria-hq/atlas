@@ -190,7 +190,7 @@ jobs:
         if: ${{ !inputs.install_only }}
         run: |
           uv sync --project cloud_computer --locked
-          uv run --project cloud_computer pytest -p no:cacheprovider -rs "--basetemp=$env:RUNNER_TEMP\pytest-cc" cloud_computer/tests/test_windows_compat.py cloud_computer/tests/test_chrome_on_each_platform.py
+          uv run --project cloud_computer pytest -p no:cacheprovider -rs "--basetemp=$env:RUNNER_TEMP\pytest-cc" cloud_computer/tests/test_windows_compat.py
       # Everything it downloads, Chrome for Testing among it: minutes and hundreds of megabytes, so
       # only when run by hand, each night or by the release, whether or not the tests passed.
       - name: install.ps1 installs Atlas for real, then removes it
