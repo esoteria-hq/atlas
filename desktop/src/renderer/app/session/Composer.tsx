@@ -270,7 +270,9 @@ function useEscapeStops(
     if (key === null) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.isComposing) return;
-      if (event.target instanceof HTMLInputElement) return;
+      const target = event.target;
+      if (target instanceof HTMLInputElement) return;
+      if (target instanceof Element && target.closest("[data-rail-chats-menu]")) return;
       event.preventDefault();
       event.stopPropagation();
       if (!inTheBox && key === "stop") onStop();
