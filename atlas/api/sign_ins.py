@@ -357,9 +357,14 @@ class SignIns:
                         case Tokens():
                             given = answer
                 signed_in = await account(provider, given)
-                connection = self._keep(sign_in.provider, signed_in, given, admin_link=False)
+                with transaction(self._database):
+                    connection = self._keep(sign_in.provider, signed_in, given, admin_link=False)
                 sign_in.state = "connected"
                 return self._connected(connection.id, sign_in.provider, signed_in)
+            except CredentialsShut as shut:
+                sign_in.state = "refused"
+                self.problem = SignInProblem(sign_in.provider, str(shut))
+                return
             except (httpx.HTTPError, oauth.OAuthError) as error:
                 logger.warning("%s didn't answer about a code: %s", sign_in.provider, error)
 

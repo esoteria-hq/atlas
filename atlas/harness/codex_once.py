@@ -1,12 +1,14 @@
 """A model call beside a run made on the user's own ChatGPT subscription
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
 
+import asyncio
 import json
 import logging
 import uuid
 from pathlib import Path
 from typing import Any, cast
 
+from atlas import config
 from atlas.harness import codex_program, codex_subscription, subscription_choice
 from atlas.harness.claude_history import one_shot
 from atlas.harness.codex_app_server import CodexBroke, Connection
@@ -18,7 +20,8 @@ from atlas.harness.codex_turns import (
     refused_words,
     usage_of,
 )
-from atlas.harness.model_errors import ModelError, YourKeyNeeded
+from atlas.harness.model_call_limits import Limits
+from atlas.harness.model_errors import ModelError, ModelTooSlow, YourKeyNeeded
 from atlas.harness.openai_transport import ModelReply, ModelRequest
 from atlas.store.model_keys import SignInFolder
 from atlas.store.sessions import JsonObject, ToolCall
@@ -48,6 +51,9 @@ async def reply(
             if (words := refused_words(opened.account, sign_in)) is not None:
                 raise YourKeyNeeded(words, cause=f"Codex is signed in as {opened.account}")
             model, text, usage = await _turn(opened, request, body, schema, sign_in)
+    except TimeoutError as stalled:
+        logger.warning("a call on Codex timed out waiting for output")
+        raise ModelTooSlow() from stalled
     except OSError as gone:
         said = codex_subscription.not_installed(sign_in)
         raise YourKeyNeeded(said, cause="Codex is not installed") from gone
@@ -87,8 +93,15 @@ async def _turn(
     if schema is not None:
         turn["outputSchema"] = _strict(schema)
     await connection.request("turn/start", turn)
+    limits = Limits.of(config.execution_policy(), quiet_thinking=True)
+    wait = limits.first_token
     words, usage = "", Usage()
-    while (message := await connection.next()) is not None:
+    while True:
+        async with asyncio.timeout(wait):
+            message = await connection.next()
+        if message is None:
+            break
+        wait = limits.longest
         match message:
             case {"method": str() as method, "id": asked}:
                 await _decline(connection, method, asked)

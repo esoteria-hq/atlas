@@ -187,6 +187,7 @@ class DeepgramStream:
         self._take_id = take_id
         self._began = time.monotonic()  # real clock: measures how long a take lasted
         self._audio_bytes = 0
+        self._attempted_audio_bytes = 0
         self._finishing = False
         self._problem: str | None = None
         self._logged = False
@@ -195,6 +196,7 @@ class DeepgramStream:
         self._reader = asyncio.create_task(self._read())
 
     async def send(self, audio: bytes) -> None:
+        self._attempted_audio_bytes += len(audio)
         with contextlib.suppress(ConnectionClosed):
             await self._connection.send(audio)
             self._audio_bytes += len(audio)
@@ -211,7 +213,13 @@ class DeepgramStream:
                 self._problem = f"stalled: no close within {self._finish_timeout:g} s of finishing"
         finally:
             await self.close()
-        return self._text()
+        text = self._text()
+        failed = (
+            self._problem is not None or self._connection.close_code != CloseCode.NORMAL_CLOSURE
+        )
+        if failed and self._attempted_audio_bytes > 0 and not text:
+            raise SpeechToTextUnavailable(self._problem or f"closed {self._connection.close_code}")
+        return text
 
     def _text(self) -> str:
         return " ".join([*self._finals, self._interim] if self._interim else self._finals)

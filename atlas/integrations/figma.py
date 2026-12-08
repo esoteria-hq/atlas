@@ -137,7 +137,10 @@ def _tokens(
 
 
 async def account(http: httpx.AsyncClient, tokens: Tokens) -> Account:
-    return await _whose(http, bearer(tokens.access_token))
+    try:
+        return await _whose(http, bearer(tokens.access_token))
+    except ProviderError as error:
+        raise OAuthError("account_lookup_failed", str(error)) from error
 
 
 async def check_key(http: httpx.AsyncClient, auth: Mapping[str, str]) -> KeyAccount:

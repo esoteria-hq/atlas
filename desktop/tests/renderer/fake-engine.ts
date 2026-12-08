@@ -728,14 +728,10 @@ export class FakeEngine extends FakeWorkEngine {
     this.publish(sessionId, "message.complete", payload);
   }
 
-  /** A step of a run: the engine stores it as Atlas's call, moving the session on, though no
-   * reply is there yet. */
   storeStep(sessionId: string): void {
     this.stored.touch(sessionId);
   }
 
-  /** A correction's id: the engine stores it as one of the user's messages, which the fake keeps
-   * only as a part of the reply. */
   storeCorrection(sessionId: string): number {
     this.stored.touch(sessionId);
     return this.stored.newId();
@@ -745,7 +741,6 @@ export class FakeEngine extends FakeWorkEngine {
     for (const session of this.sessions.values()) session.sockets.delete(socket);
   }
 
-  /** The engine restarted: live sessions clear, stored ones stay, request keys forget answers. */
   restart(): void {
     this.sessions.clear();
     this.requestKeys.restarted();

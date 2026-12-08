@@ -2415,6 +2415,14 @@ export interface BriefConfigureParams {
 // atlas.api.contracts.bringing: Settings › What Atlas brings you: the user's one place for what
 // Atlas brings them unasked
 
+export type DecisionProvider = "auto" | "typesafe" | "llm" | "off";
+
+export type EffectiveDecisionProvider = "typesafe" | "llm" | "off";
+
+export type WebhookMode = "auto" | "direct" | "relay" | "off";
+
+export type EffectiveWebhookMode = "hosted" | "direct" | "relay" | "off";
+
 export type LessonSection = "bring_less" | "keep_bringing" | "how_to_bring";
 
 export type LessonChangeBy = "review" | "chat" | "page" | "offer";
@@ -2483,6 +2491,25 @@ export interface StandingCheck {
   area: "make" | "sales" | "marketing" | "finance" | "operations" | null;
 }
 
+/** Which classifier filters noisy app changes before waking Atlas. */
+export interface BringingDecision {
+  provider: DecisionProvider;
+  effective: EffectiveDecisionProvider;
+  typesafe_configured: boolean;
+}
+
+/** Self-hosted real-time webhook routing status and saved settings; never returns tokens. */
+export interface BringingWebhooks {
+  hosted: boolean;
+  mode: WebhookMode;
+  effective: EffectiveWebhookMode;
+  public_url: string | null;
+  relay_url: string | null;
+  relay_token_set: boolean;
+  relay_connected: boolean;
+  restart_needed: boolean;
+}
+
 /** The whole page. A part that can't be read is None, never empty. */
 export interface BringingPage {
   level: "quiet" | "balanced" | "eager";
@@ -2498,6 +2525,8 @@ export interface BringingPage {
   lessons: BringingLesson[] | null;
   week: WeekNumbers;
   changes: LessonChange[];
+  decision: BringingDecision;
+  webhooks: BringingWebhooks;
   card_valuation?: boolean;
   automated_alerts?: boolean;
 }
@@ -2549,6 +2578,20 @@ export interface BringingCorrectLessonParams {
 export interface BringingUndoParams {
   request_key?: string | null;
   change_id: string;
+}
+
+export interface BringingSetDecisionParams {
+  request_key?: string | null;
+  provider: DecisionProvider;
+}
+
+export interface BringingSetWebhooksParams {
+  request_key?: string | null;
+  mode: WebhookMode;
+  public_url?: string | null;
+  relay_url?: string | null;
+  relay_token?: string | null;
+  clear_relay_token?: boolean;
 }
 
 // atlas.api.contracts.browser_health: browser.health: where Atlas browses, and why it can't on this
@@ -13186,6 +13229,7 @@ export interface TranscriptFinal {
 export type VoiceErrorCode =
   | "bad_request"
   | "stt_unavailable"
+  | "stt_unsupported"
   | "stt_preparing"
   | "stt_download_broken"
   | "stt_download_failed"
@@ -13196,7 +13240,8 @@ export interface VoiceError {
   type: "error";
   /**
    * `bad_request`: a frame the server can't read. `stt_unavailable`: speech can't be heard now, or
-   * the take's text couldn't be heard whole. `stt_preparing`: the local model that hears the take
+   * the take's text couldn't be heard whole. `stt_unsupported`: local speech has no runtime on this
+   * computer and no cloud speech key is set. `stt_preparing`: the local model that hears the take
    * is still downloading. `stt_download_broken`: its download came out wrong twice; it is tried
    * again later. `stt_download_failed`: its last download try failed (no connection, a host down);
    * the next comes soon. `stt_key_refused`: the cloud service the user chose refused their key, or
@@ -13350,6 +13395,7 @@ export interface WebhookSetupResult {
   route: string;
   path: string;
   secret: string;
+  callback_url?: string | null;
   signature_policy?: string;
 }
 
@@ -13384,6 +13430,7 @@ export interface WebhookListParams {
 export interface WebhookBindingView {
   route: string;
   path: string;
+  callback_url?: string | null;
   fields: WebhookField[];
   verified: boolean;
   generation: number;
@@ -13773,8 +13820,14 @@ export interface RpcMethods {
   };
   /** Switch background dollar valuation on cards on or off. */
   "bringing.set_card_valuation": { params: BringingSetCardValuationParams; result: BringingPage };
+  /** Choose which ambient decision classifier filters app changes: auto, typesafe, llm, or off. */
+  "bringing.set_decision": { params: BringingSetDecisionParams; result: BringingPage };
   /** Set how much Atlas brings the user: Quiet, Balanced or Eager. */
   "bringing.set_level": { params: BringingSetLevelParams; result: BringingPage };
+  /**
+   * Save self-hosted real-time webhook routing settings; seals any relay token with the Vault key.
+   */
+  "bringing.set_webhooks": { params: BringingSetWebhooksParams; result: BringingPage };
   /**
    * Set the hours Atlas may write to the user first and the most notifications a day, as
    * SetWritingFirst saves them; hours that start and end together are refused.

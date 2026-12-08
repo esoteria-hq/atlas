@@ -26,6 +26,7 @@ COMMAND_MODULES: dict[str, tuple[str, str]] = {
     "trace": ("atlas.trace_command", "add_command"),
     "rerun": ("atlas.rerun_command", "add_command"),
     "prompt": ("atlas.prompt_command", "add_command"),
+    "relay": ("atlas.relay_command", "add_command"),
     "model-balance": ("atlas.model_balance", "add_command"),
     "model-ready": ("atlas.model_balance", "add_ready_command"),
     "doctor": ("atlas.doctor_command", "add_command"),
@@ -101,6 +102,10 @@ def _own_command(args: argparse.Namespace, parser: argparse.ArgumentParser) -> N
         from atlas import prompt_command
 
         prompt_command.run_command(args, parser)
+    elif args.command == "relay":
+        from atlas import relay_command
+
+        relay_command.run_command(args, parser)
     elif args.command == "model-balance":
         from atlas import model_balance
 
@@ -431,7 +436,7 @@ def _parser(argv: Sequence[str] = ()) -> argparse.ArgumentParser:
                 module, adds = COMMAND_MODULES[name]
                 getattr(importlib.import_module(module), adds)(commands)
 
-    own("linear-event", "slack-event", "graph-event", "instantly-workspace")
+    own("linear-event", "slack-event", "graph-event", "instantly-workspace", "relay")
     serve = commands.add_parser("serve", help="run this profile's API")
     # Loopback or a Unix socket only: the gateway is the one public door.
     serve.add_argument("--host", default="127.0.0.1")

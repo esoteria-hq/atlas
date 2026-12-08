@@ -467,11 +467,14 @@ class Providers:
 
     async def remove_own_app(self, name: str) -> None:
         """Forget the user's own app with `name`, which then signs in through Esoteria's desktop
-        app where the key file holds it, and is set up no more where it doesn't."""
+        app where the key file holds it, falls back to its key-only provider where it also takes a
+        pasted key, and is set up no more where it doesn't."""
         own_apps.remove(name)
         await self._drop(name)
         if name in self._built_ins:
             self._use_built_in(name)
+        elif (keyed := KEY_DEFINITIONS.get(name)) is not None:
+            self._set_up[name] = Provider(keyed.app(), self._own_app_http())
 
     def take_built_ins(self) -> None:
         """Note each of Esoteria's desktop apps this Atlas holds now that its hosted app isn't set
@@ -569,7 +572,10 @@ class Providers:
         (Slack and Notion). Raises ProviderError when they can't be refreshed,
         OAuthError or httpx's status error when the provider refuses, and httpx errors when it
         can't be reached."""
-        definition = _definition(provider.app.provider)
+        name = provider.app.provider
+        if connects_by_key(name) and load_key(connection_id):
+            return
+        definition = _definition(name)
         if definition is None or definition.revoke is None:
             return
         if definition.revoke_takes_access_token:

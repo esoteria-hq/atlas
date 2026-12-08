@@ -12,7 +12,9 @@ type Method =
   | "bringing.remove_check"
   | "bringing.remove_lesson"
   | "bringing.correct_lesson"
-  | "bringing.undo";
+  | "bringing.undo"
+  | "bringing.set_decision"
+  | "bringing.set_webhooks";
 type Handlers = {
   [M in Method]: (
     params: RpcMethods[M]["params"],
@@ -36,6 +38,21 @@ export const emptyBringing = (): BringingPage => ({
   lessons: [],
   week: { brought: 0, seen: 0, acted_on: 0, dismissed: 0 },
   changes: [],
+  decision: {
+    provider: "auto",
+    effective: "llm",
+    typesafe_configured: false,
+  },
+  webhooks: {
+    hosted: false,
+    mode: "auto",
+    effective: "off",
+    public_url: null,
+    relay_url: null,
+    relay_token_set: false,
+    relay_connected: false,
+    restart_needed: false,
+  },
   card_valuation: true,
   automated_alerts: false,
 });
@@ -122,6 +139,49 @@ export class FakeBringing {
       this.changes.push({ method: "bringing.undo", params });
       const change = this.page.changes.find((each) => each.id === params.change_id);
       if (change) change.undoable = false;
+      answer(this.now());
+    },
+    "bringing.set_decision": (params, { answer }) => {
+      this.changes.push({ method: "bringing.set_decision", params });
+      const effective =
+        params.provider === "off"
+          ? "off"
+          : params.provider === "typesafe"
+            ? this.page.decision.typesafe_configured
+              ? "typesafe"
+              : "off"
+            : params.provider === "llm"
+              ? "llm"
+              : this.page.decision.typesafe_configured
+                ? "typesafe"
+                : "llm";
+      this.page.decision = { ...this.page.decision, provider: params.provider, effective };
+      answer(this.now());
+    },
+    "bringing.set_webhooks": (params, { answer }) => {
+      this.changes.push({ method: "bringing.set_webhooks", params });
+      const tokenSet = params.clear_relay_token
+        ? false
+        : Boolean(params.relay_token) || this.page.webhooks.relay_token_set;
+      const effective =
+        params.mode === "off"
+          ? "off"
+          : params.mode === "direct" || (params.mode === "auto" && params.public_url)
+            ? params.public_url
+              ? "direct"
+              : "off"
+            : params.relay_url && tokenSet
+              ? "relay"
+              : "off";
+      this.page.webhooks = {
+        ...this.page.webhooks,
+        mode: params.mode,
+        effective,
+        public_url: params.public_url ?? null,
+        relay_url: params.relay_url ?? null,
+        relay_token_set: tokenSet,
+        restart_needed: true,
+      };
       answer(this.now());
     },
   };

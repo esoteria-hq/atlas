@@ -71,10 +71,13 @@ class TaskRecovery:
         web: Tavily | None,
         providers: Providers | None,
         devices: Devices | None,
+        *,
+        require_github_route: bool = True,
     ) -> None:
         self._agent, self._sessions, self._database, self._clock = agent, sessions, database, clock
         self._computer, self._web = computer, web
         self._providers, self._devices = providers, devices
+        self._require_github_route = require_github_route
         self.preparing: dict[str, asyncio.Task[None]] = {}
 
     def active_ids(self) -> frozenset[str]:
@@ -120,6 +123,7 @@ class TaskRecovery:
             self.preparing,
             self._providers,
             self._devices,
+            require_github_route=self._require_github_route,
         )
 
     async def close(self) -> None:
@@ -304,11 +308,19 @@ async def _upkeep(
     preparing: dict[str, asyncio.Task[None]],
     providers: Providers | None = None,
     devices: Devices | None = None,
+    *,
+    require_github_route: bool = True,
 ) -> None:
     if devices is not None:
         try:
             using = Using(database, providers, clock) if providers is not None else None
-            await mac_coding_jobs.follow(database, devices, clock().timestamp(), using)
+            await mac_coding_jobs.follow(
+                database,
+                devices,
+                clock().timestamp(),
+                using,
+                require_github_route=require_github_route,
+            )
         except Exception:
             logger.exception("following coding jobs on the Mac failed; the next pass tries again")
     whole = whole_cloud_computer(computer)

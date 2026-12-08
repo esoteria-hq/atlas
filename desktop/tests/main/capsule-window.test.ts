@@ -9,7 +9,7 @@ vi.mock("electron", async () => (await import("./fake-capsule-electron")).electr
 
 async function openWindow() {
   const { CapsuleWindow } = await import("../../src/main/capsule");
-  const capsule = new CapsuleWindow();
+  const capsule = new CapsuleWindow({ platform: "darwin" });
   capsule.open();
   capsule.rendererReady();
   capsule.pressOpen();

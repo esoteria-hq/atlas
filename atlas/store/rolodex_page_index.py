@@ -65,27 +65,38 @@ def open_index(file: Path) -> sqlite3.Connection:
     """The index at `file`; one of another shape, or no sound database, is thrown away first and
     starts empty, to be rebuilt from the files."""
     connection = sqlite3.connect(file, check_same_thread=False)
+    connection.execute("PRAGMA busy_timeout = 5000")
     state = _shape_state(connection)
     if state == "ready":
         return connection
     if state == "stale":
         connection.close()
-        file.unlink(missing_ok=True)
+        for suffix in ("", "-wal", "-shm"):
+            Path(f"{file}{suffix}").unlink(missing_ok=True)
         connection = sqlite3.connect(file, check_same_thread=False)
+        connection.execute("PRAGMA busy_timeout = 5000")
+    connection.execute("PRAGMA journal_mode = WAL")
     connection.executescript(_SCHEMA)
     connection.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('shape', ?)", (_SHAPE,))
     connection.commit()
     return connection
 
 
-def _shape_state(connection: sqlite3.Connection) -> Literal["ready", "empty", "stale"]:
+def _shape_state(
+    connection: sqlite3.Connection,
+) -> Literal["ready", "empty", "stale", "upgrade_wal"]:
     try:
         row = connection.execute("SELECT value FROM meta WHERE key = 'shape'").fetchone()
     except sqlite3.OperationalError:
         return "empty"
     except sqlite3.DatabaseError:
         return "stale"
-    return "ready" if row is not None and row[0] == _SHAPE else "stale"
+    if row is None or row[0] != _SHAPE:
+        return "stale"
+    mode = connection.execute("PRAGMA journal_mode").fetchone()
+    if mode is None or str(mode[0]).lower() != "wal":
+        return "upgrade_wal"
+    return "ready"
 
 
 def indexed_head(index: sqlite3.Connection) -> str | None:

@@ -5,20 +5,12 @@ import sqlite3
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
-from atlas.config import FINANCE_SWITCHES, rep_timezone
+from atlas.config import rep_timezone
 from atlas.devices.devices import Devices
 from atlas.harness.rep_time import on_rep_clock_at
-from atlas.integrations import (
-    google_event_bindings,
-    graph_event_bindings,
-    linear_events,
-    slack_events,
-)
-from atlas.integrations.providers import products as granted_products
 from atlas.proactive import round_other_work
-from atlas.proactive.capabilities import gone_over, looked_over
+from atlas.proactive.capabilities import round_products
 from atlas.store import (
-    github_events,
     heartbeat_file,
     last_looked,
     open_item_cards,
@@ -96,61 +88,6 @@ def _said(check: heartbeat_file.Check) -> str:
         return check.words
     name = heartbeat_file.NAMES[check.area]
     return f'{check.words} (their {name} area\'s check: area "{check.area}")'
-
-
-_GOOGLE_ROUND_PRODUCTS = {"calendar": "Calendar", "drive": "Drive"}
-_GRAPH_ROUND_PRODUCTS = {
-    "calendar": ("Calendar",),
-    "drive": ("OneDrive", "SharePoint"),
-    "teams": ("Teams",),
-}
-
-
-def round_products(database: sqlite3.Connection, connection: Connection) -> tuple[str, ...]:
-    """Products of a connection a round should cover. Money apps and custom MCP stay out;
-    apps that can push changes are covered for products with no active push binding, leaving
-    untold Gmail and Outlook to their 3-minute incremental mail reader."""
-    provider = connection.provider
-    if provider in FINANCE_SWITCHES or provider == "custom_mcp":
-        return ()
-    if gone_over(provider):
-        return looked_over(provider)
-    if provider == "google":
-        granted = set(granted_products(provider, connection.scopes, connection.settings))
-        told = {
-            _GOOGLE_ROUND_PRODUCTS[bound.product]
-            for _route, bound in google_event_bindings.for_connection(connection.id)
-            if bound.callback_url and bound.product in _GOOGLE_ROUND_PRODUCTS
-        }
-        return tuple(
-            product
-            for product in ("Calendar", "Drive")
-            if product in granted and product not in told
-        )
-    if provider == "microsoft":
-        granted = set(granted_products(provider, connection.scopes, connection.settings))
-        told = {
-            product
-            for _route, bound in graph_event_bindings.for_connection(connection.id)
-            for product in _GRAPH_ROUND_PRODUCTS.get(bound.product, ())
-        }
-        return tuple(
-            product
-            for product in ("Calendar", "OneDrive", "SharePoint", "Teams")
-            if product in granted and product not in told
-        )
-    if provider == "slack":
-        return () if slack_events.for_connection(connection.id) else ("Messages",)
-    if provider == "linear":
-        told = any(
-            bound.ambient and bound.member_id
-            for bound in linear_events.for_connection(connection.id)
-        )
-        return () if told else ("Issues",)
-    if provider == "github":
-        route = github_events.route_of(database, connection.id)
-        return () if route is not None and route.installations else ("Repositories",)
-    return ()
 
 
 def has_anything(database: sqlite3.Connection) -> bool:

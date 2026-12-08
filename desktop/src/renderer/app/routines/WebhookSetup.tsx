@@ -61,8 +61,9 @@ export function WebhookSetup({ routineId, enabled }: { routineId: string; enable
       <h3 className="label m-0">Webhook setup</h3>
       <p className="m-0">
         Declare the fields the other app sends. Atlas accepts signed deliveries only. Verify a
-        delivery before enabling this workflow. Its callback works once it is registered on Atlas's
-        server.
+        delivery before enabling this workflow.
+        {!bindings.data?.webhooks.some((each) => each.callback_url) &&
+          " Configure a public address or webhook relay in Settings to receive deliveries from the internet."}
       </p>
       {bindings.isError && <p role="alert">Webhook setup could not be loaded.</p>}
       {!bindings.data?.webhooks.length && !enabled && (
@@ -215,7 +216,7 @@ function WebhookBinding({
       <input
         id={`callback-${binding.route}`}
         readOnly
-        value={server ? new URL(binding.path, server).href : binding.path}
+        value={binding.callback_url ?? (server ? new URL(binding.path, server).href : binding.path)}
         className="rounded-paper bg-paper-3 p-2"
       />
       <p className="m-0">

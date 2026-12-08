@@ -13,7 +13,7 @@ from typing import TypedDict
 from atlas import paths
 from atlas.memory.credentials import holds_a_credential
 from atlas.memory.sections import voice_line, voice_mark
-from atlas.memory.store import MemoryRefused, file_lock
+from atlas.memory.store import KeptOut, MemoryRefused, file_lock
 from atlas.memory.threats import first_threat_message
 
 _HEADING = (
@@ -40,13 +40,57 @@ def text() -> str | None:
 
 def forget() -> bool:
     """Delete the voice and the user's word on it; True when there was a voice."""
-    with suppress(FileNotFoundError):
-        paths.your_voice_word_file().unlink()
-    try:
-        paths.your_voice_file().unlink()
-    except FileNotFoundError:
-        return False
-    return True
+    with file_lock(paths.your_voice_file()), file_lock(paths.your_voice_word_file()):
+        with suppress(FileNotFoundError):
+            paths.your_voice_word_file().unlink()
+        try:
+            paths.your_voice_file().unlink()
+        except FileNotFoundError:
+            return False
+        return True
+
+
+def forget_holding(forgotten: Callable[[str], bool]) -> None:
+    """Remove lines matching `forgotten` from YOUR_VOICE.md and the user's word on it."""
+    voice_path = paths.your_voice_file()
+    word_path = paths.your_voice_word_file()
+    with file_lock(voice_path), file_lock(word_path):
+        if voice_path.exists():
+            try:
+                raw = voice_path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                raw = None
+            if raw is not None:
+                lines = raw.splitlines()
+                kept = [line for line in lines if not forgotten(voice_line(line))]
+                if kept != lines:
+                    if kept:
+                        _write(kept, learned_at() or 0.0)
+                    else:
+                        with suppress(FileNotFoundError):
+                            voice_path.unlink()
+        if word_path.exists():
+            word = _read_word()
+            kept_word = {
+                "kept": [line for line in word["kept"] if not forgotten(line)],
+                "not_me": [line for line in word["not_me"] if not forgotten(line)],
+            }
+            if kept_word != word:
+                _write_at_once(word_path, json.dumps(kept_word, ensure_ascii=False))
+
+
+def holding(forgotten: Callable[[str], bool]) -> bool:
+    """Whether YOUR_VOICE.md or the user's word on it still holds `forgotten` (or is unreadable)."""
+    voice_path = paths.your_voice_file()
+    if voice_path.exists():
+        try:
+            raw = voice_path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            return True
+        if any(forgotten(voice_line(line)) for line in raw.splitlines()):
+            return True
+    word = _read_word()
+    return any(forgotten(line) for line in (*word["kept"], *word["not_me"]))
 
 
 def learned_at() -> float | None:
@@ -89,12 +133,18 @@ def add(line: str, *, at: float) -> bool:
         return True
 
 
-def correct(line: str, to: str) -> tuple[int, str, str] | None:
+def correct(
+    line: str, to: str, *, kept_out: KeptOut = lambda _: None
+) -> tuple[int, str, str] | None:
     """Put the line that reads `line` the user's way, where it stands, and keep their way from
     now on: `(where it stood, the line as the file held it, as it holds it now)`, or None when no
-    line reads `line`. Raises MemoryRefused("blocked") for words that read as an instruction."""
+    line reads `line`. Raises MemoryRefused for threats, credentials or Vault-protected words."""
     if first_threat_message(to):
         raise MemoryRefused("blocked")
+    if holds_a_credential(to):
+        raise MemoryRefused("credential")
+    if (refusal := kept_out([to])) is not None:
+        raise MemoryRefused(refusal)
 
     def change(lines: list[str], at: int) -> str:
         raw = lines[at]
@@ -200,4 +250,7 @@ def _write_at_once(path: Path, text: str, *, at: float | None = None) -> None:
 
 def _read() -> str:
     path = paths.your_voice_file()
-    return path.read_text(encoding="utf-8").strip() if path.exists() else ""
+    try:
+        return path.read_text(encoding="utf-8").strip() if path.exists() else ""
+    except (OSError, UnicodeDecodeError):
+        return ""

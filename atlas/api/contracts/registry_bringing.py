@@ -9,7 +9,9 @@ from atlas.api.contracts.bringing import (
     BringingRemoveLessonParams,
     BringingSetAutomatedAlertsParams,
     BringingSetCardValuationParams,
+    BringingSetDecisionParams,
     BringingSetLevelParams,
+    BringingSetWebhooksParams,
     BringingSetWritingFirstParams,
     BringingUndoParams,
 )
@@ -82,6 +84,19 @@ BRINGING_UNDO = MethodContract(
     "Undo one of this week's changes to what Atlas noticed: a line put back where it stood, an"
     " update's earlier words, an add taken out.",
 )
+BRINGING_SET_DECISION = MethodContract(
+    "bringing.set_decision",
+    BringingSetDecisionParams,
+    BringingPage,
+    "Choose which ambient decision classifier filters app changes: auto, typesafe, llm, or off.",
+)
+BRINGING_SET_WEBHOOKS = MethodContract(
+    "bringing.set_webhooks",
+    BringingSetWebhooksParams,
+    BringingPage,
+    "Save self-hosted real-time webhook routing settings; seals any relay token with the Vault"
+    " key.",
+)
 
 BRINGING_METHODS = (
     BRINGING_READ,
@@ -94,4 +109,6 @@ BRINGING_METHODS = (
     BRINGING_REMOVE_LESSON,
     BRINGING_CORRECT_LESSON,
     BRINGING_UNDO,
+    BRINGING_SET_DECISION,
+    BRINGING_SET_WEBHOOKS,
 )

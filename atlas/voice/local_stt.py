@@ -23,6 +23,7 @@ from atlas.voice.stt import (
     SpeechToTextDownloadFailed,
     SpeechToTextPreparing,
     SpeechToTextUnavailable,
+    SpeechToTextUnsupported,
 )
 from atlas.voice.whole_takes import A_SECOND, WholeTakeStream
 
@@ -94,6 +95,8 @@ class LocalStt:
             raise SpeechToTextDownloadFailed(
                 f"{self._model.name} didn't download; tried again soon"
             )
+        if state == "unsupported":
+            raise SpeechToTextUnsupported(f"{self._model.name} has no runtime on this computer")
         raise SpeechToTextUnavailable(f"{self._model.name} is {state}")
 
     def _detector(self, installed: Installed) -> voice_detector.VoiceDetector | None:

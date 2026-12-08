@@ -21,6 +21,10 @@ READ_ANYWAY_AFTER = 900.0
 UNREAD_AFTER = 3600.0
 # Seconds a mailbox nothing tells Atlas about rests after reading to its end.
 READ_UNTOLD_MAIL_EVERY = 180.0
+# Seconds untold Calendar, Drive and Linear readers rest after reading to their end.
+READ_UNTOLD_CALENDAR_EVERY = 300.0
+READ_UNTOLD_DRIVE_EVERY = 300.0
+READ_UNTOLD_LINEAR_EVERY = 300.0
 
 
 class Reader(NamedTuple):

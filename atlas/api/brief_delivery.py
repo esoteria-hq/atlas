@@ -8,6 +8,8 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from functools import partial
 
+import httpx
+
 from atlas import config
 from atlas.api import calendar, meeting_notes, stuck_connections
 from atlas.api.background_loops import passed
@@ -16,7 +18,11 @@ from atlas.api.contracts.meetings import CalendarListParams, Meeting
 from atlas.api.write_up_parts import WriteUpReader
 from atlas.connections.reach import Reach, Using
 from atlas.harness.agent import Agent, Clock
-from atlas.integrations.errors import TRANSIENT_NETWORK_ERRORS, brief_network_error
+from atlas.integrations.errors import (
+    TRANSIENT_NETWORK_ERRORS,
+    ProviderError,
+    brief_network_error,
+)
 from atlas.integrations.providers import Providers
 from atlas.store import (
     brief_notes,
@@ -302,15 +308,22 @@ def morning(agent: Agent, database: sqlite3.Connection, now: datetime) -> None:
     if since < 0:
         briefs.await_slot(database, key, slot.isoformat())
         return
+    next_day = local.date() + timedelta(days=1)
+    next_slot = morning_slot(next_day, zone)
     if since > MORNING_WINDOW:
         if briefs.missed(database, key, slot.isoformat()):
             _missed_morning(agent, database, now, key, slot)
+        briefs.await_slot(database, "day:" + next_day.isoformat(), next_slot.isoformat())
         return
     try:
         admit(agent, database, "morning", now, automatic=True, occurrence=key, edition="morning")
     except (ValueError, OSError) as error:
         if "queue is full" not in str(error):
             reject(agent, database, "morning", now, key, str(error))
+        else:
+            briefs.await_slot(database, key, slot.isoformat())
+            return
+    briefs.await_slot(database, "day:" + next_day.isoformat(), next_slot.isoformat())
 
 
 def morning_slot(day: date, zone: tzinfo) -> datetime:
@@ -463,17 +476,23 @@ class _Notes:
         apps = meeting_notes.connected(database) if due and _post_on(database) else []
         if not apps:
             return
-        for meeting in due:
-            self._looked[meeting.id] = (now - meeting.end).total_seconds()
         own, zone = rep_addresses(database), config.rep_timezone()
         first = min(m.start for m in due).astimezone(UTC).date()
         last = now.astimezone(UTC).date() + timedelta(days=1)
+        all_answered = True
         for app in apps:
             try:
                 answer = await meeting_notes.listed(
                     database, using.providers, app, now.timestamp(), first, last
                 )
-            except TRANSIENT_NETWORK_ERRORS as error:
+            except (
+                *TRANSIENT_NETWORK_ERRORS,
+                ProviderError,
+                httpx.HTTPError,
+                OSError,
+                ValueError,
+            ) as error:
+                all_answered = False
                 logger.warning(
                     "couldn't check %s for meeting notes (%s); trying again later",
                     app.name,
@@ -494,6 +513,9 @@ class _Notes:
                 if found == "notes":
                     due.remove(meeting)
                     _write_up_from_notes(agent, database, meeting, app, now)
+        if all_answered:
+            for meeting in due:
+                self._looked[meeting.id] = (now - meeting.end).total_seconds()
 
     def _due(self, meeting: Meeting, now: datetime) -> bool:
         ended = (now - meeting.end).total_seconds()

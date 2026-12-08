@@ -119,7 +119,12 @@ def forget_holding(forgotten: Callable[[str], bool]) -> None:
     path = paths.memory_log_file()
     if not path.exists():
         return
-    lines = records(path.read_text(encoding="utf-8"))
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        logger.warning("Memory log %s not read during forget: %s", path.name, error)
+        return
+    lines = records(raw)
     rewritten = [left for line in lines if (left := _forgotten(line, forgotten)) is not None]
     if rewritten != lines:
         temporary = path.with_name(f".{path.name}.{secrets.token_hex(4)}")

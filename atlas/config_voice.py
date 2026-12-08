@@ -103,6 +103,11 @@ def meeting_speech_model(
     return speech_models.DEFAULT
 
 
+def chosen_speech_model() -> SpeechModel | None:
+    """Explicit `voice.speech_model` in `config.yaml`, or None when left automatic."""
+    return _chosen()
+
+
 def _chosen() -> SpeechModel | None:
     chosen = _voice().get("speech_model")
     if chosen is None:

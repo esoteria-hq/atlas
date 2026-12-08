@@ -300,18 +300,9 @@ class GenerateContentTransport:
                         yield part
             for part in reading.thought_ended():
                 yield part
-            match reading.finish:
-                case "MAX_TOKENS":
-                    failure = (None, "incomplete:max_output_tokens", f"{self._name} stopped it")
-                    raise OutputLimitReached(_CUT_OFF)
-                case str() as why if why in _WITHHELD or reading.blocked:
-                    failure = (None, "refusal", f"{self._name} withheld it: {why}")
-                    raise ModelError(_DECLINED, retryable=False)
-                case "MALFORMED_FUNCTION_CALL" | "UNEXPECTED_TOOL_CALL" as why:
-                    failure = (None, why.lower(), f"{self._name} wrote a call it couldn't finish")
-                    raise ModelError(plainly(500), retryable=True)
-                case _:
-                    pass
+            if (problem := self._finish_problem(reading)) is not None:
+                failure, error = problem
+                raise error
             reply = replace(
                 reading.reply(self.model),
                 usage=self._usage(reading.used),
@@ -343,6 +334,38 @@ class GenerateContentTransport:
                 now=time.time(),  # noqa: TID251 - a Trace's times are the real clock's
                 error=failure,
             )
+
+    def _finish_problem(
+        self, reading: "_Reading"
+    ) -> tuple[tuple[int | None, str | None, str], ModelError] | None:
+        match reading.finish:
+            case None if reading.blocked:
+                return (
+                    (None, "refusal", f"{self._name} withheld it"),
+                    ModelError(_DECLINED, retryable=False),
+                )
+            case None:
+                return (
+                    (None, "incomplete", f"{self._name} ended before finishing"),
+                    ModelError(plainly(None), retryable=True),
+                )
+            case "MAX_TOKENS":
+                return (
+                    (None, "incomplete:max_output_tokens", f"{self._name} stopped it"),
+                    OutputLimitReached(_CUT_OFF),
+                )
+            case str() as why if why in _WITHHELD or reading.blocked:
+                return (
+                    (None, "refusal", f"{self._name} withheld it: {why}"),
+                    ModelError(_DECLINED, retryable=False),
+                )
+            case "MALFORMED_FUNCTION_CALL" | "UNEXPECTED_TOOL_CALL" as why:
+                return (
+                    (None, why.lower(), f"{self._name} wrote a call it couldn't finish"),
+                    ModelError(plainly(500), retryable=True),
+                )
+            case _:
+                return None
 
     def _usage(self, reported: JsonObject) -> Usage:
         cached = int(reported.get("cachedContentTokenCount", 0))
@@ -529,8 +552,17 @@ async def _watched(
             return
         if not line.startswith("data:"):
             continue
+        payload = line.removeprefix("data:").strip()
+        if not payload or payload == "[DONE]":
+            continue
         wait = longest
-        chunk = cast(JsonObject, json.loads(line.removeprefix("data:").strip()))
+        try:
+            parsed: object = json.loads(payload)
+        except ValueError as error:
+            raise ModelError(plainly(500), retryable=True) from error
+        if not isinstance(parsed, dict):
+            raise ModelError(plainly(500), retryable=True)
+        chunk = cast(JsonObject, parsed)
         if heard is not None:
             heard("thinking" if _thinking(chunk) else "idle")
         yield chunk

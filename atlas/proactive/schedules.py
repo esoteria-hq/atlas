@@ -65,9 +65,12 @@ def starts_at(routine: Routine) -> float | None:
         return slot
     early, late = timing.early_minutes * 60, timing.late_minutes * 60
     if routine.schedule:
-        gap = min(
-            next_run(routine.schedule, routine.timezone, slot) - slot,
-            slot - _previous_run(routine.schedule, routine.timezone, slot),
+        gap = max(
+            0.0,
+            min(
+                next_run(routine.schedule, routine.timezone, slot) - slot,
+                slot - _previous_run(routine.schedule, routine.timezone, slot),
+            ),
         )
         early, late = min(early, gap / 4), min(late, gap / 4)
         if next_run(routine.schedule, routine.timezone, slot - 1) != slot:
@@ -80,8 +83,16 @@ def starts_at(routine: Routine) -> float | None:
 def _previous_run(schedule: str, timezone: str, before: float) -> float:
     zone = ZoneInfo(timezone)
     local = datetime.fromtimestamp(before, zone).replace(tzinfo=None)
-    wall = croniter(schedule, local, max_years_between_matches=5).get_prev(datetime)
-    return wall.replace(tzinfo=zone, fold=0).timestamp()
+    candidates = croniter(schedule, local, max_years_between_matches=5)
+    for _ in range(100):
+        wall = candidates.get_prev(datetime)
+        instant = wall.replace(tzinfo=zone, fold=0).timestamp()
+        if (
+            instant < before
+            and datetime.fromtimestamp(instant, UTC).astimezone(zone).replace(tzinfo=None) == wall
+        ):
+            return instant
+    return before
 
 
 def one_off_at(local: str, timezone: str) -> float:

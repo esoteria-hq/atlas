@@ -76,7 +76,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from datetime import time as clock_time
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -314,36 +314,42 @@ def reviewer_model() -> ReviewerModel:
     return ReviewerModel(model=str(reviewer["model"]), effort=_effort(reviewer, "effort"))
 
 
+DecisionProvider = Literal["auto", "typesafe", "llm", "off"]
+
+
 @dataclass(frozen=True)
 class DecisionModel:
-    """The Decision model in front of ambient work (models.yaml's `llm.decision`): the model, the
-    score at which a yes question counts and a stop question stops, and how long one decision may
-    take before the change wakes Atlas anyway."""
+    """Ambient work decision model (`models.yaml` `llm.decision`, overridden by `decision:`)."""
 
+    provider: DecisionProvider = "auto"
     model: str = "jev-latest"
     yes_at: float = 0.3
     stop_at: float = 0.7
     within: float = 5.0
+    llm_within: float = 20.0
 
     @property
     def sure(self) -> float:
-        """How sure a yes must be for the Decision model to be sure a change is a buyer's, about
-        money or one the user asked to watch: it lifts a stop marked "sure"
-        (`ambient_decision.LIFTED_BY`), and no lesson and no quiet card rests on such a change
-        (`store.lesson_bounds`)."""
+        """Threshold for lifting a stop marked 'sure' (`ambient_decision.LIFTED_BY`)."""
         return self.stop_at
 
 
 def decision_model() -> DecisionModel:
-    """models.yaml's `llm.decision`, each field defaulting when left out."""
+    """`models.yaml`'s `llm.decision` merged with profile `config.yaml`'s `decision:`."""
     llm = _section(_load(paths.models_file()), "llm")
-    given = _section(llm, "decision")
-    default = DecisionModel()
+    given = {**_section(llm, "decision"), **_section(_load(paths.config_file()), "decision")}
+    d = DecisionModel()
+    raw = given.get("provider", d.provider)
+    provider = "off" if raw is False else str(raw).strip().lower()
+    if provider not in {"auto", "typesafe", "llm", "off"}:
+        raise ValueError(f"Unknown decision.provider {provider!r} (auto, typesafe, llm, off).")
     return DecisionModel(
-        model=str(given.get("model", default.model)),
-        yes_at=float(given.get("yes_at", default.yes_at)),
-        stop_at=float(given.get("stop_at", default.stop_at)),
-        within=float(given.get("within", default.within)),
+        provider=cast(DecisionProvider, provider),
+        model=str(given.get("model", d.model)),
+        yes_at=float(given.get("yes_at", d.yes_at)),
+        stop_at=float(given.get("stop_at", d.stop_at)),
+        within=float(given.get("within", d.within)),
+        llm_within=float(given.get("llm_within", d.llm_within)),
     )
 
 

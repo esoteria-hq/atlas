@@ -110,6 +110,8 @@ LOOK_EVERY = 5.0
 _REBASES = 3
 
 _asked: set[tuple[str, str, str]] = set()
+_failed_at: dict[tuple[str, str, str], float] = {}
+_RETRY_AFTER_S = 300.0
 
 
 @dataclass(frozen=True)
@@ -133,7 +135,7 @@ async def follow(writer: Writer) -> None:
         passed()
         head = pages.head()
         if head != handled:
-            path = await asyncio.to_thread(_next_waiting)
+            path = await asyncio.to_thread(_next_waiting, writer.clock().timestamp())
             if path is not None and await write(writer, path):
                 continue
             handled = head
@@ -162,8 +164,11 @@ async def write(writer: Writer, path: str) -> bool:
     raw, body = split_page(page.text)
     top = cast("dict[str, Any]", top_fields(raw or "") or {})
     asked = _key(path, page.text)
-    if not body.strip() or fresh(page.text, top) is not None or asked in _asked:
+    now = writer.clock().timestamp()
+    cooled_down = asked in _failed_at and now - _failed_at[asked] < _RETRY_AFTER_S
+    if not body.strip() or fresh(page.text, top) is not None or asked in _asked or cooled_down:
         return False
+    _failed_at.pop(asked, None)
     _asked.add(asked)
     try:
         overview = await _asked_overview(
@@ -173,6 +178,8 @@ async def write(writer: Writer, path: str) -> bool:
         _asked.discard(asked)
         raise
     except Exception:
+        _asked.discard(asked)
+        _failed_at[asked] = writer.clock().timestamp()
         logger.exception("writing a Rolodex page's overview failed")
         return False
     if overview is None or not _saved(path, overview):
@@ -202,14 +209,17 @@ def _saved(path: str, overview: Overview) -> bool:
     return False
 
 
-def _next_waiting() -> str | None:
+def _next_waiting(now: float) -> str | None:
     with pages.one_read():
         listed = sorted(pages.listed(), key=lambda entry: entry.updated, reverse=True)
         for entry in listed:
             if entry.kind not in SHOWN_KINDS:
                 continue
             page = pages.read(entry.path)
-            if page is None or _key(entry.path, page.text) in _asked:
+            if page is None:
+                continue
+            key = _key(entry.path, page.text)
+            if key in _asked or (key in _failed_at and now - _failed_at[key] < _RETRY_AFTER_S):
                 continue
             if not split_page(page.text)[1].strip():
                 continue

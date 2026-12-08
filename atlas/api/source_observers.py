@@ -19,6 +19,7 @@ from atlas.api import (
     device_event_context,
     event_context,
     google_observers,
+    graph_mail_folders,
     graph_observers,
     linear_startup,
     promise_context,
@@ -49,7 +50,9 @@ from atlas.store import (
     connections,
     event_ownership,
     gaps,
+    jobs,
     observations,
+    offers,
     passed_over,
     promise_observations,
     source_echoes,
@@ -92,7 +95,7 @@ async def watch(
     *,
     loops: BackgroundLoops,
     side: SideModel | None = None,
-    decider: Decider | None = None,
+    decider: Decider | Callable[[], Decider | None] | None = None,
 ) -> None:
     """Production and admission run independently; one unavailable source cannot stop delivery. Each
     loop runs under `loops`' supervision for as long as this runs."""
@@ -236,7 +239,7 @@ async def _admit(
     using: Using,
     devices: Devices | None,
     side: SideModel | None,
-    decider: Decider | None = None,
+    decider: Decider | Callable[[], Decider | None] | None = None,
 ) -> None:
     forget_at = 0.0
     while True:
@@ -260,7 +263,8 @@ async def _admit(
                 _waiting_for_accounts(using, accounts, eligible)
                 batch = observations.pending(using.database, eligible)
                 await routine_filters.check(using, side, batch)
-                await ambient_decision.check(using, decider, batch)
+                active_decider = decider() if callable(decider) else decider
+                await ambient_decision.check(using, active_decider, batch)
                 for observation in batch:
                     _admit_one(agent, using, devices, observation)
         except Exception:
@@ -396,6 +400,69 @@ async def _bootstrap(using: Using, reach: Reach, discover_mail: bool = False) ->
         )
 
 
+type _MailStep = tuple[
+    list[MailHeaders],
+    list[tuple[MailHeaders, str]],
+    str | None,
+    str | None,
+    tuple[float, float, str] | None,
+]
+type _MailCacheKey = tuple[str, str | None, str | None, str | None]
+
+_MAIL_PAGE_CACHE_TTL = 60.0
+_MAIL_PAGE_CACHE: dict[_MailCacheKey, tuple[float, _MailStep]] = {}
+
+
+async def _fetch_mail_step(
+    reach: Reach,
+    position: source_positions.Position | None,
+    now: float,
+    catchup_days: int,
+) -> _MailStep:
+    marker = position.marker if position else None
+    cursor = position.cursor if position else None
+    recovering = bool(position and position.catchup_marker)
+    microsoft = reach.connection.provider == "microsoft"
+    changed = (
+        (
+            await graph_mail_folders.changes(
+                reach, marker, cursor=cursor, since=now - catchup_days * 86400
+            )
+            if microsoft
+            else await mail_reading.changes(reach, marker, cursor=cursor)
+        )
+        if marker and not recovering
+        else None
+    )
+    if changed is not None:
+        return (
+            changed.messages,
+            changed.filed_away,
+            changed.cursor,
+            changed.marker or marker,
+            None,
+        )
+    if recovering:
+        assert position is not None
+        assert position.catchup_after is not None and position.catchup_before is not None
+        assert position.catchup_marker is not None
+        catchup = (position.catchup_after, position.catchup_before, position.catchup_marker)
+    else:
+        fresh = (
+            await graph_mail_folders.marker(reach)
+            if microsoft
+            else await mail_reading.marker(reach)
+        )
+        catchup = (now - catchup_days * 86400, now, fresh)
+        cursor = None
+    page = (
+        await graph_mail_folders.page(reach, after=catchup[0], before=catchup[1], cursor=cursor)
+        if microsoft
+        else await mail_reading.page(reach, after=catchup[0], before=catchup[1], cursor=cursor)
+    )
+    return page.messages, [], page.cursor, catchup[2], catchup
+
+
 async def _mail(using: Using, reach: Reach) -> None:
     database, now = using.database, using.clock().timestamp()
     position = source_positions.find(database, reach.connection.id, "mail")
@@ -408,42 +475,29 @@ async def _mail(using: Using, reach: Reach) -> None:
     generation = source_wakes.read(database, reach.connection.id, "mail")
     settings = config.proactivity_settings()
     marker = position.marker if position else None
-    cursor = position.cursor if position else None
-    recovering = bool(position and position.catchup_marker)
-    changed = (
-        await mail_reading.changes(reach, marker, cursor=cursor)
-        if marker and not recovering
-        else None
+    cache_key: _MailCacheKey = (
+        reach.connection.id,
+        marker,
+        position.cursor if position else None,
+        position.catchup_marker if position else None,
     )
-    catchup: tuple[float, float, str] | None = None
-    if changed is None:
-        if recovering:
-            assert position is not None
-            assert position.catchup_after is not None and position.catchup_before is not None
-            assert position.catchup_marker is not None
-            catchup = (position.catchup_after, position.catchup_before, position.catchup_marker)
-        else:
-            fresh = await mail_reading.marker(reach)
-            catchup = (now - settings.catchup_days * 86400, now, fresh)
-            cursor = None
-        page = await mail_reading.page(reach, after=catchup[0], before=catchup[1], cursor=cursor)
-        headers, next_cursor, next_marker = page.messages, page.cursor, catchup[2]
+    cached = _MAIL_PAGE_CACHE.get(cache_key)
+    if cached is not None and cached[0] > now:
+        step = cached[1]
     else:
-        headers, next_cursor, next_marker = (
-            changed.messages,
-            changed.cursor,
-            changed.marker or marker,
-        )
+        step = await _fetch_mail_step(reach, position, now, settings.catchup_days)
+    headers, filed_away, next_cursor, next_marker, catchup = step
     echoes = set(
         source_echoes.mail(database, reach.connection.id, [h.provider_id for h in headers])
     )
     passed = [
         _passed_over_mail(reach, header, cast(passed_over.Reason, why))
-        for header, why in (changed.filed_away if changed else [])
+        for header, why in filed_away
     ]
     # real clock: a check's time limit on one page, leaving a third of its step to save its place
     deadline = time.monotonic() + STEP_WITHIN * 2 / 3
     read_any = False
+    received_any = False
     for header in headers:
         if header.provider_id in echoes:
             passed.append(_passed_over_mail(reach, header, "echo"))
@@ -452,6 +506,9 @@ async def _mail(using: Using, reach: Reach) -> None:
             continue
         # real clock: a check's time limit on one page
         if read_any and time.monotonic() > deadline:
+            _MAIL_PAGE_CACHE[cache_key] = (now + _MAIL_PAGE_CACHE_TTL, step)
+            with transaction(database):
+                passed_over.record(database, passed, now=now)
             source_positions.read_on(database, reach.connection.id, "mail", (_CUT_OFF, _STUCK))
             return
         if not source_authority.permits(reach):
@@ -464,6 +521,7 @@ async def _mail(using: Using, reach: Reach) -> None:
         why = observations.unrecordable(observation)
         if why is None:
             observations.receive(database, observation, now)
+            received_any = True
             continue
         logger.error(
             "Set aside email %s of %s: Atlas can't record it (%s)",
@@ -474,6 +532,7 @@ async def _mail(using: Using, reach: Reach) -> None:
         passed_over.record(database, [_passed_over_mail(reach, header, "unrecordable")], now=now)
     if not source_authority.permits(reach):
         return
+    _MAIL_PAGE_CACHE.pop(cache_key, None)
     with transaction(database):
         passed_over.record(database, passed, now=now)
         source_positions.save(
@@ -489,6 +548,8 @@ async def _mail(using: Using, reach: Reach) -> None:
         source_wakes.finish(database, reach.connection.id, "mail", generation, now)
         if next_cursor is None:
             source_reviews.covered(database, reach.connection, now)
+        if received_any:
+            jobs.set_due_now(database, offers.JOB, now=now)
 
 
 def _kept(reach: Reach, header: MailHeaders) -> bool:

@@ -207,14 +207,17 @@ describe("a Compose press", () => {
     expect(compose.capsule.view).toEqual({ kind: "done", words: "Copied. Press ⌘V." });
   });
 
-  it("copies when capture cannot identify a destination (Windows: a Mac takes no Tab then)", async () => {
+  it("takes no Tab when capture cannot identify a destination, and Copy still copies it", async () => {
     const compose = composeHarness({ platform: "win32" });
     delete compose.helper.capture.target;
     await press(compose, "Write a reply");
     compose.engine.answer("A draft.");
+    expect(compose.tab.armed).toBe(false);
     compose.tab.press();
     await settle();
     expect(compose.helper.inserted).toEqual([]);
+    compose.controller.copyPressed();
+    await settle();
     expect(compose.clipboard.text).toBe("A draft.");
   });
 

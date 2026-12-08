@@ -27,7 +27,7 @@ WAITING = (
     "A CRM change for {people} is already waiting on the user's card: don't propose it again."
     " Say under **CRM** that it waits on their card, not that it is done."
 )
-_HELD_CALLS: tuple[CardKind, ...] = ("tool.action", "auto_review.action")
+_HELD_CALLS: tuple[CardKind, ...] = ("tool.action", "auto_review.action", "crm.change")
 _ADDRESS = re.compile(r"[\w.+'-]+@[\w-]+(?:\.[\w-]+)+")
 
 
@@ -52,18 +52,20 @@ def refusal(name: str, arguments: JsonObject, context: ToolContext) -> str | Non
 
 def waiting_people(database: sqlite3.Connection) -> frozenset[str]:
     """Every address, lowercase, that a CRM change still waiting on the user's card names in its
-    call: someone a write-up proposed adding, until the user decides it."""
-    return frozenset(
-        address
-        for card in approvals.waiting_in(database, _HELD_CALLS)
-        if isinstance(called := card.payload.get("arguments"), dict)
-        and _changes_a_crm(str(card.payload.get("tool", "")), cast(JsonObject, called))
-        for address in _addresses(cast(JsonObject, called))
-    )
+    call: someone a write-up proposed adding or editing, until the user decides it."""
+    found: set[str] = set()
+    for card in approvals.waiting_in(database, _HELD_CALLS):
+        if card.kind == "crm.change":
+            found.update(_addresses(card.payload))
+        elif isinstance(called := card.payload.get("arguments"), dict) and _changes_a_crm(
+            str(card.payload.get("tool", "")), cast(JsonObject, called)
+        ):
+            found.update(_addresses(cast(JsonObject, called)))
+    return frozenset(found)
 
 
 def _addresses(arguments: JsonObject) -> frozenset[str]:
-    sent = json.dumps(arguments.get("arguments") or {}, ensure_ascii=False)
+    sent = json.dumps(arguments, ensure_ascii=False)
     return frozenset(found.lower() for found in _ADDRESS.findall(sent))
 
 

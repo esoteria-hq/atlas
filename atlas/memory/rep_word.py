@@ -53,7 +53,7 @@ def edit(point: str, text: str, *, at: datetime, kept_out: KeptOut) -> None:
     if file == _SELLING:
         save_selling(key, text, source="corrected", at=at, kept_out=kept_out)
     elif file == "voice":
-        if _voice_correct(_voice_line(point), text) is None:
+        if _voice_correct(_voice_line(point), text, kept_out=kept_out) is None:
             raise MemoryRefused("changed")
     else:
         kept = cast(_MemoryTargetFile, file)
@@ -140,7 +140,7 @@ def fix_line(file: MemoryFile, line: str, to: str, *, at: datetime, kept_out: Ke
     if _same(stored, line) or _same(stored, layout.value_of(line)):
         raise MemoryRefused("oneSentence")
     if file == "voice":
-        undo = _voice_correct(line, words)
+        undo = _voice_correct(line, words, kept_out=kept_out)
         if undo is None:
             raise MemoryRefused("changed")
     else:
@@ -378,8 +378,8 @@ def _said(words: str, at: datetime) -> Said:
     return Said("what_atlas_knows", words.strip(), None, None, at)
 
 
-def _voice_correct(line: str, to: str) -> _Undo | None:
-    done = your_voice.correct(line, _one_line(to))
+def _voice_correct(line: str, to: str, *, kept_out: KeptOut) -> _Undo | None:
+    done = your_voice.correct(line, _one_line(to), kept_out=kept_out)
     if done is None:
         return None
     return {

@@ -192,7 +192,8 @@ def _retain(
             continue
         thread = str(item.get("thread_ts") or item["ts"])
         item_key = product + ":item:" + thread + ":" + str(item["ts"])
-        digest = slack_current.fingerprint(asdict(slack_web.message(item)))
+        parsed = slack_web.message(item)
+        digest = slack_current.fingerprint(asdict(parsed))
         previous = source_positions.find(database, bound.connection_id, item_key)
         held: dict[str, Any] = json.loads(previous.marker) if previous and previous.marker else {}
         if not baseline and held.get("digest") != digest and thread not in state["notified"]:
@@ -204,6 +205,9 @@ def _retain(
                 thread,
                 state["scan"] + ":state:" + digest,
                 message_ts=str(item["ts"]),
+                from_user=bool(
+                    parsed.author_id and bound.user_id and parsed.author_id == bound.user_id
+                ),
             )
             state["notified"].append(thread)
         source_positions.save(
@@ -229,6 +233,7 @@ def _receive(
     *,
     deleted: bool = False,
     message_ts: str | None = None,
+    from_user: bool = False,
 ) -> None:
     observations.receive(
         reach.using.database,
@@ -246,6 +251,7 @@ def _receive(
                 "thread_ts": root,
                 "message_ts": message_ts,
                 "subtype": "message_deleted" if deleted else None,
+                "from_user": from_user,
                 "complete_history": False,
                 "transport": TRANSPORT,
             },

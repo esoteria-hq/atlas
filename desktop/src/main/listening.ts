@@ -141,6 +141,7 @@ export const NOTICES = {
   secureInput: "Not while a password field is active.",
   serverDown: OUT_OF_REACH,
   speechDown: "Speech is down. Try again in a moment.",
+  speechUnsupported: "Add a Deepgram key in Voice settings.",
   speechKeyRefused: "Your speech key didn't work.",
   speechDownloading: DOWNLOAD_FAILURES.stt_preparing,
   speechDownloadBroken: DOWNLOAD_FAILURES.stt_download_broken,
@@ -156,6 +157,7 @@ export const NOTICES = {
 
 const FAILURE_NOTICES: Partial<Record<string, string>> = {
   stt_unavailable: NOTICES.speechDown,
+  stt_unsupported: NOTICES.speechUnsupported,
   stt_key_refused: NOTICES.speechKeyRefused,
   stt_preparing: NOTICES.speechDownloading,
   stt_download_broken: NOTICES.speechDownloadBroken,
@@ -480,8 +482,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
           const engineSaid = FAILURE_NOTICES[code];
           if (
             this.press === press &&
-            (press.phase === "listening" ||
-              (press.phase === "transcribing" && (this.ports.interrupted || engineSaid)))
+            (press.phase === "listening" || press.phase === "transcribing")
           )
             this.fail(engineSaid ?? NOTICES.serverDown);
         },

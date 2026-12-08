@@ -5,7 +5,7 @@
 // each program says whether it is signed in. The engine checks again when the user picks the plan
 // (`model_key.use_subscription`); this is only what the first launch shows before then.
 import { type ChildProcess, execFile, spawn } from "node:child_process";
-import { accessSync, chmodSync, constants, mkdirSync } from "node:fs";
+import { accessSync, chmodSync, constants, mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { PlanName, PlanProgram, PlanStep, SignInFolder } from "../../shared/self-hosting";
 import { isRecord, readJson } from "../../shared/narrow";
@@ -253,6 +253,9 @@ export function planPrograms(ports: PlanPorts): PlanPrograms {
       });
       child.on("close", (code) => {
         if (going.stopped) return end("cancelled");
+        if (code === 0 && folder === "atlas") {
+          rmSync(join(ports.atlasHome, "plans", `${name}.sign-out-due`), { force: true });
+        }
         if (code !== 0) ports.log(`[self-hosting] ${name}'s sign-in exited ${String(code)}`);
         end(code === 0 ? "done" : "failed");
       });

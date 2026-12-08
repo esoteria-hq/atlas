@@ -37,6 +37,7 @@ class WebhookSetupResult(BaseModel):
     route: str
     path: str
     secret: str
+    callback_url: str | None = None
     signature_policy: str = "v1=HMAC-SHA256(secret, timestamp + ':' + raw-body); five-minute window"
 
 
@@ -77,6 +78,7 @@ class WebhookBindingView(BaseModel):
     model_config = ConfigDict(extra="forbid")
     route: str
     path: str
+    callback_url: str | None = None
     fields: list[WebhookField]
     verified: bool
     generation: int

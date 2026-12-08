@@ -6,6 +6,7 @@ from collections.abc import AsyncGenerator, Callable, Collection
 from contextlib import asynccontextmanager
 from dataclasses import replace
 
+import httpx
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from openai import AsyncOpenAI
@@ -60,6 +61,7 @@ from atlas.connections.reach import Using
 from atlas.devices.devices import Devices, LineSaid, OnTheLine
 from atlas.harness import openai_transport, run_record
 from atlas.harness.agent import Agent, Clock, utc_now
+from atlas.integrations import webhook_config
 from atlas.integrations.blitz import Blitz, blitz_from_config
 from atlas.integrations.cloud_computer import (
     CloudComputer,
@@ -70,7 +72,8 @@ from atlas.integrations.cloud_computer_tunnel import TunnelOpener, tunnel_from_c
 from atlas.integrations.deepgram import Transcriber
 from atlas.integrations.outbound_watchdog import Systemd
 from atlas.integrations.providers import Providers, providers_from_config
-from atlas.integrations.route_broker import RouteBroker
+from atlas.integrations.relay_broker import RelayBroker, RelayHttpRequest, RelayHttpResponse
+from atlas.integrations.route_broker import RouteBroker, route_broker_from_config
 from atlas.integrations.tavily import Tavily, tavily_from_config
 from atlas.integrations.typesafe import Decider
 from atlas.local_models import LocalModels
@@ -166,7 +169,7 @@ def create_app(
         one_offs,
     )
     voice, teaching = _background(using, agent, sessions, desk, bg, lm, learn_your_voice)
-    broker = route_broker or RouteBroker()
+    broker = route_broker or route_broker_from_config()
     instant = InstantSources(using, broker, one_offs) if observe_sources else None
     side, write_ups = _side_work(using, bg, lm, run_briefs, one_offs)
     engine = Engine(
@@ -192,19 +195,103 @@ def create_app(
         followers,
         paid[1],
         HostedMcp(connection, providers, clock, link_name),
-        (sign_ins := _sign_ins(using, link_name, voice, instant, sessions, one_offs)),
+        _sign_ins(using, link_name, voice, instant, sessions, one_offs),
         local,
+        relay_broker=broker if isinstance(broker, RelayBroker) else None,
     )
     app = _app(EngineWork(loops, concerns(engine, own_work, systemd), clock))
-    heard = device_bootstrap.listener(using, _not_listening) if observe_sources else _not_listening
-    http_routes(app, using, speech_to_text, recordings, devices, heard, sign_ins, loops, local)
-    mac_route(app, mac_tunnel or tunnel_from_config(), cloud_computer, devices, mac_route_timing)
-    accounts = _accounts(app, sign_ins, side, engine)
-    add_model_relay_routes(app, connection, transport, lm.effort.run, profile, clock)
-    composer = Composer(agent, connection, clock)
-    socket = (agent, composer, voice, sessions, connection, accounts, devices, followers, loops)
-    app.include_router(websocket_router(*socket))
+    accounts = _mount_routes(
+        app,
+        engine,
+        (speech_to_text, mac_tunnel, mac_route_timing, profile, transport),
+        (observe_sources, broker, one_offs),
+    )
     return app
+
+
+def _mount_routes(
+    app: FastAPI,
+    engine: Engine,
+    surface: tuple[
+        SpeechToText | None,
+        TunnelOpener | None,
+        MacRouteTiming | None,
+        str,
+        openai_transport.OpenAITransport,
+    ],
+    hooks: tuple[bool, RouteBroker, OneOffTasks],
+) -> Accounts:
+    speech_to_text, mac_tunnel, mac_route_timing, profile, transport = surface
+    observe_sources, broker, one_offs = hooks
+    using, clock = engine.using, engine.using.clock
+    heard = device_bootstrap.listener(using, _not_listening) if observe_sources else _not_listening
+    http_routes(
+        app,
+        using,
+        speech_to_text,
+        engine.recordings,
+        engine.devices,
+        heard,
+        engine.sign_ins,
+        engine.loops,
+        engine.speech_downloads,
+    )
+    mac_route(
+        app,
+        mac_tunnel or tunnel_from_config(),
+        using.cloud_computer,
+        engine.devices,
+        mac_route_timing,
+    )
+    accounts = _accounts(app, engine.sign_ins, engine.side, engine)
+    add_model_relay_routes(
+        app, using.database, transport, engine.language_model.effort.run, profile, clock
+    )
+    composer = Composer(engine.agent, using.database, clock)
+    socket = (
+        engine.agent,
+        composer,
+        engine.voice,
+        engine.sessions,
+        using.database,
+        accounts,
+        engine.devices,
+        engine.followers,
+        engine.loops,
+    )
+    app.include_router(websocket_router(*socket))
+    if isinstance(broker, RelayBroker):
+        _attach_relay_forwarder(app, broker, engine.instant, one_offs)
+    return accounts
+
+
+def _attach_relay_forwarder(
+    app: FastAPI,
+    relay: RelayBroker,
+    instant: InstantSources | None,
+    one_offs: OneOffTasks,
+) -> None:
+    async def forward(req: RelayHttpRequest) -> RelayHttpResponse:
+        target = f"{req.path}?{req.query}" if req.query else req.path
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://atlas.local"
+        ) as client:
+            response = await client.request(
+                req.method,
+                target,
+                headers=list(req.headers),
+                content=req.body,
+            )
+        headers = tuple((k, v) for k, v in response.headers.multi_items())
+        return RelayHttpResponse(response.status_code, headers, response.content)
+
+    relay.set_forwarder(forward)
+    if instant is not None:
+
+        def _reinstall() -> None:
+            one_offs.spawn("app_setup", instant.install_all())
+
+        relay.set_on_connected(_reinstall)
 
 
 def _side_work(
@@ -289,7 +376,9 @@ def _accounts(app: FastAPI, sign_ins: SignIns, rolodex: SideModel, engine: Engin
         engine.teaching,
         instant,
         hosted,
-        engine.speech_downloads,
+        relay_broker=engine.relay_broker,
+        startup_webhooks=webhook_config.load(),
+        speech_downloads=engine.speech_downloads,
     )
 
 

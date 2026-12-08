@@ -97,9 +97,12 @@ it("reads a read-only highlight after release without treating its context token
   expect(readTarget).toBe("read-only-context");
   expect(compose.engine.presses[0]?.screen.selection).toBe("Highlighted page text.");
   compose.engine.answer("Rewritten words.");
+  expect(compose.tab.armed).toBe(false);
   compose.tab.press();
   await settle();
   expect(compose.helper.inserted).toEqual([]);
+  compose.controller.copyPressed();
+  await settle();
   expect(compose.clipboard.text).toBe("Rewritten words.");
 });
 

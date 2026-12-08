@@ -107,7 +107,7 @@ def describe(
             ):
                 if result:
                     product_state, product_reason, product_observed, pending = result
-            setting_up = source_positions.find(database, account.id, "instant:" + account.provider)
+            setting_up = _setup_problem(database, account.id, account.provider, product)
             if setting_up and setting_up.problem:
                 product_state, product_reason = "needs_setup", setting_up.problem
             if not config.proactivity_settings().enabled:
@@ -141,6 +141,30 @@ def describe(
         ],
         connections=health + _devices(database, device_lines),
     )
+
+
+_SETUP_PRODUCT_KEY: dict[tuple[str, str], str] = {
+    ("google", "Gmail"): "gmail",
+    ("google", "Calendar"): "calendar",
+    ("google", "Drive"): "drive",
+    ("microsoft", "Mail"): "mail",
+    ("microsoft", "Outlook"): "mail",
+    ("microsoft", "Calendar"): "calendar",
+    ("microsoft", "Files"): "drive",
+    ("microsoft", "OneDrive"): "drive",
+    ("microsoft", "SharePoint"): "drive",
+    ("microsoft", "Teams"): "teams",
+}
+
+
+def _setup_problem(
+    database: sqlite3.Connection, connection_id: str, provider: str, product: str
+) -> source_positions.Position | None:
+    if product_key := _SETUP_PRODUCT_KEY.get((provider, product)):
+        found = source_positions.find(database, connection_id, f"instant:{provider}:{product_key}")
+        if found and found.problem:
+            return found
+    return source_positions.find(database, connection_id, "instant:" + provider)
 
 
 _DEVICE_NAMES = {
@@ -207,10 +231,13 @@ def _linear_health(
     database: sqlite3.Connection, connection_id: str
 ) -> tuple[float | None, int, str | None]:
     observed, pending, problem = linear_events.health(database, connection_id)
+    untold = source_positions.find(database, connection_id, "linear:untold")
+    if untold and untold.last_observed_at is not None:
+        observed = max(observed or 0.0, untold.last_observed_at)
     row = database.execute(
         "SELECT problem FROM source_positions WHERE connection_id=? "
         "AND problem IS NOT NULL AND (product LIKE 'startup:linear:%' "
-        "OR product='collector:linear-startup') LIMIT 1",
+        "OR product IN ('collector:linear-startup', 'linear:untold')) LIMIT 1",
         (connection_id,),
     ).fetchone()
     return observed, pending, problem or (row[0] if row else None)

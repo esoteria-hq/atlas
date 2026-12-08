@@ -41,6 +41,13 @@ internal static class KeyTap
     private static Chord compose = Chord.AltShiftSpace;
     private static Chord? dictateChord;
     private static int modifiers;
+    private static readonly (int Vk, int Bit)[] ModifierKeys =
+    [
+        (Win32.VK_LCONTROL, 1), (Win32.VK_RCONTROL, 2),
+        (Win32.VK_LMENU, 4), (Win32.VK_RMENU, 8),
+        (Win32.VK_LSHIFT, 16), (Win32.VK_RSHIFT, 32),
+        (Win32.VK_LWIN, 64), (Win32.VK_RWIN, 128),
+    ];
     private static bool suspended;
     private static readonly HashSet<(uint, bool)> swallowedKeys = new();
     private static readonly HashSet<int> swallowedButtons = new();
@@ -108,6 +115,7 @@ internal static class KeyTap
         lock (Gate)
         {
             int bit = Chord.ModifierBit((int)info.vkCode, info.scanCode, info.flags);
+            ReconcileModifiers(bit);
             if (down) modifiers |= bit;
             else if (up) modifiers &= ~bit;
             var physical = (info.scanCode, (info.flags & 1) != 0);
@@ -167,6 +175,17 @@ internal static class KeyTap
         return consumed;
     }
 
+    /// Clears modifier bits whose physical key is no longer held (e.g. key-up lost across Win+L,
+    /// UAC or Ctrl+Alt+Del); skips `excludeBit`, whose async key state may lag the arriving LL event.
+    private static void ReconcileModifiers(int excludeBit)
+    {
+        foreach (var (vk, bit) in ModifierKeys)
+        {
+            if (bit == excludeBit || (modifiers & bit) == 0) continue;
+            if ((Win32.GetAsyncKeyState(vk) & 0x8000) == 0) modifiers &= ~bit;
+        }
+    }
+
     private static IntPtr OnMouse(int code, IntPtr wParam, IntPtr lParam)
     {
         int message = (int)wParam;
@@ -179,6 +198,7 @@ internal static class KeyTap
                 : message is Win32.WM_XBUTTONDOWN or 0x20C ? 2 + (int)(info.mouseData >> 16) : -1;
             lock (Gate)
             {
+                ReconcileModifiers(0);
                 bool consumed = up && swallowedButtons.Remove(button);
                 if (!suspended)
                 {

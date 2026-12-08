@@ -677,16 +677,34 @@ class ApprovalDesk:
 
     async def _carry_out_held(self, card: Card, inner: Card) -> Card:
         now = self._using.clock().timestamp()
-        try:
-            approved = approvals.approve(
-                self._using.database, inner.id, {}, now=now, by=card.decided_by
+        if inner.status == "failed":
+            approved = failed_cards.try_again(
+                self._using.database,
+                inner.id,
+                now=now,
+                by=card.decided_by or "pressed",
+                expected_revision=inner.content_revision,
             )
-        except approvals.CardRefused as error:
-            done = approvals.cards.finish(
-                self._using.database, card.id, "failed", problem=str(error)
-            )
-            assert done is not None
-            return done
+            if approved is None:
+                done = approvals.cards.finish(
+                    self._using.database,
+                    card.id,
+                    "failed",
+                    problem="Only a card that didn't go can be tried again.",
+                )
+                assert done is not None
+                return done
+        else:
+            try:
+                approved = approvals.approve(
+                    self._using.database, inner.id, {}, now=now, by=card.decided_by
+                )
+            except approvals.CardRefused as error:
+                done = approvals.cards.finish(
+                    self._using.database, card.id, "failed", problem=str(error)
+                )
+                assert done is not None
+                return done
         ended = await self._carry_out(approved)
         approvals.cards.heard(self._using.database, inner.id, now=self._using.clock().timestamp())
         done = approvals.cards.finish(

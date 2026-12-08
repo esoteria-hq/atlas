@@ -719,6 +719,9 @@ class FakeGoogle(httpx.AsyncBaseTransport):
             return _error(401, "authError", "Request had invalid authentication credentials.")
         drive, grant = self.drive(address), self._grant_of(request.headers)
         scopes = grant.scopes if grant else ()
+        if path in {"/changes/startPageToken", "/changes"}:
+            empty: Json = {"startPageToken": "1", "changes": [], "newStartPageToken": "1"}
+            return httpx.Response(200, json=empty)
         if path == "/files":
             query, order = request.url.params.get("q", ""), request.url.params.get("orderBy", "")
             drive.queries.append(query)
@@ -735,8 +738,7 @@ class FakeGoogle(httpx.AsyncBaseTransport):
             size = request.url.params.get("pageSize")
             return httpx.Response(200, json={"files": found[: int(size)] if size else found})
         file_id, _, rest = path.removeprefix("/files/").partition("/")
-        found = drive.find(file_id, scopes)
-        if found is None:
+        if (found := drive.find(file_id, scopes)) is None:
             return _error(404, "notFound", f"File not found: {file_id}.")
         if rest == "comments":
             return comments_answer(found.comments, request, failing=found.comments_failing)
@@ -749,8 +751,7 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         return httpx.Response(200, json=file_json(found, address))
 
     def _write_drive(self, request: httpx.Request, upload: str | None) -> httpx.Response:
-        address = self._owner_of(request)
-        if address is None:
+        if (address := self._owner_of(request)) is None:
             return _error(401, "authError", "Request had invalid authentication credentials.")
         if upload is None:
             return self.drive_writes.create(address, request)
@@ -761,8 +762,7 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         return lost
 
     def _editors(self, request: httpx.Request, recorded: Recorded, path: str) -> httpx.Response:
-        address = self._owner_of(request)
-        if address is None:
+        if (address := self._owner_of(request)) is None:
             return _error(401, "authError", "Request had invalid authentication credentials.")
         if request.method == "GET" and request.url.host == "sheets.googleapis.com":
             return sheets_answer(self.drive(address), request, path)

@@ -14,7 +14,14 @@ logger = logging.getLogger(__name__)
 
 async def install(reach: Reach, broker: RouteBroker) -> None:
     connection = reach.connection.id
-    if any(bound.member_id for bound in linear_events.for_connection(connection)):
+    existing = [
+        (route, bound)
+        for route, bound in linear_events.routes_for_connection(connection)
+        if bound.member_id
+    ]
+    if existing:
+        for route, _bound in existing:
+            await broker.route("linear", route, connection)
         return
     secret = config.secret("LINEAR_WEBHOOK_SECRET")
     if not secret:

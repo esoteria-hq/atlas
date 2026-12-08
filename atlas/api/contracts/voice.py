@@ -97,6 +97,7 @@ class TranscriptFinal(BaseModel):
 type VoiceErrorCode = Literal[
     "bad_request",
     "stt_unavailable",
+    "stt_unsupported",
     "stt_preparing",
     "stt_download_broken",
     "stt_download_failed",
@@ -112,12 +113,13 @@ class VoiceError(BaseModel):
     type: Literal["error"] = "error"
     code: VoiceErrorCode = Field(
         description="`bad_request`: a frame the server can't read. `stt_unavailable`: speech "
-        "can't be heard now, or the take's text couldn't be heard whole. `stt_preparing`: the "
-        "local model that hears the take is still downloading. `stt_download_broken`: its download "
-        "came out wrong twice; it is tried again later. `stt_download_failed`: its last download "
-        "try failed (no connection, a host down); the next comes soon. `stt_key_refused`: the "
-        "cloud service the user chose refused their key, or there is none; Settings › Speech "
-        "fixes it."
+        "can't be heard now, or the take's text couldn't be heard whole. `stt_unsupported`: local "
+        "speech has no runtime on this computer and no cloud speech key is set. `stt_preparing`: "
+        "the local model that hears the take is still downloading. `stt_download_broken`: its "
+        "download came out wrong twice; it is tried again later. `stt_download_failed`: its last "
+        "download try failed (no connection, a host down); the next comes soon. "
+        "`stt_key_refused`: the cloud service the user chose refused their key, or there is none; "
+        "Settings › Speech fixes it."
     )
 
 

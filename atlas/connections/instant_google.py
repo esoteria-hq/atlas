@@ -14,6 +14,7 @@ from atlas.integrations import google_channel_bindings as channels
 from atlas.integrations import google_event_bindings as bindings
 from atlas.integrations import google_observation as google
 from atlas.integrations.route_broker import RouteBroker
+from atlas.source_event_route import ROUTE
 
 _MOST_CALENDARS = 64
 
@@ -21,31 +22,41 @@ _MOST_CALENDARS = 64
 async def install(reach: Reach, broker: RouteBroker) -> None:
     """Each product on its own: one that can't be set up leaves the others set up, and the first
     failure is raised once they've all been tried."""
+    await each(reach, broker, [install_gmail, install_calendar, install_drive])
+
+
+async def install_gmail(reach: Reach, broker: RouteBroker) -> None:
+    if not reach.allows("Gmail"):
+        return
     present = {bound.product for _route, bound in bindings.for_connection(reach.connection.id)}
-    steps: list[Step] = [
-        step
-        for product, step in (
-            ("Gmail", _gmail),
-            ("Calendar", _calendar),
-            ("Drive", _drive),
-        )
-        if reach.allows(product) and product.lower() not in present
-    ]
-    for product, step in (
-        ("Gmail", _gmail_now),
-        ("Calendar", _calendars_now),
-        ("Drive", _drive_now),
-    ):
-        if reach.allows(product) and product.lower() in present:
-            steps.append(step)
-    await each(reach, broker, steps)
+    await (_gmail_now if "gmail" in present else _gmail)(reach, broker)
+
+
+async def install_calendar(reach: Reach, broker: RouteBroker) -> None:
+    if not reach.allows("Calendar"):
+        return
+    present = {bound.product for _route, bound in bindings.for_connection(reach.connection.id)}
+    await (_calendars_now if "calendar" in present else _calendar)(reach, broker)
+
+
+async def install_drive(reach: Reach, broker: RouteBroker) -> None:
+    if not reach.allows("Drive"):
+        return
+    present = {bound.product for _route, bound in bindings.for_connection(reach.connection.id)}
+    await (_drive_now if "drive" in present else _drive)(reach, broker)
+
+
+def _callback_route(callback_url: str, fallback: str) -> str:
+    tail = callback_url.rstrip("/").rsplit("/", 1)[-1]
+    return tail if ROUTE.fullmatch(tail) else fallback
 
 
 async def _gmail(reach: Reach, broker: RouteBroker) -> None:
     connection, route = reach.connection.id, secrets.token_hex(16)
     door = await reach.call(lambda token: broker.gmail(route, connection, token))
+    stored_route = _callback_route(door.callback_url, route)
     bindings.save(
-        route,
+        stored_route,
         bindings.Binding(
             connection,
             "gmail",
@@ -78,11 +89,12 @@ async def _gmail_now(reach: Reach, broker: RouteBroker) -> None:
 
 async def _drive_now(reach: Reach, broker: RouteBroker) -> None:
     for route, bound in bindings.for_connection(reach.connection.id):
-        if bound.product == "drive" and bound.resources != (bindings.WHOLE_DRIVE,):
-            bindings.save(
-                route,
-                replace(bound, resources=(bindings.WHOLE_DRIVE,), revision=bound.revision + 1),
-            )
+        if bound.product != "drive":
+            continue
+        callback = await broker.route("google", route, reach.connection.id)
+        updated = replace(bound, resources=(bindings.WHOLE_DRIVE,), callback_url=callback)
+        if updated != bound:
+            bindings.save(route, replace(updated, revision=bound.revision + 1))
 
 
 async def _calendar(reach: Reach, broker: RouteBroker) -> None:
@@ -94,8 +106,13 @@ async def _calendar(reach: Reach, broker: RouteBroker) -> None:
 async def _calendars_now(reach: Reach, broker: RouteBroker) -> None:
     owned = tuple((await reach.call(lambda token: _own_calendars(reach, token)))[:_MOST_CALENDARS])
     for route, bound in bindings.for_connection(reach.connection.id):
-        if bound.product == "calendar" and owned and set(owned) != set(bound.resources):
-            bindings.save(route, replace(bound, resources=owned, revision=bound.revision + 1))
+        if bound.product != "calendar":
+            continue
+        callback = await broker.route("google", route, reach.connection.id)
+        resources = owned if owned and set(owned) != set(bound.resources) else bound.resources
+        updated = replace(bound, resources=resources, callback_url=callback)
+        if updated != bound:
+            bindings.save(route, replace(updated, revision=bound.revision + 1))
 
 
 async def _drive(reach: Reach, broker: RouteBroker) -> None:

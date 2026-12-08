@@ -20,15 +20,19 @@ llm:
   # `model`, but watchVideo and videoReview, which run on gemini-3.1-pro.
   # subagents:
   #   executor: kimi-k3.1-pro
-  # Jev (TypeSafe's decision model): before any ambient Wake-up it answers a fixed set of yes/no
-  # questions about the change (atlas/api/ambient_decision.py). A
-  # yes question at or above yes_at wakes Atlas unless a stop question reaches stop_at; a change
-  # Jev can't decide within `within` seconds, or with no TYPESAFE_API_KEY, wakes Atlas anyway.
+  # Ambient Decision model: before any ambient Wake-up it answers a fixed set of yes/no questions
+  # about the change (atlas/api/ambient_decision.py). `provider: auto` uses TypeSafe's Jev when
+  # TYPESAFE_API_KEY is set and falls back to the user's configured language model (`LLMDecider`)
+  # otherwise; `typesafe`, `llm` and `off` select explicitly (also overridable under `decision:`
+  # in the profile's config.yaml). A change the decider can't decide within its time limit wakes
+  # Atlas anyway.
   decision:
+    provider: auto
     model: jev-latest
     yes_at: 0.3
     stop_at: 0.7
     within: 5
+    llm_within: 20
   # The API that serves each model Atlas can run on, all through the Responses API
   # (docs/adr/2026-10-24-models-run-on-any-responses-api.md; atlas/harness/model_apis.py).
   apis:

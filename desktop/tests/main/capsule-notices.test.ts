@@ -16,6 +16,7 @@ describe("the capsule's errors", () => {
       secureInput: "Not while a password field is active.",
       serverDown: "Atlas can't be reached.",
       speechDown: "Speech is down. Try again in a moment.",
+      speechUnsupported: "Add a Deepgram key in Voice settings.",
       speechKeyRefused: "Your speech key didn't work.",
       speechDownloading: "Speech is still downloading. Try again soon.",
       speechDownloadBroken: "The speech download broke. Atlas retries later.",

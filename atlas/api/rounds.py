@@ -2,6 +2,7 @@
 
 See docs/adr/2026-11-09-the-users-word-on-writing-first-is-a-setting.md."""
 
+import logging
 import sqlite3
 import uuid
 from dataclasses import dataclass
@@ -18,6 +19,7 @@ from atlas.store.db import transaction
 from atlas.store.lifecycles import TASKS
 
 _BRIEF_CHARS = 6000
+logger = logging.getLogger(__name__)
 
 
 class Rounds:
@@ -29,6 +31,7 @@ class Rounds:
         self._agent, self._database, self._devices = agent, database, devices
         self._settled: str | None = None
         self._started = False
+        self._warned_no_timezone = False
 
     def tick(self, now: float) -> None:
         """Start the slot's round when it is due; a full queue leaves it for a later pass. A slot
@@ -37,7 +40,13 @@ class Rounds:
         settings = config.proactivity_settings()
         zone = config.rep_timezone()
         if zone is None:
+            if not self._warned_no_timezone:
+                self._warned_no_timezone = True
+                logger.warning(
+                    "Rounds paused: no user timezone is configured yet (rep_timezone is unset)."
+                )
             return
+        self._warned_no_timezone = False
         local = datetime.fromtimestamp(now, zone)
         slot = _slot(settings.rounds, local)
         if slot is None:

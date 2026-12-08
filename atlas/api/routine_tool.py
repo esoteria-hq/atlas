@@ -344,9 +344,12 @@ async def _update(connection: RunConnection, args: JsonObject, context: ToolCont
     previous = _existing(connection, args.get("id"))
     timing = _timing(args, previous)
     written = _fields(args)
-    if any(field in written for field in _TRIGGER_FIELDS):
+    preserve_tz = any(field in written for field in _TRIGGER_FIELDS) and "timezone" not in written
+    if preserve_tz:
         written["timezone"] = None if previous.follows_rep else previous.timezone
     written = rpc_routines.at_its_moment(written)
+    if preserve_tz:
+        written["timezone"] = None if previous.follows_rep else previous.timezone
     definition = routines.definition(connection.database, previous)
     saved_trigger = TRIGGER.validate_python(definition["trigger"])
     if "watches" in written and "schedule" not in written and saved_trigger.kind != "schedule":
