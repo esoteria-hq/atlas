@@ -9,9 +9,9 @@ from typing import Any
 
 import pytest
 
-from atlas import config, paths
+from atlas import config, paths, trace_proactive
 from atlas.harness import task_authority
-from atlas.store import execution_cards, open_items, tasks, wake_up_ends
+from atlas.store import card_dismissals, execution_cards, open_items, tasks, wake_up_ends
 from atlas.store.db import connect
 from tests.api.atlas_card_results import RESULT
 from tests.api.open_item_steps import into_an_ask_box, perform
@@ -299,6 +299,47 @@ def test_stop_on_a_checks_card_pauses_its_item_and_resume_looks_again_now(
     rpc.call("execution.attention", {"task_id": check.task_id, "action": "resume_tracking"})
     assert _item(item).check_at == at(9, 30).timestamp()
     wait_until(lambda: len(check_cards(item)) == 2)
+
+
+def test_proactive_trace_distinguishes_stopped_withdrawn_and_waiting_checks(
+    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
+) -> None:
+    config.save_rep_timezone("UTC")
+    stopped_item = tracked(fake_openai, rpc, "acme", at(9).timestamp())
+    expiring_item = tracked(fake_openai, rpc, "globex", at(9).timestamp())
+    question = {"questions": [{"question": "Chase the PO now?", "options": ["Now", "Later"]}]}
+    for _ in range(2):
+        fake_openai.reply(ToolCall("AskUserQuestion", question), when=is_check)
+    clock.now = at(9, 5)
+
+    def check_waits(item: str) -> bool:
+        cards = check_cards(item)
+        return bool(cards) and _status(cards[0]) == "waiting"
+
+    wait_until(lambda: check_waits(stopped_item) and check_waits(expiring_item))
+    [stopped] = check_cards(stopped_item)
+    [expiring] = check_cards(expiring_item)
+    assert rpc.call("task.stop", {"task_id": stopped.task_id})["accepted"]
+
+    def trace() -> str:
+        with closing(connect()) as database:
+            return trace_proactive.proactive(
+                database, since=0, until=clock().timestamp() + 1, source="check"
+            )
+
+    still_waiting = trace()
+    clock.now = datetime(2026, 10, 10, 8, tzinfo=UTC)
+
+    def withdrawn() -> bool:
+        with closing(connect()) as database:
+            dismissal = card_dismissals.find(database, expiring.task_id)
+            return dismissal is not None and dismissal.withdrawn_reason is not None
+
+    wait_until(withdrawn)
+    after_expiry = trace()
+    assert f"open-item:{stopped_item}  dropped: stopped (run " in after_expiry
+    assert f"open-item:{expiring_item}  dropped: withdrawn (run " in after_expiry
+    assert f"open-item:{expiring_item}  waiting: answer (run " in still_waiting
 
 
 def _item(identifier: str) -> open_items.Item:
