@@ -56,7 +56,7 @@ ALL_LANGUAGES: tuple[LanguageJob, ...] = (
     LanguageJob("csharp", "ubuntu-24.04", "none"),
     LanguageJob("javascript-typescript", "ubuntu-24.04", "none"),
     LanguageJob("python", "ubuntu-24.04", "none"),
-    LanguageJob("swift", "macos-15", "manual"),
+    LanguageJob("swift", "macos-15-intel", "manual"),
 )
 
 JS_TS_SUFFIXES = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".mts", ".cts", ".html")

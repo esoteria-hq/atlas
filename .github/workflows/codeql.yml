@@ -99,20 +99,27 @@ jobs:
             -c "${helper_files[@]}" \
             -o "$out/atlas-helper.o"
           echo "::notice::Swift compilation finished at $(date -u +%H:%M:%SZ)"
+          file "$CODEQL_EXTRACTOR_SWIFT_ROOT/tools/osx64/extractor" || true
           python3 - <<'PY'
-          import glob, os
+          import glob, os, re
           for p in sorted(glob.glob(os.environ.get("CODEQL_EXTRACTOR_SWIFT_LOG_DIR", "") + "/**/*", recursive=True)):
               if os.path.isfile(p):
                   lines = open(p, errors="replace").read().splitlines()
-                  print(f"LOG {os.path.basename(p)}: {len(lines)} lines")
-                  for l in lines[:8] + (["..."] if len(lines) > 16 else []) + lines[-8:]:
-                      print("  ", l[:200])
+                  first = lines[0][:40] if lines else ""
+                  last = lines[-1][:40] if lines else ""
+                  print(f"LOG {os.path.basename(p)}: {len(lines)} lines | {first} -> {last}")
           tlog = os.environ.get("CODEQL_TRACER_LOG", "")
           if tlog and os.path.isfile(tlog):
-              lines = open(tlog, errors="replace").read().splitlines()
-              print(f"TRACER {os.path.basename(tlog)}: {len(lines)} lines")
-              for l in lines[:15] + (["..."] if len(lines) > 30 else []) + lines[-15:]:
-                  print("  ", l[:200])
+              prev_sec = None
+              prev_line = ""
+              for line in open(tlog, errors="replace"):
+                  m = re.match(r"\[T (\d\d):(\d\d):(\d\d)", line)
+                  if m:
+                      sec = int(m.group(1))*3600 + int(m.group(2))*60 + int(m.group(3))
+                      if prev_sec is not None and sec - prev_sec >= 5:
+                          print(f"GAP +{sec - prev_sec}s: {prev_line.strip()[:140]}  ==>  {line.strip()[:140]}")
+                      prev_sec = sec
+                      prev_line = line
           PY
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
