@@ -90,10 +90,13 @@ import {
 import { fromRepository, newest, openCodeEntries } from "./transcript";
 import {
   type Ask,
+  BROKE,
+  HALTS,
   initialKept,
   type Kept,
   keptFrom,
   type Live,
+  QUIT,
   readText,
   type Said,
   type Spawned,
@@ -176,18 +179,6 @@ export interface LocalCodingJobs {
    * one that fails is logged and tried again the next time. */
   clearAway(): Promise<void>;
 }
-
-const QUIT = `Atlas on this ${COMPUTER} quit while the job worked; what it did so far is in its folder.`;
-const BROKE = `The job stopped on this ${COMPUTER} because of a fault in Atlas; what it did so far is in its folder.`;
-const HALTS: Record<Halt, Pick<CodingJobOnTheMac, "state" | "error">> = {
-  stopped: { state: "stopped", error: null },
-  quit: { state: "failed", error: QUIT },
-  overtime: {
-    state: "failed",
-    error:
-      "It worked past its time limit of a day, so Atlas stopped it; what it did so far is in its folder.",
-  },
-};
 
 export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
   const root = join(ports.home, CODING_JOBS_FOLDER);

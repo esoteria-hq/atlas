@@ -47,7 +47,8 @@ export function giveSkills(
       description: "Atlas's coding skills for this coding job.",
     }),
   );
-  // Codex, Pi, and ACP harnesses read repository skills from `.agents/skills/` without touching home.
+  // Codex, Pi, and ACP harnesses read repository skills from `.agents/skills/` without touching
+  // home.
   if (agent === "codex" || agent === "pi" || agent === "acp") {
     const repository = join(folder, REPOSITORY);
     const skills = ownFolder(repository, [".agents", "skills"]);

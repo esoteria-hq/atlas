@@ -16,7 +16,8 @@ import { CodingJobDiff } from "./CodingJobDiff";
 
 type PaneTab = "steps" | "changes";
 
-/** With `plain`, the head line, tabs, composer and Its commits are left out (under a site's change row). */
+/** With `plain`, the head line, tabs, composer and Its commits are left out (under a site's
+ * change row). */
 export function CodingJobView({ jobId, plain = false }: { jobId: string; plain?: boolean }) {
   const work = useCodingJobWork(jobId);
   const engine = useEngine();

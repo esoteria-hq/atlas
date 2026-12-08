@@ -11,6 +11,7 @@ import type {
   MacCodingAgent,
   MacReplyMode,
 } from "../../contract/generated";
+import { COMPUTER } from "../computer-word";
 import { isRecord, readJson } from "../../shared/narrow";
 import type { Identity } from "./box";
 import type { OpenCodeServer, PromptFile } from "./opencode";
@@ -157,6 +158,18 @@ export interface Session {
 /** What ends a job before its coding agent finished: the user's Stop, Atlas quitting, or its time
  * limit. */
 export type Halt = "stopped" | "quit" | "overtime";
+
+export const QUIT = `Atlas on this ${COMPUTER} quit while the job worked; what it did so far is in its folder.`;
+export const BROKE = `The job stopped on this ${COMPUTER} because of a fault in Atlas; what it did so far is in its folder.`;
+export const HALTS: Record<Halt, Pick<CodingJobOnTheMac, "state" | "error">> = {
+  stopped: { state: "stopped", error: null },
+  quit: { state: "failed", error: QUIT },
+  overtime: {
+    state: "failed",
+    error:
+      "It worked past its time limit of a day, so Atlas stopped it; what it did so far is in its folder.",
+  },
+};
 
 export interface Live {
   /** The job's record, the one copy changed while it works. */
