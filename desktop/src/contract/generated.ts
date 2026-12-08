@@ -12721,6 +12721,7 @@ export interface WebhookSetupResult {
   route: string;
   path: string;
   secret: string;
+  callback_url?: string | null;
   signature_policy?: string;
 }
 
@@ -12755,6 +12756,7 @@ export interface WebhookListParams {
 export interface WebhookBindingView {
   route: string;
   path: string;
+  callback_url?: string | null;
   fields: WebhookField[];
   verified: boolean;
   generation: number;

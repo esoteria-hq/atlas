@@ -107,7 +107,7 @@ def describe(
             ):
                 if result:
                     product_state, product_reason, product_observed, pending = result
-            setting_up = source_positions.find(database, account.id, "instant:" + account.provider)
+            setting_up = _setup_problem(database, account.id, account.provider, product)
             if setting_up and setting_up.problem:
                 product_state, product_reason = "needs_setup", setting_up.problem
             if not config.proactivity_settings().enabled:
@@ -141,6 +141,27 @@ def describe(
         ],
         connections=health + _devices(database, device_lines),
     )
+
+
+_SETUP_PRODUCT_KEY: dict[tuple[str, str], str] = {
+    ("google", "Gmail"): "gmail",
+    ("google", "Calendar"): "calendar",
+    ("google", "Drive"): "drive",
+    ("microsoft", "Mail"): "mail",
+    ("microsoft", "Calendar"): "calendar",
+    ("microsoft", "Files"): "drive",
+    ("microsoft", "Teams"): "teams",
+}
+
+
+def _setup_problem(
+    database: sqlite3.Connection, connection_id: str, provider: str, product: str
+) -> source_positions.Position | None:
+    if product_key := _SETUP_PRODUCT_KEY.get((provider, product)):
+        found = source_positions.find(database, connection_id, f"instant:{provider}:{product_key}")
+        if found and found.problem:
+            return found
+    return source_positions.find(database, connection_id, "instant:" + provider)
 
 
 _DEVICE_NAMES = {

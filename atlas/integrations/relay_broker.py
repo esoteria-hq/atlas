@@ -107,6 +107,10 @@ class RelayBroker(RouteBroker):
     def connected(self) -> bool:
         return self._ws is not None and self._ready.is_set()
 
+    @property
+    def public_url(self) -> str | None:
+        return self._public_url
+
     def set_forwarder(self, forward: ForwardHttp) -> None:
         self._forward = forward
 

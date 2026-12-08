@@ -14,11 +14,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 
-from atlas.api import source_handlers
+from atlas.api import google_observers, source_handlers
 from atlas.connections.instant_sources import InstantSources
-from atlas.connections.reach import Using
+from atlas.connections.reach import Using, reach_by_id
 from atlas.integrations import (
     google_event_bindings,
     graph_event_bindings,
@@ -27,7 +28,8 @@ from atlas.integrations import (
 from atlas.integrations.direct_broker import DirectBroker
 from atlas.integrations.google import GOOGLE_SCOPES
 from atlas.integrations.microsoft import MICROSOFT_SCOPES
-from atlas.integrations.providers import Providers
+from atlas.integrations.oauth import OAuthApp
+from atlas.integrations.providers import Provider, Providers
 from atlas.integrations.route_broker import NotRouted, RouteBroker
 from atlas.integrations.tokens import Tokens, save_tokens
 from atlas.one_off_tasks import OneOffTasks
@@ -80,7 +82,34 @@ def test_relay_restart_reclaims_existing_google_graph_and_linear_routes(
     clock = MovableClock(NOW)
     fake_google = FakeGoogle(clock)
     fake_google.calendar("dana@acme.com")
+    exp_ms = str(int((NOW_TS + 86400) * 1000))
+    fake_google.answer(
+        "POST",
+        "www.googleapis.com",
+        "/calendar/v3/calendars/dana@acme.com/events/watch",
+        {"id": "ch-cal", "resourceId": "res-cal", "expiration": exp_ms},
+    )
+    fake_google.answer(
+        "POST",
+        "www.googleapis.com",
+        "/drive/v3/changes/watch",
+        {"id": "ch-drive", "resourceId": "res-drive", "expiration": exp_ms},
+    )
     fake_ms = FakeMicrosoft(clock)
+    fake_linear = Provider(
+        app=OAuthApp(
+            provider="linear",
+            name="Linear",
+            client_id="cid",
+            client_secret="sec",
+            authorize_url="https://linear.app/oauth/authorize",
+            token_url="https://api.linear.app/oauth/token",
+            scopes=("read",),
+        ),
+        http=httpx.AsyncClient(
+            transport=httpx.MockTransport(lambda _req: httpx.Response(200, json={"data": {}}))
+        ),
+    )
 
     google_acc = connections.save_connection(
         isolated_db,
@@ -179,7 +208,7 @@ def test_relay_restart_reclaims_existing_google_graph_and_linear_routes(
     broker = _RecordingBroker(fail_gmail=True)
     using = Using(
         isolated_db,
-        Providers(fake_google.provider(), fake_ms.provider()),
+        Providers(fake_google.provider(), fake_ms.provider(), fake_linear),
         clock,
     )
     instant = InstantSources(using, broker, OneOffTasks())
@@ -199,6 +228,19 @@ def test_single_product_setup_failure_does_not_poison_sibling_products(
     clock = MovableClock(NOW)
     fake_google = FakeGoogle(clock)
     fake_google.calendar("dana@acme.com")
+    exp_ms = str(int((NOW_TS + 86400) * 1000))
+    fake_google.answer(
+        "POST",
+        "www.googleapis.com",
+        "/calendar/v3/calendars/dana@acme.com/events/watch",
+        {"id": "ch-cal", "resourceId": "res-cal", "expiration": exp_ms},
+    )
+    fake_google.answer(
+        "POST",
+        "www.googleapis.com",
+        "/drive/v3/changes/watch",
+        {"id": "ch-drive", "resourceId": "res-drive", "expiration": exp_ms},
+    )
 
     google_acc = connections.save_connection(
         isolated_db,
@@ -215,15 +257,21 @@ def test_single_product_setup_failure_does_not_poison_sibling_products(
     using = Using(isolated_db, Providers(fake_google.provider()), clock)
     instant = InstantSources(using, broker, OneOffTasks())
     asyncio.run(instant.install(google_acc.id))
+    reach = reach_by_id(using, google_acc.id)
+    assert reach is not None
+    asyncio.run(google_observers.collect(reach))
 
     result = source_handlers.describe(isolated_db, None, NOW_TS)
     by_product = {
-        row.product: row.state for row in result.connections if row.connection_id == google_acc.id
+        row.product: (row.state, row.reason)
+        for row in result.connections
+        if row.connection_id == google_acc.id
     }
-    assert by_product["Calendar"] != "needs_setup"
-    assert by_product["Drive"] != "needs_setup"
+    assert by_product["Calendar"][0] == "monitoring", by_product["Calendar"]
+    assert by_product["Drive"][0] == "monitoring", by_product["Drive"]
     # Gmail without Pub/Sub on self-hosted falls back to polling ("none"), not "needs_setup".
-    assert by_product["Gmail"] == "none"
+    assert by_product["Gmail"][0] == "none", by_product["Gmail"]
+    assert all("gmail_topic" not in reason for _state, reason in by_product.values())
 
 
 def test_custom_webhook_registers_with_broker_reclaims_on_restart_and_returns_callback_url(
