@@ -1,5 +1,7 @@
 """Work Atlas starts itself waits for the user's click on every external effect it prepares."""
 
+import asyncio
+import json
 import time
 from typing import Any
 
@@ -94,7 +96,7 @@ def test_a_connection_reviews_send_goes_once_on_the_reps_click_inside_its_card(
     assert len(fake_google.sent(mailbox)) == 1
 
 
-def test_a_connection_review_saves_a_private_draft_without_a_review_card(
+def test_a_connection_review_cannot_save_a_mailbox_draft(
     rpc: Rpc,
     browser: TestClient,
     fake_openai: FakeOpenAI,
@@ -110,16 +112,124 @@ def test_a_connection_review_saves_a_private_draft_without_a_review_card(
                 "subject": "Pricing",
                 "body": "Here is the pricing we discussed.",
             },
+            call_id="draft",
         )
     )
-    fake_openai.reply("Saved the follow-up to your drafts.")
+    fake_openai.reply("Prepared nothing in your mailbox.")
     connect_google(rpc, browser, fake_google, mailbox)
-    deadline = time.monotonic() + HANG_GUARD
-    while not fake_google.drafts(mailbox):
-        assert time.monotonic() < deadline
-        time.sleep(0.02)
-    assert rpc.call("approval.list")["cards"] == []
+
+    def draft_result() -> Json | None:
+        try:
+            return tool_output(fake_openai, "draft")
+        except StopIteration:
+            return None
+
+    output = until(draft_result)
+    assert "error" in output, output
+    assert fake_google.drafts(mailbox) == []
     assert fake_google.sent(mailbox) == []
+
+
+def test_email_save_draft_refuses_background_and_subagent_runs_at_runtime(
+    rpc: Rpc,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+) -> None:
+    from atlas.memory.store import MemoryStore
+    from atlas.store import sessions, tasks
+    from atlas.store.db import connect
+    from atlas.store.sessions import DisplayMetadata, Message
+    from atlas.tools.email_send import email_save_draft
+    from atlas.tools.registry import ToolContext
+
+    mailbox = "rep@acme.com"
+    connect_google(rpc, browser, fake_google, mailbox)
+    database = connect()
+    now = 1_800_000_000.0
+    sessions.create_session(database, "chat-sess", source="chat", model="", now=now)
+    user_msg = sessions.add_message(database, "chat-sess", Message("user", "Draft it"), now=now)
+    chat_task = tasks.begin(
+        database,
+        session_id="chat-sess",
+        message_id=user_msg,
+        instruction="Draft it",
+        trigger="chat",
+        toolset="chat",
+        owner="test",
+        now=now,
+    )
+    child_task = tasks.begin(
+        database,
+        session_id="chat-sess",
+        message_id=user_msg,
+        instruction="Draft it",
+        trigger="job",
+        toolset="child",
+        owner="test",
+        parent_id=chat_task.id,
+        subagent_type="executor",
+        now=now,
+    )
+    sessions.create_session(database, "routine-sess", source="job", model="", now=now)
+    routine_msg = sessions.add_message(database, "routine-sess", Message("user", "Run"), now=now)
+    routine_task = tasks.begin(
+        database,
+        session_id="routine-sess",
+        message_id=routine_msg,
+        instruction="Run",
+        trigger="job",
+        toolset="routine",
+        subagent_type="routineRun",
+        owner="test",
+        now=now,
+    )
+    sessions.create_session(database, "wake-sess", source="event", model="", now=now)
+    wake_msg = sessions.add_message(database, "wake-sess", Message("user", "Mail arrived"), now=now)
+    wake_task = tasks.begin(
+        database,
+        session_id="wake-sess",
+        message_id=wake_msg,
+        instruction="Mail arrived",
+        trigger="event",
+        toolset="wake_up",
+        owner="test",
+        now=now,
+    )
+    atlas_msg = sessions.add_message(
+        database,
+        "chat-sess",
+        Message("user", "Follow up", display_metadata=DisplayMetadata(from_atlas=True)),
+        now=now + 1,
+    )
+    atlas_chat_task = tasks.begin(
+        database,
+        session_id="chat-sess",
+        message_id=atlas_msg,
+        instruction="Follow up",
+        trigger="chat",
+        toolset="chat",
+        owner="test",
+        now=now + 1,
+    )
+    args = {
+        "account": mailbox,
+        "to": ["priya@acme.com"],
+        "subject": "Pricing",
+        "body": "Here is the pricing we discussed.",
+    }
+    for task in (routine_task, wake_task, child_task, atlas_chat_task):
+        context = ToolContext(
+            session_id=task.session_id,
+            memory=MemoryStore(),
+            database=database,
+            trigger=task.trigger,
+            tool_call_id="call-test",
+            task=task,
+        )
+        result = json.loads(asyncio.run(email_save_draft(args, context)))
+        assert "error" in result, (task, result)
+        assert "SendEmail" in result["error"], (task, result)
+    assert fake_google.drafts(mailbox) == []
 
 
 def test_a_connection_review_reads_a_web_page_without_asking_the_user(
