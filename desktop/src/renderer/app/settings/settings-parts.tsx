@@ -21,6 +21,7 @@ export type SettingsTab =
   | "billing"
   | "invite"
   | "model"
+  | "speech"
   | "search"
   | "image"
   | "coding"
@@ -57,6 +58,7 @@ export const TABS: readonly (readonly [tab: SettingsTab, label: string, icon: Ic
   ["billing", "Billing", "card"],
   ["invite", "Invite", "link"],
   ["model", "Language", "bolt"],
+  ["speech", "Speech", "wave"],
   ["search", "Search", "search"],
   ["image", "Image", "camera"],
   ["coding", "Coding", "term"],

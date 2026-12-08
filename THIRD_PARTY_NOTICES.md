@@ -188,7 +188,7 @@ It is downloaded separately, not included in this repository or application. The
 revision and each artifact's checksum are in `desktop/src/main/meetings/diarizer.ts`.
 Model source: https://huggingface.co/FluidInference/nemotron-3-diarization-coreml.
 
-## NVIDIA speech models (Dictate, Compose and meeting transcription)
+## NVIDIA speech models (Settings › Speech: Dictate, Compose, recordings and meetings)
 
 Atlas downloads NVIDIA NeMo-Speech.cpp v0.3.1 under the Apache License 2.0. Its release archives
 carry the license and notices for the bundled components.
@@ -199,6 +199,30 @@ Diarization Q8 weights under the NVIDIA Open Model, Data and Weights License 1.1
 published both GGUF conversions. The pins are in `atlas/speech_models.py`.
 Model sources: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3 and
 https://huggingface.co/nvidia/Nemotron-3-Diarization.
+
+The other models Settings › Speech offers are downloaded only when the user asks for one, each
+pinned by its size and SHA-256 in `atlas/speech_models.py`:
+
+- Parakeet TDT 0.6B v2 (NVIDIA, CC BY 4.0). NVIDIA publishes it only as a `.nemo` checkpoint;
+  Atlas downloads the Q8 GGUF that opragmatico made for Goscriber with NeMo-Speech.cpp v0.3.0's
+  converter, also CC BY 4.0: converted from `.nemo` to GGUF and its weights quantized to 8 bits,
+  not retrained. It is not an NVIDIA release, and NVIDIA does not endorse it. Sources:
+  https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2 and
+  https://huggingface.co/opragmatico/parakeet-tdt-0.6b-v2-nemo-speech-gguf.
+- Nemotron Speech Streaming English 0.6B (NVIDIA Open Model License, NVIDIA's own GGUF).
+  Source: https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b. License:
+  https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/.
+- Nemotron 3.5 ASR Streaming 0.6B (OpenMDW License 1.1, NVIDIA's own GGUF).
+  Source: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b. License:
+  https://openmdw.ai/license/1-1/.
+
+## President Kennedy's "ask not" (the speech key check's sample)
+
+`atlas/voice/ask-not.wav`, which Atlas sends to a speech provider to check the user's key, is
+about five seconds ("ask not what your country can do for you") cut from the `jfk.wav` test file
+of NVIDIA NeMo-Speech.cpp v0.3.1 (Apache License 2.0). The recording is of John F. Kennedy's 1961
+inaugural address, a work of the US government in the public domain.
+Source: https://github.com/NVIDIA/NeMo-Speech.cpp/blob/v0.3.1/test_files/asr/wav/test/jfk.wav.
 
 ## NAudio
 

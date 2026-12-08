@@ -185,6 +185,7 @@ describe("the website's voice socket", () => {
     ["stt_preparing", "Speech is still downloading. Try again soon."],
     ["stt_download_broken", "The speech download broke. Atlas retries later."],
     ["stt_download_failed", "The speech download stopped. Check the connection."],
+    ["stt_key_refused", "Your speech key didn't work."],
   ])("an error %s says what the desktop says", async (code, notice) => {
     const { take, socket } = await dictating();
 

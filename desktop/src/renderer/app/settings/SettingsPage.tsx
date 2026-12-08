@@ -24,6 +24,7 @@ import { PermissionsTab } from "./PermissionsTab";
 import { ReachTab } from "./ReachTab";
 import { SearchTab } from "./SearchTab";
 import { SkillsTab } from "./SkillsTab";
+import { SpeechTab } from "./SpeechTab";
 import { type SettingsTab, shownTabs, TABS } from "./settings-parts";
 import { UpdatesTab } from "./UpdatesTab";
 import { VaultTab } from "./VaultTab";
@@ -37,6 +38,7 @@ const PAGES: Readonly<Record<SettingsTab, () => ReactNode>> = {
   billing: () => <BillingTab />,
   invite: () => <InviteTab />,
   model: () => <LanguageTab />,
+  speech: () => <SpeechTab />,
   search: () => <SearchTab />,
   image: () => <ImageTab />,
   coding: () => <CodingTab />,

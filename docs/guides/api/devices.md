@@ -166,7 +166,9 @@ heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, whi
   `WS /voice/compose` is the same up to `transcript.final`, then closes: a Compose press reports
   no outcome and nothing of it is saved (its words go on in `compose.submit`). Contracts in
   `contracts/voice.py`. The speech model config.yaml's `voice: speech_model:` names hears both
-  (`config_voice.speech_model`, `speech_models.CHOICES`), chosen as the engine starts. By default it
+  (`config_voice.speech_model`, `speech_models.CHOICES`), read again at each press
+  (`voice.chosen_speech.ChosenSpeech`), so a choice in Settings › Speech holds from the next
+  press. By default it
   is Parakeet v3 on this computer (`voice.local_stt.LocalStt`, run through the pinned runtime
   `atlas.local_models` keeps in the profile's `models/`), so a take's audio never leaves it and
   needs no key. A take keeps its audio in memory, and a voice detector (Silero VAD,
@@ -206,7 +208,9 @@ heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, whi
   soon."), `stt_download_broken` while a copy that came out wrong waits its hour after a press's one
   extra try came out wrong too ("The speech download broke. Atlas retries later."),
   `stt_download_failed` within 30 s of a failed try ("The speech download stopped. Check the
-  connection."), and `stt_unavailable` when this computer has no runtime (Windows); a
+  connection."), `stt_key_refused` when a chosen cloud service refused the key or has none ("Your
+  speech key didn't work." with Open Settings, to Settings › Speech, never another model instead),
+  and `stt_unavailable` when this computer has no runtime (Windows); a
   refused press asks for the model, and the engine's `local_models` loop (`LocalModels.keep_ready`,
   every 5 s under `atlas serve`) downloads it then, or once a desktop is on the device line, so
   never behind the first launch's setup screen; a failed download is tried again after 30 s, twice

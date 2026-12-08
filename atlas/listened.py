@@ -1,5 +1,8 @@
 """The one log line every session of listening to the user leaves as it ends, whoever listened:
-never its audio or its words."""
+a model on this computer (`voice.local_stt`'s takes, `voice.local_meeting_stt`'s chat files) or
+a cloud service the audio was sent to (Deepgram's live takes, `voice.deepgram_stt`, and batch
+requests, `integrations.deepgram`; another provider's takes and files, `voice.cloud_stt`). Never
+its audio or its words."""
 
 import logging
 from dataclasses import dataclass
@@ -10,7 +13,6 @@ from atlas.text_security import redact
 logger = logging.getLogger(__name__)
 
 type Listening = Literal["dictation", "compose", "meeting", "file"]
-type Listener = Literal["Deepgram", "Parakeet"]
 
 
 @dataclass(frozen=True)
@@ -18,9 +20,10 @@ class Listened:
     """How one session of listening went, for its one line (`log_listened`). `audio_seconds` is
     None when no one measured it (a recording Deepgram never answered for); `closed` is how it
     ended (a socket's close code and reason, an HTTP status and Deepgram's reason, how a local
-    take finished, or the error); `failed` says it ended badly."""
+    take finished, or the error); `failed` says it ended badly; `sent` that `by`, the model or
+    service that heard it, is a cloud service the audio went to."""
 
-    by: Listener
+    by: str
     kind: Listening
     about: str | None
     audio_seconds: float | None
@@ -29,6 +32,7 @@ class Listened:
     closed: str
     failed: bool
     words: int
+    sent: bool = False
 
 
 def log_listened(listened: Listened) -> None:
@@ -46,7 +50,7 @@ def log_listened(listened: Listened) -> None:
         named,
         "failed" if listened.failed else "ended",
         "?" if listened.audio_seconds is None else f"{listened.audio_seconds:.1f}",
-        "sent" if listened.by == "Deepgram" else "heard on this computer",
+        "sent" if listened.sent else "heard on this computer",
         listened.audio_bytes,
         listened.open_seconds,
         redact(listened.closed),

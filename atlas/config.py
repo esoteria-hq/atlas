@@ -487,6 +487,14 @@ def save_line(name: str, value: str) -> None:
         _replace_file(path, updated)
 
 
+def save_speech_model(model_id: str) -> None:
+    """Listen with the speech model `model_id` names from now on, in `voice:` beside the user's
+    other voice settings; the older `meeting_transcription` goes, since this choice covers it."""
+    voice = _section(_load(paths.config_file()), "voice")
+    kept = {name: value for name, value in voice.items() if name != "meeting_transcription"}
+    save_line("voice", json.dumps({**kept, "speech_model": model_id}))
+
+
 def save_model_allowance(*, used_up: bool) -> None:
     """The builder's word on this profile's Model allowance (`model_allowance_used_up`), written
     as the profile's user (`atlas model-allowance`)."""
