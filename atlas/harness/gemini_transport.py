@@ -11,7 +11,10 @@ from typing import Any, cast
 
 import httpx
 
+from atlas import config
+from atlas.credential_values import remember
 from atlas.harness.model_call_limits import Heard
+from atlas.harness.model_errors import AllowanceUsedUp
 from atlas.harness.openai_transport import (
     CallTraced,
     ModelError,
@@ -61,11 +64,22 @@ class GeminiTransport(OpenAITransport):
         clock: Callable[[], datetime] = utc_now,
     ) -> None:
         self._key = key
+        if key:
+            remember(key)
         super().__init__(None, model=model, profile=profile, database=database, clock=clock)
+        self._own = None
 
     @property
     def atlas_key(self) -> bool:
         return bool(self._key)
+
+    async def stream(
+        self, request: ModelRequest, *, heard: Heard = None
+    ) -> AsyncGenerator[StreamPart]:
+        if config.model_allowance_used_up():
+            raise AllowanceUsedUp()
+        async for part in self._stream(request, heard):
+            yield part
 
     async def _stream(self, request: ModelRequest, heard: Heard) -> AsyncGenerator[StreamPart]:
         if not self._key:

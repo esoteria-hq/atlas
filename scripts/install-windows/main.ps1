@@ -160,6 +160,7 @@ function Install-Atlas {
   Write-Settings
   Set-UpProfile
   New-VaultKey
+  Set-EsoteriaApps
   if ($script:Browser -eq "yes") { Start-AtlasChrome } else { Stop-AtlasChrome }
   Start-Engine
   Wait-Engine

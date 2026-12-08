@@ -2,8 +2,9 @@
 
 import asyncio
 import sqlite3
-from collections.abc import AsyncGenerator, Callable, Collection
+from collections.abc import AsyncGenerator, AsyncIterable, Callable, Collection, Sequence
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import httpx
 from fastapi import FastAPI
@@ -53,7 +54,6 @@ from atlas.api.write_up_parts import WriteUpReader
 from atlas.api.ws import Accounts, websocket_router
 from atlas.approvals.approvals import settle_interrupted
 from atlas.compose.compose import Composer
-from atlas.config_voice import meeting_speech_model
 from atlas.connections.instant_sources import InstantSources
 from atlas.connections.reach import Using
 from atlas.devices.devices import Devices, LineSaid, OnTheLine
@@ -67,7 +67,12 @@ from atlas.integrations.cloud_computer import (
     cloud_computer_from_config,
 )
 from atlas.integrations.cloud_computer_tunnel import TunnelOpener, tunnel_from_config
-from atlas.integrations.deepgram import Transcriber, deepgram_from_config
+from atlas.integrations.deepgram import (
+    ListenFailed,
+    Transcriber,
+    Transcript,
+    deepgram_from_config,
+)
 from atlas.integrations.outbound_watchdog import Systemd
 from atlas.integrations.providers import Providers, providers_from_config
 from atlas.integrations.relay_broker import RelayBroker, RelayHttpRequest, RelayHttpResponse
@@ -95,7 +100,7 @@ from atlas.tools.action_review import execute as execute_reviewed
 from atlas.tools.action_review import prepare as prepare_review
 from atlas.tools.registry import Delegator, JsonObject, ToolContext
 from atlas.voice.local_meeting_stt import ParakeetFiles, ParakeetMeetings
-from atlas.voice.meeting_stt import DeepgramMeetings, MeetingTranscriber
+from atlas.voice.meeting_stt import DeepgramMeetings, Json, MeetingTranscriber, MeetingTranscript
 from atlas.voice.stt import SpeechToText
 from atlas.your_voice.learn import YourVoice
 
@@ -289,18 +294,64 @@ def _attach_relay_forwarder(
         relay.set_on_connected(_reinstall)
 
 
-def _meetings(models: LocalModels) -> MeetingTranscriber:
-    chosen = meeting_speech_model()
-    if not isinstance(chosen, LocalModel):
-        return DeepgramMeetings()
-    return ParakeetMeetings(chosen, lambda: models.fetch(chosen, SPEAKER_LABELS))
+class _DynamicMeetings:
+    """Resolves meeting transcription on each call so saving or removing a Deepgram key in Settings
+    takes effect immediately without restarting the engine."""
+
+    def __init__(self, models: LocalModels) -> None:
+        self._models = models
+        self._local: dict[str, ParakeetMeetings] = {}
+        self._deepgram = DeepgramMeetings()
+
+    def current(self) -> MeetingTranscriber:
+        chosen = speech_keys.effective_meeting_speech_model(self._models)
+        if not isinstance(chosen, LocalModel):
+            return self._deepgram
+        local = self._local.get(chosen.id)
+        if local is None:
+            local = ParakeetMeetings(chosen, lambda c=chosen: self._models.fetch(c, SPEAKER_LABELS))
+            self._local[chosen.id] = local
+        return local
+
+    async def transcribe(
+        self,
+        audio: Path,
+        speakers: list[Json],
+        asides: list[Json],
+        *,
+        keyterms: Sequence[str] = (),
+    ) -> MeetingTranscript:
+        return await self.current().transcribe(audio, speakers, asides, keyterms=keyterms)
 
 
-def _files(models: LocalModels) -> Transcriber | None:
-    chosen = speech_keys.effective_speech_model()
-    if isinstance(chosen, LocalModel):
-        return ParakeetFiles(chosen, models)
-    return deepgram_from_config()
+class _DynamicFiles:
+    """Resolves chat audio-file transcription on each call so Deepgram key changes hot-swap."""
+
+    def __init__(self, models: LocalModels) -> None:
+        self._models = models
+
+    async def transcribe(
+        self, audio: AsyncIterable[bytes], media_type: str, *, about: str | None = None
+    ) -> Transcript:
+        chosen = speech_keys.effective_speech_model()
+        if isinstance(chosen, LocalModel):
+            return await ParakeetFiles(chosen, self._models).transcribe(
+                audio, media_type, about=about
+            )
+        client = deepgram_from_config()
+        if client is None:
+            raise ListenFailed(
+                "Atlas can't listen to audio here yet: add a Deepgram API key in Settings › Voice."
+            )
+        return await client.transcribe(audio, media_type, about=about)
+
+
+def _meetings(models: LocalModels) -> _DynamicMeetings:
+    return _DynamicMeetings(models)
+
+
+def _files(models: LocalModels) -> Transcriber:
+    return _DynamicFiles(models)
 
 
 def _side_work(

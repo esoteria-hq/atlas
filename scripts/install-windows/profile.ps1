@@ -1,5 +1,14 @@
 # The user's profile (client.json, the Vault's key in keys.env) and the install's own settings.
 
+$EsoteriaApps = @(
+  "GOOGLE_DESKTOP_CLIENT_ID",
+  "GOOGLE_DESKTOP_CLIENT_SECRET",
+  "MS_DESKTOP_CLIENT_ID",
+  "SLACK_DESKTOP_CLIENT_ID",
+  "LINEAR_DESKTOP_CLIENT_ID",
+  "ATLAS_GITHUB_DESKTOP_CLIENT_ID"
+)
+
 # Prints yes when the profile's database (its path the one argument) holds anything sealed with
 # the Vault's key, no when it doesn't or doesn't exist yet: install.sh's VAULT_SEALED_CHECK.
 $VaultSealedCheck = 'import sqlite3, sys; from pathlib import Path; from atlas.store import vault; db = Path(sys.argv[1]); print("yes" if db.exists() and vault.holds_sealed(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) else "no")'
@@ -93,6 +102,52 @@ function New-VaultKey {
   try { [IO.File]::AppendAllText($keys, $line, $script:Utf8) }
   catch { Fail 1 "couldn't make your Vault's key in $keys." }
   Say-Note "Made your Vault's key in $keys. Keep a copy: what your Vault holds opens only with it."
+}
+
+# The IDs of Esoteria's desktop apps carried by the signed app, kept in keys.env where the engine
+# reads them. Each given name replaces its own line; every other line stays.
+function Set-EsoteriaApps {
+  $given = [ordered]@{}
+  foreach ($name in $EsoteriaApps) {
+    $value = [Environment]::GetEnvironmentVariable($name)
+    if (-not $value) { continue }
+    if ($value -cmatch '^[A-Za-z0-9._~-]+$') {
+      $given[$name] = $value
+    } else {
+      Add-Content -Path $script:Log -Value "Left out $($name): a key file cannot hold it."
+    }
+  }
+  if ($given.Count -eq 0) { return }
+  $keys = "$($script:AtlasHome)\keys.env"
+  $before = if (Test-Path $keys) { [IO.File]::ReadAllText($keys) } else { "" }
+  $lines = New-Object System.Collections.Generic.List[string]
+  $placed = @{}
+  if ($before) {
+    foreach ($raw in ($before -split "`r?`n")) {
+      if ($raw -eq "" -and $lines.Count -gt 0) { continue }
+      $idx = $raw.IndexOf("=")
+      $name = if ($idx -ge 0) { $raw.Substring(0, $idx) } else { $raw }
+      if ($given.Contains($name)) {
+        if ($placed.ContainsKey($name)) { continue }
+        $placed[$name] = $true
+        $lines.Add("$name=$($given[$name])")
+      } elseif ($raw -ne "") {
+        $lines.Add($raw)
+      }
+    }
+  }
+  foreach ($name in $given.Keys) {
+    if (-not $placed.ContainsKey($name)) {
+      $lines.Add("$name=$($given[$name])")
+    }
+  }
+  $after = ($lines -join "`n") + "`n"
+  if ($after -ceq $before) { return }
+  try {
+    Write-Text "$keys.tmp" $after
+    Move-Item -Force "$keys.tmp" $keys
+  } catch { Fail 1 "couldn't keep Esoteria's app IDs in $keys." }
+  Add-Content -Path $script:Log -Value ("Kept " + ($given.Keys -join " ") + " in keys.env.")
 }
 
 # A profile whose credentials\ holds sealed sign-ins, or whose database holds what the Vault

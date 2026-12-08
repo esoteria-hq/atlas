@@ -556,7 +556,10 @@ class Providers:
         (Slack and Notion). Raises ProviderError when they can't be refreshed,
         OAuthError or httpx's status error when the provider refuses, and httpx errors when it
         can't be reached."""
-        definition = _definition(provider.app.provider)
+        name = provider.app.provider
+        if connects_by_key(name) and load_key(connection_id):
+            return
+        definition = _definition(name)
         if definition is None or definition.revoke is None:
             return
         if definition.revoke_takes_access_token:

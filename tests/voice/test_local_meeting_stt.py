@@ -25,14 +25,14 @@ def test_with_no_choice_a_deepgram_key_keeps_dictation_on_deepgram_and_meetings_
 
     monkeypatch.setenv("DEEPGRAM_API_KEY", "configured-voice-key")
     assert (speech_model(), meeting_speech_model()) == (DEEPGRAM_NOVA_3, PARAKEET_V3)
-    assert isinstance(_meetings(LocalModels()), ParakeetMeetings)
+    assert isinstance(_meetings(LocalModels()).current(), ParakeetMeetings)
 
     paths.config_file().write_text("voice:\n  meeting_transcription: local\n")
     assert (speech_model(), meeting_speech_model()) == (DEEPGRAM_NOVA_3, PARAKEET_V3)
 
     paths.config_file().write_text("voice:\n  meeting_transcription: deepgram\n")
     assert (speech_model(), meeting_speech_model()) == (DEEPGRAM_NOVA_3, DEEPGRAM_NOVA_3)
-    assert isinstance(_meetings(LocalModels()), DeepgramMeetings)
+    assert isinstance(_meetings(LocalModels()).current(), DeepgramMeetings)
 
     paths.config_file().write_text("voice:\n  speech_model: parakeet-tdt-0.6b-v3\n")
     assert (speech_model(), meeting_speech_model()) == (PARAKEET_V3, PARAKEET_V3)

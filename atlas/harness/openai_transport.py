@@ -54,7 +54,7 @@ from atlas.harness.model_errors import ModelNotSetUp as ModelNotSetUp
 from atlas.harness.model_errors import ModelTooSlow as ModelTooSlow
 from atlas.harness.model_errors import OutputLimitReached as OutputLimitReached
 from atlas.harness.model_markup import json_cleaned, text_without_dsml
-from atlas.harness.own_model import CANT_SEE, CantSee, OwnKeyRoute, OwnModel
+from atlas.harness.own_model import CANT_SEE, SETTINGS, CantSee, OwnKeyRoute, OwnModel
 from atlas.harness.pricing import Price, price_of
 from atlas.harness.relay_model import NO_MESSAGES_KEY, RelayModel
 from atlas.harness.request_size import input_tokens, usable_tokens
@@ -71,7 +71,7 @@ from atlas.harness.wall_clock import utc_now
 from atlas.model_providers import ModelWire
 from atlas.pictures import Picture
 from atlas.source_evidence import ContextNote, summary_evidence, tool_result
-from atlas.store import allowances, traces
+from atlas.store import allowances, model_keys, traces
 from atlas.store.sessions import JsonObject, Message, StoredNote, ToolCall
 from atlas.store.usage import Usage
 from atlas.text_security import redact
@@ -259,6 +259,13 @@ class OpenAITransport:
             return str(needed)
         if isinstance(own, OpenAITransport) and own._client is not None:
             return RelayModel(own._client, own.model, own._api, own._price, atlas_key=False)
+        if self._database is not None and not model_keys.atlas_stands_in(
+            model_keys.plan(self._database), atlas_key=self.atlas_key
+        ):
+            return (
+                "Coding jobs on your own-key plan need an OpenAI-compatible key (or an Anthropic"
+                f" or OpenRouter key on your Mac). Save one in {SETTINGS}."
+            )
         if self._client is None:
             database = self._database
             return subscription_choice.coding_needs_a_key(database) or not_set_up(database)

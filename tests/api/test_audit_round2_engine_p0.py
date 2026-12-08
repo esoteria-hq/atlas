@@ -121,7 +121,7 @@ def test_p0_7_apollo_partial_spend_settles_unknown_not_retryable_failed(
                 ],
                 credits=float(len(batch)),
             )
-        raise ProviderError("apollo", "Apollo refused this batch (422).", status=422)
+        raise ProviderError("failed", "Apollo refused this batch (422).", status=422)
 
     async def fake_credits_left(_reach: Reach) -> float:
         return 100.0 - (10.0 * calls)
