@@ -632,6 +632,7 @@ class BrowserEvidence(_Contract):
 class TaskLease(_Contract):
     task_id: str = Field(min_length=1, max_length=128)
     epoch: int = Field(ge=0, le=2147483647)
+    browser_only: bool = False
 
 
 class TaskHeartbeatResult(_Contract):
@@ -647,6 +648,7 @@ class TaskClaimRequest(_Contract):
     trigger: Trigger
     task_id: str = Field(min_length=1, max_length=128)
     epoch: int = Field(ge=0, le=2147483647)
+    browser_only: bool = False
 
 
 class StoragePolicyRequest(_Contract):

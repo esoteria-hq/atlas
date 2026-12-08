@@ -148,7 +148,9 @@ async def _under_its_lease(
             elif route.lease == "artifact":
                 leases.validate_artifact(named.get("task_id"), named.get("epoch"))
             else:
-                leases.validate(named.get("task_id"), named.get("epoch"))
+                leases.validate(
+                    named.get("task_id"), named.get("epoch"), browser=route.surface == "browser"
+                )
         except (ValueError, TypeError, AttributeError):
             return JSONResponse({"error": "Invalid request."}, status_code=422)
         except BrowserRefusal as error:
@@ -217,7 +219,9 @@ async def _controlled(
             if approved_send:
                 service.browsers.leases.validate_parked(named.get("task_id"), sending=True)
             else:
-                service.browsers.leases.validate(named.get("task_id"), named.get("epoch"))
+                service.browsers.leases.validate(
+                    named.get("task_id"), named.get("epoch"), browser=True
+                )
             fence = service.browsers.leases.fence(service.browsers.current.task_id)
             on_the_site = (
                 service.site_holds.writer(

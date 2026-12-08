@@ -8189,6 +8189,11 @@
     "TaskClaimRequest": {
       "additionalProperties": false,
       "properties": {
+        "browser_only": {
+          "default": false,
+          "title": "Browser Only",
+          "type": "boolean"
+        },
         "epoch": {
           "maximum": 2147483647,
           "minimum": 0,
@@ -8268,6 +8273,11 @@
     "TaskLease": {
       "additionalProperties": false,
       "properties": {
+        "browser_only": {
+          "default": false,
+          "title": "Browser Only",
+          "type": "boolean"
+        },
         "epoch": {
           "maximum": 2147483647,
           "minimum": 0,

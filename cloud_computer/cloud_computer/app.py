@@ -422,7 +422,9 @@ def _machine_routes(app: FastAPI, service: _Service, release: str) -> None:
 
     @app.post("/tasks/claim")
     def claim(request: TaskClaimRequest) -> Released:
-        service.browsers.leases.claim(request.task_id, request.epoch)
+        service.browsers.leases.claim(
+            request.task_id, request.epoch, browser_only=request.browser_only
+        )
         return Released()
 
     @app.post("/tasks/heartbeat")
@@ -430,7 +432,9 @@ def _machine_routes(app: FastAPI, service: _Service, release: str) -> None:
         rejected: list[str] = []
         for task in request.tasks:
             try:
-                service.browsers.leases.renew(task.task_id, task.epoch)
+                service.browsers.leases.renew(
+                    task.task_id, task.epoch, browser_only=task.browser_only
+                )
             except BrowserRefusal:
                 rejected.append(task.task_id)
         return TaskHeartbeatResult(rejected=rejected)
@@ -450,11 +454,14 @@ def _machine_routes(app: FastAPI, service: _Service, release: str) -> None:
 
     @app.post("/tasks/stop")
     async def stop_task(request: TaskClaimRequest) -> Released:
-        if service.browsers.leases.stop(request.task_id, request.epoch):
-            service.workspaces.end_holds(request.task_id)
+        if service.browsers.leases.stop(
+            request.task_id, request.epoch, browser_only=request.browser_only
+        ):
             await service.teaching.stop_task(request.task_id, "The task stopped.")
             await service.captures.stop_task(request.task_id)
-            await terminal.stop_task(request.task_id)
+            if not request.browser_only:
+                service.workspaces.end_holds(request.task_id)
+                await terminal.stop_task(request.task_id)
         return Released()
 
     @app.post("/terminal/start")
