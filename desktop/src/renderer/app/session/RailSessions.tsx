@@ -213,6 +213,7 @@ export function FoldedChats({
           side="right"
           align="start"
           aria-label="Chats"
+          data-rail-chats-menu=""
           className="max-h-[min(480px,calc(100vh-24px))] w-[240px] overflow-y-auto"
           onCloseAutoFocus={(event) => {
             const press = chose.current;
