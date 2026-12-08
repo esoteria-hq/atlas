@@ -43,9 +43,10 @@ async def perform(
     """Run once inside the original budget, wait for the page to settle, then return protected
     page or modal evidence with what the action changed (`browser_settle`).
 
-    An action on the page in front first refuses filled private fields there. Opening a web
-    address (`opens_a_page`) leaves that page untouched, so only the page it opens is checked; a
-    `javascript:` address runs in the page in front and is checked like any other action.
+    An action on the page in front first refuses filled private fields there. Moving to another
+    page (`opens_a_page`: opening a web address, browser history or switching tabs) does not act
+    on the page being left, so only the page it lands on is checked; a `javascript:` address runs
+    in the page in front and is checked like any other action.
 
     Uncertain effects propagate for observation, never automatic replay.
     """
