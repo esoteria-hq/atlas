@@ -266,12 +266,11 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
   );
 }
 
-type Watched = Pick<ScreenState, "holder" | "watching" | "opening">;
+type Watched = Pick<ScreenState, "holder" | "watching" | "inWindow" | "opening">;
 
-/** #258's lines for a window shown to watch: Opening while it opens, then watching. */
-function watchLine({ holder, watching, opening }: Watched, words: PlaceWords) {
+function watchLine({ holder, watching, inWindow, opening }: Watched, words: PlaceWords) {
   if (opening && words.opening) return words.opening;
-  if (holder === "user") return words.userHolds;
+  if (holder === "user") return (inWindow && words.heldInWindow) || words.userHolds;
   return (watching && words.watching) || null;
 }
 

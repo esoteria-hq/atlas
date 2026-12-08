@@ -188,8 +188,8 @@ const PLACES: Record<BrowserPlace, PlaceWords> = {
     heldInWindow:
       "You have Atlas's browser, in its own window. Atlas waits until you press Hand back.",
     signIn:
-      "Atlas needs you to sign in. Press Take over, sign in in Atlas's browser beside the chat, then press Hand back so Atlas goes on.",
-    signInHint: "Press Take over to sign in in Atlas's browser, then press Hand back.",
+      "Atlas needs you to sign in. Press Take over, sign in beside the chat, then press Hand back so Atlas goes on.",
+    signInHint: "Press Take over to sign in beside the chat, then press Hand back.",
     showWindow: { why: "Dropdowns, autofill or file pickers?", key: "Show Atlas's browser" },
     open: "Open Atlas's browser",
     closed: "Atlas's browser is closed. It opens again when Atlas browses.",

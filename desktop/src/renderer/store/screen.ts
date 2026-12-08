@@ -55,7 +55,9 @@ export interface ScreenState {
   handedBack: boolean;
   /** Atlas's browser was shown in its own window for the user to watch, Atlas still holding it. */
   watching: boolean;
-  /** Show or Take over is waiting for Atlas's browser's window to open; its keys wait too. */
+  /** The user holds Atlas's browser in the window Show opened, not in the pane. */
+  inWindow: boolean;
+  /** Show is waiting for Atlas's browser's window to open; its keys wait too. */
   opening: boolean;
   /** Why taking over or handing back didn't go through. */
   problem: string | null;
@@ -81,6 +83,7 @@ const EMPTY: ScreenState = {
   ask: null,
   handedBack: false,
   watching: false,
+  inWindow: false,
   opening: false,
   problem: null,
 };
@@ -330,6 +333,7 @@ function computerUpdated(
     asked: changedTask ? false : now.asked,
     handedBack: changedTask ? false : now.handedBack,
     watching: changedTask || held_by === "user" ? false : now.watching,
+    inWindow: !changedTask && held_by === "user" && (now.inWindow || now.watching),
   });
   if (place === "cloud_computer" && (browsing || (state === "ready" && task_id != null)))
     core.pane.offer(now.paneSessionId, SCREEN_ITEM);
@@ -392,6 +396,7 @@ function readBack(
     available: now.available || held,
     browser: browser ?? UNSAID,
     watching: !held && !!shown,
+    inWindow: held && !!shown,
     taskId: task_id ?? now.taskId,
     holder: held ? "user" : now.holder,
     ask: ask ?? now.ask,
@@ -439,6 +444,7 @@ async function showBrowser(core: ScreenCore) {
       ...$screen.get(),
       holder: result.holder === "rep" ? "user" : "atlas",
       watching: result.holder !== "rep",
+      inWindow: result.holder === "rep",
     });
   } catch (error) {
     if (!stillThere()) return;
@@ -476,6 +482,7 @@ async function takeOver(core: ScreenCore, asked: boolean, step?: AskedStep) {
     $screen.set({
       ...after,
       holder: "user",
+      inWindow: after.inWindow || now.watching,
       taskId: result.task_id ?? now.taskId,
       asked: asked || now.asked,
     });
@@ -513,6 +520,7 @@ async function handBack(core: ScreenCore, ending: HandBackEnding, step?: AskedSt
             ask: null,
             handedBack: true,
             watching: false,
+            inWindow: false,
             problem:
               result.continuation === "refused"
                 ? "Control returned, but this task could not resume. Open its task details."
