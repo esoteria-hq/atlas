@@ -359,3 +359,62 @@ def test_card_save_and_save_email_draft_update_the_same_thread_draft_in_place(
     [draft] = fake_google.drafts(ACCOUNT)
     assert "Thursday?" in draft.body()
     assert fake_google.draft_label_names(ACCOUNT) == [{"DRAFT", "Atlas"}]
+
+
+def test_bringing_back_a_saved_card_and_discarding_it_reads_dismissed_not_saved(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    fake_openai.reply(ToolCall("email_send", TO_PRIYA, call_id="call-1"))
+    fake_openai.reply("Here's the email.")
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Draft Priya the Q1 pricing.")
+    card = next(e for e in events if e["type"] == "approval.request")["payload"]["card"]
+
+    rpc.call("approval.decide", {"approval_id": card["id"], "decision": "save_draft"})
+    rpc.call("trail.bring_back", {"card": "approval", "id": card["id"]})
+    discarded = rpc.call("approval.decide", {"approval_id": card["id"], "decision": "dismiss"})
+
+    assert discarded["card"]["status"] == "dismissed"
+    assert discarded["card"]["outcome"]["state"] == "dismissed"
+    assert discarded["card"]["outcome"]["reason"] is None
+
+
+def test_a_restart_during_a_send_of_a_brought_back_saved_card_does_not_claim_nothing_was_sent(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_google: FakeGoogle,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_openai.reply(ToolCall("email_send", TO_PRIYA, call_id="call-1"))
+    fake_openai.reply("Here's the email.")
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Draft Priya the Q1 pricing.")
+    card = next(e for e in events if e["type"] == "approval.request")["payload"]["card"]
+
+    rpc.call("approval.decide", {"approval_id": card["id"], "decision": "save_draft"})
+    rpc.call("trail.bring_back", {"card": "approval", "id": card["id"]})
+
+    hold, send = Hold(), mail.send
+
+    async def held_send(reach: Reach, email: Outgoing) -> str:
+        await hold.reach()
+        return await send(reach, email)
+
+    monkeypatch.setattr(mail, "send", held_send)
+    rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
+    hold.wait_reached()
+    try:
+        second = create_app(openai=fake_openai.client(), learn_your_voice=False, run_briefs=False)
+        with rep_client(second) as client, client.websocket_connect("/ws") as socket:
+            other = Rpc(socket)
+            [unknown] = [
+                c
+                for c in other.call("approval.list", {"include_recent": True})["cards"]
+                if c["id"] == card["id"]
+            ]
+            assert unknown["status"] == "unknown"
+            assert "Nothing was sent." not in (unknown["problem"] or "")
+            assert unknown["outcome"]["state"] == "cant_tell"
+            assert unknown["outcome"]["reason"] is None
+    finally:
+        hold.release()
