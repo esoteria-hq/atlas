@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal, cast
 
-from atlas import bringing
+from atlas import bringing, config
 from atlas.connections.reach import Using
 from atlas.memory import lessons, rep_word
 from atlas.memory.lessons import LessonsRefused, Remove
@@ -90,11 +90,19 @@ def carry(card: Card, using: Using) -> Card:
     """Make the one change the user pressed and record it sent, or failed saying why nothing
     changed. Pressed twice, the change is there once."""
     payload, database = card.payload, using.database
-    at = datetime.fromtimestamp(using.clock().timestamp(), UTC)
+    at = datetime.fromtimestamp(using.clock().timestamp(), config.rep_timezone() or UTC)
     change = str(payload["change"])
     match cast(OfferKind, payload["offer"]):
         case "stop_bringing":
-            rep_word.add_line("preferences", change, at=at, kept_out=_kept_out(database))
+            try:
+                rep_word.add_line("preferences", change, at=at, kept_out=_kept_out(database))
+            except MemoryRefused as refused:
+                return _finish(
+                    card,
+                    using,
+                    "failed",
+                    problem=f"Couldn't save that preference ({refused.refusal}).",
+                )
             _take_out_lesson(str(payload.get("lesson") or ""), at)
         case "send_without_asking":
             if not _one_person(payload):

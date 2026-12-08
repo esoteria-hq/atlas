@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
-from atlas import paths
+from atlas import config, paths
 from atlas.store import db
 from atlas.store import rolodex_deal_pages as deal_pages
 from atlas.store import rolodex_forgotten as forgotten
@@ -97,9 +97,9 @@ class Refused(Exception):
 
 
 def edit_day(now: float) -> datetime.date:
-    """The day `now` falls on in this computer's time zone, which dates an edited page's
-    `updated`."""
-    return datetime.datetime.fromtimestamp(now).date()
+    """The day `now` falls on in the user's configured time zone (or this computer's when unset),
+    which dates an edited page's `updated`."""
+    return datetime.datetime.fromtimestamp(now, config.rep_timezone()).date()
 
 
 def ensure_folder() -> Path:

@@ -11,7 +11,7 @@ change answers the whole page; one Atlas doesn't take is refused with why, in th
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING
 
 from atlas import bringing, config, paths
@@ -250,7 +250,7 @@ def _page(connection: RpcConnection) -> BringingPage:
             StandingCheck(check=each.words, area=each.area) for each in heartbeat_file.kept()
         ],
         preferences=_preferences(),
-        lessons=_lessons(now.date()),
+        lessons=_lessons(now.astimezone(config.rep_timezone() or UTC).date()),
         week=_week(connection, now),
         changes=_changes(now - _WEEK),
         decision=_decision(connection),

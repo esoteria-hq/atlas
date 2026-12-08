@@ -374,30 +374,31 @@ def first_fill_shown(database: sqlite3.Connection, devices: Devices | None) -> R
 
 async def _page(connection: RpcConnection, params: RolodexPageParams) -> RolodexPageResult:
     connection.followers.follow(connection.outbox)
-    path = params.path or (pages.page_for_handle(params.handle) if params.handle else None)
-    if params.path is None and params.handle is None:
-        raise RpcError(RpcErrorCode.INVALID_PARAMS, "a page's path or a handle is required")
-    if path is None:
-        return RolodexPageResult(page=None)
-    if not is_page_path(path):
-        raise RpcError(RpcErrorCode.INVALID_PARAMS, f"{path!r} is no page's path")
-    page = pages.read(path)
-    indexed = pages.indexed(path)
-    if page is None or indexed is None or indexed.kind not in SHOWN_KINDS:
-        return RolodexPageResult(page=None)
-    names = {entry.path: entry.name for entry in pages.listed()}
-    links_out, links_in = pages.links(path)
-    out = [p for p in links_out if kind_of_path(p) in SHOWN_KINDS]
-    into = [p for p in links_in if kind_of_path(p) in SHOWN_KINDS]
-    top = indexed.top
-    _, body = split_page(page.text)
-    shown = as_you(body, on_a_page=True)
-    folded = sections(shown, cast("Kind", indexed.kind))
-    overview = rolodex_overviews.fresh(page.text, top)
+    with pages.one_read():
+        path = params.path or (pages.page_for_handle(params.handle) if params.handle else None)
+        if params.path is None and params.handle is None:
+            raise RpcError(RpcErrorCode.INVALID_PARAMS, "a page's path or a handle is required")
+        if path is None:
+            return RolodexPageResult(page=None)
+        if not is_page_path(path):
+            raise RpcError(RpcErrorCode.INVALID_PARAMS, f"{path!r} is no page's path")
+        page = pages.read(path)
+        indexed = pages.indexed(path)
+        if page is None or indexed is None or indexed.kind not in SHOWN_KINDS:
+            return RolodexPageResult(page=None)
+        names = {entry.path: entry.name for entry in pages.listed()}
+        links_out, links_in = pages.links(path)
+        out = [p for p in links_out if kind_of_path(p) in SHOWN_KINDS]
+        into = [p for p in links_in if kind_of_path(p) in SHOWN_KINDS]
+        top = indexed.top
+        _, body = split_page(page.text)
+        shown = as_you(body, on_a_page=True)
+        folded = sections(shown, cast("Kind", indexed.kind))
+        overview = rolodex_overviews.fresh(page.text, top)
+        entries = _deal_entries([indexed], pages.listed("company"), names)
+        deal = _open_deals([indexed], pages.listed("person")).get(path)
     if overview is None:
         rolodex_overviews.ask(connection, path)
-    entries = _deal_entries([indexed], pages.listed("company"), names)
-    deal = _open_deals([indexed], pages.listed("person")).get(path)
     today = _users_day(connection)
     previews: dict[str, str] = {}
     if overview is not None:

@@ -288,16 +288,33 @@ class MemoryUpkeep:
             len(seen.glances),
             outcomes,
         )
-        handover.taken(handed)
-        now = self._clock().timestamp()
-        memory_upkeep.mark_read(database, read_to, now)
-        memory_upkeep.mark_glances_read(database, seen.read_to, now)
+        return self._finish_pass(database, read, handed, seen, read_to, kept, outcomes)
+
+    def _finish_pass(
+        self,
+        database: sqlite3.Connection,
+        read: list[NewMessage],
+        handed: list[Learned],
+        seen: glances.NewSince,
+        read_to: int,
+        kept: list[tuple[dict[str, Any], Learning]],
+        outcomes: list[upkeep.Outcome],
+    ) -> tuple[dict[str, int], bool]:
         done = {
             "read": len(read),
             "handed": len(handed),
             "glances": len(seen.glances),
             "learnings": len(kept),
         }
+        if "retry" in outcomes:
+            logger.warning(
+                "memory upkeep: transient memory refusal; leaving watermarks unchanged to retry"
+            )
+            return {**done, "deferred": outcomes.count("retry")}, False
+        handover.taken(handed)
+        now = self._clock().timestamp()
+        memory_upkeep.mark_read(database, read_to, now)
+        memory_upkeep.mark_glances_read(database, seen.read_to, now)
         return done, seen.more
 
     def _learning(self, answered: dict[str, Any], sources: "_Sources") -> Learning | None:
@@ -438,14 +455,14 @@ def _archived_closest(
 def _answered(text: str) -> list[dict[str, Any]]:
     try:
         parsed: object = json.loads(text)
-    except ValueError:
+    except ValueError as error:
         logger.warning("memory upkeep: the answer wasn't JSON")
-        return []
+        raise ValueError("memory upkeep: the answer wasn't JSON") from error
     if not isinstance(parsed, dict):
-        return []
+        raise ValueError("memory upkeep: the answer wasn't a JSON object")
     found = cast(dict[str, Any], parsed).get("learnings")
     if not isinstance(found, list):
-        return []
+        raise ValueError("memory upkeep: the answer had no learnings list")
     return [
         cast(dict[str, Any], each)
         for each in cast(list[object], found)

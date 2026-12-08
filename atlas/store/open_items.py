@@ -403,44 +403,64 @@ def reopen(
     evidence: str,
     task_id: str,
     now: float,
+    expected_revision: int | None = None,
+    sources: SourceChange | None = None,
 ) -> Item:
     """A closed item open again as it was, with `values` changed; its id and history stay."""
     if set(values) - _FIELDS:
         raise ValueError(
             "Only current outcome fields can change; identity and creation stay fixed."
         )
+    sources = sources or SourceChange()
     with transaction(database):
         old = get(database, identifier)
         if old is None or old.status == "open":
             raise ValueError(
                 "Only a closed item can be reopened; read the item by its id for how it is now."
             )
+        if expected_revision is not None and old.revision != expected_revision:
+            raise ValueError("This item changed; read its current revision before editing.")
         candidate = {**view(old), **values, "status": "open"}
+        observed = [
+            ref
+            for ref in open_item_sources.observed(database, task_id)
+            if (ref["source"], ref["connection_id"], ref["resource"]) not in sources.taken_off
+        ]
+        offered = [*candidate.get("source_refs", []), *observed]
+        candidate["source_refs"] = open_item_sources.normalize(offered)
+        sources.pushed_out[:] = open_item_sources.pushed_out(offered)
         if database.execute(
             "SELECT 1 FROM open_items WHERE goal_key=? AND status='open' AND id!=?",
             (old.goal_key, identifier),
         ).fetchone():
             raise ValueError("This item is open again under another block; edit that one.")
         _validate(candidate, now, evidence=evidence)
-        database.execute(
-            "UPDATE open_items SET text=?,done_when=?,waiting_on=?,check_at=?,people_json=?,"
-            "status='open',monitoring=?,inactive_reason=?,deadline=?,check_reason=?,notes=?,"
-            "revision=revision+1,updated_at=? WHERE id=?",
-            (
-                candidate["text"],
-                candidate["done_when"],
-                candidate["waiting_on"],
-                candidate["check_at"],
-                json.dumps(candidate["people"]),
-                candidate["monitoring"],
-                candidate["inactive_reason"],
-                candidate.get("deadline"),
-                candidate.get("check_reason", ""),
-                candidate.get("notes", ""),
-                now,
-                identifier,
-            ),
+        where = "WHERE id=? AND revision=?" if expected_revision is not None else "WHERE id=?"
+        params: tuple[Any, ...] = (
+            candidate["text"],
+            candidate["done_when"],
+            candidate.get("next", ""),
+            candidate["waiting_on"],
+            candidate["check_at"],
+            json.dumps(candidate["people"]),
+            candidate["monitoring"],
+            candidate["inactive_reason"],
+            json.dumps(candidate["source_refs"]),
+            candidate.get("deadline"),
+            candidate.get("check_reason", ""),
+            candidate.get("notes", ""),
+            now,
+            identifier,
+            *((expected_revision,) if expected_revision is not None else ()),
         )
+        cursor = database.execute(
+            "UPDATE open_items SET text=?,done_when=?,next=?,waiting_on=?,check_at=?,people_json=?,"
+            "status='open',monitoring=?,inactive_reason=?,sources_json=?,deadline=?,check_reason=?,"
+            f"notes=?,revision=revision+1,updated_at=? {where}",
+            params,
+        )
+        if cursor.rowcount == 0:
+            raise ValueError("This item changed; read its current revision before editing.")
         item = get(database, identifier)
         assert item is not None
         _record(database, item, evidence, task_id, now, before=old)

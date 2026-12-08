@@ -4,7 +4,7 @@ user's company. Notes retired: docs/adr/2026-11-04-a-lasting-change-is-the-users
 import json
 import sqlite3
 import uuid
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Literal, cast
 
@@ -95,6 +95,15 @@ def forget(database: sqlite3.Connection, note_id: str) -> str:
     with transaction(database):
         database.execute("DELETE FROM brief_notes WHERE id=?", (note_id,))
     return json.dumps({"brief_note": note.__dict__}, ensure_ascii=False)
+
+
+def forget_holding(database: sqlite3.Connection, forgotten: Callable[[str], bool]) -> None:
+    """Remove every brief note whose words match `forgotten`."""
+    gone = [note.id for note in notes(database) if forgotten(note.text)]
+    if not gone:
+        return
+    with transaction(database):
+        database.executemany("DELETE FROM brief_notes WHERE id=?", [(note_id,) for note_id in gone])
 
 
 def meetings(database: sqlite3.Connection, brief: MeetingBrief) -> BriefMeetings:
