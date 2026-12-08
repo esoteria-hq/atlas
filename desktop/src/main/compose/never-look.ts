@@ -30,7 +30,8 @@ export function isNeverLookCapture(capture: Capture): boolean {
   return (
     capture.noImage === "private_window" ||
     capture.noImage === "unchecked_browser" ||
-    capture.noImage === "blocked_app"
+    capture.noImage === "blocked_app" ||
+    capture.noImage === "secure_input"
   );
 }
 
@@ -80,9 +81,12 @@ export function onlyTheName(capture: Capture): Capture {
     ...(capture.bundleId && { bundleId: capture.bundleId }),
     ...(capture.noImage !== "private_window" &&
       capture.noImage !== "unchecked_browser" &&
+      capture.noImage !== "secure_input" &&
       host && { host }),
     noImage:
-      capture.noImage === "private_window" ? "private_window" : (match?.why ?? capture.noImage),
+      capture.noImage === "private_window" || capture.noImage === "secure_input"
+        ? capture.noImage
+        : (match?.why ?? capture.noImage),
   };
 }
 

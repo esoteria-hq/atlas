@@ -31,6 +31,18 @@ if (args.Length > 0)
 // Window frames, pictures and clicks in physical pixels; main turns them into Electron's points.
 Win32.SetProcessDpiAwarenessContext(Win32.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
+static bool OptionalNonEmptyString(JsonNode? node, out string? value)
+{
+    value = null;
+    if (node is null) return true;
+    if (node is JsonValue v && v.TryGetValue<string>(out var text) && text.Length > 0)
+    {
+        value = text;
+        return true;
+    }
+    return false;
+}
+
 static JsonObject Failure(string error) => new() { ["ok"] = false, ["error"] = error };
 
 static JsonObject Handle(string line)
@@ -55,9 +67,12 @@ static JsonObject Handle(string line)
                 return KeyTap.Arm(compose, dictate);
             case "insert-text":
                 if (request["text"] is not JsonValue text || !text.TryGetValue<string>(out var words)
-                    || words.Length == 0) return Failure("bad_request");
-                return Typing.Insert(words);
-            case "paste": return Typing.Paste();
+                    || words.Length == 0 || !OptionalNonEmptyString(request["target"], out var insertTarget))
+                    return Failure("bad_request");
+                return Typing.Insert(words, insertTarget);
+            case "paste":
+                if (!OptionalNonEmptyString(request["target"], out var pasteTarget)) return Failure("bad_request");
+                return Typing.Paste(pasteTarget);
             case "frontmost":
                 var (front, app) = Front.Foreground();
                 if (app is null) return Failure("no_frontmost_app");
@@ -84,7 +99,14 @@ static JsonObject Handle(string line)
                 };
             case "capture":
                 var blocked = Blocklist.Parse(request["blocked"]);
-                return blocked is null ? Failure("bad_request") : Capture.Take(blocked);
+                if (blocked is null || !OptionalNonEmptyString(request["expected_app"], out var expectedApp))
+                    return Failure("bad_request");
+                return Capture.Take(blocked, expectedApp);
+            case "capture-selection":
+                if (request["target"] is not JsonValue selNode || !selNode.TryGetValue<string>(out var selTarget)
+                    || selTarget.Length == 0)
+                    return Failure("bad_request");
+                return Capture.Selection(selTarget);
             case "window-text":
                 var never = Blocklist.Parse(request["blocked"]);
                 int? reading = null;

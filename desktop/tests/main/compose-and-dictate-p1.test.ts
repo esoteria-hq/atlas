@@ -273,8 +273,10 @@ describe("D6: 40s final timeout and transcribing disconnect never silently drop 
 
     expect(helper.inserted).toEqual([]);
     expect(capsule.views.at(-1)).toMatchObject({
-      kind: "notice",
-      text: "Speech is down. Try again in a moment.",
+      kind: "answer",
+      text: "Half a sentence",
+      insertable: false,
+      retry: "ready",
     });
   });
 

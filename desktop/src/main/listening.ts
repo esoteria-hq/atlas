@@ -471,8 +471,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
           const engineSaid = FAILURE_NOTICES[code];
           if (
             this.press === press &&
-            (press.phase === "listening" ||
-              (press.phase === "transcribing" && (this.ports.interrupted || engineSaid)))
+            (press.phase === "listening" || press.phase === "transcribing")
           )
             this.fail(engineSaid ?? NOTICES.serverDown);
         },

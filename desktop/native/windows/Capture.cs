@@ -54,16 +54,63 @@ internal sealed record Blocklist(string[] Apps, string[] Hosts)
     }
 }
 
+internal static class CaptureTarget
+{
+    internal sealed record Snapshot(
+        string Token, int Pid, IntPtr Window, IntPtr Focus, string? Url, bool Browser,
+        bool Insertable, Blocklist Blocked);
+
+    private static readonly object Gate = new();
+    private static Snapshot? current;
+
+    public static void Clear() { lock (Gate) current = null; }
+
+    public static string Remember(
+        int pid, IntPtr window, IntPtr focus, string? url, bool browser, bool insertable, Blocklist blocked)
+    {
+        var token = Guid.NewGuid().ToString();
+        lock (Gate) current = new Snapshot(token, pid, window, focus, url, browser, insertable, blocked);
+        return token;
+    }
+
+    public static bool MatchesInsert(string token)
+    {
+        Snapshot? saved;
+        lock (Gate) saved = current;
+        if (saved is null || saved.Token != token || !saved.Insertable || Front.FocusIsPassword())
+            return false;
+        return SameForeground(saved);
+    }
+
+    public static bool TrySelection(string token, out Snapshot? matched)
+    {
+        Snapshot? saved;
+        lock (Gate) saved = current;
+        if (saved is null || saved.Token != token || Front.FocusIsPassword() || !SameForeground(saved))
+        {
+            matched = null;
+            return false;
+        }
+        matched = saved;
+        return true;
+    }
+
+    private static bool SameForeground(Snapshot saved)
+    {
+        var window = Win32.GetForegroundWindow();
+        if (window != saved.Window) return false;
+        var app = Front.AppOf(window);
+        if (app is null || app.Id != saved.Pid) return false;
+        if (saved.Focus != IntPtr.Zero && Typing.FocusOf(window) != saved.Focus) return false;
+        return true;
+    }
+}
+
 internal static class Capture
 {
     private const int MaxEdge = 1400;
     private const int MaxUrl = 2000;
     private const int MaxSelection = 8000;
-
-    private static readonly HashSet<string> Browsers = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "chrome", "msedge", "brave", "vivaldi", "opera", "arc", "firefox", "chromium",
-    };
 
     private static readonly string[] AddressBarNames =
     {
@@ -71,28 +118,33 @@ internal static class Capture
         "Search or enter address", "Address field", "Address bar", "Search or enter an address",
     };
 
-    public static JsonObject Take(Blocklist blocked)
+    public static JsonObject Take(Blocklist blocked, string? expectedApp = null)
     {
+        CaptureTarget.Clear();
         var (window, app) = Front.Foreground();
-        if (window == IntPtr.Zero || app is null)
-            return new JsonObject { ["ok"] = false, ["error"] = "no_frontmost_app" };
+        if (window == IntPtr.Zero || app is null) return Failure("no_frontmost_app");
         var name = Front.AppName(app);
-        var reply = new JsonObject { ["ok"] = true, ["app"] = name, ["pid"] = app.Id };
-        if (Front.Title(window) is { } title) reply["title"] = title;
-        var browser = Browsers.Contains(app.ProcessName);
-        var url = browser ? AddressOf(window) : null;
-        if (url is not null) reply["url"] = url;
-        var password = Front.FocusIsPassword();
-        var isBlocked = blocked.Matches(name, app.ProcessName, url);
-        if (!isBlocked && !password)
+        if (expectedApp is not null && expectedApp != name) return Failure("target_changed");
+        if (Front.FocusIsPassword()) return Refused(name, app.Id, "secure_input");
+        if (blocked.BlocksApp(name, app.ProcessName)) return Refused(name, app.Id, "blocked_app");
+        var title = Front.Title(window);
+        var browser = WebBrowsers.IsWebBrowser(app);
+        string? url = null;
+        if (browser)
         {
-            var selection = Front.SelectedText();
-            if (selection.Length == 0 && browser) selection = SelectionCopy.CopySelection();
-            if (selection.Length > 0)
-                reply["selection"] = selection.Length > MaxSelection ? selection[..MaxSelection] : selection;
+            var refusal = CheckBrowserPrivacy(window, app, name, title, blocked, out url);
+            if (refusal is not null) return Refused(name, app.Id, refusal);
         }
+        var reply = new JsonObject { ["ok"] = true, ["app"] = name, ["pid"] = app.Id };
+        if (title is not null) reply["title"] = title;
+        if (url is not null) reply["url"] = url;
+        var selection = Front.SelectedText();
+        if (selection.Length == 0 && browser && !ModifiersHeld()) selection = SelectionCopy.CopySelection();
+        if (selection.Length > 0)
+            reply["selection"] = selection.Length > MaxSelection ? selection[..MaxSelection] : selection;
+        if (Front.FocusIsPassword()) return Refused(name, app.Id, "secure_input");
         var frame = Front.Frame(window);
-        string? why = password ? "secure_input" : isBlocked ? "blocked_app" : frame is null ? "no_window" : null;
+        string? why = frame is null ? "no_window" : null;
         if (why is null && frame is { } shown)
         {
             var picture = Picture(window, shown);
@@ -102,16 +154,89 @@ internal static class Capture
                 reply["image"] = new JsonObject { ["media_type"] = "image/jpeg", ["data"] = picture };
                 reply["bounds"] = new JsonObject
                 {
-                    ["x"] = shown.Left,
-                    ["y"] = shown.Top,
-                    ["width"] = shown.Right - shown.Left,
-                    ["height"] = shown.Bottom - shown.Top,
+                    ["x"] = shown.Left, ["y"] = shown.Top,
+                    ["width"] = shown.Right - shown.Left, ["height"] = shown.Bottom - shown.Top,
                 };
             }
         }
+        if (Front.FocusIsPassword()) return Refused(name, app.Id, "secure_input");
+        if (Win32.GetForegroundWindow() != window) return Failure("target_changed");
         if (why is not null) reply["no_image"] = why;
+        var focus = Typing.FocusOf(window);
+        var insertable = !Front.OutranksUs((uint)app.Id) && focus != IntPtr.Zero && Front.FocusKind() != "not_editable";
+        var token = CaptureTarget.Remember(app.Id, window, focus, url, browser, insertable, blocked);
+        reply["selection_target"] = token;
+        if (insertable) reply["target"] = token;
         return reply;
     }
+
+    public static JsonObject Selection(string target)
+    {
+        if (!CaptureTarget.TrySelection(target, out var saved) || saved is null)
+            return ChangedTarget();
+        if (saved.Browser)
+        {
+            var app = Front.AppOf(saved.Window);
+            if (app is null) return ChangedTarget();
+            var refusal = CheckBrowserPrivacy(
+                saved.Window, app, Front.AppName(app), Front.Title(saved.Window), saved.Blocked, out var url);
+            if (refusal is not null || url != saved.Url) return ChangedTarget();
+        }
+        var selection = Front.SelectedText();
+        if (selection.Length == 0 && saved.Browser && !ModifiersHeld())
+            selection = SelectionCopy.CopySelection();
+        if (!CaptureTarget.TrySelection(target, out _)) return ChangedTarget();
+        var reply = new JsonObject { ["ok"] = true };
+        if (selection.Length > 0)
+            reply["selection"] = selection.Length > MaxSelection ? selection[..MaxSelection] : selection;
+        return reply;
+    }
+
+    private static string? CheckBrowserPrivacy(
+        IntPtr window, System.Diagnostics.Process app, string name, string? title, Blocklist blocked, out string? url)
+    {
+        url = null;
+        if (WebBrowsers.TitlesPrivate(title)) return "private_window";
+        var page = ScanBrowser(window, app.Id);
+        if (page?.SaysPrivate == true) return "private_window";
+        if (page is not null && page.Hosts.Any(blocked.BlocksHost)) return "blocked_app";
+        url = page?.Urls.FirstOrDefault() ?? AddressOf(window);
+        if (blocked.Matches(name, app.ProcessName, url)) return "blocked_app";
+        return null;
+    }
+
+    private static BrowserPage? ScanBrowser(IntPtr window, int pid)
+    {
+        var read = Task.Run(() =>
+        {
+            try
+            {
+                var root = AutomationElement.FromHandle(window).GetUpdatedCache(WindowText.Request);
+                return BrowserPage.Scan(root, pid);
+            }
+            catch { return null; }
+        });
+        return read.Wait(1_500) ? read.Result : null;
+    }
+
+    private static bool ModifiersHeld() =>
+        ((Win32.GetAsyncKeyState(Win32.VK_CONTROL) | Win32.GetAsyncKeyState(Win32.VK_MENU)
+            | Win32.GetAsyncKeyState(Win32.VK_SHIFT) | Win32.GetAsyncKeyState(Win32.VK_LWIN)
+            | Win32.GetAsyncKeyState(Win32.VK_RWIN)) & 0x8000) != 0;
+
+    private static JsonObject Refused(string app, int pid, string why)
+    {
+        CaptureTarget.Clear();
+        return new JsonObject { ["ok"] = true, ["app"] = app, ["pid"] = pid, ["no_image"] = why };
+    }
+
+    private static JsonObject ChangedTarget()
+    {
+        CaptureTarget.Clear();
+        return Failure("target_changed");
+    }
+
+    private static JsonObject Failure(string error) => new() { ["ok"] = false, ["error"] = error };
 
     /// The browser's address, http or https only, through UI Automation: the address bar by its
     /// names first, else the window's first edit field (a localized Windows names it otherwise).
