@@ -189,9 +189,16 @@ class ReadySession(BrowserSession):
                 async with asyncio.timeout(_ATTACH_SECONDS):
                     while not await self.session_manager.validate_session(target_id):
                         # Readiness: docs/adr/2026-10-18-wait-for-browser-attachment.md.
-                        await self.cdp_client.send.Target.getTargetInfo(
-                            params={"targetId": target_id}
-                        )
+                        try:
+                            await self.cdp_client.send.Target.getTargetInfo(
+                                params={"targetId": target_id}
+                            )
+                        except RuntimeError as error:
+                            if "No target with given id found" in str(error):
+                                raise ValueError(
+                                    f"Target {target_id} detached before session lookup."
+                                ) from None
+                            raise
                         await asyncio.sleep(0.05)
             except TimeoutError:
                 raise PageStuck(
