@@ -187,6 +187,7 @@ async def email_save_draft(args: JsonObject, context: ToolContext) -> str:
             " Propose an email card with SendEmail instead so the user can review it or save it"
             " to drafts themselves."
         )
+    email: _Email | None = None
     try:
         email = await _written(args, context)
         if waiting := _card_for(context, email):
@@ -218,7 +219,7 @@ async def email_save_draft(args: JsonObject, context: ToolContext) -> str:
             "Nothing was saved: the user changed the draft Atlas saved earlier on this thread, so"
             " it stays as they left it. Read the thread to build on their draft, or ask the user"
             " before drafting another."
-            if email.thread_id
+            if email is not None and email.thread_id
             else "Nothing was saved: the user changed the draft Atlas saved earlier, so it stays"
             " as they left it. Ask the user before drafting another."
         )

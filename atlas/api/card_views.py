@@ -9,6 +9,7 @@ from atlas.api.action_views import ActionView
 from atlas.api.auto_review_views import auto_review_title
 from atlas.api.card_connections import connection_of
 from atlas.api.card_scope import scope
+from atlas.api.contracts.approval_email import EmailDraft
 from atlas.api.contracts.approvals import (
     ApprovalCard,
     CardRateLimited,
@@ -305,9 +306,7 @@ def _cards_viewed(
                 if not view.click_only and spoken_counts.get(card.kind, 0) < 3
                 else None,
                 "problem": None if card.id in checking else view.problem,
-                "email": view.email.model_copy(update={"mailbox": _mailbox(card, connected)})
-                if view.email is not None
-                else None,
+                "email": _email_with_mailbox(view, card, connected),
                 "link_app": _link_app(card, view, connected) if view.link else None,
                 "group": card_groups.group_of(database, card),
                 **draft_fields(database, card),
@@ -432,6 +431,14 @@ _OPENS_IN: dict[tuple[str, str], str] = {
 def _mailbox(card: Card, connected: list[Connection]) -> str | None:
     own = next((c for c in connected if c.id == card.connection_id), None)
     return email_draft_saves.mailbox_name(own.provider) if own else None
+
+
+def _email_with_mailbox(
+    view: ApprovalCard, card: Card, connected: list[Connection]
+) -> EmailDraft | None:
+    if view.email is None:
+        return None
+    return view.email.model_copy(update={"mailbox": _mailbox(card, connected)})
 
 
 def _link_app(card: Card, view: ApprovalCard, connected: list[Connection]) -> str | None:

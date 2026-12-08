@@ -120,7 +120,9 @@ from tests.fakes.google_data import (
     message_json,
     parsed_sent,
 )
+from tests.fakes.google_drafts import clear as clear_mailbox_drafts
 from tests.fakes.google_drafts import draft_answer, reword
+from tests.fakes.google_drafts import label_names as draft_labels_of
 from tests.fakes.google_drive_writes import DriveWrites
 from tests.fakes.google_editors import export_answer, sheets_answer
 from tests.fakes.google_edits import edit_answer
@@ -351,17 +353,10 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         return self.mailbox(address).drafts
 
     def draft_label_names(self, address: str) -> list[set[str]]:
-        """Each saved draft's label names on `address`, in order."""
-        mailbox = self.mailbox(address)
-        return [{mailbox.labels.get(lid, lid) for lid in labels} for labels in mailbox.draft_labels]
+        return draft_labels_of(self.mailbox(address))
 
     def clear_drafts(self, address: str) -> None:
-        """The user sent or deleted every draft in `address`'s mailbox."""
-        mailbox = self.mailbox(address)
-        mailbox.drafts.clear()
-        mailbox.draft_ids.clear()
-        mailbox.draft_messages.clear()
-        mailbox.draft_labels.clear()
+        clear_mailbox_drafts(self.mailbox(address))
 
     def reword_draft(self, address: str, draft_id: str, text: str) -> None:
         """The user rewrote the words of a draft in `address`'s mailbox in Gmail."""

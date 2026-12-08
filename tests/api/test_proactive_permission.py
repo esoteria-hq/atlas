@@ -142,7 +142,7 @@ def test_email_save_draft_refuses_background_and_subagent_runs_at_runtime(
     from atlas.tools.email_send import email_save_draft
     from atlas.tools.registry import ToolContext
 
-    mailbox = "rep@acme.com"
+    mailbox = "user@acme.com"
     connect_google(rpc, browser, fake_google, mailbox)
     database = connect()
     now = 1_800_000_000.0

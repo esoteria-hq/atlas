@@ -100,3 +100,16 @@ def _draft_json(mailbox: Mailbox, draft_id: str) -> httpx.Response:
 def _not_found() -> httpx.Response:
     error = {"code": 404, "message": "Requested entity was not found."}
     return httpx.Response(404, json={"error": {**error, "errors": [{"reason": "notFound"}]}})
+
+
+def clear(mailbox: Mailbox) -> None:
+    """Clear every saved draft from `mailbox`."""
+    mailbox.drafts.clear()
+    mailbox.draft_ids.clear()
+    mailbox.draft_messages.clear()
+    mailbox.draft_labels.clear()
+
+
+def label_names(mailbox: Mailbox) -> list[set[str]]:
+    """Each saved draft's label names on `mailbox`, in order."""
+    return [{mailbox.labels.get(lid, lid) for lid in labels} for labels in mailbox.draft_labels]

@@ -56,14 +56,15 @@ async def test_searches_that_fan_out_to_many_thread_reads_stay_within_gmails_quo
 async def test_saving_and_updating_a_gmail_draft_labels_it_atlas_within_quota() -> None:
     from atlas.integrations.mail_types import Outgoing
 
+    account = "user@gmail.com"
     clock = MovableClock(NOW)
     fake = FakeGoogle(clock)
     fake.gmail_quota = GmailQuota()
     database = connect()
     connection = save_connection(
-        database, provider="google", address=REP, name="Rep", scopes=GOOGLE_SCOPES, now=0.0
+        database, provider="google", address=account, name="User", scopes=GOOGLE_SCOPES, now=0.0
     )
-    save_tokens(connection.id, fake.signed_in(REP))
+    save_tokens(connection.id, fake.signed_in(account))
 
     async def wait(seconds: float) -> None:
         clock.now += timedelta(seconds=seconds)
@@ -73,8 +74,8 @@ async def test_saving_and_updating_a_gmail_draft_labels_it_atlas_within_quota() 
     first = await mail.save_draft(
         reach,
         Outgoing(
-            sender_name="Rep",
-            sender=REP,
+            sender_name="User",
+            sender=account,
             to=["buyer@acme.com"],
             cc=[],
             bcc=[],
@@ -82,12 +83,12 @@ async def test_saving_and_updating_a_gmail_draft_labels_it_atlas_within_quota() 
             body="First version",
         ),
     )
-    assert fake.draft_label_names(REP) == [{"DRAFT", "Atlas"}]
+    assert fake.draft_label_names(account) == [{"DRAFT", "Atlas"}]
     await mail.save_draft(
         reach,
         Outgoing(
-            sender_name="Rep",
-            sender=REP,
+            sender_name="User",
+            sender=account,
             to=["buyer@acme.com"],
             cc=[],
             bcc=[],
@@ -98,17 +99,17 @@ async def test_saving_and_updating_a_gmail_draft_labels_it_atlas_within_quota() 
     )
     await providers.aclose()
 
-    assert fake.draft_label_names(REP) == [{"DRAFT", "Atlas"}]
+    assert fake.draft_label_names(account) == [{"DRAFT", "Atlas"}]
     assert fake.gmail_quota.refused == 0
 
 
 async def test_label_creation_conflict_relists_and_applies_atlas_label() -> None:
     from atlas.integrations import gmail
-    from tests.fakes.fake_google import _error
 
+    account = "user@gmail.com"
     fake = FakeGoogle(MovableClock(NOW))
-    mailbox = fake.mailbox(REP)
-    token = fake.signed_in(REP).access_token
+    mailbox = fake.mailbox(account)
+    token = fake.signed_in(account).access_token
     calls = 0
 
     class RacingConflict(httpx.AsyncBaseTransport):
@@ -117,7 +118,16 @@ async def test_label_creation_conflict_relists_and_applies_atlas_label() -> None
             if request.url.path.endswith("/labels") and request.method == "POST":
                 calls += 1
                 mailbox.labels["Label_race"] = "Atlas"
-                return _error(409, "conflict", "Label name exists or conflicts.")
+                return httpx.Response(
+                    409,
+                    json={
+                        "error": {
+                            "code": 409,
+                            "message": "Label name exists or conflicts.",
+                            "errors": [{"reason": "conflict"}],
+                        }
+                    },
+                )
             return await fake.handle_async_request(request)
 
     async with httpx.AsyncClient(transport=RacingConflict()) as http:
