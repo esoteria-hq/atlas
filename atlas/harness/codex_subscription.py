@@ -1,4 +1,4 @@
-"""Whether the profile runs on the user's own ChatGPT subscription (chosen in Settings › Model,
+"""Whether the profile runs on the user's own ChatGPT subscription (chosen in Settings › Language,
 `model_keys.subscription`, or by config.yaml's `model: chatgpt-subscription`), where the user's own
 Codex is, whether it is signed in with ChatGPT (`check`, as Settings chooses it, and `program`, for
 an app on another computer), a run's turn and a call beside it there when Codex is installed, and
@@ -40,12 +40,12 @@ SIGN_IN = "codex login --device-auth"
 NOT_INSTALLED = (
     "Atlas can't use your ChatGPT subscription: Codex isn't on this computer. Install it"
     f" (`{INSTALL}`) and run `codex login` once to sign in, or choose another"
-    " in Settings › Model."
+    " in Settings › Language."
 )
 # Signing in with `codex login` would sign in the user's terminal, not Atlas's own folder.
 ATLAS_NOT_INSTALLED = (
     "Atlas can't use the ChatGPT account you signed in to for Atlas alone: Codex isn't on this"
-    f" computer. Install it again (`{INSTALL}`), then in Settings › Model choose Use a different"
+    f" computer. Install it again (`{INSTALL}`), then in Settings › Language choose Use a different"
     " account and sign in."
 )
 
@@ -107,7 +107,7 @@ def chosen(database: sqlite3.Connection | None) -> bool:
 
 
 def signed_in_with(database: sqlite3.Connection | None) -> SignInFolder:
-    """The folder Codex signs in from for the ChatGPT subscription chosen in Settings › Model:
+    """The folder Codex signs in from for the ChatGPT subscription chosen in Settings › Language:
     Atlas's own, or Codex's own, as with config.yaml's line and no choice made."""
     chosen = model_keys.subscription(database) if database is not None else None
     on_atlas = chosen is not None and chosen.name == "chatgpt" and chosen.sign_in == "atlas"

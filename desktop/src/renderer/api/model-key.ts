@@ -1,10 +1,10 @@
-// Settings › Model's reads: whose key the profile's model calls go out on, the saved key's provider
-// and model, and the providers a key can be brought to (`model_key.get`); and the models a
+// Settings › Language's reads: whose key the profile's model calls go out on, the saved key's
+// provider and model, and the providers a key can be brought to (`model_key.get`); and the models a
 // provider serves to the user's key that Atlas can run (`model_key.models`). Neither answer holds
 // the key, which stays on the server: one the user types goes to the engine for that read alone,
 // and never into a query's key.
 // And whether the user's own Claude Code and Codex are on the engine's computer, and the accounts
-// they are signed in to (`model_key.programs`), for Which AI and Settings › Model.
+// they are signed in to (`model_key.programs`), for Which AI and Settings › Language.
 import { queryOptions } from "@tanstack/react-query";
 import type { ModelProviderName } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";

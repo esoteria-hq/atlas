@@ -31,7 +31,7 @@ export interface ComposeEngine {
    * `yesWord`. */
   appAct(words: string, yesWord?: string): Promise<ComposeAppActResult>;
   interrupt(sessionId: string): void;
-  /** What Settings › Model says Atlas runs on (`model_key.get`): a press held on the user's own
+  /** What Settings › Language says Atlas runs on (`model_key.get`): a press held on the user's own
    * AI names what that page offers. */
   modelKey(): Promise<Pick<ModelKeyView, "use" | "plan">>;
   /** Every session event the engine sends; returns the unsubscribe. */

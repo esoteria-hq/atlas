@@ -1,4 +1,4 @@
-// Settings › Model › Background work: optional dedicated model for routines, wake-ups, hourly
+// Settings › Language › Background work: optional dedicated model for routines, wake-ups, hourly
 // rounds, and memory upkeep while keeping the user's main model or subscription for chat.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";

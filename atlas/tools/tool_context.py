@@ -113,10 +113,16 @@ class LookFailed(Exception):
     """Looking at a picture failed; the message says why, in words for the model."""
 
 
+class LookUnavailable(LookFailed):
+    """No model here can look at any picture (a subscription with no key to send one on), so no
+    look was tried: nothing about this picture failed."""
+
+
 class Look(Protocol):
     """Asks the model about a picture, of any kind Atlas reads, in a side call of its own, and
     answers its words; the picture is prepared for the model on the way (`atlas.pictures`), so its
-    media type is read from its bytes. Raises LookFailed."""
+    media type is read from its bytes. Raises LookFailed, LookUnavailable when no model here can
+    look at all."""
 
     def __call__(
         self, picture: Picture, question: str, *, rep_file: bool = False

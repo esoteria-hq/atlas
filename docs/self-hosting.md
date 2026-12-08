@@ -231,7 +231,7 @@ docker restart atlas
 
 To keep it in a folder of your own instead, give the folder to the container's user, uid 1000
 (`sudo chown -R 1000:1000 <folder>`), and mount it with `-v <folder>:/data`.
-Choose your AI in **Settings → Model**: your own AI key works as it is. The
+Choose your AI in **Settings → Language**: your own AI key works as it is. The
 chat's side pane shows Atlas's browser from a container too, and you take it
 over there. Only Open in a window, which opens it in a window of its own,
 needs a screen, and a container has none.
@@ -280,7 +280,7 @@ Only Esoteria can build the signed Mac download, which connects Google and Micro
 click. A build from source connects them through an app you register with each, and
 **Connectors** shows you how.
 
-Open **Settings → Model** to configure your AI provider. The provider receives
+Open **Settings → Language** to configure your AI provider. The provider receives
 the requests it answers. Atlas stores its chats and run traces in the local
 profile, under `~/.atlas` by default. To copy traces to Langfuse, see
 [Copy traces to your own Langfuse](#copy-traces-to-your-own-langfuse). Back up

@@ -1,7 +1,7 @@
 // A task's state, outcomes and cost, on the pages that follow a task outside chat (a meeting).
 import { answerOf } from "../../api";
 import { use, useState } from "react";
-import { type Screen, ScreenContext } from "../../store/screen";
+import { browserPlaceOf, type Screen, ScreenContext } from "../../store/screen";
 import type { BrowserPlace, TaskStepView, TaskView } from "../../../contract/generated";
 import { useStore } from "@nanostores/react";
 import { placeWords } from "../screen";
@@ -187,7 +187,12 @@ function TaskSignIn({ task }: { task: TaskView }) {
 
 function SignInHint() {
   const screen = use(ScreenContext);
-  return screen ? <SignInHintOn screen={screen} /> : <SignInWords browser="cloud_computer" />;
+  return screen ? <SignInHintOn screen={screen} /> : <SignInHintFromEngine />;
+}
+
+function SignInHintFromEngine() {
+  const browser = useStore(browserPlaceOf(useEngine()).$place);
+  return <SignInWords browser={browser} />;
 }
 
 function SignInHintOn({ screen }: { screen: Screen }) {

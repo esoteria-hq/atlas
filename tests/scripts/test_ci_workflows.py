@@ -55,6 +55,9 @@ PR_CHECKS_RUN_WHEN = {
     ("pr-evidence.yml", "move-uploads"): (
         f"${{{{ !cancelled() && github.event_name == 'pull_request' && {OPEN_PR} }}}}"
     ),
+    ("codeql.yml", "analyze"): (
+        "${{ !github.event.pull_request.draft && needs.changes.outputs.has-languages == 'true' }}"
+    ),
 }
 
 
@@ -549,6 +552,7 @@ def test_the_desktop_names_the_one_bun_the_repo_pins() -> None:
 ON_GITHUB = {
     ("cloud-computer.yml", "conformance"): "ubuntu-22.04",
     ("cloud-computer.yml", "coding-conformance"): "ubuntu-22.04",
+    ("codeql.yml", "analyze"): "${{ matrix.runner }}",
     ("docker-image.yml", "build"): "${{ matrix.runner }}",
     ("windows-engine.yml", "engine"): "${{ matrix.runner }}",
 }

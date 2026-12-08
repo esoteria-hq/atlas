@@ -368,7 +368,7 @@ class GenerateContentTransport:
         if status == 503:
             return ModelError(
                 f"{self._name}'s {self.model} is too busy to answer right now. Try again in a"
-                f" moment, or choose another {self._name} model in Settings › Model.",
+                f" moment, or choose another {self._name} model in Settings › Language.",
                 status=status,
                 busy_tries=self._busy_tries,
             )
@@ -380,7 +380,7 @@ class GenerateContentTransport:
         if _no_allowance(violations):
             return ModelNotSetUp(
                 f"{self._name}'s free tier doesn't include {self.model}. Choose another"
-                f" {self._name} model in Settings › Model, or turn on billing for your key in"
+                f" {self._name} model in Settings › Language, or turn on billing for your key in"
                 " Google AI Studio.",
                 cause=f"{self._name}'s free tier has no allowance for {self.model}",
                 status=429,
@@ -394,7 +394,7 @@ class GenerateContentTransport:
             return UsedUpUntil(
                 f"Your free {self._name} allowance for {self.model} is used up for today. It"
                 f" renews at midnight Pacific time, in about {hours} hour{'s' * (hours != 1)}."
-                f" Until then, choose another {self._name} model in Settings › Model.",
+                f" Until then, choose another {self._name} model in Settings › Language.",
                 resets_at=renews.timestamp(),
                 now=now.timestamp(),
             )

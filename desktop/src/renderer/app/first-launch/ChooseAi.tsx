@@ -2,7 +2,7 @@
 // onboarding's first screen on a Self-hosted Atlas that has no AI yet (`needs-key`). The user's
 // Claude plan or ChatGPT plan, each row saying whether its program (Claude Code, Codex) is on this
 // computer and signed in, an AI key, or the user's own model on a server they run (Settings ›
-// Model's key form opened on My own model): Settings › Model's own methods, so the choice is the
+// Model's key form opened on My own model): Settings › Language's own methods, so the choice is the
 // same one (`model_key.use_subscription`, `model_key.save`), and onboarding goes on once the engine
 // says Atlas has an AI. A plan whose program is missing or signed out is set up first
 // (`PlanSetUp`): Atlas installs the program and opens its own sign-in in the browser. With Atlas on
@@ -215,7 +215,7 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
           <KeyForm shown={model} provider={form === "key" ? undefined : form} />
         </div>
       )}
-      <p className="m-0 text-faint text-ink-3">You can switch any time in Settings › Model.</p>
+      <p className="m-0 text-faint text-ink-3">You can switch any time in Settings › Language.</p>
     </TakeoverFrame>
   );
 }

@@ -1,5 +1,5 @@
 """Whose key the model relay calls the model on: the one a run of the user's would take, their
-own key from Settings › Model while it works, else the key file's."""
+own key from Settings › Language while it works, else the key file's."""
 
 import base64
 import sqlite3
@@ -102,7 +102,7 @@ def test_on_a_subscription_with_no_key_a_coding_jobs_call_says_coding_needs_a_ke
     assert answer.status_code == 503
     said = answer.json()["error"]["message"]
     assert f"On your {plan} subscription" in said
-    assert "a coding job still needs an AI key" in said and "Settings › Model" in said
+    assert "a coding job still needs an AI key" in said and "Settings › Language" in said
 
 
 def test_on_the_own_key_plan_an_anthropic_key_never_bills_esoterias_key_on_responses(

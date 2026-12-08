@@ -64,7 +64,7 @@ from atlas.harness.openai_transport import ModelRequest
 from atlas.harness.tool_call import tool_start
 from atlas.harness.tool_step import run_tool
 from atlas.source_evidence import tool_result
-from atlas.store import runs, task_progress, tasks, waits
+from atlas.store import model_holds, runs, task_progress, tasks, waits
 from atlas.store import sessions as stored
 from atlas.store.db import transaction
 from atlas.store.sessions import JsonObject, ToolCall, active_history, add_message
@@ -82,7 +82,7 @@ _NOT_ANSWERED = "Not run: the turn ended."
 
 NOT_SIGNED_IN = (
     "Atlas can't use your Claude subscription: Claude Code isn't signed in. Run `claude` once to"
-    " sign in, or choose another in Settings › Model."
+    " sign in, or choose another in Settings › Language."
 )
 AT_ITS_LIMIT = (
     "Your Claude plan has reached its usage limit for now. Send this again once it resets."
@@ -343,6 +343,8 @@ class _Turn:
         if message.error is not None:
             self._error = message.error
             return
+        # The plan answered: held work goes on, as after a call on a key (`model_holds.works`).
+        model_holds.works(self._run.connection, now=self._run.now())
         self._model = message.model or self._model
         if message.message_id and message.usage:
             self._usage[message.message_id] = usage_of(message.usage)

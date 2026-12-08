@@ -254,7 +254,7 @@ layers = [
     # import each other.
     """apps : bringing : browsing_place : business_address : config : connector_lines : \
     hosted_mcp_catalog : langfuse_config : \
-    phone_numbers : rolodex_sources : sales_apps : skills : work_area_pins""",
+    phone_numbers : provider_keys : rolodex_sources : sales_apps : skills : work_area_pins""",
     # The rules and tables those read; these may import each other: the apps table's parts, the
     # native connector entries, the memory store, credential, instruction and text checks, sales
     # rules, source evidence.

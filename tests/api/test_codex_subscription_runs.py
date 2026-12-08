@@ -7,7 +7,9 @@ from typing import Any
 
 import pytest
 
+from atlas import config
 from atlas.harness.budget import GRACE_REQUEST, SUBAGENT_LIMIT_REQUEST
+from tests.api.keyless_engine import keyless_engine, went_on
 from tests.api.rpc import Rpc
 from tests.fakes.fake_codex import Call, FakeCodex, Started, Step
 from tests.fakes.fake_openai import FakeOpenAI
@@ -172,3 +174,23 @@ def test_a_compose_press_on_codex_says_its_kind_and_never_shows_its_tag_line(
     assert events[-1]["payload"]["to_type"] is True
     [press] = fake_codex.runs
     assert "reply saying Thursday works" in press.prompt
+
+
+def test_a_turn_that_works_on_the_plan_lets_work_held_for_the_model_go_on(
+    fake_codex: FakeCodex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Chosen in config.yaml, the way in without the app, the plan's working turns never told the
+    # held work: it went on one a minute, and the health line still said there was no AI.
+    config.save_line("model", "null")
+    fake_codex.turn(Step(_said("Done on the plan.")))
+    fake_codex.turn(Step(_said("The held one, on the plan.")))
+    with keyless_engine(monkeypatch) as rpc:
+        rpc.submit(rpc.call("session.create")["session_id"], "Before any model is chosen")
+        [held] = rpc.call("task.list")["tasks"]
+        assert (held["status"], held["wait_reason"]) == ("waiting", "model")
+
+        config.save_line("model", "chatgpt-subscription")
+        rpc.submit(rpc.call("session.create")["session_id"], "On the plan")
+
+        assert went_on(rpc, held["id"]) == "completed", "held work waits on a plan that works"
+        assert rpc.call("model.health")["problem"] is None

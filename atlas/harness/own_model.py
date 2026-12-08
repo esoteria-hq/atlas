@@ -41,7 +41,7 @@ NOTHING = Price(
     long_context_input=Decimal(1),
     long_context_output=Decimal(1),
 )
-SETTINGS = "Settings › Model"
+SETTINGS = "Settings › Language"
 _ANTHROPIC_VERSION = "2023-06-01"
 _http: list[httpx2.AsyncBaseTransport | None] = [None]
 
@@ -60,7 +60,7 @@ def http() -> httpx2.AsyncBaseTransport | None:
 NO_KEY = "no-key"
 CANT_SEE = (
     "The model Atlas runs on can't take pictures, so Atlas can't see this. To let Atlas look at"
-    " pictures and web pages, choose a model that takes them in Settings › Model."
+    " pictures and web pages, choose a model that takes them in Settings › Language."
 )
 
 

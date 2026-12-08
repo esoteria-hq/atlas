@@ -34,7 +34,7 @@ from atlas.harness.openai_transport import ModelRequest
 from atlas.harness.tool_call import tool_start
 from atlas.harness.tool_step import run_tool
 from atlas.source_evidence import tool_result
-from atlas.store import runs, task_progress, tasks, waits
+from atlas.store import model_holds, runs, task_progress, tasks, waits
 from atlas.store import sessions as stored
 from atlas.store.db import transaction
 from atlas.store.model_keys import SignInFolder
@@ -53,12 +53,12 @@ NOT_ATLAS = "Only Atlas's tools work here: use the tools you were given."
 
 NOT_SIGNED_IN = (
     "Atlas can't use your ChatGPT subscription: Codex isn't signed in. Run `codex login` once and"
-    " sign in with ChatGPT, or choose another in Settings › Model."
+    " sign in with ChatGPT, or choose another in Settings › Language."
 )
 ON_AN_API_KEY = (
     "Atlas can't use your ChatGPT subscription: Codex here is signed in with an API key. Run"
     " `codex logout`, then `codex login` and sign in with ChatGPT, or choose another in"
-    " Settings › Model."
+    " Settings › Language."
 )
 AT_ITS_LIMIT = (
     "Your ChatGPT plan has reached its Codex usage limit for now. Send this again once it resets."
@@ -66,7 +66,7 @@ AT_ITS_LIMIT = (
 NOT_FINISHED = "Codex stopped before it finished this turn. Send it again."
 OWN_TOOL = (
     "Codex started a tool of its own, which Atlas doesn't allow, so Atlas stopped this turn. Send"
-    " it again, or switch back to a key in Settings › Model."
+    " it again, or switch back to a key in Settings › Language."
 )
 FAILURES: dict[str, tuple[str, RunFailure]] = {
     "unauthorized": (NOT_SIGNED_IN, "your_key"),
@@ -262,14 +262,21 @@ class _Turn:
                 return
         yield _Ended()
 
+    def _answered(self) -> None:
+        """The plan's model answered: held work goes on, as after a call on a key
+        (`model_holds.works`)."""
+        model_holds.works(self._run.connection, now=self._run.now())
+
     async def _took(self, message: JsonObject | _Ended) -> AsyncGenerator[RunEvent]:
         match message:
             case {"method": "item/tool/call", "id": asked, "params": {**params}}:
+                self._answered()
                 async for event in self._call(asked, cast(JsonObject, params)):
                     yield event
             case {"method": str() as method, "id": asked}:
                 await self._decline(method, asked)
             case {"method": "item/completed", "params": {"item": {"type": "agentMessage", **item}}}:
+                self._answered()
                 self._words += str(item.get("text") or "")
             case {"method": "item/started", "params": {"item": {"type": str() as kind}}} if (
                 kind not in codex_program.CODEX_MAY

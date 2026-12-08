@@ -15,11 +15,18 @@ type Bytes = string | { repeat: string; times: number } | Bytes[];
 type Fields = { type: string; [field: string]: unknown };
 type Way = "to_viewer" | "from_viewer";
 type Example = { name: string; message: Fields; hex: Bytes };
+type Decoded = { name: string; way: Way; message: Fields; hex: Bytes };
 type Bad = { name: string; way: Way; hex: Bytes };
 
 const EXAMPLES = JSON.parse(
   readFileSync(resolve(__dirname, "../../../cloud_computer/tests/page_screen_frames.json"), "utf8"),
-) as { messages: Example[]; skipped: Bad[]; refused: Bad[]; unencodable: Omit<Example, "hex">[] };
+) as {
+  messages: Example[];
+  decoded: Decoded[];
+  skipped: Bad[];
+  refused: Bad[];
+  unencodable: Omit<Example, "hex">[];
+};
 
 const TO_VIEWER = new Set(["frame", "status", "copied", "page", "go_refused"]);
 const theViewers = (example: { message: Fields }) => !TO_VIEWER.has(example.message.type);
@@ -76,6 +83,11 @@ describe.each(EXAMPLES.messages.filter(theServices))("$name", ({ message, hex })
     const decoded = decode(Uint8Array.from(bytesOf(hex)).buffer);
     expect(decoded && written(decoded)).toEqual(message);
   });
+});
+
+test.each(EXAMPLES.decoded.filter(toViewer))("decodes $name", ({ message, hex }) => {
+  const decoded = decode(bytesOf(hex));
+  expect(decoded && written(decoded)).toEqual(message);
 });
 
 test.each(EXAMPLES.skipped.filter(toViewer))("skips $name", ({ hex }) => {

@@ -62,7 +62,7 @@ What the harness gives the action decision, and Auto Review's side call: its pro
   beside the review's generation, under `auto_review:<review_id>`. The action decision calls it
   through the run's `ToolContext.auto_review`, `auto_review_runs.RunReviews` (the Agent's, on
   `reviewer_openai`, whose transport picks each review's route as it is made, so a choice in
-  Settings › Model reaches the next review with no restart: the Claude subscription, the user's
+  Settings › Language reaches the next review with no restart: the Claude subscription, the user's
   own key, else that client; with none of them the review fails into a card): the excerpt from the root task's session (computer
   steps from the session doing the work, a Subagent's own when it is one's), the rules as
   saved, and the firing routine from `task_authority.of` on a routine's run. What the action

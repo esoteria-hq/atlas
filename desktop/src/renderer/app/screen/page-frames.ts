@@ -25,7 +25,8 @@ export type Keys = "mac" | "pc";
  * `frame`: a picture of the page in front, a JPEG in the page's own shape; `seq` rises with each
  * frame. `status`: whether a Chrome runs for the task (`closed`: none now; frames start again when
  * one does) and whether it is open in a window of its own too. `copied`: the page's selection,
- * answering a `copy`. `page`: the address and title of the tab shown, on connect and on change.
+ * answering a `copy`. `page`: the address, title and history of the tab shown, on connect and on
+ * change.
  * `go_refused`: a `nav` `go` to `url` wasn't sent to the page, an address Atlas's browser doesn't
  * open (one on this computer or its network); the page stays.
  */
@@ -33,7 +34,7 @@ export type ToViewer =
   | { type: "frame"; seq: number; jpeg: Uint8Array }
   | { type: "status"; chrome: "live" | "closed"; window: boolean }
   | { type: "copied"; text: string }
-  | { type: "page"; url: string; title: string }
+  | { type: "page"; url: string; title: string; back: boolean; forward: boolean }
   | { type: "go_refused"; url: string };
 
 /**
@@ -156,6 +157,11 @@ function bool(header: Header, name: string): boolean {
   return value;
 }
 
+function optionalBool(header: Header, name: string, fallback = true): boolean {
+  if (!(name in header)) return fallback;
+  return bool(header, name);
+}
+
 function string(header: Header, name: string, most = MAX_HEADER): string {
   const value = field(header, name);
   if (typeof value !== "string" || value.length > most) {
@@ -207,7 +213,13 @@ const TO_VIEWER = new Map<number, Parse<ToViewer>>([
     0x04,
     (header, body) => {
       noBody(body);
-      return { type: "page", url: string(header, "url"), title: string(header, "title") };
+      return {
+        type: "page",
+        url: string(header, "url"),
+        title: string(header, "title"),
+        back: optionalBool(header, "back", true),
+        forward: optionalBool(header, "forward", true),
+      };
     },
   ],
   [

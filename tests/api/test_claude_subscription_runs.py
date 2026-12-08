@@ -7,8 +7,13 @@ from typing import Any
 
 import pytest
 
+from atlas import config
 from atlas.harness.budget import GRACE_REQUEST, SUBAGENT_LIMIT_REQUEST
+from atlas.harness.claude_subscription import NEEDS_A_KEY
+from tests.api.keyless_engine import keyless_engine, went_on
+from tests.api.message_uploads import PIXEL, upload
 from tests.api.rpc import Rpc
+from tests.api.test_ws_message_files import send
 from tests.fakes.fake_claude import FakeClaude, Session, Step, Use
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.side_calls import is_side_call
@@ -181,3 +186,46 @@ def test_a_compose_press_on_claude_says_its_kind_and_never_shows_its_tag_line(
     assert events[-1]["payload"]["to_type"] is True
     [press] = fake_claude.sessions
     assert "reply saying Thursday works" in press.prompt
+
+
+def test_a_picture_read_on_the_plan_with_no_key_tries_no_key_and_says_why(
+    fake_claude: FakeClaude, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # On the user's Claude plan with no key, each look at a picture (a deck's slides, a page, a
+    # photo) went to models.yaml's model and failed on its missing key: 35 times in 21 runs of
+    # 2026-12-07's engine log.
+    with keyless_engine(monkeypatch) as rpc:
+        session = rpc.call("session.create")["session_id"]
+        card = upload(rpc, session, "card.png", PIXEL, "image/png")
+        read = {"namespace": "atlas", "toolName": "ReadMessageFile", "arguments": {"file_id": card}}
+        fake_claude.turn(
+            Step(_atlas("CallDynamicTool", read, "toolu_read")),
+            Step(_said("I can't see it on your plan yet.")),
+        )
+
+        send(rpc, session, "What does this card say?", [card])
+
+    [chat] = fake_claude.sessions
+    assert NEEDS_A_KEY in chat.answers["toolu_read"]
+    tried = [r.getMessage() for r in caplog.records if "no model key" in r.getMessage()]
+    assert tried == [], "a look nothing here can make tries no key"
+
+
+def test_a_turn_that_works_on_the_plan_lets_work_held_for_the_model_go_on(
+    fake_claude: FakeClaude, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Chosen in config.yaml, the way in without the app, the plan's working turns never told the
+    # held work: it went on one a minute, and the health line still said there was no AI.
+    config.save_line("model", "null")
+    fake_claude.turn(Step(_said("Done on the plan.")))
+    fake_claude.turn(Step(_said("The held one, on the plan.")))
+    with keyless_engine(monkeypatch) as rpc:
+        rpc.submit(rpc.call("session.create")["session_id"], "Before any model is chosen")
+        [held] = rpc.call("task.list")["tasks"]
+        assert (held["status"], held["wait_reason"]) == ("waiting", "model")
+
+        config.save_line("model", "claude-subscription")
+        rpc.submit(rpc.call("session.create")["session_id"], "On the plan")
+
+        assert went_on(rpc, held["id"]) == "completed", "held work waits on a plan that works"
+        assert rpc.call("model.health")["problem"] is None

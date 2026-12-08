@@ -5718,7 +5718,7 @@ export interface MessageCompletePayload {
   /**
    * Why it failed, set only when status is error, so the Compose pill and a held chat reply can say
    * so: Atlas's model off (its key missing or refused, out of credit), a free week's Model
-   * allowance used up, the user's own key wanted (Settings › Model), busy, too slow, or "other".
+   * allowance used up, the user's own key wanted (Settings › Language), busy, too slow, or "other".
    */
   reason?: RunFailure | null;
   /**
@@ -8650,12 +8650,12 @@ export interface ModelHealthResult {
   fix: ModelFix;
 }
 
-// atlas.api.contracts.model_key: The user's own model key on the wire: Settings › Model's methods
-// (model_key.get, .models, .save, .remove), and the user's choice to run their chats on their own
-// Claude or ChatGPT subscription instead (.use_subscription, .leave_subscription), and whether the
-// program each subscription runs through is on the engine's computer and which account it is signed
-// in to (.programs). The key, and a sign-in token from `claude setup-token`, cross the wire only
-// into the engine, on the user's own save; no answer ever holds either
+// atlas.api.contracts.model_key: The user's own model key on the wire: Settings › Language's
+// methods (model_key.get, .models, .save, .test, .remove), and the user's choice to run their chats
+// on their own Claude or ChatGPT subscription instead (.use_subscription, .leave_subscription), and
+// whether the program each subscription runs through is on the engine's computer and which account
+// it is signed in to (.programs). The key, and a sign-in token from `claude setup-token`, cross the
+// wire only into the engine, on the user's own save; no answer ever holds either
 // (docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md,
 // docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md,
 // docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md).
@@ -8772,7 +8772,7 @@ export interface DataRecipient {
 }
 
 /**
- * Settings › Model: whose key calls go out on, the Plan the gateway named (None with no
+ * Settings › Language: whose key calls go out on, the Plan the gateway named (None with no
  * gateway), the saved key's provider and model, when it was saved, and when the provider
  * refused it, in the user's words; for the user's own model server, the address its check
  * kept and what Atlas can't do on the model or should warn of, in the user's words. Never the
@@ -8829,6 +8829,25 @@ export interface ModelKeySaveParams {
   key?: string | null;
   address?: string | null;
   keep_subscription?: boolean;
+}
+
+/**
+ * The provider whose key to ask about: the key the user typed, used for this one read and
+ * never kept, else the one saved for it. For the user's own model server, the saved one at its
+ * address, with its model.
+ */
+export interface ModelKeyTestParams {
+  provider: ModelProviderName;
+  key?: string | null;
+}
+
+/**
+ * What the provider, or the user's own model server, said of the key: whether it works, in a
+ * sentence for the user. Never the key.
+ */
+export interface ModelKeyTestView {
+  works: boolean;
+  said: string;
 }
 
 export interface ModelKeyRemoveParams {
@@ -14006,6 +14025,12 @@ export interface RpcMethods {
    * upkeep) without changing the primary chat model or active subscription.
    */
   "model_key.save_background": { params: ModelKeySaveParams; result: ModelKeyView };
+  /**
+   * Ask the provider about the key typed, or the one saved for it, in the same free read Save
+   * makes, and say in a sentence whether it works; for the user's own model server, check it again
+   * at its address with its model. Keeps and changes nothing.
+   */
+  "model_key.test": { params: ModelKeyTestParams; result: ModelKeyTestView };
   /**
    * Check the subscription named, then run the user's chats on it in place of any other: for
    * Claude, that the user's own Claude Code is installed and signed in to a Claude plan, with one

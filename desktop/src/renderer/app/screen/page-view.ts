@@ -103,7 +103,14 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
     } else if (message.type === "status") {
       statuses.forEach((listener) => listener({ chrome: message.chrome, window: message.window }));
     } else if (message.type === "page") {
-      shownPages.forEach((listener) => listener({ url: message.url, title: message.title }));
+      shownPages.forEach((listener) =>
+        listener({
+          url: message.url,
+          title: message.title,
+          back: message.back,
+          forward: message.forward,
+        }),
+      );
     } else if (message.type === "go_refused") {
       goRefused.forEach((listener) => listener(message.url));
     } else copiedOut(message.text);
