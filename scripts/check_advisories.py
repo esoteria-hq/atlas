@@ -5,8 +5,10 @@ round of the restricted-scope verification.
 python3 scripts/check_advisories.py
 
 What ships: the engine's packages from uv.lock with every extra but no dev group (the Mac installs
-`--extra claude`), the cloud computer's from cloud_computer/uv.lock the same way, and the desktop
-app's: the tree of its `dependencies` in bun.lock, and Electron itself. The build tools
+`--extra claude`), the cloud computer's from cloud_computer/uv.lock the same way, its npm tools
+(OpenCode, which the Mac runs too, the browser_run_code worker, Claude Code and Codex) from their
+package-lock.json files, and the desktop app's: the tree of its `dependencies` in bun.lock, and
+Electron itself. The build tools
 (`devDependencies` but Electron) never reach a user and are left out. Each package's version is
 looked up in OSV (osv.dev), and an advisory fails the check when GitHub's advisory database rates
 it high or critical, unless ACCEPTED names it.
@@ -30,6 +32,14 @@ OSV = "https://api.osv.dev/v1"
 FAILING = ("HIGH", "CRITICAL")
 # An advisory no release fixes yet, by its GHSA id, with why it can wait until one does.
 ACCEPTED: dict[str, str] = {}
+# The cloud computer's npm tools, each pinned by its folder's package-lock.json. The Mac downloads
+# OpenCode from the coding agent's lockfile too (desktop/src/main/coding-jobs/opencode-install.ts).
+NPM_TOOLS = {
+    "coding agent": "coding_agent",
+    "run code": "run_code",
+    "claude code": "claude_code",
+    "codex": "codex",
+}
 
 
 @dataclass(frozen=True, order=True)
@@ -135,6 +145,19 @@ def desktop_packages(desktop: Path) -> list[Package]:
     return [Package("desktop", "npm", *version(key)) for key in seen]
 
 
+def npm_packages(part: str, project: Path) -> list[Package]:
+    """Every package a package-lock.json installs, each platform's build included: these install
+    with `npm ci --omit=dev` (or from the lockfile's own addresses) and have no build tools."""
+    locked: dict[str, dict[str, Any]] = json.loads((project / "package-lock.json").read_text())[
+        "packages"
+    ]
+    return [
+        Package(part, "npm", key.rpartition("node_modules/")[2], info["version"])
+        for key, info in locked.items()
+        if key and not info.get("dev")
+    ]
+
+
 def _post(url: str, body: object) -> dict[str, list[dict[str, list[dict[str, str]]]]]:
     request = urllib.request.Request(
         url, json.dumps(body).encode(), {"Content-Type": "application/json"}
@@ -217,6 +240,11 @@ def main() -> int:
             *python_packages("engine", ROOT),
             *python_packages("cloud computer", ROOT / "cloud_computer"),
             *desktop_packages(ROOT / "desktop"),
+            *(
+                package
+                for part, folder in NPM_TOOLS.items()
+                for package in npm_packages(part, ROOT / "cloud_computer" / folder)
+            ),
         }
     )
     lines = report(
