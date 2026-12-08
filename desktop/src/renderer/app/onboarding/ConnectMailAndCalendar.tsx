@@ -11,6 +11,7 @@ import { Chip } from "../../components/ui/chip";
 import { useEngineComputer } from "../../api/self-hosted";
 import { ChoiceRow } from "../first-launch";
 import { useSignInHere } from "../cards/use-sign-in-here";
+import { NoticeDrawer } from "../connectors";
 import type { MailOffer, MailProvider } from "./steps";
 
 const WORDS: Record<MailProvider, { name: string; brings: string }> = {
@@ -91,6 +92,9 @@ function MailRow({ offer }: { offer: MailOffer }) {
       <Button variant="quiet" aria-label={`Connect ${name}`} onClick={() => void signIn.start()}>
         Connect
       </Button>
+      {signIn.asking && (
+        <NoticeDrawer c={signIn.asking} onAgree={signIn.agree} onBack={signIn.back} />
+      )}
     </ChoiceRow>
   );
 }

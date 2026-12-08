@@ -7,10 +7,12 @@ from atlas.harness import chat_sections as text
 ATLAS_CHROME = (
     "## Your browser\n"
     "This Atlas has no cloud computer: your browser is a Chrome on the user's own computer, on a "
-    "profile of its own that keeps the sign-ins made in it, hidden while it works. You have no "
-    "shell or files there, and no desktop; where your tools say cloud computer, they mean this "
-    "browser. When a site needs the user, Take over shows the user that browser in its own window "
-    "on the user's computer until the user hands it back."
+    "profile of its own that keeps the sign-ins made in it. It works without a window of its "
+    "own; the user calls it Atlas's browser and can open it beside the chat to watch the page "
+    "you are on, live. You have no shell or files there, and no desktop; where your tools say "
+    "cloud computer, they mean this browser. When a site needs the user, Take over gives the user "
+    "that page beside the chat, as you left it, until the user hands it back; they can also open "
+    "it in its own window."
 )
 
 

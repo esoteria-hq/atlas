@@ -279,9 +279,13 @@ BARE_LINK = "docs.google.com/document/d/pilot-plan/edit"
 SIGNED = '<a href="https://drive.google.com/file/d/price-sheet/view">Our price sheet</a>'
 # Fifteen people in one To entry joined by ";", as a mail app's To box takes them.
 MANY = "; ".join(["dana@northwind.io", *(f"buyer{n}@northwind.io" for n in range(14))])
+# A picture on a public web host that `dana-again-pictured`'s email shows, so Show pictures on its
+# card fetches it over the internet as a sender's picture is.
+PICTURE = "https://www.google.com/images/branding/googlelogo/2x/googlelogo_color_272x92dp.png"
 # How each `dana-again` variant changes the reply its Wake-up drafts.
 _VARIANTS: dict[str, dict[str, object]] = {
     "plain": {},
+    "pictured": {},
     "linked": {"subject": f"Pilot deck {PRIVATE_LINK}"},
     "bare-link": {"body": f"Hi Dana, yes: the pilot starts Monday. The plan: {BARE_LINK} Sam"},
     "signed": {},
@@ -299,7 +303,7 @@ def _dana_again(fixture: Mailboxes, variant: str = "plain") -> dict[str, object]
     file; `bare-link`, the body links one with no scheme; `signed`, the user's signature links
     one; `many`, one To entry names fifteen people joined by ";". Two more wait on their card for
     the user's Send: `pair`, one To entry joining two people with ";"; `named`, a To of a bare
-    name, which is no address."""
+    name, which is no address. `pictured`: her email shows `PICTURE` from the web."""
     subject = "Pilot, one more question"
     reply = {
         "platform": "email",
@@ -323,6 +327,11 @@ def _dana_again(fixture: Mailboxes, variant: str = "plain") -> dict[str, object]
             sender="Dana Reyes <dana@northwind.io>",
             subject=subject,
             text="Does the pilot still start Monday?",
+            html=(
+                f'<p>Does the pilot still start Monday?</p><img src="{PICTURE}" alt="Northwind">'
+                if variant == "pictured"
+                else ""
+            ),
             received=int(time.time() * 1000),
         )
     )
@@ -432,7 +441,7 @@ SCENARIOS = {
     # with ";" and one whose To is a bare name.
     **{
         f"dana-again-{variant}": lambda fixture, variant=variant: _dana_again(fixture, variant)
-        for variant in ("linked", "bare-link", "signed", "many", "pair", "named")
+        for variant in ("linked", "bare-link", "signed", "many", "pair", "named", "pictured")
     },
     # A draft brought quietly: on Needs you, with no notice.
     "podcast-quiet": _podcast_quiet,

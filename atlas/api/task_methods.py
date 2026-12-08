@@ -1,9 +1,7 @@
 """Durable task inspection, continuation, cost tracking and explicit sharing over the socket."""
 
-import asyncio
 import json
 import sqlite3
-from contextlib import suppress
 from typing import Any, Protocol
 
 from atlas.api import chat_wakes, coding_job_stops, event_choices, question_notes
@@ -47,12 +45,12 @@ from atlas.api.live_sessions import LiveSessions
 from atlas.api.method_answers import answered_by
 from atlas.api.routines import Connection, RoutineAccounts
 from atlas.api.rpc_errors import RpcError
-from atlas.api.task_cleanup import delete_task
+from atlas.api.task_cleanup import delete_task, revoke_stopped
 from atlas.api.task_views import hand_overs, private_card, started_by, todo_page
 from atlas.api.task_views import view as task_view
 from atlas.connections import campaign_controls
 from atlas.connections.reach import Using
-from atlas.integrations.cloud_computer import Asker, CloudComputer, CloudComputerError
+from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.providers import Providers
 from atlas.store import (
     action_reviews,
@@ -288,9 +286,7 @@ async def stop(
                 session.interrupt()
                 session.tell_turn()
             if computer := connection.accounts.cloud_computer:
-                await _revoke_task(
-                    computer, Asker(task.session_id, task.trigger, task.id, task.epoch)
-                )
+                await revoke_stopped(computer, connection.database, task)
     await coding_job_stops.send(connection.database, connection.accounts.cloud_computer, None, now)
     for campaign_id in campaign_ids:
         await campaign_controls.pause(
@@ -536,12 +532,6 @@ async def _answer(connection: TaskConnection, params: TaskAnswerParams) -> TaskC
                 ),
             )
     return TaskContinueResult(accepted=accepted)
-
-
-async def _revoke_task(computer: CloudComputer, asker: Asker) -> None:
-    with suppress(CloudComputerError, TimeoutError):
-        async with asyncio.timeout(1):
-            await computer.revoke_task(asker)
 
 
 TASK_ANSWERS = (

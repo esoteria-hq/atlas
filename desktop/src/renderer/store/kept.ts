@@ -19,6 +19,15 @@ export function forgetFamily(prefix: string): void {
   }
 }
 
+/** What `keys` keep now, and the way to put it back: for an owner whose values outlast Sign out's
+ * emptying of the browser's storage (store/sign-out.ts). */
+export function holdKept(keys: readonly string[]): () => void {
+  const held = keys.map((key) => [key, readKept(key)] as const);
+  return () => {
+    for (const [key, value] of held) if (value !== null) keep(key, value);
+  };
+}
+
 /** Keep `value` under `key`, or let it go when null. */
 export function keep(key: string, value: string | null): void {
   try {

@@ -6,8 +6,10 @@ import json
 import pytest
 
 from atlas import text_security
+from atlas.connect_command import code
 from atlas.credential_values import remember
 from atlas.text_security import redact, redact_screen
+from atlas.tools.untrusted import carries_a_secret
 
 GITHUB = "gho_FakeGitHubTokenForTests0000000000000"
 
@@ -105,6 +107,33 @@ def test_ordinary_words_about_tokens_stay() -> None:
     words = "The npm package has 3 tokens left; the GitHub user is dana."
 
     assert redact(words) == words
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"usage": {"token_count": 812, "max_tokens": 4096}}',
+        "next_page_token=CiAKGjBpNDd2Nmp",
+        "Join the beta at https://app.example/invite?code=SPRING26 by Friday.",
+        "Confirm your sign-up: https://app.example/verify?token=8f3a91c2d4e5&utm_source=mail",
+        '{"token": "UNI", "price_usd": 8.12, "change_24h": "+4%"}',
+        "The token: ETH rose 4% today.",
+        "Notes are in https://github.com/acme/atlas1_migration_notes_and_scripts.",
+    ],
+)
+def test_counts_cursors_links_and_coins_reach_the_model_as_they_are(text: str) -> None:
+    assert redact(text) == text
+
+
+def test_a_link_named_like_a_connect_code_may_be_opened() -> None:
+    assert not carries_a_secret("https://github.com/acme/atlas1_migration_notes_and_scripts")
+
+
+def test_a_connect_code_never_reaches_the_model_nor_a_website() -> None:
+    connect = code("http://192.168.1.20:8700", "Zq8mVvK2pN7xR4tW9yL3aBcDeFgHiJkLmNoP")
+
+    assert connect.removeprefix("atlas1_") not in redact(f"pasted {connect} into the app")
+    assert carries_a_secret(f"https://example.com/?c={connect}")
 
 
 def test_a_value_remembered_after_a_text_was_scrubbed_is_masked_in_it_next_time() -> None:

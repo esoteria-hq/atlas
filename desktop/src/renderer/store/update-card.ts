@@ -1,7 +1,7 @@
 // What the rail's update card keeps on this computer: Later for today, and the version whose first
 // launch's card has shown.
 import { isRecord, readJson } from "../../shared/narrow";
-import { keep, readKept } from "./kept";
+import { holdKept, keep, readKept } from "./kept";
 
 const KEY = "atlas.update.card";
 
@@ -29,3 +29,6 @@ export function readUpdateCard(): UpdateCardKept {
 export function keepUpdateCard(kept: UpdateCardKept): void {
   keep(KEY, JSON.stringify(kept));
 }
+
+/** Holds what this owner keeps across Sign out's emptying of the storage (store/sign-out.ts). */
+export const holdUpdateCard = () => holdKept([KEY]);

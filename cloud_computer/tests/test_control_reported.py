@@ -8,8 +8,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 
-from cloud_computer.browsers import Browsers, OwnedBrowser
+from cloud_computer.browsers import Browsers
 from cloud_computer.contracts import ControlState, RecordingStatusRequest
+from cloud_computer.owned_browser import OwnedBrowser
 from cloud_computer.teaching import Teaching
 
 if TYPE_CHECKING:

@@ -15,6 +15,7 @@ import {
 import { EngineError } from "../../shared/engine-client";
 import { isOptional, isRecord, isString, readJson } from "../../shared/narrow";
 import type { Connection } from "../connection";
+import { signInOf } from "../whose-sign-in";
 
 /** A take being recorded: the meeting it is of (null for one off the calendar) and whose it is. */
 export type LiveMeeting = Pick<RecordingRegisterParams, "recording_id" | "title" | "started_at"> & {
@@ -117,12 +118,6 @@ function uploaded(status: number): Sent {
   return "unreachable";
 }
 const isKept = (sent: Sent): sent is Kept => sent in KEPT_WORDS;
-const profile = (connection: Connection) =>
-  createHash("sha256")
-    .update(connection.serverUrl)
-    .update("\0")
-    .update(connection.token)
-    .digest("hex");
 /** A recorder that stopped without Atlas (a quit, a crash) may still be finishing its audio file;
  * one changed this recently isn't recovered yet. */
 const STILL_WRITTEN_MS = 30_000;
@@ -134,6 +129,8 @@ export class MeetingOutbox {
   private recovering: Promise<void> | null = null;
   private readonly active = new Set<string>();
   private readonly refused = new Set<string>();
+  /** Cuts off the sends of the replay under way (`sendNow`). */
+  private cut = new AbortController();
   constructor(
     readonly directory: string,
     private readonly register: (
@@ -153,7 +150,7 @@ export class MeetingOutbox {
   async begin(live: LiveMeeting): Promise<void> {
     const server = this.connection();
     if (!server) throw new Error("Connect Atlas to your server before recording.");
-    live.owner = profile(server);
+    live.owner = signInOf(server);
     await mkdir(this.directory, { recursive: true, mode: 0o700 });
     await this.atomic(`${live.recording_id}.live.json`, live);
     this.active.add(live.recording_id);
@@ -210,6 +207,34 @@ export class MeetingOutbox {
       }
     }
   }
+  /** Sign out, while the key still works: sends every recording waiting here, a take finished
+   * while a send was under way among them, for at most `ms`. A send still going then is cut off,
+   * and what isn't sent stays for `forget`. */
+  async sendNow(ms: number): Promise<void> {
+    const cut = this.cut;
+    const timer = setTimeout(() => cut.abort(), ms);
+    const cutOff = new Promise<void>((resolve) =>
+      cut.signal.addEventListener("abort", () => resolve(), { once: true }),
+    );
+    const sendAll = async () => {
+      await this.replaying;
+      if (!cut.signal.aborted) await this.replay();
+    };
+    try {
+      await Promise.race([sendAll(), cutOff]);
+    } finally {
+      clearTimeout(timer);
+      this.cut = new AbortController();
+    }
+  }
+  /** Sign out: deletes every recording waiting here, once a send under way has finished, so
+   * nobody's meetings stay on this computer after them. A take still recording is stopped first
+   * (`forgetMeetings`). */
+  async forget(): Promise<void> {
+    await this.replaying;
+    await rm(this.directory, { recursive: true, force: true });
+    this.changed(0, null);
+  }
   replay(): Promise<void> {
     if (this.replaying) return this.replaying;
     this.replaying = this.sendPending().finally(() => {
@@ -224,6 +249,7 @@ export class MeetingOutbox {
       .sort();
   }
   private async sendPending(): Promise<void> {
+    const { signal } = this.cut;
     const files = await this.pending();
     this.changed(files.length, null);
     const kept = new Map<Kept, number>();
@@ -233,7 +259,7 @@ export class MeetingOutbox {
       this.changed((await this.pending()).length, words.join(" ") || null);
     };
     for (const file of files) {
-      const sent = await this.send(file).catch((): Sent => "unreachable");
+      const sent = await this.send(file, signal).catch((): Sent => "unreachable");
       if (sent === "sent") await report();
       else if (isKept(sent)) {
         kept.set(sent, (kept.get(sent) ?? 0) + 1);
@@ -241,13 +267,13 @@ export class MeetingOutbox {
       } else return report(sent);
     }
   }
-  private async send(file: string): Promise<Sent> {
+  private async send(file: string, signal: AbortSignal): Promise<Sent> {
     const meta = readJson(await readFile(join(this.directory, file), "utf8").catch(() => ""));
     if (!isSpoolRecord(meta)) return "unreadable";
     if (this.refused.has(meta.recording_id)) return "refused";
     const server = this.connection();
     if (!server) return "unreachable";
-    if (meta.owner !== profile(server)) return "another sign-in";
+    if (meta.owner !== signInOf(server)) return "another sign-in";
     const audio = this.audio(meta.recording_id);
     const isAudio = await stat(audio).then(
       (info) => info.isFile(),
@@ -265,14 +291,20 @@ export class MeetingOutbox {
     const params = { ...meta };
     delete params.owner;
     const sent = await this.register(server, params).then((): Sent => "sent", registered);
-    const stored = sent === "sent" ? await this.upload(server, meta.recording_id, audio) : sent;
+    const stored =
+      sent === "sent" ? await this.upload(server, meta.recording_id, audio, signal) : sent;
     if (stored === "refused") this.refused.add(meta.recording_id);
     if (stored !== "sent") return stored;
     await rm(join(this.directory, file));
     await rm(audio, { force: true });
     return "sent";
   }
-  private async upload(server: Connection, id: string, audio: string): Promise<Sent> {
+  private async upload(
+    server: Connection,
+    id: string,
+    audio: string,
+    signal: AbortSignal,
+  ): Promise<Sent> {
     const stream = createReadStream(audio);
     try {
       const init = {
@@ -280,7 +312,7 @@ export class MeetingOutbox {
         headers: { ...clientHeaders(server.token), "Content-Type": "audio/mp4" },
         body: Readable.toWeb(stream),
         duplex: "half" as const,
-        signal: AbortSignal.timeout(30 * 60_000),
+        signal: AbortSignal.any([AbortSignal.timeout(30 * 60_000), signal]),
       };
       const response = await fetch(`${server.serverUrl}/recordings/${id}/audio`, init);
       if (!response.ok) return uploaded(response.status);

@@ -7,13 +7,14 @@ import { connector, FakeConnectors, SHELVES } from "./fake-connectors";
 import { FakeMeetings } from "./fake-meetings";
 import { FakeRoutines } from "./fake-routines";
 import { openMainWindow, railTo, statuses, pickKind, shownKind } from "./open-main-window";
+import { agreeToGoogle } from "./google-notice";
 
 const GOOGLE = connector({
   id: "google",
   name: "Google",
   shelf: "mail_and_calendar",
   what: "Inbox triage, drafts, calendar prep.",
-  reads: "Gmail, Calendar, Drive, Docs, Sheets, Contacts",
+  reads: "Gmail, Calendar, Drive, Docs, Sheets, Slides",
   mayDraft: "Replies and invites",
 });
 const MICROSOFT = connector({
@@ -172,7 +173,7 @@ describe("Connectors: adding apps", () => {
     expect(screen.queryByText(/HubSpot or Stripe/)).toBeNull();
   });
 
-  it("Connect says what Atlas reads, may draft and never does, then signs in in the browser", async () => {
+  it("Connect Google says its notice in place of the app's own lines, then signs in in the browser", async () => {
     const { user, fake } = await openConnectors();
     await user.click(
       await within(await screen.findByRole("region", { name: "Add an app" })).findByRole("button", {
@@ -180,24 +181,12 @@ describe("Connectors: adding apps", () => {
       }),
     );
     const drawer = screen.getByRole("dialog", { name: "Connect Google" });
-    expect(within(drawer).getByText("Inbox triage, drafts, calendar prep.")).toBeVisible();
-    expect(
-      within(drawer).getByText("Gmail, Calendar, Drive, Docs, Sheets, Contacts"),
-    ).toBeVisible();
-    expect(within(drawer).getByText("Replies and invites")).toBeVisible();
-    expect(
-      within(drawer).getByText(
-        "Before it pays or buys, deletes for good, changes who has access, launches a campaign, or sends to more than 10 people or with an attachment or a link to a private file",
-      ),
-    ).toBeVisible();
-    expect(within(drawer).queryByText(/Sends, pays, deletes/)).toBeNull();
-    expect(
-      within(drawer).getByText(
-        "You can disconnect any time. Atlas then stops reading it; nothing it already read is deleted.",
-      ),
-    ).toBeVisible();
+    expect(drawer).toHaveTextContent("here's what Atlas does with your Google data.");
+    expect(within(drawer).queryByText("Inbox triage, drafts, calendar prep.")).toBeNull();
+    expect(within(drawer).queryByText("Gmail, Calendar, Drive, Docs, Sheets, Slides")).toBeNull();
+    expect(drawer).not.toHaveTextContent("nothing it already read is deleted");
 
-    await user.click(within(drawer).getByRole("button", { name: "Connect Google" }));
+    await agreeToGoogle(user, drawer);
     expect(
       within(drawer).getByText(
         /Finish signing in in your browser\. Atlas opened Google in a new tab/,
@@ -307,7 +296,7 @@ describe("Connectors: adding apps", () => {
     await user.click(within(banner).getByRole("button", { name: "Reconnect Google" }));
     const drawer = screen.getByRole("dialog", { name: "Reconnect Google" });
     expect(within(drawer).getByText(/^Stopped accepting Atlas's sign-in on Oct 7\./)).toBeVisible();
-    await user.click(within(drawer).getByRole("button", { name: "Connect Google" }));
+    await agreeToGoogle(user, drawer);
     fake.land();
     await waitFor(() => expect(statuses()).toContain("Connected."));
     expect(await screen.findByText("2 connected. Nothing needs you.")).toBeInTheDocument();

@@ -33,8 +33,8 @@ CATALOGUES: dict[str, Catalogue] = {
     "google": Catalogue(
         google_catalogue.methods,
         google_catalogue.body_refusal,
-        covers="Meet transcripts, Sheets and Docs editing and formatting, Tasks,"
-        " Forms, sharing the files Atlas made, labels and more",
+        covers="Sheets, Docs and Slides editing and formatting, sharing the files Atlas made,"
+        " labels and more",
         serves=lambda host: host.endswith(".googleapis.com"),
         notes=google_catalogue.NOTES,
         destroys=google_catalogue.destroys,

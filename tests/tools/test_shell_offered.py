@@ -6,6 +6,7 @@ import pytest
 from atlas import files_computer
 from atlas.tools.registry import JsonObject, definitions
 from atlas.tools.toolsets import TOOLSETS, tools_in
+from tests.api.cloud_computers import name_cloud_computer
 
 SHELL_TOOLSETS = sorted(name for name in TOOLSETS if "Shell" in tools_in(name))
 MACHINE_PARAGRAPH = (
@@ -28,6 +29,7 @@ def _shell(toolset: str) -> JsonObject:
 def test_where_no_mac_app_runs_commands_shell_offers_no_machine_id(
     toolset: str, platform: str
 ) -> None:
+    name_cloud_computer()
     files_computer.engine_reads_on(platform, beside_a_mac=True)
 
     shell = _shell(toolset)

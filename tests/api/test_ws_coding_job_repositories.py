@@ -130,6 +130,7 @@ SHOT = bytes.fromhex("89504e470d0a1a0a") + b"the login page, signed in"
 DEMO = b"\x00\x00\x00\x18ftypmp42 the login, recorded"
 
 
+@pytest.mark.usefixtures("served")
 def test_the_screenshots_and_recording_its_report_names_go_in_its_pull_request(
     fake_openai: FakeOpenAI,
     rpc: Rpc,

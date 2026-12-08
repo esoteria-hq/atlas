@@ -12,8 +12,8 @@ import { engineDoes, openFromRail, openSessionPage, sessionLog } from "./open-se
 const compactCards = () => within(sessionLog()).queryAllByRole("group", { name: "Cloud computer" });
 const signInCard = () =>
   within(sessionLog()).getByRole("region", { name: "Atlas needs you to sign in" });
-const screenPane = () => screen.queryByRole("complementary", { name: "Screen" });
-const openScreen = () => screen.getByRole("complementary", { name: "Screen" });
+const screenPane = () => screen.queryByRole("complementary", { name: "Cloud computer" });
+const openScreen = () => screen.getByRole("complementary", { name: "Cloud computer" });
 
 async function asking(prompt: string) {
   const engine = new FakeEngine();

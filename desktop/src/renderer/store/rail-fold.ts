@@ -5,7 +5,7 @@
 // row fold away by its chevron. Per-viewer conveniences, kept in localStorage; the one owner of
 // their keys (stored-values.json).
 import { useEffect, useState } from "react";
-import { keep, readKept } from "./kept";
+import { holdKept, keep, readKept } from "./kept";
 
 const WIDE_KEY = "atlas.rail.folded";
 const NARROW_KEY = "atlas.rail.folded.narrow";
@@ -63,3 +63,6 @@ export function useWorkAreasShown(): { shown: boolean; toggle(): void } {
   };
   return { shown, toggle };
 }
+
+/** Holds what this owner keeps across Sign out's emptying of the storage (store/sign-out.ts). */
+export const holdRailFold = () => holdKept([WIDE_KEY, NARROW_KEY, WORK_AREAS_KEY]);

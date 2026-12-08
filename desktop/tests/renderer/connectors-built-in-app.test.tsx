@@ -6,6 +6,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
+import { AGREE_GOOGLE, agreeToGoogle } from "./google-notice";
 
 async function openGoogle(engine: FakeEngine, relay: number | null = null) {
   const page = await openMainWindow({ engine, bridge: { signInRelay: async () => relay } });
@@ -21,7 +22,9 @@ describe("Connectors → Esoteria's built-in app", () => {
     engine.offerBuiltInApp("google");
     const { user, drawer } = await openGoogle(engine);
 
-    expect(within(drawer).getByRole("button", { name: "Connect Google" })).toBeEnabled();
+    await waitFor(() =>
+      expect(within(drawer).getByRole("button", { name: AGREE_GOOGLE })).toBeEnabled(),
+    );
     const steps = within(drawer).getByRole("list", { name: "Making your Google app" });
     expect(steps).not.toBeVisible();
 
@@ -36,7 +39,7 @@ describe("Connectors → Esoteria's built-in app", () => {
     engine.offerBuiltInApp("google");
     const { user, drawer, openSignIn } = await openGoogle(engine);
 
-    await user.click(within(drawer).getByRole("button", { name: "Connect Google" }));
+    await agreeToGoogle(user, drawer);
 
     await waitFor(() =>
       expect(openSignIn).toHaveBeenCalledWith(
@@ -60,13 +63,17 @@ describe("Connectors → Esoteria's built-in app", () => {
     expect(await within(drawer).findByLabelText("Your Google app's client ID")).toHaveTextContent(
       "1234.apps.googleusercontent.com",
     );
-    expect(within(drawer).getByRole("button", { name: "Connect Google" })).toBeEnabled();
+    await waitFor(() =>
+      expect(within(drawer).getByRole("button", { name: AGREE_GOOGLE })).toBeEnabled(),
+    );
     expect(within(drawer).queryByText("Use your own Google app instead")).toBeNull();
 
     await user.click(within(drawer).getByRole("button", { name: "Change your Google app" }));
 
     expect(await within(drawer).findByText("Use your own Google app instead")).toBeVisible();
-    expect(within(drawer).getByRole("button", { name: "Connect Google" })).toBeEnabled();
+    await waitFor(() =>
+      expect(within(drawer).getByRole("button", { name: AGREE_GOOGLE })).toBeEnabled(),
+    );
     expect(engine.ownAppCalls).toEqual([
       "save google 1234.apps.googleusercontent.com GOCSPX-own",
       "remove google",
@@ -78,7 +85,7 @@ describe("Connectors → Esoteria's built-in app", () => {
     engine.offerBuiltInApp("google");
     const { user, drawer, openSignIn } = await openGoogle(engine, 53123);
 
-    await user.click(within(drawer).getByRole("button", { name: "Connect Google" }));
+    await agreeToGoogle(user, drawer);
 
     await waitFor(() => expect(openSignIn).toHaveBeenCalled());
     expect(

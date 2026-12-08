@@ -46,6 +46,7 @@ import {
   SignInNotConnected,
   signsInBuiltIn,
   signsInNow,
+  type WhatItRead,
 } from "./connectors";
 import type { AtlasSources, HealthAlert } from "./sources";
 import { every } from "../lib/timers";
@@ -290,6 +291,12 @@ export function engineConnectors({
   signInRelay?: () => Promise<number | null>;
 }): Pick<AtlasSources, EngineServed> {
   const list = async () => (await engine.request("connector.list", {})).connectors;
+  const remove = async (id: string, read: WhatItRead) => {
+    await engine.once("connection.remove", {
+      connection_id: id,
+      ...(read === "delete" ? { forget: true } : {}),
+    });
+  };
   const signIn = async (
     provider: Provider,
     signal: AbortSignal,
@@ -396,15 +403,13 @@ export function engineConnectors({
     saveAnswers: async (id, answers) => {
       await engine.once("connection.update", { connection_id: id, settings: answers });
     },
-    async switchAccount(id, signal) {
+    async switchAccount(id, signal, read) {
       const connector = owning(await list(), id);
       const landed = await signIn(signInProvider(connector), signal);
-      if (landed.id !== id) await engine.once("connection.remove", { connection_id: id });
+      if (landed.id !== id) await remove(id, read);
       return account(landed);
     },
-    disconnect: async (id) => {
-      await engine.once("connection.remove", { connection_id: id });
-    },
+    disconnect: remove,
     health: async () =>
       (await modelHealth(engine)) ?? healthOf(await list()) ?? (await browserHealth(engine)),
   };

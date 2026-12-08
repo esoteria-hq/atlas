@@ -9,8 +9,9 @@ if TYPE_CHECKING:
     import pytest
 
     from cloud_computer.browser_startup import ReadySession
-    from cloud_computer.browsers import Browsers, OwnedBrowser
+    from cloud_computer.browsers import Browsers
     from cloud_computer.contracts import TeachingCapture
+    from cloud_computer.owned_browser import OwnedBrowser
     from cloud_computer.teaching import Teaching
 
 TASK = "teach"

@@ -7,6 +7,7 @@ import type { HealthAlert } from "../../src/renderer/api/sources";
 import { connector, FakeConnectors } from "./fake-connectors";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, statuses } from "./open-main-window";
+import { agreeToGoogle } from "./google-notice";
 
 const NOW = new Date(2026, 9, 9, 9, 30);
 
@@ -228,6 +229,8 @@ describe("Connectors: connected apps", () => {
 
     drawer = screen.getByRole("dialog", { name: "Google" });
     await user.click(within(drawer).getByRole("button", { name: "Switch account" }));
+    expect(fake.calls).toEqual([]);
+    await agreeToGoogle(user, drawer);
     expect(statuses()).toContain(
       "Pick the Google account you want Atlas to read. Nothing changes until you do.",
     );

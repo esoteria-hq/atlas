@@ -12,17 +12,22 @@ from atlas.integrations.google import PRODUCTS
 from tests.api.google_accounts import connect_google, sign_in
 from tests.api.rpc import Rpc
 from tests.api.tool_results import result_item
-from tests.fakes.fake_google import FakeGoogle
+from tests.fakes.fake_google import EARLIER_SCOPES, FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
 type Json = dict[str, Any]
 
-REP = "rowan@example.com"  # allow-word: rep
+USER = "rowan@example.com"
 
 
 @pytest.fixture(autouse=True)
 def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
-    return connect_google(rpc, browser, fake_google, REP)
+    return connect_google(rpc, browser, fake_google, USER, scopes=EARLIER_SCOPES)
+
+
+def connect_anew(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, connected: str) -> None:
+    rpc.call("connection.remove", {"connection_id": connected})
+    connect_google(rpc, browser, fake_google, USER)
 
 
 def run_tool(
@@ -154,12 +159,12 @@ def test_a_read_only_post_runs_at_once(
             "body": {
                 "timeMin": "2026-10-09T00:00:00Z",
                 "timeMax": "2026-10-10T00:00:00Z",
-                "items": [{"id": REP}],
+                "items": [{"id": USER}],
             },
         },
     )
 
-    assert result["response"]["calendars"][REP] == {"busy": []}
+    assert result["response"]["calendars"][USER] == {"busy": []}
     assert "approval.request" not in [e["type"] for e in events]
 
 
@@ -292,8 +297,56 @@ def test_a_product_the_rep_didnt_allow_is_named(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, connected: str
 ) -> None:
     rpc.call("connection.remove", {"connection_id": connected})
-    fake_google.accept_code("code-y", REP, scopes=[s for p, s in PRODUCTS if p == "Gmail"])
+    fake_google.accept_code("code-y", USER, scopes=[s for p, s in PRODUCTS if p == "Gmail"])
     sign_in(rpc, browser, "code-y")
+
+    result, _ = run_tool(
+        fake_openai,
+        rpc,
+        "RunGoogleMethod",
+        {"method": "calendar.calendarList.list"},
+    )
+
+    assert result["error"].startswith("rowan@example.com didn't allow Atlas to use Calendar.")
+
+
+@pytest.mark.parametrize(
+    "query",
+    ["Meet transcripts", "add a task", "Forms responses", "find a contact in my address book"],
+)
+def test_a_new_connection_isnt_offered_contacts_tasks_meet_or_forms_methods(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+    connected: str,
+    query: str,
+) -> None:
+    connect_anew(rpc, browser, fake_google, connected)
+
+    found = search(fake_openai, rpc, query)
+
+    assert not [m for m in found if m.split(".")[0] in {"people", "tasks", "meet", "forms"}]
+
+
+def test_a_new_connection_still_finds_drive_sheets_and_gmail_methods(
+    fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, connected: str
+) -> None:
+    connect_anew(rpc, browser, fake_google, connected)
+
+    found = search(fake_openai, rpc, "share a file")
+
+    assert "drive.permissions.create" in found[:3]
+
+
+def test_a_new_connection_refuses_a_held_back_method_as_unknown_and_calls_nothing(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+    connected: str,
+) -> None:
+    connect_anew(rpc, browser, fake_google, connected)
 
     result, _ = run_tool(
         fake_openai,
@@ -302,7 +355,56 @@ def test_a_product_the_rep_didnt_allow_is_named(
         {"method": "tasks.tasklists.list"},
     )
 
-    assert result["error"].startswith("rowan@example.com didn't allow Atlas to use Tasks.")
+    assert result == {
+        "error": "No method 'tasks.tasklists.list'. Find it with SearchGoogleMethods."
+    }
+    assert fake_google.calls("tasks.googleapis.com") == []
+
+
+OLDER = "older@example.com"
+
+
+@pytest.fixture
+def new_first_then_older(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, connected: str
+) -> None:
+    """Two Google accounts: USER connected anew first, without Tasks, and OLDER second, connected
+    before Connect Google held Tasks back."""
+    connect_anew(rpc, browser, fake_google, connected)
+    connect_google(rpc, browser, fake_google, OLDER, scopes=EARLIER_SCOPES)
+
+
+@pytest.mark.usefixtures("new_first_then_older")
+def test_search_still_lists_tasks_while_a_second_account_holds_it(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    assert "tasks.tasklists.list" in search(fake_openai, rpc, "list my task lists")
+
+
+@pytest.mark.usefixtures("new_first_then_older")
+def test_a_call_naming_no_account_runs_on_the_account_that_holds_its_product(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    lists = {"items": [{"id": "l1", "title": "Errands"}]}
+    fake_google.answer("GET", "tasks.googleapis.com", "/tasks/v1/users/@me/lists", lists)
+
+    result, _ = run_tool(fake_openai, rpc, "RunGoogleMethod", {"method": "tasks.tasklists.list"})
+
+    assert result.get("response") == lists, result
+    called = [fake_google.account_of(c.headers) for c in fake_google.calls("tasks.googleapis.com")]
+    assert called == [OLDER]
+
+
+@pytest.mark.usefixtures("new_first_then_older")
+def test_a_call_naming_an_account_without_the_product_names_the_one_that_has_it(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    result, _ = run_tool(
+        fake_openai, rpc, "RunGoogleMethod", {"method": "tasks.tasklists.list", "account": USER}
+    )
+
+    assert result == {"error": f"{USER} doesn't have Tasks in Atlas. Use {OLDER}."}
+    assert fake_google.calls("tasks.googleapis.com") == []
 
 
 def test_labelling_mail_and_marking_it_read_runs_at_once_with_no_card(

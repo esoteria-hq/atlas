@@ -1,12 +1,18 @@
 // Settings' Account: who is signed in, their devices, Sign out, and Delete my account.
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/SettingsAccount.tsx.
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type KeyboardEvent, useState } from "react";
 import type { BrowserAlertsBridge } from "../../../preload/bridge";
 import { useMailAccount } from "../../api/mail";
 import { useAccountView, usePlan } from "../../api/plan";
 import { REP_KEY, useRep } from "../../api/rep";
-import { useEngineComputer, useSelfHosted } from "../../api/self-hosted";
+import {
+  atlasPlaceQuery,
+  useEngineComputer,
+  useEngineHere,
+  useSelfHosted,
+  useSignsInHere,
+} from "../../api/self-hosted";
 import { DEVICES_KEY, type Device, useDevices, useSettings } from "../../api/settings";
 import { useSources } from "../../api/sources";
 import { Icon, type IconName } from "../../components/icon";
@@ -15,7 +21,7 @@ import { Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
-import { onTheWeb } from "../../lib/platform";
+import { deviceWord, onTheWeb } from "../../lib/platform";
 import { whenOf } from "../../lib/time";
 import { useMinute } from "../../lib/use-now";
 import { nextFrame } from "../../lib/timers";
@@ -48,8 +54,6 @@ export function AccountTab() {
   const signedUpAs = useAccountView().data?.email;
   const email = mailbox ?? signedUpAs ?? null;
   const changes = useSettings().data != null;
-  const selfHosted = useSelfHosted();
-  const signsOut = changes && !selfHosted;
   const offline = useOffline();
   const browserAlerts = window.atlas.browserAlerts;
   return (
@@ -81,12 +85,10 @@ export function AccountTab() {
       <Devices />
       {onTheWeb() && <MacAppLine />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {signsOut && <SignOut />}
+        {changes && <SignOut />}
         <DeleteAccountLink />
       </div>
-      {changes && offline && (
-        <OffNote waits={signsOut ? "Renaming and signing out wait" : "Renaming waits"} />
-      )}
+      {changes && offline && <OffNote waits="Renaming and signing out wait" />}
     </SettingsFrame>
   );
 }
@@ -317,14 +319,44 @@ function SignOutDevice({ device }: { device: Device }) {
   );
 }
 
+/** A Sign out from the user's own Atlas, in three lines: every window on its key stops at once;
+ * what this computer deletes; the way back: Sign in on this computer for the Atlas its installer
+ * set up (`signsInHere`), atlas setup for another one here, else a connect code from the computer
+ * it runs on (`elsewhere`, its name). */
+function selfHostedSignOutWords({
+  elsewhere,
+  signsInHere,
+}: {
+  elsewhere: string | null;
+  signsInHere: boolean;
+}): readonly [string, string, string] {
+  const here = `this ${deviceWord()}`;
+  const cut = "Every window signed in with this key stops working at once: this one,";
+  return [
+    elsewhere === null
+      ? `${cut} and any on other computers connected to this Atlas.`
+      : `${cut} ${elsewhere}'s own, and any on other computers connected to the Atlas on ${elsewhere}.`,
+    `On ${here}, Atlas also deletes what it kept for you here: drafts, Glances not yet sent, saved copies of pages, and its log. A meeting still recording stops and is saved to your Atlas first, with any recording waiting to be sent; one that can't be sent is deleted. Your chats, what Atlas knows and your connections stay in your Atlas.`,
+    elsewhere !== null
+      ? `To come back, run atlas connect on ${elsewhere} and paste its code here.`
+      : signsInHere
+        ? `To come back, press Sign in on ${here}.`
+        : `To come back, run atlas setup on ${here}.`,
+  ];
+}
+
 function SignOut() {
   const sources = useSources();
   const navigator = useNavigator();
   const offline = useOffline();
   const account = useAccountView();
   const selfHosted = useSelfHosted();
+  const here = useEngineHere();
   const computer = useEngineComputer();
-  const everyComputer = selfHosted || (account.isSuccess && account.data === null);
+  const place = useQuery({ ...atlasPlaceQuery(), enabled: selfHosted && here === false }).data;
+  const elsewhere = place?.on === "another-computer" ? place : null;
+  const signsInHere = useSignsInHere(selfHosted && here === true);
+  const everyComputer = account.isSuccess && account.data === null;
   const [asking, setAsking] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const signOut = async () => {
@@ -353,13 +385,24 @@ function SignOut() {
           onKeep={() => setAsking(false)}
           onGo={() => void signOut()}
         >
-          <p className="m-0 text-body">
-            {onTheWeb()
-              ? "This browser will be signed out. You can sign in again with your work account. Your other devices stay signed in, and your data stays."
-              : everyComputer
-                ? `This signs out every computer that uses this Atlas, this one too. To sign back in, run atlas setup on ${computer}. Your chats, what Atlas knows and your connections stay.`
-                : "Atlas stops working on this computer until Esoteria signs it back in. Your other computers stay signed in, and your data stays."}
-          </p>
+          {selfHosted && !onTheWeb() ? (
+            selfHostedSignOutWords({
+              elsewhere: here === false ? (elsewhere?.computer ?? "the other computer") : null,
+              signsInHere: signsInHere === true,
+            }).map((line) => (
+              <p key={line} className="m-0 text-body">
+                {line}
+              </p>
+            ))
+          ) : (
+            <p className="m-0 text-body">
+              {onTheWeb()
+                ? "This browser will be signed out. You can sign in again with your work account. Your other devices stay signed in, and your data stays."
+                : everyComputer
+                  ? `This signs out every computer that uses this Atlas, this one too. To sign back in, run atlas setup on ${computer}. Your chats, what Atlas knows and your connections stay.`
+                  : "Atlas stops working on this computer until Esoteria signs it back in. Your other computers stay signed in, and your data stays."}
+            </p>
+          )}
           {offline && <OffNote waits="Signing out waits" />}
         </Confirm>
       )}

@@ -66,6 +66,7 @@ from cloud_computer.browser_references import References
 from cloud_computer.browser_regions import Regions
 from cloud_computer.browser_resources import Resources
 from cloud_computer.browser_run_code import WORKER_KILLED_AFTER_SECONDS, Ran, answer, run_on
+from cloud_computer.browser_screen import BrowserScreen, front_tab_in_front
 from cloud_computer.browser_settle import Signals
 from cloud_computer.browser_sign_ins import BrowserSignIns
 from cloud_computer.browser_startup import ReadySession as BrowserSession
@@ -178,6 +179,9 @@ class Browser:
         )
         self._last_url = ""
         self._page_state = page_note(data_dir)
+        self.screen = BrowserScreen(
+            self._chrome, lambda: self._session, lambda: self._parking.targets, self._dispatched
+        )
 
     def _add_actions(
         self, control_epoch: Callable[[], int], give_up_after: float, proxy: BrowserProxy | None
@@ -275,6 +279,7 @@ class Browser:
                 session, NavigateToUrlEvent(url=url, event_timeout=self._give_up_after)
             )
             self._last_url = url
+        await front_tab_in_front(session)
 
     def when_window_closed(self, told: Callable[[], None]) -> None:
         """Tell `told` once the user closes this started Chrome's window: its last tab closes

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from atlas.api import chat_wakes
-from atlas.api.computer_updates import browser_place, computer_update
+from atlas.api.computer_updates import computer_update
 from atlas.api.contracts.computer import (
     ComputerPresenceParams,
     ComputerPresenceResult,
@@ -76,10 +76,6 @@ def selected_task(
     return task
 
 
-_NO_STREAM = (
-    "Atlas's Chrome runs hidden on this computer and has no Screen to show here: Show Atlas's "
-    "browser opens it in its own window."
-)
 _ON_THE_SCREEN = "The cloud computer is shown on the Screen, here in the app."
 
 
@@ -102,8 +98,6 @@ def _heard_in(
 
 async def open_screen(connection: RpcConnection, params: ScreenOpenParams) -> ScreenOpenResult:
     task = selected_task(connection, params.session_id, params.task_id)
-    if where_atlas_browses() == "atlas_chrome":
-        raise RpcError(RpcErrorCode.UNAVAILABLE, _NO_STREAM)
     try:
         return ScreenOpenResult(
             ticket=await _computer(connection).screen_ticket(
@@ -248,7 +242,7 @@ def _handed_back(
         return result
     result.continuation = "not_waiting"
     with transaction(database):
-        current = tasks.find(database, task.id) if task else None
+        current = _handed_back_to(database, task) if task else None
         if (
             current
             and current.status == "waiting"
@@ -326,6 +320,13 @@ def _open_ask(database: sqlite3.Connection, task: tasks.Task | None) -> str | No
     return call.call_id if call else None
 
 
+def _handed_back_to(database: sqlite3.Connection, task: tasks.Task) -> tasks.Task | None:
+    newest = tasks.current(database, task.session_id)
+    if newest and newest.id != task.id and tasks.browser_owner(database, newest).id == task.id:
+        return newest
+    return tasks.find(database, task.id)
+
+
 def _user_holds(
     connection: RpcConnection, computer: CloudComputer, heard_in: str | None, screen: str | None
 ) -> bool:
@@ -376,7 +377,7 @@ async def state(connection: RpcConnection, params: ScreenStateParams) -> ScreenS
         screen_hand_overs.of_session(connection.database, session_id)
         or screen_hand_overs.HandOver()
     )
-    place = browser_place()
+    place = where_atlas_browses()
     held = (
         await computer.holder(_screen_of(connection, _shown_task(connection, params)))
         if computer and place == "atlas_chrome"

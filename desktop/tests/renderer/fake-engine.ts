@@ -222,6 +222,7 @@ export class FakeEngine extends FakeWorkEngine {
     asked: "show" | "take_over" | "hand_back";
     session: string | null;
     continued?: boolean;
+    window?: true;
   }[] = [];
   readonly publishedFiles = this.cloud.publishedFiles;
   readonly homeProjects = this.cloud.homeProjects;

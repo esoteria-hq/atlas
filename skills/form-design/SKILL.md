@@ -51,7 +51,7 @@ Atlas can't do this step yet: apps that save data
 
 ## Available connectors
 
-- Google Forms (the `using-google` skill, through `SearchGoogleMethods`) for building and editing a form and reading its responses.
+- Google Forms (the `using-google` skill, through `SearchGoogleMethods`) for building and editing a form and reading its responses, when `SearchGoogleMethods` finds its methods.
 
 - Google Sheets (the `using-google` skill) for storing or analyzing responses in a spreadsheet.
 

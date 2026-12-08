@@ -1,6 +1,7 @@
 // Fault switches (`fault <name>`): a throwaway run's app or engine misbehaves on purpose, so a
 // recipe can show what the user sees when a Stop is refused, an answer comes late, a passkey, a
-// sign-in or Atlas opening again fails, or a card is withdrawn with no reason; and so a recipe can
+// sign-in or Atlas opening again fails, Sign out can't empty the browser storage, or a card is
+// withdrawn with no reason; and so a recipe can
 // reach a first run's screens: a computer never signed in (`never-signed-in`) and a just-paid
 // Atlas still being built (`setting-up`, then `built`), each by rewriting the run's own sign-in
 // file and reopening the app. Never on a kept profile.
@@ -30,6 +31,7 @@ export const FAULT_NAMES = [
   "passkey-fails",
   "sign-in-fails",
   "reopen-fails",
+  "storage-stays",
   "never-signed-in",
   "setting-up",
   "built",
@@ -119,6 +121,20 @@ export function appFault(change, ipcMain) {
     throw new Error(change.words);
   });
   return Object.keys(kept);
+}
+
+/** Runs in the app's main process: makes emptying the windows' browser storage (part of a Sign
+ * out's clean-up) fail with `words`, or for "off" lets it work again. */
+export function appStorageStays(change, _ipcMain, require) {
+  const own = require("electron").session.defaultSession;
+  if (change.name === "off") {
+    if (Object.hasOwn(own, "clearStorageData")) delete own.clearStorageData;
+    return "off";
+  }
+  own.clearStorageData = async () => {
+    throw new Error(change.words);
+  };
+  return "armed";
 }
 
 /** Runs in the app's main process: writes the run's sign-in file as `change.client` (or removes
@@ -228,7 +244,10 @@ export async function fault({ state, args, rpc, withMain, fail }) {
   const inWindow = (change) => withMain(state, (page) => page.evaluate(windowFault, change));
   if (name === "off") {
     await inWindow({ name: "off" });
-    if (state.inspectPort) await inMainProcess(state.inspectPort, appFault, { name: "off" });
+    if (state.inspectPort) {
+      await inMainProcess(state.inspectPort, appFault, { name: "off" });
+      await inMainProcess(state.inspectPort, appStorageStays, { name: "off" });
+    }
     return "every fault off";
   }
   if (name === "refuse-stop") {
@@ -253,6 +272,14 @@ export async function fault({ state, args, rpc, withMain, fail }) {
     const change = { name, channel: FAILING_CHANNELS[name], words: `verify fault: ${name}` };
     const failing = await inMainProcess(state.inspectPort, appFault, change);
     return `failing in the app: ${failing.join(", ")} (until \`fault off\` or the app restarts)`;
+  }
+  if (name === "storage-stays") {
+    if (!state.inspectPort) fail("this run's app has no inspector: start the run again with up");
+    await inMainProcess(state.inspectPort, appStorageStays, {
+      name,
+      words: `verify fault: ${name}`,
+    });
+    return "a Sign out's clean-up can't empty the browser storage (until `fault off` or the app restarts)";
   }
   if (name === "never-signed-in" || name === "setting-up") {
     if (!state.inspectPort) fail("this run's app has no inspector: start the run again with up");

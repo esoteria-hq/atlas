@@ -4,11 +4,12 @@ import base64
 import html
 import json
 import re
+import secrets
 import sqlite3
 from typing import Literal
 
 from fastapi import FastAPI
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 
 from atlas import paths
 from atlas.api import canvas_live
@@ -17,27 +18,25 @@ from atlas.tools import canvas_sources
 
 type Theme = Literal["light", "dark"]
 
-POLICY = "; ".join(
-    (
-        "sandbox allow-scripts",
-        "default-src 'none'",
-        "script-src 'unsafe-inline'",
-        "style-src 'unsafe-inline'",
-        "img-src data: blob:",
-        "font-src data:",
-        "form-action 'none'",
-        "base-uri 'none'",
-        "frame-ancestors 'self'",
-        # WebRTC reaches out past connect-src (a STUN lookup), so it is blocked on its own.
-        "webrtc 'block'",
+
+def _policy(nonce: str) -> str:
+    """Runs only the page's own two scripts and the style the runtime adds, which carry `nonce`."""
+    return "; ".join(
+        (
+            "sandbox allow-scripts",
+            "default-src 'none'",
+            f"script-src 'nonce-{nonce}'",
+            f"style-src 'nonce-{nonce}'",
+            "img-src data: blob:",
+            "font-src data:",
+            "form-action 'none'",
+            "base-uri 'none'",
+            "frame-ancestors 'self'",
+            # WebRTC reaches out past connect-src (a STUN lookup), so it is blocked on its own.
+            "webrtc 'block'",
+        )
     )
-)
-HEADERS = {
-    "Content-Security-Policy": POLICY,
-    "Cache-Control": "no-store",
-    "Referrer-Policy": "no-referrer",
-    "X-Content-Type-Options": "nosniff",
-}
+
 
 _CLOSING = re.compile(r"</(script)", re.IGNORECASE)
 
@@ -76,43 +75,54 @@ def kept(database: sqlite3.Connection, found: canvases.Canvas) -> dict[str, obje
     }
 
 
-def page(
+def drawn(
     runtime: str,
     module: str,
     title: str,
     theme: Theme = "light",
     carried: dict[str, object] | None = None,
-) -> str:
+) -> HTMLResponse:
     """The page drawing `module` (CommonJS, as the engine's compiler writes it) in `theme`, under
-    `title`, with what `kept` gives it."""
+    `title`, with what `kept` gives it, under a policy of a nonce made for this answer alone."""
+    nonce = secrets.token_urlsafe(18)
     named = html.escape(title)
-    options = _in_script(json.dumps({"theme": theme, **(carried or {})}))
-    return "".join(
+    options = _in_script(json.dumps({"theme": theme, **(carried or {}), "nonce": nonce}))
+    page = "".join(
         (
             "<!doctype html>",
             f'<html lang="en" data-theme="{theme}"><head><meta charset="utf-8">',
             '<meta name="viewport" content="width=device-width, initial-scale=1">',
             f"<title>{named}</title></head>",
             '<body><div id="canvas"></div>',
-            f"<script>{_in_script(runtime)}</script>",
-            "<script>window.AtlasCanvas.mount(function (require, exports) {\n",
+            f'<script nonce="{nonce}">{_in_script(runtime)}</script>',
+            f'<script nonce="{nonce}">window.AtlasCanvas.mount(function (require, exports) {{\n',
             _in_script(module),
             f"\n}}, {options});</script>",
             "</body></html>",
         )
     )
+    return HTMLResponse(
+        page,
+        headers={
+            "Content-Security-Policy": _policy(nonce),
+            # It loads only what it carries inline, and opens no window that needs it.
+            "Cross-Origin-Opener-Policy": "same-origin",
+            "Cross-Origin-Embedder-Policy": "require-corp",
+            "Cache-Control": "no-store",
+            "Referrer-Policy": "no-referrer",
+        },
+    )
 
 
 def add_canvas_page_routes(app: FastAPI, database: sqlite3.Connection) -> None:
-    @app.get("/canvases/{file_id}")
-    async def drawn(file_id: str, theme: str = "light") -> Response:
+    @app.get("/canvases/{file_id}", response_class=HTMLResponse)
+    async def canvas(file_id: str, theme: str = "light") -> Response:
         version = canvases.of_file(database, file_id)
         found = canvases.find(database, version.canvas_id) if version else None
         if version is None or found is None:
-            return Response("This Canvas isn't kept any more.", status_code=404)
+            return PlainTextResponse("This Canvas isn't kept any more.", status_code=404)
         kit = runtime()
         if kit is None:
-            return Response("This Canvas can't be shown here yet.", status_code=503)
+            return PlainTextResponse("This Canvas can't be shown here yet.", status_code=503)
         shown: Theme = "dark" if theme == "dark" else "light"
-        drawn_page = page(kit, version.module, found.title, shown, kept(database, found))
-        return HTMLResponse(drawn_page, headers=HEADERS)
+        return drawn(kit, version.module, found.title, shown, kept(database, found))

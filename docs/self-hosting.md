@@ -16,6 +16,9 @@ app: in Applications on a Mac, and on Linux as `~/Applications/Atlas.AppImage`
 with an entry in your apps menu. Open Atlas and it connects with no sign-in.
 Running it again updates Atlas; `--uninstall` removes it.
 
+Atlas compiles the Canvases it writes with Node.js, so install Node.js 24 on the computer Atlas
+runs on to have them; the installer adds the TypeScript they compile with.
+
 Where Linux has no systemd user session, such as a Docker container or WSL
 without systemd, the installer starts Atlas itself. After a restart, start it
 again with `~/.local/share/atlas/atlas-service start`. In Docker, Atlas's browser
@@ -128,6 +131,36 @@ does, without the setting.
   Atlas.
 - **Linux:** start it as `NODE_USE_SYSTEM_CA=1 ~/Applications/Atlas.AppImage`.
 
+## Sign out
+
+**Settings → Account → Sign out of Atlas** ends the app's key with your Atlas.
+Every window using that key stops at once: this one, and any on another computer
+you connected with a code. While the app uses Atlas on another computer, it also
+deletes its copy of the key to the Atlas set up on this Mac, which stays signed
+in for every computer that uses it. To use that Atlas from this Mac again, run
+`atlas setup` on this Mac; it makes a new key, so computers you had connected to
+it need a new code from `atlas connect`.
+
+First, a meeting still recording stops, and it and any recording waiting to be
+sent go to your Atlas, for up to two minutes. Then the app deletes what it kept
+for you on this computer: drafts, Glances not yet sent, any recording that
+couldn't be sent, saved copies of pages, and its log and crash reports. If one
+of them can't be deleted, the signed-out screen says which, with **Try deleting again**.
+Your chats, what Atlas knows and your connections stay in your Atlas,
+and Gmail and your other connections stay connected; remove one in
+**Connectors** to disconnect it.
+
+To come back on the Mac where Atlas runs, press **Sign in on this Mac** on the
+signed-out screen. It makes a new key on this Mac, as setting Atlas up did, so
+you need no Terminal. Computers you had connected need a new code from
+`atlas connect`. If your Atlas still has a key another computer uses, the app
+won't replace it and asks you to run `atlas setup` instead. For Atlas on another
+computer, run `atlas connect` there and paste the code on the signed-out screen.
+
+If the key was ended somewhere else (another computer signed out, or someone ran
+`atlas setup`), this computer only forgets the drafts typed here. It keeps its
+log, so a debug report can still show what happened.
+
 ## Run in Docker
 
 Atlas's image runs anywhere Docker does, on x64 or arm64: a home server, a NAS,
@@ -195,8 +228,16 @@ docker restart atlas
 
 To keep it in a folder of your own instead, give the folder to the container's user, uid 1000
 (`sudo chown -R 1000:1000 <folder>`), and mount it with `-v <folder>:/data`.
-Choose your AI in **Settings → Model**: your own AI key works as it is. Take
-over can't show Atlas's browser from a container, which has no screen.
+Choose your AI in **Settings → Model**: your own AI key works as it is. The
+chat's side pane shows Atlas's browser from a container too, and you take it
+over there. Only Open in a window, which opens it in a window of its own,
+needs a screen, and a container has none.
+
+Each new message in a chat carries on in the same Atlas's Chrome, on the page
+the last one left: fill in a form on the Screen, hand it back, and ask Atlas to
+submit it. With the Screen closed, Atlas's Chrome closes about a minute after
+Atlas finishes; the next message reopens the page with what you typed, except a
+password or a file you chose.
 
 On Linux and on a Windows PC, Atlas reads the documents in your Desktop,
 Documents and Downloads folders for its Rolodex and for chat; on Windows, where

@@ -13,18 +13,24 @@ computer live, in the session's side pane (`app/side-pane/SidePane.tsx`).
 `store/screen.ts` (`createScreen(engine, sidePane)`, made once by the main window and handed down
 through `ScreenContext`) follows the open session's `computer.update` events and offers the Screen
 to the side pane when one says Atlas is using the browser on a page; the pane takes it only while
-empty and not closed by the user in that session. Atlas's Chrome on the user's computer draws no
-picture, so its updates offer nothing: there the entry and the pane name `Atlas's browser`, the
-entry shows no stage (its Chrome starts for a step and closes after the run), and the user opens
-the pane from the entry. Its pane offers Show Atlas's browser (`screen.show`, `showBrowser`),
-which opens the window for the user to watch while Atlas keeps it, and says clicks there need Take
-over (`PlaceWords.watching`), beside Take over, which gives the user the browser until Hand back.
-While either waits for the window, the pane says "Opening Atlas's browser…" and both keys wait
-(`ScreenState.opening`, `PlaceWords.opening`), and say so again when the user comes back to that
-chat before the window is up; Show's answer then applies to the chat it was for. The watching line follows `screen.state`'s
-`shown`, read every two seconds while the window is shown (`readWhileWatching`) for the pane's
-own task, so it goes once the user closes the window; a read begun before Show answered is
-dropped. A refused Show says why in the pane.
+empty and not closed by the user in that session. Atlas's Chrome's updates offer nothing, so a
+web step there opens no pane: the entry and the pane name `Atlas's browser`, the entry shows no
+stage (its Chrome starts for a step and closes after the run), and the user opens the pane from
+the entry, which then draws the page live. Take over takes it there, with no window. Its pane
+offers Show Atlas's browser (`screen.show`, `showBrowser`,
+`docs/adr/2026-12-08-showing-atlass-browser-lets-the-user-watch.md`), which opens the window for
+the user to watch while Atlas keeps it, and says clicks there need Take over
+(`PlaceWords.watching`); a Take over then keeps that window. Held in the pane, its line says
+"You have Atlas's browser. Atlas waits until you press Hand back."; held in the window Show
+opened, #258's "You have Atlas's browser, in its own window. …" (`ScreenState.inWindow`,
+`PlaceWords.heldInWindow`). While Show waits for the window, the
+pane says "Opening Atlas's browser…" and its keys wait (`ScreenState.opening`,
+`PlaceWords.opening`), and say so again when the user comes back to that chat before the window
+is up; Show's answer then applies to the chat it was for. A Take over in the pane opens no
+window and says no Opening. The watching line follows
+`screen.state`'s `shown`, read every two seconds while the window is shown (`readWhileWatching`)
+for the pane's own task, so it goes once the user closes the window; a read begun before Show
+answered is dropped. A refused Show says why in the pane.
 The user closing a window they took over ends the hand-over in the engine,
 which keeps `closed` for the waiting ask and tells the chat Atlas holds it; the app sends no Hand
 back. Following a chat reads its Screen before its endings, so a chat opened within the second
@@ -47,6 +53,31 @@ pill says the engine's word for each stage (its `outcome`): "You're sending it" 
 holds the Screen, the card whole with the line to press Hand back, then a settled "Handed back"
 (or "Screen closed") once the Hand back ends it: Atlas's check of the page says in the chat
 whether it went.
+Where Atlas browses names every one of these (`placeWords(browser)` in `screen-words.ts`, from
+the engine's `browser` on `computer.update`, `screen.state` and `browser.health`): Cloud computer
+on a cloud computer; Atlas's browser on a self-hosted Atlas browsing in its own Chrome
+(`docs/adr/2026-11-30-a-self-hosted-atlas-browses-in-its-own-chrome-on-the-users-computer.md`),
+whose Screen shows the page in front of the task's Chrome live and takes the user's input there
+after Take over, with no window, while Open in a window is #258's Show Atlas's browser: it opens a
+window to watch while Atlas keeps working, refused as Show is while the page holds what Atlas
+filled in (`docs/adr/2026-12-07-the-screen-shows-atlas-chrome-live-and-take-over-happens-in-it.md`,
+`docs/adr/2026-12-08-showing-atlass-browser-lets-the-user-watch.md`). In the side pane it looks like
+a normal browser (`PageBody` in `ScreenPane.tsx`): under the header a bar (`BrowserBar.tsx`) with
+back, forward, reload and the address of the shown tab (from the page view's `onPage`), dimmed and
+inert while Atlas holds it; the page fills the pane to its foot on the pane's own colour; the foot
+says "Click the page to take over", #258's watching line while a window is shown, or who holds the
+browser and where once the user does (wrapped, never cut short; nothing while the window opens),
+with Open in a window at its end, its reason as its title and its description, so the header keeps
+room for the switcher's whole name beside Take over. No second window is offered while one is
+shown (`showOffered`).
+"Opening Atlas's browser…" (`placeWords(...).opening`) is said in one place, over the page
+(`OpeningCover`, also in the cards' Screen): while Show's window opens, and while Atlas is browsing
+right now (`cloudComputerUse`'s `now`, what lights the chat's entry), the service says no Chrome is
+up and the health line doesn't say Chrome can't start; otherwise a closed Chrome says "closed", and
+either way the foot offers no click. An address the bar or the service won't open (`go_refused`)
+says "Atlas's browser can't open that address" under the bar and keeps what was typed.
+The entry, the side pane's switcher line and the pane's label take that name. With no browser
+(`none`) a chat has no entry and the pane is never offered the Screen.
 A chat that used the cloud computer has a **Cloud computer entry** beside its title
 (`app/session/CloudComputerEntry.tsx`), which opens the side pane's Screen. Used means a stored or
 streaming reply part on it, a computerUse helper job of the chat's job, or a `computer.update`
@@ -70,14 +101,16 @@ exactly while the engine says a step on the cloud computer runs (`status_line.se
 after a reload mid-run): Atlas's own screen step or a hand-off to a computerUse helper, whatever
 words Atlas set on the Status line (`cloudComputerUse`, from the agent's running
 computerUse helpers, not its status words) and for 2.5 s after (`LIT_AFTER_MS`), its description then
-"Atlas is using its cloud computer right now"; once lit, the chat counts as having used the
+"Atlas is using its cloud computer right now" ("Atlas is using its browser right now" on
+Atlas's Chrome); once lit, the chat counts as having used the
 computer, so the entry shows from a chat's first message. A
 click opens the Screen, or hides it while shown (`aria-expanded`); it only watches. The reply
 draws no compact status card for Atlas's own browsing or a helper's: the only cloud computer card
 in a chat is an ask: the
 newest reply's `RequestTakeOver`, carried by `screen.requested` and its history part in quiet runs,
 is a `CardFrame` (`app/session/CloudComputerCard.tsx`) once the computer's state is known, with
-"Cloud computer" and the time on its top line, its title by `HumanControlPurpose`
+the place's name ("Cloud computer", "Atlas's browser") and the time on its top line, its title by
+`HumanControlPurpose`
 (`controlWords`: "Atlas needs you to sign in", "Atlas needs you to verify it's you", "Atlas needs
 you for a step only you can do"), Atlas's instruction as its sub, a live 16:10 preview
 (`ScreenPreview`) that takes over on click and shows a Take over pill on hover, and Skip · I'm done ·
@@ -86,7 +119,10 @@ I'm done (the main key), until the control comes back: this window's hand back, 
 word that Atlas holds it (`computer.update`'s `held_by`, for the update's task in every update, so
 a hand back on another device clears it too; `ScreenState.holder` is that `HeldBy`, set from the
 field and, for this window's own Take over or Hand back, from its answer, since a helper job's
-session sends this window no updates; an update from an engine before `held_by` moves nothing). Skip and I'm done send `screen.hand_back` with `skipped` or `done`,
+session sends this window no updates; an update from an engine before `held_by` moves nothing).
+The update's task is the one whose browser the chat uses (`tasks.browser_owner`): on Atlas's
+Chrome, the earliest of the chat's messages carrying on in one Chrome. Hand back naming it resumes
+the newest message waiting there. Skip and I'm done send `screen.hand_back` with `skipped` or `done`,
 taken over or not; closing the Screen sends `closed`. Each hand back names its ask (`ask`: the
 ask's call id, or a helper's task id; `ScreenState.ask` is the one being answered, so the Screen's
 own Hand back and Close end it too), and the engine keeps how it ended: the store reads a followed

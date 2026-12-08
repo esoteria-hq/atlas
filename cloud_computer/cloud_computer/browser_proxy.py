@@ -80,11 +80,25 @@ class CloudRoute:
         self._admits = admits
 
     async def open(self, host: str, port: int) -> Upstream:
+        return await _connect_addresses(await self._addresses(host, port), port)
+
+    async def carries(self, host: str, port: int) -> bool:
+        """Whether `open` would carry a connection to `host`, resolving it as `open` does. A host
+        that doesn't resolve isn't refused here: the page says so, as it would for Atlas."""
+        try:
+            await self._addresses(host, port)
+        except Refused:
+            return False
+        except OSError:
+            return True
+        return True
+
+    async def _addresses(self, host: str, port: int) -> list[str]:
         answers = await asyncio.get_running_loop().getaddrinfo(host, port, type=socket.SOCK_STREAM)
         addresses = list(dict.fromkeys(str(answer[4][0]) for answer in answers))
         if not addresses or not all(self._admitted(address) for address in addresses):
             raise Refused(f"{host} isn't a public address.")
-        return await _connect_addresses(addresses, port)
+        return addresses
 
     def _admitted(self, address: str) -> bool:
         try:
@@ -212,6 +226,32 @@ class BrowserProxy:
         answer closes every open one, so pages reconnect on it."""
         self._route = route
         return self.close_connections()
+
+    async def carries(self, url: str) -> bool:
+        """Whether a page sent to `url` gets there by the rules of the route in use, as one Atlas
+        opens would: the cloud route resolves its host and refuses what it doesn't admit. Loopback
+        that Chrome sends around the proxy, and another route's own rules, aren't judged here."""
+        try:
+            address = urlsplit(url)
+            host = address.hostname
+            port = address.port or (443 if address.scheme == "https" else 80)
+        except ValueError:
+            return False
+        if not host:
+            return False
+        if not isinstance(self._route, CloudRoute) or self._goes_around(host):
+            return True
+        return await self._route.carries(host, port)
+
+    def _goes_around(self, host: str) -> bool:
+        if self._carry_loopback:
+            return False
+        if host == "localhost" or host.endswith(".localhost"):
+            return True
+        try:
+            return ipaddress.ip_address(host).is_loopback
+        except ValueError:
+            return False
 
     async def close_connections(self) -> None:
         """Close every connection open through the proxy, returning once they are closed."""

@@ -164,7 +164,7 @@ async def _under_its_lease(
 async def _on_its_browser(
     service: Service, route: Route, body: Body, request: Request, call_next: Next
 ) -> Response:
-    if route.surface == "none":
+    if route.surface == "none" or (route.surface == "display" and service.this_computer):
         return await call_next(request)
     try:
         named = body.named()

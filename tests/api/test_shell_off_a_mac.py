@@ -53,17 +53,20 @@ def test_shell_on_a_mac_with_commands_off_says_where_to_switch_it_on(
     )
 
 
+def _not_offered(fake_openai: FakeOpenAI, error: str) -> bool:
+    sent = {tool["name"] for request in fake_openai.requests for tool in request["tools"]}
+    return "Shell" not in sent and error.startswith("Tool 'Shell' does not exist")
+
+
 @pytest.mark.parametrize("platform", ["linux", "windows"])
-def test_shell_with_no_cloud_computer_off_a_mac_says_no_command_runs(
+def test_with_no_cloud_computer_off_a_mac_shell_is_not_offered(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, platform: str
 ) -> None:
     files_computer.engine_reads_on(platform)
 
     called = run_tool(fake_openai, rpc, "Shell", {"command": "df -h"}).result
 
-    assert "no cloud computer" in called["error"]
-    assert "Mac" not in called["error"]
-    assert "machineId" not in called["error"]
+    assert _not_offered(fake_openai, called["error"])
 
 
 def test_shell_with_no_cloud_computer_beside_a_mac_running_commands_points_to_it(
@@ -76,12 +79,11 @@ def test_shell_with_no_cloud_computer_beside_a_mac_running_commands_points_to_it
     assert "To run a command on the user's Mac instead" in called["error"]
 
 
-def test_shell_with_no_cloud_computer_beside_a_pc_running_commands_points_to_run_computer_command(
+def test_with_no_cloud_computer_beside_a_pc_running_commands_shell_is_not_offered(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     files_computer.engine_reads_on("windows")
     with mac_on_the_line(client, "mac_commands", device_id="pc-1", name="PC", platform="windows"):
         called = run_tool(fake_openai, rpc, "Shell", {"command": "dir"}).result
 
-    assert "RunComputerCommand" in called["error"]
-    assert "runs none on the user's own computers" not in called["error"]
+    assert _not_offered(fake_openai, called["error"])

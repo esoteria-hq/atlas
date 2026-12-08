@@ -11357,7 +11357,7 @@
         "restores_browser": false,
         "saves_sign_ins": false,
         "screen_on_refusal": false,
-        "surface": "browser",
+        "surface": "display",
         "takes_turn": false,
         "writes_files": false
       },

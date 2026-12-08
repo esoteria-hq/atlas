@@ -31,7 +31,8 @@ def connect_google(
     name: str = "",
     scopes: list[str] | None = None,
 ) -> str:
-    """Connect `address` with every product, or with the `scopes` given; its connection id."""
+    """Connect `address` with what Connect Google asks for, or with the `scopes` given; its
+    connection id."""
     code = f"code-for-{address}"
     fake_google.accept_code(code, address, name=name, scopes=scopes)
     sign_in(rpc, browser, code)
