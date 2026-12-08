@@ -51,6 +51,7 @@ NavAction = Literal["back", "forward", "reload", "go"]
 TabOp = Literal["switch", "new", "close"]
 DialogKind = Literal["alert", "confirm", "prompt", "beforeunload"]
 DownloadState = Literal["progressing", "completed", "failed", "unknown"]
+MediaOp = Literal["toggle_mute", "toggle_play"]
 CursorName = Literal[
     "default",
     "pointer",
@@ -203,6 +204,15 @@ class DownloadData:
 
 
 @dataclass(frozen=True, slots=True)
+class MediaShown:
+    """Active audio/video playback state on the current page."""
+
+    has_media: bool
+    playing: bool
+    muted: bool
+
+
+@dataclass(frozen=True, slots=True)
 class View:
     """The viewer's drawing area in CSS pixels, its display's pixel ratio, and the user's
     shortcut keys. Sent first, and again on every resize."""
@@ -310,6 +320,13 @@ class DownloadRequest:
     id: str
 
 
+@dataclass(frozen=True, slots=True)
+class MediaAction:
+    """Toggle playback or mute on media elements in the active page."""
+
+    action: MediaOp
+
+
 type ToViewer = (
     PageFrame
     | Status
@@ -323,6 +340,7 @@ type ToViewer = (
     | FileChooserShown
     | DownloadsShown
     | DownloadData
+    | MediaShown
 )
 type FromViewer = (
     View
@@ -337,13 +355,19 @@ type FromViewer = (
     | ZoomPage
     | FileUpload
     | DownloadRequest
+    | MediaAction
 )
 
 _HEAD = struct.Struct(">BI")
 _JPEG_START = b"\xff\xd8"
 _PNG_START = b"\x89PNG\r\n\x1a\n"
 _SURROGATE = re.compile("[\ud800-\udfff]")
-_WIRE_NAMES = {"key_code": "keyCode", "default_text": "defaultText", "tab_id": "tabId"}
+_WIRE_NAMES = {
+    "key_code": "keyCode",
+    "default_text": "defaultText",
+    "tab_id": "tabId",
+    "has_media": "hasMedia",
+}
 
 
 def _wire_value(value: Any) -> Any:
@@ -696,6 +720,16 @@ def _download_get(header: dict[str, Any], body: bytes) -> DownloadRequest:
     return DownloadRequest(download_id)
 
 
+def _media_shown(header: dict[str, Any], body: bytes) -> MediaShown:
+    _no_body(body)
+    return MediaShown(_bool(header, "hasMedia"), _bool(header, "playing"), _bool(header, "muted"))
+
+
+def _media_action(header: dict[str, Any], body: bytes) -> MediaAction:
+    _no_body(body)
+    return MediaAction(_one_of(header, "action", get_args(MediaOp)))
+
+
 _TO_VIEWER: dict[int, Callable[[dict[str, Any], bytes], ToViewer]] = {
     0x01: _frame,
     0x02: _status,
@@ -709,6 +743,7 @@ _TO_VIEWER: dict[int, Callable[[dict[str, Any], bytes], ToViewer]] = {
     0x0A: _file_chooser,
     0x0B: _downloads,
     0x0C: _download_data,
+    0x0D: _media_shown,
 }
 _FROM_VIEWER: dict[int, Callable[[dict[str, Any], bytes], FromViewer]] = {
     0x41: _view,
@@ -723,6 +758,7 @@ _FROM_VIEWER: dict[int, Callable[[dict[str, Any], bytes], FromViewer]] = {
     0x4A: _zoom,
     0x4B: _file_upload,
     0x4C: _download_get,
+    0x4D: _media_action,
 }
 _PARSERS: dict[int, Callable[[dict[str, Any], bytes], ToViewer | FromViewer]] = {
     **_TO_VIEWER,
@@ -741,6 +777,7 @@ _KIND_OF: dict[type, int] = {
     FileChooserShown: 0x0A,
     DownloadsShown: 0x0B,
     DownloadData: 0x0C,
+    MediaShown: 0x0D,
     View: 0x41,
     Pointer: 0x42,
     Key: 0x43,
@@ -753,4 +790,5 @@ _KIND_OF: dict[type, int] = {
     ZoomPage: 0x4A,
     FileUpload: 0x4B,
     DownloadRequest: 0x4C,
+    MediaAction: 0x4D,
 }

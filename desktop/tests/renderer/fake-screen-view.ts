@@ -2,10 +2,12 @@
 import type {
   Clipped,
   DownloadItem,
+  MediaOp,
   NavAction,
   ScreenView,
   ShownDialog,
   ShownFileChooser,
+  ShownMedia,
   ShownPage,
   TabItem,
   TabOp,
@@ -26,6 +28,7 @@ export interface Drawn {
   dialog: (dialog: ShownDialog) => void;
   fileChooser: (chooser: ShownFileChooser) => void;
   downloads: (downloads: DownloadItem[]) => void;
+  media: (media: ShownMedia) => void;
   navs: { action: NavAction; url: string }[];
   tabActions: { action: TabOp; tabId: string; url: string }[];
   dialogAnswers: { accept: boolean; text: string }[];
@@ -33,6 +36,7 @@ export interface Drawn {
   zooms: number[];
   uploads: { name: string; data: Uint8Array }[];
   savedDownloads: string[];
+  mediaActions: MediaOp[];
   disconnected: boolean;
   viewOnly: boolean;
 }
@@ -55,6 +59,7 @@ function drawing(picture: Drawn["picture"]) {
       dialog: () => undefined,
       fileChooser: () => undefined,
       downloads: () => undefined,
+      media: () => undefined,
       navs: [],
       tabActions: [],
       dialogAnswers: [],
@@ -62,6 +67,7 @@ function drawing(picture: Drawn["picture"]) {
       zooms: [],
       uploads: [],
       savedDownloads: [],
+      mediaActions: [],
       disconnected: false,
       viewOnly: true,
     };
@@ -116,11 +122,17 @@ function drawing(picture: Drawn["picture"]) {
       onDownloads: (listener) => {
         view.downloads = listener;
       },
+      onMedia: (listener) => {
+        view.media = listener;
+      },
       uploadFile: (name, data) => {
         if (!view.viewOnly) view.uploads.push({ name, data });
       },
       saveDownload: (id) => {
         view.savedDownloads.push(id);
+      },
+      mediaAction: (action) => {
+        if (!view.viewOnly) view.mediaActions.push(action);
       },
     };
   };

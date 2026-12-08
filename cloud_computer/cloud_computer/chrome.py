@@ -329,7 +329,7 @@ class Chrome:
             *([f"--load-extension={','.join(str(each) for each in startup)}"] if startup else []),
             *([f"--accept-lang={self._languages}"] if self._languages else []),
             *([f"--user-agent={self._user_agent}"] if self._user_agent else []),
-            *(["--headless=new"] if self._headless else []),
+            *(["--headless=new", "--mute-audio"] if self._headless else []),
             *(_KEEPS_RENDERING if self._shown else ()),
             "about:blank",
         ]

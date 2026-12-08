@@ -14,8 +14,9 @@ from websockets.exceptions import WebSocketException
 
 from cloud_computer.async_cleanup import finish_cleanup
 from cloud_computer.browser import Browser
-from cloud_computer.page_screen_frames import PageShown, Pointer
+from cloud_computer.page_screen_frames import MediaOp, MediaShown, PageShown, Pointer
 from cloud_computer.page_screen_keys import ChromeKey
+from cloud_computer.page_screen_media import MEDIA_STATE_JS, media_action_js, parse_media
 
 JPEG_QUALITY = 88
 _ANSWER_SECONDS = 10.0
@@ -479,6 +480,31 @@ class PageLens:
         if 0 <= at < len(history["entries"]):
             entry = history["entries"][at]["id"]
             await self._on_page("Page.navigateToHistoryEntry", {"entryId": entry})
+
+    async def media_state(self) -> MediaShown:
+        """Inspect `<video>`/`<audio>` playback and mute state in the active tab."""
+        if self._session is None or self.dialog_open:
+            return MediaShown(False, False, False)
+        try:
+            answer = await self._on_page(
+                "Runtime.evaluate", {"expression": MEDIA_STATE_JS, "returnByValue": True}
+            )
+            return parse_media(answer.get("result", {}).get("value"))
+        except Exception:  # noqa: BLE001
+            return MediaShown(False, False, False)
+
+    async def media_action(self, action: MediaOp) -> MediaShown:
+        """Toggle mute or playback on media elements in the active tab."""
+        if self._session is None or self.dialog_open:
+            return MediaShown(False, False, False)
+        try:
+            answer = await self._on_page(
+                "Runtime.evaluate",
+                {"expression": media_action_js(action), "returnByValue": True},
+            )
+            return parse_media(answer.get("result", {}).get("value"))
+        except Exception:  # noqa: BLE001
+            return MediaShown(False, False, False)
 
     async def insert(self, text: str) -> None:
         # Fire a DOM paste event so rich editors (Notion, ProseMirror, OTP fields) hear it,

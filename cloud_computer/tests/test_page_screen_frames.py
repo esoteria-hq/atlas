@@ -29,6 +29,7 @@ _TO_VIEWER = {
     "file_chooser",
     "downloads",
     "download_data",
+    "media",
 }
 
 
@@ -117,6 +118,10 @@ def _message(fields: dict[str, Any]) -> frames.ToViewer | frames.FromViewer:
             return frames.FileUpload(fields["name"], _bytes(fields["data"]))
         case "download_get":
             return frames.DownloadRequest(fields["id"])
+        case "media":
+            return frames.MediaShown(fields["hasMedia"], fields["playing"], fields["muted"])
+        case "media_action":
+            return frames.MediaAction(fields["action"])
         case "tab":
             return frames.TabAction(fields["action"], fields["tabId"], fields["url"])
         case "dialog_answer":
@@ -164,6 +169,8 @@ def test_the_examples_cover_every_kind() -> None:
         "zoom",
         "file_upload",
         "download_get",
+        "media",
+        "media_action",
     }, _TWINS
 
 

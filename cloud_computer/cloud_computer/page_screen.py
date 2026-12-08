@@ -53,6 +53,8 @@ from cloud_computer.page_screen_frames import (
     GoRefused,
     Key,
     Keys,
+    MediaAction,
+    MediaShown,
     Nav,
     PageFrame,
     PageShown,
@@ -69,6 +71,7 @@ from cloud_computer.page_screen_frames import (
 )
 from cloud_computer.page_screen_keys import chrome_key, pointer_modifiers
 from cloud_computer.page_screen_lens import Fit, PageLens, Sight
+from cloud_computer.page_screen_media import cut_to as _cut_to
 
 _LOG = logging.getLogger(__name__)
 
@@ -93,6 +96,7 @@ type Input = (
     | ZoomPage
     | FileUpload
     | DownloadRequest
+    | MediaAction
 )
 
 _RESTORE_WAITS_AT_MOST = 60.0
@@ -286,6 +290,7 @@ class _PageScreen:
         self._dialog: DialogShown | None = None
         self._file_chooser: FileChooserShown | None = None
         self._downloads: DownloadsShown | None = None
+        self._media: MediaShown | None = None
         self._pane_downloads = PaneDownloads()
         self._uploads = PaneUploads()
         self._opens_chrome = True
@@ -331,6 +336,8 @@ class _PageScreen:
             viewer.say(encode(self._file_chooser))
         if self._downloads is not None and self._downloads.downloads:
             viewer.say(encode(self._downloads))
+        if self._media is not None and self._media.has_media:
+            viewer.say(encode(self._media))
         self._opens_chrome = True
         if self._last is not None:
             if self._last_crisp is not None:
@@ -505,6 +512,7 @@ class _PageScreen:
             self._page = None
             self._tabs = None
             self._dialog = None
+            self._media = None
             self._shapes.clear()
             return
         held = self._browsers.control(self._task_id).holder == "rep"
@@ -532,6 +540,13 @@ class _PageScreen:
             self._tell_page(shown)
         self._tell_tabs(lens)
         self._tell_downloads(chrome.transfers)
+        self._tell_media(await lens.media_state())
+
+    def _tell_media(self, shown: MediaShown) -> None:
+        if shown != self._media:
+            self._media = shown
+            for viewer in self._viewers:
+                viewer.say(encode(shown))
 
     def _tell_tabs(self, lens: PageLens) -> None:
         items = [
@@ -759,6 +774,8 @@ class _PageScreen:
                 if found is not None:
                     filename, payload = found
                     viewer.say(encode(DownloadData(download_id, filename, payload)))
+            case MediaAction(action=action):
+                self._tell_media(await lens.media_action(action))
 
     async def _carried(self, url: str) -> bool:
         proxy = self._browsers.proxy
@@ -777,9 +794,3 @@ def openable(url: str) -> bool:
         and parts.username is None
         and parts.password is None
     )
-
-
-def _cut_to(text: str, units: int) -> str:
-    if len(text.encode("utf-16-le", "surrogatepass")) <= 2 * units:
-        return text
-    return text.encode("utf-16-le", "surrogatepass")[: 2 * units].decode("utf-16-le", "ignore")

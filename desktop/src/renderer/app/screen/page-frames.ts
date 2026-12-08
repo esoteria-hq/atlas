@@ -25,6 +25,7 @@ const MODIFIERS = ALT | CTRL | META | SHIFT;
 export type Keys = "mac" | "pc";
 export type TabOp = "switch" | "new" | "close";
 export type DialogKind = "alert" | "confirm" | "prompt" | "beforeunload";
+export type MediaOp = "toggle_mute" | "toggle_play";
 export type DownloadState = "progressing" | "completed" | "failed" | "unknown";
 export interface DownloadItem {
   id: string;
@@ -91,7 +92,8 @@ export type ToViewer =
   | { type: "cursor"; cursor: CursorName }
   | { type: "file_chooser"; multiple: boolean; open: boolean }
   | { type: "downloads"; downloads: DownloadItem[] }
-  | { type: "download_data"; id: string; name: string; data: Uint8Array };
+  | { type: "download_data"; id: string; name: string; data: Uint8Array }
+  | { type: "media"; hasMedia: boolean; playing: boolean; muted: boolean };
 
 /**
  * `view`: the drawing area in CSS pixels, the pixel ratio and the user's keys, first and on every
@@ -133,7 +135,8 @@ export type FromViewer =
   | { type: "find"; query: string; forward: boolean }
   | { type: "zoom"; level: number }
   | { type: "file_upload"; name: string; data: Uint8Array }
-  | { type: "download_get"; id: string };
+  | { type: "download_get"; id: string }
+  | { type: "media_action"; action: MediaOp };
 
 export type NavAction = "back" | "forward" | "reload" | "go";
 
@@ -403,6 +406,18 @@ const TO_VIEWER = new Map<number, Parse<ToViewer>>([
       };
     },
   ],
+  [
+    0x0d,
+    (header, body) => {
+      noBody(body);
+      return {
+        type: "media",
+        hasMedia: bool(header, "hasMedia"),
+        playing: bool(header, "playing"),
+        muted: bool(header, "muted"),
+      };
+    },
+  ],
 ]);
 
 const FROM_VIEWER: {
@@ -544,6 +559,16 @@ const FROM_VIEWER: {
       const id = string(header, "id", 128);
       if (!id) throw new FrameRefused("download id is not empty");
       return { type: "download_get", id };
+    },
+  ],
+  media_action: [
+    0x4d,
+    (header, body) => {
+      noBody(body);
+      return {
+        type: "media_action",
+        action: oneOf(header, "action", ["toggle_mute", "toggle_play"] as const),
+      };
     },
   ],
 };

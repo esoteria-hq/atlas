@@ -1,9 +1,15 @@
 // The Screen's picture: noVNC's RFB client on the engine's /screen socket, scaled to fit.
 import RFB from "@novnc/novnc";
-import type { DialogKind, DownloadItem, TabItem, TabOp } from "./page-frames";
+import type { DialogKind, DownloadItem, MediaOp, TabItem, TabOp } from "./page-frames";
 import { macKeysToCloud } from "./mac-keys";
 
-export type { DialogKind, DownloadItem, TabItem, TabOp };
+export type { DialogKind, DownloadItem, MediaOp, TabItem, TabOp };
+
+export interface ShownMedia {
+  hasMedia: boolean;
+  playing: boolean;
+  muted: boolean;
+}
 
 export interface ShownFileChooser {
   multiple: boolean;
@@ -53,8 +59,10 @@ export interface ScreenView {
   zoom(level: number): void;
   onFileChooser(listener: (chooser: ShownFileChooser) => void): void;
   onDownloads(listener: (downloads: DownloadItem[]) => void): void;
+  onMedia(listener: (media: ShownMedia) => void): void;
   uploadFile(name: string, data: Uint8Array): void;
   saveDownload(id: string): void;
+  mediaAction(action: MediaOp): void;
 }
 
 export function openScreenView(target: HTMLElement, url: string, protocols: string[]): ScreenView {
@@ -100,7 +108,9 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
     zoom: () => undefined,
     onFileChooser: () => undefined,
     onDownloads: () => undefined,
+    onMedia: () => undefined,
     uploadFile: () => undefined,
     saveDownload: () => undefined,
+    mediaAction: () => undefined,
   };
 }

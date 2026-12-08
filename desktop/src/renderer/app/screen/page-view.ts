@@ -14,6 +14,7 @@ import type {
   ScreenView,
   ShownDialog,
   ShownFileChooser,
+  ShownMedia,
   ShownPage,
   TabItem,
   ViewStatus,
@@ -46,6 +47,7 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
   const dialogListeners: ((dialog: ShownDialog) => void)[] = [];
   const chooserListeners: ((chooser: ShownFileChooser) => void)[] = [];
   const downloadsListeners: ((downloads: DownloadItem[]) => void)[] = [];
+  const mediaListeners: ((media: ShownMedia) => void)[] = [];
   let viewOnly = true;
   let leaving = false;
   const listening = new AbortController();
@@ -159,6 +161,14 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
       downloadsListeners.forEach((listener) => listener(message.downloads));
     } else if (message.type === "download_data") {
       saveBytes(message.name, message.data);
+    } else if (message.type === "media") {
+      mediaListeners.forEach((listener) =>
+        listener({
+          hasMedia: message.hasMedia,
+          playing: message.playing,
+          muted: message.muted,
+        }),
+      );
     } else copiedOut(message.text);
   };
 
@@ -356,11 +366,15 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
     },
     onFileChooser: (listener) => chooserListeners.push(listener),
     onDownloads: (listener) => downloadsListeners.push(listener),
+    onMedia: (listener) => mediaListeners.push(listener),
     uploadFile: (name, data) => {
       if (!viewOnly) send({ type: "file_upload", name, data });
     },
     saveDownload: (id) => {
       send({ type: "download_get", id });
+    },
+    mediaAction: (action) => {
+      if (!viewOnly) send({ type: "media_action", action });
     },
   };
 }

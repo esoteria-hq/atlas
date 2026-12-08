@@ -4,7 +4,7 @@ import { Icon, type IconName } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { MAX_URL } from "./page-frames";
-import type { NavAction, TabItem, TabOp } from "./screen-view";
+import type { MediaOp, NavAction, ShownMedia, TabItem, TabOp } from "./screen-view";
 
 const MOVES: [Exclude<NavAction, "go">, string, IconName][] = [
   ["back", "Back", "left"],
@@ -105,6 +105,9 @@ export function BrowserBar({
   onNav,
   onFind,
   onZoom,
+  media,
+  onMediaAction,
+  onOpenWindow,
 }: {
   url: string | null;
   held: boolean;
@@ -114,6 +117,9 @@ export function BrowserBar({
   onNav: (action: NavAction, url?: string) => void;
   onFind?: (query: string, forward?: boolean) => void;
   onZoom?: (level: number) => void;
+  media?: ShownMedia | null;
+  onMediaAction?: (action: MediaOp) => void;
+  onOpenWindow?: () => void;
 }) {
   const noteId = useId();
   const justFocused = useRef(false);
@@ -290,6 +296,45 @@ export function BrowserBar({
           >
             <Icon name={copied ? "check" : "copy"} size="xs" />
           </Button>
+        )}
+        {media?.hasMedia && (
+          <div className="flex flex-none items-center gap-0.5">
+            {held && onMediaAction && (
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={media.playing ? "Pause media" : "Play media"}
+                  title={media.playing ? "Pause media" : "Play media"}
+                  onClick={() => onMediaAction("toggle_play")}
+                >
+                  <Icon name={media.playing ? "pause" : "play"} size="xs" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={media.muted ? "Unmute media" : "Mute media"}
+                  title={media.muted ? "Unmute page media" : "Mute page media"}
+                  onClick={() => onMediaAction("toggle_mute")}
+                >
+                  {media.muted ? "Unmute" : "Mute"}
+                </Button>
+              </>
+            )}
+            {media.playing && !media.muted && onOpenWindow && (
+              <Button
+                type="button"
+                variant="quiet"
+                size="sm"
+                title="Open Chrome window to hear audio"
+                onClick={onOpenWindow}
+              >
+                Sound in window
+              </Button>
+            )}
+          </div>
         )}
         {held && onFind && (
           <Button

@@ -55,5 +55,11 @@ describe("Atlas's browser in-pane file uploads and downloads", () => {
     expect(downloads.getByText("Downloading…")).toBeVisible();
     await user.click(downloads.getByRole("button", { name: "Save invoice.pdf" }));
     expect(view.savedDownloads).toEqual(["d1"]);
+
+    await engineDoes(() => view.media({ hasMedia: true, playing: true, muted: false }));
+    await user.click(within(sidePane()).getByRole("button", { name: "Mute media" }));
+    await user.click(within(sidePane()).getByRole("button", { name: "Pause media" }));
+    expect(view.mediaActions).toEqual(["toggle_mute", "toggle_play"]);
+    expect(within(sidePane()).getByRole("button", { name: "Sound in window" })).toBeVisible();
   });
 });

@@ -345,6 +345,24 @@
         "id": "d1"
       },
       "hex": "4c0000000b7b226964223a226431227d"
+    },
+    {
+      "name": "media state",
+      "message": {
+        "type": "media",
+        "hasMedia": true,
+        "playing": true,
+        "muted": false
+      },
+      "hex": "0d0000002e7b226861734d65646961223a747275652c22706c6179696e67223a747275652c226d75746564223a66616c73657d"
+    },
+    {
+      "name": "media toggle mute",
+      "message": {
+        "type": "media_action",
+        "action": "toggle_mute"
+      },
+      "hex": "4d000000187b22616374696f6e223a22746f67676c655f6d757465227d"
     }
   ],
   "decoded": [

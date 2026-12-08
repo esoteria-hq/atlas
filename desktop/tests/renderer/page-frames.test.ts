@@ -41,6 +41,7 @@ const TO_VIEWER = new Set([
   "file_chooser",
   "downloads",
   "download_data",
+  "media",
 ]);
 const theViewers = (example: { message: Fields }) => !TO_VIEWER.has(example.message.type);
 const theServices = (example: { message: Fields }) => TO_VIEWER.has(example.message.type);
@@ -103,6 +104,8 @@ test("the examples cover every kind", () => {
       "zoom",
       "file_upload",
       "download_get",
+      "media",
+      "media_action",
     ]),
   );
 });

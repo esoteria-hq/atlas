@@ -620,3 +620,26 @@ def test_pane_file_upload_attaches_to_input_and_downloads_stream_back(
             assert payload.name.startswith("hello")
             assert payload.data == b"hello-world"
             hand_back(service)
+
+
+def test_page_screen_reports_media_state_and_toggles_mute(data_dir: Path, pages: str) -> None:
+    from cloud_computer.page_screen_frames import MediaAction, MediaShown
+
+    with on_this_computer(data_dir, proxy=local_proxy()) as service:
+        assert navigate(service, f"{pages}/painted.html").status_code == 200
+        in_the_page(
+            data_dir,
+            "here",
+            "document.body.innerHTML = '<audio id=\"a\" controls></audio>';",
+        )
+        with watching(service) as viewer:
+            first = viewer.until(MediaShown, lambda m: m.has_media)
+            assert first.muted is False
+            take_over(service)
+            viewer.send(MediaAction("toggle_mute"))
+            muted = viewer.until(MediaShown, lambda m: m.has_media and m.muted)
+            assert muted.muted is True
+            viewer.send(MediaAction("toggle_mute"))
+            unmuted = viewer.until(MediaShown, lambda m: m.has_media and not m.muted)
+            assert unmuted.muted is False
+            hand_back(service)

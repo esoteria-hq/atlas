@@ -21,10 +21,12 @@ import { DownloadsStrip, FileChooserModal } from "./PageFilesBar";
 import { useScreenStream } from "./screen-stream";
 import type {
   DownloadItem,
+  MediaOp,
   NavAction,
   ScreenView,
   ShownDialog,
   ShownFileChooser,
+  ShownMedia,
   ShownPage,
   TabItem,
   TabOp,
@@ -84,6 +86,7 @@ interface Drawing {
   dialog: ShownDialog | null;
   fileChooser: ShownFileChooser | null;
   downloads: DownloadItem[];
+  media: ShownMedia | null;
   nav: (action: NavAction, url?: string) => void;
   tabAction: (action: TabOp, tabId?: string, url?: string) => void;
   answerDialog: (accept: boolean, text?: string) => void;
@@ -92,6 +95,7 @@ interface Drawing {
   uploadFile: (name: string, data: Uint8Array) => void;
   dismissChooser: () => void;
   saveDownload: (id: string) => void;
+  mediaAction: (action: MediaOp) => void;
   refusal: GoRefusal | null;
   closed: boolean;
   opening: string | null;
@@ -114,6 +118,7 @@ function useScreenDrawing(
   const [dialog, setDialog] = useState<ShownDialog | null>(null);
   const [fileChooser, setFileChooser] = useState<ShownFileChooser | null>(null);
   const [downloads, setDownloads] = useState<DownloadItem[]>([]);
+  const [media, setMedia] = useState<ShownMedia | null>(null);
   const [refusal, setRefusal] = useState<GoRefusal | null>(null);
   const [pressedWhileBusy, setPressedWhileBusy] = useState(false);
   const busy = (useTasks({ sessionId: state.sessionId }).data?.tasks ?? []).some(
@@ -128,6 +133,7 @@ function useScreenDrawing(
     view.onDialog((shown) => setDialog(shown.open ? shown : null));
     view.onFileChooser((shown) => setFileChooser(shown.open ? shown : null));
     view.onDownloads(setDownloads);
+    view.onMedia((shown) => setMedia(shown.hasMedia ? shown : null));
     view.onGoRefused((url) => setRefusal({ url }));
   };
   const { problem, view } = useScreenStream(engine, screen, state, target, picture, {
@@ -164,6 +170,7 @@ function useScreenDrawing(
     dialog,
     fileChooser,
     downloads,
+    media,
     nav: (action, url) => view.current?.nav(action, url),
     tabAction: (action, tabId, url) => view.current?.tabAction(action, tabId, url),
     answerDialog: (accept, text) => {
@@ -178,6 +185,7 @@ function useScreenDrawing(
     },
     dismissChooser: () => setFileChooser(null),
     saveDownload: (id) => view.current?.saveDownload(id),
+    mediaAction: (action) => view.current?.mediaAction(action),
     refusal,
     closed,
     opening: state.opening || opening ? words.opening : null,
@@ -374,6 +382,7 @@ function PageBody({
     dialog,
     fileChooser,
     downloads,
+    media,
     nav,
     tabAction,
     answerDialog,
@@ -382,6 +391,7 @@ function PageBody({
     uploadFile,
     dismissChooser,
     saveDownload,
+    mediaAction,
     refusal,
     closed,
     opening,
@@ -426,6 +436,9 @@ function PageBody({
         onNav={nav}
         onFind={find}
         onZoom={zoom}
+        media={media}
+        onMediaAction={mediaAction}
+        onOpenWindow={show ? () => void screen.showBrowser() : undefined}
       />
       <div
         ref={frame}
@@ -620,11 +633,13 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
     page,
     tabs,
     dialog,
+    media,
     nav,
     tabAction,
     answerDialog,
     find,
     zoom,
+    mediaAction,
     refusal,
     opening,
   } = useScreenDrawing(engine, screen, target, state.showing ? picture : null, waiting);
@@ -697,6 +712,9 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
             onNav={nav}
             onFind={find}
             onZoom={zoom}
+            media={media}
+            onMediaAction={mediaAction}
+            onOpenWindow={() => void screen.showBrowser()}
           />
         </>
       )}
