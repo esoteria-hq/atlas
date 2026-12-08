@@ -189,7 +189,8 @@ case "${url:-}" in
     exit 0 ;;
 esac
 # The Linux app's feed, its signature and AppImage are LINUX_FEED, LINUX_FEED_SIG and LINUX_APP,
-# and uv's release UV_RELEASE, when a test gives them; else nothing is there (curl -f's 22).
+# uv's release UV_RELEASE and npm's packages the folder NPM_PACKAGES holds by file name, when a
+# test gives them; else nothing is there (curl -f's 22).
 if [ "${out:-/dev/null}" != /dev/null ]; then
   echo "download $url" >> "$LOG"
   case "$url" in
@@ -198,6 +199,9 @@ if [ "${out:-/dev/null}" != /dev/null ]; then
       [ -n "${LINUX_FEED_SIG:-}" ] && cp "$LINUX_FEED_SIG" "$out" && exit 0; exit 22 ;;
     *.AppImage) [ -n "${LINUX_APP:-}" ] && cp "$LINUX_APP" "$out" && exit 0; exit 22 ;;
     */astral-sh/uv/*) [ -n "${UV_RELEASE:-}" ] && cp "$UV_RELEASE" "$out" && exit 0 ;;
+    https://registry.npmjs.org/*)
+      packed="${NPM_PACKAGES:-}/${url##*/}"
+      [ -f "$packed" ] && cp "$packed" "$out" && exit 0; exit 22 ;;
   esac
   echo "not chrome" > "$out"
   exit 0

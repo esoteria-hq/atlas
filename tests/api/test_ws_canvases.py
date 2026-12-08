@@ -57,6 +57,23 @@ def test_a_canvas_with_metrics_a_chart_and_a_table_compiles_and_shows_in_the_cha
     assert "canvas_1.Metrics" in shown["module"] and "__at" in shown["module"]
 
 
+def test_a_canvas_on_an_atlas_whose_compiler_has_no_typescript_says_why_it_can_t_be_made(
+    fake_openai: FakeOpenAI, rpc: Rpc, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    script, kit = paths.canvas_compiler()
+    alone = tmp_path / "desktop" / "canvas" / "compile.mjs"
+    alone.parent.mkdir(parents=True)
+    shutil.copy(script, alone)
+    monkeypatch.setattr(paths, "canvas_compiler", lambda: (alone, kit))
+
+    written = run_tool(fake_openai, rpc, "WriteCanvas", {"contents": PIPELINE}).result
+
+    assert written["error"] == (
+        "Canvases can't be made on this Atlas: its Canvas compiler has no TypeScript."
+        " Running Atlas's installer again adds it."
+    )
+
+
 @pytest.mark.parametrize(
     ("change", "line", "column", "said"),
     [
