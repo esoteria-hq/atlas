@@ -733,6 +733,15 @@ class DeviceAsk(BaseModel):
     params: DeviceParams
 
 
+class DeviceCancel(BaseModel):
+    """The engine stopped waiting on the ask `id`: cancel any work still running for it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["cancel"] = "cancel"
+    id: str
+
+
 class DeviceCodingJobHeard(BaseModel):
     """The engine kept how the coding job `job_id` ended: the Mac stops telling it."""
 
@@ -742,4 +751,4 @@ class DeviceCodingJobHeard(BaseModel):
     job_id: str
 
 
-type DeviceEngineFrame = DeviceReady | DeviceAsk | DeviceCodingJobHeard
+type DeviceEngineFrame = DeviceReady | DeviceAsk | DeviceCancel | DeviceCodingJobHeard

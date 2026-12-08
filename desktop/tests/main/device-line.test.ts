@@ -135,7 +135,7 @@ describe("the device line", () => {
     latest().says(ask);
     await vi.waitFor(() => expect(latest().sent).toHaveLength(2));
 
-    expect(answer).toHaveBeenCalledWith(ask);
+    expect(answer).toHaveBeenCalledWith(ask, expect.any(AbortSignal));
     expect(latest().sent[1]).toEqual({ type: "answer", id: "1", result: found });
   });
 

@@ -7,6 +7,7 @@ import itertools
 import logging
 import sqlite3
 from collections.abc import Callable, Collection, Mapping
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, Protocol
@@ -450,6 +451,8 @@ async def _within(asking: Any, seconds: float, stopped: asyncio.Event | None) ->
     if task in done:
         return task.result()
     task.cancel()
+    with suppress(asyncio.CancelledError, Exception):
+        await task
     if stop is not None and stop in done:
         raise _Stopped
     raise TimeoutError
