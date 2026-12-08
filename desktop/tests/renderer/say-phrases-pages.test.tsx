@@ -217,6 +217,25 @@ describe("a phrase said on Routines", () => {
     await waitFor(() => expect(routines.calls).toEqual(["off replies"]));
   });
 
+  it("no longer advertises Undo after undoing a spoken Morning brief change", async () => {
+    const routines = new FakeRoutines([MARKET, BRIEF, REPLIES]);
+    const { user, say } = await openRoutines(routines);
+    const own = within(await screen.findByRole("region", { name: "Atlas's own" }));
+    const pending = "Turning off the morning brief in 5 seconds. Undo is on the page.";
+
+    await say("Turn off the morning brief");
+    expect(screen.getByText(pending).closest('[role="status"]')).toBeInTheDocument();
+    const undo = own.getByRole("button", { name: "Undo", exact: true });
+    expect(undo).toBeEnabled();
+    await user.click(undo);
+
+    expect(own.queryByRole("button", { name: "Undo", exact: true })).not.toBeInTheDocument();
+    expect(screen.queryByText(pending)).not.toBeInTheDocument();
+    await undoRunsOut();
+    expect(screen.queryByText(pending)).not.toBeInTheDocument();
+    expect(routines.calls).toEqual([]);
+  });
+
   it("“turn on the morning brief”, one of Atlas's own that is off, waits out its Undo there, then switches it on", async () => {
     const routines = new FakeRoutines([MARKET, { ...BRIEF, on: false }, REPLIES]);
     const { say } = await openRoutines(routines);
