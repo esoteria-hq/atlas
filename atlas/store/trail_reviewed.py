@@ -6,6 +6,7 @@ from dataclasses import replace
 from itertools import groupby
 from urllib.parse import urlsplit
 
+from atlas import files_computer
 from atlas.store import reviewed_calls
 from atlas.store.reviewed_calls import (
     COMMAND_TOOLS,
@@ -31,17 +32,20 @@ _ROUTINE_STARTED = {
     "routine_manage:run_now": "Ran",
 }
 _ON_YOUR_COMPUTER = "users_computer"
+# Done in an app on the user's own computer, said "on your Mac", "PC" or "computer" as it is read.
+_IN_AN_APP = {
+    "ClickInComputerApp": "Clicked in an app",
+    "DragInComputerApp": "Dragged in an app",
+    "PerformComputerAppAction": "Worked in an app",
+    "PressKeyInComputerApp": "Pressed a key in an app",
+    "SetComputerAppValue": "Filled in a field in an app",
+    "TypeInComputerApp": "Typed in an app",
+}
 _DID: dict[str, tuple[str, str]] = {
-    "ClickInComputerApp": ("Clicked in an app on your Mac", _ON_YOUR_COMPUTER),
-    "DragInComputerApp": ("Dragged in an app on your Mac", _ON_YOUR_COMPUTER),
-    "PerformComputerAppAction": ("Worked in an app on your Mac", _ON_YOUR_COMPUTER),
-    "PressKeyInComputerApp": ("Pressed a key in an app on your Mac", _ON_YOUR_COMPUTER),
-    "SetComputerAppValue": ("Filled in a field in an app on your Mac", _ON_YOUR_COMPUTER),
-    "TypeInComputerApp": ("Typed in an app on your Mac", _ON_YOUR_COMPUTER),
     "RunComputerCommand": ("Ran a command on your computer", _ON_YOUR_COMPUTER),
     "WebFetch": ("Read a web page", "web"),
     "WebSearch": ("Searched the web", "web"),
-    "EnterSignInCode": ("Used a sign-in code from your inbox", "sign_in"),
+    "EnterSignInCode": ("Used a sign-in code or link from your inbox", "sign_in"),
     "UsePasswordManager": ("Used your password manager", "sign_in"),
     "SaveVaultEntry": ("Saved details to your Vault", "vault"),
     "EditVaultEntry": ("Updated an entry in your Vault", "vault"),
@@ -119,6 +123,9 @@ def receipts(database: sqlite3.Connection) -> list[Entry]:
         elif current_name(call.tool) == "Task":
             text = f"Started on “{call.about}”" if call.about else "Started on part of the work"
             entry = _entry(call, text=text, origin="subagent", link=link, result=False)
+        elif (did := _IN_AN_APP.get(current_name(call.tool))) is not None:
+            text = f"{did} on your {files_computer.apps_word()}"
+            entry = _entry(call, text=text, origin=_ON_YOUR_COMPUTER, link=link, result=False)
         else:
             text, origin = _DID.get(current_name(call.tool), _ANY_CALL)
             entry = _entry(call, text=text, origin=origin, link=link, result=False)

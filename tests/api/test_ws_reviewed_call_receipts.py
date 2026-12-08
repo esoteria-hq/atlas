@@ -8,6 +8,8 @@ from typing import Any
 import pytest
 
 import atlas.tools
+from atlas import files_computer
+from atlas.files_computer import FilesComputers
 from atlas.store import reviewed_calls, sessions
 from atlas.store.db import connect
 from atlas.store.reviewed_calls import LetGo, on_the_cloud_computer
@@ -207,7 +209,7 @@ def test_new_direction_kept_before_it_went_unreviewed_still_reads_gave_new_direc
         ("TypeInComputerApp", "Typed in an app on your Mac"),
         ("RunComputerCommand", "Ran a command on your computer"),
         ("WebFetch", "Read a web page"),
-        ("EnterSignInCode", "Used a sign-in code from your inbox"),
+        ("EnterSignInCode", "Used a sign-in code or link from your inbox"),
         ("UsePasswordManager", "Used your password manager"),
     ],
 )
@@ -216,6 +218,34 @@ def test_a_reviewed_call_reads_as_what_it_did(rpc: Rpc, tool: str, words: str) -
 
     assert receipt["text"] == words
     assert receipt["origin"] != "subagent"
+
+
+@pytest.mark.parametrize(
+    ("computers", "computer"),
+    [
+        (FilesComputers(), "Mac"),
+        (FilesComputers(mac=False, commands=False, windows_app=True), "PC"),
+        (FilesComputers(mac=True, windows_app=True), "computer"),
+    ],
+    ids=["a Mac", "a PC", "a Mac and a PC"],
+)
+@pytest.mark.parametrize(
+    ("tool", "did"),
+    [("ClickInComputerApp", "Clicked in an app"), ("TypeInComputerApp", "Typed in an app")],
+)
+def test_a_call_in_an_app_names_the_computer_whose_apps_apps_drives(
+    monkeypatch: pytest.MonkeyPatch,
+    rpc: Rpc,
+    computers: FilesComputers,
+    computer: str,
+    tool: str,
+    did: str,
+) -> None:
+    monkeypatch.setattr(files_computer, "_computers", computers)
+
+    receipt = _kept(rpc, tool)
+
+    assert receipt["text"] == f"{did} on your {computer}"
 
 
 def _reviewed_off_the_cloud_computer() -> list[str]:

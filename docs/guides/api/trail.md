@@ -7,7 +7,8 @@ The Trail: the calls Auto Review let go, `trail.list` and its records, seen rows
   in an app on the cloud computer as one line ("Acted on crm.test on the cloud computer"), a
   routine or skill saved, a routine resumed or run now, and every other checked call in its own
   words ("Clicked in an app on your Mac", "Ran a command on your computer", "Used your password
-  manager"), each `by` what let it go. A Subagent's start or new direction is no longer checked,
+  manager"), each `by` what let it go. A line in an app on the user's own computer names it as
+  it is read (`files_computer.apps_word`: "your PC" for a Windows app's user). A Subagent's start or new direction is no longer checked,
   so it leaves no line; one kept before still reads "Started on “…”" or "Gave new direction on
   “…”". Atlas's commands, deletes and pages it only opened on its cloud computer are its
   own working, never a line (live 2026-11-07 they were 16 "Ran commands" lines and counted as
