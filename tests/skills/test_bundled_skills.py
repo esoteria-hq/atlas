@@ -108,8 +108,11 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # the guides called a vendor's own skills and workflows that instead of "recovered", and the hosted
 # apps' guides stopped pointing at a private evidence file, before the repository went public;
 # using-google says Atlas may see only the files it made in Drive,
-# docs/adr/2026-12-04-google-drive-is-the-files-atlas-makes-and-atlas-leaves-google-chat.md).
-GUIDE_VERSIONS = "cb4801460e8d08e8ed428fd8f62b8e0d9d0bfd9b191bd49673c2ba9dd3bff9d9"
+# docs/adr/2026-12-04-google-drive-is-the-files-atlas-makes-and-atlas-leaves-google-chat.md;
+# using-google says Contacts, Tasks, Meet and Forms are there only on an account that granted
+# them before,
+# docs/adr/2026-12-08-connect-google-asks-for-gmail-calendar-and-drive-alone.md).
+GUIDE_VERSIONS = "90500563e37b39a6906a64c4bf074391d67eebfaf024054d3d2a3e25d2c05c93"
 
 
 def test_no_connector_guide_package_changed() -> None:
