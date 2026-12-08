@@ -379,7 +379,7 @@ def test_a_first_install_points_the_chatgpt_plan_at_the_codex_the_app_installs(
     assert chatgpt == [
         "  - Or your ChatGPT plan: install Codex (curl -fsSL https://chatgpt.com/codex/install.sh"
         f" | sh -s -- --release {codex_program.KNOWN_GOOD}), run codex login, then Settings ›"
-        " Model › Use my ChatGPT subscription."
+        " Language › ChatGPT › Use."
     ]
     assert any(line.startswith("  - Choose a model:") for line in installed.stdout.splitlines())
 
