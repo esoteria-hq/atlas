@@ -14,6 +14,7 @@ import { useScreenMeta } from "../shell/screen-meta";
 import { AccountTab } from "./AccountTab";
 import { BillingTab } from "./BillingTab";
 import { BringingTab } from "./BringingTab";
+import { CodingTab } from "./CodingTab";
 import { InviteTab } from "./InviteTab";
 import { ModelTab } from "./ModelTab";
 import { PrivacyTab } from "./PrivacyTab";
@@ -33,6 +34,7 @@ const PAGES: Readonly<Record<SettingsTab, () => ReactNode>> = {
   billing: () => <BillingTab />,
   invite: () => <InviteTab />,
   model: () => <ModelTab />,
+  coding: () => <CodingTab />,
   vault: () => <VaultTab />,
   permissions: () => <PermissionsTab />,
   privacy: () => <PrivacyTab />,

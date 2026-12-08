@@ -52,6 +52,7 @@ describe("Settings", () => {
       "Billing",
       "Invite",
       "Model",
+      "Coding",
       "Vault",
       "Privacy",
       "This Mac",
@@ -82,6 +83,7 @@ describe("Settings", () => {
       "Billing",
       "Invite",
       "Model",
+      "Coding",
       "Vault",
       "Privacy",
     ]);
