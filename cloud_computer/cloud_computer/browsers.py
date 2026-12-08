@@ -410,8 +410,9 @@ class Browsers:
 
     async def close_idle(self) -> None:
         """Close each task browser idle past `IdleClosing`'s time, or whose run let go of it when
-        `when_its_run_ends` and no one `watched` it (a window shown once its run had ended waits
-        for a later run's end or the idle time), oldest-idle first and at most `at_most` a check;
+        `when_its_run_ends` and the pane alone doesn't `watched` it (a window shown closes even
+        while watched; one shown once its run had ended waits for a later run's end or the idle
+        time), oldest-idle first and at most `at_most` a check;
         its next request reopens it on its last page, with the form its tab in front held."""
         rule = self._idle_closing
         low = rule.memory_low()
@@ -421,7 +422,8 @@ class Browsers:
         def used_before(entry: OwnedBrowser) -> float:
             ended = not entry.turns.run_going() and not entry.shown_with_no_run
             run_ended = rule.when_its_run_ends and ended
-            return now if run_ended and not self.watched(entry.task_id) else now - after
+            pane_only = self.watched(entry.task_id) and not entry.shown
+            return now if run_ended and not pane_only else now - after
 
         oldest_first = sorted(
             (e for e in self._owned.values() if e.task_id and e.used <= used_before(e)),
