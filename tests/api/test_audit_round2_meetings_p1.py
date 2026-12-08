@@ -173,22 +173,31 @@ def test_p1_18_failing_meeting_notes_app_does_not_abort_other_apps_or_burn_windo
     called_apps: list[str] = []
     written_from: list[str] = []
 
-    monkeypatch.setattr(meeting_notes, "connected", lambda _db: [bad_app, good_app])
+    def fake_connected(_db: sqlite3.Connection) -> list[_App]:
+        return [bad_app, good_app]
 
-    async def fake_listed(_db: Any, _providers: Any, app: Any, *_args: Any) -> Any:
+    async def fake_listed(
+        _db: Any, _providers: Any, app: _App, *_args: Any
+    ) -> list[dict[str, str]]:
         called_apps.append(app.id)
         if app.id == "granola":
             raise ProviderError("failed", "Granola 503", status=503)
         return [{"title": "Acme Sync"}]
 
+    def fake_entries(ans: list[dict[str, str]]) -> list[dict[str, str]]:
+        return ans
+
+    def fake_find(*_args: Any) -> str:
+        return "notes"
+
+    def fake_write_up(_a: Any, _d: Any, _m: Any, app: _App, _n: Any) -> None:
+        written_from.append(app.id)
+
+    monkeypatch.setattr(meeting_notes, "connected", fake_connected)
     monkeypatch.setattr(meeting_notes, "listed", fake_listed)
-    monkeypatch.setattr(meeting_notes, "entries", lambda ans: ans)
-    monkeypatch.setattr(meeting_notes, "find", lambda *_args: "notes")
-    monkeypatch.setattr(
-        brief_delivery,
-        "_write_up_from_notes",
-        lambda _a, _d, _m, app, _n: written_from.append(app.id),
-    )
+    monkeypatch.setattr(meeting_notes, "entries", fake_entries)
+    monkeypatch.setattr(meeting_notes, "find", fake_find)
+    monkeypatch.setattr(brief_delivery, "_write_up_from_notes", fake_write_up)
 
     watcher = brief_delivery._Notes()  # pyright: ignore[reportPrivateUsage] - tests notes polling isolation
     using = Using(database, Providers(), MovableClock(meeting_end + timedelta(minutes=6)))

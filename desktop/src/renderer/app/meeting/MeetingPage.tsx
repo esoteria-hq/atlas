@@ -255,7 +255,7 @@ function Meeting({
           >
             <div className="flex items-baseline gap-3">
               <SectionLabel>{SHORT[d.key]}</SectionLabel>
-              {d.key === "transcript" && record && (
+              {d.key === "transcript" && record && recordUsable(record) && (
                 <button
                   type="button"
                   aria-expanded={transcriptOpen}
@@ -269,7 +269,7 @@ function Meeting({
             {d.key === "transcript" && record?.speakerBleed && (
               <p className="m-0 text-meta text-ink-3">{headphonesNextTime}</p>
             )}
-            {d.key === "transcript" && record && !transcriptOpen ? (
+            {d.key === "transcript" && record && recordUsable(record) && !transcriptOpen ? (
               <TranscriptHint
                 moment={record.moments?.[0]}
                 ask={canAsk ? (words) => askerRef.current?.(words) : null}
@@ -522,7 +522,7 @@ function Document({
       ) : (
         <TranscriptTab record={record} onChanged={onChanged} />
       )}
-      {record?.transcriptState === "failed" && (
+      {row.key === "transcript" && record?.transcriptState === "failed" && (
         <RetryTranscript recordId={record.id} onChanged={onChanged} />
       )}
       {row.key === "writeUp" && row.why === "failed" && record && !record.failed && (

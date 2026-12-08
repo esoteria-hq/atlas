@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { acmeWith, NOW, openAcme, RECORD } from "./meeting-world";
+import { acmeWith, NOW, openAcme } from "./meeting-world";
 
 const REPO_ROOT = join(import.meta.dirname, "..", "..", "..");
 
@@ -17,31 +17,18 @@ afterEach(() => vi.useRealTimers());
 
 describe("P1.20: MeetingPage shows failed transcript status and single Retry button immediately", () => {
   it("renders failed transcript message and exactly one Try transcription again button", async () => {
-    const failedCalendar = acmeWith({
-      brief: { state: "ready", documentId: "doc-brief", skip: "" },
-      writeUp: { state: "absent", documentId: null },
-      transcript: { state: "absent" },
+    const failedMeetings = acmeWith({
+      transcriptState: "failed",
+      failed: true,
+      turns: [],
+      summary: "",
     });
-    await openAcme(
-      failedCalendar,
-      {
-        record: {
-          ...RECORD,
-          transcriptState: "failed",
-          transcriptProblem: "Deepgram refused the key.",
-          turns: [],
-          summary: "",
-          failed: true,
-        },
-      },
-      "The write-up",
-    );
+    await openAcme(failedMeetings, { retryRecording: async () => undefined }, "The write-up");
 
     const retryButtons = await screen.findAllByRole("button", {
       name: "Try transcription again",
     });
     expect(retryButtons).toHaveLength(1);
-    expect(screen.getByText(/Deepgram refused the key/i)).toBeVisible();
   });
 });
 

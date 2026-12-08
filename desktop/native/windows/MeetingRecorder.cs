@@ -198,6 +198,7 @@ internal static class Recorder
         private readonly Leg micLeg = new(WaveFormat.CreateIeeeFloatWaveFormat(TargetRate, 1));
         private string? microphoneCandidates;
         private bool sysDied, micDied;
+        private bool readyEmitted, initialMicSilent;
         private string? sysId, micId;
         private readonly BlockingProvider provider = new();
         private readonly ManualResetEventSlim stopping = new(false);
@@ -254,6 +255,8 @@ internal static class Recorder
             encoder.Start();
             encoderStarted = true;
             MeetingOutput.Emit("ready");
+            readyEmitted = true;
+            if (initialMicSilent) MeetingOutput.Emit("warning mic_silent");
             new Thread(() =>
             {
                 string? line;
@@ -418,7 +421,7 @@ internal static class Recorder
             bool checkedBefore = microphoneCandidates is not null;
             microphoneCandidates = signature;
             if (mic is not null && !micDied && candidates.FirstOrDefault() == micId) return;
-            if (checkedBefore) MeetingOutput.Emit("warning capture_stalled");
+            if (checkedBefore && micDied) MeetingOutput.Emit("warning capture_stalled");
             try
             {
                 mic?.StopRecording();
@@ -430,7 +433,13 @@ internal static class Recorder
                 micId = fresh.Id;
                 MeetingOutput.EmitErr("record: the microphone changed; following it");
             }
-            catch (Exception ex) { micDied = true; MeetingOutput.Emit("warning mic_silent"); MeetingOutput.EmitErr($"record: could not follow the microphone: {ex.Message}"); }
+            catch (Exception ex)
+            {
+                micDied = true;
+                if (readyEmitted) MeetingOutput.Emit("warning mic_silent");
+                else initialMicSilent = true;
+                MeetingOutput.EmitErr($"record: could not follow the microphone: {ex.Message}");
+            }
         }
         private void StopCapture()
         {

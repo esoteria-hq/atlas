@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Glance, RecordingRegisterParams } from "../../src/contract/generated";
 import { GlanceOutbox } from "../../src/main/glances/outbox";
 import { GlanceTally } from "../../src/main/glances/tally";
-import { MeetingController, type ControllerPorts } from "../../src/main/meetings/controller";
+import { MeetingController, type MeetingPorts } from "../../src/main/meetings/controller";
 import { MeetingOutbox } from "../../src/main/meetings/outbox";
 
 const REPO_ROOT = join(import.meta.dirname, "..", "..", "..");
@@ -112,41 +112,38 @@ describe("P1.15: MeetingController cancels start if stop() is called while await
   it("never calls capture() if stop() arrived while microphone() promise was pending", async () => {
     let resolveMic: ((ok: boolean) => void) | undefined;
     const capture = vi.fn(async () => ({
-      stop: async () => "ok" as const,
+      stop: async () => "saved" as const,
       ended: new Promise<void>(() => undefined),
     }));
-    const ports: ControllerPorts = {
+    const ports: MeetingPorts = {
       now: () => 1_794_000_000_000,
+      idle: () => true,
       microphone: () =>
         new Promise<boolean>((resolve) => {
           resolveMic = resolve;
         }),
       micSettings: () => undefined,
       capture,
-      meetings: async () => [],
-      detect: async () => null,
-      inCall: async () => false,
-      active: () => true,
-      recording: () => true,
+      open: async () => undefined,
       decided: () => false,
       decide: () => undefined,
       show: () => undefined,
-      dismiss: () => undefined,
       rest: () => undefined,
       cue: () => undefined,
-      tell: () => undefined,
       changed: () => undefined,
+      repAddresses: () => [],
+      openBrief: () => undefined,
     };
 
     const controller = new MeetingController(ports);
-    const starting = controller.start();
+    const starting = controller.start(null);
     // Stop arrives while OS mic permission dialog is still pending.
     await controller.stop("quit");
     resolveMic?.(true);
     await starting.catch(() => undefined);
 
     expect(capture).not.toHaveBeenCalled();
-    expect(controller.snapshot().state).toBe("idle");
+    expect(controller.state.state).toBe("idle");
   });
 });
 
@@ -173,9 +170,9 @@ describe("P1.19: GlanceOutbox enforces a disk/file-count backpressure cap", () =
     const outbox = new GlanceOutbox({
       directory: dir,
       line: {
-        ready: () => false,
-        onReady: () => () => undefined,
-        send: async () => undefined,
+        state: "closed",
+        onState: () => () => undefined,
+        once: async () => undefined,
       },
       deviceId: () => "dev-1",
       switchedOn: () => true,

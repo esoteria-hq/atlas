@@ -126,12 +126,25 @@ const profile = (connection: Connection) =>
 /** A recorder that stopped without Atlas (a quit, a crash) may still be finishing its audio file;
  * one changed this recently isn't recovered yet. */
 const STILL_WRITTEN_MS = 30_000;
+const MAX_TITLE_CHARS = 300;
 const stillBeingWritten = (audio: { mtimeMs: number }): boolean =>
   Date.now() - audio.mtimeMs < STILL_WRITTEN_MS;
+const clampTitle = (title: string): string =>
+  title.length > MAX_TITLE_CHARS ? title.slice(0, MAX_TITLE_CHARS) : title;
+const clampEndedAt = (startedAt: string, endedAt: string): string => {
+  const startMs = Date.parse(startedAt);
+  const endMs = Date.parse(endedAt);
+  if (Number.isFinite(startMs) && (!Number.isFinite(endMs) || endMs < startMs)) {
+    return startedAt;
+  }
+  return endedAt;
+};
 
 export class MeetingOutbox {
   private replaying: Promise<void> | null = null;
   private recovering: Promise<void> | null = null;
+  private recoverFailed = 0;
+  private recoverProblem: string | null = null;
   private readonly active = new Set<string>();
   private readonly refused = new Set<string>();
   constructor(
@@ -166,14 +179,22 @@ export class MeetingOutbox {
     const path = this.audio(live.recording_id);
     const size = (await stat(path)).size;
     if (!size) throw new Error("The recorder produced no audio.");
-    await this.atomic(`${live.recording_id}.live.json`, { ...live, ended_at: endedAt, ...caveats });
+    const clampedEndedAt = clampEndedAt(live.started_at, endedAt);
+    const clampedTitle = clampTitle(live.title);
+    await this.atomic(`${live.recording_id}.live.json`, {
+      ...live,
+      title: clampedTitle,
+      ended_at: clampedEndedAt,
+      ...caveats,
+    });
     const hash = createHash("sha256");
     // Without an encoding a file stream yields only Buffers.
     for await (const bytes of createReadStream(path))
       if (Buffer.isBuffer(bytes)) hash.update(bytes);
     const meta: SpoolRecord = {
       ...live,
-      ended_at: endedAt,
+      title: clampedTitle,
+      ended_at: clampedEndedAt,
       ...caveats,
       sha256: hash.digest("hex"),
     };
@@ -190,24 +211,42 @@ export class MeetingOutbox {
   }
   private async recoverInterrupted(): Promise<void> {
     await mkdir(this.directory, { recursive: true, mode: 0o700 });
+    let failed = 0;
     for (const file of await readdir(this.directory)) {
       if (!file.endsWith(".live.json")) continue;
+      const livePath = join(this.directory, file);
       try {
-        const live = readJson(await readFile(join(this.directory, file), "utf8"));
-        if (!isInterruptedTake(live))
-          throw new Error("The interrupted take's details are unreadable.");
+        const liveInfo = await stat(livePath);
+        const live = readJson(await readFile(livePath, "utf8"));
+        if (!isInterruptedTake(live)) {
+          if (!stillBeingWritten(liveInfo)) await rm(livePath, { force: true });
+          continue;
+        }
         if (this.active.has(live.recording_id)) continue;
-        const info = await stat(this.audio(live.recording_id));
+        const audioPath = this.audio(live.recording_id);
+        const info = await stat(audioPath).catch(() => null);
+        if (info === null || info.size === 0) {
+          if (!stillBeingWritten(liveInfo)) {
+            await rm(livePath, { force: true });
+            if (info !== null) await rm(audioPath, { force: true });
+          }
+          continue;
+        }
         if (stillBeingWritten(info)) continue;
         await this.finish(live, live.ended_at ?? info.mtime.toISOString(), {
           ended_by: "external",
         });
       } catch {
-        this.changed(
-          1,
-          "An interrupted meeting recording is kept on this computer but couldn't be recovered yet.",
-        );
+        failed += 1;
       }
+    }
+    this.recoverFailed = failed;
+    this.recoverProblem =
+      failed > 0
+        ? "An interrupted meeting recording is kept on this computer but couldn't be recovered yet."
+        : null;
+    if (failed > 0) {
+      this.changed((await this.pending()).length + failed, this.recoverProblem);
     }
   }
   replay(): Promise<void> {
@@ -225,12 +264,13 @@ export class MeetingOutbox {
   }
   private async sendPending(): Promise<void> {
     const files = await this.pending();
-    this.changed(files.length, null);
+    this.changed(files.length + this.recoverFailed, this.recoverProblem);
     const kept = new Map<Kept, number>();
     const report = async (stopped?: Stopped) => {
       const words = [...kept].map(([why, count]) => KEPT_WORDS[why](count));
+      if (this.recoverProblem) words.push(this.recoverProblem);
       if (stopped) words.push(STOPPED_WORDS[stopped]);
-      this.changed((await this.pending()).length, words.join(" ") || null);
+      this.changed((await this.pending()).length + this.recoverFailed, words.join(" ") || null);
     };
     for (const file of files) {
       const sent = await this.send(file).catch((): Sent => "unreachable");
@@ -262,7 +302,11 @@ export class MeetingOutbox {
       }
       await this.atomic(file, meta);
     }
-    const params = { ...meta };
+    const params = {
+      ...meta,
+      title: clampTitle(meta.title),
+      ended_at: clampEndedAt(meta.started_at, meta.ended_at),
+    };
     delete params.owner;
     const sent = await this.register(server, params).then((): Sent => "sent", registered);
     const stored = sent === "sent" ? await this.upload(server, meta.recording_id, audio) : sent;
