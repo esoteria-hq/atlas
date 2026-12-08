@@ -172,6 +172,7 @@ install() {
   get_code
   get_packages
   get_canvas_compiler
+  get_browser_script_runtime
   link_command
   write_settings
   set_up_profile
