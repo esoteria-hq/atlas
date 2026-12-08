@@ -106,6 +106,7 @@ def test_a_message_listing_the_job_shows_its_card_which_follows_the_job_to_its_e
         "changes": None,
         "pull_request": None,
         "artifacts": [],
+        "error": None,
         "started_at": first["started_at"],
     }
     [sent] = [e["payload"] for e in events if e["type"] == "message.sent"]

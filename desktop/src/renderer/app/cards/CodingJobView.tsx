@@ -10,6 +10,7 @@ import { Markdown } from "../../components/markdown";
 import { Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { PILL } from "./CodingJobCard";
 import { CodingJobDiff } from "./CodingJobDiff";
@@ -44,12 +45,14 @@ export function CodingJobView({ jobId, plain = false }: { jobId: string; plain?:
   const diffRevision = `${card.state}:${card.changes?.files ?? 0}:${card.changes?.added ?? 0}:${card.changes?.removed ?? 0}`;
 
   const openFolder = async () => {
-    try {
-      const res = await engine.request("coding_job.open_folder", { job_id: jobId });
-      if (!res.opened) toast("Atlas couldn't open that job's folder.");
-    } catch (error) {
-      toast(error instanceof Error ? error.message : "Atlas couldn't open that job's folder.");
+    const res = await attempt(engine.request("coding_job.open_folder", { job_id: jobId }));
+    if (!res.ok) {
+      toast(
+        res.error instanceof Error ? res.error.message : "Atlas couldn't open that job's folder.",
+      );
+      return;
     }
+    if (!res.value.opened) toast("Atlas couldn't open that job's folder.");
   };
 
   const sendReply = async (event: FormEvent) => {
@@ -57,21 +60,22 @@ export function CodingJobView({ jobId, plain = false }: { jobId: string; plain?:
     const trimmed = replyText.trim();
     if (!trimmed || sending) return;
     setSending(true);
-    try {
-      const res = await engine.once("coding_job.reply", {
+    const res = await attempt(
+      engine.once("coding_job.reply", {
         job_id: jobId,
         text: trimmed,
         mode: going ? "steer" : "queue",
-      });
-      if (!(res instanceof AlreadyDone)) keep(res.card);
-      setReplyText("");
-      void work.refetch();
-      toast(going ? "Sent steer to coding job." : "Sent follow-up to coding job.");
-      setSending(false);
-    } catch (error) {
-      setSending(false);
-      toast(error instanceof Error ? error.message : "Atlas couldn't send that follow-up.");
+      }),
+    );
+    setSending(false);
+    if (!res.ok) {
+      toast(res.error instanceof Error ? res.error.message : "Atlas couldn't send that follow-up.");
+      return;
     }
+    if (!(res.value instanceof AlreadyDone)) keep(res.value.card);
+    setReplyText("");
+    void work.refetch();
+    toast(going ? "Sent steer to coding job." : "Sent follow-up to coding job.");
   };
 
   return (
@@ -165,15 +169,15 @@ export function CodingJobView({ jobId, plain = false }: { jobId: string; plain?:
             onChange={(event) => setReplyText(event.target.value)}
             placeholder={
               going
-                ? "Steer this job..."
+                ? "Steer this job…"
                 : card.state === "failed"
-                  ? "Give instructions to retry..."
-                  : "Send a follow-up..."
+                  ? "Give instructions to retry…"
+                  : "Send a follow-up…"
             }
             className="min-w-0 flex-1 rounded-m border border-hair bg-surface px-3 py-1.5 text-meta text-ink outline-none focus:border-ink-2"
           />
           <Button size="sm" variant="primary" type="submit" disabled={sending || !replyText.trim()}>
-            {sending ? "Sending..." : card.state === "failed" ? "Retry" : "Send"}
+            {sending ? "Sending…" : card.state === "failed" ? "Retry" : "Send"}
           </Button>
         </form>
       )}

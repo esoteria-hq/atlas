@@ -620,7 +620,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
             const name = agentNameOf(params.agent, params.harness);
             throw new DeviceRefused(
               "not_found",
-              `${name} isn't installed on this ${COMPUTER}: Atlas runs ${name} from your computer and never installs it.`,
+              `${name} isn't installed on this ${COMPUTER}: Atlas runs the user's own ${name} there and never installs it.`,
             );
           }
           await refuseWithoutGit(run, ports.home);

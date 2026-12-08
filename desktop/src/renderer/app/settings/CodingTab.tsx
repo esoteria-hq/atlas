@@ -469,7 +469,7 @@ export function CodingTab() {
           title={`Remove ${removing.name}?`}
           keep="Keep it"
           go="Remove harness"
-          going="Removing..."
+          going="Removing…"
           busy={locked}
           offline={false}
           onKeep={() => setRemoving(null)}

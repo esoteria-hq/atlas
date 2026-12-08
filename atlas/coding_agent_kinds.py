@@ -219,13 +219,12 @@ def validate_state_dir(path: str) -> str | None:
             f"State folder {path!r} must be a dotfolder under the home folder"
             " (for example .config/goose)."
         )
-    if parts[0] in _FORBIDDEN_STATE_ROOTS:
-        return f"State folder {path!r} is protected and can't be mounted for a custom harness."
     if path in _SHARED_XDG_ROOTS:
         return f"Mount a dedicated subfolder inside {path!r}, not the whole folder."
-    for prefix in _FORBIDDEN_STATE_PREFIXES:
-        if path == prefix or path.startswith(f"{prefix}/"):
-            return f"State folder {path!r} is protected and can't be mounted for a custom harness."
+    if parts[0] in _FORBIDDEN_STATE_ROOTS or any(
+        path == prefix or path.startswith(f"{prefix}/") for prefix in _FORBIDDEN_STATE_PREFIXES
+    ):
+        return f"State folder {path!r} is protected and can't be mounted for a custom harness."
     return None
 
 

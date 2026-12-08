@@ -8,11 +8,15 @@ import { PROGRAMS, quoted } from "./programs";
 import type { Run } from "./push";
 import { onGitHub, type SideCopy } from "./side-copy";
 
+const SIMPLE_COMMAND = /^[A-Za-z0-9._+-]+$/;
+
 /** Where the user's shell finds `command`; null where it finds none. */
 export async function foundBy(run: Run, home: string, command: string): Promise<string | null> {
   const probe = command.includes("/")
     ? `[ -x ${quoted(command)} ] && printf '%s\\n' ${quoted(command)}`
-    : `command -v -- ${quoted(command)}`;
+    : SIMPLE_COMMAND.test(command)
+      ? `command -v ${command}`
+      : `command -v -- ${quoted(command)}`;
   const said = await run(probe, home);
   if (said.code !== 0) return null;
   return (
