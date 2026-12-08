@@ -86,5 +86,27 @@
       ]
     ],
     "fails": "OnMeansItRuns"
+  },
+  {
+    "name": "a preparing run never transitions to running or ready",
+    "code": "routine run preparation wedged without yielding: Prepared never completes",
+    "edits": [
+      [
+        "Prepared(r) ==\n    /\\ task[r] = \"preparing\"",
+        "Prepared(r) ==\n    /\\ FALSE /\\ task[r] = \"preparing\""
+      ]
+    ],
+    "fails": "PreparingFinishes"
+  },
+  {
+    "name": "TakeUp blocks the stopper on the routine's own stopped fence",
+    "code": "TakeUp checking raw fence instead of RunFence(r): the stopper stays queued forever while the routine is stopped",
+    "edits": [
+      [
+        "    /\\ ~Blocked(r)\n    /\\ task' = [task EXCEPT ![r] = IF observed[r] THEN \"preparing\" ELSE \"running\"]",
+        "    /\\ ~Blocked(r)\n    /\\ fence = \"none\"\n    /\\ task' = [task EXCEPT ![r] = IF observed[r] THEN \"preparing\" ELSE \"running\"]"
+      ]
+    ],
+    "fails": "StopperEventuallyRuns"
   }
 ]

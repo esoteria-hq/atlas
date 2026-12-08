@@ -10,12 +10,14 @@ from formal import (
     MODELS,
     breaks,
     broken,
+    cfg_properties,
     check_covers,
     covered_source,
     digest,
     model_file,
     stale,
     theorem_at,
+    with_only_property,
 )
 
 DESK = """class Desk:
@@ -206,3 +208,20 @@ def test_every_model_names_a_skill_that_exists(record: Path) -> None:
     skill = json.loads(record.read_text()).get("skill")
     assert skill, f'{record}: add "skill": the .claude/skills folder that checks this model'
     assert Path(".claude/skills", skill, "SKILL.md").is_file(), f"{record}: no skill {skill}"
+
+
+def test_cfg_properties_and_single_property_isolation() -> None:
+    cfg = (
+        "SPECIFICATION Spec\n"
+        "INVARIANTS\n"
+        "    TypeOK\n"
+        "PROPERTIES\n"
+        "    FirstLive\n"
+        "    SecondLive \\* comment\n"
+        "CHECK_DEADLOCK FALSE\n"
+    )
+    assert cfg_properties(cfg) == ["FirstLive", "SecondLive"]
+    isolated = with_only_property(cfg, "SecondLive")
+    assert cfg_properties(isolated) == ["SecondLive"]
+    assert "TypeOK" in isolated
+    assert "CHECK_DEADLOCK FALSE" in isolated

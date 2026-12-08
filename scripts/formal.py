@@ -173,7 +173,73 @@ class Result:
     output: str
 
 
-VIOLATED = re.compile(r"Error: Invariant (\w+) is violated")
+VIOLATED = re.compile(r"Error: (?:Invariant|Property|Action property) (\w+) is violated")
+TEMPORAL_VIOLATED = "Error: Temporal properties were violated."
+_CFG_KEYWORDS = frozenset(
+    {
+        "SPECIFICATION",
+        "INIT",
+        "NEXT",
+        "CONSTANTS",
+        "CONSTANT",
+        "INVARIANTS",
+        "INVARIANT",
+        "PROPERTIES",
+        "PROPERTY",
+        "SYMMETRY",
+        "CONSTRAINT",
+        "ACTION_CONSTRAINT",
+        "VIEW",
+        "CHECK_DEADLOCK",
+    }
+)
+
+
+def cfg_properties(cfg_text: str) -> list[str]:
+    """Property names listed under `PROPERTIES` / `PROPERTY` in a TLC `.cfg` file."""
+    found: list[str] = []
+    in_props = False
+    for raw in cfg_text.splitlines():
+        line = raw.split("\\*", 1)[0].strip()
+        if not line:
+            continue
+        head = line.split()[0]
+        if head in ("PROPERTIES", "PROPERTY"):
+            in_props = True
+            found.extend(line.split()[1:])
+            continue
+        if head in _CFG_KEYWORDS:
+            in_props = False
+            continue
+        if in_props:
+            found.extend(line.split())
+    return found
+
+
+def with_only_property(cfg_text: str, prop: str) -> str:
+    """Rewrite a TLC `.cfg` file so `PROPERTIES` checks only `prop`."""
+    out: list[str] = []
+    in_props = False
+    wrote = False
+    for raw in cfg_text.splitlines():
+        line = raw.split("\\*", 1)[0].strip()
+        head = line.split()[0] if line else ""
+        if head in ("PROPERTIES", "PROPERTY"):
+            in_props = True
+            if not wrote:
+                out.append("PROPERTIES")
+                out.append(f"    {prop}")
+                wrote = True
+            continue
+        if head in _CFG_KEYWORDS:
+            in_props = False
+            out.append(raw)
+            continue
+        if not in_props:
+            out.append(raw)
+    if not wrote:
+        out.extend(["PROPERTIES", f"    {prop}"])
+    return "\n".join(out) + "\n"
 
 
 def run_tlc(
@@ -206,7 +272,12 @@ def run_tlc(
         )
     output = done.stdout + done.stderr
     passed = done.returncode == 0 and "No error has been found" in output
-    return Result(passed, frozenset(VIOLATED.findall(output)), output)
+    violated = set(VIOLATED.findall(output))
+    if TEMPORAL_VIOLATED in output:
+        cfg_file = folder / f"{spec}.cfg"
+        if cfg_file.is_file():
+            violated.update(cfg_properties(cfg_file.read_text()))
+    return Result(passed, frozenset(violated), output)
 
 
 LEAN_ERROR = re.compile(r"^[^:\n]+\.lean:(\d+):\d+: error", re.MULTILINE)
@@ -305,7 +376,11 @@ def _check_break(
         copy = Path(scratch)
         (copy / model.name).write_text(broken(source, each.edits))
         for config in folder.glob("*.cfg"):
-            shutil.copy(config, copy)
+            text = config.read_text()
+            if config.stem == model.stem and each.fails in cfg_properties(text):
+                (copy / config.name).write_text(with_only_property(text, each.fails))
+            else:
+                shutil.copy(config, copy)
         # One worker: an edit that breaks two properties is reported by the same one each run.
         result = _checked(copy, model, workers="1", processors=processors)
     if each.fails in result.violated:
