@@ -26,6 +26,11 @@ REFUSED = (
 )
 
 
+def _health(rpc: Rpc) -> dict[str, str | None]:
+    said = rpc.call("browser.health")
+    return {key: said[key] for key in NOTHING}
+
+
 def _cant_start() -> None:
     main(
         [
@@ -43,12 +48,12 @@ def _cant_start() -> None:
 
 def test_an_install_whose_chrome_cant_start_says_why_until_its_chrome_is_set_up(rpc: Rpc) -> None:
     rpc.event()
-    assert rpc.call("browser.health") == NOTHING
+    assert _health(rpc) == NOTHING
 
     _cant_start()
 
     assert until(named_since(rpc, "browser")), "the installer saying it names the page"
-    assert rpc.call("browser.health") == {
+    assert _health(rpc) == {
         "why": APPARMOR,
         "fix": INSTALL_GOOGLE_CHROME,
         "command": GOOGLE_CHROME_COMMAND,
@@ -57,7 +62,7 @@ def test_an_install_whose_chrome_cant_start_says_why_until_its_chrome_is_set_up(
     main(["chrome", "set-up", "--port", "8791"])
 
     assert until(named_since(rpc, "browser")), "Chrome set up again names it again"
-    assert rpc.call("browser.health") == NOTHING
+    assert _health(rpc) == NOTHING
 
 
 def test_a_reason_with_no_command_of_its_own_gives_atlas_install_command(rpc: Rpc) -> None:
@@ -72,7 +77,7 @@ def test_a_cloud_computer_browses_whatever_atlas_chrome_said(rpc: Rpc) -> None:
     _cant_start()
     name_cloud_computer()
 
-    assert rpc.call("browser.health") == NOTHING
+    assert _health(rpc) == NOTHING
 
 
 async def _open(fake: FakeCloudComputer) -> Page:
@@ -106,11 +111,11 @@ def test_a_page_refused_because_chrome_cant_start_says_so_until_a_page_opens(
     with pytest.raises(CloudComputerError, match="can't start on this computer"):
         anyio.run(_open, fake)
 
-    assert rpc.call("browser.health") == {
+    assert _health(rpc) == {
         "why": "its Chrome stopped starting",
         "fix": fix,
         "command": INSTALL_LINE,
     }
 
     assert anyio.run(_open, fake).title == "Example Domain"
-    assert rpc.call("browser.health") == NOTHING
+    assert _health(rpc) == NOTHING

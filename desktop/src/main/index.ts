@@ -49,9 +49,16 @@ import { alertsEdge } from "../preload/edges/alerts";
 import { mainWindowEdge } from "../preload/edges/main-window";
 import { keysEdge } from "../preload/edges/keys";
 import { answerAccount } from "./account";
+import { emptyBrowserStorage } from "./browser-storage";
 import { answerConnection, readConnection, signInServer } from "./connection";
 import { NO_DEVICE_LINE, startDeviceLine } from "./device";
-import { type Glances, type MoveEvent, answerGlanceHolds, startGlances } from "./glances";
+import {
+  type Glances,
+  type MoveEvent,
+  answerGlanceHolds,
+  forgetGlanceOutbox,
+  startGlances,
+} from "./glances";
 import type { AccountsLine } from "./glances/app-accounts";
 import type { GlanceLine } from "./glances/outbox";
 import { answerThisDevice, readThisDevice } from "./device/this-device";
@@ -254,6 +261,8 @@ function startAtlas(): void {
       deviceLine,
       updates,
       forget: async () => {
+        await forgetGlanceOutbox();
+        await emptyBrowserStorage(session.defaultSession);
         clearLogFile();
         await forgetCrashReports(app.getPath("crashDumps"));
       },

@@ -22,7 +22,7 @@ from tests.fakes.fake_google import CLIENT_ID, CLIENT_SECRET, FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI
 
 GOOGLE = "https://www.googleapis.com/auth/"
-EVERY_GOOGLE_SCOPE = {
+CONNECT_GOOGLE_SCOPES = [
     "openid",
     f"{GOOGLE}userinfo.email",
     f"{GOOGLE}userinfo.profile",
@@ -32,6 +32,11 @@ EVERY_GOOGLE_SCOPE = {
     f"{GOOGLE}documents",
     f"{GOOGLE}spreadsheets",
     f"{GOOGLE}presentations",
+]
+GOOGLE_PRODUCTS = ["Gmail", "Calendar", "Drive"]
+# What Connect Google asked for before verification, which an account connected then still holds.
+EARLIER_GOOGLE_SCOPES = [
+    *CONNECT_GOOGLE_SCOPES,
     f"{GOOGLE}contacts",
     f"{GOOGLE}contacts.other.readonly",
     f"{GOOGLE}directory.readonly",
@@ -39,8 +44,7 @@ EVERY_GOOGLE_SCOPE = {
     f"{GOOGLE}meetings.space.readonly",
     f"{GOOGLE}forms.body",
     f"{GOOGLE}forms.responses.readonly",
-}
-EVERY_GOOGLE_PRODUCT = ["Gmail", "Calendar", "Drive", "Contacts", "Tasks", "Meet", "Forms"]
+]
 # Google's restricted scopes, each defended in verification: Atlas asks for Gmail's alone.
 RESTRICTED = {"drive", "drive.readonly", "drive.metadata", "drive.metadata.readonly"} | {
     "chat.messages",
@@ -49,7 +53,9 @@ RESTRICTED = {"drive", "drive.readonly", "drive.metadata", "drive.metadata.reado
 }
 
 
-def test_connect_google_opens_googles_consent_page_asking_for_every_product(rpc: Rpc) -> None:
+def test_connect_google_opens_googles_consent_page_asking_for_gmail_calendar_and_drive(
+    rpc: Rpc,
+) -> None:
     url: str = rpc.call("connection.start", {"provider": "google"})["url"]
 
     parts = urlsplit(url)
@@ -62,7 +68,7 @@ def test_connect_google_opens_googles_consent_page_asking_for_every_product(rpc:
     assert query["client_id"] == CLIENT_ID
     assert query["redirect_uri"] == "http://testserver/oauth/callback"
     assert query["response_type"] == "code"
-    assert set(query["scope"].split()) == EVERY_GOOGLE_SCOPE
+    assert query["scope"].split() == CONNECT_GOOGLE_SCOPES
     assert not {scope.removeprefix(GOOGLE) for scope in query["scope"].split()} & RESTRICTED
     assert (query["access_type"], query["prompt"]) == ("offline", "consent")
     assert query["code_challenge_method"] == "S256"
@@ -111,7 +117,7 @@ def test_coming_back_from_google_connects_the_account(
         "address": "priya@acme.com",
         "name": "Priya Rao",
         "state": "connected",
-        "products": EVERY_GOOGLE_PRODUCT,
+        "products": GOOGLE_PRODUCTS,
         "problem": None,
         "workspace": None,
         "crm_account": None,
@@ -287,7 +293,7 @@ def test_connecting_the_same_account_again_updates_it_and_another_account_adds_o
         (False, "priya.rao@example.com"),
     ]
     assert first["products"] == ["Gmail"]
-    assert connections[0]["products"] == EVERY_GOOGLE_PRODUCT
+    assert connections[0]["products"] == GOOGLE_PRODUCTS
 
 
 def test_drive_is_had_with_only_the_files_atlas_makes_or_is_given(
@@ -342,6 +348,25 @@ def test_an_account_connected_with_the_old_full_drive_scope_still_has_drive(
 
     [connection] = rpc.call("connection.list")["connections"]
     assert connection["products"] == ["Gmail", "Drive"]
+
+
+def test_an_account_connected_before_verification_keeps_contacts_tasks_meet_and_forms(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
+) -> None:
+    fake_google.accept_code("code-1", "priya@acme.com", scopes=EARLIER_GOOGLE_SCOPES)
+
+    sign_in(rpc, browser, "code-1")
+
+    [connection] = rpc.call("connection.list")["connections"]
+    assert connection["products"] == [
+        "Gmail",
+        "Calendar",
+        "Drive",
+        "Contacts",
+        "Tasks",
+        "Meet",
+        "Forms",
+    ]
 
 
 def test_removing_a_connection_signs_atlas_out_at_google_and_forgets_it(

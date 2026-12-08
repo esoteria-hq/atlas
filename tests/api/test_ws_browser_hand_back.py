@@ -309,6 +309,7 @@ def test_a_window_opening_the_chat_again_reads_the_screen_its_card_or_the_user_w
 
 
 def test_a_chat_the_cloud_computer_never_worked_for_has_no_screen_waiting(rpc: Rpc) -> None:
+    name_cloud_computer()
     session = rpc.call("session.create")["session_id"]
 
     assert rpc.call("screen.state", {"session_id": session}) == {

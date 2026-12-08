@@ -135,8 +135,9 @@ def test_workspace_lookup_products_do_not_offer_uninstalled_change_streams(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_microsoft: FakeMicrosoft
 ) -> None:
     from tests.api.google_accounts import connect_google, connect_microsoft
+    from tests.fakes.fake_google import EARLIER_SCOPES
 
-    connect_google(rpc, browser, fake_google, "rep@acme.com")
+    connect_google(rpc, browser, fake_google, "user@acme.com", scopes=EARLIER_SCOPES)
     connect_microsoft(rpc, browser, fake_microsoft, "rep@contoso.com")
     health = rpc.call("source.list")["connections"]
     selected = [
@@ -150,11 +151,10 @@ def test_workspace_lookup_products_do_not_offer_uninstalled_change_streams(
 
 def test_products_that_never_tell_atlas_are_named_as_read_while_it_works(rpc: Rpc) -> None:
     sources = {entry["provider"]: entry for entry in rpc.call("source.list")["catalogue"]}
-    lookups = {
-        "google": ["Contacts", "Tasks", "Forms", "Meet"],
-        "microsoft": ["Contacts", "To Do", "OneNote"],
-    }
-    for provider, names in lookups.items():
-        for name in names:
-            assert name in sources[provider]["reason"], (provider, name)
-        assert "don't tell atlas" in sources[provider]["reason"].lower()
+    microsoft = sources["microsoft"]["reason"]
+    for name in ["Contacts", "To Do", "OneNote"]:
+        assert name in microsoft, name
+    assert "don't tell atlas" in microsoft.lower()
+    assert sources["google"]["reason"] == (
+        "Gmail, Calendar and Drive tell Atlas the moment something changes, set up as you connect."
+    )

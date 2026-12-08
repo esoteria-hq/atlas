@@ -835,3 +835,14 @@ reporting address, which names support@esoteria.ai.
 - Source: [Contributor Covenant](https://www.contributor-covenant.org/version/2/1/code_of_conduct.html),
   copyright Coraline Ada Ehmke and contributors.
 - License: [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
+
+## FIRST's CVSS v4.0 calculator
+
+`scripts/cvss_scores.py`, which scores the CVSS v4.0 vectors of the advisories the dependency
+check reads (`scripts/check_advisories.py`), ports FIRST's reference calculator's scoring
+(`cvss_score.js`) to Python and carries its data: the MacroVector scores (`cvss_lookup.js`), the
+highest vectors of each EQ level (`max_composed.js`) and their depths (`max_severity.js`).
+
+- Source: [FIRSTdotorg/cvss-v4-calculator](https://github.com/FIRSTdotorg/cvss-v4-calculator),
+  copyright 2023 FIRST.ORG, Inc., Red Hat, and contributors.
+- License: BSD 2-Clause License, the full text in `scripts/cvss_scores.py`.

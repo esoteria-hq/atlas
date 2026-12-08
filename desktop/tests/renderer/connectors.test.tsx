@@ -14,7 +14,7 @@ const GOOGLE = connector({
   name: "Google",
   shelf: "mail_and_calendar",
   what: "Inbox triage, drafts, calendar prep.",
-  reads: "Gmail, Calendar, Drive, Docs, Sheets, Contacts",
+  reads: "Gmail, Calendar, Drive, Docs, Sheets, Slides",
   mayDraft: "Replies and invites",
 });
 const MICROSOFT = connector({
@@ -183,7 +183,7 @@ describe("Connectors: adding apps", () => {
     const drawer = screen.getByRole("dialog", { name: "Connect Google" });
     expect(drawer).toHaveTextContent("here's what Atlas does with your Google data.");
     expect(within(drawer).queryByText("Inbox triage, drafts, calendar prep.")).toBeNull();
-    expect(within(drawer).queryByText("Gmail, Calendar, Drive, Docs, Sheets, Contacts")).toBeNull();
+    expect(within(drawer).queryByText("Gmail, Calendar, Drive, Docs, Sheets, Slides")).toBeNull();
     expect(drawer).not.toHaveTextContent("nothing it already read is deleted");
 
     await agreeToGoogle(user, drawer);

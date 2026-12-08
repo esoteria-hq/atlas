@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DesktopGlancesParams, Glance } from "../../src/contract/generated";
 import { RPC_ERROR_CODES } from "../../src/contract/generated";
-import { holdGlanceOutbox, releaseGlanceOutbox } from "../../src/main/glances";
+import { forgetGlanceOutbox, holdGlanceOutbox, releaseGlanceOutbox } from "../../src/main/glances";
 import { GlanceOutbox, type GlanceLine, SEND_EVERY_MS } from "../../src/main/glances/outbox";
 import { GlanceTally } from "../../src/main/glances/tally";
 import { type ConnectionState, EngineError } from "../../src/shared/engine-client";
@@ -59,6 +59,7 @@ describe("the Glance outbox", () => {
   let line: FakeLine;
   let logged: string[];
   let on: boolean;
+  let signedIn: string | null;
   const boxes: GlanceOutbox[] = [];
 
   const outbox = () => {
@@ -67,6 +68,7 @@ describe("the Glance outbox", () => {
       line,
       deviceId: () => "mac-1",
       switchedOn: () => on,
+      signedIn: () => signedIn,
       tally: new GlanceTally((text) => logged.push(text)),
     });
     boxes.push(box);
@@ -78,6 +80,7 @@ describe("the Glance outbox", () => {
     line = new FakeLine();
     logged = [];
     on = true;
+    signedIn = "dana";
   });
 
   afterEach(async () => {
@@ -282,6 +285,65 @@ describe("the Glance outbox", () => {
     releaseGlanceOutbox();
 
     expect(await readdir(directory).catch(() => [])).toEqual([]);
+  });
+
+  it("sends a Glance only under the sign-in it was taken in: whoever signs in next never sends it", async () => {
+    line.state = "reconnecting";
+    const box = outbox();
+    await box.put(glance("from-dana", 1_000));
+
+    signedIn = "sam";
+    line.state = "open";
+    await box.send();
+    expect(line.sent).toEqual([]);
+    expect(await readdir(directory)).toEqual([]);
+
+    await box.put(glance("from-sam", 2_000));
+    await box.send();
+    expect(line.ids()).toEqual([["from-sam"]]);
+  });
+
+  it("keeps no Glance taken while this computer is signed out", async () => {
+    signedIn = null;
+    const box = outbox();
+
+    await box.put(glance("from-nobody", 1_000));
+    signedIn = "dana";
+    await box.send();
+
+    expect(line.sent).toEqual([]);
+    expect(await readdir(directory).catch(() => [])).toEqual([]);
+  });
+
+  it("lets go of a Glance that names no sign-in", async () => {
+    await mkdir(directory, { recursive: true });
+    await writeFile(
+      join(directory, "000000000000500-older.json"),
+      JSON.stringify(glance("older", 500)),
+    );
+    const box = outbox();
+
+    await box.send();
+
+    expect(line.sent).toEqual([]);
+    expect(await readdir(directory)).toEqual([]);
+  });
+
+  it("emptied at sign-out, deletes what waits and keeps the Glances taken after; twice, the same", async () => {
+    vi.stubEnv("ATLAS_HOME", join(directory, ".."));
+    line.state = "reconnecting";
+    const box = outbox();
+    await box.put(glance("a", 1_000));
+    await box.put(glance("b", 2_000));
+
+    await forgetGlanceOutbox();
+    await forgetGlanceOutbox();
+    expect(await readdir(directory).catch(() => [])).toEqual([]);
+
+    await box.put(glance("c", 3_000));
+    line.state = "open";
+    await box.send();
+    expect(line.ids()).toEqual([["c"]]);
   });
 
   it("lets go of a file it can't read, so it never holds the rest up", async () => {

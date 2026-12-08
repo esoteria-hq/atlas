@@ -2530,9 +2530,9 @@ export interface BringingUndoParams {
   change_id: string;
 }
 
-// atlas.api.contracts.browser_health: browser.health: why Atlas can't browse on this computer, for
-// the health line: a Self-hosted Atlas whose own Chrome can't start (atlas/browsing_place.py's
-// `chrome_cant_start`).
+// atlas.api.contracts.browser_health: browser.health: where Atlas browses, and why it can't on this
+// computer, for the health line: a Self-hosted Atlas whose own Chrome can't start
+// (atlas/browsing_place.py's `chrome_cant_start`).
 
 export type BrowserHealthParams = Record<string, never>;
 
@@ -2545,6 +2545,12 @@ export interface BrowserHealthResult {
   why: string | null;
   fix: string | null;
   command: string | null;
+  /**
+   * Where Atlas browses, before any chat asks: atlas_chrome, its own Chrome on the user's computer;
+   * none, no browser at all; left out for its cloud computer, as an engine from before this field
+   * leaves it out too.
+   */
+  browser?: BrowserPlace;
 }
 
 // atlas.api.contracts.calendar_offers: Find a time's "Offer these times" and a meeting's "Send the
@@ -3462,7 +3468,7 @@ export type ComputerState = ComputerLifecycle | "waiting_for_turn" | "rep_has_co
 
 export type BrowsingRoute = "cloud" | "mac";
 
-export type BrowserPlace = "cloud_computer" | "atlas_chrome";
+export type BrowserPlace = "cloud_computer" | "atlas_chrome" | "none";
 
 export type HumanControlPurpose = "sign-in" | "verification" | "manual";
 
@@ -3503,6 +3509,10 @@ export interface ComputerUpdatePayload {
   route: BrowsingRoute;
   held_by: HeldBy;
   lifecycle: ComputerLifecycle;
+  /**
+   * Where Atlas browses: atlas_chrome, its own Chrome on the user's computer; none, no browser at
+   * all, so no Screen; left out for its cloud computer.
+   */
   browser?: BrowserPlace;
 }
 
@@ -3637,6 +3647,10 @@ export interface ScreenStateResult {
   shown?: boolean;
   card_waiting: boolean;
   ask: string | null;
+  /**
+   * Where Atlas browses: atlas_chrome, its own Chrome on the user's computer; none, no browser at
+   * all, so no Screen; left out for its cloud computer.
+   */
   browser?: BrowserPlace;
 }
 

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from atlas import apps, config
 from atlas import hosted_mcp_catalog as hosted
-from atlas.connections.reach import products_of
+from atlas.connections.reach import products_on_connecting
 from atlas.connector_lines import tile_line
 from atlas.native_connectors import native_connector
 from atlas.store import connections, custom_mcp
@@ -126,7 +126,7 @@ def _apps(context: ToolContext) -> list[_App]:
 def _what_it_is(provider: str) -> str:
     connector = native_connector(provider)
     tile_name = connector.tile.name if connector and connector.tile else None
-    products = products_of(provider)
+    products = products_on_connecting(provider)
     return " ".join(
         filter(
             None,

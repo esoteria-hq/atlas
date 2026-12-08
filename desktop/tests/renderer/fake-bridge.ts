@@ -283,6 +283,7 @@ export function fakeBridge(options: FakeBridgeOptions): AtlasBridge {
       start: options.signInStart ?? (async () => "cancelled"),
       cancel: async () => undefined,
       signOut: async () => undefined,
+      forget: async () => undefined,
       reopen: async () => undefined,
     },
     thisDevice: async () => "this-mac",

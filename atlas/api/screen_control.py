@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from atlas.api import chat_wakes
-from atlas.api.computer_updates import browser_place, computer_update
+from atlas.api.computer_updates import computer_update
 from atlas.api.contracts.computer import (
     ComputerPresenceParams,
     ComputerPresenceResult,
@@ -376,7 +376,7 @@ async def state(connection: RpcConnection, params: ScreenStateParams) -> ScreenS
         screen_hand_overs.of_session(connection.database, session_id)
         or screen_hand_overs.HandOver()
     )
-    place = browser_place()
+    place = where_atlas_browses()
     held = (
         await computer.holder(_screen_of(connection, _shown_task(connection, params)))
         if computer and place == "atlas_chrome"
