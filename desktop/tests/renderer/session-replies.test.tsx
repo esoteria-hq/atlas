@@ -362,6 +362,83 @@ describe("the Session page's replies", () => {
     expect(log.queryByText(notice)).not.toBeInTheDocument();
   });
 
+  it("a second 402 keeps the hold beside a delivered message now in history", async () => {
+    const engine = new FakeEngine();
+    const { user, messageBox } = await openSessionPage(engine);
+    const notice = "Atlas will answer this once its model is back.";
+    const words = "I found the paper beacon.";
+    await user.type(messageBox(), "Confirm the paper beacon.{Enter}");
+    const run = await engine.nextRun();
+    await engineDoes(() => {
+      sayTurn(engine, run.sessionId, { state: "held" });
+      run.send(words);
+      engine.seed(run.sessionId, [["atlas", words, structuredClone(run.parts)]]);
+      run.fail("Out of credit.", { held: true, reason: "model_off" });
+    });
+    const log = within(sessionLog());
+    expect(log.getByText(notice)).toBeInTheDocument();
+    expect(log.getAllByText(words)).toHaveLength(1);
+    await engineDoes(() =>
+      engine.continueElsewhere(run.sessionId).fail("Out of credit.", {
+        held: true,
+        reason: "model_off",
+      }),
+    );
+    await waitFor(() => expect(sessionCalls(engine)).toContain("session.history"));
+    expect(log.getAllByText(words)).toHaveLength(1);
+    expect(log.getByText(notice)).toBeInTheDocument();
+    expect(log.getByRole("button", { name: "Ask it again" })).toBeEnabled();
+    expect(engine.repMessageIds(run.sessionId)).toHaveLength(1);
+
+    await engineDoes(() => sayTurn(engine, run.sessionId, { state: "idle", ended: "stopped" }));
+    expect(log.getAllByText(words)).toHaveLength(1);
+    expect(log.queryByText(notice)).not.toBeInTheDocument();
+    expect(log.queryByRole("button", { name: "Ask it again" })).not.toBeInTheDocument();
+  });
+
+  it.each([false, true])(
+    "a fresh 402 arriving during a history read survives its commit (previous hold stopped: %s)",
+    async (stopped) => {
+      const engine = new FakeEngine();
+      const { user, messageBox } = await openSessionPage(engine);
+      const notice = "Atlas will answer this once its model is back.";
+      await user.type(messageBox(), "Confirm the paper beacon.{Enter}");
+      const run = await engine.nextRun();
+      await engineDoes(() => {
+        sayTurn(engine, run.sessionId, { state: "held" });
+        run.fail("Out of credit.", { held: true, reason: "model_off" });
+      });
+      const log = within(sessionLog());
+      expect(log.getByText(notice)).toBeInTheDocument();
+
+      const read = engine.handlers["session.history"];
+      const pending: (() => void)[] = [];
+      engine.handlers["session.history"] = (params, exchange) =>
+        pending.push(() => read(params, exchange));
+      const retry = engine.continueElsewhere(run.sessionId);
+      await engineDoes(() => {
+        if (stopped) retry.fail("Still out of credit.", { held: true, reason: "model_off" });
+        else retry.status("Checking the beacon");
+      });
+      await waitFor(() => expect(pending).toHaveLength(1));
+      await engineDoes(() => {
+        if (stopped) sayTurn(engine, run.sessionId, { state: "idle", ended: "stopped" });
+        sayTurn(engine, run.sessionId, { state: "working" });
+      });
+      if (stopped) expect(log.queryByText(notice)).not.toBeInTheDocument();
+      await engineDoes(() => {
+        const next = stopped ? engine.continueElsewhere(run.sessionId) : retry;
+        next.fail("Out of credit again.", { held: true, reason: "model_off" });
+        sayTurn(engine, run.sessionId, { state: "held" });
+      });
+      engine.handlers["session.history"] = read;
+      await engineDoes(() => pending.forEach((reply) => reply()));
+      expect(log.getByText(notice)).toBeInTheDocument();
+      expect(log.getByRole("button", { name: "Ask it again" })).toBeEnabled();
+      expect(engine.repMessageIds(run.sessionId)).toHaveLength(1);
+    },
+  );
+
   it("does not restore a stopped hold from a pending read when the same task continues", async () => {
     const engine = new FakeEngine();
     const { user, messageBox } = await openSessionPage(engine);
