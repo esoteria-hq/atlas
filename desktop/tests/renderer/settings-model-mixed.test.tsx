@@ -26,7 +26,8 @@ describe("Settings › Language — mixed models, local servers and usage", () =
     await user.click(await sheet.findByRole("button", { name: "Use Ollama (1)" }));
     expect(sheet.getByRole("textbox", { name: "Address" })).toHaveValue("http://127.0.0.1:11434");
     await user.click(sheet.getByRole("button", { name: "Save" }));
-    expect(await section.findByText(/qwen3:8b at http:\/\/127\.0\.0\.1:11434/)).toBeInTheDocument();
+    const runsOn = within(section.getByRole("region", { name: "Runs on" }));
+    expect(await runsOn.findByText(/qwen3:8b at http:\/\/127\.0\.0\.1:11434/)).toBeInTheDocument();
   });
 
   it("keeps an active subscription when saving a companion key and configures a background model", async () => {

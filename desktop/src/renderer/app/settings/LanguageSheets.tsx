@@ -139,10 +139,7 @@ export function KeyedSheet({
   const offline = useOffline();
   const { list, askSoon } = useModels(chosen, false, "");
   const canKeepBeside =
-    !keeping &&
-    !offline &&
-    model.name.trim() !== "" &&
-    (saved || typed.trim().length >= LEAST_KEY);
+    !keeping && !offline && model.name.trim() !== "" && (saved || typed.trim().length >= LEAST_KEY);
   const keepBeside = async () => {
     setKeeping(true);
     setCompanionProblem(null);
@@ -333,7 +330,9 @@ export function ServerSheet({ shown, onClose }: { shown: ModelKeyView; onClose: 
                 askNow({ key: typed, address: found.address });
               }}
             >
-              {found.models.length > 0 ? `Use ${found.name} (${found.models.length})` : `Use ${found.name}`}
+              {found.models.length > 0
+                ? `Use ${found.name} (${found.models.length})`
+                : `Use ${found.name}`}
             </Button>
           ))}
         </div>
