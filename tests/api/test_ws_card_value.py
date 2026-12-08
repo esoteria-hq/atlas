@@ -430,18 +430,39 @@ def test_forgetting_the_users_figure_puts_back_every_place_it_was_said(
     )
 
 
-def test_forgetting_the_users_figure_on_one_card_takes_it_off_every_card_carrying_it(
+def in_play(rpc: Rpc) -> list[int]:
+    return [each["amount_cents"] for each in rpc.call("financial.summary")["in_play"]]
+
+
+def test_forgetting_on_one_card_keeps_the_figure_another_waiting_card_carries(
     fake_openai: FakeOpenAI, rpc: Rpc, pilot: str
 ) -> None:
     first, second = emailed_twice(fake_openai, rpc)
     for card in (first, second):
         rpc.call("approval.value", {"approval_id": card, "amount_cents": 3_000_000})
-    rpc.received()
 
     rpc.call("approval.value", {"approval_id": first, "amount_cents": None})
 
-    assert updated(rpc, second)["value"]["by"] == "atlas"
-    assert acme_pilot(rpc)["amount"] == 40_000
+    assert figure_on(rpc, first) == (4_000_000, "atlas")
+    assert figure_on(rpc, second) == (3_000_000, "rep")
+    assert acme_pilot(rpc)["amount"] == 30_000
+    assert in_play(rpc) == [3_000_000]
+
+
+def test_the_deal_takes_the_newest_waiting_cards_figure_then_atlass_once_none_carries_one(
+    fake_openai: FakeOpenAI, rpc: Rpc, pilot: str
+) -> None:
+    first, second = emailed_twice(fake_openai, rpc)
+    rpc.call("approval.value", {"approval_id": second, "amount_cents": 3_200_000})
+    rpc.call("approval.value", {"approval_id": first, "amount_cents": 3_000_000})
+
+    rpc.call("approval.value", {"approval_id": first, "amount_cents": None})
+
+    assert (acme_pilot(rpc)["amount"], in_play(rpc)) == (32_000, [3_200_000])
+
+    rpc.call("approval.value", {"approval_id": second, "amount_cents": None})
+
+    assert (acme_pilot(rpc)["amount"], in_play(rpc)) == (40_000, [])
 
 
 def figure_on(rpc: Rpc, card_id: str) -> tuple[int, str]:
@@ -474,6 +495,17 @@ def test_the_same_figure_said_again_the_next_day_stays_when_the_first_card_forge
     assert acme_pilot(rpc)["amount"] == 30_000
     assert newest_change(rpc) == said
     assert figure_on(rpc, second) == (3_000_000, "rep")
+
+
+def test_once_both_cards_let_go_of_a_figure_said_a_day_apart_the_deal_is_atlass_again(
+    fake_openai: FakeOpenAI, rpc: Rpc, pilot: str, clock: MovableClock
+) -> None:
+    first, second = said_on_two_days(fake_openai, rpc, clock)
+
+    for card in (first, second):
+        rpc.call("approval.value", {"approval_id": card, "amount_cents": None})
+
+    assert acme_pilot(rpc)["amount"] == 40_000
 
 
 def test_forgetting_the_newer_saying_of_a_figure_keeps_the_older_cards(

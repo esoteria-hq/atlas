@@ -89,17 +89,18 @@ once (`_deals_benefit`), else a benefit of the card's own at once; research that
 leaves it, and research that links the card to a deal carries it there (`carry`; never off a
 benefit other cards stay on), so every card on that deal shows it; the deal's Rolodex page takes it
 as its amount too, as the user's word, its words with it (`card_worth.onto_the_deal`); undoing
-that change (History's Undo or a run's) takes the figure back off every card carrying it, as
-clearing it on the card does; clearing it on the card (`approval.value` with no amount, the user's
-"forget my figure", `card_worth.forget`, refused on a card no longer waiting) undoes those changes
-too: every change the card's figures made is kept with the card (`card_deal_changes`, a corrected
-figure and one said again on another day each adding one) and undone newest first; one Undo refuses
-because the page changed after it some other way stays on the page while the card still forgets,
-and one History's Undo already put back leaves the card's list (`card_worth.undone_in_history`); a card whose figure the page already said, from another card or earlier, kept no
-change and leaves the page as it is; a card the deal still names as the user's word after the undo
-(an earlier saying of the same figure) keeps its figure, and a card leaving a benefit only the user's
-figure made, which another card still says, leaves it to that card (`_clear`), so the page, the cards, their tags and Home say what they said
-before (`card_worth.off_the_cards`, through `api.rolodex_undone`): clearing puts a card the figure
+that change (History's Undo or a run's) takes the figure back off every card carrying it
+(`card_worth.off_the_cards`, through `api.rolodex_undone`, which also
+drops the change from those `forget` undoes, `card_worth.undone_in_history`). Clearing it on the card
+(`approval.value` with no amount, the user's "forget my figure", `card_worth.forget`, refused on a
+card no longer waiting) clears that one card (the developer, 2026-12-08): the deal's page and money
+then say the figure of the newest waiting card that still carries one the user gave for that deal
+(`card_worth.waiting_figures`; written to the page when it says another, and that card's correction
+applied again to the money they share), and once none does, every change those figures made on the
+page (`card_deal_changes`, kept by deal, a corrected figure and one said again on another day each
+adding one) is undone newest first, but one Undo refuses because the page changed after it some
+other way; a card leaving a benefit only the user's figure made, which another card still says,
+leaves it to that card (`_clear`). Clearing puts a card the figure
 joined to its deal's benefit back on the one its latest research gave it, or on none
 (`_back_to_its_research`), so a card that read Answer reads Answer again. Other cards' kept `card_worth`
 figures stay as they were proposed: a card whose research reads Answer never shows one. The month's answers (`month_worth.ANSWERED`) are the cards whose tag reads

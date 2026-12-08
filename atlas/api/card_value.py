@@ -11,10 +11,9 @@ from atlas.api.contracts.approvals import ApprovalValueParams, ApprovalValueResu
 from atlas.api.contracts.registry_worth import APPROVAL_VALUE
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import after_the_answer, answered_by
-from atlas.api.rolodex_undone import figures_off
 from atlas.api.rpc_errors import RpcError
 from atlas.approvals import card_worth
-from atlas.store import financial_corrections, rolodex_people
+from atlas.store import financial_corrections
 from atlas.store.approvals import Card, find_card
 from atlas.store.db import transaction
 
@@ -51,7 +50,7 @@ async def value(connection: RpcConnection, params: ApprovalValueParams) -> Appro
     except (card_worth.FigureRefused, ValueError) as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
     if said is not None:
-        card_worth.onto_the_deal(database, card.id, said, now=now)
+        card_worth.onto_the_deal(database, said, now=now)
     after_the_answer(partial(connection.accounts.desk.published, card))
     return ApprovalValueResult(card=card_viewed(database, card, now=now))
 
@@ -59,14 +58,12 @@ async def value(connection: RpcConnection, params: ApprovalValueParams) -> Appro
 def _forget(connection: RpcConnection, card: Card, *, now: float) -> ApprovalValueResult:
     if card.status != "pending":
         raise RpcError(RpcErrorCode.ALREADY_DECIDED, ALREADY_DECIDED)
-    before = rolodex_people.deals()
     try:
-        undone = card_worth.forget(connection.database, card, now=now)
+        again = card_worth.forget(connection.database, card, now=now)
     except card_worth.FigureRefused as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
-    if undone:
-        figures_off(connection.accounts, connection.database, before, now=now)
-    after_the_answer(partial(connection.accounts.desk.published, card))
+    for each in (card, *again):
+        after_the_answer(partial(connection.accounts.desk.published, each))
     return ApprovalValueResult(card=card_viewed(connection.database, card, now=now))
 
 

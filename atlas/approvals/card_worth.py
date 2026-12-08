@@ -85,9 +85,9 @@ def say(
     return figure
 
 
-def onto_the_deal(database: sqlite3.Connection, card_id: str, figure: Worth, *, now: float) -> None:
-    """Put the user's figure for the card on its deal's Rolodex page, one change Undo there puts
-    back, and keep that change with the card. A figure on no deal, one the page already says, or a
+def onto_the_deal(database: sqlite3.Connection, figure: Worth, *, now: float) -> None:
+    """Put the user's figure on its deal's Rolodex page, one change Undo there puts back, and keep
+    that change with the deal for `forget`. A figure on no deal, one the page already says, or a
     page or deal gone since, changes nothing."""
     if figure.deal_id is None:
         return
@@ -108,18 +108,24 @@ def onto_the_deal(database: sqlite3.Connection, card_id: str, figure: Worth, *, 
         logger.warning("The user's figure stays off %s: %s", figure.deal_id, refused)
         return
     if change is not None:
-        card_worth.keep_deal_change(database, card_id, change, said)
+        card_worth.keep_deal_change(database, figure.deal_id, change, said)
 
 
-def forget(database: sqlite3.Connection, card: Card, *, now: float) -> bool:
-    """Forget the user's figure for the card everywhere saying it put it: the card, its financial
-    correction, and each change `onto_the_deal` made for it, put back newest first as Undo in
-    History does; one Undo refuses (the page changed after it some other way) stays. Whether any
-    was undone. Raises FigureRefused for a payment."""
-    changes = card_worth.deal_changes(database, card.id)
+def forget(database: sqlite3.Connection, card: Card, *, now: float) -> list[Card]:
+    """Forget the user's figure for the card and its financial correction. Its deal's page and
+    money then say the figure of the newest waiting card that still carries one the user gave for
+    that deal; once none does, each change `onto_the_deal` made for it is put back, newest first
+    as Undo in History does, but one Undo refuses (the page changed after it some other way).
+    Returns the other card whose figure the deal took again, if one did. Raises FigureRefused for
+    a payment."""
+    figure = card_worth.users_figure(database, card.id)
     _off_the_card(database, card, now=now)
-    undone = False
-    for change, said in changes:
+    if figure is None or figure.deal_id is None:
+        return []
+    remaining = card_worth.waiting_figures(database, figure.deal_id)
+    if remaining:
+        return _the_deal_says(database, *remaining[0], now=now)
+    for change, said in card_worth.deal_changes(database, figure.deal_id):
         try:
             rolodex_history.undo(
                 change,
@@ -129,9 +135,24 @@ def forget(database: sqlite3.Connection, card: Card, *, now: float) -> bool:
             )
         except Refused as refused:
             logger.warning("The user's figure stays on its deal at %s: %s", change[:7], refused)
-            continue
-        undone = True
-    return undone
+    card_worth.drop_deals_changes(database, figure.deal_id)
+    return []
+
+
+def _the_deal_says(
+    database: sqlite3.Connection, card_id: str, figure: Worth, *, now: float
+) -> list[Card]:
+    card = find_card(database, card_id)
+    if card is None or figure.deal_id is None:
+        return []
+    deal = rolodex_people.deal_by_key(figure.deal_id)
+    said = (round(deal.amount * 100), deal.currency) if deal and deal.amount is not None else None
+    if said != (figure.amount_cents, figure.currency):
+        onto_the_deal(database, figure, now=now)
+    financial_corrections.say(
+        database, "approval:" + card.id, figure.amount_cents, figure.currency, figure.book, now
+    )
+    return [card]
 
 
 def undone_in_history(database: sqlite3.Connection, change: str) -> None:
@@ -175,7 +196,6 @@ def _off_the_card(database: sqlite3.Connection, card: Card, *, now: float) -> No
     with transaction(database):
         say(database, card, None, currency=None, book=None, now=now)
         financial_corrections.say(database, "approval:" + card.id, None, None, None, now)
-        card_worth.forget_deal_changes(database, card.id)
 
 
 def worth_of(card: Card, *, reaching: Sequence[str] = ()) -> Worth | None:

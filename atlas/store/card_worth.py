@@ -42,36 +42,56 @@ def keep(database: sqlite3.Connection, card_id: str, worth: Worth, *, now: float
         )
 
 
-def keep_deal_change(database: sqlite3.Connection, card_id: str, change: str, said: str) -> None:
-    """`change` put the user's figure for the card on its deal's page, saying `said`."""
+def keep_deal_change(database: sqlite3.Connection, deal_id: str, change: str, said: str) -> None:
+    """`change` put a figure the user gave a card on the deal's page, saying `said`."""
     with transaction(database):
         database.execute(
-            "INSERT OR IGNORE INTO card_deal_changes (card_id, change, said) VALUES (?, ?, ?)",
-            (card_id, change, said),
+            "INSERT OR IGNORE INTO card_deal_changes (deal_id, change, said) VALUES (?, ?, ?)",
+            (deal_id, change, said),
         )
 
 
-def deal_changes(database: sqlite3.Connection, card_id: str) -> list[tuple[str, str]]:
-    """Each change the user's figures for the card made on its deal's page and what it said,
-    newest first."""
+def deal_changes(database: sqlite3.Connection, deal_id: str) -> list[tuple[str, str]]:
+    """Each change the user's figures on cards made on the deal's page and what it said, newest
+    first."""
     rows = database.execute(
-        "SELECT change, said FROM card_deal_changes WHERE card_id = ? ORDER BY rowid DESC",
-        (card_id,),
+        "SELECT change, said FROM card_deal_changes WHERE deal_id = ? ORDER BY rowid DESC",
+        (deal_id,),
     )
     return [(str(change), str(said)) for change, said in rows]
 
 
 def drop_deal_changes(database: sqlite3.Connection, changes: Sequence[str]) -> None:
-    """These changes are undone already: no card's figure undoes them again."""
+    """These changes are undone already: no forget undoes them again."""
     with transaction(database):
         database.executemany(
             "DELETE FROM card_deal_changes WHERE change = ?", [(change,) for change in changes]
         )
 
 
-def forget_deal_changes(database: sqlite3.Connection, card_id: str) -> None:
+def drop_deals_changes(database: sqlite3.Connection, deal_id: str) -> None:
     with transaction(database):
-        database.execute("DELETE FROM card_deal_changes WHERE card_id = ?", (card_id,))
+        database.execute("DELETE FROM card_deal_changes WHERE deal_id = ?", (deal_id,))
+
+
+def users_figure(database: sqlite3.Connection, card_id: str) -> Worth | None:
+    """The user's own figure for the card, if they gave one."""
+    row = database.execute(
+        f"SELECT {_COLUMNS} FROM card_worth WHERE card_id = ? AND said_by = 'rep'", (card_id,)
+    ).fetchone()
+    return None if row is None else _worth(row)[1]
+
+
+def waiting_figures(database: sqlite3.Connection, deal_id: str) -> list[tuple[str, Worth]]:
+    """The figures the user gave waiting cards on the deal, by card, the newest first."""
+    rows = database.execute(
+        f"SELECT {', '.join(f'w.{column}' for column in _COLUMNS.split(', '))} FROM card_worth w"
+        " JOIN approvals a ON a.id = w.card_id"
+        " WHERE w.said_by = 'rep' AND w.deal_id = ? AND a.status = 'pending'"
+        " ORDER BY w.set_at DESC, w.rowid DESC",
+        (deal_id,),
+    ).fetchall()
+    return [_worth(row) for row in rows]
 
 
 def forget_reps(database: sqlite3.Connection, card_id: str) -> None:
