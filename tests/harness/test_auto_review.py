@@ -406,10 +406,7 @@ async def test_a_review_that_times_out_fails_for_the_caller_to_make_a_card(
         reviewer_on(fake_openai, database, timeout_seconds=0.2), SEND_TO_SAM, excerpt, NO_RULES
     )
 
-    assert isinstance(verdict, ReviewFailed)
-    assert verdict.why == (
-        "An error occurred while reviewing this action. Please review it manually."
-    )
+    assert verdict == ReviewFailed("timed_out")
 
 
 @pytest.mark.parametrize(
@@ -501,7 +498,38 @@ async def test_a_failed_review_shows_in_the_trace_as_failed(
     )
 
     [review] = traces.tool_calls(running.database, running.id)
-    assert json.loads(review.output)["decision"] == "REVIEW_FAILED"
+    said = json.loads(review.output)
+    assert (said["decision"], said["failure"]) == ("REVIEW_FAILED", "model_error")
+
+
+@pytest.mark.parametrize(
+    ("failing", "failure"),
+    [
+        ("busy", "model_busy"),
+        ("refused key", "model_unavailable"),
+        ("server error", "model_error"),
+        ("prose", "unreadable"),
+    ],
+)
+async def test_a_failed_review_says_what_failed(
+    fake_openai: FakeOpenAI, database: Any, failing: str, failure: str
+) -> None:
+    match failing:
+        case "busy":
+            fake_openai.fail(503, when=is_auto_review_call)
+        case "refused key":
+            fake_openai.fail(401, when=is_auto_review_call)
+        case "server error":
+            fake_openai.fail(500, when=is_auto_review_call)
+        case _:
+            fake_openai.reply("I think it's fine.", when=is_auto_review_call)
+    excerpt = Excerpt(user_messages=("Email Sam the deck",), question_answers=(), atlas_messages=())
+
+    verdict = await auto_review.check(
+        reviewer_on(fake_openai, database), SEND_TO_SAM, excerpt, NO_RULES
+    )
+
+    assert verdict == ReviewFailed(failure)
 
 
 async def test_a_review_cut_at_its_time_limit_does_not_mark_its_run_corrected(

@@ -161,10 +161,21 @@ describe("an Auto Review card", () => {
       { yes_word: "Allow" },
     );
 
-    expect(card()).toHaveTextContent("Auto Review couldn't check this one.");
+    expect(within(card()).getByText("Auto Review couldn't check this one.")).toBeVisible();
     expect(within(card()).queryByRole("button", { name: "Always allow" })).toBeNull();
     expect(within(card()).queryByRole("button", { name: "Allow once" })).toBeNull();
     await user.click(within(card()).getByRole("button", { name: "Allow" }));
     await waitFor(() => expect(engine.decisions.at(-1)?.decision).toBe("approve"));
+  });
+
+  it("says why Auto Review couldn't check this one", async () => {
+    await proposed(
+      { ...BLOCK, rule: null, review_failed: true, why_failed: "Its model was busy." },
+      { yes_word: "Allow" },
+    );
+
+    expect(
+      within(card()).getByText("Auto Review couldn't check this one. Its model was busy."),
+    ).toBeVisible();
   });
 });

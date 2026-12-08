@@ -10,7 +10,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 
 from atlas.tools.registry import JsonObject, ToolContext
-from atlas.tools.tool_context import ReviewAnswer, ReviewedCall, review_failed
+from atlas.tools.tool_context import ReviewAnswer, ReviewedCall, ReviewFailure, review_failed
 
 # A rule: the answer for a call it names, else None to leave the call to the next rule.
 type Rule = Callable[[ReviewedCall], ReviewAnswer | None]
@@ -52,9 +52,9 @@ def paused(rule: str) -> ReviewAnswer:
     return replace(answer, verdict={**answer.verdict, "paused_by_rule": rule})
 
 
-def fail(why: str | None = None) -> ReviewAnswer:
-    """A review that gave no verdict, as the model's would after every try."""
-    return review_failed() if why is None else review_failed(why)
+def fail(failure: ReviewFailure = "model_error") -> ReviewAnswer:
+    """A review that gave no verdict for `failure`, as the model's would after every try."""
+    return review_failed(failure)
 
 
 def on(

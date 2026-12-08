@@ -159,8 +159,10 @@ def test_a_block_by_the_users_ask_first_rule_makes_its_card_at_once(
     assert "end your turn now" in json.loads(waits.output)["next"]
 
 
-def test_a_failed_review_makes_the_auto_review_card(database: sqlite3.Connection) -> None:
-    context = _context(database, ScriptedReviewer(otherwise=fail()))
+def test_a_failed_review_makes_the_auto_review_card_saying_what_failed(
+    database: sqlite3.Connection,
+) -> None:
+    context = _context(database, ScriptedReviewer(otherwise=fail("model_busy")))
 
     waits = asyncio.run(auto_review_gate.as_it_runs("UpdateRoutine", ROUTINE, context))
 
@@ -169,6 +171,7 @@ def test_a_failed_review_makes_the_auto_review_card(database: sqlite3.Connection
     assert card.payload["tool"] == "UpdateRoutine"
     assert card.payload["review_failed"] is True
     assert card.payload["reason"] == REVIEW_FAILED
+    assert card.payload["failure"] == "model_busy"
 
 
 def test_no_reviewer_in_a_run_is_a_failed_review_never_an_unchecked_call(
@@ -182,6 +185,7 @@ def test_no_reviewer_in_a_run_is_a_failed_review_never_an_unchecked_call(
     card = _auto_review_card(waits.output, database)
     assert card.payload["review_failed"] is True
     assert card.payload["reason"] == REVIEW_FAILED
+    assert card.payload["failure"] == "no_reviewer"
 
 
 def test_a_send_the_reviewer_allows_goes_now(database: sqlite3.Connection) -> None:

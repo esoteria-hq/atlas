@@ -372,6 +372,7 @@ def test_a_failed_review_makes_the_card_at_once(
     [card] = _cards(events)
     assert card["kind"] == "auto_review.action"
     assert card["auto_review"]["review_failed"] is True
+    assert card["auto_review"]["why_failed"] == "The call to its model failed."
     assert card["auto_review"]["rule"] is None
     assert fake_hubspot.writes == []
 
