@@ -199,13 +199,14 @@ heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, whi
   `transcript.partial`; one that stalls or fails ends the take in `stt_unavailable`, never in the
   parts before it. A `cancel` while they are heard drops the take (the desktop's Esc). The desktop
   waits 10 s longer (`FINAL_TEXT_WITHIN_MS`) from the engine's last `transcript.partial` for
-  `transcript.final`. While the model or the voice detector isn't on disk a press is refused with
-  `stt_preparing` when it is missing, downloading, or failed and the press starts another try (the
-  desktop's "Speech is still downloading. Try again soon."), `stt_download_broken` while a copy that
-  came out wrong waits its hour after a press's one extra try came out wrong too ("The speech
-  download broke. Atlas retries later."), `stt_download_failed` within 30 s of a failed try ("The
-  speech download stopped.
-  Check the connection."), and `stt_unavailable` when this computer has no runtime (Windows); a
+  `transcript.final`. While the voice detector is missing (asked for at the press), downloading or
+  won't load, a take is heard whole and its empty partials leave out `voice_checked`. While the
+  model isn't on disk a press is refused with `stt_preparing` when it is missing, downloading, or
+  failed and the press starts another try (the desktop's "Speech is still downloading. Try again
+  soon."), `stt_download_broken` while a copy that came out wrong waits its hour after a press's one
+  extra try came out wrong too ("The speech download broke. Atlas retries later."),
+  `stt_download_failed` within 30 s of a failed try ("The speech download stopped. Check the
+  connection."), and `stt_unavailable` when this computer has no runtime (Windows); a
   refused press asks for the model, and the engine's `local_models` loop (`LocalModels.keep_ready`,
   every 5 s under `atlas serve`) downloads it then, or once a desktop is on the device line, so
   never behind the first launch's setup screen; a failed download is tried again after 30 s, twice

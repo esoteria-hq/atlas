@@ -24,8 +24,12 @@ far it had heard after 8 s.
   a normal level score 0.99.
 - **The detector is a local model like the others.** It is one entry in `speech_models`
   (`VOICE_DETECTOR`), pinned by size and checksum, downloaded by the shared installer right after
-  the chosen speech model, before the speaker labels one. A press on an engine missing it gets
-  `stt_preparing` and asks for it, as for the speech model; the warm-up loads it too.
+  the chosen speech model, before the speaker labels one; the warm-up loads it too.
+- **Without the detector, a press is heard as before it.** While its file is missing (asked for
+  at the press), downloading, or won't load (a file of the right size that isn't the model, or
+  ONNX Runtime failing, logged once per reason), the model hears the whole take, and empty
+  partials leave out `voice_checked`, so the desktop keeps its loudness rules: a blocked host for
+  a 2.3 MB file must not turn off Dictate and Compose while Parakeet is on disk.
 - **The engine says how far nothing is left to make out.** `heard_ms` on an empty partial is now
   how far the take holds no voice the model hasn't heard to its end with no words, 0.7 s behind
   the detector (its likelihood rises up to 0.2 s late, and a sentence begun 4.3 s after the tone
@@ -70,8 +74,8 @@ pasted right in 3 of 3 and the tone alone in 0 of 3.
   presses 1 pasted "Okay.", 2 "Like" and 3 said "Didn't catch that." (before: 1 right, 5 wrong).
 - A voice the detector misses is not heard.
 - A TV's speech is a voice, so it keeps a tapped press open and can be pasted, as before.
-- The first press after upgrading asks for the 2.3 MB detector, as a fresh install asks for the
-  speech model.
+- Until the 2.3 MB detector arrives after upgrading (or if its host is blocked), presses are heard
+  as before it.
 - A tapped press that heard nothing ends about 0.3 s later than before (the 0.7 s hold).
 - Deepgram takes and older engines still use the loudness rules, so a loud room can hold their
   tapped press to the 12 s cap.

@@ -7,9 +7,9 @@ from typing import Protocol
 from atlas.listened import Listening
 
 OnPartial = Callable[[str], Awaitable[None]]
-# How far into the take, in ms, the engine has heard with no words in it yet and no voice its
-# detector found still to make out.
-OnChecked = Callable[[int], Awaitable[None]]
+# How far into the take, in ms, the engine has heard with no words in it yet and, when the second
+# is True, no voice its detector found still to make out; False when no detector judged it.
+OnChecked = Callable[[int, bool], Awaitable[None]]
 
 FINISH_WITHIN = 30.0
 """The seconds a take's `finish` may take: past them it gives up on the take's text."""

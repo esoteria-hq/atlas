@@ -81,9 +81,11 @@ class VoiceDetector:
 
 
 class Voices:
-    """Where one take holds a voice, in bytes into it, as far as its detector has heard."""
+    """Where one take holds a voice, in bytes into it, as far as its detector has heard. With no
+    detector (its file missing, downloading or broken) all of it may be one, as before the
+    detector: the model hears everything, and nothing is said to be checked."""
 
-    def __init__(self, detector: VoiceDetector) -> None:
+    def __init__(self, detector: VoiceDetector | None) -> None:
         self._detector = detector
         self._windows = 0
         self._speaking = False
@@ -93,7 +95,14 @@ class Voices:
     def heard_to(self) -> int:
         return self._windows * WINDOW
 
+    @property
+    def checked(self) -> bool:
+        """Whether a detector finds the voices, or all is taken for one."""
+        return self._detector is not None
+
     def hear(self, pcm: bytes) -> None:
+        if self._detector is None:
+            return
         for likely in self._detector.hear(pcm):
             was = self._speaking
             self._speaking = likely >= _STARTS or (was and likely >= _ENDS)
@@ -105,11 +114,15 @@ class Voices:
 
     def found(self, start: int, end: int) -> bool:
         """Whether a voice, or the audio around it the model hears with it, is in `start:end`."""
+        if self._detector is None:
+            return True
         return any(begun - PAD < end and start < ended + PAD for begun, ended in self._each_voice())
 
     def only_voice(self, start: int, pcm: bytes) -> bytes:
         """`pcm`, the take's audio from `start`, with all but its voices (and `PAD` around them)
         silenced."""
+        if self._detector is None:
+            return pcm
         kept = bytearray(len(pcm))
         for begun, ended in self._each_voice():
             begin = max(0, begun - PAD - start)
@@ -120,7 +133,10 @@ class Voices:
     def quiet_to(self, no_words_to: int) -> int:
         """How far into the take nothing is left to make out, less `HOLD`: up to the start of its
         first voice that isn't over or that the model hasn't heard to its end with no words
-        (`no_words_to`), else as far as the detector has heard."""
+        (`no_words_to`), else as far as the detector has heard. With no detector, as far as the
+        model heard with no words."""
+        if self._detector is None:
+            return no_words_to
         for begun, ended in self._voices():
             if ended + QUIET_AFTER > self.heard_to or no_words_to < ended:
                 return max(0, begun - HOLD)

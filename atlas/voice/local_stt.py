@@ -3,6 +3,7 @@ user's speech never leaves it, hearing only the voice the voice detector finds i
 take, opened or not, leaves one line (`listened.log_listened`)."""
 
 import asyncio
+import logging
 import tempfile
 import time
 import wave
@@ -26,6 +27,8 @@ from atlas.voice.stt import (
     SpeechToTextUnavailable,
     spoken,
 )
+
+logger = logging.getLogger(__name__)
 
 A_SECOND = 32_000
 LOOK_EVERY = A_SECOND
@@ -59,34 +62,44 @@ class LocalStt:
         kind: Listening = "dictation",
         take_id: str | None = None,
     ) -> "LocalStream":
-        """The take, opened at once when the model and the voice detector are on disk. Otherwise
-        it leaves its line and raises SpeechToTextPreparing while the missing one is downloading or
-        this press starts its download (the engine's next look, within seconds, fetches it, even
-        after a failure), or SpeechToTextUnavailable when its download failed and its retry waits,
-        or this computer can't run it: SpeechToTextBroken when it came out wrong even after a
-        press's extra try, SpeechToTextDownloadFailed when its last try failed otherwise (no
-        connection)."""
-        installed = on_disk(self._model, VOICE_DETECTOR)
+        """The take, opened at once when the model is on disk, with the voice detector when it is
+        there and loads (otherwise heard whole, and a missing detector asked for). Otherwise it
+        leaves its line and raises SpeechToTextPreparing while the model is downloading or this
+        press starts its download (the engine's next look, within seconds, fetches it, even after a
+        failure), or SpeechToTextUnavailable when its download failed and its retry waits, or this
+        computer can't run it: SpeechToTextBroken when it came out wrong even after a press's extra
+        try, SpeechToTextDownloadFailed when its last try failed otherwise (no connection)."""
+        installed = on_disk(self._model)
         if installed is not None:
-            model = voice_detector.session_at(installed.weights(VOICE_DETECTOR))
-            voices = voice_detector.Voices(voice_detector.VoiceDetector(model))
+            voices = voice_detector.Voices(self._detector(installed))
             return LocalStream(
                 installed, self._model, voices, on_partial, on_checked, kind=kind, take_id=take_id
             )
-        missing = self._model if on_disk(self._model) is None else VOICE_DETECTOR
-        state = self._models.state(missing)
+        state = self._models.state(self._model)
         now = self._clock().timestamp()
-        asked = state in ("missing", "failed") and self._models.want(missing, now)
+        asked = state in ("missing", "failed") and self._models.want(self._model, now)
         log_listened(
             Listened("Parakeet", kind, take_id, 0.0, 0, 0.0, f"not ready: model {state}", True, 0)
         )
         if state == "downloading" or asked:
-            raise SpeechToTextPreparing(f"{missing.name} is still downloading")
-        if self._models.broken(missing, now):
-            raise SpeechToTextBroken(f"{missing.name} downloaded wrong; tried again later")
+            raise SpeechToTextPreparing(f"{self._model.name} is still downloading")
+        if self._models.broken(self._model, now):
+            raise SpeechToTextBroken(f"{self._model.name} downloaded wrong; tried again later")
         if state == "failed":
-            raise SpeechToTextDownloadFailed(f"{missing.name} didn't download; tried again soon")
-        raise SpeechToTextUnavailable(f"{missing.name} is {state}")
+            raise SpeechToTextDownloadFailed(
+                f"{self._model.name} didn't download; tried again soon"
+            )
+        raise SpeechToTextUnavailable(f"{self._model.name} is {state}")
+
+    def _detector(self, installed: Installed) -> voice_detector.VoiceDetector | None:
+        """A take's voice detector, or None while its file is missing (asked for, so the engine's
+        next look fetches it), downloading or won't load."""
+        if on_disk(VOICE_DETECTOR) is None:
+            if self._models.state(VOICE_DETECTOR) in ("missing", "failed"):
+                self._models.want(VOICE_DETECTOR, self._clock().timestamp())
+            return None
+        model = _loaded(installed)
+        return voice_detector.VoiceDetector(model) if model is not None else None
 
 
 class LocalStream:
@@ -200,7 +213,7 @@ class LocalStream:
         heard = self._voices.quiet_to(self._no_words_to) * 1000 // A_SECOND
         if heard > self._said_heard:
             self._said_heard = heard
-            await self._on_checked(heard)
+            await self._on_checked(heard, self._voices.checked)
 
     async def _look_for_first_words(self) -> None:
         start, self._looked_at = max(0, self._looked_at - LOOK_BACK), len(self._audio)
@@ -227,8 +240,9 @@ class LocalStream:
         self._heard_to = cut
         if self._on_partial and self._parts:
             await self._on_partial(self._text())
-        elif self._on_checked:
-            await self._on_checked(cut * 1000 // A_SECOND)
+        elif not self._parts:
+            self._no_words_to = max(self._no_words_to, cut)
+            await self._say_heard()
 
     async def _stop_listening(self, *, drop_a_part: bool) -> None:
         """A look in flight is dropped; a part in flight is waited for unless `drop_a_part`."""
@@ -271,10 +285,29 @@ class LocalStream:
 
 
 async def warm_up(model: LocalModel) -> None:
-    installed = on_disk(model, VOICE_DETECTOR)
+    installed = on_disk(model)
     if installed is not None:
-        voice_detector.session_at(installed.weights(VOICE_DETECTOR))
+        if on_disk(VOICE_DETECTOR) is not None:
+            _loaded(installed)
         await _transcribe(installed, model, bytes(A_SECOND // 2))
+
+
+_UNLOADABLE: set[str] = set()
+
+
+def _loaded(installed: Installed) -> voice_detector.Model | None:
+    """The voice detector's model, or None when it won't load (a file of the right size that
+    isn't the model, or ONNX Runtime failing), said in the log once per reason."""
+    try:
+        return voice_detector.session_at(installed.weights(VOICE_DETECTOR))
+    except Exception as error:  # noqa: BLE001 - ONNX Runtime raises its own, unexported errors
+        reason = f"{type(error).__name__}: {error}"
+        if reason not in _UNLOADABLE:
+            _UNLOADABLE.add(reason)
+            logger.warning(
+                "The voice detector won't load (%s); takes are heard without it", reason[:300]
+            )
+        return None
 
 
 async def _transcribe(installed: Installed, model: LocalModel, pcm: bytes) -> str:

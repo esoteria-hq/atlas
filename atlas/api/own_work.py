@@ -584,7 +584,7 @@ def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
         desktop_on_line = bool(devices.on_line() - {ENGINE_DEVICE_ID})
         for model in (chosen, VOICE_DETECTOR, SPEAKER_LABELS):
             await models.keep_ready(model, desktop_on_line=desktop_on_line, now=clock().timestamp())
-        if not warmed and local_models.on_disk(chosen, VOICE_DETECTOR) is not None:
+        if not warmed and local_models.on_disk(chosen) is not None:
             warmed = True
             await local_stt.warm_up(chosen)
 
