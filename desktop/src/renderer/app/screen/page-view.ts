@@ -43,6 +43,7 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
   };
 
   const sendView = () => {
+    if (socket.readyState !== WebSocket.OPEN) return;
     const box = target.getBoundingClientRect();
     const side = (length: number) => Math.min(MAX_SIDE, Math.max(1, Math.round(length)));
     const view: FromViewer = {
