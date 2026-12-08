@@ -1,5 +1,5 @@
 // The drawers a Rolodex page opens beside itself: a source note, and its History with Undo.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   type RolodexChange,
   useRolodexHistory,
@@ -37,6 +37,15 @@ export function SourceNote({ path, onClose }: { path: string; onClose: () => voi
 }
 
 const BY = { atlas: "Atlas", user: "You" } as const;
+const REPEAT_UNDO_MS = 500;
+
+type UndoAttempt = { id: string; state: "pending" } | { id: string; state: "done"; at: number };
+
+function repeatsUndo(last: UndoAttempt | null, id: string) {
+  return (
+    last?.state === "pending" || (last?.id === id && performance.now() - last.at < REPEAT_UNDO_MS)
+  );
+}
 
 export function PageHistory({
   path,
@@ -51,14 +60,22 @@ export function PageHistory({
   const changes = history.data?.pages.flat() ?? [];
   const undo = useUndoChange();
   const [refused, setRefused] = useState<string | null>(null);
+  const lastUndo = useRef<UndoAttempt | null>(null);
   const now = useMinute();
   const undoOne = (change: RolodexChange) => {
     if (waitsForAtlas(offline)) return;
+    if (repeatsUndo(lastUndo.current, change.id)) return;
+    lastUndo.current = { id: change.id, state: "pending" };
     setRefused(null);
     undo.mutate(change.id, {
-      onSuccess: () => toast(`Undone: ${change.why}`),
-      onError: (error) =>
-        setRefused(error instanceof Error && error.message ? error.message : UNDO_FAILED),
+      onSuccess: () => {
+        lastUndo.current = { id: change.id, state: "done", at: performance.now() };
+        toast(`Undone: ${change.why}`);
+      },
+      onError: (error) => {
+        lastUndo.current = null;
+        setRefused(error instanceof Error && error.message ? error.message : UNDO_FAILED);
+      },
     });
   };
   return (
