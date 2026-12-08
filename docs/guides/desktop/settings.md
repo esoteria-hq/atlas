@@ -106,7 +106,9 @@ The Settings page and its sections, the Vault's contact details and the Account'
   people, and Secrets, each with its Add by its heading and its saved items in its box ("None
   yet" while there are none). Privacy: Your data (What Atlas knows and What
   Atlas did, each with Open, then Export everything to Downloads and Forget everything on one
-  row), then on a Mac, On this Mac with the Glances switch (`MacPermissions.tsx`). This Mac on a
+  row), Esoteria (its privacy policy and website, each opened in the browser through
+  `lib/esoteria-links.ts`, which Connect Google's notice links too), then on a Mac, On this Mac
+  with the Glances switch (`MacPermissions.tsx`). This Mac on a
   Mac only (`PermissionsTab.tsx`: Permissions, onboarding's rows from `onboarding/grant-rows.ts`
   read through `useGrantChecklist` with Settings' own shorter lines; Apps, Contacts, Notes, Mail
   and Messages from `mac.readQuietly`, which never opens Files' folders, so opening the tab asks
