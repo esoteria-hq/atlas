@@ -4,6 +4,7 @@
 // apps/desktop/src/renderer/paper/held-disconnect.ts).
 import { atom, map } from "nanostores";
 import { createContext, use } from "react";
+import type { DropKind } from "../app/connectors/drop-words";
 import { UNDO_MS } from "../components/toast";
 import { type Cancel, after } from "../lib/timers";
 
@@ -11,6 +12,7 @@ import { type Cancel, after } from "../lib/timers";
 export type Held = "waiting" | "going";
 
 export interface Handed {
+  kind: DropKind;
   name: string;
   /** When, as a clock: "10:31 am". */
   at: string;
