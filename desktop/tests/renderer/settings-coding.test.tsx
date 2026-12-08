@@ -23,10 +23,7 @@ describe("Settings > Coding", () => {
 
     // Configure Goose from the open-source ACP presets section.
     const presetsRegion = within(section).getByRole("region", { name: "Open-source ACP presets" });
-    const configureButtons = within(presetsRegion).getAllByRole("button", { name: "Configure" });
-    const firstConfigure = configureButtons[0];
-    expect(firstConfigure).toBeDefined();
-    if (firstConfigure) await user.click(firstConfigure);
+    await user.click(within(presetsRegion).getByRole("button", { name: "Configure Goose" }));
 
     const drawer = await screen.findByRole("dialog", { name: "Add ACP harness" });
     expect(within(drawer).getByLabelText("Harness name")).toHaveValue("Goose");
@@ -47,7 +44,7 @@ describe("Settings > Coding", () => {
     });
 
     // Remove Goose and verify default reverts to Atlas's coding agent.
-    const removeButton = within(section).getByRole("button", { name: "Remove" });
+    const removeButton = within(section).getByRole("button", { name: "Remove Goose" });
     await user.click(removeButton);
     const confirmDialog = await screen.findByRole("dialog", { name: "Remove Goose?" });
     await user.click(within(confirmDialog).getByRole("button", { name: "Remove harness" }));

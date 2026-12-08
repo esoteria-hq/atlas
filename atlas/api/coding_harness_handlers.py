@@ -54,9 +54,9 @@ _COMMANDS = "mac_commands"
 _CHECK_S = 3.0
 
 _PRESET_DESCRIPTIONS: dict[str, str] = {
-    "goose": "Open-source Rust coding agent by Block speaking native ACP (`goose acp`).",
-    "cline": "Open-source autonomous coding agent speaking ACP (`cline --acp`).",
-    "kimi": "Open-source Kimi coding CLI speaking native ACP (`kimi acp`).",
+    "goose": "Open-source Rust coding agent by Block speaking native ACP (goose acp).",
+    "cline": "Open-source autonomous coding agent speaking ACP (cline --acp).",
+    "kimi": "Open-source Kimi coding CLI speaking native ACP (kimi acp).",
 }
 
 
@@ -121,7 +121,7 @@ def _builtin_items(
             slug=None,
             kind="pi",
             name=KINDS[PI].name,
-            summary="Open-source Pi coding harness (`pi --mode rpc`) with isolated ~/.pi state.",
+            summary="Open-source Pi coding harness (pi --mode rpc) with isolated ~/.pi state.",
             command="pi",
             args=["--mode", "rpc"],
             state_dirs=[".pi"],
@@ -141,7 +141,7 @@ def _builtin_items(
                 slug=None,
                 kind=kind,
                 name=KINDS[kind].name,
-                summary=f"Enabled via config.yaml (`coding_agents.{closed}: on`).",
+                summary=f"Enabled via config.yaml (coding_agents.{closed}: on).",
                 command=cmd,
                 args=[],
                 state_dirs=[],
@@ -168,7 +168,7 @@ def _acp_items(
             kind="acp",
             name=harness.name,
             summary=(
-                f"Custom open-source ACP harness (`{' '.join([harness.command, *harness.args])}`)."
+                f"Custom open-source ACP harness ({' '.join([harness.command, *harness.args])})."
             ),
             command=harness.command,
             args=list(harness.args),

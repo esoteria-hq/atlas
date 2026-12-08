@@ -275,6 +275,7 @@ export function CodingTab() {
                   <Button
                     size="sm"
                     variant="quiet"
+                    aria-label={`Use ${item.name} as default`}
                     disabled={locked}
                     onClick={() => void setDefault(item.id)}
                   >
@@ -286,6 +287,7 @@ export function CodingTab() {
                     <Button
                       size="sm"
                       variant="quiet"
+                      aria-label={`Edit ${item.name}`}
                       disabled={locked}
                       onClick={() => openEdit(item)}
                     >
@@ -294,6 +296,7 @@ export function CodingTab() {
                     <Button
                       size="sm"
                       variant="ghost"
+                      aria-label={`Remove ${item.name}`}
                       disabled={locked}
                       onClick={() => setRemoving(item)}
                     >
@@ -318,6 +321,7 @@ export function CodingTab() {
                 <Button
                   size="sm"
                   variant="quiet"
+                  aria-label={`Configure ${preset.name}`}
                   disabled={locked}
                   onClick={() => openPreset(preset)}
                 >
