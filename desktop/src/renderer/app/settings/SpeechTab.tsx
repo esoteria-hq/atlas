@@ -77,6 +77,9 @@ export function SpeechTab() {
       cost="free"
       where={{ kind: "this-computer" }}
       state={localState(model, view.chosen)}
+      selectionNote={
+        model.id === view.chosen && model.state !== "installed" ? "Selected for speech" : undefined
+      }
       busy={offline || busy === model.id}
       onDownload={() => void change(model.id, engine.once("speech.download", { model: model.id }))}
       onCancel={() => void change(model.id, engine.once("speech.cancel", { model: model.id }))}
