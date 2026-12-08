@@ -723,6 +723,9 @@ class FakeGoogle(httpx.AsyncBaseTransport):
             return _error(401, "authError", "Request had invalid authentication credentials.")
         drive, grant = self.drive(address), self._grant_of(request.headers)
         scopes = grant.scopes if grant else ()
+        if path in {"/changes/startPageToken", "/changes"}:
+            empty: Json = {"startPageToken": "1", "changes": [], "newStartPageToken": "1"}
+            return httpx.Response(200, json=empty)
         if path == "/files":
             query, order = request.url.params.get("q", ""), request.url.params.get("orderBy", "")
             drive.queries.append(query)

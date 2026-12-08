@@ -35,10 +35,9 @@ def describe(
         return None
     if product not in _PRODUCTS:
         return Health("none", READ_WHILE_WORKING, None, 0)
+    all_bindings = for_connection(account.id)
     bindings = [
-        (route, bound)
-        for route, bound in for_connection(account.id)
-        if bound.product == _PRODUCTS.get(product)
+        (route, bound) for route, bound in all_bindings if bound.product == _PRODUCTS.get(product)
     ]
     positions = [
         source_positions.find(database, account.id, graph_position_key(route, bound))
@@ -70,11 +69,24 @@ def describe(
     if failed:
         return Health("interrupted", couldnt_reach(product, failed), latest, 0)
     if not bindings:
-        mail = source_positions.find(database, account.id, "mail") if product == "Outlook" else None
-        read = mail.last_observed_at if mail else None
-        if mail and mail.problem:
-            return Health("interrupted", couldnt_reach(product, mail.problem)[:1000], read, 0)
-        return Health("none", not_set_up(product), read, 0)
+        untold_keys = {
+            "Outlook": ("mail",),
+            "Calendar": ("graph:untold:calendar:1", "graph-wakes:untold:calendar"),
+            "OneDrive": ("graph:untold:drive:1",),
+        }.get(product, ())
+        untold = [
+            pos
+            for key in untold_keys
+            if (pos := source_positions.find(database, account.id, key)) is not None
+        ]
+        read = max(
+            (pos.last_observed_at for pos in untold if pos.last_observed_at is not None),
+            default=None,
+        )
+        failed = next((pos.problem for pos in untold if pos.problem), None)
+        if failed:
+            return Health("interrupted", couldnt_reach(product, failed)[:1000], read, 0)
+        return Health("none", not_set_up(product, polled=not all_bindings), read, 0)
     if any(bound.subscription_id and bound.expires_at <= now for _route, bound in bindings):
         return Health(
             "interrupted",

@@ -4,18 +4,22 @@ Linear family's fresh-read adapter (`fresh_reads`), which only reads."""
 import sqlite3
 from typing import Any, cast
 
-from atlas.api import linear_involvement, linear_read_versions, source_authority
+from atlas.api import linear_involvement, linear_read_versions, linear_startup, source_authority
 from atlas.api.fresh_reads import Fresh, Gone
 from atlas.connections.reach import Using
 from atlas.devices.devices import Devices
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.linear_events import Binding, load
-from atlas.store import observations, tasks
+from atlas.store import connections, observations, tasks
 
 CHANGED = "the Linear connection, its permissions or the routine changed"
 
 
 def binding(database: sqlite3.Connection, observation: observations.Observation) -> Binding | None:
+    admission = observations.admission_of(observation)
+    if admission.route == linear_startup.UNTOLD_ROUTE:
+        account = connections.find_connection(database, observation.connection_id)
+        return linear_startup.untold_binding(account) if account else None
     row = database.execute(
         "SELECT route,revision FROM linear_event_receipts WHERE id=? AND connection_id=?",
         (observation.version, observation.connection_id),

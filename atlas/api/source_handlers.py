@@ -207,10 +207,13 @@ def _linear_health(
     database: sqlite3.Connection, connection_id: str
 ) -> tuple[float | None, int, str | None]:
     observed, pending, problem = linear_events.health(database, connection_id)
+    untold = source_positions.find(database, connection_id, "linear:untold")
+    if untold and untold.last_observed_at is not None:
+        observed = max(observed or 0.0, untold.last_observed_at)
     row = database.execute(
         "SELECT problem FROM source_positions WHERE connection_id=? "
         "AND problem IS NOT NULL AND (product LIKE 'startup:linear:%' "
-        "OR product='collector:linear-startup') LIMIT 1",
+        "OR product IN ('collector:linear-startup', 'linear:untold')) LIMIT 1",
         (connection_id,),
     ).fetchone()
     return observed, pending, problem or (row[0] if row else None)

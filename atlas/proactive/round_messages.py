@@ -9,7 +9,7 @@ from atlas.config import rep_timezone
 from atlas.devices.devices import Devices
 from atlas.harness.rep_time import on_rep_clock_at
 from atlas.proactive import round_other_work
-from atlas.proactive.capabilities import gone_over, looked_over
+from atlas.proactive.capabilities import round_products
 from atlas.store import (
     heartbeat_file,
     last_looked,
@@ -95,7 +95,7 @@ def has_anything(database: sqlite3.Connection) -> bool:
     item Atlas follows that no Next check will look at. With none, the round makes no model call."""
     return (
         bool(heartbeat_file.checks())
-        or any(gone_over(each.provider) for each in list_connections(database))
+        or any(round_products(database, each) for each in list_connections(database))
         or database.execute(
             "SELECT 1 FROM open_items WHERE status='open' AND monitoring='active' "
             "AND check_at IS NULL LIMIT 1"
@@ -115,9 +115,9 @@ def _connections(
     database: sqlite3.Connection, devices: Devices | None, zone: ZoneInfo | None
 ) -> tuple[str, list[App]]:
     owners = [
-        (_connection(each), each.id, list(looked_over(each.provider)))
+        (_connection(each), each.id, list(products))
         for each in list_connections(database)
-        if gone_over(each.provider)
+        if (products := round_products(database, each))
     ]
     if not owners:
         return "", []

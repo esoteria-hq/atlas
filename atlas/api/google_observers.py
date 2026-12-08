@@ -36,6 +36,23 @@ PRODUCT_NAMES = {
     "drive": "Drive",
 }
 
+UNTOLD_CALENDAR = "untold:calendar"
+UNTOLD_DRIVE = "untold:drive"
+UNTOLD_ROUTES = frozenset({UNTOLD_CALENDAR, UNTOLD_DRIVE})
+UNTOLD_CALENDAR_EVERY = 300.0
+UNTOLD_DRIVE_EVERY = 300.0
+
+
+def untold_binding(connection_id: str, route: str) -> bindings.Binding | None:
+    """Synthetic binding for untold self-hosted Google Calendar or Drive cursor polling."""
+    if route == UNTOLD_CALENDAR:
+        return bindings.Binding(connection_id, "calendar", ("primary",), 1, callback_url=None)
+    if route == UNTOLD_DRIVE:
+        return bindings.Binding(
+            connection_id, "drive", (bindings.WHOLE_DRIVE,), 1, callback_url=None
+        )
+    return None
+
 
 def position_key(route: str, resource: str) -> str:
     return "google:" + route + ":" + resource
@@ -49,7 +66,8 @@ READ_FOR = 20.0
 async def collect(original: Reach) -> None:
     if original.connection.provider != "google":
         return
-    for route, accepted in bindings.for_connection(original.connection.id):
+    bound_list = bindings.for_connection(original.connection.id)
+    for route, accepted in bound_list:
         if not original.allows(PRODUCT_NAMES[accepted.product]):
             continue
 
@@ -82,6 +100,52 @@ async def collect(original: Reach) -> None:
         for resource in accepted.resources:
             try:
                 await _resource(reach, route, accepted, resource, authorize)
+            except ProviderError as error:
+                source_positions.problem(
+                    reach.using.database,
+                    reach.connection.id,
+                    position_key(route, resource),
+                    str(error),
+                    reach.now(),
+                )
+    if not bound_list:
+        await _collect_untold(original)
+
+
+async def _collect_untold(original: Reach) -> None:
+    untold_targets = (
+        ("calendar", UNTOLD_CALENDAR, UNTOLD_CALENDAR_EVERY),
+        ("drive", UNTOLD_DRIVE, UNTOLD_DRIVE_EVERY),
+    )
+    for product, route, rest_every in untold_targets:
+        if not original.allows(PRODUCT_NAMES[product]):
+            continue
+        accepted = untold_binding(original.connection.id, route)
+        if accepted is None:
+            continue
+
+        def still(
+            product: str = product,
+            connection_id: str = original.connection.id,
+        ) -> bool:
+            return original.allows(PRODUCT_NAMES[product]) and not bindings.for_connection(
+                connection_id
+            )
+
+        reach, authorize = source_authority.guarded(
+            original.using,
+            original.connection.id,
+            observations.grants_of(original.connection),
+            still,
+            ACCESS_CHANGED,
+        )
+        if reach is None:
+            return
+        if product == "calendar":
+            await _wakes(reach, route, accepted, authorize)
+        for resource in accepted.resources:
+            try:
+                await _resource(reach, route, accepted, resource, authorize, rest_every=rest_every)
             except ProviderError as error:
                 source_positions.problem(
                     reach.using.database,
@@ -147,7 +211,13 @@ async def _gmail_watch(
 
 
 async def _resource(
-    reach: Reach, route: str, accepted: bindings.Binding, resource: str, authorize: Any
+    reach: Reach,
+    route: str,
+    accepted: bindings.Binding,
+    resource: str,
+    authorize: Any,
+    *,
+    rest_every: float | None = None,
 ) -> None:
     database, now = reach.using.database, reach.now()
     key = position_key(route, resource)
@@ -172,6 +242,29 @@ async def _resource(
             next_marker,
             catchup,
         )
+    elif rest_every is not None and position is None:
+        start_token = await reach.call(lambda token: google.drive_start(reach.http, token))
+        authorize()
+        with transaction(database):
+            passed_over.first_read(
+                database,
+                reach.connection.id,
+                reach.connection.provider,
+                "drive",
+                resource,
+                now=now,
+            )
+            source_positions.save(
+                database,
+                reach.connection.id,
+                key,
+                start_token,
+                None,
+                now,
+                again_at=now + rest_every,
+            )
+            source_wakes.finish(database, reach.connection.id, key, generation, now)
+        return
     else:
         read = await _drive_page(reach, resource, position, marker, cursor)
     authorize()
@@ -200,7 +293,11 @@ async def _resource(
             read.marker if read.cursor else read.next_marker,
             read.cursor,
             now,
-            again_at=now if read.cursor else source_positions.UNTIL_WOKEN,
+            again_at=(
+                now
+                if read.cursor
+                else (now + rest_every if rest_every is not None else source_positions.UNTIL_WOKEN)
+            ),
             catchup=read.catchup,
         )
         source_wakes.finish(database, reach.connection.id, key, generation, now)

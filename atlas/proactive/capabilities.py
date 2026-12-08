@@ -1,11 +1,14 @@
 """Which apps tell Atlas of a change, as the developer chose them, and the products a round goes
 over and keeps a last look for."""
 
+import sqlite3
 from dataclasses import dataclass
 from typing import Literal
 
 from atlas.config import FINANCE_SWITCHES
-from atlas.store.connections import PROVIDER_NAMES
+from atlas.integrations import graph_event_bindings, linear_events, slack_events
+from atlas.store import github_events
+from atlas.store.connections import PROVIDER_NAMES, Connection
 
 type Transport = Literal["push", "incremental", "scoped", "device", "none", "unavailable"]
 
@@ -107,6 +110,54 @@ def gone_over(provider: str) -> bool:
     of the user's money apps (`config.FINANCE_SWITCHES`)
     (docs/adr/2026-11-18-the-round-never-reads-money-apps.md)."""
     return provider not in TELLS_OF_CHANGES and provider not in FINANCE_SWITCHES
+
+
+_TEAMS_SCOPES = frozenset({"chat.read", "chat.readwrite", "channelmessage.read.all"})
+
+
+def _has_teams_scope(scopes: tuple[str, ...]) -> bool:
+    return any(scope.rsplit("/", 1)[-1].lower() in _TEAMS_SCOPES for scope in scopes)
+
+
+def round_products(database: sqlite3.Connection, account: Connection) -> tuple[str, ...]:
+    """The products of `account` a round goes over: non-push, non-money apps as a whole, plus
+    any product of a push-capable app that has neither an active push binding/route nor untold
+    cursor polling here."""
+    provider = account.provider
+    if provider in FINANCE_SWITCHES or provider == "custom_mcp":
+        return ()
+    if provider not in TELLS_OF_CHANGES:
+        return looked_over(provider)
+    if provider == "google":
+        return ()
+    if provider == "microsoft":
+        has_teams_binding = any(
+            bound.product == "teams"
+            for _route, bound in graph_event_bindings.for_connection(account.id)
+        )
+        return ("Teams",) if _has_teams_scope(account.scopes) and not has_teams_binding else ()
+    if provider == "slack":
+        workspace_id = account.workspace.id if account.workspace else ""
+        has_slack_binding = bool(
+            workspace_id
+            and any(
+                bound.workspace_id == workspace_id
+                for _route, bound in slack_events.for_connection(account.id)
+            )
+        )
+        return () if has_slack_binding else ("Messages",)
+    if provider == "linear":
+        if "read" in account.scopes and account.account_key:
+            return ()
+        has_linear_binding = any(
+            bound.ambient and bound.member_id
+            for _route, bound in linear_events.routes_for_connection(account.id)
+        )
+        return () if has_linear_binding else ("Issues",)
+    if provider == "github":
+        routed = github_events.route_of(database, account.id)
+        return () if (routed and routed.installations) else ("Repositories",)
+    return ()
 
 
 def looked_over(provider: str) -> tuple[str, ...]:

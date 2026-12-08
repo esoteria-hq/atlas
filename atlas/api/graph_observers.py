@@ -1,6 +1,7 @@
 """Bounded per-binding Graph recovery owns cursors independently of Rolodex and other consumers."""
 
 import json
+import sqlite3
 import time
 from typing import Any, cast
 
@@ -12,6 +13,7 @@ from atlas.api import (
     graph_lifecycle,
     graph_mail_recovery,
     graph_scoped_recovery,
+    quiet_sources,
     source_authority,
 )
 from atlas.api.graph_current import fingerprint as fingerprint
@@ -37,15 +39,110 @@ RENEW_WITHIN = 86400
 # place and lets the collector's 30-second budget end well (`source_observers._isolated`).
 READ_FOR = 20.0
 
+UNTOLD_CALENDAR = "untold:calendar"
+UNTOLD_DRIVE = "untold:drive"
+UNTOLD_ROUTES = frozenset({UNTOLD_CALENDAR, UNTOLD_DRIVE})
+UNTOLD_DRIVE_ID_KEY = "graph:untold:drive_id"
+
+
+def untold_binding(
+    database: sqlite3.Connection, connection_id: str, route: str, resource: str = ""
+) -> Binding | None:
+    """Synthetic binding for untold self-hosted Microsoft Calendar or OneDrive cursor polling."""
+    if route == UNTOLD_CALENDAR:
+        return Binding(connection_id, "me/events", "calendar", "", "", 1, "", 0.0)
+    if route == UNTOLD_DRIVE:
+        drive_id = resource.split("/")[1] if resource.startswith("drives/") else ""
+        if not drive_id:
+            cached = source_positions.find(database, connection_id, UNTOLD_DRIVE_ID_KEY)
+            drive_id = cached.marker if cached and cached.marker else ""
+        if not drive_id:
+            return None
+        return Binding(
+            connection_id, f"drives/{drive_id}/root", "drive", "", "", 1, "", 0.0, own_drive=True
+        )
+    return None
+
 
 async def collect(original: Reach) -> None:
     if original.connection.provider != "microsoft":
         return
     # real clock: one pass's time limit, shared by every subscription it reads
     deadline = time.monotonic() + READ_FOR
-    for route, accepted in for_connection(original.connection.id):
+    bound_list = for_connection(original.connection.id)
+    for route, accepted in bound_list:
         if not await _binding(original, route, accepted, deadline):
             return
+    if not bound_list:
+        await _collect_untold(original, deadline)
+
+
+async def _collect_untold(original: Reach, deadline: float) -> None:
+    cal = Binding(original.connection.id, "me/events", "calendar", "", "", 1, "", 0.0)
+    if allowed(original, cal) and not await _binding(
+        original,
+        UNTOLD_CALENDAR,
+        cal,
+        deadline,
+        rest_every=quiet_sources.READ_UNTOLD_CALENDAR_EVERY,
+    ):
+        return
+    probe = Binding(
+        original.connection.id, "drives/probe/root", "drive", "", "", 1, "", 0.0, own_drive=True
+    )
+    if allowed(original, probe):
+        drive_id = await _untold_drive_id(original)
+        if drive_id:
+            drv = Binding(
+                original.connection.id,
+                f"drives/{drive_id}/root",
+                "drive",
+                "",
+                "",
+                1,
+                "",
+                0.0,
+                own_drive=True,
+            )
+            await _binding(
+                original,
+                UNTOLD_DRIVE,
+                drv,
+                deadline,
+                rest_every=quiet_sources.READ_UNTOLD_DRIVE_EVERY,
+            )
+
+
+async def _untold_drive_id(original: Reach) -> str | None:
+    database, now = original.using.database, original.now()
+    cached = source_positions.find(database, original.connection.id, UNTOLD_DRIVE_ID_KEY)
+    if cached and cached.marker:
+        return cached.marker
+    drive_pos = source_positions.find(database, original.connection.id, "graph:untold:drive:1")
+    if drive_pos and drive_pos.problem and drive_pos.next_at > now:
+        return None
+    try:
+        found = await original.call(
+            lambda token: graph_pages.get(original.http, token, "/me/drive", {"$select": "id"})
+        )
+    except ProviderError as error:
+        source_positions.problem(
+            database, original.connection.id, "graph:untold:drive:1", str(error), now
+        )
+        return None
+    drive_id = str(found.get("id") or "")
+    if drive_id:
+        with transaction(database):
+            source_positions.save(
+                database,
+                original.connection.id,
+                UNTOLD_DRIVE_ID_KEY,
+                drive_id,
+                None,
+                now,
+                again_at=source_positions.UNTIL_WOKEN,
+            )
+    return drive_id or None
 
 
 def position_key(route: str, bound: Binding) -> str:
@@ -53,7 +150,14 @@ def position_key(route: str, bound: Binding) -> str:
     return "graph:" + route + ":" + str(bound.revision)
 
 
-async def _binding(original: Reach, route: str, accepted: Binding, deadline: float) -> bool:
+async def _binding(
+    original: Reach,
+    route: str,
+    accepted: Binding,
+    deadline: float,
+    *,
+    rest_every: float | None = None,
+) -> bool:
     now = original.now()
     if accepted.product == "calendar":
         await _meeting_wakes(original, route, accepted)
@@ -75,7 +179,13 @@ async def _binding(original: Reach, route: str, accepted: Binding, deadline: flo
             await _renew(original, route, accepted, key)
         return True
 
-    def still(route: str = route, accepted: Binding = accepted) -> bool:
+    def still(
+        route: str = route,
+        accepted: Binding = accepted,
+        untold: bool = rest_every is not None,
+    ) -> bool:
+        if untold:
+            return allowed(original, accepted) and not for_connection(original.connection.id)
         return same_scope(load(route), accepted) and allowed(original, accepted)
 
     reach, authorize = source_authority.guarded(
@@ -109,7 +219,13 @@ async def _binding(original: Reach, route: str, accepted: Binding, deadline: flo
                 page.marker,
                 page.cursor,
                 now,
-                again_at=now if page.cursor else source_positions.UNTIL_WOKEN,
+                again_at=(
+                    now
+                    if page.cursor
+                    else (
+                        now + rest_every if rest_every is not None else source_positions.UNTIL_WOKEN
+                    )
+                ),
                 catchup=page.catchup,
             )
             source_wakes.finish(reach.using.database, reach.connection.id, key, generation, now)

@@ -92,6 +92,12 @@ def files_answer(
 ) -> httpx.Response | None:
     """Graph's answer to a OneDrive request, None for a request that isn't one."""
     method = request.method
+    if method == "GET" and path == "/me/drive":
+        return httpx.Response(200, json={"id": "drive-1"})
+    if method == "GET" and path.startswith("/drives/") and path.endswith("/root/delta"):
+        drive_id = path.split("/")[2]
+        link = f"https://graph.microsoft.com/v1.0/drives/{drive_id}/root/delta?token=latest"
+        return httpx.Response(200, json={"value": [], "@odata.deltaLink": link})
     if method == "PUT" and len(request.content) > drive.most_bytes:
         return _error(413, "maxFileSizeExceeded", "The file is larger than the upload allows.")
     if method == "PUT" and path.startswith("/me/drive/root:/"):

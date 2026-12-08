@@ -169,8 +169,7 @@ def test_google_with_nothing_set_up_to_tell_atlas_never_claims_it_does(
     for product in ("Calendar", "Drive"):
         assert (health[product].state, health[product].reason) == (
             "none",
-            f"{product} doesn't tell Atlas of changes here, so Atlas looks at it only while it "
-            "works.",
+            f"{product} doesn't tell Atlas of changes here, so Atlas checks it every few minutes.",
         )
     assert health["Gmail"].last_observed_at == NOW - 60
 
@@ -272,13 +271,16 @@ def test_microsoft_with_nothing_set_up_to_tell_atlas_never_says_atlas_sets_it_up
         "none",
         "Outlook doesn't tell Atlas of new mail here, so Atlas checks it every few minutes.",
     )
-    for product in told_by_notices[1:]:
+    for product in ("Calendar", "OneDrive"):
         said = health[product]
         assert (said.state, said.reason) == (
             "none",
-            f"{product} doesn't tell Atlas of changes here, so Atlas looks at it only while it "
-            "works.",
+            f"{product} doesn't tell Atlas of changes here, so Atlas checks it every few minutes.",
         ), product
+    assert (health["Teams"].state, health["Teams"].reason) == (
+        "none",
+        "Teams doesn't tell Atlas of changes here, so Atlas looks at it only while it works.",
+    )
     assert health["Outlook"].last_observed_at == NOW - 60
 
 

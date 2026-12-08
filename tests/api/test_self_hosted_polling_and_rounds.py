@@ -38,6 +38,7 @@ from atlas.store import db, github_events, observations, sessions, source_positi
 from atlas.store.connections import Connection as Account
 from atlas.store.connections import save_connection
 from atlas.workspace import Workspace
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_microsoft import FakeMicrosoft
 from tests.fakes.google_calendar import Event
@@ -47,14 +48,6 @@ from tests.fakes.outlook_calendar import OutlookEvent
 
 NOW = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
 NOW_TS = NOW.timestamp()
-
-
-class _Clock:
-    def __init__(self, start: datetime) -> None:
-        self.current = start
-
-    def __call__(self) -> datetime:
-        return self.current
 
 
 @pytest.fixture
@@ -86,10 +79,10 @@ def _account(
     )
 
 
-def _task(database: sqlite3.Connection) -> tasks.Task:
-    sessions.create_session(database, "sess-p02a", source="event", model="test", now=NOW_TS)
+def _task(database: sqlite3.Connection, *, now: float = NOW_TS) -> tasks.Task:
+    sessions.create_session(database, "sess-p02a", source="event", model="test", now=now)
     msg = sessions.add_message(
-        database, "sess-p02a", sessions.Message(role="user", content="check"), now=NOW_TS
+        database, "sess-p02a", sessions.Message(role="user", content="check"), now=now
     )
     return tasks.begin(
         database,
@@ -99,7 +92,7 @@ def _task(database: sqlite3.Connection) -> tasks.Task:
         trigger="event",
         toolset="chat",
         owner="eng-1",
-        now=NOW_TS,
+        now=now,
     )
 
 
@@ -141,8 +134,8 @@ def test_rounds_include_unrouted_slack_github_and_teams_and_exclude_them_once_bo
         slack_events.Binding(
             connection_id=slack.id,
             workspace_id="T1",
-            user_id="U1",
-            channel_ids=("C1",),
+            user_id="U12345678",
+            channel_ids=("C12345678",),
             secret="s" * 24,
             revision=1,
         ),
@@ -152,13 +145,14 @@ def test_rounds_include_unrouted_slack_github_and_teams_and_exclude_them_once_bo
         "c" * 32,
         graph_event_bindings.Binding(
             connection_id=ms.id,
-            resource="/me/chats/getAllMessages",
+            resource="chats/chat-1/messages",
             product="teams",
             subscription_id="sub-1",
-            client_state="state-1",
+            client_state="s" * 32,
             revision=1,
-            tenant_id="tenant-1",
+            notification_url="https://atlas.example/events/graph/" + "c" * 32,
             expires_at=NOW_TS + 3600,
+            tenant_id="tenant-1",
         ),
     )
 
@@ -170,19 +164,13 @@ def test_rounds_include_unrouted_slack_github_and_teams_and_exclude_them_once_bo
 def test_untold_google_calendar_and_drive_poll_incrementally_and_pass_fresh_read(
     database: sqlite3.Connection,
 ) -> None:
-    clock = _Clock(NOW)
+    clock = MovableClock(NOW)
     google = _account(database, "google", tuple(GOOGLE_SCOPES))
     fake = FakeGoogle(clock)
     save_tokens(google.id, fake.signed_in("dana@acme.com"))
 
     fake.answer(
         "GET", "www.googleapis.com", "/drive/v3/changes/startPageToken", {"startPageToken": "1"}
-    )
-    fake.answer(
-        "GET",
-        "www.googleapis.com",
-        "/drive/v3/changes?pageToken=1",
-        {"changes": [], "newStartPageToken": "2"},
     )
 
     using = Using(database, Providers(fake.provider()), clock)
@@ -204,24 +192,24 @@ def test_untold_google_calendar_and_drive_poll_incrementally_and_pass_fresh_read
     )
 
     # New calendar event + modified Drive file arrive on the next untold poll.
-    clock.current = NOW + timedelta(minutes=10)
+    clock.now = NOW + timedelta(minutes=10)
     fake.calendar("dana@acme.com").add(
         Event(
             "ev-pilot",
             "Pilot review",
-            clock.current + timedelta(hours=3),
-            clock.current + timedelta(hours=4),
+            clock.now + timedelta(hours=3),
+            clock.now + timedelta(hours=4),
             attendees=[("Priya <priya@client.com>", "accepted")],
         )
     )
     fake.drive("dana@acme.com").add(
-        DriveFile("file-1", "Pilot SOW.docx", content=b"Signed SOW text")
+        DriveFile("file-1", "Pilot SOW.docx", "text/plain", content=b"Signed SOW text")
     )
     fake.answer(
         "GET",
         "www.googleapis.com",
-        "/drive/v3/changes?pageToken=2",
-        {"changes": [{"fileId": "file-1", "removed": False}], "newStartPageToken": "3"},
+        "/drive/v3/changes?pageToken=1",
+        {"changes": [{"fileId": "file-1", "removed": False}], "newStartPageToken": "2"},
     )
 
     asyncio.run(google_observers.collect(reach))
@@ -231,32 +219,28 @@ def test_untold_google_calendar_and_drive_poll_incrementally_and_pass_fresh_read
     assert "ev-pilot" in cal_obs.resource
     assert drive_obs.resource == "file-1"
 
-    task = _task(database)
+    task = _task(database, now=clock.now.timestamp())
     assert google_event_context.bound(database, cal_obs) is True
     assert google_event_context.bound(database, drive_obs) is True
     cal_fresh = asyncio.run(google_event_context.read(using, task, cal_obs, None))
     drive_fresh = asyncio.run(google_event_context.read(using, task, drive_obs, None))
-    assert cal_fresh.data
-    assert drive_fresh.data
+    assert cal_fresh.context
+    assert drive_fresh.context
 
     # Untold health reports last_observed_at and surfaces problems.
-    cal_health = google_source_health.describe(
-        database, google, "Calendar", clock.current.timestamp()
-    )
+    cal_health = google_source_health.describe(database, google, "Calendar", clock.now.timestamp())
     assert cal_health is not None and cal_health.state == "none" and cal_health.observed is not None
     source_positions.problem(
-        database, google.id, "google:untold:drive:my-drive", "Drive 503", clock.current.timestamp()
+        database, google.id, "google:untold:drive:my-drive", "Drive 503", clock.now.timestamp()
     )
-    drive_health = google_source_health.describe(
-        database, google, "Drive", clock.current.timestamp()
-    )
+    drive_health = google_source_health.describe(database, google, "Drive", clock.now.timestamp())
     assert drive_health is not None and drive_health.state == "interrupted"
 
 
 def test_untold_microsoft_calendar_and_onedrive_poll_incrementally_and_pass_fresh_read(
     database: sqlite3.Connection,
 ) -> None:
-    clock = _Clock(NOW)
+    clock = MovableClock(NOW)
     ms = _account(database, "microsoft", tuple(MICROSOFT_SCOPES), address="dana@contoso.com")
     fake = FakeMicrosoft(clock)
     save_tokens(ms.id, fake.signed_in("dana@contoso.com"))
@@ -280,13 +264,13 @@ def test_untold_microsoft_calendar_and_onedrive_poll_incrementally_and_pass_fres
     assert cal_pos is not None and cal_pos.next_at < source_positions.UNTIL_WOKEN
     assert drive_pos is not None and drive_pos.next_at < source_positions.UNTIL_WOKEN
 
-    clock.current = NOW + timedelta(minutes=10)
+    clock.now = NOW + timedelta(minutes=10)
     fake.calendar("dana@contoso.com").add(
         OutlookEvent(
             "ms-ev-1",
             "Renewal sync",
-            clock.current + timedelta(hours=3),
-            clock.current + timedelta(hours=4),
+            clock.now + timedelta(hours=3),
+            clock.now + timedelta(hours=4),
             attendees=[("Priya <priya@client.com>", "accepted")],
         )
     )
@@ -309,47 +293,24 @@ def test_untold_microsoft_calendar_and_onedrive_poll_incrementally_and_pass_fres
     assert cal_obs.resource == "me/events/ms-ev-1"
     assert drive_obs.resource == "drives/drive-1/items/od-file-1"
 
-    task = _task(database)
+    task = _task(database, now=clock.now.timestamp())
     assert graph_event_context.bound(database, cal_obs) is True
     assert graph_event_context.bound(database, drive_obs) is True
     cal_fresh = asyncio.run(graph_event_context.read(using, task, cal_obs, None))
     drive_fresh = asyncio.run(graph_event_context.read(using, task, drive_obs, None))
-    assert cal_fresh.data
-    assert drive_fresh.data
+    assert cal_fresh.context
+    assert drive_fresh.context
 
-    cal_health = graph_source_health.describe(database, ms, "Calendar", clock.current.timestamp())
+    cal_health = graph_source_health.describe(database, ms, "Calendar", clock.now.timestamp())
     assert cal_health is not None and cal_health.state == "none" and cal_health.observed is not None
     source_positions.problem(
-        database, ms.id, "graph:untold:drive:1", "Graph 503", clock.current.timestamp()
+        database, ms.id, "graph:untold:drive:1", "Graph 503", clock.now.timestamp()
     )
-    drive_health = graph_source_health.describe(database, ms, "OneDrive", clock.current.timestamp())
+    drive_health = graph_source_health.describe(database, ms, "OneDrive", clock.now.timestamp())
     assert drive_health is not None and drive_health.state == "interrupted"
 
 
-def test_untold_linear_issues_poll_incrementally_and_pass_fresh_read(
-    database: sqlite3.Connection,
-) -> None:
-    clock = _Clock(NOW)
-    linear_account = _account(
-        database,
-        "linear",
-        ("read",),
-        address="dana@acme.com",
-        key="member-1",
-        workspace=Workspace("org-1", "Acme", "acme"),
-    )
-    save_tokens(
-        linear_account.id,
-        Tokens(
-            access_token="lin-tok",
-            refresh_token="lin-ref",
-            expires_at=NOW_TS + 86400,
-            scopes=("read",),
-        ),
-    )
-
-    issues_in_window: list[dict[str, Any]] = []
-
+def _linear_provider(issues_in_window: list[dict[str, Any]]) -> Provider:
     def handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         query = str(body["query"])
@@ -411,11 +372,32 @@ def test_untold_linear_issues_poll_incrementally_and_pass_fresh_read(
         token_url="https://api.linear.app/oauth/token",
         scopes=("read",),
     )
-    provider = Provider(
-        app=app,
-        http=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    return Provider(app=app, http=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+
+
+def test_untold_linear_issues_poll_incrementally_and_pass_fresh_read(
+    database: sqlite3.Connection,
+) -> None:
+    clock = MovableClock(NOW)
+    linear_account = _account(
+        database,
+        "linear",
+        ("read",),
+        address="dana@acme.com",
+        key="member-1",
+        workspace=Workspace("org-1", "Acme", "acme"),
     )
-    using = Using(database, Providers(provider), clock)
+    save_tokens(
+        linear_account.id,
+        Tokens(
+            access_token="lin-tok",
+            refresh_token="lin-ref",
+            expires_at=NOW_TS + 86400,
+            scopes=("read",),
+        ),
+    )
+    issues_in_window: list[dict[str, Any]] = []
+    using = Using(database, Providers(_linear_provider(issues_in_window)), clock)
     reach = reach_by_id(using, linear_account.id)
     assert reach is not None
 
@@ -423,7 +405,7 @@ def test_untold_linear_issues_poll_incrementally_and_pass_fresh_read(
     pos = source_positions.find(database, linear_account.id, "linear:untold")
     assert pos is not None and pos.next_at < source_positions.UNTIL_WOKEN
 
-    clock.current = NOW + timedelta(minutes=10)
+    clock.now = NOW + timedelta(minutes=10)
     issues_in_window.append(
         {
             "id": "issue-42",
@@ -440,7 +422,7 @@ def test_untold_linear_issues_poll_incrementally_and_pass_fresh_read(
 
     obs = _observation(database, "linear.issue")
     assert obs.resource == "issue-42"
-    task = _task(database)
+    task = _task(database, now=clock.now.timestamp())
     assert linear_event_context.bound(database, obs) is True
     fresh = asyncio.run(linear_event_context.read(using, task, obs, None))
-    assert fresh.data["current_issue"]["issue"]["identifier"] == "ENG-42"
+    assert fresh.context["current_issue"]["issue"]["identifier"] == "ENG-42"
