@@ -26,7 +26,7 @@ async function onTheScreen(engine: FakeEngine, demo?: Partial<TeachingView>) {
   return opened;
 }
 
-const screenHeader = () => within(screen.getByRole("complementary", { name: "Screen" }));
+const screenHeader = () => within(screen.getByRole("complementary", { name: "Cloud computer" }));
 
 it("starts recording at once from Teach a task beside Take over, asking nothing", async () => {
   const engine = new FakeEngine();

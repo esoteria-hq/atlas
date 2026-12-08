@@ -113,7 +113,7 @@ function AskCard({
   instruction: string;
   ended?: HandBackEnding;
   inControl: boolean;
-  browser: BrowserPlace;
+  browser: BrowserPlace | null;
   problem: string | null;
   sessionId: string | null;
   taskId?: string | null;

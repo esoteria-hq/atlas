@@ -275,7 +275,7 @@ it("a helper job's sign-in is the cloud computer's ask card, whose Take over tak
 
   await user.click(within(card).getByRole("button", { name: "Take over" }));
   await waitFor(() => expect(card).toHaveTextContent("You're in control"));
-  const pane = await screen.findByRole("complementary", { name: "Screen" });
+  const pane = await screen.findByRole("complementary", { name: "Cloud computer" });
   await user.click(await within(pane).findByRole("button", { name: "Hand back" }));
   await waitFor(() =>
     expect(engine.screenControl).toEqual([
@@ -310,7 +310,7 @@ it("a helper's verification says Atlas's words, and Skip answers it without open
     }),
   );
   expect(engine.calls).not.toContain("screen.take_over");
-  expect(screen.queryByRole("complementary", { name: "Screen" })).toBeNull();
+  expect(screen.queryByRole("complementary", { name: "Cloud computer" })).toBeNull();
   const line = within(sessionLog()).getByRole("region", {
     name: "Atlas needs you to verify it's you",
   });

@@ -66,7 +66,9 @@ describe("the Screen", () => {
     expect(
       engine.requests.filter((request) => request.method === "screen.open").at(-1)?.params,
     ).toEqual(expect.objectContaining({ task_id: "native-task" }));
-    expect(screen.getByRole("complementary", { name: "Screen" })).not.toHaveTextContent(PRICING);
+    expect(screen.getByRole("complementary", { name: "Cloud computer" })).not.toHaveTextContent(
+      PRICING,
+    );
     await engineDoes(() =>
       engine.publish(run.sessionId, "computer.update", {
         state: "ready",
@@ -85,7 +87,7 @@ describe("the Screen", () => {
 
     await browsing(engine);
 
-    const pane = screen.getByRole("complementary", { name: "Screen" });
+    const pane = screen.getByRole("complementary", { name: "Cloud computer" });
     expect(within(pane).getByText("Acme pricing")).toBeInTheDocument();
     expect(within(pane).getByText(PRICING)).toBeInTheDocument();
     await waitFor(() => expect(drawn).toHaveLength(1));
@@ -115,10 +117,10 @@ describe("the Screen", () => {
       }),
     );
 
-    expect(screen.queryByRole("complementary", { name: "Screen" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Cloud computer" })).not.toBeInTheDocument();
     expect(view(0).disconnected).toBe(true);
     await user.click(screen.getByRole("button", { name: "Cloud computer" }));
-    expect(screen.getByRole("complementary", { name: "Screen" })).toHaveTextContent(
+    expect(screen.getByRole("complementary", { name: "Cloud computer" })).toHaveTextContent(
       "Acme customers",
     );
   });
@@ -159,7 +161,7 @@ describe("the Screen", () => {
     expect(entry()).toHaveAccessibleDescription(new RegExp(outOfHours));
     expect(screen.queryByRole("status", { name: "The cloud computer" })).toBeNull();
     expect(screen.getAllByText(outOfHours).every((said) => entry().contains(said))).toBe(true);
-    expect(screen.queryByRole("complementary", { name: "Screen" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Cloud computer" })).not.toBeInTheDocument();
   });
 
   it("another chat's turn on the cloud computer is said on the entry, not as a note", async () => {
@@ -190,7 +192,7 @@ describe("the Screen", () => {
   it("says which route Atlas browses from, follows the route as it changes, and offers Take over either way", async () => {
     const engine = new FakeEngine();
     const { run } = await browsing(engine);
-    const pane = screen.getByRole("complementary", { name: "Screen" });
+    const pane = screen.getByRole("complementary", { name: "Cloud computer" });
     expect(within(pane).getByText("Browsing from the cloud")).toBeInTheDocument();
 
     await engineDoes(() =>
@@ -244,7 +246,7 @@ describe("the Screen", () => {
     await browsing(engine);
 
     await waitFor(() =>
-      expect(screen.getByRole("complementary", { name: "Screen" })).toHaveTextContent(
+      expect(screen.getByRole("complementary", { name: "Cloud computer" })).toHaveTextContent(
         "This cloud computer has no screen to show.",
       ),
     );
@@ -271,7 +273,7 @@ describe("the Screen", () => {
         lifecycle: "recovering",
       }),
     );
-    expect(screen.getByRole("complementary", { name: "Screen" })).toHaveTextContent(
+    expect(screen.getByRole("complementary", { name: "Cloud computer" })).toHaveTextContent(
       "Getting your cloud computer ready…",
     );
     await engineDoes(() =>
@@ -302,7 +304,7 @@ describe("the Screen", () => {
     await waitFor(() => expect(drawn).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: "Take over" }));
     await waitFor(() => expect(view(0).viewOnly).toBe(false));
-    const pane = screen.getByRole("complementary", { name: "Screen" });
+    const pane = screen.getByRole("complementary", { name: "Cloud computer" });
     expect(pane).toHaveTextContent("You're in control");
 
     await engineDoes(() =>
@@ -328,7 +330,7 @@ describe("the Screen", () => {
     await waitFor(() => expect(drawn).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: "Take over" }));
     await waitFor(() => expect(view(0).viewOnly).toBe(false));
-    const pane = screen.getByRole("complementary", { name: "Screen" });
+    const pane = screen.getByRole("complementary", { name: "Cloud computer" });
 
     await engineDoes(() =>
       engine.publish(run.sessionId, "computer.update", {
@@ -353,7 +355,7 @@ describe("the Screen", () => {
     await waitFor(() => expect(drawn).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: "Take over" }));
     await waitFor(() => expect(view(0).viewOnly).toBe(false));
-    const pane = screen.getByRole("complementary", { name: "Screen" });
+    const pane = screen.getByRole("complementary", { name: "Cloud computer" });
 
     await engineDoes(() => view(0).pasted(2_000, 9_500));
     expect(pane).toHaveTextContent(
@@ -375,7 +377,7 @@ describe("the Screen", () => {
     await waitFor(() => expect(drawn).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: "Take over" }));
     await waitFor(() => expect(view(0).viewOnly).toBe(false));
-    const pane = screen.getByRole("complementary", { name: "Screen" });
+    const pane = screen.getByRole("complementary", { name: "Cloud computer" });
     await engineDoes(() => view(0).pasted(2_000, 9_500));
     expect(pane).toHaveTextContent("were pasted");
 
@@ -428,7 +430,7 @@ describe("the Screen", () => {
     expect(within(sessionLog()).queryByRole("button", { name: "Take over" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Cloud computer" }));
     await user.click(await screen.findByRole("button", { name: "Take over" }));
-    expect(screen.getByRole("complementary", { name: "Screen" })).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "Cloud computer" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Hand back" }));
 
     expect(engine.screenControl.at(-1)).toEqual({
@@ -463,7 +465,7 @@ const REMOVAL: ApprovalCard = {
   yes_word: "Remove connection",
 };
 
-const screenPane = () => screen.getByRole("complementary", { name: "Screen" });
+const screenPane = () => screen.getByRole("complementary", { name: "Cloud computer" });
 
 async function rosasChat(engine: FakeEngine, card = true) {
   const { user, messageBox } = await openSessionPage(engine);
@@ -502,7 +504,7 @@ describe("the Screen after a reload", () => {
 
     await reloaded(engine);
 
-    const pane = await screen.findByRole("complementary", { name: "Screen" });
+    const pane = await screen.findByRole("complementary", { name: "Cloud computer" });
     expect(within(pane).getByRole("button", { name: "Take over" })).toBeInTheDocument();
   });
 
@@ -525,7 +527,7 @@ describe("the Screen after a reload", () => {
 
     const after = await reloaded(engine);
 
-    const pane = await screen.findByRole("complementary", { name: "Screen" });
+    const pane = await screen.findByRole("complementary", { name: "Cloud computer" });
     await after.click(within(pane).getByRole("button", { name: "Hand back" }));
     expect(engine.screenControl.at(-1)).toEqual({
       asked: "hand_back",
@@ -567,6 +569,6 @@ describe("the Screen after a reload", () => {
     await waitFor(() =>
       expect(engine.requests.some((request) => request.method === "screen.state")).toBe(true),
     );
-    expect(screen.queryByRole("complementary", { name: "Screen" })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Cloud computer" })).toBeNull();
   });
 });

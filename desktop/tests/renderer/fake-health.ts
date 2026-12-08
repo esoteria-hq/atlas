@@ -7,6 +7,10 @@ type HealthMethod = "model.health" | "browser.health";
 export function healthHandlers(engine: FakeEngine): Pick<FakeEngine["handlers"], HealthMethod> {
   return {
     "model.health": (_params, { answer }) => answer(engine.modelProblem),
-    "browser.health": (_params, { answer }) => answer(engine.browserProblem),
+    "browser.health": (_params, { answer }) =>
+      answer({
+        ...engine.browserProblem,
+        ...(engine.cloud.browser ? { browser: engine.cloud.browser } : {}),
+      }),
   };
 }
