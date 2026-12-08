@@ -58,7 +58,9 @@ const UNHANDLED: HeardOutcome = { kind: "unhandled" };
 const WITH_UNDO = `in ${UNDO_MS / 1000} seconds. Undo is on the card.`;
 const ON_THE_PAGE = `in ${UNDO_MS / 1000} seconds. Undo is on the page.`;
 
-type WindowOutcome = HeardOutcome & { saying?: Saying };
+type ActedOutcome = Extract<HeardOutcome, { kind: "acted" }>;
+type WindowOutcome =
+  (ActedOutcome & { saying?: Saying }) | (Exclude<HeardOutcome, ActedOutcome> & { saying?: never });
 
 export interface HeardIn {
   read(asked: ComposeAppActParams): Promise<ComposeAppActResult>;
@@ -343,7 +345,7 @@ const confirmWaits = (lit: string | null): Record<string, boolean> =>
 
 const asked = (): HeardOutcome => ({ kind: "asked" });
 
-const acted = (notice: string, short: string): HeardOutcome => ({ kind: "acted", notice, short });
+const acted = (notice: string, short: string): ActedOutcome => ({ kind: "acted", notice, short });
 const sentTo = (to: Extract<HeardOutcome, { kind: "sent" }>["to"]): HeardOutcome => ({
   kind: "sent",
   to,
