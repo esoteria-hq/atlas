@@ -13,7 +13,7 @@ from atlas.api import brief_request
 from atlas.api.contracts.briefs import BriefParams, BriefRunResult
 from atlas.connections.reach import Using
 from atlas.store import model_holds
-from atlas.store.db import connect
+from atlas.store.db import connect, transaction
 from atlas.store.rolodex_pages import Change, write
 from tests.api.conftest import FakeMeetingTranscriber
 from tests.api.google_accounts import connect_google
@@ -343,7 +343,9 @@ def written_morning_brief(rpc: Rpc, fake_openai: FakeOpenAI) -> dict[str, Any]:
 def leave_waiting(
     task_id: str, wait: str, *, body: str | None = None, unwritten: bool = False
 ) -> None:
-    with closing(connect()) as database:
+    """A run held for the model lands with the model's problem in one write, as Atlas holds one:
+    a held run with no problem noted is carried on at the engine's next pass."""
+    with closing(connect()) as database, transaction(database):
         if unwritten:
             database.execute("UPDATE briefs SET body='' WHERE task_id=?", (task_id,))
             database.execute("UPDATE tasks SET result='' WHERE id=?", (task_id,))
@@ -352,7 +354,6 @@ def leave_waiting(
         database.execute(
             "UPDATE tasks SET status='waiting', wait_reason=? WHERE id=?", (wait, task_id)
         )
-        database.commit()
         if wait == model_holds.MODEL:
             model_holds.noted(
                 database, "out", cause="out of credit", now=NO_RETRY_BEFORE, raises=False
