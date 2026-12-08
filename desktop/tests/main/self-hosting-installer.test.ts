@@ -20,6 +20,36 @@ const folders: string[] = [];
 const activeInstallers: Installer[] = [];
 const activeRuns: Promise<SetUp>[] = [];
 
+async function removeFolder(folder: string): Promise<void> {
+  await vi.waitFor(() => rmSync(folder, { recursive: true, force: true }), {
+    timeout: 5_000,
+    interval: 100,
+  });
+}
+
+async function removeFolders(paths: string[]): Promise<void> {
+  let firstError: unknown;
+  for (const folder of paths) {
+    try {
+      await removeFolder(folder);
+    } catch (error) {
+      firstError ??= error;
+    }
+  }
+  if (firstError !== undefined) throw firstError;
+}
+
+async function settleRuns(runs: Promise<unknown>[], timeoutMs: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.allSettled(runs),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, timeoutMs);
+    }),
+  ]);
+  clearTimeout(timer);
+}
+
 afterEach(async () => {
   const installers = activeInstallers.splice(0);
   const runs = activeRuns.splice(0);
@@ -27,11 +57,11 @@ afterEach(async () => {
     for (const each of installers) each.stopAll();
     await new Promise((resolve) => setImmediate(resolve));
     for (const each of installers) each.stopAll();
-    await Promise.allSettled(runs);
+    await settleRuns(runs, ON_A_PC ? 5_000 : 2_000);
   } else {
     for (const each of installers) each.stopAll();
   }
-  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+  await removeFolders(folders.splice(0));
 });
 
 function installer(ports: InstallerPorts): Installer {
@@ -541,16 +571,19 @@ describe("cleaning up after each test", () => {
     const setUp = installer({ script: () => fake.script, environment, log: () => undefined });
     void setUp.run();
 
-    const pid = await vi.waitFor(() => {
-      const line = /^(\d+)\n$/.exec(readFileSync(fake.pidFile, "utf8"));
-      if (!line) throw new Error("Installer stand-in has not written its PID yet");
-      return Number(line[1]);
-    });
+    const pid = await vi.waitFor(
+      () => {
+        const line = /^(\d+)\n$/.exec(readFileSync(fake.pidFile, "utf8"));
+        if (!line) throw new Error("Installer stand-in has not written its PID yet");
+        return Number(line[1]);
+      },
+      { timeout: ON_A_PC ? 15_000 : 5_000 },
+    );
     left = { folder: fake.folder, pid };
     expect(isAlive(pid)).toBe(true);
   });
 
-  afterAll(() => {
+  afterAll(async () => {
     if (!left) return;
     const { folder, pid } = left;
     left = null;
@@ -559,17 +592,16 @@ describe("cleaning up after each test", () => {
       expect(existsSync(folder)).toBe(false);
     } finally {
       if (isAlive(pid)) {
-        try {
-          process.kill(ON_A_PC ? pid : -pid, "SIGKILL");
-        } catch {
+        for (const target of ON_A_PC ? [pid] : [-pid, pid]) {
           try {
-            process.kill(pid, "SIGKILL");
+            process.kill(target, "SIGKILL");
+            break;
           } catch {
-            rmSync(folder, { recursive: true, force: true });
+            continue;
           }
         }
       }
-      rmSync(folder, { recursive: true, force: true });
+      await removeFolder(folder).catch(() => undefined);
     }
   });
 });

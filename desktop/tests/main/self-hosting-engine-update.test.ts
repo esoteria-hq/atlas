@@ -3,7 +3,7 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EngineUpdate, SetUp } from "../../src/shared/self-hosting";
 import {
   engineUpdater,
@@ -259,8 +259,27 @@ describe("updating a Self-hosted Atlas after the app updated", () => {
 describe("whether this computer's Atlas is one the installer set up", () => {
   const folders: string[] = [];
 
-  afterEach(() => {
-    for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+  async function removeFolder(folder: string): Promise<void> {
+    await vi.waitFor(() => rmSync(folder, { recursive: true, force: true }), {
+      timeout: 5_000,
+      interval: 100,
+    });
+  }
+
+  async function removeFolders(paths: string[]): Promise<void> {
+    let firstError: unknown;
+    for (const folder of paths) {
+      try {
+        await removeFolder(folder);
+      } catch (error) {
+        firstError ??= error;
+      }
+    }
+    if (firstError !== undefined) throw firstError;
+  }
+
+  afterEach(async () => {
+    await removeFolders(folders.splice(0));
   });
 
   function place({ client, settings }: { client?: object; settings?: string }) {

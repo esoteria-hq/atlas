@@ -48,6 +48,7 @@ case "$1 $2" in
     printf '%s' "$CLAUDE_SECURESTORAGE_CONFIG_DIR" > "$here/signed-in-keychain"
     printf 'Opening browser to sign in…\\nIf the browser didn'"'"'t open, visit:\\nhttps://claude.ai/oauth/authorize?code=true&state=s1\\nPaste code here if prompted > '
     while [ -d "$here" ] && [ ! -f "$here/browser-done" ]; do sleep 0.05; done
+    [ -d "$here" ] || exit 1
     printf 'claude.ai' > "$here/claude-signed-in"
     exit 0 ;;
 esac
@@ -69,6 +70,7 @@ case "$1 $2" in
     echo ""
     echo "https://auth.openai.com/oauth/authorize?response_type=code&state=s2"
     while [ -d "$here" ] && [ ! -f "$here/browser-done" ]; do sleep 0.05; done
+    [ -d "$here" ] || exit 1
     echo "Logged in using ChatGPT" > "$here/codex-signed-in"
     exit 0 ;;
 esac
@@ -142,6 +144,36 @@ const folders: string[] = [];
 const activePlans: PlanPrograms[] = [];
 const activeSignIns: Promise<PlanStep>[] = [];
 
+async function removeFolder(folder: string): Promise<void> {
+  await vi.waitFor(() => rmSync(folder, { recursive: true, force: true }), {
+    timeout: 5_000,
+    interval: 100,
+  });
+}
+
+async function removeFolders(paths: string[]): Promise<void> {
+  let firstError: unknown;
+  for (const folder of paths) {
+    try {
+      await removeFolder(folder);
+    } catch (error) {
+      firstError ??= error;
+    }
+  }
+  if (firstError !== undefined) throw firstError;
+}
+
+async function settleRuns(runs: Promise<unknown>[], timeoutMs: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.allSettled(runs),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, timeoutMs);
+    }),
+  ]);
+  clearTimeout(timer);
+}
+
 afterEach(async () => {
   const plans = activePlans.splice(0);
   const signIns = activeSignIns.splice(0);
@@ -149,11 +181,11 @@ afterEach(async () => {
     for (const plan of plans) plan.stopAll();
     await new Promise((resolve) => setImmediate(resolve));
     for (const plan of plans) plan.stopAll();
-    await Promise.allSettled(signIns);
+    await settleRuns(signIns, WINDOWS ? 5_000 : 2_000);
   } else {
     for (const plan of plans) plan.stopAll();
   }
-  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+  await removeFolders(folders.splice(0));
 });
 
 function tempFolder(prefix: string): string {
@@ -670,23 +702,26 @@ describe("cleaning up after each test", () => {
     void programs(codex.home).signIn("chatgpt");
 
     const pidOf = (bin: string) =>
-      vi.waitFor(() => {
-        const line = /^(\d+)\n$/.exec(readFileSync(join(bin, "sign-in.pid"), "utf8"));
-        if (!line) throw new Error("Sign-in stand-in has not written its PID yet");
-        return Number(line[1]);
-      });
+      vi.waitFor(
+        () => {
+          const line = /^(\d+)\n$/.exec(readFileSync(join(bin, "sign-in.pid"), "utf8"));
+          if (!line) throw new Error("Sign-in stand-in has not written its PID yet");
+          return Number(line[1]);
+        },
+        { timeout: WINDOWS ? 15_000 : 5_000 },
+      );
     const pids = await Promise.all([pidOf(claude.bin), pidOf(codex.bin)]);
     left = { folders: [claude.home, codex.home, archive], pids };
     for (const pid of pids) expect(isAlive(pid)).toBe(true);
   });
 
-  afterAll(() => {
+  afterAll(async () => {
     if (!left) return;
-    const { folders, pids } = left;
+    const { folders: leftFolders, pids } = left;
     left = null;
     try {
       for (const pid of pids) expect(isAlive(pid)).toBe(false);
-      for (const folder of folders) expect(existsSync(folder)).toBe(false);
+      for (const folder of leftFolders) expect(existsSync(folder)).toBe(false);
     } finally {
       for (const pid of pids) {
         if (!isAlive(pid)) continue;
@@ -696,7 +731,7 @@ describe("cleaning up after each test", () => {
           continue;
         }
       }
-      for (const folder of folders) rmSync(folder, { recursive: true, force: true });
+      await removeFolders(leftFolders).catch(() => undefined);
     }
   });
 });
