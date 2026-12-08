@@ -6,7 +6,7 @@ import { ASKED_AGAIN_MS, type EngineClient, reason } from "../../api";
 import { sendFiles } from "../../store/chat-files";
 import { submitOnce } from "../../store/sent-once";
 import { askOf, type MakeKind, type Ratio } from "./kinds";
-import { markFailed, placeSession, recordOrResume } from "./made-here";
+import { madeHereQuery, markFailed, placeSession, recordOrResume, replaceMade } from "./made-here";
 
 export interface PieceTo {
   engine: EngineClient;
@@ -64,7 +64,10 @@ async function make(
   ask: PieceAsk & { text: string },
 ): Promise<void> {
   const id = key.value;
-  recordOrResume(queries, {
+  const previous = queries
+    .getQueryData(madeHereQuery().queryKey)
+    ?.find((one) => one.id === ask.after);
+  const made = {
     id,
     session: null,
     kind: ask.kind.id,
@@ -72,10 +75,11 @@ async function make(
     words: ask.words,
     files: ask.files.map((file) => file.name),
     startedAt: Date.now(),
-  });
+  };
+  if (!previous) recordOrResume(queries, made);
   try {
     const { session_id } = await engine.once("session.create", {}, { under: key });
-    placeSession(queries, id, session_id);
+    if (!previous) placeSession(queries, id, session_id);
     const sent = ask.files.length ? await sendFiles(engine, session_id, ask.files) : [];
     const fileIds = sent.flatMap((file) => (file.id ? [file.id] : []));
     await submitOnce(
@@ -83,8 +87,9 @@ async function make(
       { session_id, text: ask.text, ...(fileIds.length ? { file_ids: fileIds } : {}) },
       { current: () => true, id },
     );
+    if (previous) replaceMade(queries, previous.id, { ...made, session: session_id });
   } catch (error) {
-    markFailed(queries, id, reason(error));
+    if (!previous) markFailed(queries, id, reason(error));
     throw error;
   }
 }

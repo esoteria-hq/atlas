@@ -38,7 +38,7 @@ import {
   sentenceKind,
   TOOL_SKILL,
 } from "./kinds";
-import { forgetMade, type MadeHere, useMadeHere } from "./made-here";
+import { type MadeHere, useMadeHere } from "./made-here";
 import { MakeBox, referencesOf } from "./MakeBox";
 import { aboutVersion, MAKE_WORDS, makingLine } from "./make-words";
 import { PieceView } from "./PieceView";
@@ -139,22 +139,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
       if (document.visibilityState === "visible") void refetch();
     });
   }, [reading, refetch]);
-
-  const leaving = useRef<{ ended: ReadonlySet<string>; waiting: readonly MadeHere[] }>({
-    ended,
-    waiting,
-  });
-  useEffect(() => {
-    leaving.current = { ended, waiting };
-  });
-  useEffect(
-    () => () => {
-      const { ended: gone, waiting: still } = leaving.current;
-      const ids = still.filter((made) => made.failed || gone.has(made.id)).map((made) => made.id);
-      if (ids.length) forgetMade(queries, new Set(ids));
-    },
-    [queries],
-  );
 
   const onEnded = async (id: string) => {
     await queries.refetchQueries({ queryKey: ALL_PUBLISHED_KEY });

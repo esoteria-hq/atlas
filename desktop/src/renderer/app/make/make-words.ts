@@ -14,6 +14,7 @@ export const MAKE_WORDS = {
   couldNotMake: "Atlas couldn't make this.",
   openChat: "Open the chat",
   tryAgain: "Try again",
+  dismiss: "Dismiss",
   makingSomething: "Atlas is making something.",
   spaceNearlyFull: "Atlas's file space is nearly full.",
   manage: "Manage",
