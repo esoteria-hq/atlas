@@ -1,5 +1,6 @@
 // A tapped Dictate take, hands-free: when it ends itself for want of speech.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { at, energy, pcm, toneEcho, voice } from "./sounds";
 import { harness } from "./take-harness";
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -33,6 +34,19 @@ describe("a hands-free Dictate take", () => {
 
     expect(take.voice.cancelled).toBe(true);
     expect(take.takesEnded()).toBe(1);
+  });
+
+  it("a hands-free take that hears no speech says it didn't catch anything", async () => {
+    const take = harness();
+    take.controller.handle({ kind: "prepare" });
+    await settle();
+    take.controller.handle({ kind: "begin", latched: true });
+    take.micLive();
+
+    await vi.advanceTimersByTimeAsync(4_000);
+
+    expect(take.capsule.views.at(-1)).toEqual({ kind: "notice", text: "Didn't catch that." });
+    expect(take.clipboard.written).toEqual([]);
   });
 
   it("a hands-free take's 4 s without speech count from its start tone, not the key", async () => {
@@ -250,5 +264,71 @@ describe("a hands-free Dictate take heard on the engine's own computer", () => {
 
     expect(take.voice.cancelled).toBe(true);
     expect(take.takesEnded()).toBe(1);
+  });
+});
+
+describe("the start tone heard back in a Dictate take", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  /** `samples` from the mic, in its 50 ms chunks. */
+  const hear = (take: ReturnType<typeof harness>, samples: Float64Array) => {
+    const all = pcm(samples);
+    for (let from = 0; from < all.length; from += at(50))
+      take.controller.micEvent({
+        takeId: "take-1",
+        kind: "audio",
+        pcm: all.slice(from, from + at(50)).buffer,
+      });
+  };
+  const sent = (take: ReturnType<typeof harness>) => take.voice.audio.flat();
+  const begun = async (latched: boolean) => {
+    const take = harness();
+    take.controller.handle({ kind: "prepare" });
+    await settle();
+    take.controller.handle({ kind: "begin", latched });
+    take.micLive();
+    return take;
+  };
+
+  it("doesn't reach the engine: nothing said is what it hears", async () => {
+    const take = await begun(true);
+    const heard = new Float64Array(at(2_000));
+    toneEcho(heard, 100);
+
+    hear(take, heard);
+
+    expect(sent(take)).toHaveLength(heard.length);
+    expect(Math.max(...sent(take).map(Math.abs))).toBeLessThan(10);
+  });
+
+  it("a short word said over it reaches the engine", async () => {
+    const take = await begun(true);
+    const heard = new Float64Array(at(2_000));
+    toneEcho(heard, 100);
+    const word = voice(300, 32_768 * 10 ** (-24 / 20));
+    word.forEach((v, i) => (heard[at(250) + i] += v));
+
+    hear(take, heard);
+
+    expect(energy(sent(take), at(250), at(550)) / energy(word)).toBeGreaterThan(0.8);
+  });
+
+  it("a press let go within the tone's moment still sends all it heard before asking for words", async () => {
+    const take = await begun(false);
+    let sentBeforeWords = 0;
+    take.voice.final = async () => {
+      sentBeforeWords = sent(take).length;
+      return "Yes.";
+    };
+    const heard = new Float64Array(at(400));
+    heard.set(voice(300, 32_768 * 10 ** (-24 / 20)), at(50));
+
+    hear(take, heard);
+    take.controller.handle({ kind: "finish" });
+    await settle();
+
+    expect(sentBeforeWords).toBe(heard.length);
+    expect(take.helper.inserted).toEqual(["Yes."]);
   });
 });

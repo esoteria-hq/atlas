@@ -1,3 +1,10 @@
+import asyncio
+from typing import cast
+
+from fastapi import WebSocket
+from starlette.websockets import WebSocketDisconnect, WebSocketState
+
+from atlas.api import voice_ws
 from atlas.api.app import create_app
 from atlas.store import db, takes
 from tests.api.rep_client import rep_client
@@ -132,3 +139,14 @@ def test_audio_that_straggles_in_after_stop_doesnt_lose_the_take() -> None:
 
     [take] = takes.recent(db.connect())
     assert take.outcome == "pasted"
+
+
+def test_a_desktop_already_gone_when_its_socket_closes_leaves_no_error() -> None:
+    class GoneDesktop:
+        client_state = WebSocketState.CONNECTED
+        application_state = WebSocketState.CONNECTED
+
+        async def close(self) -> None:
+            raise WebSocketDisconnect(code=1006)
+
+    asyncio.run(voice_ws._close(cast(WebSocket, GoneDesktop())))  # pyright: ignore[reportPrivateUsage] - the close every take ends with
