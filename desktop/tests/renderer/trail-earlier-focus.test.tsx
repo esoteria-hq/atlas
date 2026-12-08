@@ -10,20 +10,25 @@ async function history({
   size = 3,
   total = size * 2,
   closed = false,
-}: { size?: number; total?: number; closed?: boolean } = {}) {
+  secondDay = false,
+}: { size?: number; total?: number; closed?: boolean; secondDay?: boolean } = {}) {
   const engine = new FakeEngine();
   const now = Date.now() / 1000;
+  const noon = Math.floor(now / 86400) * 86400 + 43200;
   engine.trail.pageSize = size;
-  engine.trail.records = Array.from({ length: total }, (_, n) =>
-    wireRecord({
+  engine.trail.records = Array.from({ length: total }, (_, n) => {
+    const secondFold = secondDay && n === size - 1;
+    const out = !closed && n !== 3 && !secondFold;
+    return wireRecord({
       id: `activity:${n}`,
       kind: closed ? "made" : "did",
-      at: now - n * 60,
+      at: (secondDay ? noon - (n >= size / 2 ? 86400 : 0) : now) - n * 60,
       text: `Activity ${n}`,
-      out: !closed && n !== 3,
-      sent: closed || n === 3 ? null : { to: [], subject: null, body: "A test receipt" },
-    }),
-  );
+      origin: secondFold ? "atlas:check" : null,
+      out,
+      sent: out ? { to: [], subject: null, body: "A test receipt" } : null,
+    });
+  });
   const read = engine.handlers["trail.list"];
   const older: Array<(empty?: boolean) => void> = [];
   engine.handlers["trail.list"] = (params, exchange) => {
@@ -104,6 +109,26 @@ it("restores the exact activity row the user moved to if the flat list is replac
   await waitFor(() => expect(after).toHaveFocus());
 });
 
+it("restores the same day's Behind the scenes fold without toggling it or focusing its namesake", async () => {
+  fakeLayout({ screen: 5400 });
+  const { older, user } = await history({ size: 40, secondDay: true });
+  const name = "Behind the scenes · 1";
+  await user.keyboard("{Enter}");
+  await screen.findByRole("button", { name: "Reading further back." });
+  await user.keyboard("{ArrowUp}");
+  const before = screen.getByRole("button", { name, description: "Checked 1 open item" });
+  expect(before).toHaveFocus();
+  await user.click(before);
+  expect(before).toHaveFocus();
+  expect(before).toHaveAttribute("aria-expanded", "true");
+  older[0]?.();
+  await waitFor(() => expect(before).not.toBeInTheDocument());
+  const after = await screen.findByRole("button", { name, description: "Checked 1 open item" });
+  expect(screen.getAllByRole("button", { name })).toHaveLength(2);
+  await waitFor(() => expect(after).toHaveFocus());
+  expect(after).toHaveAttribute("aria-expanded", "true");
+});
+
 it("does not re-arm a held read when the user changes Find and reverts it before it settles", async () => {
   const { button, find, older, user } = await history({ total: 9 });
   await user.keyboard("{Enter}");
@@ -119,6 +144,25 @@ it("does not re-arm a held read when the user changes Find and reverts it before
   older[0]?.();
   await screen.findByRole("button", { name: "Activity 4" });
   expect(button).toHaveFocus();
+});
+
+it("keeps focus on the replacement pager after a Find round trip, without reviving its handoff", async () => {
+  fakeLayout({ screen: 6200 });
+  const { button, find, older, user } = await history({ size: 40, total: 100 });
+  await user.keyboard("{Enter}");
+  await screen.findByRole("button", { name: "Reading further back." });
+  await user.tab({ shift: true });
+  expect(find).toHaveFocus();
+  act(() => {
+    fireEvent.change(find, { target: { value: "Activity" } });
+    fireEvent.change(find, { target: { value: "" } });
+  });
+  await user.tab();
+  expect(button).toHaveFocus();
+  older[0]?.();
+  await waitFor(() => expect(button).not.toBeInTheDocument());
+  const replacement = await screen.findByRole("button", { name: "Show earlier" });
+  await waitFor(() => expect(replacement).toHaveFocus());
 });
 
 it("leaves focus in Find on ArrowDown if the offline pager is the only stop below it", async () => {

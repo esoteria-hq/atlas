@@ -62,7 +62,7 @@ export function TrailPage() {
   const setFind = (words: string) =>
     setSearch((current) => (words === current.words ? current : { words, edit: current.edit + 1 }));
   const findRef = useRef<HTMLInputElement>(null);
-  const { trail, records, said } = useTrailRead(find, offline);
+  const { trail, records, said, words } = useTrailRead(find, offline);
   const lastPage = trail.data?.pageParams.at(-1);
   const previous = useTally();
   const financial = useFinancial();
@@ -153,7 +153,9 @@ export function TrailPage() {
               paging={{
                 next: trail.hasNextPage ? (trail.data.pages.at(-1)?.next ?? null) : null,
                 last: typeof lastPage === "string" ? lastPage : null,
-                view: `${nav.visit}:${tab}:${edit}`,
+                view: `${nav.visit}:${tab}:${words}`,
+                edit,
+                showingQuery: !trail.isPlaceholderData && find.trim() === words,
                 state: trail.isFetchingNextPage
                   ? "reading"
                   : trail.isFetchNextPageError
@@ -215,7 +217,8 @@ function useTrailCrumbs(openFile: string | null) {
 }
 
 function useTrailRead(find: string, offline: boolean) {
-  const trail = useTrail(useSettled(find, FIND_MS));
+  const words = useSettled(find, FIND_MS).trim();
+  const trail = useTrail(words);
   const pages = trail.data?.pages;
   const records = pages?.flatMap((page) => page.records) ?? [];
   const said = troubleSaid({
@@ -225,7 +228,7 @@ function useTrailRead(find: string, offline: boolean) {
     writing: records.filter((record) => record.live === "writing").length,
     offline,
   });
-  return { trail, records, said };
+  return { trail, records, said, words };
 }
 
 function useAskedInView(asked: string | null, records: TrailRecord[]) {

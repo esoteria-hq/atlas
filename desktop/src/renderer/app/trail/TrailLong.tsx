@@ -2,8 +2,9 @@
 import { Children, type ComponentProps, type ReactNode, useState } from "react";
 import type { TrailRecord } from "../../api/trail";
 import { LongList } from "../../components/long-list";
+import type { EarlierStop } from "../../components/use-earlier-focus";
 import { cn } from "../../lib/utils";
-import { BehindLine, type Day, DayHead, type Weight, WroteHead } from "./trail-rows";
+import { behindKey, BehindLine, type Day, DayHead, type Weight, WroteHead } from "./trail-rows";
 
 interface Slice {
   top: boolean;
@@ -66,7 +67,7 @@ function sheetOf(day: Day, shown: boolean): SheetPart[] {
           line: null,
           place: (slice) => ({
             kind: "behind",
-            key: `${day.day}:behind`,
+            key: behindKey(day),
             day: day.day,
             records: day.quiet,
             shown,
@@ -100,7 +101,8 @@ export function TrailLong({
   forceOpen,
   inView,
   list,
-  keepRow,
+  keepStop,
+  keepPager,
   earlier,
   children,
 }: {
@@ -109,7 +111,8 @@ export function TrailLong({
   forceOpen: (quiet: readonly TrailRecord[]) => boolean;
   inView: string | null;
   list: Pick<ComponentProps<"div">, "ref" | "onKeyDown" | "onFocus">;
-  keepRow: string | null;
+  keepStop: EarlierStop | null;
+  keepPager: boolean;
   earlier: {
     known: ReadonlySet<string>;
     available: boolean;
@@ -121,7 +124,11 @@ export function TrailLong({
     () =>
       new Set(
         days
-          .filter((day) => day.quiet.some((record) => record.id === keepRow))
+          .filter((day) =>
+            keepStop?.kind === "row"
+              ? day.quiet.some((record) => record.id === keepStop.key)
+              : keepStop?.shown && behindKey(day) === keepStop.key,
+          )
           .map((day) => day.day),
       ),
   );
@@ -163,6 +170,7 @@ export function TrailLong({
         ) : part.kind === "behind" ? (
           <ul role="presentation" className="m-0 list-none p-0">
             <BehindLine
+              focusKey={part.key}
               records={part.records}
               shown={part.shown}
               onToggle={() => fold(part.day, part.shown)}
@@ -191,8 +199,8 @@ export function TrailLong({
     ? (openable.find((part) => !earlier.known.has(part.key)) ??
       (earlier.available ? undefined : openable.at(-1)))
     : undefined;
-  const keep = target ? [target.key] : earlier?.available ? ["end"] : [];
-  if (keepRow !== null) keep.push(keepRow);
+  const keep = target ? [target.key] : keepPager || earlier?.available ? ["end"] : [];
+  if (keepStop !== null) keep.push(keepStop.key);
   return (
     <div {...list} className="min-w-0" data-earlier-target={target?.key}>
       <LongList

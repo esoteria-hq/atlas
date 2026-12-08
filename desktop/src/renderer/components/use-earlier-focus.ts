@@ -1,16 +1,29 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 
-export const activityKey = (node: EventTarget | null) =>
-  node instanceof HTMLButtonElement ? (node.parentElement?.dataset.listKey ?? null) : null;
+export type EarlierStop =
+  { kind: "row"; key: string } | { kind: "fold"; key: string; shown: boolean };
+
+const activityKey = (button: HTMLButtonElement) => button.parentElement?.dataset.listKey;
+
+export function earlierStop(node: EventTarget | null): EarlierStop | null {
+  if (!(node instanceof HTMLButtonElement)) return null;
+  const fold = node.dataset.earlierFold;
+  if (fold !== undefined) return { kind: "fold", key: fold, shown: node.ariaExpanded === "true" };
+  const key = activityKey(node);
+  return key === undefined ? null : { kind: "row", key };
+}
 
 type RemovedFocus =
-  | { kind: "pager"; node: HTMLButtonElement }
-  | { kind: "row"; node: HTMLButtonElement; key: string };
+  | { kind: "pager"; node: HTMLButtonElement; flat: boolean }
+  | { kind: "stop"; node: HTMLButtonElement; stop: EarlierStop };
+
+type Arrival = { kind: "handoff"; known: ReadonlySet<string> } | { kind: "pager" };
 
 export function useEarlierFocus({
   list,
   find,
-  known,
+  arrival,
+  keepStop,
   long,
   available,
   done,
@@ -18,7 +31,8 @@ export function useEarlierFocus({
 }: {
   list: RefObject<HTMLElement | null>;
   find: RefObject<HTMLInputElement | null>;
-  known: ReadonlySet<string> | null;
+  arrival: Arrival | null;
+  keepStop: EarlierStop | null;
   long: boolean;
   available: boolean;
   done: () => void;
@@ -29,18 +43,23 @@ export function useEarlierFocus({
   const reset = () => {
     removed.current = null;
   };
+  const attachFlat = (root: HTMLElement) => {
+    if (removed.current?.kind === "stop" && root.contains(removed.current.node)) reset();
+  };
   const retireFlat = (root: HTMLElement) => {
     const node = document.activeElement;
-    const key = activityKey(node);
-    if (key !== null && node instanceof HTMLButtonElement && root.contains(node)) {
-      removed.current = { kind: "row", node, key };
+    const stop = earlierStop(node);
+    if (stop && node instanceof HTMLButtonElement && root.contains(node)) {
+      removed.current = { kind: "stop", node, stop };
     }
   };
   const attachButton = (element: HTMLButtonElement | null) => {
     button.current = element;
     if (!element) return;
+    if (removed.current?.node === element) reset();
     return () => {
-      if (document.activeElement === element) removed.current = { kind: "pager", node: element };
+      if (document.activeElement === element)
+        removed.current = { kind: "pager", node: element, flat: !long };
       button.current = null;
     };
   };
@@ -53,7 +72,7 @@ export function useEarlierFocus({
   }, []);
   useLayoutEffect(() => {
     const root = list.current;
-    if (!known || !root) return;
+    if (!arrival || !root) return;
     let stopped = false;
     const finish = () => {
       stopped = true;
@@ -66,19 +85,38 @@ export function useEarlierFocus({
       const active = document.activeElement;
       const prior = removed.current;
       const lost = active === document.body && prior && !prior.node.isConnected ? prior : null;
-      const restore = long && lost?.kind === "row" && known.has(lost.key) ? lost.key : null;
+      const keepsPager = arrival.kind === "pager";
+      if (keepsPager && !(long && available && lost?.kind === "pager" && lost.flat))
+        return finish();
+      if (keepsPager && button.current?.disabled) return finish();
+      const stop = arrival.kind === "handoff" && long && lost?.kind === "stop" ? lost.stop : null;
+      const restore =
+        stop &&
+        (stop.kind === "row"
+          ? arrival.kind === "handoff" && arrival.known.has(stop.key)
+          : keepStop?.kind === "fold" && keepStop.key === stop.key)
+          ? stop
+          : null;
       const pagerOwnsFocus =
         (active !== null && active === button.current) || lost?.kind === "pager";
       if (!restore && !pagerOwnsFocus) return finish();
       const rows = [
         ...root.querySelectorAll<HTMLButtonElement>("[data-list-key] > button:enabled"),
       ];
-      const target = restore ?? root.dataset.earlierTarget;
-      const firstNew = long ? undefined : rows.find((row) => !known.has(activityKey(row) ?? ""));
+      const target = restore?.key ?? (keepsPager ? undefined : root.dataset.earlierTarget);
+      const firstNew =
+        !long && arrival.kind === "handoff"
+          ? rows.find((row) => !arrival.known.has(activityKey(row) ?? ""))
+          : undefined;
       const fallback = available ? button.current : ((long ? null : rows.at(-1)) ?? find.current);
-      const destination = target
-        ? rows.find((row) => activityKey(row) === target)
-        : (firstNew ?? fallback);
+      const destination =
+        restore?.kind === "fold"
+          ? [...root.querySelectorAll<HTMLButtonElement>("button[data-earlier-fold]:enabled")].find(
+              (fold) => fold.dataset.earlierFold === restore.key,
+            )
+          : target
+            ? rows.find((row) => activityKey(row) === target)
+            : (firstNew ?? fallback);
       if (!destination) {
         if (!target && !available) finish();
         return;
@@ -96,6 +134,6 @@ export function useEarlierFocus({
       stopped = true;
       observer.disconnect();
     };
-  }, [available, done, find, focusFree, known, list, long]);
-  return { attachButton, reset, retireFlat };
+  }, [arrival, available, done, find, focusFree, keepStop, list, long]);
+  return { attachButton, attachFlat, reset, retireFlat };
 }

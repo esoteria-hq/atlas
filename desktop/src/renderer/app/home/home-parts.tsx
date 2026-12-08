@@ -130,6 +130,7 @@ export function FoldRow({
   disabled = false,
   mark,
   manualFocus,
+  focusKey,
 }: {
   words: ReactNode;
   figure?: string | null;
@@ -142,6 +143,7 @@ export function FoldRow({
   disabled?: boolean;
   mark?: "arrow" | "chevron" | "down";
   manualFocus?: { ref?: React.Ref<HTMLButtonElement>; busy: boolean };
+  focusKey?: string;
 }) {
   const described = useId();
   const shownMark = mark ?? (expanded !== undefined ? "chevron" : "arrow");
@@ -156,6 +158,7 @@ export function FoldRow({
         aria-label={label}
         aria-describedby={description ? described : undefined}
         aria-busy={manualFocus?.busy || undefined}
+        data-earlier-fold={focusKey}
         title={description}
         disabled={disabled}
         ref={manualFocus?.ref}

@@ -3,11 +3,20 @@ import { type ReactNode, useId, useRef, useState } from "react";
 import { useRepZone } from "../../api/settings";
 import type { TrailRecord } from "../../api/trail";
 import { isLong, KeepsPlace } from "../../components/long-list";
-import { activityKey, useEarlierFocus } from "../../components/use-earlier-focus";
+import { earlierStop, type EarlierStop, useEarlierFocus } from "../../components/use-earlier-focus";
 import { useRovingList } from "../../components/use-roving-list";
 import { cn } from "../../lib/utils";
 import { useMinute } from "../../lib/use-now";
-import { BehindLine, DayHead, daysOf, FLAT_ROWS, Row, type Weight, WroteHead } from "./trail-rows";
+import {
+  behindKey,
+  BehindLine,
+  DayHead,
+  daysOf,
+  FLAT_ROWS,
+  Row,
+  type Weight,
+  WroteHead,
+} from "./trail-rows";
 import { TrailLong } from "./TrailLong";
 import { FoldRow } from "../home";
 import { focusFree } from "../shell/keep-place";
@@ -18,6 +27,8 @@ interface Paging {
   next: string | null;
   last: string | null;
   view: string;
+  edit: number;
+  showingQuery: boolean;
   state: "idle" | "reading" | "failed";
   load: (cursor: string) => Promise<boolean>;
 }
@@ -81,19 +92,32 @@ export function TrailList({
   const [request, setRequest] = useState<{
     cursor: string;
     view: string;
+    edit: number;
+    flat: boolean;
     known: ReadonlySet<string>;
   } | null>(null);
   const read = request?.view === paging.view ? request : null;
-  if (request && !read) setRequest(null);
-  const known = read && read.cursor === paging.last ? read.known : null;
   const available = paging.next !== null;
-  const [flatFocus, setFlatFocus] = useState<string | null>(null);
-  const keepRow = known && flatFocus && known.has(flatFocus) ? flatFocus : null;
+  const arrived = read?.cursor === paging.last ? read : null;
+  const known =
+    arrived && paging.showingQuery && arrived.edit === paging.edit ? arrived.known : null;
+  const keepPager = !!(arrived?.flat && paging.showingQuery && !known && long && available);
+  if (request && (!read || (arrived && !known && !keepPager))) setRequest(null);
+  const [flatFocus, setFlatFocus] = useState<EarlierStop | null>(null);
+  const keepStop =
+    known &&
+    flatFocus &&
+    (flatFocus.kind === "row"
+      ? known.has(flatFocus.key)
+      : days.some((day) => day.quiet.length > 0 && behindKey(day) === flatFocus.key))
+      ? flatFocus
+      : null;
   const done = () => setRequest(null);
   const earlier = useEarlierFocus({
     list,
     find: findRef,
-    known,
+    arrival: known ? { kind: "handoff", known } : keepPager ? { kind: "pager" } : null,
+    keepStop,
     long,
     available,
     done,
@@ -102,6 +126,7 @@ export function TrailList({
   const attachFlat = (element: HTMLElement | null) => {
     const release = attach(element);
     if (!element) return;
+    earlier.attachFlat(element);
     return () => {
       earlier.retireFlat(element);
       release?.();
@@ -110,10 +135,12 @@ export function TrailList({
   const showEarlier = () => {
     if (paging.next === null || read || offline || paging.state === "reading") return;
     earlier.reset();
-    setFlatFocus(activityKey(document.activeElement));
+    setFlatFocus(earlierStop(document.activeElement));
     const requested = {
       cursor: paging.next,
       view: paging.view,
+      edit: paging.edit,
+      flat: !long,
       known: new Set(records.map((record) => record.id)),
     };
     setRequest(requested);
@@ -143,7 +170,8 @@ export function TrailList({
           forceOpen={forceOpen}
           inView={inView}
           list={{ ref: attach, onKeyDown, onFocus }}
-          keepRow={keepRow}
+          keepStop={keepStop}
+          keepPager={keepPager}
           earlier={
             known && {
               known,
@@ -160,7 +188,7 @@ export function TrailList({
           onKeyDown={onKeyDown}
           onFocus={(event) => {
             onFocus(event);
-            if (read) setFlatFocus(activityKey(event.target));
+            if (read) setFlatFocus(earlierStop(event.target));
           }}
           onBlur={(event) => {
             const to = event.relatedTarget;
@@ -168,30 +196,44 @@ export function TrailList({
           }}
           className="m-0 flex min-w-0 list-none flex-col gap-8 p-0"
         >
-          {days.map(({ day, acted, wrote, quiet }) => (
-            <li key={day} className="flex flex-col gap-3">
-              <DayHead day={day} />
-              {acted.length > 0 && <ul className={FLAT_ROWS}>{rows(acted, "acted")}</ul>}
-              {wrote.length > 0 && (
-                <section className={cn("flex flex-col gap-3", acted.length > 0 && "mt-5")}>
-                  <WroteHead />
-                  <ul className={FLAT_ROWS}>{rows(wrote, "wrote")}</ul>
-                </section>
-              )}
-              {quiet.length > 0 && (
-                <ul
-                  className={cn(
-                    "m-0 list-none p-0",
-                    (acted.length > 0 || wrote.length > 0) && "mt-5",
-                  )}
-                >
-                  <Behind records={quiet} forceOpen={forceOpen(quiet)}>
-                    {quiet.map((record) => row(record, "quiet"))}
-                  </Behind>
-                </ul>
-              )}
-            </li>
-          ))}
+          {days.map((group) => {
+            const { day, acted, wrote, quiet } = group;
+            const focusKey = behindKey(group);
+            return (
+              <li key={day} className="flex flex-col gap-3">
+                <DayHead day={day} />
+                {acted.length > 0 && <ul className={FLAT_ROWS}>{rows(acted, "acted")}</ul>}
+                {wrote.length > 0 && (
+                  <section className={cn("flex flex-col gap-3", acted.length > 0 && "mt-5")}>
+                    <WroteHead />
+                    <ul className={FLAT_ROWS}>{rows(wrote, "wrote")}</ul>
+                  </section>
+                )}
+                {quiet.length > 0 && (
+                  <ul
+                    className={cn(
+                      "m-0 list-none p-0",
+                      (acted.length > 0 || wrote.length > 0) && "mt-5",
+                    )}
+                  >
+                    <Behind
+                      focusKey={focusKey}
+                      records={quiet}
+                      forceOpen={forceOpen(quiet)}
+                      onExpanded={(shown) => {
+                        if (!read) return;
+                        const focused = earlierStop(document.activeElement);
+                        if (focused?.kind === "fold" && focused.key === focusKey)
+                          setFlatFocus({ ...focused, shown });
+                      }}
+                    >
+                      {quiet.map((record) => row(record, "quiet"))}
+                    </Behind>
+                  </ul>
+                )}
+              </li>
+            );
+          })}
           {end}
         </ol>
       )}
@@ -200,12 +242,16 @@ export function TrailList({
 }
 
 function Behind({
+  focusKey,
   records,
   forceOpen,
+  onExpanded,
   children,
 }: {
+  focusKey: string;
   records: readonly TrailRecord[];
   forceOpen: boolean;
+  onExpanded: (shown: boolean) => void;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -214,10 +260,14 @@ function Behind({
   return (
     <>
       <BehindLine
+        focusKey={focusKey}
         records={records}
         shown={shown}
         controls={described}
-        onToggle={() => setOpen(!shown)}
+        onToggle={() => {
+          setOpen(!shown);
+          onExpanded(!shown || forceOpen);
+        }}
       />
       {shown && (
         <li id={described}>

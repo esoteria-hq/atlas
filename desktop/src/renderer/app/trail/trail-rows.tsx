@@ -8,7 +8,7 @@ import { ListItem, listKey } from "../../components/long-list";
 import { SectionLabel } from "../../components/page";
 import { ROVING_ROW } from "../../components/use-roving-list";
 import { useRepZone } from "../../api/settings";
-import { clockIn } from "../../lib/time";
+import { clockIn, dayKeyIn } from "../../lib/time";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { behindSaid, byAtlasItself, byWords, dayOf, iconOf, isQuiet } from "./trail-words";
@@ -17,6 +17,7 @@ import { CategoryTag, pillWorth } from "../approvals";
 import { FoldRow, ROW_TIME } from "../home";
 
 export interface Day {
+  id: string;
   day: string;
   acted: TrailRecord[];
   wrote: TrailRecord[];
@@ -30,6 +31,8 @@ export const FLAT_ROWS = cn(
   "[&>li+li]:relative [&>li+li]:pt-px [&>li+li]:before:pointer-events-none [&>li+li]:before:absolute [&>li+li]:before:top-0 [&>li+li]:before:right-4 [&>li+li]:before:left-14 [&>li+li]:before:border-t [&>li+li]:before:border-hair-2",
 );
 
+export const behindKey = (day: Day) => `${day.id}:behind`;
+
 export function daysOf(
   records: readonly TrailRecord[],
   now: Date,
@@ -37,10 +40,17 @@ export function daysOf(
 ): Day[] {
   const days: Day[] = [];
   for (const record of records) {
-    const day = dayOf(record.live ? now.toISOString() : record.at, now, zone);
+    const at = record.live ? now.toISOString() : record.at;
+    const day = dayOf(at, now, zone);
     let last = days.at(-1);
     if (last?.day !== day) {
-      last = { day, acted: [], wrote: [], quiet: [] };
+      last = {
+        id: at ? dayKeyIn(Date.parse(at), zone) : "undated",
+        day,
+        acted: [],
+        wrote: [],
+        quiet: [],
+      };
       days.push(last);
     }
     if (isQuiet(record)) last.quiet.push(record);
@@ -55,11 +65,13 @@ export function DayHead({ day }: { day: string }) {
 }
 
 export function BehindLine({
+  focusKey,
   records,
   shown,
   controls,
   onToggle,
 }: {
+  focusKey: string;
   records: readonly TrailRecord[];
   shown: boolean;
   controls?: string;
@@ -67,6 +79,7 @@ export function BehindLine({
 }) {
   return (
     <FoldRow
+      focusKey={focusKey}
       words={`Behind the scenes · ${records.length}`}
       expanded={shown}
       controls={controls}
