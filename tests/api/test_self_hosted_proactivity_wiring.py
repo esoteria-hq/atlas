@@ -11,13 +11,14 @@ from collections.abc import Iterator
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
 from atlas.api import graph_source_health, routine_readiness, source_observers
 from atlas.api.contracts.routines import EventTrigger, GitHubTrigger, RoutineSaveParams
 from atlas.api.routine_guard import Environment, ExecutionConnection
-from atlas.connections.reach import Using, reach_by_id
+from atlas.connections.reach import Reach, Using, reach_by_id
 from atlas.integrations.google import GOOGLE_SCOPES
 from atlas.integrations.microsoft import MICROSOFT_SCOPES
 from atlas.integrations.providers import Providers
@@ -67,7 +68,12 @@ def _account(database: sqlite3.Connection, provider: str, scopes: tuple[str, ...
 
 
 def _routine_conn(database: sqlite3.Connection) -> ExecutionConnection:
-    return ExecutionConnection(database, None, Environment(_now, None, Providers()))  # type: ignore[arg-type]
+    return ExecutionConnection(database, cast(Any, None), Environment(_now, None, Providers()))
+
+
+def _poll_mail(using: Using, reach: Reach) -> None:
+    poll = source_observers._mail  # pyright: ignore[reportPrivateUsage] - tests drive one poll step
+    asyncio.run(poll(using, reach))
 
 
 def test_self_hosted_mail_changed_routine_can_be_enabled_for_polled_gmail_and_outlook(
@@ -187,9 +193,10 @@ def test_self_hosted_mac_pr_polling_continues_without_github_webhook_route(
     coding_jobs.pr_checked(database, "job-1", pr_url)
     database.execute(
         "INSERT INTO coding_job_repositories "
-        "(job_id, task_id, connection_id, repository_id, full_name, base_branch, pr_number) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?)",
-        ("job-1", task.id, gh.id, 42, "acme/app", "main", 12),
+        "(job_id, task_id, connection_id, repository_id, full_name, base_branch, "
+        "draft, made_at, pr_number) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ("job-1", task.id, gh.id, 42, "acme/app", "main", 0, NOW_TS, 12),
     )
     database.commit()
 
@@ -223,7 +230,7 @@ def test_self_hosted_outlook_polls_custom_mail_folders(
     assert reach is not None
 
     for _ in range(10):
-        asyncio.run(source_observers._mail(using, reach))
+        _poll_mail(using, reach)
         position = source_positions.find(database, outlook.id, "mail")
         if position is not None and position.cursor is None:
             break
@@ -247,7 +254,7 @@ def test_self_hosted_outlook_polls_custom_mail_folders(
     database.commit()
 
     for _ in range(10):
-        asyncio.run(source_observers._mail(using, reach))
+        _poll_mail(using, reach)
         position = source_positions.find(database, outlook.id, "mail")
         if position is not None and position.cursor is None:
             break
@@ -272,7 +279,7 @@ def test_self_hosted_mail_poll_wakes_calendar_offers_job(database: sqlite3.Conne
     database.execute("UPDATE jobs SET next_run_at=? WHERE id=?", (NOW_TS + 900, offers.JOB))
     database.commit()
 
-    asyncio.run(source_observers._mail(using, reach))
+    _poll_mail(using, reach)
 
     fake.mailbox("dana@acme.com").add(
         Mail(
@@ -290,7 +297,7 @@ def test_self_hosted_mail_poll_wakes_calendar_offers_job(database: sqlite3.Conne
     )
     database.commit()
 
-    asyncio.run(source_observers._mail(using, reach))
+    _poll_mail(using, reach)
 
     next_run = database.execute("SELECT next_run_at FROM jobs WHERE id=?", (offers.JOB,)).fetchone()
     assert next_run is not None

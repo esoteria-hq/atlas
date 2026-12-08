@@ -71,7 +71,10 @@ def describe(
         return Health("interrupted", couldnt_reach(product, failed), latest, 0)
     if not bindings:
         mail = source_positions.find(database, account.id, "mail") if product == "Outlook" else None
-        return Health("none", not_set_up(product), mail.last_observed_at if mail else None, 0)
+        read = mail.last_observed_at if mail else None
+        if mail and mail.problem:
+            return Health("interrupted", couldnt_reach(product, mail.problem)[:1000], read, 0)
+        return Health("none", not_set_up(product), read, 0)
     if any(bound.subscription_id and bound.expires_at <= now for _route, bound in bindings):
         return Health(
             "interrupted",
