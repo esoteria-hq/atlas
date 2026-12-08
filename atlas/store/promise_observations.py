@@ -7,8 +7,10 @@ import json
 import sqlite3
 import uuid
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any, cast
 
+from atlas import paths
 from atlas.config import rep_timezone
 from atlas.store import meetings, observations, rolodex_pages, write_ups
 from atlas.store.rolodex_page_index import IndexedPage
@@ -72,14 +74,35 @@ def ready_meetings(database: sqlite3.Connection, now: float) -> list[observation
     return found
 
 
+type _PersonSnapshot = tuple[tuple[Owed, ...], dict[str, datetime.date | None]]
+_SNAPSHOTS: dict[Path, tuple[str, _PersonSnapshot]] = {}
+
+
+def _person_promises() -> _PersonSnapshot:
+    folder = paths.rolodex_dir()
+    head = rolodex_pages.head()
+    if head is not None:
+        kept = _SNAPSHOTS.get(folder)
+        if kept is not None and kept[0] == head:
+            return kept[1]
+    found: dict[str, Owed] = {}
+    touched: dict[str, datetime.date | None] = {}
+    for page in rolodex_pages.listed("person"):
+        touched[page.path] = _day(page.top.get("last_touch"))
+        for each in _owed_on(page):
+            found.setdefault(each.resource, each)
+    snapshot: _PersonSnapshot = (tuple(found.values()), touched)
+    if head is not None:
+        if len(_SNAPSHOTS) >= 16:
+            _SNAPSHOTS.clear()
+        _SNAPSHOTS[folder] = (head, snapshot)
+    return snapshot
+
+
 def owed_now() -> list[Owed]:
     """Every promise on the person pages, page by page in the pages' order; a page naming the
     same thing twice holds it once."""
-    found: dict[str, Owed] = {}
-    for page in rolodex_pages.listed("person"):
-        for each in _owed_on(page):
-            found.setdefault(each.resource, each)
-    return list(found.values())
+    return list(_person_promises()[0])
 
 
 def owed(resource: str) -> Owed | None:
@@ -115,10 +138,9 @@ def pending_promises(database: sqlite3.Connection, now: float) -> list[observati
     """Promises to observe now, at most `_MOST`: each open one not yet observed at its version,
     and each one observed before that has since left its page."""
     latest = _latest_versions(database)
-    current = owed_now()
+    current, touched = _person_promises()
     zone = rep_timezone() or datetime.UTC
     since = datetime.datetime.fromtimestamp(now, zone).date() - datetime.timedelta(days=RECENT_DAYS)
-    touched = {p.path: _day(p.top.get("last_touch")) for p in rolodex_pages.listed("person")}
     found: list[observations.Observation] = []
     for each in current:
         days = [day for day in (touched.get(each.page), _day(each.due)) if day is not None]

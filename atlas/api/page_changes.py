@@ -8,7 +8,7 @@ import math
 import sqlite3
 from collections.abc import Awaitable, Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing, suppress
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 
+from atlas import paths
 from atlas.api import (
     brief_handlers,
     browser_health,
@@ -46,7 +47,7 @@ from atlas.devices.devices import Devices
 from atlas.harness.agent import Agent, Clock
 from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.providers import Providers
-from atlas.store import briefs, chat_list
+from atlas.store import briefs, chat_list, glances
 from atlas.store import financial as financial_store
 from atlas.store import rolodex_pages as rolodex_page_store
 from atlas.store.db import open_database
@@ -56,12 +57,12 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-type _Stamp = tuple[int, str | None]
+type _Stamp = tuple[int, str | None, tuple[bool, bool] | None]
 
 
 @dataclass(frozen=True)
 class _LastRead:
-    stamp: _Stamp | None
+    stamp: object
     at: float
     rests_until: float
 
@@ -117,6 +118,7 @@ class _Stored:
 class _Served:
     ask: Callable[[_Looking], object]
     ready: Callable[[_Looking], object] | None = None
+    stamp: Callable[[PageAccounts, int | None], object] | None = None
 
 
 @dataclass(frozen=True)
@@ -169,6 +171,25 @@ def _connections(looking: _Looking) -> object:
 
 def _whys(looking: _Looking) -> object:
     return app_days(looking.database, now=looking.accounts.clock().timestamp())
+
+
+def _config_text() -> str | None:
+    try:
+        return paths.config_file().read_text()
+    except OSError:
+        return None
+
+
+def _connections_stamp(accounts: PageAccounts, data_version: int | None) -> object:
+    if data_version is None:
+        return None
+    return (
+        data_version,
+        accounts.providers.revision,
+        accounts.sign_ins.problem,
+        glances.deletes(),
+        _config_text(),
+    )
 
 
 def _money(looking: _Looking) -> object:
@@ -236,11 +257,11 @@ _LOOKS = (
             _Watched("upcoming", _Stored(_upcoming)),
             _Watched(
                 "connections",
-                _Served(_connections, ready=_whys),
+                _Served(_connections, ready=_whys, stamp=_connections_stamp),
                 event=ConnectionsChangedPayload(),
             ),
             _Watched("money", _Stored(_money)),
-            _Watched("rolodex", _Stored(_rolodex, every_look=True)),
+            _Watched("rolodex", _Stored(_rolodex)),
             _Watched("model", _Stored(_model)),
             _Watched("browser", _Stored(_browser, every_look=True)),
         ),
@@ -257,6 +278,12 @@ _AT_START = {
     for watched in looks.pages
     if not isinstance(watched.shows, _Provided)
 }
+
+
+class _Unread: ...
+
+
+_UNREAD = _Unread()
 
 
 class PageChanges:
@@ -283,7 +310,9 @@ class PageChanges:
         self._looked: set[ChangedPage] = set()
         self._reader = ThreadPoolExecutor(max_workers=1, thread_name_prefix="page-changes")
         self._versions: sqlite3.Connection | None = None
+        self._last_data_version: int | None = None
         self._read_at: dict[ChangedPage, _LastRead] = {}
+        self._served_at: dict[ChangedPage, _LastRead] = {}
         sessions.first_tell(self._first_word)
 
     async def follow(self) -> None:
@@ -337,11 +366,31 @@ class PageChanges:
             if stored
             else set[ChangedPage]()
         )
-        readies = [s.ready for _, s in asked if isinstance(s, _Served) and s.ready is not None]
+        served_due: list[tuple[ChangedPage, _Served | _Provided, object, float]] = []
+        clock = self._looking.accounts.clock
+        for page, shows in asked:
+            if isinstance(shows, _Served) and shows.stamp is not None:
+                now = clock().timestamp()
+                served_stamp = shows.stamp(self._looking.accounts, self._last_data_version)
+                if self._served_waits(page, served_stamp, now):
+                    continue
+                served_due.append((page, shows, served_stamp, now))
+            else:
+                served_due.append((page, shows, None, clock().timestamp()))
+        readies = [s.ready for _, s, _, _ in served_due if isinstance(s, _Served) and s.ready]
         if readies:
             await asyncio.get_running_loop().run_in_executor(self._reader, self._ready, readies)
-        for page, shows in asked:
-            if self._moved(page, await self._asked(page, shows)):
+        for page, shows, served_stamp, now in served_due:
+            began = clock().timestamp()
+            shown = await self._asked(page, shows)
+            ended = clock().timestamp()
+            if isinstance(shows, _Served) and shows.stamp is not None:
+                if isinstance(shown, _Unread):
+                    self._served_at.pop(page, None)
+                else:
+                    rest = max(0.0, ended - began) * RESTING
+                    self._served_at[page] = _LastRead(served_stamp, now, ended + rest)
+            if self._moved(page, shown):
                 moved.add(page)
         starting = not self._looked.issuperset(_AT_START)
         self._looked.update(watched.page for watched in due)
@@ -366,26 +415,24 @@ class PageChanges:
         ]
         if not due:
             return []
-        database = _tried("open the database to look at the pages", _read_only)
-        if isinstance(database, _Unread):
-            for page, _ in due:
+        moved: list[ChangedPage] = []
+        for page, shows in due:
+            database = _tried("open the database to look at the pages", self._reader_database)
+            if isinstance(database, _Unread):
                 self._read_at.pop(page, None)
                 self._moved(page, _UNREAD)
-            return []
-        moved: list[ChangedPage] = []
-        with closing(database):
+                continue
             own = _Looking(database, self._looking.agent, self._looking.accounts)
-            for page, shows in due:
-                began = clock().timestamp()
-                shown = _tried(f"look at what {page} shows", partial(shows.read, own))
-                ended = clock().timestamp()
-                if isinstance(shown, _Unread):
-                    self._read_at.pop(page, None)
-                else:
-                    rest = max(0.0, ended - began) * RESTING
-                    self._read_at[page] = _LastRead(stamp, now, ended + rest)
-                if self._moved(page, shown):
-                    moved.append(page)
+            began = clock().timestamp()
+            shown = self._tried_read(f"look at what {page} shows", partial(shows.read, own))
+            ended = clock().timestamp()
+            if isinstance(shown, _Unread):
+                self._read_at.pop(page, None)
+            else:
+                rest = max(0.0, ended - began) * RESTING
+                self._read_at[page] = _LastRead(stamp, now, ended + rest)
+            if self._moved(page, shown):
+                moved.append(page)
         return moved
 
     def _waits(self, page: ChangedPage, shows: _Stored, stamp: _Stamp | None, now: float) -> bool:
@@ -399,30 +446,68 @@ class PageChanges:
             and now - last.at < STILL_EVERY
         )
 
+    def _served_waits(self, page: ChangedPage, stamp: object, now: float) -> bool:
+        last = self._served_at.get(page)
+        if last is None or now < last.at:
+            return False
+        return now < last.rests_until or (
+            stamp is not None and last.stamp == stamp and now - last.at < STILL_EVERY
+        )
+
+    def _reader_database(self) -> sqlite3.Connection:
+        if self._versions is None:
+            self._versions = _read_only()
+        return self._versions
+
+    def _drop_reader_database(self) -> None:
+        if self._versions is not None:
+            with suppress(sqlite3.Error):
+                self._versions.close()
+            self._versions = None
+
+    def _tried_read[T](self, doing: str, attempt: Callable[[], T]) -> T | _Unread:
+        try:
+            return attempt()
+        except sqlite3.Error:
+            logger.exception("Couldn't %s", doing)
+            self._drop_reader_database()
+            return _UNREAD
+        except Exception:
+            logger.exception("Couldn't %s", doing)
+            return _UNREAD
+
     def _stamp(self) -> _Stamp | None:
         """SQLite's `data_version` moves only for another connection's commit, so it is read through
         a connection kept for this alone; None when it can't be read."""
         try:
-            if self._versions is None:
-                self._versions = _read_only()
-            (version,) = self._versions.execute("PRAGMA data_version").fetchone()
-            return int(version), rolodex_page_store.head()
+            (version,) = self._reader_database().execute("PRAGMA data_version").fetchone()
+            data_version = int(version)
+            self._last_data_version = data_version
         except Exception:
             logger.exception("Couldn't tell whether the database changed; every page is read")
-            if self._versions is not None:
-                with suppress(sqlite3.Error):
-                    self._versions.close()
-                self._versions = None
+            self._drop_reader_database()
+            self._last_data_version = None
             return None
+        try:
+            head = rolodex_page_store.head()
+        except Exception:
+            logger.exception("Couldn't tell whether the Rolodex changed; every page is read")
+            return None
+        devices = self._looking.accounts.devices
+        mac_sources = (
+            (bool(devices.switched_on("imessage")), bool(devices.files_open()))
+            if devices is not None
+            else None
+        )
+        return data_version, head, mac_sources
 
     def _ready(self, readies: list[Callable[[_Looking], object]]) -> None:
-        database = _tried("open the database to ready the pages", _read_only)
+        database = _tried("open the database to ready the pages", self._reader_database)
         if isinstance(database, _Unread):
             return
-        with closing(database):
-            own = _Looking(database, self._looking.agent, self._looking.accounts)
-            for ready in readies:
-                _tried("ready what a page shows", partial(ready, own))
+        own = _Looking(database, self._looking.agent, self._looking.accounts)
+        for ready in readies:
+            self._tried_read("ready what a page shows", partial(ready, own))
 
     async def _asked(self, page: ChangedPage, shows: _Served | _Provided) -> object:
         if isinstance(shows, _Served):
@@ -445,12 +530,6 @@ class PageChanges:
             self._unread.discard(page)
             return True
         return not isinstance(before, _Unread) and before != shown
-
-
-class _Unread: ...
-
-
-_UNREAD = _Unread()
 
 
 def _read_only() -> sqlite3.Connection:

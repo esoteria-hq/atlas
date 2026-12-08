@@ -17,6 +17,26 @@ class Recovery:
 
 def maintain(database: sqlite3.Connection, owned: set[str], now: float) -> Recovery:
     """Fail interrupted bindings, stop obsolete jobs and return committed state for broadcasts."""
+    has_researching = (
+        database.execute(
+            "SELECT 1 FROM financial_cards WHERE state='researching' LIMIT 1"
+        ).fetchone()
+        is not None
+    )
+    has_unfinished = (
+        database.execute(
+            "SELECT 1 FROM tasks WHERE toolset='financial' "
+            f"AND status IN {TASKS.sql('unfinished')} LIMIT 1"
+        ).fetchone()
+        is not None
+    )
+    if not has_researching and not has_unfinished:
+        row = database.execute(
+            "SELECT COALESCE(MAX(id),0), COUNT(*) FROM financial_changes"
+        ).fetchone()
+        revision, count = int(row[0]), int(row[1])
+        if count <= 1:
+            return Recovery(revision, frozenset(), ())
     stop: list[str] = []
     with transaction(database):
         bindings = database.execute(

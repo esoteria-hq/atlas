@@ -9,7 +9,7 @@ import unicodedata
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from atlas.store.rolodex_top_block import (
     PAGE_LINK,
@@ -65,7 +65,10 @@ def open_index(file: Path) -> sqlite3.Connection:
     """The index at `file`; one of another shape, or no sound database, is thrown away first and
     starts empty, to be rebuilt from the files."""
     connection = sqlite3.connect(file, check_same_thread=False)
-    if not _shaped(connection):
+    state = _shape_state(connection)
+    if state == "ready":
+        return connection
+    if state == "stale":
         connection.close()
         file.unlink(missing_ok=True)
         connection = sqlite3.connect(file, check_same_thread=False)
@@ -75,14 +78,14 @@ def open_index(file: Path) -> sqlite3.Connection:
     return connection
 
 
-def _shaped(connection: sqlite3.Connection) -> bool:
+def _shape_state(connection: sqlite3.Connection) -> Literal["ready", "empty", "stale"]:
     try:
         row = connection.execute("SELECT value FROM meta WHERE key = 'shape'").fetchone()
     except sqlite3.OperationalError:
-        return True
+        return "empty"
     except sqlite3.DatabaseError:
-        return False
-    return row is not None and row[0] == _SHAPE
+        return "stale"
+    return "ready" if row is not None and row[0] == _SHAPE else "stale"
 
 
 def indexed_head(index: sqlite3.Connection) -> str | None:

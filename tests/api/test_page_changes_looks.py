@@ -212,3 +212,57 @@ def test_every_page_read_from_the_database_alone_reads_on_a_busy_profile(
 
     assert until(all_named(rpc, FROM_THE_DATABASE))
     assert not [r for r in caplog.records if r.name == page_changes.__name__]
+
+
+def test_idle_looks_reuse_their_database_connection_and_skip_unchanged_rolodex_and_connections(
+    clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+    card_looks: Callable[[int], None],
+) -> None:
+    from atlas import paths
+    from atlas.api import rolodex_pages as api_rolodex_pages
+    from atlas.store.db import open_database
+
+    opens: list[float] = []
+    rolodex_reads: list[float] = []
+    connection_reads: list[float] = []
+
+    def counted_open() -> Any:
+        opens.append(time.monotonic())
+        return open_database()
+
+    real_rolodex = api_rolodex_pages.first_fill_shown
+
+    def counted_rolodex(*args: Any, **kwargs: Any) -> Any:
+        rolodex_reads.append(time.monotonic())
+        return real_rolodex(*args, **kwargs)
+
+    real_connectors = page_changes.connector_list
+
+    def counted_connectors(*args: Any, **kwargs: Any) -> Any:
+        connection_reads.append(time.monotonic())
+        return real_connectors(*args, **kwargs)
+
+    monkeypatch.setattr(page_changes, "open_database", counted_open)
+    monkeypatch.setattr(api_rolodex_pages, "first_fill_shown", counted_rolodex)
+    monkeypatch.setattr(page_changes, "connector_list", counted_connectors)
+
+    rpc: Rpc = request.getfixturevalue("rpc")
+    rpc.event()
+    card_looks(2)
+    rpc.received()
+
+    opens_before = len(opens)
+    rolodex_before = len(rolodex_reads)
+    connections_before = len(connection_reads)
+
+    card_looks(4)
+
+    assert len(opens) == opens_before
+    assert len(rolodex_reads) == rolodex_before
+    assert len(connection_reads) == connections_before
+
+    paths.config_file().write_text("finance:\n  providers:\n    stripe: true\n")
+    assert until(lambda: "connections" in pages_told(rpc)())
+    assert len(connection_reads) > connections_before

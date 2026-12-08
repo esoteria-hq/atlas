@@ -410,6 +410,8 @@ def drop_abandoned(database: sqlite3.Connection, *, now: float) -> None:
 
 
 def _drop(database: sqlite3.Connection, ids: Sequence[str]) -> None:
+    if not ids:
+        return
     with transaction(database):
         database.executemany("DELETE FROM message_files WHERE id=?", [(i,) for i in ids])
     for file_id in ids:

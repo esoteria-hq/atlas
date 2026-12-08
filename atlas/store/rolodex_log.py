@@ -3,9 +3,11 @@
 import datetime
 import re
 from dataclasses import dataclass
+from pathlib import Path
 
+from atlas import paths
 from atlas.store.connections import Connection
-from atlas.store.rolodex_pages import LOG, Change, Refused, read, write
+from atlas.store.rolodex_pages import LOG, Change, Refused, head, read, write
 
 _KIND = re.compile(r"[a-z][a-z -]*")
 _HEADING = re.compile(r"^## \[(?P<at>[^\]]+)\] (?P<kind>[a-z][a-z -]*?) \| (?P<what>.*)$", re.M)
@@ -69,15 +71,29 @@ def newest(text: str, headings: int) -> tuple[str, int]:
     return text[starts[-headings] :], len(starts)
 
 
+_ENTRIES: dict[Path, tuple[str, tuple[LogEntry, ...]]] = {}
+
+
 def entries() -> list[LogEntry]:
     """Every heading of log.md, oldest first."""
+    folder = paths.rolodex_dir()
+    newest_head = head()
+    if newest_head is not None:
+        kept = _ENTRIES.get(folder)
+        if kept is not None and kept[0] == newest_head:
+            return list(kept[1])
     page = read(LOG)
     if page is None:
         return []
-    return [
+    found = tuple(
         LogEntry(m["at"].strip(), m["kind"].strip(), m["what"].strip())
         for m in _HEADING.finditer(page.text)
-    ]
+    )
+    if newest_head is not None:
+        if len(_ENTRIES) >= 16:
+            _ENTRIES.clear()
+        _ENTRIES[folder] = (newest_head, found)
+    return list(found)
 
 
 def fill_begun() -> bool:
