@@ -10,7 +10,7 @@ import type { FinancialView } from "../../../contract/generated";
 import { preciseMoney } from "../../../shared/money";
 import { BOOK, BookMark } from "../../components/book-mark";
 import { FinancialHistory } from "./FinancialHistory";
-import { FoldLayer } from "../../components/open-layer";
+import { closeFold, FoldLayer } from "../../components/open-layer";
 
 export const hasFigure = (value: FinancialView): boolean =>
   value.eligible &&
@@ -37,10 +37,8 @@ export function FinancialLine({
   useImperativeHandle(
     foldHow,
     () => () => {
-      const button = how.current;
-      if (!open || !button) return false;
-      setOpen(false);
-      button.focus();
+      if (!open || !how.current) return false;
+      closeFold(() => setOpen(false), how);
       return true;
     },
     [open],
