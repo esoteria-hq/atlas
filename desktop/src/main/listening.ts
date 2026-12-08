@@ -453,7 +453,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       {
         onPartial: (text) => {
           press.heard = text;
-          if (!text.trim()) return;
+          if (!spoken(text)) return;
           press.spoke = true;
           this.maybeSpoke(press);
         },
@@ -537,7 +537,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     const text = await voice.stop().catch(() => press.heard);
     if (this.press !== press || press.phase !== "transcribing") return;
     this.stopTimers(press);
-    if (!text.trim()) {
+    if (!spoken(text)) {
       this.ports.heardNothing?.(voice);
       this.ports.capsule.cue("cancel");
       const silent = silentTake(press);
@@ -632,6 +632,16 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     this.press = undefined;
     this.ports.onTakeEnded(end);
   }
+}
+
+/** Filler on its own, which the local model makes of a loud click: "Uh", "Um", "Hmm", "Mm", "Ah",
+ * "Er". */
+const FILLER = /^(?:u+h+|u+m+|h+m+|m+|a+h+|e+r+m?)$/i;
+
+/** Whether `text` has a word in it, not only filler: only words keep a tapped press open, and a
+ * take of filler alone types nothing. Words with filler among them are typed as heard. */
+function spoken(text: string): boolean {
+  return text.split(/[^\p{L}\p{N}']+/u).some((word) => word && !FILLER.test(word));
 }
 
 /** Whether `chunks` end in a voice arriving (`VOICE_MS` of the last `LATELY_MS` loud enough), one

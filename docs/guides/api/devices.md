@@ -175,7 +175,8 @@ heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, whi
   one with `heard_ms`, how far it has heard (0 as the take opens). The desktop ends a tapped press
   without words once 4 s past its start tone were heard, by `heard_ms` when the engine sends it
   and by the clock when it doesn't, and 12 s after the tone whatever it says, with "Didn't catch
-  that."; any word keeps it open. The desktop holds the mic's first 1.2 s after the start tone and
+  that."; any word keeps it open, but filler alone ("uh", "um", "hmm") doesn't, and a take of
+  filler alone types nothing. The desktop holds the mic's first 1.2 s after the start tone and
   sends it with the tone heard back through the speakers taken out (`withoutToneEcho`: in its
   first 0.4 s, what is quieter than -51 dBFS, or a sound starting there whose loud part, judged
   with the tone's notes and their harmonics notched out, lasts under 80 ms, is faded out; with

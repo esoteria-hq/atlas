@@ -134,6 +134,12 @@ NeMo-Speech.cpp runtime, downloaded on the first recording.
   a word ending within 1 s of the tone was taken for the tone, which dropped "Please." said at once.
 - **A tapped press that heard no words says so.** It ends with "Didn't catch that." (or, while
   the key is still being taught, how to speak) instead of vanishing.
+- **Filler alone is no words.** In the container, loud clicks with nobody speaking (typing close
+  to the microphone, peaks -16 to -10 dBFS) came back "Uh" in 6 of 7 presses, which held the press
+  open until a tap and pasted "Uh". So "uh", "um", "hmm", "mm", "ah" and "er" alone keep no tapped
+  press open, and a Dictate or Compose take whose whole text is filler types nothing and says
+  "Didn't catch that."; words with filler among them are typed as heard. The check is on the
+  desktop, where both engines' words arrive; Deepgram already leaves filler out.
 - **The local model hears a long quiet as a pause.** Handed "Please." and 11 s of quiet in one
   run, the model pasted "Please, you can see that we'll see."; so every local Dictate and Compose
   take has each stretch quieter than -60 dBFS for over a second cut to half a second. No word is
