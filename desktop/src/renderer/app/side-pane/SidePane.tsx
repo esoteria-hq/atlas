@@ -62,7 +62,13 @@ export function SidePane({
   return (
     <aside
       ref={aside}
-      aria-label={showing.kind === "view" ? viewLabel(showing.name) : PANE_LABEL[showing.kind]}
+      aria-label={
+        showing.kind === "view"
+          ? viewLabel(showing.name)
+          : showing.kind === "screen"
+            ? nameOf(showing)
+            : PANE_LABEL[showing.kind]
+      }
       data-pane=""
       tabIndex={-1}
       style={width && !here.expanded ? paneWidth(width) : undefined}
@@ -150,9 +156,8 @@ export function SidePane({
   );
 }
 
-const PANE_LABEL: Record<Exclude<PaneItem["kind"], "view">, string> = {
+const PANE_LABEL: Record<Exclude<PaneItem["kind"], "view" | "screen">, string> = {
   file: "Preview",
-  screen: "Screen",
   coding_job: "Coding job",
 };
 const PANE_ICON: Record<PaneItem["kind"], IconName> = {

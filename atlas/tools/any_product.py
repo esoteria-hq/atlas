@@ -9,7 +9,14 @@ import httpx
 from atlas.approvals import approvals
 from atlas.card_kinds import request_kind
 from atlas.connections import files, microsoft
-from atlas.connections.reach import NotConnected, Reach, described, named_by, not_allowed
+from atlas.connections.reach import (
+    NotConnected,
+    Reach,
+    described,
+    held_back,
+    named_by,
+    not_allowed,
+)
 from atlas.integrations import (
     api_call,
     api_catalogue,
@@ -25,7 +32,7 @@ from atlas.store.made_files import remember_made
 from atlas.tools.action_decision import levels
 from atlas.tools.action_words import REACHES_PEOPLE
 from atlas.tools.arguments import count, text
-from atlas.tools.call_targets import FIRST_UNLESS_NAMED
+from atlas.tools.call_targets import Found, Target
 from atlas.tools.connected import acting, reachable_from
 from atlas.tools.drive_follow_ups import edited_at_once, gone_before_call, made_by_atlas
 from atlas.tools.proposed_cards import ProposedCard, proposes
@@ -58,8 +65,13 @@ def _search_tool(provider: str) -> Handler:
         query = text(args, "query")
         if query is None:
             return tool_error("query is required: what the user wants done, in a few words.")
+        reaches = _reaches(context, provider)
         found = api_catalogue.search(
-            provider_catalogues.methods(provider).values(),
+            [
+                method
+                for method in provider_catalogues.methods(provider).values()
+                if not reaches or not all(held_back(r.connection, method.product) for r in reaches)
+            ],
             query,
             limit=count(args, "max_results", 8, at_most=15),
         )
@@ -92,9 +104,15 @@ def _call_tool(provider: str) -> Handler:
             return tool_error(refusal)
         try:
             url, query = api_catalogue.request(method, parameters)
-            reach = _reach(context, provider, text(args, "account"))
+            found = await TARGETS[provider].of(args, context)
+            assert found is not None
+            reach = found.reach
             if context.reviewed_card_id and args.get("_connection_id") != reach.connection.id:
                 raise _Refused("The prepared connection changed; nothing was written.")
+            if held_back(reach.connection, method.product):
+                raise _Refused(
+                    f"No method '{method_id}'. Find it with {METHOD_TOOLS[provider][0]}."
+                )
             if not reach.allows(method.product):
                 raise _Refused(not_allowed([reach], method.product))
             if method.made_only and not made_by_atlas(
@@ -252,24 +270,52 @@ def _propose(
     )
 
 
-def _reach(context: ToolContext, provider: str, account: str | None) -> Reach:
-    name = PROVIDER_NAMES[provider]
-    reaches = [
+def _reaches(context: ToolContext, provider: str) -> list[Reach]:
+    return [
         r
         for r in acting(context, reachable_from(context, None))
         if r.connection.provider == provider
     ]
+
+
+def _reach(context: ToolContext, provider: str, account: str | None, product: str) -> Reach:
+    """The account named, or else the first that has `product`: a product Connect Google holds
+    back may be on a second account alone."""
+    name = PROVIDER_NAMES[provider]
+    reaches = _reaches(context, provider)
     if not reaches:
         raise NotConnected(
             f"No {name} account is connected. Ask the user to connect {name} on the Connectors"
             " page."
         )
+    having = [r for r in reaches if not held_back(r.connection, product)] or reaches
     if not account:
-        return reaches[0]
+        return having[0]
     named = next((r for r in reaches if named_by(r, account)), None)
     if named is None:
         raise NotConnected(f"{account} isn't connected at {name}. Connected: {described(reaches)}.")
+    if named not in having:
+        raise _Refused(
+            f"{named.account} doesn't have {product} in Atlas."
+            f" Use {' or '.join(r.account for r in having)}."
+        )
     return named
+
+
+def _target(provider: str) -> Target[None]:
+    async def find(args: JsonObject, context: ToolContext) -> Found[None] | None:
+        method = provider_catalogues.methods(provider).get(text(args, "method") or "")
+        if method is None:
+            return None
+        return Found([_reach(context, provider, text(args, "account"), method.product)], None)
+
+    return Target(
+        find, lambda error: str(error) if isinstance(error, (NotConnected, _Refused)) else None
+    )
+
+
+# The account a method call acts through, as the permission gate and the handler both find it.
+TARGETS = {provider: _target(provider) for provider in METHOD_TOOLS}
 
 
 def _schemas(provider: str) -> tuple[JsonObject, JsonObject]:
@@ -326,7 +372,8 @@ def _schemas(provider: str) -> tuple[JsonObject, JsonObject]:
                 },
                 "account": {
                     "type": "string",
-                    "description": f"Default: the user's first {name} account.",
+                    "description": f"Default: the user's first {name} account that can run the"
+                    " method.",
                 },
             },
             "required": ["method"],
@@ -366,7 +413,7 @@ for _provider in provider_catalogues.CATALOGUES:
         namespace=_namespace,
         step=("ask", _provider.capitalize()),
         row=(f"Other {_provider.capitalize()} requests", "changes"),
-        target=FIRST_UNLESS_NAMED,
+        target=TARGETS[_provider],
         effects=Effects(
             scope_checked=True,
             makes_card=True,

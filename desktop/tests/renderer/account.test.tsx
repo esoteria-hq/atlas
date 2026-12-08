@@ -100,6 +100,7 @@ describe("the rep's name and Account", () => {
           start: async () => "cancelled",
           cancel: async () => undefined,
           signOut,
+          forget: async () => undefined,
           reopen,
         },
       },
@@ -114,13 +115,18 @@ describe("the rep's name and Account", () => {
     expect(engine.rep.devices.map((d) => d.id)).toEqual(["win-1"]);
   });
 
-  it("Sign out forgets what the user's work left on this computer, and keeps its settings", async () => {
+  it("Sign out has main empty the window's storage, and puts back only this computer's settings", async () => {
     const inWindow = WINDOW_STORAGE.map((value) => ({
       ...value,
       sample: value.prefix ? `${value.key}card-1.editor-1` : value.key,
     }));
     for (const { sample } of inWindow) localStorage.setItem(sample, "Hi Dana, Thursday works.");
     const reopen = vi.fn(async () => undefined);
+    let before = new Map<string, string | null>();
+    const forget = vi.fn(async () => {
+      before = new Map(inWindow.map(({ sample }) => [sample, localStorage.getItem(sample)]));
+      localStorage.clear();
+    });
     const { user } = await openMainWindow({
       engine: priya(),
       bridge: {
@@ -129,6 +135,7 @@ describe("the rep's name and Account", () => {
           start: async () => "cancelled",
           cancel: async () => undefined,
           signOut: async () => undefined,
+          forget,
           reopen,
         },
       },
@@ -140,14 +147,30 @@ describe("the rep's name and Account", () => {
     await user.click(within(sure).getByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(reopen).toHaveBeenCalled());
 
+    expect(forget).toHaveBeenCalledTimes(1);
     const forgotten = inWindow.filter((value) => value.signOut === "forget");
     expect(forgotten.map(({ key }) => key)).toEqual(
-      expect.arrayContaining(["atlas.card-draft.", "routine-setup:"]),
+      expect.arrayContaining([
+        "atlas.card-draft.",
+        "routine-setup:",
+        "atlas.sessions.seen",
+        "atlas.request-keys",
+        "atlas.card-decision.",
+        "atlas.views-off",
+        "atlas.health-line.put-away",
+        "atlas.home.mail-offer.not-now",
+      ]),
     );
     expect(
       forgotten.filter(({ sample }) => localStorage.getItem(sample) !== null).map(({ key }) => key),
     ).toEqual([]);
-    expect(localStorage.getItem("atlas.rail.folded")).not.toBeNull();
+    const kept = inWindow.filter((value) => value.signOut === "keep");
+    expect(kept.map(({ key }) => key)).toContain("atlas.rail.folded");
+    expect(
+      kept
+        .filter(({ sample }) => localStorage.getItem(sample) !== before.get(sample))
+        .map(({ key }) => key),
+    ).toEqual([]);
   });
 
   it("a rename pressed while Atlas connects and held when the user signs out never reaches Atlas", async () => {
@@ -173,6 +196,7 @@ describe("the rep's name and Account", () => {
           start: async () => "cancelled",
           cancel: async () => undefined,
           signOut,
+          forget: async () => undefined,
           reopen: async () => undefined,
         },
       },
@@ -224,6 +248,7 @@ describe("the rep's name and Account", () => {
           start: async () => "cancelled",
           cancel: async () => undefined,
           signOut,
+          forget: async () => undefined,
           reopen: async () => undefined,
         },
       },

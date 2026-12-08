@@ -1,4 +1,4 @@
-// The cloud computer in words for the chat's entry, its hand-over card and the side pane.
+// Where Atlas browses, in words for the chat's entry, its hand-over card and the side pane.
 import {
   type BrowserPlace,
   type ComputerLifecycle,
@@ -7,7 +7,7 @@ import {
   type TaskView,
 } from "../../../contract/generated";
 import type { Reply, ReplyPart, TranscriptMessage } from "../../store/chat";
-import { asksToTakeOver, type ScreenState } from "../../store/screen";
+import { asksToTakeOver, type ScreenState, UNSAID } from "../../store/screen";
 
 const SHOWS_SCREEN: ReadonlySet<string> = new Set(SCREEN_STEPS.shows);
 
@@ -151,6 +151,8 @@ export interface PlaceWords {
   signInHint: string;
 }
 
+const NO_BROWSER = "Atlas has no browser on this computer.";
+
 const PLACES: Record<BrowserPlace, PlaceWords> = {
   cloud_computer: {
     name: "Cloud computer",
@@ -178,9 +180,20 @@ const PLACES: Record<BrowserPlace, PlaceWords> = {
       "Atlas needs you to sign in. Press Take over, sign in in the window that opens, then press Hand back so Atlas goes on.",
     signInHint: "Press Take over to open Atlas's browser and sign in, then press Hand back.",
   },
+  none: {
+    name: "No browser",
+    show: null,
+    takeOver: "Take over",
+    atlasHolds: NO_BROWSER,
+    watching: null,
+    opening: null,
+    userHolds: NO_BROWSER,
+    signIn: "Atlas needs you to sign in, but it has no browser on this computer.",
+    signInHint: NO_BROWSER,
+  },
 };
 
-export const placeWords = (browser: BrowserPlace): PlaceWords => PLACES[browser];
+export const placeWords = (browser: BrowserPlace | null): PlaceWords => PLACES[browser ?? UNSAID];
 
 export const drawsScreen = (screen: Pick<ScreenState, "browser">): boolean =>
   screen.browser === "cloud_computer";

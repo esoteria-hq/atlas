@@ -41,9 +41,9 @@ export interface ScreenState {
   pageUrl: string | null;
   /** How its browser reaches sites now: through the user's Mac or straight from the cloud. */
   route: BrowsingRoute;
-  /** Where Atlas browses: its cloud computer, or its own hidden Chrome on the user's computer. The
-   * profile's, not the chat's. */
-  browser: BrowserPlace;
+  /** Where Atlas browses: its cloud computer, its own hidden Chrome on the user's computer, or
+   * nowhere; null until the engine has said. The profile's, not the chat's. */
+  browser: BrowserPlace | null;
   /** Who holds the cloud computer's mouse and keyboard, as the engine last said; this window's own
    * Take over or Hand back moves it as its answer comes. */
   holder: HeldBy;
@@ -61,6 +61,8 @@ export interface ScreenState {
   problem: string | null;
 }
 
+export const UNSAID: BrowserPlace = "cloud_computer";
+
 const EMPTY: ScreenState = {
   sessionId: null,
   taskId: null,
@@ -73,7 +75,7 @@ const EMPTY: ScreenState = {
   pageTitle: null,
   pageUrl: null,
   route: "cloud",
-  browser: "cloud_computer",
+  browser: null,
   holder: "atlas",
   asked: false,
   ask: null,
@@ -236,7 +238,7 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
         readHolderThenEndings(sessionId);
       }
     },
-    show: () => pane.open($screen.get().paneSessionId, SCREEN_ITEM),
+    show: () => showScreen(core, $screen.get().paneSessionId),
     present: (intent) => {
       const { sessionId, paneSessionId, available } = $screen.get();
       if (!sessionId || sessionId !== paneSessionId || !available) return;
@@ -262,7 +264,7 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
         readPlace(core, sessionId);
       }
       $screen.set({ ...$screen.get(), asked: true, taskId: taskId ?? $screen.get().taskId });
-      pane.open(paneSessionId, SCREEN_ITEM);
+      showScreen(core, paneSessionId);
     },
     showBrowser: () => showBrowser(core),
     takeOver: (asked = false, step) => takeOver(core, asked, step),
@@ -294,19 +296,23 @@ interface ScreenCore {
   heard: number;
 }
 
+function showScreen(core: ScreenCore, sessionId: string | null, how: "open" | "offer" = "open") {
+  if (core.$screen.get().browser !== "none") core.pane[how](sessionId, SCREEN_ITEM);
+}
+
 function computerUpdated(
   core: ScreenCore,
   sessionId: string,
   update: EventOf<"computer.update">["payload"],
 ) {
-  const { $screen, pane } = core;
+  const { $screen } = core;
   const now = $screen.get();
   if (sessionId !== now.sessionId) return;
   const { state, text, page_title, page_url, task_id, route, held_by, lifecycle, browser } = update;
   const changedTask = task_id != null && task_id !== now.taskId;
   if (changedTask) core.revision++;
   const browsing = state === "ready" && page_url !== null;
-  const place = browser ?? EMPTY.browser;
+  const place = browser ?? UNSAID;
   const givenBackToAtlas = now.holder === "user" && held_by === "atlas";
   $screen.set({
     ...now,
@@ -326,7 +332,7 @@ function computerUpdated(
     watching: changedTask || held_by === "user" ? false : now.watching,
   });
   if (place === "cloud_computer" && (browsing || (state === "ready" && task_id != null)))
-    pane.offer(now.paneSessionId, SCREEN_ITEM);
+    core.pane.offer(now.paneSessionId, SCREEN_ITEM);
 }
 
 function readState(core: ScreenCore, sessionId: string | null) {
@@ -367,7 +373,7 @@ function readPlace(core: ScreenCore, sessionId: string | null) {
   if (!sessionId) return;
   core.engine.request("screen.state", { session_id: sessionId }).then(
     ({ browser }) => {
-      core.$screen.set({ ...core.$screen.get(), browser: browser ?? EMPTY.browser });
+      core.$screen.set({ ...core.$screen.get(), browser: browser ?? UNSAID });
     },
     () => undefined,
   );
@@ -384,14 +390,14 @@ function readBack(
   core.$screen.set({
     ...now,
     available: now.available || held,
-    browser: browser ?? EMPTY.browser,
+    browser: browser ?? UNSAID,
     watching: !held && !!shown,
     taskId: task_id ?? now.taskId,
     holder: held ? "user" : now.holder,
     ask: ask ?? now.ask,
     asked: now.asked || ask !== null,
   });
-  if (held || card_waiting) core.pane.offer(now.paneSessionId, SCREEN_ITEM);
+  if (held || card_waiting) showScreen(core, now.paneSessionId, "offer");
 }
 
 function aim(core: ScreenCore, step?: AskedStep) {
@@ -451,13 +457,13 @@ function doneOpening(core: ScreenCore, opened: number) {
 }
 
 async function takeOver(core: ScreenCore, asked: boolean, step?: AskedStep) {
-  const { $screen, engine, pane } = core;
+  const { $screen, engine } = core;
   if ($screen.get().opening) return;
   aim(core, step);
   const revision = ++core.revision;
   const opened = ++core.opens;
   const now = $screen.get();
-  pane.open(now.paneSessionId, SCREEN_ITEM);
+  showScreen(core, now.paneSessionId);
   const opening = now.browser === "atlas_chrome";
   core.openingIn = opening ? now.sessionId : null;
   $screen.set({ ...$screen.get(), available: true, problem: null, opening });

@@ -40,6 +40,15 @@ key, WebSearch and WebFetch go through it.
 - `chrome-entry`: a chat whose web step went through Atlas's Chrome names `Atlas's browser`
   beside its title, with no stage (never `Cloud computer · Awake`), and the side pane stays
   closed until the user opens it from there.
+- `chrome-names`: nothing in the app names where Atlas browses as the cloud computer: the side
+  pane is `complementary "Atlas's browser"`, the working line says `is using its browser`
+  while Atlas browses (#258's words), an ask card's top line names `Atlas's browser`, and a chat reopened after
+  launch never shows `Cloud computer` on its entry first. On a Mac, Connectors has no
+  `Browsing through this Mac` tile. Driven 2026-12-07 on Linux, live model, Atlas's Chrome's
+  service started by hand with a `--no-sandbox` Chrome: runs `2026-12-07-19-14-48-2499712`
+  and `2026-12-07-19-16-27-2518195`; on main, run `2026-12-07-19-17-32-2526009` read
+  `complementary "Screen"` and `On its cloud computer`. The working line shows only while Atlas
+  sets no status of its own, so the prompt asks it not to.
 - `chrome-rerun`: running the installer again keeps `atlas-chrome/` (its sign-ins) and its key.
 - `chrome-gives-back`: within a minute of a run letting go of the browser its task's Chrome
   closes, any other after 10 idle minutes, and a closed one's caches go with it, so an idle Atlas

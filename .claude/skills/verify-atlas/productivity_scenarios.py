@@ -607,6 +607,36 @@ def _sent_files(body: dict[str, Any]) -> list[str]:
     return list(dict.fromkeys(re.findall(r"mf_[0-9a-f]{32}", json.dumps(body.get("input")))))
 
 
+def _chat_reads_file(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
+    """The next chat run whose conversation holds `asked` reads the file sent with that message
+    through ReadMessageFile and says back the text the engine read, so the words on screen are the
+    file's own: `{"asked": "What does this PDF say"}`."""
+    asked = str(given["asked"])
+
+    def in_the_chat(body: dict[str, Any]) -> bool:
+        return not is_side_call(body) and asked in json.dumps(body.get("input"))
+
+    def outputs(body: dict[str, Any]) -> list[str]:
+        items = conversation(body)
+        return [str(i["output"]) for i in items if i.get("type") == "function_call_output"]
+
+    def the_file(body: dict[str, Any]) -> dict[str, object]:
+        named = re.search(r"message_file_id ([^)\s;]+)", json.dumps(body.get("input")))
+        return {"file_id": named.group(1) if named else ""}
+
+    def said_back(body: dict[str, Any]) -> dict[str, object]:
+        read = json.loads(outputs(body)[-1])
+        return {"content": f"It reads: {read.get('text') or read}", "end_turn": True}
+
+    fixture.model.reply(
+        ToolCall("ReadMessageFile", the_file), when=lambda b: in_the_chat(b) and not outputs(b)
+    )
+    fixture.model.reply(
+        ToolCall("SendToUser", said_back), when=lambda b: in_the_chat(b) and bool(outputs(b))
+    )
+    return {"reads": asked}
+
+
 PIPELINE_CANVAS = """import {
   Bars, Metrics, Page, Section, Segmented, Table, useState,
 } from "atlas/canvas";
@@ -691,6 +721,9 @@ SCENARIOS: dict[str, Scenario] = {
     # The next chat run that holds the words reads its files and says what each read returned:
     # `{"asked": …, "files": 2}`.
     "chat-reads-files": _chat_reads_files,
+    # The next chat run that holds the words reads the file sent with them and says its text back:
+    # `{"asked": …}`.
+    "chat-reads-file": _chat_reads_file,
     # The next chat run that holds the words writes a Canvas with a switch that filters its table:
     # `{"asked": …}`.
     "chat-canvas": _chat_canvas,

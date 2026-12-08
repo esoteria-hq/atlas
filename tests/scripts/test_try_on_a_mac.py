@@ -17,7 +17,7 @@ RUN = "run-1"
 
 QUESTION = "    - article: Open example.com in your browser and tell me its page title.\n"
 ANSWER = "    - article:\n      - paragraph: The page title is Example Domain.\n"
-SCREEN = '  - complementary "Screen":\n    - button "Take over"\n'
+SCREEN = '  - complementary "Cloud computer":\n    - button "Take over"\n'
 
 
 def chat(messages: str, key: str) -> str:
@@ -137,3 +137,15 @@ def test_the_question_alone_is_not_an_answer(tmp_path: Path) -> None:
     done = asking(tmp_path, chat("", "Send"), chat(QUESTION, "Send"))
     assert done.returncode == 1
     assert "Atlas didn't answer" in done.stdout
+
+
+def test_a_screen_already_open_is_left_open(tmp_path: Path) -> None:
+    shots = tmp_path / ".verify" / RUN / "evidence" / "try-on-a-mac"
+    shots.mkdir(parents=True)
+    (shots / "browse.aria.txt").write_text(chat(QUESTION + ANSWER, "Send"))
+    script = steps(tmp_path, 'V=(bash -c "touch pressed" -)\nshow_the_screen browse')
+    done = subprocess.run(
+        ["bash", str(script)], cwd=tmp_path, capture_output=True, text=True, timeout=HANG_GUARD
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert not (tmp_path / "pressed").exists(), "the script pressed the key that closes the pane"

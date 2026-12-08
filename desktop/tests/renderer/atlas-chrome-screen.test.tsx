@@ -17,7 +17,7 @@ const HELD = "You have Atlas's browser, in its own window. Atlas waits until you
 const SHOW = "Show Atlas's browser";
 const TAKE_OVER = "Take over";
 
-const sidePane = () => screen.getByRole("complementary", { name: "Screen" });
+const sidePane = () => screen.getByRole("complementary", { name: "Atlas's browser" });
 const ticketsAsked = (engine: FakeEngine) =>
   engine.requests.filter((request) => request.method === "screen.open");
 
@@ -45,7 +45,7 @@ describe("the chat's entry, with Atlas's Chrome", () => {
     const engine = new FakeEngine();
     const { user } = await browsing(engine, "atlas_chrome");
 
-    expect(screen.queryByRole("complementary", { name: "Screen" })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Atlas's browser" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Cloud computer" })).toBeNull();
     const entry = screen.getByRole("button", { name: "Atlas's browser" });
     expect(entry).not.toHaveTextContent("Awake");
