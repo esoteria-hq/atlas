@@ -436,7 +436,14 @@ _TOOLSETS: dict[str, tuple[str, ...]] = {
 }
 # It adds its run controls (docs/adr/2026-10-29-routine-runs-get-chats-tools.md).
 NEEDS_THE_USER_THERE = frozenset(
-    {*TALKS_IN_CHAT, ASK_USER_QUESTION, "AskToConnect", BROWSER_ASK_USER, "RequestSecret"}
+    {
+        *TALKS_IN_CHAT,
+        ASK_USER_QUESTION,
+        "AskToConnect",
+        BROWSER_ASK_USER,
+        "RequestSecret",
+        "SaveEmailDraft",
+    }
 )
 # A run nobody watches leaves a login card
 # (docs/adr/2026-10-29-a-run-nobody-watches-leaves-a-login-card.md).
@@ -468,7 +475,6 @@ _TOOLSETS["routine"] = (
             "UpdateLessons",
             WRITING_FIRST,
             *ROLODEX_CHANGES,
-            "SaveEmailDraft",
             READS_CODING_TOOL_SETUP,
         }
     ),

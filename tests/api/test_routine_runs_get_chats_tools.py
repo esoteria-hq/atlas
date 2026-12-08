@@ -38,6 +38,7 @@ NEEDS_THE_USER = {
     "FillSentValue",
     # The chat's own (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md).
     "RequestTakeOver",
+    "SaveEmailDraft",
 }
 CHATS_OWN = {
     "ReadRoutineSource",
