@@ -299,7 +299,7 @@ class Browsers:
         """On the user's own computer, for the user to watch or once they took the task over: its
         Chrome starts again in a window, on the same profile, the page in front and its form, once
         Atlas's step under way ends. One already shown stays as it is."""
-        if not self._shows_held:
+        if self._this_computer is None:
             return
         async with self._between_steps(task_id) as entry:
             if task_id and self.leases.deleted(task_id):
