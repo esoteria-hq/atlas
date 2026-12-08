@@ -10405,6 +10405,11 @@ export interface RoutineSaveParams {
    */
   enabled?: boolean | null;
   max_delay_seconds?: number;
+  /**
+   * Keep the routine's remembered progress across an instruction edit when its watched trigger
+   * sources did not change.
+   */
+  preserve_memory?: boolean;
 }
 
 export interface SkippedOccurrence {
@@ -10461,6 +10466,11 @@ export interface RoutineScheduleParams {
    */
   enabled?: boolean | null;
   max_delay_seconds?: number;
+  /**
+   * Keep the routine's remembered progress across an instruction edit when its watched trigger
+   * sources did not change.
+   */
+  preserve_memory?: boolean;
   subject: string;
   reason: string;
   explicit_timing?: boolean;
@@ -10612,6 +10622,7 @@ export interface RoutineActionParams {
   request_key?: string | null;
   routine_id: string;
   enabled?: boolean | null;
+  dry_run?: boolean;
 }
 
 export interface RoutineActionResult {
@@ -13819,6 +13830,8 @@ export interface RpcMethods {
   "routine.list": { params: RoutineListParams; result: RoutineListResult };
   /** Read a routine sentence without scheduling it. */
   "routine.read": { params: RoutineReadParams; result: RoutineReadResult };
+  /** Clear a routine's remembered progress and baseline. */
+  "routine.reset_memory": { params: RoutineActionParams; result: RoutineActionResult };
   /** Restore a routine. */
   "routine.restore": { params: RoutineActionParams; result: RoutineActionResult };
   /** Run now without overlapping work. */

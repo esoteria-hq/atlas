@@ -114,6 +114,7 @@ export interface GroupReads {
     | "deleteRoutine"
     | "restoreRoutine"
     | "runRoutine"
+    | "resetRoutineMemory"
     | "readRoutine"
     | "saveRoutine"
     | "routineSuggestions"

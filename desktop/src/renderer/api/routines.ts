@@ -74,9 +74,10 @@ export interface Routine {
   id: string;
   name: string;
   /** What it does, said to the user (its description, which Edit starts from); empty until
-   * Atlas has written one. Never the instruction Atlas keeps for its runs, which the app never
-   * shows. */
+   * Atlas has written one. */
   does: string;
+  /** The full instruction Atlas runs on each occurrence, inspectable and editable in the drawer. */
+  instruction?: string;
   /** How often it runs, as its row says it: "every weekday at 5 pm". */
   cadence: string;
   /** The work area it serves, as the engine says; none for one it hasn't placed. */
@@ -225,6 +226,8 @@ export interface RoutineToSave {
   cadence: string;
   /** The suggestion it was changed from: saving adds that suggestion in these words. */
   suggestion?: string;
+  /** Keep remembered progress when editing the instruction without changing watched triggers. */
+  preserveMemory?: boolean;
 }
 
 /** What Run it now did: started, one already going, the routine is off, Atlas has too much

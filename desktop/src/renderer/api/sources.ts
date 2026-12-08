@@ -216,8 +216,10 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   /** Deletes one of the user's own routines; `restoreRoutine` is its Undo. */
   deleteRoutine(id: string): Promise<void>;
   restoreRoutine(id: string): Promise<void>;
-  /** Runs it once now, never beside a run already going. */
-  runRoutine(id: string): Promise<RunAnswer>;
+  /** Runs it once now, never beside a run already going; `dryRun` runs read-only without side effects. */
+  runRoutine(id: string, options?: { dryRun?: boolean }): Promise<RunAnswer>;
+  /** Clears the routine's remembered progress and baseline snapshot. */
+  resetRoutineMemory?(id: string): Promise<void>;
   /** A routine said in a sentence, as Atlas reads it; with `routineId`, as the change to that
    * saved routine (Edit), which Atlas reads against the instruction it keeps for it. */
   readRoutine(sentence: string, routineId?: string): Promise<RoutineReading>;

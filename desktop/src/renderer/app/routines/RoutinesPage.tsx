@@ -49,6 +49,7 @@ import { useRunReviews } from "./use-run-reviews";
 import {
   useAnnounceAdded,
   useFixRoutine,
+  useResetRoutineMemory,
   useRoutineSwitches,
   useRunNow,
   useSaveRoutine,
@@ -244,6 +245,7 @@ function useRoutinesPage(data: RoutinesRead | undefined, readAfterMount: boolean
   const [asking, setAsking] = useState<Routine | null>(null);
   const [fresh, setFresh] = useAnnounceAdded(mine, switches.unadd, readAfterMount, zone);
   const runs = useRunNow();
+  const resetMemory = useResetRoutineMemory();
   const fix = useFixRoutine();
   const navigator = useNavigator();
   return {
@@ -268,6 +270,7 @@ function useRoutinesPage(data: RoutinesRead | undefined, readAfterMount: boolean
     fresh,
     setFresh,
     runNow: runs.run,
+    resetMemory,
     nothingToRun: runs.nothing,
     connectToRun: runs.connect,
     save: useSaveRoutine(setFresh),
@@ -390,6 +393,7 @@ function Layers({ page, runsUnread }: { page: RoutinesPageMoves; runsUnread: boo
   const { open, setOpen, asking, setAsking, switches } = page;
   const close = () => setOpen(null);
   const runsOf = open?.what === "runs" ? page.rows?.find((r) => r.id === open.id) : undefined;
+  const runsTrigger = runsOf?.trigger ?? null;
   return (
     <>
       {runsOf && (
@@ -403,6 +407,25 @@ function Layers({ page, runsUnread }: { page: RoutinesPageMoves; runsUnread: boo
           onDraft={() => switches.set(runsOf, true)}
           onPause={() => switches.set(runsOf, false)}
           onRun={() => void page.runNow(runsOf)}
+          onDryRun={!runsOf.builtIn ? () => void page.runNow(runsOf, { dryRun: true }) : undefined}
+          onResetMemory={!runsOf.builtIn ? () => void page.resetMemory(runsOf) : undefined}
+          onSaveInstruction={
+            !runsOf.builtIn && runsTrigger
+              ? (instruction) =>
+                  page.save({
+                    id: runsOf.id,
+                    revision: runsOf.revision,
+                    on: runsOf.on,
+                    name: runsOf.name,
+                    task: instruction,
+                    description: runsOf.does,
+                    trigger: runsTrigger,
+                    endsAt: runsOf.endsAt ?? null,
+                    cadence: runsOf.cadence,
+                    preserveMemory: true,
+                  })
+              : undefined
+          }
           nothingToRun={page.nothingToRun(runsOf)}
           connectToRun={page.connectToRun(runsOf)}
           onEdit={() => page.compose({ edit: runsOf })}

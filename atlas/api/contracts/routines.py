@@ -333,6 +333,13 @@ class RoutineSaveParams(Keyed):
         ),
     )
     max_delay_seconds: int = Field(default=3600, ge=0, le=604800)
+    preserve_memory: bool = Field(
+        default=False,
+        description=(
+            "Keep the routine's remembered progress across an instruction edit when its watched "
+            "trigger sources did not change."
+        ),
+    )
 
 
 class SkippedOccurrence(BaseModel):
@@ -582,6 +589,7 @@ class RoutineActionParams(Keyed):
     model_config = ConfigDict(extra="forbid")
     routine_id: str
     enabled: bool | None = None
+    dry_run: bool = False
 
 
 class RoutineActionResult(BaseModel):

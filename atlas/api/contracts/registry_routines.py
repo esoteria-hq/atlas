@@ -100,6 +100,12 @@ ROUTINE_RESTORE = MethodContract(
     RoutineActionResult,
     "Restore a routine.",
 )
+ROUTINE_RESET_MEMORY = MethodContract(
+    "routine.reset_memory",
+    RoutineActionParams,
+    RoutineActionResult,
+    "Clear a routine's remembered progress and baseline.",
+)
 ROUTINE_READ = MethodContract(
     "routine.read",
     RoutineReadParams,
@@ -188,6 +194,7 @@ ROUTINE_METHODS = (
     ROUTINE_DELETE,
     ROUTINE_STOP,
     ROUTINE_RESTORE,
+    ROUTINE_RESET_MEMORY,
     ROUTINE_READ,
     EXECUTION_LIST,
     EXECUTION_GET,

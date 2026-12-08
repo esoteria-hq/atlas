@@ -49,6 +49,7 @@ def enqueue(
     occurrence: str | None = None,
     payload: Mapping[str, object] | None = None,
     change: str | None = None,
+    dry_run: bool = False,
 ) -> Admission:
     """Accept once; an event may queue behind earlier work but cannot expand standing authority.
     A routine holds at most one run a change started that hasn't begun: a further change joins
@@ -68,7 +69,10 @@ def enqueue(
             ).fetchone()
             if previous is not None:
                 return Admission("deduplicated", previous[0])
-        if (
+        if dry_run:
+            if routine.deleted:
+                return Admission("off")
+        elif (
             not routine.enabled
             or routine.deleted
             or _past_its_end(routine, now)
@@ -90,14 +94,25 @@ def enqueue(
             return Admission("running", previous_task.id)
         if tasks.queued_count(database) >= execution_policy().queued_tasks:
             return Admission("saturated")
-        memory_scope = routines.memory_scope(database, routine)
-        routine_memory.ensure(database, routine.id, memory_scope)
+        memory_scope = "" if dry_run else routines.memory_scope(database, routine)
+        if not dry_run:
+            routine_memory.ensure(database, routine.id, memory_scope)
         session_id = uuid.uuid4().hex
         # A routine's run gets chat's tools but asking (`toolsets.TOOLSETS["routine"]`);
-        # Atlas's own check of an Open item may ask.
+        # Atlas's own check of an Open item may ask; a dry run gets only read-only tools.
         check = _is_check(database, routine.id)
-        toolset = "proactive" if check else "routine"
-        because = _because(occurrence, event)
+        toolset = "routine_dry_run" if dry_run else ("proactive" if check else "routine")
+        effective_occurrence = (
+            occurrence or f"dry_run:{uuid.uuid4().hex}" if dry_run else occurrence
+        )
+        because = _because(effective_occurrence, event)
+        opening = _opening(routine, because, what_changed)
+        if dry_run:
+            opening = (
+                "Dry run (read-only preview): inspect what you would do and report it clearly"
+                " without sending messages, creating drafts, or modifying external state.\n\n"
+                + opening
+            )
         agent.run(
             session_id,
             routine.instruction,
@@ -114,15 +129,16 @@ def enqueue(
                 if cloud_computer_configured()
                 else None,
             ),
-            model_text=_opening(routine, because, what_changed),
+            model_text=opening,
             # A saved routine's run and an Open item's check are Subagents reporting to the
             # Coordinator (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md).
-            subagent_type="openItemCheck" if check else "routineRun",
-            description=routine.name,
+            # A dry run runs as its own read-only RunKind (`routine_dry_run`).
+            subagent_type=None if dry_run else ("openItemCheck" if check else "routineRun"),
+            description=f"{routine.name} (dry run)" if dry_run else routine.name,
         )
         task = tasks.current(database, session_id)
         assert task is not None
-        _record_run(database, routine, task.id, now, occurrence, memory_scope)
+        _record_run(database, routine, task.id, now, effective_occurrence, memory_scope)
         work_area_rules.routine_run(database, routine.id, session_id)
         routines.record_start(database, task.id, because, what_changed)
         return Admission("started", task.id)
@@ -225,6 +241,8 @@ def _attached(changes: list[str]) -> str | None:
 
 def _because(occurrence: str | None, event: bool) -> str:
     kind, _, value = (occurrence or "").partition(":")
+    if kind == "dry_run":
+        return "the user asked for a read-only dry run"
     if kind == "scheduled":
         return f"it was due at {_at(float(value), rep_timezone())}"
     if kind == "rearm":

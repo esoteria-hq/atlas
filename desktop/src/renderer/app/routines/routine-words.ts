@@ -150,6 +150,7 @@ export interface RunRow {
   text: string;
   cut?: boolean;
   found: boolean;
+  skipped?: boolean;
 }
 
 export function runRows(r: Routine, now: Date, zone?: string | null): RunRow[] {
@@ -177,6 +178,7 @@ export function runRows(r: Routine, now: Date, zone?: string | null): RunRow[] {
       text: runText(first),
       cut: first.status === "failed" ? undefined : first.cut,
       found: first.status === "ran" && !first.quiet && !!(first.heading || first.said),
+      skipped: first.status === "skipped",
     };
   });
   const rest = groups.slice(RUN_ROWS);
