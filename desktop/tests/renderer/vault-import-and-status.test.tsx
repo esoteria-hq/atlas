@@ -1,5 +1,5 @@
 // Settings › Vault: Vault key health/backup card and local CSV password import.
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
@@ -136,8 +136,12 @@ describe("Settings › Vault key status & CSV import", () => {
     const exportDialog = within(
       await screen.findByRole("dialog", { name: "Export encrypted Vault backup" }),
     );
-    await user.type(exportDialog.getByLabelText("Backup passphrase"), "super-secret-passphrase");
-    await user.type(exportDialog.getByLabelText("Confirm passphrase"), "super-secret-passphrase");
+    fireEvent.change(exportDialog.getByLabelText("Backup passphrase"), {
+      target: { value: "super-secret-passphrase" },
+    });
+    fireEvent.change(exportDialog.getByLabelText("Confirm passphrase"), {
+      target: { value: "super-secret-passphrase" },
+    });
     await user.click(exportDialog.getByRole("button", { name: "Download backup" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
@@ -151,7 +155,9 @@ describe("Settings › Vault key status & CSV import", () => {
     );
     const file = new File([bundle ?? ""], "atlas-vault-backup.json", { type: "application/json" });
     await user.upload(restoreDialog.getByLabelText("Backup file"), file);
-    await user.type(restoreDialog.getByLabelText("Backup passphrase"), "super-secret-passphrase");
+    fireEvent.change(restoreDialog.getByLabelText("Backup passphrase"), {
+      target: { value: "super-secret-passphrase" },
+    });
     await user.click(restoreDialog.getByRole("button", { name: "Restore backup" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 

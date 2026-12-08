@@ -13,6 +13,7 @@ const MIN_PASSPHRASE = 12;
 const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
 
 function downloadBundle(content: string) {
+  if (typeof URL.createObjectURL !== "function") return;
   const blob = new Blob([content], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
