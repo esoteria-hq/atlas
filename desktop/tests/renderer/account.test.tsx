@@ -300,7 +300,7 @@ describe("the rep's name and Account", () => {
     expect(engine.requests.filter((r) => r.method === "rep.forget")).toHaveLength(1);
   });
 
-  it("Privacy links Esoteria's privacy policy and website, opened in the browser", async () => {
+  it("Privacy links Esoteria's privacy policy, how to delete your data and its website, opened in the browser", async () => {
     const opened: string[] = [];
     const { user } = await openMainWindow({
       engine: priya(),
@@ -312,11 +312,20 @@ describe("the rep's name and Account", () => {
     const policy = await screen.findByRole("listitem", { name: "Privacy policy" });
     expect(policy).toHaveTextContent("How Esoteria handles your data.");
     await user.click(within(policy).getByRole("button", { name: "Open" }));
+    const deleting = screen.getByRole("listitem", { name: "Delete your data" });
+    expect(deleting).toHaveTextContent(
+      "Disconnect an app and delete what Atlas read, forget everything, or remove Atlas.",
+    );
+    await user.click(within(deleting).getByRole("button", { name: "Open" }));
     const website = screen.getByRole("listitem", { name: "Website" });
     expect(website).toHaveTextContent("esoteria.ai");
     await user.click(within(website).getByRole("button", { name: "Open" }));
 
-    expect(opened).toEqual(["https://esoteria.ai/privacy", "https://esoteria.ai"]);
+    expect(opened).toEqual([
+      "https://esoteria.ai/privacy",
+      "https://esoteria.ai/privacy#delete-your-data",
+      "https://esoteria.ai",
+    ]);
   });
 
   it("Forget everything holds and empties the Glances waiting on this Mac before the engine forgets, then lets them go", async () => {

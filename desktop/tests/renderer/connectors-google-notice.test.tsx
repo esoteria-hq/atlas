@@ -1,14 +1,25 @@
 // Connect Google's notice, as Google's user data policy asks before its own consent page: what
-// Atlas reads and drafts, where it keeps it, which AI gets it, Esoteria's privacy policy, and an
-// Agree that alone starts the sign-in. And Disconnect Google's choice to keep what Atlas read or
-// delete it.
-import { act, screen, waitFor, within } from "@testing-library/react";
+// Atlas reads, drafts and changes, where it keeps it, every company that can get some of it,
+// Esoteria's privacy policy and how to delete your data, and an Agree that alone starts the
+// sign-in. And the choice to keep what Atlas read or delete it, on Disconnect and Switch account.
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo } from "./open-main-window";
+import { agreeToGoogle } from "./google-notice";
+import { openMainWindow, railTo, statuses } from "./open-main-window";
 
 const PRIVACY = "https://esoteria.ai/privacy";
+const DELETE_YOUR_DATA = "https://esoteria.ai/privacy#delete-your-data";
 const HOME = "https://esoteria.ai";
+const EVERYTHING = "Everything Atlas reads, to do the work";
+
+/** The notice's line for each company that can get what Atlas reads. */
+async function whoGetsIt(drawer: HTMLElement) {
+  const list = await within(drawer).findByRole("list", { name: "Who gets it" });
+  return within(list)
+    .getAllByRole("listitem")
+    .map((item) => item.textContent);
+}
 
 async function openConnectors(engine: FakeEngine) {
   const opened: string[] = [];
@@ -31,6 +42,14 @@ async function openNotice(engine: FakeEngine) {
 const starts = (engine: FakeEngine) =>
   engine.requests.filter((request) => request.method === "connection.start");
 
+const removes = (engine: FakeEngine) =>
+  engine.requests
+    .filter((request) => request.method === "connection.remove")
+    .map(({ params }) => {
+      const { request_key: _, ...rest } = params as Record<string, unknown>;
+      return rest;
+    });
+
 afterEach(() => vi.useRealTimers());
 
 describe("Connect Google's notice", () => {
@@ -48,12 +67,14 @@ describe("Connect Google's notice", () => {
     expect(drawer).toHaveTextContent(
       "DraftsEmails and invites. It sends only what you asked for or said yes to, unless you let it send on its own.",
     );
+    expect(drawer).toHaveTextContent(
+      "ChangesWhen you ask, it edits your Docs, Sheets and Slides; adds, moves and cancels events and answers invites; labels and archives mail; and makes files in Drive, sharing only ones it made. It never deletes your mail or files.",
+    );
     expect(drawer).toHaveTextContent(/Keeps itOn this (Mac|computer)/);
-    expect(
-      await within(drawer).findByText(
-        "DeepSeek, the AI Atlas runs on, to do the work. Change it in Settings › Model.",
-      ),
-    ).toBeVisible();
+    expect(await whoGetsIt(drawer)).toEqual([
+      "DeepSeek, the AI Atlas runs on: everything Atlas reads, to do the work.",
+    ]);
+    expect(drawer).toHaveTextContent("Change the AI in Settings › Model.");
     expect(drawer).toHaveTextContent(
       "You can disconnect any time, and choose then whether Atlas deletes what it read.",
     );
@@ -61,8 +82,9 @@ describe("Connect Google's notice", () => {
     expect(within(drawer).queryByRole("button", { name: "Connect Google" })).toBeNull();
 
     await user.click(within(drawer).getByRole("button", { name: "Privacy policy" }));
+    await user.click(within(drawer).getByRole("button", { name: "Delete your data" }));
     await user.click(within(drawer).getByRole("button", { name: "esoteria.ai" }));
-    expect(opened).toEqual([PRIVACY, HOME]);
+    expect(opened).toEqual([PRIVACY, DELETE_YOUR_DATA, HOME]);
     expect(starts(engine)).toEqual([]);
 
     await user.click(within(drawer).getByRole("button", { name: "Agree and continue to Google" }));
@@ -82,26 +104,38 @@ describe("Connect Google's notice", () => {
     expect(starts(engine)).toEqual([]);
   });
 
-  it("names the AI the user set now: their own key's provider", async () => {
+  it("names every company that can get some of it, each with what it gets", async () => {
     const engine = new FakeEngine();
     engine.offerBuiltInApp("google");
     engine.modelKey.view = {
       ...engine.modelKey.view,
-      use: "own-key",
-      provider: "anthropic",
-      model: "claude-sonnet-5-5",
-      recipient: { provider: "anthropic", shown: "Anthropic" },
+      use: "claude-subscription",
+      recipients: [
+        { name: "anthropic", shown: "Anthropic", gets: EVERYTHING, runs_atlas: true },
+        {
+          name: "openai",
+          shown: "OpenAI",
+          gets: "Pictures, such as scanned PDF pages",
+          runs_atlas: false,
+        },
+        {
+          name: "typesafe",
+          shown: "TypeSafe",
+          gets: "Each new email and calendar or Drive change, to decide whether it needs you",
+          runs_atlas: false,
+        },
+      ],
     };
     const { drawer } = await openNotice(engine);
 
-    expect(
-      await within(drawer).findByText(
-        "Anthropic, the AI Atlas runs on, to do the work. Change it in Settings › Model.",
-      ),
-    ).toBeVisible();
+    expect(await whoGetsIt(drawer)).toEqual([
+      "Anthropic, the AI Atlas runs on: everything Atlas reads, to do the work.",
+      "OpenAI: pictures, such as scanned PDF pages.",
+      "TypeSafe: each new email and calendar or Drive change, to decide whether it needs you.",
+    ]);
   });
 
-  it("with no AI set up yet, says the one the user chooses gets it", async () => {
+  it("with no AI set up yet, says the one the user chooses gets it all, beside any other", async () => {
     const engine = new FakeEngine();
     engine.offerBuiltInApp("google");
     engine.modelKey.noKeyFile();
@@ -109,9 +143,10 @@ describe("Connect Google's notice", () => {
 
     expect(
       await within(drawer).findByText(
-        "No AI yet. The one you choose in Settings › Model gets it, to do the work.",
+        "No AI yet. The one you choose in Settings › Model gets it all, to do the work.",
       ),
     ).toBeVisible();
+    expect(await whoGetsIt(drawer)).toEqual([]);
     expect(
       within(drawer).getByRole("button", { name: "Agree and continue to Google" }),
     ).toBeEnabled();
@@ -148,14 +183,6 @@ describe("Disconnect Google", () => {
     );
     return { ...page, confirm: screen.getByRole("dialog", { name: "Disconnect Google?" }) };
   }
-
-  const removes = (engine: FakeEngine) =>
-    engine.requests
-      .filter((request) => request.method === "connection.remove")
-      .map(({ params }) => {
-        const { request_key: _, ...rest } = params as Record<string, unknown>;
-        return rest;
-      });
 
   it("asks whether to keep what Atlas read or delete it, keeping it unless the user picks Delete", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -206,5 +233,53 @@ describe("Disconnect Google", () => {
         name: "Connect again: Google disconnected. Nothing it already read is deleted",
       }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("Switch Google account", () => {
+  async function switchFrom(engine: FakeEngine) {
+    const page = await openConnectors(engine);
+    await page.user.click(screen.getByRole("button", { name: "Manage Google" }));
+    const drawer = screen.getByRole("dialog", { name: "Google" });
+    await page.user.click(within(drawer).getByRole("button", { name: "Switch account" }));
+    return { ...page, drawer };
+  }
+
+  async function landAs(account: string, engine: FakeEngine) {
+    engine.connect(account);
+    await act(async () => {
+      fireEvent.focus(window);
+    });
+    await waitFor(() => expect(statuses()).toContain(`Connected as ${account}.`));
+  }
+
+  it("asks what to do with what Atlas read from the old account, and Delete it deletes it once the new one lands", async () => {
+    const engine = new FakeEngine();
+    const old = engine.connect("priya@acme.com");
+    const { user, drawer, openSignIn } = await switchFrom(engine);
+
+    const choice = within(drawer).getByRole("radiogroup", {
+      name: "What Atlas already read from priya@acme.com",
+    });
+    expect(within(choice).getByRole("radio", { name: /^Keep it/ })).toBeChecked();
+    await user.click(within(choice).getByRole("radio", { name: /^Delete it/ }));
+    await agreeToGoogle(user, drawer);
+    await waitFor(() => expect(openSignIn).toHaveBeenCalled());
+    expect(removes(engine)).toEqual([]);
+
+    await landAs("sam@acme.com", engine);
+
+    expect(removes(engine)).toEqual([{ connection_id: old.id, forget: true }]);
+  });
+
+  it("keeps what Atlas read unless the user picks Delete it", async () => {
+    const engine = new FakeEngine();
+    const old = engine.connect("priya@acme.com");
+    const { user, drawer } = await switchFrom(engine);
+
+    await agreeToGoogle(user, drawer);
+    await landAs("sam@acme.com", engine);
+
+    expect(removes(engine)).toEqual([{ connection_id: old.id }]);
   });
 });
