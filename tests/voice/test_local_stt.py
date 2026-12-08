@@ -397,7 +397,41 @@ def test_a_press_while_the_model_downloads_says_so(monkeypatch: pytest.MonkeyPat
     assert error == {"type": "error", "code": "stt_preparing"}
 
 
-def test_a_press_while_the_voice_detector_downloads_says_so_and_asks_for_it(
+def _heard_without_the_detector(
+    socket: WebSocketTestSession, take_id: str = "take-1"
+) -> tuple[list[int], str]:
+    """A press of a second's quiet and then speech: how far the engine said it had heard, none
+    of it said as checked by a voice detector, and the take's text."""
+    socket.send_json({"type": "start", "take_id": take_id})
+    socket.send_bytes(SILENCE)
+    socket.send_bytes(SPEECH)
+    socket.send_json({"type": "stop"})
+    heard: list[int] = []
+    while (event := socket.receive_json()).get("heard_ms") is not None:
+        assert event == {"type": "transcript.partial", "text": "", "heard_ms": event["heard_ms"]}
+        heard.append(event["heard_ms"])
+    while event["type"] != "transcript.final":
+        event = socket.receive_json()
+    return heard, event["text"]
+
+
+def test_a_press_without_the_voice_detector_is_heard_and_left_to_the_desktops_own_rules(
+    runtime: Path,
+) -> None:
+    """The detector couldn't be fetched (its host blocked), Parakeet is on disk: the press is
+    heard as before the detector, and the desktop, told nothing was checked, keeps its loudness
+    rules."""
+    local_models.location().weights(VOICE_DETECTOR).unlink()
+    client = rep_client(create_app())
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        heard, text = _heard_without_the_detector(socket)
+
+    assert heard[0] == 0
+    assert text == "Hi Sarah."
+
+
+def test_a_press_while_the_voice_detector_downloads_is_heard_and_asks_for_it(
     runtime: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     detector = VOICE_DETECTOR
@@ -411,11 +445,42 @@ def test_a_press_while_the_voice_detector_downloads_says_so_and_asks_for_it(
 
     monkeypatch.setattr(models, "fetch", fetch)
 
-    with pytest.raises(SpeechToTextPreparing):
-        asyncio.run(LocalStt(PARAKEET_V3, models, clock).open())
-    asyncio.run(models.keep_ready(detector, desktop_on_line=False, now=clock().timestamp()))
+    async def press() -> str:
+        stream = await LocalStt(PARAKEET_V3, models, clock).open()
+        await stream.send(SPEECH)
+        return await stream.finish()
 
+    assert asyncio.run(press()) == "Hi Sarah."
+    asyncio.run(models.keep_ready(detector, desktop_on_line=False, now=clock().timestamp()))
     assert fetched == [detector.id]
+
+    def downloading(_: LocalModel) -> local_models.ModelState:
+        return "downloading"
+
+    monkeypatch.setattr(models, "state", downloading)
+    assert asyncio.run(press()) == "Hi Sarah."
+
+
+def test_a_voice_detector_that_wont_load_leaves_the_press_heard_and_says_why_once(
+    runtime: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A file of the right size that isn't the model, or ONNX Runtime failing: the press is heard
+    without the detector, and the engine's log says why once, not at every press."""
+
+    def broken(_: Path) -> voice_detector.Model:
+        raise RuntimeError("INVALID_PROTOBUF: Load model failed")
+
+    monkeypatch.setattr(voice_detector, "session_at", broken)
+    client = rep_client(create_app())
+
+    for press in ("take-1", "take-2"):
+        with client.websocket_connect("/voice/dictate") as socket:
+            _, text = _heard_without_the_detector(socket, press)
+        assert text == "Hi Sarah."
+
+    told = [r.getMessage() for r in caplog.records if "voice detector" in r.getMessage()]
+    assert len(told) == 1, told
+    assert "INVALID_PROTOBUF" in told[0]
 
 
 def test_a_press_after_a_failed_download_asks_again_and_says_it_is_still_downloading(
