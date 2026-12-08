@@ -296,6 +296,42 @@ describe("before the engine says where Atlas browses", () => {
       ),
     ).toBeVisible();
   });
+
+  it("ignores a late browser.health answer once a newer computer.update reported the place", async () => {
+    const engine = new FakeEngine();
+    engine.cloud.browser = "cloud_computer";
+    const staleHealth: (() => void)[] = [];
+    engine.handlers["browser.health"] = (_params, { answer }) => {
+      const snapshot = { ...engine.browserProblem, browser: engine.cloud.browser };
+      staleHealth.push(() => answer(snapshot));
+    };
+
+    const { user, messageBox } = await openSessionPage(engine);
+    await waitFor(() => expect(staleHealth.length).toBeGreaterThan(0));
+
+    engine.cloud.browser = "atlas_chrome";
+    await user.type(messageBox(), "Open Acme's pricing{Enter}");
+    const run = await engine.nextRun();
+    await engineDoes(() =>
+      engine.publish(run.sessionId, "computer.update", {
+        state: "ready",
+        text: "Using the browser",
+        page_title: "Acme pricing",
+        page_url: "https://acme.com/pricing",
+        held_by: "atlas",
+        route: "cloud",
+        lifecycle: "ready",
+        browser: "atlas_chrome",
+      }),
+    );
+    expect(await screen.findByRole("button", { name: "Atlas's browser" })).toBeVisible();
+
+    await engineDoes(() => staleHealth.splice(0).forEach((reply) => reply()));
+    await engineDoes(() => undefined);
+
+    expect(screen.getByRole("button", { name: "Atlas's browser" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Cloud computer" })).toBeNull();
+  });
 });
 
 describe("Connectors on a Mac: browsing through this Mac", () => {
