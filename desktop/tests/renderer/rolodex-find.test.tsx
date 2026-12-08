@@ -115,6 +115,48 @@ it.each([
   expect(count()).toHaveTextContent("1 page");
 });
 
+it("does not show, count or open retained rows from another tab while both reads wait", async () => {
+  const { user, engine, find } = await openFind({ complete: true });
+  const release = engine.rolodexPages.holdAnswers();
+  await user.type(find, "Rill Example");
+  await waitFor(() =>
+    expect(engine.rolodexPages.asked.some(({ words }) => words === "Rill Example")).toBe(true),
+  );
+  await user.click(screen.getByRole("tab", { name: "Companies 1" }));
+  await tab("Companies 1");
+  await waitFor(() =>
+    expect(engine.rolodexPages.asked.some(({ tab: key }) => key === "companies")).toBe(true),
+  );
+
+  const row = within(screen.getByRole("tabpanel")).queryByRole("button", { name: "Rill Example" });
+  const announced = count().textContent;
+  await user.type(find, "{Enter}");
+  const opened = [...engine.rolodexPages.opened];
+  release();
+  expect({ row: row?.textContent ?? null, announced, opened }).toEqual({
+    row: null,
+    announced: "",
+    opened: [],
+  });
+  await tab("Companies 0");
+  expect(count()).toHaveTextContent("No matches in Companies.");
+  expect(engine.requests.map(({ method }) => method)).not.toContain("prompt.submit");
+});
+
+it.each([{ label: "incomplete", complete: false }, { label: "from an older engine" }])(
+  "does not offer or start chat for an empty reply $label",
+  async (options) => {
+    const { user, engine, find } = await openFind(options);
+    await user.type(find, "Unknown Example");
+    await tab("Everyone 0");
+    expect(screen.queryByRole("button", { name: "Ask Atlas who that is" })).toBeNull();
+    expect(count()).toHaveTextContent(EMPTY);
+    await user.type(find, "{Enter}");
+    expect(engine.requests.map(({ method }) => method)).not.toContain("prompt.submit");
+    expect(engine.rolodexPages.opened).toEqual([]);
+  },
+);
+
 it("waits for the global result before offering to ask about a true miss", async () => {
   const { user, engine, find } = await openFind({ complete: true });
   const release = engine.rolodexPages.holdAnswers();

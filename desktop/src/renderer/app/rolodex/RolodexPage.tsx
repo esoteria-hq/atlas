@@ -201,9 +201,9 @@ function Everyone({ list, place }: { list: ListRead; place: Place }) {
     ? rows
     : far
       ? far.pages.filter((entry) => inTab(entry, lit))
-      : rows.filter((entry) => findHit(entry, find));
+      : rows.filter((entry) => inTab(entry, lit) && findHit(entry, find));
   const counts = far?.counts ?? read[0]?.counts ?? [];
-  const noMatch = far?.pages.length === 0 && far.find_complete !== false;
+  const noMatch = far?.pages.length === 0 && far.find_complete === true;
   const emptyInTab = `No matches in ${tabName}.`;
 
   const onSubmit = (event: FormEvent) => {
