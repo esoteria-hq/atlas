@@ -562,7 +562,8 @@ class Browser:
     async def history(self, action: str) -> Page:
         """Deliberately go back, forward or refresh; never replay a page action for recovery."""
         return await self._act(
-            history_move(action, self._dispatched, (self.pixels, self.references))
+            history_move(action, self._dispatched, (self.pixels, self.references)),
+            opens_a_page=action in {"back", "forward"},
         )
 
     async def landing_url(self, action: str) -> str:
@@ -636,7 +637,7 @@ class Browser:
         async def switch(session: BrowserSession) -> None:
             await self._dispatched(session, SwitchTabEvent(target_id=target_id))
 
-        return await self._act(switch)
+        return await self._act(switch, opens_a_page=True)
 
     async def close_tab(self, tab: int) -> list[Tab]:
         """Return open tabs after confirmed closure; PageStuck if Chrome never confirms it."""
