@@ -14,11 +14,10 @@ What ships: the engine's packages from uv.lock with every extra but no dev group
 (OpenCode, which the Mac runs too, the browser_run_code worker, Claude Code and Codex) from their
 package-lock.json files, and the desktop app's: the tree of its `dependencies` in bun.lock, and
 Electron itself. The build tools (`devDependencies` but Electron) never reach a user and are left
-out. Each package's version is
-looked up in OSV (osv.dev), and an advisory fails the check when GitHub's advisory database rates
-it high or critical, when any of its CVSS v3 or v4 vectors has a base score of 7.0 or more
-(scripts/cvss_scores.py), or when it reports a malicious package (OSV's MAL- records), unless
-ACCEPTED names it.
+out. Each package's version is looked up in OSV (osv.dev), and an advisory fails the check when
+GitHub's advisory database rates it high or critical, when any of its CVSS v3 or v4 vectors has a
+base score of 7.0 or more (scripts/cvss_scores.py), or when it reports a malicious package (OSV's
+MAL- records), unless ACCEPTED names it.
 """
 
 from __future__ import annotations
