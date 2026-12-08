@@ -4004,6 +4004,8 @@ export interface ConnectionView {
    * (finance@acme.com); null when the user made it.
    */
   connected_by: string | null;
+  /** Unix timestamp of the last connect or reconnect. */
+  connected_at?: number | null;
 }
 
 export type ConnectionListParams = Record<string, never>;

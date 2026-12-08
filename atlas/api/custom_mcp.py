@@ -22,6 +22,7 @@ from atlas.api.contracts.custom_mcp import (
     McpToolView,
 )
 from atlas.api.sign_ins import Returned
+from atlas.connections.custom_mcp import load_stdio_env
 from atlas.credential_values import remember
 from atlas.hosted_mcp_catalog import require_url
 from atlas.integrations import mcp_sign_in, mcp_stdio, oauth
@@ -162,6 +163,8 @@ class HostedMcp:
         command, args, env = mcp_stdio.validate_command(
             params.command or "", params.args, params.env
         )
+        if old and not env and old.env_keys:
+            env = load_stdio_env(old)
         for value in env.values():
             remember(value)
         if old and (old.transport != "stdio" or old.command != command or old.args != args):

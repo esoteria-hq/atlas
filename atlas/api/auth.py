@@ -14,7 +14,7 @@ from fastapi import FastAPI
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from starlette.websockets import WebSocket
 
-from atlas import config, paths
+from atlas import client_description, config, paths
 from atlas.api.contracts.account import AccountSignOutResult
 from atlas.api.sign_ins import CALLBACK_PATH
 from atlas.bearer import (
@@ -199,14 +199,24 @@ class RequireProfileToken:
 
 def reached_without_the_desktop(scope: Scope) -> bool:
     """A request no desktop makes, so it carries neither the token nor a desktop version: a
-    sign-in's return, an admin link, a share, a provider's event delivery, a coding job's model
-    call (its job's token, `atlas.api.model_relay`). Each checks itself."""
+    sign-in's return, an admin link, a share, the public OAuth client description, a provider's
+    event delivery, a coding job's model call (its job's token, `atlas.api.model_relay`). Each
+    checks itself."""
     return (
         _is_sign_in_return(scope)
         or _is_admin_link(scope)
+        or _is_client_description(scope)
         or is_share(scope)
         or route_of(scope) is not None
         or model_relay_profile(scope) is not None
+    )
+
+
+def _is_client_description(scope: Scope) -> bool:
+    return (
+        scope["type"] == "http"
+        and scope["method"] == "GET"
+        and scope["path"] == client_description.PATH
     )
 
 

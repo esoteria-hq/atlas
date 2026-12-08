@@ -1,8 +1,9 @@
 // Markdown Atlas wrote, as GitHub-flavoured markdown: no raw HTML, no images, links open outside
 // the app.
-import { memo, type ReactNode } from "react";
+import { memo, type ReactNode, useRef, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { useTimer } from "../lib/timers";
 
 const PLUGINS = [remarkGfm];
 
@@ -24,6 +25,39 @@ function Outside({ href, children }: { href?: string; children?: ReactNode }) {
   );
 }
 
+function CodeBlock({ children }: { children?: ReactNode }) {
+  const preRef = useRef<HTMLPreElement | null>(null);
+  const timer = useTimer();
+  const [copied, setCopied] = useState(false);
+
+  const copy = () => {
+    const text = preRef.current?.textContent ?? "";
+    if (!text || typeof navigator === "undefined" || !navigator.clipboard?.writeText) return;
+    void navigator.clipboard.writeText(text).then(
+      () => {
+        setCopied(true);
+        timer.start(1800, () => setCopied(false));
+      },
+      () => {},
+    );
+  };
+
+  return (
+    <div className="markdown-code">
+      <button
+        type="button"
+        className="markdown-copy"
+        data-copied={copied ? "true" : undefined}
+        aria-label={copied ? "Copied code block" : "Copy code block"}
+        onClick={copy}
+      >
+        {copied ? "Copied" : "Copy"}
+      </button>
+      <pre ref={preRef}>{children}</pre>
+    </div>
+  );
+}
+
 const COMPONENTS: Components = {
   a: ({ href, children }) => <Outside href={href}>{children}</Outside>,
   // An image would load from wherever the reply points, telling its sender it was read: it stays a
@@ -36,6 +70,7 @@ const COMPONENTS: Components = {
     ) : (
       <>{alt}</>
     ),
+  pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
   table: ({ children }) => (
     <div className="markdown-table">
       <table>{children}</table>

@@ -93,6 +93,7 @@ def test_coming_back_from_pipedrive_connects_the_reps_own_pipedrive_user(
         "settings": {},
         "notice": None,
         "connected_by": None,
+        "connected_at": connection["connected_at"],
     }
     with closing(connect()) as database:
         [stored_connection] = list_connections(database)

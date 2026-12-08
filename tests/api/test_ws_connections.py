@@ -118,6 +118,7 @@ def test_coming_back_from_google_connects_the_account(
         "settings": {},
         "notice": None,
         "connected_by": None,
+        "connected_at": connection["connected_at"],
     }
 
 

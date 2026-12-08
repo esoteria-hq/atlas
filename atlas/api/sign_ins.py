@@ -11,10 +11,10 @@ from typing import Literal
 from urllib.parse import urlencode, urlsplit
 
 import httpx
-from fastapi import FastAPI, Query
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, Query, Request
+from fastapi.responses import HTMLResponse, JSONResponse
 
-from atlas import sign_in_return
+from atlas import client_description, sign_in_return
 from atlas.api.contracts.connections import ConnectionStartResult, DeviceCodeView
 from atlas.apps import ApiRoute, address_asked, app_named, switched_off
 from atlas.config import finance_switched_on
@@ -618,12 +618,22 @@ def return_address(
         case "built_in", ReturnThrough(address):
             return sign_in_return.through(back, address)
         case _:
-            return SignInReturn(public_url + CALLBACK_PATH)
+            return SignInReturn(sign_in_return.own_app_return(public_url))
 
 
 def add_sign_in_routes(app: FastAPI, sign_ins: SignIns) -> None:
     """The sign-in's return at `CALLBACK_PATH`, and at the root, where a sign-in through
-    Esoteria's desktop app comes back (`sign_in_return.LOOPBACK_PATH`)."""
+    Esoteria's desktop app comes back (`sign_in_return.LOOPBACK_PATH`), plus the public OAuth
+    client metadata document at `client_description.PATH` when reached over HTTPS."""
+
+    @app.get(client_description.PATH)
+    async def oauth_client_metadata(request: Request) -> JSONResponse:
+        public = sign_in_return.public_url(request.headers) or str(request.base_url).rstrip("/")
+        if urlsplit(public).scheme != "https":
+            return JSONResponse(
+                {"detail": "OAuth client metadata is only served over HTTPS."}, status_code=404
+            )
+        return JSONResponse(client_description.description(public))
 
     @app.get(CALLBACK_PATH)
     @app.get(sign_in_return.LOOPBACK_PATH)

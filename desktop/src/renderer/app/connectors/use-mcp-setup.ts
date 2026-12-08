@@ -51,7 +51,7 @@ export function useMcpSetup({ onClose, target }: SetupOptions) {
   const [transport, setTransport] = useState<McpTransport>(initial?.transport ?? "http");
   const [url, setUrl] = useState(initial?.url ?? preset?.url ?? asked?.url ?? "");
   const [command, setCommand] = useState(initial?.command ?? "");
-  const [argsText, setArgsText] = useState((initial?.args ?? []).join(" "));
+  const [argsText, setArgsText] = useState(formatCommandArgs(initial?.args ?? []));
   const [envText, setEnvText] = useState("");
   const [auth, setAuth] = useState<McpAuth>(initial?.auth ?? preset?.auth ?? "anonymous");
   const [token, setToken] = useState("");
@@ -92,7 +92,7 @@ export function useMcpSetup({ onClose, target }: SetupOptions) {
             ? {
                 auth: "anonymous" as const,
                 command: command.trim(),
-                args: parseCommandArgs(argsText),
+                args: reconnect && initial ? [...(initial.args ?? [])] : parseCommandArgs(argsText),
                 env: parsedEnv.value,
               }
             : {
@@ -180,6 +180,18 @@ export function useMcpSetup({ onClose, target }: SetupOptions) {
     inspect,
     connect,
   };
+}
+
+function formatCommandArgs(args: readonly string[]): string {
+  return args
+    .map((arg) => {
+      if (!arg) return '""';
+      if (!/[\s"']/.test(arg)) return arg;
+      if (!arg.includes('"')) return `"${arg}"`;
+      if (!arg.includes("'")) return `'${arg}'`;
+      return `"${arg}"`;
+    })
+    .join(" ");
 }
 
 function parseCommandArgs(text: string): string[] {

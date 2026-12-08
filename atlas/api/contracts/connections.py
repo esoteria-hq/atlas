@@ -282,6 +282,10 @@ class ConnectionView(BaseModel):
             "(finance@acme.com); null when the user made it."
         )
     )
+    connected_at: float | None = Field(
+        default=None,
+        description="Unix timestamp of the last connect or reconnect.",
+    )
 
 
 class ConnectionListParams(BaseModel):
