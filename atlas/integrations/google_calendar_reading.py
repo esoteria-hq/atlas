@@ -135,7 +135,12 @@ def _meeting(item: Json) -> CalendarMeeting:
 
 
 def _a_person(email: str) -> bool:
-    return "@" in email and not email.lower().endswith("calendar.google.com")
+    _, sep, domain = email.lower().rpartition("@")
+    return (
+        bool(sep)
+        and domain != "calendar.google.com"
+        and not domain.endswith(".calendar.google.com")
+    )
 
 
 def _start(value: Json) -> float:

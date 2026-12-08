@@ -538,7 +538,7 @@ def rules(memory: Path | None = None) -> str:
     except OSError:
         return ""
     found = re.search(r"^## Preferences\s*$(?P<body>.*?)(?=^## |\Z)", text, re.M | re.S)
-    return re.sub(r"<!--.*?-->", "", found["body"]).strip() if found else ""
+    return re.sub(r"<!--.*?-->", "", found["body"], flags=re.S).strip() if found else ""
 
 
 def _record(

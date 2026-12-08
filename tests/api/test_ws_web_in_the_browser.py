@@ -8,6 +8,7 @@ import pytest
 
 from atlas.integrations.cloud_computer_types import Challenge
 from atlas.integrations.tavily import KEY_NAME, Found
+from atlas.tools import web_in_the_browser
 from atlas.tools.untrusted import FROM_THE_WEB
 from tests.api.cloud_computers import name_atlas_chrome, name_cloud_computer
 from tests.api.rpc import Rpc
@@ -171,3 +172,18 @@ def test_with_a_key_tavily_answers_first_and_the_browser_hears_nothing(
 
     assert [each["url"] for each in called.result["results"]] == [NEWS]
     assert fake_cloud_computer.requests == []
+
+
+def test_duckduckgo_redirect_unwrapping_rejects_lookalike_hosts() -> None:
+    lookalike = f"https://evilduckduckgo.com/l/?uddg={quote(NEWS, safe='')}"
+    subdomain = f"https://html.duckduckgo.com/l/?uddg={quote(NEWS, safe='')}"
+    found = "\n".join(
+        [
+            f'[0] <a> "Lookalike" {{class="result__a", href="{lookalike}"}} (0 children)',
+            f'[1] <a> "Subdomain" {{class="result__a", href="{subdomain}"}} (0 children)',
+        ]
+    )
+
+    results = web_in_the_browser.parsed(found)
+
+    assert [r.url for r in results] == [lookalike, NEWS]

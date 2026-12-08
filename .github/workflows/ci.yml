@@ -12,6 +12,9 @@ on:
     # only to notes runs python-static alone (scripts/ci_jobs.py counts `.scratch/` as docs).
 
 # A PR's newer push replaces its older run; a queued change runs to the end.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

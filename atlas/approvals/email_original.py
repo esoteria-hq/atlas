@@ -5,6 +5,7 @@ import base64
 import html
 import re
 from dataclasses import dataclass
+from html.parser import HTMLParser
 
 import httpcore
 import httpx
@@ -20,7 +21,6 @@ from atlas.integrations.public_network import PublicTransport
 
 # Loading a picture from the web can tell the sender the email was opened.
 _PICTURE = re.compile(r"""(<img\b[^>]*?\bsrc\s*=\s*)(["'])(https?://[^"']+)\2""", re.IGNORECASE)
-_SCRIPT = re.compile(r"<script\b.*?</script\s*>", re.IGNORECASE | re.DOTALL)
 _INSIDE = re.compile(r"""(\bsrc\s*=\s*)(["']?)cid:([^"'\s>]+)\2""", re.IGNORECASE)
 _LINK = re.compile(r"<a\b[^>]*>", re.IGNORECASE)
 _TARGET = re.compile(r"""\s(?:target|rel)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", re.IGNORECASE)
@@ -99,7 +99,7 @@ async def original(
         words = shown.text if quoted else words
         return Original(shown, _words_page(words), 0, folded, _lines_of(words))
     body, folded = new_html(shown.html)
-    body = _SCRIPT.sub("", shown.html if quoted else body)
+    body = _strip_scripts(shown.html if quoted else body)
     body = _opening_outside(await _with_inside(reach, shown, body))
     if pictures:
         body = await _with_pictures(body)
@@ -109,6 +109,74 @@ async def original(
 
 def _lines_of(words: str) -> int:
     return max(1, len(words.splitlines()))
+
+
+class _ScriptStripper(HTMLParser):
+    """Drop `<script>` elements while keeping all other HTML markup intact."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=False)
+        self._parts: list[str] = []
+        self._skip_depth = 0
+
+    def result(self) -> str:
+        return "".join(self._parts)
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.lower() == "script":
+            self._skip_depth += 1
+            return
+        if self._skip_depth == 0:
+            self._parts.append(self.get_starttag_text() or "")
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.lower() == "script":
+            return
+        if self._skip_depth == 0:
+            self._parts.append(self.get_starttag_text() or "")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() == "script":
+            if self._skip_depth > 0:
+                self._skip_depth -= 1
+            return
+        if self._skip_depth == 0:
+            self._parts.append(f"</{tag}>")
+
+    def handle_data(self, data: str) -> None:
+        if self._skip_depth == 0:
+            self._parts.append(data)
+
+    def handle_entityref(self, name: str) -> None:
+        if self._skip_depth == 0:
+            self._parts.append(f"&{name};")
+
+    def handle_charref(self, name: str) -> None:
+        if self._skip_depth == 0:
+            self._parts.append(f"&#{name};")
+
+    def handle_comment(self, data: str) -> None:
+        if self._skip_depth == 0:
+            self._parts.append(f"<!--{data}-->")
+
+    def handle_decl(self, decl: str) -> None:
+        if self._skip_depth == 0:
+            self._parts.append(f"<!{decl}>")
+
+    def handle_pi(self, data: str) -> None:
+        if self._skip_depth == 0:
+            self._parts.append(f"<?{data}>")
+
+    def unknown_decl(self, data: str) -> None:
+        if self._skip_depth == 0:
+            self._parts.append(f"<![{data}]>")
+
+
+def _strip_scripts(body: str) -> str:
+    stripper = _ScriptStripper()
+    stripper.feed(body)
+    stripper.close()
+    return stripper.result()
 
 
 def _opening_outside(body: str) -> str:
