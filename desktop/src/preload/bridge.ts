@@ -248,8 +248,9 @@ export type MainWindowPage =
   /** A meeting's page on its brief, from a meeting offer's Open brief. */
   | { section: "meeting"; id: string; tab: "brief" }
   /** Settings' Billing, at the website back from Stripe's page (`/#billing`); Settings › Language,
-   * from a Compose press held on the user's own AI. */
-  | { section: "settings"; tab: "billing" | "model" };
+   * from a Compose press held on the user's own AI; Settings › Speech, from a press whose chosen
+   * cloud service refused the user's key. */
+  | { section: "settings"; tab: "billing" | "model" | "speech" };
 
 /** What a menu bar command asks of the main window (main/app-menu.ts): go Back or Forward, open
  * search (⌘K), fold or open the rail, or the app's own Undo and Redo. */

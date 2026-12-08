@@ -81,5 +81,6 @@ function carryOutNoticeAct(act: NoticeAct): void {
   } else if (act.does === "open-card" && act.card)
     showMainPage({ section: "approvals", card: act.card });
   else if (act.does === "model-settings") showMainPage({ section: "settings", tab: "model" });
+  else if (act.does === "speech-settings") showMainPage({ section: "settings", tab: "speech" });
   else showMainWindow();
 }

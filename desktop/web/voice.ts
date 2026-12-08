@@ -138,5 +138,6 @@ class Microphone {
 /** What the user is told for the engine's error `code`; nothing for one this app doesn't know. */
 function failure(code: unknown): string {
   if (code === "stt_unavailable") return "Atlas can't hear right now.";
+  if (code === "stt_key_refused") return "Your speech key didn't work.";
   return Object.entries(DOWNLOAD_FAILURES).find(([known]) => known === code)?.[1] ?? "";
 }

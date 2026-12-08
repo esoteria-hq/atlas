@@ -55,6 +55,8 @@ This Mac.
   joined and whether their free week started. Not on a self-hosted Atlas.
 - `settings/model`: Settings › Language: whose AI Atlas runs on: Atlas's or the user's own key, and
   on a self-hosted Atlas the user's Claude or ChatGPT plan.
+- `settings/speech`: Settings › Speech: what Atlas hears the user with (free local models on this
+  computer by default, or cloud services with the user's own key).
 - `settings/search`: Settings › Search (a self-hosted Atlas): where Atlas searches the web and
   reads pages: DuckDuckGo in Atlas's own browser for free, or the user's own key for Tavily,
   Perplexity, Exa, Brave Search or Firecrawl.

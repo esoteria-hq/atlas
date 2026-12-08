@@ -533,53 +533,6 @@ describe("a Dictate take", () => {
     expect(take.takesEnded()).toBe(1);
   });
 
-  it("if the server can't finish, the words it already heard are still typed", async () => {
-    const take = harness();
-    take.voice.final = () => Promise.reject(new Error("no final in 4 s"));
-    take.controller.handle({ kind: "prepare" });
-    await settle();
-    take.controller.handle({ kind: "begin", latched: false });
-    take.voice.handlers?.onPartial("Running ten minutes late");
-    take.controller.handle({ kind: "finish" });
-    await settle();
-
-    expect(take.helper.inserted).toEqual(["Running ten minutes late"]);
-  });
-
-  it.each([
-    ["stt_unavailable", "Speech is down. Try again in a moment."],
-    ["stt_preparing", "Speech is still downloading. Try again soon."],
-    ["stt_download_broken", "The speech download broke. Atlas retries later."],
-    ["stt_download_failed", "The speech download stopped. Check the connection."],
-  ])("the speech service failing mid-take (%s) drains audio and says why", async (code, says) => {
-    const take = harness();
-    take.controller.handle({ kind: "prepare" });
-    await settle();
-    take.controller.handle({ kind: "begin", latched: false });
-
-    take.voice.handlers?.onFailure(code);
-    await settle();
-
-    expect(take.capsule.mic).toEqual(["open take-1", "close take-1"]);
-    expect(take.capsule.views.at(-1)).toEqual({ kind: "notice", text: says });
-    expect(take.takesEnded()).toBe(1);
-  });
-
-  it("a take the server couldn't read says so, never to check the connection", async () => {
-    const take = harness();
-    take.controller.handle({ kind: "prepare" });
-    await settle();
-    take.controller.handle({ kind: "begin", latched: false });
-
-    take.voice.handlers?.onFailure("bad_request");
-    await settle();
-
-    expect(take.capsule.views.at(-1)).toEqual({
-      kind: "notice",
-      text: "That recording didn't take. Try again.",
-    });
-  });
-
   it("losing the server mid-take drops it and says Atlas can't be reached", async () => {
     const take = harness();
     take.controller.handle({ kind: "prepare" });

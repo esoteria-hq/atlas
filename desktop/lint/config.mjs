@@ -358,6 +358,8 @@ const READS_AGAIN = {
     "follows a connected app's monitoring, until a read fails",
   "src/renderer/app/work/board/RunningBar.tsx": "follows a running task on the board",
   "src/renderer/api/prospect-lists.ts": "follows a list while Atlas fills a column of it",
+  "src/renderer/api/speech.ts":
+    "follows a speech model's download every half second while it runs, until a read fails",
   "src/renderer/app/approvals/SetAsideCards.tsx":
     "follows the cards set aside, which come back on their own when their time is up",
   "src/renderer/app/trail/Watching.tsx": "follows the sources' health",
