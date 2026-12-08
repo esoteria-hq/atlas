@@ -329,3 +329,40 @@ it("Stop gives up a first message whose new chat Atlas hasn't opened yet", async
   expect(chatKeys(engine)).toHaveLength(1);
   expect(submittedTo(engine)).toEqual([]);
 });
+
+it("a stopped new chat never takes another chat's running work as its own", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const engine = new FakeEngine();
+  engine.tasks.set("elsewhere", {
+    steps: [],
+    id: "elsewhere",
+    session_id: "acme",
+    instruction: "Draft the renewal",
+    parent_id: null,
+    status: "running",
+    wait_reason: null,
+    result: "",
+    stop_requested: false,
+    iterations: 1,
+    spent_usd: 0,
+    reserved_usd: 0,
+    created_at: 1,
+    updated_at: 2,
+  });
+  const { user, messageBox } = await openSessionPage(engine);
+  const held = holdsNewChats(engine);
+  await user.type(messageBox(), "Compare SQLite and Postgres{Enter}");
+  await waitFor(() => expect(held).toHaveLength(1));
+
+  await user.click(screen.getByRole("button", { name: "Stop" }));
+
+  expect(await within(sessionLog()).findByText("Stopped before it answered.")).toBeVisible();
+  await wait(1_500);
+  expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();
+  const sessionless = engine.requests.filter(({ method, params }) => {
+    const read = params as RpcMethods["task.list"]["params"];
+    return method === "task.list" && !read.session_id && !read.task_id;
+  });
+  expect(sessionless).toEqual([]);
+});
