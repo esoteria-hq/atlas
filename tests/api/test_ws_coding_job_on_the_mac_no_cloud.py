@@ -16,7 +16,13 @@ from tests.api.picked_repository import fake_providers as fake_providers
 from tests.api.picked_repository import github as github
 from tests.api.picked_repository import picked as picked
 from tests.api.rpc import Rpc
-from tests.api.test_ws_coding_job_on_the_mac import ON_THE_MAC, ask, ended, launched_always
+from tests.api.test_ws_coding_job_on_the_mac import (
+    ON_THE_MAC,
+    ask,
+    ended,
+    launched_always,
+    reviewed,
+)
 from tests.api.test_ws_coding_jobs import output
 from tests.fakes.fake_openai import FakeOpenAI, task_note
 
@@ -111,13 +117,12 @@ def test_a_launch_with_no_where_on_a_self_hosted_mac_waits_for_the_ask_card(
 ) -> None:
     launch = {k: v for k, v in ON_THE_MAC.items() if k != "where"}
     with mac_on_the_line(client, "mac_commands") as mac:
-        session = ask(fake_openai, rpc, launch, "Fix the login loop", "On it.")
-        cards = [
-            e for e in rpc.events_until_complete(session_id=session) if e["type"] == "card.created"
-        ]
+        ask(fake_openai, rpc, launch, "Fix the login loop", "It needs your yes.")
+        rpc.events_until_complete()
+        [card] = [c for c in rpc.call("approval.list")["cards"] if c["status"] == "pending"]
+        assert card["account"] == "Rowan's MacBook Pro"
+        assert reviewed(fake_openai) == []
         assert mac.asks_nothing_for(0.3), mac.strays
-    assert len(cards) == 1
-    assert cards[0]["payload"]["kind"] == "tool.action"
 
 
 def test_a_mac_coding_artifact_reads_over_commands_when_files_is_off(
@@ -136,7 +141,8 @@ def test_a_mac_coding_artifact_reads_over_commands_when_files_is_off(
                 "size": 4,
                 "data": "c2hvdA==",
                 "end": True,
-                "fingerprint": "1:4",
+                "fingerprint": "a" * 64,
+                "changed": 1_700_000_000.0,
             },
         )
         found = rpc.answer(reading)

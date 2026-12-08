@@ -31,15 +31,27 @@ async def read(connection: RpcConnection, params: MacFileReadParams) -> MacFileR
     in_a_job = IN_A_JOB.search(params.path)
     job = coding_jobs.find(connection.database, in_a_job.group(1)) if in_a_job else None
     try:
-        if job is not None and job.place == MAC and job.platform not in (None, "macos"):
-            answered = await connection.devices.ask(
-                mac_coding_jobs.COMMANDS,
-                "coding.artifact",
-                chunk,
-                within_s=_CHUNK_WITHIN_S,
-                device_id=job.device_id,
-                changes=False,
-            )
+        if job is not None and job.place == MAC:
+            try:
+                answered = await connection.devices.ask(
+                    mac_coding_jobs.COMMANDS,
+                    "coding.artifact",
+                    chunk,
+                    within_s=_CHUNK_WITHIN_S,
+                    device_id=job.device_id,
+                    changes=False,
+                )
+            except Refused:
+                if job.platform not in (None, "macos"):
+                    raise
+                answered = await connection.devices.ask(
+                    "mac_files",
+                    "files.read",
+                    chunk,
+                    within_s=_CHUNK_WITHIN_S,
+                    device_id=params.device_id,
+                    changes=False,
+                )
         else:
             answered = await connection.devices.ask(
                 "mac_files",

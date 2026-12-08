@@ -175,6 +175,7 @@ def followed_up(
             (task_id, task_id, give_up_at, task_id, task_id, job_id),
         )
         coding_job_repositories.taken_over(database, job_id, task_id)
+        database.execute("DELETE FROM owed_mac_coding_stops WHERE job_id=?", (job_id,))
     _changed(database, [job_id])
 
 

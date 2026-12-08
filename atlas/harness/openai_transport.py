@@ -252,13 +252,28 @@ class OpenAITransport:
     def relayed(self) -> RelayModel | str:
         """The model a coding job's calls through the model relay go to: the user's own key while a
         run's call would go out on it and its provider speaks the Responses API, else Atlas's key
-        from the key file."""
+        from the key file when Atlas's key may stand in."""
+        from atlas.harness.own_model import SETTINGS
+        from atlas.model_providers import provider
+        from atlas.store import model_keys
+
         try:
             own = self._own.transport() if self._own is not None else None
         except YourKeyNeeded as needed:
             return str(needed)
         if isinstance(own, OpenAITransport) and own._client is not None:
             return RelayModel(own._client, own.model, own._api, own._price, atlas_key=False)
+        if own is not None:
+            plan = model_keys.plan(self._database) if self._database is not None else None
+            if not model_keys.atlas_stands_in(plan, atlas_key=self.atlas_key):
+                saved = model_keys.saved(self._database) if self._database is not None else None
+                chosen = provider(saved.provider) if saved is not None else None
+                named = chosen.shown if chosen is not None else "saved"
+                return (
+                    f"Your {named} key doesn't run coding jobs on this API yet. Save an OpenAI,"
+                    f" Anthropic, OpenRouter, DeepSeek or Kimi key, or your own model server, in"
+                    f" {SETTINGS}."
+                )
         if self._client is None:
             database = self._database
             return subscription_choice.coding_needs_a_key(database) or not_set_up(database)
