@@ -5,6 +5,7 @@ stays byte for byte, and the file, replaced whole, stays readable by the profile
 
 import hashlib
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -75,6 +76,17 @@ def macos_keychain_vault_key() -> str | None:
     except (OSError, subprocess.SubprocessError):
         return None
     return out or None
+
+
+def vault_backup_command(source: str) -> str | None:
+    """A terminal command the owner can run locally to view and back up the Vault key."""
+    if source == "keychain":
+        account = shlex.quote(keychain_account())
+        service = shlex.quote(KEYCHAIN_SERVICE)
+        return f"security find-generic-password -s {service} -a {account} -w"
+    if source == "key_file":
+        return f"grep '^ATLAS_VAULT_KEY=' {shlex.quote(str(paths.key_file()))}"
+    return None
 
 
 def replace(names: Collection[str], lines: Mapping[str, str]) -> None:

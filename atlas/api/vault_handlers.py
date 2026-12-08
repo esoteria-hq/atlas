@@ -5,13 +5,12 @@ answered, only replaced."""
 from __future__ import annotations
 
 import hashlib
-import shlex
 import sys
 from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
-from atlas import config, key_file, paths
+from atlas import config, key_file
 from atlas.api.contracts.registry_vault import (
     VAULT_DELETE,
     VAULT_LIST,
@@ -180,14 +179,9 @@ async def status(connection: RpcConnection, _: VaultStatusParams) -> VaultStatus
         available = True
     except VaultUnavailable:
         available = False
-    backup_command: str | None = None
-    if config.self_hosted() and available:
-        if source == "keychain":
-            account = shlex.quote(key_file.keychain_account())
-            service = shlex.quote(key_file.KEYCHAIN_SERVICE)
-            backup_command = f"security find-generic-password -s {service} -a {account} -w"
-        elif source == "key_file":
-            backup_command = f"grep '^ATLAS_VAULT_KEY=' {shlex.quote(str(paths.key_file()))}"
+    backup_command = (
+        key_file.vault_backup_command(source) if config.self_hosted() and available else None
+    )
     return VaultStatusResult(
         available=available,
         source=source,

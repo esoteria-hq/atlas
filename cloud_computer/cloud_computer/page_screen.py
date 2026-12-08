@@ -290,6 +290,7 @@ class _PageScreen:
         self._uploads = PaneUploads()
         self._opens_chrome = True
         self._last: bytes | None = None
+        self._last_crisp: bytes | None = None
         self._seq = 0
         self._settle_task: asyncio.Task[None] | None = None
         self._capturing_crisp = False
@@ -332,7 +333,11 @@ class _PageScreen:
             viewer.say(encode(self._downloads))
         self._opens_chrome = True
         if self._last is not None:
-            viewer.show(self._last)
+            if self._last_crisp is not None:
+                viewer.say(self._last)
+                viewer.show(self._last_crisp)
+            else:
+                viewer.show(self._last)
         self._nudged.set()
 
     def leave(self, viewer: _Viewer) -> bool:
@@ -496,6 +501,7 @@ class _PageScreen:
         self._tell(Status("live" if self._lens else "closed", self._browsers.shown(self._task_id)))
         if self._lens is None or chrome is None:
             self._last = None
+            self._last_crisp = None
             self._page = None
             self._tabs = None
             self._dialog = None
@@ -608,6 +614,7 @@ class _PageScreen:
         while len(self._shapes) > _SHAPES_KEPT:
             self._shapes.popitem(last=False)
         self._last = encode(PageFrame(seq, jpeg))
+        self._last_crisp = None
         for viewer in self._viewers:
             viewer.show(self._last)
         if not self._capturing_crisp:
@@ -635,7 +642,7 @@ class _PageScreen:
             encoded = encode(CrispFrame(self._seq, png))
         except FrameRefused:
             return
-        self._last = encoded
+        self._last_crisp = encoded
         for viewer in self._viewers:
             viewer.show(encoded)
 
