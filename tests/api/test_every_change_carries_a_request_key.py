@@ -55,6 +55,8 @@ READS = frozenset(
         "financial.summary",
         "finance.picture",
         "github.repositories",
+        "image.get",
+        "image.test_key",
         "mac_app_grants.list",
         "mac_execution.list",
         "mac_file.read",

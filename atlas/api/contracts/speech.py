@@ -1,31 +1,110 @@
-"""Settings › Voice and keys speech-to-text configuration over /ws."""
+"""Settings › Speech on the wire: the speech models Atlas can hear the user with, the one chosen,
+each local model's download, and each cloud provider's key (speech.get, .choose, .download,
+.cancel, .delete, .save_key, .test_key, .remove_key). A key crosses the wire only into the engine,
+on the user's own save; no answer ever holds one."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from atlas.api.contracts.request_keys import Keyed
 
-type DeepgramSource = Literal["env", "saved"]
+type SpeechLanguages = Literal["english", "multilingual"]
+# A local model on this computer: on disk, downloading, not there, its last download failed, or
+# this computer can't run it (no pinned runtime, as on Windows).
+type LocalSpeechState = Literal["installed", "downloading", "missing", "failed", "unsupported"]
+type SpeechProviderId = Literal[
+    "deepgram", "openai", "groq", "elevenlabs", "assemblyai", "mistral", "gemini"
+]
+# Where a provider's key is read from: pasted in Settings (the key file), or given to the
+# engine's service (its environment), which Remove can't take away.
+type ProviderKeyFrom = Literal["key_file", "environment"]
+
+
+class LocalSpeechModelView(BaseModel):
+    """A model that hears the user on this computer, free, and how far its download is.
+
+    While it downloads, how many bytes have arrived of how many (the runtime's too on a first one).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    name: str
+    languages: SpeechLanguages
+    languages_said: str
+    bytes: int
+    state: LocalSpeechState
+    received: int | None = None
+    total: int | None = None
+
+
+class SpeechProviderView(BaseModel):
+    """A company that hears the user on its own servers with the user's own key.
+
+    Where they make one, and where the key Atlas has is read from (None: no key).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: SpeechProviderId
+    name: str
+    keys_at: str
+    key_from: ProviderKeyFrom | None
+
+
+class CloudSpeechModelView(BaseModel):
+    """One provider's model the user can listen with once its key is there."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    name: str
+    provider: SpeechProviderView
+
+
+class SpeechView(BaseModel):
+    """Every model Atlas can hear the user with, in Settings' order, and the one chosen.
+
+    The chosen one hears Dictate, Compose, recordings and videos sent in chat, and meetings.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    chosen: str
+    local: list[LocalSpeechModelView]
+    cloud: list[CloudSpeechModelView]
 
 
 class SpeechGetParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class SpeechSaveDeepgramKeyParams(Keyed):
+class SpeechModelParams(Keyed):
+    """The model a choice, a download, a cancel or a delete is for, by its id."""
+
+    model: Annotated[str, Field(min_length=1, max_length=200)]
+
+
+class SpeechSaveKeyParams(Keyed):
+    """The key the user pasted for `provider`, tried on a short clip before it is kept."""
+
+    provider: SpeechProviderId
+    key: Annotated[SecretStr, Field(max_length=8192)]
+
+
+class SpeechProviderParams(Keyed):
+    provider: SpeechProviderId
+
+
+class SpeechKeyResult(BaseModel):
+    """Whether the key heard Atlas's short clip, said plainly, and the models after it.
+
+    "Your Groq key works.", or why not.
+    """
+
     model_config = ConfigDict(extra="forbid")
-    key: SecretStr = Field(min_length=1, max_length=512)
 
-
-class SpeechRemoveDeepgramKeyParams(Keyed):
-    model_config = ConfigDict(extra="forbid")
-
-
-class SpeechView(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    active_id: str
-    active_name: str
-    local_supported: bool
-    deepgram_source: DeepgramSource | None
-    openai_available: bool
+    works: bool
+    said: str
+    speech: SpeechView

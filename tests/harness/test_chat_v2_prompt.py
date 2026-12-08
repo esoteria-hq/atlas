@@ -69,7 +69,7 @@ def test_v2_is_brought_up_to_date_with_main() -> None:
     assert "/data/work" not in text and "/data/home" in text
     assert "~/chats/" in text and "~/routines/" in text
     assert "Project" not in text
-    for gone in ("GenerateImage", "GenerateVideo", "EmailSaveDraft", "MEDIA:"):
+    for gone in ("GenerateVideo", "EmailSaveDraft", "MEDIA:"):
         assert gone not in text
 
 

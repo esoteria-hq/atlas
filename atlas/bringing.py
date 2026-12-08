@@ -6,9 +6,12 @@ reads it."""
 
 import json
 import logging
+from typing import cast
 
 from atlas import config
 from atlas.config_proactivity import LEVEL_NOTIFICATIONS, Bringing, level_of
+
+_DECISION_PROVIDERS = frozenset({"auto", "typesafe", "llm", "off"})
 
 
 def level() -> Bringing:
@@ -28,6 +31,22 @@ def chosen() -> Bringing | None:
 def save_level(chosen: Bringing) -> None:
     """Save the user's level as config.yaml's `bringing:` line, the rest of the file as is."""
     config.save_line("bringing", json.dumps(chosen))
+
+
+def save_decision_provider(provider: config.DecisionProvider) -> config.DecisionModel:
+    """Persist `decision.provider` in profile `config.yaml`, preserving other `decision:` keys."""
+    normalized = str(provider).strip().lower()
+    if normalized not in _DECISION_PROVIDERS:
+        raise ValueError(
+            f"Unknown decision.provider {provider!r}: expected one of auto, typesafe, llm, off."
+        )
+    raw = config.setting("decision")
+    existing: dict[str, object] = (
+        dict(cast(dict[str, object], raw)) if isinstance(raw, dict) else {}
+    )
+    existing["provider"] = normalized
+    config.save_value("decision", existing)
+    return config.decision_model()
 
 
 def card_valuation_choice() -> bool | None:

@@ -88,7 +88,7 @@ def card_outcome(card: Card, ending: Ending | None = None) -> Outcome:
     """What became of `card`, `ending` being why it closed other than at the user's plain no,
     when it did (`endings`)."""
     drafts = card.outcome or {}
-    if drafts.get("saving_to_drafts"):
+    if drafts.get("saving_to_drafts") and card.status != "pending":
         if card.status == "dismissed":
             return Outcome("saved", SavedToDrafts(str(drafts["mailbox"])))
         return Outcome(_by_status(card), SavingToDrafts())

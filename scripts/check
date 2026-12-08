@@ -106,16 +106,26 @@ cloud_computer() {
   echo "== cloud computer service: format, lint, types, module boundaries, tests (real Chrome)"
   (
     cd cloud_computer
+    local static_pids=()
     case "$shard" in
       "" | --shard=1/*)
-        uv run --locked ruff format --check .
-        uv run --locked ruff check .
-        uv run --locked pyright
-        uv run --locked lint-imports
+        uv run --locked pyright --threads "$(cores)" &
+        static_pids+=($!)
+        uv run --locked ruff format --check . &
+        static_pids+=($!)
+        uv run --locked ruff check . &
+        static_pids+=($!)
+        uv run --locked lint-imports &
+        static_pids+=($!)
         ;;
     esac
     # browser_run_code's worker, from its lockfile, as provision.sh installs it.
     npm ci --prefix run_code --no-audit --no-fund --loglevel=error
+    local static_failed=0
+    for pid in ${static_pids[@]+"${static_pids[@]}"}; do
+      wait "$pid" || static_failed=1
+    done
+    [ "$static_failed" -eq 0 ] || return 1
     # A worker per core this process may use: with psutil, `auto` counts physical cores only.
     uv run --locked pytest -q -n "$(cores)" --durations=25 ${shard:+"$shard"}
   )

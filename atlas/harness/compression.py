@@ -92,6 +92,7 @@ class CompressionPlan:
     revision: CompressionRevision | None = None
     trigger: str = "threshold"
     input_tokens: int = 0
+    limit: int = 0
 
 
 @dataclass(frozen=True)
@@ -137,7 +138,8 @@ class Compressor:
             if request
             else self._threshold
         )
-        if not overflowed and estimated < min(self._threshold, capacity):
+        limit = min(self._threshold, capacity)
+        if not overflowed and estimated < limit:
             return None
         plan = _plan(history)
         return (
@@ -146,10 +148,20 @@ class Compressor:
                 revision=self._revision(session_id),
                 trigger="overflow" if overflowed else "threshold",
                 input_tokens=estimated,
+                limit=limit,
             )
             if plan
             else None
         )
+
+    def try_prune(self, session_id: str, plan: CompressionPlan) -> bool:
+        """Trim old tool outputs in place when that alone brings the session well below `plan.limit`
+        without a summary call."""
+        started = time.monotonic()  # real clock: measures how long pruning took
+        if not self._pruned_instead(session_id, plan):
+            return False
+        self._diagnostic(self._boundary(session_id, plan), "pruned", started)
+        return True
 
     async def compress(self, session_id: str, plan: CompressionPlan) -> Compaction | None:
         """Summarize the plan's messages with the model, then rewrite the session. Raises ModelError
@@ -229,7 +241,8 @@ class Compressor:
             browser_history=browser_history_enabled(self._connection, session_id),
         )
         after = plan.input_tokens - saves_chars(plan.compacted, shorter) // CHARS_PER_TOKEN
-        if not shorter or after >= PRUNE_TARGET * self._threshold:
+        effective = plan.limit if plan.limit > 0 else self._threshold
+        if not shorter or after >= PRUNE_TARGET * effective:
             return False
         with transaction(self._connection):
             if plan.revision and plan.revision != self._revision(session_id):

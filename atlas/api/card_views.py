@@ -9,6 +9,7 @@ from atlas.api.action_views import ActionView
 from atlas.api.auto_review_views import auto_review_title
 from atlas.api.card_connections import connection_of
 from atlas.api.card_scope import scope
+from atlas.api.contracts.approval_email import EmailDraft
 from atlas.api.contracts.approvals import (
     ApprovalCard,
     CardRateLimited,
@@ -26,7 +27,7 @@ from atlas.api.plain_headings import NameOf
 from atlas.api.row_titles import TitleInput, cut, words
 from atlas.api.spoken_questions import question
 from atlas.api.stopped_on import sentence as stopped_sentence
-from atlas.approvals import approvals, sales_quotes
+from atlas.approvals import approvals, email_draft_saves, sales_quotes
 from atlas.authority import AuthorityChanged
 from atlas.card_kinds import facts
 from atlas.store import (
@@ -305,6 +306,7 @@ def _cards_viewed(
                 if not view.click_only and spoken_counts.get(card.kind, 0) < 3
                 else None,
                 "problem": None if card.id in checking else view.problem,
+                "email": _email_with_mailbox(view, card, connected),
                 "link_app": _link_app(card, view, connected) if view.link else None,
                 "group": card_groups.group_of(database, card),
                 **draft_fields(database, card),
@@ -421,11 +423,22 @@ def _acts_from(card: Card, connected: list[Connection]) -> str | None:
 
 
 _OPENS_IN: dict[tuple[str, str], str] = {
-    ("email.send", "google"): "Gmail",
-    ("email.send", "microsoft"): "Outlook",
     ("calendar.change", "google"): "Google Calendar",
     ("calendar.change", "microsoft"): "Outlook",
 }
+
+
+def _mailbox(card: Card, connected: list[Connection]) -> str | None:
+    own = next((c for c in connected if c.id == card.connection_id), None)
+    return email_draft_saves.mailbox_name(own.provider) if own else None
+
+
+def _email_with_mailbox(
+    view: ApprovalCard, card: Card, connected: list[Connection]
+) -> EmailDraft | None:
+    if view.email is None:
+        return None
+    return view.email.model_copy(update={"mailbox": _mailbox(card, connected)})
 
 
 def _link_app(card: Card, view: ApprovalCard, connected: list[Connection]) -> str | None:
@@ -435,6 +448,8 @@ def _link_app(card: Card, view: ApprovalCard, connected: list[Connection]) -> st
         return view.crm.crm
     if view.tool_action is not None:
         return view.tool_action.app
+    if card.kind == "email.send":
+        return _mailbox(card, connected)
     own = next((c for c in connected if c.id == card.connection_id), None)
     return _OPENS_IN.get((card.kind, own.provider)) if own else None
 

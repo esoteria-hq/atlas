@@ -35,6 +35,7 @@ from atlas.api.file_reads import FILE_READ_ANSWERS
 from atlas.api.finance_picture import FINANCE_PICTURE_ANSWERS
 from atlas.api.financial import FINANCIAL_ANSWERS
 from atlas.api.github import GITHUB_ANSWERS
+from atlas.api.image_handlers import IMAGE_ANSWERS
 from atlas.api.mac_app_grant_handlers import MAC_APP_GRANT_ANSWERS
 from atlas.api.mac_execution_handlers import MAC_EXECUTION_ANSWERS
 from atlas.api.mac_file_reads import MAC_FILE_READ_ANSWERS
@@ -102,6 +103,7 @@ AREA_ANSWERS = (
     *CODING_HARNESS_ANSWERS,
     *MODEL_KEY_ANSWERS,
     *WEB_SEARCH_ANSWERS,
+    *IMAGE_ANSWERS,
     *COMPOSE_ANSWERS,
     *CONNECT_CARD_ANSWERS,
     *COST_ANSWERS,
@@ -150,12 +152,12 @@ AREA_ANSWERS = (
     *CODING_JOB_ACTION_ANSWERS,
     *SCREEN_ANSWERS,
     *SECRET_REQUEST_ANSWERS,
-    *SPEECH_ANSWERS,
     *SECURE_FORM_ANSWERS,
     *SENT_ONCE_ANSWERS,
     *SHARE_ANSWERS,
     *SKILL_ANSWERS,
     *SOURCE_ANSWERS,
+    *SPEECH_ANSWERS,
     *TASK_ANSWERS,
     *TEACHING_ANSWERS,
     *TEXT_SEND_ANSWERS,

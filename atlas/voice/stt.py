@@ -31,6 +31,11 @@ class SpeechToTextUnavailable(Exception):
     """The speech-to-text service could not be reached or refused the stream."""
 
 
+class SpeechKeyRefused(SpeechToTextUnavailable):
+    """The cloud speech service refused the user's key, or there is none; Settings › Speech fixes
+    it."""
+
+
 class SpeechToTextPreparing(SpeechToTextUnavailable):
     """The local model that hears the take is still downloading: worth trying again soon."""
 
@@ -41,6 +46,10 @@ class SpeechToTextDownloadFailed(SpeechToTextUnavailable):
 
 class SpeechToTextBroken(SpeechToTextUnavailable):
     """The local model's download came out wrong and had its extra try: tried again later."""
+
+
+class SpeechToTextUnsupported(SpeechToTextUnavailable):
+    """The local model has no native runtime on this computer; a cloud speech key is needed."""
 
 
 class SpeechStream(Protocol):

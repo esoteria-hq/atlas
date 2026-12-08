@@ -36,6 +36,7 @@ import { FakeAutoReview } from "./fake-auto-review";
 import { FakeCodingHarnesses } from "./fake-coding-harnesses";
 import { FakeAutoReviewNumbers } from "./fake-auto-review-numbers";
 import { FakePermissionLevels } from "./fake-permission-levels";
+import { FakeImage } from "./fake-image";
 import { marksOf } from "./fake-task-reads";
 import { FakeLinkedIn } from "./fake-linkedin";
 import { FakeCardValues } from "./fake-card-value";
@@ -73,6 +74,7 @@ import { FakeBringing } from "./fake-bringing";
 import { NO_STARTERS } from "./fake-home-reads";
 import { FakeMoneyReads } from "./fake-money-reads";
 import { accountHandlers } from "./fake-account";
+import { briefHandlers } from "./fake-brief";
 import { type ScreenControl, screenHandlers } from "./fake-screen-handlers";
 import { healthHandlers } from "./fake-health";
 import { MCP_HANDLERS } from "./fake-custom-mcp";
@@ -201,6 +203,8 @@ export class FakeEngine extends FakeWorkEngine {
   readonly autoReviewNumbers = new FakeAutoReviewNumbers();
   /** Each connected account's actions and their levels, as its Manage page reads and saves them. */
   readonly permissionLevels = new FakePermissionLevels();
+  /** Settings › Image's providers, their keys and the one making pictures. */
+  readonly image = new FakeImage();
   /** Set to refuse every rating of a reply with this reason. */
   ratingRefusal: string | null = null;
   /** The tickets `screen.open` gave out, in order. */
@@ -463,6 +467,7 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.autoReviewNumbers.handlers,
     ...this.passkeys.handlers,
     ...this.permissionLevels.handlers,
+    ...this.image.handlers,
     ...this.calendar.handlers,
     ...this.pageAsks.handlers,
     ...this.revisions.handlers,
@@ -471,32 +476,7 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.draftModes.handlers,
     ...this.reader.handlers,
     ...salesListHandlers,
-    "brief.settings": (_, { answer }) =>
-      answer({
-        morning: this.morningBrief,
-        pre: true,
-        post: true,
-        morning_time: this.morningTime,
-        timezone: "Asia/Kolkata",
-        pre_lead: "day_before",
-        pre_meetings: "all",
-        post_meetings: "all",
-      }),
-    "brief.configure": ({ morning, morning_time }, { answer }) => {
-      if (morning_time != null) this.morningTime = morning_time;
-      if (morning != null) this.morningBrief = morning;
-      answer({
-        morning: this.morningBrief,
-        pre: true,
-        post: true,
-        morning_time: this.morningTime,
-        timezone: "Asia/Kolkata",
-        pre_lead: "day_before",
-        pre_meetings: "all",
-        post_meetings: "all",
-      });
-    },
-    "brief.generate": (params, reply) => this.calendar.tryBriefAgain(params, reply),
+    ...briefHandlers(this),
     ...documentHandlers(this),
     ...this.cloud.handlers,
     ...this.workHandlers,
@@ -748,14 +728,10 @@ export class FakeEngine extends FakeWorkEngine {
     this.publish(sessionId, "message.complete", payload);
   }
 
-  /** A step of a run: the engine stores it as Atlas's call, moving the session on, though no
-   * reply is there yet. */
   storeStep(sessionId: string): void {
     this.stored.touch(sessionId);
   }
 
-  /** A correction's id: the engine stores it as one of the user's messages, which the fake keeps
-   * only as a part of the reply. */
   storeCorrection(sessionId: string): number {
     this.stored.touch(sessionId);
     return this.stored.newId();
@@ -765,7 +741,6 @@ export class FakeEngine extends FakeWorkEngine {
     for (const session of this.sessions.values()) session.sockets.delete(socket);
   }
 
-  /** The engine restarted: live sessions clear, stored ones stay, request keys forget answers. */
   restart(): void {
     this.sessions.clear();
     this.requestKeys.restarted();

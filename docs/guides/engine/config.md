@@ -73,15 +73,15 @@
   one Blitz key, `requests_a_second` (a fraction for less than one) and `records_a_month`, None
   when missing or invalid, and then Atlas's own lookups aren't offered); secrets come from
   `secret(name)`, e.g.
-  the configured model's key (`DEEPSEEK_API_KEY` for the default `deepseek-flash`, `OPENAI_API_KEY` for gpt-6-luna, `MOONSHOT_API_KEY` for Kimi; `OPENAI_API_KEY` also makes pictures, on `image_model()`, models.yaml's `images.model`: `integrations.openai_images`, whose `http_client` a test replaces with `tests/fakes/fake_openai_images.py`), and `TAVILY_API_KEY` for web search and page reads (`create_app(web=)` takes the test's
+  the configured model's key (`DEEPSEEK_API_KEY` for the default `deepseek-flash`, `OPENAI_API_KEY` for gpt-6-luna, `MOONSHOT_API_KEY` for Kimi; pictures are made on the key of the provider config.yaml's `image_model:` names, OpenAI's `OPENAI_API_KEY` when it names none: `integrations.image_providers`, whose `http_client` a test replaces, with `tests/fakes/fake_openai_images.py` for OpenAI's), and `TAVILY_API_KEY` for web search and page reads (`create_app(web=)` takes the test's
   fake Tavily, `tests/fakes/fake_tavily.py`, as it takes `providers=`), `PERPLEXITY_API_KEY`
   for web search's results (`integrations.perplexity_search`, which the fake Tavily takes as
   `searcher=`, `tests/fakes/fake_perplexity.py`'s `searcher()`) and a routine's web watch, and
-  `DEEPGRAM_API_KEY`
-  for speech to text: Dictate's and Compose's streams, meetings and a recording or video the
-  user sends in chat when `voice.speech_model` is `deepgram-nova-3` (`integrations.deepgram`,
-  read as the engine starts; `create_app(transcriber=)` takes a test's fake), and for a voice
-  memo's speech (`integrations.deepgram_speak`, in `speech_voice()`,
+  `DEEPGRAM_API_KEY`, `GROQ_API_KEY`, `ELEVENLABS_API_KEY`, `ASSEMBLYAI_API_KEY`,
+  `MISTRAL_API_KEY`, and again `OPENAI_API_KEY` and `GEMINI_API_KEY`, for speech to text when the
+  user chose that company's model in Settings › Speech (`speech_models.CLOUD`; each read by
+  `provider_keys.value` at the moment it hears, so a key saved in Settings works at once), and
+  `DEEPGRAM_API_KEY` for a voice memo's speech (`integrations.deepgram_speak`, in `speech_voice()`,
   models.yaml's `tts.voice`; a test replaces its `http_client`), `TYPESAFE_API_KEY` for the Decision model, TypeSafe's Jev (`create_app(decider=)` takes the test's fake), and `BLITZ_API_KEY` for Atlas's own lookups
   (`create_app(blitz=)` takes `tests/fakes/fake_blitz.py`). The engine writes
   `calendar_connection:` for the selected primary calendar, `timezone:` (`save_rep_timezone`, the
@@ -93,11 +93,18 @@
 
 - `voice.speech_model` names the model that hears the user in Dictate, Compose, meetings and
   the recordings and videos they send in chat, by
-  its id in `speech_models.CHOICES`: `parakeet-tdt-0.6b-v3` (the default) runs on the engine's
-  own computer, `deepgram-nova-3` sends the audio to Deepgram with your `DEEPGRAM_API_KEY`. An id
-  Atlas doesn't know is logged and listens locally; with none set, the older
-  `voice.meeting_transcription: deepgram` still chooses Deepgram. Restart the engine after
-  changing it. A local model downloads with the pinned NeMo-Speech runtime into the profile's
+  its id in `speech_models.CHOICES`, which Settings › Speech writes (`speech.choose`,
+  `config.save_speech_model`). On the engine's own computer: `parakeet-tdt-0.6b-v3` (the default,
+  25 European languages), `parakeet-tdt-0.6b-v2` (English), `nemotron-speech-streaming-en-0.6b`
+  (English) and `nemotron-3.5-asr-streaming-0.6b` (40 and more languages). Sent with the user's
+  key: `deepgram-nova-3`, `openai-gpt-transcribe`, `groq-whisper-large-v3-turbo`,
+  `elevenlabs-scribe-v3`, `assemblyai-universal-3-6-pro`, `mistral-voxtral-mini-transcribe-3` and
+  `gemini-3.5-transcribe` (`voice.cloud_speech`). An id Atlas doesn't know is logged and listens
+  locally; with none set, the older `voice.meeting_transcription: deepgram` still chooses
+  Deepgram for meetings. Every press, file and meeting reads it again (`voice.chosen_speech`), so
+  a change needs no restart; a chosen cloud model whose key is refused or gone says so, and nothing
+  hears the audio instead. Settings › Speech saves a pasted key to `keys.env` (`provider_keys.save`)
+  only after the provider heard Atlas's five-second sample with it. A local model downloads with the pinned NeMo-Speech runtime into the profile's
   `models/` (`local_models`) on a Mac or Linux engine, in the background once a desktop connects
   (a first meeting or chat recording adds Nemotron's speaker labels); after that it runs offline. Local models do
   not use `voice.keyterms`.

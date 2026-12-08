@@ -37,8 +37,9 @@ def roots(node: object, *, frames: bool = True) -> set[int]:
 
 async def audit(
     client: CDPClient, session_id: str, context_id: int
-) -> Literal["yes", "no", "unknown"]:
-    """Return yes for filled credentials, unknown for unclassified filled controls, else no.
+) -> tuple[Literal["yes", "no", "unknown"], frozenset[int]]:
+    """Return verdict (yes for filled credentials, unknown for unclassified filled controls,
+    else no) and the backend node IDs of the closed shadow roots audited in this frame.
 
     Inspect only this frame, return no values, and raise ValueError for unverifiable roots.
     """
@@ -57,6 +58,7 @@ async def audit(
             params={"objectId": object_id}, session_id=session_id
         )
     verdict: Literal["yes", "no", "unknown"] = "no"
+    audited: set[int] = set()
     for identity in roots(tree["node"], frames=False):
         resolved = await client.send.DOM.resolveNode(
             params={"backendNodeId": identity, "executionContextId": context_id},
@@ -74,11 +76,12 @@ async def audit(
             if "exceptionDetails" in result or flag not in {"yes", "no", "unknown"}:
                 raise ValueError("The closed shadow controls cannot be inspected.")
             if flag == "yes":
-                return "yes"
+                return "yes", frozenset()
             if flag == "unknown":
                 verdict = "unknown"
+            audited.add(identity)
         finally:
             await client.send.Runtime.releaseObject(
                 params={"objectId": root_id}, session_id=session_id
             )
-    return verdict
+    return verdict, frozenset(audited)

@@ -11,8 +11,9 @@ only had a single blank tab.
 
 ## Decision
 
-- **A chat's message browses in the Chrome its previous message used.** On Atlas's Chrome
-  (`browsing_place.where_atlas_browses()`), `tasks.browser_owner` gives a chat's top-level task the
+- **A chat's message browses in the Chrome its previous message used.** Whenever Atlas has a
+  browser (`browsing_place.where_atlas_browses() != "none"`, so both Atlas's Chrome and a cloud
+  computer), `tasks.browser_owner` gives a chat's top-level task the
   owner of the session's previous top-level task, when that one finished and its owner completed.
   So every message of a chat names one task, the oldest of the run of messages that carried on,
   and the service keeps one Chrome for the chat: its tabs, the page in front and what a form holds.
@@ -44,8 +45,10 @@ only had a single blank tab.
 - **Hand back on the owner carries the message on.** Each computer update names the owner, so the
   Screen hands it back; a Hand back naming it resumes the chat's newest message when that one
   browses there and waits on the user.
-- **Only Atlas's Chrome.** A cloud computer keeps a browser per message. The store reads the place
-  itself (`browsing_place` sits below it in the import layers), so no caller passes it in.
+- **Both Atlas's Chrome and a cloud computer.** Any chat that has a browser carries on in the same
+  Chrome across messages; when `where_atlas_browses()` is `"none"`, no chaining runs. The store
+  reads the place itself (`browsing_place` sits below it in the import layers), so no caller passes
+  it in.
 
 ## Considered options
 

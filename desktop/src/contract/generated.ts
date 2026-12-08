@@ -609,6 +609,8 @@ export interface EmailDraft {
    * business address, then the reply-stop line), which no edit changes; "" for any other email.
    */
   footer?: string;
+  /** The mailbox the card sends from ("Gmail", "Outlook"); null when unknown. */
+  mailbox?: string | null;
 }
 
 /** The user's changes to an email card; a field left out stays as Atlas wrote it. */
@@ -2413,6 +2415,14 @@ export interface BriefConfigureParams {
 // atlas.api.contracts.bringing: Settings › What Atlas brings you: the user's one place for what
 // Atlas brings them unasked
 
+export type DecisionProvider = "auto" | "typesafe" | "llm" | "off";
+
+export type EffectiveDecisionProvider = "typesafe" | "llm" | "off";
+
+export type WebhookMode = "auto" | "direct" | "relay" | "off";
+
+export type EffectiveWebhookMode = "hosted" | "direct" | "relay" | "off";
+
 export type LessonSection = "bring_less" | "keep_bringing" | "how_to_bring";
 
 export type LessonChangeBy = "review" | "chat" | "page" | "offer";
@@ -2481,6 +2491,25 @@ export interface StandingCheck {
   area: "make" | "sales" | "marketing" | "finance" | "operations" | null;
 }
 
+/** Which classifier filters noisy app changes before waking Atlas. */
+export interface BringingDecision {
+  provider: DecisionProvider;
+  effective: EffectiveDecisionProvider;
+  typesafe_configured: boolean;
+}
+
+/** Self-hosted real-time webhook routing status and saved settings; never returns tokens. */
+export interface BringingWebhooks {
+  hosted: boolean;
+  mode: WebhookMode;
+  effective: EffectiveWebhookMode;
+  public_url: string | null;
+  relay_url: string | null;
+  relay_token_set: boolean;
+  relay_connected: boolean;
+  restart_needed: boolean;
+}
+
 /** The whole page. A part that can't be read is None, never empty. */
 export interface BringingPage {
   level: "quiet" | "balanced" | "eager";
@@ -2496,6 +2525,8 @@ export interface BringingPage {
   lessons: BringingLesson[] | null;
   week: WeekNumbers;
   changes: LessonChange[];
+  decision: BringingDecision;
+  webhooks: BringingWebhooks;
   card_valuation?: boolean;
   automated_alerts?: boolean;
 }
@@ -2547,6 +2578,20 @@ export interface BringingCorrectLessonParams {
 export interface BringingUndoParams {
   request_key?: string | null;
   change_id: string;
+}
+
+export interface BringingSetDecisionParams {
+  request_key?: string | null;
+  provider: DecisionProvider;
+}
+
+export interface BringingSetWebhooksParams {
+  request_key?: string | null;
+  mode: WebhookMode;
+  public_url?: string | null;
+  relay_url?: string | null;
+  relay_token?: string | null;
+  clear_relay_token?: boolean;
 }
 
 // atlas.api.contracts.browser_health: browser.health: where Atlas browses, and why it can't on this
@@ -6273,6 +6318,95 @@ export interface Health {
   computer?: string | null;
 }
 
+// atlas.api.contracts.image: Settings › Image on the wire: the providers Atlas can make pictures
+// with, each with its model, the model in use, and each provider's key (image.get, .choose,
+// .save_key, .test_key, .remove_key). A key crosses the wire only into the engine, on the user's
+// own save or test; no answer ever holds one.
+
+export type ImageProviderId = "openai" | "gemini" | "xai" | "bfl" | "openrouter";
+
+export type ImageKeyFrom = "key_file" | "environment";
+
+/**
+ * A company that makes pictures on its own servers with the user's key: where they make one,
+ * and where the key Atlas has is read from (None: no key).
+ */
+export interface ImageProviderView {
+  id: ImageProviderId;
+  name: string;
+  keys_at: string;
+  key_from: ImageKeyFrom | null;
+}
+
+/**
+ * One provider's model Atlas makes pictures with once its key is there, and what it can't do
+ * or asks first, in the user's words ("" when nothing).
+ */
+export interface ImageModelView {
+  id: string;
+  name: string;
+  provider: ImageProviderView;
+  cannot: string;
+}
+
+/**
+ * Every model Atlas can make pictures with, in the order Settings lists them, and the id of
+ * the one it makes them with now (None: nobody is set up, and a picture asked for says to pick
+ * one here).
+ */
+export interface ImageView {
+  chosen: string | null;
+  models: ImageModelView[];
+}
+
+export type ImageGetParams = Record<string, never>;
+
+/** The model to make pictures with, by its id. */
+export interface ImageModelParams {
+  request_key?: string | null;
+  model: string;
+}
+
+/** The key the user pasted for `provider`, checked with it before it is kept. */
+export interface ImageSaveKeyParams {
+  request_key?: string | null;
+  provider: ImageProviderId;
+  key: string;
+}
+
+/**
+ * The provider whose key to ask about: the key the user typed, used for this one read and
+ * never kept, else the one saved for it.
+ */
+export interface ImageTestKeyParams {
+  provider: ImageProviderId;
+  key?: string | null;
+}
+
+export interface ImageProviderParams {
+  request_key?: string | null;
+  provider: ImageProviderId;
+}
+
+/**
+ * What the provider said of the key: whether it works, in a sentence for the user. Never the
+ * key.
+ */
+export interface ImageKeyCheckView {
+  works: boolean;
+  said: string;
+}
+
+/**
+ * Whether the provider took the key, said plainly ("Your xAI key works." or why not), and the
+ * models as they are after it.
+ */
+export interface ImageKeyResult {
+  works: boolean;
+  said: string;
+  image: ImageView;
+}
+
 // atlas.api.contracts.imessage: iMessage on the user's Mac over the device line: searching,
 // reading, staging and sending texts (`desktop/src/main/imessage/`).
 
@@ -8756,6 +8890,8 @@ export type RecipientName =
   | "deepseek"
   | "kimi"
   | "gemini"
+  | "xai"
+  | "bfl"
   | "model-server"
   | "typesafe"
   | "deepgram"
@@ -11667,27 +11803,95 @@ export interface SourceListResult {
   connections: SourceHealth[];
 }
 
-// atlas.api.contracts.speech: Settings › Voice and keys speech-to-text configuration over /ws.
+// atlas.api.contracts.speech: Settings › Speech on the wire: the speech models Atlas can hear the
+// user with, the one chosen, each local model's download, and each cloud provider's key
+// (speech.get, .choose, .download, .cancel, .delete, .save_key, .test_key, .remove_key). A key
+// crosses the wire only into the engine, on the user's own save; no answer ever holds one.
 
-export type DeepgramSource = "env" | "saved";
+export type SpeechLanguages = "english" | "multilingual";
+
+export type LocalSpeechState = "installed" | "downloading" | "missing" | "failed" | "unsupported";
+
+export type SpeechProviderId =
+  "deepgram" | "openai" | "groq" | "elevenlabs" | "assemblyai" | "mistral" | "gemini";
+
+export type ProviderKeyFrom = "key_file" | "environment";
+
+/**
+ * A model that hears the user on this computer, free, and how far its download is.
+ *
+ * While it downloads, how many bytes have arrived of how many (the runtime's too on a first one).
+ */
+export interface LocalSpeechModelView {
+  id: string;
+  name: string;
+  languages: SpeechLanguages;
+  languages_said: string;
+  bytes: number;
+  state: LocalSpeechState;
+  received?: number | null;
+  total?: number | null;
+}
+
+/**
+ * A company that hears the user on its own servers with the user's own key.
+ *
+ * Where they make one, and where the key Atlas has is read from (None: no key).
+ */
+export interface SpeechProviderView {
+  id: SpeechProviderId;
+  name: string;
+  keys_at: string;
+  key_from: ProviderKeyFrom | null;
+}
+
+/** One provider's model the user can listen with once its key is there. */
+export interface CloudSpeechModelView {
+  id: string;
+  name: string;
+  provider: SpeechProviderView;
+}
+
+/**
+ * Every model Atlas can hear the user with, in Settings' order, and the one chosen.
+ *
+ * The chosen one hears Dictate, Compose, recordings and videos sent in chat, and meetings.
+ */
+export interface SpeechView {
+  chosen: string;
+  local: LocalSpeechModelView[];
+  cloud: CloudSpeechModelView[];
+}
 
 export type SpeechGetParams = Record<string, never>;
 
-export interface SpeechSaveDeepgramKeyParams {
+/** The model a choice, a download, a cancel or a delete is for, by its id. */
+export interface SpeechModelParams {
   request_key?: string | null;
+  model: string;
+}
+
+/** The key the user pasted for `provider`, tried on a short clip before it is kept. */
+export interface SpeechSaveKeyParams {
+  request_key?: string | null;
+  provider: SpeechProviderId;
   key: string;
 }
 
-export interface SpeechRemoveDeepgramKeyParams {
+export interface SpeechProviderParams {
   request_key?: string | null;
+  provider: SpeechProviderId;
 }
 
-export interface SpeechView {
-  active_id: string;
-  active_name: string;
-  local_supported: boolean;
-  deepgram_source: DeepgramSource | null;
-  openai_available: boolean;
+/**
+ * Whether the key heard Atlas's short clip, said plainly, and the models after it.
+ *
+ * "Your Groq key works.", or why not.
+ */
+export interface SpeechKeyResult {
+  works: boolean;
+  said: string;
+  speech: SpeechView;
 }
 
 // atlas.api.contracts.starters: The day's starters an empty new chat offers (`starters.today`; see
@@ -13078,19 +13282,23 @@ export interface TranscriptFinal {
 export type VoiceErrorCode =
   | "bad_request"
   | "stt_unavailable"
+  | "stt_unsupported"
   | "stt_preparing"
   | "stt_download_broken"
-  | "stt_download_failed";
+  | "stt_download_failed"
+  | "stt_key_refused";
 
 /** The take can't go on; the server closes the socket after sending it. */
 export interface VoiceError {
   type: "error";
   /**
    * `bad_request`: a frame the server can't read. `stt_unavailable`: speech can't be heard now, or
-   * the take's text couldn't be heard whole. `stt_preparing`: the local model that hears the take
+   * the take's text couldn't be heard whole. `stt_unsupported`: local speech has no runtime on this
+   * computer and no cloud speech key is set. `stt_preparing`: the local model that hears the take
    * is still downloading. `stt_download_broken`: its download came out wrong twice; it is tried
    * again later. `stt_download_failed`: its last download try failed (no connection, a host down);
-   * the next comes soon.
+   * the next comes soon. `stt_key_refused`: the cloud service the user chose refused their key, or
+   * there is none; Settings › Speech fixes it.
    */
   code: VoiceErrorCode;
 }
@@ -13240,6 +13448,7 @@ export interface WebhookSetupResult {
   route: string;
   path: string;
   secret: string;
+  callback_url?: string | null;
   signature_policy?: string;
 }
 
@@ -13274,6 +13483,7 @@ export interface WebhookListParams {
 export interface WebhookBindingView {
   route: string;
   path: string;
+  callback_url?: string | null;
   fields: WebhookField[];
   verified: boolean;
   generation: number;
@@ -13663,8 +13873,14 @@ export interface RpcMethods {
   };
   /** Switch background dollar valuation on cards on or off. */
   "bringing.set_card_valuation": { params: BringingSetCardValuationParams; result: BringingPage };
+  /** Choose which ambient decision classifier filters app changes: auto, typesafe, llm, or off. */
+  "bringing.set_decision": { params: BringingSetDecisionParams; result: BringingPage };
   /** Set how much Atlas brings the user: Quiet, Balanced or Eager. */
   "bringing.set_level": { params: BringingSetLevelParams; result: BringingPage };
+  /**
+   * Save self-hosted real-time webhook routing settings; seals any relay token with the Vault key.
+   */
+  "bringing.set_webhooks": { params: BringingSetWebhooksParams; result: BringingPage };
   /**
    * Set the hours Atlas may write to the user first and the most notifications a day, as
    * SetWritingFirst saves them; hours that start and end together are refused.
@@ -13969,6 +14185,32 @@ export interface RpcMethods {
   "github.repositories": { params: GitHubConnectionParams; result: GitHubRepositoriesResult };
   /** Select GitHub repository access explicitly. */
   "github.select": { params: GitHubSelectParams; result: GitHubSelectResult };
+  /**
+   * Make pictures with this model from the next one on, no restart. Refused (invalid params) for a
+   * model Atlas doesn't know or one whose provider has no key.
+   */
+  "image.choose": { params: ImageModelParams; result: ImageView };
+  /**
+   * Every model Atlas can make pictures with, each with whether its provider's key is there and
+   * where from, and the one in use (none: nobody is set up). Never a key.
+   */
+  "image.get": { params: ImageGetParams; result: ImageView };
+  /**
+   * Forget the provider's key from the key file. When its model made the pictures, nobody is chosen
+   * any more: OpenAI's key the engine was given makes them, else nobody does.
+   */
+  "image.remove_key": { params: ImageProviderParams; result: ImageView };
+  /**
+   * Ask the provider about the user's key in its free read and keep it in the key file only if the
+   * provider takes it; with nobody set up before, its model then makes the pictures. Refused
+   * (invalid params) when the text can't be a key; nothing is kept unless it works.
+   */
+  "image.save_key": { params: ImageSaveKeyParams; result: ImageKeyResult };
+  /**
+   * Ask the provider about the key typed, or the one saved for it, in the same free read Save
+   * makes, and say in a sentence whether it works. Keeps and changes nothing.
+   */
+  "image.test_key": { params: ImageTestKeyParams; result: ImageKeyCheckView };
   /**
    * The apps on the user's Mac they pressed Always allow for, by name: Atlas uses each without
    * asking.
@@ -14567,17 +14809,47 @@ export interface RpcMethods {
   /** Observation capability and current health for connected sources. */
   "source.list": { params: SourceListParams; result: SourceListResult };
   /**
-   * The active speech-to-text model, whether local speech is supported on this engine, and whether
-   * Deepgram or OpenAI transcription keys are available. Never returns a key.
+   * Stop a local model's download; nothing half-fetched stays. Refused (invalid params) for an id
+   * that isn't a local model.
+   */
+  "speech.cancel": { params: SpeechModelParams; result: SpeechView };
+  /**
+   * Listen with this model from the next press, file or meeting on, no restart. Refused (invalid
+   * params) for a model Atlas doesn't know, a local one not on this computer yet, or a cloud one
+   * whose provider has no key.
+   */
+  "speech.choose": { params: SpeechModelParams; result: SpeechView };
+  /**
+   * Delete a local model from this computer. Refused (invalid params) for the model Atlas listens
+   * with now, or an id that isn't a local model.
+   */
+  "speech.delete": { params: SpeechModelParams; result: SpeechView };
+  /**
+   * Start downloading a local model in the engine's background; speech.get says how far it has got.
+   * Refused (invalid params) for an id that isn't a local model.
+   */
+  "speech.download": { params: SpeechModelParams; result: SpeechView };
+  /**
+   * Every speech model Atlas can hear the user with, local ones with their downloads and cloud ones
+   * with whether their provider's key is there, and the one chosen. Never a key.
    */
   "speech.get": { params: SpeechGetParams; result: SpeechView };
-  /** Remove the profile's saved Deepgram API key and return the updated speech view. */
-  "speech.remove_deepgram_key": { params: SpeechRemoveDeepgramKeyParams; result: SpeechView };
   /**
-   * Save a Deepgram API key sealed in the profile's credentials folder and return the updated
-   * speech view.
+   * Forget the provider's key from the key file. When Atlas listened with that provider, it listens
+   * with the local default again.
    */
-  "speech.save_deepgram_key": { params: SpeechSaveDeepgramKeyParams; result: SpeechView };
+  "speech.remove_key": { params: SpeechProviderParams; result: SpeechView };
+  /**
+   * Try the user's key on Atlas's short built-in clip with the provider's model and keep it in the
+   * key file only if the provider heard it. Refused (invalid params) when the text can't be a key;
+   * nothing is kept unless it works.
+   */
+  "speech.save_key": { params: SpeechSaveKeyParams; result: SpeechKeyResult };
+  /**
+   * Try the provider's saved key on Atlas's short built-in clip and say plainly whether it works.
+   * Keeps nothing.
+   */
+  "speech.test_key": { params: SpeechProviderParams; result: SpeechKeyResult };
   /**
    * What an empty new chat offers from the user's day and to try, as Atlas wrote them ahead: at
    * once, never waiting on the model; `preparing` while Atlas writes new ones.
@@ -15882,8 +16154,8 @@ export const HOME_FOLDER = {
 export const WHOLE_ENDINGS = [".doc.md", ".canvas.tsx"] as const;
 
 /**
- * The pictures one image request takes as references (atlas.integrations.openai_images): their
- * types, how many, and the most bytes each.
+ * The pictures one image request takes as references (atlas.integrations.image_providers,
+ * atlas.image_models): their types, how many, and the most bytes each.
  */
 export const REFERENCE_PICTURES = {
   types: ["image/png", "image/jpeg", "image/webp"],

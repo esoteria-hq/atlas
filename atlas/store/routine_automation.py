@@ -386,11 +386,12 @@ def resume_tree(
     rows = database.execute(
         "WITH RECURSIVE derived(id) AS (SELECT ? UNION SELECT o.routine_id FROM routine_origins o "
         "JOIN derived d ON o.source_routine_id=d.id WHERE o.active=1) "
-        "SELECT r.id,r.schedule,r.timezone,r.next_at,r.ends_at,a.state FROM derived d "
+        "SELECT r.id,r.schedule,r.timezone,r.next_at,r.ends_at,a.state,r.trigger_json "
+        "FROM derived d "
         "JOIN routines r ON r.id=d.id LEFT JOIN routine_automation a ON a.routine_id=r.id",
         (routine_id,),
     ).fetchall()
-    for identity, schedule, zone, moment, until, state in rows:
+    for identity, schedule, zone, moment, until, state, trigger_json in rows:
         if state in ROUTINE_AUTOMATION.group("stopped_or_expired"):
             continue
         database.execute(
@@ -417,15 +418,19 @@ def resume_tree(
         ).fetchone()
         if schedule and (moment is None or moment <= now):
             moment = next_occurrence(schedule, zone, now)
+        is_event = bool(trigger_json and json.loads(trigger_json).get("kind") == "event")
         expired = (
             until is not None
             and until <= now
-            or not schedule
+            or not is_event
+            and not schedule
             and not unfinished
             and not pending
             and (moment is None or moment <= now)
         )
-        routine_states.resume(database, identity, next_at=moment, expired=expired)
+        routine_states.resume(
+            database, identity, next_at=moment, expired=expired, keep_enabled=is_event
+        )
         if not expired:
             for task_id, waiting in database.execute(
                 "SELECT id,wait_reason IS NOT NULL FROM tasks WHERE paused_by_routine=?",

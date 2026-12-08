@@ -2,12 +2,11 @@
 
 import asyncio
 import sqlite3
-from collections.abc import AsyncGenerator, AsyncIterable, Callable, Collection, Sequence
+from collections.abc import AsyncGenerator, Callable, Collection
 from contextlib import asynccontextmanager
 from dataclasses import replace
-from pathlib import Path
-from typing import Any
 
+import httpx
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from openai import AsyncOpenAI
@@ -62,6 +61,7 @@ from atlas.connections.reach import Using
 from atlas.devices.devices import Devices, LineSaid, OnTheLine
 from atlas.harness import openai_transport, run_record
 from atlas.harness.agent import Agent, Clock, utc_now
+from atlas.integrations import webhook_config
 from atlas.integrations.blitz import Blitz, blitz_from_config
 from atlas.integrations.cloud_computer import (
     CloudComputer,
@@ -69,23 +69,17 @@ from atlas.integrations.cloud_computer import (
     cloud_computer_from_config,
 )
 from atlas.integrations.cloud_computer_tunnel import TunnelOpener, tunnel_from_config
-from atlas.integrations.deepgram import (
-    Deepgram,
-    Transcriber,
-    TranscriberUnavailable,
-    Transcript,
-    deepgram_from_config,
-)
+from atlas.integrations.deepgram import Transcriber
 from atlas.integrations.outbound_watchdog import Systemd
 from atlas.integrations.providers import Providers, providers_from_config
-from atlas.integrations.route_broker import RouteBroker
+from atlas.integrations.relay_broker import RelayBroker, RelayHttpRequest, RelayHttpResponse
+from atlas.integrations.route_broker import RouteBroker, route_broker_from_config
 from atlas.integrations.tavily import Tavily, tavily_from_config
 from atlas.integrations.typesafe import Decider
 from atlas.local_models import LocalModels
 from atlas.memory.store import MemoryStore
 from atlas.one_off_tasks import OneOffTasks
 from atlas.side_model import SideModel
-from atlas.speech_models import OPENAI_TRANSCRIBE, SPEAKER_LABELS, LocalModel
 from atlas.store import (
     allowances,
     computer_costs,
@@ -101,9 +95,8 @@ from atlas.tools.action_evidence import inspect_action
 from atlas.tools.action_review import execute as execute_reviewed
 from atlas.tools.action_review import prepare as prepare_review
 from atlas.tools.registry import Delegator, JsonObject, ToolContext
-from atlas.voice import openai_stt, speech_keys
-from atlas.voice.local_meeting_stt import ParakeetFiles, ParakeetMeetings
-from atlas.voice.meeting_stt import DeepgramMeetings, MeetingTranscriber, MeetingTranscript
+from atlas.voice.chosen_speech import ChosenFiles, ChosenMeetings
+from atlas.voice.meeting_stt import MeetingTranscriber
 from atlas.voice.stt import SpeechToText
 from atlas.your_voice.learn import YourVoice
 
@@ -148,8 +141,8 @@ def create_app(
     paid = (_web(web, connection, clock), blitz or blitz_from_config())
     sessions, devices = _live_sessions(connection, clock, event_buffers), Devices(connection, clock)
     loops, local = BackgroundLoops(), LocalModels()
-    one_offs = loops.one_offs
-    recordings = _recordings(connection, local, meeting_transcriber, one_offs)
+    meetings = meeting_transcriber or ChosenMeetings(local, connection)
+    recordings = RecordingProcessor(connection, meetings, one_offs := loops.one_offs)
     followers = RolodexFollowers(loops, check_every=rolodex_check_every)
     using = Using(connection, providers, clock, cloud_computer=cloud_computer)
 
@@ -171,12 +164,12 @@ def create_app(
         followers,
         desk,
         paid,
-        transcriber or _files(local, connection),
+        transcriber or ChosenFiles(local, connection),
         routine_control,
         one_offs,
     )
     voice, teaching = _background(using, agent, sessions, desk, bg, lm, learn_your_voice)
-    broker = route_broker or RouteBroker()
+    broker = route_broker or route_broker_from_config()
     instant = InstantSources(using, broker, one_offs) if observe_sources else None
     side, write_ups = _side_work(using, bg, lm, run_briefs, one_offs)
     engine = Engine(
@@ -202,101 +195,103 @@ def create_app(
         followers,
         paid[1],
         HostedMcp(connection, providers, clock, link_name),
-        (sign_ins := _sign_ins(using, link_name, voice, instant, sessions, one_offs)),
+        _sign_ins(using, link_name, voice, instant, sessions, one_offs),
         local,
+        relay_broker=broker if isinstance(broker, RelayBroker) else None,
     )
     app = _app(EngineWork(loops, concerns(engine, own_work, systemd), clock))
-    heard = device_bootstrap.listener(using, _not_listening) if observe_sources else _not_listening
-    http_routes(app, using, speech_to_text, recordings, devices, heard, sign_ins, loops, local)
-    mac_route(app, mac_tunnel or tunnel_from_config(), cloud_computer, devices, mac_route_timing)
-    accounts = _accounts(app, sign_ins, side, engine)
-    add_model_relay_routes(app, connection, transport, lm.effort.run, profile, clock)
-    composer = Composer(agent, connection, clock)
-    socket = (agent, composer, voice, sessions, connection, accounts, devices, followers, loops)
-    app.include_router(websocket_router(*socket))
+    accounts = _mount_routes(
+        app,
+        engine,
+        (speech_to_text, mac_tunnel, mac_route_timing, profile, transport),
+        (observe_sources, broker, one_offs),
+    )
     return app
 
 
-class _DynamicMeetings:
-    def __init__(self, models: LocalModels, database: sqlite3.Connection) -> None:
-        self._models = models
-        self._database = database
+def _mount_routes(
+    app: FastAPI,
+    engine: Engine,
+    surface: tuple[
+        SpeechToText | None,
+        TunnelOpener | None,
+        MacRouteTiming | None,
+        str,
+        openai_transport.OpenAITransport,
+    ],
+    hooks: tuple[bool, RouteBroker, OneOffTasks],
+) -> Accounts:
+    speech_to_text, mac_tunnel, mac_route_timing, profile, transport = surface
+    observe_sources, broker, one_offs = hooks
+    using, clock = engine.using, engine.using.clock
+    heard = device_bootstrap.listener(using, _not_listening) if observe_sources else _not_listening
+    http_routes(
+        app,
+        using,
+        speech_to_text,
+        engine.recordings,
+        engine.devices,
+        heard,
+        engine.sign_ins,
+        engine.loops,
+        engine.speech_downloads,
+    )
+    mac_route(
+        app,
+        mac_tunnel or tunnel_from_config(),
+        using.cloud_computer,
+        engine.devices,
+        mac_route_timing,
+    )
+    accounts = _accounts(app, engine.sign_ins, engine.side, engine)
+    add_model_relay_routes(
+        app, using.database, transport, engine.language_model.effort.run, profile, clock
+    )
+    composer = Composer(engine.agent, using.database, clock)
+    socket = (
+        engine.agent,
+        composer,
+        engine.voice,
+        engine.sessions,
+        using.database,
+        accounts,
+        engine.devices,
+        engine.followers,
+        engine.loops,
+    )
+    app.include_router(websocket_router(*socket))
+    if isinstance(broker, RelayBroker):
+        _attach_relay_forwarder(app, broker, engine.instant, one_offs)
+    return accounts
 
-    async def transcribe(
-        self,
-        audio: Path,
-        speakers: list[dict[str, Any]],
-        asides: list[dict[str, Any]],
-        *,
-        keyterms: Sequence[str] = (),
-    ) -> MeetingTranscript:
-        chosen = speech_keys.active_meeting_speech_model(self._database)
-        if isinstance(chosen, LocalModel):
-            delegate: MeetingTranscriber = ParakeetMeetings(
-                chosen, lambda: self._models.fetch(chosen, SPEAKER_LABELS)
-            )
-        elif chosen == OPENAI_TRANSCRIBE:
-            delegate = openai_stt.OpenAIMeetings(
-                api_key_provider=lambda: speech_keys.openai_key(self._database)
-            )
-        else:
-            delegate = DeepgramMeetings()
-        return await delegate.transcribe(audio, speakers, asides, keyterms=keyterms)
 
-
-class _DynamicFiles:
-    def __init__(self, models: LocalModels, database: sqlite3.Connection) -> None:
-        self._models = models
-        self._database = database
-
-    async def transcribe(
-        self,
-        audio: AsyncIterable[bytes],
-        media_type: str,
-        *,
-        about: str | None = None,
-    ) -> Transcript:
-        chosen = speech_keys.active_speech_model(self._database)
-        if isinstance(chosen, LocalModel):
-            return await ParakeetFiles(chosen, self._models).transcribe(
-                audio, media_type, about=about
-            )
-        if chosen == OPENAI_TRANSCRIBE:
-            return await openai_stt.OpenAIAudioFiles(
-                api_key_provider=lambda: speech_keys.openai_key(self._database)
-            ).transcribe(audio, media_type, about=about)
-        if key := speech_keys.deepgram_key():
-            return await Deepgram(key).transcribe(audio, media_type, about=about)
-        fallback = deepgram_from_config()
-        if fallback is None:
-            raise TranscriberUnavailable("Add a speech or AI key in Settings to transcribe audio.")
-        return await fallback.transcribe(audio, media_type, about=about)
-
-
-def _recordings(
-    connection: sqlite3.Connection,
-    models: LocalModels,
-    transcriber: MeetingTranscriber | None,
+def _attach_relay_forwarder(
+    app: FastAPI,
+    relay: RelayBroker,
+    instant: InstantSources | None,
     one_offs: OneOffTasks,
-) -> RecordingProcessor:
-    return RecordingProcessor(connection, transcriber or _meetings(models, connection), one_offs)
+) -> None:
+    async def forward(req: RelayHttpRequest) -> RelayHttpResponse:
+        target = f"{req.path}?{req.query}" if req.query else req.path
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://atlas.local"
+        ) as client:
+            response = await client.request(
+                req.method,
+                target,
+                headers=list(req.headers),
+                content=req.body,
+            )
+        headers = tuple((k, v) for k, v in response.headers.multi_items())
+        return RelayHttpResponse(response.status_code, headers, response.content)
 
+    relay.set_forwarder(forward)
+    if instant is not None:
 
-def _meetings(
-    models: LocalModels, database: sqlite3.Connection | None = None
-) -> MeetingTranscriber:
-    if database is not None:
-        return _DynamicMeetings(models, database)
-    chosen = speech_keys.active_meeting_speech_model()
-    if isinstance(chosen, LocalModel):
-        return ParakeetMeetings(chosen, lambda: models.fetch(chosen, SPEAKER_LABELS))
-    if chosen == OPENAI_TRANSCRIBE:
-        return openai_stt.OpenAIMeetings(api_key_provider=speech_keys.openai_key)
-    return DeepgramMeetings()
+        def _reinstall() -> None:
+            one_offs.spawn("app_setup", instant.install_all())
 
-
-def _files(models: LocalModels, database: sqlite3.Connection) -> Transcriber:
-    return _DynamicFiles(models, database)
+        relay.set_on_connected(_reinstall)
 
 
 def _side_work(
@@ -381,6 +376,9 @@ def _accounts(app: FastAPI, sign_ins: SignIns, rolodex: SideModel, engine: Engin
         engine.teaching,
         instant,
         hosted,
+        relay_broker=engine.relay_broker,
+        startup_webhooks=webhook_config.load(),
+        speech_downloads=engine.speech_downloads,
     )
 
 

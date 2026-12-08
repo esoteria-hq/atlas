@@ -37,6 +37,18 @@ def voice_keyterms() -> tuple[str, ...]:
     return tuple(str(term) for term in cast(list[Any], terms)) if isinstance(terms, list) else ()
 
 
+def voice_language() -> str | None:
+    """The language the user set under `voice: language:` (an ISO 639-1 code), for a cloud
+    service to listen for; None, which lets the service tell, when they set none."""
+    language = _voice().get("language")
+    return language if isinstance(language, str) and language else None
+
+
+def explicit_speech_model() -> SpeechModel | None:
+    """The model named by `voice: speech_model:` in config.yaml, or None when unset."""
+    return _chosen()
+
+
 def speech_model(
     *, has_deepgram: bool | None = None, has_openai: bool | None = None
 ) -> SpeechModel:
@@ -89,6 +101,11 @@ def meeting_speech_model(
         if keyed_openai:
             return speech_models.OPENAI_TRANSCRIBE
     return speech_models.DEFAULT
+
+
+def chosen_speech_model() -> SpeechModel | None:
+    """Explicit `voice.speech_model` in `config.yaml`, or None when left automatic."""
+    return _chosen()
 
 
 def _chosen() -> SpeechModel | None:

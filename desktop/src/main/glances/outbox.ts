@@ -11,6 +11,8 @@ import type { GlanceTally } from "./tally";
 
 /** How often what waits is sent, besides whenever the engine comes back. */
 export const SEND_EVERY_MS = 3 * 60_000;
+/** Maximum Glances held on disk while offline; oldest files drop once exceeded. */
+export const MAX_HELD = 200;
 /** A file the outbox wrote: the time it was taken in milliseconds, padded so names sort by it,
  * then the Glance's id. */
 const FILE = /^\d{15}-[\w-]{1,128}\.json$/;
@@ -30,6 +32,8 @@ export interface GlanceOutboxOptions {
   /** Whose sign-in this computer is under now (whose-sign-in.ts); null while signed out. */
   signedIn: () => string | null;
   tally: GlanceTally;
+  /** Maximum queued Glance files kept on disk before dropping the oldest. */
+  maxHeld?: number;
 }
 
 export class GlanceOutbox {
@@ -75,7 +79,19 @@ export class GlanceOutbox {
     const kept: KeptGlance = { ...glance, signed_in: signedIn };
     await writeFile(`${path}.partial`, JSON.stringify(kept), { mode: 0o600 });
     await rename(`${path}.partial`, path);
-    if (this.held) await rm(path, { force: true });
+    if (this.held) {
+      await rm(path, { force: true });
+      return;
+    }
+    const limit = this.options.maxHeld ?? MAX_HELD;
+    if (limit > 0) {
+      const queued = await this.names();
+      if (queued.length > limit) {
+        for (const stale of queued.slice(0, queued.length - limit)) {
+          await rm(join(this.options.directory, stale), { force: true });
+        }
+      }
+    }
   }
 
   /** Sends everything held, oldest first, a batch at a time, while the switch is on and the engine

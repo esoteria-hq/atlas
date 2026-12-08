@@ -58,11 +58,15 @@ export function macFileChanges(
 ): Pick<DeviceHandlers, "files.change" | "files.write"> {
   return {
     "files.change": (params) => change(ports, params, mostLooked),
-    "files.write": (params) => write(ports, params),
+    "files.write": (params) => write(ports, params, mostLooked),
   };
 }
 
-async function write(ports: AnywherePorts, params: FilesWriteParams): Promise<FilesWriteResult> {
+async function write(
+  ports: AnywherePorts,
+  params: FilesWriteParams,
+  mostLooked: number,
+): Promise<FilesWriteResult> {
   if (!UPLOAD.test(params.upload)) {
     throw new DeviceRefused("bad_request", "That isn't an upload Atlas began.");
   }
@@ -86,6 +90,16 @@ async function write(ports: AnywherePorts, params: FilesWriteParams): Promise<Fi
   if (!params.end) return { path: place.shown(wanted), trashed: [] };
   const trashed: string[] = [];
   if (params.replace && (await exists(wanted))) {
+    const existing = await lstat(wanted);
+    if (existing.isDirectory()) {
+      await unlink(partial).catch(() => undefined);
+      throw new DeviceRefused("bad_request", `${place.shown(wanted)} is a folder, not a file.`);
+    }
+    const targetWhy = await whyLeftAsIs(place, wanted, mostLooked);
+    if (targetWhy) {
+      await unlink(partial).catch(() => undefined);
+      throw refusal(targetWhy, place.shown(wanted), mostLooked);
+    }
     await ports.trash(wanted);
     trashed.push(place.shown(wanted));
   }
@@ -165,6 +179,8 @@ async function change(
     if (!params.replace) {
       throw new DeviceRefused("exists", `${place.shown(into)} already holds ${basename(target)}.`);
     }
+    const targetWhy = await whyLeftAsIs(place, target, mostLooked);
+    if (targetWhy) throw refusal(targetWhy, place.shown(target), mostLooked);
     await ports.trash(target);
     trashed.push(place.shown(target));
   }

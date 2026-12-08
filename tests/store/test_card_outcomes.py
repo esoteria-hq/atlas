@@ -7,7 +7,7 @@ from typing import Any, get_args
 import pytest
 
 from atlas.card_kinds import CardKind
-from atlas.store import approvals, card_cancellations, card_expiries, sessions
+from atlas.store import approvals, card_cancellations, card_expiries, email_draft_saves, sessions
 from atlas.store.approvals import Card, CardStatus, DecidedBy
 from atlas.store.card_outcomes import (
     Cancelled,
@@ -186,3 +186,73 @@ def test_a_card_brought_back_keeps_no_ending_so_withdrawn_again_it_reads_withdra
         kept = endings(database, [found])
 
     assert card_outcome(found, kept.get(found.id)) == Outcome("withdrawn")
+
+
+def test_a_brought_back_saved_draft_card_dismissed_by_the_user_reads_dismissed() -> None:
+    with closing(connect()) as database:
+        sessions.create_session(database, "chat", source="chat", model="", now=1)
+        card = approvals.create_card(
+            database,
+            session_id="chat",
+            tool_call_id="call-email",
+            connection_id=None,
+            account="sam@acme.com",
+            kind="email.send",
+            payload={"to": ["priya@northwind.io"], "subject": "Q1 pricing", "body": "Thursday?"},
+            summary="Email to priya@northwind.io: Q1 pricing",
+            now=1,
+        )
+        claimed = email_draft_saves.claim(database, card, card.payload, now=2)
+        assert claimed is not None
+        email_draft_saves.saved(
+            database,
+            card.id,
+            problem="Saved to your Gmail Drafts.",
+            draft_id="draft-1",
+            mailbox="Gmail",
+            draft_version="v1",
+        )
+        brought_back = approvals.undismiss(database, card.id)
+        assert brought_back is not None
+        assert not (brought_back.outcome or {}).get("saving_to_drafts")
+        dismissed = approvals.dismiss(database, card.id, now=3, by="pressed")
+        assert dismissed is not None
+
+    assert card_outcome(dismissed) == Outcome("dismissed")
+
+
+def test_sending_a_brought_back_saved_draft_card_is_never_settled_as_a_draft_save() -> None:
+    with closing(connect()) as database:
+        sessions.create_session(database, "chat", source="chat", model="", now=1)
+        card = approvals.create_card(
+            database,
+            session_id="chat",
+            tool_call_id="call-email",
+            connection_id=None,
+            account="sam@acme.com",
+            kind="email.send",
+            payload={"to": ["priya@northwind.io"], "subject": "Q1 pricing", "body": "Thursday?"},
+            summary="Email to priya@northwind.io: Q1 pricing",
+            now=1,
+        )
+        claimed = email_draft_saves.claim(database, card, card.payload, now=2)
+        assert claimed is not None
+        email_draft_saves.saved(
+            database,
+            card.id,
+            problem="Saved to your Gmail Drafts.",
+            draft_id="draft-1",
+            mailbox="Gmail",
+            draft_version="v1",
+        )
+        brought_back = approvals.undismiss(database, card.id)
+        assert brought_back is not None
+        sending = approvals.start_sending(database, card.id, card.payload, now=3, by="pressed")
+        assert sending is not None
+        email_draft_saves.settle_interrupted(database)
+        found = approvals.find_card(database, card.id)
+        assert found is not None
+
+    assert found.status == "sending"
+    assert found.problem is None
+    assert card_outcome(found) == Outcome("working")

@@ -44,12 +44,19 @@ describe("Tab only where there is somewhere to type", () => {
     expect(answer(compose)?.insertable).toBe(true);
   });
 
-  it("on Windows, which has no target, it is as before", async () => {
-    const compose = composeHarness({ platform: "win32" });
-    compose.helper.capture = { app: "Outlook" };
-    await press(compose, "reply saying Thursday works");
-    compose.engine.answer("Thursday works for me.");
-    expect(answer(compose)?.insertable).toBe(true);
+  it("on Windows, a text answer with no target is not insertable, and with a target it is", async () => {
+    const withoutTarget = composeHarness({ platform: "win32" });
+    withoutTarget.helper.capture = { app: "Outlook" };
+    await press(withoutTarget, "what is this email about?");
+    withoutTarget.engine.answer("Budget sign-off.");
+    expect(answer(withoutTarget)?.insertable).toBe(false);
+    expect(withoutTarget.tab.armed).toBe(false);
+
+    const withTarget = composeHarness({ platform: "win32" });
+    withTarget.helper.capture = { app: "Outlook", target: "win-target" };
+    await press(withTarget, "reply saying Thursday works");
+    withTarget.engine.answer("Thursday works for me.");
+    expect(answer(withTarget)?.insertable).toBe(true);
   });
 
   it("an answer the engine says is not to type (to_type false) never takes Tab", async () => {

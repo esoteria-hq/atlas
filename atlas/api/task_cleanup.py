@@ -101,12 +101,18 @@ async def revoke_stopped(
     browsed there (`tasks.borrowed_browser`), within a second each. Never raises: `tasks.stop`
     queued both for `retry_revocations`."""
     owner = tasks.borrowed_browser(database, task)
-    for each in [task, *([owner] if owner else [])]:
+    revocations = [
+        Asker(task.session_id, task.trigger, task.id, task.epoch),
+        *(
+            [Asker(owner.session_id, owner.trigger, owner.id, owner.epoch, browser_only=True)]
+            if owner
+            else []
+        ),
+    ]
+    for asker in revocations:
         with suppress(CloudComputerError, TimeoutError):
             async with asyncio.timeout(1):
-                await computer.revoke_task(
-                    Asker(each.session_id, each.trigger, each.id, each.epoch)
-                )
+                await computer.revoke_task(asker)
 
 
 async def delete_task(
@@ -269,16 +275,20 @@ async def retry_revocations(
     if computer is None:
         return
     rows = database.execute(
-        "SELECT r.task_id,r.epoch,r.session_id,r.trigger,COALESCE(t.tries,0) "
+        "SELECT r.task_id,r.epoch,r.session_id,r.trigger,COALESCE(t.tries,0),"
+        "COALESCE(r.epoch>k.epoch,0) "
         "FROM task_revocations r LEFT JOIN task_revocation_tries t USING(task_id,epoch) "
+        "LEFT JOIN tasks k ON k.id=r.task_id "
         "WHERE COALESCE(t.retry_at,0)<=? LIMIT ?",
         (now, _how_many(budget)),
     ).fetchall()
 
-    async def send(row: tuple[str, int, str, str, int]) -> bool:
-        task_id, epoch, session_id, trigger, tries = row
+    async def send(row: tuple[str, int, str, str, int, int]) -> bool:
+        task_id, epoch, session_id, trigger, tries, browser_only = row
         try:
-            await computer.revoke_task(Asker(session_id, trigger, task_id, epoch))
+            await computer.revoke_task(
+                Asker(session_id, trigger, task_id, epoch, browser_only=bool(browser_only))
+            )
         except Asleep:
             return False
         except Unreachable:

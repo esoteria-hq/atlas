@@ -243,15 +243,19 @@ function recordingSources(engine: EngineClient): RecordingSources {
 
 const REWRITE_RECHECK_MS = 1500;
 const PARTS_RECHECKS = 20;
+const MAX_REWRITE_CHECKS = 120;
 
-async function rewriteLanded(
+export async function rewriteLanded(
   engine: EngineClient,
   meetingId: string,
   documentId: string,
+  signal?: AbortSignal,
 ): Promise<void> {
   let partsChecks = 0;
-  while (true) {
+  for (let check = 0; check < MAX_REWRITE_CHECKS; check += 1) {
+    if (signal?.aborted) throw new Error("Rewrite polling aborted.");
     const { meeting, recording } = await engine.request("meeting.get", { meeting_id: meetingId });
+    if (signal?.aborted) throw new Error("Rewrite polling aborted.");
     const written = meeting?.write_up_id === documentId;
     if (written && recording?.write_up?.write_up_id === documentId) return;
     if (written && ++partsChecks > PARTS_RECHECKS) return;
@@ -259,4 +263,5 @@ async function rewriteLanded(
       throw new Error("Atlas couldn't rewrite it.");
     await sleep(REWRITE_RECHECK_MS);
   }
+  throw new Error("Atlas is still rewriting this; check back in a moment.");
 }

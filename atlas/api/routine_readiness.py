@@ -3,6 +3,7 @@
 from contextlib import suppress
 from uuid import UUID
 
+from atlas import paths
 from atlas.api import routine_event_coverage
 from atlas.api.contracts.routines import (
     EventTrigger,
@@ -15,7 +16,7 @@ from atlas.api.routine_triggers import starts_on
 from atlas.api.routine_watches import WATCH_KINDS
 from atlas.api.routines import Connection
 from atlas.proactive.schedules import clock_zone, next_run
-from atlas.store import connections
+from atlas.store import connections, github_events
 from atlas.store import github as selections
 from atlas.store.routines import RUNS_APART_SECONDS
 
@@ -54,7 +55,7 @@ def check(connection: Connection, definition: RoutineSaveParams) -> list[str]:
         _check_watches(connection, trigger)
         _check_polling(trigger, connection.accounts.clock().timestamp())
     elif trigger.kind == "github":
-        _check_github(connection, trigger)
+        _check_github(connection, trigger, enabled=enabled)
     return checks
 
 
@@ -110,7 +111,24 @@ def _check_event(connection: Connection, trigger: EventTrigger, *, enabled: bool
             else source.product == EVENT_PRODUCTS[trigger.source]
         )
     ]
-    if enabled and (not available or any(source.state != "monitoring" for source in available)):
+    self_hosted_polled = not paths.ROUTE_BROKER_SOCKET.exists() and trigger.source in {
+        "mail.changed",
+        "google.calendar",
+        "google.drive",
+        "graph.mail",
+        "graph.calendar",
+        "graph.drive",
+        "linear.issue",
+    }
+    allowed_states = (
+        {"monitoring", "none"}
+        if self_hosted_polled
+        or (trigger.source == "mail.changed" and account.provider in {"google", "microsoft"})
+        else {"monitoring"}
+    )
+    if enabled and (
+        not available or any(source.state not in allowed_states for source in available)
+    ):
         raise ValueError(
             "Set up and verify this source's event coverage before enabling its routine."
         )
@@ -125,7 +143,7 @@ def _check_event(connection: Connection, trigger: EventTrigger, *, enabled: bool
             raise ValueError("This Slack resource is outside the configured channel coverage.")
 
 
-def _check_github(connection: Connection, trigger: GitHubTrigger) -> None:
+def _check_github(connection: Connection, trigger: GitHubTrigger, *, enabled: bool) -> None:
     account = (
         connections.find_connection(connection.database, trigger.connection_id)
         if trigger.connection_id
@@ -137,6 +155,12 @@ def _check_github(connection: Connection, trigger: GitHubTrigger) -> None:
         raise ValueError(
             f"{trigger.repo} isn't one of the Repositories the user picked for Atlas: ask them "
             "to pick it in Settings, under GitHub, or name one they picked."
+        )
+    if enabled and github_events.route_of(connection.database, account.id) is None:
+        raise ValueError(
+            "GitHub isn't sending event deliveries to this Atlas yet, so an event routine on "
+            "this Repository can't run automatically. Save it disabled or use a schedule routine "
+            "until GitHub webhooks are configured."
         )
 
 

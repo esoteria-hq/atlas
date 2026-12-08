@@ -555,3 +555,23 @@ def test_a_warm_up_hears_half_a_second_of_silence_once(runtime: Path) -> None:
     asyncio.run(local_stt.warm_up(PARAKEET_V3))
 
     assert _runs(runtime) == [0.5]
+
+
+def test_choosing_a_cloud_model_takes_effect_on_the_next_press_and_reports_a_missing_key(
+    runtime: Path,
+) -> None:
+    from atlas import config
+    from atlas.speech_models import GROQ_WHISPER
+
+    client = rep_client(create_app())
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        socket.send_bytes(SPEECH)
+        socket.send_json({"type": "stop"})
+        assert _next(socket, "transcript.final")["text"] == "Hi Sarah."
+
+    config.save_speech_model(GROQ_WHISPER.id)
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-2"})
+        assert socket.receive_json() == {"type": "error", "code": "stt_key_refused"}

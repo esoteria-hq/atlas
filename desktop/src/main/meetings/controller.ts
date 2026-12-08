@@ -97,6 +97,8 @@ export class MeetingController {
   offer: Offer | null = null;
   private take: MeetingTake | null = null;
   private beginning: Promise<MeetingTake> | null = null;
+  private startEpoch = 0;
+  private startCancelled = false;
   private ending: Promise<void> | null = null;
   private endAt = Infinity;
   private detected: string | null = null;
@@ -260,6 +262,8 @@ export class MeetingController {
         Math.max(Date.parse(meeting.end) + 60_000, this.ports.now() + 60_000),
       );
     if (this.callKey) this.ports.decide(this.callKey, this.ports.now() + 4 * 60 * 60_000);
+    const epoch = ++this.startEpoch;
+    this.startCancelled = false;
     this.update({
       state: "starting",
       meeting_id: meeting?.id ?? null,
@@ -269,6 +273,10 @@ export class MeetingController {
     });
     try {
       if (!(await this.ports.microphone())) throw new MicrophoneBlocked();
+      if (this.startCancelled || epoch !== this.startEpoch) {
+        this.update({ state: "idle" });
+        return;
+      }
       this.beginning = this.ports.capture(meeting);
       const take = await this.beginning;
       this.take = take;
@@ -313,6 +321,11 @@ export class MeetingController {
   }
 
   stop(reason?: "schedule" | "quit" | "external"): Promise<void> {
+    if (this.state.state === "starting" && !this.beginning) {
+      this.startCancelled = true;
+      this.update({ state: "idle" });
+      return Promise.resolve();
+    }
     if (this.beginning)
       return this.beginning.then(
         () => this.stop(reason),

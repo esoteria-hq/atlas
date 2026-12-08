@@ -9,7 +9,10 @@ Files a tool reads or carries: a file the user sent, a file's words, connected d
   user's own pictures, never the browser's) with the model's `question`. A recording (Audio) is
   heard by `context.transcriber` (`integrations.deepgram.Transcriber`: one channel, the file's
   kept media type, streamed from the kept file a chunk at a time; a video's sound the same way)
-  the first time it is read, by the speech model the user chose (`voice.speech_model`). On this
+  the first time it is read, by the speech model the user chose then (`voice.speech_model`,
+  `voice.chosen_speech.ChosenFiles`). A cloud model (`voice.cloud_stt.CloudFiles`) is sent the
+  file in 30 s parts cut at pauses and answers text only, so its words are spread over each part
+  as one voice. On this
   computer (`voice.local_meeting_stt.ParakeetFiles`, the default) PyAV decodes any audio or video
   kind chat takes to 16 kHz mono, cut into the meetings' 90 s windows with their 2 s overlap,
   heard with word times, its voices told apart by the meetings' speaker labels (downloaded on the

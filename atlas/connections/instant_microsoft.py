@@ -2,6 +2,7 @@
 made with the user's own sign-in, for each to a route of the profile's own."""
 
 import secrets
+from dataclasses import replace
 from functools import partial
 from typing import Any, cast
 
@@ -19,11 +20,41 @@ async def install(reach: Reach, broker: RouteBroker) -> None:
     await each(reach, broker, [_mail, _calendar, _drive, _chats, _channels, _transcripts])
 
 
+async def install_mail(reach: Reach, broker: RouteBroker) -> None:
+    await _mail(reach, broker)
+
+
+async def install_calendar(reach: Reach, broker: RouteBroker) -> None:
+    await _calendar(reach, broker)
+
+
+async def install_drive(reach: Reach, broker: RouteBroker) -> None:
+    await _drive(reach, broker)
+
+
+async def install_teams(reach: Reach, broker: RouteBroker) -> None:
+    await each(reach, broker, [_chats, _channels, _transcripts])
+
+
 async def _missing(
     reach: Reach, broker: RouteBroker, *, product: GraphProduct, resource: str
 ) -> None:
-    if resource not in {bound.resource for _route, bound in for_connection(reach.connection.id)}:
-        await _subscribe(reach, broker, product=product, resource=resource)
+    existing = [
+        (route, bound)
+        for route, bound in for_connection(reach.connection.id)
+        if bound.resource == resource
+    ]
+    if existing:
+        for route, bound in existing:
+            callback = await broker.route("graph", route, reach.connection.id)
+            if callback != bound.notification_url:
+                await configure(
+                    reach,
+                    route,
+                    replace(bound, notification_url=callback, revision=bound.revision + 1),
+                )
+        return
+    await _subscribe(reach, broker, product=product, resource=resource)
 
 
 async def _subscribe(

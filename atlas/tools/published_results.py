@@ -11,7 +11,7 @@ from atlas.integrations.cloud_computer import (
 from atlas.published_results import publish_cloud_file, publish_pdf_copy
 from atlas.store import document_checks, document_summaries, published_files, tasks
 from atlas.tools.arguments import text
-from atlas.tools.cloud_computer_asks import Stopped, computer_client, or_stop, run_asker
+from atlas.tools.cloud_computer_asks import Stopped, computer_client, or_stop, task_asker
 from atlas.tools.document_looks import checks_said
 from atlas.tools.document_summaries import SUMMARY
 from atlas.tools.drive_files import DRIVE_ACCOUNT, GOOGLE_FORMAT, SAVE_TO_DRIVE, place_published
@@ -61,7 +61,7 @@ async def publish(args: JsonObject, context: ToolContext) -> str:
     document_summaries.keep(context.database, file.id, text(args, "summary"))
     if document_checks.read(context.database, file.id) is None:
         await publish_pdf_copy(
-            context.database, computer, task, file, run_asker(context), context.clock().timestamp()
+            context.database, computer, task, file, task_asker(context), context.clock().timestamp()
         )
     try:
         content = published_files.whole(context.database, file)

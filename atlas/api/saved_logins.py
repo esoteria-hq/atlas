@@ -126,7 +126,13 @@ async def _allowed(
         settle_showing(database, row, "failed", clock().timestamp(), reason)
         return _failed(row, f"{reason} Nothing was typed.")
     browsing = tasks.browser_owner(database, task)
-    asker = Asker(browsing.session_id, task.trigger, browsing.id, browsing.epoch)
+    asker = Asker(
+        browsing.session_id,
+        task.trigger,
+        browsing.id,
+        browsing.epoch,
+        browser_only=browsing.id != task.id,
+    )
     try:
         origin = await page_origin(computer, asker)
         if origin != row.origin:

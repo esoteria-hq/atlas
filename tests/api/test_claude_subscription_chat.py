@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
@@ -18,6 +19,7 @@ from atlas import config
 from atlas.harness import claude_subscription, claude_turns
 from atlas.harness.claude_subscription import NO_AGENT_SDK, NOT_INSTALLED
 from atlas.harness.claude_turns import NOT_ATLAS
+from atlas.integrations import image_providers
 from atlas.store.db import connect
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc
@@ -25,6 +27,7 @@ from tests.fakes.fake_claude import MODEL as CLAUDE_MODEL
 from tests.fakes.fake_claude import FakeClaude, Step, Use, claude_program
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+from tests.fakes.fake_openai_images import PNG
 from tests.fakes.holds import Hold
 
 type Json = dict[str, Any]
@@ -239,6 +242,61 @@ def test_a_message_sent_while_claude_works_is_read_in_a_fresh_session(
     assert [sent["content"] for sent in _events(events, "message.sent")] == [
         "Dana at Globex, then."
     ]
+
+
+def test_a_picture_asked_for_on_the_plan_with_no_image_key_says_where_to_pick_one(
+    rpc: Rpc, fake_claude: FakeClaude, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    fox = {"description": "A red fox in snow."}
+    make = {"namespace": "atlas", "toolName": "image_generate", "arguments": fox}
+    fake_claude.turn(
+        Step(_atlas("CallDynamicTool", make, "toolu_fox")),
+        Step(_said("I can't make pictures until you pick who makes them in Settings › Image.")),
+    )
+
+    rpc.submit(rpc.call("session.create")["session_id"], "Make me a picture of a red fox")
+
+    [claude] = fake_claude.sessions
+    assert "Pick who makes them in Settings › Image." in claude.answers["toolu_fox"]
+
+
+def test_a_picture_asked_for_on_the_plan_is_made_by_the_provider_picked_in_settings_image(
+    rpc: Rpc, fake_claude: FakeClaude, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("BFL_API_KEY", "bfl-the-users-own-key")
+    config.save_value("image_model", "bfl-flux-3.1-image")
+    asked: list[str] = []
+
+    def flux(request: httpx2.Request) -> httpx2.Response:
+        asked.append(f"{request.method} {request.url}")
+        if request.url.path == "/v1/flux-3.1-image":
+            polling = "https://api.bfl.ai/v1/get_result?id=fox"
+            return httpx2.Response(200, json={"id": "fox", "polling_url": polling, "cost": 3})
+        if request.url.path == "/v1/get_result":
+            sample = "https://delivery.bfl.ai/fox.png"
+            return httpx2.Response(200, json={"status": "Ready", "result": {"sample": sample}})
+        return httpx2.Response(200, content=PNG, headers={"content-type": "image/png"})
+
+    def client(_timeout: float = 0) -> httpx2.AsyncClient:
+        return httpx2.AsyncClient(transport=httpx2.MockTransport(flux))
+
+    monkeypatch.setattr(image_providers, "http_client", client)
+    monkeypatch.setattr(image_providers, "POLL_SECONDS", 0)
+    fox = {"description": "A red fox in snow.", "filename": "fox"}
+    make = {"namespace": "atlas", "toolName": "image_generate", "arguments": fox}
+    fake_claude.turn(
+        Step(_atlas("CallDynamicTool", make, "toolu_fox")),
+        Step(_said("Here is your fox.")),
+    )
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Make me a picture of a red fox")
+
+    assert asked[0] == "POST https://api.bfl.ai/v1/flux-3.1-image"
+    [shown] = rpc.call("artifact.list", {"session_id": session})["files"]
+    assert (shown["name"], shown["kind"]) == ("fox.png", "image")
 
 
 def test_a_tool_that_isnt_atlass_is_refused_and_never_runs(

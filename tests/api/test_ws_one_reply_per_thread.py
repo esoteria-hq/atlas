@@ -13,6 +13,7 @@ from atlas.store import approvals, open_items
 from atlas.store.db import connect
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc
+from tests.fakes import google_drafts
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 from tests.fakes.google_data import Mail
@@ -165,12 +166,53 @@ def test_a_draft_the_user_sent_or_deleted_is_saved_afresh(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
     run(fake_openai, rpc, reply("call-1", "Tuesday at 10 works.", tool="SaveEmailDraft"))
-    fake_google.clear_drafts(ACCOUNT)
+    google_drafts.clear(fake_google.mailbox(ACCOUNT))
     run(fake_openai, rpc, reply("call-2", "Wednesday at 3 works.", tool="SaveEmailDraft"))
 
     [draft] = fake_google.drafts(ACCOUNT)
     assert draft.body() == "Wednesday at 3 works.\n"
     assert "Saved to the drafts" in output_of(fake_openai, "call-2")["message"]
+
+
+def test_saving_the_same_non_thread_draft_again_in_one_session_updates_it_in_place(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    base = {"to": ["daniel@brightwater.com"], "subject": "Renewal plan"}
+    session = rpc.call("session.create")["session_id"]
+
+    fake_openai.reply(ToolCall("SaveEmailDraft", {**base, "body": "First version."}, call_id="c1"))
+    fake_openai.reply("Saved.")
+    rpc.submit(session, "Save a draft to Daniel.")
+    [draft_id] = fake_google.mailbox(ACCOUNT).draft_ids
+
+    fake_openai.reply(ToolCall("SaveEmailDraft", {**base, "body": "Second version."}, call_id="c2"))
+    fake_openai.reply("Updated.")
+    rpc.submit(session, "Update that draft to say second version.")
+
+    assert fake_google.mailbox(ACCOUNT).draft_ids == [draft_id]
+    [draft] = fake_google.drafts(ACCOUNT)
+    assert draft.body() == "Second version.\n"
+    assert "updated" in output_of(fake_openai, "c2")["message"]
+    assert google_drafts.label_names(fake_google.mailbox(ACCOUNT)) == [{"DRAFT", "Atlas"}]
+
+    fake_google.reword_draft(ACCOUNT, draft_id, "Daniel, my own edit.")
+    fake_openai.reply(ToolCall("SaveEmailDraft", {**base, "body": "Third version."}, call_id="c3"))
+    fake_openai.reply("Left alone.")
+    rpc.submit(session, "Update it to third version.")
+
+    assert fake_google.drafts(ACCOUNT)[0].body() == "Daniel, my own edit.\n"
+    assert "changed" in output_of(fake_openai, "c3")["error"]
+
+    fake_openai.reply(
+        ToolCall(
+            "SaveEmailDraft",
+            {"to": ["daniel@brightwater.com"], "subject": "Separate topic", "body": "Other note."},
+            call_id="c4",
+        )
+    )
+    fake_openai.reply("Saved separate draft.")
+    rpc.submit(session, "Save another draft with a different subject.")
+    assert len(fake_google.drafts(ACCOUNT)) == 2
 
 
 def test_a_run_reading_the_thread_hears_what_already_waits_about_it(

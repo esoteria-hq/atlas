@@ -179,6 +179,18 @@ def _same_email_waiting(context: ToolContext, email: _Email) -> cards.Card | Non
 
 
 async def email_save_draft(args: JsonObject, context: ToolContext) -> str:
+    if context.run.subagent:
+        return tool_error(
+            "Nothing was saved: subagents cannot save mailbox drafts."
+            " Return the drafted email text to the parent run instead."
+        )
+    if not (context.run.users_words and context.run.kind.own_conversation):
+        return tool_error(
+            "Nothing was saved: mailbox drafts are only saved when the user asks in chat."
+            " Propose an email card with DraftExternalMessage instead so the user can review it"
+            " or save it to drafts themselves."
+        )
+    email: _Email | None = None
     try:
         email = await _written(args, context)
         if waiting := _card_for(context, email):
@@ -190,7 +202,13 @@ async def email_save_draft(args: JsonObject, context: ToolContext) -> str:
         kept = (
             saved_drafts.on_thread(context.database, connection_id, email.thread_id)
             if email.thread_id
-            else None
+            else saved_drafts.matching(
+                context.database,
+                session_id=context.session_id,
+                connection_id=connection_id,
+                recipients=[*email.to, *email.cc, *email.bcc],
+                subject=email.subject,
+            )
         )
         earlier = DraftInMail(*kept) if kept else None
         files = [await file_sources.fetch(entry, email.reach.using) for entry in email.attachments]
@@ -204,6 +222,9 @@ async def email_save_draft(args: JsonObject, context: ToolContext) -> str:
             "Nothing was saved: the user changed the draft Atlas saved earlier on this thread, so"
             " it stays as they left it. Read the thread to build on their draft, or ask the user"
             " before drafting another."
+            if email is not None and email.thread_id
+            else "Nothing was saved: the user changed the draft Atlas saved earlier, so it stays"
+            " as they left it. Ask the user before drafting another."
         )
     except _Refused as refused:
         return tool_error(str(refused))
@@ -224,7 +245,11 @@ async def email_save_draft(args: JsonObject, context: ToolContext) -> str:
         draft_version=saved.version,
     )
     where = (
-        "Atlas's earlier draft in this thread was updated in the drafts of"
+        (
+            "Atlas's earlier draft in this thread was updated in the drafts of"
+            if email.thread_id
+            else "Atlas's earlier draft was updated in the drafts of"
+        )
         if earlier is not None and earlier.draft_id == saved.draft_id
         else "Saved to the drafts of"
     )

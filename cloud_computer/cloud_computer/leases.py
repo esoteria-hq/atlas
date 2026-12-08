@@ -6,6 +6,7 @@ import os
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from cloud_computer.browser import RepTookOver
@@ -28,6 +29,33 @@ _CHANGING = threading.RLock()
 _CEILING = "ceiling-month"
 
 
+@dataclass(frozen=True)
+class _Lease:
+    epoch: int
+    stopped: bool
+    deleted: bool
+    lease_until: float
+    released: bool
+    browser_epoch: int
+    browser_stopped: bool
+    browser_lease_until: float
+    browser_released: bool
+
+    def slot(self, *, browser: bool) -> tuple[int, bool, float, bool]:
+        if browser:
+            return (
+                self.browser_epoch,
+                self.browser_stopped,
+                self.browser_lease_until,
+                self.browser_released,
+            )
+        return (self.epoch, self.stopped, self.lease_until, self.released)
+
+    def slot_active(self, *, browser: bool) -> bool:
+        _, stopped, lease_until, _ = self.slot(browser=browser)
+        return not stopped and lease_until > time.time()
+
+
 class Leases:
     def __init__(self, folder: Path) -> None:
         self._folder = folder
@@ -44,6 +72,7 @@ class Leases:
         for file in self._folder.glob("*.json"):
             record = json.loads(file.read_text())
             record["stopped"] = True
+            record["browser_stopped"] = True
             temporary = file.with_suffix(".quiesce")
             temporary.write_text(json.dumps(record))
             temporary.replace(file)
@@ -54,52 +83,117 @@ class Leases:
             raise RepTookOver("The computer hour allowance is exhausted. Its work is paused.")
 
     @_one_at_a_time
-    def claim(self, task_id: str, epoch: int) -> None:
+    def claim(self, task_id: str, epoch: int, *, browser_only: bool = False) -> None:
         self._available()
-        previous = self._read(task_id)
-        if self.deleted(task_id):
+        previous = self._load(task_id)
+        if previous and previous.deleted:
             raise RepTookOver("This task was deleted and cannot be recreated.")
-        if previous and (
-            epoch < previous[0]
-            or epoch == previous[0]
-            and (previous[1] or not self.active(task_id) and not self._released(task_id))
-        ):
-            raise RepTookOver("This task execution was superseded or stopped.")
-        self._write(task_id, epoch, False)
+        if previous:
+            prev_epoch, prev_stopped, _, prev_released = previous.slot(browser=browser_only)
+            if epoch < prev_epoch or (
+                epoch == prev_epoch
+                and (
+                    prev_stopped
+                    or not previous.slot_active(browser=browser_only)
+                    and not prev_released
+                )
+            ):
+                raise RepTookOver("This task execution was superseded or stopped.")
+        until = time.time() + 90
+        if browser_only:
+            base = previous or _Lease(0, False, False, 0, True, epoch, False, until, False)
+            updated = replace(
+                base,
+                browser_epoch=epoch,
+                browser_stopped=False,
+                browser_lease_until=until,
+                browser_released=False,
+            )
+        else:
+            kept = previous if previous is not None and previous.browser_epoch > epoch else None
+            updated = _Lease(
+                epoch=epoch,
+                stopped=False,
+                deleted=False,
+                lease_until=until,
+                released=False,
+                browser_epoch=kept.browser_epoch if kept else epoch,
+                browser_stopped=kept.browser_stopped if kept else False,
+                browser_lease_until=kept.browser_lease_until if kept else until,
+                browser_released=kept.browser_released if kept else False,
+            )
+        self._save(task_id, updated)
 
     @_one_at_a_time
-    def stop(self, task_id: str, epoch: int) -> bool:
-        previous = self._read(task_id)
-        if previous is None or epoch >= previous[0]:
-            self._write(task_id, epoch, True)
+    def stop(self, task_id: str, epoch: int, *, browser_only: bool = False) -> bool:
+        previous = self._load(task_id)
+        if browser_only:
+            if previous is None:
+                self._save(task_id, _Lease(0, False, False, 0, True, epoch, True, 0, False))
+                return True
+            if epoch >= previous.browser_epoch:
+                self._save(
+                    task_id,
+                    replace(
+                        previous,
+                        browser_epoch=epoch,
+                        browser_stopped=True,
+                        browser_lease_until=0,
+                        browser_released=False,
+                    ),
+                )
+                return True
+            return False
+        if previous is None or epoch >= previous.epoch:
+            kept = previous if previous is not None and previous.browser_epoch > epoch else None
+            self._save(
+                task_id,
+                _Lease(
+                    epoch=epoch,
+                    stopped=True,
+                    deleted=previous.deleted if previous else False,
+                    lease_until=0,
+                    released=False,
+                    browser_epoch=kept.browser_epoch if kept else epoch,
+                    browser_stopped=kept.browser_stopped if kept else True,
+                    browser_lease_until=kept.browser_lease_until if kept else 0,
+                    browser_released=kept.browser_released if kept else False,
+                ),
+            )
             return True
         return False
 
     @_one_at_a_time
     def delete(self, task_id: str, epoch: int) -> None:
-        previous = self._read(task_id)
-        if previous and epoch < previous[0]:
+        previous = self._load(task_id)
+        if previous and epoch < previous.epoch:
             raise RepTookOver("A newer execution owns this task; cleanup was refused.")
-        self._write(task_id, epoch, True, deleted=True)
+        browser_epoch = max(epoch, previous.browser_epoch) if previous else epoch
+        self._save(task_id, _Lease(epoch, True, True, 0, False, browser_epoch, True, 0, False))
 
     def deleted(self, task_id: str) -> bool:
         file = self._path(task_id)
         return bool(json.loads(file.read_text()).get("deleted")) if file.exists() else False
 
     def stopped(self, task_id: str) -> bool:
-        previous = self._read(task_id)
-        return previous is not None and previous[1]
+        previous = self._load(task_id)
+        return previous is not None and previous.stopped
 
-    def validate(self, task_id: str | None, epoch: int | None) -> None:
+    def validate(self, task_id: str | None, epoch: int | None, *, browser: bool = False) -> None:
         self._available()
         if task_id is None:
             return
-        previous = self._read(task_id)
+        previous = self._load(task_id)
         if previous is None:
             if epoch is not None:
                 raise RepTookOver("Claim this task execution before asking it to act.")
             return
-        if previous != (epoch, False) or not self.active(task_id):
+        slot_epoch, slot_stopped, _, _ = previous.slot(browser=browser)
+        if (
+            previous.deleted
+            or (slot_epoch, slot_stopped) != (epoch, False)
+            or not previous.slot_active(browser=browser)
+        ):
             raise RepTookOver("This task execution was superseded or stopped.")
 
     def validate_parked(self, task_id: str | None, *, sending: bool) -> None:
@@ -111,8 +205,8 @@ class Leases:
             return
         if self.deleted(task_id):
             raise RepTookOver("This task was deleted, so its page is gone.")
-        previous = self._read(task_id)
-        if sending and previous is not None and previous[1]:
+        previous = self._load(task_id)
+        if sending and previous is not None and previous.browser_stopped:
             raise RepTookOver("This task was stopped, so its page wasn't sent.")
 
     def validate_artifact(self, task_id: str | None, epoch: int | None) -> None:
@@ -121,8 +215,8 @@ class Leases:
         self._available()
         if task_id is None:
             return
-        previous = self._read(task_id)
-        if self.deleted(task_id) or (previous and (epoch is None or epoch < previous[0])):
+        previous = self._load(task_id)
+        if previous and (previous.deleted or epoch is None or epoch < previous.epoch):
             raise RepTookOver("This artifact belongs to a deleted or superseded task execution.")
 
     def validate_retained(self, task_id: str | None, _epoch: int | None = None) -> None:
@@ -130,23 +224,32 @@ class Leases:
             raise RepTookOver("Choose a retained recording from an existing task.")
 
     def artifact_epoch(self, task_id: str) -> int | None:
-        previous = self._read(task_id)
-        return previous[0] if previous else None
+        previous = self._load(task_id)
+        return previous.epoch if previous else None
 
     def active(self, task_id: str | None) -> bool:
         """A live engine lease pins its browser across model/API gaps, until release."""
         if task_id is None or not self._path(task_id).exists():
             return False
-        record = json.loads(self._path(task_id).read_text())
-        return not record["stopped"] and record.get("lease_until", 0) > time.time()
-
-    def _released(self, task_id: str) -> bool:
-        return bool(json.loads(self._path(task_id).read_text()).get("released"))
+        record = self._load(task_id)
+        return record is not None and (
+            record.slot_active(browser=False) or record.slot_active(browser=True)
+        )
 
     @_one_at_a_time
     def release(self, task_id: str | None) -> None:
-        if task_id and (previous := self._read(task_id)):
-            self._write(task_id, previous[0], previous[1], released=True)
+        if task_id and (previous := self._load(task_id)):
+            if previous.browser_epoch > previous.epoch:
+                updated = replace(previous, browser_lease_until=0, browser_released=True)
+            else:
+                updated = replace(
+                    previous,
+                    lease_until=0,
+                    released=True,
+                    browser_lease_until=0,
+                    browser_released=True,
+                )
+            self._save(task_id, updated)
 
     @_one_at_a_time
     def restore_execution(self, task_id: str, epoch: int, *, active: bool) -> bool:
@@ -156,14 +259,30 @@ class Leases:
         """
         if active:
             self._available()
-        previous = self._read(task_id)
-        if (
-            self.deleted(task_id)
-            or previous
-            and (epoch < previous[0] or epoch == previous[0] and previous[1])
+        previous = self._load(task_id)
+        if previous and (
+            previous.deleted
+            or epoch < previous.epoch
+            or epoch == previous.epoch
+            and previous.stopped
         ):
             return False
-        self._write(task_id, epoch, False, released=not active)
+        until = time.time() + 90 if active else 0
+        kept = previous if previous is not None and previous.browser_epoch > epoch else None
+        self._save(
+            task_id,
+            _Lease(
+                epoch=epoch,
+                stopped=False,
+                deleted=False,
+                lease_until=until,
+                released=not active,
+                browser_epoch=kept.browser_epoch if kept else epoch,
+                browser_stopped=kept.browser_stopped if kept else False,
+                browser_lease_until=kept.browser_lease_until if kept else until,
+                browser_released=kept.browser_released if kept else not active,
+            ),
+        )
         return True
 
     @_one_at_a_time
@@ -171,43 +290,76 @@ class Leases:
         self, task_id: str, epoch: int, *, stopped: bool, deleted: bool = False
     ) -> None:
         """Verified recovery installs current authority without activating an execution lease."""
-        previous = self._read(task_id)
-        if previous and epoch < previous[0] or self.deleted(task_id) and not stopped:
+        previous = self._load(task_id)
+        if previous and epoch < previous.epoch or self.deleted(task_id) and not stopped:
             raise RepTookOver(
                 "The restored task authority conflicts with a newer deletion or epoch."
             )
-        self._write(task_id, epoch, stopped or deleted, deleted=deleted, released=True)
+        ended = stopped or deleted
+        self._save(
+            task_id,
+            _Lease(
+                epoch,
+                ended,
+                deleted or self.deleted(task_id),
+                0,
+                True,
+                epoch,
+                ended,
+                0,
+                True,
+            ),
+        )
 
     @_one_at_a_time
-    def renew(self, task_id: str, epoch: int) -> None:
-        self.validate(task_id, epoch)
-        if self._read(task_id):
-            self._write(task_id, epoch, False)
+    def renew(self, task_id: str, epoch: int, *, browser_only: bool = False) -> None:
+        self.validate(task_id, epoch, browser=browser_only)
+        if previous := self._load(task_id):
+            until = time.time() + 90
+            if browser_only:
+                updated = replace(previous, browser_lease_until=until, browser_released=False)
+            elif previous.browser_epoch == epoch and not previous.browser_stopped:
+                updated = replace(
+                    previous,
+                    lease_until=until,
+                    released=False,
+                    browser_lease_until=until,
+                    browser_released=False,
+                )
+            else:
+                updated = replace(previous, lease_until=until, released=False)
+            self._save(task_id, updated)
 
     def fence(self, task_id: str | None) -> int:
-        record = self._read(task_id) if task_id else None
-        return record[0] * 2 + int(record[1]) if record else 0
+        record = self._load(task_id) if task_id else None
+        return record.browser_epoch * 2 + int(record.browser_stopped) if record else 0
 
-    def _read(self, task_id: str) -> tuple[int, bool] | None:
+    def _load(self, task_id: str) -> _Lease | None:
         file = self._path(task_id)
         if not file.exists():
             return None
         try:
             record = json.loads(file.read_text())
-            return int(record["epoch"]), bool(record["stopped"])
+            epoch = int(record["epoch"])
+            stopped = bool(record["stopped"])
+            lease_until = float(record.get("lease_until", 0))
+            released = bool(record.get("released", False))
+            return _Lease(
+                epoch=epoch,
+                stopped=stopped,
+                deleted=bool(record.get("deleted", False)),
+                lease_until=lease_until,
+                released=released,
+                browser_epoch=int(record.get("browser_epoch", epoch)),
+                browser_stopped=bool(record.get("browser_stopped", stopped)),
+                browser_lease_until=float(record.get("browser_lease_until", lease_until)),
+                browser_released=bool(record.get("browser_released", released)),
+            )
         except (ValueError, KeyError, OSError):
             raise RepTookOver("This task's execution fence cannot be verified.") from None
 
     @_one_at_a_time
-    def _write(
-        self,
-        task_id: str,
-        epoch: int,
-        stopped: bool,
-        *,
-        deleted: bool = False,
-        released: bool = False,
-    ) -> None:
+    def _save(self, task_id: str, lease: _Lease) -> None:
         file = self._path(task_id)
         temporary = file.with_suffix(".tmp")
         descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | NOFOLLOW, 0o600)
@@ -215,11 +367,15 @@ class Leases:
             json.dump(
                 {
                     "task_id": task_id,
-                    "epoch": epoch,
-                    "stopped": stopped,
-                    "deleted": deleted or self.deleted(task_id),
-                    "lease_until": 0 if stopped or released else time.time() + 90,
-                    "released": released,
+                    "epoch": lease.epoch,
+                    "stopped": lease.stopped,
+                    "deleted": lease.deleted,
+                    "lease_until": lease.lease_until,
+                    "released": lease.released,
+                    "browser_epoch": lease.browser_epoch,
+                    "browser_stopped": lease.browser_stopped,
+                    "browser_lease_until": lease.browser_lease_until,
+                    "browser_released": lease.browser_released,
                 },
                 stream,
             )

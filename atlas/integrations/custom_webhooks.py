@@ -48,14 +48,20 @@ def load(route: str) -> Binding | None:
         return None
 
 
-def for_routine(routine_id: str) -> list[tuple[str, Binding]]:
+def all_bindings() -> list[tuple[str, Binding]]:
     result: list[tuple[str, Binding]] = []
     for file in paths.credentials_dir().glob("custom-event-*.json"):
         route = file.stem.removeprefix("custom-event-")
         binding = load(route)
-        if binding and binding.routine_id == routine_id:
+        if binding:
             result.append((route, binding))
     return result
+
+
+def for_routine(routine_id: str) -> list[tuple[str, Binding]]:
+    return [
+        (route, binding) for route, binding in all_bindings() if binding.routine_id == routine_id
+    ]
 
 
 def arm(routine_id: str) -> None:

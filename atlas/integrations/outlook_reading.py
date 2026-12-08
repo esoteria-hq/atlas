@@ -25,6 +25,7 @@ _FIELDS = (
     "id,internetMessageId,conversationId,receivedDateTime,subject,from,toRecipients,"
     "ccRecipients,bccRecipients,isDraft,internetMessageHeaders"
 )
+FIELDS = _FIELDS
 
 
 @dataclass(frozen=True)

@@ -95,6 +95,7 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
     const signed = await attempt(bridge.signInPlan(name, folder));
     if (signed.ok && signed.value === "cancelled") return;
     if (folder === "atlas") {
+      if (!signed.ok || signed.value !== "done") return show("sign-in-failed");
       const now = await attempt(queries.fetchQuery({ ...programsQuery(engine), staleTime: 0 }));
       return show(now.ok && now.value[name].atlas ? "ready" : "sign-in-failed");
     }

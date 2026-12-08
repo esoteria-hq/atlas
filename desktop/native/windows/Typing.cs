@@ -25,8 +25,10 @@ internal static class Typing
     // A send that never gives up; 0xFFFFFFFF answered at once, timed out, on Windows 11.
     private const uint NoGivingUpMs = int.MaxValue;
 
-    public static JsonObject Insert(string text)
+    public static JsonObject Insert(string text, string? targetToken = null)
     {
+        if (targetToken is not null && !CaptureTarget.MatchesInsert(targetToken))
+            return Failure("target_changed");
         var target = Target();
         if (Front.OutranksUs()) return Failure("elevated_window");
         if (text.Length > MaxTypedChars || text.Contains('\n') || text.Contains('\r'))
@@ -36,13 +38,16 @@ internal static class Typing
             case "none": return Failure("no_focused_field");
             case "not_editable": return Failure("not_insertable");
         }
-        if (Target() != target) return Failure("target_changed");
+        if (Target() != target || (targetToken is not null && !CaptureTarget.MatchesInsert(targetToken)))
+            return Failure("target_changed");
         var inserted = IsRichEdit(target.Focus) ? ReplaceSelection(target.Focus, text) : TypeUnicode(text);
         return inserted ? new JsonObject { ["ok"] = true } : Failure("not_confirmed");
     }
 
-    public static JsonObject Paste()
+    public static JsonObject Paste(string? targetToken = null)
     {
+        if (targetToken is not null && !CaptureTarget.MatchesInsert(targetToken))
+            return Failure("target_changed");
         if (Front.OutranksUs()) return Failure("elevated_window");
         SendChord(Win32.VK_CONTROL, 'V');
         return new JsonObject { ["ok"] = true };
@@ -58,9 +63,15 @@ internal static class Typing
     private static (IntPtr Window, IntPtr Focus) Target()
     {
         var window = Win32.GetForegroundWindow();
+        return (window, FocusOf(window));
+    }
+
+    /// The thread's focused control for `window` (zero when none).
+    internal static IntPtr FocusOf(IntPtr window)
+    {
         var thread = Win32.GetWindowThreadProcessId(window, out _);
         var info = new AppWin32.GUITHREADINFO { cbSize = Marshal.SizeOf<AppWin32.GUITHREADINFO>() };
-        return (window, thread != 0 && AppWin32.GetGUIThreadInfo(thread, ref info) ? info.hwndFocus : IntPtr.Zero);
+        return thread != 0 && AppWin32.GetGUIThreadInfo(thread, ref info) ? info.hwndFocus : IntPtr.Zero;
     }
 
     /// A rich edit: "RichEdit20W", "RICHEDIT50W", Notepad's "RichEditD2DPT" and Windows Forms'

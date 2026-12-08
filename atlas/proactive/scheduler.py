@@ -383,6 +383,8 @@ def tick(agent: Agent, database: sqlite3.Connection, now: float) -> None:
                         continue
                     routines.skip(database, routine.id, slot, occurrence, "The task queue is full.")
                     missed_runs.tell(database, routine, slot, missed_runs.FULL, now)
+                elif result.status == "off" and routine.schedule is None:
+                    continue
             # A flexible run that started before its time moves on from that time, not from now.
             next_at = (
                 next_run(routine.schedule, routine.timezone, max(now, slot))
@@ -398,7 +400,7 @@ def _keeping_the_reps_clock(
     if not routine.follows_rep or routine.timezone == zone:
         return routine
     next_at = routine.next_at
-    if routine.schedule and next_at is not None and next_at > now:
+    if routine.schedule and next_at is not None:
         next_at = next_run(routine.schedule, zone, now)
     routines.keep_clock(database, routine.id, zone, next_at)
     return replace(routine, timezone=zone, next_at=next_at)

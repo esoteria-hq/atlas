@@ -23,6 +23,7 @@ from atlas.api import (
     github_routines,
     lessons_review_offers,
     linear_events,
+    llm_decider,
     retired_routine_sources,
     rolodex_envelopes,
     rolodex_overviews,
@@ -70,8 +71,9 @@ from atlas.harness.memory_upkeep import MemoryUpkeep
 from atlas.harness.openai_transport import OpenAITransport
 from atlas.integrations.blitz import Blitz
 from atlas.integrations.outbound_watchdog import Systemd, outbound_check, watchdog_for
+from atlas.integrations.relay_broker import RelayBroker
 from atlas.integrations.tavily import Tavily
-from atlas.integrations.typesafe import Decider, typesafe_from_config
+from atlas.integrations.typesafe import Decider
 from atlas.local_models import LocalModels
 from atlas.memory.store import convert_old_files
 from atlas.proactive import guest_asks, next_check_wakes, scheduler, trace_copy
@@ -159,6 +161,7 @@ class Engine:
     hosted: HostedMcp
     sign_ins: SignIns
     speech_downloads: LocalModels = field(default_factory=LocalModels)
+    relay_broker: RelayBroker | None = None
 
 
 # The service every piece of the engine's own work needs: its one-off tasks, which need in turn
@@ -185,6 +188,7 @@ def concerns(
         engine.web,
         using.providers,
         engine.devices,
+        require_github_route=engine.instant is not None,
     )
     database, clock = using.database, using.clock
     own_work = [
@@ -351,7 +355,12 @@ def _loops(engine: Engine) -> list[Concern]:
             "linear_events",
             cadence=Loop(
                 lambda: linear_events.recover(
-                    agent, database, providers, clock, engine.decider or typesafe_from_config()
+                    agent,
+                    database,
+                    providers,
+                    clock,
+                    engine.decider
+                    or (lambda: llm_decider.decider_from_config(database, clock, side)),
                 )
             ),
         ),
@@ -367,6 +376,7 @@ def _loops(engine: Engine) -> list[Concern]:
         Concern(
             "routine_descriptions", cadence=Loop(lambda: routine_descriptions.follow(own, side))
         ),
+        *_relay_concerns(engine),
         *(
             [
                 Concern(
@@ -380,7 +390,8 @@ def _loops(engine: Engine) -> list[Concern]:
                             engine.discover_mail,
                             loops=engine.loops,
                             side=side,
-                            decider=engine.decider or typesafe_from_config(),
+                            decider=engine.decider
+                            or (lambda: llm_decider.decider_from_config(database, clock, side)),
                         ),
                         passes=False,
                     ),
@@ -403,6 +414,19 @@ def _loops(engine: Engine) -> list[Concern]:
             else []
         ),
         Concern("waiting_chats", start=lambda: agent.name_waiting_chats()),
+    ]
+
+
+def _relay_concerns(engine: Engine) -> list[Concern]:
+    relay = engine.relay_broker
+    if relay is None:
+        return []
+    return [
+        Concern(
+            "webhook_relay",
+            cadence=Loop(relay.run, passes=False),
+            close=relay.close,
+        )
     ]
 
 
@@ -566,7 +590,7 @@ def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
     if "local_models" not in work:
         return []
     chosen = speech_model()
-    heard_here = [
+    heard_here: list[LocalModel] = [
         model for model in (chosen, meeting_speech_model()) if isinstance(model, LocalModel)
     ]
     if heard_here:
@@ -574,19 +598,19 @@ def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
     if isinstance(chosen, LocalModel):
         heard_here.append(VOICE_DETECTOR)
     local_models.drop_unfinished(*heard_here)
-    if not isinstance(chosen, LocalModel):
-        return []
     devices, clock, models = engine.devices, engine.using.clock, engine.speech_downloads
-    warmed = False
+    warmed: set[str] = set()
 
     async def look() -> None:
-        nonlocal warmed
+        current = speech_model()
+        if not isinstance(current, LocalModel):
+            return
         desktop_on_line = bool(devices.on_line() - {ENGINE_DEVICE_ID})
-        for model in (chosen, VOICE_DETECTOR, SPEAKER_LABELS):
+        for model in (current, VOICE_DETECTOR, SPEAKER_LABELS):
             await models.keep_ready(model, desktop_on_line=desktop_on_line, now=clock().timestamp())
-        if not warmed and local_models.on_disk(chosen) is not None:
-            warmed = True
-            await local_stt.warm_up(chosen)
+        if current.id not in warmed and local_models.on_disk(current) is not None:
+            warmed.add(current.id)
+            await local_stt.warm_up(current)
 
     return [
         Concern(

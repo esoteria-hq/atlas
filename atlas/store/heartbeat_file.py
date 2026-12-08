@@ -13,9 +13,12 @@ leaves it."""
 
 import os
 import re
+import tempfile
 from dataclasses import dataclass
+from pathlib import Path
 
 from atlas import paths
+from atlas.memory.files import file_lock
 from atlas.store.forgetting import Phase, Step
 from atlas.work_areas import WorkArea
 
@@ -45,6 +48,11 @@ class Check:
 
 
 def read() -> str:
+    with file_lock(paths.heartbeat_file()):
+        return _read_unlocked()
+
+
+def _read_unlocked() -> str:
     try:
         return paths.heartbeat_file().read_text(encoding="utf-8")
     except FileNotFoundError:
@@ -73,24 +81,36 @@ def add(check: str, area: WorkArea | None = None) -> list[str]:
     if not words:
         raise ValueError("Say the standing check in a few words.")
     line = _line(words, area)
-    if line.casefold() in {each.casefold() for each in checks()}:
-        return checks()
-    lines = read().splitlines()
-    if area is not None:
-        lines = [each for each in lines if _NOT_A_CHECK.fullmatch(each) or _area_of(each) != area]
-    text = "\n".join(lines).rstrip("\n") + f"\n- {line}\n"
-    if len(text) > MOST_CHARS:
-        raise ValueError(f"The standing checks hold at most {MOST_CHARS} characters; remove one.")
-    _write(text)
-    return checks()
+    with file_lock(paths.heartbeat_file()):
+        current = _read_unlocked()
+        if line.casefold() in {each.casefold() for each in checks(current)}:
+            return checks(current)
+        lines = current.splitlines()
+        if area is not None:
+            lines = [
+                each for each in lines if _NOT_A_CHECK.fullmatch(each) or _area_of(each) != area
+            ]
+        text = "\n".join(lines).rstrip("\n") + f"\n- {line}\n"
+        if len(text) > MOST_CHARS:
+            raise ValueError(
+                f"The standing checks hold at most {MOST_CHARS} characters; remove one."
+            )
+        _write_unlocked(text)
+        return checks(text)
 
 
 def remove(check: str, area: WorkArea | None = None) -> list[str]:
     """Take out the standing check saying `check`, the area's with an area."""
     wanted = _line(" ".join(check.split()), area).casefold()
-    left = [line for line in read().splitlines() if line.strip().lstrip("-* ").casefold() != wanted]
-    _write("\n".join(left) + "\n")
-    return checks()
+    with file_lock(paths.heartbeat_file()):
+        left = [
+            line
+            for line in _read_unlocked().splitlines()
+            if line.strip().lstrip("-* ").casefold() != wanted
+        ]
+        text = "\n".join(left) + "\n"
+        _write_unlocked(text)
+        return checks(text)
 
 
 def _line(words: str, area: WorkArea | None) -> str:
@@ -109,15 +129,21 @@ def _area_of(line: str) -> WorkArea | None:
 
 
 def forget() -> None:
-    _write(STARTS_AS)
+    with file_lock(paths.heartbeat_file()):
+        _write_unlocked(STARTS_AS)
 
 
-def _write(text: str) -> None:
+def _write_unlocked(text: str) -> None:
     path = paths.heartbeat_file()
     path.parent.mkdir(parents=True, exist_ok=True)
-    staged = path.with_suffix(".md.tmp")
-    staged.write_text(text, encoding="utf-8")
-    os.replace(staged, path)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=".heartbeat-")
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 FORGETTING = (Step("heartbeat file", Phase.AFTER_THE_SESSIONS, lambda _: forget()),)

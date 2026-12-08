@@ -137,7 +137,10 @@ async def changes(
         for folder in current:
             if folder not in links:
                 query = urlencode(
-                    {"$filter": "receivedDateTime ge " + _moment(since), "$select": "id,isDraft"}
+                    {
+                        "$filter": "receivedDateTime ge " + _moment(since),
+                        "$select": outlook_reading.FIELDS,
+                    }
                 )
                 links[folder] = "/me/mailFolders/" + segment(folder) + "/messages/delta?" + query
         at = {"remaining": list(links), "done": {}, "links": links}

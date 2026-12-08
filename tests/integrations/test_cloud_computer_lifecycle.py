@@ -2,6 +2,7 @@
 every session told of it."""
 
 import asyncio
+import json
 import logging
 from pathlib import Path
 from typing import Any, get_args
@@ -12,7 +13,7 @@ import pytest
 from atlas.api.computer_updates import computer_update
 from atlas.api.contracts.computer import ComputerLifecycle as WireLifecycle
 from atlas.computer_lifecycle import WAKING, ComputerLifecycle, PresenceAnswer
-from atlas.integrations.cloud_computer import CloudComputer
+from atlas.integrations.cloud_computer import Asker, CloudComputer
 from atlas.integrations.cloud_computer_types import ComputerUpdate
 from atlas.integrations.machine_broker import Decided, MachineBroker, Waking
 from atlas.machines.broker import Broker, Caller
@@ -321,3 +322,37 @@ async def test_a_status_read_while_a_step_wakes_it_from_an_idle_sleep_says_the_s
     assert [u.lifecycle for u in heard_by(heard, "chat")] == ["starting", "ready"]
     assert [u.lifecycle for u in heard_by(heard, "screen-chat")] == ["starting", "ready"]
     assert fleet.started == ["i-0001"]
+
+
+async def test_renew_tasks_keeps_borrowed_browser_claims_separate_from_stale_task_claims() -> None:
+    heartbeats: list[list[dict[str, Any]]] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/tasks/heartbeat":
+            tasks = json.loads(request.content)["tasks"]
+            heartbeats.append(tasks)
+            rejected = [
+                each["task_id"]
+                for each in tasks
+                if each["task_id"] == "msg-1" and not each.get("browser_only")
+            ]
+            return httpx.Response(200, json={"rejected": rejected})
+        return httpx.Response(200, json={})
+
+    computer = CloudComputer("http://cloud.test", "test-key", transport=httpx.MockTransport(handle))
+    try:
+        await computer.claim_task(Asker("chat-1", "chat", "msg-1", 1))
+        await computer.claim_task(Asker("chat-1", "chat", "msg-1", 2, browser_only=True))
+
+        await computer.renew_tasks({"msg-2"}, borrowed_browser_ids={"msg-1"})
+        await computer.renew_tasks({"msg-1"})
+        await computer.renew_tasks({"msg-2"}, borrowed_browser_ids={"msg-1"})
+        await computer.renew_tasks({"msg-1"})
+    finally:
+        await computer.aclose()
+
+    assert heartbeats == [
+        [{"task_id": "msg-1", "epoch": 2, "browser_only": True}],
+        [{"task_id": "msg-1", "epoch": 1}],
+        [{"task_id": "msg-1", "epoch": 2, "browser_only": True}],
+    ]

@@ -487,8 +487,10 @@ export function places(ports: AnywherePorts) {
 }
 
 export function isWithin(path: string, folder: string): boolean {
-  const under = relative(folder, path);
-  return under === "" || (!under.startsWith("..") && !under.startsWith(sep));
+  const under = relative(folder.toLowerCase(), path.toLowerCase());
+  return (
+    under === "" || (under !== ".." && !under.startsWith(`..${sep}`) && !under.startsWith(sep))
+  );
 }
 
 export function offLimitsRefusal(): DeviceRefused {

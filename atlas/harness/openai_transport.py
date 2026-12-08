@@ -54,7 +54,7 @@ from atlas.harness.model_errors import ModelNotSetUp as ModelNotSetUp
 from atlas.harness.model_errors import ModelTooSlow as ModelTooSlow
 from atlas.harness.model_errors import OutputLimitReached as OutputLimitReached
 from atlas.harness.model_markup import json_cleaned, text_without_dsml
-from atlas.harness.own_model import CANT_SEE, CantSee, OwnKeyRoute, OwnModel
+from atlas.harness.own_model import CANT_SEE, SETTINGS, CantSee, OwnKeyRoute, OwnModel
 from atlas.harness.pricing import Price, price_of
 from atlas.harness.relay_model import NO_MESSAGES_KEY, RelayModel
 from atlas.harness.request_size import input_tokens, usable_tokens
@@ -267,7 +267,6 @@ class OpenAITransport:
         """The model a coding job's calls through the model relay go to: the user's own key while a
         run's call would go out on it and its provider speaks the Responses API, else Atlas's key
         from the key file when Atlas's key may stand in."""
-        from atlas.harness.own_model import SETTINGS
         from atlas.model_providers import provider
         from atlas.store import model_keys
 

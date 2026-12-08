@@ -6,11 +6,14 @@ See docs/adr/2026-10-30-only-the-users-own-runs-and-the-reading-write-rolodex-pa
 import json
 from typing import cast
 
-from atlas.store import rolodex_forgotten, rolodex_notes, tasks
+from atlas.memory.credentials import holds_a_credential
+from atlas.memory.threats import first_threat_message
+from atlas.store import rolodex_forgotten, rolodex_notes, tasks, vault
 from atlas.store import rolodex_pages as pages
 from atlas.store.rolodex_notes import KINDS, OUTCOMES, LeftBy, NotPending
 from atlas.tools.arguments import text
 from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
+from atlas.tools.untrusted import carries_a_secret
 
 _LEFT = (
     "Left note {id} for the next Rolodex reading, which checks it against its sources before"
@@ -34,6 +37,8 @@ def leave_note(args: JsonObject, context: ToolContext) -> str:
             f"The user said to forget {rolodex_forgotten.name_of(context.database, marks)}: the"
             " Rolodex keeps nothing of it, notes included. Leave it out."
         )
+    if problem := _guard_note(context, (about, claim, words, source)):
+        return tool_error(problem)
     note = rolodex_notes.leave(
         context.database,
         about=about.removeprefix("[[").removesuffix("]]"),
@@ -78,6 +83,17 @@ def _users_session(context: ToolContext) -> str | None:
     if context.task is None:
         return context.session_id or None
     return tasks.root(context.database, context.task).session_id
+
+
+def _guard_note(context: ToolContext, texts: tuple[str, ...]) -> str | None:
+    for item in texts:
+        if holds_a_credential(item) or carries_a_secret(item):
+            return "Keep credentials and secrets out of Rolodex notes."
+        if first_threat_message(item):
+            return "Rolodex notes cannot hold instruction-like text."
+    if vault.memory_refusal(context.database, list(texts)) is not None:
+        return "Vault-protected content cannot be saved in Rolodex notes."
+    return None
 
 
 def _forgotten(context: ToolContext, written: tuple[str, ...]) -> tuple[int, ...]:

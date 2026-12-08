@@ -18,7 +18,9 @@ from atlas.harness.openai_transport import ModelError, ModelRequest, OpenAITrans
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.mail_types import MailThread, SearchFields
 from atlas.memory import your_voice
-from atlas.store import approvals, forget_hold
+from atlas.memory.credentials import holds_a_credential
+from atlas.memory.threats import first_threat_message
+from atlas.store import approvals, forget_hold, rolodex_forgotten, rolodex_pages, vault
 from atlas.store.approvals import Card, JsonObject
 from atlas.store.sessions import Message
 from atlas.store.usage import record_usage
@@ -186,12 +188,29 @@ class YourVoice:
             now=now,
         )
         try:
-            lines = _habits(parsed(reply.text).get("lines"))
+            lines = self._safe_habits(_habits(parsed(reply.text).get("lines")))
         except UnreadableAnswer as error:
             logger.warning("the user's voice came back unreadable: %s", error)
             return
         if lines:
             your_voice.save("\n".join(lines), at=now)
+
+    def _safe_habits(self, lines: list[str]) -> list[str]:
+        kept_names = [
+            str(name)
+            for page in rolodex_pages.listed()
+            for name in (page.name, *cast("list[object]", page.top.get("other_names") or []))
+        ]
+        safe: list[str] = []
+        for line in lines:
+            if first_threat_message(line) or holds_a_credential(line):
+                continue
+            if vault.memory_refusal(self._using.database, [line]) is not None:
+                continue
+            if rolodex_forgotten.named_in(self._using.database, line, kept_names):
+                continue
+            safe.append(line)
+        return safe
 
     async def _sent_words(self) -> list[str]:
         written: list[str] = []

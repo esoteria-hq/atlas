@@ -1,5 +1,5 @@
 """Scripted fake of OpenAI's Images API (`/images/generations`, and `/images/edits` with its
-pictures as multipart parts), served to the real openai SDK through `openai_images.http_client`.
+pictures as multipart parts), served through `image_providers.http_client`.
 
     images.made(usage=Usage(text_in=40, picture_out=4_000))   # the next call answers one PNG
     images.refuse("Your request was rejected by the safety system.")   # the next call is a 400
@@ -90,7 +90,7 @@ class FakeImages:
             return httpx2.Response(400, json={"error": {"message": "unscripted image call"}})
         return self._answers.pop(0)
 
-    def client(self) -> httpx2.AsyncClient:
+    def client(self, timeout: float = 0) -> httpx2.AsyncClient:
         return httpx2.AsyncClient(transport=httpx2.MockTransport(self.answer))
 
 

@@ -300,3 +300,67 @@ def test_claims_for_one_task_at_the_same_moment_all_succeed(tmp_path: Path) -> N
 
     assert failures == []
     assert leases.active("together")
+
+
+def test_browser_only_claim_and_stop_keep_the_tasks_commands_and_artifacts_alive(
+    service: TestClient, pages: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import time
+
+    first = {"session_id": "chained", "trigger": "chat", "task_id": "msg-1", "epoch": 1}
+    assert service.post("/tasks/claim", json=first).status_code == 200
+    assert (
+        service.post(
+            "/terminal/start",
+            json={**first, "command_id": "bg-1", "command": "sleep 30", "timeout": 60},
+        ).status_code
+        == 200
+    )
+    assert (
+        service.post(
+            "/files/write", json={**first, "path": "work/out.txt", "content": "kept"}
+        ).status_code
+        == 200
+    )
+    second = {**first, "epoch": 2}
+    assert service.post("/tasks/claim", json={**second, "browser_only": True}).status_code == 200
+    assert (
+        service.post("/browser/navigate", json={**second, "url": f"{pages}/form.html"}).status_code
+        == 200
+    )
+    assert service.post("/browser/snapshot", json=first).status_code == 409
+
+    status = service.post("/terminal/status", json={**first, "command_id": "bg-1"})
+    assert status.status_code == 200, status.text
+    assert status.json()["status"] == "running"
+    info = service.post(
+        "/files/info", json={"task_id": "msg-1", "epoch": 1, "path": "work/out.txt"}
+    )
+    assert info.status_code == 200, info.text
+
+    real_time = time.time
+    monkeypatch.setattr(time, "time", lambda: real_time() + 50)
+    heartbeat = service.post(
+        "/tasks/heartbeat",
+        json={"tasks": [{"task_id": "msg-1", "epoch": 2, "browser_only": True}]},
+    )
+    assert heartbeat.status_code == 200, heartbeat.text
+    assert heartbeat.json() == {"rejected": []}
+    monkeypatch.setattr(time, "time", lambda: real_time() + 100)
+    assert service.post("/browser/snapshot", json=second).status_code == 200
+
+    assert service.post("/tasks/stop", json={**second, "browser_only": True}).status_code == 200
+    assert service.post("/browser/snapshot", json=second).status_code == 409
+    assert service.post("/tasks/claim", json={**second, "browser_only": True}).status_code == 409
+
+    still = service.post("/terminal/status", json={**first, "command_id": "bg-1"})
+    assert still.status_code == 200, still.text
+    assert still.json()["status"] == "running"
+
+    third = {**first, "epoch": 3}
+    assert service.post("/tasks/claim", json={**third, "browser_only": True}).status_code == 200
+    assert service.post("/browser/snapshot", json=third).status_code == 200
+
+    assert service.post("/tasks/delete", json=first).status_code == 200
+    assert service.post("/browser/snapshot", json=third).status_code == 409
+    assert service.post("/terminal/status", json={**first, "command_id": "bg-1"}).status_code == 409

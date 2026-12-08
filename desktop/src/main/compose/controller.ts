@@ -59,9 +59,6 @@ export { RETURNED_MS } from "./controller-base";
 export class ComposeController extends ComposeBase {
   private readonly listening: Listening;
   private toldCantSee = false;
-  private get platform(): NodeJS.Platform {
-    return this.ports.platform ?? process.platform;
-  }
   private releasedAt: number | undefined;
   private readonly pressTime = new PressTime();
 
@@ -193,6 +190,10 @@ export class ComposeController extends ComposeBase {
   }
 
   private press(keyAt?: number): void {
+    if (this.listening.busy) {
+      this.ports.resetGesture();
+      return;
+    }
     const phase = this.phase;
     if (phase.kind === "working") {
       this.ports.resetGesture();
@@ -553,7 +554,7 @@ export class ComposeController extends ComposeBase {
       working.connect === undefined &&
       !done.acted &&
       !done.checked_in &&
-      (this.platform !== "darwin" || working.hasTarget === true) &&
+      working.hasTarget === true &&
       toTypeOf(done) !== false;
     const first = this.ports.atlasWindow.inFront() ? undefined : waiting[0];
     const timer = this.clock(first ? CARD_MS : readingMs(text || (line ?? "")));

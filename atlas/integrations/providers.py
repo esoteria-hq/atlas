@@ -377,6 +377,7 @@ class Providers:
         # The client ID and secret ("" for a public client) of each of Esoteria's desktop apps
         # this Atlas holds, for a connector its hosted app isn't set up for.
         self._built_ins: dict[str, tuple[str, str]] = {}
+        self._revision = 0
         for name in OWN_APPS:
             steps = self.own_app_steps(name)
             kept = own_apps.load(name) if steps and steps.token is None else None
@@ -421,7 +422,12 @@ class Providers:
         if steps is not None and steps.token is not None:
             app = _signing_in(name).app("", "")
             provider = self._set_up[name] = Provider(app, self._own_app_http())
+            self._revision += 1
         return provider
+
+    @property
+    def revision(self) -> int:
+        return self._revision
 
     def own_app_steps(self, name: str) -> OwnAppSteps | None:
         """How the user registers their own app with `name`, where this server offers one: a
@@ -461,11 +467,14 @@ class Providers:
 
     async def remove_own_app(self, name: str) -> None:
         """Forget the user's own app with `name`, which then signs in through Esoteria's desktop
-        app where the key file holds it, and is set up no more where it doesn't."""
+        app where the key file holds it, falls back to its key-only provider where it also takes a
+        pasted key, and is set up no more where it doesn't."""
         own_apps.remove(name)
         await self._drop(name)
         if name in self._built_ins:
             self._use_built_in(name)
+        elif (keyed := KEY_DEFINITIONS.get(name)) is not None:
+            self._set_up[name] = Provider(keyed.app(), self._own_app_http())
 
     def take_built_ins(self) -> None:
         """Note each of Esoteria's desktop apps this Atlas holds now that its hosted app isn't set
@@ -476,23 +485,28 @@ class Providers:
                 self._built_ins[name] = client
                 if self._sources.get(name) in (None, "built_in"):
                     self._use_built_in(name)
+                else:
+                    self._revision += 1
 
     def _use(self, own: OwnApp) -> None:
         app = _signing_in(own.provider).app(own.client_id, own.client_secret)
         self._set_up[own.provider] = Provider(app, self._own_app_http())
         self._sources[own.provider] = "own_app"
         self._own_apps[own.provider] = own
+        self._revision += 1
 
     def _use_built_in(self, name: str) -> None:
         app = _DEFINITIONS[name].app(*self._built_ins[name])
         before = self._set_up.get(name)
         self._set_up[name] = Provider(app, before.http if before else self._own_app_http())
         self._sources[name] = "built_in"
+        self._revision += 1
 
     async def _drop(self, name: str) -> None:
         self._own_apps.pop(name, None)
         if self._sources.get(name) in ("own_app", "built_in"):
             del self._sources[name]
+            self._revision += 1
             await self._set_up.pop(name).http.aclose()
 
     def signs_in(self, name: str) -> bool:
@@ -558,7 +572,10 @@ class Providers:
         (Slack and Notion). Raises ProviderError when they can't be refreshed,
         OAuthError or httpx's status error when the provider refuses, and httpx errors when it
         can't be reached."""
-        definition = _definition(provider.app.provider)
+        name = provider.app.provider
+        if connects_by_key(name) and load_key(connection_id):
+            return
+        definition = _definition(name)
         if definition is None or definition.revoke is None:
             return
         if definition.revoke_takes_access_token:

@@ -41,9 +41,9 @@ def computer_client(context: ToolContext) -> CloudComputer | None:
     return None
 
 
-async def ask_cloud_computer[T](context: ToolContext, ask: Ask[T]) -> T:
-    """`ask` of the run's cloud computer, given up on when the user presses Stop (`Stopped`). Raises
-    CloudComputerError with its reason in words for the model."""
+async def _ask[T](
+    context: ToolContext, ask: Ask[T], asker_for: Callable[[ToolContext], Asker]
+) -> T:
     computer = computer_client(context)
     if computer is None:
         raise CloudComputerError(NO_CLOUD_COMPUTER)
@@ -57,7 +57,7 @@ async def ask_cloud_computer[T](context: ToolContext, ask: Ask[T]) -> T:
         raise Stopped
     if has_cloud_computer():
         limits = cloud_capabilities()
-        asker = run_asker(context)
+        asker = asker_for(context)
         await or_stop(
             context,
             computer.configure_storage(
@@ -68,7 +68,13 @@ async def ask_cloud_computer[T](context: ToolContext, ask: Ask[T]) -> T:
             context,
             move_in_once(context.database, computer, now=context.clock().timestamp()),
         )
-    return await or_stop(context, ask(computer, run_asker(context)))
+    return await or_stop(context, ask(computer, asker_for(context)))
+
+
+async def ask_cloud_computer[T](context: ToolContext, ask: Ask[T]) -> T:
+    """`ask` of the run's cloud computer, given up on when the user presses Stop (`Stopped`). Raises
+    CloudComputerError with its reason in words for the model."""
+    return await _ask(context, ask, run_asker)
 
 
 async def ask_whole_cloud_computer[T](context: ToolContext, ask: Ask[T]) -> T:
@@ -77,23 +83,44 @@ async def ask_whole_cloud_computer[T](context: ToolContext, ask: Ask[T]) -> T:
     browses, but refused with CloudComputerError saying so."""
     if computer_client(context) is not None and not has_cloud_computer():
         raise CloudComputerError(NO_WHOLE_CLOUD_COMPUTER)
-    return await ask_cloud_computer(context, ask)
+    return await _ask(context, ask, task_asker)
 
 
-def run_asker(context: ToolContext) -> Asker:
-    """The parent browser and session for computerUse, with its chat task folder."""
-    owner = tasks.browser_owner(context.database, context.task) if context.task else None
+def _asker(context: ToolContext, owner: tasks.Task | None, *, browser_only: bool = False) -> Asker:
+    session_id = owner.session_id if owner else context.session_id
     return Asker(
-        owner.session_id if owner else context.session_id,
+        session_id,
         context.trigger,
         owner.id if owner else None,
         owner.epoch if owner else None,
         context.authority_guard,
         context.expected_evidence,
-        task_folders.folder_of(
-            context.database, owner.session_id if owner else context.session_id, now=context.clock()
-        ),
+        task_folders.folder_of(context.database, session_id, now=context.clock()),
+        browser_only=browser_only,
     )
+
+
+def _own_task(context: ToolContext) -> tasks.Task | None:
+    owner = context.task
+    while owner is not None and owner.subagent_type == "computerUse" and owner.parent_id:
+        parent = tasks.find(context.database, owner.parent_id)
+        if parent is None:
+            break
+        owner = parent
+    return owner
+
+
+def run_asker(context: ToolContext) -> Asker:
+    """The browser owner (`tasks.browser_owner`) and session, with its chat task folder."""
+    own = _own_task(context)
+    owner = tasks.browser_owner(context.database, context.task) if context.task else None
+    borrowed = owner is not None and own is not None and owner.id != own.id
+    return _asker(context, owner, browser_only=borrowed)
+
+
+def task_asker(context: ToolContext) -> Asker:
+    """The run's own task (or parent for computerUse), without chaining across chat messages."""
+    return _asker(context, _own_task(context))
 
 
 async def or_stop[T](context: ToolContext, waiting: Awaitable[T]) -> T:

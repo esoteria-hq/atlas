@@ -44,20 +44,23 @@ def index_block(names: Collection[str]) -> str:
     index line naming a page."""
     if "SearchRolodex" not in names:
         return ""
-    index = pages.read(pages.INDEX)
-    entries = _entries(index.text) if index is not None else []
-    if not entries:
-        return ""
-    recent = _last_in_touch()
-    ranked = sorted(entries, key=lambda each: recent.get(each.path, (False, "", "")), reverse=True)
-    shown: list[_Entry] = []
-    used = 0
-    for entry in ranked:
-        if used + len(entry.line) + 1 <= BUDGET:
-            used += len(entry.line) + 1
-            shown.append(entry)
-    on = {entry.path for entry in shown}
-    return _render(shown, [entry for entry in entries if entry.path not in on], names)
+    with pages.one_read():
+        index = pages.read(pages.INDEX)
+        entries = _entries(index.text) if index is not None else []
+        if not entries:
+            return ""
+        recent = _last_in_touch()
+        ranked = sorted(
+            entries, key=lambda each: recent.get(each.path, (False, "", "")), reverse=True
+        )
+        shown: list[_Entry] = []
+        used = 0
+        for entry in ranked:
+            if used + len(entry.line) + 1 <= BUDGET:
+                used += len(entry.line) + 1
+                shown.append(entry)
+        on = {entry.path for entry in shown}
+        return _render(shown, [entry for entry in entries if entry.path not in on], names)
 
 
 def pages_added(frozen_prompt: str, told: Sequence[str]) -> str:

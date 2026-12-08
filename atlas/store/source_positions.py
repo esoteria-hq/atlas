@@ -8,6 +8,8 @@ from atlas.store.db import transaction
 
 # A position read again only when its app tells Atlas of a change, never on a timer.
 UNTIL_WOKEN = 253402300799.0
+# Exponential backoff seconds for consecutive failures (first two retries stay at 60 s).
+_BACKOFF_SECONDS = (60.0, 60.0, 120.0, 300.0, 600.0, 900.0)
 
 
 @dataclass(frozen=True)
@@ -22,6 +24,7 @@ class Position:
     catchup_after: float | None
     catchup_before: float | None
     catchup_marker: str | None
+    failures: int = 0
 
 
 def find(database: sqlite3.Connection, connection_id: str, product: str) -> Position | None:
@@ -45,12 +48,12 @@ def save(
 ) -> None:
     database.execute(
         "INSERT INTO source_positions(connection_id,product,marker,cursor,next_at,"
-        "last_observed_at,problem,catchup_after,catchup_before,catchup_marker) "
-        "VALUES(?,?,?,?,?,?,NULL,?,?,?) ON CONFLICT(connection_id,product) DO UPDATE SET "
+        "last_observed_at,problem,catchup_after,catchup_before,catchup_marker,failures) "
+        "VALUES(?,?,?,?,?,?,NULL,?,?,?,0) ON CONFLICT(connection_id,product) DO UPDATE SET "
         "marker=excluded.marker,cursor=excluded.cursor,next_at=excluded.next_at,"
         "last_observed_at=excluded.last_observed_at,problem=NULL,"
         "catchup_after=excluded.catchup_after,catchup_before=excluded.catchup_before,"
-        "catchup_marker=excluded.catchup_marker",
+        "catchup_marker=excluded.catchup_marker,failures=0",
         (connection_id, product, marker, cursor, again_at, now, *(catchup or (None, None, None))),
     )
 
@@ -59,11 +62,17 @@ def problem(
     database: sqlite3.Connection, connection_id: str, product: str, words: str, now: float
 ) -> None:
     with transaction(database):
+        row = database.execute(
+            "SELECT problem, failures FROM source_positions WHERE connection_id=? AND product=?",
+            (connection_id, product),
+        ).fetchone()
+        consecutive = (int(row[1]) + 1) if row and row[0] is not None else 1
+        delay = _BACKOFF_SECONDS[min(consecutive - 1, len(_BACKOFF_SECONDS) - 1)]
         database.execute(
-            "INSERT INTO source_positions(connection_id,product,next_at,problem) VALUES(?,?,?,?) "
-            "ON CONFLICT(connection_id,product) DO UPDATE "
-            "SET problem=excluded.problem,next_at=excluded.next_at",
-            (connection_id, product, now + 60, words[:1000]),
+            "INSERT INTO source_positions(connection_id,product,next_at,problem,failures) "
+            "VALUES(?,?,?,?,?) ON CONFLICT(connection_id,product) DO UPDATE "
+            "SET problem=excluded.problem,next_at=excluded.next_at,failures=excluded.failures",
+            (connection_id, product, now + delay, words[:1000], consecutive),
         )
 
 

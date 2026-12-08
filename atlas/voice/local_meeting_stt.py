@@ -90,11 +90,11 @@ class ParakeetMeetings:
                 return await _hear(installed, self._model, Path(temporary), audio, speakers, asides)
 
 
-class _NoSound(Exception):
+class NoSound(Exception):
     """The file has no sound track: a silent video."""
 
 
-class _Unreadable(Exception):
+class Unreadable(Exception):
     """av couldn't read the file as a recording or a video."""
 
 
@@ -131,10 +131,10 @@ class ParakeetFiles:
                     transcript = await self._hear(installed, audio, Path(folder), going)
             going.failed = False
             return transcript
-        except _NoSound:
+        except NoSound:
             going.closed = "no sound"
-            raise ListenFailed(_NO_SOUND) from None
-        except _Unreadable as unreadable:
+            raise ListenFailed(NO_SOUND) from None
+        except Unreadable as unreadable:
             going.closed = f"unreadable ({unreadable})"
             raise ListenFailed(UNREADABLE) from None
         except (OSError, RuntimeError, ValueError) as error:
@@ -176,9 +176,9 @@ class ParakeetFiles:
     ) -> Transcript:
         sent, sound, inputs, output = (folder / name for name in ("sent", "sound.wav", "in", "out"))
         going.closed = "receiving"
-        going.bytes = await _kept(audio, sent)
+        going.bytes = await kept(audio, sent)
         going.closed = "decoding"
-        going.seconds = await _in_thread(lambda: _mono(sent, sound))
+        going.seconds = await _in_thread(lambda: mono(sent, sound))
         inputs.mkdir()
         windows = await _in_thread(lambda: _windows(sound, 0, inputs))
         words: list[Json] = []
@@ -210,7 +210,7 @@ class ParakeetFiles:
         return await asyncio.to_thread(transcript_of, words, going.seconds)
 
 
-_NO_SOUND = "This file has no sound, so there is nothing to listen to."
+NO_SOUND = "This file has no sound, so there is nothing to listen to."
 _TRY_LATER = (
     "Atlas is still downloading its speech model, so it can't listen to this recording yet."
     " Tell the user, and read it again in a minute or two."
@@ -230,7 +230,8 @@ _NOT_READY: dict[ModelState, str] = {
 }
 
 
-async def _kept(audio: AsyncIterable[bytes], path: Path) -> int:
+async def kept(audio: AsyncIterable[bytes], path: Path) -> int:
+    """`audio` written to `path` as it arrives, never held whole; how many bytes it was."""
     size = 0
     with path.open("wb") as file:
         async for chunk in audio:
@@ -239,7 +240,10 @@ async def _kept(audio: AsyncIterable[bytes], path: Path) -> int:
     return size
 
 
-def _mono(source: Path, target: Path) -> float:
+def mono(source: Path, target: Path) -> float:
+    """`source`'s first sound track, whatever kind of file holds it, as a 16 kHz mono WAV at
+    `target`; how many seconds it runs. Raises NoSound for a file with none, and Unreadable for
+    one av can't read."""
     # Only once a file is heard: loading av's FFmpeg libraries slows the engine's start.
     import av
     import av.error
@@ -247,7 +251,7 @@ def _mono(source: Path, target: Path) -> float:
     try:
         with av.open(str(source)) as recording:
             if not recording.streams.audio:
-                raise _NoSound
+                raise NoSound
             resampler = av.AudioResampler(format="s16", layout="mono", rate=RATE)
             frames = 0
             with wave.open(str(target), "wb") as written:
@@ -257,7 +261,7 @@ def _mono(source: Path, target: Path) -> float:
                         written.writeframesraw(bytes(part.planes[0])[: part.samples * 2])
                         frames += part.samples
     except av.error.FFmpegError as error:
-        raise _Unreadable(type(error).__name__) from error
+        raise Unreadable(type(error).__name__) from error
     return frames / RATE
 
 
@@ -324,9 +328,9 @@ async def _prepare(
     return await _in_thread(lambda: _channels(audio, remote, mic, inputs))
 
 
-def _channels(
-    audio: Path, remote: Path, mic: Path, inputs: Path
-) -> tuple[float | None, list[_Window]]:
+def split_channels(audio: Path, remote: Path, mic: Path) -> float | None:
+    """`audio` with speaker bleed cancelled from the mic, split into 16 kHz mono WAVs at `remote`
+    and `mic`; returns how late the bleed was, or None when none was found."""
     cleaned = remote.with_name("cleaned.flac")
     late = cancel_bleed(audio, cleaned)
     with wave.open(str(remote), "wb") as far_file, wave.open(str(mic), "wb") as mic_file:
@@ -336,6 +340,13 @@ def _channels(
             far_file.writeframesraw(samples[:, 0].tobytes())
             mic_file.writeframesraw(samples[:, 1].tobytes())
     cleaned.unlink()
+    return late
+
+
+def _channels(
+    audio: Path, remote: Path, mic: Path, inputs: Path
+) -> tuple[float | None, list[_Window]]:
+    late = split_channels(audio, remote, mic)
     return late, [*_windows(remote, 0, inputs), *_windows(mic, 1, inputs)]
 
 

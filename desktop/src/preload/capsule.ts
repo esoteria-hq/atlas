@@ -133,7 +133,8 @@ export interface NoticeAct {
     | "typing-settings"
     | "open-atlas"
     | "open-card"
-    | "model-settings";
+    | "model-settings"
+    | "speech-settings";
   card?: string;
 }
 

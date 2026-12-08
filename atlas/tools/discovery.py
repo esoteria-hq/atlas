@@ -50,7 +50,6 @@ CORE = frozenset(
         "ReadRolodexFile",
         "SearchEmailThreads",
         "ReadEmailThread",
-        "SaveEmailDraft",
         "Task",
         "CheckSubagent",
         "MessageSubagent",

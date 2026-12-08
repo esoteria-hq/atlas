@@ -80,7 +80,12 @@ def lift_pause(database: sqlite3.Connection, routine_id: str) -> None:
 
 
 def resume(
-    database: sqlite3.Connection, routine_id: str, *, next_at: float | None, expired: bool
+    database: sqlite3.Connection,
+    routine_id: str,
+    *,
+    next_at: float | None,
+    expired: bool,
+    keep_enabled: bool = False,
 ) -> bool:
     """A paused goal goes on, its next run at `next_at`, or ends as `expired` when nothing is left
     to run it for. False, changing nothing, when its goal wasn't paused."""
@@ -90,7 +95,11 @@ def resume(
         return False
     database.execute(
         "UPDATE routines SET enabled=?,next_at=?,revision=revision+1 WHERE id=?",
-        (not expired and next_at is not None, None if expired else next_at, routine_id),
+        (
+            not expired and (keep_enabled or next_at is not None),
+            None if expired else next_at,
+            routine_id,
+        ),
     )
     return True
 

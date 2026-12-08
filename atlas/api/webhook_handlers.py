@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import secrets
 import uuid
+from contextlib import suppress
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
@@ -28,7 +29,8 @@ from atlas.api.contracts.webhooks import (
 )
 from atlas.api.method_answers import answered_by
 from atlas.api.rpc_errors import RpcError
-from atlas.integrations import custom_webhooks
+from atlas.integrations import custom_webhooks, webhook_config
+from atlas.integrations.route_broker import NotRouted, RouteBroker, route_broker_from_config
 from atlas.store import routines
 from atlas.store.db import transaction
 
@@ -36,8 +38,34 @@ if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
 
-def setup_result(route: str, binding: custom_webhooks.Binding) -> WebhookSetupResult:
-    return WebhookSetupResult(route=route, path="/events/custom/" + route, secret=binding.secret)
+def _callback_url(connection: RpcConnection, route: str) -> str | None:
+    path = "/events/custom/" + route
+    if connection.public_address:
+        return connection.public_address.rstrip("/") + path
+    relay = connection.accounts.relay_broker
+    if relay is not None and relay.public_url:
+        return relay.public_url.rstrip("/") + path
+    saved = webhook_config.load()
+    if saved.public_url:
+        return saved.public_url.rstrip("/") + path
+    return None
+
+
+def _active_broker(connection: RpcConnection) -> RouteBroker:
+    if connection.accounts.instant is not None:
+        return connection.accounts.instant.broker
+    return route_broker_from_config()
+
+
+def setup_result(
+    route: str, binding: custom_webhooks.Binding, *, callback_url: str | None = None
+) -> WebhookSetupResult:
+    return WebhookSetupResult(
+        route=route,
+        path="/events/custom/" + route,
+        secret=binding.secret,
+        callback_url=callback_url,
+    )
 
 
 async def create(connection: RpcConnection, params: WebhookCreateParams) -> WebhookSetupResult:
@@ -64,7 +92,12 @@ async def create(connection: RpcConnection, params: WebhookCreateParams) -> Webh
         tuple(field.model_dump() for field in params.fields),
     )
     custom_webhooks.save(route, binding)
-    return setup_result(route, binding)
+    callback_url = _callback_url(connection, route)
+    broker = _active_broker(connection)
+    if broker.present():
+        with suppress(NotRouted):
+            callback_url = await broker.route("custom", route, "custom:" + route)
+    return setup_result(route, binding, callback_url=callback_url)
 
 
 async def rotate(connection: RpcConnection, params: WebhookParams) -> WebhookSetupResult:
@@ -84,7 +117,7 @@ async def rotate(connection: RpcConnection, params: WebhookParams) -> WebhookSet
             binding.routine_id,
             connection.accounts.clock().timestamp(),
         )
-    return setup_result(params.route, binding)
+    return setup_result(params.route, binding, callback_url=_callback_url(connection, params.route))
 
 
 async def history(connection: RpcConnection, params: WebhookParams) -> WebhookHistoryResult:
@@ -120,6 +153,7 @@ async def listing(connection: RpcConnection, params: WebhookListParams) -> Webho
             WebhookBindingView(
                 route=route,
                 path="/events/custom/" + route,
+                callback_url=_callback_url(connection, route),
                 fields=[WebhookField.model_validate(field) for field in binding.fields],
                 verified=verified,
                 generation=binding.generation,

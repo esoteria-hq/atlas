@@ -80,7 +80,7 @@ class Teaching:
             if record["epoch"] != request.epoch:
                 raise Conflict("This demonstration belongs to an earlier execution.")
             return self.status(request)
-        self._browsers.leases.validate(request.task_id, request.epoch)
+        self._browsers.leases.validate(request.task_id, request.epoch, browser=True)
         if len(self._jobs) >= 4:
             raise Conflict("Four demonstrations are already active.")
         async with self._browsers.select(request.task_id) as owner:
@@ -89,7 +89,7 @@ class Teaching:
             await owner.control.take_over_safely()
             await owner.browser.suspend_dialogs()
             async with owner.mutex:
-                self._browsers.leases.validate(request.task_id, request.epoch)
+                self._browsers.leases.validate(request.task_id, request.epoch, browser=True)
                 if self._starting[request.task_id] or owner.control.holder != "rep":
                     raise RepTookOver(
                         "Teaching admission was interrupted. Start a new demonstration."
@@ -144,7 +144,7 @@ class Teaching:
             )
             while time.time() < record["deadline"] and process.returncode is None:
                 self._storage.admit()
-                self._browsers.leases.renew(request.task_id, request.epoch)
+                self._browsers.leases.renew(request.task_id, request.epoch, browser_only=True)
                 await self._follow(request, record)
                 await asyncio.sleep(1)
             record.update(how_it_ended(record["deadline"], time.time()))
@@ -182,7 +182,7 @@ class Teaching:
 
     async def _follow(self, request: TeachingRequest, record: dict[str, Any]) -> None:
         async with self._browsers.select(request.task_id, create=False) as owner:
-            self._browsers.leases.validate(request.task_id, request.epoch)
+            self._browsers.leases.validate(request.task_id, request.epoch, browser=True)
             if owner.control.holder != "rep" or owner.control.epoch != record["control_epoch"]:
                 raise RepTookOver("Control changed; the recording stopped.")
             tabs = await owner.browser.tabs()

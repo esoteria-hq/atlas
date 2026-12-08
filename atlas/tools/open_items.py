@@ -467,6 +467,9 @@ def _write(
                 ensure_ascii=False,
             )
     elif action == "reopen":
+        revision = args.get("expected_revision")
+        if revision is not None and type(revision) is not int:
+            return tool_error("Read first and provide expected_revision.")
         item = document.reopen(
             context.database,
             str(args.get("id", "")),
@@ -474,6 +477,8 @@ def _write(
             evidence=str(args.get("evidence", "")),
             task_id=task_id,
             now=now,
+            expected_revision=revision,
+            sources=sources,
         )
     elif action in {"edit", "advance", "resolve"}:
         revision = args.get("expected_revision")

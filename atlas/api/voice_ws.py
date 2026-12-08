@@ -30,12 +30,14 @@ from atlas.listened import Listening
 from atlas.store import db, takes
 from atlas.voice import dictate
 from atlas.voice.stt import (
+    SpeechKeyRefused,
     SpeechStream,
     SpeechToText,
     SpeechToTextBroken,
     SpeechToTextDownloadFailed,
     SpeechToTextPreparing,
     SpeechToTextUnavailable,
+    SpeechToTextUnsupported,
 )
 
 _frames: TypeAdapter[DictateFrame] = TypeAdapter(DictateFrame)
@@ -129,6 +131,9 @@ async def _heard(
         stream = await speech_to_text.open(
             relay_partial, on_checked=relay_checked, kind=kind, take_id=start.take_id
         )
+    except SpeechKeyRefused:
+        await _fail(socket, "stt_key_refused")
+        return None
     except SpeechToTextPreparing:
         await _fail(socket, "stt_preparing")
         return None
@@ -137,6 +142,9 @@ async def _heard(
         return None
     except SpeechToTextDownloadFailed:
         await _fail(socket, "stt_download_failed")
+        return None
+    except SpeechToTextUnsupported:
+        await _fail(socket, "stt_unsupported")
         return None
     except SpeechToTextUnavailable:
         await _fail(socket, "stt_unavailable")
@@ -149,6 +157,9 @@ async def _heard(
     stopped = time.monotonic()  # real clock: measures how long the finish took
     try:
         text = dictate.text_to_type(await _finished_unless_cancelled(socket, stream))
+    except SpeechKeyRefused:
+        await _fail(socket, "stt_key_refused")
+        return None
     except SpeechToTextUnavailable:
         await _fail(socket, "stt_unavailable")
         return None

@@ -24,7 +24,7 @@ from atlas.api.contracts.connectors import (
 )
 from atlas.apps import App, AppSetting
 from atlas.apps import KeyHelp as AppKeyHelp
-from atlas.config import finance_switched_on, rep_timezone
+from atlas.config import finance_switches, rep_timezone
 from atlas.connector_lines import tile_line
 from atlas.integrations.providers import Providers, own_app_manifest, scopes_asked
 from atlas.native_connectors import (
@@ -145,9 +145,10 @@ def connector_list(
     user may register their own app, the steps, with `own_app_return` as its return address."""
     connections = [connection_view(connection) for connection in list_connections(database)]
     seen = app_days(database, now=now)
+    finance = finance_switches()
     listed: list[ConnectorView] = []
     for connector in connectors():
-        if not finance_switched_on(connector.id):
+        if not finance.get(connector.id, True):
             continue
         own = [each for each in connections if each.provider == connector.id]
         days = seen.get(connector.id, 0)

@@ -6,6 +6,7 @@ of anyone else
 
 import ctypes
 import datetime
+import errno
 import os
 import re
 import sqlite3
@@ -481,26 +482,44 @@ def _rewrite_history(folder: Path, dropped: set[str], what: _Forgotten) -> None:
     git(folder, "clean", "-q", "-fd")
 
 
+_SWAP_FALLBACK_ERRNOS = frozenset(
+    code
+    for name in ("EINVAL", "ENOSYS", "ENOTSUP", "EOPNOTSUPP", "EXDEV")
+    if (code := getattr(errno, name, None)) is not None
+)
+
+
+def _swap_via_aside(one: Path, other: Path) -> None:
+    aside = one.with_name(one.name + "-old")
+    os.replace(other, aside)
+    try:
+        os.replace(one, other)
+    except OSError:
+        os.replace(aside, other)
+        raise
+    os.replace(aside, one)
+
+
 def _swap(one: Path, other: Path) -> None:
-    """Windows has no atomic exchange, so there the old repo is moved aside first."""
+    """Atomically exchange `one` and `other` when supported, else move aside with rollback."""
     if sys.platform == "win32":
-        aside = one.with_name(one.name + "-old")
-        os.replace(other, aside)
-        try:
-            os.replace(one, other)
-        except OSError:
-            os.replace(aside, other)
-            raise
-        os.replace(aside, one)
+        _swap_via_aside(one, other)
         return
     libc = ctypes.CDLL(None, use_errno=True)
     a, b = os.fsencode(one), os.fsencode(other)
-    if sys.platform == "linux":
-        failed = libc.renameat2(_AT_FDCWD, a, _AT_FDCWD, b, _RENAME_EXCHANGE)
-    else:
-        failed = libc.renamex_np(a, b, _RENAME_SWAP)
+    try:
+        if sys.platform == "linux":
+            failed = libc.renameat2(_AT_FDCWD, a, _AT_FDCWD, b, _RENAME_EXCHANGE)
+        else:
+            failed = libc.renamex_np(a, b, _RENAME_SWAP)
+    except AttributeError:
+        _swap_via_aside(one, other)
+        return
     if failed:
         code = ctypes.get_errno()
+        if code in _SWAP_FALLBACK_ERRNOS:
+            _swap_via_aside(one, other)
+            return
         raise OSError(code, os.strerror(code), str(one), None, str(other))
 
 

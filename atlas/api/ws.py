@@ -155,6 +155,9 @@ from atlas.harness.agent import Agent, Clock
 from atlas.harness.control import CorrectionRefused
 from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.providers import Providers
+from atlas.integrations.relay_broker import RelayBroker
+from atlas.integrations.webhook_config import WebhookSettings
+from atlas.local_models import LocalModels
 from atlas.side_model import SideModel
 from atlas.store import (
     action_reviews,
@@ -191,6 +194,10 @@ class Accounts:
     # The apps that tell Atlas of a change; None where nothing is set up (tests, a Mac).
     instant: InstantSources | None = None
     custom_mcp: HostedMcp | None = None
+    relay_broker: RelayBroker | None = None
+    startup_webhooks: WebhookSettings | None = None
+    # This engine's local speech model downloads, shared with voice routes and the model loop.
+    speech_downloads: LocalModels = field(default_factory=LocalModels)
 
 
 @dataclass

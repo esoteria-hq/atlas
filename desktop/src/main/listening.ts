@@ -141,6 +141,8 @@ export const NOTICES = {
   secureInput: "Not while a password field is active.",
   serverDown: OUT_OF_REACH,
   speechDown: "Speech is down. Try again in a moment.",
+  speechUnsupported: "Add a Deepgram key in Voice settings.",
+  speechKeyRefused: "Your speech key didn't work.",
   speechDownloading: DOWNLOAD_FAILURES.stt_preparing,
   speechDownloadBroken: DOWNLOAD_FAILURES.stt_download_broken,
   speechDownloadFailed: DOWNLOAD_FAILURES.stt_download_failed,
@@ -155,6 +157,8 @@ export const NOTICES = {
 
 const FAILURE_NOTICES: Partial<Record<string, string>> = {
   stt_unavailable: NOTICES.speechDown,
+  stt_unsupported: NOTICES.speechUnsupported,
+  stt_key_refused: NOTICES.speechKeyRefused,
   stt_preparing: NOTICES.speechDownloading,
   stt_download_broken: NOTICES.speechDownloadBroken,
   stt_download_failed: NOTICES.speechDownloadFailed,
@@ -164,6 +168,7 @@ const FAILURE_NOTICES: Partial<Record<string, string>> = {
 export const NOTICE_ACTS: Partial<Record<keyof typeof NOTICES, NoticeAct>> = {
   micFailed: { label: "Open Settings", does: "mic-settings" },
   silentMic: { label: "Sound settings", does: "sound-settings" },
+  speechKeyRefused: { label: "Open Settings", does: "speech-settings" },
 };
 
 export function noticeView(text: string, act?: NoticeAct): CapsuleView {
@@ -177,7 +182,9 @@ const noticeOf = (text: string): CapsuleView =>
       ? NOTICE_ACTS.micFailed
       : text === NOTICES.silentMic
         ? NOTICE_ACTS.silentMic
-        : undefined,
+        : text === NOTICES.speechKeyRefused
+          ? NOTICE_ACTS.speechKeyRefused
+          : undefined,
   );
 
 // Measured on a Mac: a muted input reads 0 for nine chunks in ten, a quiet room about 0.04.
@@ -475,8 +482,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
           const engineSaid = FAILURE_NOTICES[code];
           if (
             this.press === press &&
-            (press.phase === "listening" ||
-              (press.phase === "transcribing" && (this.ports.interrupted || engineSaid)))
+            (press.phase === "listening" || press.phase === "transcribing")
           )
             this.fail(engineSaid ?? NOTICES.serverDown);
         },
@@ -547,9 +553,18 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     await this.closeMic(press);
     if (this.press !== press || press.phase !== "transcribing") return;
     this.passToneEcho(press);
-    const text = await voice.stop().catch(() => press.heard);
+    let refused = false;
+    const text = await voice.stop().catch((error: unknown) => {
+      refused = error instanceof Error && error.message === "stt_key_refused";
+      return press.heard;
+    });
     if (this.press !== press || press.phase !== "transcribing") return;
     this.stopTimers(press);
+    if (!spoken(text) && refused) {
+      this.ports.capsule.cue("cancel");
+      this.settle(noticeOf(NOTICES.speechKeyRefused));
+      return;
+    }
     if (!spoken(text)) {
       this.ports.heardNothing?.(voice);
       this.ports.capsule.cue("cancel");

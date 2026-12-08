@@ -25,16 +25,22 @@ class Due:
     ended_at: float | None
 
 
-def due(database: sqlite3.Connection, *, now: float, every: float) -> list[Due]:
+def due(
+    database: sqlite3.Connection, *, now: float, every: float, require_route: bool = True
+) -> list[Due]:
     """The pull requests to read now, oldest job first: of each job on a Mac not dropped or deleted
-    whose end named a pull request the server checked and tied to no picked Repository, one never
-    asked about, or asked `every` seconds ago or more while it stays open and the Mac has the
+    whose end named a pull request the server checked and tied to no routed GitHub Repository, one
+    never asked about, or asked `every` seconds ago or more while it stays open and the Mac has the
     job."""
+    route_join = (
+        "JOIN github_event_routes g ON g.connection_id=c.connection_id " if require_route else ""
+    )
     rows = database.execute(
         f"SELECT j.job_id,{_URL},j.ended_at FROM coding_jobs j "
         "LEFT JOIN mac_pull_request_reads r ON r.job_id=j.job_id "
         f"WHERE j.place='mac' AND j.dropped=0 AND j.deleted_at IS NULL AND {_URL} IS NOT NULL "
         f"AND j.pr_checked={_URL} AND NOT EXISTS (SELECT 1 FROM coding_job_repositories c "
+        f"{route_join}"
         "WHERE c.job_id=j.job_id AND c.pr_number IS NOT NULL) "
         f"AND (r.job_id IS NULL OR r.pr_url<>{_URL} OR (r.gone=0 "
         "AND COALESCE(r.pr_state,'open') NOT IN (?,?) AND r.asked_at<=?)) ORDER BY j.started_at",

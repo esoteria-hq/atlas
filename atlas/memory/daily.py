@@ -199,11 +199,17 @@ def forget_holding(forgotten: Callable[[str], bool], learnings: Collection[str])
     """Take out of every daily file each learning whose words or the words it was learned from
     are `forgotten`, and the `learnings` named: the user's Forget. A learning that stays has each
     `forgotten` field of where it came from emptied (who said it, a subject, a window's title); a
-    line that can't be read stays. Only the memory writer calls it, under its lock. Raises
-    OSError when a file can't be rewritten."""
+    torn line matching `forgotten` is dropped, and an unreadable file is skipped (`holding` flags
+    it). Only the memory writer calls it, under its lock. Raises OSError when a file can't be
+    rewritten."""
     for on in days():
         path = paths.daily_file(on)
-        lines = records(path.read_text(encoding="utf-8"))
+        try:
+            raw = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            logger.warning("Daily file %s not read during forget: %s", path.name, error)
+            continue
+        lines = records(raw)
         kept = [left for line in lines if (left := _forgotten(line, forgotten, learnings))]
         if kept != lines:
             _replace(path, kept)
@@ -211,11 +217,24 @@ def forget_holding(forgotten: Callable[[str], bool], learnings: Collection[str])
 
 def holding(forgotten: Callable[[str], bool]) -> bool:
     """Whether any daily file's learning, the words it was learned from, or where it came from
-    is `forgotten`."""
-    return any(
-        forgotten(learning.learning) or any(map(forgotten, learning.said.evidence_texts()))
-        for learning in newest_first()
-    )
+    is `forgotten` (or a daily file cannot be read)."""
+    for on in days():
+        path = paths.daily_file(on)
+        try:
+            raw = path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            continue
+        except (OSError, UnicodeDecodeError):
+            return True
+        for line in records(raw):
+            held = _parsed(line)
+            if held is None:
+                if forgotten(line):
+                    return True
+                continue
+            if forgotten(held.learning) or any(map(forgotten, held.said.evidence_texts())):
+                return True
+    return False
 
 
 def _forgotten(
@@ -223,7 +242,7 @@ def _forgotten(
 ) -> str | None:
     held = _parsed(line)
     if held is None:
-        return line
+        return None if forgotten(line) else line
     if held.id in learnings or forgotten(held.learning) or forgotten(held.said.words):
         return None
     emptied = {name: None for name in _SOURCE_FIELDS if forgotten(getattr(held.said, name) or "")}

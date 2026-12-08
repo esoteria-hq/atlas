@@ -1,5 +1,5 @@
-"""A chat's messages on Atlas's Chrome: the next message carries on in the Chrome the previous one
-used, and chats never share one."""
+"""A chat's messages in Atlas's Chrome or on a cloud computer: the next message carries on in the
+Chrome the previous one used, and chats never share one."""
 
 import base64
 from collections.abc import Callable
@@ -134,7 +134,7 @@ def test_after_a_stopped_message_the_next_one_browses_in_a_chrome_of_its_own(
     assert second.browsed_as == {second.task}
 
 
-def test_on_a_cloud_computer_each_message_browses_in_a_browser_of_its_own(
+def test_on_a_cloud_computer_a_chats_next_message_browses_in_the_chrome_its_previous_message_used(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
     name_cloud_computer()
@@ -143,7 +143,8 @@ def test_on_a_cloud_computer_each_message_browses_in_a_browser_of_its_own(
     first = _browse(fake_openai, rpc, fake_cloud_computer, session, OPEN_PRICING)
     second = _browse(fake_openai, rpc, fake_cloud_computer, session, READ)
 
-    assert (first.browsed_as, second.browsed_as) == ({first.task}, {second.task})
+    assert first.browsed_as == second.browsed_as == {first.task}
+    assert min(second.at) > max(first.at)
 
 
 def test_a_secure_form_on_the_next_message_fills_the_chrome_it_browses(
@@ -165,6 +166,7 @@ def test_a_secure_form_on_the_next_message_fills_the_chrome_it_browses(
     [asked] = [e["payload"]["form"] for e in events if e["type"] == "secure_form.card"]
     fake_openai.reply("Signed in.", when=_chat)
     values = {"username": "dana@acme.com", "password": "correct-horse-9"}
+    before_submit = len(fake_cloud_computer.requests)
 
     filled = _sending(
         rpc,
@@ -175,6 +177,16 @@ def test_a_secure_form_on_the_next_message_fills_the_chrome_it_browses(
     rpc.events_until_complete(session_id=session)
 
     assert filled.browsed_as == {first.task}
+    claims = [
+        r.body
+        for r in fake_cloud_computer.requests[before_submit:]
+        if r.path == "/tasks/claim" and r.body["task_id"] == first.task
+    ]
+    assert claims and all(c.get("browser_only") is True for c in claims), claims
+    assert (
+        fake_cloud_computer.fences.refused("/coding/status", {"task_id": first.task, "epoch": 1})
+        is None
+    )
 
 
 def test_a_saved_login_on_the_next_message_fills_the_chrome_it_browses(
@@ -196,6 +208,7 @@ def test_a_saved_login_on_the_next_message_fills_the_chrome_it_browses(
     events = rpc.submit(session, "Sign in with my login")
     [asked] = [e["payload"]["row"] for e in events if e["type"] == "saved_login.card"]
     fake_openai.reply("Signed in.", when=_chat)
+    before_allow = len(fake_cloud_computer.requests)
 
     filled = _sending(
         rpc,
@@ -206,6 +219,16 @@ def test_a_saved_login_on_the_next_message_fills_the_chrome_it_browses(
     rpc.events_until_complete(session_id=session)
 
     assert filled.browsed_as == {first.task}
+    claims = [
+        r.body
+        for r in fake_cloud_computer.requests[before_allow:]
+        if r.path == "/tasks/claim" and r.body["task_id"] == first.task
+    ]
+    assert claims and all(c.get("browser_only") is True for c in claims), claims
+    assert (
+        fake_cloud_computer.fences.refused("/coding/status", {"task_id": first.task, "epoch": 1})
+        is None
+    )
 
 
 def test_hand_back_on_the_chrome_the_next_message_browses_carries_that_message_on(
@@ -255,7 +278,48 @@ def test_the_chrome_a_message_carries_on_in_is_renewed_while_it_runs(
 
     [browsed_at] = {each["epoch"] for each in _browsed(fake_cloud_computer, asked)}
     assert browsed_at > max(first.at)
-    assert {"task_id": first.task, "epoch": browsed_at} in renewal.body["tasks"]
+    assert {"task_id": first.task, "epoch": browsed_at, "browser_only": True} in renewal.body[
+        "tasks"
+    ]
+    assert not any(
+        t["task_id"] == first.task and not t.get("browser_only") for t in renewal.body["tasks"]
+    ), renewal.body["tasks"]
+
+
+def test_a_stale_task_claim_from_an_earlier_message_is_not_renewed_with_its_borrowed_browser(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    name_cloud_computer()
+    upkeep = cloud_upkeep_passes(monkeypatch)
+    session = rpc.call("session.create")["session_id"]
+    fake_openai.reply(ToolCall("Shell", {"command": "echo hi"}), when=_chat)
+    fake_openai.reply("Ran.", when=_chat)
+    first = _sending(rpc, fake_cloud_computer, session, lambda: rpc.submit(session, "Run echo hi."))
+
+    reading = Hold()
+    _helped(fake_openai, READ, report=reading)
+    fake_openai.reply("Read.", when=_chat)
+    asked = len(fake_cloud_computer.requests)
+    rpc.call("prompt.submit", {"session_id": session, "text": "What does Team cost?"})
+    reading.wait_reached()
+
+    upkeep.wait()
+    [renewal, *_] = until(
+        lambda: [r for r in fake_cloud_computer.requests[asked:] if r.path == "/tasks/heartbeat"]
+    )
+    reading.release()
+    rpc.events_until_complete(session_id=session)
+
+    [browsed_at] = {each["epoch"] for each in _browsed(fake_cloud_computer, asked)}
+    assert {"task_id": first.task, "epoch": browsed_at, "browser_only": True} in renewal.body[
+        "tasks"
+    ]
+    assert not any(
+        t["task_id"] == first.task and not t.get("browser_only") for t in renewal.body["tasks"]
+    ), renewal.body["tasks"]
 
 
 def test_a_lease_that_ran_out_unreleased_leaves_the_chat_browsing_in_its_chrome(
@@ -328,3 +392,51 @@ def test_resolve_cloud_computer_picks_up_newly_enabled_atlas_chrome_without_rest
     resolved = cloud_computer_config.resolve_cloud_computer(None)
     assert resolved is not None
     assert cloud_computer_config.resolve_cloud_computer(None) is resolved
+
+
+def test_borrowing_and_stopping_a_cloud_chats_chrome_uses_browser_only_fences(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    name_cloud_computer()
+    session = rpc.call("session.create")["session_id"]
+    first = _browse(fake_openai, rpc, fake_cloud_computer, session, OPEN_PRICING)
+
+    reading = Hold()
+    _helped(fake_openai, READ, report=reading)
+    asked = len(fake_cloud_computer.requests)
+    rpc.call("prompt.submit", {"session_id": session, "text": "What does Team cost?"})
+    reading.wait_reached()
+
+    claims = [
+        r.body
+        for r in fake_cloud_computer.requests[asked:]
+        if r.path == "/tasks/claim" and r.body["task_id"] == first.task
+    ]
+    assert claims and all(c.get("browser_only") is True for c in claims), claims
+    assert (
+        fake_cloud_computer.fences.refused("/coding/status", {"task_id": first.task, "epoch": 1})
+        is None
+    )
+    assert (
+        fake_cloud_computer.fences.refused("/terminal/status", {"task_id": first.task, "epoch": 1})
+        is None
+    )
+
+    rpc.call("session.interrupt", {"session_id": session})
+    reading.release()
+    rpc.events_until_complete(session_id=session)
+
+    stops = [
+        r.body
+        for r in fake_cloud_computer.requests[asked:]
+        if r.path == "/tasks/stop" and r.body["task_id"] == first.task
+    ]
+    assert stops and all(s.get("browser_only") is True for s in stops), stops
+    assert (
+        fake_cloud_computer.fences.refused("/coding/status", {"task_id": first.task, "epoch": 1})
+        is None
+    )
+
+    third = _browse(fake_openai, rpc, fake_cloud_computer, session, READ)
+    assert third.browsed_as == {first.task}
+    assert min(third.at) > stops[0]["epoch"] > max(first.at)

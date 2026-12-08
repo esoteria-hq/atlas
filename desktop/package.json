@@ -7,7 +7,8 @@
   "packageManager": "bun@1.4.5-canary.20261121.1",
   "scripts": {
     "dev": "electron-vite dev",
-    "build": "electron-vite build && bun run --silent canvas:build",
+    "build": "node scripts/build.mjs",
+    "app:build": "electron-vite build",
     "canvas:build": "vite build --config canvas/vite.config.ts --logLevel warn",
     "typecheck": "bun check --no-script -b",
     "lint": "node scripts/checks.mjs --skip=types",

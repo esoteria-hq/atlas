@@ -31,7 +31,7 @@ from atlas.integrations.cloud_computer_coding import (
     TakenFrom,
 )
 from atlas.integrations.cloud_computer_types import Asker
-from atlas.integrations.route_broker import NotRouted, RouteBroker
+from atlas.integrations.route_broker import NotRouted, RouteBroker, route_broker_from_config
 
 
 @dataclass(frozen=True)
@@ -322,7 +322,7 @@ async def model_relay_address(broker: RouteBroker | None = None) -> str | None:
     broker's answer, built from the server's public address and this profile's name
     (`model_relay_route.address`); elsewhere config.yaml's `model_relay:` (a developer's tunnel).
     None where neither names one, or the broker can't answer."""
-    broker = broker or RouteBroker()
+    broker = broker or route_broker_from_config()
     if broker.present():
         try:
             return await broker.model_relay()

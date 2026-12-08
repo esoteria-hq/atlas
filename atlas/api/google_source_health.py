@@ -25,6 +25,8 @@ PRODUCTS = {
     "Calendar": "calendar",
     "Drive": "drive",
 }
+# Grace period (15 minutes) before surfacing a hosted Gmail mail-read error as interrupted.
+_MAIL_PROBLEM_GRACE = 900.0
 
 
 def describe(
@@ -34,17 +36,31 @@ def describe(
         return None
     if product in {"Contacts", "Tasks", "Forms", "Meet"}:
         return Health("none", READ_WHILE_WORKING, None, 0)
+    all_bindings = bindings.for_connection(account.id)
     selected = [
         (route, binding)
-        for route, binding in bindings.for_connection(account.id)
+        for route, binding in all_bindings
         if binding.product == PRODUCTS.get(product)
     ]
     if not selected:
-        mail = source_positions.find(database, account.id, "mail") if product == "Gmail" else None
-        read = mail.last_observed_at if mail else None
-        if mail and mail.problem:
-            return Health("interrupted", couldnt_reach(product, mail.problem)[:1000], read, 0)
-        return Health("none", not_set_up(product), read, 0)
+        untold_keys = {
+            "Gmail": ("mail",),
+            "Calendar": ("google:untold:calendar:primary", "google-wakes:untold:calendar"),
+            "Drive": ("google:untold:drive:my-drive",),
+        }.get(product, ())
+        untold = [
+            pos
+            for key in untold_keys
+            if (pos := source_positions.find(database, account.id, key)) is not None
+        ]
+        read = max(
+            (pos.last_observed_at for pos in untold if pos.last_observed_at is not None),
+            default=None,
+        )
+        failed = next((pos.problem for pos in untold if pos.problem), None)
+        if failed:
+            return Health("interrupted", couldnt_reach(product, failed)[:1000], read, 0)
+        return Health("none", not_set_up(product, polled=not all_bindings), read, 0)
     positions = [
         source_positions.find(database, account.id, "google-watch:" + route)
         if binding.product == "gmail"
@@ -71,6 +87,16 @@ def describe(
         mail = source_positions.find(database, account.id, "mail") if product == "Gmail" else None
         why = mail.problem if mail and mail.problem else "; ".join(problems)
         return Health("interrupted", unread(product, why)[:1000], observed, 0)
+    if product == "Gmail":
+        mail = source_positions.find(database, account.id, "mail")
+        if (
+            mail
+            and mail.problem
+            and (
+                mail.last_observed_at is None or now - mail.last_observed_at >= _MAIL_PROBLEM_GRACE
+            )
+        ):
+            problems.append(mail.problem)
     if problems:
         return Health(
             "interrupted", couldnt_reach(product, "; ".join(problems))[:1000], observed, 0

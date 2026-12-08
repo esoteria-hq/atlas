@@ -7,7 +7,13 @@ from atlas.store import card_dismissals
 from atlas.store.approvals import Card, DecidedBy, find_card, find_cards
 from atlas.store.db import transaction
 
-_SHOWN = "status = 'failed' AND id NOT IN (SELECT card_id FROM failed_card_dismissals)"
+_SHOWN = (
+    "status = 'failed'"
+    " AND id NOT IN (SELECT card_id FROM failed_card_dismissals)"
+    " AND NOT (kind = 'finance.buy' AND json_extract(payload, '$.provider') = 'link')"
+    " AND COALESCE(json_extract(outcome, '$.take_over'), 0) = 0"
+    " AND COALESCE(json_extract(outcome, '$.credits_spent'), 0) = 0"
+)
 
 
 def stuck(database: sqlite3.Connection, card_ids: list[str]) -> set[str]:

@@ -57,6 +57,8 @@ def collect(reach: Reach) -> None:
         key = "lifecycle:link.purchase:" + card_id
         previous = source_positions.find(database, account.id, key)
         digest = business_observers.fingerprint(current)
+        if previous and previous.marker == digest:
+            continue
         with transaction(database):
             if previous and previous.marker and previous.marker != digest:
                 context: dict[str, object] = {

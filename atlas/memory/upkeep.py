@@ -38,6 +38,7 @@ type Outcome = Literal[
     "handed_to_rolodex",
     "known",
     "refused",
+    "retry",
     "forgotten",
     "taken_out",
     "the_level",
@@ -223,7 +224,7 @@ def _apply(
     said = learning.said
     if (refusal := kept_out([learning.line, *said.evidence_texts()])) is not None:
         logger.info("Memory upkeep: a learning memory may not keep: %s", refusal)
-        return "refused"
+        return "retry" if refusal == "vaultShut" else "refused"
     if learning.kind == "about_someone_else":
         _note(learning.line, target, section, replace(said, status="handed_to_rolodex"))
         return "handed_to_rolodex"
@@ -295,6 +296,8 @@ def _apply(
         )
     except MemoryRefused as refused:
         logger.info("Memory upkeep: the memory writer refused a learning: %s", refused.refusal)
+        if refused.refusal in ("vaultShut", "unreadable", "outside"):
+            return "retry"
         if refused.refusal == "full":
             _note(line.text, target, section, said)
         return "refused"

@@ -86,10 +86,12 @@ class SocketVoiceTake implements VoiceTake {
   /** The engine says each part it hears, so a long take (a Retry) waits per part, not in all. */
   private waitForFinal(): void {
     clearTimeout(this.finalDue);
-    this.finalDue = setTimeout(
-      () => this.awaitingFinal?.reject(new Error("no final text in time")),
-      FINAL_TEXT_WITHIN_MS,
-    );
+    this.finalDue = setTimeout(() => {
+      this.done = true;
+      this.awaitingFinal?.reject(new Error("no final text in time"));
+      this.handlers.onFailure("stt_unavailable");
+      this.socket.close();
+    }, FINAL_TEXT_WITHIN_MS);
   }
 
   private event(event: VoiceEvent): void {

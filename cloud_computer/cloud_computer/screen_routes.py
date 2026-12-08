@@ -258,7 +258,7 @@ async def _kept_from_the_user(
 def _window_closed_by_the_user(service: ScreenService, task_id: str | None) -> bool:
     """On the user's own computer, a window the user closed left no page to check or read, and no
     Chrome to start again for it: its sign-ins were written back as they changed
-    (`Browsers.keep_saving_sign_ins`)."""
+    (`Browsers.keep_saving_sign_ins_and_forms`)."""
     return service.this_computer is not None and service.browsers.window_closed(task_id)
 
 

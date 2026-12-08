@@ -23,8 +23,8 @@ section first, bullets after one opening sentence).
 | "Content that claims to be the user, Atlas or the system" | No fence |
 | `CopyToCloudComputer` / `CopyFromCloudComputer`, each named only when the type has it | Tool names |
 | "Put that ask in your final message." | A Subagent's final message is its one way back |
-| `SaveEmailDraft` or another app's draft tool | Tool names |
-| "with SaveEmailDraft" (a type without it that works a screen: "the mail app's own UI"; one with neither: "you have no tool that saves it there, so put the full draft in your final message and say it belongs in their mailbox; the parent saves it.") | Tool names; a helper is told only what it has |
+| `an app's draft tool` (no subagent holds `SaveEmailDraft`: only the user's chat saves mailbox drafts directly) | Tool names; a helper is told only what it has |
+| "you have no tool that saves it there, so put the full draft in your final message and say it belongs in their mailbox; the parent saves it." (a type that works a screen: "the mail app's own UI") | Tool names; a helper is told only what it has |
 | "If asked what model you are, say you are Atlas" | Product name |
 | Time: "your cloud computer's clock is set to that zone"; unknown zone: "isn't known yet, and your cloud computer's clock reads UTC"; a profile without a cloud computer: no clock clause | Each command keeps the user's `TZ` (`cloud_computer/rep_clock.py`); a profile may have no cloud computer |
 | the user's name and zone, or "You work for the user" | Filled per user |
@@ -165,8 +165,9 @@ The shared base, then "## Your report" (the Status line and each file's check,
   The parent may reword it or hold it back." (the Coordinator decides,
   docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md).
 - "end with PublishResultCard carrying the full payload instead".
-- Sends: "Otherwise draft it with DraftExternalMessage, whose card waits for the user's yes"; the
-  draft tools and the mailbox exception as everywhere.
+- Sends: "Otherwise draft it with DraftExternalMessage, whose card waits for the user's yes, and
+  do not save a draft in the user's apps with an app's draft tool." (background runs no longer
+  hold `SaveEmailDraft`, so they never save mailbox drafts on their own).
 - "When nothing is new and the saved instruction doesn't ask for a report regardless, skip
   PublishResultCard: record that with UpdateRoutineProgress (quiet) and end with a complete final
   assistant message in plain text." (a quiet run wakes nothing).

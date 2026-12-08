@@ -18,7 +18,7 @@ from atlas.api.contracts.connections import (
     Workspace,
 )
 from atlas.api.sign_ins import SignIns
-from atlas.config import finance_switched_on, forget_calendar_timezone
+from atlas.config import finance_switches, forget_calendar_timezone
 from atlas.integrations import google_event_bindings
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.figma import AUTHORING_NOTICE
@@ -49,6 +49,7 @@ def connection_list(
     database: sqlite3.Connection, providers: Providers, sign_ins: SignIns
 ) -> ConnectionListResult:
     problem = sign_ins.problem
+    finance = finance_switches()
     return ConnectionListResult(
         sign_in_problem=SignInProblem(
             provider=cast(Provider, problem.provider),
@@ -58,7 +59,7 @@ def connection_list(
         if problem
         else None,
         connections=[connection_view(connection) for connection in list_connections(database)],
-        providers=[cast(Provider, name) for name in providers.names() if finance_switched_on(name)],
+        providers=[cast(Provider, name) for name in providers.names() if finance.get(name, True)],
     )
 
 

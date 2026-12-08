@@ -10,7 +10,7 @@ import platform
 import shutil
 import tarfile
 import tempfile
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager, nullcontext, suppress
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,6 +31,8 @@ RETRY_AFTER = 30.0
 RETRY_LONGEST = 3600.0
 
 type ModelState = Literal["installed", "downloading", "missing", "failed", "unsupported"]
+# Told the bytes an install has received so far and the bytes it fetches in all.
+type Progress = Callable[[int, int], None]
 
 
 class LocalModelsUnavailable(RuntimeError):
@@ -92,10 +94,12 @@ def on_disk(*models: LocalModel) -> Installed | None:
     return installed if present else None
 
 
-async def install(*models: LocalModel, http: httpx.AsyncClient | None = None) -> Installed:
-    """The runtime and `models`, downloading and checking whatever is missing. Two installs at
-    once, in this engine or another, fetch each file once; a cancelled one keeps the files it
-    finished. Raises LocalModelsUnavailable."""
+async def install(
+    *models: LocalModel, http: httpx.AsyncClient | None = None, progress: Progress | None = None
+) -> Installed:
+    """The runtime and `models`, downloading and checking whatever is missing, telling `progress`
+    how far it has got. Two installs at once, in this engine or another, fetch each file once; a
+    cancelled one keeps the files it finished. Raises LocalModelsUnavailable."""
     archive = _runtime()
     installed = _where(archive)
     runtime = installed.executable.parent.parent
@@ -113,12 +117,16 @@ async def install(*models: LocalModel, http: httpx.AsyncClient | None = None) ->
             if needs_runtime or missing:
                 names = [archive.name] * needs_runtime + [pinned.name for pinned, _ in missing]
                 logger.info("Downloading the local speech files %s", ", ".join(names))
+                total = sum(pinned.size for pinned, _ in missing) + (
+                    archive.size if needs_runtime else 0
+                )
+                received = _Received(total, progress)
                 client = nullcontext(http) if http is not None else _network()
                 async with client as fetcher:
                     if needs_runtime:
-                        await _install_runtime(fetcher, archive, runtime)
+                        await _install_runtime(fetcher, archive, runtime, received)
                     for pinned, target in missing:
-                        await _download(fetcher, pinned, target)
+                        await _download(fetcher, pinned, target, received)
                 logger.info("Downloaded the local speech files %s", ", ".join(names))
     except (OSError, httpx.HTTPError, tarfile.TarError):
         raise LocalModelsUnavailable(
@@ -129,8 +137,16 @@ async def install(*models: LocalModel, http: httpx.AsyncClient | None = None) ->
 
 
 class LocalModels:
+    """What each local model is doing in this engine. On disk is read from the files every time;
+    this keeps only what the files can't say: a download going and how far it has got, the last
+    one failing, a model a press asked for, and one the user stopped downloading (which the
+    background download leaves alone until someone asks for it again)."""
+
     def __init__(self) -> None:
         self._downloading: dict[str, int] = {}
+        self._progress: dict[str, tuple[int, int]] = {}
+        # The downloads the user started or the background download runs, one per model.
+        self._tasks: dict[str, asyncio.Task[LocalModelsUnavailable | None]] = {}
         self._failed: set[str] = set()
         self._failures: dict[str, int] = {}
         self._next_try: dict[str, float] = {}
@@ -138,6 +154,7 @@ class LocalModels:
         self._tried_at: dict[str, float] = {}
         self._bad_copy: set[str] = set()
         self._broken: set[str] = set()
+        self._stopped: set[str] = set()
 
     def state(self, model: LocalModel) -> ModelState:
         if on_disk(model) is not None:
@@ -150,13 +167,19 @@ class LocalModels:
             return "downloading"
         return "failed" if model.id in self._failed else "missing"
 
+    def progress(self, model: LocalModel) -> tuple[int, int] | None:
+        """The bytes `model`'s download has received and the bytes it fetches in all, the
+        runtime's among them on a first download; None while none is going."""
+        return self._progress.get(model.id) if self._downloading.get(model.id) else None
+
     def want(self, model: LocalModel, now: float | None = None) -> bool:
         """Someone needs `model` (a press at `now`, epoch seconds, or a file): the next
-        `keep_ready` fetches it, even while a failure's wait runs, once `RETRY_AFTER` has passed
-        since the last try, so presses can't make a failing download start again every few
-        seconds. Whether that is so at `now`: a press refused meanwhile can say to try again in a
-        moment."""
+        `keep_ready` fetches it, even while a failure's wait runs or after the user stopped its
+        download, once `RETRY_AFTER` has passed since the last try, so presses can't make a failing
+        download start again every few seconds. Whether that is so at `now`: a press refused
+        meanwhile can say to try again in a moment."""
         self._wanted.add(model.id)
+        self._stopped.discard(model.id)
         return now is None or self._may_try(model, now)
 
     def broken(self, model: LocalModel, now: float) -> bool:
@@ -169,12 +192,69 @@ class LocalModels:
         tried_at = self._tried_at.get(model.id, float("-inf"))
         return now - tried_at >= RETRY_AFTER and not self.broken(model, now)
 
+    def start(self, model: LocalModel, *, http: httpx.AsyncClient | None = None) -> None:
+        """Download `model` in this engine's background, unless it is on disk or already
+        downloading; how it goes is read from `state` and `progress`."""
+        self._stopped.discard(model.id)
+        if model.id in self._tasks or on_disk(model) is not None:
+            return
+        self._downloading[model.id] = self._downloading.get(model.id, 0) + 1
+        self._tasks[model.id] = asyncio.create_task(self._fetched(model, http))
+
+    async def downloaded(self, model: LocalModel) -> LocalModelsUnavailable | None:
+        """Returns once `model`'s download, if one is going, has ended, with the failure if it
+        failed."""
+        task = self._tasks.get(model.id)
+        if task is None:
+            return None
+        await asyncio.wait([task])
+        return None if task.cancelled() else task.result()
+
+    async def cancel(self, model: LocalModel) -> None:
+        """Stop `model`'s download: nothing half-fetched stays, and the background download leaves
+        it until someone asks for it again."""
+        self._stopped.add(model.id)
+        self._wanted.discard(model.id)
+        task = self._tasks.get(model.id)
+        if task is not None:
+            task.cancel()
+            await asyncio.wait([task])
+        try:
+            folder = location().folder
+        except LocalModelsUnavailable:
+            return
+        async with _install_lock(folder):
+            await asyncio.to_thread(_partial(folder / model.weights.name).unlink, missing_ok=True)
+
+    async def delete(self, model: LocalModel) -> None:
+        """`model`'s weights gone from this computer, its download stopped first; the runtime
+        and the other models stay. Deleting one that isn't there changes nothing."""
+        await self.cancel(model)
+        try:
+            folder = location().folder
+        except LocalModelsUnavailable:
+            return
+        async with _install_lock(folder):
+            await asyncio.to_thread((folder / model.weights.name).unlink, missing_ok=True)
+            await asyncio.to_thread(_partial(folder / model.weights.name).unlink, missing_ok=True)
+        self._failed.discard(model.id)
+        self._failures.pop(model.id, None)
+        self._bad_copy.discard(model.id)
+        self._broken.discard(model.id)
+        self._next_try.pop(model.id, None)
+
     async def fetch(self, *models: LocalModel, http: httpx.AsyncClient | None = None) -> Installed:
-        """`install`, with `models` read as downloading meanwhile and failed if it raises."""
+        """`install`, with `models` read as downloading meanwhile, how far it has got kept for
+        `progress`, and failed if it raises."""
         for model in models:
             self._downloading[model.id] = self._downloading.get(model.id, 0) + 1
+
+        def received(done: int, total: int) -> None:
+            for model in models:
+                self._progress[model.id] = (done, total)
+
         try:
-            installed = await install(*models, http=http)
+            installed = await install(*models, http=http, progress=received)
         except LocalModelsUnavailable:
             self._failed.update(model.id for model in models)
             raise
@@ -184,16 +264,44 @@ class LocalModels:
         finally:
             for model in models:
                 self._downloading[model.id] -= 1
+                if not self._downloading[model.id]:
+                    self._progress.pop(model.id, None)
 
-    async def keep_ready(self, model: LocalModel, *, desktop_on_line: bool, now: float) -> None:
+    async def _fetched(
+        self, model: LocalModel, http: httpx.AsyncClient | None
+    ) -> LocalModelsUnavailable | None:
+        try:
+            if http is None:
+                await self.fetch(model)
+            else:
+                await self.fetch(model, http=http)
+        except LocalModelsUnavailable as unavailable:
+            return unavailable
+        else:
+            return None
+        finally:
+            self._downloading[model.id] -= 1
+            if not self._downloading[model.id]:
+                self._progress.pop(model.id, None)
+            self._tasks.pop(model.id, None)
+
+    async def keep_ready(
+        self,
+        model: LocalModel,
+        *,
+        desktop_on_line: bool,
+        now: float,
+        http: httpx.AsyncClient | None = None,
+    ) -> None:
         """One look of the background download at `now` (epoch seconds): fetch `model` when it
         isn't on disk and a press wants it, or a desktop is on the line, unless its last download
-        here failed and its wait (`RETRY_AFTER`, doubling) hasn't run out and no press asked."""
+        here failed and its wait (`RETRY_AFTER`, doubling) hasn't run out and no press asked, or
+        the user stopped it."""
         wanted = model.id in self._wanted and self._may_try(model, now)
         state = self.state(model)
         if state in ("installed", "unsupported", "downloading") or not (wanted or desktop_on_line):
             return
-        if not wanted and now < self._next_try.get(model.id, now):
+        if not wanted and (model.id in self._stopped or now < self._next_try.get(model.id, now)):
             return
         pressed_after_bad_copy = model.id in self._bad_copy and now < self._next_try.get(
             model.id, now
@@ -201,9 +309,9 @@ class LocalModels:
         self._wanted.discard(model.id)
         self._tried_at[model.id] = now
         self._broken.discard(model.id)
-        try:
-            await self.fetch(model)
-        except LocalModelsUnavailable as unavailable:
+        self.start(model, http=http)
+        unavailable = await self.downloaded(model)
+        if unavailable is not None:
             failures = self._failures[model.id] = self._failures.get(model.id, 0) + 1
             wait = min(RETRY_AFTER * 2 ** (failures - 1), RETRY_LONGEST)
             if isinstance(unavailable, BadCopy):
@@ -220,7 +328,7 @@ class LocalModels:
                 unavailable,
                 wait,
             )
-        else:
+        elif self.state(model) == "installed":
             self._failures.pop(model.id, None)
             self._bad_copy.discard(model.id)
 
@@ -318,11 +426,32 @@ def _partial(target: Path) -> Path:
     return target.with_name(f"{target.name}.partial")
 
 
+class _Received:
+    """The bytes one install has received, told to its `progress` as they arrive."""
+
+    def __init__(self, total: int, progress: Progress | None) -> None:
+        self._total = total
+        self._progress = progress
+        self.done = 0
+
+    def set(self, done: int) -> None:
+        self.done = done
+        if self._progress is not None:
+            self._progress(self.done, self._total)
+
+    def add(self, size: int) -> None:
+        self.done += size
+        if self._progress is not None:
+            self._progress(self.done, self._total)
+
+
 class _StartAgain(Exception):
     """A download gone on from its partial file that has to start from the beginning."""
 
 
-async def _download(http: httpx.AsyncClient, pinned: Pinned, target: Path) -> None:
+async def _download(
+    http: httpx.AsyncClient, pinned: Pinned, target: Path, received: _Received
+) -> None:
     """`pinned` into `target`, going on from what an earlier try left in its partial file when
     the host can send the rest. A partial file the host won't go on from, or that comes out wrong,
     is dropped and the file fetched whole at once; a whole copy that isn't the pinned size or
@@ -332,15 +461,24 @@ async def _download(http: httpx.AsyncClient, pinned: Pinned, target: Path) -> No
     if have >= pinned.size:
         partial.unlink()
         have = 0
+    base = received.done
     try:
-        await _fetch(http, pinned, partial, have)
+        await _fetch(http, pinned, partial, have, base, received)
     except _StartAgain:
         partial.unlink(missing_ok=True)
-        await _fetch(http, pinned, partial, 0)
+        received.set(base)
+        await _fetch(http, pinned, partial, 0, base, received)
     os.replace(partial, target)
 
 
-async def _fetch(http: httpx.AsyncClient, pinned: Pinned, partial: Path, have: int) -> None:
+async def _fetch(
+    http: httpx.AsyncClient,
+    pinned: Pinned,
+    partial: Path,
+    have: int,
+    base: int,
+    received: _Received,
+) -> None:
     bad_copy = BadCopy(
         f"{pinned.name} did not match Atlas's expected size or checksum. Retry the download."
     )
@@ -355,9 +493,11 @@ async def _fetch(http: httpx.AsyncClient, pinned: Pinned, partial: Path, have: i
         )
         digest = await asyncio.to_thread(_digest_of, partial) if rest else hashlib.sha256()
         size = have if rest else 0
+        received.set(base + size)
         with partial.open("ab" if rest else "wb") as file:
             async for chunk in response.aiter_bytes():
                 size += len(chunk)
+                received.add(len(chunk))
                 if size > pinned.size:
                     break
                 digest.update(chunk)
@@ -374,11 +514,13 @@ def _digest_of(path: Path):  # hashlib names no public type for a digest
         return hashlib.file_digest(file, "sha256")
 
 
-async def _install_runtime(http: httpx.AsyncClient, archive: Pinned, target: Path) -> None:
+async def _install_runtime(
+    http: httpx.AsyncClient, archive: Pinned, target: Path, received: _Received
+) -> None:
     with tempfile.TemporaryDirectory(dir=target.parent, prefix=".runtime-") as temporary:
         staging = Path(temporary)
         package = staging / archive.name
-        await _download(http, archive, package)
+        await _download(http, archive, package, received)
         unpacked = asyncio.get_running_loop().run_in_executor(None, _unpack, package, target)
         try:
             await asyncio.shield(unpacked)

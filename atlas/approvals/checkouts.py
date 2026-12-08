@@ -15,6 +15,7 @@ from atlas.approvals.purchases import NOTHING_CHARGED
 from atlas.integrations.cloud_computer import CloudComputer, CloudComputerError, NoAnswer
 from atlas.integrations.cloud_computer_checkout import CheckoutResult, OneTimeCard
 from atlas.integrations.cloud_computer_types import Asker
+from atlas.store import action_reviews
 from atlas.store import purchases as purchase_store
 from atlas.store.approvals import Card, JsonObject
 
@@ -45,7 +46,12 @@ async def pay(
     computer's sake."""
     payload = card.payload
     checkout = cast(JsonObject, payload["checkout"])
-    asker = Asker(card.session_id, "job", checkout.get("task_id"), checkout.get("epoch"))
+    task_id = checkout.get("task_id")
+    proposing = action_reviews.task_for(database, card.id)
+    borrowed = bool(checkout.get("browser_only")) or (
+        proposing is not None and task_id is not None and task_id != proposing.id
+    )
+    asker = Asker(card.session_id, "job", task_id, checkout.get("epoch"), browser_only=borrowed)
     last4 = one_time.last4
     try:
         paid = await computer.fill_and_pay(
@@ -59,7 +65,11 @@ async def pay(
         return Paid("unknown", problem=purchases.unknown(payload))
     except CloudComputerError as error:
         take_over = purchases.take_over(payload, last4, valid_until)
-        return Paid("failed", problem=f"Atlas couldn't pay on the site: {error} {take_over}")
+        return Paid(
+            "failed",
+            problem=f"Atlas couldn't pay on the site: {error} {take_over}",
+            outcome={"take_over": True},
+        )
     return _settled(card, database, paid, last4=last4, valid_until=valid_until)
 
 
@@ -89,4 +99,4 @@ def _settled(
             return Paid("unknown", problem=purchases.unknown(payload))
         case "take_over":
             problem = f"{paid.detail} {purchases.take_over(payload, last4, valid_until)}"
-            return Paid("failed", problem=problem)
+            return Paid("failed", problem=problem, outcome={"take_over": True})

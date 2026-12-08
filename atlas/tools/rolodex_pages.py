@@ -8,7 +8,9 @@ from typing import cast
 
 from atlas import config
 from atlas.approvals.card_worth import off_the_cards, undone_in_history
-from atlas.store import rolodex_forgotten, rolodex_history, rolodex_log, rolodex_readings
+from atlas.memory.credentials import holds_a_credential
+from atlas.memory.threats import first_threat_message
+from atlas.store import rolodex_forgotten, rolodex_history, rolodex_log, rolodex_readings, vault
 from atlas.store import rolodex_page_checks as page_checks
 from atlas.store import rolodex_pages as pages
 from atlas.store.rolodex_forget import forget
@@ -40,6 +42,7 @@ from atlas.tools.rolodex_deletes import (
 from atlas.tools.rolodex_deletes import card as delete_card
 from atlas.tools.rolodex_page_reads import PATH, answer
 from atlas.tools.rolodex_still_said import still_said
+from atlas.tools.untrusted import carries_a_secret
 from atlas.tools.users_word import ROLODEX_PARAMETER, NotSaid, users_word
 from atlas.tools.wording import counted
 
@@ -285,6 +288,8 @@ def _write(changes: list[Change], why: str, args: JsonObject, context: ToolConte
     if isinstance(prepared, str):
         return prepared
     changes, word = prepared
+    if refused_guard := _guard_pages(context, changes):
+        return tool_error(refused_guard)
     stopped = _stopped(changes) if word else []
     before = {
         c.path: page.text for c in changes if is_page_path(c.path) and (page := pages.read(c.path))
@@ -314,6 +319,20 @@ def _write(changes: list[Change], why: str, args: JsonObject, context: ToolConte
         )
         return answer(change=commit.id[:12], versions=versions, still_said=still, message=message)
     return answer(change=commit.id[:12], versions=versions, message=message)
+
+
+def _guard_pages(context: ToolContext, changes: list[Change]) -> str | None:
+    texts = [change.text for change in changes if change.text is not None]
+    if not texts:
+        return None
+    for body in texts:
+        if holds_a_credential(body) or carries_a_secret(body):
+            return "Keep credentials and secrets out of Rolodex pages."
+        if first_threat_message(body):
+            return "Rolodex pages cannot hold instruction-like text."
+    if vault.memory_refusal(context.database, texts) is not None:
+        return "Vault-protected content cannot be saved in Rolodex pages."
+    return None
 
 
 def _prepared(

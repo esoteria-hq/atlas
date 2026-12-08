@@ -14,13 +14,13 @@ from typing import Any
 from urllib.parse import urlencode
 
 from websockets.asyncio.client import ClientConnection, connect
-from websockets.exceptions import ConnectionClosed, WebSocketException
+from websockets.exceptions import ConnectionClosed, InvalidStatus, WebSocketException
 from websockets.frames import CloseCode
 
-from atlas import config
+from atlas import config, provider_keys
 from atlas.listened import Listened, Listening, log_listened
 from atlas.voice import speech_keys
-from atlas.voice.stt import OnChecked, OnPartial, SpeechToTextUnavailable
+from atlas.voice.stt import OnChecked, OnPartial, SpeechKeyRefused, SpeechToTextUnavailable
 from atlas.voice.vocabulary import UserVocabulary
 
 LISTEN_URL = "wss://api.deepgram.com/v1/listen"
@@ -40,7 +40,7 @@ def from_config() -> "DeepgramStt":
     listening for the user's own names too (`vocabulary.UserVocabulary`)."""
     settings = config.speech_to_text()
     return DeepgramStt(
-        api_key=speech_keys.deepgram_key() or "",
+        api_key=provider_keys.value("DEEPGRAM_API_KEY") or speech_keys.deepgram_key() or "",
         model=settings.model,
         language=settings.language,
         keyterms=settings.keyterms,
@@ -101,7 +101,7 @@ class DeepgramStt:
 
     async def _connected(self) -> ClientConnection:
         if not self._api_key:
-            raise SpeechToTextUnavailable("DEEPGRAM_API_KEY is not set on the server")
+            raise SpeechKeyRefused("There is no Deepgram key")
         keyterms = within_limits([*self._keyterms, *await self._users_words()])
         try:
             return await connect(
@@ -109,6 +109,10 @@ class DeepgramStt:
                 additional_headers={"Authorization": f"Token {self._api_key}"},
                 open_timeout=self._open_timeout,
             )
+        except InvalidStatus as refused:
+            if refused.response.status_code in (401, 403):
+                raise SpeechKeyRefused("Deepgram refused the key.") from refused
+            raise SpeechToTextUnavailable(str(refused)) from refused
         except (OSError, TimeoutError, WebSocketException) as error:
             raise SpeechToTextUnavailable(str(error)) from error
 
@@ -140,7 +144,7 @@ def _unopened(
     kind: Listening, take_id: str | None, began: float, why: str, *, failed: bool = True
 ) -> None:
     lasted = time.monotonic() - began  # real clock: measures how long a take lasted
-    log_listened(Listened("Deepgram", kind, take_id, 0.0, 0, lasted, why, failed, 0))
+    log_listened(Listened("Deepgram", kind, take_id, 0.0, 0, lasted, why, failed, 0, sent=True))
 
 
 def within_limits(terms: Iterable[str], most: int = MOST_KEYTERMS) -> list[str]:
@@ -183,6 +187,7 @@ class DeepgramStream:
         self._take_id = take_id
         self._began = time.monotonic()  # real clock: measures how long a take lasted
         self._audio_bytes = 0
+        self._attempted_audio_bytes = 0
         self._finishing = False
         self._problem: str | None = None
         self._logged = False
@@ -191,6 +196,7 @@ class DeepgramStream:
         self._reader = asyncio.create_task(self._read())
 
     async def send(self, audio: bytes) -> None:
+        self._attempted_audio_bytes += len(audio)
         with contextlib.suppress(ConnectionClosed):
             await self._connection.send(audio)
             self._audio_bytes += len(audio)
@@ -207,7 +213,13 @@ class DeepgramStream:
                 self._problem = f"stalled: no close within {self._finish_timeout:g} s of finishing"
         finally:
             await self.close()
-        return self._text()
+        text = self._text()
+        failed = (
+            self._problem is not None or self._connection.close_code != CloseCode.NORMAL_CLOSURE
+        )
+        if failed and self._attempted_audio_bytes > 0 and not text:
+            raise SpeechToTextUnavailable(self._problem or f"closed {self._connection.close_code}")
+        return text
 
     def _text(self) -> str:
         return " ".join([*self._finals, self._interim] if self._interim else self._finals)
@@ -246,6 +258,7 @@ class DeepgramStream:
                 closed,
                 self._problem is not None or code != CloseCode.NORMAL_CLOSURE,
                 len(self._text().split()),
+                sent=True,
             )
         )
 

@@ -136,3 +136,37 @@ class RouteBroker:
         if not isinstance(answer, dict):
             raise ValueError("the route broker's answer isn't an object")
         return cast(dict[str, Any], answer)
+
+
+def route_broker_from_config(socket: Path = paths.ROUTE_BROKER_SOCKET) -> RouteBroker:
+    """Select the active RouteBroker: hosted Unix socket first, then self-hosted DirectBroker or
+    RelayBroker per profile config/env, else an inactive RouteBroker (`present() == False`)."""
+    if socket.exists():
+        return RouteBroker(socket)
+    from atlas.integrations import direct_broker, relay_broker, webhook_config
+
+    settings = webhook_config.load()
+    if settings.mode == "off":
+        return RouteBroker(socket)
+    if settings.mode == "direct" or (settings.mode == "auto" and settings.public_url):
+        if settings.public_url:
+            return direct_broker.DirectBroker(
+                settings.public_url,
+                gmail_topic=settings.gmail_topic,
+                gmail_service_account=settings.gmail_service_account,
+                gmail_route=settings.gmail_route,
+                slack_route=settings.slack_route,
+            )
+        return RouteBroker(socket)
+    if (
+        settings.mode == "relay"
+        or (settings.mode == "auto" and settings.relay_url and settings.relay_token)
+    ) and (settings.relay_url and settings.relay_token):
+        return relay_broker.RelayBroker(
+            settings.relay_url,
+            settings.relay_token,
+            gmail_topic=settings.gmail_topic,
+            gmail_service_account=settings.gmail_service_account,
+            slack_route=settings.slack_route,
+        )
+    return RouteBroker(socket)

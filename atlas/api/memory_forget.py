@@ -24,8 +24,10 @@ from atlas.api.method_answers import answered_by
 from atlas.api.rpc_errors import RpcError
 from atlas.harness import conversation_notes
 from atlas.memory import forget as memory_forget
+from atlas.memory import your_voice
 from atlas.memory.forget import Forgetting
 from atlas.store import (
+    brief_notes,
     glances,
     rolodex_forget,
     rolodex_forgotten,
@@ -68,6 +70,11 @@ async def forget(connection: RpcConnection, params: MemoryForgetParams) -> Memor
     except (Refused, OSError) as error:
         logger.warning("Forget: the Rolodex couldn't be rewritten: %s", error)
     rolodex_notes.forget_holding(database, forgetting.holds)
+    brief_notes.forget_holding(database, forgetting.holds)
+    try:
+        your_voice.forget_holding(forgetting.holds)
+    except OSError as error:
+        logger.warning("Forget: YOUR_VOICE couldn't be rewritten: %s", error)
     glances.forget_holding(database, forgetting.mentioned_in, words=_stems(forgetting))
     suggestion_events.forget_holding(database, _named_by(forgetting))
     still_shown = conversation_notes.forget_shown(database, forgetting.holds)

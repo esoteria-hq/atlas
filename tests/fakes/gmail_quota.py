@@ -26,6 +26,8 @@ def units(method: str, path: str) -> int:
         return 2
     if path in {"/profile", "/settings/sendAs"}:
         return 1
+    if path == "/labels":
+        return 1 if method == "GET" else 5
     return 5
 
 

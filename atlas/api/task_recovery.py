@@ -71,10 +71,13 @@ class TaskRecovery:
         web: Tavily | None,
         providers: Providers | None,
         devices: Devices | None,
+        *,
+        require_github_route: bool = True,
     ) -> None:
         self._agent, self._sessions, self._database, self._clock = agent, sessions, database, clock
         self._computer, self._web = computer, web
         self._providers, self._devices = providers, devices
+        self._require_github_route = require_github_route
         self.preparing: dict[str, asyncio.Task[None]] = {}
 
     def active_ids(self) -> frozenset[str]:
@@ -120,6 +123,7 @@ class TaskRecovery:
             self.preparing,
             self._providers,
             self._devices,
+            require_github_route=self._require_github_route,
         )
 
     async def close(self) -> None:
@@ -287,6 +291,15 @@ def _reviews(
         del said_problem[gone]
 
 
+def _own_task(database: sqlite3.Connection, task: tasks.Task) -> tasks.Task:
+    while task.subagent_type == "computerUse" and task.parent_id:
+        parent = tasks.find(database, task.parent_id)
+        if parent is None:
+            break
+        task = parent
+    return task
+
+
 async def _upkeep(
     agent: Agent,
     database: sqlite3.Connection,
@@ -295,11 +308,19 @@ async def _upkeep(
     preparing: dict[str, asyncio.Task[None]],
     providers: Providers | None = None,
     devices: Devices | None = None,
+    *,
+    require_github_route: bool = True,
 ) -> None:
     if devices is not None:
         try:
             using = Using(database, providers, clock) if providers is not None else None
-            await mac_coding_jobs.follow(database, devices, clock().timestamp(), using)
+            await mac_coding_jobs.follow(
+                database,
+                devices,
+                clock().timestamp(),
+                using,
+                require_github_route=require_github_route,
+            )
         except Exception:
             logger.exception("following coding jobs on the Mac failed; the next pass tries again")
     whole = whole_cloud_computer(computer)
@@ -307,12 +328,15 @@ async def _upkeep(
     await mac_shell_stops.send(database, devices)
     if computer:
         running = [*agent.running_task_ids, *preparing]
-        browsing = [
-            tasks.browser_owner(database, task).id
-            for each in running
-            if (task := tasks.find(database, each))
-        ]
-        await computer.renew_tasks(frozenset([*running, *browsing]))
+        active = set(running)
+        borrowed: set[str] = set()
+        for each in running:
+            if task := tasks.find(database, each):
+                own = _own_task(database, task)
+                active.add(own.id)
+                if owner := tasks.borrowed_browser(database, own):
+                    borrowed.add(owner.id)
+        await computer.renew_tasks(active, borrowed_browser_ids=borrowed)
         usage = await computer.runtime_usage()
         if usage:
             now = clock().timestamp()

@@ -174,6 +174,7 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
         self.demonstration_session: str | None = "~/teach-sessions/teach-20261102T120000Z-demo"
         self.recording_active = False
         self.recording_paused = False
+        self._recordings: dict[str, str | None] = {}
         self.capture_started = threading.Event()
         self.screen = FakeScreen()
         self.has_screen = True
@@ -465,7 +466,8 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
                     self.fences.stop(body)
                 else:
                     self.fences.delete(body)
-                self._coding_task_stopped(body["task_id"])
+                if path == "/tasks/delete" or not body.get("browser_only"):
+                    self._coding_task_stopped(body["task_id"])
                 return answer(200, {})
             case "/tasks/claim":
                 return self.fences.claim(body)
@@ -657,7 +659,18 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
             return answer(409, {"error": "No safe Screen output was scripted."})
         content = self._files[source]
         if path == "/computer/record":
+            self._recordings[str(body["recording_id"])] = body.get("task_id")
             self.capture_started.set()
+        elif path in {
+            "/computer/record/status",
+            "/computer/record/stop",
+            "/computer/record/resume",
+        }:
+            recording_id = str(body["recording_id"])
+            if recording_id in self._recordings and self._recordings[recording_id] != body.get(
+                "task_id"
+            ):
+                return answer(404, {"error": "This task has no recording of that identity."})
         partial = path == "/computer/record/stop"
         if partial or path == "/computer/record/resume":
             self.recording_active = self.recording_paused = False
