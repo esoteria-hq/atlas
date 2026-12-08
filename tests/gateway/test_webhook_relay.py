@@ -37,9 +37,7 @@ def _running_relay(cfg: relay.RelayConfig) -> Iterator[tuple[str, str]]:
     """Run the real FastAPI relay server on an ephemeral loopback port."""
     port = _free_port()
     app = relay.create_app(cfg)
-    server = uvicorn.Server(
-        uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning", ws="websockets")
-    )
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
     http_base = f"http://127.0.0.1:{port}"
