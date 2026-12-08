@@ -11,7 +11,7 @@ import queue
 import threading
 import time
 from collections.abc import Callable, Generator
-from concurrent.futures import CancelledError
+from concurrent.futures import CancelledError, ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 from typing import cast
@@ -45,7 +45,12 @@ from tests.test_idle_browsers_close import MINUTE, Checks, Machine, closed, task
 from tests.test_private_fill import OWNER, fill, opened
 from tests.test_this_computer import TASK, navigate, on_this_computer
 from tests.test_this_computer_gives_memory_back import on_this_computer as with_runs_ending
-from tests.test_this_computer_window import in_the_page
+from tests.test_this_computer_window import (
+    chrome_launches,
+    holder,
+    in_the_page,
+    take_over_in_a_window,
+)
 
 KEY_HEADER = {"Authorization": f"Bearer {KEY}"}
 PANE = View(width=900, height=600, scale=2, keys="pc")
@@ -325,6 +330,28 @@ def test_the_screen_shows_atlas_tab_in_a_chrome_started_again_on_its_last_page(
         assert green.status_code == 200, green.text
         assert viewer.until(Status).chrome == "live"
         viewer.painted("green")
+
+
+def test_hand_back_from_a_window_streams_its_chrome_started_again_hidden(
+    data_dir: Path, pages: str, recording_chrome: Path, launches: Path, a_screen: None
+) -> None:
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        assert navigate(service, f"{pages}/painted.html?paint=red").status_code == 200
+        with watching(service) as viewer, ThreadPoolExecutor(max_workers=1) as aside:
+            viewer.painted("red")
+            assert take_over_in_a_window(service).status_code == 200
+            viewer.until(Status, lambda status: status.window)
+
+            handed = aside.submit(service.post, "/screen/hand-back", json={"task_id": "here"})
+
+            assert handed.result(timeout=30).status_code == 200, "Hand back never answered."
+            assert holder(service, "here") == "atlas"
+            assert "--headless=new" in chrome_launches(launches)[-1].split()
+            viewer.until(Status, lambda status: status.chrome == "live" and not status.window)
+            viewer.painted("red")
+            green = navigate(service, f"{pages}/painted.html?paint=green")
+            assert green.status_code == 200, green.text
+            viewer.painted("green")
 
 
 def test_the_screen_follows_the_tab_atlas_switches_to(data_dir: Path, pages: str) -> None:
