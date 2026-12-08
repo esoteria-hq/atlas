@@ -25,7 +25,7 @@ async function openHistory() {
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Rolodex");
   await user.click(await screen.findByRole("button", { name: "Indigo Example" }));
-  await user.click(await screen.findByRole("button", { name: "History", exact: true }));
+  await user.click(await screen.findByRole("button", { name: /^History$/ }));
   const history = within(await screen.findByRole("dialog", { name: "History" }));
   const first = await history.findByRole("button", { name: "Undo: note: Fixture note one" });
   const sent = () =>
