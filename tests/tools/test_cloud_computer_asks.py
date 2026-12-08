@@ -157,3 +157,59 @@ def test_a_chats_next_message_chains_browser_asks_but_not_whole_computer_asks(
     [read] = [r for r in fake.requests if r.path == "/files/read"]
     assert nav.body["task_id"] == first.id
     assert read.body["task_id"] == second.id
+
+
+def test_shell_action_evidence_reads_named_files_on_the_messages_own_task(
+    database: sqlite3.Connection,
+) -> None:
+    from atlas.tools.action_evidence import inspect_action
+
+    name_cloud_computer()
+    fake = FakeCloudComputer()
+    fake.file("work/notes.txt", b"Acme renews in March.")
+    sessions.create_session(database, "chat-shell", source="chat", model="gpt", now=1.0)
+    first_msg = sessions.add_message(
+        database, "chat-shell", sessions.Message("user", "Open acme.com"), now=1.0
+    )
+    first = tasks.begin(
+        database,
+        session_id="chat-shell",
+        message_id=first_msg,
+        instruction="Open acme.com",
+        trigger="chat",
+        toolset="chat",
+        owner="atlas",
+        now=1.0,
+    )
+    tasks.finish(database, first, "completed", now=2.0, result="Opened")
+    second_msg = sessions.add_message(
+        database, "chat-shell", sessions.Message("user", "Run script"), now=3.0
+    )
+    second = tasks.begin(
+        database,
+        session_id="chat-shell",
+        message_id=second_msg,
+        instruction="Run script",
+        trigger="chat",
+        toolset="chat",
+        owner="atlas",
+        now=3.0,
+    )
+    client = CloudComputer(ADDRESS, KEY, transport=fake, wait=fake.wait)
+    context = ToolContext(
+        "chat-shell",
+        MemoryStore(),
+        database,
+        cloud_computer=client,
+        trigger="chat",
+        task=second,
+        clock=lambda: datetime.fromtimestamp(3.0, tz=UTC),
+    )
+
+    evidence = asyncio.run(inspect_action("Shell", {"command": "cat work/notes.txt"}, context))
+
+    assert evidence["context"]["files_it_names"][0]["content"] == "Acme renews in March."
+    file_tasks = {
+        r.body["task_id"] for r in fake.requests if r.path in {"/files/info", "/files/read"}
+    }
+    assert file_tasks == {second.id}
