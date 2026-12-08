@@ -2,6 +2,7 @@
 import { useStore } from "@nanostores/react";
 import { useEffect, useRef } from "react";
 import { useEngine } from "../../api/engine-context";
+import { every } from "../../lib/timers";
 import { useScreenStore } from "../../store/screen";
 import { useScreenStream } from "./screen-stream";
 import { isCloudComputer, pictureOf, placeWords } from "./screen-words";
@@ -69,25 +70,22 @@ export function ScreenPreview({
 }
 
 function Mirror({ canvas }: { canvas: HTMLCanvasElement | null }) {
-  const video = useRef<HTMLVideoElement>(null);
+  const copy = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const shown = video.current;
-    if (!shown || !canvas || typeof canvas.captureStream !== "function") return;
-    const frames = canvas.captureStream();
-    shown.srcObject = frames;
-    return () => {
-      for (const track of frames.getTracks()) track.stop();
-      shown.srcObject = null;
+    const shown = copy.current;
+    if (!shown || !canvas) return;
+    const paint = () => {
+      if (canvas.width <= 0 || canvas.height <= 0) return;
+      if (shown.width !== canvas.width || shown.height !== canvas.height) {
+        shown.width = canvas.width;
+        shown.height = canvas.height;
+      }
+      shown.getContext("2d")?.drawImage(canvas, 0, 0);
     };
+    paint();
+    return every(150, paint);
   }, [canvas]);
   return (
-    <video
-      ref={video}
-      autoPlay
-      muted
-      playsInline
-      aria-hidden="true"
-      className="absolute inset-0 size-full object-contain"
-    />
+    <canvas ref={copy} aria-hidden="true" className="absolute inset-0 size-full object-contain" />
   );
 }

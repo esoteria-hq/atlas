@@ -45,6 +45,9 @@ PointerAction = Literal["down", "up", "move", "wheel"]
 Button = Literal["left", "middle", "right", "none"]
 KeyAction = Literal["down", "up"]
 NavAction = Literal["back", "forward", "reload", "go"]
+TabOp = Literal["switch", "new", "close"]
+DialogKind = Literal["alert", "confirm", "prompt", "beforeunload"]
+MAX_TABS = 64
 
 
 class FrameRefused(ValueError):
@@ -92,6 +95,31 @@ class GoRefused:
     such as one on this computer or its network. The page stays where it was."""
 
     url: str
+
+
+@dataclass(frozen=True, slots=True)
+class TabItem:
+    id: str
+    url: str
+    title: str
+    active: bool
+
+
+@dataclass(frozen=True, slots=True)
+class TabsShown:
+    """The open tabs of this task's Chrome, in order, with which one is shown."""
+
+    tabs: list[TabItem]
+
+
+@dataclass(frozen=True, slots=True)
+class DialogShown:
+    """A JavaScript alert/confirm/prompt/beforeunload open on the page, or closed (`open=False`)."""
+
+    kind: DialogKind
+    message: str
+    default_text: str
+    open: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -155,13 +183,55 @@ class Nav:
     url: str
 
 
-type ToViewer = PageFrame | Status | Copied | PageShown | GoRefused
-type FromViewer = View | Pointer | Key | Text | Copy | Nav
+@dataclass(frozen=True, slots=True)
+class TabAction:
+    """Switch to, open, or close a tab in the right-side browser pane."""
+
+    action: TabOp
+    tab_id: str
+    url: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class DialogAnswer:
+    """Accept or dismiss the active JavaScript dialog on the page."""
+
+    accept: bool
+    text: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class FindInPage:
+    """Find text in the active tab; empty query clears the highlight."""
+
+    query: str
+    forward: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class ZoomPage:
+    """Set page zoom factor (0.5 to 2.0, 1.0 resets)."""
+
+    level: float
+
+
+type ToViewer = PageFrame | Status | Copied | PageShown | GoRefused | TabsShown | DialogShown
+type FromViewer = (
+    View | Pointer | Key | Text | Copy | Nav | TabAction | DialogAnswer | FindInPage | ZoomPage
+)
 
 _HEAD = struct.Struct(">BI")
 _JPEG_START = b"\xff\xd8"
 _SURROGATE = re.compile("[\ud800-\udfff]")
-_WIRE_NAMES = {"key_code": "keyCode"}
+_WIRE_NAMES = {"key_code": "keyCode", "default_text": "defaultText", "tab_id": "tabId"}
+
+
+def _wire_value(value: Any) -> Any:
+    if isinstance(value, list):
+        return [_wire_value(each) for each in cast(list[Any], value)]
+    if isinstance(value, TabItem):
+        return {"id": value.id, "url": value.url, "title": value.title, "active": value.active}
+    return value
 
 
 def encode(message: ToViewer | FromViewer) -> bytes:
@@ -169,7 +239,7 @@ def encode(message: ToViewer | FromViewer) -> bytes:
     kind = _KIND_OF[type(message)]
     body = message.jpeg if isinstance(message, PageFrame) else b""
     header = {
-        _WIRE_NAMES.get(field.name, field.name): getattr(message, field.name)
+        _WIRE_NAMES.get(field.name, field.name): _wire_value(getattr(message, field.name))
         for field in fields(message)
         if field.name != "jpeg"
     }
@@ -319,6 +389,37 @@ def _go_refused(header: dict[str, Any], body: bytes) -> GoRefused:
     return GoRefused(_string(header, "url", MAX_URL))
 
 
+def _tabs(header: dict[str, Any], body: bytes) -> TabsShown:
+    _no_body(body)
+    raw = _field(header, "tabs")
+    if not isinstance(raw, list) or len(cast(list[Any], raw)) > MAX_TABS:
+        raise FrameRefused(f"tabs is a list of at most {MAX_TABS} items")
+    items: list[TabItem] = []
+    for each in cast(list[Any], raw):
+        if not isinstance(each, dict):
+            raise FrameRefused("each tab is a JSON object")
+        entry = cast(dict[str, Any], each)
+        items.append(
+            TabItem(
+                _string(entry, "id", 256),
+                _string(entry, "url", MAX_URL),
+                _string(entry, "title", MAX_URL),
+                _bool(entry, "active"),
+            )
+        )
+    return TabsShown(items)
+
+
+def _dialog(header: dict[str, Any], body: bytes) -> DialogShown:
+    _no_body(body)
+    return DialogShown(
+        _one_of(header, "kind", get_args(DialogKind)),
+        _string(header, "message", MAX_URL),
+        _string(header, "defaultText", MAX_URL),
+        _bool(header, "open"),
+    )
+
+
 def _view(header: dict[str, Any], body: bytes) -> View:
     _no_body(body)
     scale = _number(header, "scale", 0, MAX_SCALE)
@@ -375,12 +476,38 @@ def _nav(header: dict[str, Any], body: bytes) -> Nav:
     return Nav(_one_of(header, "action", get_args(NavAction)), _string(header, "url", MAX_URL))
 
 
+def _tab_action(header: dict[str, Any], body: bytes) -> TabAction:
+    _no_body(body)
+    return TabAction(
+        _one_of(header, "action", get_args(TabOp)),
+        _string(header, "tabId", 256),
+        _string(header, "url", MAX_URL),
+    )
+
+
+def _dialog_answer(header: dict[str, Any], body: bytes) -> DialogAnswer:
+    _no_body(body)
+    return DialogAnswer(_bool(header, "accept"), _string(header, "text", MAX_URL))
+
+
+def _find(header: dict[str, Any], body: bytes) -> FindInPage:
+    _no_body(body)
+    return FindInPage(_string(header, "query", 1024), _bool(header, "forward"))
+
+
+def _zoom(header: dict[str, Any], body: bytes) -> ZoomPage:
+    _no_body(body)
+    return ZoomPage(_number(header, "level", 0.5, 2.0))
+
+
 _TO_VIEWER: dict[int, Callable[[dict[str, Any], bytes], ToViewer]] = {
     0x01: _frame,
     0x02: _status,
     0x03: _copied,
     0x04: _page,
     0x05: _go_refused,
+    0x06: _tabs,
+    0x07: _dialog,
 }
 _FROM_VIEWER: dict[int, Callable[[dict[str, Any], bytes], FromViewer]] = {
     0x41: _view,
@@ -389,6 +516,10 @@ _FROM_VIEWER: dict[int, Callable[[dict[str, Any], bytes], FromViewer]] = {
     0x44: _text,
     0x45: _copy,
     0x46: _nav,
+    0x47: _tab_action,
+    0x48: _dialog_answer,
+    0x49: _find,
+    0x4A: _zoom,
 }
 _PARSERS: dict[int, Callable[[dict[str, Any], bytes], ToViewer | FromViewer]] = {
     **_TO_VIEWER,
@@ -400,10 +531,16 @@ _KIND_OF: dict[type, int] = {
     Copied: 0x03,
     PageShown: 0x04,
     GoRefused: 0x05,
+    TabsShown: 0x06,
+    DialogShown: 0x07,
     View: 0x41,
     Pointer: 0x42,
     Key: 0x43,
     Text: 0x44,
     Copy: 0x45,
     Nav: 0x46,
+    TabAction: 0x47,
+    DialogAnswer: 0x48,
+    FindInPage: 0x49,
+    ZoomPage: 0x4A,
 }

@@ -28,11 +28,16 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 from cloud_computer.async_cleanup import finish_cleanup
 from cloud_computer.browsers import Browsers
 from cloud_computer.page_screen_frames import (
+    MAX_TABS,
     MAX_TEXT,
     MAX_URL,
     Button,
     Copied,
     Copy,
+    DialogAnswer,
+    DialogKind,
+    DialogShown,
+    FindInPage,
     FrameRefused,
     GoRefused,
     Key,
@@ -42,8 +47,12 @@ from cloud_computer.page_screen_frames import (
     PageShown,
     Pointer,
     Status,
+    TabAction,
+    TabItem,
+    TabsShown,
     Text,
     View,
+    ZoomPage,
     decode_from_viewer,
     encode,
 )
@@ -58,7 +67,7 @@ SHARPEST = 2.0
 CLOSES_UNREADABLE = 4400
 _SHAPES_KEPT = 64
 
-type Input = Pointer | Key | Text | Copy | Nav
+type Input = Pointer | Key | Text | Copy | Nav | TabAction | DialogAnswer | FindInPage | ZoomPage
 
 _RESTORE_WAITS_AT_MOST = 60.0
 
@@ -213,6 +222,14 @@ class _Viewer:
                 await self.socket.send_bytes(frame)
 
 
+_DIALOG_KINDS: dict[str, DialogKind] = {
+    "alert": "alert",
+    "confirm": "confirm",
+    "prompt": "prompt",
+    "beforeunload": "beforeunload",
+}
+
+
 class _PageScreen:
     def __init__(
         self,
@@ -233,6 +250,8 @@ class _PageScreen:
         self._lens: PageLens | None = None
         self._status: Status | None = None
         self._page: PageShown | None = None
+        self._tabs: TabsShown | None = None
+        self._dialog: DialogShown | None = None
         self._opens_chrome = True
         self._last: bytes | None = None
         self._seq = 0
@@ -263,6 +282,10 @@ class _PageScreen:
             viewer.say(encode(self._status))
         if self._page is not None:
             viewer.say(encode(self._page))
+        if self._tabs is not None:
+            viewer.say(encode(self._tabs))
+        if self._dialog is not None and self._dialog.open:
+            viewer.say(encode(self._dialog))
         self._opens_chrome = True
         if self._last is not None:
             viewer.show(self._last)
@@ -406,12 +429,15 @@ class _PageScreen:
                 self._opened,
                 self._closed,
                 on_detached=self._nudged.set,
+                on_dialog=self._on_dialog,
             )
             await self._browsers.viewer_arrived(self._task_id)
         self._tell(Status("live" if self._lens else "closed", self._browsers.shown(self._task_id)))
         if self._lens is None or chrome is None:
             self._last = None
             self._page = None
+            self._tabs = None
+            self._dialog = None
             self._shapes.clear()
             return
         held = self._browsers.control(self._task_id).holder == "rep"
@@ -437,6 +463,37 @@ class _PageScreen:
                 await lens.aim(kept, layout=layout)
         if (shown := await lens.shown()) is not None:
             self._tell_page(shown)
+        self._tell_tabs(lens)
+
+    def _tell_tabs(self, lens: PageLens) -> None:
+        items = [
+            TabItem(
+                tid[:256],
+                _cut_to(self._hidden(addr.url), MAX_URL),
+                _cut_to(self._hidden(addr.title), MAX_URL),
+                tid == lens.tab,
+            )
+            for tid, addr in list(lens.addresses.items())[:MAX_TABS]
+            if tid in lens.pages
+        ]
+        tabs = TabsShown(items)
+        if tabs != self._tabs:
+            self._tabs = tabs
+            for viewer in self._viewers:
+                viewer.say(encode(tabs))
+
+    def _on_dialog(self, kind: str, message: str, default_text: str, is_open: bool) -> None:
+        valid = _DIALOG_KINDS.get(kind, "alert")
+        dialog = DialogShown(
+            valid,
+            _cut_to(self._hidden(message), MAX_URL),
+            _cut_to(self._hidden(default_text), MAX_URL),
+            is_open,
+        )
+        if dialog != self._dialog:
+            self._dialog = dialog
+            for viewer in self._viewers:
+                viewer.say(encode(dialog))
 
     def _tell_page(self, shown: PageShown) -> None:
         page = PageShown(
@@ -527,6 +584,28 @@ class _PageScreen:
                     viewer.say(encode(GoRefused(url)))
             case Nav(action=action):
                 await lens.move(action)
+            case TabAction():
+                if said.action == "switch" and said.tab_id in lens.pages:
+                    self._user_tab = said.tab_id
+                    self._nudged.set()
+                elif said.action == "new":
+                    target_url = (
+                        said.url
+                        if (said.url and openable(said.url) and await self._carried(said.url))
+                        else ""
+                    )
+                    if created := await lens.new_tab(target_url):
+                        self._user_tab = created
+                        self._nudged.set()
+                elif said.action == "close":
+                    await lens.close_tab(said.tab_id)
+                    self._nudged.set()
+            case DialogAnswer(accept=accept, text=text):
+                await lens.answer_dialog(accept=accept, text=text)
+            case FindInPage(query=query, forward=forward):
+                await lens.find(query, forward=forward)
+            case ZoomPage(level=level):
+                await lens.set_zoom(level)
 
     async def _carried(self, url: str) -> bool:
         proxy = self._browsers.proxy

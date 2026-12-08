@@ -40,7 +40,7 @@
       "name": "copied text with quotes, a newline, a tab, a control character and a tick",
       "message": {
         "type": "copied",
-        "text": "Say \"hi\"\n\ton\u0001 ✓"
+        "text": "Say \"hi\"\n\ton\u0001 \u2713"
       },
       "hex": "03 00000025 7b2274657874223a22536179205c2268695c225c6e5c746f6e5c753030303120e29c93227d"
     },
@@ -160,7 +160,7 @@
       "name": "text an input method composed",
       "message": {
         "type": "text",
-        "text": "日本語"
+        "text": "\u65e5\u672c\u8a9e"
       },
       "hex": "44 00000014 7b2274657874223a22e697a5e69cace8aa9e227d"
     },
@@ -214,6 +214,68 @@
         "url": "https://example.com/a b?q=1"
       },
       "hex": "46 00000033 7b22616374696f6e223a22676f222c2275726c223a2268747470733a2f2f6578616d706c652e636f6d2f6120623f713d31227d"
+    },
+    {
+      "name": "tabs list",
+      "message": {
+        "type": "tabs",
+        "tabs": [
+          {
+            "id": "t1",
+            "url": "https://acme.com/",
+            "title": "Acme",
+            "active": true
+          }
+        ]
+      },
+      "hex": "060000004d7b2274616273223a5b7b226964223a227431222c2275726c223a2268747470733a2f2f61636d652e636f6d2f222c227469746c65223a2241636d65222c22616374697665223a747275657d5d7d"
+    },
+    {
+      "name": "dialog open",
+      "message": {
+        "type": "dialog",
+        "kind": "confirm",
+        "message": "Submit?",
+        "defaultText": "",
+        "open": true
+      },
+      "hex": "07000000437b226b696e64223a22636f6e6669726d222c226d657373616765223a225375626d69743f222c2264656661756c7454657874223a22222c226f70656e223a747275657d"
+    },
+    {
+      "name": "tab switch",
+      "message": {
+        "type": "tab",
+        "action": "switch",
+        "tabId": "t1",
+        "url": ""
+      },
+      "hex": "47000000297b22616374696f6e223a22737769746368222c227461624964223a227431222c2275726c223a22227d"
+    },
+    {
+      "name": "dialog answer",
+      "message": {
+        "type": "dialog_answer",
+        "accept": true,
+        "text": ""
+      },
+      "hex": "48000000197b22616363657074223a747275652c2274657874223a22227d"
+    },
+    {
+      "name": "find in page",
+      "message": {
+        "type": "find",
+        "query": "pricing",
+        "forward": true
+      },
+      "hex": "49000000227b227175657279223a2270726963696e67222c22666f7277617264223a747275657d"
+    },
+    {
+      "name": "zoom page",
+      "message": {
+        "type": "zoom",
+        "level": 1.25
+      },
+      "hex": "4a0000000e7b226c6576656c223a312e32357d"
     }
   ],
   "decoded": [

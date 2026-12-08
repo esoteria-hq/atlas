@@ -4,6 +4,7 @@ screencast frames, reads its navigation history, and delivers user input and cli
 import asyncio
 import base64
 import contextlib
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, cast
@@ -243,6 +244,37 @@ class PageLens:
     async def dismiss_dialog(self) -> None:
         await self.answer_dialog(accept=False)
 
+    async def new_tab(self, url: str = "about:blank") -> str | None:
+        answer = await self._send("Target.createTarget", {"url": url or "about:blank"})
+        target_id = answer.get("targetId")
+        return str(target_id) if isinstance(target_id, str) else None
+
+    async def close_tab(self, target_id: str) -> None:
+        if target_id in self.pages and len(self.pages) > 1:
+            await self._send("Target.closeTarget", {"targetId": target_id})
+
+    async def find(self, query: str, *, forward: bool = True) -> None:
+        if not query:
+            with contextlib.suppress(Exception):
+                await self._on_page(
+                    "Runtime.evaluate",
+                    {
+                        "expression": "window.getSelection()?.removeAllRanges()",
+                        "returnByValue": True,
+                    },
+                )
+            return
+        backwards = "false" if forward else "true"
+        expr = f"window.find({json.dumps(query)}, false, {backwards}, true, false, false, false)"
+        with contextlib.suppress(Exception):
+            await self._on_page("Runtime.evaluate", {"expression": expr, "returnByValue": True})
+
+    async def set_zoom(self, level: float) -> None:
+        clamped = max(0.5, min(2.0, level))
+        expr = f"document.documentElement.style.zoom = {'' if clamped == 1.0 else str(clamped)!r}"
+        with contextlib.suppress(Exception):
+            await self._on_page("Runtime.evaluate", {"expression": expr, "returnByValue": True})
+
     async def point(
         self, pointer: Pointer, x: float, y: float, *, modifiers: int | None = None
     ) -> None:
@@ -296,6 +328,18 @@ class PageLens:
             await self._on_page("Page.navigateToHistoryEntry", {"entryId": entry})
 
     async def insert(self, text: str) -> None:
+        # Fire a DOM paste event so rich editors (Notion, ProseMirror, OTP fields) hear it,
+        # falling back to Input.insertText when the page did not handle the paste event itself.
+        answer = await self._on_page(
+            "Runtime.evaluate",
+            {
+                "expression": _PASTE.replace("TEXT_JSON", json.dumps(text)),
+                "returnByValue": True,
+                "userGesture": True,
+            },
+        )
+        if answer.get("result", {}).get("value") is True:
+            return
         await self._on_page("Input.insertText", {"text": text})
 
     async def selection(self, *, cut: bool) -> str:
@@ -425,6 +469,33 @@ class PageLens:
             if self._on_detached is not None:
                 self._on_detached()
 
+
+_PASTE = """(() => {
+  const text = TEXT_JSON;
+  let page = document;
+  let el = page.activeElement;
+  while (el && (el.tagName === "IFRAME" || el.tagName === "FRAME")) {
+    try {
+      if (!el.contentDocument) break;
+      page = el.contentDocument;
+      el = page.activeElement;
+    } catch (_) { break; }
+  }
+  while (el && el.shadowRoot && el.shadowRoot.activeElement) {
+    el = el.shadowRoot.activeElement;
+  }
+  if (!el) return false;
+  try {
+    const dt = new DataTransfer();
+    dt.setData("text/plain", text);
+    const ev = new ClipboardEvent("paste", {
+      clipboardData: dt, bubbles: true, cancelable: true,
+    });
+    return !el.dispatchEvent(ev);
+  } catch (_) {
+    return false;
+  }
+})()"""
 
 _SELECTION = """(() => {
   const cut = CUT;

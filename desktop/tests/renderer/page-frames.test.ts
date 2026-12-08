@@ -28,7 +28,7 @@ const EXAMPLES = JSON.parse(
   unencodable: Omit<Example, "hex">[];
 };
 
-const TO_VIEWER = new Set(["frame", "status", "copied", "page", "go_refused"]);
+const TO_VIEWER = new Set(["frame", "status", "copied", "page", "go_refused", "tabs", "dialog"]);
 const theViewers = (example: { message: Fields }) => !TO_VIEWER.has(example.message.type);
 const theServices = (example: { message: Fields }) => TO_VIEWER.has(example.message.type);
 const toViewer = (example: { way: Way }) => example.way === "to_viewer";
@@ -63,6 +63,12 @@ test("the examples cover every kind", () => {
       "text",
       "copy",
       "nav",
+      "tabs",
+      "dialog",
+      "tab",
+      "dialog_answer",
+      "find",
+      "zoom",
     ]),
   );
 });

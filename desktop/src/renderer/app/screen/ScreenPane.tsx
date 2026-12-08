@@ -1,15 +1,15 @@
 // The Screen: the user's cloud computer live, while Atlas works in it.
 import { useStore } from "@nanostores/react";
-import { type RefObject, useEffect, useId, useRef, useState } from "react";
+import { type MouseEvent, type RefObject, useEffect, useId, useRef, useState } from "react";
 import type { EngineClient } from "../../api";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import type { Screen, ScreenState } from "../../store/screen";
 import { useTasks } from "../session/use-tasks";
 import { TeachingButton } from "../teaching/TeachingPanel";
-import { BrowserBar, type GoRefusal } from "./BrowserBar";
+import { BrowserBar, type GoRefusal, TabStrip } from "./BrowserBar";
 import { useScreenStream } from "./screen-stream";
-import type { NavAction, ScreenView, ShownPage } from "./screen-view";
+import type { NavAction, ScreenView, ShownDialog, ShownPage, TabItem, TabOp } from "./screen-view";
 import {
   clipWords,
   isCloudComputer,
@@ -59,9 +59,15 @@ function ShowWindowKey({ screen }: { screen: Screen }) {
 interface Drawing {
   trouble: string | null;
   note: string | null;
-  press: (() => void) | undefined;
+  press: ((event: MouseEvent) => void) | undefined;
   page: ShownPage | null;
+  tabs: TabItem[];
+  dialog: ShownDialog | null;
   nav: (action: NavAction, url?: string) => void;
+  tabAction: (action: TabOp, tabId?: string, url?: string) => void;
+  answerDialog: (accept: boolean, text?: string) => void;
+  find: (query: string, forward?: boolean) => void;
+  zoom: (level: number) => void;
   refusal: GoRefusal | null;
   closed: boolean;
   opening: string | null;
@@ -80,6 +86,8 @@ function useScreenDrawing(
   const [clipNote, setClipNote] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
   const [page, setPage] = useState<ShownPage | null>(null);
+  const [tabs, setTabs] = useState<TabItem[]>([]);
+  const [dialog, setDialog] = useState<ShownDialog | null>(null);
   const [refusal, setRefusal] = useState<GoRefusal | null>(null);
   const [pressedWhileBusy, setPressedWhileBusy] = useState(false);
   const busy = (useTasks({ sessionId: state.sessionId }).data?.tasks ?? []).some(
@@ -90,6 +98,8 @@ function useScreenDrawing(
     view.onClipped((way, typed, whole) => setClipNote(clipWords(way, typed, whole)));
     view.onStatus((status) => setClosed(status.chrome === "closed"));
     view.onPage(setPage);
+    view.onTabs(setTabs);
+    view.onDialog((shown) => setDialog(shown.open ? shown : null));
     view.onGoRefused((url) => setRefusal({ url }));
   };
   const { problem, view } = useScreenStream(engine, screen, state, target, picture, {
@@ -107,8 +117,12 @@ function useScreenDrawing(
 
   useEffect(() => view.current?.setViewOnly(state.holder !== "user"), [view, state.holder]);
   const press =
-    picture === "page" && state.holder !== "user"
-      ? () => (busy ? setPressedWhileBusy(true) : void screen.takeOver(asked))
+    picture === "page" && state.holder !== "user" && !closed
+      ? (event: MouseEvent) => {
+          if (event.button !== 0) return;
+          if (busy) setPressedWhileBusy(true);
+          else void screen.takeOver(asked);
+        }
       : undefined;
   const busyNote = pressedWhileBusy && busy ? words.pressWhileBusy : null;
   const opening = closed && browsingNow && !trouble;
@@ -118,7 +132,16 @@ function useScreenDrawing(
     note: trouble ? null : (clipNote ?? busyNote ?? closedNote),
     press,
     page,
+    tabs,
+    dialog,
     nav: (action, url) => view.current?.nav(action, url),
+    tabAction: (action, tabId, url) => view.current?.tabAction(action, tabId, url),
+    answerDialog: (accept, text) => {
+      setDialog(null);
+      view.current?.answerDialog(accept, text);
+    },
+    find: (query, forward) => view.current?.find(query, forward),
+    zoom: (level) => view.current?.zoom(level),
     refusal,
     closed,
     opening: state.opening || opening ? words.opening : null,
@@ -138,6 +161,157 @@ function OpeningCover({ opening }: { opening: string | null }) {
   ) : null;
 }
 
+function PageDialogModal({
+  dialog,
+  held,
+  onAnswer,
+}: {
+  dialog: ShownDialog;
+  held: boolean;
+  onAnswer: (accept: boolean, text?: string) => void;
+}) {
+  const [reply, setReply] = useState(dialog.defaultText);
+  const [shown, setShown] = useState(dialog);
+  if (shown !== dialog) {
+    setShown(dialog);
+    setReply(dialog.defaultText);
+  }
+  const heading =
+    dialog.kind === "prompt"
+      ? "Page prompt"
+      : dialog.kind === "confirm" || dialog.kind === "beforeunload"
+        ? "Confirm page action"
+        : "Page message";
+  const hasCancel = dialog.kind !== "alert";
+  return (
+    <div className="absolute inset-0 z-20 grid place-items-center bg-black/35 p-4">
+      <form
+        role="dialog"
+        aria-modal="true"
+        aria-label={heading}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (held) onAnswer(true, dialog.kind === "prompt" ? reply : "");
+        }}
+        className="w-full max-w-xs rounded-lg border border-hair-2 bg-paper p-4 shadow-lg"
+      >
+        <p className="m-0 text-meta font-medium text-ink">{heading}</p>
+        {dialog.message && (
+          <p className="mt-1.5 mb-0 text-meta break-words text-ink-2">{dialog.message}</p>
+        )}
+        {dialog.kind === "prompt" && (
+          <input
+            aria-label="Response"
+            value={reply}
+            disabled={!held}
+            autoFocus
+            onChange={(event) => setReply(event.target.value)}
+            className="mt-3 w-full rounded border border-hair-2 bg-paper-2 px-2.5 py-1.5 text-meta text-ink outline-none focus-visible:ring-2 focus-visible:ring-grow-line"
+          />
+        )}
+        <div className="mt-4 flex justify-end gap-2">
+          {hasCancel && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={!held}
+              onClick={() => onAnswer(false)}
+            >
+              Cancel
+            </Button>
+          )}
+          <Button type="submit" size="sm" disabled={!held}>
+            OK
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+interface MenuPoint {
+  x: number;
+  y: number;
+}
+
+function PageContextMenu({
+  point,
+  canGoBack,
+  canGoForward,
+  url,
+  onNav,
+  onClose,
+}: {
+  point: MenuPoint;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  url: string | null;
+  onNav: (action: NavAction, url?: string) => void;
+  onClose: () => void;
+}) {
+  const copy = () => {
+    if (!url) return;
+    const clip = window.atlas?.clipboard;
+    if (clip) clip.writeText(url);
+    else if (navigator.clipboard) void navigator.clipboard.writeText(url).catch(() => undefined);
+    onClose();
+  };
+  return (
+    <div
+      className="absolute inset-0 z-10"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <div
+        role="menu"
+        aria-label="Page actions"
+        style={{ left: point.x, top: point.y }}
+        className="absolute min-w-36 rounded-md border border-hair-2 bg-paper py-1 shadow-lg"
+      >
+        {(
+          [
+            ["Back", !canGoBack, () => onNav("back")],
+            ["Forward", !canGoForward, () => onNav("forward")],
+            ["Reload", false, () => onNav("reload")],
+          ] as const
+        ).map(([label, disabled, run]) => (
+          <button
+            key={label}
+            type="button"
+            role="menuitem"
+            data-raw="row"
+            disabled={disabled}
+            onClick={() => {
+              run();
+              onClose();
+            }}
+            className="block w-full px-3 py-1.5 text-left text-meta text-ink hover:bg-paper-3 disabled:cursor-default disabled:text-ink-3"
+          >
+            {label}
+          </button>
+        ))}
+        {url && (
+          <button
+            type="button"
+            role="menuitem"
+            data-raw="row"
+            onClick={copy}
+            className="block w-full border-t border-hair-2 px-3 py-1.5 text-left text-meta text-ink hover:bg-paper-3"
+          >
+            Copy address
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function PageBody({
   engine,
   screen,
@@ -151,31 +325,59 @@ function PageBody({
 }) {
   const state = useStore(screen.$screen);
   const target = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
   const whyId = useId();
-  const { trouble, note, press, page, nav, refusal, closed, opening } = useScreenDrawing(
-    engine,
-    screen,
-    target,
-    "page",
-    asked,
-    browsingNow,
-  );
+  const [menu, setMenu] = useState<MenuPoint | null>(null);
+  const {
+    trouble,
+    note,
+    press,
+    page,
+    tabs,
+    dialog,
+    nav,
+    tabAction,
+    answerDialog,
+    find,
+    zoom,
+    refusal,
+    closed,
+    opening,
+  } = useScreenDrawing(engine, screen, target, "page", asked, browsingNow);
   const words = placeWords(state.browser);
   const held = state.holder === "user";
+  if (!held && menu) setMenu(null);
+  const currentUrl = page?.url ?? state.pageUrl;
   const foot =
     trouble ?? note ?? watchLine(state, words) ?? (closed || opening ? null : words.footWatching);
   const show = showOffered(state, words);
+  const openMenu = (event: MouseEvent<HTMLDivElement>) => {
+    if (!held) return;
+    event.preventDefault();
+    const box = frame.current?.getBoundingClientRect();
+    if (!box) return;
+    const x = Math.max(4, Math.min(event.clientX - box.left, Math.max(4, box.width - 156)));
+    const y = Math.max(4, Math.min(event.clientY - box.top, Math.max(4, box.height - 148)));
+    setMenu({ x, y });
+  };
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      <TabStrip tabs={tabs} held={held} onTabAction={tabAction} />
       <BrowserBar
-        url={page?.url ?? state.pageUrl}
+        url={currentUrl}
         held={held}
         canGoBack={page?.back ?? false}
         canGoForward={page?.forward ?? false}
         refusal={refusal}
         onNav={nav}
+        onFind={find}
+        onZoom={zoom}
       />
-      <div className="relative min-h-0 flex-1 overflow-hidden bg-paper-2">
+      <div
+        ref={frame}
+        onContextMenu={openMenu}
+        className="relative min-h-0 flex-1 overflow-hidden bg-paper-2"
+      >
         <div
           ref={target}
           data-holder={state.holder}
@@ -184,6 +386,17 @@ function PageBody({
           className={cn("absolute inset-0", held && "outline-2 -outline-offset-2 outline-grow")}
         />
         <OpeningCover opening={opening} />
+        {dialog && <PageDialogModal dialog={dialog} held={held} onAnswer={answerDialog} />}
+        {menu && (
+          <PageContextMenu
+            point={menu}
+            canGoBack={page?.back ?? false}
+            canGoForward={page?.forward ?? false}
+            url={currentUrl}
+            onNav={nav}
+            onClose={() => setMenu(null)}
+          />
+        )}
       </div>
       <div className="flex flex-none items-baseline gap-3 border-t border-hair-2 px-3.5 py-2 text-faint text-ink-3">
         {foot && (
@@ -232,7 +445,13 @@ export function ScreenBody({
   const state = useStore(screen.$screen);
   const picture = pictureOf(state);
   return picture === "page" ? (
-    <PageBody engine={engine} screen={screen} asked={asked} browsingNow={browsingNow} />
+    <PageBody
+      key={state.sessionId ?? "none"}
+      engine={engine}
+      screen={screen}
+      asked={asked}
+      browsingNow={browsingNow}
+    />
   ) : (
     <DesktopBody engine={engine} screen={screen} expanded={expanded} asked={asked} />
   );
@@ -324,14 +543,23 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
     (t) =>
       t.session_id === state.sessionId && t.status === "waiting" && t.wait_reason === "sign-in",
   );
-  const { trouble, note, press, opening } = useScreenDrawing(
-    engine,
-    screen,
-    target,
-    state.showing ? picture : null,
-    waiting,
-  );
+  const {
+    trouble,
+    note,
+    press,
+    page,
+    tabs,
+    dialog,
+    nav,
+    tabAction,
+    answerDialog,
+    find,
+    zoom,
+    refusal,
+    opening,
+  } = useScreenDrawing(engine, screen, target, state.showing ? picture : null, waiting);
   const words = placeWords(state.browser);
+  const held = state.holder === "user";
   const status =
     picture === "page"
       ? (trouble ?? note ?? watchLine(state, words) ?? state.text)
@@ -387,8 +615,23 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
           </Button>
         </div>
       </header>
+      {picture === "page" && (
+        <>
+          <TabStrip tabs={tabs} held={held} onTabAction={tabAction} />
+          <BrowserBar
+            url={page?.url ?? state.pageUrl}
+            held={held}
+            canGoBack={page?.back ?? false}
+            canGoForward={page?.forward ?? false}
+            refusal={refusal}
+            onNav={nav}
+            onFind={find}
+            onZoom={zoom}
+          />
+        </>
+      )}
       {picture && (
-        <div className="relative">
+        <div className="relative flex min-h-0 flex-1">
           <div
             ref={target}
             className="screen-view"
@@ -397,6 +640,7 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
             onMouseDown={press}
           />
           <OpeningCover opening={opening} />
+          {dialog && <PageDialogModal dialog={dialog} held={held} onAnswer={answerDialog} />}
         </div>
       )}
       {status && (

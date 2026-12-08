@@ -3,7 +3,10 @@ import type {
   Clipped,
   NavAction,
   ScreenView,
+  ShownDialog,
   ShownPage,
+  TabItem,
+  TabOp,
   ViewStatus,
 } from "../../src/renderer/app/screen/screen-view";
 
@@ -17,7 +20,13 @@ export interface Drawn {
   clipped: Clipped;
   page: (page: ShownPage) => void;
   goRefused: (url: string) => void;
+  tabs: (tabs: TabItem[]) => void;
+  dialog: (dialog: ShownDialog) => void;
   navs: { action: NavAction; url: string }[];
+  tabActions: { action: TabOp; tabId: string; url: string }[];
+  dialogAnswers: { accept: boolean; text: string }[];
+  finds: { query: string; forward: boolean }[];
+  zooms: number[];
   disconnected: boolean;
   viewOnly: boolean;
 }
@@ -36,7 +45,13 @@ function drawing(picture: Drawn["picture"]) {
       clipped: () => undefined,
       page: () => undefined,
       goRefused: () => undefined,
+      tabs: () => undefined,
+      dialog: () => undefined,
       navs: [],
+      tabActions: [],
+      dialogAnswers: [],
+      finds: [],
+      zooms: [],
       disconnected: false,
       viewOnly: true,
     };
@@ -66,6 +81,24 @@ function drawing(picture: Drawn["picture"]) {
       },
       nav: (action, url = "") => {
         if (!view.viewOnly) view.navs.push({ action, url });
+      },
+      onTabs: (listener) => {
+        view.tabs = listener;
+      },
+      onDialog: (listener) => {
+        view.dialog = listener;
+      },
+      tabAction: (action, tabId = "", url = "") => {
+        if (!view.viewOnly) view.tabActions.push({ action, tabId, url });
+      },
+      answerDialog: (accept, text = "") => {
+        if (!view.viewOnly) view.dialogAnswers.push({ accept, text });
+      },
+      find: (query, forward = true) => {
+        if (!view.viewOnly) view.finds.push({ query, forward });
+      },
+      zoom: (level) => {
+        if (!view.viewOnly) view.zooms.push(level);
       },
     };
   };

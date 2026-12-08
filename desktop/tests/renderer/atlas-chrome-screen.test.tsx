@@ -710,3 +710,55 @@ describe("a sign-in's stuck card, with Atlas's Chrome", () => {
     });
   });
 });
+
+describe("Atlas's browser tabs, find, zoom, dialogs, and copy address", () => {
+  const bar = () => within(within(sidePane()).getByRole("toolbar", { name: "Browser" }));
+
+  it("switches, opens, and closes tabs, copies the URL, finds text, zooms, and answers JS dialogs", async () => {
+    const engine = new FakeEngine();
+    const { user } = await paneOpened(engine);
+    await waitFor(() => expect(drawn).toHaveLength(1));
+    await user.click(within(sidePane()).getByRole("button", { name: "Take over" }));
+    await waitFor(() => expect(within(sidePane()).getByText(HELD)).toBeVisible());
+    const view = drawn.at(-1);
+    if (!view) throw new Error("Expected page view");
+
+    await engineDoes(() =>
+      view.tabs([
+        { id: "t1", title: "Acme", url: PRICING, active: true },
+        { id: "t2", title: "Docs", url: "https://acme.com/docs", active: false },
+      ]),
+    );
+    await user.click(within(sidePane()).getByRole("tab", { name: "Docs" }));
+    await user.click(within(sidePane()).getByRole("button", { name: "Close Docs" }));
+    await user.click(within(sidePane()).getByRole("button", { name: "New tab" }));
+    expect(view.tabActions).toEqual([
+      { action: "switch", tabId: "t2", url: "" },
+      { action: "close", tabId: "t2", url: "" },
+      { action: "new", tabId: "", url: "" },
+    ]);
+
+    await user.click(bar().getByRole("button", { name: "Find in page" }));
+    const findInput = within(sidePane()).getByRole("textbox", { name: "Find in page" });
+    await user.type(findInput, "plan");
+    expect(view.finds.at(-1)).toEqual({ query: "plan", forward: true });
+
+    await user.click(bar().getByRole("button", { name: "Zoom in" }));
+    expect(view.zooms).toEqual([1.1]);
+    await user.click(bar().getByRole("button", { name: "Reset zoom" }));
+    expect(view.zooms).toEqual([1.1, 1]);
+
+    const address = bar().getByRole("textbox", { name: "Address" });
+    await user.clear(address);
+    await user.type(address, "localhost:3000/app{Enter}");
+    expect(view.navs.at(-1)).toEqual({ action: "go", url: "http://localhost:3000/app" });
+
+    await engineDoes(() =>
+      view.dialog({ kind: "prompt", message: "Name?", defaultText: "Ada", open: true }),
+    );
+    const modal = within(within(sidePane()).getByRole("dialog", { name: "Page prompt" }));
+    expect(modal.getByRole("textbox", { name: "Response" })).toHaveValue("Ada");
+    await user.click(modal.getByRole("button", { name: "OK" }));
+    expect(view.dialogAnswers).toEqual([{ accept: true, text: "Ada" }]);
+  });
+});

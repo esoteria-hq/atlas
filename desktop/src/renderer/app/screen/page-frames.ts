@@ -20,6 +20,15 @@ export const SHIFT = 8;
 const MODIFIERS = ALT | CTRL | META | SHIFT;
 
 export type Keys = "mac" | "pc";
+export type TabOp = "switch" | "new" | "close";
+export type DialogKind = "alert" | "confirm" | "prompt" | "beforeunload";
+export interface TabItem {
+  id: string;
+  url: string;
+  title: string;
+  active: boolean;
+}
+const MAX_TABS = 64;
 
 /**
  * `frame`: a picture of the page in front, a JPEG in the page's own shape; `seq` rises with each
@@ -35,7 +44,9 @@ export type ToViewer =
   | { type: "status"; chrome: "live" | "closed"; window: boolean }
   | { type: "copied"; text: string }
   | { type: "page"; url: string; title: string; back: boolean; forward: boolean }
-  | { type: "go_refused"; url: string };
+  | { type: "go_refused"; url: string }
+  | { type: "tabs"; tabs: TabItem[] }
+  | { type: "dialog"; kind: DialogKind; message: string; defaultText: string; open: boolean };
 
 /**
  * `view`: the drawing area in CSS pixels, the pixel ratio and the user's keys, first and on every
@@ -71,7 +82,11 @@ export type FromViewer =
     }
   | { type: "text"; text: string }
   | { type: "copy"; cut: boolean }
-  | { type: "nav"; action: NavAction; url: string };
+  | { type: "nav"; action: NavAction; url: string }
+  | { type: "tab"; action: TabOp; tabId: string; url: string }
+  | { type: "dialog_answer"; accept: boolean; text: string }
+  | { type: "find"; query: string; forward: boolean }
+  | { type: "zoom"; level: number };
 
 export type NavAction = "back" | "forward" | "reload" | "go";
 
@@ -229,6 +244,39 @@ const TO_VIEWER = new Map<number, Parse<ToViewer>>([
       return { type: "go_refused", url: string(header, "url", MAX_URL) };
     },
   ],
+  [
+    0x06,
+    (header, body) => {
+      noBody(body);
+      const raw = field(header, "tabs");
+      if (!Array.isArray(raw) || raw.length > MAX_TABS) {
+        throw new FrameRefused(`tabs is a list of at most ${MAX_TABS} items`);
+      }
+      const tabs: TabItem[] = raw.map((each) => {
+        if (!isObject(each)) throw new FrameRefused("each tab is a JSON object");
+        return {
+          id: string(each, "id", 256),
+          url: string(each, "url", MAX_URL),
+          title: string(each, "title", MAX_URL),
+          active: bool(each, "active"),
+        };
+      });
+      return { type: "tabs", tabs };
+    },
+  ],
+  [
+    0x07,
+    (header, body) => {
+      noBody(body);
+      return {
+        type: "dialog",
+        kind: oneOf(header, "kind", ["alert", "confirm", "prompt", "beforeunload"] as const),
+        message: string(header, "message", MAX_URL),
+        defaultText: string(header, "defaultText", MAX_URL),
+        open: bool(header, "open"),
+      };
+    },
+  ],
 ]);
 
 const FROM_VIEWER: {
@@ -305,6 +353,50 @@ const FROM_VIEWER: {
         type: "nav",
         action: oneOf(header, "action", ["back", "forward", "reload", "go"] as const),
         url: string(header, "url", MAX_URL),
+      };
+    },
+  ],
+  tab: [
+    0x47,
+    (header, body) => {
+      noBody(body);
+      return {
+        type: "tab",
+        action: oneOf(header, "action", ["switch", "new", "close"] as const),
+        tabId: string(header, "tabId", 256),
+        url: string(header, "url", MAX_URL),
+      };
+    },
+  ],
+  dialog_answer: [
+    0x48,
+    (header, body) => {
+      noBody(body);
+      return {
+        type: "dialog_answer",
+        accept: bool(header, "accept"),
+        text: string(header, "text", MAX_URL),
+      };
+    },
+  ],
+  find: [
+    0x49,
+    (header, body) => {
+      noBody(body);
+      return {
+        type: "find",
+        query: string(header, "query", 1024),
+        forward: bool(header, "forward"),
+      };
+    },
+  ],
+  zoom: [
+    0x4a,
+    (header, body) => {
+      noBody(body);
+      return {
+        type: "zoom",
+        level: number(header, "level", 0.5, 2),
       };
     },
   ],
