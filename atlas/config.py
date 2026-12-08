@@ -188,6 +188,16 @@ FINANCE_SWITCHES = {
 }
 
 
+def finance_switches() -> dict[str, bool]:
+    """Every finance provider's on/off switch from config.yaml's `finance.providers` over
+    `FINANCE_SWITCHES`, read in one load."""
+    switches = _section(_section(_load(paths.config_file()), "finance"), "providers")
+    return {
+        provider: switches[provider] if isinstance(switches.get(provider), bool) else default
+        for provider, default in FINANCE_SWITCHES.items()
+    }
+
+
 def finance_switched_on(provider: str) -> bool:
     """Whether config.yaml's `finance.providers` (over `FINANCE_SWITCHES`) has `provider` on; any
     provider that isn't a finance one is never switched, so always on. A value that isn't on or

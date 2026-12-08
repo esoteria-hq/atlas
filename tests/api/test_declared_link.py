@@ -54,3 +54,59 @@ def test_existing_link_denial_is_current_context_without_repeating_purchase(
     assert len(fake_link.asked("POST", "/spend_requests")) == 1
     assert fills(fake_cloud_computer) == []
     assert not holds_test_card(str(fake_openai.requests))
+
+
+def test_unchanged_link_purchase_does_not_write_to_the_database_on_every_collect(
+    clock: MovableClock, fake_link: FakeLink
+) -> None:
+    from contextlib import closing
+    from datetime import timedelta
+
+    from atlas.api import declared_lifecycle
+    from atlas.connections.clients import Clients
+    from atlas.connections.reach import Reach, Using
+    from atlas.integrations.providers import Providers
+    from atlas.store import approvals, connections, observations, sessions
+    from atlas.store.db import connect, open_database
+
+    switch_finance(link=True)
+    with closing(connect()) as database, closing(open_database()) as observer:
+        now = clock().timestamp()
+        account = connections.save_connection(
+            database,
+            provider="link",
+            address=MAYA.email,
+            name=MAYA.name,
+            scopes=(),
+            now=now,
+        )
+        sessions.create_session(database, "s-link", source="chat", model="test", now=now)
+        card = approvals.create_card(
+            database,
+            session_id="s-link",
+            tool_call_id="buy-1",
+            connection_id=account.id,
+            account=MAYA.email,
+            kind="finance.buy",
+            payload={"provider": "link", "link_status": "pending"},
+            summary="Buy SaaStr ticket",
+            now=now,
+        )
+        provider = fake_link.provider()
+        reach = Reach(account, provider, Using(database, Providers(provider), clock), Clients({}))
+
+        declared_lifecycle.collect(reach)
+        (before,) = observer.execute("PRAGMA data_version").fetchone()
+
+        clock.now = clock.now + timedelta(seconds=5)
+        declared_lifecycle.collect(reach)
+        (after,) = observer.execute("PRAGMA data_version").fetchone()
+        assert after == before
+
+        database.execute(
+            "UPDATE approvals SET payload=? WHERE id=?",
+            ('{"provider": "link", "link_status": "denied"}', card.id),
+        )
+        declared_lifecycle.collect(reach)
+        found = observations.pending(database, [account.id])
+        assert any(o.resource == f"link.purchase:{card.id}" for o in found)

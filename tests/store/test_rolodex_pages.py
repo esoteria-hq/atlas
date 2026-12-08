@@ -1,12 +1,14 @@
 """The Rolodex's pages through the page store's public functions: what a write keeps, and every
 guardrail code holds (the top block, one handle one page, no stale writes, one commit a change)."""
 
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pytest
 
 from atlas import paths
-from atlas.store import rolodex_pages
+from atlas.store import rolodex_page_index, rolodex_pages
 from atlas.store.rolodex_history import history, undo
 from atlas.store.rolodex_pages import (
     INDEX,
@@ -646,3 +648,30 @@ def test_the_newest_change_is_right_after_gits_refs_are_packed_and_after_a_commi
 
     rolodex_pages.git(paths.rolodex_dir(), "pack-refs", "--all")
     assert rolodex_pages.head() == second.id
+
+
+def test_opening_a_shaped_rolodex_index_does_not_write_to_it() -> None:
+    write([Change("people/priya-shah.md", PRIYA)], by="atlas", why="reading")
+    assert [p.path for p in listed("person")] == ["people/priya-shah.md"]
+
+    with closing(sqlite3.connect(paths.rolodex_index())) as observer:
+        (before,) = observer.execute("PRAGMA data_version").fetchone()
+        with closing(rolodex_page_index.open_index(paths.rolodex_index())):
+            pass
+        assert [p.path for p in listed("person")] == ["people/priya-shah.md"]
+        (after,) = observer.execute("PRAGMA data_version").fetchone()
+
+    assert after == before
+
+
+def test_opening_an_outdated_or_corrupt_rolodex_index_rebuilds_it() -> None:
+    write([Change("people/priya-shah.md", PRIYA)], by="atlas", why="reading")
+    index_file = paths.rolodex_index()
+    with closing(sqlite3.connect(index_file)) as raw:
+        raw.execute("UPDATE meta SET value = '0' WHERE key = 'shape'")
+        raw.commit()
+
+    assert [p.path for p in listed("person")] == ["people/priya-shah.md"]
+
+    index_file.write_bytes(b"not a sqlite file")
+    assert [p.path for p in listed("person")] == ["people/priya-shah.md"]

@@ -91,3 +91,31 @@ def test_a_kind_holding_a_line_break_is_refused(line_break: str) -> None:
         add(f"user{line_break}lint", "tidied the log", at="2026-11-16 09:00")
 
     assert entries() == []
+
+
+def test_reading_log_entries_again_with_nothing_changed_does_not_reread_log_file(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from atlas.store import rolodex_log
+
+    _log(LOG_TEXT)
+    first = source_fills()
+    reads: list[str] = []
+    real_read = rolodex_log.read
+
+    def counted(path: str) -> object:
+        reads.append(path)
+        return real_read(path)
+
+    monkeypatch.setattr(rolodex_log, "read", counted)
+
+    assert [source_fills() for _ in range(5)] == [first] * 5
+    assert reads == []
+
+    add("first fill", "google dana@example.com: done, back to 2023-10-09", at="2026-10-10 02:00")
+    reads.clear()
+
+    assert source_fills()["google dana@example.com"][-1] == SourceFill(
+        done=True, back_to=datetime.date(2023, 10, 9)
+    )
+    assert reads == [LOG]
