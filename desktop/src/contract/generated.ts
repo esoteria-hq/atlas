@@ -11318,6 +11318,24 @@ export interface SourceListResult {
   connections: SourceHealth[];
 }
 
+// atlas.api.contracts.speech: Settings › Voice and keys speech-to-text configuration over /ws.
+
+export type SpeechGetParams = Record<string, never>;
+
+export interface SpeechSaveDeepgramKeyParams {
+  key: string;
+}
+
+export type SpeechRemoveDeepgramKeyParams = Record<string, never>;
+
+export interface SpeechView {
+  active_id: string;
+  active_name: string;
+  local_supported: boolean;
+  deepgram_source: "env" | "saved" | null;
+  openai_available: boolean;
+}
+
 // atlas.api.contracts.starters: The day's starters an empty new chat offers (`starters.today`; see
 // `atlas.api.day_starters`): up to two things from the user's day, each with the words that go in
 // the chat box and where it came from, and up to four things to try, each a short label and the
@@ -13990,6 +14008,18 @@ export interface RpcMethods {
   "skill.remove": { params: SkillRemoveParams; result: SkillChangeResult };
   /** Observation capability and current health for connected sources. */
   "source.list": { params: SourceListParams; result: SourceListResult };
+  /**
+   * The active speech-to-text model, whether local speech is supported on this engine, and whether
+   * Deepgram or OpenAI transcription keys are available. Never returns a key.
+   */
+  "speech.get": { params: SpeechGetParams; result: SpeechView };
+  /** Remove the profile's saved Deepgram API key and return the updated speech view. */
+  "speech.remove_deepgram_key": { params: SpeechRemoveDeepgramKeyParams; result: SpeechView };
+  /**
+   * Save a Deepgram API key sealed in the profile's credentials folder and return the updated
+   * speech view.
+   */
+  "speech.save_deepgram_key": { params: SpeechSaveDeepgramKeyParams; result: SpeechView };
   /**
    * What an empty new chat offers from the user's day and to try, as Atlas wrote them ahead: at
    * once, never waiting on the model; `preparing` while Atlas writes new ones.

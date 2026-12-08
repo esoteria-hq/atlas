@@ -2,8 +2,10 @@
 
 import asyncio
 import sqlite3
-from collections.abc import AsyncGenerator, Callable, Collection
+from collections.abc import AsyncGenerator, AsyncIterable, Callable, Collection, Sequence
 from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
@@ -54,7 +56,6 @@ from atlas.api.write_up_parts import WriteUpReader
 from atlas.api.ws import Accounts, websocket_router
 from atlas.approvals.approvals import settle_interrupted
 from atlas.compose.compose import Composer
-from atlas.config_voice import meeting_speech_model, speech_model
 from atlas.connections.instant_sources import InstantSources
 from atlas.connections.reach import Using
 from atlas.devices.devices import Devices, LineSaid, OnTheLine
@@ -67,7 +68,13 @@ from atlas.integrations.cloud_computer import (
     cloud_computer_from_config,
 )
 from atlas.integrations.cloud_computer_tunnel import TunnelOpener, tunnel_from_config
-from atlas.integrations.deepgram import Transcriber, deepgram_from_config
+from atlas.integrations.deepgram import (
+    Deepgram,
+    ListenFailed,
+    Transcriber,
+    Transcript,
+    deepgram_from_config,
+)
 from atlas.integrations.outbound_watchdog import Systemd
 from atlas.integrations.providers import Providers, providers_from_config
 from atlas.integrations.route_broker import RouteBroker
@@ -77,7 +84,7 @@ from atlas.local_models import LocalModels
 from atlas.memory.store import MemoryStore
 from atlas.one_off_tasks import OneOffTasks
 from atlas.side_model import SideModel
-from atlas.speech_models import SPEAKER_LABELS, LocalModel
+from atlas.speech_models import OPENAI_TRANSCRIBE, SPEAKER_LABELS, LocalModel
 from atlas.store import (
     allowances,
     computer_costs,
@@ -93,8 +100,9 @@ from atlas.tools.action_evidence import inspect_action
 from atlas.tools.action_review import execute as execute_reviewed
 from atlas.tools.action_review import prepare as prepare_review
 from atlas.tools.registry import Delegator, JsonObject, ToolContext
+from atlas.voice import openai_stt, speech_keys
 from atlas.voice.local_meeting_stt import ParakeetFiles, ParakeetMeetings
-from atlas.voice.meeting_stt import DeepgramMeetings, MeetingTranscriber
+from atlas.voice.meeting_stt import DeepgramMeetings, MeetingTranscriber, MeetingTranscript
 from atlas.voice.stt import SpeechToText
 from atlas.your_voice.learn import YourVoice
 
@@ -140,7 +148,7 @@ def create_app(
     sessions, devices = _live_sessions(connection, clock, event_buffers), Devices(connection, clock)
     loops, local = BackgroundLoops(), LocalModels()
     one_offs = loops.one_offs
-    recordings = RecordingProcessor(connection, meeting_transcriber or _meetings(local), one_offs)
+    recordings = _recordings(connection, local, meeting_transcriber, one_offs)
     followers = RolodexFollowers(loops, check_every=rolodex_check_every)
     using = Using(connection, providers, clock, cloud_computer=cloud_computer)
 
@@ -162,7 +170,7 @@ def create_app(
         followers,
         desk,
         paid,
-        transcriber or _files(local),
+        transcriber or _files(local, connection),
         routine_control,
         one_offs,
     )
@@ -210,18 +218,86 @@ def create_app(
     return app
 
 
-def _meetings(models: LocalModels) -> MeetingTranscriber:
-    chosen = meeting_speech_model()
-    if not isinstance(chosen, LocalModel):
-        return DeepgramMeetings()
-    return ParakeetMeetings(chosen, lambda: models.fetch(chosen, SPEAKER_LABELS))
+class _DynamicMeetings:
+    def __init__(self, models: LocalModels, database: sqlite3.Connection) -> None:
+        self._models = models
+        self._database = database
+
+    async def transcribe(
+        self,
+        audio: Path,
+        speakers: list[dict[str, Any]],
+        asides: list[dict[str, Any]],
+        *,
+        keyterms: Sequence[str] = (),
+    ) -> MeetingTranscript:
+        chosen = speech_keys.active_meeting_speech_model(self._database)
+        if isinstance(chosen, LocalModel):
+            delegate: MeetingTranscriber = ParakeetMeetings(
+                chosen, lambda: self._models.fetch(chosen, SPEAKER_LABELS)
+            )
+        elif chosen == OPENAI_TRANSCRIBE:
+            delegate = openai_stt.OpenAIMeetings(
+                api_key_provider=lambda: speech_keys.openai_key(self._database)
+            )
+        else:
+            delegate = DeepgramMeetings()
+        return await delegate.transcribe(audio, speakers, asides, keyterms=keyterms)
 
 
-def _files(models: LocalModels) -> Transcriber | None:
-    chosen = speech_model()
+class _DynamicFiles:
+    def __init__(self, models: LocalModels, database: sqlite3.Connection) -> None:
+        self._models = models
+        self._database = database
+
+    async def transcribe(
+        self,
+        audio: AsyncIterable[bytes],
+        media_type: str,
+        *,
+        about: str | None = None,
+    ) -> Transcript:
+        chosen = speech_keys.active_speech_model(self._database)
+        if isinstance(chosen, LocalModel):
+            return await ParakeetFiles(chosen, self._models).transcribe(
+                audio, media_type, about=about
+            )
+        if chosen == OPENAI_TRANSCRIBE:
+            return await openai_stt.OpenAIAudioFiles(
+                api_key_provider=lambda: speech_keys.openai_key(self._database)
+            ).transcribe(audio, media_type, about=about)
+        if key := speech_keys.deepgram_key():
+            return await Deepgram(key).transcribe(audio, media_type, about=about)
+        fallback = deepgram_from_config()
+        if fallback is None:
+            raise ListenFailed("Add a speech or AI key in Settings to transcribe audio.")
+        return await fallback.transcribe(audio, media_type, about=about)
+
+
+def _recordings(
+    connection: sqlite3.Connection,
+    models: LocalModels,
+    transcriber: MeetingTranscriber | None,
+    one_offs: OneOffTasks,
+) -> RecordingProcessor:
+    return RecordingProcessor(connection, transcriber or _meetings(models, connection), one_offs)
+
+
+def _meetings(
+    models: LocalModels, database: sqlite3.Connection | None = None
+) -> MeetingTranscriber:
+    if database is not None:
+        return _DynamicMeetings(models, database)
+    chosen = speech_keys.active_meeting_speech_model()
     if isinstance(chosen, LocalModel):
-        return ParakeetFiles(chosen, models)
-    return deepgram_from_config()
+        return ParakeetMeetings(chosen, lambda: models.fetch(chosen, SPEAKER_LABELS))
+    if chosen == OPENAI_TRANSCRIBE:
+        return openai_stt.OpenAIMeetings(api_key_provider=speech_keys.openai_key)
+    return DeepgramMeetings()
+
+
+def _files(models: LocalModels, database: sqlite3.Connection) -> Transcriber:
+    return _DynamicFiles(models, database)
 
 
 def _side_work(
