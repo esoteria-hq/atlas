@@ -715,8 +715,17 @@ describe("Home for a returning user", () => {
     report(engine, "Your Wednesday brief.md", "brief", 30, { kind: "morning" });
     engine.trail.records = [
       ...Array.from({ length: 6 }, (_, n) => twoDaysAgo(n)),
-      { ...twoDaysAgo(6), seen: true },
-      { ...twoDaysAgo(7), link: { to: "session", id: "chat-1", tab: null } },
+      {
+        ...twoDaysAgo(6),
+        at: minutesAgo(24 * 60),
+        seen: true,
+      },
+      {
+        ...twoDaysAgo(7),
+        at: minutesAgo(24 * 60 + 1),
+        link: { to: "session", id: "chat-1", tab: null },
+      },
+      did({ id: "card:future", text: "Future Result", at: minutesAgo(-24 * 60), by: null }),
       did({ id: "card:new", text: "New today", at: minutesAgo(2), by: null }),
       did({ id: "card:seen", text: "Seen today", at: minutesAgo(4), by: null, seen: true }),
     ];
