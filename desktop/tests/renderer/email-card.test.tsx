@@ -451,6 +451,37 @@ describe("an email card", () => {
       ]),
     );
   });
+
+  it("shows why Gmail refused to save a draft without closing the chat card", async () => {
+    const engine = new FakeEngine();
+    const draft: ApprovalCard = { ...REPLY, place: "chat", email: { ...DRAFT, mailbox: "Gmail" } };
+    engine.handlers["approval.decide"] = (
+      { approval_id, decision, expected_revision },
+      { answer },
+    ) => {
+      expect(decision).toBe("save_draft");
+      answer({
+        card: {
+          ...draft,
+          id: approval_id,
+          content_revision: expected_revision,
+          state_revision: 4,
+          problem:
+            "It couldn't be saved: the mailbox needs reconnecting. Press Reconnect on the Connectors page.",
+        },
+      });
+    };
+    const { user } = await proposed(engine, draft);
+    const save = { name: "Save to Gmail Drafts" };
+
+    expect(within(card()).queryByRole("alert")).toBeNull();
+    await user.click(within(card()).getByRole("button", save));
+
+    expect(await within(card()).findByRole("alert")).toHaveTextContent(
+      "It couldn't be saved: the mailbox needs reconnecting. Press Reconnect on the Connectors page.",
+    );
+    expect(within(card()).getByRole("button", save)).toBeEnabled();
+  });
 });
 
 describe("an email card's To and Cc", () => {
