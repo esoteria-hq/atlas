@@ -1410,6 +1410,8 @@ export interface SpokenConfirm {
 
 export type CardEndBy = "own" | "deadline";
 
+export type CardUrgency = "now" | "today" | "whenever";
+
 /**
  * When a waiting card leaves Needs you if the user does nothing, said only when the time is
  * real: the moment its work set (`own`, with the work's own words) or its Open item's deadline
@@ -1454,6 +1456,11 @@ export interface ApprovalCard {
    * waiting, or when only the end of the working day ends it.
    */
   ends?: CardEnd | null;
+  /**
+   * How soon this card needs the user, from its owning work's deadline or urgent reason: now, today
+   * or whenever; null when it has no owning work or is already decided.
+   */
+  urgency?: CardUrgency | null;
   place: CardPlace;
   kind: ApprovalKind;
   /** The user's account it acts in; the website's host on a browser.send card. */
@@ -2489,6 +2496,8 @@ export interface BringingPage {
   lessons: BringingLesson[] | null;
   week: WeekNumbers;
   changes: LessonChange[];
+  card_valuation?: boolean;
+  automated_alerts?: boolean;
 }
 
 export type BringingReadParams = Record<string, never>;
@@ -2496,6 +2505,16 @@ export type BringingReadParams = Record<string, never>;
 export interface BringingSetLevelParams {
   request_key?: string | null;
   level: "quiet" | "balanced" | "eager";
+}
+
+export interface BringingSetCardValuationParams {
+  request_key?: string | null;
+  enabled: boolean;
+}
+
+export interface BringingSetAutomatedAlertsParams {
+  request_key?: string | null;
+  enabled: boolean;
 }
 
 /** Both as the user now wants them: null hours is any hour, a null number Atlas's default. */
@@ -3070,6 +3089,82 @@ export interface SecretRequestResult {
   request: SecretRequest;
 }
 
+// atlas.api.contracts.coding_harnesses: Coding harness Settings over /ws: inspect available
+// open-source and configured coding harnesses, pick the default harness and run location, and add,
+// edit or remove custom open-source ACP harnesses.
+
+export type CodingHarnessKind = MacCodingAgent;
+
+/** One coding harness Atlas can run for coding jobs. */
+export interface CodingHarnessItem {
+  /** Harness id stored by Atlas (atlas, pi, claude_code, codex, acp:<slug>). */
+  id: string;
+  /** ACP harness slug without the acp: prefix. */
+  slug?: string | null;
+  kind: CodingHarnessKind;
+  name: string;
+  summary: string;
+  command: string;
+  args?: string[];
+  state_dirs?: string[];
+  model?: string | null;
+  place?: CodingJobPlace | null;
+  /** Whether the CLI is installed on the connected computer; null if unchecked. */
+  installed?: boolean | null;
+  builtin: boolean;
+  removable: boolean;
+}
+
+/** One quick-fill open-source ACP harness preset shown in Settings. */
+export interface CodingHarnessPreset {
+  id: string;
+  name: string;
+  command: string;
+  args?: string[];
+  state_dirs?: string[];
+  description: string;
+}
+
+/** Read the coding harnesses available in Settings. */
+export type CodingHarnessesReadParams = Record<string, never>;
+
+/** Current coding harness settings, installed status, and quick-fill ACP presets. */
+export interface CodingHarnessesView {
+  default_agent: string;
+  default_place: CodingJobPlace;
+  has_cloud_computer: boolean;
+  computer_connected: boolean;
+  computer_name?: string | null;
+  harnesses?: CodingHarnessItem[];
+  presets?: CodingHarnessPreset[];
+}
+
+/** Choose the default coding harness and optional remembered run location. */
+export interface CodingHarnessSetDefaultParams {
+  request_key?: string | null;
+  agent: string;
+  place?: CodingJobPlace | null;
+}
+
+/** Create or update a custom open-source ACP coding harness. */
+export interface CodingHarnessSaveParams {
+  request_key?: string | null;
+  id: string;
+  name: string;
+  command: string;
+  args?: string[];
+  state_dirs?: string[];
+  model?: string | null;
+}
+
+/** Remove a user-configured custom ACP coding harness by slug or acp:<slug>. */
+export interface CodingHarnessRemoveParams {
+  request_key?: string | null;
+  id: string;
+}
+
+export type CodingHarnessMutationKind = "default" | "saved" | "removed";
+
 // atlas.api.contracts.coding_jobs: The coding job card on the wire: under the latest message of
 // Atlas's that lists the job (SendToUser `coding_jobs`), never in place of its words.
 
@@ -3115,7 +3210,10 @@ export interface CodingJobCard {
   id: string;
   session_id: string;
   title: string;
-  /** The coding agent as the user reads it: "Atlas's coding agent", "Claude Code" or "Codex". */
+  /**
+   * The coding agent as the user reads it: "Atlas's coding agent", "Pi", a configured open-source
+   * ACP harness, or "Claude Code" / "Codex".
+   */
   agent: string;
   where: CodingJobPlace;
   /** The user's computer it runs on, by its platform; null on the cloud computer. */
@@ -3131,6 +3229,8 @@ export interface CodingJobCard {
   changes?: CodingJobChanges | null;
   pull_request?: CodingJobPullRequest | null;
   artifacts?: CodingJobArtifact[];
+  /** One-line reason the job failed, when state is failed; null otherwise. */
+  error?: string | null;
   started_at: number;
 }
 
@@ -3143,10 +3243,14 @@ export interface CodingJobCardPayload {
 }
 
 export interface CodingJobListParams {
-  session_id: string;
+  session_id?: string | null;
+  limit?: number;
 }
 
-/** The chat's jobs (launched there or watched from there), oldest first. */
+/**
+ * The chat's jobs (oldest first) when `session_id` is given, or recent active and finished
+ * jobs across chats (newest first) when `session_id` is omitted.
+ */
 export interface CodingJobListResult {
   cards: CodingJobCard[];
 }
@@ -3171,6 +3275,7 @@ export interface CodingJobStep {
   tool: string;
   status: string;
   title: string;
+  output?: string | null;
 }
 
 export type CodingJobRole = "user" | "assistant";
@@ -3198,6 +3303,51 @@ export interface CodingJobWorkResult {
   summary?: string | null;
   commits?: string[];
   unavailable?: string | null;
+  diff?: string | null;
+}
+
+/** One file changed by the coding job since it started. */
+export interface CodingJobFileChange {
+  path: string;
+  added?: number;
+  removed?: number;
+  binary?: boolean;
+}
+
+export interface CodingJobDiffParams {
+  job_id: string;
+}
+
+/** Changed files and bounded unified diff for a coding job, read where it runs. */
+export interface CodingJobDiffResult {
+  files?: CodingJobFileChange[];
+  patch?: string;
+  truncated?: boolean;
+  unavailable?: string | null;
+}
+
+export type CodingJobReplyMode = "queue" | "steer" | "interrupt";
+
+/** Direct user follow-up or retry sent from a coding job's card or side pane. */
+export interface CodingJobReplyParams {
+  request_key?: string | null;
+  job_id: string;
+  text: string;
+  mode?: CodingJobReplyMode;
+}
+
+/** The card as the job stands after taking the follow-up. */
+export interface CodingJobReplyResult {
+  card: CodingJobCard;
+}
+
+/** Ask the user's computer to reveal a local coding job's repository folder. */
+export interface CodingJobOpenFolderParams {
+  job_id: string;
+}
+
+export interface CodingJobOpenFolderResult {
+  opened: boolean;
 }
 
 // atlas.api.contracts.coding_tool_setup: The user's Coding tool setup over the device line
@@ -4000,6 +4150,8 @@ export interface ConnectionView {
    * (finance@acme.com); null when the user made it.
    */
   connected_by: string | null;
+  /** Unix timestamp of the last connect or reconnect. */
+  connected_at?: number | null;
 }
 
 export type ConnectionListParams = Record<string, never>;
@@ -4429,6 +4581,10 @@ export interface CostReadResult {
   pricing_configured: boolean;
   storage_month_estimated_usd: number | null;
   server_month_estimated_usd: number | null;
+  input_tokens?: number;
+  cached_tokens?: number;
+  output_tokens?: number;
+  reasoning_tokens?: number;
   research_usage?: ResearchUsage[];
 }
 
@@ -4436,6 +4592,8 @@ export interface CostReadResult {
 // carry credentials.
 
 export type McpAuth = "anonymous" | "bearer" | "oauth";
+
+export type McpTransport = "http" | "stdio";
 
 export type BusinessCategory =
   | "communication"
@@ -4474,17 +4632,25 @@ export interface McpConnectionView {
   tools: McpToolView[];
   checked_at: number;
   preset_id?: string | null;
+  transport?: McpTransport | null;
+  command?: string;
+  args?: string[];
+  env_keys?: string[];
 }
 
 export interface McpStartParams {
   request_key?: string | null;
   name: string;
-  url: string;
-  auth: McpAuth;
+  url?: string;
+  auth?: McpAuth;
   token?: string | null;
   connection_id?: string | null;
   preset_id?: string | null;
   relay_port?: number | null;
+  transport?: McpTransport;
+  command?: string | null;
+  args?: string[];
+  env?: { [key: string]: string };
 }
 
 export interface McpStartResult {
@@ -4670,6 +4836,16 @@ export interface DesktopGlancesResult {
    * batch is kept, so the desktop may let them all go.
    */
   kept: number;
+}
+
+/** Delete every stored Glance and its index entries. */
+export interface DesktopGlancesClearParams {
+  request_key?: string | null;
+}
+
+export interface DesktopGlancesClearResult {
+  /** How many Glances were deleted. */
+  cleared: number;
 }
 
 // atlas.api.contracts.device: WS /device: the device line's frames, a Device → the engine and back,
@@ -5003,6 +5179,9 @@ export type DeviceMethod =
   | "coding.projects"
   | "coding.pull_request"
   | "coding.artifact"
+  | "coding.check"
+  | "coding.diff"
+  | "coding.open_folder"
   | "apps.list"
   | "apps.resolve"
   | "apps.permissions"
@@ -5062,6 +5241,9 @@ export type DeviceParams =
   | CodingRemoveParams
   | CodingProjectsParams
   | CodingPullRequestParams
+  | CodingCheckParams
+  | CodingDiffParams
+  | CodingOpenFolderParams
   | AppsListParams
   | AppsResolveParams
   | AppsPermissionsParams
@@ -5117,6 +5299,9 @@ export type DeviceResult =
   | CodingRemoveResult
   | CodingProjectsResult
   | CodingPullRequestResult
+  | CodingCheckResult
+  | CodingDiffResult
+  | CodingOpenFolderResult
   | AppsListResult
   | AppsResolveResult
   | AppsPermissionsResult
@@ -5581,8 +5766,6 @@ export interface ExecutionOrigin {
 export type StuckFix = "connect" | "take_over" | "try_again";
 
 export type OpenItemTracking = "active" | "paused" | "stopped";
-
-export type CardUrgency = "now" | "today" | "whenever";
 
 /**
  * The work behind Atlas cards: its result card's heading (`title`)
@@ -6793,7 +6976,7 @@ export type AppsWaitResult = Record<string, never>;
 // job stands with `coding.status`, its messages and steps with `coding.transcript`, and what is on
 // its pull request, through the user's own `gh`, with `coding.pull_request`.
 
-export type MacCodingAgent = "atlas" | "claude_code" | "codex";
+export type MacCodingAgent = "atlas" | "pi" | "claude_code" | "codex" | "acp";
 
 export type MacCodingState = "waiting" | "working" | "done" | "failed" | "stopped";
 
@@ -6806,6 +6989,15 @@ export type MacReplyMode = "queue" | "steer" | "interrupt";
 export type CodingModel = string;
 
 export type NamedSecrets = { [key: string]: string };
+
+/** One user-configured open-source ACP coding harness sent with `agent == 'acp'`. */
+export interface CodingHarnessSpec {
+  id: string;
+  name: string;
+  command: string;
+  args?: string[];
+  state_dirs?: string[];
+}
 
 export type ProjectFolderPath = string;
 
@@ -6872,6 +7064,8 @@ export interface CodingStartParams {
   model?: CodingModel | null;
   /** Atlas's coding agent's only: the user's own runs under their own sign-in. */
   secrets?: NamedSecrets;
+  /** Required when agent is 'acp'; forbidden for built-in coding agents. */
+  harness?: CodingHarnessSpec | null;
 }
 
 /**
@@ -6940,6 +7134,7 @@ export interface CodingToolStep {
   tool: string;
   status: string;
   title: string;
+  output?: string | null;
 }
 
 /**
@@ -6962,6 +7157,7 @@ export interface CodingTranscriptResult {
   job_id: JobId;
   entries: CodingTranscriptEntry[];
   cut?: boolean;
+  diff?: string | null;
 }
 
 export interface CodingCommit {
@@ -7100,6 +7296,45 @@ export interface PullRequestFailedCheck {
 
 export type PullRequestItem =
   PullRequestComment | PullRequestReview | PullRequestReviewComment | PullRequestFailedCheck;
+
+/** Check which coding harness commands are installed on the user's computer. */
+export interface CodingCheckParams {
+  commands?: string[];
+}
+
+/** Whether each checked command is installed on the user's computer. */
+export interface CodingCheckResult {
+  installed?: { [key: string]: boolean };
+}
+
+/** Read the changed files and bounded unified diff of a local coding job. */
+export interface CodingDiffParams {
+  job_id: JobId;
+}
+
+export interface CodingDiffFile {
+  path: string;
+  added?: number;
+  removed?: number;
+  binary?: boolean;
+}
+
+export interface CodingDiffResult {
+  job_id: JobId;
+  files?: CodingDiffFile[];
+  patch?: string;
+  truncated?: boolean;
+}
+
+/** Open the coding job's repository folder in the user's file manager. */
+export interface CodingOpenFolderParams {
+  job_id: JobId;
+}
+
+export interface CodingOpenFolderResult {
+  job_id: JobId;
+  opened: boolean;
+}
 
 /**
  * The job's pull request as `gh` read it: its state, and everything on it now, oldest first,
@@ -8107,7 +8342,9 @@ export interface MemoryFilesResult {
 
 export type MemoryFile = "about" | "context" | "preferences" | "business" | "voice";
 
-export type AddableFile = "about" | "context" | "preferences" | "business";
+export type AddableFile = "about" | "context" | "preferences" | "business" | "voice";
+
+export type VoiceRefreshStatus = "started" | "already_running" | "no_mail" | "disabled" | "held";
 
 export type ForgetStore =
   | "USER.md"
@@ -8187,6 +8424,16 @@ export interface MemoryHeardParams {
 }
 
 export type MemoryChangedResult = Record<string, never>;
+
+/** Trigger an on-demand refresh of YOUR_VOICE.md from sent mail and edited drafts. */
+export interface MemoryRefreshVoiceParams {
+  request_key?: string | null;
+}
+
+/** Whether the refresh started, was already running, or had no mail to learn from. */
+export interface MemoryRefreshVoiceResult {
+  status: VoiceRefreshStatus;
+}
 
 /**
  * `text`: the line's words as the page shows them (a How you sell answer's whole line).
@@ -8483,6 +8730,19 @@ export interface SubscriptionView {
   note: string | null;
 }
 
+/**
+ * A dedicated model saved for background work (routines, wake-ups, rounds, memory upkeep),
+ * keeping chat and background runs on separate models/providers. Never the key.
+ */
+export interface BackgroundModelView {
+  provider: ModelProviderName;
+  model: string;
+  saved_at: number;
+  refused: string | null;
+  address: string | null;
+  notes: string[];
+}
+
 export type RecipientName =
   | "openai"
   | "anthropic"
@@ -8529,6 +8789,7 @@ export interface ModelKeyView {
   notes: string[];
   providers: ModelProviderView[];
   subscription: SubscriptionView | null;
+  background?: BackgroundModelView | null;
   /**
    * Every company that can get what Atlas reads, the AI it runs on first; none runs Atlas while it
    * has no AI.
@@ -8567,6 +8828,7 @@ export interface ModelKeySaveParams {
   model: string;
   key?: string | null;
   address?: string | null;
+  keep_subscription?: boolean;
 }
 
 export interface ModelKeyRemoveParams {
@@ -8624,6 +8886,20 @@ export interface SubscriptionProgramView {
 export interface ModelKeyProgramsView {
   claude: SubscriptionProgramView;
   chatgpt: SubscriptionProgramView;
+}
+
+/** A local model server detected on the engine's loopback interface (Ollama or LM Studio). */
+export interface LocalModelServerView {
+  name: string;
+  address: string;
+  models: string[];
+  needs_key: boolean;
+}
+
+export type ModelKeyLocalServersParams = Record<string, never>;
+
+export interface ModelKeyLocalServersView {
+  servers: LocalModelServerView[];
 }
 
 // atlas.api.contracts.notifications: Lease and acknowledge notifications: each says what its card
@@ -9668,6 +9944,8 @@ export interface RolodexLinkedinFileResult {
 
 export type PageKind = "person" | "company" | "deal" | "topic";
 
+export type CreatableKind = "person" | "company";
+
 export type LeftOutBy = "user" | "them";
 
 export type Relationship =
@@ -10047,6 +10325,40 @@ export interface RolodexUndoResult {
   change: RolodexChange;
 }
 
+/** Create a new person or company page directly in the Rolodex. */
+export interface RolodexCreateParams {
+  request_key?: string | null;
+  kind: CreatableKind;
+  name: string;
+  handles?: string[];
+  title?: string | null;
+  company?: string | null;
+  relationship?: Relationship | null;
+  domains?: string[];
+  website?: string | null;
+  industry?: string | null;
+  notes?: string | null;
+}
+
+export interface RolodexCreateResult {
+  path: string;
+  change: RolodexChange;
+}
+
+/** Merge `merge_path` into `keep_path` atomically, rewriting incoming links. */
+export interface RolodexMergeParams {
+  request_key?: string | null;
+  keep_path: string;
+  merge_path: string;
+}
+
+export interface RolodexMergeResult {
+  path: string;
+  merged: string;
+  rewritten: string[];
+  change: RolodexChange;
+}
+
 // atlas.api.contracts.routine_suggestions: The routines Atlas suggests from what it found in the
 // user's work, and the templates the composer and the Routines page start one from, over the engine
 // socket.
@@ -10397,6 +10709,11 @@ export interface RoutineSaveParams {
    */
   enabled?: boolean | null;
   max_delay_seconds?: number;
+  /**
+   * Keep the routine's remembered progress across an instruction edit when its watched trigger
+   * sources did not change.
+   */
+  preserve_memory?: boolean;
 }
 
 export interface SkippedOccurrence {
@@ -10453,6 +10770,11 @@ export interface RoutineScheduleParams {
    */
   enabled?: boolean | null;
   max_delay_seconds?: number;
+  /**
+   * Keep the routine's remembered progress across an instruction edit when its watched trigger
+   * sources did not change.
+   */
+  preserve_memory?: boolean;
   subject: string;
   reason: string;
   explicit_timing?: boolean;
@@ -10604,6 +10926,7 @@ export interface RoutineActionParams {
   request_key?: string | null;
   routine_id: string;
   enabled?: boolean | null;
+  dry_run?: boolean;
 }
 
 export interface RoutineActionResult {
@@ -13173,6 +13496,13 @@ export interface RpcMethods {
    * Take a line out of what Atlas noticed; the weekly review learns it again only from later cards.
    */
   "bringing.remove_lesson": { params: BringingRemoveLessonParams; result: BringingPage };
+  /** Switch waking on automated problem alerts (CI, monitoring, security) on or off. */
+  "bringing.set_automated_alerts": {
+    params: BringingSetAutomatedAlertsParams;
+    result: BringingPage;
+  };
+  /** Switch background dollar valuation on cards on or off. */
+  "bringing.set_card_valuation": { params: BringingSetCardValuationParams; result: BringingPage };
   /** Set how much Atlas brings the user: Quiet, Balanced or Eager. */
   "bringing.set_level": { params: BringingSetLevelParams; result: BringingPage };
   /**
@@ -13246,11 +13576,47 @@ export interface RpcMethods {
    */
   "card.seen": { params: CardSeenParams; result: CardSeenResult };
   /**
+   * Read the user's coding harnesses (built-in OpenCode, Pi, any enabled closed-source agents, and
+   * configured open-source ACP harnesses), the default harness and run location, and quick-fill ACP
+   * presets.
+   */
+  "coding_harness.read": { params: CodingHarnessesReadParams; result: CodingHarnessesView };
+  /**
+   * Remove a user-configured ACP coding harness and revert the default to Atlas's coding agent if
+   * it was selected.
+   */
+  "coding_harness.remove": { params: CodingHarnessRemoveParams; result: CodingHarnessesView };
+  /** Validate and save (create or update) a user-configured open-source ACP coding harness. */
+  "coding_harness.save": { params: CodingHarnessSaveParams; result: CodingHarnessesView };
+  /**
+   * Set the default coding harness and optionally its remembered run location (mac or
+   * cloud_computer).
+   */
+  "coding_harness.set_default": {
+    params: CodingHarnessSetDefaultParams;
+    result: CodingHarnessesView;
+  };
+  /**
+   * The changed files and bounded unified diff for a coding job, read where the job runs. Refused
+   * (-32602) for a job that doesn't exist or was deleted.
+   */
+  "coding_job.diff": { params: CodingJobDiffParams; result: CodingJobDiffResult };
+  /**
    * The coding jobs the chat launched or watches, oldest first, each as its card, which shows under
    * any message listing the job: the coding agent, where it runs, how it stands, the Repository,
    * its branch, change counts, pull request and its state, and the files it saved.
    */
   "coding_job.list": { params: CodingJobListParams; result: CodingJobListResult };
+  /** Open a local coding job's repository folder on the user's computer. */
+  "coding_job.open_folder": {
+    params: CodingJobOpenFolderParams;
+    result: CodingJobOpenFolderResult;
+  };
+  /**
+   * Send a direct user follow-up, steer, or retry to a coding job from its card or side pane.
+   * Refused (-32602) for a job that doesn't exist or was deleted.
+   */
+  "coding_job.reply": { params: CodingJobReplyParams; result: CodingJobReplyResult };
   /**
    * The user's Stop on a coding job card: the job is cancelled, and the run that launched it is
    * told it ended. A job that already ended answers its card as it stands.
@@ -13394,6 +13760,8 @@ export interface RpcMethods {
    * day; refused from a Device whose Glances switch is off.
    */
   "desktop.glances": { params: DesktopGlancesParams; result: DesktopGlancesResult };
+  /** Delete every Glance stored on the server and empty the Glances search index. */
+  "desktop.glances_clear": { params: DesktopGlancesClearParams; result: DesktopGlancesClearResult };
   /** Record actual Home visibility of a useful discovery. */
   "discovery.seen": { params: DiscoverySeenParams; result: DiscoverySeenResult };
   /** Read initial-discovery coverage and useful findings. */
@@ -13503,7 +13871,7 @@ export interface RpcMethods {
   "meeting.get": { params: MeetingParams; result: MeetingGetResult };
   /** The questions and answers kept on this meeting's page. */
   "meeting.history": { params: MeetingParams; result: MeetingHistoryResult };
-  /** Keep a new line in About you, Context, Preferences or Facts. */
+  /** Keep a new line in About you, Context, Preferences, Facts or Your voice. */
   "memory.add_line": { params: MemoryAddLineParams; result: MemoryAddLineResult };
   /** Dismiss a line Atlas heard from someone else: it leaves Heard, not yet kept. */
   "memory.dismiss_heard": { params: MemoryHeardParams; result: MemoryChangedResult };
@@ -13527,6 +13895,8 @@ export interface RpcMethods {
   "memory.markers": { params: MemoryMarkersParams; result: MemoryMarkersResult };
   /** What Atlas keeps in mind: About you and what it remembers, each with where it came from. */
   "memory.overview": { params: MemoryOverviewParams; result: MemoryOverviewResult };
+  /** Refresh Your voice now from sent mail and edited drafts, preserving user rules. */
+  "memory.refresh_voice": { params: MemoryRefreshVoiceParams; result: MemoryRefreshVoiceResult };
   /** Remove a line of the overview (by its id); the memory log keeps it for Undo. */
   "memory.remove": { params: MemoryRemoveParams; result: MemoryUndoResult };
   /** Remove a line of a memory file, by its words (Your voice's Not me). */
@@ -13591,6 +13961,14 @@ export interface RpcMethods {
    */
   "model_key.leave_subscription": { params: ModelKeyLeaveSubscriptionParams; result: ModelKeyView };
   /**
+   * Local model servers detected on standard loopback ports (Ollama :11434 and LM Studio :1234) on
+   * self-hosted Atlas, with their tool-capable models. Empty on hosted Atlas.
+   */
+  "model_key.local_servers": {
+    params: ModelKeyLocalServersParams;
+    result: ModelKeyLocalServersView;
+  };
+  /**
    * The models a provider serves to the key that are chat models calling tools, newest first,
    * Atlas's recommended one marked, read from the provider's own model list with the key typed or
    * the one saved; Atlas's suggestions when there is no key or the list can't be read. Refused
@@ -13607,6 +13985,8 @@ export interface RpcMethods {
    * Forget the user's key: calls go out on Atlas's key again, unless the Plan is the own-key one.
    */
   "model_key.remove": { params: ModelKeyRemoveParams; result: ModelKeyView };
+  /** Forget the dedicated background model so background runs use the primary model again. */
+  "model_key.remove_background": { params: ModelKeyRemoveParams; result: ModelKeyView };
   /**
    * Check the user's key with its provider in one free read and try the model with one small call
    * that offers it a tool, then keep the key, sealed, for every later model call; a null key keeps
@@ -13616,6 +13996,11 @@ export interface RpcMethods {
    * the provider can't be asked or the Vault can't be opened. Nothing is kept unless it works.
    */
   "model_key.save": { params: ModelKeySaveParams; result: ModelKeyView };
+  /**
+   * Check and save a dedicated model for background runs (routines, wake-ups, hourly rounds, memory
+   * upkeep) without changing the primary chat model or active subscription.
+   */
+  "model_key.save_background": { params: ModelKeySaveParams; result: ModelKeyView };
   /**
    * Check the subscription named, then run the user's chats on it in place of any other: for
    * Claude, that the user's own Claude Code is installed and signed in to a Claude plan, with one
@@ -13755,6 +14140,8 @@ export interface RpcMethods {
   "research.feed_remove": { params: FeedRemoveParams; result: FeedListResult };
   /** Read public research source availability. */
   "research.sources": { params: ResearchSourcesParams; result: ResearchSourcesResult };
+  /** Create a person or company page directly in the Rolodex with validated frontmatter. */
+  "rolodex.create": { params: RolodexCreateParams; result: RolodexCreateResult };
   /**
    * The Rolodex's changes, newest first, or one file's: who made each (Atlas or the user), why,
    * when and which files; `limit` of them (1 to 200) after the newest `skip`.
@@ -13765,6 +14152,8 @@ export interface RpcMethods {
    * whether it is over three months old.
    */
   "rolodex.linkedin_file": { params: RolodexLinkedinFileParams; result: RolodexLinkedinFileResult };
+  /** Merge a duplicate Rolodex page into the kept page atomically, rewriting incoming links. */
+  "rolodex.merge": { params: RolodexMergeParams; result: RolodexMergeResult };
   /**
    * One page whole, by its path or a handle on it (an email address or phone): what its top block
    * holds, the markdown Atlas wrote below it, and the pages it links to and that link to it. Null
@@ -13816,6 +14205,8 @@ export interface RpcMethods {
   "routine.list": { params: RoutineListParams; result: RoutineListResult };
   /** Read a routine sentence without scheduling it. */
   "routine.read": { params: RoutineReadParams; result: RoutineReadResult };
+  /** Clear a routine's remembered progress and baseline. */
+  "routine.reset_memory": { params: RoutineActionParams; result: RoutineActionResult };
   /** Restore a routine. */
   "routine.restore": { params: RoutineActionParams; result: RoutineActionResult };
   /** Run now without overlapping work. */
@@ -14380,8 +14771,14 @@ export interface DeviceMethods {
    * the job made included, is refused as not found.
    */
   "coding.artifact": { params: FilesReadParams; result: FilesReadResult };
+  /** Check which coding harness commands are installed on the user's computer. */
+  "coding.check": { params: CodingCheckParams; result: CodingCheckResult };
+  /** Read the changed files and bounded unified diff of a local coding job. */
+  "coding.diff": { params: CodingDiffParams; result: CodingDiffResult };
   /** Write a coding job's full transcript to a file in its folder on the Mac. */
   "coding.dump": { params: CodingDumpParams; result: CodingDumpResult };
+  /** Open a local coding job's repository folder in the user's file manager. */
+  "coding.open_folder": { params: CodingOpenFolderParams; result: CodingOpenFolderResult };
   /**
    * List the Project folders in the user's home folder on the Mac: each git project's name, path,
    * current branch and the GitHub repository its origin names, found by a bounded walk that reads

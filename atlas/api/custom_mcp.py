@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 import httpx
 from jsonschema.exceptions import SchemaError
 
-from atlas import paths, sign_in_return
+from atlas import config, paths, sign_in_return
 from atlas.api.contracts.custom_mcp import (
     McpConnectionView,
     McpConnectParams,
@@ -22,10 +22,11 @@ from atlas.api.contracts.custom_mcp import (
     McpToolView,
 )
 from atlas.api.sign_ins import Returned
+from atlas.connections.custom_mcp import load_stdio_env
 from atlas.credential_values import remember
 from atlas.hosted_mcp_catalog import require_url
-from atlas.integrations import mcp_sign_in, oauth
-from atlas.integrations.custom_mcp import discover, endpoint, server
+from atlas.integrations import mcp_sign_in, mcp_stdio, oauth
+from atlas.integrations.custom_mcp import discover, discover_stdio, endpoint, server
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.providers import Providers
 from atlas.integrations.tokens import (
@@ -34,6 +35,7 @@ from atlas.integrations.tokens import (
     delete_tokens,
     load_tokens,
     save_tokens,
+    write_private,
 )
 from atlas.store import connections, custom_mcp
 from atlas.store.custom_mcp import SavedMcp
@@ -58,6 +60,10 @@ class Attempt:
     authorization_url: str | None = None
     problem: str | None = None
     preset_id: str | None = None
+    transport: str = "http"
+    command: str = ""
+    args: tuple[str, ...] = ()
+    env: dict[str, str] = field(default_factory=dict[str, str], repr=False)
 
 
 class HostedMcp:
@@ -98,9 +104,12 @@ class HostedMcp:
 
     async def _inspect(self, attempt_id: str) -> None:
         attempt = self.attempt(attempt_id, self._clock().timestamp())
-        require_url(attempt.url, attempt.preset_id)
-        token = attempt.tokens.access_token if attempt.tokens else attempt.secret
-        tools = await discover(self.providers.custom_http, attempt.url, token)
+        if attempt.transport == "stdio":
+            tools = await discover_stdio(attempt.command, attempt.args, attempt.env)
+        else:
+            require_url(attempt.url, attempt.preset_id)
+            token = attempt.tokens.access_token if attempt.tokens else attempt.secret
+            tools = await discover(self.providers.custom_http, attempt.url, token)
         self.attempt(attempt_id, self._clock().timestamp())
         old = (
             custom_mcp.get(self.database, attempt.connection_id) if attempt.connection_id else None
@@ -123,25 +132,75 @@ class HostedMcp:
         self._prune(now)
         if len(self.attempts) >= 10:
             raise ValueError("Finish or cancel an existing MCP setup before starting another.")
-        url, name = endpoint(params.url), params.name.strip()
+        name = params.name.strip()
+        if not name:
+            raise ValueError("Name this connection first.")
+        old = custom_mcp.get(self.database, params.connection_id) if params.connection_id else None
+        if params.transport == "stdio":
+            attempt = self._stdio_attempt(params, name, now, old)
+        else:
+            attempt = self._http_attempt(params, name, now, old)
+        attempt_id = uuid.uuid4().hex
+        self.attempts[attempt_id] = attempt
+        try:
+            async with asyncio.timeout(25):
+                if attempt.transport == "http" and params.auth == "oauth":
+                    await self._authorize(attempt_id, public_url, params.relay_port)
+                else:
+                    await self._inspect(attempt_id)
+        except Exception:
+            self.cancel(attempt_id)
+            raise
+        return self.status(attempt_id, self._clock().timestamp())
+
+    def _stdio_attempt(
+        self, params: McpStartParams, name: str, now: float, old: SavedMcp | None
+    ) -> Attempt:
+        if params.preset_id is not None:
+            raise ValueError("Catalog entries cannot use local stdio commands.")
+        if params.auth != "anonymous" or params.token:
+            raise ValueError("Local stdio MCP servers use environment variables, not HTTP auth.")
+        command, args, env = mcp_stdio.validate_command(
+            params.command or "", params.args, params.env
+        )
+        if old and not env and old.env_keys:
+            env = load_stdio_env(old)
+        for value in env.values():
+            remember(value)
+        if old and (old.transport != "stdio" or old.command != command or old.args != args):
+            raise ValueError("Add another connection to use a different local MCP command.")
+        return Attempt(
+            name=name,
+            url="",
+            auth="anonymous",
+            expires=now + 600,
+            connection_id=params.connection_id,
+            generation=old.generation if old else 0,
+            revision=old.revision if old else 0,
+            transport="stdio",
+            command=command,
+            args=args,
+            env=env,
+        )
+
+    def _http_attempt(
+        self, params: McpStartParams, name: str, now: float, old: SavedMcp | None
+    ) -> Attempt:
+        url = endpoint(params.url)
         preset = require_url(url, params.preset_id)
         if preset and params.auth != preset.auth:
             raise ValueError("Use the authentication method declared by this catalog entry.")
-        if not name:
-            raise ValueError("Name this connection first.")
         secret = params.token or ""
         remember(secret)
         if params.auth == "bearer" and not secret.strip():
             raise ValueError("Paste the server's Bearer token first.")
         if params.auth != "bearer" and secret:
             raise ValueError("Only Bearer authentication takes a pasted token.")
-        old = custom_mcp.get(self.database, params.connection_id) if params.connection_id else None
-        if old and old.url != url:
+        if old and (old.transport != "http" or old.url != url):
             raise ValueError("Add another connection to use a different server URL.")
         if old and old.preset_id is not None and old.preset_id != (preset.id if preset else None):
             raise ValueError("This connection's service identity changed. Add another connection.")
-        attempt_id = uuid.uuid4().hex
-        attempt = Attempt(
+        return Attempt(
             name,
             url,
             params.auth,
@@ -152,17 +211,6 @@ class HostedMcp:
             secret=secret,
             preset_id=preset.id if preset else None,
         )
-        self.attempts[attempt_id] = attempt
-        try:
-            async with asyncio.timeout(25):
-                if params.auth == "oauth":
-                    await self._authorize(attempt_id, public_url, params.relay_port)
-                else:
-                    await self._inspect(attempt_id)
-        except Exception:
-            self.cancel(attempt_id)
-            raise
-        return self.status(attempt_id, self._clock().timestamp())
 
     async def _authorize(
         self, attempt_id: str, public_url: str, relay_port: int | None = None
@@ -180,7 +228,7 @@ class HostedMcp:
         if relay_port and remote_plain_http:
             attempt.redirect_uri = sign_in_return.own_app_return(f"http://127.0.0.1:{relay_port}")
         else:
-            attempt.redirect_uri = public_url.rstrip("/") + sign_in_return.PATH
+            attempt.redirect_uri = sign_in_return.own_app_return(public_url.rstrip("/"))
         # A resource challenge may name metadata outside the conventional well-known paths.
         async with self.providers.custom_http.stream("GET", attempt.url) as response:
             found = re.search(
@@ -253,10 +301,12 @@ class HostedMcp:
             saved = custom_mcp.get(self.database, connection_id)
         except ValueError:
             return
-        try:
-            stored = load_tokens(saved.credential_id)
-        except CredentialsShut:
-            stored = None
+        stored: Tokens | None = None
+        if saved.transport == "http":
+            try:
+                stored = load_tokens(saved.credential_id)
+            except CredentialsShut:
+                stored = None
         for key, pending in list(self.attempts.items()):
             if pending.connection_id == connection_id:
                 self.cancel(key)
@@ -280,8 +330,11 @@ class HostedMcp:
     def connect(self, params: McpConnectParams, now: float) -> McpConnectionView:
         """Consume a ready attempt, atomically binding unchanged access to private credentials."""
         attempt = self.attempt(params.attempt_id, now)
-        endpoint(attempt.url)
-        require_url(attempt.url, attempt.preset_id)
+        if attempt.transport == "stdio":
+            mcp_stdio.require_self_hosted()
+        else:
+            endpoint(attempt.url)
+            require_url(attempt.url, attempt.preset_id)
         if not attempt.ready or attempt.problem:
             raise ValueError("Finish sign-in and tool inspection first.")
         if set(params.selected_tools) - {t["name"] for t in attempt.tools}:
@@ -306,8 +359,20 @@ class HostedMcp:
                     expected_generation=attempt.generation,
                     registration=params.attempt_id if attempt.auth == "oauth" else "",
                     preset_id=attempt.preset_id,
+                    transport=attempt.transport,
+                    command=attempt.command,
+                    args=attempt.args,
+                    env_keys=tuple(sorted(attempt.env)),
                 )
-                if attempt.auth == "oauth":
+                if attempt.transport == "stdio":
+                    if attempt.env:
+                        write_private(
+                            paths.credentials_dir() / f"{saved.credential_id}.json",
+                            {"secrets": attempt.env},
+                        )
+                    else:
+                        delete_tokens(saved.credential_id)
+                elif attempt.auth == "oauth":
                     if attempt.tokens is None:
                         raise ValueError("Sign in again before connecting.")
                     save_tokens(saved.credential_id, attempt.tokens)
@@ -333,9 +398,18 @@ class HostedMcp:
 def view(saved: SavedMcp) -> McpConnectionView:
     fields = asdict(saved)
     fields.pop("registration")
-    try:
-        if preset := require_url(saved.url, saved.preset_id):
-            fields["preset_id"] = preset.id
-    except ValueError as error:
-        fields.update(state="unavailable", problem=str(error))
+    fields["args"] = list(saved.args)
+    fields["env_keys"] = list(saved.env_keys)
+    if saved.transport == "stdio":
+        if not config.self_hosted():
+            fields.update(
+                state="unavailable",
+                problem="Local stdio MCP servers are only available on self-hosted Atlas.",
+            )
+    else:
+        try:
+            if preset := require_url(saved.url, saved.preset_id):
+                fields["preset_id"] = preset.id
+        except ValueError as error:
+            fields.update(state="unavailable", problem=str(error))
     return McpConnectionView.model_validate(fields)

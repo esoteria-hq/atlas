@@ -46,8 +46,9 @@ from atlas.api.contracts.registry_chat import CODING_JOB_LIST, CODING_JOB_STOP, 
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import answered_by
 from atlas.api.rpc_errors import RpcError
-from atlas.coding_agent_kinds import AGENT_NAMES, MAC
+from atlas.coding_agent_kinds import MAC
 from atlas.coding_job_results import Artifact
+from atlas.config_coding_agents import agent_display_name
 from atlas.connections.reach import Using
 from atlas.devices.devices import NotAnswered, Refused
 from atlas.integrations.cloud_computer import CloudComputerError
@@ -91,7 +92,7 @@ def view(session_id: str, job: Job, database: sqlite3.Connection) -> CodingJobCa
         id=job.job_id,
         session_id=session_id,
         title=job.title,
-        agent=AGENT_NAMES.get(job.agent, "A coding agent"),
+        agent=agent_display_name(job.agent),
         where=job.place,
         computer=_computer(database, job),
         project=_project(job),
@@ -102,8 +103,18 @@ def view(session_id: str, job: Job, database: sqlite3.Connection) -> CodingJobCa
         else None,
         pull_request=_pull_request(database, job),
         artifacts=[_artifact(database, job, each) for each in result.artifacts] if result else [],
+        error=_error_line(job),
         started_at=job.started_at,
     )
+
+
+def _error_line(job: Job) -> str | None:
+    if job.state != "failed" or job.result is None or not job.result.error:
+        return None
+    cleaned = " ".join(_from_its_repository(job.result.error, job).split())
+    if not cleaned:
+        return None
+    return cleaned if len(cleaned) <= 240 else cleaned[:237] + "..."
 
 
 def _computer(database: sqlite3.Connection, job: Job) -> CodingJobComputer | None:
@@ -167,8 +178,13 @@ def stop_publishing() -> None:
 
 async def listing(connection: RpcConnection, params: CodingJobListParams) -> CodingJobListResult:
     database = connection.database
-    jobs = coding_jobs.in_the_chat(database, params.session_id)
-    return CodingJobListResult(cards=[view(params.session_id, job, database) for job in jobs])
+    if params.session_id is not None:
+        jobs = coding_jobs.in_the_chat(database, params.session_id)
+        return CodingJobListResult(cards=[view(params.session_id, job, database) for job in jobs])
+    jobs = coding_jobs.all_recent(database, limit=params.limit)
+    return CodingJobListResult(
+        cards=[view(_session_of(database, job) or "", job, database) for job in jobs]
+    )
 
 
 async def stop(connection: RpcConnection, params: CodingJobStopParams) -> CodingJobStopResult:
@@ -219,10 +235,17 @@ async def work(connection: RpcConnection, params: CodingJobWorkParams) -> Coding
     if isinstance(transcript, str):
         return said.model_copy(update={"unavailable": transcript})
     entries = cast(list[dict[str, Any]], transcript.get("entries") or [])
+    raw_diff = transcript.get("diff")
+    diff = (
+        _from_its_repository(raw_diff, job)
+        if isinstance(raw_diff, str) and raw_diff.strip()
+        else None
+    )
     return said.model_copy(
         update={
             "entries": [_entry(each, job) for each in entries if each.get("role") in _ROLES],
             "cut": bool(transcript.get("cut")),
+            "diff": diff,
         }
     )
 
@@ -270,10 +293,17 @@ def _entry(said: dict[str, Any], job: Job) -> CodingJobEntry:
                 tool=str(each.get("tool") or ""),
                 status=str(each.get("status") or ""),
                 title=_from_its_repository(str(each.get("title") or ""), job),
+                output=_step_output(each.get("output"), job),
             )
             for each in tools
         ],
     )
+
+
+def _step_output(raw: object, job: Job) -> str | None:
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    return _from_its_repository(raw.strip(), job)
 
 
 def _from_its_repository(words: str, job: Job) -> str:

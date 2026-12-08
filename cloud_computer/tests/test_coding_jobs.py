@@ -731,3 +731,70 @@ def test_a_routines_next_run_takes_over_the_job_an_earlier_run_launched_naming_i
     assert named.status_code == 200, named.text
     assert _ended(service, "job-12", next_run)["state"] == "done"
     assert service.post("/coding/status", json={**OWNER, "job_id": "job-12"}).status_code == 404
+
+
+def test_opencode_config_uses_anthropic_package_for_messages_wire() -> None:
+    from cloud_computer import opencode
+    from cloud_computer.contracts_coding import ModelRelay
+
+    relay = ModelRelay(
+        base_url="https://atlas.example/model-relay/dana/v1",
+        token="a" * 32,
+        wire="messages",
+    )
+    configured = opencode.config(relay, "")
+    assert configured["providers"][opencode.PROVIDER]["package"] == "aisdk:@ai-sdk/anthropic"
+
+
+def test_opencode_ask_raises_opencode_down_on_non_json_body() -> None:
+    import asyncio
+    import socket
+
+    from aiohttp import web
+
+    from cloud_computer.opencode import OpenCode, OpenCodeDown
+
+    async def scenario() -> None:
+        async def broken(_request: web.Request) -> web.Response:
+            return web.Response(text="not-json", status=200)
+
+        app = web.Application()
+        app.router.add_get("/api/session/active", broken)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.bind(("127.0.0.1", 0))
+        port = int(sock.getsockname()[1])
+        site = web.SockSite(runner, sock)
+        await site.start()
+        try:
+            with pytest.raises(OpenCodeDown):
+                await OpenCode(port, "secret", "/tmp").settled("ses-1")
+        finally:
+            await runner.cleanup()
+
+    asyncio.run(scenario())
+
+
+def test_starting_an_own_agent_with_an_atlas_job_id_is_refused_without_shadowing(
+    service: TestClient,
+) -> None:
+    assert _start(service, "job-collide", "Fix the header").status_code == 200
+    assert _ended(service, "job-collide")["state"] == "done"
+
+    duplicate = service.post(
+        "/coding/start",
+        json={
+            **OWNER,
+            "job_id": "job-collide",
+            "agent": "claude_code",
+            "directory": "site",
+            "prompt": "Shadow the atlas job",
+            "work_branch": "atlas/job-collide",
+            "secrets": {"ANTHROPIC_API_KEY": "sk-ant-test-key"},
+        },
+    )
+
+    assert duplicate.status_code == 409, duplicate.text
+    status = service.post("/coding/status", json={**OWNER, "job_id": "job-collide"})
+    assert status.status_code == 200 and status.json()["state"] == "done"

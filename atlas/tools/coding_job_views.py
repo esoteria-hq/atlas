@@ -2,8 +2,9 @@
 user's Mac (`coding_on_the_mac`): the job followed once launched, found by its id in this chat
 (or, in a routine's run, among the jobs its routine's runs launched), and as the model reads it."""
 
-from atlas.coding_agent_kinds import AGENT_NAMES, LONGEST_JOB
+from atlas.coding_agent_kinds import LONGEST_JOB
 from atlas.coding_job_results import Artifact, Result
+from atlas.config_coding_agents import agent_display_name
 from atlas.integrations.cloud_computer_coding import ReplyMode
 from atlas.store import coding_jobs
 from atlas.store.coding_jobs import Job
@@ -64,7 +65,7 @@ def shown(job: Job, result: Result | None) -> JsonObject:
     said: JsonObject = {
         "job_id": job.job_id,
         "title": job.title,
-        "agent": AGENT_NAMES.get(job.agent, job.agent),
+        "agent": agent_display_name(job.agent),
         "where": job.place,
         "project": job.project,
         "state": result.state if result else "working",

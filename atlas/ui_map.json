@@ -124,6 +124,7 @@
       "link": "#atlas/settings/account",
       "rows": [
         {"anchor": "name", "label": "Name", "path": "Settings › Account › Name", "about": "The name is plain text beside its label; click it to edit, Enter saves.", "controls": ["Name"], "link": "#atlas/settings/account/name", "source": "settings/AccountTab.tsx"},
+        {"anchor": "appearance", "label": "Appearance", "path": "Settings › Account › Appearance", "about": "Choose System, Light, or Dark theme for Atlas on this computer.", "controls": ["System", "Light", "Dark"], "link": "#atlas/settings/account/appearance", "source": "settings/AccountTab.tsx"},
         {"anchor": "notifications", "label": "Notifications", "path": "Settings › Account › Notifications", "about": "On the website only: Allow notifications lets this browser show one while Atlas's tab is open and Atlas needs the user.", "controls": ["Allow notifications"], "link": "#atlas/settings/account/notifications", "source": "settings/AccountTab.tsx"},
         {"anchor": "atlas-mailboxes", "label": "Atlas mailboxes", "path": "Settings › Account › Atlas mailboxes", "about": "Mailboxes Atlas sends campaign email from, and when each ends.", "link": "#atlas/settings/account/atlas-mailboxes", "source": "settings/AtlasMailboxes.tsx"},
         {"anchor": "signed-in-on", "label": "Devices", "path": "Settings › Account › Devices", "about": "Where the user is signed in to Atlas: this device marked, each other one with its own Sign out, which asks first.", "link": "#atlas/settings/account/signed-in-on", "source": "settings/AccountTab.tsx", "controls": ["Sign out"]},
@@ -208,6 +209,25 @@
       "link": "#atlas/settings/model",
       "rows": [
         {"anchor": "own-key", "label": "Your own key", "path": "Settings › Model › Your own key", "about": "Saves the user's key for a provider and model, checked with the provider first; the key is never shown again. Remove key goes back to Atlas's AI.", "controls": ["Provider", "Model", "Save", "Remove key"], "link": "#atlas/settings/model/own-key", "source": "settings/ModelTab.tsx"}
+      ]
+    },
+    {
+      "id": "settings/coding",
+      "title": "Settings › Coding",
+      "about": "Which coding harness Atlas uses by default (Atlas's built-in OpenCode, open-source Pi, or a custom open-source ACP harness) and custom ACP harness setup.",
+      "link": "#atlas/settings/coding",
+      "rows": [
+        {"anchor": "coding-harnesses", "label": "Default coding harness", "path": "Settings › Coding", "about": "Chooses the default coding harness and manages custom open-source ACP harnesses and presets.", "controls": ["Add ACP harness"], "link": "#atlas/settings/coding", "source": "settings/CodingTab.tsx", "is_the_page": true}
+      ]
+    },
+    {
+      "id": "settings/skills",
+      "title": "Settings › Skills",
+      "about": "Bundled and personal skills installed for Atlas: search, filter by source, enable or disable, inspect SKILL.md instructions, import a personal skill, or remove a personal skill.",
+      "link": "#atlas/settings/skills",
+      "rows": [
+        {"anchor": "installed-skills", "label": "Installed skills", "path": "Settings › Skills › Installed skills", "about": "Lists bundled and personal skills with search, source filter, Inspect, Enable toggle, and Remove for personal skills.", "controls": ["Filter skills", "Inspect", "Remove"], "confirm": "Remove skill?", "link": "#atlas/settings/skills/installed-skills", "source": "settings/SkillsTab.tsx"},
+        {"anchor": "import-skill", "label": "Import skill", "path": "Settings › Skills › Import skill", "about": "Creates or updates a personal skill from a name, description, and instructions.", "controls": ["Import skill", "Import"], "link": "#atlas/settings/skills/import-skill", "source": "settings/SkillsTab.tsx"}
       ]
     },
     {

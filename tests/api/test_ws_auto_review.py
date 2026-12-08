@@ -493,7 +493,7 @@ def test_always_allow_with_a_full_allow_list_is_refused_before_anything_runs(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_hubspot: FakeHubSpot
 ) -> None:
     _, card = _blocked_then_carded(fake_openai, rpc)
-    for n in range(20):
+    for n in range(50):
         rpc.call(
             "auto_review.add_rule",
             {"text": f"Email person{n}@acme.com without asking", "kind": "allow_automatically"},
@@ -504,7 +504,7 @@ def test_always_allow_with_a_full_allow_list_is_refused_before_anything_runs(
 
     assert refused.value.code == RpcErrorCode.INVALID_PARAMS
     assert refused.value.message == (
-        "You already have 20 Allow automatically rules, the most there can be. Allow it once, or"
+        "You already have 50 Allow automatically rules, the most there can be. Allow it once, or"
         " remove a rule in Settings → Auto-review."
     )
     [waiting] = rpc.call("approval.list")["cards"]

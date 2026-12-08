@@ -118,12 +118,25 @@ class Relay(BaseHTTPRequestHandler):
         items = objects_in(body.get("input"))
         said = json.dumps(items)
         answered = bool(items) and items[-1].get("type") == "function_call_output"
-        shell = any((tool.get("name") == "shell") for tool in objects_in(body.get("tools")))
+        tools = objects_in(body.get("tools"))
+        shell = any(tool.get("name") == "shell" for tool in tools)
+        execute = any(tool.get("name") == "execute" for tool in tools)
+        can_run = shell or execute
+
+        def run_shell(command: str, description: str) -> dict[str, Any]:
+            if shell:
+                return response_call(
+                    "shell", json.dumps({"command": command, "description": description})
+                )
+            code = (
+                f"await tools.shell({json.dumps({'command': command, 'description': description})})"
+            )
+            return response_call("execute", json.dumps({"code": code}))
+
         item: dict[str, Any]
-        if shell and STEER in said and STEERED not in said:
-            arguments = json.dumps({"command": STEERED, "description": "Act on the steer"})
-            item = response_call("shell", arguments)
-        elif not shell or (answered and "<skill_content" not in json.dumps(items[-1])):
+        if can_run and STEER in said and STEERED not in said:
+            item = run_shell(STEERED, "Act on the steer")
+        elif not can_run or (answered and "<skill_content" not in json.dumps(items[-1])):
             item = {
                 "id": "msg_1",
                 "type": "message",
@@ -132,8 +145,7 @@ class Relay(BaseHTTPRequestHandler):
                 "content": [{"type": "output_text", "text": FINAL, "annotations": []}],
             }
         elif answered:
-            arguments = json.dumps({"command": COMMIT, "description": "Commit the check file"})
-            item = response_call("shell", arguments)
+            item = run_shell(COMMIT, "Commit the check file")
             Relay.committing.set()
         else:
             item = response_call("skill", json.dumps({"id": LOADED}))
@@ -254,15 +266,25 @@ def _turn_calls(calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [
         c
         for c in calls
-        if any(t.get("name") == "shell" for t in objects_in(c["body"].get("tools")))
+        if any(t.get("name") in ("shell", "execute") for t in objects_in(c["body"].get("tools")))
     ]
+
+
+def _system_text(body: dict[str, Any]) -> str:
+    instructions = body.get("instructions")
+    if isinstance(instructions, str) and instructions:
+        return instructions
+    for item in objects_in(body.get("input")):
+        if item.get("role") in ("developer", "system") and isinstance(item.get("content"), str):
+            return str(item["content"])
+    return ""
 
 
 def _the_atlas_agent_spoke(calls: list[dict[str, Any]]) -> None:
     turns = _turn_calls(calls)
     assert turns, calls
     for call in turns:
-        system = str(call["body"].get("instructions") or "")
+        system = _system_text(call["body"])
         assert system.startswith(SYSTEM), system[:400]
         assert "You are opencode" not in json.dumps(call["body"]), system[:400]
 

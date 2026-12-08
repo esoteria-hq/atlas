@@ -2,7 +2,7 @@
   "name": "atlas-desktop",
   "version": "0.1.11",
   "private": true,
-  "description": "Atlas desktop app for Mac and Windows",
+  "description": "Atlas desktop app for Mac, Windows and Linux",
   "main": "out/main/index.js",
   "packageManager": "bun@1.4.5-canary.20261121.1",
   "scripts": {

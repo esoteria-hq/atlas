@@ -263,6 +263,7 @@ def language_model() -> LanguageModelConfig:
             rolodex=_effort(effort, "rolodex"),
             vision=_effort(effort, "vision"),
             reading=_effort({"reading": "low", **effort}, "reading"),
+            background_run=_effort({"background_run": "low", **effort}, "background_run"),
         ),
         compress_at_tokens=_compress_at(llm),
         reasoning_summary=_reasoning_summary(llm.get("reasoning_summary", "none")),

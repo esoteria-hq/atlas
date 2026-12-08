@@ -23,6 +23,8 @@ export function useBringing() {
 
 type Change =
   | "bringing.set_level"
+  | "bringing.set_card_valuation"
+  | "bringing.set_automated_alerts"
   | "bringing.set_writing_first"
   | "bringing.add_check"
   | "bringing.remove_check"

@@ -120,7 +120,7 @@ class PromptSubmitParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     session_id: str
-    text: str = Field(min_length=1)
+    text: str
     client_message_id: str | None = Field(
         default=None,
         min_length=1,
@@ -170,6 +170,8 @@ class PromptSubmitParams(BaseModel):
 
     @model_validator(mode="after")
     def _truncation_is_confirmed(self) -> Self:
+        if not self.text.strip() and not self.file_ids:
+            raise ValueError("Enter a message or attach a file.")
         if self.truncate_before_message_id is not None and not self.confirm_truncate:
             raise ValueError("truncate_before_message_id needs confirm_truncate: true")
         return self

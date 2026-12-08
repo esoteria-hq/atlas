@@ -133,4 +133,34 @@ TEMPLATES: tuple[RoutineTemplate, ...] = (
         " who to contact.",
         (),
     ),
+    RoutineTemplate(
+        id="open-pull-requests",
+        name="Open pull requests",
+        description=(
+            "Weekdays at 9 am, open pull requests waiting on your review or with failing CI,"
+            " oldest first."
+        ),
+        needs=("github",),
+        schedule="0 9 * * 1-5",
+        instruction=(
+            "Every weekday at 9 am, check my open pull requests and any pull requests waiting on"
+            " my review in GitHub. List failing checks, requested changes and reviews waiting the"
+            " longest, oldest first. The summary comes to me as this routine's result. When no"
+            " pull request needs attention, finish quietly without telling me."
+        ),
+    ),
+    RoutineTemplate(
+        id="linear-triage",
+        name="Linear triage",
+        description="Weekdays at 9 am, new or blocked Linear issues assigned to you, ordered by"
+        " priority and due date.",
+        needs=("linear",),
+        schedule="0 9 * * 1-5",
+        instruction=(
+            "Every weekday at 9 am, review the Linear issues assigned to me or waiting in triage."
+            " Highlight urgent, overdue or blocked issues and anything whose owner or next step"
+            " is missing. The list comes to me as this routine's result. When nothing in Linear"
+            " needs attention, finish quietly without telling me."
+        ),
+    ),
 )

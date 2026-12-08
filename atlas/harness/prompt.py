@@ -8,7 +8,7 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 from atlas.config import token_trials
-from atlas.config_coding_agents import users_coding_agents_on
+from atlas.config_coding_agents import coding_harnesses_fingerprint, users_coding_agents_on
 from atlas.harness import (
     background_prompts,
     chat_instructions,
@@ -151,7 +151,10 @@ def prompt_version(size: PromptSize = "full") -> str:
     the slim prompt (`size`), as a session stores the version its prompt was built for: a change
     to the instructions or a switch rebuilds it and pins its tools again at its next run."""
     slim = ["slim"] if size == "slim" else []
-    return "+".join([fingerprint(), *sorted(token_trials()), *users_coding_agents_on(), *slim])
+    harnesses = [fp] if (fp := coding_harnesses_fingerprint()) else []
+    return "+".join(
+        [fingerprint(), *sorted(token_trials()), *users_coding_agents_on(), *harnesses, *slim]
+    )
 
 
 def size_built(version: str | None) -> PromptSize:
@@ -312,7 +315,9 @@ def _coordinator(request: _Request) -> str:
             _finding_tools(names),
             _bigger_jobs(names, delegates="Task" in names),
             delegating(names, request.kind, chat=False) if "Task" in names else "",
-            skill_catalog_prompt(
+            ""
+            if request.size == "slim"
+            else skill_catalog_prompt(
                 names, model=request.model, subagent=True, connected=request.connected
             ),
             your_cloud_computer(None) if "Shell" in names else "",
@@ -344,7 +349,9 @@ def _subagent(request: _Request) -> str:
         readonly=request.readonly,
         sections=[
             _finding_tools(names),
-            skill_catalog_prompt(
+            ""
+            if request.size == "slim"
+            else skill_catalog_prompt(
                 names, model=request.model, subagent=True, connected=request.connected
             ),
         ],
@@ -411,6 +418,19 @@ def _chat(request: _Request) -> str:
 
 def _on_the_chats_prompt(request: _Request, run: Sequence[str] = ()) -> str:
     names = request.names
+    if request.size == "slim":
+        return slim_chat_prompt.build(
+            names,
+            started_at=request.started_at,
+            zone=request.zone,
+            memory=prompt_blocks(),
+            rolodex_index=index_block(names),
+            task_folder=request.task_folder,
+            cloud_computer=request.cloud_computer,
+            facts=request.chat_facts,
+            instructions=request.instructions,
+            run=[section for section in run if section],
+        )
     return chat_instructions.build(
         names,
         kind=request.kind,
@@ -451,7 +471,11 @@ def _main(request: _Request) -> str:
         _task_note(),
         _surface(request),
     ]
-    skills = skill_catalog_prompt(names, model=request.model, connected=request.connected)
+    skills = (
+        ""
+        if request.size == "slim"
+        else skill_catalog_prompt(names, model=request.model, connected=request.connected)
+    )
     context = [
         request.started,
         _task_folder(request.task_folder) if request.cloud_computer else "",

@@ -52,6 +52,30 @@ describe("Connectors → signing in", () => {
     expect(own.getAttribute("title")).toContain("No products allowed.");
   });
 
+  it("two healthy Google cards do not repeat the email in the heading, while lost cards keep it to stay distinct", async () => {
+    const engine = new FakeEngine();
+    engine.connect("priya@acme.com");
+    engine.connect("priya@example.com");
+    engine.signedOut("priya@acme.com", "Google no longer accepts Atlas's sign-in.");
+    await openConnectors(engine);
+
+    const lost = within(connected()).getByRole("article", {
+      name: "Google, priya@acme.com, needs you",
+    });
+    expect(lost.querySelector("b")).toHaveTextContent(/^Google, priya@acme\.com$/);
+    expect(within(lost).getByText("Needs reconnecting")).toBeInTheDocument();
+    expect(
+      within(lost).getByRole("button", { name: "Manage Google, priya@acme.com" }),
+    ).toBeVisible();
+
+    const healthy = within(connected()).getByRole("article", { name: "Google, priya@example.com" });
+    expect(healthy.querySelector("b")).toHaveTextContent(/^Google$/);
+    expect(within(healthy).getByText("priya@example.com")).toBeInTheDocument();
+    expect(
+      within(healthy).getByRole("button", { name: "Manage Google, priya@example.com" }),
+    ).toBeVisible();
+  });
+
   it("Manage adds another account of the same app, which lands as a tile of its own", async () => {
     const engine = new FakeEngine();
     engine.connect("priya@acme.com");

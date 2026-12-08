@@ -87,7 +87,8 @@ def _started(line: Line) -> str:
 def _fate(line: Line) -> str:
     said: str = line.fate
     if line.edited is not None:
-        said += f" (changed about {line.edited:.0%})"
+        detail = f": {line.edit_summary}" if line.edit_summary else ""
+        said += f" (changed about {line.edited:.0%}{detail})"
     if line.reason:
         said += f" ({line.reason})"
     if (seconds := line.seconds_to_decide) is not None:

@@ -135,7 +135,7 @@ add_to_apps_menu() {
   done
   rm -rf "$unpacked"
   mkdir -p "$shared/applications"
-  printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Atlas' 'Comment=Your sales agent' \
+  printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Atlas' 'Comment=Your AI agent' \
     "Exec=\"$1\" %U" 'Icon=ai.esoteria.atlas' 'StartupWMClass=ai.esoteria.atlas' \
     'Categories=Office;' 'Terminal=false' >"$shared/applications/ai.esoteria.atlas.desktop"
 }

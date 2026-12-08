@@ -165,15 +165,16 @@ export function createSending(given: SendContext) {
   return {
     send(text: string, { files = [], ...about }: SentWith = {}): boolean {
       const prompt = text.trim();
+      const hasContent = Boolean(prompt) || files.length > 0;
       const state = $chat.get();
-      if (prompt && state.sessionId && (canSend(state) || canCorrect(state)))
+      if (hasContent && state.sessionId && (canSend(state) || canCorrect(state)))
         cancelQuestionAnswers(engine, state.sessionId);
-      if (prompt && state.sessionId && canCorrect(state)) {
+      if (hasContent && state.sessionId && canCorrect(state)) {
         turns.sent(state.sessionId);
         void correct(context, state.sessionId, prompt, files, about);
         return true;
       }
-      if (!prompt || !canSend(state)) return false;
+      if (!hasContent || !canSend(state)) return false;
       const giveBack = state.sessionId ? turns.sent(state.sessionId) : undefined;
       const message = transcript.newRepMessage(prompt, files);
       transcript.update(({ messages }) => ({

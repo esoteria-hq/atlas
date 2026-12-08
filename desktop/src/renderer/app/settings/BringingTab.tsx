@@ -13,6 +13,7 @@ import {
   type WritingHours,
 } from "../../api/bringing";
 import { Icon } from "../../components/icon";
+import { Switch } from "../../components/ui/switch";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
@@ -93,6 +94,46 @@ function BringingGroups({ page }: { page: BringingPage }) {
           locked={locked}
           onChoose={(level) => tried(run("bringing.set_level", { level }))}
         />
+      </Group>
+      <Group
+        title="Dollar estimates"
+        sub="Extra background research that tags cards with Grow and Save amounts. Off by default on your own AI key or plan."
+      >
+        <ul className={ROWS}>
+          <Row title="Estimate dollar impact on cards">
+            <Switch
+              on={page.card_valuation ?? true}
+              label="Estimate dollar impact on cards"
+              disabled={locked}
+              onFlip={() =>
+                tried(
+                  run("bringing.set_card_valuation", { enabled: !(page.card_valuation ?? true) }),
+                )
+              }
+            />
+          </Row>
+        </ul>
+      </Group>
+      <Group
+        title="Automated alerts"
+        sub="Let automated CI failures, monitoring errors and security alerts wake Atlas without a standing check."
+      >
+        <ul className={ROWS}>
+          <Row title="Wake on automated problem alerts">
+            <Switch
+              on={page.automated_alerts ?? false}
+              label="Wake on automated problem alerts"
+              disabled={locked}
+              onFlip={() =>
+                tried(
+                  run("bringing.set_automated_alerts", {
+                    enabled: !(page.automated_alerts ?? false),
+                  }),
+                )
+              }
+            />
+          </Row>
+        </ul>
       </Group>
       <Group anchor="bringing-writing-first" title="When Atlas may write to you">
         <WritingFirstRows

@@ -3,11 +3,15 @@ a learning in the day's daily file (`atlas.memory.daily`) and ends with evidence
 (`atlas.memory.evidence`); `evidence_of` answers "why do you think that?" for one line, and
 `search`, `RecallMemory`'s, finds learnings and the lines in Archived memory by their words."""
 
+import sqlite3
 from collections.abc import Callable, Sequence
-from dataclasses import replace
-from itertools import islice
+from dataclasses import dataclass, replace
+from datetime import date
+from pathlib import Path
 from typing import Any
 
+from atlas import paths
+from atlas.forgotten_topics import EMPTY_WORDS, stem
 from atlas.memory import archive, daily, log
 from atlas.memory.daily import Learned, Said
 from atlas.memory.evidence import EARLIER_KEPT, Evidence, by_of, day_words, parse, said_words
@@ -91,58 +95,176 @@ def evidence_of(line: Line) -> dict[str, Any]:
     return {"success": True, "line": line.text, "evidence": shown}
 
 
-def search(query: str, limit: int, *, forgotten: Callable[[str], bool]) -> list[dict[str, Any]]:
-    """At most `limit` facts holding the query's distinctive words, the most words matched first,
-    then the newest: every day's learnings, then the lines in Archived memory that no learning
-    stands for. A learning whose line memory no longer holds is marked `removed`. Never a heard
-    learning the user hasn't kept, nor anything `forgotten`."""
+@dataclass(frozen=True)
+class _Indexed:
+    fingerprint: tuple[tuple[str, int, int], ...]
+    conn: sqlite3.Connection
+    facts: tuple[tuple[str, Learned | archive.Archived, date | None], ...]
+    archived: frozenset[str]
+    archived_words: frozenset[tuple[str, str]]
+    gone: frozenset[str]
+    by_learning: dict[str, Learned]
+
+
+_cache: _Indexed | None = None
+
+
+def _stat_key(path: Path) -> tuple[str, int, int]:
+    try:
+        st = path.stat()
+    except OSError:
+        return (str(path), -1, -1)
+    return (str(path), st.st_mtime_ns, st.st_size)
+
+
+def _fingerprint() -> tuple[tuple[str, int, int], ...]:
+    daily_dir = paths.daily_dir()
+    daily_files = sorted(daily_dir.glob("*.jsonl")) if daily_dir.is_dir() else []
+    tracked = [
+        path_of("user"),
+        path_of("memory"),
+        paths.archived_memory_file(),
+        paths.memory_log_file(),
+        *daily_files,
+    ]
+    return tuple(_stat_key(each) for each in tracked)
+
+
+def _index() -> _Indexed:
+    global _cache
+    fp = _fingerprint()
+    if _cache is not None and _cache.fingerprint == fp:
+        return _cache
     moved = list(reversed(archive.held()))
-    archived = {evidence.learning for each in moved if (evidence := parse(each.line.evidence))}
-    archived_words: set[tuple[Target, str]] = {(each.target, each.line.text) for each in moved}
+    archived = frozenset(
+        evidence.learning for each in moved if (evidence := parse(each.line.evidence))
+    )
+    archived_words = frozenset((each.target, each.line.text) for each in moved)
     removed = _removed_by_the_user()
+    all_daily = list(daily.newest_first())
+    by_learning = {each.id: each for each in all_daily}
     learned = [
         each
-        for each in daily.newest_first()
+        for each in all_daily
         if each.said.status not in _NEVER_SEARCHED and (each.target, each.learning) not in removed
     ]
-    gone = _no_longer_held()
+    gone = frozenset(_no_longer_held())
     kept = {each.id for each in learned}
-    found: list[tuple[str, Learned | archive.Archived]] = [
-        *((f"{each.learning} {each.said.words}", each) for each in learned),
+    facts: list[tuple[str, Learned | archive.Archived, date | None]] = [
+        *((f"{each.learning} {each.said.words}", each, each.said.at.date()) for each in learned),
         *(
-            (each.line.text, each)
+            (
+                each.line.text,
+                each,
+                evidence.on if (evidence := parse(each.line.evidence)) is not None else None,
+            )
             for each in moved
             if (evidence := parse(each.line.evidence)) is None or evidence.learning not in kept
         ),
     ]
-    terms = keywords(query)
-    scored = [
-        (-score, order, fact)
-        for order, (text, fact) in enumerate(found)
-        if (score := keyword_score(terms, text))
+    conn = sqlite3.connect(":memory:", check_same_thread=False)
+    conn.execute(
+        "CREATE VIRTUAL TABLE learnings_fts USING fts5("
+        "text, tokenize='porter unicode61 remove_diacritics 2')"
+    )
+    conn.executemany(
+        "INSERT INTO learnings_fts(rowid, text) VALUES (?, ?)",
+        [(order, text) for order, (text, _, _) in enumerate(facts)],
+    )
+    if _cache is not None:
+        _cache.conn.close()
+    _cache = _Indexed(
+        fingerprint=fp,
+        conn=conn,
+        facts=tuple(facts),
+        archived=archived,
+        archived_words=archived_words,
+        gone=gone,
+        by_learning=by_learning,
+    )
+    return _cache
+
+
+def _fts_hits(indexed: _Indexed, terms: set[str]) -> list[tuple[float, float, int]]:
+    fts_terms = [
+        term
+        for term in sorted(terms)
+        if len(term) >= 3 and term not in EMPTY_WORDS and stem(term) not in EMPTY_WORDS
     ]
+    quoted = [f'"{term.replace(chr(34), "")}"' for term in fts_terms if term]
+    if not quoted:
+        return []
+    or_expr = " OR ".join(quoted)
+    try:
+        rows = indexed.conn.execute(
+            "SELECT rowid, bm25(learnings_fts) FROM learnings_fts WHERE learnings_fts MATCH ?",
+            (or_expr,),
+        ).fetchall()
+    except sqlite3.OperationalError:
+        return []
+    scored: list[tuple[float, float, int]] = []
+    for rowid, rank in rows:
+        order = int(rowid)
+        text = indexed.facts[order][0]
+        kw = keyword_score(terms, text)
+        scored.append((-kw, 0.0 if kw > 0 else float(rank), order))
+    return scored
+
+
+def search(
+    query: str,
+    limit: int,
+    *,
+    forgotten: Callable[[str], bool],
+    since: date | None = None,
+    until: date | None = None,
+) -> list[dict[str, Any]]:
+    """At most `limit` facts holding the query's distinctive words, ranked by FTS5 BM25 and
+    distinctive-word overlap, then newest first: every day's learnings, then lines in Archived
+    memory that no learning stands for. A learning whose line memory no longer holds is marked
+    `removed`. Never a heard learning the user hasn't kept, nor anything `forgotten`."""
+    indexed = _index()
+    terms = keywords(query)
+    scored: list[tuple[float, float, int]] = []
+    if terms:
+        by_order = {order: (kw_neg, rank) for kw_neg, rank, order in _fts_hits(indexed, terms)}
+        for order, (text, _, _) in enumerate(indexed.facts):
+            kw = keyword_score(terms, text)
+            if kw > 0:
+                by_order[order] = (-kw, 0.0)
+        scored = [(kw_neg, rank, order) for order, (kw_neg, rank) in by_order.items()]
     if not scored:
         needle = query.strip().casefold()
-        scored = [
-            (0, order, fact)
-            for order, (text, fact) in enumerate(found)
-            if needle in text.casefold()
-        ]
-    ranked = (fact for _, _, fact in sorted(scored, key=lambda s: s[:2]))
-    best = list(islice((fact for fact in ranked if not _forgotten(fact, forgotten)), limit))
+        if needle:
+            scored = [
+                (0.0, 0.0, order)
+                for order, (text, _, _) in enumerate(indexed.facts)
+                if needle in text.casefold()
+            ]
+    ranked: list[Learned | archive.Archived] = []
+    for _, _, order in sorted(scored, key=lambda item: (item[0], item[1], item[2])):
+        _, fact, when = indexed.facts[order]
+        if since is not None and (when is None or when < since):
+            continue
+        if until is not None and (when is None or when > until):
+            continue
+        if not _forgotten(fact, forgotten):
+            ranked.append(fact)
+            if len(ranked) >= limit:
+                break
     return [
         _learned_fact(
             fact,
-            archived=(in_archive := _stands(fact, archived, archived_words)),
-            removed=fact.id in gone and not in_archive,
+            archived=(in_archive := _stands(fact, indexed.archived, indexed.archived_words)),
+            removed=fact.id in indexed.gone and not in_archive,
         )
         if isinstance(fact, Learned)
-        else _archived_fact(fact)
-        for fact in best
+        else _archived_fact(fact, indexed.by_learning)
+        for fact in ranked
     ]
 
 
-def _stands(fact: Learned, ids: set[str], words: set[tuple[Target, str]]) -> bool:
+def _stands(fact: Learned, ids: frozenset[str], words: frozenset[tuple[str, str]]) -> bool:
     return fact.id in ids or (fact.target, fact.learning) in words
 
 
@@ -188,8 +310,17 @@ def _learned_fact(learned: Learned, *, archived: bool, removed: bool = False) ->
     }
 
 
-def _archived_fact(moved: archive.Archived) -> dict[str, Any]:
+def _archived_fact(
+    moved: archive.Archived, by_learning: dict[str, Learned] | None = None
+) -> dict[str, Any]:
     evidence = parse(moved.line.evidence)
+    source = by_learning.get(evidence.learning) if (evidence and by_learning) else None
+    message_id = (
+        source.said.message_id
+        if source is not None and source.said.message_id is not None
+        else (evidence.message if evidence is not None else None)
+    )
+    session_id = source.said.session_id if source is not None else None
     return {
         "fact": moved.line.text,
         "date": None if evidence is None else day_words(evidence.on),
@@ -200,6 +331,8 @@ def _archived_fact(moved: archive.Archived) -> dict[str, Any]:
         else said_words(
             evidence.by, evidence.where, evidence.heard_from, inferred=evidence.inferred
         ),
+        **({"message_id": message_id} if message_id is not None else {}),
+        **({"session_id": session_id} if session_id is not None else {}),
         "archived": True,
     }
 

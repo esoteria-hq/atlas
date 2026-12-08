@@ -11,14 +11,24 @@ is on its pull request, through the user's own `gh`, with `coding.pull_request`.
 
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from atlas.api.contracts.coding_jobs import CodingJobRole
 from atlas.api.contracts.project_folders import LONGEST_BRANCH, LONGEST_PATH
+from atlas.coding_agent_kinds import (
+    MAX_HARNESS_ARGS,
+    MAX_HARNESS_STATE_DIRS,
+    validate_harness_args,
+    validate_harness_command,
+    validate_harness_name,
+    validate_harness_slug,
+    validate_state_dir,
+)
 
-# Who does the coding: Atlas's coding agent (OpenCode, which the desktop installs on first use) or
-# the user's own Claude Code or Codex, under their own sign-in on the Mac.
-type MacCodingAgent = Literal["atlas", "claude_code", "codex"]
+# Who does the coding: Atlas's coding agent (OpenCode, which the desktop installs on first use),
+# built-in open-source Pi, a user-configured open-source ACP harness, or the user's own Claude Code
+# or Codex.
+type MacCodingAgent = Literal["atlas", "pi", "claude_code", "codex", "acp"]
 # waiting: its turn, while the Mac already runs as many of its coding agent's jobs as it may (as the
 # cloud computer's `MOST_RUNNING`); it starts on its own when one ends. working: under way. done,
 # failed, stopped: how its last turn ended.
@@ -31,11 +41,63 @@ type JobId = Annotated[str, Field(pattern=r"^job-[0-9a-f]{8,64}$")]
 # How a follow-up reaches a working job (`CodingReplyParams`).
 type MacReplyMode = Literal["queue", "steer", "interrupt"]
 # A model the user named for their own coding agent, as the cloud computer's start takes it.
-type CodingModel = Annotated[str, Field(max_length=80, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")]
+type CodingModel = Annotated[str, Field(max_length=80, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")]
 # The user's saved secrets a launch named for Atlas's coding agent's commands, by their names:
 # set only in its environment on the Mac, never written or logged. Each field holding them says
 # `repr=False` itself: pydantic ignores it on a `type` alias.
 type NamedSecrets = Annotated[dict[str, str], Field(max_length=32)]
+
+
+class CodingHarnessSpec(BaseModel):
+    """One user-configured open-source ACP coding harness sent with `agent == 'acp'`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: Annotated[str, Field(min_length=1, max_length=32, pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")]
+    name: Annotated[str, Field(min_length=1, max_length=60)]
+    command: Annotated[str, Field(min_length=1, max_length=200)]
+    args: list[str] = Field(default_factory=list[str], max_length=MAX_HARNESS_ARGS)
+    state_dirs: list[str] = Field(default_factory=list[str], max_length=MAX_HARNESS_STATE_DIRS)
+
+    @field_validator("id")
+    @classmethod
+    def _id(cls, value: str) -> str:
+        if (err := validate_harness_slug(value)) is not None:
+            raise ValueError(err)
+        return value
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, value: str) -> str:
+        if (err := validate_harness_name(value)) is not None:
+            raise ValueError(err)
+        return value.strip()
+
+    @field_validator("command")
+    @classmethod
+    def _command(cls, value: str) -> str:
+        if (err := validate_harness_command(value)) is not None:
+            raise ValueError(err)
+        return value
+
+    @field_validator("args")
+    @classmethod
+    def _args(cls, value: list[str]) -> list[str]:
+        if (err := validate_harness_args(value)) is not None:
+            raise ValueError(err)
+        return value
+
+    @field_validator("state_dirs")
+    @classmethod
+    def _state_dirs(cls, value: list[str]) -> list[str]:
+        seen: set[str] = set()
+        for folder in value:
+            if (err := validate_state_dir(folder)) is not None:
+                raise ValueError(err)
+            if folder in seen:
+                raise ValueError(f"Duplicate state folder {folder!r}.")
+            seen.add(folder)
+        return value
 
 
 # A Project folder on the Mac, by its path from the home folder as `coding.projects` gives it.
@@ -124,6 +186,10 @@ class CodingStartParams(BaseModel):
         repr=False,
         description="Atlas's coding agent's only: the user's own runs under their own sign-in.",
     )
+    harness: CodingHarnessSpec | None = Field(
+        default=None,
+        description="Required when agent is 'acp'; forbidden for built-in coding agents.",
+    )
 
     @model_validator(mode="after")
     def _one_place(self) -> "CodingStartParams":
@@ -134,6 +200,10 @@ class CodingStartParams(BaseModel):
                 "starting_ref names where a Repository's clone or a Project folder's side copy"
                 " starts, and a new project has neither"
             )
+        if self.agent == "acp" and self.harness is None:
+            raise ValueError("an ACP coding job requires a harness specification")
+        if self.agent != "acp" and self.harness is not None:
+            raise ValueError("only an ACP coding job accepts a harness specification")
         return self
 
 
@@ -219,6 +289,7 @@ class CodingToolStep(BaseModel):
     tool: str
     status: str
     title: str
+    output: str | None = None
 
 
 class CodingTranscriptEntry(BaseModel):
@@ -243,6 +314,7 @@ class CodingTranscriptResult(BaseModel):
     job_id: JobId
     entries: list[CodingTranscriptEntry]
     cut: bool = False
+    diff: str | None = None
 
 
 class CodingCommit(BaseModel):
@@ -413,6 +485,65 @@ type PullRequestItem = Annotated[
     PullRequestComment | PullRequestReview | PullRequestReviewComment | PullRequestFailedCheck,
     Field(discriminator="kind"),
 ]
+
+
+class CodingCheckParams(BaseModel):
+    """Check which coding harness commands are installed on the user's computer."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    commands: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(
+        default_factory=list[str], max_length=25
+    )
+
+
+class CodingCheckResult(BaseModel):
+    """Whether each checked command is installed on the user's computer."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    installed: dict[str, bool] = Field(default_factory=dict[str, bool])
+
+
+class CodingDiffParams(BaseModel):
+    """Read the changed files and bounded unified diff of a local coding job."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+
+
+class CodingDiffFile(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    path: str
+    added: int = 0
+    removed: int = 0
+    binary: bool = False
+
+
+class CodingDiffResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+    files: list[CodingDiffFile] = Field(default_factory=list[CodingDiffFile])
+    patch: str = ""
+    truncated: bool = False
+
+
+class CodingOpenFolderParams(BaseModel):
+    """Open the coding job's repository folder in the user's file manager."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+
+
+class CodingOpenFolderResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+    opened: bool
 
 
 class CodingPullRequestResult(BaseModel):

@@ -29,6 +29,7 @@ async def execute(card: Card, context: ToolContext, guard: Callable[[], None]) -
             waiting=context.waiting,
             cloud_computer=computer_client(context),
             before_request=guard,
+            in_its_run=True,
         )
         devices = (
             context.devices if isinstance(context.devices, Devices) else Devices(context.database)

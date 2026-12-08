@@ -13,6 +13,7 @@ from atlas.api.contracts.card_groups import GroupKind
 from atlas.approvals.approval_authority import click_only
 from atlas.approvals.spend_approval import charge_of
 from atlas.card_kinds import CardKind
+from atlas.store import sessions
 from atlas.store.approvals import Card
 from atlas.store.auto_review_blocks import alike_key
 from atlas.tool_names import current_name
@@ -37,7 +38,9 @@ def group_of(database: sqlite3.Connection, card: Card) -> str | None:
     if same is None:
         return None
     account = card.connection_id or card.account
-    return "|".join((card.session_id, card.kind, account, *same))
+    source = sessions.sources(database, [card.session_id]).get(card.session_id)
+    bucket = card.session_id if source in (None, "chat") else "own_work"
+    return "|".join((bucket, card.kind, account, *same))
 
 
 def _same_action(database: sqlite3.Connection, card: Card) -> tuple[str, ...] | None:

@@ -3,12 +3,15 @@ import type { ChildProcess } from "node:child_process";
 import { constants, openSync, readFileSync } from "node:fs";
 import type {
   CodingAttachment,
+  CodingHarnessSpec,
   CodingJobOnTheMac,
   CodingRelay,
+  CodingStartParams,
   CodingWire,
   MacCodingAgent,
   MacReplyMode,
 } from "../../contract/generated";
+import { COMPUTER } from "../computer-word";
 import { isRecord, readJson } from "../../shared/narrow";
 import type { Identity } from "./box";
 import type { OpenCodeServer, PromptFile } from "./opencode";
@@ -35,6 +38,8 @@ export interface Kept {
   resumable?: boolean;
   /** The model the user named for their own coding agent; none leaves it the agent's own. */
   model?: string | null;
+  /** Custom ACP harness specification when `agent === "acp"`. */
+  harness?: CodingHarnessSpec | null;
   /** The commit it started from; none in a new repository. */
   start: string | null;
   /** The branch, tag or commit its start named to start from; none for where its repository or
@@ -72,6 +77,35 @@ export interface Kept {
   named?: string[];
   end: CodingJobOnTheMac | null;
   told: boolean;
+}
+
+/** Builds the initial `job.json` record for a newly started local coding job. */
+export function initialKept(
+  params: CodingStartParams,
+  relayUrl: string | null,
+  side: SideCopy | null,
+): Kept {
+  return {
+    job_id: params.job_id,
+    agent: params.agent,
+    repo: params.repo ?? null,
+    work_branch: params.work_branch,
+    title: params.title,
+    draft: params.draft ?? false,
+    brief: params.brief,
+    relay_url: relayUrl,
+    ...(params.relay?.wire && { relay_wire: params.relay.wire }),
+    session: null,
+    model: params.model ?? null,
+    ...(params.harness && { harness: params.harness }),
+    start: side?.base ?? null,
+    starting_ref: params.starting_ref ?? null,
+    ...(side && { project: side }),
+    turns: 1,
+    pr_url: null,
+    end: null,
+    told: false,
+  };
 }
 
 /** The job record a `job.json` holds, given its text; null when it holds none. */
@@ -124,6 +158,18 @@ export interface Session {
 /** What ends a job before its coding agent finished: the user's Stop, Atlas quitting, or its time
  * limit. */
 export type Halt = "stopped" | "quit" | "overtime";
+
+export const QUIT = `Atlas on this ${COMPUTER} quit while the job worked; what it did so far is in its folder.`;
+export const BROKE = `The job stopped on this ${COMPUTER} because of a fault in Atlas; what it did so far is in its folder.`;
+export const HALTS: Record<Halt, Pick<CodingJobOnTheMac, "state" | "error">> = {
+  stopped: { state: "stopped", error: null },
+  quit: { state: "failed", error: QUIT },
+  overtime: {
+    state: "failed",
+    error:
+      "It worked past its time limit of a day, so Atlas stopped it; what it did so far is in its folder.",
+  },
+};
 
 export interface Live {
   /** The job's record, the one copy changed while it works. */

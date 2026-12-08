@@ -17,16 +17,17 @@ from atlas.memory.sections import page_file, point_id, voice_lines
 from atlas.memory.store import KeptOut, MemoryRefused, RepChange, change_for_rep
 
 type MemoryFile = Literal["about", "context", "preferences", "business", "voice"]
-type AddableFile = Literal["about", "context", "preferences", "business"]
+type AddableFile = Literal["about", "context", "preferences", "business", "voice"]
+type _MemoryTargetFile = Literal["about", "context", "preferences", "business"]
 
-_TARGETS: dict[AddableFile, Target] = {
+_TARGETS: dict[_MemoryTargetFile, Target] = {
     "about": "user",
     "context": "user",
     "preferences": "memory",
     "business": "memory",
 }
 # The section a new line of each file goes to when its words name no field.
-_ADDED_TO: dict[AddableFile, Section] = {
+_ADDED_TO: dict[_MemoryTargetFile, Section] = {
     "about": "notes",
     "context": "context",
     "preferences": "preferences",
@@ -55,7 +56,7 @@ def edit(point: str, text: str, *, at: datetime, kept_out: KeptOut) -> None:
         if _voice_correct(_voice_line(point), text) is None:
             raise MemoryRefused("changed")
     else:
-        kept = cast(AddableFile, file)
+        kept = cast(_MemoryTargetFile, file)
         words = _one_line(text)
         _change(
             kept,
@@ -85,7 +86,7 @@ def remove(point: str, *, at: datetime, kept_out: KeptOut) -> str:
         if undo is None:
             raise MemoryRefused("changed")
     else:
-        kept = cast(AddableFile, file)
+        kept = cast(_MemoryTargetFile, file)
         undo = _change(
             kept, lambda line: point_id(kept, line.text) == point, None, "forgotten", kept_out, at
         )
@@ -102,6 +103,14 @@ def add_lines(file: AddableFile, texts: Sequence[str], *, at: datetime, kept_out
     """Keep each of `texts` as a new line in `file` in one write, said `at`, all or none: a
     refusal of any (MemoryRefused) writes nothing. False when the file has every one already."""
     words = [_one_line(text) for text in texts]
+    if file == "voice":
+        if words and (refusal := kept_out(words)) is not None:
+            raise MemoryRefused(refusal)
+        added_voice = False
+        for each in words:
+            if your_voice.add(each, at=at.timestamp()):
+                added_voice = True
+        return added_voice
     added = False
 
     def change(lines: list[Line]) -> RepChange:
@@ -288,7 +297,7 @@ def _place(lines: list[Line], index: int) -> tuple[Section, int]:
     return section, sum(1 for held in lines[:index] if held.section == section)
 
 
-def _new_line(file: AddableFile, words: str, lines: list[Line]) -> Line:
+def _new_line(file: _MemoryTargetFile, words: str, lines: list[Line]) -> Line:
     if file == "about":
         placed = layout.place("user", words, None)
         if isinstance(placed, Line) and placed.section != "context":
@@ -304,7 +313,7 @@ def _new_line(file: AddableFile, words: str, lines: list[Line]) -> Line:
 
 
 def _change(
-    file: AddableFile,
+    file: _MemoryTargetFile,
     finds: Callable[[Line], bool],
     words: str | None,
     source: log.Source,

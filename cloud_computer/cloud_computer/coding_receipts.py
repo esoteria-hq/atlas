@@ -33,6 +33,8 @@ from cloud_computer.contracts import CommandStatusRequest, ManagedCommand
 from cloud_computer.contracts_coding import (
     CodingArtifact,
     CodingChanges,
+    CodingDiff,
+    CodingDiffFile,
     CodingDump,
     CodingJob,
     CodingJobFile,
@@ -52,6 +54,8 @@ from cloud_computer.workspaces import Workspaces
 MOST_RUNNING = 2
 MOST_ENTRIES = 400
 MOST_WORDS = 20_000
+MOST_OUTPUT = 4_000
+MOST_DIFF = 20_000
 ENDED = frozenset({"done", "failed", "stopped", "unknown"})
 WORK_FOLDER = FOLDER
 LOST = "The coding agent stopped answering; how far it got is in the transcript."
@@ -68,6 +72,9 @@ _SHA = re.compile(r"^[0-9a-f]{40}$")
 _EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 # A line of `git diff --numstat`: lines added and removed ("-" for a binary file), then its path.
 _NUMSTAT = re.compile(r"^(\d+|-)\t(\d+|-)\t.+$", re.MULTILINE)
+_NUMSTAT_FILE = re.compile(r"^(\d+|-)\t(\d+|-)\t(.+)$", re.MULTILINE)
+_READ_ONLY_GIT = "-c core.hooksPath=/dev/null -c core.fsmonitor=false -c log.showSignature=false"
+MAX_PATCH_CHARS = 120_000
 
 type Work = Coroutine[Any, Any, None]
 type Failed = Callable[[str], Work]
@@ -194,11 +201,34 @@ class Receipts:
         return deliver(self._workspaces.home(), repository, attached)
 
     def transcript(
-        self, request: CodingJobRequest, messages: list[dict[str, Any]]
+        self,
+        request: CodingJobRequest,
+        messages: list[dict[str, Any]],
+        *,
+        diff: str | None = None,
     ) -> CodingTranscript:
         repository = str(self.owned(request)["directory"])
         found, cut = entries(self._hiding(request.job_id, messages), repository)
-        return CodingTranscript(job_id=request.job_id, entries=found, cut=cut)
+        return CodingTranscript(job_id=request.job_id, entries=found, cut=cut, diff=diff)
+
+    async def transcript_diff(self, record: dict[str, Any]) -> str | None:
+        """Unified git diff since the job started, redacted and capped to `MOST_DIFF`."""
+        if not _prepared(record):
+            return None
+        since = record["before"] or _EMPTY_TREE
+        ran = await self._terminal.run(
+            record["session_id"],
+            f"cd {shlex.quote(record['directory'])}"
+            f" && git diff --no-ext-diff --no-textconv {since}",
+            120,
+            record["task_id"],
+            folder=record["folder"],
+            coding_job=True,
+        )
+        if ran.exit_code != 0 or not ran.output.strip():
+            return None
+        shown = self._hiding(record["job_id"], ran.output)
+        return _within_repository(shown, str(record["directory"]))[:MOST_DIFF]
 
     def dump(self, request: CodingJobRequest, messages: list[dict[str, Any]]) -> CodingDump:
         said = self._hiding(request.job_id, messages)
@@ -480,6 +510,56 @@ class Receipts:
             "files": len(counted),
         }
 
+    async def diff(self, request: CodingJobRequest) -> CodingDiff:
+        record = self.owned(request)
+        if not _prepared(record):
+            return CodingDiff(job_id=request.job_id)
+        since = record["before"] or _EMPTY_TREE
+        directory = shlex.quote(record["directory"])
+        stat_cmd = (
+            f"cd {directory} && git {_READ_ONLY_GIT}"
+            f" diff --numstat --no-ext-diff --no-textconv {since}"
+        )
+        stat_run = await self._terminal.run(
+            record["session_id"],
+            stat_cmd,
+            60,
+            record["task_id"],
+            folder=record["folder"],
+            coding_job=True,
+        )
+        if stat_run.exit_code != 0:
+            return CodingDiff(job_id=request.job_id)
+        files = [
+            CodingDiffFile(
+                path=path,
+                added=0 if added == "-" else int(added),
+                removed=0 if removed == "-" else int(removed),
+                binary=added == "-" or removed == "-",
+            )
+            for added, removed, path in (
+                found.groups() for found in _NUMSTAT_FILE.finditer(stat_run.output)
+            )
+        ]
+        if not files:
+            return CodingDiff(job_id=request.job_id)
+        patch_run = await self._terminal.run(
+            record["session_id"],
+            f"cd {directory} && git {_READ_ONLY_GIT} diff --no-ext-diff --no-textconv {since}",
+            60,
+            record["task_id"],
+            folder=record["folder"],
+            coding_job=True,
+        )
+        raw = self._hiding(request.job_id, patch_run.output) if patch_run.exit_code == 0 else ""
+        truncated = len(raw) > MAX_PATCH_CHARS
+        return CodingDiff(
+            job_id=request.job_id,
+            files=files,
+            patch=raw[:MAX_PATCH_CHARS] if truncated else raw,
+            truncated=truncated,
+        )
+
     def _artifacts(self, record: dict[str, Any], named: list[str] | None) -> list[dict[str, Any]]:
         files = self._workspaces.files(record["task_id"], record["folder"])
         found: list[dict[str, Any]] = []
@@ -551,6 +631,7 @@ def entries(messages: list[dict[str, Any]], repository: str) -> tuple[list[Trans
                     tool=str(part.get("tool", "")),
                     status=str(part.get("state", {}).get("status", "")),
                     title=target(part.get("state", {}), repository),
+                    output=step_output(part.get("state", {}), repository),
                 )
                 for part in message.get("parts", [])
                 if part.get("type") == "tool"
@@ -577,6 +658,12 @@ _TARGETS = (
 )
 
 
+def _within_repository(said: str, repository: str) -> str:
+    root = repository.rstrip("/")
+    within = said.replace(f"{root}/", "") if root else said
+    return re.sub(re.escape(root) + r"(?![\w.-])", ".", within) if root else within
+
+
 def target(state: dict[str, Any], repository: str) -> str:
     """What a step acted on, from its own input (the command, the file), else the title its
     coding agent's reader gave it; a path in the job's repository written from there."""
@@ -584,9 +671,15 @@ def target(state: dict[str, Any], repository: str) -> str:
     inputs = cast(dict[str, Any], given) if isinstance(given, dict) else {}
     found = next((str(inputs[key]) for key in _TARGETS if inputs.get(key)), None)
     said = found if found is not None else str(state.get("title") or "")
-    root = repository.rstrip("/")
-    within = said.replace(f"{root}/", "") if root else said
-    return (re.sub(re.escape(root) + r"(?![\w.-])", ".", within) if root else within)[:500]
+    return _within_repository(said, repository)[:500]
+
+
+def step_output(state: dict[str, Any], repository: str) -> str | None:
+    """Bounded command or tool output captured on `state`, if any."""
+    raw = state.get("output") or state.get("error")
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    return _within_repository(raw.strip(), repository)[:MOST_OUTPUT]
 
 
 def _write(file: Path, value: object) -> None:

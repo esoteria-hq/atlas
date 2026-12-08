@@ -93,6 +93,20 @@ class SubscriptionView(BaseModel):
     note: str | None
 
 
+class BackgroundModelView(BaseModel):
+    """A dedicated model saved for background work (routines, wake-ups, rounds, memory upkeep),
+    keeping chat and background runs on separate models/providers. Never the key."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: ModelProviderName
+    model: str
+    saved_at: float
+    refused: str | None
+    address: str | None
+    notes: list[str]
+
+
 # Each company that can get some of what Atlas reads: a model provider, or a service the engine
 # holds a key for.
 type RecipientName = Literal[
@@ -144,6 +158,7 @@ class ModelKeyView(BaseModel):
     notes: list[str]
     providers: list[ModelProviderView]
     subscription: SubscriptionView | None
+    background: BackgroundModelView | None = None
     recipients: list[DataRecipient] = Field(
         description="Every company that can get what Atlas reads, the AI it runs on first; none"
         " runs Atlas while it has no AI."
@@ -184,6 +199,7 @@ class ModelKeySaveParams(Keyed):
     model: Annotated[str, Field(min_length=1, max_length=4096)]
     key: Annotated[SecretStr, Field(max_length=8192)] | None = SecretStr("")
     address: Annotated[str, Field(max_length=2048)] | None = None
+    keep_subscription: bool = False
 
 
 class ModelKeyRemoveParams(Keyed):
@@ -248,3 +264,24 @@ class ModelKeyProgramsView(BaseModel):
 
     claude: SubscriptionProgramView
     chatgpt: SubscriptionProgramView
+
+
+class LocalModelServerView(BaseModel):
+    """A local model server detected on the engine's loopback interface (Ollama or LM Studio)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    address: str
+    models: list[str]
+    needs_key: bool
+
+
+class ModelKeyLocalServersParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ModelKeyLocalServersView(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    servers: list[LocalModelServerView]

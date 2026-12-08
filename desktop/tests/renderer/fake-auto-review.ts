@@ -10,7 +10,7 @@ import type { FakeEngine } from "./fake-engine";
 const INVALID_PARAMS = -32602;
 const INTERNAL_ERROR = -32603;
 // The engine's `MOST_RULES` and its refusal of one more (`RulesFull`).
-const MOST_RULES = 20;
+const MOST_RULES = 50;
 const LIST_NAMES: Record<AutoReviewRuleKind, string> = {
   allow_automatically: "Allow automatically",
   ask_first: "Ask first",

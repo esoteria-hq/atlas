@@ -14,7 +14,7 @@ export const MOST_KEPT = 3;
 export const KEEP_MS = 60_000;
 export const SETTLE_MS = 300;
 
-const FRAME_CLASS = "min-h-[70vh] w-full flex-1 rounded-[6px] bg-white shadow-lift";
+const FRAME_CLASS = "min-h-[70vh] w-full flex-1 rounded-[6px] bg-paper-2 shadow-lift";
 
 export const canvasQuery = (sources: AtlasSources, fileId: string) => ({
   queryKey: ["canvas", fileId],

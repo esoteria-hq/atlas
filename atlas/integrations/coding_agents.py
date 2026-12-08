@@ -8,7 +8,17 @@ from dataclasses import dataclass, replace
 from typing import Any, Protocol
 
 from atlas import config
-from atlas.coding_agent_kinds import ATLAS, KINDS, UsersAgent, users
+from atlas.coding_agent_kinds import (
+    ACP,
+    ATLAS,
+    PI,
+    AcpHarness,
+    acp_slug,
+    is_acp_agent,
+    kind_of,
+    users,
+    wire_agent,
+)
 from atlas.coding_job_results import Artifact, Changes, Result
 from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.cloud_computer_coding import (
@@ -38,10 +48,12 @@ class Launch:
     work_branch: str | None
     relay: ModelRelay | None
     attachments: Attachments = Attachments()
-    # The model the user asked for (their own coding agent's), and the user's secrets the launch
-    # named, set for the job's commands (Atlas's coding agent's).
+    # The model the user asked for (their own coding agent's), the user's secrets the launch
+    # named, set for the job's commands (Atlas's coding agent's), and the ACP harness spec when
+    # launching an `acp:<slug>` harness.
     model: str | None = None
     secrets: dict[str, str] | None = None
+    harness: AcpHarness | None = None
 
 
 @dataclass(frozen=True)
@@ -72,6 +84,8 @@ class CodingAgentDriver(Protocol):
         ...
 
     async def transcript(self, job_id: str, asker: Asker) -> dict[str, Any]: ...
+
+    async def diff(self, job_id: str, asker: Asker) -> dict[str, Any]: ...
 
     async def dump(self, job_id: str, asker: Asker) -> CodingDump:
         """The job's full transcript as it stands, written to a file where it runs."""
@@ -132,6 +146,9 @@ class AtlasCodingAgent:
     async def transcript(self, job_id: str, asker: Asker) -> dict[str, Any]:
         return await self._jobs.transcript(job_id, asker)
 
+    async def diff(self, job_id: str, asker: Asker) -> dict[str, Any]:
+        return await self._jobs.diff(job_id, asker)
+
     async def dump(self, job_id: str, asker: Asker) -> CodingDump:
         return await self._jobs.dump(job_id, asker)
 
@@ -183,7 +200,7 @@ class AtlasCodingAgent:
 
 # What the run is told when the user's own coding agent couldn't work, by why (the receipt's
 # trouble), and how the user can put it right besides handing the job to Atlas's coding agent.
-_TROUBLE: dict[UsersAgent, dict[str, str]] = {
+_TROUBLE: dict[str, dict[str, str]] = {
     "claude_code": {
         "not_installed": "Claude Code couldn't be installed on the cloud computer",
         "not_signed_in": (
@@ -200,43 +217,69 @@ _TROUBLE: dict[UsersAgent, dict[str, str]] = {
         ),
         "bad_key": "OpenAI refused the user's OpenAI API key, so Codex couldn't work",
     },
+    "pi": {
+        "not_installed": "Pi isn't installed on the cloud computer",
+        "not_signed_in": ("Pi has no configured model key on the cloud computer"),
+        "bad_key": "The model provider refused Pi's API key on the cloud computer",
+    },
+    "acp": {
+        "not_installed": "The configured ACP coding harness isn't installed on the cloud computer",
+        "not_signed_in": "The configured ACP coding harness isn't signed in on the cloud computer",
+        "bad_key": (
+            "The model provider refused the ACP coding harness's API key on the cloud computer"
+        ),
+    },
 }
 _OFFER = (
     ". Tell the user so plainly, and offer to hand the job to Atlas's coding agent instead"
     " (launch again without agent)"
 )
-_PUT_RIGHT: dict[UsersAgent, str] = {
+_PUT_RIGHT: dict[str, str] = {
     "claude_code": ", or to save a working key with RequestSecret (name ANTHROPIC_API_KEY)",
     "codex": (
         ", or, first, to sign in to Codex on the cloud computer once (CodingAgent action sign_in,"
         " agent codex: a link and a one-time code the user opens on any device), or to save an"
         " OpenAI API key with RequestSecret (name OPENAI_API_KEY)"
     ),
+    "pi": ", or to save a provider API key for Pi (or run Pi on the user's own computer)",
+    "acp": ", or to configure the ACP harness's credentials (or run it on the user's own computer)",
 }
 
 
 class UsersCodingAgent(AtlasCodingAgent):
-    """The user's own coding agent `agent` (Claude Code, Codex) on the cloud computer, given the
-    user's command `secrets` (a key among them) on each start and follow-up; its model calls go
+    """A non-Atlas coding agent (`pi`, `claude_code`, `codex`, or `acp:<slug>`) on the cloud
+    computer, given the user's command `secrets` on each start and follow-up; its model calls go
     to its provider under the user's own sign-in or key, never through Atlas's relay."""
 
-    def __init__(self, jobs: CodingJobs, agent: UsersAgent, secrets: dict[str, str]) -> None:
+    def __init__(self, jobs: CodingJobs, agent: str, secrets: dict[str, str]) -> None:
         super().__init__(jobs)
-        self._agent: UsersAgent = agent
+        self._agent = agent
+        self._wire = wire_agent(agent) or agent
         self._secrets = secrets
 
     async def start(self, launch: Launch, asker: Asker) -> CodingJobReceipt:
+        harness_payload: dict[str, Any] | None = None
+        if self._wire == ACP:
+            assert launch.harness is not None, "ACP coding jobs require a harness specification"
+            harness_payload = {
+                "id": launch.harness.id,
+                "name": launch.harness.name,
+                "command": launch.harness.command,
+                "args": list(launch.harness.args),
+                "state_dirs": list(launch.harness.state_dirs),
+            }
         return await self._jobs.start_own(
             launch.job_id,
-            agent=self._agent,
+            agent=self._wire,
             directory=launch.directory,
             prompt=launch.prompt,
-            secrets=self._secrets,
+            secrets={**self._secrets, **(launch.secrets or {})},
             asker=asker,
             brief=launch.brief,
             work_branch=launch.work_branch,
             attachments=launch.attachments,
             model=launch.model,
+            harness=harness_payload,
         )
 
     async def reply(self, job_id: str, follow_up: FollowUp, asker: Asker) -> CodingJobReceipt:
@@ -247,16 +290,17 @@ class UsersCodingAgent(AtlasCodingAgent):
             mode=follow_up.mode,
             attachments=follow_up.attachments,
             taken_from=follow_up.taken_from,
-            secrets=self._secrets,
+            secrets={**self._secrets, **(follow_up.secrets or {})},
         )
 
     def result(self, receipt: CodingJobReceipt) -> Result:
         result = super().result(receipt)
-        troubles = _TROUBLE[self._agent]
+        troubles = _TROUBLE.get(self._wire, {})
         if receipt.trouble not in troubles:
             return result
-        put_right = "" if receipt.trouble == "not_installed" else _PUT_RIGHT[self._agent]
-        name = KINDS[self._agent].name
+        put_right = "" if receipt.trouble == "not_installed" else _PUT_RIGHT.get(self._wire, "")
+        kind = kind_of(self._agent)
+        name = kind.name if kind is not None else (acp_slug(self._agent) or self._agent)
         said = f" {name} said: {receipt.error}" if receipt.error else ""
         return replace(result, error=f"{troubles[receipt.trouble]}{_OFFER}{put_right}.{said}")
 
@@ -264,11 +308,13 @@ class UsersCodingAgent(AtlasCodingAgent):
 def driver(
     agent: str, computer: CloudComputer, secrets: dict[str, str] | None = None
 ) -> CodingAgentDriver | None:
-    """The driver of `agent` on `computer`, the user's own given their command `secrets` (none
-    when the driver only reads and stops jobs); None for a coding agent Atlas can't drive."""
-    if (own := users(agent)) is not None:
-        return UsersCodingAgent(computer.coding_jobs, own, secrets or {})
-    return AtlasCodingAgent(computer.coding_jobs) if agent == ATLAS else None
+    """The driver of `agent` on `computer`, given command `secrets` for non-Atlas agents; None for
+    a coding agent Atlas can't drive."""
+    if agent == ATLAS:
+        return AtlasCodingAgent(computer.coding_jobs)
+    if agent == PI or users(agent) is not None or is_acp_agent(agent):
+        return UsersCodingAgent(computer.coding_jobs, agent, secrets or {})
+    return None
 
 
 async def model_relay_address(broker: RouteBroker | None = None) -> str | None:

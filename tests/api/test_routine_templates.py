@@ -21,6 +21,8 @@ EVERY = [
     "account-news",
     "manager-one-on-one-prep",
     "companies-to-contact",
+    "open-pull-requests",
+    "linear-triage",
 ]
 
 
@@ -45,9 +47,15 @@ def test_a_template_fits_once_every_app_it_needs_is_connected(rpc: Rpc) -> None:
     assert fitting(rpc) == ["account-news", "companies-to-contact"]
 
     connect_app("google")
-    assert fitting(rpc) == [t for t in EVERY if t != "pipeline-recap"]
+    assert fitting(rpc) == [
+        t for t in EVERY if t not in {"pipeline-recap", "open-pull-requests", "linear-triage"}
+    ]
 
     connect_app("hubspot")
+    assert fitting(rpc) == [t for t in EVERY if t not in {"open-pull-requests", "linear-triage"}]
+
+    connect_app("github")
+    connect_app("linear")
     assert fitting(rpc) == EVERY
 
 
@@ -63,6 +71,8 @@ def test_each_template_says_what_it_needs(rpc: Rpc) -> None:
         "account-news": [],
         "manager-one-on-one-prep": ["calendar"],
         "companies-to-contact": [],
+        "open-pull-requests": ["github"],
+        "linear-triage": ["linear"],
     }
 
 

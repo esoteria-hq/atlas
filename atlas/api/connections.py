@@ -85,6 +85,7 @@ def connection_view(connection: Connection) -> ConnectionView:
         settings=connection.settings,
         notice=AUTHORING_NOTICE if connection.provider == "figma" else connection.notice,
         connected_by=connection.connected_by,
+        connected_at=connection.connected_at,
     )
 
 

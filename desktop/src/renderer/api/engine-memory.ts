@@ -26,7 +26,8 @@ export type MemoryFromEngine =
   | "restoreLine"
   | "saveSelling"
   | "keepHeard"
-  | "dismissHeard";
+  | "dismissHeard"
+  | "refreshVoice";
 
 const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
 const isoOrNull = (seconds: number | null) => (seconds === null ? null : iso(seconds));
@@ -97,6 +98,7 @@ export function memorySources(engine: EngineClient): Pick<AtlasSources, MemoryFr
     dismissHeard: async (key) => {
       await engine.once("memory.dismiss_heard", { key });
     },
+    refreshVoice: async () => (await engine.once("memory.refresh_voice", {}).then(answerOf)).status,
   };
 }
 

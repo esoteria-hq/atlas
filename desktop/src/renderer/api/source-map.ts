@@ -82,7 +82,8 @@ export interface GroupReads {
     | "setMorningTime"
     | "configureBriefs"
     | "exportData"
-    | "forgetEverything";
+    | "forgetEverything"
+    | "clearGlances";
   /** A file Atlas made, a Canvas, a Doc and their shares, a session's files, and where a file on
    * the user's Mac is read. */
   files:
@@ -114,6 +115,7 @@ export interface GroupReads {
     | "deleteRoutine"
     | "restoreRoutine"
     | "runRoutine"
+    | "resetRoutineMemory"
     | "readRoutine"
     | "saveRoutine"
     | "routineSuggestions"

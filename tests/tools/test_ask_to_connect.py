@@ -149,6 +149,9 @@ def test_a_server_in_atlass_catalog_waits_on_its_catalog_entry_not_a_custom_one(
 
 
 def test_a_catalog_server_switched_off_here_is_a_finding_not_a_card() -> None:
+    from atlas import config
+
+    config.serve_as("hosted")
     with closing(connect()) as database:
         outcome = _add_server(database, "https://21st.dev/api/mcp")
 
@@ -160,6 +163,9 @@ def test_a_catalog_server_switched_off_here_is_a_finding_not_a_card() -> None:
 
 
 def test_an_address_add_custom_mcp_would_refuse_raises_no_card() -> None:
+    from atlas import config
+
+    config.serve_as("hosted")
     with closing(connect()) as database:
         for refused in (
             "http://mcp.runbooks.example.com/mcp",

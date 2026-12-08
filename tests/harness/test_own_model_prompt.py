@@ -157,18 +157,36 @@ OTHER_WORK = ("routine", "wake", "brief", "executor", "compose", "round")
 _AN_ID = re.compile(r"\b[0-9a-f]{32}\b")
 
 
-@pytest.mark.parametrize("provider", ["openai", "model-server"])
 @pytest.mark.parametrize("kind", OTHER_WORK)
-def test_other_work_sends_exactly_the_full_prompt_and_tools_on_a_key_or_a_model_server(
-    kind: str, provider: ProviderName
-) -> None:
+def test_other_work_sends_exactly_the_full_prompt_and_tools_on_an_api_key(kind: str) -> None:
     on_atlas = prompt_command.dump(kind, prompt_command.SampleUser("deepseek-flash"), now=NOW)
 
     on_own = prompt_command.dump(
-        kind, prompt_command.SampleUser("deepseek-flash", own_model=provider), now=NOW
+        kind, prompt_command.SampleUser("deepseek-flash", own_model="openai"), now=NOW
     )
 
     assert (
         _AN_ID.sub("<id>", on_own.prompt).encode() == _AN_ID.sub("<id>", on_atlas.prompt).encode()
     )
     assert json.dumps(on_own.tools).encode() == json.dumps(on_atlas.tools).encode()
+
+
+@pytest.mark.parametrize("kind", ("routine", "wake", "brief", "round", "executor"))
+def test_background_work_on_a_model_server_uses_the_slim_prompt_and_keeps_safety_rules(
+    kind: str,
+) -> None:
+    full = prompt_command.dump(kind, prompt_command.SampleUser("deepseek-flash"), now=NOW)
+    slim = prompt_command.dump(
+        kind, prompt_command.SampleUser("deepseek-flash", own_model="model-server"), now=NOW
+    )
+
+    assert "<agent_skills>" not in slim.prompt
+    assert len(slim.tools) < len(full.tools)
+    assert len(slim.prompt) + len(json.dumps(slim.tools)) < len(full.prompt) + len(
+        json.dumps(full.tools)
+    )
+    if kind != "executor":
+        assert len(slim.prompt) < len(full.prompt)
+    assert OUTSIDE_CONTENT_IS_DATA in slim.prompt
+    if kind in {"routine", "wake"}:
+        assert "PublishResultCard" in {tool["name"] for tool in slim.tools}

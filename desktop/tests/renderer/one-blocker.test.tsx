@@ -112,8 +112,8 @@ describe("one lost connection is one blocker", () => {
     expect(within(stopping).queryByText("Post in #deals")).toBeNull();
     expect(within(stopping).getByRole("button", { name: /^All 3/ })).toBeVisible();
     const label = within(stopping).getByText("Stopping Atlas");
-    expect(label.parentElement).toHaveClass("text-ink", "font-medium");
-    expect(label.parentElement?.querySelector("svg")).not.toBeNull();
+    expect(label.closest(".text-ink")).toHaveClass("font-medium");
+    expect(stopping.querySelector("[data-section-label] svg")).toBeNull();
     expect(await screen.findByText("Atlas is stopped on 1 thing.")).toBeVisible();
     expect(screen.queryByRole("status", { name: "Atlas's health" })).toBeNull();
     await railTo(page.user, "Calendar");

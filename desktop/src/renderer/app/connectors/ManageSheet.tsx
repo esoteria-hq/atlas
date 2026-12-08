@@ -11,6 +11,7 @@ import {
   type WhatItRead,
 } from "../../api/connectors";
 import { useEngine } from "../../api/engine-context";
+import { HEALTH_KEY } from "../../api/health";
 import { useSources } from "../../api/sources";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
@@ -30,9 +31,10 @@ import {
   PanelGroup,
   SignInProblemNote,
 } from "./connector-parts";
-import { allowed, ALWAYS_ASKS, HELD_FOR, OPENS, statusOf } from "./connector-words";
+import { allowed, ALWAYS_ASKS, CONNECTED, HELD_FOR, OPENS, statusOf } from "./connector-words";
 import { AgreeKeys, noticeOf, NoticeWords, useRecipient } from "./data-notice";
 import { ConfirmDisconnect, ManagePanel } from "./manage-panel";
+import { OwnAppSaved } from "./OwnAppSetup";
 import { SourceMonitoring } from "./SourceMonitoring";
 import { useDisconnect } from "./use-disconnect";
 import { GitHubRepositories } from "../settings";
@@ -52,11 +54,23 @@ export function ManageSheet({
 }) {
   const offline = useOffline();
   const navigator = useNavigator();
+  const queries = useQueryClient();
   const [changing, setChanging] = useState(adding);
+  const [checking, setChecking] = useState(false);
   const [switching, setSwitching] = useState(false);
   const landed = useLanded(onClose);
   const switchAccount = useSwitchAccount(c);
   const notice = noticeOf(c);
+  const checkConnection = async () => {
+    if (offline || checking) return;
+    setChecking(true);
+    await Promise.all([
+      queries.invalidateQueries({ queryKey: CONNECTORS_KEY }),
+      queries.invalidateQueries({ queryKey: HEALTH_KEY }),
+    ]);
+    setChecking(false);
+    toast(`Checked ${c.name} connection status.`);
+  };
   const products = allowed(c);
   const lost = needsYou(c);
   const now = useMinute();
@@ -74,16 +88,19 @@ export function ManageSheet({
     ["lock", "Always asks", ALWAYS_ASKS],
   ];
   const signIn = c.connect?.kind === "signIn" ? c.connect : null;
+  const savedOwnApp =
+    signIn?.ownApp?.kind === "client" && signIn.ownApp.clientId ? signIn.ownApp : null;
   const opens = OPENS[c.shelf];
   const purpose = c.purpose || c.what;
   return (
     <ManagePanel
       title={c.name}
       mark={<ConnectorMark c={c} large />}
-      status={{
-        lost,
-        words: lost ? "Needs reconnecting" : c.account ? `Reading ${c.account}` : "Reading",
-      }}
+      status={
+        lost
+          ? { words: "Needs reconnecting", health: "lost" }
+          : { words: c.account ? `Connected as ${c.account}` : CONNECTED, health: "ok" }
+      }
       purpose={
         purpose && purpose.trim().toLowerCase() !== (products ?? c.reads ?? "").trim().toLowerCase()
           ? purpose
@@ -120,8 +137,8 @@ export function ManageSheet({
         </>
       }
     >
-      {opens && !lost && (
-        <div className="flex">
+      <div className="flex flex-wrap gap-2">
+        {opens && !lost && (
           <Button
             variant="ghost"
             size="sm"
@@ -132,8 +149,17 @@ export function ManageSheet({
           >
             {opens.label} <Icon name="right" size="xs" />
           </Button>
-        </div>
-      )}
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={offline || checking}
+          onClick={() => void checkConnection()}
+        >
+          <Icon name="repeat" size="xs" />
+          {checking ? "Checking…" : "Check connection"}
+        </Button>
+      </div>
       {!changing && c.signInProblem && <SignInProblemNote problem={c.signInProblem} />}
       {changing && c.connect && (
         <PanelGroup label={signIn ? "Add another account" : "Change how it connects"}>
@@ -165,6 +191,11 @@ export function ManageSheet({
       {c.connector === "github" && (
         <PanelGroup label="Repositories">
           <Repositories connectionId={c.id} />
+        </PanelGroup>
+      )}
+      {savedOwnApp && (
+        <PanelGroup label="Your OAuth app">
+          <OwnAppSaved c={c} app={savedOwnApp} />
         </PanelGroup>
       )}
       <PanelGroup label="Account">

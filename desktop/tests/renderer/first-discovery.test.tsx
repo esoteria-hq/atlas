@@ -166,7 +166,7 @@ it("records a normal result as seen only when its Home card enters a visible vie
   vi.unstubAllGlobals();
 });
 
-it("first run is one sentence and one key, twelve words or fewer", async () => {
+it("first run keeps the ask box open beside the email offer", async () => {
   const engine = new FakeEngine();
   engine.discovery = {
     state: "waiting",
@@ -181,21 +181,13 @@ it("first run is one sentence and one key, twelve words or fewer", async () => {
   await screen.findByText("Connect your email and Atlas starts looking.");
   const main = screen.getByRole("main");
   await waitFor(() => expect(main.querySelector("[data-first-run]")).not.toBeNull());
-  const keys = within(main)
-    .getAllByRole("button")
-    .filter((key) => !key.closest("[hidden]"));
-  expect(keys.map((key) => key.textContent)).toEqual(["Connect email"]);
-  expect(keys[0]).toHaveAttribute("data-main-key");
-  expect(within(main).queryByRole("textbox")).toBeNull();
-  expect(main.textContent).not.toMatch(/What did you do today|Hold/);
-  const shown = [...main.querySelectorAll("h1, p, button")]
-    .filter((node) => !node.closest("[hidden]"))
-    .map((node) => node.textContent ?? "")
-    .join(" ");
-  expect(shown.match(/[\p{L}\p{N}][\p{L}\p{N}.,:'’%-]*/gu)?.length ?? 0).toBeLessThanOrEqual(12);
+  const connect = within(main).getByRole("button", { name: "Connect email" });
+  expect(connect).toHaveAttribute("data-main-key");
+  expect(within(main).getByRole("textbox")).toBeVisible();
+  expect(main.textContent).not.toMatch(/What did you do today/);
 });
 
-it("while the first look runs, Home is the orb at work and its words alone", async () => {
+it("while the first look runs, Home keeps the orb, its words and the ask box", async () => {
   const engine = new FakeEngine();
   engine.discovery = {
     state: "investigating",
@@ -212,7 +204,7 @@ it("while the first look runs, Home is the orb at work and its words alone", asy
   await waitFor(() =>
     expect(main.querySelector("[data-first-run]")).toHaveAttribute("data-first-run", "looking"),
   );
-  expect(within(main).queryByRole("textbox")).toBeNull();
+  expect(within(main).getByRole("textbox")).toBeVisible();
 });
 
 it("says every discovery state with Atlas as its subject, never I", () => {

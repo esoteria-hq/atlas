@@ -7,8 +7,13 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from atlas import config
-from atlas.api.contracts.desktop_glances import DesktopGlancesParams, DesktopGlancesResult
-from atlas.api.contracts.registry_desktop import DESKTOP_GLANCES
+from atlas.api.contracts.desktop_glances import (
+    DesktopGlancesClearParams,
+    DesktopGlancesClearResult,
+    DesktopGlancesParams,
+    DesktopGlancesResult,
+)
+from atlas.api.contracts.registry_desktop import DESKTOP_GLANCES, DESKTOP_GLANCES_CLEAR
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import answered_by
 from atlas.api.rpc_errors import RpcError
@@ -58,4 +63,18 @@ async def keep(connection: "RpcConnection", params: DesktopGlancesParams) -> Des
     return DesktopGlancesResult(kept=kept)
 
 
-GLANCE_ANSWERS = (answered_by(DESKTOP_GLANCES, keep),)
+async def clear(
+    connection: "RpcConnection", _: DesktopGlancesClearParams
+) -> DesktopGlancesClearResult:
+    """Delete every stored Glance and empty its FTS index."""
+    database = connection.database
+    row = database.execute("SELECT COUNT(*) FROM glances").fetchone()
+    cleared = int(row[0]) if row is not None else 0
+    glances.forget_all(database)
+    return DesktopGlancesClearResult(cleared=cleared)
+
+
+GLANCE_ANSWERS = (
+    answered_by(DESKTOP_GLANCES, keep),
+    answered_by(DESKTOP_GLANCES_CLEAR, clear),
+)

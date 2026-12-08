@@ -389,6 +389,12 @@ _CODING = (
         (coding.CodingTranscript,),
         lease="artifact",
     ),
+    Route(
+        "/coding/diff",
+        coding.CodingJobRequest,
+        (coding.CodingDiff,),
+        lease="artifact",
+    ),
     Route("/coding/dump", coding.CodingJobRequest, (coding.CodingDump,), writes_files=True),
     Route("/coding/file", coding.CodingJobFile, (), lease="none"),
     Route("/coding/reply", coding.CodingJobReply, (coding.CodingJob,), may_have_acted=True),

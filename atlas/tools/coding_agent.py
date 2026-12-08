@@ -22,8 +22,12 @@ from dataclasses import dataclass
 from typing import cast
 
 from atlas import files_computer
-from atlas.coding_agent_kinds import KINDS, MAC, PLACES, USERS, UsersAgent
-from atlas.config_coding_agents import users_coding_agents_on
+from atlas.coding_agent_kinds import KINDS, MAC, PI, PLACES, USERS, AcpHarness, UsersAgent
+from atlas.config_coding_agents import (
+    agent_display_name,
+    configured_acp_harnesses,
+    users_coding_agents_on,
+)
 from atlas.connections import file_sources
 from atlas.tools import (
     coding_job_asks,
@@ -75,25 +79,27 @@ class Action:
     keeps a job), and the user's own coding agents it is only for (offered while one is on)."""
 
     run: Callable[[JsonObject, ToolContext], Awaitable[str] | str]
-    said: str | Callable[[Own], str]
+    said: str | Callable[[Own, tuple[AcpHarness, ...]], str]
     reviewed: bool = False
     only_for: Own = ()
 
 
-def _launch_said(own: Own) -> str:
-    uses = " or ".join(f'"use my {KINDS[agent].name}"' for agent in own)
+def _launch_said(own: Own, acp: tuple[AcpHarness, ...] = ()) -> str:
+    extra = [KINDS[PI].name, *(each.name for each in acp), *(KINDS[agent].name for agent in own)]
+    uses = " or ".join(f'"use {name}"' for name in extra)
     their_own = (
         " With no agent, the user's default coding agent does the job (Atlas's coding agent"
-        " unless they chose their own with choose); name agent only when the user does"
-        f" ({uses} is that job's alone): the job sets their coding agent up itself, so never look"
-        " for it or run it yourself first. Where the user's own coding agent runs is asked once in"
-        " the chat and remembered: pass where only when the user says where."
+        " unless they chose another in Settings or with choose); name agent only when the user"
+        f" does ({uses} is that job's alone): the job sets the coding agent up itself, so never"
+        " look for it or run it yourself first. Where a non-Atlas coding agent runs is asked once"
+        " in the chat (or set in Settings) and remembered: pass where only when the user says"
+        " where."
     )
     model = " Pass model only when the user explicitly asked for one (models lists them)."
     yours = files_computer.coding_word()
     return _LAUNCH.format(
-        model=model if own else "",
-        their_own=their_own if own else "",
+        model=model,
+        their_own=their_own,
         computer=files_computer.coding_computer(),
         yours=yours,
         local="Xcode, the user's local setup" if yours == "Mac" else "the user's local setup",
@@ -152,12 +158,13 @@ _LAUNCH = (
 )
 
 
-def _choose_said(own: Own) -> str:
+def _choose_said(own: Own, acp: tuple[AcpHarness, ...] = ()) -> str:
+    sample = KINDS[own[-1]].name if own else (acp[0].name if acp else KINDS[PI].name)
     return (
         "keep the user's word on coding agents without starting a job. With agent and default:"
         " true, that coding agent does every job that names none until the user says otherwise"
-        f' ("always use my {KINDS[own[-1]].name}"; agent atlas goes back to Atlas\'s coding'
-        " agent). With where, where their own coding agent runs from now on."
+        f' ("always use {sample}"; agent atlas goes back to Atlas\'s coding'
+        " agent). With where, where a non-Atlas coding agent runs from now on."
     )
 
 
@@ -179,7 +186,6 @@ _ACTIONS: dict[str, Action] = {
         coding_job_reads.models,
         "the models a coding agent (agent) takes. Use only to resolve a model the user"
         " explicitly requested.",
-        only_for=USERS,
     ),
     "repositories": Action(
         coding_job_reads.repositories,
@@ -272,7 +278,7 @@ _ACTIONS: dict[str, Action] = {
         " confirm: true. Never call it before their answer, and never twice for one job."
         + _STAYS_ON_A_MAC,
     ),
-    "choose": Action(choose, _choose_said, only_for=USERS),
+    "choose": Action(choose, _choose_said),
     "sign_in": Action(
         sign_in,
         "sign the user's Codex in on the cloud computer (agent codex), once: when a Codex job on"
@@ -449,7 +455,7 @@ _PROPERTIES: JsonObject = {
 }
 
 
-def _schema(own: Own) -> JsonObject:
+def _schema(own: Own, acp: tuple[AcpHarness, ...] = ()) -> JsonObject:
     actions = {
         name: action
         for name, action in _ACTIONS.items()
@@ -457,34 +463,33 @@ def _schema(own: Own) -> JsonObject:
     }
     computer = files_computer.coding_computer()
     listed = "".join(
-        f"- {name}: {_said(action, own, computer)}\n" for name, action in actions.items()
+        f"- {name}: {_said(action, own, acp, computer)}\n" for name, action in actions.items()
     )
-    agents = " or ".join(own)
-    for_their_own: JsonObject = (
-        {
-            "model": {
-                "type": "string",
-                "description": "Optional for launch, only when the user explicitly asked for a"
-                " model: one models lists for the coding agent.",
-            },
-            "default": {
-                "type": "boolean",
-                "description": "For choose: make agent the coding agent of every job that names"
-                f' none, only when the user says so ("always use my {KINDS[own[0]].name}").',
-            },
-        }
-        if own
-        else {}
+    open_ids = [PI, *(each.agent_id for each in acp)]
+    open_desc = ", ".join(f"{each} ({agent_display_name(each)})" for each in open_ids)
+    closed_desc = (
+        f", or the user's own {' or '.join(own)}, only when the user names it" if own else ""
     )
+    sample = KINDS[own[0]].name if own else (acp[0].name if acp else KINDS[PI].name)
+    for_their_own: JsonObject = {
+        "model": {
+            "type": "string",
+            "description": "Optional for launch, only when the user explicitly asked for a"
+            " model: one models lists for the coding agent.",
+        },
+        "default": {
+            "type": "boolean",
+            "description": "For choose: make agent the coding agent of every job that names"
+            f' none, only when the user says so ("always use {sample}").',
+        },
+    }
     agent = (
-        "Which coding agent does the job: atlas (Atlas's coding agent), or the user's own"
-        f" {agents}, only when the user names it. Omitted: the user's default (Atlas's coding"
-        " agent unless they chose another). For choose and models, the coding agent it is about."
-        if own
-        else "Which coding agent does the job: atlas (Atlas's coding agent)."
+        f"Which coding agent does the job: atlas (Atlas's coding agent), {open_desc}"
+        f"{closed_desc}. Omitted: the user's default (Atlas's coding agent unless they chose"
+        " another in Settings or with choose). For choose and models, the coding agent it is about."
     )
     where = (
-        " For the user's own coding agent, only when the user says where it runs (their answer"
+        " For non-Atlas coding agents, only when the user says where it runs (their answer"
         " when asked, or a change): it is remembered for later jobs."
     )
     properties: dict[str, JsonObject] = {
@@ -498,7 +503,7 @@ def _schema(own: Own) -> JsonObject:
             "enum": list(PLACES),
             "description": "Where the job runs: the cloud computer (the default when there is"
             " one), or a {computer} of the user's only when the user asks for it, for any coding"
-            " agent." + (where if own else ""),
+            " agent." + where,
         },
     }
     description = (
@@ -521,10 +526,12 @@ def _schema(own: Own) -> JsonObject:
     }
 
 
-def _said(action: Action, own: Own, computer: str) -> str:
+def _said(action: Action, own: Own, acp: tuple[AcpHarness, ...], computer: str) -> str:
     """What `action` does, as the model is told of it, said of the `computer` a job runs on."""
     return (
-        action.said.format(computer=computer) if isinstance(action.said, str) else action.said(own)
+        action.said.format(computer=computer)
+        if isinstance(action.said, str)
+        else action.said(own, acp)
     )
 
 
@@ -578,7 +585,7 @@ register(
     coding_agent,
     # Built from config.yaml's switches when a session pins its tools; a switch changes the prompt
     # version (`harness.prompt.prompt_version`), so every session pins them again.
-    in_toolset=lambda _toolset: _schema(users_coding_agents_on()),
+    in_toolset=lambda _toolset: _schema(users_coding_agents_on(), configured_acp_harnesses()),
     card=_card,
     namespace="cloud-computer",
     step=("hand", "work to a coding job"),

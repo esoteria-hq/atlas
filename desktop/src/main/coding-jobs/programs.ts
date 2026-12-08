@@ -2,6 +2,7 @@
 // the cloud computer's drivers (cloud_computer/cloud_computer/claude_code.py and codex.py)
 // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import type {
+  CodingHarnessSpec,
   CodingToolStep,
   CodingTranscriptEntry,
   MacCodingAgent,
@@ -9,6 +10,8 @@ import type {
 } from "../../contract/generated";
 import { isRecord, readJson } from "../../shared/narrow";
 import { boxShellOf } from "../mac-commands/shell";
+import { acpProgram } from "./acp-program";
+import { piProgram } from "./pi-program";
 import { asEntries, type Said, said as message, step, target } from "./transcript";
 import { COMPUTER } from "../computer-word";
 
@@ -30,6 +33,8 @@ export interface SessionSpec {
   skills: string | null;
   /** The model the user named; none leaves it the coding agent's own. */
   model: string | null;
+  /** The ACP harness specification when `agent === "acp"`. */
+  harness?: CodingHarnessSpec | null;
 }
 
 /** The job's process as it is run: its shell command line, which anyone listing processes can
@@ -257,6 +262,9 @@ function claudeEntries(said: Line[]): CodingTranscriptEntry[] {
         const used = tools.get(String(block["tool_use_id"]));
         if (block["type"] === "tool_result" && used) {
           used.status = block["is_error"] ? "error" : "completed";
+          const content = block["content"];
+          const raw = typeof content === "string" ? content : textOf(blocks(block));
+          if (raw.trim()) used.output = raw.trim().slice(0, 4_000);
         }
       }
     } else if (event["type"] === "result" && event["subtype"] !== INTERRUPTED) {
@@ -494,8 +502,8 @@ function codexEntries(said: Line[]): CodingTranscriptEntry[] {
     open = true;
     return made;
   };
-  const ran = (tool: string, title: string, failed: boolean) =>
-    reply().tools.push(step(tool, failed ? "error" : "completed", title));
+  const ran = (tool: string, title: string, failed: boolean, output?: string) =>
+    reply().tools.push(step(tool, failed ? "error" : "completed", title, output));
   for (const event of said) {
     const params = isRecord(event["params"]) ? event["params"] : {};
     if (event["method"] === "turn/completed") {
@@ -523,10 +531,13 @@ function codexEntries(said: Line[]): CodingTranscriptEntry[] {
         break;
       case "commandExecution": {
         const exit = item["exitCode"];
+        const raw = item["aggregatedOutput"] ?? item["output"];
+        const output = typeof raw === "string" ? raw : undefined;
         ran(
           "exec_command",
           String(item["command"] ?? ""),
           (exit !== 0 && exit !== null && exit !== undefined) || failed,
+          output,
         );
         break;
       }
@@ -554,8 +565,10 @@ const CODEX_REFUSED = "401 Unauthorized";
 export type OwnAgent = Exclude<MacCodingAgent, "atlas">;
 
 export const PROGRAMS: Record<OwnAgent, Program> = {
+  pi: piProgram,
   claude_code: claudeCode,
   codex,
+  acp: acpProgram,
 };
 
 function ended(

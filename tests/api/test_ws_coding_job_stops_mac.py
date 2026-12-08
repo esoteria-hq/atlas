@@ -43,7 +43,7 @@ def test_the_cards_stop_asks_a_quiet_mac_again_and_owes_the_stop_until_it_answer
     monkeypatch.setattr(mac_coding_jobs, "STOP_S", 0.3)
     claude = {**ON_THE_MAC, "agent": "claude_code"}
     with mac_on_the_line(client, "mac_commands") as mac:
-        _, job_id, _ = launched_always(client, rpc, fake_openai, mac, claude)
+        session, job_id, _ = launched_always(client, rpc, fake_openai, mac, claude)
 
         pressed = rpc.send("coding_job.stop", {"job_id": job_id})
         unanswered = [mac.next_ask() for _ in range(mac_coding_jobs.STOP_TRIES)]
@@ -56,6 +56,32 @@ def test_the_cards_stop_asks_a_quiet_mac_again_and_owes_the_stop_until_it_answer
         assert "Atlas stops it when that Mac answers" in refused.value.message
         assert "job-" not in refused.value.message
         assert mac.asks_nothing_for(1.5), mac.strays
+    [card] = rpc.call("coding_job.list", {"session_id": session})["cards"]
+    assert card["state"] == "stopped"
+
+
+def test_resuming_a_job_clears_a_stale_owed_mac_stop(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from atlas.store import coding_jobs, owed_mac_coding_stops
+
+    monkeypatch.setattr(mac_coding_jobs, "STOP_S", 0.3)
+    claude = {**ON_THE_MAC, "agent": "claude_code"}
+    with mac_on_the_line(client, "mac_commands") as mac:
+        _, job_id, _ = launched_always(client, rpc, fake_openai, mac, claude)
+    # Simulate an offline card Stop queuing an owed stop, then the job resuming on a follow-up.
+    from atlas.store.db import open_database
+
+    database = open_database()
+    try:
+        job = coding_jobs.find(database, job_id)
+        assert job is not None
+        owed_mac_coding_stops.owe(database, job_id)
+        assert [row.job_id for row in owed_mac_coding_stops.due(database, now=0.0)] == [job_id]
+        coding_jobs.followed_up(database, job_id, task_id=job.task_id, give_up_at=9e12)
+        assert owed_mac_coding_stops.due(database, now=0.0) == []
+    finally:
+        database.close()
 
 
 def test_the_cards_stop_reaches_a_mac_whose_commands_are_switched_off(

@@ -10,7 +10,7 @@ Inputs: the meeting's invite (title, time, attendees and their answers, agenda, 
 
 Sources: only those its `sources` line names (calendar, mail, Slack, the Rolodex, retained sales outcomes, the public web), and only the ones connected. A connected source you can't read, or read only in part, is a gap you name under Couldn't check, never a reason to stop; one that isn't connected or has nothing is left out. Never invent a source or a lookup that didn't run.
 
-Atlas writes one brief a meeting: the day before a first meeting with someone outside the user's company, which leaves time to prepare for a new prospect, and about an hour before any other; a late invite gets it at once, and a moved meeting is re-timed by Atlas. Never schedule another brief yourself. In ordinary chat, run this brief with GenerateBrief (kind `pre` and the exact meeting_id) so Atlas keeps it. When the run already hands you the meeting, follow the steps below and don't start another brief.
+Atlas writes one brief a meeting: the day before a first meeting with someone outside the user's company, which leaves time to prepare for someone new, and about an hour before any other; a late invite gets it at once, and a moved meeting is re-timed by Atlas. Never schedule another brief yourself. In ordinary chat, run this brief with GenerateBrief (kind `pre` and the exact meeting_id) so Atlas keeps it. When the run already hands you the meeting, follow the steps below and don't start another brief.
 
 ## Steps
 
@@ -18,13 +18,13 @@ Atlas writes one brief a meeting: the day before a first meeting with someone ou
 2. Read the Rolodex first, for each person and their company: SearchRolodex, then ReadRolodexFile. Do not research from scratch what you already have.
 3. A page is as of its updated day. Read that person's mail (SearchEmailThreads, ReadEmailThread), Slack (SearchSlack, ReadSlackConversation) and meetings (ListCalendarEvents) since then before relying on it. When a newer source disagrees with the page, go with the newer source and say so.
 4. Work out the purpose from the user's words and the invite. Label a guess as a guess. Match each attendee to a person you have verified; never merge two people because their names look alike.
-5. For a company the user sells to or serves, confirm the company and its root domain before you use anything from it. Same-name companies are common and a brief on the wrong one is worse than no brief.
-6. Fill only the gaps that matter to this meeting from the public web, with WebSearch and WebFetch, each line with its source and date: what changed in the last 90 days, and tech stack signals from job posts, engineering blogs, docs, status pages, and public integration pages. For a prospect or a first call, read their homepage with WebFetch, note the most broken thing you saw, and say the signup wasn't walked.
+5. For an outside company, confirm the company and its root domain before you use anything from it. Same-name companies are common and a brief on the wrong one is worse than no brief.
+6. Fill only the gaps that matter to this meeting from the public web, with WebSearch and WebFetch, each line with its source and date: what changed in the last 90 days, and tech stack signals from job posts, engineering blogs, docs, status pages, and public integration pages. For a sales prospect or a first commercial call, read their homepage with WebFetch, note the most broken thing you saw, and say the signup wasn't walked. Skip homepage critiques for engineering, recruiting, partner or personal calls.
 7. For a customer whose numbers the user's records hold: 30 days of usage and spend with the week-over-week change, credits and runway, plan, and features used, each labeled with its source and date. Skip numbers for a prospect.
 8. When `sales` is among the sources, read retained campaign outcomes and replies for these people with SearchCampaignOutcomes. Reconcile them with the mail and CRM copies instead of counting one development twice.
 9. Fold in the user's own notes, kept labeled as theirs. Where a note and a public source disagree, show both and say which is newer.
 10. Find the open loops: what each side owes with its owner and date, decisions already made, objections, risks, and restrictions such as do-not-contact.
-11. Plan the call for a meeting with someone outside the user's company: the next step to ask for, word for word with a date and a time in it ("Can we get your CFO on a call next Tuesday at 3?"), and the two objections most likely at this stage, each with the first reply. Build them from the open loops and what they said before; never present a guess about the buyer as fact.
+11. For a commercial or sales meeting with someone outside the user's company, plan the call: the next step to ask for, word for word with a date and a time in it ("Can we get your CFO on a call next Tuesday at 3?"), and the two objections most likely at this stage, each with the first reply. Build them from the open loops and what they said before; never present a guess about the other side as fact. Skip the ask and likely pushback on non-commercial, engineering, recruiting or personal calls.
 12. When the brief is due on its schedule and you are handed the brief from the meeting's last time, what the user needs is what changed since then: read again whatever moves fast and lead with what changed, carrying nothing forward you didn't check again. When nothing that matters to this meeting changed, say so in one line and stop: the brief is quiet and the user keeps the last one. A brief the user asked for is always the whole brief, never that one line: with an earlier edition of it, lead with what changed since that one. With neither, write the full brief.
 
 ## Output shape
@@ -44,7 +44,7 @@ Atlas writes one brief a meeting: the day before a first meeting with someone ou
 
 Then, unless they confirmed in the last day or the meeting is cancelled, 2 or 3 lines the user could send ahead of the meeting (on its day, from a brief written the day before), confirming the time and link and asking what they most want to cover.
 
-Keep the brief to one screen. Longer than that and it does not get read before the call. Leave out a section with nothing in it; a meeting with only colleagues skips the company lines, the ask and the pushback.
+Keep the brief to one screen. Longer than that and it does not get read before the call. Leave out a section with nothing in it; internal, engineering, recruiting and personal meetings skip the company lines, the ask and the pushback.
 
 ## Rules
 
@@ -66,7 +66,7 @@ When the user asks in chat to prepare the week rather than one meeting:
 
 1. Collect the external calls in the window they asked for, the rest of this week by default, with ListCalendarEvents. Ignore internal meetings unless they say otherwise.
 2. Match each call to a company in the Rolodex. A call you cannot match gets listed at the end by name so they can tell you who it is.
-3. Write one block per call, at most six lines: the company and the time, who is on it and their role in the deal, one line on what changed since the last touch with a source and a date, the open threads each side owes, and one question worth asking.
+3. Write one block per call, at most six lines: the company and the time, who is on it and their role, one line on what changed since the last touch with a source and a date, the open threads each side owes, and one question worth asking.
 4. A call with nothing in the Rolodex gets three lines of quick public research and a note that a full brief is one ask away. A call with only a company name still gets a block.
 5. End with the one call that needs the most work before it happens, and offer to build that full brief now with GenerateBrief.
 

@@ -87,9 +87,12 @@ export class FakeRoutines {
         const back = this.deleted.get(id);
         if (back) this.routines = [back, ...this.routines];
       },
-      runRoutine: async (id) => {
-        note(`run ${id}`);
+      runRoutine: async (id, options) => {
+        note(options?.dryRun ? `dry_run ${id}` : `run ${id}`);
         return this.runAnswer;
+      },
+      resetRoutineMemory: async (id) => {
+        note(`reset_memory ${id}`);
       },
       readRoutine: async (sentence, routineId) => {
         this.readings.push(routineId ? `${routineId}: ${sentence}` : sentence);
@@ -102,6 +105,7 @@ export class FakeRoutines {
           id,
           name: draft.name,
           does: draft.description,
+          instruction: draft.task,
           cadence: draft.cadence,
           builtIn: false,
           on: true,

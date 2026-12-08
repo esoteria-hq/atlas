@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal, cast
 
-from atlas import config
+from atlas import config, sales_apps
 from atlas.api.contracts.briefs import BriefKind, BriefRunResult
 from atlas.api.meeting_notes import NotesApp
 from atlas.harness.agent import Agent
@@ -17,6 +17,7 @@ from atlas.store import (
     brief_notes,
     brief_titles,
     briefs,
+    connections,
     meetings,
     rolodex_people,
     routines,
@@ -49,7 +50,7 @@ def ensure(database: sqlite3.Connection, now: float) -> None:
     for kind, name in SKILLS.items():
         identity = "brief:" + kind
         instruction = "Use the current " + name + " skill to prepare the user's brief."
-        if kind == "post" and brief_notes.updates_crm(database):
+        if kind == "post" and _updates_crm_here(database):
             instruction = (
                 "Use the current meeting-write-up skill to write up the user's meeting, and update"
                 " the deal it was about in their CRM as that skill says."
@@ -288,12 +289,26 @@ def _write_up(
     return told, None if crm == "on" else frozenset(tools_in("brief")) - write_up_crm.WITHHELD
 
 
-def _crm(database: sqlite3.Connection, edition: str) -> Literal["on", "off", "rewrite"]:
+_CRM_PROVIDERS = frozenset(app.id for app in sales_apps.every_app() if app.shelf == "crm")
+
+
+def _updates_crm_here(database: sqlite3.Connection) -> bool:
+    """Honor an explicit user choice; otherwise update CRM only when a CRM is connected."""
+    chosen = brief_notes.updates_crm_choice(database)
+    if chosen is not None:
+        return chosen
+    return any(conn.provider in _CRM_PROVIDERS for conn in connections.list_connections(database))
+
+
+def crm_mode(database: sqlite3.Connection, edition: str) -> Literal["on", "off", "rewrite"]:
     """What a write-up does in the user's CRM
     (docs/adr/2026-11-09-a-write-up-updates-the-deal-in-the-crm.md)."""
-    if not brief_notes.updates_crm(database):
+    if not _updates_crm_here(database):
         return "off"
     return "rewrite" if edition == "rewrite" else "on"
+
+
+_crm = crm_mode
 
 
 _CRM_TOLD = {

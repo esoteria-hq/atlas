@@ -7,9 +7,13 @@ on PATH too, but never its Chrome or Chromium. The computer's distribution is De
 test writes another into its os-release (`Computer.os_release`), and it is no container unless a
 test puts a container's mark in its `system_root`."""
 
+import base64
 import contextlib
 import datetime
+import hashlib
+import io
 import ipaddress
+import json
 import os
 import random
 import re
@@ -20,6 +24,7 @@ import socket
 import ssl
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import time
@@ -436,6 +441,25 @@ def commit(repo: Path, words: str) -> str:
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", words)
     return git(repo, "rev-parse", "HEAD")
+
+
+def packed(name: str, version: str) -> bytes:
+    """A made-up npm package: its package.json and license under `package/`, as npm packs one."""
+    held = io.BytesIO()
+    with tarfile.open(fileobj=held, mode="w:gz") as tar:
+        for path, said in (
+            ("package/package.json", json.dumps({"name": name, "version": version}).encode()),
+            ("package/LICENSE", f"{name}'s license\n".encode()),
+        ):
+            info = tarfile.TarInfo(path)
+            info.size = len(said)
+            tar.addfile(info, io.BytesIO(said))
+    return held.getvalue()
+
+
+def integrity(tarball: bytes) -> str:
+    """npm's SHA-512 integrity of `tarball`, as a lockfile pins it."""
+    return "sha512-" + base64.b64encode(hashlib.sha512(tarball).digest()).decode()
 
 
 def computer(tmp_path: Path, os_name: str = "Linux") -> Computer:

@@ -1,5 +1,6 @@
 // Authentication fields keep a pasted Bearer token protected until the user reveals it.
-import type { McpAuth, McpPresetView } from "../../../contract/generated";
+import type { McpAuth, McpPresetView, McpTransport } from "../../../contract/generated";
+import { useSelfHosted } from "../../api/self-hosted";
 import { DrawerField } from "../../components/drawer";
 import { Button } from "../../components/ui/button";
 import type { useMcpSetup } from "./use-mcp-setup";
@@ -10,6 +11,11 @@ const AUTHS = [
   ["bearer", "Bearer token"],
 ] as const satisfies readonly (readonly [McpAuth, string])[];
 
+const TRANSPORTS = [
+  ["http", "HTTP URL"],
+  ["stdio", "Local command (stdio)"],
+] as const satisfies readonly (readonly [McpTransport, string])[];
+
 export function McpSetupFields({
   state,
   reconnect,
@@ -19,11 +25,81 @@ export function McpSetupFields({
   reconnect: boolean;
   preset?: McpPresetView;
 }) {
-  const { name, setName, url, setUrl, auth, setAuth, token, setToken, reveal, setReveal } = state;
+  const selfHosted = useSelfHosted();
+  const {
+    name,
+    setName,
+    transport,
+    setTransport,
+    url,
+    setUrl,
+    command,
+    setCommand,
+    argsText,
+    setArgsText,
+    envText,
+    setEnvText,
+    auth,
+    setAuth,
+    token,
+    setToken,
+    reveal,
+    setReveal,
+  } = state;
   return (
     <div className="space-y-4">
       <DrawerField label="Connection name" value={name} onChange={(e) => setName(e.target.value)} />
-      {!preset && (
+      {!preset && selfHosted && (
+        <label className="block text-sm">
+          Server type
+          <select
+            className="mt-1 block w-full rounded-[6px] border border-hair-2 p-2"
+            disabled={reconnect}
+            value={transport}
+            onChange={(e) => {
+              const chosen = TRANSPORTS.find(([kind]) => kind === e.target.value);
+              if (chosen) setTransport(chosen[0]);
+            }}
+          >
+            {TRANSPORTS.map(([kind, label]) => (
+              <option key={kind} value={kind}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {!preset && transport === "stdio" && (
+        <>
+          <DrawerField
+            label="Command"
+            disabled={reconnect}
+            placeholder="npx"
+            value={command}
+            onChange={(e) => setCommand(e.target.value)}
+          />
+          <DrawerField
+            label="Arguments"
+            disabled={reconnect}
+            placeholder="-y @modelcontextprotocol/server-filesystem /path/to/dir"
+            value={argsText}
+            onChange={(e) => setArgsText(e.target.value)}
+          />
+          <label className="block text-sm">
+            Environment variables (optional, one KEY=VALUE per line)
+            <textarea
+              data-raw="field"
+              className="mt-1 block w-full rounded-[6px] border border-hair-2 bg-transparent p-2 font-mono text-xs"
+              rows={3}
+              autoComplete="off"
+              placeholder="NAME=value"
+              value={envText}
+              onChange={(e) => setEnvText(e.target.value)}
+            />
+          </label>
+        </>
+      )}
+      {!preset && transport === "http" && (
         <>
           <DrawerField
             label="Server URL"
@@ -60,7 +136,7 @@ export function McpSetupFields({
               : "No account sign-in is required for this endpoint."}
         </p>
       )}
-      {auth === "bearer" && (
+      {transport === "http" && auth === "bearer" && (
         <div className="space-y-2">
           <DrawerField
             label="Bearer token"

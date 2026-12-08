@@ -191,15 +191,11 @@ WRITE_ONLY_SCHEMA = _update_schema(forget=False)
 
 RECALL_SCHEMA: JsonObject = {
     "description": (
-        "Search your durable memory for facts that are not in the memory section of your prompt: "
-        "what you learned on earlier days, kept in memory or not, and lines moved to Archived "
-        "memory to make room. Read-only. Returns each fact with its date and section, "
-        "where you learned it and the words it was learned from; when the user asks why you "
-        "think something, answer with those. A fact marked removed was forgotten or corrected "
-        "since: it is history, not what memory holds. To add or drop a fact use UpdateMemory. "
-        "Memory is "
-        "not files on the cloud computer: search it here, never there. Not for past "
-        "conversations themselves (SearchPastChats)."
+        "Search durable memory for facts outside your prompt (earlier days, Archived memory). "
+        "Read-only. Returns each fact with date, section, source, evidence, and "
+        "`session_id`/`message_id` (for ReadTranscript). Removed facts are history. "
+        "Memory is not files on the cloud computer: search here, not there. "
+        "Not for edits (UpdateMemory) or past chats (SearchPastChats)."
     ),
     "parameters": {
         "type": "object",
@@ -208,17 +204,23 @@ RECALL_SCHEMA: JsonObject = {
                 "type": "string",
                 "minLength": 1,
                 "description": (
-                    "Required. What to look for. Facts sharing distinctive words with the query "
-                    "rank first; when nothing overlaps (short identifiers like a ticket id or an "
-                    "acronym) a literal case-insensitive substring match is used instead."
+                    "Required. Ranked by FTS5 and word overlap, falling back to substring match."
                 ),
+            },
+            "since": {
+                "type": "string",
+                "description": "Optional earliest date (YYYY-MM-DD).",
+            },
+            "until": {
+                "type": "string",
+                "description": "Optional latest date (YYYY-MM-DD).",
             },
             "limit": {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": _MOST_RECALLED,
                 "description": (
-                    f"Maximum facts to return (default {RECALL_LIMIT}, max {_MOST_RECALLED})."
+                    f"Max facts to return (default {RECALL_LIMIT}, max {_MOST_RECALLED})."
                 ),
             },
         },
@@ -279,13 +281,34 @@ def recall_memory(args: JsonObject, context: ToolContext) -> str:
         return tool_error(
             f"'limit' must be a whole number from 1 to {_MOST_RECALLED}.", success=False
         )
+    since, since_err = _parse_day(args.get("since"), "since")
+    if since_err:
+        return tool_error(since_err, success=False)
+    until, until_err = _parse_day(args.get("until"), "until")
+    if until_err:
+        return tool_error(until_err, success=False)
+    if since is not None and until is not None and since > until:
+        return tool_error("'since' comes after 'until'.", success=False)
     kept = _kept_names()
     facts = learnings.search(
         query,
         limit,
         forgotten=lambda text: bool(rolodex_forgotten.named_in(context.database, text, kept)),
+        since=since,
+        until=until,
     )
     return _json({"success": True, "facts": facts})
+
+
+def _parse_day(raw: object, name: str) -> tuple[date | None, str | None]:
+    if raw is None or raw == "":
+        return None, None
+    if not isinstance(raw, str):
+        return None, f"'{name}' must be written YYYY-MM-DD."
+    try:
+        return date.fromisoformat(raw.strip()), None
+    except ValueError:
+        return None, f"'{name}' must be written YYYY-MM-DD."
 
 
 def _users_word(args: JsonObject, context: ToolContext) -> str | NotSaid | None:

@@ -121,7 +121,7 @@ it("never reads them on another area", async () => {
   expect(reads(stripe)).toBe(0);
 });
 
-it("never reads them while the profile is on the first-run screen, where Money isn't drawn", async () => {
+it("reads Finance when a money app is connected even before email is connected", async () => {
   const engine = withStripe(PICTURE, { mail: false });
   engine.discovery = {
     state: "waiting",
@@ -134,8 +134,8 @@ it("never reads them while the profile is on the first-run screen, where Money i
   };
   await open(engine, "Finance");
   await waitFor(() => expect(main().querySelector("[data-first-run]")).not.toBeNull());
-  await act(() => new Promise((done) => setTimeout(done, 200)));
-  expect(reads(engine)).toBe(0);
+  await waitFor(() => expect(reads(engine)).toBe(1));
+  expect(within(main()).getByRole("textbox")).toBeVisible();
 });
 
 it("never reads them on Finance with no money app connected", async () => {

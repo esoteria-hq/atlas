@@ -37,7 +37,11 @@ page input, keep the original task/control identity and action deadline, and nev
 opening click to be replayed. Human responses are not attributed to Atlas. Take over ends modal
 inspection without responding; only explicit Hand back releases the private hold.
 `browser_operations.py` coordinates protected pre-action observation, dialog interruption and
-fresh outcome reading within the existing operation deadline. `async_cleanup.py` drains owned
+fresh outcome reading within the existing operation deadline. Its privacy check before input
+reads the page in front; opening a web address, going back or forward in history, or switching
+tabs doesn't act on that page, so only the page it lands on is checked, while refreshing and
+`javascript:` addresses act on the page in front and are checked first like any input.
+`async_cleanup.py` drains owned
 teardown through repeated cancellation; `browser_startup.py` re-exports it for existing drivers.
 
 `browser_regions.py` owns task/control/tab/document/node-bound semantic discovery and reads.

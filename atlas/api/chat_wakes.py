@@ -30,7 +30,22 @@ def wake(agent: Agent, database: sqlite3.Connection, cards: Sequence[Card], *, n
     make the call again carries that run on instead (`auto_review_cards.retried_in_its_run`)."""
     if not cards:
         return
-    unheard = {each.id: each for each in approvals.unheard(database, cards[0].session_id)}
+    by_session: dict[str, list[Card]] = {}
+    for each in cards:
+        by_session.setdefault(each.session_id, []).append(each)
+    for session_id, group in by_session.items():
+        _wake_session(agent, database, session_id, group, now=now)
+
+
+def _wake_session(
+    agent: Agent,
+    database: sqlite3.Connection,
+    session_id: str,
+    cards: Sequence[Card],
+    *,
+    now: float,
+) -> None:
+    unheard = {each.id: each for each in approvals.unheard(database, session_id)}
     card = next(
         (
             unheard[each.id]

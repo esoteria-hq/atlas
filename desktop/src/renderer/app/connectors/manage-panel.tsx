@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Drawer } from "../../components/drawer";
 import { Button } from "../../components/ui/button";
 import { StatusWords } from "./connector-parts";
+import type { ConnectionStatus } from "./connector-words";
 
 export function ManagePanel({
   title,
@@ -15,7 +16,7 @@ export function ManagePanel({
 }: {
   title: string;
   mark: ReactNode;
-  status: { words: string; lost: boolean };
+  status: ConnectionStatus;
   purpose?: string | null;
   foot: ReactNode;
   onClose: () => void;
@@ -25,11 +26,7 @@ export function ManagePanel({
     <Drawer
       title={title}
       mark={mark}
-      sub={
-        <StatusWords lost={status.lost} className="text-meta">
-          {status.words}
-        </StatusWords>
-      }
+      sub={<StatusWords status={status} className="text-meta" />}
       onClose={onClose}
       foot={foot}
     >

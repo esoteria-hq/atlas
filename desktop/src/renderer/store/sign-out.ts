@@ -12,10 +12,12 @@ import { forgetCardDrafts } from "./card-drafts";
 import { forgetFoundToday } from "./found-today";
 import { holdMacAppLine } from "./dismissed-lines";
 import { holdGreeted } from "./home-greeted";
+import { clearPinnedChats } from "./pinned-chats";
 import { holdRailFold } from "./rail-fold";
 import { forgetSetupDrafts } from "./routine-setup-drafts";
 import { holdSidePaneWidth } from "./side-pane";
 import { holdTaught } from "./taught";
+import { holdTheme } from "./theme";
 import { forgetUnsent } from "./unsent";
 import { holdUpdateCard } from "./update-card";
 
@@ -30,6 +32,7 @@ const SETTINGS = [
   holdGreeted,
   holdTaught,
   holdMacAppLine,
+  holdTheme,
 ];
 
 /** What the user typed here: card and routine drafts, Found today, the page copy, unsent chats. */
@@ -37,6 +40,7 @@ export async function forgetTyped(): Promise<void> {
   forgetCardDrafts();
   forgetSetupDrafts();
   forgetFoundToday();
+  clearPinnedChats();
   await forgetPageCopy();
   await forgetUnsent();
 }

@@ -14,6 +14,7 @@ import {
 } from "../mac-commands/box";
 import { hasSandboxExec, SANDBOX_EXEC } from "../mac-commands/run";
 import { offLimitsRoots } from "../mac-files/off-limits";
+import { safeHarnessStateDirs } from "./harness-sandbox";
 import type { JobBox } from "./job-box";
 
 /** The job folder's repository; the rest of the job's folder is the app's, which the box only
@@ -50,6 +51,8 @@ export interface JobBoxPlaces {
   agent: MacCodingAgent;
   /** The Project folder whose side copy the job works in; none for a clone or a new project. */
   project?: ProjectGit | null;
+  /** Validated relative dotfolders under HOME for a custom ACP harness (`agent === "acp"`). */
+  stateDirs?: readonly string[];
 }
 
 /** A Mac's box for coding jobs: sandbox-exec with the job's profile (`jobBoxProfile`), or the
@@ -59,7 +62,7 @@ export function macJobBox(
   sandboxed: () => boolean = hasSandboxExec,
 ): JobBox {
   return {
-    around: ({ folder, agent, temp, project }) =>
+    around: ({ folder, agent, temp, project, stateDirs }) =>
       sandboxed()
         ? {
             program: SANDBOX_EXEC,
@@ -72,6 +75,7 @@ export function macJobBox(
                 ownTemp: temp,
                 agent,
                 project,
+                stateDirs,
               }),
             ],
           }
@@ -97,11 +101,14 @@ export interface ProjectGit {
   held: string[];
 }
 
-const OWN_STATE = [
-  ".claude",
-  ".codex",
-  ".local/state/claude",
-  ".local/share/claude",
+const AGENTS_STATE: Record<MacCodingAgent, readonly string[]> = {
+  atlas: [],
+  pi: [".pi"],
+  claude_code: [".claude", ".local/state/claude", ".local/share/claude"],
+  codex: [".codex"],
+  acp: [],
+};
+const CACHES = [
   ".cache",
   ".npm",
   ".bun/install/cache",
@@ -145,6 +152,7 @@ const OUTSIDE_XPC = ["com.apple.WorkflowKit.BackgroundShortcutRunner"];
 
 export function jobBoxProfile(places: JobBoxPlaces): string {
   const { folder, home, temp, agent } = places;
+  const acpStateDirs = agent === "acp" ? safeHarnessStateDirs(places.stateDirs) : [];
   const writable = [
     join(folder, REPOSITORY),
     join(folder, STATE),
@@ -152,9 +160,10 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     "/private/tmp",
     "/private/var/tmp",
     "/dev",
-    ...OWN_STATE.map((place) => join(home, place)),
+    ...[...CACHES, ...AGENTS_STATE[agent], ...acpStateDirs].map((place) => join(home, place)),
   ];
-  const ownFiles = `^${escapeRegex(home)}/${OWN_FILES.source.slice(1)}`;
+  const ownFiles =
+    agent === "claude_code" ? ` (regex #"^${escapeRegex(home)}/${OWN_FILES.source.slice(1)}")` : "";
   const readable = [
     folder,
     places.ownTemp,
@@ -167,6 +176,16 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     .map((place) => `(subpath ${quotedPath(place)})`)
     .join(" ");
   const homes = [...new Set([home, places.accountHome])];
+  const otherAgentFolders = Object.entries(AGENTS_STATE)
+    .filter(([each]) => each !== agent)
+    .flatMap(([, folders]) => homes.flatMap((each) => folders.map((place) => join(each, place))));
+  const otherClaudeFiles =
+    agent === "claude_code"
+      ? []
+      : homes.map(
+          (each) =>
+            `(deny file-read* (regex #"^(/System/Volumes/Data)?${escapeRegex(each)}/${OWN_FILES.source.slice(1)}"))`,
+        );
   const browserFolders = homes
     .map((each) => `(regex #"^${escapeRegex(join(each, BROWSER_FOLDERS))}/[^/]+(/[^/]+)?$")`)
     .join(" ");
@@ -175,14 +194,18 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     "(version 1)",
     "(allow default)",
     "(deny file-write*)",
-    `(allow file-write* ${writable.map((place) => `(subpath ${quotedPath(place)})`).join(" ")} (regex #"${ownFiles}"))`,
+    `(allow file-write* ${writable.map((place) => `(subpath ${quotedPath(place)})`).join(" ")}${ownFiles})`,
     `(allow file-write-create (require-all (vnode-type DIRECTORY) (require-any ${browserFolders})${atlasOwn ? ` (require-not (require-any ${atlasOwn}))` : ""}))`,
     "(deny user-preference-write)",
     ...secretNameRules(),
     `(allow file-read* ${CERTIFICATES.map((regex) => `(regex #"${regex}")`).join(" ")})`,
     ...secretPlaceRules(),
     ...(agent === "claude_code" ? readableRules(homes.map((each) => join(each, KEYCHAINS))) : []),
-    ...offLimitsRules(offLimitsRoots(home, places.accountHome, places.atlasFolders)),
+    ...offLimitsRules([
+      ...offLimitsRoots(home, places.accountHome, places.atlasFolders),
+      ...otherAgentFolders,
+    ]),
+    ...otherClaudeFiles,
     // The last rule that matches wins; a link is read where it leads, and a hard link to a file the
     // box
     // can't read is refused.
@@ -284,10 +307,14 @@ function heldPlaces(branch: string): string[] {
 // SSH agent).
 const SHARED =
   /^(HOME|USER|LOGNAME|SHELL|PATH|TERM|TZ|LANG|LC_[A-Z]+|__CF_USER_TEXT_ENCODING|SSL_CERT_(FILE|DIR)|NODE_EXTRA_CA_CERTS|(HTTPS?|ALL|NO)_PROXY|(https?|all|no)_proxy)$/;
+const OPEN_SOURCE_ENV =
+  /^(GOOGLE_API_KEY|(PI|OPENAI|ANTHROPIC|GEMINI|GOOGLE|OPENROUTER|DEEPSEEK|GROQ|MISTRAL|XAI|OLLAMA|GOOSE|CLINE|KIMI)_)/;
 const AGENTS_OWN: Record<MacCodingAgent, RegExp | null> = {
   atlas: null,
+  pi: OPEN_SOURCE_ENV,
   claude_code: /^(ANTHROPIC|CLAUDE)_/,
   codex: /^(OPENAI|CODEX)_/,
+  acp: OPEN_SOURCE_ENV,
 };
 
 /** Who the job's commits are by: the user's name and email as their git names them, read outside

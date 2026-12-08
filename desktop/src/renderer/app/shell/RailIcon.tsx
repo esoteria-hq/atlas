@@ -33,12 +33,3 @@ export function RailIcon({
 }) {
   return drawIcon({ name, size, drawing: RAIL_PATHS[name], stroke: 1.7, className });
 }
-
-export function StoppedMark() {
-  return drawIcon({
-    name: "pause",
-    size: "xs",
-    stroke: 1.5,
-    className: "size-2.5 flex-none text-ink",
-  });
-}

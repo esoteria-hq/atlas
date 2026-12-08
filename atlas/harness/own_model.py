@@ -127,14 +127,18 @@ class OwnModel:
         clock: Callable[[], datetime],
         *,
         atlas_key: bool,
+        background: bool = False,
     ) -> None:
         """`clock` dates the provider's refusal of the key; `atlas_key` says the key file holds
-        Atlas's key for this transport's model (`model_keys.atlas_stands_in`)."""
+        Atlas's key for this transport's model (`model_keys.atlas_stands_in`). When `background`
+        is true, prefers a working dedicated background model key if saved, falling back to the
+        primary model key."""
         self._database = database
         self._profile = profile
         self._clock = clock
         self._atlas_key = atlas_key
-        self._made: tuple[tuple[str, str, float], OwnTransport] | None
+        self._background = background
+        self._made: tuple[tuple[bool, str, str, float], OwnTransport] | None
         self._made = None
 
     def transport(self) -> "OwnTransport | None":
@@ -142,6 +146,19 @@ class OwnModel:
         YourKeyNeeded on the own-key Plan when the user's key is missing or refused. With no
         gateway naming a Plan it never raises: sizing a call (`usable_tokens`) goes on with no key
         anywhere, and the call itself says what is missing (`responses_errors.no_key`)."""
+        if self._background:
+            bg = model_keys.saved_background(self._database)
+            if bg is not None and bg.refused_at is None:
+                made = (True, bg.provider, bg.model, bg.saved_at)
+                if self._made is None or self._made[0] != made:
+                    opened = model_keys.opened_background(self._database)
+                    if opened is not None:
+                        self._made = (
+                            made,
+                            _transport(opened, self._profile, self._database, self._clock),
+                        )
+                if self._made is not None and self._made[0] == made:
+                    return self._made[1]
         own, plan = model_keys.saved(self._database), model_keys.plan(self._database)
         match model_keys.use(plan, own, atlas_key=self._atlas_key):
             case "atlas-key":
@@ -157,7 +174,7 @@ class OwnModel:
                 raise YourKeyNeeded(refused_words(chosen), cause="the profile's own key is refused")
             case "own-key":
                 assert own is not None
-        made = (own.provider, own.model, own.saved_at)
+        made = (False, own.provider, own.model, own.saved_at)
         if self._made is None or self._made[0] != made:
             opened = model_keys.opened(self._database)
             if opened is None:
@@ -172,7 +189,12 @@ class OwnModel:
     ) -> AsyncGenerator["StreamPart"]:
         """`own`'s stream of `request`. A key the provider refuses is kept as refused, so later
         calls wait for a new one, and the user is told in plain words whose key it was."""
-        saved = model_keys.saved(self._database)
+        using_bg = bool(self._made and self._made[0][0])
+        saved = (
+            model_keys.saved_background(self._database)
+            if using_bg
+            else model_keys.saved(self._database)
+        )
         try:
             async for part in own.stream(request, heard=heard):
                 yield part
@@ -180,7 +202,8 @@ class OwnModel:
             if saved is None or (chosen := provider(saved.provider)) is None:
                 raise
             if error.status in REFUSED:
-                model_keys.refused(
+                mark_refused = model_keys.refused_background if using_bg else model_keys.refused
+                mark_refused(
                     self._database,
                     str(error.cause),
                     now=self._clock().timestamp(),

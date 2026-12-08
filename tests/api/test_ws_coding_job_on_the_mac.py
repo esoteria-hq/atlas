@@ -498,7 +498,14 @@ def test_open_reads_a_mac_jobs_messages_and_steps_from_its_mac(
             {
                 "role": "assistant",
                 "text": "Reading the login handler.",
-                "steps": [{"tool": "read", "status": "completed", "title": "src/login.py"}],
+                "steps": [
+                    {
+                        "tool": "read",
+                        "status": "completed",
+                        "title": "src/login.py",
+                        "output": None,
+                    }
+                ],
             },
         ]
         assert (work["cut"], work["unavailable"]) == (True, None)

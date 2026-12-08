@@ -1,8 +1,11 @@
 // The Atlas logo is always the dark tile with its light, on a light background as on a dark one.
 // Both files are made by scripts/make_app_icon.py from esoteria.ai's own logo files; the wordmark
 // beside the tile is the brand kit's drawing, never type.
-import lockup from "../assets/brand/lockup-small-light.svg";
+import { useStore } from "@nanostores/react";
+import lockupDark from "../assets/brand/lockup-small-dark.svg";
+import lockupLight from "../assets/brand/lockup-small-light.svg";
 import mark from "../assets/brand/mark-small-light.svg";
+import { $resolvedTheme } from "../store/theme";
 
 /** The Atlas mark, the tile alone, at `size` px. */
 export function AtlasMark({ size = 22 }: { size?: number }) {
@@ -26,9 +29,10 @@ export const APP_LOCKUP = 21;
 
 /** The tile and "Atlas"; `size` is the wordmark's cap size. */
 export function Lockup({ size = 18 }: { size?: number }) {
+  const theme = useStore($resolvedTheme);
   return (
     <img
-      src={lockup}
+      src={theme === "dark" ? lockupDark : lockupLight}
       data-brand="lockup"
       alt="Atlas"
       style={{ height: Math.round(size * 1.9), width: "auto" }}

@@ -223,7 +223,7 @@ class _FrameChecks:
         self.client = client
         self.attached = attached
         self.checked: list[_CheckedDocument] = []
-        self.frame_count = 0
+        self.frames: set[str] = set()
         self.strict_shadow = strict_shadow
         self.shadow_sessions: set[str] = set()
         # A backend node number names an element only on its own session: another process's
@@ -243,8 +243,8 @@ class _FrameChecks:
             self.shadow_sessions.add(session_id)
         local_frames = _frames(before["frameTree"])
         frames = list(dict.fromkeys([*local_frames, *sorted(embedded)]))
-        self.frame_count += len(frames)
-        if self.frame_count > 64:
+        self.frames.update(frames)
+        if len(self.frames) > 64:
             raise _UncheckedSurface("this page's unusually large frame set")
         self.checked.append(
             _CheckedDocument(session_id, _documents(before["frameTree"]), embedded, shadow_roots)

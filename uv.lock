@@ -82,7 +82,6 @@ dependencies = [
     { name = "openpyxl" },
     { name = "phonenumbers" },
     { name = "pillow" },
-    { name = "pillow-heif" },
     { name = "publicsuffixlist" },
     { name = "pydantic" },
     { name = "pypdf" },
@@ -104,6 +103,9 @@ dependencies = [
 claude = [
     { name = "claude-agent-sdk" },
 ]
+heic = [
+    { name = "pillow-heif" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -112,6 +114,7 @@ dev = [
     { name = "hypothesis" },
     { name = "import-linter" },
     { name = "markdown-it-py" },
+    { name = "pillow-heif" },
     { name = "pyright" },
     { name = "pytest" },
     { name = "pytest-timeout" },
@@ -147,7 +150,7 @@ requires-dist = [
     { name = "openpyxl", specifier = ">=3.1.5,<4" },
     { name = "phonenumbers", specifier = ">=9,<10" },
     { name = "pillow", specifier = ">=13.0.0,<14" },
-    { name = "pillow-heif", specifier = ">=1.9.0,<2" },
+    { name = "pillow-heif", marker = "extra == 'heic'", specifier = ">=1.9.0,<2" },
     { name = "publicsuffixlist", specifier = ">=1.1.2,<2" },
     { name = "pydantic", specifier = ">=2.14.0,<3" },
     { name = "pypdf", specifier = ">=6.21.4,<7" },
@@ -164,7 +167,7 @@ requires-dist = [
     { name = "websockets", specifier = ">=17.2,<18" },
     { name = "xlrd", specifier = ">=2.0.2,<3" },
 ]
-provides-extras = ["claude"]
+provides-extras = ["claude", "heic"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -173,6 +176,7 @@ dev = [
     { name = "hypothesis", specifier = ">=6.170.15,<7" },
     { name = "import-linter", specifier = ">=2.15,<3" },
     { name = "markdown-it-py", specifier = ">=4.2,<5" },
+    { name = "pillow-heif", specifier = ">=1.9.0,<2" },
     { name = "pyright", specifier = ">=1.1.414,<2" },
     { name = "pytest", specifier = ">=9.1.1,<10" },
     { name = "pytest-timeout", specifier = ">=2.4,<3" },

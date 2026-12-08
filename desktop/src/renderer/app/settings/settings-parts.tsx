@@ -21,6 +21,8 @@ export type SettingsTab =
   | "billing"
   | "invite"
   | "model"
+  | "coding"
+  | "skills"
   | "vault"
   | "privacy"
   | "permissions"
@@ -50,6 +52,8 @@ export const TABS: readonly (readonly [tab: SettingsTab, label: string, icon: Ic
   ["billing", "Billing", "card"],
   ["invite", "Invite", "link"],
   ["model", "Model", "bolt"],
+  ["coding", "Coding", "term"],
+  ["skills", "Skills", "layers"],
   ["vault", "Vault", "lock"],
   ["privacy", "Privacy", "eye"],
   ["permissions", "This Mac", "computer"],

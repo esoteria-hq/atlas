@@ -69,6 +69,7 @@ function routineOf(r: RoutineView): Routine {
     name: r.name,
     area: r.area ?? null,
     does: BUILT_IN_DOES[r.id] ?? r.description ?? "",
+    instruction: r.instruction,
     cadence: r.cadence ?? triggerSaid(r.trigger),
     builtIn: r.built_in ?? false,
     on: r.enabled,
@@ -163,6 +164,7 @@ export function engineRoutines(engine: EngineClient): Reads<"routines"> {
             trigger,
             ends_at: draft.endsAt ?? null,
             enabled: draft.id ? (draft.on ?? null) : null,
+            preserve_memory: draft.preserveMemory ?? false,
           }),
         );
       } catch (refused) {
@@ -171,14 +173,25 @@ export function engineRoutines(engine: EngineClient): Reads<"routines"> {
       }
       return null;
     },
-    runRoutine: async (id) => {
-      const result = await inWords(engine.once("routine.run", { routine_id: id }).then(answerOf));
+    runRoutine: async (id, options) => {
+      const result = await inWords(
+        engine
+          .once("routine.run", { routine_id: id, dry_run: options?.dryRun ?? false })
+          .then(answerOf),
+      );
       if (result.status === "nothing")
         return {
           nothing: result.said ?? "There's nothing for it to run on now.",
           connect: result.connect ?? null,
         };
       return result.status;
+    },
+    resetRoutineMemory: async (id) => {
+      if (
+        !(await inWords(engine.once("routine.reset_memory", { routine_id: id }).then(answerOf)))
+          .accepted
+      )
+        throw new RoutineRefusal("That routine was deleted, so nothing changed.");
     },
     setRoutineOn: async (id, enabled) => {
       if (

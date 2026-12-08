@@ -51,7 +51,7 @@ describe("a public research source's Manage panel", () => {
     );
     await user.click(within(card).getByRole("button", { name: "Manage Hacker News" }));
     const panel = await screen.findByRole("dialog", { name: "Hacker News" });
-    expect(within(head(panel)).getByText("Reading")).toBeInTheDocument();
+    expect(within(head(panel)).getByText("Connected")).toBeInTheDocument();
     expect(group(panel, "What Atlas reads")).toHaveTextContent("StatusWorking");
     const off = within(panel).getByRole("button", { name: "Turn off Hacker News" });
     expect(off).toHaveAttribute("data-variant", "quiet");
@@ -70,7 +70,7 @@ describe("the RSS and Atom feeds' Manage panel", () => {
 
     await user.click(await screen.findByRole("button", { name: /^Manage RSS and Atom feeds/ }));
     const panel = await screen.findByRole("dialog", { name: "RSS and Atom feeds" });
-    expect(within(head(panel)).getByText("Reading")).toBeInTheDocument();
+    expect(within(head(panel)).getByText("Connected")).toBeInTheDocument();
     expect(group(panel, "What Atlas can do")).toHaveTextContent("runtime allowance applies");
     const feeds = group(panel, "Your feeds");
     expect(within(feeds).getByText("Launches")).toBeInTheDocument();
@@ -126,7 +126,10 @@ describe("Obsidian's Manage panel", () => {
     );
     await user.click(within(card).getByRole("button", { name: "Manage Obsidian" }));
     const panel = () => screen.getByRole("dialog", { name: "Obsidian" });
-    expect(within(head(panel())).getByText("Reading")).toBeInTheDocument();
+    expect(within(head(panel())).getByText("Connected · Sales")).toHaveAttribute(
+      "title",
+      "/notes/Sales",
+    );
     expect(group(panel(), "What Atlas can do")).toHaveTextContent("looks up and edits notes");
     const folder = group(panel(), "Vault");
     expect(folder).toHaveTextContent("/notes/Sales");

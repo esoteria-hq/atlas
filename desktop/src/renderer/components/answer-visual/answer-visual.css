@@ -139,3 +139,34 @@
   font-weight: 500;
   color: #121117;
 }
+
+:root[data-theme="dark"] .answer-visual,
+:root[data-theme="dark"] .answer-visual-last {
+  color: #f3f2f4;
+}
+
+:root[data-theme="dark"] .answer-visual-label,
+:root[data-theme="dark"] .answer-visual th,
+:root[data-theme="dark"] .answer-visual-ends {
+  color: #8e8b97;
+}
+
+:root[data-theme="dark"] .answer-visual td {
+  border-top-color: rgba(243, 242, 244, 0.1);
+}
+
+:root[data-theme="dark"] .answer-visual-base {
+  stroke: rgba(243, 242, 244, 0.16);
+}
+
+:root[data-theme="dark"] .answer-visual-line {
+  stroke: #f3f2f4;
+}
+
+:root[data-theme="dark"] .answer-visual-dot {
+  fill: #f3f2f4;
+}
+
+:root[data-theme="dark"] .answer-visual-bar {
+  fill: rgba(243, 242, 244, 0.86);
+}

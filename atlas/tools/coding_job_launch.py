@@ -6,8 +6,17 @@ import re
 from typing import cast
 
 from atlas import files_computer
-from atlas.coding_agent_kinds import ATLAS, KINDS, MAC, CodingAgentName, model_refused
+from atlas.coding_agent_kinds import (
+    ATLAS,
+    MAC,
+    PI,
+    CodingAgentName,
+    is_acp_agent,
+    is_relayed,
+    model_refused,
+)
 from atlas.coding_job_results import ASK_THE_USER, SHOW_IT_AND_SUM_UP
+from atlas.config_coding_agents import agent_display_name, harness_spec_for
 from atlas.integrations.cloud_computer import (
     CloudComputerError,
     NoAnswer,
@@ -111,10 +120,13 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
         return tool_error("A coding job needs a task to belong to.")
     if computer_client(context) is None or not cloud_computer_configured():
         return tool_error(NO_CLOUD_COMPUTER)
-    relayed = KINDS[agent].relayed
+    relayed = is_relayed(agent)
     relay = await model_relay_address() if relayed else None
     if relayed and relay is None:
         return tool_error(NO_RELAY)
+    harness = harness_spec_for(agent)
+    if model is None and harness is not None and harness.model is not None:
+        model = harness.model
     attachments = await coding_attachments.handed(*named, context)
     if isinstance(attachments, str):
         return attachments
@@ -139,8 +151,10 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
         return tool_error(STOPPED)
     relayed = None
     if relay is not None:
+        wire = context.coding_wire(True) if context.coding_wire is not None else "responses"
+        relay_wire = "messages" if wire == "messages" else "responses"
         token = coding_job_tokens.mint(context.database, job_id=job_id, task_id=task.id, now=now)
-        relayed = ModelRelay(relay, token)
+        relayed = ModelRelay(relay, token, wire=relay_wire)
     brief = _BRIEF.format(branch=branch) + (_PUSHED if place.repository else _STAYS)
     launched = Launch(
         job_id,
@@ -152,6 +166,7 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
         attachments,
         model=model,
         secrets=secrets or None,
+        harness=harness,
     )
     job = Job(
         job_id,
@@ -195,7 +210,7 @@ async def _started(launched: Launch, job: Job, note: str, context: ToolContext) 
         {
             **shown(job, result),
             "message": launch_message(
-                job.title, KINDS[job.agent].name, "on the cloud computer", result
+                job.title, agent_display_name(job.agent), "on the cloud computer", result
             )
             + SHOW_ITS_CARD
             + note,
@@ -229,10 +244,10 @@ def _named_secrets(
     names = list(dict.fromkeys(str(each) for each in listed))
     if not names:
         return {}
-    if agent != ATLAS:
+    if agent not in (ATLAS, PI) and not is_acp_agent(agent):
         return tool_error(
-            f"{KINDS[agent].name} gets only its own key; secret_names go to Atlas's coding agent's"
-            " jobs."
+            f"{agent_display_name(agent)} gets only its own key; secret_names go to Atlas's"
+            " coding agent and open-source coding harnesses."
         )
     if github := [name for name in names if _GITHUB_TOKEN.search(name)]:
         return tool_error(

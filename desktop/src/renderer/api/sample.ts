@@ -83,6 +83,7 @@ export const SAMPLES: {
     signOutDevice: notYet,
     exportData: sampleExportData,
     forgetEverything: sampleForgetEverything,
+    clearGlances: async () => 0,
   },
   files: {
     file: sampleFile,

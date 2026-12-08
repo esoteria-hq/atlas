@@ -1,4 +1,5 @@
 // Hosted MCP enrollment displays the server, authentication and selected tool contracts.
+import { useSelfHosted } from "../../api/self-hosted";
 import { Drawer } from "../../components/drawer";
 import { Button } from "../../components/ui/button";
 import { ToolChoices } from "./McpToolChoices";
@@ -8,6 +9,7 @@ import { McpPermissions } from "./McpPermissions";
 import { notesCheck } from "./mcp-notes-check";
 
 export function McpSetup({ onClose, target }: { onClose: () => void; target: McpSetupTarget }) {
+  const selfHosted = useSelfHosted();
   const state = useMcpSetup({ onClose, target });
   const {
     preset,
@@ -15,7 +17,9 @@ export function McpSetup({ onClose, target }: { onClose: () => void; target: Mcp
     another,
     taken,
     name,
+    transport,
     url,
+    command,
     auth,
     token,
     setup,
@@ -26,6 +30,8 @@ export function McpSetup({ onClose, target }: { onClose: () => void; target: Mcp
     inspect,
     connect,
   } = state;
+  const missingTarget =
+    transport === "stdio" ? !command.trim() : !url.trim() || (auth === "bearer" && !token.trim());
   return (
     <Drawer
       title={
@@ -47,18 +53,17 @@ export function McpSetup({ onClose, target }: { onClose: () => void; target: Mcp
             disabled={
               busy ||
               (setup !== null && !setup.ready) ||
-              (!setup &&
-                (!name.trim() || !!taken || !url.trim() || (auth === "bearer" && !token.trim())))
+              (!setup && (!name.trim() || !!taken || missingTarget))
             }
             onClick={() => void (setup ? connect() : inspect())}
           >
             {busy
-              ? auth === "oauth"
+              ? transport === "http" && auth === "oauth"
                 ? "Waiting for sign-in…"
                 : "Connecting…"
               : setup
                 ? "Connect"
-                : auth === "oauth"
+                : transport === "http" && auth === "oauth"
                   ? "Connect"
                   : "Inspect tools"}
           </Button>
@@ -68,7 +73,9 @@ export function McpSetup({ onClose, target }: { onClose: () => void; target: Mcp
       <p className="mb-4 text-sm text-ink-2">
         {preset
           ? `${preset.about} Choose which tools Atlas may use within your requests.`
-          : "Connect a public HTTPS MCP server. Its provider hosts it; Atlas uses the tools you enable within your requests."}
+          : selfHosted
+            ? "Connect an HTTPS, local HTTP, or local command (stdio) MCP server. Atlas uses only the tools you enable within your requests."
+            : "Connect a public HTTPS MCP server. Its provider hosts it; Atlas uses the tools you enable within your requests."}
       </p>
       {preset && (
         <p className="mb-4 text-sm text-ink-2">

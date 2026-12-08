@@ -97,6 +97,7 @@ export const busyKey = {
   off: (file: MemoryFile, text: string) => `off:${file}:${text}`,
   sell: (key: string) => `sell:${key}`,
   heard: (key: string) => `heard:${key}`,
+  refreshVoice: () => "refresh:voice",
 };
 
 const heardRefused: Refused = (r) =>
@@ -284,6 +285,24 @@ export function useFileChanges() {
           setSaid(`Dismissed: ${lineSaid(shown)} Atlas won't keep it.`);
         },
         heardRefused,
+      ),
+    refreshVoice: () =>
+      change(
+        busyKey.refreshVoice(),
+        async () => {
+          const status = await sources.refreshVoice();
+          const note =
+            status === "started"
+              ? "Refreshing your voice from sent mail and edits."
+              : status === "already_running"
+                ? "Your voice is already refreshing."
+                : status === "no_mail"
+                  ? "Connect an email account first so Atlas can read how you write."
+                  : "Your voice can't refresh right now.";
+          toast(note);
+          setSaid(note);
+        },
+        () => "Atlas couldn't refresh your voice just now. Try again in a moment.",
       ),
   };
 }

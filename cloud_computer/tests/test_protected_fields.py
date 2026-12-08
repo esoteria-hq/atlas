@@ -346,3 +346,192 @@ def test_a_sign_in_page_with_page_filled_hidden_tokens_is_not_filled_credentials
     assert taken.status_code == 200, taken.json()
     back = service.post("/screen/hand-back", json={"task_id": "sign-in"})
     assert back.status_code == 200, back.json()
+
+
+def test_a_page_refused_for_its_frames_does_not_keep_the_next_page_from_opening(
+    service: TestClient, pages: str
+) -> None:
+    crowded = service.post(
+        "/browser/navigate", json={**ASKER, "url": pages + "/many-frames.html?count=70"}
+    )
+    assert crowded.status_code == 409, crowded.text
+    assert "unusually large frame set" in crowded.json()["error"]
+
+    for _ in range(2):
+        page = service.post("/browser/navigate", json={**ASKER, "url": pages + "/pricing.html"})
+        assert page.status_code == 200, page.text
+        assert "$40 per seat each month" in page.json()["snapshot"]
+
+
+def test_a_page_of_other_sites_frames_just_under_the_cap_is_readable(
+    service: TestClient, pages: str
+) -> None:
+    page = service.post(
+        "/browser/navigate",
+        json={**ASKER, "url": pages + "/many-frames.html?count=40&site=other"},
+    )
+    assert page.status_code == 200, page.text
+    assert "A page of many frames" in page.json()["snapshot"]
+
+
+def test_input_on_a_page_holding_a_filled_password_is_still_refused(
+    service: TestClient, pages: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    send = CDPClient.send_raw
+    armed = False
+
+    async def chrome(
+        client: CDPClient,
+        method: str,
+        params: dict[str, Any] | None = None,
+        session_id: str | None = None,
+    ) -> dict[str, Any]:
+        nonlocal armed
+        if armed and session_id:
+            armed = False
+            await send(
+                client,
+                "Runtime.evaluate",
+                {"expression": "document.querySelector('input').value = 'typed-by-the-user'"},
+                session_id,
+            )
+        return await send(client, method, params, session_id)
+
+    monkeypatch.setattr(CDPClient, "send_raw", chrome)
+    page = service.post(
+        "/browser/navigate", json={**ASKER, "url": pages + "/empty-credential.html"}
+    )
+    assert page.status_code == 200, page.text
+    button = page_view.ref(str(page.json()["snapshot"]), "button", "Sign in")
+    armed = True
+    clicked = service.post("/browser/click", json={**ASKER, "ref": button})
+    pressed = service.post("/browser/press", json={**ASKER, "key": "Enter"})
+    scripted = service.post(
+        "/browser/navigate",
+        json={
+            **ASKER,
+            "url": "javascript:void(location.href = '/contact.html?' + "
+            "document.querySelector('input').value)",
+        },
+    )
+
+    for refused in (clicked, pressed, scripted):
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["fields"] == "filled", refused.text
+        assert "typed-by-the-user" not in refused.text
+
+
+def test_going_back_or_forward_from_a_refused_page_checks_only_where_it_lands(
+    service: TestClient, pages: str
+) -> None:
+    pricing = service.post("/browser/navigate", json={**ASKER, "url": pages + "/pricing.html"})
+    assert pricing.status_code == 200, pricing.text
+
+    crowded = service.post(
+        "/browser/navigate", json={**ASKER, "url": pages + "/many-frames.html?count=70"}
+    )
+    assert crowded.status_code == 409, crowded.text
+    assert "unusually large frame set" in crowded.json()["error"]
+
+    back = service.post("/browser/back", json=ASKER)
+    assert back.status_code == 200, back.text
+    assert "$40 per seat each month" in back.json()["snapshot"]
+
+    forward_refused = service.post("/browser/history", json={**ASKER, "action": "forward"})
+    assert forward_refused.status_code == 409, forward_refused.text
+    assert "unusually large frame set" in forward_refused.json()["error"]
+
+    again = service.post("/browser/navigate", json={**ASKER, "url": pages + "/pricing.html"})
+    assert again.status_code == 200, again.text
+    back_refused = service.post("/browser/back", json=ASKER)
+    assert back_refused.status_code == 409, back_refused.text
+    assert "unusually large frame set" in back_refused.json()["error"]
+
+    forward_safe = service.post("/browser/history", json={**ASKER, "action": "forward"})
+    assert forward_safe.status_code == 200, forward_safe.text
+    assert "$40 per seat each month" in forward_safe.json()["snapshot"]
+
+    filled = service.post(
+        "/browser/navigate", json={**ASKER, "url": pages + "/filled-credential.html"}
+    )
+    assert filled.status_code == 409, filled.text
+    assert filled.json()["fields"] == "filled", filled.text
+    assert "935824" not in filled.text
+
+    left_filled = service.post("/browser/back", json=ASKER)
+    assert left_filled.status_code == 200, left_filled.text
+    assert "$40 per seat each month" in left_filled.json()["snapshot"]
+    assert "935824" not in left_filled.text
+
+    returned_filled = service.post("/browser/history", json={**ASKER, "action": "forward"})
+    assert returned_filled.status_code == 409, returned_filled.text
+    assert returned_filled.json()["fields"] == "filled", returned_filled.text
+    assert "935824" not in returned_filled.text
+
+
+def test_refresh_on_a_page_holding_a_filled_password_is_refused_without_reloading(
+    service: TestClient, pages: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    send = CDPClient.send_raw
+    armed = False
+    reloaded = False
+
+    async def chrome(
+        client: CDPClient,
+        method: str,
+        params: dict[str, Any] | None = None,
+        session_id: str | None = None,
+    ) -> dict[str, Any]:
+        nonlocal armed, reloaded
+        if method == "Page.reload":
+            reloaded = True
+        if armed and session_id:
+            armed = False
+            await send(
+                client,
+                "Runtime.evaluate",
+                {"expression": "document.querySelector('input').value = 'typed-by-the-user'"},
+                session_id,
+            )
+        return await send(client, method, params, session_id)
+
+    monkeypatch.setattr(CDPClient, "send_raw", chrome)
+    page = service.post(
+        "/browser/navigate", json={**ASKER, "url": pages + "/empty-credential.html"}
+    )
+    assert page.status_code == 200, page.text
+
+    armed = True
+    refreshed = service.post("/browser/history", json={**ASKER, "action": "refresh"})
+    assert not armed
+    assert refreshed.status_code == 409, refreshed.text
+    assert refreshed.json()["fields"] == "filled", refreshed.text
+    assert "typed-by-the-user" not in refreshed.text
+    assert not reloaded
+
+    still_filled = service.post("/browser/snapshot", json=ASKER)
+    assert still_filled.status_code == 409, still_filled.text
+    assert still_filled.json()["fields"] == "filled", still_filled.text
+    assert "typed-by-the-user" not in still_filled.text
+
+
+def test_switching_tabs_away_from_a_refused_page_checks_only_the_tab_it_switches_to(
+    service: TestClient, pages: str
+) -> None:
+    pricing = service.post("/browser/navigate", json={**ASKER, "url": pages + "/pricing.html"})
+    assert pricing.status_code == 200, pricing.text
+
+    crowded = service.post(
+        "/browser/navigate",
+        json={**ASKER, "url": pages + "/many-frames.html?count=70", "new_tab": True},
+    )
+    assert crowded.status_code == 409, crowded.text
+    assert "unusually large frame set" in crowded.json()["error"]
+
+    to_pricing = service.post("/browser/tabs", json={**ASKER, "action": "switch", "tab": 1})
+    assert to_pricing.status_code == 200, to_pricing.text
+    assert "$40 per seat each month" in to_pricing.json()["page"]["snapshot"]
+
+    to_crowded = service.post("/browser/tabs", json={**ASKER, "action": "switch", "tab": 2})
+    assert to_crowded.status_code == 409, to_crowded.text
+    assert "unusually large frame set" in to_crowded.json()["error"]

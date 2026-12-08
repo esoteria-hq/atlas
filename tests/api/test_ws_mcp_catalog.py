@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 
-from atlas import paths, work_areas
+from atlas import config, paths, work_areas
 from atlas.api.app import create_app
 from atlas.hosted_mcp_catalog import presets
 from atlas.integrations.providers import Providers
@@ -30,6 +30,7 @@ from tests.fakes.mcp_own_address_vendors import n8n_at
 def test_catalog_is_listed_but_switched_off_before_any_vendor_contact(
     custom_rpc: Rpc, server: Server
 ) -> None:
+    config.serve_as("hosted")
     catalog = custom_rpc.call("mcp.catalog")["presets"]
     assert len(catalog) == 216
     assert len({p["service_id"] for p in catalog}) == 206
@@ -67,6 +68,8 @@ def test_each_preset_says_its_business_category_as_the_engine_places_its_work(
 def test_granola_starts_switched_on_and_gong_stays_off_until_an_admin_switches_either(
     custom_rpc: Rpc, server: Server
 ) -> None:
+    config.serve_as("hosted")
+
     def preset(preset_id: str) -> dict[str, Any]:
         return next(p for p in custom_rpc.call("mcp.catalog")["presets"] if p["id"] == preset_id)
 

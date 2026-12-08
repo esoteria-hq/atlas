@@ -53,6 +53,11 @@ export class FakeSettings {
         fail();
         return { sessions: this.sessions, memory: true, kept_left_out: 2 };
       },
+      clearGlances: async () => {
+        this.calls.push("clear glances");
+        fail();
+        return 4;
+      },
     };
   }
 }

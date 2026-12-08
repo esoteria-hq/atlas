@@ -2,7 +2,12 @@
 notices' claims."""
 
 from atlas.api.contracts.desktop_beats import DesktopBeatsParams, DesktopBeatsResult
-from atlas.api.contracts.desktop_glances import DesktopGlancesParams, DesktopGlancesResult
+from atlas.api.contracts.desktop_glances import (
+    DesktopGlancesClearParams,
+    DesktopGlancesClearResult,
+    DesktopGlancesParams,
+    DesktopGlancesResult,
+)
 from atlas.api.contracts.notifications import (
     NotificationAckParams,
     NotificationAckResult,
@@ -25,6 +30,12 @@ DESKTOP_GLANCES = MethodContract(
     "Keep a batch of Glances, the text of the Mac's front window, each once by its id, by the"
     " user's day; refused from a Device whose Glances switch is off.",
 )
+DESKTOP_GLANCES_CLEAR = MethodContract(
+    "desktop.glances_clear",
+    DesktopGlancesClearParams,
+    DesktopGlancesClearResult,
+    "Delete every Glance stored on the server and empty the Glances search index.",
+)
 NOTIFICATION_CLAIM = MethodContract(
     "notification.claim",
     NotificationClaimParams,
@@ -41,6 +52,7 @@ NOTIFICATION_ACK = MethodContract(
 DESKTOP_METHODS = (
     DESKTOP_BEATS,
     DESKTOP_GLANCES,
+    DESKTOP_GLANCES_CLEAR,
     NOTIFICATION_CLAIM,
     NOTIFICATION_ACK,
 )

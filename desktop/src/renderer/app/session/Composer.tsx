@@ -90,7 +90,7 @@ export function Composer({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (handOver.busy) return;
-    if (!text.trim()) {
+    if (!text.trim() && files.files.length === 0) {
       field.current?.focus();
       return;
     }
@@ -162,7 +162,7 @@ export function Composer({
             stopKey={(key !== null && !inTheBox) || waitsOnNewChat}
             stopping={key === "stopping" && !waitsOnNewChat}
             disabled={!canSend || handOver.busy}
-            ready={!!text.trim()}
+            ready={inTheBox}
             onStop={onStop}
           />
         </div>

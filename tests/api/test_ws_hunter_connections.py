@@ -134,6 +134,7 @@ def test_coming_back_from_hunter_connects_the_rep_as_who_hunters_account_tool_sa
         "settings": {},
         "notice": None,
         "connected_by": None,
+        "connected_at": connection["connected_at"],
     }
     connectors = {c["id"]: c for c in rpc.call("connector.list")["connectors"]}
     assert connectors["hunter"]["connections"] == [connection]

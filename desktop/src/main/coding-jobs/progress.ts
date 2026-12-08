@@ -9,6 +9,7 @@ import type {
   CodingArtifactOnTheMac,
   CodingChangesOnTheMac,
   CodingCommit,
+  CodingDiffFile,
   CodingJobOnTheMac,
 } from "../../contract/generated";
 import { quoted } from "./programs";
@@ -22,6 +23,8 @@ export const ARTIFACTS = "atlas-artifacts";
 /** git's own name for a tree with nothing in it, which a repository with no commit yet started at. */
 export const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const MOST_ARTIFACTS = 12;
+const MAX_PATCH_CHARS = 120_000;
+const MOST_DIFF = 20_000;
 export const MOST_BYTES = { image: 25_000_000, video: 15_000_000 } as const;
 export const IMAGES = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
 export const VIDEOS = new Set([".mp4", ".mov", ".webm", ".m4v", ".mkv", ".avi"]);
@@ -43,6 +46,56 @@ export async function progressIn(
     changes: diffed.code === 0 ? counted(diffed.output) : null,
     artifacts: savedArtifacts(repository, named, shown),
   };
+}
+
+/** Changed files and bounded unified diff against `start`, read inside the job's box. */
+export async function diffIn(
+  read: GitRead,
+  repository: string,
+  start: string | null,
+): Promise<{ files: CodingDiffFile[]; patch: string; truncated: boolean }> {
+  if (!existsSync(join(repository, ".git"))) return { files: [], patch: "", truncated: false };
+  const since = quoted(start ?? EMPTY_TREE);
+  const statRun = await read(`${READ_ONLY} diff --numstat --no-ext-diff --no-textconv ${since}`);
+  if (statRun.code !== 0) return { files: [], patch: "", truncated: false };
+  const files = diffFiles(statRun.output);
+  if (files.length === 0) return { files: [], patch: "", truncated: false };
+  const patchRun = await read(`${READ_ONLY} diff --no-ext-diff --no-textconv ${since}`);
+  const raw = patchRun.code === 0 ? patchRun.output : "";
+  const truncated = raw.length > MAX_PATCH_CHARS;
+  return { files, patch: truncated ? raw.slice(0, MAX_PATCH_CHARS) : raw, truncated };
+}
+
+/** Unified git diff since `start`, bounded to `MOST_DIFF`, or null when empty or unavailable. */
+export async function transcriptDiffIn(
+  read: GitRead,
+  repository: string,
+  start: string | null,
+): Promise<string | null> {
+  if (!existsSync(join(repository, ".git"))) return null;
+  const diffed = await read(
+    `${READ_ONLY} diff --no-ext-diff --no-textconv ${quoted(start ?? EMPTY_TREE)}`,
+  );
+  if (diffed.code !== 0 || !diffed.output.trim()) return null;
+  return diffed.output.slice(0, MOST_DIFF);
+}
+
+export function diffFiles(numstat: string): CodingDiffFile[] {
+  return numstat
+    .split("\n")
+    .map((line) => /^(\d+|-)\t(\d+|-)\t(.+)$/.exec(line))
+    .filter((row) => row !== null)
+    .map((row) => {
+      const addedRaw = row[1] ?? "0";
+      const removedRaw = row[2] ?? "0";
+      const binary = addedRaw === "-" || removedRaw === "-";
+      return {
+        path: row[3] ?? "",
+        added: binary ? 0 : Number(addedRaw),
+        removed: binary ? 0 : Number(removedRaw),
+        binary,
+      };
+    });
 }
 
 /** `named`, then each file in the repository's `atlas-artifacts/` a turn's `summary` names that

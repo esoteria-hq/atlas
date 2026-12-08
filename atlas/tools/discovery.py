@@ -119,6 +119,19 @@ SLIM_CHAT_SENT = frozenset(
         "WebFetch",
     }
 )
+# Core tools sent up front for background runs on a local model server; everything else stays
+# discoverable through GetDynamicTools and CallDynamicTool.
+SLIM_BACKGROUND_CORE = frozenset(
+    {
+        "Read",
+        "UpdateMemory",
+        "RecallMemory",
+        "SearchRolodex",
+        "ReadRolodexFile",
+        "WebSearch",
+        "WebFetch",
+    }
+)
 _ADDED: dict[str, frozenset[str]] = {
     "compose": frozenset(
         {
@@ -193,11 +206,12 @@ DEFINED_ANYWHERE = CORE.union(*_ADDED.values(), CHAT_ALWAYS_SENT)
 
 def defined(toolset: str, size: PromptSize = "full") -> frozenset[str]:
     """The tools a kind of run defines in every request, before narrowing to what it may use: a
-    chat's always-sent tools (its core ones on the slim prompt), or `CORE` and the run's own
-    additions."""
+    chat's always-sent tools (its core ones on the slim prompt), or `CORE` (or
+    `SLIM_BACKGROUND_CORE` on a local model server) plus the run's own additions."""
     if toolset == "chat":
         return SLIM_CHAT_SENT if size == "slim" else CHAT_ALWAYS_SENT
-    return CORE | _ADDED.get(toolset, frozenset())
+    base = SLIM_BACKGROUND_CORE if size == "slim" else CORE
+    return base | _ADDED.get(toolset, frozenset())
 
 
 def sent_while_served(toolset: str) -> frozenset[str]:

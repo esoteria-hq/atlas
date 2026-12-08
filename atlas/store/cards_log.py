@@ -96,6 +96,8 @@ class Line:
     after: After | None
     why: str = ""
     reason: card_dismissals.DismissReason | None = None
+    # Non-PII structural summary of how the user edited a draft (never raw draft words).
+    edit_summary: str | None = None
 
     @property
     def seconds_to_decide(self) -> float | None:
@@ -537,6 +539,7 @@ def _approval_line(
         else None,
         decided_at=card.decided_at if card.decided_by is not None else None,
         edited=_edited(card) if fate == "acted after edits" else None,
+        edit_summary=_edit_summary(card) if fate == "acted after edits" else None,
         discussed=bool(work.owner and work.owner.discussion_session_id),
         after=_after(database, work, card, fate, outcome.state),
     )
@@ -592,6 +595,56 @@ def _edited(card: approvals.Card) -> float | None:
         return None
     before, after = _words(card.proposed_payload), _words(card.payload)
     return round(1 - difflib.SequenceMatcher(None, before, after, autojunk=False).ratio(), 2)
+
+
+_TEXT_FIELDS = ("body", "text", "content", "message", "comment")
+_RECIPIENT_FIELDS = ("to", "cc", "bcc", "recipients")
+
+
+def _edit_summary(card: approvals.Card) -> str | None:
+    """Structural diff metrics between Atlas's draft and the user's edited payload. Never copies
+    any user words or values, only field names and word/line deltas."""
+    proposed = card.proposed_payload
+    if proposed is None:
+        return None
+    notes: list[str] = []
+    if proposed.get("subject") != card.payload.get("subject"):
+        notes.append("changed subject")
+    if any(proposed.get(k) != card.payload.get(k) for k in _RECIPIENT_FIELDS):
+        notes.append("changed recipients")
+    for field in _TEXT_FIELDS:
+        before_raw, after_raw = proposed.get(field), card.payload.get(field)
+        if before_raw == after_raw:
+            continue
+        if isinstance(before_raw, str) and isinstance(after_raw, str):
+            notes.append(_text_delta(field, before_raw, after_raw))
+        else:
+            notes.append(f"changed {field}")
+    other = sorted(
+        k
+        for k in (set(proposed) | set(card.payload))
+        if k not in {"subject", *_TEXT_FIELDS, *_RECIPIENT_FIELDS}
+        and proposed.get(k) != card.payload.get(k)
+    )
+    if other:
+        notes.append(f"changed {', '.join(other)}")
+    return "; ".join(notes) if notes else None
+
+
+def _text_delta(field: str, before: str, after: str) -> str:
+    delta_words = len(after.split()) - len(before.split())
+    delta_lines = len(after.splitlines()) - len(before.splitlines())
+    if delta_words < 0:
+        word_note = f"shortened {field} by {-delta_words} words"
+    elif delta_words > 0:
+        word_note = f"lengthened {field} by {delta_words} words"
+    else:
+        word_note = f"reworded {field} (same word count)"
+    if delta_lines < 0:
+        return f"{word_note}, {-delta_lines} fewer lines"
+    if delta_lines > 0:
+        return f"{word_note}, +{delta_lines} lines"
+    return word_note
 
 
 def _words(payload: object) -> str:

@@ -370,10 +370,15 @@ def _parked_routes(app: FastAPI, service: _Service) -> None:
     @app.post("/parked/send")
     async def send_parked(request: SendParkedRequest) -> Response:
         """The user approved: send the parked page, taking a turn on the browser as a chat run
-        would, and waiting while the user has control."""
+        would, and waiting while the user has control. A send its run decided at once goes in
+        the turn that run holds."""
         if service.control.holder == "rep":
             return JSONResponse(
                 Busy(error=refusal_while_the_user_holds(service)).model_dump(), status_code=423
+            )
+        if request.run is not None and service.turns.holds(request.run):
+            return JSONResponse(
+                (await service.browser.send_parked(request.parked_id, request.edits)).model_dump()
             )
         asker = f"approval:{request.parked_id}"
         try:

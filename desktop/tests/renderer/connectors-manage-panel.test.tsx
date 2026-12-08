@@ -74,7 +74,7 @@ describe("a custom connector's Manage panel", () => {
   it("is the built-in panel: its head, What Atlas can do, Account, and a foot with a red Disconnect", async () => {
     const { panel } = await openCustom();
     const it = panel();
-    expect(within(it).getByText("Reading · 1 tool on")).toBeInTheDocument();
+    expect(within(it).getByText("Connected · 1 tool on")).toBeInTheDocument();
     expect(
       within(group(it, "What Atlas can do")).getByRole("list", { name: "Actions" }),
     ).toBeInTheDocument();
@@ -231,7 +231,7 @@ describe("a Mac app's Manage panel", () => {
     const computer = aMac("apple_notes");
     const { user, panel } = await openMac(computer, "Apple Notes");
     const it = panel();
-    expect(within(it).getByText("Reading")).toBeInTheDocument();
+    expect(within(it).getByText("Connected")).toBeInTheDocument();
     const here = group(it, "What Atlas reads");
     expect(here).toHaveTextContent("StatusWorking");
     expect(here).toHaveTextContent("Your notes on this Mac");

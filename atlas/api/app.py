@@ -158,12 +158,12 @@ def create_app(
     def wake(cards: list[Card]) -> None:
         chat_wakes.wake(agent, connection, cards, now=clock().timestamp())
 
-    clients, language_model, transport = _model(openai, language_model, profile, connection, clock)
+    clients, lm, transport, bg = _model(openai, language_model, profile, connection, clock)
     desk = _desk(using, sessions, devices, followers, routine_control, wake, one_offs, transport)
     agent = _agent(
         using,
         clients,
-        language_model,
+        lm,
         profile,
         sessions,
         devices,
@@ -174,12 +174,10 @@ def create_app(
         routine_control,
         one_offs,
     )
-    voice, teaching = _background(
-        using, agent, sessions, desk, transport, language_model, learn_your_voice
-    )
+    voice, teaching = _background(using, agent, sessions, desk, bg, lm, learn_your_voice)
     broker = route_broker or RouteBroker()
     instant = InstantSources(using, broker, one_offs) if observe_sources else None
-    side, write_ups = _side_work(using, transport, language_model, run_briefs, one_offs)
+    side, write_ups = _side_work(using, bg, lm, run_briefs, one_offs)
     engine = Engine(
         loops,
         using,
@@ -193,8 +191,8 @@ def create_app(
         _engine_jobs(using, desk, sessions, side, look_every=look_every),
         paid[0],
         side,
-        transport,
-        language_model,
+        bg,
+        lm,
         write_ups,
         instant,
         discover_mail,
@@ -211,7 +209,7 @@ def create_app(
     http_routes(app, using, speech_to_text, recordings, devices, heard, sign_ins, loops, local)
     mac_route(app, mac_tunnel or tunnel_from_config(), cloud_computer, devices, mac_route_timing)
     accounts = _accounts(app, sign_ins, side, engine)
-    add_model_relay_routes(app, connection, transport, language_model.effort.run, profile, clock)
+    add_model_relay_routes(app, connection, transport, lm.effort.run, profile, clock)
     composer = Composer(agent, connection, clock)
     socket = (agent, composer, voice, sessions, connection, accounts, devices, followers, loops)
     app.include_router(websocket_router(*socket))
@@ -466,6 +464,7 @@ def _model(
     tuple[AsyncOpenAI | None, AsyncOpenAI | None],
     config.LanguageModelConfig,
     openai_transport.OpenAITransport,
+    openai_transport.OpenAITransport,
 ]:
     reviewer = openai or openai_transport.client_from_config(config.reviewer_model().model)
     language_model = language_model or config.language_model()
@@ -473,7 +472,15 @@ def _model(
     transport = openai_transport.OpenAITransport(
         openai, model=language_model.model, profile=profile, database=connection, clock=clock
     )
-    return (openai, reviewer), language_model, transport
+    bg_transport = openai_transport.OpenAITransport(
+        openai,
+        model=language_model.model,
+        profile=profile,
+        database=connection,
+        clock=clock,
+        background=True,
+    )
+    return (openai, reviewer), language_model, transport, bg_transport
 
 
 def _web(web: Tavily | None, connection: sqlite3.Connection, clock: Clock) -> Tavily | None:
