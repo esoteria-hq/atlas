@@ -10,6 +10,7 @@ from cloud_computer.claude_code import ClaudeCode
 from cloud_computer.coding_jobs import CodingJobs
 from cloud_computer.contracts import ManagedCommand, ManagedRunRequest
 from cloud_computer.contracts_coding import (
+    CodingDiff,
     CodingDump,
     CodingJob,
     CodingJobFile,
@@ -83,6 +84,9 @@ class CodingAgents:
 
     async def dump(self, request: CodingJobRequest) -> CodingDump:
         return await self._of(request).dump(request)
+
+    async def diff(self, request: CodingJobRequest) -> CodingDiff:
+        return await self._of(request).diff(request)
 
     async def file(self, request: CodingJobFile) -> Artifact:
         """The job's Work branch bundle or one of its artifacts, its owner checked."""

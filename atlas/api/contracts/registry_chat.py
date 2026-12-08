@@ -5,8 +5,14 @@ marks, the Connect cards, the Secure Forms, the saved-login rows and the coding 
 
 from atlas.api.contracts.artifacts import ArtifactSheetsResult, ArtifactTextResult
 from atlas.api.contracts.coding_jobs import (
+    CodingJobDiffParams,
+    CodingJobDiffResult,
     CodingJobListParams,
     CodingJobListResult,
+    CodingJobOpenFolderParams,
+    CodingJobOpenFolderResult,
+    CodingJobReplyParams,
+    CodingJobReplyResult,
     CodingJobStopParams,
     CodingJobStopResult,
     CodingJobWorkParams,
@@ -248,6 +254,26 @@ CODING_JOB_STOP = MethodContract(
     "The user's Stop on a coding job card: the job is cancelled, and the run that launched it is"
     " told it ended. A job that already ended answers its card as it stands.",
 )
+CODING_JOB_DIFF = MethodContract(
+    "coding_job.diff",
+    CodingJobDiffParams,
+    CodingJobDiffResult,
+    "The changed files and bounded unified diff for a coding job, read where the job runs."
+    " Refused (-32602) for a job that doesn't exist or was deleted.",
+)
+CODING_JOB_REPLY = MethodContract(
+    "coding_job.reply",
+    CodingJobReplyParams,
+    CodingJobReplyResult,
+    "Send a direct user follow-up, steer, or retry to a coding job from its card or side pane."
+    " Refused (-32602) for a job that doesn't exist or was deleted.",
+)
+CODING_JOB_OPEN_FOLDER = MethodContract(
+    "coding_job.open_folder",
+    CodingJobOpenFolderParams,
+    CodingJobOpenFolderResult,
+    "Open a local coding job's repository folder on the user's computer.",
+)
 SESSION_MARKS = MethodContract(
     "session.marks",
     SessionMarksParams,
@@ -271,6 +297,9 @@ CHAT_METHODS = (
     CODING_JOB_LIST,
     CODING_JOB_STOP,
     CODING_JOB_WORK,
+    CODING_JOB_DIFF,
+    CODING_JOB_REPLY,
+    CODING_JOB_OPEN_FOLDER,
     MESSAGE_FILE_START,
     MESSAGE_FILE_WRITE,
     MESSAGE_FILE_RECEIVED,

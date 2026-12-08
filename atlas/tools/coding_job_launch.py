@@ -6,7 +6,15 @@ import re
 from typing import cast
 
 from atlas import files_computer
-from atlas.coding_agent_kinds import ATLAS, MAC, CodingAgentName, is_relayed, model_refused
+from atlas.coding_agent_kinds import (
+    ATLAS,
+    MAC,
+    PI,
+    CodingAgentName,
+    is_acp_agent,
+    is_relayed,
+    model_refused,
+)
 from atlas.coding_job_results import ASK_THE_USER, SHOW_IT_AND_SUM_UP
 from atlas.config_coding_agents import agent_display_name, harness_spec_for
 from atlas.integrations.cloud_computer import (
@@ -236,10 +244,10 @@ def _named_secrets(
     names = list(dict.fromkeys(str(each) for each in listed))
     if not names:
         return {}
-    if agent != ATLAS:
+    if agent not in (ATLAS, PI) and not is_acp_agent(agent):
         return tool_error(
             f"{agent_display_name(agent)} gets only its own key; secret_names go to Atlas's"
-            " coding agent's jobs."
+            " coding agent and open-source coding harnesses."
         )
     if github := [name for name in names if _GITHUB_TOKEN.search(name)]:
         return tool_error(

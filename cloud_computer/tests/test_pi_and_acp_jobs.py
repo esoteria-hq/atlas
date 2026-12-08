@@ -3,6 +3,7 @@ isolated sandbox mounts on the cloud computer."""
 
 from __future__ import annotations
 
+import json
 import os
 import stat
 import subprocess
@@ -269,6 +270,16 @@ def test_acp_coding_job_handshake_permissions_transcript_and_resume(tmp_path: Pa
         done2 = _wait_done(client, "job-acp-1")
         assert done2["state"] == "done", done2
         assert (repo / "acp.txt").read_text() == "Second pass\n"
+        subprocess.run(["git", "add", "acp.txt"], cwd=repo, check=True, capture_output=True)
+        subprocess.run(
+            ["git", "commit", "-m", "Add acp output"], cwd=repo, check=True, capture_output=True
+        )
+        diff_resp = client.post("/coding/diff", json={**OWNER, "job_id": "job-acp-1"})
+        assert diff_resp.status_code == 200, diff_resp.text
+        diff_body = diff_resp.json()
+        assert any(each["path"] == "acp.txt" for each in diff_body["files"])
+        assert "Second pass" in diff_body["patch"]
+        assert diff_body["truncated"] is False
 
 
 def test_acp_auth_error_reports_not_signed_in(tmp_path: Path) -> None:
@@ -357,3 +368,59 @@ def test_acp_harness_sandbox_isolation_and_contract_validation(tmp_path: Path) -
     finally:
         for fd in seen.descriptors():
             os.close(fd)
+
+
+def test_open_source_harnesses_receive_non_github_secrets(tmp_path: Path) -> None:
+    env_dumper = _write_script(
+        tmp_path / "fake-acp-env",
+        """#!/usr/bin/env python3
+import json, os, sys
+from pathlib import Path
+Path("env.json").write_text(json.dumps({
+    "openrouter": os.environ.get("OPENROUTER_API_KEY"),
+    "gh": os.environ.get("GITHUB_TOKEN"),
+}))
+for raw in sys.stdin:
+    msg = json.loads(raw)
+    method = msg.get("method")
+    rid = msg.get("id")
+    if method == "initialize":
+        out = {"jsonrpc": "2.0", "id": rid, "result": {"protocolVersion": 1}}
+        print(json.dumps(out), flush=True)
+    elif method == "session/new":
+        out = {"jsonrpc": "2.0", "id": rid, "result": {"sessionId": "s1"}}
+        print(json.dumps(out), flush=True)
+    elif method == "session/prompt":
+        out = {"jsonrpc": "2.0", "id": rid, "result": {"stopReason": "end_turn"}}
+        print(json.dumps(out), flush=True)
+""",
+    )
+    data = tmp_path / "data"
+    repo = data / "home" / "repo-secrets"
+    _git_repo(repo)
+    app = create_app(data_dir=data, key_hash=hash_of(KEY), coding=CodingSetup(poll=0.05))
+    with TestClient(app, headers={"Authorization": f"Bearer {KEY}"}) as client:
+        started = client.post(
+            "/coding/start",
+            json={
+                **OWNER,
+                "job_id": "job-acp-secrets",
+                "agent": "acp",
+                "directory": "~/repo-secrets",
+                "prompt": "Check env",
+                "secrets": {"OPENROUTER_API_KEY": "or-live-123", "GITHUB_TOKEN": "ghp-blocked"},
+                "harness": {
+                    "id": "goose",
+                    "name": "Goose",
+                    "command": str(env_dumper),
+                    "args": [],
+                    "state_dirs": [],
+                },
+            },
+        )
+        assert started.status_code == 200, started.text
+        done = _wait_done(client, "job-acp-secrets")
+        assert done["state"] == "done", done
+        captured = json.loads((repo / "env.json").read_text())
+        assert captured["openrouter"] == "or-live-123"
+        assert captured["gh"] is None

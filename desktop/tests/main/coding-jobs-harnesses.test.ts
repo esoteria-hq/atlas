@@ -1,6 +1,15 @@
 // Sandbox isolation, protocol drivers (Pi and ACP), and command probing for open-source coding
 // harnesses on macOS and Linux.
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -14,6 +23,7 @@ import { linuxBoxArgs } from "../../src/main/coding-jobs/linux-box";
 import type { Look } from "../../src/main/coding-jobs/look";
 import { acpProgram } from "../../src/main/coding-jobs/acp-program";
 import { piProgram } from "../../src/main/coding-jobs/pi-program";
+import { giveSkills } from "../../src/main/coding-jobs/skills";
 
 const FAKE_PI = `#!/usr/bin/env python3
 import json, sys
@@ -230,13 +240,22 @@ describe("open-source coding harness sandboxes and drivers", () => {
       const piDone = new Promise<void>((resolve) => {
         resolveEnded = resolve;
       });
+      const opened: string[] = [];
+      const skillsSource = join(tempRoot, "skills");
+      mkdirSync(join(skillsSource, "tdd"), { recursive: true });
+      writeFileSync(join(skillsSource, "tdd", "SKILL.md"), "# TDD skill\n");
       const jobs = localCodingJobs({
         home,
         shell: (command) => ({ program: "/bin/sh", args: ["-c", command] }),
         env: { ...process.env, HOME: home, PATH: `${bin}:${process.env["PATH"] ?? ""}` },
         openCode: async () => "/nonexistent/opencode",
         offLimits: () => false,
+        skills: skillsSource,
         temps: tempRoot,
+        openFolder: async (folder) => {
+          opened.push(folder);
+          return true;
+        },
         ended: () => resolveEnded(),
       });
 
@@ -292,13 +311,22 @@ describe("open-source coding harness sandboxes and drivers", () => {
       const acpDone = new Promise<void>((resolve) => {
         resolveEnded = resolve;
       });
+      const opened: string[] = [];
+      const skillsSource = join(tempRoot, "skills");
+      mkdirSync(join(skillsSource, "tdd"), { recursive: true });
+      writeFileSync(join(skillsSource, "tdd", "SKILL.md"), "# TDD skill\n");
       const jobs = localCodingJobs({
         home,
         shell: (command) => ({ program: "/bin/sh", args: ["-c", command] }),
         env: { ...process.env, HOME: home, PATH: `${bin}:${process.env["PATH"] ?? ""}` },
         openCode: async () => "/nonexistent/opencode",
         offLimits: () => false,
+        skills: skillsSource,
         temps: tempRoot,
+        openFolder: async (folder) => {
+          opened.push(folder);
+          return true;
+        },
         ended: () => resolveEnded(),
       });
 
@@ -323,9 +351,24 @@ describe("open-source coding harness sandboxes and drivers", () => {
       const acpStatus = await jobs.handlers["coding.status"]({ job_id: acpJobId });
       expect(acpStatus.state).toBe("done");
       expect(acpStatus.summary).toContain("ACP desktop done.");
-      expect(
-        readFileSync(join(home, "Atlas/coding-jobs", acpJobId, "repo/acp.txt"), "utf8"),
-      ).toContain("Follow ACP brief.");
+      const repoDir = join(home, "Atlas/coding-jobs", acpJobId, "repo");
+      expect(readFileSync(join(repoDir, "acp.txt"), "utf8")).toContain("Follow ACP brief.");
+      expect(existsSync(join(repoDir, ".agents/skills/tdd/SKILL.md"))).toBe(true);
+
+      execFileSync("git", ["add", "acp.txt"], { cwd: repoDir });
+      execFileSync(
+        "git",
+        ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "Add acp"],
+        { cwd: repoDir },
+      );
+      const diff = await jobs.handlers["coding.diff"]({ job_id: acpJobId });
+      expect(diff.files.some((each) => each.path === "acp.txt")).toBe(true);
+      expect(diff.patch).toContain("Follow ACP brief.");
+      expect(diff.truncated).toBe(false);
+
+      const folderOpened = await jobs.handlers["coding.open_folder"]({ job_id: acpJobId });
+      expect(folderOpened.opened).toBe(true);
+      expect(opened).toEqual([repoDir]);
 
       const acpTranscript = await jobs.handlers["coding.transcript"]({ job_id: acpJobId });
       expect(
@@ -343,4 +386,34 @@ describe("open-source coding harness sandboxes and drivers", () => {
       rmSync(tempRoot, { recursive: true, force: true });
     }
   }, 15_000);
+
+  it("passes GOOGLE_API_KEY env and copies .agents/skills for Pi", () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), "atlas-pi-env-"));
+    try {
+      const env = boxEnvironment(
+        {
+          HOME: "/Users/dev",
+          GOOGLE_API_KEY: "gem-key",
+          OPENROUTER_API_KEY: "or-key",
+          GITHUB_TOKEN: "ghp-nope",
+        },
+        "pi",
+        { state: "/tmp/s", temp: "/tmp/t", excludes: "/tmp/e" },
+        null,
+      );
+      expect(env["GOOGLE_API_KEY"]).toBe("gem-key");
+      expect(env["OPENROUTER_API_KEY"]).toBe("or-key");
+      expect(env["GITHUB_TOKEN"]).toBeUndefined();
+
+      const from = join(tempRoot, "skills");
+      const folder = join(tempRoot, "job");
+      mkdirSync(join(from, "debug"), { recursive: true });
+      mkdirSync(join(folder, "repo"), { recursive: true });
+      writeFileSync(join(from, "debug", "SKILL.md"), "# Debug\n");
+      giveSkills(from, folder, "pi");
+      expect(existsSync(join(folder, "repo", ".agents", "skills", "debug", "SKILL.md"))).toBe(true);
+    } finally {
+      rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
 });

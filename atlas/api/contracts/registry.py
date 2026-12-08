@@ -107,9 +107,13 @@ from atlas.api.contracts.mac_apps import (
 from atlas.api.contracts.mac_coding_jobs import (
     CodingCheckParams,
     CodingCheckResult,
+    CodingDiffParams,
+    CodingDiffResult,
     CodingDumpParams,
     CodingDumpResult,
     CodingJobOnTheMac,
+    CodingOpenFolderParams,
+    CodingOpenFolderResult,
     CodingPullRequestParams,
     CodingPullRequestResult,
     CodingRemoveParams,
@@ -625,6 +629,18 @@ DEVICE_METHODS = by_name(
         CodingCheckParams,
         CodingCheckResult,
         "Check which coding harness commands are installed on the user's computer.",
+    ),
+    MethodContract(
+        "coding.diff",
+        CodingDiffParams,
+        CodingDiffResult,
+        "Read the changed files and bounded unified diff of a local coding job.",
+    ),
+    MethodContract(
+        "coding.open_folder",
+        CodingOpenFolderParams,
+        CodingOpenFolderResult,
+        "Open a local coding job's repository folder in the user's file manager.",
     ),
     MethodContract(
         "apps.list",

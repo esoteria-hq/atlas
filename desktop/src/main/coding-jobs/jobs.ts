@@ -72,7 +72,7 @@ import { OpenCodeDown } from "./opencode";
 import { relayAddress } from "./relay";
 import { ownSession, saidSince, tellOwn } from "./own-agent-turns";
 import { jsonLines, PROGRAMS, quoted } from "./programs";
-import { commitsIn, type GitRead, namedIn, progressIn, savedArtifacts } from "./progress";
+import { commitsIn, diffIn, type GitRead, namedIn, progressIn, savedArtifacts } from "./progress";
 import { collected, pushWorkBranch, workRange } from "./push";
 import { clearDoneSideCopies, removeJob } from "./clear-away";
 import { endedOn } from "./ended-on";
@@ -146,6 +146,8 @@ export interface CodingJobPorts {
   engine?: () => string | null;
   /** How long the sweep of the locks a turn left waits: `SWEEP_TIMES` unless given. */
   sweep?: SweepTimes;
+  /** Reveals a local job's repository folder in the user's file manager. */
+  openFolder?: (folder: string) => Promise<boolean>;
   ended(job: CodingJobOnTheMac): void;
 }
 
@@ -161,6 +163,8 @@ export interface LocalCodingJobs {
     | "coding.remove"
     | "coding.pull_request"
     | "coding.check"
+    | "coding.diff"
+    | "coding.open_folder"
   >;
   /** The ends the engine hasn't said it heard, told again (after each hello). */
   tellAgain(): void;
@@ -752,6 +756,17 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       "coding.check": async ({ commands }) => ({
         installed: await checkCommands(run, ports.home, commands ?? []),
       }),
+      "coding.diff": async ({ job_id }) => {
+        const kept = found(job_id);
+        const diff = await diffIn(readerOf(kept), join(folderOf(job_id), REPOSITORY), kept.start);
+        return { job_id, ...diff };
+      },
+      "coding.open_folder": async ({ job_id }) => {
+        found(job_id);
+        const repoFolder = join(folderOf(job_id), REPOSITORY);
+        if (!existsSync(repoFolder) || !ports.openFolder) return { job_id, opened: false };
+        return { job_id, opened: await ports.openFolder(repoFolder) };
+      },
     },
     tellAgain: () => {
       if (!existsSync(root)) return;

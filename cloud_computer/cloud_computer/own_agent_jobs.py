@@ -8,6 +8,7 @@ of the job's task, that stays up while the job works and takes every message it 
 import asyncio
 import contextlib
 import os
+import re
 import stat
 from dataclasses import replace
 from pathlib import Path
@@ -18,6 +19,7 @@ from cloud_computer.coding_files import FOLDER, Delivered, told, with_temporary_
 from cloud_computer.coding_receipts import ENDED, UNEXPECTED, Held, JobLocks, Receipts, answer
 from cloud_computer.contracts import ManagedRunRequest
 from cloud_computer.contracts_coding import (
+    CodingDiff,
     CodingDump,
     CodingJob,
     CodingJobFile,
@@ -34,6 +36,7 @@ from cloud_computer.workspaces import Workspaces
 
 _LOG_TAIL = 600
 _PROGRESS_LOOKS = 5
+_GITHUB_TOKEN = re.compile(r"(?i)(^|_)(GH|GITHUB)(_|$)|GITHUB_PAT|GH_TOKEN")
 
 
 class _Image(TypedDict):
@@ -131,6 +134,9 @@ class OwnAgentJobs:
         """Write the job's full transcript as it stands to the home folder."""
         messages = self._messages(self._receipts.owned(request))
         return self._receipts.dump(request, messages)
+
+    async def diff(self, request: CodingJobRequest) -> CodingDiff:
+        return await self._receipts.diff(request)
 
     async def reply(self, request: CodingJobReply) -> CodingJob:
         receipts = self._receipts
@@ -456,6 +462,10 @@ class OwnAgentJobs:
                 )
 
     def _own(self, secrets: dict[str, str]) -> dict[str, str]:
+        if self.program.agent in ("pi", "acp"):
+            return {
+                name: value for name, value in secrets.items() if not _GITHUB_TOKEN.search(name)
+            }
         return {name: value for name, value in secrets.items() if name in self.program.secrets}
 
     def _log_tail(self, record: dict[str, Any]) -> str:

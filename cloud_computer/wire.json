@@ -1063,6 +1063,68 @@
       "title": "CodingChanges",
       "type": "object"
     },
+    "CodingDiff": {
+      "additionalProperties": false,
+      "description": "Changed files and bounded unified diff for a coding job.",
+      "properties": {
+        "files": {
+          "items": {
+            "$ref": "#/$defs/CodingDiffFile"
+          },
+          "title": "Files",
+          "type": "array"
+        },
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        },
+        "patch": {
+          "default": "",
+          "title": "Patch",
+          "type": "string"
+        },
+        "truncated": {
+          "default": false,
+          "title": "Truncated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "job_id"
+      ],
+      "title": "CodingDiff",
+      "type": "object"
+    },
+    "CodingDiffFile": {
+      "additionalProperties": false,
+      "description": "One file changed by the coding job since it started.",
+      "properties": {
+        "added": {
+          "default": 0,
+          "title": "Added",
+          "type": "integer"
+        },
+        "binary": {
+          "default": false,
+          "title": "Binary",
+          "type": "boolean"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "removed": {
+          "default": 0,
+          "title": "Removed",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "CodingDiffFile",
+      "type": "object"
+    },
     "CodingDump": {
       "additionalProperties": false,
       "description": "The job's full transcript as it stands, written to the home folder (`coding_files.py`):\nits path, which Atlas reads with its file tools, and its size.",
@@ -10188,6 +10250,30 @@
         "control": "none",
         "lands": "page",
         "lease": "none",
+        "linkedin": "none",
+        "may_have_acted": false,
+        "passive": "never",
+        "restores_browser": false,
+        "saves_sign_ins": false,
+        "screen_on_refusal": false,
+        "surface": "none",
+        "takes_turn": false,
+        "writes_files": false
+      },
+      "request": "#/$defs/CodingJobRequest"
+    },
+    "/coding/diff": {
+      "answers": [
+        "#/$defs/CodingDiff"
+      ],
+      "method": "POST",
+      "properties": {
+        "acts_on_page": false,
+        "asleep": "refused",
+        "checked_first": false,
+        "control": "none",
+        "lands": "page",
+        "lease": "artifact",
         "linkedin": "none",
         "may_have_acted": false,
         "passive": "never",

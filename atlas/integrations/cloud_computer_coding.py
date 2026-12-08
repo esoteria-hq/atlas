@@ -254,6 +254,16 @@ class CodingJobs:
         )
         return action_answer("/coding/transcript", response, response_object(response))
 
+    async def diff(self, job_id: str, asker: Asker) -> dict[str, Any]:
+        """The job's changed files and bounded unified diff (`CodingDiff`), read without claiming
+        its task."""
+        response = await self._send(
+            "/coding/diff",
+            {"job_id": job_id, **asker.identity_fields()},
+            session_id=asker.session_id,
+        )
+        return action_answer("/coding/diff", response, response_object(response))
+
     async def reply(
         self,
         job_id: str,

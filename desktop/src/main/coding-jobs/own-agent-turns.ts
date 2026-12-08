@@ -75,7 +75,9 @@ async function ownProcess(
     harness: kept.harness ?? null,
   };
   const { command, env: added } = program.process(spec);
-  const child = await ports.spawnBoxed({ kept, command, added, told: true, output, log });
+  const merged =
+    agent === "pi" || agent === "acp" ? { ...ports.secretsOf(kept.job_id), ...added } : added;
+  const child = await ports.spawnBoxed({ kept, command, added: merged, told: true, output, log });
   state.child = child;
   let gone = false;
   const exited = closed(child).then(() => {

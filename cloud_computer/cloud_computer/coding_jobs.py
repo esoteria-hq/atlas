@@ -23,6 +23,7 @@ from cloud_computer.coding_receipts import (
 )
 from cloud_computer.contracts import ManagedCommand, ManagedRunRequest
 from cloud_computer.contracts_coding import (
+    CodingDiff,
     CodingDump,
     CodingJob,
     CodingJobFile,
@@ -108,6 +109,9 @@ class CodingJobs:
     async def dump(self, request: CodingJobRequest) -> CodingDump:
         messages = await self._messages(self._receipts.owned(request))
         return self._receipts.dump(request, messages)
+
+    async def diff(self, request: CodingJobRequest) -> CodingDiff:
+        return await self._receipts.diff(request)
 
     async def _messages(self, record: dict[str, Any]) -> list[dict[str, Any]]:
         if record["state"] not in ENDED and record["session"] and (server := _server(record)):

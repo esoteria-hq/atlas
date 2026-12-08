@@ -154,6 +154,7 @@ export async function startDeviceLine({
           stop: stopTree(process.platform),
           engine: () => readConnection()?.serverUrl ?? null,
           offLimits: offLimitsToJobs,
+          openFolder: async (folder) => (await shell.openPath(folder)) === "",
           ended: (job) => line.codingJobEnded(job),
         })
       : undefined;

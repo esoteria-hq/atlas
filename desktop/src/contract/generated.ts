@@ -3185,7 +3185,10 @@ export interface CodingJobCard {
   id: string;
   session_id: string;
   title: string;
-  /** The coding agent as the user reads it: "Atlas's coding agent", "Claude Code" or "Codex". */
+  /**
+   * The coding agent as the user reads it: "Atlas's coding agent", "Pi", a configured open-source
+   * ACP harness, or "Claude Code" / "Codex".
+   */
   agent: string;
   where: CodingJobPlace;
   /** The user's computer it runs on, by its platform; null on the cloud computer. */
@@ -3201,6 +3204,8 @@ export interface CodingJobCard {
   changes?: CodingJobChanges | null;
   pull_request?: CodingJobPullRequest | null;
   artifacts?: CodingJobArtifact[];
+  /** One-line reason the job failed, when state is failed; null otherwise. */
+  error?: string | null;
   started_at: number;
 }
 
@@ -3213,10 +3218,14 @@ export interface CodingJobCardPayload {
 }
 
 export interface CodingJobListParams {
-  session_id: string;
+  session_id?: string | null;
+  limit?: number;
 }
 
-/** The chat's jobs (launched there or watched from there), oldest first. */
+/**
+ * The chat's jobs (oldest first) when `session_id` is given, or recent active and finished
+ * jobs across chats (newest first) when `session_id` is omitted.
+ */
 export interface CodingJobListResult {
   cards: CodingJobCard[];
 }
@@ -3268,6 +3277,50 @@ export interface CodingJobWorkResult {
   summary?: string | null;
   commits?: string[];
   unavailable?: string | null;
+}
+
+/** One file changed by the coding job since it started. */
+export interface CodingJobFileChange {
+  path: string;
+  added?: number;
+  removed?: number;
+  binary?: boolean;
+}
+
+export interface CodingJobDiffParams {
+  job_id: string;
+}
+
+/** Changed files and bounded unified diff for a coding job, read where it runs. */
+export interface CodingJobDiffResult {
+  files?: CodingJobFileChange[];
+  patch?: string;
+  truncated?: boolean;
+  unavailable?: string | null;
+}
+
+export type CodingJobReplyMode = "queue" | "steer" | "interrupt";
+
+/** Direct user follow-up or retry sent from a coding job's card or side pane. */
+export interface CodingJobReplyParams {
+  request_key?: string | null;
+  job_id: string;
+  text: string;
+  mode?: CodingJobReplyMode;
+}
+
+/** The card as the job stands after taking the follow-up. */
+export interface CodingJobReplyResult {
+  card: CodingJobCard;
+}
+
+/** Ask the user's computer to reveal a local coding job's repository folder. */
+export interface CodingJobOpenFolderParams {
+  job_id: string;
+}
+
+export interface CodingJobOpenFolderResult {
+  opened: boolean;
 }
 
 // atlas.api.contracts.coding_tool_setup: The user's Coding tool setup over the device line
@@ -5060,6 +5113,8 @@ export type DeviceMethod =
   | "coding.pull_request"
   | "coding.artifact"
   | "coding.check"
+  | "coding.diff"
+  | "coding.open_folder"
   | "apps.list"
   | "apps.resolve"
   | "apps.permissions"
@@ -5120,6 +5175,8 @@ export type DeviceParams =
   | CodingProjectsParams
   | CodingPullRequestParams
   | CodingCheckParams
+  | CodingDiffParams
+  | CodingOpenFolderParams
   | AppsListParams
   | AppsResolveParams
   | AppsPermissionsParams
@@ -5176,6 +5233,8 @@ export type DeviceResult =
   | CodingProjectsResult
   | CodingPullRequestResult
   | CodingCheckResult
+  | CodingDiffResult
+  | CodingOpenFolderResult
   | AppsListResult
   | AppsResolveResult
   | AppsPermissionsResult
@@ -7179,6 +7238,35 @@ export interface CodingCheckParams {
 /** Whether each checked command is installed on the user's computer. */
 export interface CodingCheckResult {
   installed?: { [key: string]: boolean };
+}
+
+/** Read the changed files and bounded unified diff of a local coding job. */
+export interface CodingDiffParams {
+  job_id: JobId;
+}
+
+export interface CodingDiffFile {
+  path: string;
+  added?: number;
+  removed?: number;
+  binary?: boolean;
+}
+
+export interface CodingDiffResult {
+  job_id: JobId;
+  files?: CodingDiffFile[];
+  patch?: string;
+  truncated?: boolean;
+}
+
+/** Open the coding job's repository folder in the user's file manager. */
+export interface CodingOpenFolderParams {
+  job_id: JobId;
+}
+
+export interface CodingOpenFolderResult {
+  job_id: JobId;
+  opened: boolean;
 }
 
 /**
@@ -13288,11 +13376,26 @@ export interface RpcMethods {
     result: CodingHarnessesView;
   };
   /**
+   * The changed files and bounded unified diff for a coding job, read where the job runs. Refused
+   * (-32602) for a job that doesn't exist or was deleted.
+   */
+  "coding_job.diff": { params: CodingJobDiffParams; result: CodingJobDiffResult };
+  /**
    * The coding jobs the chat launched or watches, oldest first, each as its card, which shows under
    * any message listing the job: the coding agent, where it runs, how it stands, the Repository,
    * its branch, change counts, pull request and its state, and the files it saved.
    */
   "coding_job.list": { params: CodingJobListParams; result: CodingJobListResult };
+  /** Open a local coding job's repository folder on the user's computer. */
+  "coding_job.open_folder": {
+    params: CodingJobOpenFolderParams;
+    result: CodingJobOpenFolderResult;
+  };
+  /**
+   * Send a direct user follow-up, steer, or retry to a coding job from its card or side pane.
+   * Refused (-32602) for a job that doesn't exist or was deleted.
+   */
+  "coding_job.reply": { params: CodingJobReplyParams; result: CodingJobReplyResult };
   /**
    * The user's Stop on a coding job card: the job is cancelled, and the run that launched it is
    * told it ended. A job that already ended answers its card as it stands.
@@ -14411,8 +14514,12 @@ export interface DeviceMethods {
   "coding.artifact": { params: FilesReadParams; result: FilesReadResult };
   /** Check which coding harness commands are installed on the user's computer. */
   "coding.check": { params: CodingCheckParams; result: CodingCheckResult };
+  /** Read the changed files and bounded unified diff of a local coding job. */
+  "coding.diff": { params: CodingDiffParams; result: CodingDiffResult };
   /** Write a coding job's full transcript to a file in its folder on the Mac. */
   "coding.dump": { params: CodingDumpParams; result: CodingDumpResult };
+  /** Open a local coding job's repository folder in the user's file manager. */
+  "coding.open_folder": { params: CodingOpenFolderParams; result: CodingOpenFolderResult };
   /**
    * List the Project folders in the user's home folder on the Mac: each git project's name, path,
    * current branch and the GitHub repository its origin names, found by a bounded walk that reads

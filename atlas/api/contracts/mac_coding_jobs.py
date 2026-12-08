@@ -503,6 +503,47 @@ class CodingCheckResult(BaseModel):
     installed: dict[str, bool] = Field(default_factory=dict[str, bool])
 
 
+class CodingDiffParams(BaseModel):
+    """Read the changed files and bounded unified diff of a local coding job."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+
+
+class CodingDiffFile(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    path: str
+    added: int = 0
+    removed: int = 0
+    binary: bool = False
+
+
+class CodingDiffResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+    files: list[CodingDiffFile] = Field(default_factory=list[CodingDiffFile])
+    patch: str = ""
+    truncated: bool = False
+
+
+class CodingOpenFolderParams(BaseModel):
+    """Open the coding job's repository folder in the user's file manager."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+
+
+class CodingOpenFolderResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: JobId
+    opened: bool
+
+
 class CodingPullRequestResult(BaseModel):
     """The job's pull request as `gh` read it: its state, and everything on it now, oldest first,
     as plain words with no sign-in in them."""

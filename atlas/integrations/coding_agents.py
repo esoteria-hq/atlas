@@ -85,6 +85,8 @@ class CodingAgentDriver(Protocol):
 
     async def transcript(self, job_id: str, asker: Asker) -> dict[str, Any]: ...
 
+    async def diff(self, job_id: str, asker: Asker) -> dict[str, Any]: ...
+
     async def dump(self, job_id: str, asker: Asker) -> CodingDump:
         """The job's full transcript as it stands, written to a file where it runs."""
         ...
@@ -143,6 +145,9 @@ class AtlasCodingAgent:
 
     async def transcript(self, job_id: str, asker: Asker) -> dict[str, Any]:
         return await self._jobs.transcript(job_id, asker)
+
+    async def diff(self, job_id: str, asker: Asker) -> dict[str, Any]:
+        return await self._jobs.diff(job_id, asker)
 
     async def dump(self, job_id: str, asker: Asker) -> CodingDump:
         return await self._jobs.dump(job_id, asker)
@@ -268,7 +273,7 @@ class UsersCodingAgent(AtlasCodingAgent):
             agent=self._wire,
             directory=launch.directory,
             prompt=launch.prompt,
-            secrets=self._secrets,
+            secrets={**self._secrets, **(launch.secrets or {})},
             asker=asker,
             brief=launch.brief,
             work_branch=launch.work_branch,
@@ -285,7 +290,7 @@ class UsersCodingAgent(AtlasCodingAgent):
             mode=follow_up.mode,
             attachments=follow_up.attachments,
             taken_from=follow_up.taken_from,
-            secrets=self._secrets,
+            secrets={**self._secrets, **(follow_up.secrets or {})},
         )
 
     def result(self, receipt: CodingJobReceipt) -> Result:

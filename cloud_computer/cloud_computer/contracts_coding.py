@@ -260,3 +260,21 @@ class CodingTranscript(Contract):
     job_id: str
     entries: list[TranscriptEntry]
     cut: bool = False
+
+
+class CodingDiffFile(Contract):
+    """One file changed by the coding job since it started."""
+
+    path: str
+    added: int = 0
+    removed: int = 0
+    binary: bool = False
+
+
+class CodingDiff(Contract):
+    """Changed files and bounded unified diff for a coding job."""
+
+    job_id: str
+    files: list[CodingDiffFile] = Field(default_factory=list[CodingDiffFile])
+    patch: str = ""
+    truncated: bool = False

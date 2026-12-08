@@ -33,6 +33,8 @@ from cloud_computer.contracts import CommandStatusRequest, ManagedCommand
 from cloud_computer.contracts_coding import (
     CodingArtifact,
     CodingChanges,
+    CodingDiff,
+    CodingDiffFile,
     CodingDump,
     CodingJob,
     CodingJobFile,
@@ -68,6 +70,9 @@ _SHA = re.compile(r"^[0-9a-f]{40}$")
 _EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 # A line of `git diff --numstat`: lines added and removed ("-" for a binary file), then its path.
 _NUMSTAT = re.compile(r"^(\d+|-)\t(\d+|-)\t.+$", re.MULTILINE)
+_NUMSTAT_FILE = re.compile(r"^(\d+|-)\t(\d+|-)\t(.+)$", re.MULTILINE)
+_READ_ONLY_GIT = "-c core.hooksPath=/dev/null -c core.fsmonitor=false -c log.showSignature=false"
+MAX_PATCH_CHARS = 120_000
 
 type Work = Coroutine[Any, Any, None]
 type Failed = Callable[[str], Work]
@@ -479,6 +484,56 @@ class Receipts:
             "removed": sum(int(removed) for _, removed in counted if removed != "-"),
             "files": len(counted),
         }
+
+    async def diff(self, request: CodingJobRequest) -> CodingDiff:
+        record = self.owned(request)
+        if not _prepared(record):
+            return CodingDiff(job_id=request.job_id)
+        since = record["before"] or _EMPTY_TREE
+        directory = shlex.quote(record["directory"])
+        stat_cmd = (
+            f"cd {directory} && git {_READ_ONLY_GIT}"
+            f" diff --numstat --no-ext-diff --no-textconv {since}"
+        )
+        stat_run = await self._terminal.run(
+            record["session_id"],
+            stat_cmd,
+            60,
+            record["task_id"],
+            folder=record["folder"],
+            coding_job=True,
+        )
+        if stat_run.exit_code != 0:
+            return CodingDiff(job_id=request.job_id)
+        files = [
+            CodingDiffFile(
+                path=path,
+                added=0 if added == "-" else int(added),
+                removed=0 if removed == "-" else int(removed),
+                binary=added == "-" or removed == "-",
+            )
+            for added, removed, path in (
+                found.groups() for found in _NUMSTAT_FILE.finditer(stat_run.output)
+            )
+        ]
+        if not files:
+            return CodingDiff(job_id=request.job_id)
+        patch_run = await self._terminal.run(
+            record["session_id"],
+            f"cd {directory} && git {_READ_ONLY_GIT} diff --no-ext-diff --no-textconv {since}",
+            60,
+            record["task_id"],
+            folder=record["folder"],
+            coding_job=True,
+        )
+        raw = patch_run.output if patch_run.exit_code == 0 else ""
+        truncated = len(raw) > MAX_PATCH_CHARS
+        return CodingDiff(
+            job_id=request.job_id,
+            files=files,
+            patch=raw[:MAX_PATCH_CHARS] if truncated else raw,
+            truncated=truncated,
+        )
 
     def _artifacts(self, record: dict[str, Any], named: list[str] | None) -> list[dict[str, Any]]:
         files = self._workspaces.files(record["task_id"], record["folder"])

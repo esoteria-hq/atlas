@@ -47,8 +47,8 @@ export function giveSkills(
       description: "Atlas's coding skills for this coding job.",
     }),
   );
-  // Codex's own skills folder is in its home beside the user's sign-in, so it gets the repo's.
-  if (agent === "codex") {
+  // Codex, Pi, and ACP harnesses read repository skills from `.agents/skills/` without touching home.
+  if (agent === "codex" || agent === "pi" || agent === "acp") {
     const repository = join(folder, REPOSITORY);
     const skills = ownFolder(repository, [".agents", "skills"]);
     const placed = names.filter((name) => !existsSync(join(skills, name)));
