@@ -60,6 +60,12 @@ _POLICY = (
 )
 
 
+def _public_address(connection: Connection) -> str | None:
+    """Where people other than the user open a share; None on a self-hosted Atlas, even one behind
+    a proxy of the user's own, where no gateway proves who opens it (`VIEWER_HEADER`)."""
+    return None if config.self_hosted() else connection.public_address
+
+
 def _now(connection: Connection) -> float:
     return connection.accounts.clock().timestamp()
 
@@ -82,7 +88,7 @@ def view(share: file_shares.Share, public_address: str) -> ShareView:
 
 
 async def create(connection: Connection, params: ShareCreateParams) -> ShareCreateResult:
-    public_address = connection.public_address
+    public_address = _public_address(connection)
     if public_address is None:
         raise RpcError(RpcErrorCode.NOTHING_CHANGED, UNREACHABLE)
     try:
@@ -102,7 +108,7 @@ async def create(connection: Connection, params: ShareCreateParams) -> ShareCrea
 
 async def listing(connection: Connection, params: ShareTarget) -> ShareListResult:
     target = _target(connection.database, params)
-    public_address = connection.public_address
+    public_address = _public_address(connection)
     if public_address is None:
         return ShareListResult(shares=[], reachable=False)
     now = _now(connection)
@@ -127,7 +133,9 @@ def add_share_routes(
 ) -> None:
     @app.get(SHARE_PREFIX + "{link}")
     async def opened(link: str, request: Request) -> Response:
-        share = file_shares.by_token(database, link)
+        """No share opens on a self-hosted Atlas: no gateway sets `VIEWER_HEADER` there, so the
+        viewer a request names is nobody's word."""
+        share = None if config.self_hosted() else file_shares.by_token(database, link)
         now = clock().timestamp()
         if share is None or not share.opens_at(now):
             return _page("This share has ended", "Ask whoever sent it for a new one.", 404)

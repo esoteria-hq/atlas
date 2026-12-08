@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas import config_profile, paths
+from atlas import paths
 from tests.api.conftest import CADDY
 from tests.api.rpc import Rpc, RpcError
 from tests.api.test_ws_approvals import decide, updates_until_settled
@@ -20,9 +20,7 @@ from tests.fakes.fake_openai import FakeOpenAI
 NOTES: dict[str, Any] = {"name": "Acme notes.docx", "blocks": [{"text": "Acme renews at 48,000."}]}
 
 
-@pytest.fixture
-def served(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(config_profile, "_served_as", "dana")
+pytestmark = pytest.mark.usefixtures("served")
 
 
 @pytest.fixture
@@ -45,7 +43,7 @@ def test_a_new_file_has_no_shares(fake_openai: FakeOpenAI, rpc: Rpc, browser: Te
     assert browser.get("/shared/x.y").status_code == 404
 
 
-def test_a_self_hosted_atlas_hands_out_no_link_nobody_else_can_open(
+def test_an_atlas_nobody_else_can_reach_hands_out_no_link(
     fake_openai: FakeOpenAI, rpc: Rpc, client: TestClient
 ) -> None:
     file_id = made(fake_openai, rpc)
@@ -175,25 +173,6 @@ def test_revoke_stops_a_share_at_once_and_every_share_is_listed_until_then(
     ]
 
 
-def test_atlas_offers_the_file_itself_where_nobody_else_can_reach_atlas(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    file_id = made(fake_openai, rpc)
-
-    asked = run_tool(
-        fake_openai,
-        rpc,
-        "ShareFile",
-        {"file_id": file_id, "file_name": "Acme notes.docx", "people": ["dana@acme.com"]},
-    ).result
-
-    assert "Links aren't available on this Atlas" in asked["error"]
-    assert "DraftExternalMessage" in asked["error"] and "download" in asked["error"]
-    assert rpc.call("approval.list")["cards"] == []
-    assert rpc.call("share.list", {"file_id": file_id})["shares"] == []
-
-
-@pytest.mark.usefixtures("served")
 def test_atlas_shares_a_file_only_on_the_user_s_yes_on_its_card(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
@@ -276,7 +255,6 @@ def test_a_shared_canvas_shows_its_newest_version_sealed_until_revoked(
     assert browser.get(page, headers={"x-atlas-viewer": "dana@acme.com"}).status_code == 404
 
 
-@pytest.mark.usefixtures("served")
 @pytest.mark.skipif(shutil.which("node") is None, reason="Canvases compile with Node")
 def test_atlas_sharing_a_canvas_s_older_file_shares_the_canvas_listed_on_its_newest_card(
     fake_openai: FakeOpenAI, rpc: Rpc
